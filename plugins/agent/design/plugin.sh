@@ -160,17 +160,15 @@ _design_read_prior_design() {
 # [done] SPEC of the design's acceptance block written on one line, with no
 # parts under it (#2470). Read by the shell: the design is already in hand.
 _design_one_line_specs_v() {
-    local -n _dol="$1"; local _dol_l _dol_in=0 _dol_id="" _dol_re="^(${_ACCEPTANCE_ID_ERE})\\[(code|change|done|guard)\\]:"
+    local -n _dol="$1"; local _e _p _re="^(${_ACCEPTANCE_ID_ERE})\\[(code|change|done|guard)\\]:"
     _dol=""
-    while IFS= read -r _dol_l; do
-        if (( ! _dol_in )); then [[ "$_dol_l" == '```acceptance'* ]] && _dol_in=1; continue; fi
-        [[ "$_dol_l" == '```'* ]] && break
-        [[ -n "$_dol_id" && "$_dol_l" =~ ^[[:space:]]+(Given|When|Then|And|Cleanup): ]] && { _dol_id=""; continue; }
-        [[ -n "$_dol_id" ]] && _dol+="- $_dol_id"$'\n'
-        _dol_id=""
-        [[ "$_dol_l" =~ $_dol_re ]] && _dol_id="${BASH_REMATCH[1]}"
-    done <<< "$2"
-    [[ -n "$_dol_id" ]] && _dol+="- $_dol_id"$'\n'
+    # #2647: a SPEC the one reader read with no parts.
+    local -a _dou=(); acceptance_units_v _dou "${2:-}" || return 0
+    for _e in ${_dou[@]+"${_dou[@]}"}; do
+        [[ "${_e%%$'\x1f'*}" == S ]] || continue
+        _p="${_e#*$'\x1f'}"
+        [[ "$_p" != *$'\x1f'* && "$_p" =~ $_re ]] && _dol+="- ${BASH_REMATCH[1]}"$'\n'
+    done
     return 0
 }
 

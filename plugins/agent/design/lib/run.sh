@@ -210,10 +210,12 @@ WIRING: Which existing file calls the new code?
   to how it is today, at least one test of this change would fail.
 - A list, schema or config entry is never this file: adding a name to an event
   list, a schema or a config list changes no behaviour on its own.
-- One path per line; several lines are allowed:
+- One path, or a list of paths, one per item, as every list is written:
+    WIRING: plugins/agent/build/plugin.sh
+  or
     WIRING:
-    plugins/agent/build/plugin.sh
-    core/pipeline/runner.sh
+    - plugins/agent/build/plugin.sh
+    - core/pipeline/runner.sh
 - If nothing calls the new code yet (a helper used later), write
   \`WIRING: none\`.
 - After the build, the file you name is put back to its old version (everything
