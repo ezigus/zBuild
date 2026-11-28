@@ -72,7 +72,12 @@ zb_answer_not_mine_v() {
     _zanm=""
     zb_answer_kind_v _zanm_k "$2"
     [[ "$_zanm_k" == "not mine" ]] || return 1
-    [[ "$_zanm_w" =~ ^[[:space:]*_\`]*[Nn][Oo][Tt][[:space:]]+[Mm][Ii][Nn][Ee][*_\`]*(.*)$ ]] && _zanm_w="${BASH_REMATCH[1]}"
+    local _zanm_o=""
+    if [[ "$_zanm_w" =~ ^[[:space:]]*([*_\`]*)[Nn][Oo][Tt][[:space:]]+[Mm][Ii][Nn][Ee]([*_\`]*)(.*)$ ]]; then
+        _zanm_w="${BASH_REMATCH[3]}"; [[ -z "${BASH_REMATCH[2]}" ]] && _zanm_o="${BASH_REMATCH[1]}"
+    fi
+    # Marks that wrapped the whole answer close it: they are not the reason's.
+    [[ -n "$_zanm_o" && "$_zanm_w" == *"$_zanm_o" ]] && _zanm_w="${_zanm_w%"$_zanm_o"}"
     _zanm="${_zanm_w#"${_zanm_w%%[![:space:]—–:-]*}"}"
     return 0
 }

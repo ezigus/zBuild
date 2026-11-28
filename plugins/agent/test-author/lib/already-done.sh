@@ -39,8 +39,16 @@ _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
     _TA_DONE_VERIFIED="" _TA_DONE_IDS="" _TA_DONE_FINDINGS=()
     [[ "$reply" == *already_done* ]] || return 0
+    # #2649: a `<id>[tag]:` head is the id's (its status is the design's), so
+    # the shared reader joins a block under it as it does under `<id>:`.
+    local _tl _tr=""
+    while IFS= read -r _tl || [[ -n "$_tl" ]]; do
+        [[ "$_tl" =~ ^([[:space:]*_\`-]*[A-Za-z0-9][A-Za-z0-9_-]*)\[[^]]*\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
+            && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[2]}"
+        _tr+="$_tl"$'\n'
+    done <<< "$reply"
     # #2609 (ADR-072 §3): a report written as a block, or wrapped, is one line.
-    zb_reply_join_v reply "$reply"
+    zb_reply_join_v reply "${_tr%$'\n'}"
     local blk l sid head why quote w
     blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
     # #2649 (ADR-072 §3): each line is read as every judge's is
@@ -52,8 +60,10 @@ _ta_already_done() {
         [[ "$l" == *already_done* ]] || continue
         judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
-            # Prose that only mentions already_done is no report.
-            [[ "$head" =~ :[[:space:]*_\`]*already_done ]] || continue
+            # Prose that only mentions already_done is no report. A report is a
+            # line with a field, or an id-like head (a word or two) then the word.
+            [[ "$l" == *"| WHY:"* || "$l" == *"| QUOTE:"* \
+               || "$head" =~ ^[[:space:]*_\`]*[^[:space:]]+([[:space:]]+[^[:space:]]+)?[[:space:]]*[:—–=-]?[[:space:]]*[*_\`]*already_done ]] || continue
             _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             continue
         fi

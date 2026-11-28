@@ -54,15 +54,16 @@ _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
 _ZB_STEP_AREAS_RE='[|][[:space:]*_`]*[Aa][Rr][Ee][Aa][Ss][[:space:]*_`]*:'
 _ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:[*_`]*'
 zb_design_step_split() {
-    local s="$1" a="" v="" w _r _m _p _n=""
+    local s="$1" a="" v="" w _r _m _p _bt _n="" _a0
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
     # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
     # without a space before its bar, is read as ` | areas:` / ` | serves:`.
-    # A label quoted in the step's words (after a backtick) is its words.
+    # A label inside an open code span (an odd count of backticks before it) is
+    # the step's words: kept as written, its bar masked until the split is done.
     _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
-        _m="${BASH_REMATCH[0]}"; _p="${_r%%"$_m"*}"
-        if [[ "$_p" == *\` ]]; then _n+="$_p$_m"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
+        _m="${BASH_REMATCH[0]}"; _p="${_r%%"$_m"*}"; _bt="$_n$_p"; _bt="${_bt//[!\`]/}"
+        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x1e'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
         _r="${_r#*"$_m"}"
     done
     s="$_n$_r"
@@ -70,9 +71,13 @@ zb_design_step_split() {
     [[ "$s" == *" | areas:"* ]] && { a="${s#* | areas:}"; a="${a%% | serves:*}"; }
     [[ "$s" == *" | serves:"* ]] && { v="${s#* | serves:}"; v="${v%% | areas:*}"; }
     _ZB_STEP_DESC="${_ZB_STEP_DESC#"${_ZB_STEP_DESC%%[![:space:]]*}"}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%"${_ZB_STEP_DESC##*[![:space:]]}"}"
-    # Backticks and bold marks around a path or an id are not part of it; a
-    # single * is (an area is never a glob: build refuses one, it is not "any").
-    a="${a//\`/}"; a="${a//\*\*/}"; v="${v//\`/}"; v="${v//\*\*/}"
+    # Backticks and bold marks around a path are not part of it; a single * is
+    # (an area is never a glob: build refuses one, it is not "any"), and an area
+    # of marks alone stays as written. An id is never a glob: all its marks go.
+    _a0="$a"; a="${a//\`/}"; a="${a//\*\*/}"
+    [[ -z "${a//[[:space:],]/}" && -n "${_a0//[[:space:],]/}" ]] && a="$_a0"
+    v="${v//[\`*]/}"
+    a="${a//$'\x1e'/|}"; v="${v//$'\x1e'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x1e'/|}"
     _ZB_STEP_AREAS="$a" _ZB_STEP_SERVES=""
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do

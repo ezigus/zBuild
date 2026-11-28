@@ -206,6 +206,45 @@ assert_eq "[#2649/R4] a bulleted, bold id head is read as every judge's line is"
 assert_eq "[#2649/R4] prose that only mentions already_done is no report and no finding" "DSX-1|0" "$(_l E2 e.out)"
 assert_contains "[#2649/R4] a report it cannot read is said, naming its line" "$(_l E3 e.out)" "DSX 1"
 
+# ── Review round 2 ───────────────────────────────────────────────────────────
+print_test_section "review 2: code spans in a step, marks on areas and serves, intake's own words, summaries, reports"
+printf '%s\n' '# D' '' '```steps' '- Change it | **Areas:** tests/unit/w-test.sh | serves: DSX-1' \
+    '- Teach the test `zb_x` | Areas: tests/unit/v-test.sh | serves: DSX-1' '```' > "$SD"
+_sa=(); zb_design_step_areas_v _sa "$SD"
+assert_contains "[#2649/R2] a bold Areas: label is read by design's test-folder check" "${_sa[*]:-}" "tests/unit/w-test.sh"
+assert_contains "[#2649/R2] ...and a step whose words end in a code span keeps its areas" "${_sa[*]:-}" "tests/unit/v-test.sh"
+for _st in 'Teach `zb_commit_summary_v`|areas: scripts/lib/r.sh|serves: DSX-1' 'Teach `zb_x` | **areas:** scripts/lib/r.sh | **serves:** DSX-1'; do
+    zb_design_step_split "$_st"
+    assert_eq "[#2649/R2] '${_st:0:30}…': the areas after a code span are read" "scripts/lib/r.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+done
+zb_design_step_split 'Teach the ` | areas:` reader | areas: tests/unit/x-test.sh | serves: DSX-1'
+assert_eq "[#2649/R2] a quoted label with a space before its bar is the step's words" 'Teach the ` | areas:` reader' "$_ZB_STEP_DESC"
+assert_eq "[#2649/R2] ...and the areas are the real ones" "tests/unit/x-test.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+zb_design_step_split 'Add foo | areas: ** | serves: DSX-1'
+assert_eq "[#2649/R2] an area of marks alone is kept as written, never no area" "**" "${_ZB_STEP_AREAS//[[:space:]]/}"
+zb_design_step_split 'Do it | areas: a.sh | serves: *DSX-1*, **DSX-2**'
+assert_eq "[#2649/R2] a serves id in single or double marks is read" "DSX-1 DSX-2" "$_ZB_STEP_SERVES"
+_ireq_parse REQUIREMENT $'REQUIREMENT: RQAB-1 the lint reads every `**/*.sh` file and keeps **every** line\n- LIMIT: LMX-2 Do not touch scripts/**/*.sh'
+assert_eq "[#2649/R1] a requirement's own words keep their globs and inline bold" \
+    'the lint reads every `**/*.sh` file and keeps **every** line|Do not touch scripts/**/*.sh' "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
+assert_eq "[#2649/R6] a backticked label leaves the summary's own closing backtick" 'rename `foo` to `bar`' \
+    "$(_route_parse_commit_summary_line '`COMMIT_SUMMARY`: rename `foo` to `bar`')"
+assert_eq "[#2649/R6] ...an underscore-marked label its last _" "keep snake_" "$(_route_parse_commit_summary_line '_COMMIT_SUMMARY_: keep snake_')"
+assert_eq "[#2649/R6] ...and two bold spans are not one wrapping the text" "**a** and **b**" "$(_route_parse_commit_summary_line 'COMMIT_SUMMARY: **a** and **b**')"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _ta_already_done "$D" $'DSX-1[code]: already_done\nwhy: the old code does it\nquote: a.sh | old line' "$BASE"
+    echo "F1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    for _r in $'DSX-1 — already_done\nwhy: x\nquote: a.sh | old line' $'**DSX-1** already_done\nquote: a.sh | old line' 'DSX-1 = already_done | QUOTE: a.sh | old line' 'DSX 1: **already_done**'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "F2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+) > "$TEST_TEMP_DIR/f.out" 2>/dev/null
+assert_eq "[#2649/R4] a block report under a <id>[tag]: head is read" "DSX-1|0" "$(_l F1 f.out)"
+assert_eq "[#2649/R4] a report with a dash, no colon, = or bold already_done is read or said, never dropped" \
+    "4" "$(grep -cE '^F2\|(DSX-1\|0|\|[1-9])' "$TEST_TEMP_DIR/f.out")"
+_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine — design must fix it**'
+assert_eq "[#2649/R3] a bold-wrapped not mine's reason has no stray marks" "design must fix it" "$_nmw"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
