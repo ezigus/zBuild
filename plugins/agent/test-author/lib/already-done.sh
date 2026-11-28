@@ -36,6 +36,7 @@ _ta_to_design() {
 # code), _TA_DONE_IDS (their ids) and _TA_DONE_FINDINGS (one entry per report
 # whose quote is not). A report for a SPEC not marked [code] is not read.
 # A head that is an id (letters, then a number) before already_done.
+_TA_DONE_NOT='(^|[^a-z])(not|none|no|nothing|never)[^a-z](.*[^a-z])?already_done'
 _TA_DONE_ID_HEAD='^[[:space:]*_`]*[A-Za-z][A-Za-z0-9_]*[-_ ]?[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?[[:space:]]*[:—–=-]?[[:space:]]*[*_`]*already_done'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
@@ -63,17 +64,18 @@ _ta_already_done() {
         # A WHY: or QUOTE: line standing alone under prose that says the word
         # (the join keeps such a line apart) makes that prose a report.
         if [[ "$l" != *already_done* ]]; then
-            [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]]*([|][[:space:]]*)?(WHY|QUOTE)[[:space:]]*: ]] \
+            [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]] \
                 && _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             _pend=""; continue
         fi
         _pend=""
         _lr="$l"; judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
+            [[ "${_lr,,}" =~ $_TA_DONE_NOT ]] && continue   # "none is", "is not": no report
             # Prose that only mentions already_done is no report. A report is a
             # line with a field after the word, or an id (letters and a number,
             # perhaps tagged) then the word.
-            [[ "$l" == *"| WHY:"* || "$l" == *"| QUOTE:"* || "${_lr,,}" =~ already_done.*[[:space:]](why[[:space:]]*:|quote[[:space:]]*:[^|]*[|]) \
+            [[ "$l" == *"| WHY:"* || "$l" == *"| QUOTE:"* || "${_lr,,}" =~ already_done.*[[:space:]][*_\`]*(why[*_\`]*[[:space:]]*:|quote[*_\`]*[[:space:]]*:[^|]*[|]) \
                || "$head" =~ $_TA_DONE_ID_HEAD ]] || { _pend="$head"; continue; }
             _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             continue

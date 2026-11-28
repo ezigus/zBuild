@@ -52,7 +52,7 @@ zb_design_step_lines_v() {
 _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
 # A step's label, its marks and case aside: group 1 its name; and the areas one.
 _ZB_STEP_AREAS_RE='[|][[:space:]*_`]*[Aa][Rr][Ee][Aa][Ss][[:space:]*_`]*:'
-_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:([*]+|_+[[:space:]])?'
+_ZB_STEP_LABEL_RE='[[:space:]]*[|]([[:space:]*_`]*)([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])([[:space:]*_`]*):([*]+|_+[[:space:]])?'
 zb_design_step_split() {
     local s="$1" a="" v="" w _r _m _n="" _a0
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
@@ -62,10 +62,14 @@ zb_design_step_split() {
     # _ZB_STEP_TWICE (design refuses the step: neither one can be told to be
     # the real one) and kept as words, its bar masked (\x01, which no step text
     # holds: \x1e and \x1f are the writer's) until the split is done.
-    local _k _seen=" "
+    local _k _po _seen=" "
     _ZB_STEP_TWICE="" _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
-        _m="${BASH_REMATCH[0]}"; _k="${BASH_REMATCH[1],,}"; _n+="${_r%%"$_m"*}"; _r="${_r#*"$_m"}"
+        # A mark after the colon closes the label only when the label opened
+        # with it (**areas:**); otherwise it is the area's own (areas:*).
+        _m="${BASH_REMATCH[0]}"; _k="${BASH_REMATCH[2],,}"; _po="${BASH_REMATCH[4]}"
+        [[ -n "$_po" && "${BASH_REMATCH[1]}${BASH_REMATCH[3]}" != *"${_po:0:1}"* ]] && { _m="${_m%"$_po"}"; _po=""; }
+        _n+="${_r%%"$_m"*}"; _r="${_r#*"$_m"}"
         if [[ "$_seen" == *" $_k "* ]]; then
             _n+="${_m//|/$'\x01'}"; [[ " $_ZB_STEP_TWICE " == *" $_k "* ]] || _ZB_STEP_TWICE+="${_ZB_STEP_TWICE:+ }$_k"
         else _n+=" | $_k:"; _seen+="$_k "; fi

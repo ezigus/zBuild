@@ -323,6 +323,33 @@ assert_eq "[#2649/R4] an id later in a line, or a word quote: with no quoted lin
 assert_eq "[#2649/R4] a quoted, spaced, numbered bold, or bold-id tagged head is read" \
     "4" "$(grep -cE '^I3\|DSX-1\|0$' "$TEST_TEMP_DIR/i.out")"
 
+# ── Review round 5 ───────────────────────────────────────────────────────────
+print_test_section "review 5: a mark after the colon stays the area's; a not is no report; fields in marks"
+for _st in 'Edit the reader | areas:* | serves: DSX-1|*' 'Edit the reader | areas:*scripts/lib/a.sh* | serves: DSX-1|*scripts/lib/a.sh*' \
+           'Edit the reader | areas:_ | serves: DSX-1|_' 'Edit the reader | **areas:**scripts/lib/a.sh | serves: DSX-1|scripts/lib/a.sh'; do
+    zb_design_step_split "${_st%|*}"
+    assert_eq "[#2649/R2] '${_st:16:24}…': a mark after the colon is the label's only if it opened the label" "${_st##*|}" "${_ZB_STEP_AREAS//[[:space:]]/}"
+done
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _r in $'None of these SPECs is already_done.\nWHY: each needs code this change adds.' \
+              $'None of these SPECs is already_done.\nWhy: each needs code this change adds.' \
+              $'DSX-2 is not already_done, so I wrote its test.\nWhy: the old code has no guard.'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "J1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    for _r in $'SPEC DSX-1 is already_done\n  - why: x\n  - quote: a.sh | old line' $'SPEC DSX-1 is already_done\n**why:** x\n**quote:** a.sh | old line'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "J2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    for _r in $'SPEC DSX-1 is already_done\nQUOTE: a.sh | old line' $'SPEC DSX-1 is already_done\nWHY: x'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "J3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    _ta_already_done "$D" $'The reader is already_done-ish.\n\nSome other line.\n\nWHY: x' "$BASE"; echo "J4|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+) > "$TEST_TEMP_DIR/j.out" 2>/dev/null
+assert_eq "[#2649/R4] a line saying a SPEC is not already_done, with a Why: under it, is no report" "3" "$(grep -cE '^J1\|\|0$' "$TEST_TEMP_DIR/j.out")"
+assert_eq "[#2649/R4] a report under prose with bulleted or bold fields is said, never dropped" "2" "$(grep -cE '^J2\|\|1$' "$TEST_TEMP_DIR/j.out")"
+assert_eq "[#2649/R4] an uppercase QUOTE: or WHY: line alone under prose is said" "2" "$(grep -cE '^J3\|\|1$' "$TEST_TEMP_DIR/j.out")"
+assert_eq "[#2649/R4] ...but not one under another line" "|0" "$(_l J4 j.out)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

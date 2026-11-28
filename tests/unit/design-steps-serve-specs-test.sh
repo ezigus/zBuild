@@ -133,6 +133,9 @@ _draft "$TEST_TEMP_DIR/once.md" "- filter by the actor | areas: core/a.sh | serv
 _design_checks "$TEST_TEMP_DIR/once.md" "$CR" ""
 assert_eq "[#2649/R2] ...and not one that writes each once" "" "$(_viol STEP_LABEL_TWICE)"
 
+_m="$(_dck_plain "STEP_LABEL_TWICE areas serves (Edit the (old) reader)")"
+assert_contains "[#2649/R2] the refusal names each label written twice" "$_m" "areas: and serves:"
+assert_contains "[#2649/R2] ...and the step's words once, whole" "$_m" "(Edit the (old) reader) —"
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
