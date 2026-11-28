@@ -25,6 +25,10 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 print_test_header "design's acceptance block is read by the one reader (#2647)"
 setup_test_env "acceptance-one-reader"
+# shellcheck source=../../plugins/agent/design/lib/checks.sh
+source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 D="$TEST_TEMP_DIR/design.md"
 # _design <block lines...> — a design.md holding one acceptance block.
@@ -64,6 +68,35 @@ assert_eq "[#2647/SPEC-3] a list under a part is that part's, and the parts afte
 _design 'DSX-1[code]: the release script tags covers: RQX-1' 'NOTE: see the ADR' '  When: release runs' '  Then: a tag exists' 'WIRING: none'
 assert_eq "[#2647/SPEC-3] a label line inside a SPEC does not end it" "When: release runs | Then: a tag exists" "$(_parts DSX-1)"
 
+print_test_section "lines inside a SPEC that look like heads are its words"
+_design 'DSX-1[code]: the comment names the issue covers: RQX-1' '  Given: a run' '  When: it posts' '  Then: the comment starts with' '    issue-2647: and the run id' '  And: nothing else' 'WIRING: none'
+assert_eq "[#2647/SPEC-3] a wrapped line that starts like a lowercase id is the part's words" \
+    "Given: a run | When: it posts | Then: the comment starts with issue-2647: and the run id | And: nothing else" "$(_parts DSX-1)"
+_bads=(); _dck_bad_id_lines_v _bads "$D" 2>/dev/null || true
+assert_eq "[#2647/SPEC-3] ...and is no bad id" "" "${_bads[*]:-}"
+_design 'DSX-1[code]: the trace check names each requirement covers: RQ-1' '  Given: a design' '  Then: the report lists:' '    - RQX-1: covered' '    - RQX-2: not covered' '  And: exit 1' 'WIRING: none'
+assert_eq "[#2647/SPEC-3] a bulleted item under a part that starts with an id is the part's words" \
+    "Given: a design | Then: the report lists: - RQX-1: covered - RQX-2: not covered | And: exit 1" "$(_parts DSX-1)"
+_design 'DSX-1[code]: x covers: RQ-1' '  When: it fails' '  Then: stderr says' '    ERROR: no such file' '    and it exits 1' 'WIRING: none'
+assert_eq "[#2647/SPEC-3] a capitals label line inside a part keeps its words and the words after it" \
+    "When: it fails | Then: stderr says ERROR: no such file and it exits 1" "$(_parts DSX-1)"
+_design 'DSX-1[Code]: x covers: RQ-1' '  When: a' '  Then: b' 'WIRING: none'
+_bads=(); _dck_bad_id_lines_v _bads "$D" 2>/dev/null || true
+assert_eq "[#2647/SPEC-3] a good id with a wrongly cased tag is not a bad id" "" "${_bads[*]:-}"
+assert_eq "[#2647/SPEC-3] ...it keeps its parts, for the tag check to name" "When: a | Then: b" "$(_parts DSX-1)"
+
+print_test_section "a WIRING list is the paths it lists"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: scripts/release.sh' 'the release command calls the new helper'
+assert_eq "[#2647/SPEC-1] a line of words after a WIRING path is not paths" "scripts/release.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: scripts/a.sh (the runner calls it)'
+assert_eq "[#2647/SPEC-1] a description after an inline path is not paths" "scripts/a.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: none (nothing calls it yet)'
+assert_eq "[#2647/SPEC-1] WIRING: none with a reason is none" "none" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING:' '' 'scripts/release.sh'
+assert_eq "[#2647/SPEC-1] a blank line between WIRING: and its path keeps the path" "scripts/release.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING:' '- `scripts/a.sh`,' '' '- **scripts/b.sh**'
+assert_eq "[#2647/SPEC-1] items with marks, a comma or a blank line between them are each a path" "scripts/a.sh scripts/b.sh" "$(_wiring)"
+
 print_test_section "covers are read as ids"
 _design 'DSX-1[doc]: x covers: RQX-1, RQX-2.' 'WIRING: none'
 assert_eq "[#2647/SPEC-2] commas and a full stop are not part of an id" "RQX-1 RQX-2" "$(_covers DSX-1)"
@@ -89,6 +122,14 @@ _design 'DSX-1[code]: ok evidence: the file scripts/a.sh contains foo covers: RQ
 _b="$(extract_acceptance_block "$D")"; _acceptance_spec_line "$_b" DSX-1
 assert_eq "[#2647/SPEC-2] evidence: on a SPEC that is not [done] stays in its words, for the contents check" \
     "ok evidence: the file scripts/a.sh contains foo" "$_ACC_SPEC_TEXT"
+
+_design 'DSX-1[code]: x covers: RQX-1' '  When: it runs' '  Then: the report covers: every stage' 'WIRING: none'
+assert_eq "[#2647/SPEC-2] covers: in a part's own words, not followed by ids, is the part's words" "RQX-1" "$(_covers DSX-1)"
+assert_eq "[#2647/SPEC-2] ...and the part keeps them" "When: it runs | Then: the report covers: every stage" "$(_parts DSX-1)"
+_design 'DSX-1[doc]: prints X (covers: RQ-1), and exits 0' 'WIRING: none'
+assert_eq "[#2647/SPEC-2] (covers: …) ends at its bracket" "RQ-1" "$(_covers DSX-1)"
+_b="$(extract_acceptance_block "$D")"; _acceptance_spec_line "$_b" DSX-1
+assert_eq "[#2647/SPEC-2] ...and the words after it stay the SPEC's" "prints X, and exits 0" "$_ACC_SPEC_TEXT"
 
 print_test_section "parts are read with their formatting set aside"
 _design 'DSX-1[code]: x covers: RQX-1' '  - **Given:** a' '  - **When:** b' '  - **Then:** c' 'WIRING: none'
@@ -118,10 +159,6 @@ _r=""; zb_reply_join_v _r $'REQUIREMENT: RQX-1 the guard holds for\nissue-2647: 
 assert_eq "[#2647/SPEC-5] a reply line that starts like a lowercase id still joins" "REQUIREMENT: RQX-1 the guard holds for issue-2647: and the next one" "$_r"
 
 print_test_section "design's checks read the block the reader gives them"
-# shellcheck source=../../plugins/agent/design/lib/checks.sh
-source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
-# shellcheck source=../../plugins/agent/design/plugin.sh
-source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 _design 'DSX-1[code]: x covers: RQX-1' '  Given: a' '  When: b' '  Then: c' '  dsx-2[code]: bad id' 'WIRING: none'
 _bads=(); _dck_bad_id_lines_v _bads "$D"
 assert_eq "[#2647/SPEC-5] an indented bad id is found, not glued to the SPEC above" "dsx-2" "${_bads[*]:-}"

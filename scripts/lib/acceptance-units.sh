@@ -23,9 +23,54 @@ source "${BASH_SOURCE[0]%/*}/reply-units.sh"
 # number, then bold or code marks. Group 2 is the rest.
 _ACC_U_LEAD='^[[:space:]>]*([-*+][[:space:]]+|[0-9]+[.)][[:space:]]+)?[*_`]*(.*)$'
 _ACC_U_MARKS='[*_`]*'
-# A line that starts a unit of the block: a SPEC's head (an id in any case, so
-# a bad one is still a head of its own) or a part.
-_ACC_U_START='^([A-Za-z][A-Za-z0-9_]*-[0-9]+(\[[A-Za-z0-9-]+\])?[*_`]*:|(Given|When|Then|And|Cleanup)[*_`]*[[:space:]]*:)'
+_ACC_U_BULLET='^[[:space:]>]*([-*+]|[0-9]+[.)])[[:space:]]'
+_ACC_U_ITEM='^([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
+# _acc_u_kind_v <var> <line> — what a block line is, by one rule (#2647):
+#   S a SPEC's head: a good id, with a tag; or with none and no bullet
+#   B a head shaped like an id that is not one: with a tag, or at the line's
+#     very start (no indent, no bullet)
+#   P a part (Given/When/Then/And/Cleanup), W WIRING, T TESTFILES, R REMOVED
+#   or empty: words (a line that only starts like an id, a bulleted item)
+_acc_u_kind_v() {
+    local -n _akk="$1"; local l="$2" w bul=0 ind=0
+    _akk=""
+    [[ "$l" =~ ^[[:space:]] ]] && ind=1
+    [[ "$l" =~ $_ACC_U_BULLET ]] && bul=1
+    [[ "$l" =~ $_ACC_U_LEAD ]] && w="${BASH_REMATCH[2]}" || w="$l"
+    if [[ "$w" =~ ^WIRING${_ACC_U_MARKS}: ]]; then _akk=W
+    elif [[ "$w" =~ ^TESTFILES${_ACC_U_MARKS}: ]]; then _akk=T
+    elif [[ "$w" =~ ^(REMOVED|SPEC)${_ACC_U_MARKS}: ]]; then _akk=R
+    elif [[ "$w" =~ ^(Given|When|Then|And|Cleanup)${_ACC_U_MARKS}[[:space:]]*: ]]; then _akk=P
+    elif [[ "$w" =~ ^([A-Za-z][A-Za-z0-9_]*-[0-9]+)(\[([A-Za-z-]+)\])?${_ACC_U_MARKS}: ]]; then
+        local id="${BASH_REMATCH[1]}" tagged=0
+        [[ -n "${BASH_REMATCH[3]}" ]] && tagged=1
+        if [[ "$id" =~ ^${_ACCEPTANCE_ID_ERE}$ ]]; then
+            (( tagged || ! bul )) && _akk=S
+        else
+            (( tagged || ( ! ind && ! bul ) )) && _akk=B
+        fi
+    fi
+    return 0
+}
+
+# _acc_u_path_v <var> <words> — a WIRING item's path: its first word, its
+# bullet, marks and a trailing comma or full stop set aside; "none" in any
+# case is none. Empty when the item is prose (more than one word, and the
+# first is not a path).
+_acc_u_path_v() {
+    local -n _aup="$1"; local w="$2"
+    _aup=""
+    w="${w#"${w%%[![:space:]]*}"}"
+    [[ "$w" =~ $_ACC_U_ITEM ]] && w="${BASH_REMATCH[2]}"
+    w="${w//[*\`]/}"
+    local -a _wd=(); read -ra _wd <<< "$w"
+    [[ ${#_wd[@]} -gt 0 ]] || return 0
+    local f="${_wd[0]%[,.;:]}"
+    if [[ "${f,,}" == none ]]; then _aup=none; return 0; fi
+    # One word, or a path (a / or a file's extension) followed by its words.
+    if [[ ${#_wd[@]} -eq 1 || "$f" == */* || "$f" == *.?* ]]; then _aup="$f"; fi
+    return 0
+}
 
 # acceptance_file_text_v <var> <file> — <file>'s text, line by line, so a NUL
 # byte hides nothing after it. rc 1: no such file.
@@ -57,17 +102,31 @@ _acc_u_at_v() {
 # <with-evidence> is 1 (a [done] SPEC), its `evidence:`. The ids it covers are
 # set apart from any backticks, commas, full stops and brackets around them.
 _acc_u_label_split_v() {
-    local -n _aut="$1" _auc="$2" _aue="$3"; local w="$4" withev="${5:-0}" lc ci=-1 ei=-1 cs="" es=""
+    local -n _aut="$1" _auc="$2" _aue="$3"; local w="$4" withev="${5:-0}" strict="${6:-0}" lc ci=-1 ei=-1 cs="" es="" after=""
     _aut="$w"; _auc=""; _aue=""
     lc=" ${w,,}"
     _acc_u_at_v ci "$lc" "covers:"
     (( withev )) && _acc_u_at_v ei "$lc" "evidence:"
     if (( ci >= 0 )); then
         if (( ei > ci )); then cs="${w:ci+7:ei-ci-7}"; else cs="${w:ci+7}"; fi
+        # `(covers: …)` ends at its bracket; the words after it stay.
+        if (( ci > 0 )) && [[ "${w:ci-1:1}" == "(" && "$cs" == *")"* ]]; then
+            after="${cs#*)}"; cs="${cs%%)*}"
+        fi
     fi
     if (( ei >= 0 )); then
         if (( ci > ei )); then es="${w:ei+9:ci-ei-9}"; else es="${w:ei+9}"; fi
-        es="${es#"${es%%[![:space:]]*}"}"; es="${es%"${es##*[![:space:](]}"}"
+        es="${es#"${es%%[![:space:]]*}"}"; es="${es%"${es##*[![:space:]]}"}"
+    fi
+    if [[ -n "$cs" ]]; then
+        cs="${cs//[\`,.;()\[\]]/ }"
+        local -a _ids=(); read -ra _ids <<< "$cs"; cs="${_ids[*]:-}"
+        # On a part's line, covers: is a label only when ids follow it.
+        if (( strict )); then
+            local _i; for _i in ${_ids[@]+"${_ids[@]}"}; do
+                [[ "$_i" =~ ^[A-Za-z][A-Za-z0-9]*-[0-9]+$ ]] || { cs=""; ci=-1; break; }
+            done
+        fi
     fi
     local first=-1
     (( ci >= 0 )) && first=$ci
@@ -75,10 +134,7 @@ _acc_u_label_split_v() {
     if (( first >= 0 )); then
         w="${w:0:first}"
         w="${w%"${w##*[![:space:](]}"}"
-    fi
-    if [[ -n "$cs" ]]; then
-        cs="${cs//[\`,.;()\[\]]/ }"
-        local -a _ids=(); read -ra _ids <<< "$cs"; cs="${_ids[*]:-}"
+        w+="${after}"
     fi
     _aut="$w"; _auc="$cs"; _aue="$es"
 }
@@ -107,15 +163,17 @@ acceptance_units_v() {
         (( _ACC_U_MEMO_FOUND ))
         return
     fi
-    local l t in=0 raw="" found=0 p
+    local l t in=0 raw="" found=0 kd inw=0
     _auo=()
     while IFS= read -r l || [[ -n "$l" ]]; do
         t="${l%$'\r'}"; t="${t%"${t##*[![:space:]]}"}"
         if (( ! in )); then [[ "$t" == '```acceptance' ]] && { in=1; found=1; }; continue; fi
         [[ "$t" == '```' ]] && break
         l="${l%$'\r'}"
-        [[ "$l" =~ $_ACC_U_LEAD ]] && p="${BASH_REMATCH[2]}" || p="$l"
-        [[ "$p" =~ $_ACC_U_START ]] && raw+=$'\n'
+        _acc_u_kind_v kd "$l"
+        # A head starts a unit; so does each line of a WIRING list.
+        if [[ -n "$kd" ]] || (( inw )); then raw+=$'\n'; fi
+        case "$kd" in W) inw=1 ;; S|B|P|T|R) inw=0 ;; esac
         raw+="$l"$'\n'
     done <<< "$text"
     _ACC_U_MEMO_TEXT="$text"; _ACC_U_MEMO=(); _ACC_U_MEMO_FOUND="$found"
@@ -123,61 +181,68 @@ acceptance_units_v() {
     local joined; zb_reply_join_v joined "$raw"
     local head="" cov="" ev="" parts="" done_=0 skip=0 tgt="" u w k id tag rest txt c e
     while IFS= read -r u; do
-        u="${u#"${u%%[![:space:]]*}"}"; u="${u%"${u##*[![:space:]]}"}"
-        [[ -n "$u" ]] || continue
+        [[ -n "${u//[[:space:]]/}" ]] || continue
+        _acc_u_kind_v kd "$u"
         [[ "$u" =~ $_ACC_U_LEAD ]] && w="${BASH_REMATCH[2]}" || w="$u"
-        if [[ "$w" =~ ^WIRING${_ACC_U_MARKS}:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]; then
-            _acc_u_flush_into _auo; skip=0
-            rest="${BASH_REMATCH[1]//\`/}"
+        w="${w%"${w##*[![:space:]]}"}"
+        u="${u#"${u%%[![:space:]]*}"}"; u="${u%"${u##*[![:space:]]}"}"
+        if [[ "$kd" == W ]]; then
+            _acc_u_flush_into _auo; skip=0; tgt=W
             _auo+=("W"$'\x1f')
-            local -a _ps=(); read -ra _ps <<< "$rest"
-            for c in ${_ps[@]+"${_ps[@]}"}; do
-                [[ "$c" == "-" || "$c" == /* || "/$c/" == *"/../"* ]] && continue
-                _auo+=("W"$'\x1f'"$c")
-            done
+            [[ "$w" =~ ^WIRING${_ACC_U_MARKS}:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]] && rest="${BASH_REMATCH[1]}" || rest=""
+            _acc_u_path_v c "$rest"
+            [[ -n "$c" && "$c" != - && "$c" != /* && "/$c/" != *"/../"* ]] && _auo+=("W"$'\x1f'"$c")
             continue
         fi
-        (( skip )) && continue
-        if [[ "$w" =~ ^TESTFILES${_ACC_U_MARKS}: ]]; then _acc_u_flush_into _auo; skip=1; continue; fi
-        if [[ "$w" =~ ^(REMOVED|SPEC)${_ACC_U_MARKS}:(.*)$ ]]; then
-            _acc_u_flush_into _auo; _auo+=("R"$'\x1f'"${BASH_REMATCH[1]}:${BASH_REMATCH[2]}"); tgt=R; continue
-        fi
-        if [[ "$w" =~ ^(${_ACCEPTANCE_ID_ERE})(\[([a-z-]+)\])?${_ACC_U_MARKS}:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]; then
-            _acc_u_flush_into _auo
-            id="${BASH_REMATCH[1]}"; tag="${BASH_REMATCH[2]}"; rest="${BASH_REMATCH[4]}"
-            [[ "${BASH_REMATCH[3]}" == "done" || "${BASH_REMATCH[3]}" == "guard" ]] && done_=1
-            _acc_u_label_split_v txt c e "$rest" "$done_"
-            head="${id}${tag}: ${txt}"; cov="$c"; ev="$e"; tgt=S
-            continue
-        fi
-        if [[ "$w" =~ ^([A-Za-z][A-Za-z0-9_]*-[0-9]+)(\[[A-Za-z0-9-]+\])?${_ACC_U_MARKS}: ]]; then
-            _acc_u_flush_into _auo; _auo+=("B"$'\x1f'"${BASH_REMATCH[1]}"); continue
-        fi
-        if [[ "$w" =~ ^(Given|When|Then|And|Cleanup)${_ACC_U_MARKS}[[:space:]]*:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]; then
-            k="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
-            _acc_u_label_split_v txt c e "$rest" "$done_"
-            if [[ "$tgt" == S ]]; then
-                parts+=$'\x1f'"${k}: ${txt}"
-                [[ -n "$c" ]] && cov="${cov:+$cov }$c"
-                [[ -n "$e" ]] && ev="${ev:+$ev }$e"
-            elif [[ "$tgt" == R ]]; then
-                # A part under a REMOVED line is that line's, for the check to refuse.
-                _auo[-1]+=$'\x1f'"${k}: ${txt}"
+        if [[ "$tgt" == W && -z "$kd" ]]; then
+            _acc_u_path_v c "$u"
+            if [[ -n "$c" ]]; then
+                [[ "$c" != - && "$c" != /* && "/$c/" != *"/../"* ]] && _auo+=("W"$'\x1f'"$c")
             else
-                _auo+=("S"$'\x1f'"${k}: ${txt}")
+                tgt=""    # prose ends the list
             fi
             continue
         fi
+        (( skip )) && continue
+        case "$kd" in
+            T) _acc_u_flush_into _auo; skip=1; continue ;;
+            R) _acc_u_flush_into _auo
+               [[ "$w" =~ ^(REMOVED|SPEC)${_ACC_U_MARKS}:(.*)$ ]]
+               _auo+=("R"$'\x1f'"${BASH_REMATCH[1]}:${BASH_REMATCH[2]}"); tgt=R; continue ;;
+            S) _acc_u_flush_into _auo
+               [[ "$w" =~ ^(${_ACCEPTANCE_ID_ERE})(\[([A-Za-z-]+)\])?${_ACC_U_MARKS}:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]
+               id="${BASH_REMATCH[1]}"; tag="${BASH_REMATCH[2],,}"; rest="${BASH_REMATCH[4]}"
+               [[ "$tag" == "[done]" || "$tag" == "[guard]" ]] && done_=1
+               _acc_u_label_split_v txt c e "$rest" "$done_"
+               head="${id}${tag}: ${txt}"; cov="$c"; ev="$e"; tgt=S
+               continue ;;
+            B) _acc_u_flush_into _auo
+               [[ "$w" =~ ^([A-Za-z][A-Za-z0-9_]*-[0-9]+) ]]
+               _auo+=("B"$'\x1f'"${BASH_REMATCH[1]}"); continue ;;
+            P) [[ "$w" =~ ^(Given|When|Then|And|Cleanup)${_ACC_U_MARKS}[[:space:]]*:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]
+               k="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+               _acc_u_label_split_v txt c e "$rest" "$done_" 1
+               if [[ "$tgt" == S ]]; then
+                   parts+=$'\x1f'"${k}: ${txt}"
+                   [[ -n "$c" ]] && cov="${cov:+$cov }$c"
+                   [[ -n "$e" ]] && ev="${ev:+$ev }$e"
+               elif [[ "$tgt" == R ]]; then
+                   # A part under a REMOVED line is that line's, for the check to refuse.
+                   _auo[-1]+=$'\x1f'"${k}: ${txt}"
+               else
+                   _auo+=("S"$'\x1f'"${k}: ${txt}")
+               fi
+               continue ;;
+        esac
         [[ "$tgt" == S ]] || continue
         # Inside a SPEC: a covers: or evidence: line of its own, a list under a
-        # part, wrapped words. A label line (NOTE:) is set aside; it ends nothing.
+        # part, a label line, wrapped words. None ends it.
         if [[ "${w,,}" =~ ^\(?(covers|evidence): ]]; then
-            _acc_u_label_split_v txt c e "$w" "$done_"
+            _acc_u_label_split_v txt c e "$w" "$done_" 1
             [[ -n "$c" ]] && cov="${cov:+$cov }$c"
             [[ -n "$e" ]] && ev="${ev:+$ev }$e"
             [[ -n "$c$e" ]] && continue
         fi
-        [[ "$w" =~ ^[A-Z][A-Z0-9_]*${_ACC_U_MARKS}: ]] && continue
         if [[ -n "$parts" ]]; then parts+=" $u"; else head+=" $u"; fi
     done <<< "$joined"
     _acc_u_flush_into _auo
