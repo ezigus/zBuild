@@ -416,6 +416,37 @@ assert_eq "[#2649/R4] a QUOTE: under prose (after a blank or a fence too), an id
     "13" "$(grep -cE '^M1\|\|1\|' "$TEST_TEMP_DIR/m.out")"
 assert_eq "[#2649/R4] the word quote in a WHY:, a count or a Step 1 is no id and no quote: prose" "4" "$(grep -cE '^M2\|\|0\|' "$TEST_TEMP_DIR/m.out")"
 
+# ── Review round 9 ───────────────────────────────────────────────────────────
+print_test_section "review 9: a head denying the word is never verified; a quote is a file and a line; two joiners; any locale"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _q=$'\nQUOTE: a.sh | old line'
+    for _r in "DSX-1: already_done? No, it needs new code; I wrote its test.$_q" "DSX-1: already_done-ish, not really$_q" \
+              "DSX-1: already_done (no — see the test I wrote)$_q"; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "N1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    for _r in $'No SPEC is already_done.\n- **Quote:** none — every SPEC needs new code' $'No SPEC is already_done.\n\nWhy: none needs it\n\nQUOTE: none' \
+              'Nothing is already_done | why: all new | quote: none' 'Report: already_done for none' 'Summary: already_done items are listed below'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "N2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    for _r in 'DSX-1: is already_done' 'DSX-1 (code) is already_done' 'DSX-1 => already_done' "DSX-1's already_done" 'DSX-1 -> already_done' \
+              'DSX-1 and DSX-2 were already_done' 'DSX1 is already_done' $'The reader is already_done.\n  ```\n  QUOTE: a.sh | old line\n  ```' \
+              $'The reader is already_done.\n1. QUOTE: a.sh | old line' $'Report: already_done for DSX-1\nWHY: x\nQUOTE: a.sh | old line' \
+              $'I first thought DSX-1 was already_done, but it is not; I wrote its test.\nWhy: it is new.'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "N3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    _ta_already_done "$D" 'DSX-9: already_done | WHY: x | QUOTE: a.sh | old line' "$BASE"; echo "N4|${_TA_DONE_FINDINGS[*]:-}"
+    for _r in 'DSX-1 → already_done' 'DSX-1 — already_done' 'DSX-1 – already_done'; do
+        LC_ALL=C _ta_already_done "$D" "$_r" "$BASE"; echo "N5|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|$_r"
+    done
+) > "$TEST_TEMP_DIR/n.out" 2>/dev/null
+assert_eq "[#2649/R4] a head that denies the word after it, quoting old code, is never verified: it is said" "3" "$(grep -cE '^N1\|\|1\|' "$TEST_TEMP_DIR/n.out")"
+assert_eq "[#2649/R4] a Quote: of no file and line, or a head that is no SPEC and quotes nothing: prose" "5" "$(grep -cE '^N2\|\|0\|' "$TEST_TEMP_DIR/n.out")"
+assert_eq "[#2649/R4] two joiners, => and 's, ->, were, no hyphen, an indented fence, a numbered QUOTE:, uppercase fields under a non-SPEC head, an id right before a denied word: said" \
+    "11" "$(grep -cE '^N3\|\|1\|' "$TEST_TEMP_DIR/n.out")"
+assert_contains "[#2649/R4] a report for an id that is no SPEC says so" "$(_l N4 n.out)" "DSX-9 is no SPEC"
+assert_eq "[#2649/R4] a dash or an arrow joins an id to the word in any locale" "3" "$(grep -cE '^N5\|\|1\|' "$TEST_TEMP_DIR/n.out")"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

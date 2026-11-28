@@ -36,11 +36,16 @@ _ta_to_design() {
 # code), _TA_DONE_IDS (their ids) and _TA_DONE_FINDINGS (one entry per report
 # whose quote is not). A report for a SPEC not marked [code] is not read.
 # A report it cannot read names what it reports: an id (letters, then a
-# number) right before the word, perhaps tagged, marked or with an "is" — or
-# quoted code. Any other mention, a denial in any words included, is prose.
-# A space before the number only in an id of capitals (DSX 1, never Step 1).
-_TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9_]*[-_]?|[[:upper:]][[:upper:][:digit:]_]*[[:space:]])[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?[[:space:]]*([:—–=,→-]|->|\([^)]*\)|([Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])[[:space:]])?[[:space:]]*[*_`]*already_done'
+# number) right before the word, perhaps tagged or marked, joined by up to two
+# of is/was/are/were, a colon, a dash, an arrow, a comma, 's or a bracket — or
+# quoted code (a quote: naming a file and a line). Any other mention, a denial
+# in any words included, is prose. A space before the number only in an id of
+# capitals (DSX 1, never Step 1). The dashes and arrows are alternatives, not a
+# bracket class, so they match in any locale.
+_TA_DONE_JOIN="(:|—|–|=|,|→|-|->|=>|'s|\([^)]*\)|([Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])[[:space:]])"
+_TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9_]*[-_]?|[[:upper:]][[:upper:][:digit:]_]*[[:space:]])[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?([[:space:]]*'"$_TA_DONE_JOIN"'){0,2}[[:space:]]*[*_`]*already_done'
 _TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|]'
+_TA_DONE_FORM='— write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
     _TA_DONE_VERIFIED="" _TA_DONE_IDS="" _TA_DONE_FINDINGS=()
@@ -61,7 +66,9 @@ _ta_already_done() {
     # (judge_reply_line_v): its head `<id>[tag]: already_done`, a WHY that may be
     # missing, and its QUOTE. A line that says already_done and cannot be read
     # is said, never dropped.
-    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[[^]]*\])?[[:space:]]*:[[:space:]]*already_done([^A-Za-z0-9_]|$)'
+    # The word ends the head (marks or a full stop after it at most): a head that
+    # goes on ("already_done? No, …") is not a report of it.
+    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[[^]]*\])?[[:space:]]*:[[:space:]]*[*_`]*already_done[*_`.!]*[[:space:]]*$'
     local _pend=""
     while IFS= read -r l; do
         # A QUOTE: line under prose that says the word (the join keeps such a
@@ -69,25 +76,31 @@ _ta_already_done() {
         if [[ "$l" != *already_done* ]]; then
             # a blank line or a fence between the prose and its QUOTE: is not a line of its own
             [[ -n "$_pend" && ( -z "${l//[[:space:]]/}" || "$l" =~ ^[[:space:]]*\`\`\` ) ]] && continue
-            if [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]]; then
-                [[ "${BASH_REMATCH[2]}" == QUOTE || "${l^^}" == *"| QUOTE:"* ]] || continue
-                _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            if [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([0-9]+[.\)][[:space:]]+)?([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]]; then
+                local _fk="${BASH_REMATCH[3]}"
+                if [[ "${l,,}" =~ $_TA_DONE_QUOTED ]]; then
+                    _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") $_TA_DONE_FORM")
+                elif [[ "$_fk" == WHY ]]; then continue; fi
             fi
             _pend=""; continue
         fi
         _pend=""
         _lr="$l"; judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
-            [[ "$_lr" =~ $_TA_DONE_ID_NEAR || "$l" == *"| QUOTE:"* || "${_lr,,}" =~ $_TA_DONE_QUOTED ]] || { _pend="$head"; continue; }
-            _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            [[ "$_lr" =~ $_TA_DONE_ID_NEAR || "${_lr,,}" =~ $_TA_DONE_QUOTED ]] || { _pend="$head"; continue; }
+            _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") $_TA_DONE_FORM")
             continue
         fi
         sid="${BASH_REMATCH[1]}"
         [[ " $_TA_DONE_IDS " == *" $sid "* ]] && continue
         if ! _acceptance_spec_line "$blk" "$sid"; then
-            # a head that is no SPEC (Report: already_done for DSX-1) quoting code is a report it cannot read
-            [[ "$l" == *"| QUOTE:"* || "${_lr,,}" =~ $_TA_DONE_QUOTED ]] \
-                && _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            # A head that is no SPEC: an id is told so; a word (Report:) is a
+            # report only by its quote, here or in a QUOTE: line under it.
+            if [[ "$sid" == *[0-9]* ]]; then
+                _TA_DONE_FINDINGS+=("$sid is no SPEC of the acceptance block (\"${head:0:80}\") — name the SPEC the report is for, or write its test")
+            elif [[ "${_lr,,}" =~ $_TA_DONE_QUOTED ]]; then
+                _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") $_TA_DONE_FORM")
+            else _pend="$head"; fi
             continue
         fi
         [[ "${_ACC_SPEC_STATUS:-code}" == code ]] || continue
