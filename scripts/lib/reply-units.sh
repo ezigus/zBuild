@@ -20,8 +20,17 @@ _ZBUILD_REPLY_UNITS_LOADED=1
 # `Decision:` answer of a check — `Decision: ok` and its other words, not prose
 # that happens to start with the word (#2567). A question in the one form, and
 # a check's answer to one — `UNCLEAR <id> | …`, `UNCLEAR <id>: open` — starts a
-# unit too (#2571).
-_ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|[Aa][Nn][Ss][Ww][Ee][Rr][[:space:]]|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]])'
+# unit too (#2571). #2648: so does a numbered answer, `2: stands` (a time,
+# `10:30`, does not).
+_ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|[Aa][Nn][Ss][Ww][Ee][Rr][[:space:]]|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]]|[0-9]+([.][0-9]+)?:([[:space:]]|$))'
+_ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
+# A question's ASSUMED (#2648), read on its text as written: the form's label at
+# a line's start or after a `|` in any case, or after a space in capitals or
+# title case (marks aside) — never "assumed:" in the readings' words, nor inside
+# a word or a bracket; and
+# the old form, `UNCLEAR: <id> | <question> | <assumed>`, whose third field is it.
+ZB_RU_ASSUMED='(^[[:space:]>#*_`-]*(([+]|[0-9]+[.)])[[:space:]]+)?[*_`]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
+ZB_RU_OLD_QUESTION='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
 
@@ -76,6 +85,13 @@ judge_reply_line_v() {
         if [[ -n "$_jr_ru" ]]; then
             _jr_m="${BASH_REMATCH[0]}"; _jr_pre="${_jr_ru%%"$_jr_m"*}"
             _jr_p2=${#_jr_pre}; _jr_s2=$(( ${#_jr_pre} + ${#_jr_m} )); _jr_n2="${BASH_REMATCH[1]}"
+            # #2648: after the QUOTE, a label the line already gave is the
+            # quote's own text, never a second one.
+            if (( _jr_qseen )) && { [[ -n "${_jr_f[$_jr_n2]+x}" ]] \
+                    || { [[ "$_jr_n2" == "ACCEPTED IF" || "$_jr_n2" == INSTEAD ]] \
+                         && [[ -n "${_jr_f[ACCEPTED IF]+x}${_jr_f[INSTEAD]+x}" ]]; }; }; then
+                _jr_off=$(( _jr_off + _jr_s2 )); continue
+            fi
         fi
         if (( _jr_p2 >= 0 && ( _jr_p1 < 0 || _jr_p2 < _jr_p1 ) )); then _jr_p1=$_jr_p2; _jr_s1=$_jr_s2; _jr_n1="$_jr_n2"
         elif (( _jr_p1 < 0 )); then break; fi
@@ -111,6 +127,12 @@ judge_reply_line_v() {
 judge_reply_field_v() {
     local -n _jrf="$1"; local _jrf_r="$2"
     _jrf=""
+    # #2648: the QUOTE is last, and whatever it holds is its own: WHY and
+    # ACCEPTED IF are read only before it.
+    # The labels are ASCII: cut in the C locale, where a `%%` cut is far cheaper
+    # than in a UTF-8 locale (there it costs the square of the line).
+    local LC_ALL=C
+    [[ "$3" != QUOTE ]] && _jrf_r="${_jrf_r%%| QUOTE:*}"
     [[ "$_jrf_r" == *"| $3:"* ]] || return 0
     _jrf_r="${_jrf_r#*"| $3:"}"
     case "$3" in
@@ -132,6 +154,11 @@ _judge_reply_trim_v() {
 # `note:` (and design's `doc:`, `before:`, `work:`). Each quote is alone on its line, so the model's words cannot reach
 # it. A field line, its label's marks aside; a line after it carries it on.
 _ZB_RU_FIELD='^[[:space:]>*_`-]*(why|accepted if|quote|note|doc|before|work)[[:space:]*_`]*:[*_`]*[[:space:]]*(.*)$'
+# A head's leading mark (#2648): quote marks, then a heading, a bullet or a number.
+_ZB_RB_MARK='^[[:space:]>]*(#+[[:space:]]+|[-*+][[:space:]]+|[0-9]+[.)][[:space:]]+|>[[:space:]]*)(.*)$'
+# A label a quote may hold (#2648), any case, after a `|`.
+_ZB_RB_QWHY='[|][[:space:]*_`]*[Ww][Hh][Yy][*_`]*:'
+_ZB_RB_QACC='[|][[:space:]*_`]*([Aa][Cc][Cc][Ee][Pp][Tt][Ee][Dd][[:space:]]+[Ii][Ff]|[Ii][Nn][Ss][Tt][Ee][Aa][Dd])[*_`]*:'
 
 # _zb_reply_blocks_v <var> <reply> — each block in <reply> as the one line the
 # stages read: `<head> | [DOC/BEFORE/WORK] | WHY: … | ACCEPTED IF: … | QUOTE: …`.
@@ -145,9 +172,13 @@ _zb_reply_blocks_v() {
     local _lc="${2,,}"
     [[ "$_lc" == *why*:* || "$_lc" == *quote*:* || "$_lc" == *"accepted if"*:* ]] || return 0
     _zrb=""
-    local _l _p _t _h="" _hv=0 _f="" _lab _val _raw=""
+    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0 _hqa=0 _pu
     local -A _v=()
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
+    local -a _zrb_ls=() _zrb_nf=(); local _zrb_i
+    mapfile -t _zrb_ls <<< "${2:-}"
+    _zb_rb_next_fields
+    for (( _zrb_i = 0; _zrb_i < ${#_zrb_ls[@]}; _zrb_i++ )); do
+        _l="${_zrb_ls[_zrb_i]}"
         _t="${_l#"${_l%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
         if [[ -z "$_t" ]]; then _zb_rb_flush; _zrb+="$_l"$'\n'; continue; fi
         if (( _hv )) && [[ "${_t,,}" =~ $_ZB_RU_FIELD ]]; then
@@ -159,24 +190,82 @@ _zb_reply_blocks_v() {
             fi
             _v[$_lab]="$_val"; _f="$_lab"; continue
         fi
-        zb_reply_plain_v _p "${_l:0:80}"
+        # #2648: a head is read with its bullet, number, heading or quote mark
+        # aside, and kept without it, so `- UNMET: …` reads as `UNMET: …` does —
+        # where a head can start: no block open, after a block's quote, after a
+        # question, or with the open head's own mark at its depth (a list of
+        # heads), or a question, or a second answer that repeats a field the
+        # open one has. Other bullets — under a plain head, or deeper — are text.
+        _hl="$_l"; _mk=""; _mi="${_l%%[![:space:]]*}"; _mi=${#_mi}; _ms=0
+        if [[ "$_l" =~ $_ZB_RB_MARK ]]; then
+            _mb="${BASH_REMATCH[2]}"; _mk="${BASH_REMATCH[1]//[[:space:]]/}"
+            [[ "$_mk" == [0-9]* ]] && _mk=n; _mk="${_mk:0:1}"
+            (( ! _hv )) && _ms=1
+            [[ "$_f" == "-" ]] && _ms=1
+            (( _hu )) && [[ -z "$_f" ]] && _ms=1
+            [[ -n "$_hk" && "$_mk" == "$_hk" ]] && (( _mi <= _hi )) && _ms=1
+            # A question (with its bar) or an answer to one (`UNCLEAR <id>: …`)
+            # is always a unit of its own; and a second answer under
+            # another mark shows itself by repeating a field the open one has.
+            [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]:] && "$_mb" == *"|"* ]] && _ms=1
+            [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]]+[^[:space:]|:]+[*_\`]*[[:space:]]*: ]] && _ms=1
+            (( ! _ms && _hv )) && [[ -n "${_zrb_nf[_zrb_i]}" && -n "${_v[${_zrb_nf[_zrb_i]}]+x}" ]] && _ms=1
+            (( _ms )) && _hl="$_mb"
+        fi
+        zb_reply_plain_v _p "${_hl:0:80}"
         # A head: a unit's start (not a heading, list item, fence or ANSWER), or
         # a numbered answer (`2: does not`).
+        # #2648: and a design's Decision: after a question that holds its
+        # assumption (as zb_reply_join_v reads it), so the question keeps it not.
         if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
-              || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]]; then
-            _zb_rb_flush; _h="$_l"; _hv=1; _raw="$_l"$'\n'; continue
+              || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]] \
+              || { (( _hu )) && [[ -z "$_f" && "$_p" =~ $_ZB_RU_DECISION ]] \
+                   && { (( _hqa )) || [[ "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; }; then
+            _pu=$_hu
+            _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
+            _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0; _hqa=0
+            if [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]]; then
+                _hu=1; [[ "$_hl" =~ $ZB_RU_ASSUMED ]] && _hqa=1
+            elif (( _pu )) && [[ "${_p^^}" =~ ^[[:space:]\>#*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]]; then
+                _hu=1; _hqa=1   # the question's ASSUMED on a line of its own
+            fi
+            continue
         fi
         if (( _hv )); then
             _raw+="$_l"$'\n'
-            if [[ -z "$_f" ]]; then _h+=" $_t"
+            if [[ -z "$_f" ]]; then
+                (( _hu )) && [[ "$_t" =~ $ZB_RU_ASSUMED ]] && _hqa=1
+                _h+=" $_t"
             elif [[ "$_f" != "-" ]]; then _v[$_f]+=" $_t"
             else _zb_rb_flush; _zrb+=$'\n'"$_l"$'\n'; fi   # prose after a quote is its own unit
             continue
         fi
         _zrb+="$_l"$'\n'
-    done <<< "${2:-}"
+    done
     _zb_rb_flush
     _zrb="${_zrb%$'\n'}"
+}
+
+# _zb_rb_next_fields — for each line of _zb_reply_blocks_v's _zrb_ls, the label
+# of the first field line after it, before a blank line or the next head (marked
+# or not); empty when there is none (#2648 review). A marked line whose next
+# field repeats one the open block has is a second answer. One backward pass, so
+# a long list costs one read of each line.
+_zb_rb_next_fields() {
+    local _j _rl _rt _rq _nf=""
+    _zrb_nf=()
+    for (( _j = ${#_zrb_ls[@]} - 1; _j >= 0; _j-- )); do
+        _zrb_nf[_j]="$_nf"
+        _rl="${_zrb_ls[_j]}"; _rt="${_rl#"${_rl%%[![:space:]]*}"}"
+        if [[ -z "$_rt" ]]; then _nf=""
+        elif [[ "${_rt,,}" =~ $_ZB_RU_FIELD ]]; then _nf="${BASH_REMATCH[1]}"
+        else
+            _rq="$_rl"; [[ "$_rl" =~ $_ZB_RB_MARK ]] && _rq="${BASH_REMATCH[2]}"
+            zb_reply_plain_v _rq "${_rq:0:80}"
+            [[ "$_rq" =~ $_ZB_RU_START ]] && _nf=""
+        fi
+    done
+    return 0
 }
 
 # _zb_rb_flush — _zb_reply_blocks_v's one block out, read through its locals: the
@@ -188,14 +277,35 @@ _zb_rb_flush() {
         for _k in doc before work; do
             [[ -n "${_v[$_k]:-}" && "$_o" != *"| ${_k^^}:"* ]] && _o+=" | ${_k^^}: ${_v[$_k]}"
         done
-        [[ -n "${_v[why]:-}" && "$_o" != *"| WHY:"* ]] && _o+=" | WHY: ${_v[why]}"
-        [[ -n "${_v[accepted if]:-}" && "$_o" != *"| ACCEPTED IF:"* ]] && _o+=" | ACCEPTED IF: ${_v[accepted if]}"
+        # #2648: a quote holding a label the block left out is marked by that
+        # label, empty, before it — so the quote's own label is never read as one.
+        [[ -z "${_v[why]:-}" && "${_v[quote]:-}" =~ $_ZB_RB_QWHY ]] && _v[why]=" "
+        [[ -z "${_v[accepted if]:-}" && "${_v[quote]:-}" =~ $_ZB_RB_QACC ]] && _v[accepted if]=" "
+        # The marker is one space; slice it off (a `${x# }` match costs the square
+        # of the value's length in a UTF-8 locale).
+        local _fw="${_v[why]:-}" _fa="${_v[accepted if]:-}"
+        [[ "$_fw" == " "* ]] && _fw="${_fw:1}"; [[ "$_fa" == " "* ]] && _fa="${_fa:1}"
+        [[ -n "${_v[why]:-}" && "$_o" != *"| WHY:"* ]] && _o+=" | WHY: $_fw"
+        [[ -n "${_v[accepted if]:-}" && "$_o" != *"| ACCEPTED IF:"* ]] && _o+=" | ACCEPTED IF: $_fa"
         [[ -n "${_v[quote]:-}" && "$_o" != *"| QUOTE:"* ]] && _o+=" | QUOTE: ${_v[quote]}"
         _zrb+="$_o"$'\n'
     else
         _zrb+="$_raw"
     fi
-    _h=""; _hv=0; _f=""; _v=(); _raw=""
+    _h=""; _hv=0; _f=""; _v=(); _raw=""; _hk=""; _hi=0; _hu=0; _hqa=0
+}
+
+# _zb_rj_question_line <line> — one more line of the open question, read through
+# zb_reply_join_v's locals: it holds its assumption once a line carries the
+# form's label (ZB_RU_ASSUMED), or once an old-form question has its two bars.
+_zb_rj_question_line() {
+    [[ "$1" =~ $ZB_RU_ASSUMED ]] && _zbrj_qa=1
+    if (( _zbrj_qo )); then
+        if [[ "$1" == *"|"*"|"* ]]; then _zbrj_qb=2
+        elif [[ "$1" == *"|"* ]]; then _zbrj_qb=$(( _zbrj_qb + 1 )); fi
+        (( _zbrj_qb >= 2 )) && _zbrj_qa=1
+    fi
+    return 0
 }
 
 # zb_reply_join_v <var> <reply> — <reply> with each continued line joined, by
@@ -205,7 +315,7 @@ _zb_rb_flush() {
 # lines are kept. Read by the shell: it runs on every reply (ADR-065 §5).
 zb_reply_join_v() {
     local -n _rj="$1"
-    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1
+    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q _zbrj_qa=0 _zbrj_qo=0 _zbrj_qb=0 _zbrj_nq=0
     _rj=""
     local _zbrj_p _zbrj_in
     # #2609: blocks first, so a field line is never joined to its head as words.
@@ -235,12 +345,30 @@ zb_reply_join_v() {
             _zbrj_cur="$_zbrj_key: $_zbrj_item"; _zbrj_have=1; _zbrj_blank=0
             continue
         fi
-        if (( _zbrj_blank || ! _zbrj_have )) || [[ "$_zbrj_p" =~ $_ZB_RU_START ]]; then
+        # #2648: a design's Decision: after a question that has its ASSUMED is
+        # its own, never the question's (prose that says "Decision:" still joins,
+        # J6; before the ASSUMED it is the question's, so the ASSUMED stays it).
+        if (( _zbrj_blank || ! _zbrj_have )) || [[ "$_zbrj_p" =~ $_ZB_RU_START ]] \
+                || { (( _zbrj_unc && _zbrj_qa )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION ]]; }; then
             (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
-            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""
+            # A question, or its ASSUMED on a line of its own, is still the question.
+            _zbrj_q=0; _zbrj_nq=0
+            [[ "$_zbrj_p" =~ ^[[:space:]\>#*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && { _zbrj_q=1; _zbrj_nq=1; }
+            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>#*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
+            # Whether the question holds its assumption, read line by line as
+            # each joins it (never the whole unit again): its label, or the old
+            # form's two bars.
+            if (( ! _zbrj_q )); then _zbrj_qa=0
+            elif (( _zbrj_nq )); then
+                _zbrj_qa=0; _zbrj_qo=0; _zbrj_qb=0
+                [[ "${_zbrj_p^^}" =~ ^[^A-Z\|]*UNCLEAR: ]] && _zbrj_qo=1
+            fi
+            (( _zbrj_q )) && _zb_rj_question_line "$_zbrj_l"
+            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=$_zbrj_q
             [[ "$_zbrj_l" =~ $_ZB_RU_KEY_ONLY ]] && _zbrj_key="${BASH_REMATCH[1]}"
         else
             # A plain line under an empty `KEY:` is that key's text.
+            (( _zbrj_unc )) && _zb_rj_question_line "$_zbrj_t"
             if [[ -n "$_zbrj_key" && "$_zbrj_cur" =~ $_ZB_RU_KEY_ONLY ]]; then _zbrj_cur="$_zbrj_key: $_zbrj_t"
             else _zbrj_cur+=" $_zbrj_t"; fi
         fi
