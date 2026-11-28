@@ -377,3 +377,23 @@ zb_reply_join_v() {
     (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
     _rj="${_rj%$'\n'}"
 }
+
+# zb_commit_summary_v <var> <reply> — the last COMMIT_SUMMARY: of <reply>'s last 50
+# lines, read whole (zb_reply_join_v) with its list mark, bold or code marks set
+# aside; empty when it has none (#2649, ADR-072 §3: the one reader the router and
+# build both use).
+_ZB_RU_COMMIT_SUMMARY='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?[*_`]*COMMIT_SUMMARY[*_`]*:[*_`]*[[:space:]]*(.*[^[:space:]])'
+zb_commit_summary_v() {
+    local -n _zcs="$1"; local _zcs_j _zcs_i _zcs_t
+    local -a _zcs_ls=()
+    _zcs=""
+    zb_reply_join_v _zcs_j "${2:-}"
+    mapfile -t _zcs_ls <<< "$_zcs_j"
+    for (( _zcs_i = ${#_zcs_ls[@]} - 1; _zcs_i >= 0 && _zcs_i >= ${#_zcs_ls[@]} - 50; _zcs_i-- )); do
+        if [[ "${_zcs_ls[_zcs_i]}" =~ $_ZB_RU_COMMIT_SUMMARY ]]; then
+            _zcs_t="${BASH_REMATCH[3]}"; _zcs_t="${_zcs_t%"${_zcs_t##*[!*_\`[:space:]]}"}"
+            _zcs="$_zcs_t"; break
+        fi
+    done
+    return 0
+}

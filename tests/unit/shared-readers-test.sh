@@ -82,6 +82,72 @@ assert_contains "[#2649/R3] ...and a capitals NOT MINE saying design must, to de
 assert_contains "[#2649/R3] test-author hands a backticked not mine to build" "$(_l T1 r3t.out)" "RLRT-7"
 assert_contains "[#2649/R3] ...with its reason, the marks and dash aside" "$(_l T1 r3t.out)" "answered not mine: the code must change: core/x.sh"
 
+# ── R4 ───────────────────────────────────────────────────────────────────────
+print_test_section "R4: test-author's already-done report, in every form, never dropped"
+D="$TEST_TEMP_DIR/design.md"; BASE="$TEST_TEMP_DIR/base"; mkdir -p "$BASE"
+printf 'old line\n' > "$BASE/a.sh"
+printf '%s\n' '# Design' '' '```acceptance' 'DSX-1[code]: the reader reads it' '  Given: a reply' '  When: it is read' '  Then: it is whole' 'WIRING: none' '```' > "$D"
+(
+    # shellcheck source=../../plugins/agent/test-author/plugin.sh
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _ta_already_done "$D" $'DSX-1: already_done\nwhy: the old code does it\nquote: a.sh | old line' "$BASE"
+    echo "D1|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+    _ta_already_done "$D" $'DSX-1: already_done\nquote: a.sh | old line' "$BASE"
+    echo "D2|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+    _ta_already_done "$D" 'DSX-1[code]: already_done | WHY: the old code does it | QUOTE: a.sh | old line' "$BASE"
+    echo "D3|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+    _ta_already_done "$D" 'the reader for DSX-1 is already_done in the old code' "$BASE"
+    echo "D4|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+) > "$TEST_TEMP_DIR/r4.out" 2>/dev/null
+assert_eq "[#2649/R4] a block report with a why is read (guard)" "DSX-1|" "$(_l D1 r4.out)"
+assert_eq "[#2649/R4] a block report with a quote and no why is read" "DSX-1|" "$(_l D2 r4.out)"
+assert_eq "[#2649/R4] a report under a <id>[tag]: head is read" "DSX-1|" "$(_l D3 r4.out)"
+assert_contains "[#2649/R4] a report it cannot read is said, never dropped" "$(_l D4 r4.out)" "already_done"
+
+# ── R5 ───────────────────────────────────────────────────────────────────────
+print_test_section "R5: the lens reads every not-needed step label build writes"
+LA="$TEST_TEMP_DIR/r5/artifacts"; mkdir -p "$LA"
+(
+    # shellcheck source=../../plugins/agent/build/plugin.sh
+    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+    # shellcheck disable=SC2034  # read by _build_steps_said_v, in its scope
+    declare -A kind=([1]=not [2]=not) said=([1]="the reader already joins it" [2]="the router already does it") _BSL=([1]="1.2" [2]="3")
+    _build_steps_said_v _s1 1; _build_steps_said_v _s2 2
+    jq -n --arg a "$_s1" --arg b "$_s2" '{result_contract:"v2",verdict:"pass",data:{steps:[$a,$b]}}' > "$LA/build-summary.json"
+    printf '%s\n%s\n' "$_s1" "$_s2" > "$TEST_TEMP_DIR/r5/written"
+)
+# shellcheck source=../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/review-lens/plugin.sh
+source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
+_ctx="$(ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STAGE_INPUTS="" artifact_dir="$LA" _rl_context 2>/dev/null)"
+assert_eq "[#2649/R5] (setup) build's writer wrote a part's label" "step 1.2: not needed — the reader already joins it" \
+    "$(sed -n 1p "$TEST_TEMP_DIR/r5/written")"
+assert_contains "[#2649/R5] the lens is shown a part step's not-needed reason" "$_ctx" "step 1.2: not needed — the reader already joins it"
+assert_contains "[#2649/R5] ...and a whole step's (guard)" "$_ctx" "step 3: not needed — the router already does it"
+
+# ── R6 ───────────────────────────────────────────────────────────────────────
+print_test_section "R6: COMMIT_SUMMARY read by one reader, its formatting aside"
+# shellcheck source=../../core/router/route.sh
+source "$REPO_ROOT/core/router/route.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/build/lib/commit.sh
+source "$REPO_ROOT/plugins/agent/build/lib/commit.sh" 2>/dev/null
+for _form in '**COMMIT_SUMMARY:** guard the resume read' '- COMMIT_SUMMARY: guard the resume read' \
+             '`COMMIT_SUMMARY`: guard the resume read' $'COMMIT_SUMMARY:\nguard the resume read'; do
+    _r="$(_route_parse_commit_summary_line $'work done\n'"$_form"$'\nLOOP_COMPLETE')"
+    assert_eq "[#2649/R6] the router reads '${_form%%$'\n'*}'" "guard the resume read" "$_r"
+    _r="$(_build_parse_commit_summary $'work done\n'"$_form"$'\nLOOP_COMPLETE' "the plan's title")"
+    assert_eq "[#2649/R6] ...and build's commit subject is it, not the plan's title" "guard the resume read" "${_r%%$'\n'*}"
+done
+
+# ── #2647 follow-up (automated review of PR #2651) ───────────────────────────
+print_test_section "acceptance_units_v: the second pass starts with no part open"
+# shellcheck source=../../scripts/lib/acceptance-block.sh
+source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
+_au=(); acceptance_units_v _au $'```acceptance\n        WIRING: scripts/lib/a.sh\nDSX-1[code]: it is read\n    Then: a part\n```'
+assert_contains "[#2649] an indented WIRING that opens the block is WIRING, whatever part the first pass ended on" \
+    "$(printf '%s\n' "${_au[@]}")" $'W\x1fscripts/lib/a.sh'
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

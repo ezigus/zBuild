@@ -202,6 +202,7 @@ acceptance_units_v() {
     local joined; zb_reply_join_v joined "$raw"
     joined="${joined//$'\x02'/}"
     local head="" cov="" ev="" parts="" done_=0 skip=0 tgt="" wn=0 u w k id tag rest txt c e
+    pin=-1   # the second pass starts with no part open (#2649: review of #2651)
     while IFS= read -r u; do
         [[ -n "${u//[[:space:]]/}" ]] || continue
         _acc_u_kind_v kd "$u" "$pin"
@@ -279,7 +280,8 @@ acceptance_units_v() {
     return 0
 }
 
-# _acc_u_wiring_add <array> <path> <words> — a WIRING entry onto <array>: its
+# _acc_u_wiring_add <array> <path> <words> — works on acceptance_units_v's locals
+# (tgt, wn). A WIRING entry onto <array>: its
 # path, guarded (no absolute path, no `..`); or, when the entry is words with
 # no path, the words whole, for design's check to refuse by name (as it did
 # before #2647) rather than a list read as empty. Counts the entry in wn.
@@ -295,8 +297,8 @@ _acc_u_wiring_add() {
     _awa+=("W"$'\x1f'"$c")
 }
 
-# _acc_u_flush_into <array> — acceptance_units_v's SPEC in hand, read through its
-# locals (head, cov, ev, parts), onto <array>, and the SPEC cleared.
+# _acc_u_flush_into <array> — works on acceptance_units_v's locals (head, cov,
+# ev, parts, done_): its SPEC in hand onto <array>, and the SPEC cleared.
 _acc_u_flush_into() {
     local -n _afo="$1"
     [[ -n "$head" ]] && _afo+=("S"$'\x1f'"${head}${cov:+ covers: $cov}${ev:+ evidence: $ev}${parts}")

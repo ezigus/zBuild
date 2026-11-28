@@ -41,19 +41,26 @@ _ta_already_done() {
     [[ "$reply" == *already_done* ]] || return 0
     # #2609 (ADR-072 §3): a report written as a block, or wrapped, is one line.
     zb_reply_join_v reply "$reply"
-    local blk l sid rest why quote w
+    local blk l sid head why quote w
     blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
-    local re='^[[:space:]*`_-]*([A-Za-z0-9][A-Za-z0-9_-]*)[*`_]*:[[:space:]]*already_done[[:space:]]*\|[[:space:]]*WHY:[[:space:]]*(.*)$'
+    # #2649 (ADR-072 §3): each line is read as every judge's is
+    # (judge_reply_line_v): its head `<id>[tag]: already_done`, a WHY that may be
+    # missing, and its QUOTE. A line that says already_done and cannot be read
+    # is said, never dropped.
+    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[[^]]*\])?[[:space:]]*:[[:space:]]*already_done([^A-Za-z0-9_]|$)'
     while IFS= read -r l; do
-        [[ "$l" =~ $re ]] || continue
-        sid="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
+        [[ "$l" == *already_done* ]] || continue
+        judge_reply_line_v l "$l"; head="${l%% | *}"
+        if [[ ! "$head" =~ $re ]]; then
+            _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            continue
+        fi
+        sid="${BASH_REMATCH[1]}"
         [[ " $_TA_DONE_IDS " == *" $sid "* ]] && continue
         _acceptance_spec_line "$blk" "$sid" || continue
         [[ "${_ACC_SPEC_STATUS:-code}" == code ]] || continue
-        [[ "$rest" == *"| QUOTE:"* ]] || { _TA_DONE_FINDINGS+=("$sid's already_done report has no QUOTE — quote a line of the code from before this change that already does it, or write its test"); continue; }
-        why="${rest%%| QUOTE:*}"; quote="${rest#*| QUOTE:}"
-        why="${why%"${why##*[![:space:]]}"}"; quote="${quote#"${quote%%[![:space:]]*}"}"
-        quote="${quote%"${quote##*[![:space:]*\`]}"}"
+        judge_reply_field_v why "$l" WHY; judge_reply_field_v quote "$l" QUOTE
+        [[ -n "$quote" ]] || { _TA_DONE_FINDINGS+=("$sid's already_done report has no QUOTE — quote a line of the code from before this change that already does it, or write its test"); continue; }
         w=""
         if [[ -z "$base" ]]; then
             w="could not be checked: there is no copy of the code from before this change"
