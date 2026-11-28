@@ -447,6 +447,37 @@ assert_eq "[#2649/R4] two joiners, => and 's, ->, were, no hyphen, an indented f
 assert_contains "[#2649/R4] a report for an id that is no SPEC says so" "$(_l N4 n.out)" "DSX-9 is no SPEC"
 assert_eq "[#2649/R4] a dash or an arrow joins an id to the word in any locale" "3" "$(grep -cE '^N5\|\|1\|' "$TEST_TEMP_DIR/n.out")"
 
+# ── Review round 10 ──────────────────────────────────────────────────────────
+print_test_section "review 10: a tag is a status word; is: joins; a table row; a quote's bar has words after it"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _f=$'\nwhy: x\nquote: a.sh | old line'
+    for _r in "DSX-1[not done — I wrote its test]: already_done$_f" "**DSX-1** [withdrawn]: already_done$_f" \
+              'DSX-1 is: already_done' 'DSX-1 (code) is: already_done' 'DSX-1 was: already_done' 'DSX-1 is, already_done' \
+              '| DSX-1 | already_done |'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "O1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    _ta_already_done "$D" '| No SPEC is already_done | quote: none |' "$BASE"; echo "O2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    _ta_already_done "$D" "DSX-1 [done]: already_done$_f" "$BASE"; echo "O3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    for _r in $'Report: already_done\nQUOTE: a.sh | old line' 'Report: already_done | WHY: x | QUOTE: a.sh | old line' \
+              'DSX-1 - already_done' 'DSX-1 = already_done' $'The reader is already_done.\n1. WHY: x\n2. QUOTE: a.sh | old line'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "O4|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    for _r in 'Summary: already_done' 'DSX-1 (a) (b) (c) (d) already_done'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "O5|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|$_r"
+    done
+    for _r in "DSX-1: already_done.$_f" "DSX-1: already_done!$_f"; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "O6|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+) > "$TEST_TEMP_DIR/o.out" 2>/dev/null
+assert_eq "[#2649/R4] a tag that is no status word, is:, was:, is, and a table row: said, never verified" "7" "$(grep -cE '^O1\|\|1\|' "$TEST_TEMP_DIR/o.out")"
+assert_eq "[#2649/R4] a table cell's closing bar is no quoted line" "|0" "$(_l O2 o.out)"
+assert_eq "[#2649/R4] ...and a status-word tag is still read" "DSX-1|0" "$(_l O3 o.out)"
+assert_eq "[#2649/R4] a word head that is no SPEC with its QUOTE:, a hyphen or = joiner, a numbered WHY: then QUOTE: under prose: said" \
+    "5" "$(grep -cE '^O4\|\|1\|' "$TEST_TEMP_DIR/o.out")"
+assert_eq "[#2649/R4] a word head with no quote, and four joiners: prose" "2" "$(grep -cE '^O5\|\|0\|' "$TEST_TEMP_DIR/o.out")"
+assert_eq "[#2649/R4] a full stop or ! after the word is still a report: verified" "2" "$(grep -cE '^O6\|DSX-1\|0$' "$TEST_TEMP_DIR/o.out")"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
