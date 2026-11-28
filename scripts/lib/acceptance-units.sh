@@ -25,20 +25,26 @@ _ACC_U_LEAD='^[[:space:]>]*([-*+][[:space:]]+|[0-9]+[.)][[:space:]]+)?[*_`]*(.*)
 _ACC_U_MARKS='[*_`]*'
 _ACC_U_BULLET='^[[:space:]>]*([-*+]|[0-9]+[.)])[[:space:]]'
 _ACC_U_ITEM='^([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
-# _acc_u_kind_v <var> <line> — what a block line is, by one rule (#2647):
+# _acc_u_kind_v <var> <line> [<part-indent>] — what a block line is, by one rule (#2647):
 #   S a SPEC's head: a good id, with a tag; or with none and no bullet
 #   B a head shaped like an id that is not one: with a tag, or at the line's
 #     very start (no indent, no bullet)
-#   P a part (Given/When/Then/And/Cleanup), W WIRING, T TESTFILES, R REMOVED
+#   P a part (Given/When/Then/And/Cleanup); W WIRING, unless it is indented
+#     deeper than <part-indent>, the open SPEC's last part (then it is that
+#     part's words, an example); T an old TESTFILES list: the bare line at the
+#     line's very start; R REMOVED
 #   or empty: words (a line that only starts like an id, a bulleted item)
 _acc_u_kind_v() {
-    local -n _akk="$1"; local l="$2" w bul=0 ind=0
+    local -n _akk="$1"; local l="$2" pin="${3:--1}" w bul=0 ind=0 lt
     _akk=""
     [[ "$l" =~ ^[[:space:]] ]] && ind=1
     [[ "$l" =~ $_ACC_U_BULLET ]] && bul=1
     [[ "$l" =~ $_ACC_U_LEAD ]] && w="${BASH_REMATCH[2]}" || w="$l"
-    if [[ "$w" =~ ^WIRING${_ACC_U_MARKS}: ]]; then _akk=W
-    elif [[ "$w" =~ ^TESTFILES${_ACC_U_MARKS}: ]]; then _akk=T
+    lt="${l%"${l##*[![:space:]]}"}"
+    if [[ "$w" =~ ^WIRING${_ACC_U_MARKS}: ]]; then
+        local lead="${l%%[![:space:]]*}"
+        (( pin >= 0 && ${#lead} > pin )) || _akk=W
+    elif [[ "$lt" == 'TESTFILES:' ]]; then _akk=T
     elif [[ "$w" =~ ^(REMOVED|SPEC)${_ACC_U_MARKS}: ]]; then _akk=R
     elif [[ "$w" =~ ^(Given|When|Then|And|Cleanup)${_ACC_U_MARKS}[[:space:]]*: ]]; then _akk=P
     elif [[ "$w" =~ ^([A-Za-z][A-Za-z0-9_]*-[0-9]+)(\[([A-Za-z-]+)\])?${_ACC_U_MARKS}: ]]; then
@@ -65,7 +71,8 @@ _acc_u_path_v() {
     w="${w//[*\`]/}"
     local -a _wd=(); read -ra _wd <<< "$w"
     [[ ${#_wd[@]} -gt 0 ]] || return 0
-    local f="${_wd[0]%[,.;:]}"
+    local f="${_wd[0]}"
+    [[ "$f" == *.. ]] || f="${f%[,.;:]}"
     if [[ "${f,,}" == none ]]; then _aup=none; return 0; fi
     # One word, or a path (a / or a file's extension) followed by its words.
     if [[ ${#_wd[@]} -eq 1 || "$f" == */* || "$f" == *.?* ]]; then _aup="$f"; fi
@@ -163,26 +170,45 @@ acceptance_units_v() {
         (( _ACC_U_MEMO_FOUND ))
         return
     fi
-    local l t in=0 raw="" found=0 kd inw=0
+    local l t in=0 raw="" found=0 kd inw=0 wi=0 pin=-1 lead ex=0 pl
     _auo=()
     while IFS= read -r l || [[ -n "$l" ]]; do
         t="${l%$'\r'}"; t="${t%"${t##*[![:space:]]}"}"
         if (( ! in )); then [[ "$t" == '```acceptance' ]] && { in=1; found=1; }; continue; fi
         [[ "$t" == '```' ]] && break
         l="${l%$'\r'}"
-        _acc_u_kind_v kd "$l"
-        # A head starts a unit; so does each line of a WIRING list.
-        if [[ -n "$kd" ]] || (( inw )); then raw+=$'\n'; fi
-        case "$kd" in W) inw=1 ;; S|B|P|T|R) inw=0 ;; esac
-        raw+="$l"$'\n'
+        _acc_u_kind_v kd "$l" "$pin"
+        lead="${l%%[![:space:]]*}"
+        # An example WIRING list inside a part is the part's words: its lines are
+        # marked (a leading \x02, taken off after the join) so the shared reader
+        # joins them onto the part rather than reading a KEY: list.
+        [[ "$l" =~ $_ACC_U_LEAD ]] && pl="${BASH_REMATCH[2]}" || pl="$l"
+        if [[ -z "$kd" && "$pl" =~ ^WIRING${_ACC_U_MARKS}: ]]; then ex=1; fi
+        [[ -n "$kd" ]] && ex=0
+        # A head starts a unit; so does a covers: or evidence: line of its own,
+        # and each item of a WIRING list (a line indented deeper than the item
+        # above it carries that item on).
+        if [[ -n "$kd" ]] || [[ "${pl,,}" =~ ^\(?(covers|evidence): ]]; then raw+=$'\n'
+        elif (( inw )) && [[ -n "${l//[[:space:]]/}" ]]; then
+            if [[ "$l" =~ $_ACC_U_BULLET ]] || (( ${#lead} <= wi )); then raw+=$'\n'; wi=${#lead}; fi
+        fi
+        case "$kd" in W) inw=1; wi=${#lead}; pin=-1 ;; P) inw=0; pin=${#lead} ;; S|B|T|R) inw=0; pin=-1 ;; esac
+        if (( ex )); then raw+="${lead}"$'\x02'"${l#"$lead"}"$'\n'
+        elif [[ "$kd" == T ]]; then raw+=$'\x03'"$l"$'\n'
+        else raw+="$l"$'\n'; fi
     done <<< "$text"
     _ACC_U_MEMO_TEXT="$text"; _ACC_U_MEMO=(); _ACC_U_MEMO_FOUND="$found"
     (( found )) || return 1
     local joined; zb_reply_join_v joined "$raw"
-    local head="" cov="" ev="" parts="" done_=0 skip=0 tgt="" u w k id tag rest txt c e
+    joined="${joined//$'\x02'/}"
+    local head="" cov="" ev="" parts="" done_=0 skip=0 tgt="" wn=0 u w k id tag rest txt c e
     while IFS= read -r u; do
         [[ -n "${u//[[:space:]]/}" ]] || continue
-        _acc_u_kind_v kd "$u"
+        _acc_u_kind_v kd "$u" "$pin"
+        # An old TESTFILES list is only the bare line the first pass marked.
+        if [[ "$u" == $'\x03'* ]]; then kd=T; u="${u#$'\x03'}"; elif [[ "$kd" == T ]]; then kd=""; fi
+        lead="${u%%[![:space:]]*}"
+        case "$kd" in W|S|B|T|R) pin=-1 ;; P) pin=${#lead} ;; esac
         [[ "$u" =~ $_ACC_U_LEAD ]] && w="${BASH_REMATCH[2]}" || w="$u"
         w="${w%"${w##*[![:space:]]}"}"
         u="${u#"${u%%[![:space:]]*}"}"; u="${u%"${u##*[![:space:]]}"}"
@@ -190,16 +216,17 @@ acceptance_units_v() {
             _acc_u_flush_into _auo; skip=0; tgt=W
             _auo+=("W"$'\x1f')
             [[ "$w" =~ ^WIRING${_ACC_U_MARKS}:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]] && rest="${BASH_REMATCH[1]}" || rest=""
-            _acc_u_path_v c "$rest"
-            [[ -n "$c" && "$c" != - && "$c" != /* && "/$c/" != *"/../"* ]] && _auo+=("W"$'\x1f'"$c")
+            _acc_u_path_v c "$rest"; wn=0
+            _acc_u_wiring_add _auo "$c" "$rest"
             continue
         fi
         if [[ "$tgt" == W && -z "$kd" ]]; then
             _acc_u_path_v c "$u"
-            if [[ -n "$c" ]]; then
-                [[ "$c" != - && "$c" != /* && "/$c/" != *"/../"* ]] && _auo+=("W"$'\x1f'"$c")
+            if [[ -n "$c" ]] || (( ! wn )); then
+                [[ "$u" =~ $_ACC_U_ITEM ]] && rest="${BASH_REMATCH[2]}" || rest="$u"
+                _acc_u_wiring_add _auo "$c" "$rest"
             else
-                tgt=""    # prose ends the list
+                tgt=""    # prose after the list's paths is a note: it ends the list
             fi
             continue
         fi
@@ -218,7 +245,7 @@ acceptance_units_v() {
                continue ;;
             B) _acc_u_flush_into _auo
                [[ "$w" =~ ^([A-Za-z][A-Za-z0-9_]*-[0-9]+) ]]
-               _auo+=("B"$'\x1f'"${BASH_REMATCH[1]}"); continue ;;
+               _auo+=("B"$'\x1f'"${BASH_REMATCH[1]}"); tgt=B; continue ;;
             P) [[ "$w" =~ ^(Given|When|Then|And|Cleanup)${_ACC_U_MARKS}[[:space:]]*:${_ACC_U_MARKS}[[:space:]]*(.*)$ ]]
                k="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
                _acc_u_label_split_v txt c e "$rest" "$done_" 1
@@ -226,6 +253,8 @@ acceptance_units_v() {
                    parts+=$'\x1f'"${k}: ${txt}"
                    [[ -n "$c" ]] && cov="${cov:+$cov }$c"
                    [[ -n "$e" ]] && ev="${ev:+$ev }$e"
+               elif [[ "$tgt" == B ]]; then
+                   :   # a bad head's parts are its own; the bad id is what is said
                elif [[ "$tgt" == R ]]; then
                    # A part under a REMOVED line is that line's, for the check to refuse.
                    _auo[-1]+=$'\x1f'"${k}: ${txt}"
@@ -248,6 +277,22 @@ acceptance_units_v() {
     _acc_u_flush_into _auo
     _ACC_U_MEMO=(${_auo[@]+"${_auo[@]}"})
     return 0
+}
+
+# _acc_u_wiring_add <array> <path> <words> — a WIRING entry onto <array>: its
+# path, guarded (no absolute path, no `..`); or, when the entry is words with
+# no path, the words whole, for design's check to refuse by name (as it did
+# before #2647) rather than a list read as empty. Counts the entry in wn.
+_acc_u_wiring_add() {
+    local -n _awa="$1"; local c="$2" words="$3"
+    words="${words#"${words%%[![:space:]]*}"}"; words="${words%"${words##*[![:space:]]}"}"
+    if [[ -z "$c" ]]; then
+        [[ -n "$words" ]] || return 0
+        c="$words"
+    fi
+    wn=$(( wn + 1 ))
+    [[ "$c" == - || "$c" == /* || "/$c/" == *"/../"* ]] && return 0
+    _awa+=("W"$'\x1f'"$c")
 }
 
 # _acc_u_flush_into <array> — acceptance_units_v's SPEC in hand, read through its

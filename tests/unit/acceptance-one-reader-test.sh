@@ -97,6 +97,35 @@ assert_eq "[#2647/SPEC-1] a blank line between WIRING: and its path keeps the pa
 _design 'DSX-1[doc]: x covers: RQ-1' 'WIRING:' '- `scripts/a.sh`,' '' '- **scripts/b.sh**'
 assert_eq "[#2647/SPEC-1] items with marks, a comma or a blank line between them are each a path" "scripts/a.sh scripts/b.sh" "$(_wiring)"
 
+print_test_section "a WIRING or TESTFILES line inside a part is the part's words"
+_design 'DSX-1[code]: a covers: RQ-1' '  Given: a design whose block has a list:' '    - `TESTFILES:` and its lines' '  When: b' '  Then: c' 'DSX-2[code]: d covers: RQ-2' '  When: e' '  Then: f' 'WIRING: scripts/a.sh'
+assert_eq "[#2647/SPEC-1] a TESTFILES: item in a part hides no SPEC after it" "RQ-2" "$(_covers DSX-2)"
+assert_eq "[#2647/SPEC-1] ...and the part keeps its words and the parts after it" "Given: a design whose block has a list: - \`TESTFILES:\` and its lines | When: b | Then: c" "$(_parts DSX-1)"
+_design 'DSX-1[code]: a covers: RQ-1' '  When: b' '  Then: c' 'TESTFILES: none' 'DSX-2[code]: d covers: RQ-2' '  When: e' '  Then: f' 'WIRING: none'
+assert_eq "[#2647/SPEC-1] a TESTFILES: line with words on it is no old TESTFILES list" "RQ-2" "$(_covers DSX-2)"
+_design 'DSX-1[code]: a covers: RQ-1' '  Given: the prompt shows' '    WIRING:' '    - plugins/agent/build/plugin.sh' '  When: b' '  Then: c' 'WIRING: scripts/a.sh'
+assert_eq "[#2647/SPEC-1] an example WIRING list inside a part is not the WIRING" "scripts/a.sh" "$(_wiring)"
+assert_eq "[#2647/SPEC-1] ...and the SPEC keeps its parts" "RQ-1|Given: the prompt shows WIRING: - plugins/agent/build/plugin.sh | When: b | Then: c" "$(_covers DSX-1)|$(_parts DSX-1)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: the build plugin (plugins/agent/build/plugin.sh)'
+assert_eq "[#2647/SPEC-1] a WIRING entry of words with no path is passed on whole, for design's check to refuse" "the build plugin (plugins/agent/build/plugin.sh)" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING:' '- Makefile, which runs it'
+assert_eq "[#2647/SPEC-1] ...as is a list's first item of words" "Makefile, which runs it" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: ..'
+assert_eq "[#2647/SPEC-1] WIRING: .. is refused, not read as ." "" "$(_wiring)"
+
+print_test_section "round three: covers after a part, a wrapped WIRING item, a bad head's parts"
+_design 'DSX-1[code]: words' '  When: x' '  Then: the summary covers: every stage' '  covers: RQ-4' 'WIRING: none'
+assert_eq "[#2647/SPEC-2] a covers: line after a part that says covers is the SPEC's" "RQ-4" "$(_covers DSX-1)"
+assert_eq "[#2647/SPEC-2] ...and the part keeps its words" "When: x | Then: the summary covers: every stage" "$(_parts DSX-1)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING:' '- core/x.sh — calls the' '  reader'
+assert_eq "[#2647/SPEC-1] a WIRING item that wraps is one item, one path" "core/x.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: core/pipeline/runner.sh, which calls' '  acceptance_units_v'
+assert_eq "[#2647/SPEC-1] ...as is an inline one" "core/pipeline/runner.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQ-1' 'zb-3[code]: bad id' '  When: x' 'WIRING: none'
+_b="$(extract_acceptance_block "$D")"
+_orph=0; grep -q '^When: x' <<< "$_b" && _orph=1
+assert_eq "[#2647/SPEC-5] a bad head's parts are its own, not parts with no SPEC" "0" "$_orph"
+
 print_test_section "covers are read as ids"
 _design 'DSX-1[doc]: x covers: RQX-1, RQX-2.' 'WIRING: none'
 assert_eq "[#2647/SPEC-2] commas and a full stop are not part of an id" "RQX-1 RQX-2" "$(_covers DSX-1)"

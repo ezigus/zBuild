@@ -220,7 +220,7 @@ _lacks "[T4] with no requirements list nothing is asked" "$_VIOL" "SPEC_COVERS_"
 # bare WIRING:, as design's prompt showed it, traces to what it covers.
 _a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; cp "$T4_REQ" "$_a/requirements.json"
 printf '%s\n' '# Design' '```acceptance' \
-    'DSWORK-1[code]: the gate fails on a missing file covers: RQGATE-1' '  When: it runs' '  Then: it fails' \
+    'DSWORK-1[doc]: the gate is named in the ADR covers: RQGATE-1' \
     'WIRING:' 'scripts/x.sh' '```' > "$_a/design.md"
 _design_checks "$_a/design.md" "$_ROOT" "$_a/requirements.json"
 _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
