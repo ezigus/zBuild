@@ -38,23 +38,25 @@ _ta_to_design() {
 # A report it cannot read names what it reports: an id (letters, then a
 # number) right before the word, perhaps tagged or marked, joined by up to three
 # of is/was/are/were, a colon, =, a dash, an arrow, a comma, 's, a bar or a
-# parenthesis — or quoted code (a quote: whose bar has words after it). Any other mention, a denial
+# parenthesis — or quoted code (a quote: with words after its bar; a line of
+# code may begin with bars, an empty table cell is none). Any other mention, a denial
 # in any words included, is prose. A space before the number only in an id of
 # capitals (DSX 1, never Step 1). The dashes and arrows are alternatives, not a
 # bracket class, so they match in any locale.
 _TA_DONE_JOIN="(:|—|–|=|,|→|-|->|=>|'s|[|]|\([^)]*\)|[Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])"
 _TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9_]*[-_]?|[[:upper:]][[:upper:][:digit:]_]*[[:space:]])[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?([[:space:]]*'"$_TA_DONE_JOIN"'){0,3}[[:space:]]*[*_`]*already_done'
-_TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|][[:space:]]*[^[:space:]]'
+_TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|][[:space:]]*([^[:space:]|]|[|]+[[:space:]]*[^[:space:]|])'
 _TA_DONE_FORM='— write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
     _TA_DONE_VERIFIED="" _TA_DONE_IDS="" _TA_DONE_FINDINGS=()
     [[ "$reply" == *already_done* ]] || return 0
-    # #2649: a `<id>[tag]:` head is the id's (its status is the design's), so
-    # the shared reader joins a block under it as it does under `<id>:`.
+    # #2649: a `<id>[status]:` head is the id's (its status is the design's), so
+    # the shared reader joins a block under it as it does under `<id>:`. Only an
+    # id (with a number) loses its tag: `NOTE[guard]:` stays the model's words.
     local _tl _tr=""
     while IFS= read -r _tl || [[ -n "$_tl" ]]; do
-        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done|change|guard)\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
+        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z][A-Za-z0-9_]*[-_]?[0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done|change|guard)\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
             && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[4]}${BASH_REMATCH[6]}"
         _tr+="$_tl"$'\n'
     done <<< "$reply"
@@ -66,10 +68,10 @@ _ta_already_done() {
     # (judge_reply_line_v): its head `<id>[tag]: already_done`, a WHY that may be
     # missing, and its QUOTE. A line that says already_done and cannot be read
     # is said, never dropped.
-    # The word ends the head (marks or a full stop after it at most), and a tag
-    # is a status word: a head that goes on ("already_done? No, …", "[withdrawn]")
-    # is not a report of it.
-    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[(code|no-code|doc|done|change|guard)\])?[[:space:]]*:[[:space:]]*[*_`]*already_done[*_`.!]*[[:space:]]*$'
+    # The word ends the head (marks or a full stop after it at most), and a
+    # status tag is already gone: a head that goes on ("already_done? No, …",
+    # "[withdrawn]") is not a report of it.
+    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)[[:space:]]*:[[:space:]]*[*_`]*already_done[*_`.!]*[[:space:]]*$'
     local _pend=""
     while IFS= read -r l; do
         # A QUOTE: line under prose that says the word (the join keeps such a

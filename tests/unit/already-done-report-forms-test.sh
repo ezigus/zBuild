@@ -167,6 +167,26 @@ assert_eq "[#2649/R4] every status tag, the old change and guard too, is read" "
 assert_eq "[#2649/R4] a table cell's closing bar with a space after it is no quoted line" "|0" "$(_l P3 p.out)"
 assert_contains "[#2649/R4] an ACCEPTED IF in a report reaches design" "$(_l P4 p.out)" "never — it is not done"
 
+# ── Review round 12 ──────────────────────────────────────────────────────────
+print_test_section "review 12: a status tag in the block form; no ACCEPTED IF leaves the why; a tag after a word; an empty cell"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _g in change guard; do
+        _ta_already_done "$D" "DSX-1[$_g]: already_done"$'\nwhy: x\nquote: a.sh | old line' "$BASE"; echo "Q1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|$_g"
+    done
+    _ta_already_done "$D" $'DSX-1: already_done\nwhy: the old reader does it\nquote: a.sh | old line' "$BASE"; echo "Q2|${_TA_DONE_VERIFIED//$'\n'/ }"
+    _ta_already_done "$D" $'DSX-1: already_done\nwhy: x\n  NOTE[guard]: already_done is wrong, I wrote its test\nquote: a.sh | old line' "$BASE"
+    echo "Q3|${_TA_DONE_VERIFIED//$'\n'/ }"
+    _ta_already_done "$D" '| No SPEC is already_done | quote: none | |' "$BASE"; echo "Q4|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+) > "$TEST_TEMP_DIR/q.out" 2>/dev/null
+assert_eq "[#2649/R4] a change or guard tag in the block form the prompt asks for is read" "2" "$(grep -cE '^Q1\|DSX-1\|0\|' "$TEST_TEMP_DIR/q.out")"
+_q2="$(_l Q2 q.out)"
+assert_contains "[#2649/R4] a report with no ACCEPTED IF reaches design with its why" "$_q2" "the old reader does it — evidence"
+if [[ "$_q2" == *"accepted if"* ]]; then assert_fail "[#2649/R4] ...and no empty accepted if" "got: $_q2"
+else assert_pass "[#2649/R4] ...and no empty accepted if"; fi
+assert_contains "[#2649/R4] a tag after a word that is no id is kept in the why design sees" "$(_l Q3 q.out)" "already_done is wrong, I wrote its test"
+assert_eq "[#2649/R4] an empty cell after quote: none is no quoted line" "|0" "$(_l Q4 q.out)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
