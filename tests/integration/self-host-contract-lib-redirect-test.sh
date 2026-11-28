@@ -29,15 +29,15 @@ GIT="$(command -v git)"
 OVERRIDE_LIB="$TEST_TEMP_DIR/wt-lib"
 mkdir -p "$OVERRIDE_LIB"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_LIB/"
-# Grammar extension: accept ```acceptance-v2 as a block fence wherever
-# acceptance-block.sh reads one.
+# Grammar extension: accept ```acceptance-v2 as a block fence where the block's
+# reader reads one (acceptance-units.sh, #2647).
 _fence="'\`\`\`acceptance'"
-_lib="$(cat "$OVERRIDE_LIB/acceptance-block.sh")"
-printf '%s\n' "${_lib//\"\$line\" == $_fence ]]/\"\$line\" == $_fence || \"\$line\" == '\`\`\`acceptance-v2' ]]}" \
-    > "$OVERRIDE_LIB/acceptance-block.sh"
+_lib="$(cat "$OVERRIDE_LIB/acceptance-units.sh")"
+printf '%s\n' "${_lib//\"\$t\" == $_fence ]]/\"\$t\" == $_fence || \"\$t\" == '\`\`\`acceptance-v2' ]]}" \
+    > "$OVERRIDE_LIB/acceptance-units.sh"
 # Guard: the edit actually changed the file (else the test would silently be inert).
-if ! grep -q "acceptance-v2" "$OVERRIDE_LIB/acceptance-block.sh"; then
-    echo "FATAL: grammar-extension edit did not patch acceptance-block.sh" >&2
+if ! grep -q "acceptance-v2" "$OVERRIDE_LIB/acceptance-units.sh"; then
+    echo "FATAL: grammar-extension edit did not patch acceptance-units.sh" >&2
     exit 2
 fi
 

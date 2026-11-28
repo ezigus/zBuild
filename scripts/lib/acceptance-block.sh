@@ -65,7 +65,7 @@ extract_acceptance_block() {
     [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
     # #2647 (ADR-072 §3): read by the one reader (acceptance-units.sh).
     local -a _eab_u=()
-    local _eab_t=""; IFS= read -r -d '' _eab_t < "$design_md" || true
+    local _eab_t=""; acceptance_file_text_v _eab_t "$design_md" || return 1
     acceptance_units_v _eab_u "$_eab_t" || return 1
     for _eab_e in ${_eab_u[@]+"${_eab_u[@]}"}; do
         case "${_eab_e%%$'\x1f'*}" in S|R) printf '%s\n' "${_eab_e#*$'\x1f'}" ;; esac
@@ -284,6 +284,14 @@ acceptance_spec_evidence() {
     local design_md="${1:-}" spec_id="${2:-}" block_output
     [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || return 0
     block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
+    acceptance_spec_evidence_in_block "$block_output" "$spec_id"
+}
+
+# acceptance_spec_evidence_in_block <block_output> <spec_id> — the same, from a
+# block already read (extract_acceptance_block's output), so a reader walking
+# every SPEC reads the block once (#2647).
+acceptance_spec_evidence_in_block() {
+    local block_output="${1:-}" spec_id="${2:-}"
     _acceptance_spec_line "$block_output" "$spec_id" || return 0
     [[ "$_ACC_SPEC_STATUS" == "done" && "$_ACC_SPEC_REST" == *" evidence: "* ]] || return 0
     local _ev="${_ACC_SPEC_REST#* evidence: }"
@@ -395,7 +403,7 @@ acceptance_list_wiring() {
     [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
     # #2647: a WIRING list is a KEY: list, read by the one reader.
     local -a _alw_u=()
-    local _alw_t=""; IFS= read -r -d '' _alw_t < "$design_md" || true
+    local _alw_t=""; acceptance_file_text_v _alw_t "$design_md" || return 1
     acceptance_units_v _alw_u "$_alw_t" || return 1
     for _alw_e in ${_alw_u[@]+"${_alw_u[@]}"}; do
         [[ "${_alw_e%%$'\x1f'*}" == W ]] || continue

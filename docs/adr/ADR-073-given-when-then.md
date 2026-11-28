@@ -70,7 +70,7 @@ design's own check had passed both. test-author's check called each test "partia
 
 ## Implementation Notes
 
-- **Parsing:** `scripts/lib/acceptance-block.sh` — `_ACCEPTANCE_PART_RE`; `extract_acceptance_block` joins a SPEC's parts to it with a unit separator; `_acceptance_spec_line` sets `_ACC_SPEC_PARTS`; and `acceptance_parts_v`, `acceptance_spec_parts_v`, `acceptance_spec_render_v`, `acceptance_block_render_v` read and show the parts.
+- **Parsing:** `scripts/lib/acceptance-units.sh` — `acceptance_units_v`, through the one reader (#2647, ADR-072 §3); `extract_acceptance_block` (`scripts/lib/acceptance-block.sh`) prints each SPEC with its parts joined to it by a unit separator; `_acceptance_spec_line` sets `_ACC_SPEC_PARTS`; and `acceptance_parts_v`, `acceptance_spec_parts_v`, `acceptance_spec_render_v`, `acceptance_block_render_v` read and show the parts.
 - **The part line in a reply:** `scripts/lib/reply-units.sh` treats a line like `FRSH-1 Then:`, `FRSH-1 And:` or an old `FRSH-1 Then 2:` as the start of an item.
 - **design:** `plugins/agent/design/lib/checks.sh` (C10: `_dck_parts`, `_dck_plain`) and `plugins/agent/design/lib/coverage.sh` (`_dcov_part_line`, `_design_coverage_findings`); the prompt in `plugins/agent/design/plugin.sh`.
 - **test-author:** `plugins/agent/test-author/lib/correspondence.sh` (`_sc_judge`, `_ta_correspondence`) and `correspondence-prompt.sh` (`_sc_batch_prompt`, since #2569); `plugins/agent/test-author/plugin.sh` (the parts in its prompt, the sections, and a `misconfigured` result for a SPEC no test can prove).

@@ -54,6 +54,16 @@ assert_eq "[#2647/SPEC-1] a note after a blank line is not a WIRING path" "scrip
 _design 'DSX-1[doc]: x covers: RQ-1'
 assert_eq "[#2647/SPEC-1] no WIRING line is no WIRING" "NONE-FOUND" "$(_wiring)"
 
+_design 'DSX-1[doc]: x covers: RQ-1' 'WIRING: ../../etc/passwd' '/etc/hosts'
+assert_eq "[#2647/SPEC-1] a WIRING list whose every path is refused is still a WIRING list" "" "$(_wiring)"
+
+print_test_section "only a SPEC, WIRING, TESTFILES or REMOVED ends a SPEC"
+_design 'DSX-1[code]: the status lists each stage covers: RQX-1' '  When: the operator runs zbuild status' '  Then: the output lists:' '    - the stage name' '    - its state' '  And: the exit code is 0' 'WIRING: none'
+assert_eq "[#2647/SPEC-3] a list under a part is that part's, and the parts after it stay the SPEC's" \
+    "When: the operator runs zbuild status | Then: the output lists: - the stage name - its state | And: the exit code is 0" "$(_parts DSX-1)"
+_design 'DSX-1[code]: the release script tags covers: RQX-1' 'NOTE: see the ADR' '  When: release runs' '  Then: a tag exists' 'WIRING: none'
+assert_eq "[#2647/SPEC-3] a label line inside a SPEC does not end it" "When: release runs | Then: a tag exists" "$(_parts DSX-1)"
+
 print_test_section "covers are read as ids"
 _design 'DSX-1[doc]: x covers: RQX-1, RQX-2.' 'WIRING: none'
 assert_eq "[#2647/SPEC-2] commas and a full stop are not part of an id" "RQX-1 RQX-2" "$(_covers DSX-1)"
@@ -71,6 +81,15 @@ assert_eq "[#2647/SPEC-2] covers on their own line after the parts are the SPEC'
 _design 'DSX-1[code]: x covers: RQX-1' 'DSX-2[code]: y covers: RQX-2' 'WIRING: none'
 assert_eq "[#2647/SPEC-2] two SPECs on consecutive lines stay two" "RQX-1|RQX-2" "$(_covers DSX-1)|$(_covers DSX-2)"
 
+_design 'DSX-1[doc]: the tool discovers: new files covers: RQX-1' 'WIRING: none'
+assert_eq "[#2647/SPEC-2] covers: is a word of its own, never the end of one (discovers:)" "RQX-1" "$(_covers DSX-1)"
+_b="$(extract_acceptance_block "$D")"; _acceptance_spec_line "$_b" DSX-1
+assert_eq "[#2647/SPEC-2] ...and the SPEC's words are kept whole" "the tool discovers: new files" "$_ACC_SPEC_TEXT"
+_design 'DSX-1[code]: ok evidence: the file scripts/a.sh contains foo covers: RQX-1' '  When: a' '  Then: b' 'WIRING: none'
+_b="$(extract_acceptance_block "$D")"; _acceptance_spec_line "$_b" DSX-1
+assert_eq "[#2647/SPEC-2] evidence: on a SPEC that is not [done] stays in its words, for the contents check" \
+    "ok evidence: the file scripts/a.sh contains foo" "$_ACC_SPEC_TEXT"
+
 print_test_section "parts are read with their formatting set aside"
 _design 'DSX-1[code]: x covers: RQX-1' '  - **Given:** a' '  - **When:** b' '  - **Then:** c' 'WIRING: none'
 assert_eq "[#2647/SPEC-3] bold, bulleted parts are parts" "Given: a | When: b | Then: c" "$(_parts DSX-1)"
@@ -83,6 +102,20 @@ print_test_section "a fence is a fence"
 assert_eq "[#2647/SPEC-4] fences with trailing spaces open and close the block" "RQX-1" "$(_covers DSX-1)"
 printf '```acceptance\r\nDSX-1[doc]: x covers: RQX-1\r\nWIRING: none\r\n```\r\n' > "$D"
 assert_eq "[#2647/SPEC-4] a CRLF design reads the same" "RQX-1|none" "$(_covers DSX-1)|$(_wiring)"
+printf '```acceptance\nDSX-1[doc]: x covers: RQX-1\nWIRING: none\n``` \r\nDSX-9[doc]: after the block covers: RQX-9\n' > "$D"
+assert_eq "[#2647/SPEC-4] a closing fence with a trailing space and CR ends the block" "NO-SPEC" "$(_covers DSX-9)"
+
+printf '# Design\n\n  ```acceptance\nDSX-1[doc]: x covers: RQX-1\nWIRING: none\n  ```\n' > "$D"
+assert_eq "[#2647/SPEC-4] an indented fence is not a fence, as every later reader of the contract requires" "NO-SPEC" "$(_covers DSX-1)"
+
+print_test_section "the shared reader of every other stage is unchanged"
+# shellcheck source=../../scripts/lib/reply-units.sh
+source "$REPO_ROOT/scripts/lib/reply-units.sh"
+_r=""; zb_reply_join_v _r $'UNMET: DSX-1\nwhy: the test checks the file, but the SPEC says\nThen: state.json holds the cycle\nquote: tests/unit/x-test.sh | assert_contains x\naccepted if: an assertion reads it'
+assert_contains "[#2647/SPEC-5] a check's why: that wraps onto a Then: line keeps its quote" "$_r" "UNMET: DSX-1 | WHY: the test checks the file, but the SPEC says Then: state.json holds the cycle"
+assert_contains "[#2647/SPEC-5] ...on the finding's own line" "${_r%%$'\n'*}" "| QUOTE: tests/unit/x-test.sh"
+_r=""; zb_reply_join_v _r $'REQUIREMENT: RQX-1 the guard holds for\nissue-2647: and the next one'
+assert_eq "[#2647/SPEC-5] a reply line that starts like a lowercase id still joins" "REQUIREMENT: RQX-1 the guard holds for issue-2647: and the next one" "$_r"
 
 print_test_section "design's checks read the block the reader gives them"
 # shellcheck source=../../plugins/agent/design/lib/checks.sh
@@ -92,6 +125,9 @@ source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 _design 'DSX-1[code]: x covers: RQX-1' '  Given: a' '  When: b' '  Then: c' '  dsx-2[code]: bad id' 'WIRING: none'
 _bads=(); _dck_bad_id_lines_v _bads "$D"
 assert_eq "[#2647/SPEC-5] an indented bad id is found, not glued to the SPEC above" "dsx-2" "${_bads[*]:-}"
+printf '```acceptance\nDSX-1[doc]: x covers: RQX-1\nWIRING: none\n' > "$D"; printf '\0' >> "$D"; printf 'dsx-2[code]: hidden\n```\n' >> "$D"
+_bads=(); _dck_bad_id_lines_v _bads "$D" 2>/dev/null
+assert_eq "[#2647/SPEC-5] a NUL byte hides nothing after it" "dsx-2" "${_bads[*]:-}"
 _ol=""; _design_one_line_specs_v _ol "$(printf '```acceptance\n%s\n%s\n%s\n%s\n%s\n%s\n```\n' 'DSX-1[code]: x' 'covers: RQX-1' 'Given: a' 'When: b' 'Then: c' 'WIRING: none')"
 assert_eq "[#2647/SPEC-5] a SPEC whose words wrap, with unindented parts, is not called one line" "" "$_ol"
 _ol=""; _design_one_line_specs_v _ol "$(printf '```acceptance\n%s\n%s\n%s\n%s\n```\n' 'DSX-1[code]: x covers: RQX-1' '  - When: b' '  - Then: c' 'WIRING: none')"
@@ -103,6 +139,13 @@ print_test_section "design's prompt"
 _pr="$(sed -n '/^WIRING: Which existing file/,/^- After the build/p' "$REPO_ROOT/plugins/agent/design/lib/run.sh")"
 _bare=0; grep -qE '^[[:space:]]+(plugins|core|scripts)/[^[:space:]]+$' <<< "$_pr" && _bare=1
 assert_eq "[#2647/SPEC-6] the WIRING example lists its paths as - items, as every KEY: list is written" "0" "$_bare"
+# The prompt's own examples, written into a design, read as the WIRING they show.
+_one="$(grep -E '^[[:space:]]+WIRING: [^[:space:]]' <<< "$_pr")"
+_list="$(sed -n '/^[[:space:]]*WIRING:[[:space:]]*$/,/^- /p' <<< "$_pr" | grep -E '^[[:space:]]+(WIRING:|- )')"
+_design 'DSX-1[doc]: x covers: RQX-1' "$_one"
+assert_eq "[#2647/SPEC-6] the prompt's one-line WIRING example reads as its path" "plugins/agent/build/plugin.sh" "$(_wiring)"
+_design 'DSX-1[doc]: x covers: RQX-1' "$_list"
+assert_eq "[#2647/SPEC-6] ...and its list example as its two paths" "plugins/agent/build/plugin.sh core/pipeline/runner.sh" "$(_wiring)"
 
 cleanup_test_env
 print_test_results

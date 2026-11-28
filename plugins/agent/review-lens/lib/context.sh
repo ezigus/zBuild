@@ -40,7 +40,7 @@ _rl_requirements_readable() {
         local -a _rl_parts=()
         acceptance_parts_shown_v _rl_parts "$_ACC_SPEC_PARTS"
         for _p in ${_rl_parts[@]+"${_rl_parts[@]}"}; do printf '  %s: %s\n' "${_p%%$'\t'*}" "${_p#*$'\t'}"; done
-        ev="$(acceptance_spec_evidence "$design" "$sid" 2>/dev/null | tr '\n' ' ')"
+        ev="$(acceptance_spec_evidence_in_block "$blk" "$sid" 2>/dev/null | tr '\n' ' ')"
         [[ -n "${ev// /}" ]] && printf -- '  shown by: %s\n' "${ev% }"
         [[ -n "${tfs// /}" ]] && printf -- '  checked by: %s\n' "${tfs% }"
     done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)

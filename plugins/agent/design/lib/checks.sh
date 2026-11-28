@@ -99,7 +99,7 @@ _dck_bad_id_lines_v() {
     local -n _dbl="$1"; local _e
     _dbl=()
     # #2647: the heads the one reader found shaped like an id that is not one.
-    local -a _dbu=(); local _dbt=""; IFS= read -r -d '' _dbt 2>/dev/null < "$2" || true
+    local -a _dbu=(); local _dbt=""; acceptance_file_text_v _dbt "$2" || return 0
     acceptance_units_v _dbu "$_dbt" || return 0
     for _e in ${_dbu[@]+"${_dbu[@]}"}; do
         [[ "${_e%%$'\x1f'*}" == B ]] && _dbl+=("${_e#*$'\x1f'}")
