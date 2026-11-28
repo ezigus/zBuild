@@ -48,11 +48,9 @@ _build_test_wrong() {
         # stage must fix it" was in no form read, and reached no one. One
         # test-author handed to build is never handed back (it goes to design:
         # _build_write_handoffs), and build's own check's are the old path's.
-        why="${a#*:}"; why="${why#"${why%%[![:space:]]*}"}"
-        [[ "$why" =~ ^not[[:space:]]+mine ]] || continue
+        zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
         [[ -n "$_btw_ta" && "${a%%:*}" == "$_btw_ta"-* ]] && continue
         [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]] && continue
-        why="${why:9}"; why="${why#"${why%%[![:space:]—-]*}"}"
         zb_not_mine_target_v t "$why"
         [[ "$t" == test ]] || continue
         tf=""; _btw_w=()
@@ -81,8 +79,7 @@ _build_write_handoffs() {
     zb_finding_code_v ta "${BASH_SOURCE[0]%/*}/../../test-author/manifest.yaml"
     zb_answers_collect_v ans "$reply"
     for a in ${ans[@]+"${ans[@]}"}; do
-        why="${a#*:}"; why="${why#"${why%%[![:space:]]*}"}"
-        [[ "$why" =~ ^[Nn]ot[[:space:]]+mine ]] || continue
+        zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
         # Build's own findings are its to fix — except an untraced file (#2629,
         # ADR-075 §2): design adds the step that asks for it.
         if [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]]; then
@@ -90,7 +87,6 @@ _build_write_handoffs() {
             [[ "$t" == *"${_BUILD_TRACE_OWN:-traces to no design step}"* ]] || continue
             _ZB_ANS_FINDING["${a%%:*}"]="$t"
         fi
-        why="${why:9}"; why="${why#"${why%%[![:space:]—-]*}"}"
         zb_not_mine_target_v t "$why"
         if [[ "$t" == design || ( -n "$ta" && "${a%%:*}" == "$ta"-* ) ]]; then
             lines+="${a%%:*}: build answered not mine: $why${_ZB_ANS_FINDING[${a%%:*}]:+ — the finding: ${_ZB_ANS_FINDING[${a%%:*}]//$'\n'/ }}"$'\n'

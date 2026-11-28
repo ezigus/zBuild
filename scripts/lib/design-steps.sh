@@ -50,13 +50,24 @@ zb_design_step_lines_v() {
 # taken off, a word that is no id (_ACCEPTANCE_ID_ERE) set aside. Either part
 # may come first; each runs to the other or the end.
 _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
+# A step's label, its marks and case aside: group 1 its name.
+_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:[*_`]*'
 zb_design_step_split() {
-    local s="$1" a="" v="" w
+    local s="$1" a="" v="" w _r _m _n=""
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
+    # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
+    # without a space before its bar, is read as ` | areas:` / ` | serves:`.
+    _r="$s"
+    while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
+        _m="${BASH_REMATCH[0]}"; _n+="${_r%%"$_m"*} | ${BASH_REMATCH[1],,}:"; _r="${_r#*"$_m"}"
+    done
+    s="$_n$_r"
     _ZB_STEP_DESC="${s%% | areas:*}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%% | serves:*}"
     [[ "$s" == *" | areas:"* ]] && { a="${s#* | areas:}"; a="${a%% | serves:*}"; }
     [[ "$s" == *" | serves:"* ]] && { v="${s#* | serves:}"; v="${v%% | areas:*}"; }
     _ZB_STEP_DESC="${_ZB_STEP_DESC#"${_ZB_STEP_DESC%%[![:space:]]*}"}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%"${_ZB_STEP_DESC##*[![:space:]]}"}"
+    # Backticks and bold marks around a path or an id are not part of it.
+    a="${a//[\`*]/}"; v="${v//[\`*]/}"
     _ZB_STEP_AREAS="$a" _ZB_STEP_SERVES=""
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do
