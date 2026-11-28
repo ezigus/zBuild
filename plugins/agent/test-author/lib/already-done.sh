@@ -42,9 +42,9 @@ _ta_to_design() {
 # in any words included, is prose. A space before the number only in an id of
 # capitals (DSX 1, never Step 1). The dashes and arrows are alternatives, not a
 # bracket class, so they match in any locale.
-_TA_DONE_JOIN="(:|—|–|=|,|→|-|->|=>|'s|\\||\([^)]*\)|[Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])"
+_TA_DONE_JOIN="(:|—|–|=|,|→|-|->|=>|'s|[|]|\([^)]*\)|[Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])"
 _TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9_]*[-_]?|[[:upper:]][[:upper:][:digit:]_]*[[:space:]])[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?([[:space:]]*'"$_TA_DONE_JOIN"'){0,3}[[:space:]]*[*_`]*already_done'
-_TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|][[:space:]]*[^|[:space:]]'
+_TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|][[:space:]]*[^[:space:]]'
 _TA_DONE_FORM='— write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
@@ -54,13 +54,13 @@ _ta_already_done() {
     # the shared reader joins a block under it as it does under `<id>:`.
     local _tl _tr=""
     while IFS= read -r _tl || [[ -n "$_tl" ]]; do
-        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done)\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
+        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done|change|guard)\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
             && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[4]}${BASH_REMATCH[6]}"
         _tr+="$_tl"$'\n'
     done <<< "$reply"
     # #2609 (ADR-072 §3): a report written as a block, or wrapped, is one line.
     zb_reply_join_v reply "${_tr%$'\n'}"
-    local blk l sid head why quote w _lr
+    local blk l sid head why quote w _lr _acc
     blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
     # #2649 (ADR-072 §3): each line is read as every judge's is
     # (judge_reply_line_v): its head `<id>[tag]: already_done`, a WHY that may be
@@ -69,7 +69,7 @@ _ta_already_done() {
     # The word ends the head (marks or a full stop after it at most), and a tag
     # is a status word: a head that goes on ("already_done? No, …", "[withdrawn]")
     # is not a report of it.
-    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[(code|no-code|doc|done)\])?[[:space:]]*:[[:space:]]*[*_`]*already_done[*_`.!]*[[:space:]]*$'
+    local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[(code|no-code|doc|done|change|guard)\])?[[:space:]]*:[[:space:]]*[*_`]*already_done[*_`.!]*[[:space:]]*$'
     local _pend=""
     while IFS= read -r l; do
         # A QUOTE: line under prose that says the word (the join keeps such a
@@ -106,6 +106,8 @@ _ta_already_done() {
         fi
         [[ "${_ACC_SPEC_STATUS:-code}" == code ]] || continue
         judge_reply_field_v why "$l" WHY; judge_reply_field_v quote "$l" QUOTE
+        # an ACCEPTED IF the report carries is part of its why: design is shown it
+        judge_reply_field_v _acc "$l" "ACCEPTED IF"; [[ -n "$_acc" ]] && why+="${why:+ }(accepted if: $_acc)"
         [[ -n "$quote" ]] || { _TA_DONE_FINDINGS+=("$sid's already_done report has no QUOTE — quote a line of the code from before this change that already does it, or write its test"); continue; }
         w=""
         if [[ -z "$base" ]]; then
