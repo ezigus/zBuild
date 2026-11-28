@@ -340,6 +340,7 @@ assert_eq "[#2648/R2] an answer to a question with a space before its colon is i
 
 # ── Review round 7 ───────────────────────────────────────────────────────────
 print_test_section "R3/R4 review 7: a quote's own labels, own-line ASSUMED blocks, old-form state"
+# shellcheck disable=SC2154  # _fv is set through the nameref
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | WHY: y | QUOTE: z' WHY
 assert_eq "[#2648/R3] a WHY inside a quote that holds a second QUOTE is the quote's, not the line's" "" "$_fv"
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | ACCEPTED IF: y | QUOTE: z' "ACCEPTED IF"
@@ -362,6 +363,24 @@ assert_contains "[#2648/R4] an old-form question with one bar so far does not ho
     "$(_j $'UNCLEAR: which reader | old or\nDecision: is it old\nor new | ASSUMED: new')" 'old or Decision: is it old'
 _dp '## Decisions' '' 'UNCLEAR: which reader | old or' 'new' 'Decision: is it old' 'or new | the new one'
 _lack "[#2648/R4] ...and the decisions agree" "$_p" "Decision: is it old"
+
+# ── Review round 8 ───────────────────────────────────────────────────────────
+print_test_section "R4 review 8: the decisions reader's wrapped old form, list-marked and marked ASSUMED lines"
+_dp '## Decisions' '' 'UNCLEAR: which reader' '| old or new | the new one' 'Decision: keep the new reader'
+assert_contains "[#2648/R4] a wrapped old-form line with both bars holds the question: the Decision is a decision" "$_p" "Decision: keep the new reader"
+_dp '## Decisions' '' 'UNCLEAR: which reader' '| old or new' 'Decision: is it old' 'or new | the new one'
+_lack "[#2648/R4] ...one bar on a wrapped line is one, not two" "$_p" "Decision: is it old"
+_dp '## Decisions' '' 'UNCLEAR: a | b | c' 'UNCLEAR: which one' 'still open' 'Decision: is it d'
+_lack "[#2648/R4] ...and the next old-form question starts its count at none" "$_p" "Decision: is it d"
+for _mark in "+ " "1. "; do
+    _lack "[#2648/R4] after an own-line '${_mark}assumed:', the join keeps the Decision its own line" \
+        "$(_j $'UNCLEAR RQ-1 | "w" | r1 or r2\n'"${_mark}"$'assumed: r1\nDecision: we do d')" "r1 Decision"
+done
+for _al in '__ASSUMED__: kept' '### ASSUMED: kept'; do
+    _lack "[#2648/R4] after an own-line '${_al%%:*}:', a Decision with a why: is its own line" \
+        "$(_j $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n'"$_al"$'\nDecision: we drop the cache\nwhy: the issue says\nquote: f.sh | the cache goes')" \
+        "kept Decision"
+done
 
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"

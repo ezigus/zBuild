@@ -129,8 +129,8 @@ judge_reply_field_v() {
     _jrf=""
     # #2648: the QUOTE is last, and whatever it holds is its own: WHY and
     # ACCEPTED IF are read only before it.
-    # The labels are ASCII: cut in the C locale, where a `%%` cut is linear (in
-    # a UTF-8 locale it costs the square of the line).
+    # The labels are ASCII: cut in the C locale, where a `%%` cut is far cheaper
+    # than in a UTF-8 locale (there it costs the square of the line).
     local LC_ALL=C
     [[ "$3" != QUOTE ]] && _jrf_r="${_jrf_r%%| QUOTE:*}"
     [[ "$_jrf_r" == *"| $3:"* ]] || return 0
@@ -172,7 +172,7 @@ _zb_reply_blocks_v() {
     local _lc="${2,,}"
     [[ "$_lc" == *why*:* || "$_lc" == *quote*:* || "$_lc" == *"accepted if"*:* ]] || return 0
     _zrb=""
-    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0 _hqa=0 _pu _pqa
+    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0 _hqa=0 _pu
     local -A _v=()
     local -a _zrb_ls=() _zrb_nf=(); local _zrb_i
     mapfile -t _zrb_ls <<< "${2:-}"
@@ -221,12 +221,12 @@ _zb_reply_blocks_v() {
               || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]] \
               || { (( _hu )) && [[ -z "$_f" && "$_p" =~ $_ZB_RU_DECISION ]] \
                    && { (( _hqa )) || [[ "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; }; then
-            _pu=$_hu; _pqa=$_hqa
+            _pu=$_hu
             _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
             _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0; _hqa=0
             if [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]]; then
                 _hu=1; [[ "$_hl" =~ $ZB_RU_ASSUMED ]] && _hqa=1
-            elif (( _pu )) && [[ "${_p^^}" =~ ^[[:space:]\>]*ASSUMED[[:space:]]*: ]]; then
+            elif (( _pu )) && [[ "${_p^^}" =~ ^[[:space:]\>#*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]]; then
                 _hu=1; _hqa=1   # the question's ASSUMED on a line of its own
             fi
             continue
@@ -354,7 +354,7 @@ zb_reply_join_v() {
             # A question, or its ASSUMED on a line of its own, is still the question.
             _zbrj_q=0; _zbrj_nq=0
             [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && { _zbrj_q=1; _zbrj_nq=1; }
-            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
+            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>#*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
             # Whether the question holds its assumption, read line by line as
             # each joins it (never the whole unit again): its label, or the old
             # form's two bars.
