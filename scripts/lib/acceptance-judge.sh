@@ -26,6 +26,8 @@ design_decisions_prose_v() {
         if [[ -z "$_t" ]]; then _skip=0; [[ -n "$_ddp" ]] && _blank=1; continue; fi
         # #2571: a question in the one form (UNCLEAR <id> | …) or the old one.
         if [[ "$_t" == UNCLEAR:* || "$_t" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then _skip=1; continue; fi
+        # #2648: a Decision: straight after a question is a decision.
+        (( _skip )) && [[ "$_t" =~ ^[\>*_\`[:space:]-]*Decisions?[*_\`]*: ]] && _skip=0
         (( _skip )) && continue
         (( _blank )) && { _ddp+=$'\n'; _blank=0; }
         [[ "$_t" == \#* ]] || _prose=1

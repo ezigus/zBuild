@@ -1,0 +1,123 @@
+#!/usr/bin/env bash
+# tests/unit/reply-shared-forms-test.sh — the shared reader of model-written text
+# reads every form the prompts ask for, and keeps a quote whole (#2648, ADR-072 §3).
+#
+# Why: the lens check's `1: stands` / `2: stands` lines were joined into one, so
+# the commonest answer read as "finding 2 has no line"; a block head written as
+# a bullet, a number or a heading lost its why: and quote:; a quote holding
+# ` | WHY:` was cut at it; and a design Decision: right after an UNCLEAR line
+# was read as part of the question and dropped from the decisions.
+#
+# R1 [change] numbered answers, one per line, are one unit each — the lens check
+#             reads every finding
+# R2 [change] a block head as a bullet, a number or a heading reads as the plain
+#             head does
+# R3 [change] a block's quote is read back exactly as written, whatever labels
+#             it holds
+# R4 [change] a Decision: line after an UNCLEAR line is its own unit, and the
+#             design's decisions keep it
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "the shared reader reads every form the prompts ask for (#2648)"
+setup_test_env "reply-shared-forms"
+
+# shellcheck source=../../scripts/lib/reply-units.sh
+source "$REPO_ROOT/scripts/lib/reply-units.sh"
+_j() { local o; zb_reply_join_v o "$1"; printf '%s' "$o"; }
+
+# ── R1 ───────────────────────────────────────────────────────────────────────
+print_test_section "R1: numbered answers are one unit each"
+assert_eq "[#2648/R1] three numbered answers stay three lines" \
+    $'1: stands\n2: stands\n3: stands' "$(_j $'1: stands\n2: stands\n3: stands')"
+assert_eq "[#2648/R1] ...a numbered answer with words after it too" \
+    $'1: stands\n2: knocked down — the path is checked first' \
+    "$(_j $'1: stands\n2: knocked down — the path is checked first')"
+assert_eq "[#2648/R1] ...a time in prose is not a numbered answer" \
+    "the run started at 10:30 and ended late" "$(_j $'the run started at\n10:30 and ended late')"
+PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
+# shellcheck source=../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/review-lens/plugin.sh
+source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
+_RL_CHECK_PROBLEM="unset"
+_rl_check_parse $'1: stands\n2: stands\n3: stands' 3 "$TEST_TEMP_DIR" "" 2>/dev/null
+assert_eq "[#2648/R1] the lens check reads every finding of an all-stands answer" "" "$_RL_CHECK_PROBLEM"
+
+# ── R2 ───────────────────────────────────────────────────────────────────────
+print_test_section "R2: a formatted block head keeps its fields"
+_plain="$(_j $'UNMET: [fix-code] RQX-1 the empty case\nwhy: no check\nquote: src/a.sh | x')"
+assert_eq "[#2648/R2] the plain head (baseline)" \
+    "UNMET: [fix-code] RQX-1 the empty case | WHY: no check | QUOTE: src/a.sh | x" "$_plain"
+for _mark in "- " "* " "+ " "1. " "2) " "### " "> "; do
+    assert_eq "[#2648/R2] a head written '${_mark}UNMET:' reads as the plain head" "$_plain" \
+        "$(_j "${_mark}UNMET: [fix-code] RQX-1 the empty case"$'\nwhy: no check\nquote: src/a.sh | x')"
+done
+assert_eq "[#2648/R2] ...a bulleted head that wraps keeps its fields" "$_plain" \
+    "$(_j $'- UNMET: [fix-code] RQX-1 the empty\ncase\nwhy: no check\nquote: src/a.sh | x')"
+assert_eq "[#2648/R2] ...two bulleted blocks are two answers" \
+    $'MET: RQX-2 | WHY: done | QUOTE: b.sh | y\nUNMET: RQX-1 | WHY: w | QUOTE: f.sh | l' \
+    "$(_j $'- MET: RQX-2\n  why: done\n  quote: b.sh | y\n- UNMET: RQX-1\n  why: w\n  quote: f.sh | l')"
+assert_eq "[#2648/R2] ...a bulleted list with no fields is left as it was" \
+    $'- UNMET: one\n- UNMET: two' "$(_zb_reply_blocks_v _o $'- UNMET: one\n- UNMET: two'; printf '%s' "$_o")"
+
+# ── R3 ───────────────────────────────────────────────────────────────────────
+print_test_section "R3: a block's quote is read back exactly as written"
+# What every reader does: join, read the line, take its fields.
+_fields() {   # <reply> — "<head>␞<why>␞<accepted if>␞<quote>" as the readers see it
+    local j l w a q
+    zb_reply_join_v j "$1"; judge_reply_line_v l "$j"
+    judge_reply_field_v w "$l" WHY; judge_reply_field_v a "$l" "ACCEPTED IF"; judge_reply_field_v q "$l" QUOTE
+    printf '%s\x1e%s\x1e%s\x1e%s' "${l%% | *}" "$w" "$a" "$q"
+}
+for _lab in "WHY" "ACCEPTED IF" "QUOTE" "INSTEAD"; do
+    _q="scripts/lib/x.sh |     printf '%s' \" | $_lab: \$v\""
+    assert_eq "[#2648/R3] a quote holding ' | $_lab:' is whole (with a why)" \
+        "UNMET: RQX-1"$'\x1e'"w"$'\x1e\x1e'"$_q" "$(_fields $'UNMET: RQX-1\nwhy: w\nquote: '"$_q")"
+    assert_eq "[#2648/R3] ...and with no why" \
+        "UNMET: RQX-1"$'\x1e\x1e\x1e'"$_q" "$(_fields $'UNMET: RQX-1\nquote: '"$_q")"
+    assert_eq "[#2648/R3] ...and with an accepted if" \
+        "UNMET: RQX-1"$'\x1e'"w"$'\x1e'"a"$'\x1e'"$_q" "$(_fields $'UNMET: RQX-1\nwhy: w\naccepted if: a\nquote: '"$_q")"
+done
+_q="tests/unit/x-test.sh | assert_eq \"[A1]\" \"MET: R | WHY: w | ACCEPTED IF: a | QUOTE: q\" \"\$o\""
+assert_eq "[#2648/R3] a quote holding every label at once is whole" \
+    "UNMET: RQX-1"$'\x1e\x1e\x1e'"$_q" "$(_fields $'UNMET: RQX-1\nquote: '"$_q")"
+assert_eq "[#2648/R3] the old one-line form still reads a WHY after its QUOTE" \
+    "UNMET: RQX-1"$'\x1e'"w"$'\x1e\x1e'"f.sh | l" "$(_fields 'UNMET: RQX-1 | QUOTE: f.sh | l | WHY: w')"
+
+# ── R4 ───────────────────────────────────────────────────────────────────────
+print_test_section "R4: a Decision after an UNCLEAR line is its own"
+_uq='UNCLEAR RQX-1 | "the old file" | the old path, or the moved one | ASSUMED: the moved one'
+assert_eq "[#2648/R4] a Decision: line after an UNCLEAR line is its own unit" \
+    "$_uq"$'\nDecision: read the moved file, and keep the old path as a fallback.' \
+    "$(_j "$_uq"$'\nDecision: read the moved file, and keep the old path as a fallback.')"
+assert_eq "[#2648/R4] ...a bold one too" \
+    "$_uq"$'\n**Decision:** read the moved file.' "$(_j "$_uq"$'\n**Decision:** read the moved file.')"
+assert_eq "[#2648/R4] ...an UNCLEAR line that wraps still takes its own next line" \
+    "$_uq"$'\nDecision: read the moved file.' \
+    "$(_j "${_uq% | ASSUMED*}"$'\n| ASSUMED: the moved one\nDecision: read the moved file.')"
+# shellcheck source=../../scripts/lib/unclear.sh
+source "$REPO_ROOT/scripts/lib/unclear.sh"
+_ul=(); zb_unclear_lines_text_v _ul "$_uq"$'\nDecision: read the moved file.'
+assert_eq "[#2648/R4] the question's ASSUMED is not given the Decision" "$_uq" "${_ul[0]:-}"
+# shellcheck source=../../scripts/lib/acceptance-judge.sh
+source "$REPO_ROOT/scripts/lib/acceptance-judge.sh"
+_d="$TEST_TEMP_DIR/design.md"
+printf '%s\n' '## Decisions' '' "$_uq" 'Decision: read the moved file.' '' 'Other prose.' > "$_d"
+_p=""; design_decisions_prose_v _p "$_d" 0
+assert_contains "[#2648/R4] the design's decisions keep a Decision after an UNCLEAR" "$_p" "Decision: read the moved file."
+assert_contains "[#2648/R4] ...and the prose after it" "$_p" "Other prose."
+case "$_p" in *UNCLEAR*) assert_fail "[#2648/R4] ...and still leave the UNCLEAR out" "it has the UNCLEAR line" ;;
+              *) assert_pass "[#2648/R4] ...and still leave the UNCLEAR out" ;; esac
+printf '%s\n' '## Decisions' '' "$_uq" '**Decision:** read the moved file.' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+assert_contains "[#2648/R4] ...a bold Decision too" "$_p" "**Decision:** read the moved file."
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))
