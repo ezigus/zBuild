@@ -52,6 +52,8 @@ _ta_already_done() {
         [[ "$l" == *already_done* ]] || continue
         judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
+            # Prose that only mentions already_done is no report.
+            [[ "$head" =~ :[[:space:]*_\`]*already_done ]] || continue
             _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             continue
         fi

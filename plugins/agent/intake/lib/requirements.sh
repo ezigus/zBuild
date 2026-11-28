@@ -228,8 +228,6 @@ _ireq_issue_labels_v() {
 # _IREQ_TEXTS (parallel arrays) and, for REQUIREMENT, its REMOVED: lines into
 # _IREQ_RM_IDS / _IREQ_RM_WHY. A line with no id, or a removal with no reason,
 # goes to _IREQ_FORM (plain sentences).
-# A label line, its marks aside: group 3 the label, group 4 what follows it.
-_IREQ_LABEL_RE='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?[*_`]*(REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT)[*_`]*:[*_`]*(.*)$'
 _ireq_parse() {
     local label="$1" line rest re_id='^([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|:|-)?[[:space:]]*(.+)$'
     # #2603: an id in the wrong form (LIMIT-OUT1) is still an id: the id check
@@ -242,9 +240,7 @@ _ireq_parse() {
     _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=() _IREQ_NR_IDS=() _IREQ_NR_WHY=()
     _IREQ_LIMITS=" "
     while IFS= read -r line; do
-        # #2649 (ADR-072 §3): a label is read with its bullet, number, quote or
-        # bold marks aside, as the shared reader reads one; its words as written.
-        [[ "$line" =~ $_IREQ_LABEL_RE ]] && line="${BASH_REMATCH[3]}:${BASH_REMATCH[4]}"
+        zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
         # #2550 (ADR-070 §1): an item the issue says not to do is a limit, in
         # either call's answer, and keeps its "Do not".
         if [[ "$line" =~ ^[[:space:]]*LIMIT:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]]; then

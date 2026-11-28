@@ -102,7 +102,7 @@ printf '%s\n' '# Design' '' '```acceptance' 'DSX-1[code]: the reader reads it' '
 assert_eq "[#2649/R4] a block report with a why is read (guard)" "DSX-1|" "$(_l D1 r4.out)"
 assert_eq "[#2649/R4] a block report with a quote and no why is read" "DSX-1|" "$(_l D2 r4.out)"
 assert_eq "[#2649/R4] a report under a <id>[tag]: head is read" "DSX-1|" "$(_l D3 r4.out)"
-assert_contains "[#2649/R4] a report it cannot read is said, never dropped" "$(_l D4 r4.out)" "already_done"
+assert_eq "[#2649/R4] a sentence that mentions already_done is no report and no finding" "|" "$(_l D4 r4.out)"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 print_test_section "R5: the lens reads every not-needed step label build writes"
@@ -147,6 +147,64 @@ source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 _au=(); acceptance_units_v _au $'```acceptance\n        WIRING: scripts/lib/a.sh\nDSX-1[code]: it is read\n    Then: a part\n```'
 assert_contains "[#2649] an indented WIRING that opens the block is WIRING, whatever part the first pass ended on" \
     "$(printf '%s\n' "${_au[@]}")" $'W\x1fscripts/lib/a.sh'
+
+# ── Review round 1 ───────────────────────────────────────────────────────────
+print_test_section "review 1: design's step checks, globs, labels in words, intake bold, summaries, already-done prose"
+SD="$TEST_TEMP_DIR/steps-design.md"
+printf '%s\n' '# D' '' '```steps' '- Change the test | Areas: tests/unit/x-test.sh | serves: DSX-1' \
+    '- Change three|areas: tests/unit/y-test.sh | serves: DSX-1' 'Change two |areas: tests/unit/z-test.sh | serves: DSX-1' '```' > "$SD"
+_sa=(); zb_design_step_areas_v _sa "$SD"
+assert_contains "[#2649/R2] design's test-folder check reads a step's | Areas: as build does" "${_sa[*]:-}" "tests/unit/x-test.sh"
+assert_contains "[#2649/R2] ...and |areas: with no space before the bar" "${_sa[*]:-}" "tests/unit/y-test.sh"
+_su=(); zb_design_steps_unmarked_v _su "$SD"
+assert_contains "[#2649/R2] design's unmarked-step check sees an unmarked |areas: step" "${_su[*]:-}" "Change two"
+zb_design_step_split 'Widen the reader | areas: `*` | serves: DSX-1'
+assert_eq "[#2649/R2] a glob area stays a glob (build refuses it), never no area" "*" "${_ZB_STEP_AREAS//[[:space:]]/}"
+zb_design_step_split 'Widen the reader | areas: plugins/*/lib/a.sh, **scripts/lib/b.sh** | serves: DSX-1'
+assert_eq "[#2649/R2] ...a * inside a path is kept; bold around a path is not" "plugins/*/lib/a.sh,scripts/lib/b.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+zb_design_step_split 'Teach the `|areas:` reader bold | areas: tests/unit/x-test.sh | serves: DSX-1'
+assert_eq "[#2649/R2] a label quoted in the step's words is its words" 'Teach the `|areas:` reader bold' "$_ZB_STEP_DESC"
+assert_eq "[#2649/R2] ...and its areas are the real ones" "tests/unit/x-test.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+_ireq_parse REQUIREMENT $'- REQUIREMENT: **RQX-2** — bold id\n- **LIMIT:** LMX-1 **Do not** touch it\n**REQUIREMENT: RQX-3 — all bold**\n1) `REQUIREMENT`: RQX-4 code-marked label\n> REQUIREMENT: RQX-5 quoted'
+assert_eq "[#2649/R1] a bold id, a bold Do not, a bold line, 1), code marks and a quote mark are read" \
+    "RQX-2 LMX-1 RQX-3 RQX-4 RQX-5" "${_IREQ_IDS[*]:-}"
+assert_eq "[#2649/R1] ...with their words, bold aside" "bold id|Do not touch it|all bold|code-marked label|quoted" \
+    "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
+assert_eq "[#2649/R1] ...and nothing is called malformed" "" "${_IREQ_FORM[*]:-}"
+for _cs in 'rename foo_' 'guard `x`' 'fix glob a*'; do
+    assert_eq "[#2649/R6] the summary '$_cs' keeps its own last character" "$_cs" \
+        "$(_route_parse_commit_summary_line "COMMIT_SUMMARY: $_cs")"
+done
+assert_eq "[#2649/R6] a summary wrapped in bold is read without it" "fix the thing" "$(_route_parse_commit_summary_line 'COMMIT_SUMMARY: **fix the thing**')"
+assert_eq "[#2649/R6] ...and a wholly bold line too" "fix the thing" "$(_route_parse_commit_summary_line '**COMMIT_SUMMARY: fix the thing**')"
+(
+    # The check is that both callers go through the one shared reader, so it is
+    # the one function replaced here, in a subshell, and nothing else.
+    zb_commit_summary_v() { local -n _o="$1"; _o="ONE-READER"; }   # determinism-ok: proves R6's one reader — router and build both call it
+    echo "O1|$(_route_parse_commit_summary_line 'COMMIT_SUMMARY: x')"
+    _r="$(_build_parse_commit_summary 'COMMIT_SUMMARY: x' "the plan's title")"; echo "O2|${_r%%$'\n'*}"
+) > "$TEST_TEMP_DIR/one.out" 2>/dev/null
+assert_eq "[#2649/R6] the router reads the summary through the one reader" "ONE-READER" "$(_l O1 one.out)"
+assert_eq "[#2649/R6] ...and so does build" "ONE-READER" "$(_l O2 one.out)"
+(
+    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+    A="$TEST_TEMP_DIR/artw"; mkdir -p "$A"
+    _build_write_handoffs "$A" $'ANSWER RLRT-2: wrong — design must change SPEC-2, the finding is mistaken\nANSWER RLRT-3: done — changed it\n'
+    echo "W1|$([[ -e "$A/build-design-result.json" ]] && cat "$A/build-design-result.json" | tr -d '\n' || echo none)"
+) > "$TEST_TEMP_DIR/w.out" 2>/dev/null
+assert_eq "[#2649/R3] a wrong or done answer is never routed as not mine" "none" "$(_l W1 w.out)"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _ta_already_done "$D" $'- **DSX-1**: already_done | WHY: the old code does it | QUOTE: a.sh | old line' "$BASE"
+    echo "E1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    _ta_already_done "$D" $'I wrote the other tests first; none is already_done.\nANSWER TAFND-1: fixed — wrote its test instead of reporting already_done\nDSX-1: already_done\nwhy: the old code does it\nquote: a.sh | old line' "$BASE"
+    echo "E2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    _ta_already_done "$D" 'DSX 1: already_done | QUOTE: a.sh | old line' "$BASE"
+    echo "E3|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+) > "$TEST_TEMP_DIR/e.out" 2>/dev/null
+assert_eq "[#2649/R4] a bulleted, bold id head is read as every judge's line is" "DSX-1|0" "$(_l E1 e.out)"
+assert_eq "[#2649/R4] prose that only mentions already_done is no report and no finding" "DSX-1|0" "$(_l E2 e.out)"
+assert_contains "[#2649/R4] a report it cannot read is said, naming its line" "$(_l E3 e.out)" "DSX 1"
 
 cleanup_test_env
 print_test_results

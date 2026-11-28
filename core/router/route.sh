@@ -1166,7 +1166,7 @@ _route_parse_commit_summary_line() {
     # the one reader build uses too (zb_commit_summary_v), its formatting aside.
     declare -F zb_commit_summary_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/reply-units.sh" 2>/dev/null || true
-    zb_commit_summary_v out "$text"
+    out=""; declare -F zb_commit_summary_v >/dev/null 2>&1 && zb_commit_summary_v out "$text"
     [[ -z "$out" ]] && { printf ''; return 0; }
     out="$(printf '%s' "$out" \
         | LC_ALL=C tr -d '\000-\037\177' \

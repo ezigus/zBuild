@@ -382,18 +382,33 @@ zb_reply_join_v() {
 # lines, read whole (zb_reply_join_v) with its list mark, bold or code marks set
 # aside; empty when it has none (#2649, ADR-072 §3: the one reader the router and
 # build both use).
-_ZB_RU_COMMIT_SUMMARY='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?[*_`]*COMMIT_SUMMARY[*_`]*:[*_`]*[[:space:]]*(.*[^[:space:]])'
+_ZB_RU_COMMIT_SUMMARY='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?([*_`]*)COMMIT_SUMMARY[*_`]*:[*_`]*[[:space:]]*(.*[^[:space:]])'
 zb_commit_summary_v() {
-    local -n _zcs="$1"; local _zcs_j _zcs_i _zcs_t
+    local -n _zcs="$1"; local _zcs_j _zcs_i _zcs_t _zcs_m
     local -a _zcs_ls=()
     _zcs=""
     zb_reply_join_v _zcs_j "${2:-}"
     mapfile -t _zcs_ls <<< "$_zcs_j"
     for (( _zcs_i = ${#_zcs_ls[@]} - 1; _zcs_i >= 0 && _zcs_i >= ${#_zcs_ls[@]} - 50; _zcs_i-- )); do
         if [[ "${_zcs_ls[_zcs_i]}" =~ $_ZB_RU_COMMIT_SUMMARY ]]; then
-            _zcs_t="${BASH_REMATCH[3]}"; _zcs_t="${_zcs_t%"${_zcs_t##*[!*_\`[:space:]]}"}"
+            # Marks that open the line close it; bold that wraps the text alone
+            # goes too. The text's own last character stays (`foo_`, `x`).
+            _zcs_m="${BASH_REMATCH[3]}"; _zcs_t="${BASH_REMATCH[4]}"
+            [[ -n "$_zcs_m" && "$_zcs_t" == *"$_zcs_m" ]] && _zcs_t="${_zcs_t%"$_zcs_m"}"
+            [[ "$_zcs_t" == '**'?*'**' ]] && { _zcs_t="${_zcs_t#\*\*}"; _zcs_t="${_zcs_t%\*\*}"; }
             _zcs="$_zcs_t"; break
         fi
     done
     return 0
+}
+
+# zb_reply_label_line_v <var> <line> <LABELS> — <line> as `<LABEL>:<rest>` when it
+# is a <LABELS> line (an ERE of names, no groups), its bullet, number or quote
+# mark and the label's own marks aside and its bold marks dropped; else <line>
+# as it was (#2649, ADR-072 §3: a stage's labels read as the shared reader does).
+zb_reply_label_line_v() {
+    local -n _zrl="$1"; local _zrl_re='^[[:space:]>]*(([-*+]|[0-9]+[.)])[[:space:]]+)?[*_`]*('"$3"')[*_`]*:[*_`]*(.*)$'
+    _zrl="$2"
+    [[ "$2" =~ $_zrl_re ]] || return 0
+    _zrl="${BASH_REMATCH[3]}:${BASH_REMATCH[4]//\*\*/}"
 }

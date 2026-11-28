@@ -280,8 +280,8 @@ acceptance_units_v() {
     return 0
 }
 
-# _acc_u_wiring_add <array> <path> <words> — works on acceptance_units_v's locals
-# (tgt, wn). A WIRING entry onto <array>: its
+# _acc_u_wiring_add <array> <path> <words> — works on acceptance_units_v's local
+# wn. A WIRING entry onto <array>: its
 # path, guarded (no absolute path, no `..`); or, when the entry is words with
 # no path, the words whole, for design's check to refuse by name (as it did
 # before #2647) rather than a list read as empty. Counts the entry in wn.
@@ -298,7 +298,7 @@ _acc_u_wiring_add() {
 }
 
 # _acc_u_flush_into <array> — works on acceptance_units_v's locals (head, cov,
-# ev, parts, done_): its SPEC in hand onto <array>, and the SPEC cleared.
+# ev, parts, done_, tgt): its SPEC in hand onto <array>, and the SPEC cleared.
 _acc_u_flush_into() {
     local -n _afo="$1"
     [[ -n "$head" ]] && _afo+=("S"$'\x1f'"${head}${cov:+ covers: $cov}${ev:+ evidence: $ev}${parts}")

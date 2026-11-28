@@ -866,7 +866,7 @@ The contract:
 
 - LLM emits `COMMIT_SUMMARY: <msg>` on its own line before `LOOP_COMPLETE`
 - Pipeline scans the last 50 lines of the final iteration response for
-  the regex `^COMMIT_SUMMARY:[[:space:]]*(.+)$`; LAST match wins
+  the regex `^COMMIT_SUMMARY:[[:space:]]*(.+)$`; LAST match wins *(amended 2026-11-28, #2649: read by the one shared reader, `zb_commit_summary_v`, with a list mark, bold or code marks set aside — ADR-072 §3)*
 - Message is trimmed and truncated to 72 chars (git short-message
   convention)
 - Fallback: when the marker is absent, the pipeline uses `plan.title`
