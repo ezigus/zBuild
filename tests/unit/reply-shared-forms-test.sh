@@ -340,8 +340,8 @@ assert_eq "[#2648/R2] an answer to a question with a space before its colon is i
 
 # ── Review round 7 ───────────────────────────────────────────────────────────
 print_test_section "R3/R4 review 7: a quote's own labels, own-line ASSUMED blocks, old-form state"
-# shellcheck disable=SC2154  # _fv is set through the nameref
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | WHY: y | QUOTE: z' WHY
+# shellcheck disable=SC2154  # _fv is set through the nameref
 assert_eq "[#2648/R3] a WHY inside a quote that holds a second QUOTE is the quote's, not the line's" "" "$_fv"
 judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | ACCEPTED IF: y | QUOTE: z' "ACCEPTED IF"
 assert_eq "[#2648/R3] ...an ACCEPTED IF too" "" "$_fv"
@@ -380,6 +380,15 @@ for _al in '__ASSUMED__: kept' '### ASSUMED: kept'; do
     _lack "[#2648/R4] after an own-line '${_al%%:*}:', a Decision with a why: is its own line" \
         "$(_j $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n'"$_al"$'\nDecision: we drop the cache\nwhy: the issue says\nquote: f.sh | the cache goes')" \
         "kept Decision"
+done
+
+# ── Review round 9 ───────────────────────────────────────────────────────────
+print_test_section "R4 review 9: heading marks on a question and its ASSUMED"
+for _form in $'### UNCLEAR Q1 | "keep the cache" | kept or dropped\nASSUMED: kept' \
+             $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n#ASSUMED: kept' \
+             $'UNCLEAR Q1 | "keep the cache" | kept or dropped\n### assumed: kept'; do
+    _ul=(); zb_unclear_lines_text_v _ul "$_form"$'\nDecision: we drop the cache'
+    _lack "[#2648/R4] '${_form//$'\n'/ ⏎ }': the Decision is not the question's" "${_ul[0]:-}" "Decision"
 done
 
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do

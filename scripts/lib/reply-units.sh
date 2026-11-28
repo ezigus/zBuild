@@ -29,7 +29,7 @@ _ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
 # title case (marks aside) — never "assumed:" in the readings' words, nor inside
 # a word or a bracket; and
 # the old form, `UNCLEAR: <id> | <question> | <assumed>`, whose third field is it.
-ZB_RU_ASSUMED='(^[[:space:]>*_`-]*(([+]|[0-9]+[.)])[[:space:]]+)?[*_`]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
+ZB_RU_ASSUMED='(^[[:space:]>#*_`-]*(([+]|[0-9]+[.)])[[:space:]]+)?[*_`]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
 ZB_RU_OLD_QUESTION='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
@@ -353,7 +353,7 @@ zb_reply_join_v() {
             (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
             # A question, or its ASSUMED on a line of its own, is still the question.
             _zbrj_q=0; _zbrj_nq=0
-            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && { _zbrj_q=1; _zbrj_nq=1; }
+            [[ "$_zbrj_p" =~ ^[[:space:]\>#*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && { _zbrj_q=1; _zbrj_nq=1; }
             (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>#*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
             # Whether the question holds its assumption, read line by line as
             # each joins it (never the whole unit again): its label, or the old
