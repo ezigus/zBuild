@@ -24,6 +24,11 @@ _ZBUILD_REPLY_UNITS_LOADED=1
 # `10:30`, does not).
 _ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|[Aa][Nn][Ss][Ww][Ee][Rr][[:space:]]|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]]|[0-9]+([.][0-9]+)?:([[:space:]]|$))'
 _ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
+# A question's ASSUMED (#2648), read on its upper-cased text: the label at the
+# line's start or after a `|` or a space, never inside a word or a bracket; and
+# the old form, `UNCLEAR: <id> | <question> | <assumed>`, whose third field is it.
+ZB_RU_ASSUMED='(^|[|[:space:]])[[:space:]*_`]*ASSUMED[[:space:]*_`]*:'
+ZB_RU_OLD_QUESTION='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
 
@@ -162,7 +167,7 @@ _zb_reply_blocks_v() {
     local _lc="${2,,}"
     [[ "$_lc" == *why*:* || "$_lc" == *quote*:* || "$_lc" == *"accepted if"*:* ]] || return 0
     _zrb=""
-    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw=""
+    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0
     local -A _v=()
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         _t="${_l#"${_l%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
@@ -178,16 +183,28 @@ _zb_reply_blocks_v() {
         fi
         # #2648: a head is read with its bullet, number, heading or quote mark
         # aside, and kept without it, so `- UNMET: …` reads as `UNMET: …` does —
-        # where a head can start: no block open, or after a block's quote. A
-        # bullet in a wrapping head or a field is that text's (review on #2648).
-        _hl="$_l"
-        (( ! _hv )) || [[ "$_f" == "-" ]] && [[ "$_l" =~ $_ZB_RB_MARK ]] && _hl="${BASH_REMATCH[2]}"
+        # where a head can start: no block open, after a block's quote, after a
+        # question, or with the open head's own mark at its depth (a list of
+        # heads). A bullet under a plain head or deeper is that text's.
+        _hl="$_l"; _mk=""; _mi="${_l%%[![:space:]]*}"; _mi=${#_mi}; _ms=0
+        if [[ "$_l" =~ $_ZB_RB_MARK ]]; then
+            _mb="${BASH_REMATCH[2]}"; _mk="${BASH_REMATCH[1]//[[:space:]]/}"
+            [[ "$_mk" == [0-9]* ]] && _mk=n; _mk="${_mk:0:1}"
+            (( ! _hv )) && _ms=1
+            [[ "$_f" == "-" ]] && _ms=1
+            (( _hu )) && [[ -z "$_f" ]] && _ms=1
+            [[ -n "$_hk" && "$_mk" == "$_hk" ]] && (( _mi <= _hi )) && _ms=1
+            (( _ms )) && _hl="$_mb"
+        fi
         zb_reply_plain_v _p "${_hl:0:80}"
         # A head: a unit's start (not a heading, list item, fence or ANSWER), or
         # a numbered answer (`2: does not`).
         if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
               || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]]; then
-            _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'; continue
+            _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
+            _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0
+            [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]] && _hu=1
+            continue
         fi
         if (( _hv )); then
             _raw+="$_l"$'\n'
@@ -222,7 +239,7 @@ _zb_rb_flush() {
     else
         _zrb+="$_raw"
     fi
-    _h=""; _hv=0; _f=""; _v=(); _raw=""
+    _h=""; _hv=0; _f=""; _v=(); _raw=""; _hk=""; _hi=0; _hu=0
 }
 
 # zb_reply_join_v <var> <reply> — <reply> with each continued line joined, by
@@ -232,7 +249,7 @@ _zb_rb_flush() {
 # lines are kept. Read by the shell: it runs on every reply (ADR-065 §5).
 zb_reply_join_v() {
     local -n _rj="$1"
-    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0
+    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q
     _rj=""
     local _zbrj_p _zbrj_in
     # #2609: blocks first, so a field line is never joined to its head as words.
@@ -266,11 +283,15 @@ zb_reply_join_v() {
         # its own, never the question's (prose that says "Decision:" still joins,
         # J6; before the ASSUMED it is the question's, so the ASSUMED stays it).
         if (( _zbrj_blank || ! _zbrj_have )) || [[ "$_zbrj_p" =~ $_ZB_RU_START ]] \
-                || { (( _zbrj_unc )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION && "${_zbrj_cur^^}" =~ ASSUMED[[:space:]*_\`]*: ]]; }; then
+                || { (( _zbrj_unc )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION ]] \
+                     && [[ "${_zbrj_cur^^}" =~ $ZB_RU_ASSUMED || "${_zbrj_cur^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; then
             (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
-            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=0
+            # A question, or its ASSUMED on a line of its own, is still the question.
+            _zbrj_q=0
+            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && _zbrj_q=1
+            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>*_\`|-]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
+            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=$_zbrj_q
             [[ "$_zbrj_l" =~ $_ZB_RU_KEY_ONLY ]] && _zbrj_key="${BASH_REMATCH[1]}"
-            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && _zbrj_unc=1
         else
             # A plain line under an empty `KEY:` is that key's text.
             if [[ -n "$_zbrj_key" && "$_zbrj_cur" =~ $_ZB_RU_KEY_ONLY ]]; then _zbrj_cur="$_zbrj_key: $_zbrj_t"

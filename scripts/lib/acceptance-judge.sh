@@ -14,8 +14,12 @@
 # leading blank line, and one blank line between paragraphs. One extractor for
 # build (honours the decisions), review-lens (judges against them, #1654) and
 # design's check (judges them, #2567), so none reads a design differently. No fork.
+# A question's ASSUMED and the old question form, as reply-units.sh reads them
+# (ZB_RU_ASSUMED, ZB_RU_OLD_QUESTION): this file does not load it.
+_DDP_ASSUMED='(^|[|[:space:]])[[:space:]*_`]*ASSUMED[[:space:]*_`]*:'
+_DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
-    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _in=0 _skip=0 _qa=1 _n=0 _blank=0 _prose=0
+    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _in=0 _skip=0 _qa=1 _n=0 _blank=0 _prose=0
     _ddp=""
     [[ -n "$_ddp_f" && -f "$_ddp_f" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -25,16 +29,21 @@ design_decisions_prose_v() {
         _t="${_l#"${_l%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
         if [[ -z "$_t" ]]; then _skip=0; [[ -n "$_ddp" ]] && _blank=1; continue; fi
         # #2571: a question in the one form (UNCLEAR <id> | …) or the old one.
-        if [[ "$_t" == UNCLEAR:* || "$_t" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then
+        # #2648: a question with a list mark or bold marks is a question too.
+        _tq="$_t"; [[ "$_tq" =~ ^([-*+>]|[0-9]+[.\)])[[:space:]]+(.*)$ ]] && _tq="${BASH_REMATCH[2]}"
+        _tq="${_tq#"${_tq%%[!*_\`]*}"}"
+        if [[ "$_tq" == UNCLEAR:* || "$_tq" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then
             _skip=1; _qa=1
-            [[ "$_t" == UNCLEAR* && ! "${_t^^}" =~ ASSUMED[[:space:]*_\`]*: ]] && _qa=0
+            # A question holds its assumption as an ASSUMED label (at the start,
+            # or after a `|` or a space), or as the old form's third field.
+            [[ "$_tq" == UNCLEAR* ]] && ! [[ "${_tq^^}" =~ $_DDP_ASSUMED || "${_tq^^}" =~ $_DDP_OLDQ ]] && _qa=0
             continue
         fi
         # #2648: a Decision: straight after a question that has its ASSUMED (or
         # a REMOVED or WIRING line) is a decision; before the ASSUMED, the
         # question's own words.
         (( _skip && _qa )) && [[ "$_t" =~ ^[\>*_\`[:space:]-]*Decisions?[*_\`]*: ]] && _skip=0
-        (( _skip )) && [[ "${_t^^}" =~ ASSUMED[[:space:]*_\`]*: ]] && _qa=1
+        (( _skip )) && [[ "${_t^^}" =~ ^[\>*_\`[:space:]|-]*ASSUMED[[:space:]*_\`]*: ]] && _qa=1
         (( _skip )) && continue
         (( _blank )) && { _ddp+=$'\n'; _blank=0; }
         [[ "$_t" == \#* ]] || _prose=1

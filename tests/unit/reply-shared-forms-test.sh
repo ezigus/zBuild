@@ -135,6 +135,58 @@ printf '%s\n' '## Decisions' '' 'UNCLEAR RQ-1 | "the words" | reading a or readi
 design_decisions_prose_v _p "$_d" 0
 case "$_p" in *ASSUMED*) assert_fail "[#2648/R4] ...and the decisions are not given the question's ASSUMED" "it has: $_p" ;;
               *) assert_pass "[#2648/R4] ...and the decisions are not given the question's ASSUMED" ;; esac
+assert_contains "[#2648/R4] ...a Decision before the ASSUMED is the question's own words (R4 read narrowly: J6)" \
+    "${_ul[0]:-}" "reading b Decision: go with reading a for now"
+
+# ── Review round 2 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review 2: a list of formatted heads, and where a question ends"
+assert_eq "[#2648/R2] bulleted heads one after another are their own blocks, the first with no fields" \
+    $'- MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
+    "$(_j $'- MET: RQX-1\n- UNMET: [fix-code] RQX-2\n  why: no test\n  accepted if: it is tested\n  quote: a.sh | x')"
+assert_eq "[#2648/R2] ...numbered heads whose block ends on why: keep their own fields" \
+    $'UNMET: RQX-1 | WHY: gap\nUNMET: RQX-2 | WHY: other | QUOTE: a.sh | x' \
+    "$(_j $'1. UNMET: RQX-1\n   why: gap\n2. UNMET: RQX-2\n   why: other\n   quote: a.sh | x')"
+assert_eq "[#2648/R2] ...headed heads too" \
+    $'### MET: RQX-1\nUNMET: RQX-2 | WHY: w | QUOTE: f.sh | l' \
+    "$(_j $'### MET: RQX-1\n### UNMET: RQX-2\nwhy: w\nquote: f.sh | l')"
+assert_eq "[#2648/R2] ...a bulleted UNASKED after a bulleted MET with no quote is not swallowed" \
+    $'MET: SPEC-1 | WHY: retry_loop does it\nUNASKED: a retry loop | WHY: no requirement asks for it | QUOTE: a.sh | sleep_until_ready' \
+    "$(_j $'- MET: SPEC-1\n  why: retry_loop does it\n- UNASKED: a retry loop\n  why: no requirement asks for it\n  quote: a.sh | sleep_until_ready')"
+assert_eq "[#2648/R2] ...a bulleted verdict after a question is its own block" \
+    $'UNCLEAR RQX-1 | "the words" | a or b | ASSUMED: a\nMET: RQX-1 | WHY: it is done | QUOTE: scripts/lib/a.sh | one' \
+    "$(_j $'UNCLEAR RQX-1 | "the words" | a or b | ASSUMED: a\n- MET: RQX-1\n  why: it is done\n  quote: scripts/lib/a.sh | one')"
+assert_eq "[#2648/R2] ...a deeper bullet under a bulleted head is its field's text" \
+    "UNMET: RQX-1 | WHY: two gaps: - SPEC-2: no test | QUOTE: a.sh | x" \
+    "$(_j $'- UNMET: RQX-1\n  why: two gaps:\n    - SPEC-2: no test\n  quote: a.sh | x')"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b\nASSUMED: a\nDecision: go a'
+assert_eq "[#2648/R4] a Decision after an ASSUMED on its own line is not the assumption" \
+    'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
+printf '%s\n' '## Decisions' '' 'UNCLEAR RQ-1 | "w" | a or b' 'ASSUMED: a' 'Decision: go a' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+assert_contains "[#2648/R4] ...and the decisions keep it" "$_p" "Decision: go a"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "the words" | reading a (assumed: by the old code) or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
+assert_contains "[#2648/R4] an 'assumed:' inside the readings is not the question's ASSUMED" \
+    "${_ul[0]:-}" "| ASSUMED: reading a"
+printf '%s\n' '## Decisions' '' 'UNCLEAR RQ-1 | "the words" | reading a (assumed: by the old code) or reading b' 'Decision: go with reading a for now' 'ASSUMED: reading a' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+case "$_p" in *"ASSUMED: reading a"*) assert_fail "[#2648/R4] ...nor do the decisions take its ASSUMED" "it has: $_p" ;;
+              *) assert_pass "[#2648/R4] ...nor do the decisions take its ASSUMED" ;; esac
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: RQ-1 | the old file? | the moved one\nDecision: read the moved file.'
+assert_eq "[#2648/R4] the old question form holds its assumption: a Decision after it is its own" \
+    "UNCLEAR: RQ-1 | the old file? | the moved one" "${_ul[0]:-}"
+printf '%s\n' '## Decisions' '' 'UNCLEAR: RQ-1 | the old file? | the moved one' 'Decision: read the moved file.' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+assert_contains "[#2648/R4] ...and the decisions keep it" "$_p" "Decision: read the moved file."
+for _mark in "+ " "1. " "2) "; do
+    _ul=(); zb_unclear_lines_text_v _ul "${_mark}$_uq"$'\nDecision: read the moved file.'
+    assert_eq "[#2648/R4] a question written '${_mark}UNCLEAR' keeps its ASSUMED" "$_uq" "${_ul[0]:-}"
+done
+printf '%s\n' '## Decisions' '' "- $_uq" 'Decision: read the moved file.' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+case "$_p" in *UNCLEAR*) assert_fail "[#2648/R4] a bulleted question is not a decision" "it has: $_p" ;;
+              *) assert_pass "[#2648/R4] a bulleted question is not a decision" ;; esac
+assert_contains "[#2648/R4] ...and the Decision after it is" "$_p" "Decision: read the moved file."
+
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"
     design_decisions_prose_v _p "$_d" 0
