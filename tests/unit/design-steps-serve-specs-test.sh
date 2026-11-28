@@ -125,6 +125,14 @@ _draft "$TEST_TEMP_DIR/rs.md" "- filter$(printf '\036')first | areas: core/a.sh 
 _design_write_steps "$TEST_TEMP_DIR/rs.md" "$TEST_TEMP_DIR/rs.json"
 assert_eq "[SV7] two steps, the first in one piece" "2|filter first" "$(jq -r '"\(.steps | length)|\(.steps[0].description)"' "$TEST_TEMP_DIR/rs.json" 2>/dev/null)"
 
+# ── SV8 (#2649) ──────────────────────────────────────────────────────────────
+_draft "$TEST_TEMP_DIR/twice.md" "- filter by the actor | areas: core/a.sh | serves: DSCLA-1 — the label is **| areas:**"
+_design_checks "$TEST_TEMP_DIR/twice.md" "$CR" ""
+assert_contains "[#2649/R2] design refuses a step that writes a label twice" "$(_viol STEP_LABEL_TWICE)" "areas"
+_draft "$TEST_TEMP_DIR/once.md" "- filter by the actor | areas: core/a.sh | serves: DSCLA-1"
+_design_checks "$TEST_TEMP_DIR/once.md" "$CR" ""
+assert_eq "[#2649/R2] ...and not one that writes each once" "" "$(_viol STEP_LABEL_TWICE)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

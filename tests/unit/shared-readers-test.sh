@@ -154,7 +154,7 @@ SD="$TEST_TEMP_DIR/steps-design.md"
 printf '%s\n' '# D' '' '```steps' '- Change the test | Areas: tests/unit/x-test.sh | serves: DSX-1' \
     '- Change three|areas: tests/unit/y-test.sh | serves: DSX-1' '```' > "$SD"
 _sa=(); zb_design_step_areas_v _sa "$SD"
-printf '%s\n' '# D' '' '```steps' '- Change one | areas: a.sh | serves: DSX-1' '' 'Change two |areas: tests/unit/z-test.sh | serves: DSX-1' '```' >> "$SD.unmarked"
+printf '%s\n' '# D' '' '```steps' '- Change one | areas: a.sh | serves: DSX-1' '' 'Change two |areas: tests/unit/z-test.sh | serves: DSX-1' '```' > "$SD.unmarked"
 assert_contains "[#2649/R2] design's test-folder check reads a step's | Areas: as build does" "${_sa[*]:-}" "tests/unit/x-test.sh"
 assert_contains "[#2649/R2] ...and |areas: with no space before the bar" "${_sa[*]:-}" "tests/unit/y-test.sh"
 _su=(); zb_design_steps_unmarked_v _su "$SD.unmarked"
@@ -164,8 +164,7 @@ assert_eq "[#2649/R2] a glob area stays a glob (build refuses it), never no area
 zb_design_step_split 'Widen the reader | areas: plugins/*/lib/a.sh, **scripts/lib/b.sh** | serves: DSX-1'
 assert_eq "[#2649/R2] ...a * inside a path is kept; bold around a path is not" "plugins/*/lib/a.sh,scripts/lib/b.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
 zb_design_step_split 'Teach the `|areas:` reader bold | areas: tests/unit/x-test.sh | serves: DSX-1'
-assert_eq "[#2649/R2] a label quoted in the step's words is its words" 'Teach the `|areas:` reader bold' "$_ZB_STEP_DESC"
-assert_eq "[#2649/R2] ...and its areas are the real ones" "tests/unit/x-test.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+assert_eq "[#2649/R2] a label quoted before the step's own is a label written twice" "areas" "${_ZB_STEP_TWICE:-}"
 _ireq_parse REQUIREMENT $'- REQUIREMENT: **RQX-2** — bold id\n- **LIMIT:** LMX-1 **Do not** touch it\n**REQUIREMENT: RQX-3 — all bold**\n1) `REQUIREMENT`: RQX-4 code-marked label\n> REQUIREMENT: RQX-5 quoted'
 assert_eq "[#2649/R1] a bold id, a bold Do not, a bold line, 1), code marks and a quote mark are read" \
     "RQX-2 LMX-1 RQX-3 RQX-4 RQX-5" "${_IREQ_IDS[*]:-}"
@@ -219,8 +218,7 @@ for _st in 'Teach `zb_commit_summary_v`|areas: scripts/lib/r.sh|serves: DSX-1' '
     assert_eq "[#2649/R2] '${_st:0:30}…': the areas after a code span are read" "scripts/lib/r.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
 done
 zb_design_step_split 'Teach the ` | areas:` reader | areas: tests/unit/x-test.sh | serves: DSX-1'
-assert_eq "[#2649/R2] a quoted label with a space before its bar is the step's words" 'Teach the ` | areas:` reader' "$_ZB_STEP_DESC"
-assert_eq "[#2649/R2] ...and the areas are the real ones" "tests/unit/x-test.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+assert_eq "[#2649/R2] ...with a space before its bar too" "areas" "${_ZB_STEP_TWICE:-}"
 zb_design_step_split 'Add foo | areas: ** | serves: DSX-1'
 assert_eq "[#2649/R2] an area of marks alone is kept as written, never no area" "**" "${_ZB_STEP_AREAS//[[:space:]]/}"
 zb_design_step_split 'Do it | areas: a.sh | serves: *DSX-1*, **DSX-2**'
@@ -284,6 +282,46 @@ assert_eq "[#2649/R3] ...a backticked one too" 'see `foo`' "$_nmw"
     echo "H1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
 ) > "$TEST_TEMP_DIR/h.out" 2>/dev/null
 assert_eq "[#2649/R4] a long head with WHY and QUOTE fields is said, never dropped" "|1" "$(_l H1 h.out)"
+
+# ── Review round 4 ───────────────────────────────────────────────────────────
+print_test_section "review 4: the first label is the step's, a second is refused; marks on ids; reports under prose"
+zb_design_step_split 'Edit the reader | areas: scripts/lib/a.sh | serves: DSX-1 — the label is **| areas:**'
+assert_eq "[#2649/R2] a label mentioned after the step's own leaves the areas as written" "scripts/lib/a.sh|DSX-1|areas" \
+    "${_ZB_STEP_AREAS//[[:space:]]/}|$_ZB_STEP_SERVES|${_ZB_STEP_TWICE:-}"
+zb_design_step_split 'Edit the reader | serves: DSX-1 | areas: scripts/lib/a.sh | serves: DSX-2'
+assert_eq "[#2649/R2] ...a second serves: leaves the first one's ids" "DSX-1|serves" "$_ZB_STEP_SERVES|${_ZB_STEP_TWICE:-}"
+zb_design_step_split 'Edit the reader | areas: scripts/lib/a.sh | serves: DSX-1'
+assert_eq "[#2649/R2] a step with each label once is not flagged" "" "${_ZB_STEP_TWICE:-}"
+zb_design_step_split 'Do it | areas: a.sh | serves: _DSX-1_, __DSX-2__'
+assert_eq "[#2649/R2] an id never keeps a mark, an underscore one too" "DSX-1 DSX-2" "$_ZB_STEP_SERVES"
+zb_design_step_split 'Add it | areas:__init__.py | serves: DSX-1'
+assert_eq "[#2649/R2] a path's own leading underscores are kept" "__init__.py" "${_ZB_STEP_AREAS//[[:space:]]/}"
+zb_design_step_split 'Add it | __areas:__ lib/a.sh | serves: DSX-1'
+assert_eq "[#2649/R2] ...an underscore-marked label's own marks are not" "lib/a.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
+_ireq_parse MISSING $'MISSING: _none_\nMISSING: `none`'
+assert_eq "[#2649/R1] an underscore- or code-marked MISSING: none is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
+_ireq_parse REQUIREMENT 'REQUIREMENT: none'
+assert_contains "[#2649/R1] ...only a MISSING: none; a REQUIREMENT: none has no id" "${_IREQ_FORM[*]:-}" "no id"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _r in $'SPEC DSX-1 is already_done\nWHY: x\nQUOTE: a.sh | old line' $'SPEC DSX-1 is already_done\nwhy: x' \
+              $'SPEC DSX-1 is already_done\nquote: a.sh | old line' 'DSX-1[code] — already_done'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "I1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    for _r in 'Note: DSX-1 already_done? I wrote a test anyway.' 'Nothing is already_done; see the quote: below'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "I2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    for _h in '> DSX-1[code]:' 'DSX-1 [code]:' '1. **DSX-1[code]**:' '**DSX-1**[code]:'; do
+        _ta_already_done "$D" "$_h already_done"$'\nwhy: the old code does it\nquote: a.sh | old line' "$BASE"
+        echo "I3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+) > "$TEST_TEMP_DIR/i.out" 2>/dev/null
+assert_eq "[#2649/R4] a report under prose with WHY or QUOTE lines, either alone, or a tagged id head, is said" \
+    "4" "$(grep -cE '^I1\|\|1$' "$TEST_TEMP_DIR/i.out")"
+assert_eq "[#2649/R4] an id later in a line, or a word quote: with no quoted line, is no report" \
+    "2" "$(grep -cE '^I2\|\|0$' "$TEST_TEMP_DIR/i.out")"
+assert_eq "[#2649/R4] a quoted, spaced, numbered bold, or bold-id tagged head is read" \
+    "4" "$(grep -cE '^I3\|DSX-1\|0$' "$TEST_TEMP_DIR/i.out")"
 
 cleanup_test_env
 print_test_results

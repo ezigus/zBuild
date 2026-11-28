@@ -45,8 +45,8 @@ _ta_already_done() {
     # the shared reader joins a block under it as it does under `<id>:`.
     local _tl _tr=""
     while IFS= read -r _tl || [[ -n "$_tl" ]]; do
-        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z0-9][A-Za-z0-9_-]*)[[:space:]]*\[[^]]*\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
-            && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[4]}"
+        [[ "$_tl" =~ ^([[:space:]>*_\`-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[[^]]*\]([*_\`]*[[:space:]]*:[[:space:]]*[*_\`]*already_done.*)$ ]] \
+            && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[4]}${BASH_REMATCH[5]}"
         _tr+="$_tl"$'\n'
     done <<< "$reply"
     # #2609 (ADR-072 §3): a report written as a block, or wrapped, is one line.
@@ -58,15 +58,23 @@ _ta_already_done() {
     # missing, and its QUOTE. A line that says already_done and cannot be read
     # is said, never dropped.
     local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[[^]]*\])?[[:space:]]*:[[:space:]]*already_done([^A-Za-z0-9_]|$)'
+    local _pend=""
     while IFS= read -r l; do
-        [[ "$l" == *already_done* ]] || continue
+        # A WHY: or QUOTE: line standing alone under prose that says the word
+        # (the join keeps such a line apart) makes that prose a report.
+        if [[ "$l" != *already_done* ]]; then
+            [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]]*([|][[:space:]]*)?(WHY|QUOTE)[[:space:]]*: ]] \
+                && _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            _pend=""; continue
+        fi
+        _pend=""
         _lr="$l"; judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
             # Prose that only mentions already_done is no report. A report is a
             # line with a field after the word, or an id (letters and a number,
             # perhaps tagged) then the word.
-            [[ "$l" == *"| WHY:"* || "$l" == *"| QUOTE:"* || "${_lr,,}" =~ already_done.*[[:space:]](why|quote)[[:space:]]*: \
-               || "$head" =~ $_TA_DONE_ID_HEAD ]] || continue
+            [[ "$l" == *"| WHY:"* || "$l" == *"| QUOTE:"* || "${_lr,,}" =~ already_done.*[[:space:]](why[[:space:]]*:|quote[[:space:]]*:[^|]*[|]) \
+               || "$head" =~ $_TA_DONE_ID_HEAD ]] || { _pend="$head"; continue; }
             _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             continue
         fi

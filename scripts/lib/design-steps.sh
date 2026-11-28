@@ -52,23 +52,23 @@ zb_design_step_lines_v() {
 _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
 # A step's label, its marks and case aside: group 1 its name; and the areas one.
 _ZB_STEP_AREAS_RE='[|][[:space:]*_`]*[Aa][Rr][Ee][Aa][Ss][[:space:]*_`]*:'
-_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:[*_]*'
+_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:([*]+|_+[[:space:]])?'
 zb_design_step_split() {
     local s="$1" a="" v="" w _r _m _n="" _a0
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
     # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
     # without a space before its bar, is read as ` | areas:` / ` | serves:`.
-    # The last label of each kind is the step's; an earlier one (quoted in its
-    # words) is words, kept as written, its bar masked (\x01, which no step text
+    # The first label of each kind is the step's. A second is named in
+    # _ZB_STEP_TWICE (design refuses the step: neither one can be told to be
+    # the real one) and kept as words, its bar masked (\x01, which no step text
     # holds: \x1e and \x1f are the writer's) until the split is done.
-    local -a _sg=() _sm=() _sk=(); local -A _sl=(); local _i=0
-    _r="$s"
+    local _k _seen=" "
+    _ZB_STEP_TWICE="" _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
-        _m="${BASH_REMATCH[0]}"; _sk+=("${BASH_REMATCH[1],,}"); _sg+=("${_r%%"$_m"*}"); _sm+=("$_m")
-        _sl[${BASH_REMATCH[1],,}]=$_i; _i=$(( _i + 1 )); _r="${_r#*"$_m"}"
-    done
-    for (( _i = 0; _i < ${#_sm[@]}; _i++ )); do
-        if (( _sl[${_sk[_i]}] == _i )); then _n+="${_sg[_i]} | ${_sk[_i]}:"; else _n+="${_sg[_i]}${_sm[_i]//|/$'\x01'}"; fi
+        _m="${BASH_REMATCH[0]}"; _k="${BASH_REMATCH[1],,}"; _n+="${_r%%"$_m"*}"; _r="${_r#*"$_m"}"
+        if [[ "$_seen" == *" $_k "* ]]; then
+            _n+="${_m//|/$'\x01'}"; [[ " $_ZB_STEP_TWICE " == *" $_k "* ]] || _ZB_STEP_TWICE+="${_ZB_STEP_TWICE:+ }$_k"
+        else _n+=" | $_k:"; _seen+="$_k "; fi
     done
     s="$_n$_r"
     _ZB_STEP_DESC="${s%% | areas:*}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%% | serves:*}"
@@ -77,7 +77,8 @@ zb_design_step_split() {
     _ZB_STEP_DESC="${_ZB_STEP_DESC#"${_ZB_STEP_DESC%%[![:space:]]*}"}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%"${_ZB_STEP_DESC##*[![:space:]]}"}"
     # Backticks and bold marks around a path are not part of it; a single * is
     # (an area is never a glob: build refuses one, it is not "any"), and an area
-    # of marks alone stays as written. An id is never a glob: all its marks go.
+    # of marks alone stays as written. An id is never a glob: all its marks go
+    # (backticks and * here, a wrapping _ below).
     _a0="$a"; a="${a//\`/}"; a="${a//\*\*/}"
     [[ -z "${a//[[:space:],]/}" && -n "${_a0//[[:space:],]/}" ]] && a="$_a0"
     v="${v//[\`*]/}"
@@ -86,6 +87,7 @@ zb_design_step_split() {
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do
         w="${w#\[}"; w="${w%.}"; w="${w%\]}"; [[ "$w" == *\[* ]] && w="${w%%\[*}"
+        w="${w#"${w%%[!_]*}"}"; w="${w%"${w##*[!_]}"}"
         [[ "$w" =~ ^${_ACCEPTANCE_ID_ERE}$ && " $_ZB_STEP_SERVES " != *" $w "* ]] && _ZB_STEP_SERVES+="${_ZB_STEP_SERVES:+ }$w"
     done
     return 0

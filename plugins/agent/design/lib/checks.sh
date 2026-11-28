@@ -222,6 +222,7 @@ _dck_plain() {
         STEP_NO_SPEC*)       local _sd="${rest#* (}"; _sd="${_sd%)}"
             printf 'step %s names no SPEC it serves (%s) — end its line with " | serves: " and the ids of the SPECs it does part of, each a SPEC of the acceptance block: its checks are shown them' "$id" "$_sd" ;;
         STEP_MANY_FILES*)    printf 'a step names more than one file (%s) — split it into numbered parts, 1.1, 1.2 …, each naming one file' "$rest" ;;
+        STEP_LABEL_TWICE*)   printf 'a step writes its %s: label twice (%s) — write each label once, at the end of the step'"'"'s line; to name a label in the words, write it without its bar' "$id" "${rest#* (}" ;;
         STEP_UNKNOWN_SPEC*)  printf 'a step serves %s, which is no SPEC of the acceptance block — name only the ids of SPECs the block has' "$id" ;;
         WIRING_IS_TEST*)     printf 'the WIRING file %s is in a test folder — a test is not what runs the change; name the file whose code calls the new code, or write WIRING: none' "$id" ;;
         *) printf '%s' "$v" ;;
@@ -438,6 +439,7 @@ _design_checks() {
     for _s in ${_sa[@]+"${_sa[@]}"}; do
         zb_design_step_split "$_s"
         [[ "$_ZB_STEP_AREAS" == *,* ]] && violations+=("STEP_MANY_FILES $_ZB_STEP_DESC (areas:$_ZB_STEP_AREAS)")
+        [[ -n "$_ZB_STEP_TWICE" ]] && violations+=("STEP_LABEL_TWICE $_ZB_STEP_TWICE ($_ZB_STEP_DESC)")   # #2649
     done
     # #2575: a step line with no list marker is read as the step above carrying on.
     [[ -f "$design_md" ]] && zb_design_steps_unmarked_v _sa "$design_md"
