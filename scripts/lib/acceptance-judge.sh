@@ -16,10 +16,10 @@
 # design's check (judges them, #2567), so none reads a design differently. No fork.
 # A question's ASSUMED and the old question form, as reply-units.sh reads them
 # (ZB_RU_ASSUMED, ZB_RU_OLD_QUESTION): this file does not load it.
-_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
+_DDP_ASSUMED='(^[[:space:]>*_`-]*(([+]|[0-9]+[.)])[[:space:]]+)?[*_`]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
 _DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
-    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qbs _mkd _qh=0 _qo=0 _qb=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
+    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _mkd _qh=0 _qo=0 _qb=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
     _ddp=""
     [[ -n "$_ddp_f" && -f "$_ddp_f" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -38,7 +38,10 @@ design_decisions_prose_v() {
             # the old form's two bars (never a re-read of the whole question).
             _skip=1; _sq=1; _qh=0; _qo=0; _qb=0
             [[ "${_tq^^}" =~ $_DDP_OLDQ ]] && _qh=1
-            [[ "${_tq^^}" =~ ^UNCLEAR: ]] && { _qo=1; _qbs="${_tq//[^|]/}"; _qb=${#_qbs}; }
+            if [[ "${_tq^^}" =~ ^UNCLEAR: ]]; then
+                _qo=1
+                if [[ "$_tq" == *"|"*"|"* ]]; then _qb=2; elif [[ "$_tq" == *"|"* ]]; then _qb=1; fi
+            fi
             [[ "$_tq" =~ $_DDP_ASSUMED ]] && _qh=1
             continue
         fi
@@ -54,7 +57,10 @@ design_decisions_prose_v() {
             else
                 # A line of the question: its label, or the old form's bars.
                 [[ "$_tq" =~ $_DDP_ASSUMED ]] && _qh=1
-                if (( _qo )); then _qbs="${_t//[^|]/}"; _qb=$(( _qb + ${#_qbs} )); (( _qb >= 2 )) && _qh=1; fi
+                if (( _qo )); then
+                    if [[ "$_t" == *"|"*"|"* ]]; then _qb=2; elif [[ "$_t" == *"|"* ]]; then _qb=$(( _qb + 1 )); fi
+                    (( _qb >= 2 )) && _qh=1
+                fi
                 continue
             fi
         fi

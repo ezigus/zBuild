@@ -29,7 +29,7 @@ _ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
 # title case (marks aside) — never "assumed:" in the readings' words, nor inside
 # a word or a bracket; and
 # the old form, `UNCLEAR: <id> | <question> | <assumed>`, whose third field is it.
-ZB_RU_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
+ZB_RU_ASSUMED='(^[[:space:]>*_`-]*(([+]|[0-9]+[.)])[[:space:]]+)?[*_`]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
 ZB_RU_OLD_QUESTION='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
@@ -129,9 +129,10 @@ judge_reply_field_v() {
     _jrf=""
     # #2648: the QUOTE is last, and whatever it holds is its own: WHY and
     # ACCEPTED IF are read only before it.
-    # (A `%%` cut costs the square of the line in a UTF-8 locale: only when needed.)
-    [[ "$3" != QUOTE && "$_jrf_r" == *"| QUOTE:"* && "$_jrf_r" != *"| $3:"*"| QUOTE:"* ]] \
-        && _jrf_r="${_jrf_r%%| QUOTE:*}"
+    # The labels are ASCII: cut in the C locale, where a `%%` cut is linear (in
+    # a UTF-8 locale it costs the square of the line).
+    local LC_ALL=C
+    [[ "$3" != QUOTE ]] && _jrf_r="${_jrf_r%%| QUOTE:*}"
     [[ "$_jrf_r" == *"| $3:"* ]] || return 0
     _jrf_r="${_jrf_r#*"| $3:"}"
     case "$3" in
@@ -171,7 +172,7 @@ _zb_reply_blocks_v() {
     local _lc="${2,,}"
     [[ "$_lc" == *why*:* || "$_lc" == *quote*:* || "$_lc" == *"accepted if"*:* ]] || return 0
     _zrb=""
-    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0
+    local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0 _hqa=0 _pu _pqa
     local -A _v=()
     local -a _zrb_ls=() _zrb_nf=(); local _zrb_i
     mapfile -t _zrb_ls <<< "${2:-}"
@@ -219,15 +220,22 @@ _zb_reply_blocks_v() {
         if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
               || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]] \
               || { (( _hu )) && [[ -z "$_f" && "$_p" =~ $_ZB_RU_DECISION ]] \
-                   && [[ "$_h" =~ $ZB_RU_ASSUMED || "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; then
+                   && { (( _hqa )) || [[ "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; }; then
+            _pu=$_hu; _pqa=$_hqa
             _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
-            _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0
-            [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]] && _hu=1
+            _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0; _hqa=0
+            if [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]]; then
+                _hu=1; [[ "$_hl" =~ $ZB_RU_ASSUMED ]] && _hqa=1
+            elif (( _pu )) && [[ "${_p^^}" =~ ^[[:space:]\>]*ASSUMED[[:space:]]*: ]]; then
+                _hu=1; _hqa=1   # the question's ASSUMED on a line of its own
+            fi
             continue
         fi
         if (( _hv )); then
             _raw+="$_l"$'\n'
-            if [[ -z "$_f" ]]; then _h+=" $_t"
+            if [[ -z "$_f" ]]; then
+                (( _hu )) && [[ "$_t" =~ $ZB_RU_ASSUMED ]] && _hqa=1
+                _h+=" $_t"
             elif [[ "$_f" != "-" ]]; then _v[$_f]+=" $_t"
             else _zb_rb_flush; _zrb+=$'\n'"$_l"$'\n'; fi   # prose after a quote is its own unit
             continue
@@ -284,7 +292,7 @@ _zb_rb_flush() {
     else
         _zrb+="$_raw"
     fi
-    _h=""; _hv=0; _f=""; _v=(); _raw=""; _hk=""; _hi=0; _hu=0
+    _h=""; _hv=0; _f=""; _v=(); _raw=""; _hk=""; _hi=0; _hu=0; _hqa=0
 }
 
 # _zb_rj_question_line <line> — one more line of the open question, read through
@@ -293,7 +301,8 @@ _zb_rb_flush() {
 _zb_rj_question_line() {
     [[ "$1" =~ $ZB_RU_ASSUMED ]] && _zbrj_qa=1
     if (( _zbrj_qo )); then
-        _zbrj_bs="${1//[^|]/}"; _zbrj_qb=$(( _zbrj_qb + ${#_zbrj_bs} ))
+        if [[ "$1" == *"|"*"|"* ]]; then _zbrj_qb=2
+        elif [[ "$1" == *"|"* ]]; then _zbrj_qb=$(( _zbrj_qb + 1 )); fi
         (( _zbrj_qb >= 2 )) && _zbrj_qa=1
     fi
     return 0
@@ -306,7 +315,7 @@ _zb_rj_question_line() {
 # lines are kept. Read by the shell: it runs on every reply (ADR-065 §5).
 zb_reply_join_v() {
     local -n _rj="$1"
-    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q _zbrj_qa=0 _zbrj_qo=0 _zbrj_qb=0 _zbrj_bs _zbrj_nq=0
+    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q _zbrj_qa=0 _zbrj_qo=0 _zbrj_qb=0 _zbrj_nq=0
     _rj=""
     local _zbrj_p _zbrj_in
     # #2609: blocks first, so a field line is never joined to its head as words.

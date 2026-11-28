@@ -338,6 +338,31 @@ assert_eq "[#2648/R2] an answer to a question with a space before its colon is i
     $'UNMET: A-1 | WHY: the cap is never checked\n- UNCLEAR D1 : open' \
     "$(_j $'UNMET: A-1\nwhy: the cap is never checked\n- UNCLEAR D1 : open')"
 
+# ── Review round 7 ───────────────────────────────────────────────────────────
+print_test_section "R3/R4 review 7: a quote's own labels, own-line ASSUMED blocks, old-form state"
+judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | WHY: y | QUOTE: z' WHY
+assert_eq "[#2648/R3] a WHY inside a quote that holds a second QUOTE is the quote's, not the line's" "" "$_fv"
+judge_reply_field_v _fv ' RQX-1 | QUOTE: a.sh | ACCEPTED IF: y | QUOTE: z' "ACCEPTED IF"
+assert_eq "[#2648/R3] ...an ACCEPTED IF too" "" "$_fv"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR DSG-1 | "the reader" | old or new\nASSUMED: the new one\nDecision: keep the new reader\nWhy: the issue names it'
+_lack "[#2648/R4] after an own-line ASSUMED, a Decision with a Why: is not the question's" "${_ul[0]:-}" "Decision"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nassumed: reading a\nDecision: go with a\nwhy: the issue says so'
+_lack "[#2648/R4] ...nor after a lower-case own-line assumed:" "${_ul[0]:-}" "Decision"
+for _mark in "+ " "1. "; do
+    _ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | r1 or r2\n'"${_mark}"$'assumed: r1\nDecision: we do d'
+    _lack "[#2648/R4] an own-line '${_mark}assumed:' holds its question" "${_ul[0]:-}" "Decision"
+done
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: which reader | old or new | the new one\nDecision: keep the new reader\nWhy: the issue names it'
+_lack "[#2648/R4] after an old-form question, a Decision with a Why: is not the question's" "${_ul[0]:-}" "Decision"
+assert_contains "[#2648/R4] an old-form question's bars are its own: the next old-form one starts at none" \
+    "$(_j $'UNCLEAR: a | b | c\nUNCLEAR: which one\nDecision: is it d\nor e')" 'UNCLEAR: which one Decision: is it d or e'
+assert_contains "[#2648/R4] ...and a new-form question after an old-form one is not the old form" \
+    "$(_j $'UNCLEAR: a | b | c\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" 'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
+assert_contains "[#2648/R4] an old-form question with one bar so far does not hold its assumption" \
+    "$(_j $'UNCLEAR: which reader | old or\nDecision: is it old\nor new | ASSUMED: new')" 'old or Decision: is it old'
+_dp '## Decisions' '' 'UNCLEAR: which reader | old or' 'new' 'Decision: is it old' 'or new | the new one'
+_lack "[#2648/R4] ...and the decisions agree" "$_p" "Decision: is it old"
+
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"
     design_decisions_prose_v _p "$_d" 0
