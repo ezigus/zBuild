@@ -96,13 +96,16 @@ printf '%s\n' '# Design' '' '```acceptance' 'DSX-1[code]: the reader reads it' '
     echo "D2|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
     _ta_already_done "$D" 'DSX-1[code]: already_done | WHY: the old code does it | QUOTE: a.sh | old line' "$BASE"
     echo "D3|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
-    _ta_already_done "$D" 'the reader for DSX-1 is already_done in the old code' "$BASE"
+    _ta_already_done "$D" 'the reader for the parser is already_done in the old code' "$BASE"
     echo "D4|$_TA_DONE_IDS|${_TA_DONE_FINDINGS[*]:-}"
+    _ta_already_done "$D" 'the reader for DSX-1 is already_done in the old code' "$BASE"
+    echo "D5|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
 ) > "$TEST_TEMP_DIR/r4.out" 2>/dev/null
 assert_eq "[#2649/R4] a block report with a why is read (guard)" "DSX-1|" "$(_l D1 r4.out)"
 assert_eq "[#2649/R4] a block report with a quote and no why is read" "DSX-1|" "$(_l D2 r4.out)"
 assert_eq "[#2649/R4] a report under a <id>[tag]: head is read" "DSX-1|" "$(_l D3 r4.out)"
 assert_eq "[#2649/R4] a sentence that mentions already_done is no report and no finding" "|" "$(_l D4 r4.out)"
+assert_eq "[#2649/R4] ...one naming a SPEC right before the word is a report it cannot read, said" "|1" "$(_l D5 r4.out)"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 print_test_section "R5: the lens reads every not-needed step label build writes"
@@ -308,7 +311,7 @@ assert_contains "[#2649/R1] ...only a MISSING: none; a REQUIREMENT: none has no 
               $'SPEC DSX-1 is already_done\nquote: a.sh | old line' 'DSX-1[code] — already_done'; do
         _ta_already_done "$D" "$_r" "$BASE"; echo "I1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
     done
-    for _r in 'Note: DSX-1 already_done? I wrote a test anyway.' 'Nothing is already_done; see the quote: below'; do
+    for _r in 'Note: no SPEC here is already_done, I wrote a test anyway.' 'Nothing is already_done; see the quote: below'; do
         _ta_already_done "$D" "$_r" "$BASE"; echo "I2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
     done
     for _h in '> DSX-1[code]:' 'DSX-1 [code]:' '1. **DSX-1[code]**:' '**DSX-1**[code]:'; do
@@ -369,6 +372,29 @@ print_test_section "review 6: a no or not elsewhere in a report never drops it"
     done
 ) > "$TEST_TEMP_DIR/k.out" 2>/dev/null
 assert_eq "[#2649/R4] a report with a no, not or nothing elsewhere in it is said, never dropped" "12" "$(grep -cE '^K1\|\|1\|' "$TEST_TEMP_DIR/k.out")"
+
+# ── Review round 7 ───────────────────────────────────────────────────────────
+print_test_section "review 7: a report is an id right before the word, or quoted code; any other mention is prose"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _r in $'No SPEC is already_done.\nWhy: each needs new code.' $'No SPEC here is already_done; every one needs a test.\nWhy: the reader is new.' \
+              $'Not one SPEC is already_done.\nWhy: all are new.' $'There is no already_done SPEC.\nWhy: all are new.' \
+              $'DSX-1 isn\'t already_done.\nWhy: the reader is new.' $'Neither SPEC is already_done.\nWhy: both need new code.' \
+              $'DSX-1 is not `already_done`.\nWHY: x' $'None is `already_done`.\nWHY: x' $'None were already_done.\nWHY: x' \
+              'DSX-1 is not `already_done` | why: it needs new code' $'DSX-1 is not **already_done**\nWHY: new' \
+              $'I first thought DSX-1 was already_done, but it is not; I wrote its test.\nWhy: it is new.'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "L1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r:0:24}"
+    done
+    for _r in 'Nothing more needed — DSX-1 is already_done | WHY: it does it' 'None needed, DSX-1 is already_done | WHY: x' \
+              'None of them need a test — DSX-1 is already_done | WHY: the old code does it' \
+              $'Nothing to add — DSX-1 is already_done\nwhy: the old code does it' \
+              'None needed new code, DSX-1 is already_done | WHY: the old code does it' \
+              'Nothing to add. DSX-1 already_done' 'Done. DSX-1 already_done' 'Checked: DSX-1 already_done' 'I think DSX-1 is already_done'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "L2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r:0:24}"
+    done
+) > "$TEST_TEMP_DIR/l.out" 2>/dev/null
+assert_eq "[#2649/R4] a denial in any words, with a Why: and no quoted code, is no report" "12" "$(grep -cE '^L1\|\|0\|' "$TEST_TEMP_DIR/l.out")"
+assert_eq "[#2649/R4] a line with an id right before the word is said, whatever comes before it" "9" "$(grep -cE '^L2\|\|1\|' "$TEST_TEMP_DIR/l.out")"
 
 cleanup_test_env
 print_test_results
