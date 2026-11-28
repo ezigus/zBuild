@@ -36,7 +36,8 @@ _ta_to_design() {
 # code), _TA_DONE_IDS (their ids) and _TA_DONE_FINDINGS (one entry per report
 # whose quote is not). A report for a SPEC not marked [code] is not read.
 # A head that is an id (letters, then a number) before already_done.
-_TA_DONE_NOT='(^|[^a-z])(not|none|no|nothing|never)[^a-z](.*[^a-z])?already_done'
+# The word itself denied ("not already_done", "none of them is already_done").
+_TA_DONE_NOT='(^|[^a-z])(not|never)[[:space:]]+(yet[[:space:]]+)?already_done|(^|[^a-z])(none|nothing)([^.;:|]*[^a-z])?(is|are|was)[[:space:]]+already_done'
 _TA_DONE_ID_HEAD='^[[:space:]*_`]*[A-Za-z][A-Za-z0-9_]*[-_ ]?[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?[[:space:]]*[:—–=-]?[[:space:]]*[*_`]*already_done'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
@@ -59,19 +60,26 @@ _ta_already_done() {
     # missing, and its QUOTE. A line that says already_done and cannot be read
     # is said, never dropped.
     local re='^([A-Za-z0-9][A-Za-z0-9_-]*)(\[[^]]*\])?[[:space:]]*:[[:space:]]*already_done([^A-Za-z0-9_]|$)'
-    local _pend=""
+    local _pend="" _pneg=0
     while IFS= read -r l; do
         # A WHY: or QUOTE: line standing alone under prose that says the word
         # (the join keeps such a line apart) makes that prose a report.
         if [[ "$l" != *already_done* ]]; then
-            [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]] \
-                && _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
-            _pend=""; continue
+            if [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]]; then
+                # under a denial only a QUOTE: makes it a report; its WHY: may come first
+                (( _pneg )) && [[ "${BASH_REMATCH[2]}" == WHY && "${l^^}" != *"QUOTE:"* ]] && continue
+                _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            fi
+            _pend="" _pneg=0; continue
         fi
-        _pend=""
+        _pend="" _pneg=0
         _lr="$l"; judge_reply_line_v l "$l"; head="${l%% | *}"
         if [[ ! "$head" =~ $re ]]; then
-            [[ "${_lr,,}" =~ $_TA_DONE_NOT ]] && continue   # "none is", "is not": no report
+            # A line denying the word is no report, unless it quotes code: a
+            # denial never does, so then it is a report it cannot read.
+            if [[ "${_lr,,}" =~ $_TA_DONE_NOT ]]; then
+                [[ "$l" == *"| QUOTE:"* || "${_lr,,}" =~ quote[*_\`]*[[:space:]]*:[^|]*[|] ]] || { _pend="$head" _pneg=1; continue; }
+            fi
             # Prose that only mentions already_done is no report. A report is a
             # line with a field after the word, or an id (letters and a number,
             # perhaps tagged) then the word.
