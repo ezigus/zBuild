@@ -286,6 +286,7 @@ assert_eq "[#2648/R2] ...and so does the next marked head" \
     "$(_j $'1. UNMET: RQX-1\n   why: a\n- MET: RQX-3\n- UNMET: RQX-2\n  why: b')"
 # ── Review round 5 ───────────────────────────────────────────────────────────
 print_test_section "R2/R4 review 5: errexit, the label's marks and case, and answers to questions"
+# shellcheck disable=SC2154  # _eo is set through the nameref
 _ee="$(set -e; zb_reply_join_v _eo $'The design reads well.\nUNMET: RQX-1\nwhy: no test\nquote: a.sh | x'; printf 'ok:%s' "$_eo")"
 assert_eq "[#2648/R2] the reader returns 0 under set -e when the reply opens with prose" \
     $'ok:The design reads well.\nUNMET: RQX-1 | WHY: no test | QUOTE: a.sh | x' "$_ee"
@@ -310,6 +311,32 @@ _ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading 
 _lack "[#2648/R4] an own-line lower-case assumed: at the line's start holds it too" "${_ul[0]:-}" "Decision"
 _dp '## Decisions' '' 'UNCLEAR RQ-1 | "w" | reading a or' 'reading b, which the code assumed: the old path' 'Decision: go with a' 'ASSUMED: reading a'
 _lack "[#2648/R4] a lower-case 'assumed:' after a space on a wrapped line is the readings' word" "$_p" "Decision: go with a"
+
+# ── Review round 6 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review 6: where one question ends, the trim, and marked ASSUMED lines"
+assert_contains "[#2648/R4] an own-line ASSUMED holds only its own question, not the next one" \
+    "$(_j $'UNCLEAR RQ-1 | "w" | a or b\nassumed: a\nDecision: go with a\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" \
+    'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
+assert_contains "[#2648/R4] ...nor a question that follows it straight away" \
+    "$(_j $'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a\nUNCLEAR RQ-2 | "v" | c or d\nDecision: is it c or d\nASSUMED: c')" \
+    'UNCLEAR RQ-2 | "v" | c or d Decision: is it c or d'
+assert_eq "[#2648/R3] a field whose text is on the next line is read with one space after its label" \
+    "UNMET: RQX-1 | WHY: the cap is never checked | QUOTE: a.sh | x" \
+    "$(_j $'UNMET: RQX-1\nwhy:\n  the cap is never checked\nquote: a.sh | x')"
+assert_eq "[#2648/R3] ...and the empty WHY written before a quote that holds one is empty" \
+    "UNMET: RQX-1 | WHY:  | QUOTE: a.sh | WHY: x" "$(_j $'UNMET: RQX-1\nquote: a.sh | WHY: x')"
+_qq='UNCLEAR DSG-1 | "the reader" | old or new | ASSUMED: the new one'
+_ul=(); zb_unclear_lines_text_v _ul "$_qq"$'\nDecision: keep the new reader\nWhy: the issue names it'
+assert_eq "[#2648/R4] a Decision with a Why: under it after a question is not the question's" "$_qq" "${_ul[0]:-}"
+_dp '## Decisions' '' "$_qq" 'Decision: keep the new reader' 'Why: the issue names it'
+assert_contains "[#2648/R4] ...and the decisions keep it" "$_p" "Decision: keep the new reader"
+for _mark in "+ " "1. "; do
+    _ul=(); zb_unclear_lines_text_v _ul "${_mark}UNCLEAR DSG-1 | \"the reader\" | old or new"$'\n'"${_mark}ASSUMED: the new one"$'\nDecision: keep it'
+    _lack "[#2648/R4] an own-line '${_mark}ASSUMED:' holds its question" "${_ul[0]:-}" "Decision"
+done
+assert_eq "[#2648/R2] an answer to a question with a space before its colon is its own unit" \
+    $'UNMET: A-1 | WHY: the cap is never checked\n- UNCLEAR D1 : open' \
+    "$(_j $'UNMET: A-1\nwhy: the cap is never checked\n- UNCLEAR D1 : open')"
 
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"

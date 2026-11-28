@@ -129,7 +129,9 @@ judge_reply_field_v() {
     _jrf=""
     # #2648: the QUOTE is last, and whatever it holds is its own: WHY and
     # ACCEPTED IF are read only before it.
-    [[ "$3" != QUOTE ]] && _jrf_r="${_jrf_r%%| QUOTE:*}"
+    # (A `%%` cut costs the square of the line in a UTF-8 locale: only when needed.)
+    [[ "$3" != QUOTE && "$_jrf_r" == *"| QUOTE:"* && "$_jrf_r" != *"| $3:"*"| QUOTE:"* ]] \
+        && _jrf_r="${_jrf_r%%| QUOTE:*}"
     [[ "$_jrf_r" == *"| $3:"* ]] || return 0
     _jrf_r="${_jrf_r#*"| $3:"}"
     case "$3" in
@@ -205,15 +207,19 @@ _zb_reply_blocks_v() {
             # is always a unit of its own; and a second answer under
             # another mark shows itself by repeating a field the open one has.
             [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]:] && "$_mb" == *"|"* ]] && _ms=1
-            [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]]+[^[:space:]|:]+[*_\`]*: ]] && _ms=1
+            [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]]+[^[:space:]|:]+[*_\`]*[[:space:]]*: ]] && _ms=1
             (( ! _ms && _hv )) && [[ -n "${_zrb_nf[_zrb_i]}" && -n "${_v[${_zrb_nf[_zrb_i]}]+x}" ]] && _ms=1
             (( _ms )) && _hl="$_mb"
         fi
         zb_reply_plain_v _p "${_hl:0:80}"
         # A head: a unit's start (not a heading, list item, fence or ANSWER), or
         # a numbered answer (`2: does not`).
+        # #2648: and a design's Decision: after a question that holds its
+        # assumption (as zb_reply_join_v reads it), so the question keeps it not.
         if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
-              || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]]; then
+              || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]] \
+              || { (( _hu )) && [[ -z "$_f" && "$_p" =~ $_ZB_RU_DECISION ]] \
+                   && [[ "$_h" =~ $ZB_RU_ASSUMED || "${_h^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; then
             _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
             _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0
             [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]] && _hu=1
@@ -281,6 +287,18 @@ _zb_rb_flush() {
     _h=""; _hv=0; _f=""; _v=(); _raw=""; _hk=""; _hi=0; _hu=0
 }
 
+# _zb_rj_question_line <line> — one more line of the open question, read through
+# zb_reply_join_v's locals: it holds its assumption once a line carries the
+# form's label (ZB_RU_ASSUMED), or once an old-form question has its two bars.
+_zb_rj_question_line() {
+    [[ "$1" =~ $ZB_RU_ASSUMED ]] && _zbrj_qa=1
+    if (( _zbrj_qo )); then
+        _zbrj_bs="${1//[^|]/}"; _zbrj_qb=$(( _zbrj_qb + ${#_zbrj_bs} ))
+        (( _zbrj_qb >= 2 )) && _zbrj_qa=1
+    fi
+    return 0
+}
+
 # zb_reply_join_v <var> <reply> — <reply> with each continued line joined, by
 # one space, to the line it continues. A line continues the one before it unless
 # it is blank, follows a blank, or starts a unit of its own. A list straight
@@ -288,7 +306,7 @@ _zb_rb_flush() {
 # lines are kept. Read by the shell: it runs on every reply (ADR-065 §5).
 zb_reply_join_v() {
     local -n _rj="$1"
-    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q _zbrj_qa=0
+    local _zbrj_l _zbrj_t _zbrj_cur="" _zbrj_key="" _zbrj_have=0 _zbrj_blank=1 _zbrj_unc=0 _zbrj_q _zbrj_qa=0 _zbrj_qo=0 _zbrj_qb=0 _zbrj_bs _zbrj_nq=0
     _rj=""
     local _zbrj_p _zbrj_in
     # #2609: blocks first, so a field line is never joined to its head as words.
@@ -322,19 +340,26 @@ zb_reply_join_v() {
         # its own, never the question's (prose that says "Decision:" still joins,
         # J6; before the ASSUMED it is the question's, so the ASSUMED stays it).
         if (( _zbrj_blank || ! _zbrj_have )) || [[ "$_zbrj_p" =~ $_ZB_RU_START ]] \
-                || { (( _zbrj_unc )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION ]] \
-                     && { (( _zbrj_qa )) || [[ "$_zbrj_cur" =~ $ZB_RU_ASSUMED || "${_zbrj_cur^^}" =~ $ZB_RU_OLD_QUESTION ]]; }; }; then
+                || { (( _zbrj_unc && _zbrj_qa )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION ]]; }; then
             (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
             # A question, or its ASSUMED on a line of its own, is still the question.
-            _zbrj_q=0
-            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && _zbrj_q=1
-            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>*_\`|-]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
-            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=$_zbrj_q; _zbrj_qa=0
+            _zbrj_q=0; _zbrj_nq=0
+            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && { _zbrj_q=1; _zbrj_nq=1; }
+            (( _zbrj_unc )) && [[ "${_zbrj_p^^}" =~ ^[[:space:]\>*_\`|-]*(([-+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*ASSUMED[[:space:]*_\`]*: ]] && _zbrj_q=1
+            # Whether the question holds its assumption, read line by line as
+            # each joins it (never the whole unit again): its label, or the old
+            # form's two bars.
+            if (( ! _zbrj_q )); then _zbrj_qa=0
+            elif (( _zbrj_nq )); then
+                _zbrj_qa=0; _zbrj_qo=0; _zbrj_qb=0
+                [[ "${_zbrj_p^^}" =~ ^[^A-Z\|]*UNCLEAR: ]] && _zbrj_qo=1
+            fi
+            (( _zbrj_q )) && _zb_rj_question_line "$_zbrj_l"
+            _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=$_zbrj_q
             [[ "$_zbrj_l" =~ $_ZB_RU_KEY_ONLY ]] && _zbrj_key="${BASH_REMATCH[1]}"
         else
             # A plain line under an empty `KEY:` is that key's text.
-            # A question's ASSUMED that starts a line of its own, in any case, holds it.
-            (( _zbrj_unc )) && [[ "$_zbrj_t" =~ $ZB_RU_ASSUMED ]] && _zbrj_qa=1
+            (( _zbrj_unc )) && _zb_rj_question_line "$_zbrj_t"
             if [[ -n "$_zbrj_key" && "$_zbrj_cur" =~ $_ZB_RU_KEY_ONLY ]]; then _zbrj_cur="$_zbrj_key: $_zbrj_t"
             else _zbrj_cur+=" $_zbrj_t"; fi
         fi

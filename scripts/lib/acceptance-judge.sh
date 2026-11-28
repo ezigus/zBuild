@@ -19,7 +19,7 @@
 _DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
 _DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
-    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qt="" _mkd _qh=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
+    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qbs _mkd _qh=0 _qo=0 _qb=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
     _ddp=""
     [[ -n "$_ddp_f" && -f "$_ddp_f" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -34,22 +34,28 @@ design_decisions_prose_v() {
         [[ "$_tq" =~ ^([-*+>]|[0-9]+[.\)])[[:space:]]+(.*)$ ]] && { _tq="${BASH_REMATCH[2]}"; _mkd=1; }
         _tq="${_tq//[*\`]/}"; _tq="${_tq#"${_tq%%[![:space:]_]*}"}"
         if [[ "$_tq" == UNCLEAR:* || "$_tq" == "UNCLEAR "* ]]; then
-            _skip=1; _sq=1; _qt="$_tq"; _qh=0; continue
+            # Whether it holds its assumption, line by line: the form's label, or
+            # the old form's two bars (never a re-read of the whole question).
+            _skip=1; _sq=1; _qh=0; _qo=0; _qb=0
+            [[ "${_tq^^}" =~ $_DDP_OLDQ ]] && _qh=1
+            [[ "${_tq^^}" =~ ^UNCLEAR: ]] && { _qo=1; _qbs="${_tq//[^|]/}"; _qb=${#_qbs}; }
+            [[ "$_tq" =~ $_DDP_ASSUMED ]] && _qh=1
+            continue
         fi
         if [[ "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then _skip=1; _sq=0; continue; fi
         if (( _skip && _sq )); then
             # A question holds its assumption as the form's ASSUMED label (at a
             # line's start or after a `|`) or as the old form's third field, read
-            # on the whole question as the join reads it. After that, a Decision:
+            # line by line as the join reads it. After that, a Decision:
             # is a decision; and a list item after a list-marked question is its
             # own (an ASSUMED item aside). Anything else is the question's.
-            [[ "$_qt" =~ $_DDP_ASSUMED || "${_qt^^}" =~ $_DDP_OLDQ ]] && _qh=1
             if (( _mkd )) && ! [[ "${_tq^^}" =~ ^ASSUMED[[:space:]_]*: ]]; then _skip=0
             elif (( _qh )) && [[ "$_tq" =~ ^Decisions?[_]*: ]]; then _skip=0
             else
-                # An ASSUMED on a line of its own is the question's, as in the join.
+                # A line of the question: its label, or the old form's bars.
                 [[ "$_tq" =~ $_DDP_ASSUMED ]] && _qh=1
-                _qt+=" $_t"; continue
+                if (( _qo )); then _qbs="${_t//[^|]/}"; _qb=$(( _qb + ${#_qbs} )); (( _qb >= 2 )) && _qh=1; fi
+                continue
             fi
         fi
         # After a REMOVED or WIRING line, a Decision: is a decision; its list is not.
