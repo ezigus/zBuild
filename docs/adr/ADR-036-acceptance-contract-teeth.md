@@ -197,7 +197,7 @@ that reverts the *wiring* instead of the implementation:
   activate the behavior in the live path (a `config/templates/*.yaml` flow entry, a
   dispatch/registration file), one repo-relative path per line. `WIRING: none` is an
   explicit pure-utility exemption (recorded via `acceptance.gate.wiring_exempt`, never a
-  silent skip). Parsed by `acceptance_list_wiring` (`scripts/lib/acceptance-block.sh`);
+  silent skip). Parsed by `acceptance_list_wiring` (`scripts/lib/acceptance-block.sh`), which reads the list as any `KEY:` list (`WIRING: <path>`, or `WIRING:` with `- <path>` items or bare path lines; #2647, ADR-069 §1);
   absolute / `..` paths are rejected by the path-traversal guard.
 - **`acceptance-reachability.sh`** creates a detached worktree at the merge-base, overlays
   every changed file from HEAD EXCEPT the WIRING target (leaving the wiring at baseline),

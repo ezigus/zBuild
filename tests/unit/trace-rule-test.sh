@@ -216,6 +216,16 @@ cd - >/dev/null || exit 1
 assert_contains "[T4] a covers id is read as written, never a file pattern" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQGATE-*"
 _t4 nolist "" "" no-req
 _lacks "[T4] with no requirements list nothing is asked" "$_VIOL" "SPEC_COVERS_"
+# #1608 run 46149344347: a SPEC followed by a WIRING list on the lines under a
+# bare WIRING:, as design's prompt showed it, traces to what it covers.
+_a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; cp "$T4_REQ" "$_a/requirements.json"
+printf '%s\n' '# Design' '```acceptance' \
+    'DSWORK-1[doc]: the gate is named in the ADR covers: RQGATE-1' \
+    'WIRING:' 'scripts/x.sh' '```' > "$_a/design.md"
+_design_checks "$_a/design.md" "$_ROOT" "$_a/requirements.json"
+_VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
+_lacks "[#2647/SPEC-1] a SPEC above a WIRING list covers only what it names (the #1608 refusal)" "$_VIOL" "SPEC_COVERS_UNKNOWN"
+_lacks "[#2647/SPEC-1] ...and its WIRING is read" "$_VIOL" "WIRING_MISSING"
 
 # ── T5 ───────────────────────────────────────────────────────────────────────
 print_test_section "T5: intake's check names an item the issue does not state"

@@ -61,59 +61,14 @@ fi
 # #2508 (ADR-069 §11): design names no files. An old design's TESTFILES list is
 # skipped, never read: its `<id>: <path>` lines would otherwise read as SPECs.
 extract_acceptance_block() {
-    local design_md="${1:-}"
+    local design_md="${1:-}" _eab_e
     [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
-
-    local in_block=0
-    local in_testfiles=0
-    local found_block=0
-    local -a specs=()
-
-    while IFS= read -r line; do
-        if [[ "$line" == '```acceptance' ]]; then
-            in_block=1
-            found_block=1
-            continue
-        fi
-        if [[ $in_block -eq 1 && "$line" == '```' ]]; then
-            in_block=0
-            break
-        fi
-        if [[ $in_block -eq 1 ]]; then
-            if [[ "$line" == 'TESTFILES:' ]]; then
-                in_testfiles=1
-                continue
-            fi
-            # #2460: a line that carries on from the one before it is part of
-            # it — a SPEC's words wrapped onto the next line. Every line is
-            # trimmed; none keeps its indent.
-            local _t="${line%$'\r'}"; _t="${_t#"${_t%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
-            if [[ $in_testfiles -eq 1 ]]; then
-                # An old design's list ends at WIRING: or the fence.
-                [[ "$_t" == 'WIRING:'* ]] && in_testfiles=0
-            elif [[ "$_t" == SPEC:* || "$_t" == REMOVED:* || "$_t" =~ $_ACCEPTANCE_SPEC_RE ]]; then
-                # #2462: a REMOVED line is its own entry — never part of the SPEC
-                # before it — and its own wrapped words carry on to it.
-                specs+=("$_t")
-            elif [[ "$_t" =~ $_ACCEPTANCE_PART_RE ]]; then
-                # #2467 (ADR-073 §1): a part of the SPEC above it, kept apart
-                # from its words by a unit separator, so the SPEC stays one
-                # entry. A part with no SPEC above it is an entry of its own,
-                # for design's checks to refuse.
-                if [[ ${#specs[@]} -gt 0 ]]; then specs[-1]+=$'\x1f'"${BASH_REMATCH[2]}: ${BASH_REMATCH[3]}"
-                else specs+=("${BASH_REMATCH[2]}: ${BASH_REMATCH[3]}"); fi
-            elif [[ -n "$_t" && ${#specs[@]} -gt 0 && ! "$_t" =~ ^[A-Z][A-Z_]*: ]]; then
-                specs[-1]+=" $_t"
-            fi
-        fi
-    done < "$design_md"
-
-    if [[ $found_block -eq 0 ]]; then
-        return 1
-    fi
-
-    for spec in "${specs[@]+"${specs[@]}"}"; do
-        printf '%s\n' "$spec"
+    # #2647 (ADR-072 §3): read by the one reader (acceptance-units.sh).
+    local -a _eab_u=()
+    local _eab_t=""; acceptance_file_text_v _eab_t "$design_md" || return 1
+    acceptance_units_v _eab_u "$_eab_t" || return 1
+    for _eab_e in ${_eab_u[@]+"${_eab_u[@]}"}; do
+        case "${_eab_e%%$'\x1f'*}" in S|R) printf '%s\n' "${_eab_e#*$'\x1f'}" ;; esac
     done
     return 0
 }
@@ -329,6 +284,14 @@ acceptance_spec_evidence() {
     local design_md="${1:-}" spec_id="${2:-}" block_output
     [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || return 0
     block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
+    acceptance_spec_evidence_in_block "$block_output" "$spec_id"
+}
+
+# acceptance_spec_evidence_in_block <block_output> <spec_id> — the same, from a
+# block already read (extract_acceptance_block's output), so a reader walking
+# every SPEC reads the block once (#2647).
+acceptance_spec_evidence_in_block() {
+    local block_output="${1:-}" spec_id="${2:-}"
     _acceptance_spec_line "$block_output" "$spec_id" || return 0
     [[ "$_ACC_SPEC_STATUS" == "done" && "$_ACC_SPEC_REST" == *" evidence: "* ]] || return 0
     local _ev="${_ACC_SPEC_REST#* evidence: }"
@@ -436,56 +399,18 @@ acceptance_spec_text() {
 # (pure-utility exemption). Path-traversal guard applied (same as testfiles).
 # Returns 0 when a WIRING: section is present (even if "none"), 1 when absent.
 acceptance_list_wiring() {
-    local design_md="${1:-}"
+    local design_md="${1:-}" _alw_e _alw_found=0
     [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
-
-    local in_block=0 in_wiring=0 found_wiring=0
-
-    while IFS= read -r line; do
-        line="${line%$'\r'}"  # tolerate CRLF on ALL lines (sentinels + paths)
-        if [[ "$line" == '```acceptance' ]]; then
-            in_block=1
-            continue
-        fi
-        if [[ $in_block -eq 1 && "$line" == '```' ]]; then
-            break
-        fi
-        if [[ $in_block -eq 1 ]]; then
-            # Stop wiring collection when a new recognized sentinel is hit
-            # #2462: a SPEC or binding line, whatever its id, ends the list.
-            [[ $in_wiring -eq 1 && "${line#"${line%%[![:space:]]*}"}" =~ ^${_ACCEPTANCE_ID_ERE}(\[[a-z-]+\])?: ]] && in_wiring=0
-            if [[ $in_wiring -eq 1 ]]; then
-                case "$line" in
-                    TESTFILES:|SPEC:*|REMOVED:*) in_wiring=0 ;;
-                    '') continue ;;
-                    *)
-                        [[ -z "$line" ]] && continue
-                        [[ "$line" == /* || "/$line/" == *"/../"* ]] && continue
-                        printf '%s\n' "$line"
-                        continue
-                        ;;
-                esac
-            fi
-            if [[ "$line" == 'WIRING: none' ]]; then
-                printf 'none\n'
-                found_wiring=1
-                in_wiring=0
-            elif [[ "$line" == 'WIRING:' ]]; then
-                found_wiring=1
-                in_wiring=1
-            elif [[ "$line" == 'WIRING: '* ]]; then
-                # inline single path (not "none")
-                local wpath="${line#WIRING: }"
-                wpath="${wpath%$'\r'}"
-                [[ -z "$wpath" || "$wpath" == /* || "/$wpath/" == *"/../"* ]] || printf '%s\n' "$wpath"
-                found_wiring=1
-                in_wiring=0
-            fi
-        fi
-    done < "$design_md"
-
-    [[ $found_wiring -eq 1 ]] && return 0
-    return 1
+    # #2647: a WIRING list is a KEY: list, read by the one reader.
+    local -a _alw_u=()
+    local _alw_t=""; acceptance_file_text_v _alw_t "$design_md" || return 1
+    acceptance_units_v _alw_u "$_alw_t" || return 1
+    for _alw_e in ${_alw_u[@]+"${_alw_u[@]}"}; do
+        [[ "${_alw_e%%$'\x1f'*}" == W ]] || continue
+        _alw_found=1
+        [[ -n "${_alw_e#*$'\x1f'}" ]] && printf '%s\n' "${_alw_e#*$'\x1f'}"
+    done
+    (( _alw_found ))
 }
 
 # #2525: the rest of the acceptance-block readers, split by what each does so
@@ -497,3 +422,5 @@ source "$_ACCEPTANCE_BLOCK_DIR/acceptance-run.sh" || _ZBUILD_CONTRACT_LOAD_ERROR
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-testfiles.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-testfiles.sh"
 # shellcheck source=./acceptance-judge.sh
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-judge.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-judge.sh"
+# shellcheck source=./acceptance-units.sh
+source "$_ACCEPTANCE_BLOCK_DIR/acceptance-units.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-units.sh"
