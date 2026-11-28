@@ -16,7 +16,7 @@
 # design's check (judges them, #2567), so none reads a design differently. No fork.
 # A question's ASSUMED and the old question form, as reply-units.sh reads them
 # (ZB_RU_ASSUMED, ZB_RU_OLD_QUESTION): this file does not load it.
-_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)ASSUMED[[:space:]*_`]*:'
+_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]]ASSUMED[[:space:]*_`]*:'
 _DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
     local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qt="" _mkd _qh=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
@@ -43,12 +43,12 @@ design_decisions_prose_v() {
             # on the whole question as the join reads it. After that, a Decision:
             # is a decision; and a list item after a list-marked question is its
             # own (an ASSUMED item aside). Anything else is the question's.
-            [[ "${_qt^^}" =~ $_DDP_ASSUMED || "${_qt^^}" =~ $_DDP_OLDQ ]] && _qh=1
+            [[ "$_qt" =~ $_DDP_ASSUMED || "${_qt^^}" =~ $_DDP_OLDQ ]] && _qh=1
             if (( _mkd )) && ! [[ "${_tq^^}" =~ ^ASSUMED[[:space:]_]*: ]]; then _skip=0
             elif (( _qh )) && [[ "$_tq" =~ ^Decisions?[_]*: ]]; then _skip=0
             else
                 # An ASSUMED on a line of its own is the question's, as in the join.
-                [[ "${_tq^^}" =~ $_DDP_ASSUMED ]] && _qh=1
+                [[ "$_tq" =~ $_DDP_ASSUMED ]] && _qh=1
                 _qt+=" $_t"; continue
             fi
         fi

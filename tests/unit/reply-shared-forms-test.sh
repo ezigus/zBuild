@@ -142,13 +142,13 @@ assert_contains "[#2648/R4] ...a Decision before the ASSUMED is the question's o
 # ── Review round 2 ───────────────────────────────────────────────────────────
 print_test_section "R2/R4 review 2: a list of formatted heads, and where a question ends"
 assert_eq "[#2648/R2] bulleted heads one after another are their own blocks, the first with no fields" \
-    $'MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
+    $'- MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
     "$(_j $'- MET: RQX-1\n- UNMET: [fix-code] RQX-2\n  why: no test\n  accepted if: it is tested\n  quote: a.sh | x')"
 assert_eq "[#2648/R2] ...numbered heads whose block ends on why: keep their own fields" \
     $'UNMET: RQX-1 | WHY: gap\nUNMET: RQX-2 | WHY: other | QUOTE: a.sh | x' \
     "$(_j $'1. UNMET: RQX-1\n   why: gap\n2. UNMET: RQX-2\n   why: other\n   quote: a.sh | x')"
 assert_eq "[#2648/R2] ...headed heads too" \
-    $'MET: RQX-1\nUNMET: RQX-2 | WHY: w | QUOTE: f.sh | l' \
+    $'### MET: RQX-1\nUNMET: RQX-2 | WHY: w | QUOTE: f.sh | l' \
     "$(_j $'### MET: RQX-1\n### UNMET: RQX-2\nwhy: w\nquote: f.sh | l')"
 assert_eq "[#2648/R2] ...a bulleted UNASKED after a bulleted MET with no quote is not swallowed" \
     $'MET: SPEC-1 | WHY: retry_loop does it\nUNASKED: a retry loop | WHY: no requirement asks for it | QUOTE: a.sh | sleep_until_ready' \
@@ -246,6 +246,44 @@ assert_contains "[#2648/R4] a one-form question whose readings hold 'UNCLEAR: x 
 assert_eq "[#2648/R4] the decisions read a question's ASSUMED as the join does" \
     "$ZB_RU_ASSUMED|$ZB_RU_OLD_QUESTION" "$_DDP_ASSUMED|$_DDP_OLDQ"
 
+# ── Review round 4 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review 4: what is not a head, and the ASSUMED label in capitals"
+# shellcheck source=../../scripts/lib/acceptance-block.sh
+source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
+_ab=$'```acceptance\nDSGN-1[unit]: the refusal says why covers: RQX-1\n  Given: a design with two requirements\n  When: the coverage check runs\n  Then: the answer names each one:\n  - RQX-2: covered\n  - RQX-3: uncovered\nWIRING: plugins/agent/design/lib/coverage.sh\n```'
+_au=(); acceptance_units_v _au "$_ab"
+_aus="$(printf '%s\n' "${_au[@]}")"
+_lack "[#2648/R2] a bullet under an acceptance part is the part's words, not a SPEC" "$_aus" $'S\x1fRQX-2'
+assert_contains "[#2648/R2] ...and the part keeps it" "$_aus" "- RQX-2: covered"
+assert_eq "[#2648/R2] a bulleted line naming UNCLEAR without the question's bar is the why's text" \
+    "UNMET: RQX-1 | WHY: the design leaves this open: - UNCLEAR DSG-1 is not answered | QUOTE: the words" \
+    "$(_j $'UNMET: RQX-1\nwhy: the design leaves this open:\n- UNCLEAR DSG-1 is not answered\nquote: the words')"
+assert_eq "[#2648/R2] the lookahead stops at the next plain head" \
+    $'UNMET: RQX-1 | WHY: it misses these: - SPEC-3: has no Then\nUNMET: RQX-2 | WHY: b | QUOTE: c' \
+    "$(_j $'UNMET: RQX-1\nwhy: it misses these:\n- SPEC-3: has no Then\nUNMET: RQX-2\nwhy: b\nquote: c')"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQX-1 | "the old file" | the old path, or the moved one. ASSUMED: the moved one\nDecision: read the moved file.'
+assert_eq "[#2648/R4] an ASSUMED in capitals after a space is the label: the Decision is its own" \
+    'UNCLEAR RQX-1 | "the old file" | the old path, or the moved one. ASSUMED: the moved one' "${_ul[0]:-}"
+_dp '## Decisions' '' 'UNCLEAR RQX-1 | "the old file" | the old path, or the moved one. ASSUMED: the moved one' 'Decision: read the moved file.'
+assert_contains "[#2648/R4] ...and the decisions keep it" "$_p" "Decision: read the moved file."
+assert_eq "[#2648/R4] a check's Decision: unhandled is a unit of its own (ADR-060)" \
+    "2" "$(_j $'Steps: ok\nDecision: unhandled' | /usr/bin/grep -c .)"
+
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b | Assumed: a\nDecision: go a'
+assert_eq "[#2648/R4] a mixed-case Assumed: after the bar is the label" 'UNCLEAR RQ-1 | "w" | a or b | Assumed: a' "${_ul[0]:-}"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a\nASSUMED: z'
+assert_eq "[#2648/R4] a question that holds its ASSUMED does not take a second one" 'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
+_dp '## Decisions' '' 'UNCLEAR A | "w" | a or b | ASSUMED: a' 'Decision: go a' 'UNCLEAR B | "w" | c or d' 'Decision: x'
+_lack "[#2648/R4] one question's ASSUMED does not carry over to the next" "$_p" "Decision: x"
+_dp '## Decisions' '- UNCLEAR DSG-1 | "r" | old or new' '- ASSUMED: new' '- Decision: y'
+_lack "[#2648/R4] a list-marked question's ASSUMED item is the question's" "$_p" "ASSUMED: new"
+assert_contains "[#2648/R4] ...and the Decision item after it is a decision" "$_p" "Decision: y"
+assert_eq "[#2648/R2] a blank line ends what the lookahead reads" \
+    "UNMET: RQX-1 | WHY: two readings - MET: no" \
+    "$(_j $'1. UNMET: RQX-1\n   why: two readings\n   - MET: no\n\nwhy: later' | sed -n 1p)"
+assert_eq "[#2648/R2] ...and so does the next marked head" \
+    $'UNMET: RQX-1 | WHY: a - MET: RQX-3\nUNMET: RQX-2 | WHY: b' \
+    "$(_j $'1. UNMET: RQX-1\n   why: a\n- MET: RQX-3\n- UNMET: RQX-2\n  why: b')"
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"
     design_decisions_prose_v _p "$_d" 0

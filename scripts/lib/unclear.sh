@@ -114,7 +114,7 @@ zb_unclear_lines_text_v() {
         _zb_unclear_trim_v _zult_l "$_zult_l"
         zb_unclear_plain_v _zult_l "$_zult_l"
         if (( _zult_in == 0 && _zult_prev )) && [[ "$_zult_l" =~ ^ASSUMED[[:space:]]*: \
-                && ! "${_zult[-1]^^}" =~ $ZB_RU_ASSUMED ]]; then
+                && ! "${_zult[-1]}" =~ $ZB_RU_ASSUMED ]]; then
             _zult[-1]+=" | $_zult_l"; _zult_prev=0; continue
         fi
         _zult_prev=0
