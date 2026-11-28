@@ -177,9 +177,11 @@ _zb_reply_blocks_v() {
             _v[$_lab]="$_val"; _f="$_lab"; continue
         fi
         # #2648: a head is read with its bullet, number, heading or quote mark
-        # aside, and kept without it, so `- UNMET: …` reads as `UNMET: …` does.
+        # aside, and kept without it, so `- UNMET: …` reads as `UNMET: …` does —
+        # where a head can start: no block open, or after a block's quote. A
+        # bullet in a wrapping head or a field is that text's (review on #2648).
         _hl="$_l"
-        [[ "$_l" =~ $_ZB_RB_MARK ]] && _hl="${BASH_REMATCH[2]}"
+        (( ! _hv )) || [[ "$_f" == "-" ]] && [[ "$_l" =~ $_ZB_RB_MARK ]] && _hl="${BASH_REMATCH[2]}"
         zb_reply_plain_v _p "${_hl:0:80}"
         # A head: a unit's start (not a heading, list item, fence or ANSWER), or
         # a numbered answer (`2: does not`).
@@ -260,14 +262,15 @@ zb_reply_join_v() {
             _zbrj_cur="$_zbrj_key: $_zbrj_item"; _zbrj_have=1; _zbrj_blank=0
             continue
         fi
-        # #2648: a design's Decision: after a question is its own, never the
-        # question's assumption (prose that says "Decision:" still joins, J6).
+        # #2648: a design's Decision: after a question that has its ASSUMED is
+        # its own, never the question's (prose that says "Decision:" still joins,
+        # J6; before the ASSUMED it is the question's, so the ASSUMED stays it).
         if (( _zbrj_blank || ! _zbrj_have )) || [[ "$_zbrj_p" =~ $_ZB_RU_START ]] \
-                || { (( _zbrj_unc )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION ]]; }; then
+                || { (( _zbrj_unc )) && [[ "$_zbrj_p" =~ $_ZB_RU_DECISION && "${_zbrj_cur^^}" =~ ASSUMED[[:space:]*_\`]*: ]]; }; then
             (( _zbrj_have )) && _rj+="$_zbrj_cur"$'\n'
             _zbrj_cur="$_zbrj_l"; _zbrj_have=1; _zbrj_key=""; _zbrj_unc=0
             [[ "$_zbrj_l" =~ $_ZB_RU_KEY_ONLY ]] && _zbrj_key="${BASH_REMATCH[1]}"
-            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]:] ]] && _zbrj_unc=1
+            [[ "$_zbrj_p" =~ ^[[:space:]\>*_\`]*(([-+]|[0-9]+[.\)])[[:space:]]+)?UNCLEAR[[:space:]:] ]] && _zbrj_unc=1
         else
             # A plain line under an empty `KEY:` is that key's text.
             if [[ -n "$_zbrj_key" && "$_zbrj_cur" =~ $_ZB_RU_KEY_ONLY ]]; then _zbrj_cur="$_zbrj_key: $_zbrj_t"

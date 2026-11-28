@@ -118,6 +118,29 @@ printf '%s\n' '## Decisions' '' "$_uq" '**Decision:** read the moved file.' > "$
 design_decisions_prose_v _p "$_d" 0
 assert_contains "[#2648/R4] ...a bold Decision too" "$_p" "**Decision:** read the moved file."
 
+# ── Review round 1 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review: a bullet inside a block, and a question's own lines"
+assert_eq "[#2648/R2] a bullet under an open why: is the why's text, not a new block" \
+    "UNMET: RQX-1 | WHY: two gaps: - SPEC-2: no test - the empty case | QUOTE: a.sh | x" \
+    "$(_j $'UNMET: RQX-1\nwhy: two gaps:\n- SPEC-2: no test\n- the empty case\nquote: a.sh | x')"
+assert_eq "[#2648/R2] ...a bullet in a head that wraps is the head's text" \
+    "UNMET: SPEC-3 is not met because - SEE: the loop | WHY: no test | QUOTE: f.sh | l" \
+    "$(_j $'UNMET: SPEC-3 is not met because\n- SEE: the loop\nwhy: no test\nquote: f.sh | l')"
+_ul=(); zb_unclear_lines_text_v _ul "- $_uq"$'\nDecision: read the moved file.'
+assert_eq "[#2648/R4] a bulleted question's ASSUMED is not given the Decision" "$_uq" "${_ul[0]:-}"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "the words" | reading a or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
+assert_contains "[#2648/R4] a Decision before the question's ASSUMED leaves the question its ASSUMED" \
+    "${_ul[0]:-}" "| ASSUMED: reading a"
+printf '%s\n' '## Decisions' '' 'UNCLEAR RQ-1 | "the words" | reading a or reading b' 'Decision: go with reading a for now' 'ASSUMED: reading a' '' 'Other prose.' > "$_d"
+design_decisions_prose_v _p "$_d" 0
+case "$_p" in *ASSUMED*) assert_fail "[#2648/R4] ...and the decisions are not given the question's ASSUMED" "it has: $_p" ;;
+              *) assert_pass "[#2648/R4] ...and the decisions are not given the question's ASSUMED" ;; esac
+for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
+    printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"
+    design_decisions_prose_v _p "$_d" 0
+    assert_contains "[#2648/R4] a Decision after '${_skipped%%:*}:' is a decision" "$_p" "Decision: keep the shim for one release."
+done
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

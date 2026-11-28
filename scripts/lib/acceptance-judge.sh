@@ -15,7 +15,7 @@
 # build (honours the decisions), review-lens (judges against them, #1654) and
 # design's check (judges them, #2567), so none reads a design differently. No fork.
 design_decisions_prose_v() {
-    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _in=0 _skip=0 _n=0 _blank=0 _prose=0
+    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _in=0 _skip=0 _qa=1 _n=0 _blank=0 _prose=0
     _ddp=""
     [[ -n "$_ddp_f" && -f "$_ddp_f" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -25,9 +25,16 @@ design_decisions_prose_v() {
         _t="${_l#"${_l%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
         if [[ -z "$_t" ]]; then _skip=0; [[ -n "$_ddp" ]] && _blank=1; continue; fi
         # #2571: a question in the one form (UNCLEAR <id> | …) or the old one.
-        if [[ "$_t" == UNCLEAR:* || "$_t" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then _skip=1; continue; fi
-        # #2648: a Decision: straight after a question is a decision.
-        (( _skip )) && [[ "$_t" =~ ^[\>*_\`[:space:]-]*Decisions?[*_\`]*: ]] && _skip=0
+        if [[ "$_t" == UNCLEAR:* || "$_t" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then
+            _skip=1; _qa=1
+            [[ "$_t" == UNCLEAR* && ! "${_t^^}" =~ ASSUMED[[:space:]*_\`]*: ]] && _qa=0
+            continue
+        fi
+        # #2648: a Decision: straight after a question that has its ASSUMED (or
+        # a REMOVED or WIRING line) is a decision; before the ASSUMED, the
+        # question's own words.
+        (( _skip && _qa )) && [[ "$_t" =~ ^[\>*_\`[:space:]-]*Decisions?[*_\`]*: ]] && _skip=0
+        (( _skip )) && [[ "${_t^^}" =~ ASSUMED[[:space:]*_\`]*: ]] && _qa=1
         (( _skip )) && continue
         (( _blank )) && { _ddp+=$'\n'; _blank=0; }
         [[ "$_t" == \#* ]] || _prose=1
