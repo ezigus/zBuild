@@ -63,7 +63,7 @@ zb_design_step_split() {
     _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
         _m="${BASH_REMATCH[0]}"; _p="${_r%%"$_m"*}"; _bt="$_n$_p"; _bt="${_bt//[!\`]/}"
-        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x1e'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
+        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x01'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
         _r="${_r#*"$_m"}"
     done
     s="$_n$_r"
@@ -77,7 +77,7 @@ zb_design_step_split() {
     _a0="$a"; a="${a//\`/}"; a="${a//\*\*/}"
     [[ -z "${a//[[:space:],]/}" && -n "${_a0//[[:space:],]/}" ]] && a="$_a0"
     v="${v//[\`*]/}"
-    a="${a//$'\x1e'/|}"; v="${v//$'\x1e'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x1e'/|}"
+    a="${a//$'\x01'/|}"; v="${v//$'\x01'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x01'/|}"
     _ZB_STEP_AREAS="$a" _ZB_STEP_SERVES=""
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do
@@ -103,7 +103,7 @@ zb_design_write_steps() {
     for i in "${!lines[@]}"; do
         zb_design_step_split "${lines[i]}"
         l="${_ZB_STEP_DESC//[$'\x1e\x1f']/ }"$'\x1f'"${_ZB_STEP_AREAS//[$'\x1e\x1f']/ }"
-        rows+="$l"$'\x1f'"$_ZB_STEP_SERVES"$'\x1f'"${_ZB_STEP_LABELS[i]:-$(( i + 1 ))}"$'\x1e'
+        rows+="$l"$'\x1f'"$_ZB_STEP_SERVES"$'\x1f'"${_ZB_STEP_LABELS[i]:-$(( i + 1 ))}"$'\x01'
         all+="${_ZB_STEP_SERVES:+ $_ZB_STEP_SERVES}"
     done
     if [[ -n "$all" ]]; then
@@ -115,7 +115,7 @@ zb_design_write_steps() {
             [[ -z "${seen[$id]+x}" ]] || continue
             seen[$id]=1; txt=""
             acceptance_spec_render_v txt "$blk" "$id" 2>/dev/null || txt=""
-            [[ -n "$txt" ]] && specs+="$id"$'\x1f'"${txt//$'\x1e'/ }"$'\x1e'
+            [[ -n "$txt" ]] && specs+="$id"$'\x1f'"${txt//$'\x01'/ }"$'\x01'
         done
     fi
     jq -nc --arg t "$title" --arg rows "$rows" --arg specs "$specs" '
