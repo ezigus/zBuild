@@ -38,7 +38,8 @@ _ta_to_design() {
 # A report it cannot read names what it reports: an id (letters, then a
 # number) right before the word, perhaps tagged, marked or with an "is" — or
 # quoted code. Any other mention, a denial in any words included, is prose.
-_TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])[A-Za-z][A-Za-z0-9_]*[-_ ]?[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?[[:space:]]*([:—–=-]|[Ii][Ss][[:space:]])?[[:space:]]*[*_`]*already_done'
+# A space before the number only in an id of capitals (DSX 1, never Step 1).
+_TA_DONE_ID_NEAR='(^|[^A-Za-z0-9_-])([A-Za-z][A-Za-z0-9_]*[-_]?|[[:upper:]][[:upper:][:digit:]_]*[[:space:]])[0-9][A-Za-z0-9_]*[*_`]*([[:space:]]*\[[^]]*\])?[[:space:]]*([:—–=,→-]|->|\([^)]*\)|([Ii][Ss]|[Ww][Aa][Ss]|[Aa][Rr][Ee]|[Ww][Ee][Rr][Ee])[[:space:]])?[[:space:]]*[*_`]*already_done'
 _TA_DONE_QUOTED='quote[*_`]*[[:space:]]*:[^|]*[|]'
 _ta_already_done() {
     local design="$1" reply="${2:-}" base="${3:-}"
@@ -66,8 +67,10 @@ _ta_already_done() {
         # A QUOTE: line under prose that says the word (the join keeps such a
         # line apart, perhaps after its WHY:) makes that prose a report.
         if [[ "$l" != *already_done* ]]; then
+            # a blank line or a fence between the prose and its QUOTE: is not a line of its own
+            [[ -n "$_pend" && ( -z "${l//[[:space:]]/}" || "$l" =~ ^[[:space:]]*\`\`\` ) ]] && continue
             if [[ -n "$_pend" && "${l^^}" =~ ^[[:space:]\>*_\`+-]*([|][[:space:]]*)?[*_\`]*(WHY|QUOTE)[*_\`]*[[:space:]]*: ]]; then
-                [[ "${l^^}" == *QUOTE* ]] || continue
+                [[ "${BASH_REMATCH[2]}" == QUOTE || "${l^^}" == *"| QUOTE:"* ]] || continue
                 _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${_pend:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
             fi
             _pend=""; continue
@@ -81,7 +84,12 @@ _ta_already_done() {
         fi
         sid="${BASH_REMATCH[1]}"
         [[ " $_TA_DONE_IDS " == *" $sid "* ]] && continue
-        _acceptance_spec_line "$blk" "$sid" || continue
+        if ! _acceptance_spec_line "$blk" "$sid"; then
+            # a head that is no SPEC (Report: already_done for DSX-1) quoting code is a report it cannot read
+            [[ "$l" == *"| QUOTE:"* || "${_lr,,}" =~ $_TA_DONE_QUOTED ]] \
+                && _TA_DONE_FINDINGS+=("a line says already_done but is not in the form <SPEC id>: already_done (\"${head:0:80}\") — write it as <SPEC id>: already_done, with why: and quote: lines under it, or write its test")
+            continue
+        fi
         [[ "${_ACC_SPEC_STATUS:-code}" == code ]] || continue
         judge_reply_field_v why "$l" WHY; judge_reply_field_v quote "$l" QUOTE
         [[ -n "$quote" ]] || { _TA_DONE_FINDINGS+=("$sid's already_done report has no QUOTE — quote a line of the code from before this change that already does it, or write its test"); continue; }

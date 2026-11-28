@@ -319,9 +319,9 @@ assert_contains "[#2649/R1] ...only a MISSING: none; a REQUIREMENT: none has no 
         echo "I3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
     done
 ) > "$TEST_TEMP_DIR/i.out" 2>/dev/null
-assert_eq "[#2649/R4] a report under prose with WHY or QUOTE lines, either alone, or a tagged id head, is said" \
+assert_eq "[#2649/R4] an id right before the word, with WHY or QUOTE lines or a tagged head, is said" \
     "4" "$(grep -cE '^I1\|\|1$' "$TEST_TEMP_DIR/i.out")"
-assert_eq "[#2649/R4] an id later in a line, or a word quote: with no quoted line, is no report" \
+assert_eq "[#2649/R4] prose with no id, or a word quote: with no quoted line, is no report" \
     "2" "$(grep -cE '^I2\|\|0$' "$TEST_TEMP_DIR/i.out")"
 assert_eq "[#2649/R4] a quoted, spaced, numbered bold, or bold-id tagged head is read" \
     "4" "$(grep -cE '^I3\|DSX-1\|0$' "$TEST_TEMP_DIR/i.out")"
@@ -347,11 +347,11 @@ done
     for _r in $'SPEC DSX-1 is already_done\nQUOTE: a.sh | old line' $'SPEC DSX-1 is already_done\nWHY: x'; do
         _ta_already_done "$D" "$_r" "$BASE"; echo "J3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
     done
-    _ta_already_done "$D" $'The reader is already_done-ish.\n\nSome other line.\n\nWHY: x' "$BASE"; echo "J4|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    _ta_already_done "$D" $'The reader is already_done-ish.\n\nSome other line.\n\nQUOTE: a.sh | old line' "$BASE"; echo "J4|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
 ) > "$TEST_TEMP_DIR/j.out" 2>/dev/null
 assert_eq "[#2649/R4] a line saying a SPEC is not already_done, with a Why: under it, is no report" "3" "$(grep -cE '^J1\|\|0$' "$TEST_TEMP_DIR/j.out")"
 assert_eq "[#2649/R4] a report under prose with bulleted or bold fields is said, never dropped" "2" "$(grep -cE '^J2\|\|1$' "$TEST_TEMP_DIR/j.out")"
-assert_eq "[#2649/R4] an uppercase QUOTE: or WHY: line alone under prose is said" "2" "$(grep -cE '^J3\|\|1$' "$TEST_TEMP_DIR/j.out")"
+assert_eq "[#2649/R4] an id right before the word, with a lone uppercase QUOTE: or WHY: line, is said" "2" "$(grep -cE '^J3\|\|1$' "$TEST_TEMP_DIR/j.out")"
 assert_eq "[#2649/R4] ...but not one under another line" "|0" "$(_l J4 j.out)"
 
 # ── Review round 6 ───────────────────────────────────────────────────────────
@@ -382,7 +382,7 @@ print_test_section "review 7: a report is an id right before the word, or quoted
               $'DSX-1 isn\'t already_done.\nWhy: the reader is new.' $'Neither SPEC is already_done.\nWhy: both need new code.' \
               $'DSX-1 is not `already_done`.\nWHY: x' $'None is `already_done`.\nWHY: x' $'None were already_done.\nWHY: x' \
               'DSX-1 is not `already_done` | why: it needs new code' $'DSX-1 is not **already_done**\nWHY: new' \
-              $'I first thought DSX-1 was already_done, but it is not; I wrote its test.\nWhy: it is new.'; do
+              $'I first thought it was already_done, but it is not; I wrote its test.\nWhy: it is new.'; do
         _ta_already_done "$D" "$_r" "$BASE"; echo "L1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r:0:24}"
     done
     for _r in 'Nothing more needed — DSX-1 is already_done | WHY: it does it' 'None needed, DSX-1 is already_done | WHY: x' \
@@ -395,6 +395,26 @@ print_test_section "review 7: a report is an id right before the word, or quoted
 ) > "$TEST_TEMP_DIR/l.out" 2>/dev/null
 assert_eq "[#2649/R4] a denial in any words, with a Why: and no quoted code, is no report" "12" "$(grep -cE '^L1\|\|0\|' "$TEST_TEMP_DIR/l.out")"
 assert_eq "[#2649/R4] a line with an id right before the word is said, whatever comes before it" "9" "$(grep -cE '^L2\|\|1\|' "$TEST_TEMP_DIR/l.out")"
+
+# ── Review round 8 ───────────────────────────────────────────────────────────
+print_test_section "review 8: a QUOTE: label after a blank or a fence, more joining words, ids that are not words"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _r in $'The reader is already_done.\n\nQUOTE: a.sh | old line' $'The reader is already_done.\nWhy: it reads it\n\nQuote: a.sh | old line' \
+              $'The reader is already_done.\n```\nQUOTE: a.sh | old line\n```' 'DSX-1 was already_done | WHY: x' \
+              'DSX-1 and DSX-2 are already_done' 'DSX-1, already_done' 'DSX-1 (code) already_done' 'DSX-1 → already_done' \
+              $'Report: already_done for DSX-1\nwhy: x\nquote: a.sh | old line' $'The reader is already_done.\nQUOTE: a.sh | old line' \
+              '**DSX-1** is already_done' '`DSX-1` is already_done | WHY: x' 'DSX-1 IS already_done'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "M1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+    for _r in $'No SPEC is already_done.\n- **Why:** there is no old line to quote' $'No SPEC is already_done.\n- WHY: nothing to quote' \
+              'I wrote tests for all of them; found 0 already_done.' 'Step 1 is already_done.'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "M2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
+    done
+) > "$TEST_TEMP_DIR/m.out" 2>/dev/null
+assert_eq "[#2649/R4] a QUOTE: under prose (after a blank or a fence too), an id marked or joined by was, are, IS, a comma, an arrow or (…), a quoted non-SPEC head: said" \
+    "13" "$(grep -cE '^M1\|\|1\|' "$TEST_TEMP_DIR/m.out")"
+assert_eq "[#2649/R4] the word quote in a WHY:, a count or a Step 1 is no id and no quote: prose" "4" "$(grep -cE '^M2\|\|0\|' "$TEST_TEMP_DIR/m.out")"
 
 cleanup_test_env
 print_test_results
