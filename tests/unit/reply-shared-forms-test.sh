@@ -63,6 +63,7 @@ assert_eq "[#2648/R2] ...a bulleted head that wraps keeps its fields" "$_plain" 
 assert_eq "[#2648/R2] ...two bulleted blocks are two answers" \
     $'MET: RQX-2 | WHY: done | QUOTE: b.sh | y\nUNMET: RQX-1 | WHY: w | QUOTE: f.sh | l' \
     "$(_j $'- MET: RQX-2\n  why: done\n  quote: b.sh | y\n- UNMET: RQX-1\n  why: w\n  quote: f.sh | l')"
+# shellcheck disable=SC2154  # _o is set through the nameref
 assert_eq "[#2648/R2] ...a bulleted list with no fields is left as it was" \
     $'- UNMET: one\n- UNMET: two' "$(_zb_reply_blocks_v _o $'- UNMET: one\n- UNMET: two'; printf '%s' "$_o")"
 
@@ -141,13 +142,13 @@ assert_contains "[#2648/R4] ...a Decision before the ASSUMED is the question's o
 # ── Review round 2 ───────────────────────────────────────────────────────────
 print_test_section "R2/R4 review 2: a list of formatted heads, and where a question ends"
 assert_eq "[#2648/R2] bulleted heads one after another are their own blocks, the first with no fields" \
-    $'- MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
+    $'MET: RQX-1\nUNMET: [fix-code] RQX-2 | WHY: no test | ACCEPTED IF: it is tested | QUOTE: a.sh | x' \
     "$(_j $'- MET: RQX-1\n- UNMET: [fix-code] RQX-2\n  why: no test\n  accepted if: it is tested\n  quote: a.sh | x')"
 assert_eq "[#2648/R2] ...numbered heads whose block ends on why: keep their own fields" \
     $'UNMET: RQX-1 | WHY: gap\nUNMET: RQX-2 | WHY: other | QUOTE: a.sh | x' \
     "$(_j $'1. UNMET: RQX-1\n   why: gap\n2. UNMET: RQX-2\n   why: other\n   quote: a.sh | x')"
 assert_eq "[#2648/R2] ...headed heads too" \
-    $'### MET: RQX-1\nUNMET: RQX-2 | WHY: w | QUOTE: f.sh | l' \
+    $'MET: RQX-1\nUNMET: RQX-2 | WHY: w | QUOTE: f.sh | l' \
     "$(_j $'### MET: RQX-1\n### UNMET: RQX-2\nwhy: w\nquote: f.sh | l')"
 assert_eq "[#2648/R2] ...a bulleted UNASKED after a bulleted MET with no quote is not swallowed" \
     $'MET: SPEC-1 | WHY: retry_loop does it\nUNASKED: a retry loop | WHY: no requirement asks for it | QUOTE: a.sh | sleep_until_ready' \
@@ -186,6 +187,64 @@ design_decisions_prose_v _p "$_d" 0
 case "$_p" in *UNCLEAR*) assert_fail "[#2648/R4] a bulleted question is not a decision" "it has: $_p" ;;
               *) assert_pass "[#2648/R4] a bulleted question is not a decision" ;; esac
 assert_contains "[#2648/R4] ...and the Decision after it is" "$_p" "Decision: read the moved file."
+
+# ── Review round 3 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review 3: a second answer under another mark, and one ASSUMED rule"
+assert_eq "[#2648/R2] a bulleted head after a numbered block that repeats its why: is its own block" \
+    $'UNMET: RQX-1 | WHY: a\nUNMET: RQX-2 | WHY: b | QUOTE: x.sh | y' \
+    "$(_j $'1. UNMET: RQX-1\n   why: a\n- UNMET: RQX-2\n   why: b\n   quote: x.sh | y')"
+assert_eq "[#2648/R2] ...a bulleted UNASKED after a numbered MET with no quote is not swallowed" \
+    $'MET: SPEC-1 | WHY: retry_loop does it\nUNASKED: a retry loop | WHY: no requirement asks for it | QUOTE: a.sh | sleep_until_ready' \
+    "$(_j $'1. MET: SPEC-1\n   why: retry_loop does it\n- UNASKED: a retry loop\n  why: no requirement asks for it\n  quote: a.sh | sleep_until_ready')"
+assert_eq "[#2648/R2] ...answers to two questions under different marks are two answers" \
+    $'UNCLEAR DSG-1: not needed | WHY: the requirement is gone\nUNCLEAR DSG-2: answered | WHY: the issue says so | QUOTE: the issue now says new' \
+    "$(_j $'- UNCLEAR DSG-1: not needed\n  why: the requirement is gone\n1. UNCLEAR DSG-2: answered\n   why: the issue says so\n   quote: the issue now says new')"
+assert_eq "[#2648/R2] ...a bulleted head after a plain block's quote is its own block" \
+    $'UNMET: RQX-1 | WHY: gap | QUOTE: a.sh | x\nMET: RQX-2 | WHY: done | QUOTE: b.sh | y' \
+    "$(_j $'UNMET: RQX-1\nwhy: gap\nquote: a.sh | x\n- MET: RQX-2\n  why: done\n  quote: b.sh | y')"
+assert_eq "[#2648/R2] ...a bullet inside a question's why is the why's text" \
+    "UNCLEAR RQ-1: open | WHY: two readings: - MET: no | QUOTE: q.sh | z" \
+    "$(_j $'UNCLEAR RQ-1: open\nwhy: two readings:\n- MET: no\nquote: q.sh | z')"
+_ul=(); zb_unclear_lines_text_v _ul $'UNMET: d\nwhy: e\n- sub\n1. UNCLEAR: q | w | x\nDecision: y'
+assert_eq "[#2648/R4] a numbered question inside a why is a question of its own" "UNCLEAR: q | w | x" "${_ul[0]:-}"
+_dp() { printf '%s\n' "$@" > "$_d"; design_decisions_prose_v _p "$_d" 0; }
+_lack() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
+_dp '## Decisions' '' '**UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a**' 'Decision: go a'
+_lack "[#2648/R4] a bold question is not a decision" "$_p" "UNCLEAR"
+assert_contains "[#2648/R4] ...and the Decision after it is" "$_p" "Decision: go a"
+_dp '## Decisions' '' '- **UNCLEAR** Q1 | "w" | a or b | ASSUMED: a' 'Decision: go'
+_lack "[#2648/R4] ...a bulleted, bold-marked question too" "$_p" "UNCLEAR"
+_dp '## Decisions' '- UNCLEAR DSG-1 | "the reader" | old or new | ASSUMED: the new one' '- The new reader lives in reply-units.sh.' '- Decision: the old reader is removed.'
+assert_contains "[#2648/R4] a list item after a bulleted question is a decision" "$_p" "- The new reader lives in reply-units.sh."
+assert_contains "[#2648/R4] ...and so is the Decision item" "$_p" "Decision: the old reader is removed."
+_dp '## Decisions' '1. UNCLEAR DSG-1 | "r" | old or new | ASSUMED: the new one' '2. Decision: the old reader is removed.'
+assert_contains "[#2648/R4] ...a numbered Decision after a numbered question is kept" "$_p" "Decision: the old reader is removed."
+_dp '## Decisions' '' 'WIRING:' '- scripts/lib/a.sh' '- scripts/lib/b.sh' '' 'Other prose.'
+_lack "[#2648/R4] a list under WIRING: is still not a decision" "$_p" "scripts/lib/a.sh"
+_w=$'UNCLEAR DSG-1 | "the reader" | it could be the old one or the new one, both are\npossible | ASSUMED: the new one\nDecision: keep the new reader in reply-units.sh'
+_ul=(); zb_unclear_lines_text_v _ul "$_w"
+_lack "[#2648/R4] a wrapped question's ASSUMED holds it: the Decision is not its text" "${_ul[0]:-}" "Decision"
+_dp '## Decisions' '' "${_w%%$'\n'*}" "$(sed -n 2p <<< "$_w")" "${_w##*$'\n'}"
+assert_contains "[#2648/R4] ...and the decisions keep it, as the join does" "$_p" "Decision: keep the new reader in reply-units.sh"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR: DSG-1 | which reader is meant\n| the new one\nDecision: keep it.'
+_lack "[#2648/R4] a wrapped old-form question holds its assumption" "${_ul[0]:-}" "Decision"
+_dp '## Decisions' '' 'UNCLEAR: DSG-1 | which reader is meant' '| the new one' 'Decision: keep it.'
+assert_contains "[#2648/R4] ...and the decisions keep its Decision" "$_p" "Decision: keep it."
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a or b\n| ASSUMED: a\nDecision: go a'
+assert_eq "[#2648/R4] an ASSUMED on its own line after a bar is the question's" 'UNCLEAR RQ-1 | "w" | a or b | ASSUMED: a' "${_ul[0]:-}"
+_dp '## Decisions' '' 'UNCLEAR RQ-1 | "w" | a or b' '| ASSUMED: a' 'Decision: go a'
+assert_contains "[#2648/R4] ...and the decisions keep the Decision after it" "$_p" "Decision: go a"
+_q=$'UNCLEAR RQ-1 | "the words" | reading a, the one the code assumed: the old path, or reading b\nDecision: go with reading a for now\nASSUMED: reading a'
+_ul=(); zb_unclear_lines_text_v _ul "$_q"
+assert_contains "[#2648/R4] 'assumed:' after a space in the readings is not the label" "${_ul[0]:-}" "| ASSUMED: reading a"
+_dp '## Decisions' '' "${_q%%$'\n'*}" 'Decision: go with reading a for now' 'ASSUMED: reading a'
+_lack "[#2648/R4] ...and the decisions do not take the ASSUMED" "$_p" "ASSUMED: reading a"
+_dp '## Decisions' '' 'UNCLEAR RQ-1 | "the words" | reading a or' '(assumed: by the old code) or reading b' 'Decision: go with a' 'ASSUMED: reading a'
+_lack "[#2648/R4] ...nor after a wrapped '(assumed:'" "$_p" "ASSUMED: reading a"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | a, or UNCLEAR: x | y | z\nDecision: go a\nASSUMED: a'
+assert_contains "[#2648/R4] a one-form question whose readings hold 'UNCLEAR: x | y' is not the old form" "${_ul[0]:-}" "| ASSUMED: a"
+assert_eq "[#2648/R4] the decisions read a question's ASSUMED as the join does" \
+    "$ZB_RU_ASSUMED|$ZB_RU_OLD_QUESTION" "$_DDP_ASSUMED|$_DDP_OLDQ"
 
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"

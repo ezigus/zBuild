@@ -16,10 +16,10 @@
 # design's check (judges them, #2567), so none reads a design differently. No fork.
 # A question's ASSUMED and the old question form, as reply-units.sh reads them
 # (ZB_RU_ASSUMED, ZB_RU_OLD_QUESTION): this file does not load it.
-_DDP_ASSUMED='(^|[|[:space:]])[[:space:]*_`]*ASSUMED[[:space:]*_`]*:'
+_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)ASSUMED[[:space:]*_`]*:'
 _DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
-    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _in=0 _skip=0 _qa=1 _n=0 _blank=0 _prose=0
+    local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qt="" _mkd _qh=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0
     _ddp=""
     [[ -n "$_ddp_f" && -f "$_ddp_f" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -30,20 +30,30 @@ design_decisions_prose_v() {
         if [[ -z "$_t" ]]; then _skip=0; [[ -n "$_ddp" ]] && _blank=1; continue; fi
         # #2571: a question in the one form (UNCLEAR <id> | …) or the old one.
         # #2648: a question with a list mark or bold marks is a question too.
-        _tq="$_t"; [[ "$_tq" =~ ^([-*+>]|[0-9]+[.\)])[[:space:]]+(.*)$ ]] && _tq="${BASH_REMATCH[2]}"
-        _tq="${_tq#"${_tq%%[!*_\`]*}"}"
-        if [[ "$_tq" == UNCLEAR:* || "$_tq" == "UNCLEAR "* || "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then
-            _skip=1; _qa=1
-            # A question holds its assumption as an ASSUMED label (at the start,
-            # or after a `|` or a space), or as the old form's third field.
-            [[ "$_tq" == UNCLEAR* ]] && ! [[ "${_tq^^}" =~ $_DDP_ASSUMED || "${_tq^^}" =~ $_DDP_OLDQ ]] && _qa=0
-            continue
+        _mkd=0; _tq="$_t"
+        [[ "$_tq" =~ ^([-*+>]|[0-9]+[.\)])[[:space:]]+(.*)$ ]] && { _tq="${BASH_REMATCH[2]}"; _mkd=1; }
+        _tq="${_tq//[*\`]/}"; _tq="${_tq#"${_tq%%[![:space:]_]*}"}"
+        if [[ "$_tq" == UNCLEAR:* || "$_tq" == "UNCLEAR "* ]]; then
+            _skip=1; _sq=1; _qt="$_tq"; _qh=0; continue
         fi
-        # #2648: a Decision: straight after a question that has its ASSUMED (or
-        # a REMOVED or WIRING line) is a decision; before the ASSUMED, the
-        # question's own words.
-        (( _skip && _qa )) && [[ "$_t" =~ ^[\>*_\`[:space:]-]*Decisions?[*_\`]*: ]] && _skip=0
-        (( _skip )) && [[ "${_t^^}" =~ ^[\>*_\`[:space:]|-]*ASSUMED[[:space:]*_\`]*: ]] && _qa=1
+        if [[ "$_t" == REMOVED:* || "$_t" == WIRING:* ]]; then _skip=1; _sq=0; continue; fi
+        if (( _skip && _sq )); then
+            # A question holds its assumption as the form's ASSUMED label (at a
+            # line's start or after a `|`) or as the old form's third field, read
+            # on the whole question as the join reads it. After that, a Decision:
+            # is a decision; and a list item after a list-marked question is its
+            # own (an ASSUMED item aside). Anything else is the question's.
+            [[ "${_qt^^}" =~ $_DDP_ASSUMED || "${_qt^^}" =~ $_DDP_OLDQ ]] && _qh=1
+            if (( _mkd )) && ! [[ "${_tq^^}" =~ ^ASSUMED[[:space:]_]*: ]]; then _skip=0
+            elif (( _qh )) && [[ "$_tq" =~ ^Decisions?[_]*: ]]; then _skip=0
+            else
+                # An ASSUMED on a line of its own is the question's, as in the join.
+                [[ "${_tq^^}" =~ $_DDP_ASSUMED ]] && _qh=1
+                _qt+=" $_t"; continue
+            fi
+        fi
+        # After a REMOVED or WIRING line, a Decision: is a decision; its list is not.
+        (( _skip && ! _sq )) && [[ "$_tq" =~ ^Decisions?[_]*: ]] && _skip=0
         (( _skip )) && continue
         (( _blank )) && { _ddp+=$'\n'; _blank=0; }
         [[ "$_t" == \#* ]] || _prose=1

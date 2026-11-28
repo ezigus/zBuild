@@ -24,10 +24,11 @@ _ZBUILD_REPLY_UNITS_LOADED=1
 # `10:30`, does not).
 _ZB_RU_START='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*:|UNCLEAR[[:space:]]|[A-Z][A-Z0-9_]*-[0-9]+[[:space:]]+(Title|Given|When|Then|And|Cleanup|sections|cleanup)([[:space:]]+[0-9]+)?:|Steps:|Decisions?:[[:space:]]*(ok|not-asked|contradicts|new-owner|unhandled)|[Ss][Tt][Ee][Pp][[:space:]]+[0-9]+([.][0-9]+)?[[:space:]]*:|[Aa][Nn][Ss][Ww][Ee][Rr][[:space:]]|LOOP_COMPLETE|#|```|[-*+][[:space:]]|[0-9]+[.)][[:space:]]|[0-9]+([.][0-9]+)?:([[:space:]]|$))'
 _ZB_RU_DECISION='^[[:space:]>*_`]*Decisions?[*_`]*:'
-# A question's ASSUMED (#2648), read on its upper-cased text: the label at the
-# line's start or after a `|` or a space, never inside a word or a bracket; and
+# A question's ASSUMED (#2648), read on its upper-cased text: the form's label,
+# at a line's start or after a `|` — never after a space, inside a word or a
+# bracket, where the readings may hold the word; and
 # the old form, `UNCLEAR: <id> | <question> | <assumed>`, whose third field is it.
-ZB_RU_ASSUMED='(^|[|[:space:]])[[:space:]*_`]*ASSUMED[[:space:]*_`]*:'
+ZB_RU_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)ASSUMED[[:space:]*_`]*:'
 ZB_RU_OLD_QUESTION='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 _ZB_RU_ITEM='^[[:space:]]*([-*+]|[0-9]+[.)])[[:space:]]+(.*)$'
 _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
@@ -169,7 +170,10 @@ _zb_reply_blocks_v() {
     _zrb=""
     local _l _p _t _h="" _hl _hv=0 _f="" _lab _val _raw="" _mk _mi _ms _mb _hk="" _hi=0 _hu=0
     local -A _v=()
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
+    local -a _ls=(); local _i
+    mapfile -t _ls <<< "${2:-}"
+    for (( _i = 0; _i < ${#_ls[@]}; _i++ )); do
+        _l="${_ls[_i]}"
         _t="${_l#"${_l%%[![:space:]]*}"}"; _t="${_t%"${_t##*[![:space:]]}"}"
         if [[ -z "$_t" ]]; then _zb_rb_flush; _zrb+="$_l"$'\n'; continue; fi
         if (( _hv )) && [[ "${_t,,}" =~ $_ZB_RU_FIELD ]]; then
@@ -185,7 +189,8 @@ _zb_reply_blocks_v() {
         # aside, and kept without it, so `- UNMET: …` reads as `UNMET: …` does —
         # where a head can start: no block open, after a block's quote, after a
         # question, or with the open head's own mark at its depth (a list of
-        # heads). A bullet under a plain head or deeper is that text's.
+        # heads), or a question, or a second answer that repeats a field the
+        # open one has. Other bullets — under a plain head, or deeper — are text.
         _hl="$_l"; _mk=""; _mi="${_l%%[![:space:]]*}"; _mi=${#_mi}; _ms=0
         if [[ "$_l" =~ $_ZB_RB_MARK ]]; then
             _mb="${BASH_REMATCH[2]}"; _mk="${BASH_REMATCH[1]//[[:space:]]/}"
@@ -194,6 +199,10 @@ _zb_reply_blocks_v() {
             [[ "$_f" == "-" ]] && _ms=1
             (( _hu )) && [[ -z "$_f" ]] && _ms=1
             [[ -n "$_hk" && "$_mk" == "$_hk" ]] && (( _mi <= _hi )) && _ms=1
+            # A question is always a unit of its own; and a second answer under
+            # another mark shows itself by repeating a field the open one has.
+            [[ "$_mb" =~ ^[[:space:]\>*_\`]*UNCLEAR[[:space:]:] ]] && _ms=1
+            (( ! _ms && _hv )) && _zb_rb_repeats "$_i" && _ms=1
             (( _ms )) && _hl="$_mb"
         fi
         zb_reply_plain_v _p "${_hl:0:80}"
@@ -201,7 +210,7 @@ _zb_reply_blocks_v() {
         # a numbered answer (`2: does not`).
         if [[ ( "$_p" =~ $_ZB_RU_START && ! "$_p" =~ ^[[:space:]]*(#|[-*+][[:space:]]|[0-9]+[.\)][[:space:]]|\`\`\`|ANSWER[[:space:]]) ) \
               || "$_p" =~ ^[[:space:]]*[0-9]+(\.[0-9]+)?[[:space:]]*: ]]; then
-            _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_l"$'\n'
+            _zb_rb_flush; _h="$_hl"; _hv=1; _raw="$_hl"$'\n'
             _hk=""; (( _ms )) && _hk="$_mk"; _hi=$_mi; _hu=0
             [[ "$_p" =~ ^[[:space:]\>]*UNCLEAR[[:space:]:] ]] && _hu=1
             continue
@@ -214,9 +223,29 @@ _zb_reply_blocks_v() {
             continue
         fi
         _zrb+="$_l"$'\n'
-    done <<< "${2:-}"
+    done
     _zb_rb_flush
     _zrb="${_zrb%$'\n'}"
+}
+
+# _zb_rb_repeats <i> — 0 when the first field line after line <i> (before a
+# blank line or the next marked head) repeats a field the open block already
+# has: then line <i> is a second answer, not the open one's text (#2648 review).
+# Read through _zb_reply_blocks_v's locals (_ls, _v).
+_zb_rb_repeats() {
+    local _j _rl _rt _rq
+    for (( _j = $1 + 1; _j < ${#_ls[@]}; _j++ )); do
+        _rl="${_ls[_j]}"; _rt="${_rl#"${_rl%%[![:space:]]*}"}"
+        [[ -n "$_rt" ]] || return 1
+        if [[ "${_rt,,}" =~ $_ZB_RU_FIELD ]]; then
+            [[ -n "${_v[${BASH_REMATCH[1]}]+x}" ]]; return
+        fi
+        if [[ "$_rl" =~ $_ZB_RB_MARK ]]; then
+            zb_reply_plain_v _rq "${BASH_REMATCH[2]:0:80}"
+            [[ "$_rq" =~ $_ZB_RU_START ]] && return 1
+        fi
+    done
+    return 1
 }
 
 # _zb_rb_flush — _zb_reply_blocks_v's one block out, read through its locals: the

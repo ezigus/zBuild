@@ -101,7 +101,9 @@ _zb_unclear_split_v() {
 
 # zb_unclear_lines_text_v <array_var> <text> — every UNCLEAR line of <text>
 # outside a fenced block, joined whole and trimmed, readable or not. An
-# `ASSUMED:` a model wrapped onto a line of its own is part of the question above.
+# `ASSUMED:` a model wrapped onto a line of its own is part of the question above,
+# unless the question already holds the form's label (ZB_RU_ASSUMED, #2648): an
+# "assumed:" in its readings is not one.
 zb_unclear_lines_text_v() {
     local -n _zult="$1"; local _zult_j="" _zult_l _zult_in=0 _zult_prev=0
     _zult=()
@@ -112,7 +114,7 @@ zb_unclear_lines_text_v() {
         _zb_unclear_trim_v _zult_l "$_zult_l"
         zb_unclear_plain_v _zult_l "$_zult_l"
         if (( _zult_in == 0 && _zult_prev )) && [[ "$_zult_l" =~ ^ASSUMED[[:space:]]*: \
-                && ! "${_zult[-1]}" =~ $_ZB_UNCLEAR_ASSUMED_RE ]]; then
+                && ! "${_zult[-1]^^}" =~ $ZB_RU_ASSUMED ]]; then
             _zult[-1]+=" | $_zult_l"; _zult_prev=0; continue
         fi
         _zult_prev=0
