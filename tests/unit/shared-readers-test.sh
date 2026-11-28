@@ -152,11 +152,12 @@ assert_contains "[#2649] an indented WIRING that opens the block is WIRING, what
 print_test_section "review 1: design's step checks, globs, labels in words, intake bold, summaries, already-done prose"
 SD="$TEST_TEMP_DIR/steps-design.md"
 printf '%s\n' '# D' '' '```steps' '- Change the test | Areas: tests/unit/x-test.sh | serves: DSX-1' \
-    '- Change three|areas: tests/unit/y-test.sh | serves: DSX-1' 'Change two |areas: tests/unit/z-test.sh | serves: DSX-1' '```' > "$SD"
+    '- Change three|areas: tests/unit/y-test.sh | serves: DSX-1' '```' > "$SD"
 _sa=(); zb_design_step_areas_v _sa "$SD"
+printf '%s\n' '# D' '' '```steps' '- Change one | areas: a.sh | serves: DSX-1' '' 'Change two |areas: tests/unit/z-test.sh | serves: DSX-1' '```' >> "$SD.unmarked"
 assert_contains "[#2649/R2] design's test-folder check reads a step's | Areas: as build does" "${_sa[*]:-}" "tests/unit/x-test.sh"
 assert_contains "[#2649/R2] ...and |areas: with no space before the bar" "${_sa[*]:-}" "tests/unit/y-test.sh"
-_su=(); zb_design_steps_unmarked_v _su "$SD"
+_su=(); zb_design_steps_unmarked_v _su "$SD.unmarked"
 assert_contains "[#2649/R2] design's unmarked-step check sees an unmarked |areas: step" "${_su[*]:-}" "Change two"
 zb_design_step_split 'Widen the reader | areas: `*` | serves: DSX-1'
 assert_eq "[#2649/R2] a glob area stays a glob (build refuses it), never no area" "*" "${_ZB_STEP_AREAS//[[:space:]]/}"
@@ -244,6 +245,45 @@ assert_eq "[#2649/R4] a report with a dash, no colon, = or bold already_done is 
     "4" "$(grep -cE '^F2\|(DSX-1\|0|\|[1-9])' "$TEST_TEMP_DIR/f.out")"
 _nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine — design must fix it**'
 assert_eq "[#2649/R3] a bold-wrapped not mine's reason has no stray marks" "design must fix it" "$_nmw"
+
+# ── Review round 3 ───────────────────────────────────────────────────────────
+print_test_section "review 3: the last label of each kind is the step's; already-done ids; a bold none"
+for _st in 'handle the ` char | areas: lib/a.sh` | serves: DSX-1' 'x | serves: `DSX-1 | areas: lib/a.sh' \
+           'strip the trailing ` mark | serves: DSX-1 | areas: lib/a.sh' 'Add the reader | areas:`lib/a.sh` | serves: DSX-1' \
+           'Add the reader|areas:`lib/a.sh`|serves:`DSX-1`'; do
+    zb_design_step_split "$_st"
+    assert_eq "[#2649/R2] '${_st:0:34}…': a stray or touching backtick never hides a label" "lib/a.sh|DSX-1" \
+        "${_ZB_STEP_AREAS//[[:space:]]/}|$_ZB_STEP_SERVES"
+done
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    for _r in 'None is already_done.' 'Not already_done: DSX-2 needs a new guard' 'Nothing already_done.' '**Not already_done** — each SPEC has a test.'; do
+        _ta_already_done "$D" "$_r" "$BASE"; echo "G1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    done
+    _ta_already_done "$D" $'1. DSX-1[code]: already_done\nwhy: the old code does it\nquote: a.sh | old line' "$BASE"
+    echo "G2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+    _ta_already_done "$D" $'SPEC DSX-1 is already_done\nwhy: x\nquote: a.sh | old line' "$BASE"
+    echo "G3|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+) > "$TEST_TEMP_DIR/g.out" 2>/dev/null
+assert_eq "[#2649/R4] short prose with no id that mentions already_done is no report" "4" "$(grep -c '^G1||0$' "$TEST_TEMP_DIR/g.out")"
+assert_eq "[#2649/R4] a numbered <id>[tag]: block report is read" "DSX-1|0" "$(_l G2 g.out)"
+assert_eq "[#2649/R4] a report with why: and quote: lines under a long head is said, never dropped" "|1" "$(_l G3 g.out)"
+_ireq_parse MISSING $'**MISSING:** **none**\n- MISSING: None.'
+assert_eq "[#2649/R1] a bold or full-stopped MISSING: none is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
+
+_ireq_parse REQUIREMENT $'`LIMIT:` LMX-3 Do not touch `core/router.sh`\nREQUIREMENT: RQX-6 keeps **every** line'
+assert_eq "[#2649/R1] a self-closed label leaves the words' last mark; inline bold after the id stays" \
+    'Do not touch `core/router.sh`|keeps **every** line' "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
+_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine** — the fix is in **design**'
+assert_eq "[#2649/R3] a self-closed not mine leaves its reason's own marks" "the fix is in **design**" "$_nmw"
+_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: `not mine` — see `foo`'
+assert_eq "[#2649/R3] ...a backticked one too" 'see `foo`' "$_nmw"
+(
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    _ta_already_done "$D" 'The reader for spec DSX-1 is already_done | WHY: x | QUOTE: a.sh | old line' "$BASE"
+    echo "H1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
+) > "$TEST_TEMP_DIR/h.out" 2>/dev/null
+assert_eq "[#2649/R4] a long head with WHY and QUOTE fields is said, never dropped" "|1" "$(_l H1 h.out)"
 
 cleanup_test_env
 print_test_results

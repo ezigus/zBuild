@@ -270,7 +270,7 @@ _ireq_parse() {
         fi
         [[ "$line" =~ ^[[:space:]]*$label:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]] || continue
         rest="${BASH_REMATCH[1]}"
-        [[ "$label" == MISSING && "${rest,,}" == none ]] && continue
+        _nn="${rest//[*_\`.]/}"; [[ "$label" == MISSING && "${_nn,,}" == none ]] && continue   # marks aside (#2649)
         if [[ "$rest" =~ $re_id || "$rest" =~ $re_odd ]]; then
             _IREQ_IDS+=("${BASH_REMATCH[1]}"); _IREQ_TEXTS+=("${BASH_REMATCH[3]}")
         else

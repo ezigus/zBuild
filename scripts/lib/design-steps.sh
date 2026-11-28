@@ -52,20 +52,23 @@ zb_design_step_lines_v() {
 _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
 # A step's label, its marks and case aside: group 1 its name; and the areas one.
 _ZB_STEP_AREAS_RE='[|][[:space:]*_`]*[Aa][Rr][Ee][Aa][Ss][[:space:]*_`]*:'
-_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:[*_`]*'
+_ZB_STEP_LABEL_RE='[[:space:]]*[|][[:space:]*_`]*([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])[[:space:]*_`]*:[*_]*'
 zb_design_step_split() {
-    local s="$1" a="" v="" w _r _m _p _bt _n="" _a0
+    local s="$1" a="" v="" w _r _m _n="" _a0
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
     # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
     # without a space before its bar, is read as ` | areas:` / ` | serves:`.
-    # A label inside an open code span (an odd count of backticks before it) is
-    # the step's words: kept as written, its bar masked (\x01, which no step text
+    # The last label of each kind is the step's; an earlier one (quoted in its
+    # words) is words, kept as written, its bar masked (\x01, which no step text
     # holds: \x1e and \x1f are the writer's) until the split is done.
+    local -a _sg=() _sm=() _sk=(); local -A _sl=(); local _i=0
     _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
-        _m="${BASH_REMATCH[0]}"; _p="${_r%%"$_m"*}"; _bt="$_n$_p"; _bt="${_bt//[!\`]/}"
-        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x01'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
-        _r="${_r#*"$_m"}"
+        _m="${BASH_REMATCH[0]}"; _sk+=("${BASH_REMATCH[1],,}"); _sg+=("${_r%%"$_m"*}"); _sm+=("$_m")
+        _sl[${BASH_REMATCH[1],,}]=$_i; _i=$(( _i + 1 )); _r="${_r#*"$_m"}"
+    done
+    for (( _i = 0; _i < ${#_sm[@]}; _i++ )); do
+        if (( _sl[${_sk[_i]}] == _i )); then _n+="${_sg[_i]} | ${_sk[_i]}:"; else _n+="${_sg[_i]}${_sm[_i]//|/$'\x01'}"; fi
     done
     s="$_n$_r"
     _ZB_STEP_DESC="${s%% | areas:*}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%% | serves:*}"
