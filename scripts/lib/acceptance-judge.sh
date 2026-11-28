@@ -16,7 +16,7 @@
 # design's check (judges them, #2567), so none reads a design differently. No fork.
 # A question's ASSUMED and the old question form, as reply-units.sh reads them
 # (ZB_RU_ASSUMED, ZB_RU_OLD_QUESTION): this file does not load it.
-_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]]ASSUMED[[:space:]*_`]*:'
+_DDP_ASSUMED='(^[[:space:]>*_`-]*|[|][[:space:]*_`]*)[Aa][Ss][Ss][Uu][Mm][Ee][Dd][[:space:]*_`]*:|[[:space:]][*_`]*(ASSUMED|Assumed)[[:space:]*_`]*:'
 _DDP_OLDQ='^[^A-Z|]*UNCLEAR:[^|]*[|][^|]*[|]'
 design_decisions_prose_v() {
     local -n _ddp="$1"; local _ddp_f="${2:-}" _ddp_cap="${3:-120}" _l _t _tq _qt="" _mkd _qh=0 _sq=0 _in=0 _skip=0 _n=0 _blank=0 _prose=0

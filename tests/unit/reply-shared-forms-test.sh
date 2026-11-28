@@ -284,6 +284,33 @@ assert_eq "[#2648/R2] a blank line ends what the lookahead reads" \
 assert_eq "[#2648/R2] ...and so does the next marked head" \
     $'UNMET: RQX-1 | WHY: a - MET: RQX-3\nUNMET: RQX-2 | WHY: b' \
     "$(_j $'1. UNMET: RQX-1\n   why: a\n- MET: RQX-3\n- UNMET: RQX-2\n  why: b')"
+# ── Review round 5 ───────────────────────────────────────────────────────────
+print_test_section "R2/R4 review 5: errexit, the label's marks and case, and answers to questions"
+_ee="$(set -e; zb_reply_join_v _eo $'The design reads well.\nUNMET: RQX-1\nwhy: no test\nquote: a.sh | x'; printf 'ok:%s' "$_eo")"
+assert_eq "[#2648/R2] the reader returns 0 under set -e when the reply opens with prose" \
+    $'ok:The design reads well.\nUNMET: RQX-1 | WHY: no test | QUOTE: a.sh | x' "$_ee"
+assert_eq "[#2648/R2] the lookahead reads past a sub-bullet to the second answer's repeated field" \
+    $'UNMET: RQX-1 | WHY: a\nUNMET: RQX-2 - in the empty case | WHY: b | QUOTE: f.sh | x' \
+    "$(_j $'1. UNMET: RQX-1\n   why: a\n- UNMET: RQX-2\n- in the empty case\n   why: b\n   quote: f.sh | x')"
+assert_eq "[#2648/R2] bulleted answers to questions, with no bar, are units of their own" \
+    $'UNMET: A-1 | WHY: the cap is never checked\n- UNCLEAR D1: open\n- UNCLEAR D2: stands' \
+    "$(_j $'UNMET: A-1\nwhy: the cap is never checked\n- UNCLEAR D1: open\n- UNCLEAR D2: stands')"
+for _form in '— **ASSUMED:** the new one' '. Assumed: the new one'; do
+    _qq="UNCLEAR DSG-1 | \"the reader\" | old or new $_form"
+    _ul=(); zb_unclear_lines_text_v _ul "$_qq"$'\nDecision: keep it'
+    assert_eq "[#2648/R4] '$_form' after a space is the label: the Decision is its own" "$_qq" "${_ul[0]:-}"
+    _dp '## Decisions' '' "$_qq" 'Decision: keep it'
+    assert_contains "[#2648/R4] ...and the decisions agree" "$_p" "Decision: keep it"
+done
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nAssumed: reading a\nDecision: go with a'
+_lack "[#2648/R4] an own-line Assumed: in mixed case holds the question: the Decision is not its text" "${_ul[0]:-}" "Decision"
+_dp '## Decisions' '' 'UNCLEAR RQ-1 | "w" | reading a or reading b' 'Assumed: reading a' 'Decision: go with a'
+assert_contains "[#2648/R4] ...and the decisions agree" "$_p" "Decision: go with a"
+_ul=(); zb_unclear_lines_text_v _ul $'UNCLEAR RQ-1 | "w" | reading a or reading b\nassumed: reading a\nDecision: go with a'
+_lack "[#2648/R4] an own-line lower-case assumed: at the line's start holds it too" "${_ul[0]:-}" "Decision"
+_dp '## Decisions' '' 'UNCLEAR RQ-1 | "w" | reading a or' 'reading b, which the code assumed: the old path' 'Decision: go with a' 'ASSUMED: reading a'
+_lack "[#2648/R4] a lower-case 'assumed:' after a space on a wrapped line is the readings' word" "$_p" "Decision: go with a"
+
 for _skipped in 'REMOVED: scripts/lib/old.sh' 'WIRING: scripts/lib/a.sh'; do
     printf '%s\n' '## Decisions' '' "$_skipped" 'Decision: keep the shim for one release.' > "$_d"
     design_decisions_prose_v _p "$_d" 0
