@@ -59,11 +59,12 @@ zb_design_step_split() {
     # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
     # without a space before its bar, is read as ` | areas:` / ` | serves:`.
     # A label inside an open code span (an odd count of backticks before it) is
-    # the step's words: kept as written, its bar masked until the split is done.
+    # the step's words: kept as written, its bar masked (\x01, which no step text
+    # holds: \x1e and \x1f are the writer's) until the split is done.
     _r="$s"
     while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
         _m="${BASH_REMATCH[0]}"; _p="${_r%%"$_m"*}"; _bt="$_n$_p"; _bt="${_bt//[!\`]/}"
-        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x1e'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
+        if (( ${#_bt} % 2 )); then _n+="$_p${_m//|/$'\x01'}"; else _n+="$_p | ${BASH_REMATCH[1],,}:"; fi
         _r="${_r#*"$_m"}"
     done
     s="$_n$_r"
@@ -77,7 +78,7 @@ zb_design_step_split() {
     _a0="$a"; a="${a//\`/}"; a="${a//\*\*/}"
     [[ -z "${a//[[:space:],]/}" && -n "${_a0//[[:space:],]/}" ]] && a="$_a0"
     v="${v//[\`*]/}"
-    a="${a//$'\x1e'/|}"; v="${v//$'\x1e'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x1e'/|}"
+    a="${a//$'\x01'/|}"; v="${v//$'\x01'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x01'/|}"
     _ZB_STEP_AREAS="$a" _ZB_STEP_SERVES=""
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do
