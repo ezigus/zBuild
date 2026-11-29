@@ -143,7 +143,7 @@ while IFS= read -r -d '' stage && IFS= read -r -d '' role && IFS= read -r -d '' 
     done
 done < <(yq -o=json "$TPL" | jq -j 'to_entries[] | select(.value | type == "object" and has("roles"))
     | "\(.key)\u0000\(.value.roles[0])\u0000\(.value.router.timeout_s // "")\u0000\(.value.router.max_turns // "")\u0000\([.value.elements[]?.id] | join(" "))\u0000"')
-assert_eq "[CL1] fixture: every model-calling stage and lens was dispatched (6 stages, 7 lenses; #2614 adds issue-check, #2630 the tests lens)" "13" "$_n"
+assert_eq "[CL1] fixture: every model-calling stage and lens was dispatched (6 stages, 8 lenses; #2614 adds issue-check, #2630 the tests lens, #2650 the rules lens)" "14" "$_n"
 
 print_test_section "CL5: a stage's own turn limit is the record's"
 # shellcheck disable=SC2016  # the probe's code, expanded when it runs

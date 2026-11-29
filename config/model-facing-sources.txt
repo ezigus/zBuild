@@ -18,6 +18,7 @@ plugins/agent/review-lens/lenses/red-team.md
 plugins/agent/review-lens/lenses/scope.md
 plugins/agent/review-lens/lenses/security.md
 plugins/agent/review-lens/lenses/sre.md
+plugins/agent/review-lens/lenses/rules.md
 plugins/tool/test/lib/acceptance-check.sh
 plugins/agent/design/lib/checks.sh printf
 scripts/lib/acceptance-reachability.sh
