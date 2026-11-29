@@ -446,7 +446,8 @@ fi
 # Given — a git repo whose CHANGELOG already holds V's section from a first call
 _ix="$TEST_TEMP_DIR/dsclg-idem"; _dsclg_repo "$_ix"
 _dsclg_call "$_ix" 1.0.1.8 >/dev/null 2>&1 || true
-_ix_after_first="$(cat "$_ix/CHANGELOG.md")"
+_ix_after_first="$TEST_TEMP_DIR/dsclg-idem-first.md"
+cp "$_ix/CHANGELOG.md" "$_ix_after_first"
 # When — the locked writer is called again for the same version
 _ix_out="$(cd "$_ix" && bash -c '
     source "$1/scripts/lib/helpers.sh"; source "$2"
@@ -457,7 +458,7 @@ _ix_out="$(cd "$_ix" && bash -c '
 # Then — idempotent skip: exit zero, reported skipped, CHANGELOG unchanged
 assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped" \
     "$_ix_out" "RC=0 SKIPPED=1"
-if [[ "$(cat "$_ix/CHANGELOG.md")" == "$_ix_after_first" && "$(_dsclg_count "$_ix" '1\.0\.1\.8')" == "1" ]]; then
+if cmp -s "$_ix/CHANGELOG.md" "$_ix_after_first" && [[ "$(_dsclg_count "$_ix" '1\.0\.1\.8')" == "1" ]]; then
     assert_pass "[DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged"
 else
     assert_fail "[DSCLG-9] idempotent re-run changed the CHANGELOG"
