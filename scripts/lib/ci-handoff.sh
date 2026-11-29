@@ -8,8 +8,12 @@
 
 [[ -n "${_ZBUILD_CI_HANDOFF_LOADED:-}" ]] && return 0
 _ZBUILD_CI_HANDOFF_LOADED=1
+# The state branch is persist's to name (hydrate and persist own it).
+# shellcheck source=../../core/state/artifact-persist.sh
+declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
+    || source "${BASH_SOURCE[0]%/*}/../../core/state/artifact-persist.sh"
 
-# zb_ci_handoff <state_dir> <work_branch> <state_branch> <output_file> <bundle>
+# zb_ci_handoff <state_dir> <work_branch> <issue> <output_file> <bundle>
 # — appends handed=, ready= and route= to <output_file>.
 #   handed: THIS run's pr stage completed and handed off (pipeline-state.json is
 #     the run's own; hydrate puts back an earlier run's pr-result.json, never it).
@@ -18,8 +22,9 @@ _ZBUILD_CI_HANDOFF_LOADED=1
 #     bundled into <bundle>.
 #   route: merge or open when ready; empty otherwise.
 zb_ci_handoff() {
-    local s="$1" b="$2" sb="$3" out="$4" bundle="$5"
+    local s="$1" b="$2" out="$4" bundle="$5" sb=""
     local handed=no ready=no route="" st="" lt="" rt=""
+    _artifact_persist_branch_v sb "$3"
     st="$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null || true)"
     if [[ "$st" == complete ]]; then
         route="$(jq -r '.data.handoff // empty' "$s/artifacts/pr-result.json" 2>/dev/null || true)"
@@ -51,6 +56,8 @@ zb_ci_delivery_line() {
     [[ "${1:-}" == yes ]] || return 0
     if [[ "${2:-}" == success ]]; then
         printf 'The deliver job opened the PR with the zbuild-bot App token.'
+    elif [[ "${2:-}" == skipped ]]; then
+        printf '**The PR was not opened:** the run handed it off, but could not pass it to the deliver job (its state was not on origin, or its work could not be bundled). See the hand-off step in the run log.'
     else
         printf '**The PR was not opened:** the run handed it off, and the deliver job ended %s. See the run log.' "${2:-without running}"
     fi

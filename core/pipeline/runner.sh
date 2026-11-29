@@ -310,7 +310,7 @@ _runner_keep_head_on_branch() {
 #
 # #1878: ONE definition, called from every stage-completion site on the LIVE
 # dispatch-unit path. It previously existed only inline in the legacy linear stage
-# loop below — which no shipped template ever reaches (any cycle/map/parallel unit
+# loop below — which no shipped template reached then (any cycle/map/parallel unit
 # sets _run_dispatch_units=1, and every terminal branch of that block returns), so
 # the snapshot was never invoked at all and the store was always empty. That is
 # item 1 of #1807.
@@ -4401,8 +4401,8 @@ main() {
                 grep '^+ ' "$state_dir/scope-override.md" >> "$scope_manifest" 2>/dev/null || true
                 info "Appended scope override entries to $scope_manifest"
             fi
-            # #1878/#1807: this is the LEGACY linear loop — unreachable for every
-            # shipped template, and the original (only) home of this call, which is
+            # #1878/#1807: this is the LEGACY linear loop — the path of a template
+            # with only plain stages (deliver.yaml, #2652), and the original home of this call, which is
             # why nothing was ever persisted. Kept and routed through the same
             # helper rather than deleted: a divergent second copy is how this class
             # of defect gets manufactured. #1807 owns removing the loop itself.

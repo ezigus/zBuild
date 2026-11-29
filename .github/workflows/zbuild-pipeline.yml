@@ -385,7 +385,7 @@ jobs:
           ISSUE_NUMBER: ${{ inputs.issue_number }}
         run: |
           source "${ZBUILD_HOME:-$HOME/.local/share/zbuild}/scripts/lib/ci-handoff.sh"
-          zb_ci_handoff "${ZBUILD_STATE_DIR:-}" "$ZBUILD_WORKSPACE_BRANCH" "zbuild/state/issue-${ISSUE_NUMBER}" \
+          zb_ci_handoff "${ZBUILD_STATE_DIR:-}" "$ZBUILD_WORKSPACE_BRANCH" "$ISSUE_NUMBER" \
             "$GITHUB_OUTPUT" "$RUNNER_TEMP/zbuild-work.bundle"
 
       - name: Upload the work branch for the deliver job (#2652)

@@ -230,7 +230,11 @@ _merge_run_inner() {
     pr_number="$(printf '%s' "$pr_url" | grep -Eo '[0-9]+$' || echo "0")"
 
     local merge_err
-    if ! merge_err="$(gh pr merge --squash --auto 2>&1 >/dev/null)"; then
+    # #2652 (ADR-057): a delivery run's merge is pinned to the commit the run
+    # tested, so a later push to the branch is never merged by auto-merge.
+    local -a _mg_pin=()
+    [[ "${ZBUILD_PR_DELIVER:-}" == merge ]] && _mg_pin=(--match-head-commit "$(git rev-parse HEAD 2>/dev/null)")
+    if ! merge_err="$(gh pr merge --squash --auto ${_mg_pin[@]+"${_mg_pin[@]}"} 2>&1 >/dev/null)"; then
         # #2582 (ADR-054 §6): GitHub answered and refused (auto-merge off, a
         # branch rule, no permission) — the setup's to fix, in gh's own words.
         # Only gh failing to reach GitHub leaves the merge unknown: unavailable.

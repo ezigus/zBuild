@@ -20,7 +20,10 @@
 #              for, with no loop run in this run (a delivery run has none)
 # HO4 [change] ZBUILD_PR_DELIVER set to anything else: pr refuses and says why;
 #              origin's branch ahead of the run's tested commit: pr refuses
-#              (it would deliver commits no loop of the run passed)
+#              (it would deliver commits no loop of the run passed), and so when
+#              origin's newer commit is not yet in this clone; origin behind
+#              the tested commit (a rerun): pr delivers it; a delivered merge
+#              is pinned to the tested commit (--match-head-commit)
 # HO5 [change] neither set: pr delivers as it always has
 set -uo pipefail
 
@@ -96,6 +99,8 @@ assert_eq "[HO2] ...the run's open decides, even where this run's loops say pass
 _r="$(_run d-merge manual ZBUILD_PR_DELIVER=merge ZBUILD_STAGE_REQUIRES_MET=yes)"
 assert_eq "[HO3] a handed-off merge, no loop run here: the branch pushed" "yes" "$(_pushed d-merge)"
 assert_eq "[HO3] ...and auto-merge asked for" "1" "$(grep -cE '^gh pr merge .*--auto' "$LOG" || true)"
+assert_eq "[HO3] ...pinned to the tested commit" "1" \
+    "$(grep -cE "^gh pr merge .*--match-head-commit $(git -C "$R" rev-parse zbuild/issue-2652-d-merge)" "$LOG" || true)"
 _r="$(_run d-bad manual ZBUILD_PR_DELIVER=1 ZBUILD_STAGE_REQUIRES_MET=yes)"
 assert_eq "[HO4] an unknown hand-off: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...and says why" "$(cut -d'|' -f2 <<< "$_r")" "no hand-off"
@@ -115,6 +120,32 @@ _r="$(jq -r '"\(.outcome)|\(.reason)"' "$_d/artifacts/pr-result.json" 2>/dev/nul
 assert_eq "[HO4] origin's branch ahead of the tested commit: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...and says why" "${_r#*|}" "not tested"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
+
+_deliver() {   # <branch> — a delivery run (merge) on <branch> as it stands; prints outcome|reason
+    local b="$1" d="$TEST_TEMP_DIR/run-${1##*/}"; mkdir -p "$d/artifacts"
+    printf '{"issue":2652,"branch":"%s"}\n' "$b" > "$d/pipeline-state.json"; printf '{"inputs":{}}\n' > "$d/si.json"; : > "$LOG"
+    ( cd "$R" || exit 1; unset ZBUILD_STATE_FILE ZBUILD_RUN_LOOPS_PASSED
+      export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER=merge \
+          ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"
+      _TPL_MERGE_POLICY=manual _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2>&1
+    jq -r '"\(.outcome)|\(.reason)"' "$d/artifacts/pr-result.json" 2>/dev/null
+}
+# Origin's newer commit pushed from another clone: this clone has never seen it.
+C2="$TEST_TEMP_DIR/handoff-clone2"; git clone -q "$ORIGIN" "$C2" 2>/dev/null
+git -C "$R" checkout -q -B zbuild/issue-2652-d-unseen main; printf 't\n' > "$R/t2.txt"; git -C "$R" add -A; git -C "$R" commit -qm tested
+git -C "$R" push -q origin zbuild/issue-2652-d-unseen
+( cd "$C2" && git config user.email t@t && git config user.name t && git fetch -q origin \
+  && git checkout -q -b zbuild/issue-2652-d-unseen origin/zbuild/issue-2652-d-unseen && echo u > u && git add u && git commit -qm untested \
+  && git push -q origin zbuild/issue-2652-d-unseen ) >/dev/null 2>&1
+_r="$(_deliver zbuild/issue-2652-d-unseen)"
+assert_eq "[HO4] origin ahead with a commit this clone has not seen: the delivery run refuses" "fail" "${_r%%|*}"
+assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
+# A rerun: origin holds an older delivery of the branch; the tested commit is newer.
+git -C "$R" checkout -q -B zbuild/issue-2652-d-behind main; printf 'o\n' > "$R/o.txt"; git -C "$R" add -A; git -C "$R" commit -qm old
+git -C "$R" push -q origin zbuild/issue-2652-d-behind; printf 'n\n' > "$R/n.txt"; git -C "$R" add -A; git -C "$R" commit -qm new
+_r="$(_deliver zbuild/issue-2652-d-behind)"
+assert_eq "[HO4] origin behind the tested commit (a rerun): the delivery run delivers it" "pass" "${_r%%|*}"
+assert_eq "[HO4] ...origin now holds the tested commit" "$(git -C "$R" rev-parse zbuild/issue-2652-d-behind)" "$(git -C "$ORIGIN" rev-parse zbuild/issue-2652-d-behind 2>/dev/null)"
 
 print_test_section "HO5: a local run delivers as before"
 _r="$(_run local manual "${CLEAN[@]}")"

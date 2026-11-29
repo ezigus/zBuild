@@ -173,11 +173,18 @@ _pr_stage_run_inner() {
         fi
         # Origin's branch ahead of the commit the run tested: delivering it would
         # open (and maybe merge) commits no loop of the run passed.
-        local _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _dx=""
-        _dl="$(git -C "${ZBUILD_REPO_ROOT:-.}" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
-        read -r _dr _dx < <(git -C "${ZBUILD_REPO_ROOT:-.}" ls-remote origin "refs/heads/${_db}" 2>/dev/null) || true
-        if [[ -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]] \
-            && git -C "${ZBUILD_REPO_ROOT:-.}" merge-base --is-ancestor "$_dl" "$_dr" 2>/dev/null; then
+        # A tip this clone has not seen is fetched first; any answer but "not
+        # ahead" (rc 1) — ahead, or one git cannot give — refuses.
+        local _dg="${ZBUILD_REPO_ROOT:-.}" _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _drc=0 _dahead=no
+        _dl="$(git -C "$_dg" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
+        read -r _dr _ < <(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null) || true
+        if [[ -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]]; then
+            git -C "$_dg" cat-file -e "${_dr}^{commit}" 2>/dev/null \
+                || git -C "$_dg" fetch -q origin "refs/heads/${_db}" >/dev/null 2>&1 || true
+            git -C "$_dg" merge-base --is-ancestor "$_dl" "$_dr" 2>/dev/null || _drc=$?
+            [[ "$_drc" == 1 ]] || _dahead=yes
+        fi
+        if [[ "$_dahead" == yes ]]; then
             stage_signal_end
             _pr_delivery_write_result "$artifacts_dir" fail \
                 "origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested, so nothing was delivered"
