@@ -40,14 +40,14 @@ _PR_DELIVERY_ARTIFACTS_DIR=""
 # Contract 3 (#2366, ADR-054 §6): one outcome; branch, PR URL and draft ride
 # under data.
 _pr_delivery_write_result() {
-    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}"
+    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}" _handoff="${5:-}"
     local _draft="${_TPL_PR_DRAFT:-false}"
     [[ "$_draft" == "true" ]] || _draft="false"
     [[ -z "$_out_dir" ]] && return 1
     stage_result_write "${_out_dir}/pr-result.json" "$_outcome" "$_reason" \
         "$(jq -nc --arg pr_url "$_pr_url" --argjson draft "$_draft" \
-            --arg branch "${ZBUILD_BRANCH:-unknown}" \
-            '{branch:$branch, pr_url:$pr_url, draft:$draft}')"
+            --arg branch "${ZBUILD_BRANCH:-unknown}" --arg handoff "$_handoff" \
+            '{branch:$branch, pr_url:$pr_url, draft:$draft} + (if $handoff != "" then {handoff:$handoff} else {} end)')"
 }
 
 # _pr_delivery_delegate_ending <result.json> — how a delegate (merge, pr-open)
@@ -147,6 +147,36 @@ _pr_stage_run_inner() {
         stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "skip" \
             "dry run — no PR was opened and gh was not called" \
             "Nothing was delivered. This verdict asserts nothing about a real PR."
+        return 0
+    fi
+
+    # #2652 (ADR-057): in CI a job of its own delivers, with a token minted for
+    # it — the run's token starts no checks, and one minted before the run has
+    # expired by its end. The run records what it would do; that job does it.
+    local _route=open
+    if [[ "$_policy" == auto || ( "$_policy" == auto_unless_flagged && "$_gate_verdict_early" == pass \
+          && "${ZBUILD_STAGE_REQUIRES_MET:-}" == yes ) ]]; then _route=merge; fi
+    if [[ "${ZBUILD_PR_DELIVER:-}" == 1 ]]; then
+        _route="$(jq -r '.data.handoff // empty' "$pr_result_out" 2>/dev/null || true)"
+        if [[ "$_route" != merge && "$_route" != open ]]; then
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail \
+                "no hand-off recorded: no earlier pr result says what to deliver, so nothing was pushed"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
+                "the delivery run found no hand-off from the run, so it delivered nothing" \
+                "No PR was opened. The run's pr stage records the hand-off; it was not found."
+            return 1
+        fi
+        # The run decided; this run's own policy and loops (it has none) do not.
+        if [[ "$_route" == merge ]]; then _policy=auto; else _policy=manual; fi
+    elif [[ "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+        local _will="open the PR"; [[ "$_route" == merge ]] && _will="open the PR and merge it when its checks pass"
+        stage_signal_end
+        _pr_delivery_write_result "$artifacts_dir" pass "handed off to the delivery job, which will $_will" "" "$_route"
+        emit_event "pr.delivery.handed_off" "plugin=pr-delivery" "route=$_route"
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
+            "handed delivery off to the delivery job, which will $_will" \
+            "Nothing was pushed and no PR was opened here."
         return 0
     fi
 
