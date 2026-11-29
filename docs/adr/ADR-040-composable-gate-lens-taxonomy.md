@@ -629,8 +629,9 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
   *Superseded 2026-11-20 (#2569, ADR-071 and ADR-038 amendments): one output per `fix:` word —
   `lens-<id>-code-result.json` (`code-findings`, build), `lens-<id>-test-result.json` (`test-findings`,
   test-author), `lens-<id>-design-result.json` (`design-findings`, design).*
-- **Two tries.** `delivery_loop` keeps `max_iterations: 2, on_max: halt`: if the lenses still fail in the
-  second round, the run stops with their findings as its open items, and no PR is opened.
+- **Four tries** (amended 2026-11-29; it was two). `delivery_loop` keeps `max_iterations: 4, on_max: halt`: if the lenses still fail in the
+  fourth round, the run stops with their findings as its open items, and no PR is opened. Two rounds left a
+  run whose lenses first ran in its last round no round to answer them (#1608's run of 2026-11-29).
 - **A lens that does not finish stops the run at once** (as #1753 made it at top level): the loop records
   the group failed and does not go round. So does a finding that **the issue itself is wrong** at a
   `fail_on` severity: the lens's outcome is `misconfigured` (the operator's to fix — no stage can fix an
