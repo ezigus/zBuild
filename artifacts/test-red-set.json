@@ -1,0 +1,11 @@
+[
+  "tests/integration/release-notes-coverage-test.sh",
+  "tests/integration/release-orchestrates-docs-test.sh",
+  "tests/integration/release-sh-apply-test.sh",
+  "tests/integration/release-sh-cadence-test.sh",
+  "tests/integration/release-sh-scheduled-test.sh",
+  "tests/integration/release-sh-ship-idempotent-test.sh",
+  "tests/integration/release-sh-ship-test.sh",
+  "tests/integration/release-sh-test.sh",
+  "tests/integration/release-wrapper-test.sh"
+]
