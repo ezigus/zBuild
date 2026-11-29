@@ -182,33 +182,9 @@ _ireq_call_v() {
     return 0
 }
 
-# _ireq_prev_load <json> — the last run's list, from its requirements.json:
-# _IREQ_PREV_IDS (every id), _IREQ_PREV_REMOVED (ids removed in any run),
-# _IREQ_PREV_TEXT[id], _IREQ_PREV_REMOVED_JSON (to carry on), and
-# _IREQ_PREV_SHOWN, the list as the calls are shown it. #2462: an old position
-# id (R-1), or one from before the prefix (#2482), is shown without it, so the
-# requirement gets an id of the new form.
-_ireq_prev_load() {
-    _IREQ_PREV_IDS="" _IREQ_PREV_REMOVED="" _IREQ_PREV_SHOWN="" _IREQ_PREV_REMOVED_JSON="[]" _IREQ_PREV_REMOVED_LINES="" _IREQ_PREV_LIMS=" "
-    declare -gA _IREQ_PREV_TEXT=()
-    [[ -n "${1:-}" ]] || return 0
-    local kind id text why removed=""
-    while IFS=$'\x1f' read -r kind id text why; do
-        case "$kind" in
-            A)  _IREQ_PREV_IDS+="$id "; _IREQ_PREV_TEXT[$id]="$text"
-                local _pl=REQUIREMENT; [[ "$why" == L ]] && { _pl=LIMIT; _IREQ_PREV_LIMS+="$id "; }
-                if zb_id_new_form "$id" "$_IREQ_PX" || { [[ "$why" == L ]] && zb_id_new_form "$id" "$_IREQ_LX"; }; then _IREQ_PREV_SHOWN+="$_pl: $id $text"$'\n'
-                else _IREQ_PREV_SHOWN+="$_pl: $text"$'\n'; fi ;;
-            R)  _IREQ_PREV_REMOVED+="$id "; removed+="- $id — $text (removed: $why)"$'\n' ;;
-            J)  _IREQ_PREV_REMOVED_JSON="$id" ;;
-        esac
-    done < <(jq -r '(.requirements[]? | "A\u001f\(.id)\u001f\(.text | gsub("[[:cntrl:]]"; " "))\u001f\(if .limit == true then "L" else "" end)"),
-                    (.removed[]? | "R\u001f\(.id)\u001f\(.text | gsub("[[:cntrl:]]"; " "))\u001f\(.reason // "" | gsub("[[:cntrl:]]"; " "))"),
-                    "J\u001f\([.removed[]?] | tojson)"' <<< "$1" 2>/dev/null)
-    _IREQ_PREV_REMOVED_LINES="$removed"
-    [[ -n "$removed" ]] && _IREQ_PREV_SHOWN+=$'\n'"IDS ALREADY REMOVED (never use them again):"$'\n'"$removed"
-    return 0
-}
+# The last list, and the limits a reply removes from it, are previous-list.sh's.
+# shellcheck source=previous-list.sh
+source "${BASH_SOURCE[0]%/*}/previous-list.sh"
 
 # _ireq_issue_labels_v <var> <issue> — the issue's own names for its items: a
 # line that starts, after any bullet, number or heading mark and any bold, with
@@ -314,7 +290,7 @@ _ireq_call_parsed() {
         for _x in ${_xs[@]+"${_xs[@]}"}; do
             if [[ "$_ik" == *" $_x "* ]]; then _ln+="$_x "; else _rn+="$_x "; fi
         done
-        for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do if [[ "$_ik" == *" $_x "* ]]; then _lr+="$_x "; else _rr+="$_x "; fi; done
+        _ireq_rmlim_route "$label" "$5" "$reply" "$_ik"
         local -a _ivl=()
         zb_ids_check_v _iv "$_rp" "$4" "$_rn" "$_rr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
         zb_ids_check_v _ivl "$3" "$4" "$_ln" "$_lr" "$5" "$_IREQ_LX" 0
@@ -473,6 +449,7 @@ _intake_requirements_json_v() {
         _rm_lines+="- ${rm_ids[i]} — ${_IREQ_PREV_TEXT[${rm_ids[i]}]:-} (removed: ${rm_why[i]})"$'\n'
     done
     [[ -n "${_removed_now// }" ]] && listed+=$'\n'"ALREADY REMOVED (not requirements; never use their ids again):"$'\n'"$_rm_lines"
+    local _rlb=""; _ireq_rmlim_block_v _rlb "${rm_ids[*]+${rm_ids[*]}}"; listed+="$_rlb"
     local _IREQ_CHECK_IDS="${ids[*]+${ids[*]}}" _IREQ_CHECK_RM="$_removed_now" _IREQ_LIMS_NOW="$_lims"
     # #2571: the questions intake carried, judged against the issue as it is now.
     local _uqb=""; zb_unclear_judge_block_v _uqb "${_IREQ_UQ_CARRIED:-}"; [[ -n "$_uqb" ]] && _uqb=$'\n'"$_uqb"
@@ -485,6 +462,7 @@ _intake_requirements_json_v() {
     unset ZBUILD_ROUTE_CALL
     ids+=("${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"}"); texts+=("${_IREQ_TEXTS[@]+"${_IREQ_TEXTS[@]}"}")
     _lims+="${_IREQ_LIMITS# }"
+    _ireq_rmlim_restore
     # #2476: what the check says is not a requirement leaves the list, kept as
     # removed with its words and why, so it never comes back.
     local -A _txt_of=()
