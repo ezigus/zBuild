@@ -1,6 +1,6 @@
 # ADR-038 — Adversarial multi-lens review report (evidence-fed, advisory)
 
-**Status:** Accepted (2026-06-19); amended 2026-11-26 (#2630: a suspicion sends the change round once a run — ADR-040 §3); amended 2026-11-22 (#2584: a lens reviews the whole change fresh every round; a finding names every place with the same kind of problem; inputs whole, never cut; a suspicion is a question; outside assumptions are checked, with a read-only GitHub lookup); amended 2026-11-09 (#2508: no planned scope is shown to a lens — design writes none); amended 2026-11-15 (#2548: each lens has its own job text; the persona is who does it); amended 2026-11-20 (#2574: a lens keeps its verdict per file of the change; its findings have ids; an answer no longer in its fingerprint); amended 2026-11-20 (#2571: an unclear issue is a question in the one form, not `fix: issue`; a lens judges the questions it carried); amended 2026-11-15 (#2552: every finding names its trigger; a check call tries to knock each lens's findings down); amended 2026-11-20 (#2569: every finding says what would be accepted; a lens is held to its earlier findings); amended 2026-11-20 (#2569: a finding's fix: word is its topic)
+**Status:** Accepted (2026-06-19); amended 2026-11-29 (#2650: a rules lens reviews a change against the repository's own rules and the specs they name); amended 2026-11-26 (#2630: a suspicion sends the change round once a run — ADR-040 §3); amended 2026-11-22 (#2584: a lens reviews the whole change fresh every round; a finding names every place with the same kind of problem; inputs whole, never cut; a suspicion is a question; outside assumptions are checked, with a read-only GitHub lookup); amended 2026-11-09 (#2508: no planned scope is shown to a lens — design writes none); amended 2026-11-15 (#2548: each lens has its own job text; the persona is who does it); amended 2026-11-20 (#2574: a lens keeps its verdict per file of the change; its findings have ids; an answer no longer in its fingerprint); amended 2026-11-20 (#2571: an unclear issue is a question in the one form, not `fix: issue`; a lens judges the questions it carried); amended 2026-11-15 (#2552: every finding names its trigger; a check call tries to knock each lens's findings down); amended 2026-11-20 (#2569: every finding says what would be accepted; a lens is held to its earlier findings); amended 2026-11-20 (#2569: a finding's fix: word is its topic)
 **Related** — dispositions below are **PLANNED** (the map lives in ADR-037 §6, executed in I13 / #979); **this PR edits no existing ADR**:
 - peer: ADR-037 (objective gates vs. semantic judgment); EPIC #966
 - supersede-planned: ADR-022, ADR-026
@@ -379,3 +379,16 @@ Enforced by: `tests/unit/lens-check-escapes-test.sh` CE1.
 - **A suspicion blocks the first time a lens raises it in a run**, and the stage its `fix:` names is asked to run what would confirm it (ADR-040 §3, amended 2026-11-26). It is the line it is about — its file and quote — and the lens keeps which it sent in its own result (`sent_suspicions`); sent already in the run, it blocks nothing and is listed for a person as before.
 
 Enforced by: `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4, S11–S15.
+
+## Amendment 2026-11-29 (#2650) — a rules lens
+
+- **A rules lens judges a change by the repository's own rules** (`plugins/agent/review-lens/lenses/rules.md`). It is given the rules every stage is given (ADR-067 §8, amended 2026-11-26): the repository's `.zbuild/rules.md`, or the default rules (`config/prompts/default-rules.md`) when it has none, said as such. It opens and reads the specs those rules name, in the repository only.
+- **What it finds:**
+  - a line the change adds or changes that does what a rule forbids, such as a pipe into `head` where the rules forbid one;
+  - something a rule requires that the change leaves out, such as an ADR statement with no test in its Enforced by section;
+  - a change that contradicts an ADR or another spec the rules make binding.
+- **Each finding** names the rule in its own words, beside the quoted line that breaks it.
+- **It runs in the lens group** of both shipped templates, as the architect, at once with the other seven (`max_parallel: 8`).
+- **Why:** on #2647 two hand-run reviews (a bash-rules reviewer and an ADR checker) caught a broken ADR-072 §3 assertion and ADRs naming an old parser. No lens in a zbuild run looked for either. This lens does both jobs, for any repository's rules.
+
+Enforced by: `tests/unit/rules-lens-test.sh` RL1–RL5.

@@ -12,7 +12,7 @@ _See [[Writing-Plugins]] for the plugin contract. To add a new persona, create i
 
 | Persona | Calls |
 |---|---|
-| architect | design (writes the design) |
+| architect | design (writes the design); the rules lens |
 | developer | build (writes the code) |
 | product-owner | intake (writes the requirements); issue-acceptance (judges the result against the issue); the scope lens |
 | test-strategist | test-author (writes the tests); the correctness lens |
@@ -29,7 +29,7 @@ _See [[Writing-Plugins]] for the plugin contract. To add a new persona, create i
 Thinks in boundaries and dependencies, and prefers the smallest design that fits the system's own patterns.
 
 - **Manifest:** `plugins/persona/architect/manifest.yaml`
-- **Used by:** design (writes the design)
+- **Used by:** design (writes the design); the rules lens
 
 ```yaml
 id: architect
