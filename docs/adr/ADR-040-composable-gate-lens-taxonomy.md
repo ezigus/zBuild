@@ -630,7 +630,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
   `lens-<id>-code-result.json` (`code-findings`, build), `lens-<id>-test-result.json` (`test-findings`,
   test-author), `lens-<id>-design-result.json` (`design-findings`, design).*
 - **A set number of tries** (amended 2026-11-29). `delivery_loop` runs as many rounds as its template's
-  `max_iterations` allows (the engine caps any loop at 10), with `on_max: halt`: if the lenses still fail in
+  `max_iterations` allows (1 to 10: the engine refuses a template that sets a loop above 10), with `on_max: halt`: if the lenses still fail in
   the last round, the run stops with their findings as its open items, and no PR is opened. The shipped
   templates (`simple.yaml`, `deployed.yaml`) set the default; a repository's own template may set its own.
   The default was raised on 2026-11-29: a run whose lenses first ran in its last round had no round left to
@@ -646,7 +646,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
 Enforced by: `tests/integration/cycle-map-member-test.sh` M0 (a map group in a loop loads and folds under
 the loop), M1 (R5: fail then pass converges in round 2), M2 (R6: fail twice stops after round 2, not
 converged), M3 (R7, R8: a lens that did not finish stops at once), M4 (the group's verdict is recorded);
-`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 and the deployed.yaml block (the shipped templates' default number of rounds), #2433/R4, #2433/R2;
+`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 and the deployed.yaml block (the shipped templates' default number of rounds); `tests/unit/core-pipeline-template-cycles-test.sh` T4 (a loop set above 10 is refused); #2433/R4, #2433/R2;
 `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2, R3 (findings routed by what fixes them),
 R7 (the issue being wrong → `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
 
