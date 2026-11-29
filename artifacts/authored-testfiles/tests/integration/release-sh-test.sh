@@ -464,6 +464,60 @@ else
     assert_fail "[DSCLG-9] idempotent re-run changed the CHANGELOG"
 fi
 
+# A flock shim that records its arguments, then runs the real flock.
+_wt_shim="$TEST_TEMP_DIR/dsclg-flock-shim"
+mkdir -p "$_wt_shim"
+_wt_real="$(command -v flock || true)"
+[[ -n "$_wt_real" ]] || assert_fail "DSCLG-12/13 setup: a real flock is installed"
+cat > "$_wt_shim/flock" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$*" >> "\$DSCLG_FLOCK_LOG"
+exec "$_wt_real" "\$@"
+EOF
+chmod +x "$_wt_shim/flock"
+
+# _dsclg_wait_arg <log>: the seconds given to flock -w (-w N or -wN), empty if none.
+_dsclg_wait_arg() {
+    local line
+    while IFS= read -r line; do
+        if [[ "$line" =~ (^|[[:space:]])-w[[:space:]]*([0-9]+)([[:space:]]|$) ]]; then
+            printf '%s' "${BASH_REMATCH[2]}"
+            return 0
+        fi
+    done < "$1"
+    return 0
+}
+
+# Given — ZBUILD_CHANGELOG_LOCK_WAIT is 7
+_w7="$TEST_TEMP_DIR/dsclg-wait7"; _dsclg_repo "$_w7"
+_w7_log="$TEST_TEMP_DIR/dsclg-wait7.log"; : > "$_w7_log"
+# When — the function is called
+_w7_rc=0
+_dsclg_call "$_w7" 1.0.1.10 "export DSCLG_FLOCK_LOG='$_w7_log' PATH='$_wt_shim':\"\$PATH\" ZBUILD_CHANGELOG_LOCK_WAIT=7" \
+    >/dev/null 2>&1 || _w7_rc=$?
+# Then — flock was given a 7 second wait, and the call exits zero
+assert_eq "[DSCLG-12] the lock wait flock is given is 7 seconds" "7" "$(_dsclg_wait_arg "$_w7_log")"
+if [[ "$_w7_rc" -eq 0 && "$(_dsclg_count "$_w7" '1\.0\.1\.10')" == "1" ]]; then
+    assert_pass "[DSCLG-12] call with a 7 second wait exits zero and writes the section"
+else
+    assert_fail "[DSCLG-12] call with wait 7 failed (rc=${_w7_rc})"
+fi
+
+# Given — ZBUILD_CHANGELOG_LOCK_WAIT is unset
+_wd="$TEST_TEMP_DIR/dsclg-waitdef"; _dsclg_repo "$_wd"
+_wd_log="$TEST_TEMP_DIR/dsclg-waitdef.log"; : > "$_wd_log"
+# When — the function is called
+_wd_rc=0
+_dsclg_call "$_wd" 1.0.1.11 "unset ZBUILD_CHANGELOG_LOCK_WAIT; export DSCLG_FLOCK_LOG='$_wd_log' PATH='$_wt_shim':\"\$PATH\"" \
+    >/dev/null 2>&1 || _wd_rc=$?
+# Then — flock was given a 30 second wait, and the call exits zero
+assert_eq "[DSCLG-13] the default lock wait flock is given is 30 seconds" "30" "$(_dsclg_wait_arg "$_wd_log")"
+if [[ "$_wd_rc" -eq 0 && "$(_dsclg_count "$_wd" '1\.0\.1\.11')" == "1" ]]; then
+    assert_pass "[DSCLG-13] call with the default wait exits zero and writes the section"
+else
+    assert_fail "[DSCLG-13] call with default wait failed (rc=${_wd_rc})"
+fi
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
