@@ -196,14 +196,21 @@ _build_steps_check() {
     # #2567 review: what the branch changed in each not-needed step's areas —
     # its kept answer holds only while that code is as it was (ADR-072 §4).
     local -A chg=() area_sig=()
-    local base="" a1; local -a _bsc_areas=()
+    local base="" a1 _n0; local -a _bsc_areas=()
     if [[ ${#ok[@]} -gt 0 || ${#nn[@]} -gt 0 ]]; then
         declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 && zbuild_resolve_merge_base_v base "$repo"
         : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
         for n in ${nn[@]+"${nn[@]}"}; do
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
-            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do zb_trace_path_v a1 "$a1"; [[ -n "$a1" ]] && paths+=("$a1"); done   # #2655: a path, quotes and ./ aside
-            [[ ${#_bsc_areas[@]} -gt 0 ]] || paths+=(.)
+            # #2655: each area a path, quotes and ./ aside; one empty or outside the
+            # repository (git refuses it, and with it the whole diff) adds none, and a
+            # step that adds none watches the whole repository, as one with no area.
+            _n0=${#paths[@]}
+            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do
+                zb_trace_path_v a1 "$a1"
+                [[ -z "$a1" || "$a1" == /* || "$a1" == .. || "$a1" == ../* || "$a1" == */../* || "$a1" == */.. ]] || paths+=("$a1")
+            done
+            (( ${#paths[@]} > _n0 )) || paths+=(.)
         done
         if [[ -n "$base" ]]; then
             f=""

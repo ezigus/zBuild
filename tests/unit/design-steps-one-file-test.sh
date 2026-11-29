@@ -120,10 +120,11 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
 ( # shellcheck source=../../plugins/agent/build/plugin.sh
   source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
   export ZBUILD_RUN_ID=of6 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/of6-events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-  _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; _ROUTE_RESPONSE="${OF6_REPLY:-1: does}"; return 0; }   # the model, at our innermost wrapper (ADR-012)
+  _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; printf '%s\n' "$2" >> "$TEST_TEMP_DIR/of6.prompts"; _ROUTE_RESPONSE="${OF6_REPLY:-1: does}"; return 0; }   # the model, at our innermost wrapper (ADR-012)
   _of6() {   # <label> <reply> <artifact dir>: the check's findings, failure and model calls
-      : > "$TEST_TEMP_DIR/of6.calls"; _build_steps_check "$2" "$BR" "$3" T2
+      : > "$TEST_TEMP_DIR/of6.calls"; : > "$TEST_TEMP_DIR/of6.prompts"; _build_steps_check "$2" "$BR" "$3" T2
       printf '%s|%s;disp=%s;calls=%s\n' "$1" "${_BUILD_STEP_FINDINGS[*]:-}" "${_BUILD_STEP_DISP:-}" "$(grep -c x "$TEST_TEMP_DIR/of6.calls")"
+      printf 'S %s|%s\n' "$1" "$(grep -qx '### step 1' "$TEST_TEMP_DIR/of6.prompts" && echo asked || echo not-asked)"
   }
   BR="$TEST_TEMP_DIR/of6-repo"; mkdir -p "$BR/core" "$TEST_TEMP_DIR/of6-a" "$TEST_TEMP_DIR/of6-b" "$TEST_TEMP_DIR/of6-c" "$TEST_TEMP_DIR/of6-d" "$TEST_TEMP_DIR/of6-e"
   git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
@@ -149,13 +150,21 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   # A second step's area never hides the first step's file from the one diff:
   # an exclude pattern is a path, and an area empty after its marks is no path.
   OF6_REPLY=$'1: does\n2: does'; _n=0
-  for _x in "':^core/a.sh'" ":!core/a.sh" "''"; do
+  for _x in "':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'"; do
       _n=$((_n + 1)); mkdir -p "$TEST_TEMP_DIR/of6-x$_n"
       _BUILD_STEP_DESC=("the old line already does it" "nothing else is needed"); _BUILD_STEP_AREAS=("core/a.sh" "$_x")
       _of6 "X0 $_x" $'step 1: not needed — the old line does it\nstep 2: not needed — nothing is' "$TEST_TEMP_DIR/of6-x$_n"
       printf 'line %s\n' "$_n" >> "$BR/core/a.sh"; git -C "$BR" commit -qam "x$_n"
       _of6 "X2 $_x" $'step 1: not needed — the old line does it\nstep 2: not needed — nothing is' "$TEST_TEMP_DIR/of6-x$_n"
-  done ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
+  done
+  # A step whose one area is empty after its marks watches the whole repository,
+  # as a step with no area does, beside a done step that names its own file.
+  printf 'b_added\n' > "$BR/core/b.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm b; mkdir -p "$TEST_TEMP_DIR/of6-y"
+  OF6_REPLY=$'1: does\n2: does'
+  _BUILD_STEP_DESC=("the old line already does it" "add b"); _BUILD_STEP_AREAS=("''" "core/b.sh")
+  _of6 Y0 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y"
+  printf 'line y\n' >> "$BR/core/a.sh"; git -C "$BR" commit -qam y
+  _of6 Y2 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
 assert_eq "[OF6] setup: a done quote written core/a.sh is judged and passes" ";disp=;calls=1" "$(_l P of6.out)"
 assert_eq "[OF6] a done quote written ./core/a.sh is judged and passes: it is the line the change added there" ";disp=;calls=1" "$(_l Q of6.out)"
 for _a in "core/a.sh" "'core/a.sh'" '"core/a.sh"'; do
@@ -163,11 +172,14 @@ for _a in "core/a.sh" "'core/a.sh'" '"core/a.sh"'; do
     assert_eq "[OF6] ...and kept, with no call, while its file is unchanged" ";disp=;calls=0" "$(_l "K1 $_a" of6.out)"
     assert_eq "[OF6] a kept not-needed step on $_a is judged again when its file changes" ";disp=;calls=1" "$(_l "K2 $_a" of6.out)"
 done
-for _x in "':^core/a.sh'" ":!core/a.sh" "''"; do
+for _x in "':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'"; do
     assert_eq "[OF6] setup: two not-needed steps, the second on $_x, are judged" ";disp=;calls=1" "$(_l "X0 $_x" of6.out)"
     _r="$(_l "X2 $_x" of6.out)"   # judged again: one call, or two when the fake's reply names a step it was not asked
     assert_eq "[OF6] a second step on $_x does not keep the first step's answer when core/a.sh changes" "judged" "$([[ "$_r" == ";disp=;calls="[12] ]] && echo judged || printf '%s' "$_r")"
+    assert_eq "[OF6] ...step 1 is the one asked again" "asked" "$(_l "S X2 $_x" of6.out)"
 done
+assert_eq "[OF6] setup: a not-needed step on '' beside a done step is judged" "asked" "$(_l "S Y0" of6.out)"
+assert_eq "[OF6] a not-needed step whose one area is '' is judged again when any file changes" "asked" "$(_l "S Y2" of6.out)"
 
 cleanup_test_env
 print_test_results
