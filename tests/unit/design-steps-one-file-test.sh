@@ -124,7 +124,7 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   BR="$TEST_TEMP_DIR/of6-repo"; BA="$TEST_TEMP_DIR/of6-art"; mkdir -p "$BR/core" "$BA"
   git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
   printf 'old line\n' > "$BR/core/a.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm base
-  export ZBUILD_REPO_ROOT="$BR" ZBUILD_RUN_START_COMMIT="$(git -C "$BR" rev-parse HEAD)"
+  ZBUILD_RUN_START_COMMIT="$(git -C "$BR" rev-parse HEAD)"; export ZBUILD_REPO_ROOT="$BR" ZBUILD_RUN_START_COMMIT
   printf 'old line\nadded_line_here\n' > "$BR/core/a.sh"   # the change, as build sees it: not committed
   _BUILD_STEP_DESC=("add the line"); _BUILD_STEP_AREAS=("core/a.sh")
   _build_steps_check "step 1: done | QUOTE: core/a.sh | added_line_here" "$BR" "$BA" T2
