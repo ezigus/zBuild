@@ -82,11 +82,11 @@ _dsclg_overlap_pair() {
 }
 
 # Given — a CHANGELOG with header and [1.0.0]; both calls forced to overlap
-# When — two different-version calls run concurrently
-# Then — both new sections sit above [1.0.0], header intact, no duplicates
 _r="$TEST_TEMP_DIR/dsclg-diff"; _dsclg_repo "$_r"
-_dsclg_overlap_pair "$_r" 1.0.1.1 1.0.1.2
 _cl="$_r/CHANGELOG.md"
+# When — two different-version calls run concurrently
+_dsclg_overlap_pair "$_r" 1.0.1.1 1.0.1.2
+# Then — both new sections sit above [1.0.0], header intact, no duplicates
 _la="$(grep -nE '^## \[1\.0\.1\.1\]' "$_cl" | cut -d: -f1 || true)"
 _lb="$(grep -nE '^## \[1\.0\.1\.2\]' "$_cl" | cut -d: -f1 || true)"
 _lo="$(grep -nE '^## \[1\.0\.0\]' "$_cl" | cut -d: -f1 || true)"
@@ -100,22 +100,16 @@ else
     assert_fail "[DSCLG-2] different-version overlap lost or misplaced a section: $(tr '\n' '|' < "$_cl")"
 fi
 
-# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
+# Given — a CHANGELOG with header and [1.0.0]; both calls forced to overlap
+_r="$TEST_TEMP_DIR/dsclg-same"; _dsclg_repo "$_r"
 # When — two same-version calls run concurrently
+_dsclg_overlap_pair "$_r" 1.0.1.5 1.0.1.5
 # Then — exactly one section for that version, and [1.0.0] is still present
-_same_bad=0
-for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    _r="$TEST_TEMP_DIR/dsclg-same-$_round"; _dsclg_repo "$_r"
-    _dsclg_pair "$_r" 1.0.1.5 1.0.1.5
-    if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" != "1" ]] \
-       || [[ "$(_dsclg_count "$_r" '1\.0\.0')" != "1" ]]; then
-        _same_bad=$((_same_bad + 1))
-    fi
-done
-if [[ "$_same_bad" -eq 0 ]]; then
+if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" == "1" ]] \
+   && [[ "$(_dsclg_count "$_r" '1\.0\.0')" == "1" ]]; then
     assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
 else
-    assert_fail "[DSCLG-1] same-version race duplicated or lost a section in ${_same_bad}/12 rounds"
+    assert_fail "[DSCLG-1] same-version overlap duplicated or lost a section: $(tr '\n' '|' < "$_r/CHANGELOG.md")"
 fi
 
 # Given — another process holds the lock and, while holding it, writes V's section
