@@ -63,10 +63,86 @@ jobs:
       template: simple
     secrets: inherit
 
-  # ─── Job 3: post-run cleanup — remove label and post comment ─────────────────
+  # ─── Job 3: deliver the PR with a token minted for it (#2652, ADR-057) ──────
+  # A PR opened with the pipeline job's token starts none of the required
+  # checks, and an App token lasts one hour while the run lasts up to 345
+  # minutes. So the run hands its PR off, and this job, on a fresh machine where
+  # no model has run, mints the zbuild-bot App token and has zbuild's own pr
+  # stage push the branch, open the PR and ask for auto-merge.
+  deliver:
+    name: "Deliver — issue #${{ needs.trigger.outputs.issue_number }}"
+    needs: [trigger, pipeline]
+    # always(): the pipeline job can end failed after handing off (the work
+    # push it cannot make, #1780); ready says whether there is a PR to deliver.
+    if: always() && needs.pipeline.outputs.ready == 'yes'
+    runs-on: ubuntu-latest
+    env:
+      ISSUE_NUMBER: ${{ needs.trigger.outputs.issue_number }}
+      ZBUILD_WORKSPACE_BRANCH: zbuild/issue-${{ needs.trigger.outputs.issue_number }}-ci
+    steps:
+      - name: Mint the zbuild-bot App token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.ZBUILD_APP_ID }}
+          private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
+          # Only what delivery needs; a permission the App lacks fails here.
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # git pushes with the App token: a push of .github/workflows/ needs it (#1780).
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name  "zbuild-pipeline[bot]"
+          git config --global user.email "zbuild-pipeline[bot]@users.noreply.github.com"
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: zbuild-work-${{ needs.trigger.outputs.issue_number }}
+          path: ${{ runner.temp }}/zbuild-work
+
+      - name: Put the work branch in place
+        run: |
+          set -euo pipefail
+          b="${ZBUILD_WORKSPACE_BRANCH}"
+          git fetch "$RUNNER_TEMP/zbuild-work/zbuild-work.bundle" "+refs/heads/${b}:refs/heads/${b}"
+          git checkout "$b"
+
+      - name: Install zbuild engine from main (ADR-023 / #1629)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          engine_src="$RUNNER_TEMP/zbuild-engine"
+          git clone --depth 1 --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$engine_src"
+          bash "$engine_src/install.sh"
+          [[ -x "$HOME/.local/bin/zbuild" ]] || { echo "::error::engine install produced no shim"; exit 1; }
+
+      - name: Deliver
+        # hydrate puts the run's outputs back from its state branch; pr carries
+        # out the hand-off the run recorded. The status comment stays the run's
+        # (post-run finishes it), and the claim is local: the run released its own.
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          ZBUILD_PR_DELIVER: "1"
+          ZBUILD_STATUS_COMMENT: "0"
+          ZBUILD_CLAIM_BACKEND: local-fs
+          ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
+        run: |
+          "$HOME/.local/bin/zbuild" pipeline start --issue "$ISSUE_NUMBER" --template deliver
+
+  # ─── Job 4: post-run cleanup — remove label and post comment ─────────────────
   post-run:
     name: "Post-run — remove label + comment"
-    needs: pipeline
+    needs: [pipeline, deliver]
     runs-on: ubuntu-latest
     # Run when the pipeline FAILED (so the label is still removed), but NOT when
     # it was SKIPPED. `always()` fires on a skipped dependency too, and this

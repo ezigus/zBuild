@@ -3,7 +3,7 @@
 **Status:** Accepted (2026-08-12)
 **Date:** 2026-08-12
 **Issue:** #1768
-**Amended:** 2026-08-22 (#1918) — §2 gate 3 narrowed to account for the human merge gate, and gate 3b added for a diff that cannot be pushed at all; 2026-10-09 (#1752) — §5 the self-grading snapshot copies every top-level `scripts/lib/*.sh`, and the closure only decides whether a run self-grades; 2026-10-09 (#2351, Dogfood by default) — §2 gates 2 and 3 are retired: a self-grading change and a change with a large blast radius are `Dogfood`, with no warning line; only gate 1 and gate 3b take work off the dogfood path
+**Amended:** 2026-11-29 (#2652) — the merge gate is the required checks, run on a PR the zbuild-bot App opens from a delivery job of its own, with auto-merge on; gate 3b closes with #1780; 2026-08-22 (#1918) — §2 gate 3 narrowed to account for the human merge gate, and gate 3b added for a diff that cannot be pushed at all; 2026-10-09 (#1752) — §5 the self-grading snapshot copies every top-level `scripts/lib/*.sh`, and the closure only decides whether a run self-grades; 2026-10-09 (#2351, Dogfood by default) — §2 gates 2 and 3 are retired: a self-grading change and a change with a large blast radius are `Dogfood`, with no warning line; only gate 1 and gate 3b take work off the dogfood path
 **Amends:** ADR-036 (§"Self-hosting note" — its rule that grammar-extending changes must be hand-landed was superseded by #1783 and never updated; see §5)
 **Related:** ADR-023 (install isolation), ADR-047 (stage-agnostic mechanics — its own dogfood carve-out, §5), ADR-050 (prior-work reuse), ADR-055 (inter-stage data contract v2)
 
@@ -155,6 +155,18 @@ bash -c 'source core/pipeline/runner.sh 2>/dev/null; _runner_contract_lib_closur
 ## Amendment 2026-11-18 (#2565) — §5: the stage-reports record keeps every report
 
 The reports the self-grading set reads are merged into one record under a lock. The lock is `flock`, which the kernel frees when its holder dies, so it is never broken by hand. Where `flock` is missing, a `mkdir` lock records its holder's pid and is broken only when that holder is gone or the lock is older than any merge takes (2 minutes, for a reused pid), moved aside first so two waiters cannot both break it. Before, a lock held 10 seconds was taken for a dead holder's: with twelve parallel members on a busy runner, a live holder lost its lock and a report was dropped.
+
+## Amendment 2026-11-29 (#2652) — zBuild's PR is delivered by a job of its own
+
+- **The merge gate is the required checks.** A PR opened with the pipeline job's own token starts none of the 9 checks `main` requires, so it could only be merged by a person. zBuild's PR is now opened by the `zbuild-bot-ezigus` App, so the checks run, and auto-merge is asked for, so GitHub merges it when they pass.
+- **The PR is delivered by a job of its own.** An App token lasts one hour, and the run that builds a change lasts up to 345 minutes and opens its PR at the end, so a token minted before the run has expired by then. The App key also never sits on a machine where a model stage can run commands.
+  - **In the pipeline job** the run's `pr` stage hands delivery off (`ZBUILD_PR_HANDOFF=1`). It records what it would do, merge or only open, by the same rules as before (ADR-037 §4, ADR-068 §3), and pushes nothing. The job is `ready` only when that hand-off is recorded, and uploads the work branch as a git bundle.
+  - **The daemon's `deliver` job** runs only when the pipeline is ready, on a fresh machine with no model call. It mints the App token (Contents, Pull requests and Workflows only), checks out with it, puts the bundled branch in place and runs zbuild's `deliver` template, `hydrate` then `pr` (`ZBUILD_PR_DELIVER=1`). That `pr` stage carries out the recorded hand-off: the same code that opens the PR locally pushes, opens it and asks for auto-merge. With no hand-off recorded it refuses and says why.
+  - **Locally nothing changes:** with neither flag set, `pr` delivers at the end of the run as before.
+  - The job's own token stays for everything else: issue comments and the state branch. The deliver run posts no status comment (the run's is finished by post-run) and claims locally, since the run released its own claim. It uploads nothing, so no state carries the App token.
+- **Gate 3b closes.** The deliver job pushes with the App token, which has `workflows` write, so a change under `.github/workflows/` is delivered like any other (#1780). Gate 3b no longer applies to new work, and a `.github/workflows/` change is `Dogfood`.
+
+Enforced by: `tests/unit/pr-handoff-test.sh` HO1–HO5 (the hand-off and its delivery), `tests/unit/deliver-template-test.sh` DT1–DT3, `tests/integration/deliver-job-workflow-test.sh` DP1–DP2, DJ1–DJ5 (the jobs, the token and its permissions, and that the App key reaches only the action that mints it).
 
 ## Enforced by
 

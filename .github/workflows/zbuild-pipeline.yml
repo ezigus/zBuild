@@ -59,6 +59,11 @@ on:
       end_words:
         description: "why the run ended, in words"
         value: ${{ jobs.pipeline.outputs.end_words }}
+      # #2652 (ADR-057): the run handed its PR off and the work branch is
+      # uploaded; the caller's deliver job opens the PR with a token of its own.
+      ready:
+        description: "yes when the run's pr stage handed delivery off and the work branch is uploaded; no otherwise"
+        value: ${{ jobs.pipeline.outputs.ready }}
 
 
 permissions:
@@ -76,6 +81,7 @@ jobs:
       open_items: ${{ steps.abort.outputs.open_items }}
       end_words: ${{ steps.abort.outputs.end_words }}
       claim_left: ${{ steps.abort.outputs.claim_left }}
+      ready: ${{ steps.handoff.outputs.ready }}
 
     env:
       GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -224,6 +230,10 @@ jobs:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           ZBUILD_WRITE_BOUNDARY_LOG: ${{ runner.temp }}/zbuild-write-boundary-violations.txt
+          # #2652 (ADR-057): the PR is opened by the deliver job, with a token
+          # minted for it — this job's token starts no checks, and one minted
+          # before the run would expire before its end.
+          ZBUILD_PR_HANDOFF: "1"
         run: |
           if [[ -n "${CLAUDE_CODE_OAUTH_TOKEN:-}" ]]; then
             # OAuth token present → unset the API key so claude uses the
@@ -356,6 +366,34 @@ jobs:
               esac
             fi
           fi
+
+      - name: Hand delivery off (#2652)
+        # ADR-057: ready only when the run's pr stage handed delivery off (every
+        # stage it requires passed). The work branch goes to the deliver job as
+        # a git bundle: it holds the commits even when the branch push above
+        # was refused (#1780: this job's token cannot push .github/workflows/).
+        id: handoff
+        if: always()
+        run: |
+          ready=no; route=""
+          pr="${ZBUILD_STATE_DIR:-}/artifacts/pr-result.json"
+          [[ -n "${ZBUILD_STATE_DIR:-}" && -f "$pr" ]] && route="$(jq -r '.data.handoff // empty' "$pr" 2>/dev/null || true)"
+          branch="${ZBUILD_WORKSPACE_BRANCH}"
+          if [[ "$route" == merge || "$route" == open ]] \
+              && git rev-parse --verify -q "refs/heads/${branch}" >/dev/null; then
+            git bundle create "$RUNNER_TEMP/zbuild-work.bundle" "refs/heads/${branch}"
+            ready=yes
+            echo "::notice::handed delivery off (${route}); the deliver job opens the PR"
+          fi
+          echo "ready=$ready" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the work branch for the deliver job (#2652)
+        if: steps.handoff.outputs.ready == 'yes'
+        uses: actions/upload-artifact@v7
+        with:
+          name: zbuild-work-${{ inputs.issue_number }}
+          path: ${{ runner.temp }}/zbuild-work.bundle
+          retention-days: 1
 
       - name: Surface abort reason
         # #2111: a run that ended `aborted` says why on the job outputs. A rate
