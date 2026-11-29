@@ -346,7 +346,7 @@ while kill -0 "$_in_caller" 2>/dev/null && (( ++_n < 300000 )); do
     for _i in 1 2 3 4; do
         _desc+=" $(ps -e -o pid=,ppid= | awk -v s="$_desc " '{ if (index(s, " "$2" ")) printf "%s ", $1 }')"
     done
-    _blocked="$(ps -o stat=,args= -p "${_desc// /,}" 2>/dev/null | awk '$1 ~ /^S/ && $0 ~ /flock/' || true)"
+    _blocked="$(ps -e -o pid=,stat=,args= | awk -v s="$_desc " 'index(s, " "$1" ") && $2 ~ /^S/ && $0 ~ /flock/' || true)"
     [[ -n "$_blocked" ]] && break
 done
 echo go > "$_in_fifo"
