@@ -298,6 +298,70 @@ else
     assert_fail "[DSCLG-2] different-version race lost or misplaced a section in ${_diff_bad}/12 rounds"
 fi
 
+# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
+# When — two same-version calls run concurrently
+# Then — exactly one section for that version, and [1.0.0] is still present
+_same_bad=0
+for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
+    _r="$TEST_TEMP_DIR/dsclg-same-$_round"; _dsclg_repo "$_r"
+    _dsclg_pair "$_r" 1.0.1.5 1.0.1.5
+    if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" != "1" ]] \
+       || [[ "$(_dsclg_count "$_r" '1\.0\.0')" != "1" ]]; then
+        _same_bad=$((_same_bad + 1))
+    fi
+done
+if [[ "$_same_bad" -eq 0 ]]; then
+    assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
+else
+    assert_fail "[DSCLG-1] same-version race duplicated or lost a section in ${_same_bad}/12 rounds"
+fi
+
+# Given — another process holds the lock and, while holding it, writes V's section
+_in="$TEST_TEMP_DIR/dsclg-inside"; _dsclg_repo "$_in"
+_in_file="$(git -C "$_in" rev-parse --absolute-git-dir)/zbuild-changelog.lock"
+_in_marker="$TEST_TEMP_DIR/dsclg-in-held"; _in_fifo="$TEST_TEMP_DIR/dsclg-in-fifo"
+mkfifo "$_in_fifo"
+flock "$_in_file" bash -c '
+    touch "$1"; read -r _ < "$2"
+    printf "# Changelog\n\nKeep a Changelog header.\n\n## [1.0.1.6]\n- by holder\n\n## [1.0.0]\n- first\n" > "$3"' \
+    _ "$_in_marker" "$_in_fifo" "$_in/CHANGELOG.md" &
+_in_pid=$!
+_n=0
+until [[ -e "$_in_marker" ]] || (( ++_n > 2000000 )); do :; done
+# When — the function is called for V, then the holder writes and releases
+(
+    cd "$_in" && bash -c '
+        source "$1/scripts/lib/helpers.sh"; source "$2"
+        rc=0
+        _release_prepend_changelog "$3/CHANGELOG.md" "## [1.0.1.6]
+- by caller" "1.0.1.6" || rc=$?
+        echo "RC=$rc SKIPPED=${_RELEASE_CHANGELOG_SKIPPED:-unset}"' \
+        _ "$REPO_ROOT" "$_dsclg_fn" "$_in"
+) > "$TEST_TEMP_DIR/dsclg-in-out" 2>&1 &
+_in_caller=$!
+# release the holder once the caller is blocked in flock (or has already finished)
+_n=0
+while kill -0 "$_in_caller" 2>/dev/null && (( ++_n < 300000 )); do
+    _desc=" $_in_caller"
+    for _i in 1 2 3 4; do
+        _desc+=" $(ps -e -o pid=,ppid= | awk -v s="$_desc " '{ if (index(s, " "$2" ")) printf "%s ", $1 }')"
+    done
+    _blocked="$(ps -o stat=,args= -p "${_desc// /,}" 2>/dev/null | awk '$1 ~ /^S/ && $0 ~ /flock/' || true)"
+    [[ -n "$_blocked" ]] && break
+done
+echo go > "$_in_fifo"
+wait "$_in_pid" || true
+wait "$_in_caller" || true
+_in_out="$(cat "$TEST_TEMP_DIR/dsclg-in-out")"
+# Then — exits zero and reports skipped; exactly one section for V
+assert_contains "[DSCLG-10] check inside the lock: exit zero and section reported skipped" \
+    "$_in_out" "RC=0 SKIPPED=1"
+if [[ "$(_dsclg_count "$_in" '1\.0\.1\.6')" == "1" ]]; then
+    assert_pass "[DSCLG-10] CHANGELOG holds exactly one section for V"
+else
+    assert_fail "[DSCLG-10] expected one [1.0.1.6] section, got $(_dsclg_count "$_in" '1\.0\.1\.6')"
+fi
+
 # Given — another process holds the lock file in the git dir; wait is 0
 _lk="$TEST_TEMP_DIR/dsclg-lock"; _dsclg_repo "$_lk"
 _lk_file="$(git -C "$_lk" rev-parse --absolute-git-dir)/zbuild-changelog.lock"
