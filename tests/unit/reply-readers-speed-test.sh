@@ -48,14 +48,19 @@ _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_
 assert_eq "[RS2] a line of 16000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
 
 print_test_section "RS3: the same output as before"
-_rs_case() {   # <text> <plain> <trimmed>
+# R9's yardstick for text that is not valid UTF-8: main's cut, in this shell's
+# locale — how bash matches an invalid byte is the platform's (glibc and macOS differ).
+_rs_main_trim_v() { local -n _rmt="$1"; _rmt="${2#"${2%%[![:space:]|*]*}"}"; _rmt="${_rmt%"${_rmt##*[![:space:]|*]}"}"; }
+_rs_case() {   # <text> <plain> <trimmed, or @main for main's cut>
     local o t
     # Whether é is a letter is the locale's to say: a multibyte case is pinned
     # only where the locale reads UTF-8 (it is the same before and after #2655).
-    if [[ "$1" == *[![:ascii:]]* && "é" != [[:alnum:]] ]]; then assert_pass "[RS3] (no UTF-8 locale) $(printf '%q' "$1")"; return 0; fi
+    # (A locale that cannot write a \u escape leaves it as the text `\u3000`.)
+    if [[ ( "$1" == *[![:ascii:]]* || "$1" == *\\u* ) && "é" != [[:alnum:]] ]]; then assert_pass "[RS3] (no UTF-8 locale) $(printf '%q' "$1")"; return 0; fi
+    local e="$3"; [[ "$e" == @main ]] && _rs_main_trim_v e "$1"
     zb_reply_plain_v o "$1"; _judge_reply_trim_v t "$1"
     assert_eq "[RS3] plain: $(printf '%q' "$1")" "$2" "$o"
-    assert_eq "[RS3] trimmed: $(printf '%q' "$1")" "$3" "$t"
+    assert_eq "[RS3] trimmed: $(printf '%q' "$1")" "$e" "$t"
 }
 _rs_case done_wrong\ a_b\ __x\ x__\ _a_\ a_ done_wrong\ a_b\ x\ x_\ a\ a done_wrong\ a_b\ __x\ x__\ _a_\ a_
 _rs_case é_x\ ü__y\ _é_\ 中_文 é_x\ ü_y\ é\ 中_文 é_x\ ü__y\ _é_\ 中_文
@@ -82,10 +87,10 @@ _rs_case $'some words\u3000|' $'some words\u3000|' 'some words'
 # under set -e (the matches fall back to main's cuts).
 _rs_case $'caf\303 | |' $'caf\303 | |' $'caf\303'
 _rs_case $'  ]1\303' $' ]1\303' $']1\303'
-_rs_case $'.\377`\303\377Z\f' $'.\377\303\377Z\f' $'.\377`\303\377Z'
-_rs_case $'  x\377' $' x\377' $'x\377'
-_rs_case $'| * x\377 |' $'| x\377 |' $'x\377'
-_rs_case $'x\377 **' $'x\377 ' $'x\377'
+_rs_case $'.\377`\303\377Z\f' $'.\377\303\377Z\f' @main
+_rs_case $'  x\377' $' x\377' @main
+_rs_case $'| * x\377 |' $'| x\377 |' @main
+_rs_case $'x\377 **' $'x\377 ' @main
 _rs_e="$(set -euo pipefail; _judge_reply_trim_v _x $'ok \xff'; o=""; judge_reply_line_v o $'2: stands | WHY: caf\xc3 | QUOTE: a.sh | x'; printf 'reached')"
 assert_eq "[RS3] a reader under set -e reads a line with a byte that is not UTF-8" "reached" "$_rs_e"
 cleanup_test_env
