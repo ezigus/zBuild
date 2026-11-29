@@ -1,0 +1,1 @@
+{"result_contract":3,"outcome":"pass","reason":"handed off to the delivery job, which will open the PR and merge it when its checks pass","data":{"branch":"unknown","pr_url":"","draft":false,"handoff":"merge"}}
