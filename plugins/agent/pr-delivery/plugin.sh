@@ -199,8 +199,9 @@ _pr_stage_run_inner() {
         local _dg="${ZBUILD_REPO_ROOT:-.}" _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _drc=0 _dahead=no _dls=""
         _dl="$(git -C "$_dg" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
         _PR_DELIVERY_TESTED="$_dl"
-        # An empty answer is no such branch; a failed one is a refusal.
-        if ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
+        # No tested commit here, or a failed answer from origin: a refusal. An
+        # empty answer is no such branch on origin.
+        if [[ -z "$_dl" ]] || ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
             _dahead=unknown
         else
             read -r _dr _ <<< "$_dls" || true

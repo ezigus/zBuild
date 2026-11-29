@@ -19,7 +19,7 @@ _ZB_CI_HANDOFF_DIR="${BASH_SOURCE[0]%/*}"
 #     bundled into <bundle>.
 #   route: merge or open when ready; empty otherwise.
 zb_ci_handoff() {
-    local s="$1" b="$2" out="$4" bundle="$5" sb=""
+    local s="$1" b="$2" issue="$3" out="$4" bundle="$5" sb=""
     local handed=no ready=no route="" st="" lt="" rt=""
     # The state branch is persist's to name (hydrate and persist own it). Loaded
     # here, not when sourced: post-run checks out scripts/lib alone, and uses
@@ -27,7 +27,7 @@ zb_ci_handoff() {
     # shellcheck source=../../core/state/artifact-persist.sh
     declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
         || source "$_ZB_CI_HANDOFF_DIR/../../core/state/artifact-persist.sh"
-    _artifact_persist_branch_v sb "$3"
+    _artifact_persist_branch_v sb "$issue"
     st="$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null || true)"
     if [[ "$st" == complete ]]; then
         route="$(jq -r '.data.handoff // empty' "$s/artifacts/pr-result.json" 2>/dev/null || true)"

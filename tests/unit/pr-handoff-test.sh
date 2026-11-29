@@ -168,6 +168,13 @@ assert_contains "[HO4] ...saying so" "${_r#*|}" "not the commit the run tested"
 _r="$(PR_HEAD_SHA=unreadable _deliver zbuild/issue-2652-d-moved open)"
 assert_eq "[HO4] the opened PR's head cannot be read: a failure" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying it could not read it, not that origin moved" "${_r#*|}" "could not read the PR's head"
+# The branch to deliver is not here: there is no tested commit to deliver.
+for _rt in open merge; do
+    _r="$(_deliver zbuild/issue-2652-d-absent "$_rt")"
+    assert_eq "[HO4] no such branch here ($_rt): the delivery run refuses" "fail" "${_r%%|*}"
+    assert_contains "[HO4] ...saying it could not tell ($_rt)" "${_r#*|}" "could not tell"
+    assert_eq "[HO4] ...with no gh pr call ($_rt)" "0" "$(_gh '(create|merge)')"
+done
 _r="$(PR_CREATE_SILENT=1 _deliver zbuild/issue-2652-d-moved open)"
 assert_eq "[HO4] the opened PR reported no URL: a failure" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying it could not read its head" "${_r#*|}" "could not read the PR's head"
