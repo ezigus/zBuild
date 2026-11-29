@@ -314,8 +314,7 @@ _ireq_call_parsed() {
         for _x in ${_xs[@]+"${_xs[@]}"}; do
             if [[ "$_ik" == *" $_x "* ]]; then _ln+="$_x "; else _rn+="$_x "; fi
         done
-        # A removed id is a limit's if it is one now, or was one (LM id) in the last list (#1608).
-        for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do if [[ "$_ik" == *" $_x "* ]] || { [[ "${_IREQ_PREV_LIMS:-}" == *" $_x "* ]] && zb_id_new_form "$_x" "$_IREQ_LX"; }; then _lr+="$_x "; else _rr+="$_x "; fi; done
+        for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do if [[ "$_ik" == *" $_x "* ]] || { [[ "${_IREQ_PREV_LIMS:-}" == *" $_x "* ]] && zb_id_new_form "$_x" "$_IREQ_LX"; }; then _lr+="$_x "; else _rr+="$_x "; fi; done; [[ "$label" == REQUIREMENT ]] && _ireq_rmlim_refuse "$_lr" "$5"  # #1608: a removed id is a limit's if it is one now or was one (LM id) in the last list, and then the issue must no longer state it
         local -a _ivl=()
         zb_ids_check_v _iv "$_rp" "$4" "$_rn" "$_rr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
         zb_ids_check_v _ivl "$3" "$4" "$_ln" "$_lr" "$5" "$_IREQ_LX" 0
@@ -473,7 +472,7 @@ _intake_requirements_json_v() {
     for i in "${!rm_ids[@]}"; do
         _rm_lines+="- ${rm_ids[i]} — ${_IREQ_PREV_TEXT[${rm_ids[i]}]:-} (removed: ${rm_why[i]})"$'\n'
     done
-    [[ -n "${_removed_now// }" ]] && listed+=$'\n'"ALREADY REMOVED (not requirements; never use their ids again):"$'\n'"$_rm_lines"
+    [[ -n "${_removed_now// }" ]] && listed+=$'\n'"ALREADY REMOVED (not requirements; never use their ids again):"$'\n'"$_rm_lines"; local _rlb=""; _ireq_rmlim_block_v _rlb "${rm_ids[*]+${rm_ids[*]}}"; listed+="$_rlb"
     local _IREQ_CHECK_IDS="${ids[*]+${ids[*]}}" _IREQ_CHECK_RM="$_removed_now" _IREQ_LIMS_NOW="$_lims"
     # #2571: the questions intake carried, judged against the issue as it is now.
     local _uqb=""; zb_unclear_judge_block_v _uqb "${_IREQ_UQ_CARRIED:-}"; [[ -n "$_uqb" ]] && _uqb=$'\n'"$_uqb"

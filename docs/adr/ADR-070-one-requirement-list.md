@@ -233,12 +233,12 @@ On #2533 run 45387034249 intake stopped. The prompt called a limit "not a requir
 - **§1: intake's check gives `NOT-A-REQUIREMENT: <id> — <why>` also for a listed item the issue does not state** — no sentence of the issue asks for it — as well as for a note about how or when to do the work; it leaves the list, kept as removed (ADR-075 §3). A limit is still never dropped that way: the line is refused and asked again (§1, #2550).
 - **§3: design's mapping is checked both ways.** Every requirement has a SPEC (C7), and every SPEC names in its `covers:` an id intake listed (`SPEC_COVERS_NOTHING`, `SPEC_COVERS_UNKNOWN`, ADR-075 §2).
 
-
 ## Amendment 2026-11-29 (#1608) — §1 §2: a limit the issue no longer states can be removed
 
 On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 — <why>` for a limit the edited issue no longer stated, and both were refused as dropping it. A removed id was sorted by this answer's limits, and a limit being removed is not in this answer.
 
 - **§1 §2: a REMOVED id is checked with the limits when it is a limit in this answer, or was one, under an `LM` id, in the last list.** Removing a limit the issue no longer states is answered as a requirement's removal is: `REMOVED: <id> — <why>`, kept under `removed`.
+- **§1: a limit the issue still states is not removed.** The writer's `REMOVED:` for an old limit is refused while the limit's words are in the issue ("<id> is still in the issue … — keep it"), and the check call is shown removed limits apart (`REMOVED LIMITS`), told to write back as a new `LIMIT:` line any the issue still states in other words (`plugins/agent/intake/lib/removed-limits.sh`).
 
 ## Enforced by
 
@@ -246,7 +246,8 @@ On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 
 
 - §1 amendment 2026-11-26 (#2614: issue-check judges the issue against the system) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC1–IC11
 
-- §1 §2 amendment 2026-11-29 (#1608: a limit the issue no longer states can be removed) → `tests/unit/intake-previous-list-test.sh` P5
+- §1 §2 amendment 2026-11-29 (#1608: a limit the issue no longer states can be removed; one it still states cannot) → `tests/unit/intake-previous-list-test.sh` P5 (removed), P6 (refused while in the issue), P7 (the check call is shown removed limits apart)
+
 - §1 amendment 2026-11-24 (#2603: a do-not sorted; LM limit ids; a wrong id answered with a corrected one) → `tests/unit/limit-ids-test.sh` LI1–LI13; `tests/unit/limits-test.sh` LM1–LM12 (limits under LM)
 
 - §1 amendment 2026-11-20 (#2571: intake's questions) → `tests/unit/intake-unclear-test.sh` IU1 (the writing call is told the form and the rule), IU2 (a good question in data.unclear), IU3 (no ASSUMED, or a quote not in the issue, asked again, saying so), IU4 (still bad: left out, noted, the run goes on), IU5 (the check is shown each carried question and the answer forms), IU6 (answered: dropped, recorded in data.unclear_dropped with its WHY, QUOTE and question, not again in the notes), IU7 (open kept; not needed dropped and recorded), IU8 (no answer: asked again, naming it; still none: kept), IU9 (an answer's quote not in the issue: asked again), IU10 (an unchanged issue keeps them with no call), IU11 (a failed try keeps them), IU12 (a pass that writes no list keeps them)

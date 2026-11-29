@@ -22,6 +22,10 @@
 #             removed: its REMOVED line is counted against the limits (#1608 run
 #             46297173695: both tries were refused as dropping LMSCOP-1 though
 #             each said REMOVED: LMSCOP-1 — <why>)
+# P6 [change] a limit the issue still states cannot be removed: its REMOVED line
+#             is refused while the limit's words are in the issue
+# P7 [change] the check call is shown removed limits apart, and told to write
+#             back one the issue still states
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,7 +47,10 @@ route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    if [[ "$n" == 1 ]]; then printf '%s\n' "$WRITE_REPLY"; else printf '%s\n' "$CHECK_REPLY"; fi
+    # The check call is the one asked to check the list; a write call asked again
+    # gets the write reply again, as a model asked again would answer the same.
+    if [[ "$2" == *"check a list of requirements against the issue"* ]]; then printf '%s\n' "$CHECK_REPLY"
+    else printf '%s\n' "$WRITE_REPLY"; fi
     return 0
 }
 _prev() {   # the list a last run left: one requirement per argument
@@ -113,6 +120,23 @@ assert_eq "[P5] a limit the issue no longer states is removed, and intake passes
 assert_eq "[P5] ...the list holds it no more" "" \
     "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
 assert_contains "[P5] ...and the summary names the removal" "$SUM" "removed: LMSCOP-1"
+_p2="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"
+assert_contains "[P7] the check call is shown the removed limit apart" "$_p2" "REMOVED LIMITS"
+assert_contains "[P7] ...with its words" "$_p2" "LMSCOP-1 — Do not change the exit code."
+assert_contains "[P7] ...and told to write back one the issue still states" "$_p2" "if the issue still says one, write it back as a new LIMIT: line"
+
+# ── P6 ───────────────────────────────────────────────────────────────────────
+_set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Do not change the exit code.' 0
+_prev
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.'
+CHECK_REPLY='MISSING: none'
+_intake
+_set_gh_mock "Make the gate quieter" $'1. Print each line once, please.\n2. Do not change the exit code.' 0
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: LMSCOP-1 — the issue no longer says it'
+_intake
+assert_eq "[P6] a limit the issue still states is not removed: intake does not pass" "unusable" \
+    "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
+assert_contains "[P6] ...saying the limit is still in the issue" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "LMSCOP-1 is still in the issue"
 
 cleanup_test_env
 print_test_results
