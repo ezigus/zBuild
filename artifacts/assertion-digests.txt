@@ -1,2 +1,2 @@
 # authored_by: test-author
-fe8692c2168e0986a04a8d7616c09d0f2e69dd30cdb12d2c30867982b5c519e0  tests/integration/release-sh-test.sh
+24b537659d35100526f5476fcbe90dadaa94a57c4540fb375c1bcf43943d2b99  tests/integration/release-sh-test.sh
