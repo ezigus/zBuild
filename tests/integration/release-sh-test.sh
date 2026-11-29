@@ -420,6 +420,49 @@ else
     assert_fail "[DSCLG-8] no-flock write failed (rc=${_nf_rc})"
 fi
 
+# Given — a CHANGELOG in a directory that is not inside a git repository
+_ng="$TEST_TEMP_DIR/dsclg-nogit"
+mkdir -p "$_ng"
+printf '# Changelog\n\nKeep a Changelog header.\n\n## [1.0.0]\n- first\n' > "$_ng/CHANGELOG.md"
+_ng_ceiling="GIT_CEILING_DIRECTORIES=$TEST_TEMP_DIR"
+# When — the function is called
+_ng_rc=0
+_ng_gitrc=0
+( cd "$_ng" && GIT_CEILING_DIRECTORIES="$TEST_TEMP_DIR" git rev-parse --git-dir >/dev/null 2>&1 ) || _ng_gitrc=$?
+_dsclg_call "$_ng" 1.0.1.7 "export $_ng_ceiling" >/dev/null 2>&1 || _ng_rc=$?
+# Then — the section is written, exit zero, and no lock file appears
+if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -eq 0 && "$(_dsclg_count "$_ng" '1\.0\.1\.7')" == "1" \
+      && "$(_dsclg_count "$_ng" '1\.0\.0')" == "1" ]]; then
+    assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
+else
+    assert_fail "[DSCLG-11] non-git write failed (gitrc=${_ng_gitrc} rc=${_ng_rc})"
+fi
+if [[ ! -e "$_ng/zbuild-changelog.lock" && ! -e "$_ng/.git/zbuild-changelog.lock" ]]; then
+    assert_pass "[DSCLG-11] no zbuild-changelog.lock created in the directory"
+else
+    assert_fail "[DSCLG-11] a lock file was created outside a git checkout"
+fi
+
+# Given — a git repo whose CHANGELOG already holds V's section from a first call
+_ix="$TEST_TEMP_DIR/dsclg-idem"; _dsclg_repo "$_ix"
+_dsclg_call "$_ix" 1.0.1.8 >/dev/null 2>&1 || true
+_ix_after_first="$(cat "$_ix/CHANGELOG.md")"
+# When — the locked writer is called again for the same version
+_ix_out="$(cd "$_ix" && bash -c '
+    source "$1/scripts/lib/helpers.sh"; source "$2"
+    rc=0
+    _release_prepend_changelog "$3/CHANGELOG.md" "## [1.0.1.8]
+- entry 1.0.1.8" "1.0.1.8" || rc=$?
+    echo "RC=$rc SKIPPED=${_RELEASE_CHANGELOG_SKIPPED:-unset}"' _ "$REPO_ROOT" "$_dsclg_fn" "$_ix" 2>&1)"
+# Then — idempotent skip: exit zero, reported skipped, CHANGELOG unchanged
+assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped" \
+    "$_ix_out" "RC=0 SKIPPED=1"
+if [[ "$(cat "$_ix/CHANGELOG.md")" == "$_ix_after_first" && "$(_dsclg_count "$_ix" '1\.0\.1\.8')" == "1" ]]; then
+    assert_pass "[DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged"
+else
+    assert_fail "[DSCLG-9] idempotent re-run changed the CHANGELOG"
+fi
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
