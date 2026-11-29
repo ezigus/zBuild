@@ -265,7 +265,7 @@ FORK_BUDGET=$(( 1802 + BUDGET_MARGIN_TOTAL ))
 # #1764: see FORK_BUDGET — 2381 processes, plus the margin.
 # #2584: see FORK_BUDGET — 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
-# json-text: see FORK_BUDGET — 2258 processes, plus the margin.
+# json-text: 2258 processes; #2649 (one COMMIT_SUMMARY reader): 2242 — see FORK_BUDGET, plus the margin.
 PROCESS_BUDGET=$(( 2242 + BUDGET_MARGIN_TOTAL ))
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
