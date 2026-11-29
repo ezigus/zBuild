@@ -643,7 +643,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
 Enforced by: `tests/integration/cycle-map-member-test.sh` M0 (a map group in a loop loads and folds under
 the loop), M1 (R5: fail then pass converges in round 2), M2 (R6: fail twice stops after round 2, not
 converged), M3 (R7, R8: a lens that did not finish stops at once), M4 (the group's verdict is recorded);
-`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18, #2433/R4, #2433/R2;
+`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 (four rounds), the deployed.yaml block (four rounds there too), #2433/R4, #2433/R2;
 `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2, R3 (findings routed by what fixes them),
 R7 (the issue being wrong → `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
 
@@ -665,7 +665,7 @@ not in your change", so no stage took it as its own.
   limit, and says to make it, or the code it runs, faster. Other errors in its runs (a worktree that
   could not be made) are still the pipeline's.
 - **The loops (ADR-068, amended 2026-10-31):** `build_test_cycle` runs design first; `delivery_loop` holds
-  it and then the lenses, which send the change round once more.
+  it and then the lenses, which send the change round again, up to four rounds (amended 2026-11-29).
 
 Enforced by: `tests/unit/test-slow-file-check-test.sh` T1–T6; `tests/unit/acceptance-feedback-plain-test.sh`
 F5–F7.

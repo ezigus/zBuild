@@ -319,6 +319,8 @@ assert_eq "[ADR-068 §3] deployed.yaml: a build loop that does not pass ends the
     "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[ADR-068 §2] deployed.yaml: the build loop runs at most 3 rounds" \
     "3" "${_TPL_CYCLE_MAX_build_test_cycle:-}"
+assert_eq "[ADR-068 §2] deployed.yaml: delivery_loop runs at most 4 rounds, as simple.yaml" \
+    "4" "${_TPL_CYCLE_MAX_delivery_loop:-}"
 
 # ─── Results ─────────────────────────────────────────────────────────────────
 

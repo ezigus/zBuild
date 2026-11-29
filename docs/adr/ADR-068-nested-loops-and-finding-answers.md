@@ -50,8 +50,8 @@ would only run again after the build loop's 3 rounds — about 9 hours at that r
   issue-acceptance; deployed.yaml: design, build, test). `delivery_loop` holds `build_test_cycle`, then
   the review lenses. Each round design is shown every finding on the topics it takes and answers only
   those a change to the design would fix (§10).
-- **§2, amended:** budgets: the build loop 3 rounds; `delivery_loop` 2, so the lenses can send the change
-  round once more (the build loop starts again at round 1, as before).
+- **§2, amended:** budgets: the build loop 3 rounds; `delivery_loop` 4 (2 until 2026-11-29), so the lenses
+  can send the change round again (the build loop starts again at round 1, as before).
 - **§3, amended:** a member a loop names in `stop_run_on_fail:` ends the **run** — an inner loop as much
   as a stage. `build_test_cycle` names design (a design that still fails ends the run, as before), and
   `delivery_loop` names `build_test_cycle`: a build loop that ends without passing ends the run; only the
