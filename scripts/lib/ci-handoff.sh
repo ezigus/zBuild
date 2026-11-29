@@ -8,10 +8,7 @@
 
 [[ -n "${_ZBUILD_CI_HANDOFF_LOADED:-}" ]] && return 0
 _ZBUILD_CI_HANDOFF_LOADED=1
-# The state branch is persist's to name (hydrate and persist own it).
-# shellcheck source=../../core/state/artifact-persist.sh
-declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/../../core/state/artifact-persist.sh"
+_ZB_CI_HANDOFF_DIR="${BASH_SOURCE[0]%/*}"
 
 # zb_ci_handoff <state_dir> <work_branch> <issue> <output_file> <bundle>
 # — appends handed=, ready= and route= to <output_file>.
@@ -24,6 +21,12 @@ declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
 zb_ci_handoff() {
     local s="$1" b="$2" out="$4" bundle="$5" sb=""
     local handed=no ready=no route="" st="" lt="" rt=""
+    # The state branch is persist's to name (hydrate and persist own it). Loaded
+    # here, not when sourced: post-run checks out scripts/lib alone, and uses
+    # only the fold and the delivery line.
+    # shellcheck source=../../core/state/artifact-persist.sh
+    declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
+        || source "$_ZB_CI_HANDOFF_DIR/../../core/state/artifact-persist.sh"
     _artifact_persist_branch_v sb "$3"
     st="$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null || true)"
     if [[ "$st" == complete ]]; then
@@ -57,7 +60,7 @@ zb_ci_delivery_line() {
     if [[ "${2:-}" == success ]]; then
         printf 'The deliver job opened the PR with the zbuild-bot App token.'
     elif [[ "${2:-}" == skipped ]]; then
-        printf '**The PR was not opened:** the run handed it off, but could not pass it to the deliver job (its state was not on origin, or its work could not be bundled). See the hand-off step in the run log.'
+        printf '**The PR was not opened:** the run handed it off, but could not pass it to the deliver job (its state was not on origin, its work could not be bundled, or the run was cancelled). See the hand-off step in the run log.'
     else
         printf '**The PR was not opened:** the run handed it off, and the deliver job ended %s. See the run log.' "${2:-without running}"
     fi

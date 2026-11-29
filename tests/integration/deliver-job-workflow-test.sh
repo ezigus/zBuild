@@ -126,7 +126,9 @@ assert_contains "[DJ4] post-run folds the delivery in with the engine's fold" "$
 assert_eq "[DJ4] post-run is told whether the run handed off" '${{ needs.pipeline.outputs.handed }}|${{ needs.deliver.result }}' \
     "$(_y '.jobs.post-run.env.HANDED + "|" + .jobs.post-run.env.DELIVER_RESULT' "$D")"
 _fs="$(_step "$D" post-run 'Fold in the delivery' '.run')"
-_fold() { ( cd "$REPO_ROOT" && PIPELINE_RESULT="$1" HANDED="$2" DELIVER_RESULT="$3" GITHUB_ENV="$TEST_TEMP_DIR/fe" bash -e -c ": > \"\$GITHUB_ENV\"; $_fs" ) >/dev/null 2>&1
+# post-run checks out scripts/lib alone: its steps run from a copy of only that.
+SP="$TEST_TEMP_DIR/postrun"; mkdir -p "$SP/scripts"; cp -R "$REPO_ROOT/scripts/lib" "$SP/scripts/lib"
+_fold() { ( cd "$SP" && PIPELINE_RESULT="$1" HANDED="$2" DELIVER_RESULT="$3" GITHUB_ENV="$TEST_TEMP_DIR/fe" bash -e -c ": > \"\$GITHUB_ENV\"; $_fs" ) >/dev/null 2>&1
     sed -n 's/^RUN_RESULT=//p' "$TEST_TEMP_DIR/fe"; }
 assert_eq "[DJ4] handed off, delivery failed: failure" "failure" "$(_fold success yes failure)"
 assert_eq "[DJ4] handed off, delivery cancelled: failure" "failure" "$(_fold success yes cancelled)"
@@ -140,7 +142,7 @@ assert_contains "[DJ4] the completion comment reports the folded result" "$_c" '
 assert_contains "[DJ4] ...and says whether the PR was opened" "$_c" 'zb_ci_delivery_line'
 # The completion step itself, with gh a stand-in that keeps the comment it is given.
 mkdir -p "$TEST_TEMP_DIR/gbin"; printf '#!/usr/bin/env bash\nwhile (( $# )); do [[ "$1" == --body ]] && { printf "%%s" "$2" > "%s"; shift; }; shift; done\n' "$TEST_TEMP_DIR/body" > "$TEST_TEMP_DIR/gbin/gh"; chmod +x "$TEST_TEMP_DIR/gbin/gh"
-_comment() { ( cd "$REPO_ROOT" && PATH="$TEST_TEMP_DIR/gbin:$PATH" RUN_RESULT=failure PIPELINE_RESULT=success HANDED="$1" DELIVER_RESULT="$2" \
+_comment() { ( cd "$SP" && PATH="$TEST_TEMP_DIR/gbin:$PATH" RUN_RESULT=failure PIPELINE_RESULT=success HANDED="$1" DELIVER_RESULT="$2" \
     ISSUE_NUMBER=7 RUN_URL=u ABORT_REASON="" ABORT_DETAIL="" bash -e -c "${_c//\$\{\{ github.repository \}\}/o/r}" ) >/dev/null 2>&1; cat "$TEST_TEMP_DIR/body" 2>/dev/null; }
 assert_contains "[DJ4] the comment itself says the PR was not opened when delivery failed" "$(_comment yes failure)" "not opened"
 assert_contains "[DJ4] ...and that it was, when it was" "$(_comment yes success)" "opened the PR"

@@ -89,6 +89,21 @@ _pr_delivery_merge_failed() {
         "No PR was delivered. See the merge stage-summary.md for why."
 }
 
+# _pr_delivery_head_moved <artifacts_dir> <pr_url> — #2652 (ADR-057): in a
+# delivery run, rc 0 (and a fail result) when the PR's head is not the commit
+# the run tested: origin moved during delivery.
+_PR_DELIVERY_TESTED=""
+_pr_delivery_head_moved() {
+    [[ -n "${ZBUILD_PR_DELIVER:-}" && -n "$_PR_DELIVERY_TESTED" ]] || return 1
+    local h; h="$(gh pr view "$2" --json headRefOid -q .headRefOid 2>/dev/null || true)"
+    [[ "$h" == "$_PR_DELIVERY_TESTED" ]] && return 1
+    _pr_delivery_write_result "$1" fail \
+        "the PR's head (${h:-unknown}) is not the commit the run tested (${_PR_DELIVERY_TESTED}): origin moved during delivery" "$2"
+    stage_summary_write "$1/pr-delivery-summary.md" "pr-delivery" "fail" \
+        "the PR opened on a commit the run did not test" "Close it, or rerun the issue so its tests run on what origin holds."
+    return 0
+}
+
 _pr_delivery_on_signal() {
     local _disp="${1:-interrupted}" _reason="${2:-signal_interrupt}"
     _pr_delivery_write_result "$_PR_DELIVERY_ARTIFACTS_DIR" "$_disp" "$_reason"
@@ -175,19 +190,26 @@ _pr_stage_run_inner() {
         # open (and maybe merge) commits no loop of the run passed.
         # A tip this clone has not seen is fetched first; any answer but "not
         # ahead" (rc 1) — ahead, or one git cannot give — refuses.
-        local _dg="${ZBUILD_REPO_ROOT:-.}" _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _drc=0 _dahead=no
+        local _dg="${ZBUILD_REPO_ROOT:-.}" _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _drc=0 _dahead=no _dls=""
         _dl="$(git -C "$_dg" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
-        read -r _dr _ < <(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null) || true
-        if [[ -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]]; then
+        _PR_DELIVERY_TESTED="$_dl"
+        # An empty answer is no such branch; a failed one is a refusal.
+        if ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
+            _dahead=unknown
+        else
+            read -r _dr _ <<< "$_dls" || true
+        fi
+        if [[ "$_dahead" == no && -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]]; then
             git -C "$_dg" cat-file -e "${_dr}^{commit}" 2>/dev/null \
                 || git -C "$_dg" fetch -q origin "refs/heads/${_db}" >/dev/null 2>&1 || true
             git -C "$_dg" merge-base --is-ancestor "$_dl" "$_dr" 2>/dev/null || _drc=$?
-            [[ "$_drc" == 1 ]] || _dahead=yes
+            [[ "$_drc" == 1 ]] || { [[ "$_drc" == 0 ]] && _dahead=yes || _dahead=unknown; }
         fi
-        if [[ "$_dahead" == yes ]]; then
+        if [[ "$_dahead" != no ]]; then
+            local _dwhy="origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested"
+            [[ "$_dahead" == unknown ]] && _dwhy="could not tell whether origin's ${_db} is ahead of the commit the run tested"
             stage_signal_end
-            _pr_delivery_write_result "$artifacts_dir" fail \
-                "origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested, so nothing was delivered"
+            _pr_delivery_write_result "$artifacts_dir" fail "${_dwhy}, so nothing was delivered"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
                 "origin's work branch holds commits the run did not test, so nothing was delivered" \
                 "No PR was opened. Rerun the issue so its tests run on what origin holds."
@@ -232,6 +254,7 @@ _pr_stage_run_inner() {
                     return 1
                 fi
                 stage_signal_end
+                _pr_delivery_head_moved "$artifacts_dir" "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)" && return 1
                 _pr_delivery_write_result "$artifacts_dir" pass "merged by the merge stage" \
                     "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)"
                 emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"
@@ -313,6 +336,7 @@ _pr_stage_run_inner() {
             local _po_url=""
             [[ -f "$pr_url_out" ]] && _po_url="$(head -1 "$pr_url_out" 2>/dev/null || true)"
             stage_signal_end
+            _pr_delivery_head_moved "$artifacts_dir" "$_po_url" && return 1
             _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url"
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \

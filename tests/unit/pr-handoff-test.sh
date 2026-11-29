@@ -23,7 +23,9 @@
 #              (it would deliver commits no loop of the run passed), and so when
 #              origin's newer commit is not yet in this clone; origin behind
 #              the tested commit (a rerun): pr delivers it; a delivered merge
-#              is pinned to the tested commit (--match-head-commit)
+#              is pinned to the tested commit (--match-head-commit); origin it
+#              cannot read: pr refuses (it cannot tell); a PR opened on another
+#              head than the tested commit (origin moved mid-delivery): a failure
 # HO5 [change] neither set: pr delivers as it always has
 set -uo pipefail
 
@@ -45,12 +47,14 @@ BIN="$TEST_TEMP_DIR/bin"; LOG="$TEST_TEMP_DIR/gh.log"; mkdir -p "$BIN"
 cat > "$BIN/gh" <<'MOCK'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >> "$PR_HANDOFF_LOG"
+# The PR's head is what origin holds for the branch, unless a race is staged.
+[[ "${1:-} ${2:-}" == "pr view" && "$*" == *headRefOid* ]] && { [[ -n "${PR_HEAD_SHA:-}" ]] && echo "$PR_HEAD_SHA" || git -C "$PR_HANDOFF_ORIGIN" rev-parse "$ZBUILD_RUN_BRANCH" 2>/dev/null; exit 0; }
 [[ "${1:-} ${2:-}" == "pr create" || "${1:-} ${2:-}" == "pr view" ]] && { echo "https://github.com/mock/repo/pull/2652"; exit 0; }
 exit 0
 MOCK
 chmod +x "$BIN/gh"
 export PR_HANDOFF_LOG="$LOG"
-R="$(zb_test_repo handoff)"; ORIGIN="$TEST_TEMP_DIR/handoff-remote.git"
+R="$(zb_test_repo handoff)"; ORIGIN="$TEST_TEMP_DIR/handoff-remote.git"; export PR_HANDOFF_ORIGIN="$ORIGIN"
 
 _run() {   # <case> <policy> [VAR=value...] — one pr stage run on its own branch; prints outcome|reason|handoff
     local c="$1" policy="$2"; shift 2
@@ -146,6 +150,19 @@ git -C "$R" push -q origin zbuild/issue-2652-d-behind; printf 'n\n' > "$R/n.txt"
 _r="$(_deliver zbuild/issue-2652-d-behind)"
 assert_eq "[HO4] origin behind the tested commit (a rerun): the delivery run delivers it" "pass" "${_r%%|*}"
 assert_eq "[HO4] ...origin now holds the tested commit" "$(git -C "$R" rev-parse zbuild/issue-2652-d-behind)" "$(git -C "$ORIGIN" rev-parse zbuild/issue-2652-d-behind 2>/dev/null)"
+
+# Origin it cannot read: the delivery run cannot tell whether origin is ahead.
+git -C "$R" checkout -q -B zbuild/issue-2652-d-blind main; printf 'b\n' > "$R/b.txt"; git -C "$R" add -A; git -C "$R" commit -qm blind
+git -C "$R" push -q origin zbuild/issue-2652-d-blind; git -C "$R" remote set-url origin "$TEST_TEMP_DIR/nowhere.git"
+_r="$(_deliver zbuild/issue-2652-d-blind)"; git -C "$R" remote set-url origin "$ORIGIN"
+assert_eq "[HO4] origin cannot be read: the delivery run refuses" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...saying it could not tell" "${_r#*|}" "could not tell"
+assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
+# The PR opened, but on a head origin moved to during delivery.
+git -C "$R" checkout -q -B zbuild/issue-2652-d-moved main; printf 'm\n' > "$R/m.txt"; git -C "$R" add -A; git -C "$R" commit -qm moved
+_r="$(PR_HEAD_SHA=0123456789abcdef0123456789abcdef01234567 _deliver zbuild/issue-2652-d-moved)"
+assert_eq "[HO4] the PR's head is not the tested commit: a failure" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...saying so" "${_r#*|}" "not the commit the run tested"
 
 print_test_section "HO5: a local run delivers as before"
 _r="$(_run local manual "${CLEAN[@]}")"
