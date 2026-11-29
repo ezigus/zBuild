@@ -116,6 +116,8 @@ assert_eq "[OF5] build's quote check reads ./core/a.sh, \"./core/a.sh\" and 'cor
 _in=0; _build_steps_in_area core/x.sh "'core/'" && _build_steps_in_area core/x.sh ./core/ && _in=1
 assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
 
+# The forms of one file's area a step may write: marks, and /./ or // inside, aside.
+OF6_K=("core/a.sh" "'core/a.sh'" '"core/a.sh"' "core/./a.sh" "core//a.sh")
 print_test_section "OF6: build reads a quote's path and a step's area once, quotes and ./ aside"
 ( # shellcheck source=../../plugins/agent/build/plugin.sh
   source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
@@ -126,7 +128,7 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
       printf '%s|%s;disp=%s;calls=%s\n' "$1" "${_BUILD_STEP_FINDINGS[*]:-}" "${_BUILD_STEP_DISP:-}" "$(grep -c x "$TEST_TEMP_DIR/of6.calls")"
       printf 'S %s|%s\n' "$1" "$(grep -qx '### step 1' "$TEST_TEMP_DIR/of6.prompts" && echo asked || echo not-asked)"
   }
-  BR="$TEST_TEMP_DIR/of6-repo"; mkdir -p "$BR/core" "$TEST_TEMP_DIR/of6-a" "$TEST_TEMP_DIR/of6-b" "$TEST_TEMP_DIR/of6-c" "$TEST_TEMP_DIR/of6-d" "$TEST_TEMP_DIR/of6-e"
+  BR="$TEST_TEMP_DIR/of6-repo"; mkdir -p "$BR/core" "$TEST_TEMP_DIR/of6-a" "$TEST_TEMP_DIR/of6-b"
   git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
   printf 'old line\n' > "$BR/core/a.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm base
   git -C "$BR" checkout -qb issue-of6   # the run's own branch: the merge base stays put
@@ -136,15 +138,15 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   _of6 P "step 1: done | QUOTE: core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-a"
   _of6 Q "step 1: done | QUOTE: ./core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-b"
   git -C "$BR" commit -qam change
-  for _a in "core/a.sh" "'core/a.sh'" '"core/a.sh"'; do
-      _d="$TEST_TEMP_DIR/of6-c"; [[ "$_a" == \'* ]] && _d="$TEST_TEMP_DIR/of6-d"; [[ "$_a" == \"* ]] && _d="$TEST_TEMP_DIR/of6-e"
+  for _a in "${OF6_K[@]}"; do
+      _d="$TEST_TEMP_DIR/of6-k-${_a//[^a-z]/_}"; mkdir -p "$_d"
       _BUILD_STEP_DESC=("the old line already does it"); _BUILD_STEP_AREAS=("$_a")
       _of6 "K0 $_a" "step 1: not needed — the old line does it" "$_d"
       _of6 "K1 $_a" "step 1: not needed — the old line does it" "$_d"
   done
   printf 'old line\nadded_line_here\nand_more\n' > "$BR/core/a.sh"; git -C "$BR" commit -qam more
-  for _a in "core/a.sh" "'core/a.sh'" '"core/a.sh"'; do
-      _d="$TEST_TEMP_DIR/of6-c"; [[ "$_a" == \'* ]] && _d="$TEST_TEMP_DIR/of6-d"; [[ "$_a" == \"* ]] && _d="$TEST_TEMP_DIR/of6-e"
+  for _a in "${OF6_K[@]}"; do
+      _d="$TEST_TEMP_DIR/of6-k-${_a//[^a-z]/_}"; mkdir -p "$_d"
       _BUILD_STEP_AREAS=("$_a"); _of6 "K2 $_a" "step 1: not needed — the old line does it" "$_d"
   done
   # A second step's area never hides the first step's file from the one diff:
@@ -167,7 +169,7 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   _of6 Y2 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
 assert_eq "[OF6] setup: a done quote written core/a.sh is judged and passes" ";disp=;calls=1" "$(_l P of6.out)"
 assert_eq "[OF6] a done quote written ./core/a.sh is judged and passes: it is the line the change added there" ";disp=;calls=1" "$(_l Q of6.out)"
-for _a in "core/a.sh" "'core/a.sh'" '"core/a.sh"'; do
+for _a in "${OF6_K[@]}"; do
     assert_eq "[OF6] setup: a not-needed step on $_a is judged" ";disp=;calls=1" "$(_l "K0 $_a" of6.out)"
     assert_eq "[OF6] ...and kept, with no call, while its file is unchanged" ";disp=;calls=0" "$(_l "K1 $_a" of6.out)"
     assert_eq "[OF6] a kept not-needed step on $_a is judged again when its file changes" ";disp=;calls=1" "$(_l "K2 $_a" of6.out)"

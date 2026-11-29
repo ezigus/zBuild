@@ -48,6 +48,9 @@ zb_trace_path_v() {
             *) break ;;
         esac
     done
+    # #2655: one file has one name — `a//b` and `a/./b` are `a/b`, as git reads them.
+    while [[ "$_p" == *//* ]]; do _p="${_p//\/\//\/}"; done
+    while [[ "$_p" == */./* ]]; do _p="${_p//\/.\//\/}"; done
     _ztp="$_p"
 }
 

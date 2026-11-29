@@ -204,7 +204,7 @@ _build_steps_check() {
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
             # #2655: each area a path, quotes and ./ aside; one empty or outside the
             # repository (git refuses it, and with it the whole diff) adds none, and a
-            # step that adds none watches the whole repository, as one with no area.
+            # step that adds none diffs the whole repository (design refuses both).
             _n0=${#paths[@]}
             for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do
                 zb_trace_path_v a1 "$a1"
