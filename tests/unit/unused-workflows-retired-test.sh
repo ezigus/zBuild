@@ -51,7 +51,7 @@ for _c in manifest deferred; do
 done
 _help="$(bash "$REPO_ROOT/scripts/zbuild" --help 2>&1)"
 assert_eq "[UW2] zbuild --help lists no manifest or deferred command" "0" \
-    "$(grep -cE '^ +(manifest|deferred) <sub>' <<< "$_help" || true)"
+    "$(grep -cE '^ +(manifest|deferred)( |$)' <<< "$_help" || true)"
 
 print_test_section "UW3: nothing current names a removed file or command"
 # One pass over the tree (tracked and untracked files) for every name. A tree
