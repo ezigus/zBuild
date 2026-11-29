@@ -34,7 +34,9 @@ CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core/sub"
 ( cd "$CR" && git init -q && git config user.email t@t && git config user.name t \
     && echo 'a() { :; }' > core/a.sh && echo 'b() { :; }' > core/b.sh && echo 'c() { :; }' > core/sub/c.sh \
     && git add -A && git commit -q -m seed ) >/dev/null 2>&1
-_l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
+_l() {   # the first line labelled <label>, compared as text (a label may hold . or *)
+    local l; while IFS= read -r l; do [[ "$l" == "$1|"* ]] && { printf '%s\n' "${l#"$1|"}"; return 0; }; done < "$TEST_TEMP_DIR/$2"
+}
 _draft() {   # <file> <steps lines…>
     local f="$1"; shift
     { printf '# Design\n\n## Decision\nMinimal.\n\n```steps\n'
@@ -117,7 +119,8 @@ _in=0; _build_steps_in_area core/x.sh "'core/'" && _build_steps_in_area core/x.s
 assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
 
 # The forms of one file's area a step may write: marks, and /./ or // inside, aside.
-OF6_K=("core/a.sh" "'core/a.sh'" '"core/a.sh"' "core/./a.sh" "core//a.sh")
+OF6_K=("core/a.sh" "'core/a.sh'" '"core/a.sh"' "core/./a.sh" "core//a.sh" ".//core/a.sh" "core///a.sh" "core/././a.sh")
+OF6_X=("':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'" ".." "core/../../x")
 print_test_section "OF6: build reads a quote's path and a step's area once, quotes and ./ aside"
 ( # shellcheck source=../../plugins/agent/build/plugin.sh
   source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
@@ -138,21 +141,21 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   _of6 P "step 1: done | QUOTE: core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-a"
   _of6 Q "step 1: done | QUOTE: ./core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-b"
   git -C "$BR" commit -qam change
-  for _a in "${OF6_K[@]}"; do
-      _d="$TEST_TEMP_DIR/of6-k-${_a//[^a-z]/_}"; mkdir -p "$_d"
+  for _i in "${!OF6_K[@]}"; do
+      _a="${OF6_K[_i]}"; _d="$TEST_TEMP_DIR/of6-k-$_i"; mkdir -p "$_d"   # each form its own kept answers
       _BUILD_STEP_DESC=("the old line already does it"); _BUILD_STEP_AREAS=("$_a")
       _of6 "K0 $_a" "step 1: not needed — the old line does it" "$_d"
       _of6 "K1 $_a" "step 1: not needed — the old line does it" "$_d"
   done
   printf 'old line\nadded_line_here\nand_more\n' > "$BR/core/a.sh"; git -C "$BR" commit -qam more
-  for _a in "${OF6_K[@]}"; do
-      _d="$TEST_TEMP_DIR/of6-k-${_a//[^a-z]/_}"; mkdir -p "$_d"
+  for _i in "${!OF6_K[@]}"; do
+      _a="${OF6_K[_i]}"; _d="$TEST_TEMP_DIR/of6-k-$_i"; mkdir -p "$_d"   # each form its own kept answers
       _BUILD_STEP_AREAS=("$_a"); _of6 "K2 $_a" "step 1: not needed — the old line does it" "$_d"
   done
   # A second step's area never hides the first step's file from the one diff:
   # an exclude pattern is a path, and an area empty after its marks is no path.
   OF6_REPLY=$'1: does\n2: does'; _n=0
-  for _x in "':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'"; do
+  for _x in "${OF6_X[@]}"; do
       _n=$((_n + 1)); mkdir -p "$TEST_TEMP_DIR/of6-x$_n"
       _BUILD_STEP_DESC=("the old line already does it" "nothing else is needed"); _BUILD_STEP_AREAS=("core/a.sh" "$_x")
       _of6 "X0 $_x" $'step 1: not needed — the old line does it\nstep 2: not needed — nothing is' "$TEST_TEMP_DIR/of6-x$_n"
@@ -166,7 +169,14 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   _BUILD_STEP_DESC=("the old line already does it" "add b"); _BUILD_STEP_AREAS=("''" "core/b.sh")
   _of6 Y0 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y"
   printf 'line y\n' >> "$BR/core/a.sh"; git -C "$BR" commit -qam y
-  _of6 Y2 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
+  _of6 Y2 $'step 1: not needed — the old line does it\nstep 2: done | QUOTE: core/b.sh | b_added' "$TEST_TEMP_DIR/of6-y"
+  # ...and so does such a step when it is not the first not-needed step.
+  mkdir -p "$TEST_TEMP_DIR/of6-z"
+  _BUILD_STEP_DESC=("the old line already does it" "nothing else is needed"); _BUILD_STEP_AREAS=("core/a.sh" "''")
+  _of6 Z0 $'step 1: not needed — the old line does it\nstep 2: not needed — nothing is' "$TEST_TEMP_DIR/of6-z"
+  printf 'c\n' > "$BR/core/c.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm c
+  : > "$TEST_TEMP_DIR/of6.prompts"; _of6 Z2 $'step 1: not needed — the old line does it\nstep 2: not needed — nothing is' "$TEST_TEMP_DIR/of6-z"
+  printf 'S2 Z2|%s\n' "$(grep -qx '### step 2' "$TEST_TEMP_DIR/of6.prompts" && echo asked || echo not-asked)" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
 assert_eq "[OF6] setup: a done quote written core/a.sh is judged and passes" ";disp=;calls=1" "$(_l P of6.out)"
 assert_eq "[OF6] a done quote written ./core/a.sh is judged and passes: it is the line the change added there" ";disp=;calls=1" "$(_l Q of6.out)"
 for _a in "${OF6_K[@]}"; do
@@ -174,7 +184,7 @@ for _a in "${OF6_K[@]}"; do
     assert_eq "[OF6] ...and kept, with no call, while its file is unchanged" ";disp=;calls=0" "$(_l "K1 $_a" of6.out)"
     assert_eq "[OF6] a kept not-needed step on $_a is judged again when its file changes" ";disp=;calls=1" "$(_l "K2 $_a" of6.out)"
 done
-for _x in "':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'"; do
+for _x in "${OF6_X[@]}"; do
     assert_eq "[OF6] setup: two not-needed steps, the second on $_x, are judged" ";disp=;calls=1" "$(_l "X0 $_x" of6.out)"
     _r="$(_l "X2 $_x" of6.out)"   # judged again: one call, or two when the fake's reply names a step it was not asked
     assert_eq "[OF6] a second step on $_x does not keep the first step's answer when core/a.sh changes" "judged" "$([[ "$_r" == ";disp=;calls="[12] ]] && echo judged || printf '%s' "$_r")"
@@ -182,6 +192,7 @@ for _x in "':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'"; do
 done
 assert_eq "[OF6] setup: a not-needed step on '' beside a done step is judged" "asked" "$(_l "S Y0" of6.out)"
 assert_eq "[OF6] a not-needed step whose one area is '' is judged again when any file changes" "asked" "$(_l "S Y2" of6.out)"
+assert_eq "[OF6] ...also as the second not-needed step, when a file outside every area changes" "asked" "$(_l "S2 Z2" of6.out)"
 
 cleanup_test_env
 print_test_results
