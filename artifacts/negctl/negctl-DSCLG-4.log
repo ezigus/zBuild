@@ -54,7 +54,7 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh.h611dZ/dsclg-ok/.git/zbuild-changelog.lock[0m
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh.Gk2xe5/dsclg-ok/.git/zbuild-changelog.lock[0m
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
@@ -119,8 +119,7 @@
   [38;2;74;222;128m✓[0m [SPEC-12] T8: --help documents release
   [38;2;74;222;128m✓[0m [DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact
   [38;2;74;222;128m✓[0m [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
-  [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
-    [2moutput missing: RC=0 SKIPPED=1[0m
+  [38;2;74;222;128m✓[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
   [38;2;74;222;128m✓[0m [DSCLG-10] CHANGELOG holds exactly one section for V
   [38;2;74;222;128m✓[0m [DSCLG-3] lock timeout exits non-zero
   [38;2;74;222;128m✓[0m [DSCLG-3] lock timeout output names the lock file
@@ -135,7 +134,5 @@
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m1 of 54 tests failed[0m
-
-  [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
+  [38;2;74;222;128m[1mAll 54 tests passed[0m
 
