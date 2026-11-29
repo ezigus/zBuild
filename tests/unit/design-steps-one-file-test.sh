@@ -119,8 +119,8 @@ assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
 print_test_section "OF6: build reads a quote's path and a step's area once, quotes and ./ aside"
 ( # shellcheck source=../../plugins/agent/build/plugin.sh
   source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-  route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; printf '1: does\n'; return 0; }   # the model's wrapper (ADR-012)
-  resolve_tier() { printf 'T2'; }
+  export ZBUILD_RUN_ID=of6 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/of6-events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+  _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; _ROUTE_RESPONSE='1: does'; return 0; }   # the model, at our innermost wrapper (ADR-012)
   BR="$TEST_TEMP_DIR/of6-repo"; BA="$TEST_TEMP_DIR/of6-art"; mkdir -p "$BR/core" "$BA"
   git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
   printf 'old line\n' > "$BR/core/a.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm base
