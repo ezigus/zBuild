@@ -1,0 +1,53 @@
+id: deliver
+name: Deliver
+extends: null
+
+# #2652 (ADR-057): the delivery run. In CI the run that builds a change hands
+# its PR off (its pr stage records what to do, with ZBUILD_PR_HANDOFF=1), and a
+# job of its own, with a token minted for it, runs this template
+# (ZBUILD_PR_DELIVER=1): the work branch is already in place, hydrate puts the
+# run's outputs back from its state branch, and pr carries out the hand-off.
+# What to deliver is the run's decision; this template's merge policy is not
+# read on that path.
+merge_policy: auto_unless_flagged
+
+branch: zbuild/{key}
+
+flow:
+  - hydrate
+  - pr
+
+# release frees what the run held. No persist: the run's state branch stays as
+# the run wrote it — this run holds only what hydrate put back.
+always_run:
+  - release
+
+hydrate:
+  gate: auto
+  roles: [hydrate]
+  blocking: false
+  router:
+    timeout_s: 60
+  io:
+    destinations: [file]
+    tail_lines: 50
+
+# T0 tool stage (ADR-013): no LLM call. requires names hydrate: `all` would hold
+# no stage, since hydrate is not blocking, and pr refuses without its word.
+pr:
+  gate: auto
+  roles: [pr]
+  requires: [hydrate]
+  io:
+    destinations: [file, stdout]
+    tail_lines: 200
+
+release:
+  gate: auto
+  roles: [teardown]
+  timeout_s: 30
+  router:
+    timeout_s: 30
+  io:
+    destinations: [file]
+    tail_lines: 50
