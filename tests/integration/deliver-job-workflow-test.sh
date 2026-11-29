@@ -96,7 +96,7 @@ assert_eq "[DP2] ...to the calling workflow" '${{ jobs.pipeline.outputs.handed }
 
 print_test_section "DJ1–DJ4: the deliver job"
 _dtm="$(_y '.jobs.deliver."timeout-minutes"' "$D")"
-assert_eq "[DJ1] it has a time limit of its own (a hung push would hold post-run up to GitHub's 6 hours)" "yes" "$([[ "$_dtm" =~ ^[0-9]+$ && "$_dtm" -le 30 ]] && echo yes || echo "no: '$_dtm'")"
+assert_eq "[DJ1] it has a time limit of its own (a hung push would hold post-run up to GitHub's 6 hours)" "yes" "$([[ "$_dtm" =~ ^[0-9]+$ && "$_dtm" -ge 5 && "$_dtm" -le 30 ]] && echo yes || echo "no: '$_dtm'")"
 assert_contains "[DJ1] it needs the pipeline" " $(_y '.jobs.deliver.needs[]' "$D" | tr '\n' ' ') " " pipeline "
 assert_eq "[DJ1] ...runs only when it is ready, and not after a cancel" "\${{ !cancelled() && needs.pipeline.outputs.ready == 'yes' }}" "$(_y '.jobs.deliver.if' "$D")"
 assert_eq "[DJ1] ...downloads what the pipeline uploaded, by the same name" \
@@ -150,6 +150,8 @@ assert_contains "[DJ4] the comment itself says delivery did not finish when it f
 assert_contains "[DJ4] ...and that it was, when it was" "$(_comment yes success)" "opened the PR"
 assert_contains "[DJ4] a delivered PR is said" "$(zb_ci_delivery_line yes success)" "opened the PR"
 assert_contains "[DJ4] ...and one that did not finish: a PR it opened is to be checked before it is merged" "$(zb_ci_delivery_line yes failure)" "check its head before merging"
+assert_contains "[DJ4] ...and one that was cancelled, or hit its time limit (GitHub calls both cancelled)" "$(zb_ci_delivery_line yes cancelled)" "check its head before merging"
+assert_contains "[DJ4] ...which says a cancel may be its time limit" "$(zb_ci_delivery_line yes cancelled)" "or its time limit"
 assert_contains "[DJ4] ...and one never passed to the deliver job, saying why" "$(zb_ci_delivery_line yes skipped)" "could not pass it to the deliver job"
 assert_eq "[DJ4] ...and nothing when nothing was handed off" "" "$(zb_ci_delivery_line no skipped)"
 

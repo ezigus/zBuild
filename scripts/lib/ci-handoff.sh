@@ -61,6 +61,8 @@ zb_ci_delivery_line() {
         printf 'The deliver job opened the PR with the zbuild-bot App token.'
     elif [[ "${2:-}" == skipped ]]; then
         printf '**The PR was not opened:** the run handed it off, but could not pass it to the deliver job (its state was not on origin, its work could not be bundled, or the run was cancelled). See the hand-off step in the run log.'
+    elif [[ "${2:-}" == cancelled ]]; then
+        printf '**The PR was not delivered:** the run handed it off, and the deliver job was cancelled (by hand, or its time limit). A PR it opened may be on a commit the run did not test: check its head before merging. See the run log.'
     else
         printf '**The PR was not delivered:** the run handed it off, and the deliver job ended %s. A PR it opened may be on a commit the run did not test: check its head before merging. See the run log.' "${2:-without running}"
     fi
