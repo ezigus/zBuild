@@ -239,8 +239,7 @@ _ireq_parse() {
     local re_nr='^[[:space:]]*NOT-A-REQUIREMENT:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
     _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=() _IREQ_NR_IDS=() _IREQ_NR_WHY=()
     _IREQ_LIMITS=" "
-    while IFS= read -r line; do
-        zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
+    while IFS= read -r line; do zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
         # #2550 (ADR-070 §1): an item the issue says not to do is a limit, in
         # either call's answer, and keeps its "Do not".
         if [[ "$line" =~ ^[[:space:]]*LIMIT:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]]; then

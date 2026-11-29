@@ -54,10 +54,11 @@ _ta_already_done() {
     # #2649: a `<id>[status]:` head is the id's (its status is the design's), so
     # the shared reader joins a block under it as it does under `<id>:`. Only an
     # id (with a number) loses its tag: `NOTE[guard]:` stays the model's words.
-    # The head may sit in a table row, after a heading's #, or bold to its colon.
+    # The head may sit in a table row (its id in a cell of its own), after a
+    # heading's #, or bold to its colon.
     local _tl _tr=""
     while IFS= read -r _tl || [[ -n "$_tl" ]]; do
-        [[ "$_tl" =~ ^([[:space:]>*_\`#|-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z][A-Za-z0-9_]*[-_]?[0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done|change|guard)\]([*_\`]*[[:space:]]*:[*_\`]*[[:space:]]*[*_\`]*already_done.*)$ ]] \
+        [[ "$_tl" =~ ^([[:space:]>*_\`#|-]*(([-*+]|[0-9]+[.\)])[[:space:]]+)?[*_\`]*[A-Za-z][A-Za-z0-9_]*[-_]?[0-9][A-Za-z0-9_-]*)([*_\`]*)[[:space:]]*\[(code|no-code|doc|done|change|guard)\]([*_\`]*[[:space:]]*(:|[|])[*_\`]*[[:space:]]*[*_\`]*already_done.*)$ ]] \
             && _tl="${BASH_REMATCH[1]}${BASH_REMATCH[4]}${BASH_REMATCH[6]}"
         _tr+="$_tl"$'\n'
     done <<< "$reply"

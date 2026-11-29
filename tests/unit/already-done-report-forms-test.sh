@@ -192,12 +192,13 @@ print_test_section "review 13: a tagged head in a table row, after ###, or bold 
 (
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     for _r in '| DSX-1[code]: already_done | why: x | quote: a.sh | old line |' '|DSX-1[done]: already_done|why: x|quote: a.sh | old line|' \
-              $'### DSX-1[code]: already_done\nwhy: x\nquote: a.sh | old line' $'**DSX-1[code]:** already_done\nwhy: x\nquote: a.sh | old line'; do
+              $'### DSX-1[code]: already_done\nwhy: x\nquote: a.sh | old line' $'**DSX-1[code]:** already_done\nwhy: x\nquote: a.sh | old line' \
+              '| DSX-1[code] | already_done | why: x | quote: a.sh | old line |'; do
         _ta_already_done "$D" "$_r" "$BASE"; echo "R1|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}|${_r%%$'\n'*}"
     done
     _ta_already_done "$D" '| No SPEC is already_done | quote: none | | |' "$BASE"; echo "R2|$_TA_DONE_IDS|${#_TA_DONE_FINDINGS[@]}"
 ) > "$TEST_TEMP_DIR/r.out" 2>/dev/null
-assert_eq "[#2649/R4] a tagged head in a table row, after ###, or bold to its colon is read" "4" "$(grep -cE '^R1\|DSX-1\|0\|' "$TEST_TEMP_DIR/r.out")"
+assert_eq "[#2649/R4] a tagged head in a table row (its id in a cell of its own too), after ###, or bold to its colon is read" "5" "$(grep -cE '^R1\|DSX-1\|0\|' "$TEST_TEMP_DIR/r.out")"
 assert_eq "[#2649/R4] two empty cells after quote: none are no quoted line" "|0" "$(_l R2 r.out)"
 
 cleanup_test_env
