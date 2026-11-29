@@ -34,6 +34,7 @@ CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core/sub"
 ( cd "$CR" && git init -q && git config user.email t@t && git config user.name t \
     && echo 'a() { :; }' > core/a.sh && echo 'b() { :; }' > core/b.sh && echo 'c() { :; }' > core/sub/c.sh \
     && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+_l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
 _draft() {   # <file> <steps lines…>
     local f="$1"; shift
     { printf '# Design\n\n## Decision\nMinimal.\n\n```steps\n'
@@ -114,6 +115,34 @@ _n=0; for _ar in ./core/a.sh '"./core/a.sh"' "'core/a.sh'"; do _build_steps_in_a
 assert_eq "[OF5] build's quote check reads ./core/a.sh, \"./core/a.sh\" and 'core/a.sh' as core/a.sh" "3" "$_n"
 _in=0; _build_steps_in_area core/x.sh "'core/'" && _build_steps_in_area core/x.sh ./core/ && _in=1
 assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
+
+print_test_section "OF6: build reads a quote's path and a step's area once, quotes and ./ aside"
+( # shellcheck source=../../plugins/agent/build/plugin.sh
+  source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+  route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; printf '1: does\n'; return 0; }   # the model's wrapper (ADR-012)
+  resolve_tier() { printf 'T2'; }
+  BR="$TEST_TEMP_DIR/of6-repo"; BA="$TEST_TEMP_DIR/of6-art"; mkdir -p "$BR/core" "$BA"
+  git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
+  printf 'old line\n' > "$BR/core/a.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm base
+  export ZBUILD_REPO_ROOT="$BR" ZBUILD_RUN_START_COMMIT="$(git -C "$BR" rev-parse HEAD)"
+  printf 'old line\nadded_line_here\n' > "$BR/core/a.sh"   # the change, as build sees it: not committed
+  _BUILD_STEP_DESC=("add the line"); _BUILD_STEP_AREAS=("core/a.sh")
+  _build_steps_check "step 1: done | QUOTE: core/a.sh | added_line_here" "$BR" "$BA" T2
+  printf 'P|%s\n' "${_BUILD_STEP_FINDINGS[*]:-}"
+  _build_steps_check "step 1: done | QUOTE: ./core/a.sh | added_line_here" "$BR" "$BA" T2
+  printf 'Q|%s\n' "${_BUILD_STEP_FINDINGS[*]:-}"
+  git -C "$BR" commit -qam change
+  _BUILD_STEP_DESC=("the old line already does it"); _BUILD_STEP_AREAS=("'core/a.sh'")
+  : > "$TEST_TEMP_DIR/of6.calls"
+  _build_steps_check "step 1: not needed — the old line does it" "$BR" "$BA" T2
+  printf 'old line\nadded_line_here\nand_more\n' > "$BR/core/a.sh"; git -C "$BR" commit -qam more
+  : > "$TEST_TEMP_DIR/of6.calls"
+  _build_steps_check "step 1: not needed — the old line does it" "$BR" "$BA" T2
+  printf 'N|%s\n' "$(grep -c x "$TEST_TEMP_DIR/of6.calls")" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
+assert_eq "[OF6] setup: a done quote written core/a.sh passes" "" "$(_l P of6.out)"
+_q="$(_l Q of6.out)"
+assert_eq "[OF6] a done quote written ./core/a.sh is the line the change added there" "" "$( [[ "$_q" == *"did not add"* || "$_q" == *"outside the step"* ]] && printf '%s' "$_q")"
+assert_eq "[OF6] a kept not-needed step with a quoted area is judged again when its file changes" "1" "$(_l N of6.out)"
 
 cleanup_test_env
 print_test_results

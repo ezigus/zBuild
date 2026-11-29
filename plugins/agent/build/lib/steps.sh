@@ -126,7 +126,8 @@ _build_steps_check() {
         _build_steps_strip_v rest "$rest"; said[$n]="$rest"; _build_steps_strip_v q "$q"
         qpath[$n]=""; qtxt[$n]=""; qune[$n]=""
         if [[ "${kind[$n]}" == "done" ]] && _judge_quote_split "$q"; then
-            qpath[$n]="${_jqs_path#"$repo"/}"; _build_steps_line_v "qtxt[$n]" "$_jqs_txt"
+            _jqs_path="${_jqs_path#"$repo"/}"; zb_trace_path_v _jqs_path "$_jqs_path"   # #2655: quotes and ./ aside, as areas are
+            qpath[$n]="$_jqs_path"; _build_steps_line_v "qtxt[$n]" "$_jqs_txt"
             # #2573 (ADR-072 §3): the quote as written, and with its escapes
             # read by the one un-escape step every quote check shares.
             if [[ "$_jqs_txt" == *\\* ]]; then
@@ -201,7 +202,7 @@ _build_steps_check() {
         : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
         for n in ${nn[@]+"${nn[@]}"}; do
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
-            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do paths+=("$a1"); done
+            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do zb_trace_path_v a1 "$a1"; paths+=("$a1"); done
             [[ ${#_bsc_areas[@]} -gt 0 ]] || paths+=(.)
         done
         if [[ -n "$base" ]]; then
