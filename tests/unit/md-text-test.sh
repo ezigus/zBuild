@@ -51,6 +51,10 @@ for _gh in gh-3 Gh-7 gH-7; do
     _got=""; zb_md_text_v _got "$_gh alone"
     assert_eq "[M1] $_gh on its own links no issue" "${_gh:0:2}\\-${Z}${_gh:3} alone" "$_got"
 done
+for _d in 0 1 2 3 4 5 6 7 8 9; do
+    _got=""; zb_md_text_v _got "GH-$_d #$_d"
+    assert_eq "[M1] GH-$_d and #$_d link no issue" "GH\\-${Z}$_d \\#${Z}$_d" "$_got"
+done
 _got=""; zb_md_text_v _got 'go https://x.example'
 assert_eq "[M1] :// makes no link" "go https\\:${Z}\\/\\/x\\.example" "$_got"
 
