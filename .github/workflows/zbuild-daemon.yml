@@ -166,7 +166,7 @@ jobs:
       ABORT_REASON: ${{ needs.pipeline.outputs.abort_reason }}
       ABORT_DETAIL: ${{ needs.pipeline.outputs.abort_detail }}
       CLAIM_LEFT: ${{ needs.pipeline.outputs.claim_left }}
-      READY: ${{ needs.pipeline.outputs.ready }}
+      HANDED: ${{ needs.pipeline.outputs.handed }}
       DELIVER_RESULT: ${{ needs.deliver.result }}
     steps:
       # #2145: the run-status comment's tail loop dies with the pipeline job at
@@ -201,9 +201,8 @@ jobs:
         # A run that handed its PR off has not delivered until the deliver job
         # did: one that did not finish is a failure, whatever the run reported.
         run: |
-          r="$PIPELINE_RESULT"
-          [[ "${READY:-}" == yes && "${DELIVER_RESULT:-}" != success ]] && r=failure
-          echo "RUN_RESULT=$r" >> "$GITHUB_ENV"
+          source scripts/lib/ci-handoff.sh
+          echo "RUN_RESULT=$(zb_ci_fold "$PIPELINE_RESULT" "${HANDED:-}" "${DELIVER_RESULT:-}")" >> "$GITHUB_ENV"
 
       - name: Finalize the run-status comment
         # Advisory: a comment that cannot be finalized never fails the job.
@@ -233,7 +232,10 @@ jobs:
         run: |
           source scripts/lib/run-open-items.sh
           source scripts/lib/run-status-comment.sh
+          source scripts/lib/ci-handoff.sh
           body="$(run_completion_body "${RUN_RESULT:-$PIPELINE_RESULT}" "$ABORT_REASON" "$ABORT_DETAIL" "$RUN_URL" "${STARTED:-}" "${OPEN_ITEMS:-}" "${END_WORDS:-}")"
+          line="$(zb_ci_delivery_line "${HANDED:-}" "${DELIVER_RESULT:-}")"
+          [[ -z "$line" ]] || body="${body}"$'\n\n'"${line}"
           gh issue comment "${ISSUE_NUMBER}" \
             --repo "${{ github.repository }}" \
             --body "$body"

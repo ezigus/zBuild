@@ -249,6 +249,8 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 
 ## Enforced by
 
+- §2 amendment 2026-11-29 (#2652: a CI delivery run claims locally) → `tests/integration/deliver-job-workflow-test.sh` DJ3 (`ZBUILD_CLAIM_BACKEND: local-fs` in the deliver step)
+
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]
   - §5 the release removes the record → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-2]

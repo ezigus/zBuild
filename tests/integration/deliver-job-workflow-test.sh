@@ -42,37 +42,48 @@ _step() {   # <file> <job> <step name prefix> <yq path in the step>
 print_test_section "DP1–DP2: the pipeline job hands off"
 assert_eq "[DP1] the run hands its PR off" "1" "$(_step "$P" pipeline 'Run pipeline' '.env.ZBUILD_PR_HANDOFF')"
 _h="$(_step "$P" pipeline 'Hand delivery off' '.run')"
-# The step's own script, run in a repository with origin/main and the work branch,
-# against state written in the shapes their writers write (pipeline-state's
-# stage_statuses, pr's handoff, persist's pushed).
-W="$TEST_TEMP_DIR/w"; mkdir -p "$W"
-( cd "$W" && git init -q -b main && git config user.email t@t && git config user.name t \
-  && echo a > a && git add a && git commit -qm a && git update-ref refs/remotes/origin/main HEAD \
-  && git checkout -q -b zbuild/issue-7-ci && echo b > b && git add b && git commit -qm b ) >/dev/null 2>&1
-_hand() {   # <pr status> <handoff> <pushed> — prints the step's ready|route
+assert_contains "[DP2] the step runs the installed engine's hand-off" "$_h" 'zb_ci_handoff'
+# The hand-off, run in a repository with origin/main, the work branch and a state
+# branch, against state written by its writers' own code.
+# shellcheck source=../../scripts/lib/ci-handoff.sh
+source "$REPO_ROOT/scripts/lib/ci-handoff.sh"
+# shellcheck source=../../core/state/atomic.sh
+source "$REPO_ROOT/core/state/atomic.sh"
+# shellcheck source=../../core/pipeline/state_helpers.sh
+source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_RUN_ID="deliver-wf-$$"
+export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
+# shellcheck source=../../plugins/agent/pr-delivery/plugin.sh
+source "$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
+W="$TEST_TEMP_DIR/w"; O="$TEST_TEMP_DIR/w-origin.git"; mkdir -p "$W"
+( git init -q --bare "$O" && cd "$W" && git init -q -b main && git config user.email t@t && git config user.name t \
+  && git remote add origin "$O" && echo a > a && git add a && git commit -qm a && git push -q origin main \
+  && git fetch -q origin && git checkout -q -b zbuild/issue-7-ci && echo b > b && git add b && git commit -qm b \
+  && git branch -q zbuild/state/issue-7 main && git push -q origin zbuild/state/issue-7 ) >/dev/null 2>&1
+_hand() {   # <pr status|none> <handoff|none> <state pushed: yes|no> — prints handed|ready|route
     local s="$TEST_TEMP_DIR/s-$1-$2-$3"; mkdir -p "$s/artifacts"
-    [[ "$1" != none ]] && jq -n --arg st "$1" '{stage_statuses:{pr:$st}}' > "$s/pipeline-state.json"
-    [[ "$2" != none ]] && jq -n --arg h "$2" '{outcome:"pass",data:{handoff:$h}}' > "$s/artifacts/pr-result.json"
-    jq -n --argjson p "$3" '{data:{pushed:$p}}' > "$s/artifacts/persist-result.json"
+    printf '{}\n' > "$s/pipeline-state.json"
+    [[ "$1" != none ]] && _update_stage_status "$s/pipeline-state.json" pr "$1" >/dev/null 2>&1
+    [[ "$2" != none ]] && ( ZBUILD_BRANCH=zbuild/issue-7-ci _pr_delivery_write_result "$s/artifacts" pass "handed off" "" "$2" ) >/dev/null 2>&1
+    # Pushed this run: origin's state tip is the local one; not pushed: local moved on.
+    if [[ "$3" == no ]]; then git -C "$W" update-ref refs/heads/zbuild/state/issue-7 zbuild/issue-7-ci; else git -C "$W" update-ref refs/heads/zbuild/state/issue-7 "$(git -C "$W" rev-parse origin/zbuild/state/issue-7 2>/dev/null || git -C "$O" rev-parse zbuild/state/issue-7)"; fi
     : > "$s/out"
-    ( cd "$W" && ZBUILD_STATE_DIR="$s" ZBUILD_WORKSPACE_BRANCH=zbuild/issue-7-ci RUNNER_TEMP="$s" GITHUB_OUTPUT="$s/out" \
-      bash -e -c "$_h" ) >/dev/null 2>&1
-    printf '%s|%s' "$(sed -n 's/^ready=//p' "$s/out")" "$(sed -n 's/^route=//p' "$s/out")"
+    ( cd "$W" && zb_ci_handoff "$s" zbuild/issue-7-ci zbuild/state/issue-7 "$s/out" "$s/work.bundle" ) >/dev/null 2>&1
+    printf '%s|%s|%s' "$(sed -n 's/^handed=//p' "$s/out")" "$(sed -n 's/^ready=//p' "$s/out")" "$(sed -n 's/^route=//p' "$s/out")"
 }
-assert_eq "[DP2] pr completed this run, handed off a merge, state pushed: ready, route merge" "yes|merge" "$(_hand complete merge true)"
-assert_eq "[DP2] ...the bundle holds the work since main" "yes" \
-    "$(git -C "$W" bundle list-heads "$TEST_TEMP_DIR/s-complete-merge-true/zbuild-work.bundle" 2>/dev/null | grep -q 'refs/heads/zbuild/issue-7-ci' && echo yes)"
-assert_eq "[DP2] pr did not run this run (an earlier run's hand-off put back): not ready" "no|" "$(_hand none merge true)"
-assert_eq "[DP2] pr did not complete: not ready" "no|" "$(_hand failed open true)"
-assert_eq "[DP2] no hand-off recorded: not ready" "no|" "$(_hand complete none true)"
-assert_eq "[DP2] the state was not pushed: not ready" "no|" "$(_hand complete open false)"
-assert_eq "[DP2] ...and an open is passed on as open" "yes|open" "$(_hand complete open true)"
-assert_eq "[DP2] ...uploads the bundle when ready" "steps.handoff.outputs.ready == 'yes'" \
-    "$(_step "$P" pipeline 'Upload the work' '.if')"
-assert_eq "[DP2] ...publishes ready and the route" '${{ steps.handoff.outputs.ready }}|${{ steps.handoff.outputs.route }}' \
-    "$(_y '.jobs.pipeline.outputs.ready + "|" + .jobs.pipeline.outputs.route' "$P")"
-assert_eq "[DP2] ...to the calling workflow" '${{ jobs.pipeline.outputs.ready }}|${{ jobs.pipeline.outputs.route }}' \
-    "$(_y '.on.workflow_call.outputs.ready.value + "|" + .on.workflow_call.outputs.route.value' "$P")"
+assert_eq "[DP2] pr completed this run, handed off a merge, state pushed: ready, route merge" "yes|yes|merge" "$(_hand complete merge yes)"
+_heads="$(git -C "$W" bundle list-heads "$TEST_TEMP_DIR/s-complete-merge-yes/work.bundle" 2>/dev/null)"
+assert_eq "[DP2] ...the bundle holds the work branch" "yes" "$(grep -q 'refs/heads/zbuild/issue-7-ci' <<< "$_heads" && echo yes)"
+assert_eq "[DP2] pr did not run this run (an earlier run's hand-off put back): nothing handed, not ready" "no|no|" "$(_hand none merge yes)"
+assert_eq "[DP2] pr did not complete: not ready" "no|no|" "$(_hand failed open yes)"
+assert_eq "[DP2] no hand-off recorded: not ready" "no|no|" "$(_hand complete none yes)"
+assert_eq "[DP2] handed off but this run's state not on origin: handed, not ready" "yes|no|" "$(_hand complete open no)"
+assert_eq "[DP2] ...and an open is passed on as open" "yes|yes|open" "$(_hand complete open yes)"
+assert_eq "[DP2] the upload runs when ready, even after a failed step" "always() && steps.handoff.outputs.ready == 'yes'" "$(_step "$P" pipeline 'Upload the work' '.if')"
+assert_eq "[DP2] ...publishes handed, ready and the route" '${{ steps.handoff.outputs.handed }}|${{ steps.handoff.outputs.ready }}|${{ steps.handoff.outputs.route }}' \
+    "$(_y '.jobs.pipeline.outputs.handed + "|" + .jobs.pipeline.outputs.ready + "|" + .jobs.pipeline.outputs.route' "$P")"
+assert_eq "[DP2] ...to the calling workflow" '${{ jobs.pipeline.outputs.handed }}|${{ jobs.pipeline.outputs.ready }}|${{ jobs.pipeline.outputs.route }}' \
+    "$(_y '.on.workflow_call.outputs.handed.value + "|" + .on.workflow_call.outputs.ready.value + "|" + .on.workflow_call.outputs.route.value' "$P")"
 
 print_test_section "DJ1–DJ4: the deliver job"
 assert_contains "[DJ1] it needs the pipeline" " $(_y '.jobs.deliver.needs[]' "$D" | tr '\n' ' ') " " pipeline "
@@ -88,6 +99,8 @@ assert_eq "[DJ2] ...from the App's id and key" '${{ secrets.ZBUILD_APP_ID }}|${{
 assert_eq "[DJ2] ...for Contents and Pull requests only" "permission-contents=write permission-pull-requests=write" \
     "$(_y ".jobs.deliver.steps[] | $_m | .with | to_entries | map(select(.key | test(\"^permission-\"))) | map(.key + \"=\" + .value) | join(\" \")" "$D")"
 _tok='${{ steps.app.outputs.token }}'
+assert_eq "[DJ3] it checks out main (no ref: the default branch)" "" \
+    "$(_y '.jobs.deliver.steps[] | select(.uses // "" | test("^actions/checkout@")) | .with.ref // ""' "$D")"
 assert_eq "[DJ3] it checks out with the App token" "$_tok" \
     "$(_y '.jobs.deliver.steps[] | select(.uses // "" | test("^actions/checkout@")) | .with.token' "$D")"
 _pb="$(_step "$D" deliver 'Put the work branch' '.run')"
@@ -100,13 +113,21 @@ assert_contains "[DJ3] ...runs the deliver template" "$_r" '--template deliver'
 assert_eq "[DJ3] ...carrying out the run's route, with the App token, no status comment and a local claim" \
     "\${{ needs.pipeline.outputs.route }}|$_tok|0|local-fs" "$(_step "$D" deliver 'Deliver' '.env.ZBUILD_PR_DELIVER + "|" + .env.GH_TOKEN + "|" + .env.ZBUILD_STATUS_COMMENT + "|" + .env.ZBUILD_CLAIM_BACKEND')"
 assert_contains "[DJ4] post-run needs it" " $(_y '.jobs.post-run.needs[]' "$D" | tr '\n' ' ') " " deliver "
-_pr="$(_step "$D" post-run 'Fold in the delivery' '.run')"
-_fold() { ( PIPELINE_RESULT="$1" READY="$2" DELIVER_RESULT="$3" GITHUB_ENV="$TEST_TEMP_DIR/fe"; : > "$GITHUB_ENV"; export PIPELINE_RESULT READY DELIVER_RESULT GITHUB_ENV
-    bash -e -c "$_pr" >/dev/null 2>&1; sed -n 's/^RUN_RESULT=//p' "$GITHUB_ENV" ); }
-assert_eq "[DJ4] a hand-off the deliver job did not finish is reported as a failure" "failure" "$(_fold success yes failure)"
-assert_eq "[DJ4] ...and one it delivered, as the run ended" "success" "$(_fold success yes success)"
-assert_eq "[DJ4] ...and a run that handed nothing off, as it ended" "failure" "$(_fold failure no skipped)"
-assert_contains "[DJ4] the completion comment reports the result with the delivery folded in" "$(_step "$D" post-run 'Post run-completion' '.run')" 'RUN_RESULT'
+assert_contains "[DJ4] post-run folds the delivery in with the engine's fold" "$(_step "$D" post-run 'Fold in the delivery' '.run')" 'zb_ci_fold'
+_fold() { zb_ci_fold "$1" "$2" "$3"; }
+assert_eq "[DJ4] handed off, delivery failed: failure" "failure" "$(_fold success yes failure)"
+assert_eq "[DJ4] handed off, delivery cancelled: failure" "failure" "$(_fold success yes cancelled)"
+assert_eq "[DJ4] handed off, delivery skipped (not ready): failure" "failure" "$(_fold success yes skipped)"
+assert_eq "[DJ4] handed off and delivered: as the run ended" "success" "$(_fold success yes success)"
+assert_eq "[DJ4] nothing handed off: as the run ended" "success" "$(_fold success no skipped)"
+assert_eq "[DJ4] ...a failed run that handed nothing off stays failed" "failure" "$(_fold failure no skipped)"
+assert_contains "[DJ4] the status comment is finalized with the folded result" "$(_step "$D" post-run 'Finalize the run-status' '.run')" '"${RUN_RESULT:-$PIPELINE_RESULT}"'
+_c="$(_step "$D" post-run 'Post run-completion' '.run')"
+assert_contains "[DJ4] the completion comment reports the folded result" "$_c" '"${RUN_RESULT:-$PIPELINE_RESULT}"'
+assert_contains "[DJ4] ...and says whether the PR was opened" "$_c" 'zb_ci_delivery_line'
+assert_contains "[DJ4] a delivered PR is said" "$(zb_ci_delivery_line yes success)" "opened the PR"
+assert_contains "[DJ4] ...and one that was not" "$(zb_ci_delivery_line yes failure)" "not opened"
+assert_eq "[DJ4] ...and nothing when nothing was handed off" "" "$(zb_ci_delivery_line no skipped)"
 
 print_test_section "DJ5: the App key and token stay in the deliver job"
 assert_eq "[DJ5] the App key is named once, in the action that mints the token" "1" \

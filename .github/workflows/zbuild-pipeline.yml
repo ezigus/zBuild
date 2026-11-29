@@ -61,6 +61,9 @@ on:
         value: ${{ jobs.pipeline.outputs.end_words }}
       # #2652 (ADR-057): the run handed its PR off and the work branch is
       # uploaded; the caller's deliver job opens the PR with a token of its own.
+      handed:
+        description: "yes when this run's pr stage handed delivery off; no otherwise"
+        value: ${{ jobs.pipeline.outputs.handed }}
       ready:
         description: "yes when the run's pr stage handed delivery off and the work branch is uploaded; no otherwise"
         value: ${{ jobs.pipeline.outputs.ready }}
@@ -84,6 +87,7 @@ jobs:
       open_items: ${{ steps.abort.outputs.open_items }}
       end_words: ${{ steps.abort.outputs.end_words }}
       claim_left: ${{ steps.abort.outputs.claim_left }}
+      handed: ${{ steps.handoff.outputs.handed }}
       ready: ${{ steps.handoff.outputs.ready }}
       route: ${{ steps.handoff.outputs.route }}
 
@@ -372,29 +376,20 @@ jobs:
           fi
 
       - name: Hand delivery off (#2652)
-        # ADR-057: ready only when THIS run's pr stage completed and handed off
-        # (pipeline-state.json is the run's own; hydrate puts back an earlier
-        # run's pr-result.json, never it) and the run's state was pushed, which
-        # the deliver run hydrates. The work since main goes as a git bundle.
+        # ADR-057: handed/ready/route from this run's own state (the installed
+        # engine's scripts/lib/ci-handoff.sh says how); the work since main goes
+        # to the deliver job as a git bundle.
         id: handoff
         if: always()
+        env:
+          ISSUE_NUMBER: ${{ inputs.issue_number }}
         run: |
-          ready=no; route=""; s="${ZBUILD_STATE_DIR:-}"; branch="${ZBUILD_WORKSPACE_BRANCH}"
-          if [[ -n "$s" && "$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null)" == complete ]] \
-              && [[ "$(jq -r '.data.pushed // false' "$s/artifacts/persist-result.json" 2>/dev/null)" == true ]]; then
-            route="$(jq -r '.data.handoff // empty' "$s/artifacts/pr-result.json" 2>/dev/null || true)"
-          fi
-          if [[ "$route" == merge || "$route" == open ]] \
-              && git bundle create "$RUNNER_TEMP/zbuild-work.bundle" "origin/main..refs/heads/${branch}"; then
-            ready=yes
-            echo "::notice::handed delivery off (${route}); the deliver job opens the PR"
-          else
-            route=""
-          fi
-          printf 'ready=%s\nroute=%s\n' "$ready" "$route" >> "$GITHUB_OUTPUT"
+          source "${ZBUILD_HOME:-$HOME/.local/share/zbuild}/scripts/lib/ci-handoff.sh"
+          zb_ci_handoff "${ZBUILD_STATE_DIR:-}" "$ZBUILD_WORKSPACE_BRANCH" "zbuild/state/issue-${ISSUE_NUMBER}" \
+            "$GITHUB_OUTPUT" "$RUNNER_TEMP/zbuild-work.bundle"
 
       - name: Upload the work branch for the deliver job (#2652)
-        if: steps.handoff.outputs.ready == 'yes'
+        if: always() && steps.handoff.outputs.ready == 'yes'
         uses: actions/upload-artifact@v7
         with:
           name: zbuild-work-${{ inputs.issue_number }}

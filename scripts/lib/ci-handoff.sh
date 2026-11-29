@@ -1,0 +1,57 @@
+#!/usr/bin/env bash
+# scripts/lib/ci-handoff.sh — the CI hand-off of a run's PR to the deliver job,
+# and post-run's word on it (#2652, ADR-057).
+#
+# Sourced by the workflows' steps (the pipeline job from the installed engine,
+# post-run from its checkout) and by the tests, so the logic runs as written.
+# Sourced library: inherits the caller's errexit; does not set it.
+
+[[ -n "${_ZBUILD_CI_HANDOFF_LOADED:-}" ]] && return 0
+_ZBUILD_CI_HANDOFF_LOADED=1
+
+# zb_ci_handoff <state_dir> <work_branch> <state_branch> <output_file> <bundle>
+# — appends handed=, ready= and route= to <output_file>.
+#   handed: THIS run's pr stage completed and handed off (pipeline-state.json is
+#     the run's own; hydrate puts back an earlier run's pr-result.json, never it).
+#   ready: handed, the run's state is on origin (the deliver run hydrates it:
+#     origin's state tip is this run's local one), and the work since main is
+#     bundled into <bundle>.
+#   route: merge or open when ready; empty otherwise.
+zb_ci_handoff() {
+    local s="$1" b="$2" sb="$3" out="$4" bundle="$5"
+    local handed=no ready=no route="" st="" lt="" rt=""
+    st="$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null || true)"
+    if [[ "$st" == complete ]]; then
+        route="$(jq -r '.data.handoff // empty' "$s/artifacts/pr-result.json" 2>/dev/null || true)"
+        [[ "$route" == merge || "$route" == open ]] && handed=yes
+    fi
+    if [[ "$handed" == yes ]]; then
+        lt="$(git rev-parse -q --verify "refs/heads/${sb}" 2>/dev/null || true)"
+        read -r rt _ < <(git ls-remote origin "refs/heads/${sb}" 2>/dev/null) || true
+        if [[ -n "$lt" && "$lt" == "$rt" ]] \
+            && git bundle create "$bundle" "origin/main..refs/heads/${b}" >/dev/null 2>&1; then
+            ready=yes
+        else
+            echo "::error::the run handed its PR off (${route}) but its state is not on origin or its work could not be bundled: no PR will be opened"
+        fi
+    fi
+    [[ "$ready" == yes ]] || route=""
+    printf 'handed=%s\nready=%s\nroute=%s\n' "$handed" "$ready" "$route" >> "$out"
+}
+
+# zb_ci_fold <pipeline result> <handed> <deliver result> — the run's result with
+# its delivery folded in: a hand-off the deliver job did not finish is a failure.
+zb_ci_fold() {
+    if [[ "${2:-}" == yes && "${3:-}" != success ]]; then printf 'failure'; else printf '%s' "${1:-}"; fi
+}
+
+# zb_ci_delivery_line <handed> <deliver result> — the completion comment's word
+# on the PR; nothing when the run handed nothing off.
+zb_ci_delivery_line() {
+    [[ "${1:-}" == yes ]] || return 0
+    if [[ "${2:-}" == success ]]; then
+        printf 'The deliver job opened the PR with the zbuild-bot App token.'
+    else
+        printf '**The PR was not opened:** the run handed it off, and the deliver job ended %s. See the run log.' "${2:-without running}"
+    fi
+}

@@ -153,9 +153,11 @@ _pr_stage_run_inner() {
     # #2652 (ADR-057): in CI a job of its own delivers, with a token minted for
     # it — the run's token starts no checks, and one minted before the run has
     # expired by its end. The run records what it would do; that job does it.
+    # Merge only what the merge code would merge here: every loop passed (its own
+    # gate), and under auto_unless_flagged the stages pr requires passed too.
     local _route=open
-    if [[ "$_policy" == auto || ( "$_policy" == auto_unless_flagged && "$_gate_verdict_early" == pass \
-          && "${ZBUILD_STAGE_REQUIRES_MET:-}" == yes ) ]]; then _route=merge; fi
+    if [[ "$_gate_verdict_early" == pass && ( "$_policy" == auto || ( "$_policy" == auto_unless_flagged \
+          && "${ZBUILD_STAGE_REQUIRES_MET:-}" == yes ) ) ]]; then _route=merge; fi
     if [[ -n "${ZBUILD_PR_DELIVER:-}" ]]; then
         # The run's hand-off, passed by its job (never read back from saved state,
         # which an earlier run's hand-off can still be).
@@ -167,6 +169,21 @@ _pr_stage_run_inner() {
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
                 "the delivery run was given no hand-off it knows, so it delivered nothing" \
                 "No PR was opened. The run's hand-off is merge or open."
+            return 1
+        fi
+        # Origin's branch ahead of the commit the run tested: delivering it would
+        # open (and maybe merge) commits no loop of the run passed.
+        local _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _dx=""
+        _dl="$(git -C "${ZBUILD_REPO_ROOT:-.}" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
+        read -r _dr _dx < <(git -C "${ZBUILD_REPO_ROOT:-.}" ls-remote origin "refs/heads/${_db}" 2>/dev/null) || true
+        if [[ -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]] \
+            && git -C "${ZBUILD_REPO_ROOT:-.}" merge-base --is-ancestor "$_dl" "$_dr" 2>/dev/null; then
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail \
+                "origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested, so nothing was delivered"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
+                "origin's work branch holds commits the run did not test, so nothing was delivered" \
+                "No PR was opened. Rerun the issue so its tests run on what origin holds."
             return 1
         fi
         # The run decided; this run's own policy and loops (it has none) do not.

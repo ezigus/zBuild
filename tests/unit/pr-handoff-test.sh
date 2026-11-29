@@ -18,7 +18,9 @@
 #              never merged, whatever this run's own policy
 # HO3 [change] ZBUILD_PR_DELIVER=merge: the PR is opened and auto-merge asked
 #              for, with no loop run in this run (a delivery run has none)
-# HO4 [change] ZBUILD_PR_DELIVER set to anything else: pr refuses and says why
+# HO4 [change] ZBUILD_PR_DELIVER set to anything else: pr refuses and says why;
+#              origin's branch ahead of the run's tested commit: pr refuses
+#              (it would deliver commits no loop of the run passed)
 # HO5 [change] neither set: pr delivers as it always has
 set -uo pipefail
 
@@ -78,6 +80,8 @@ _r="$(_run h-clean auto_unless_flagged ZBUILD_PR_HANDOFF=1 "${CLEAN[@]}")"
 assert_eq "[HO1] a clean run under auto_unless_flagged hands off a merge" "pass|merge" "$(cut -d'|' -f1,3 <<< "$_r")"
 _r="$(_run h-flagged auto_unless_flagged ZBUILD_PR_HANDOFF=1 ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED=no)"
 assert_eq "[HO1] a run whose loops did not pass hands off an open, not a merge" "pass|open" "$(cut -d'|' -f1,3 <<< "$_r")"
+_r="$(_run h-auto-flagged auto ZBUILD_PR_HANDOFF=1 ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED=no)"
+assert_eq "[HO1] ...under policy auto too (the merge code would not merge it locally)" "pass|open" "$(cut -d'|' -f1,3 <<< "$_r")"
 _r="$(_run h-unmet auto ZBUILD_PR_HANDOFF=1 ZBUILD_RUN_LOOPS_PASSED=yes)"
 assert_eq "[HO1] requires not met: the hand-off refuses and records nothing" "fail|" "$(cut -d'|' -f1,3 <<< "$_r")"
 assert_eq "[HO1] ...no gh pr call, nothing pushed" "0 no" "$(_gh '(create|merge)') $(_pushed h-unmet)"
@@ -87,6 +91,8 @@ _r="$(_run d-open auto ZBUILD_PR_DELIVER=open ZBUILD_STAGE_REQUIRES_MET=yes)"
 assert_eq "[HO2] a handed-off open, under policy auto: the PR is opened" "pass" "${_r%%|*}"
 assert_eq "[HO2] ...the branch pushed" "yes" "$(_pushed d-open)"
 assert_eq "[HO2] ...by gh pr create, never merged" "1 0" "$(_gh create) $(_gh merge)"
+_r="$(_run d-open-loops auto ZBUILD_PR_DELIVER=open ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED=yes)"
+assert_eq "[HO2] ...the run's open decides, even where this run's loops say pass" "0" "$(_gh merge)"
 _r="$(_run d-merge manual ZBUILD_PR_DELIVER=merge ZBUILD_STAGE_REQUIRES_MET=yes)"
 assert_eq "[HO3] a handed-off merge, no loop run here: the branch pushed" "yes" "$(_pushed d-merge)"
 assert_eq "[HO3] ...and auto-merge asked for" "1" "$(grep -cE '^gh pr merge .*--auto' "$LOG" || true)"
@@ -94,6 +100,21 @@ _r="$(_run d-bad manual ZBUILD_PR_DELIVER=1 ZBUILD_STAGE_REQUIRES_MET=yes)"
 assert_eq "[HO4] an unknown hand-off: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...and says why" "$(cut -d'|' -f2 <<< "$_r")" "no hand-off"
 assert_eq "[HO4] ...no gh pr call, nothing pushed" "0 no" "$(_gh '(create|merge)') $(_pushed d-bad)"
+
+# Origin already holds a commit after the run's tested one.
+git -C "$R" checkout -q -B zbuild/issue-2652-d-ahead main
+printf 'tested\n' > "$R/t.txt"; git -C "$R" add -A; git -C "$R" commit -qm tested
+_tested="$(git -C "$R" rev-parse HEAD)"; printf 'untested\n' > "$R/u.txt"; git -C "$R" add -A; git -C "$R" commit -qm untested
+git -C "$R" push -q origin zbuild/issue-2652-d-ahead; git -C "$R" reset -q --hard "$_tested"
+_d="$TEST_TEMP_DIR/run-d-ahead"; mkdir -p "$_d/artifacts"; printf '{"issue":2652,"branch":"zbuild/issue-2652-d-ahead"}\n' > "$_d/pipeline-state.json"; printf '{"inputs":{}}\n' > "$_d/si.json"; : > "$LOG"
+( cd "$R" || exit 1; unset ZBUILD_STATE_FILE ZBUILD_RUN_LOOPS_PASSED
+  export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$_d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER=merge \
+      ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH=zbuild/issue-2652-d-ahead ZBUILD_BRANCH=zbuild/issue-2652-d-ahead
+  _TPL_MERGE_POLICY=manual _pr_stage_run_inner "$_d/pipeline-state.json" ) >/dev/null 2>&1
+_r="$(jq -r '"\(.outcome)|\(.reason)"' "$_d/artifacts/pr-result.json" 2>/dev/null)"
+assert_eq "[HO4] origin's branch ahead of the tested commit: the delivery run refuses" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...and says why" "${_r#*|}" "not tested"
+assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 
 print_test_section "HO5: a local run delivers as before"
 _r="$(_run local manual "${CLEAN[@]}")"

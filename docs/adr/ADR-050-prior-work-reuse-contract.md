@@ -1,6 +1,7 @@
 # ADR-050 — Prior-Work Reuse Contract (durable artifact store + per-stage self-seeding)
 
 **Status:** Accepted (2026-07-23)
+**Amended:** 2026-11-29 (#2652) — §7: a run that names its work branch (`ZBUILD_WORKSPACE_BRANCH`, as CI sets it) pushes the state after each stage, not only at the end (#2187), the deliver run included
 **Amended:** 2026-10-13 (#2363) — §11: an attempt that ends in error leaves the stage's last good output in view; §9: what the issue's work has changed is said once, at the top of Previous work, against the commit the work started from — the per-stage "what moved since it last ran" line and its record are gone.
 **Amended:** 2026-10-12 (ADR-067 §8 prompt contract) — §9: a rerun of an issue continues it. Hydrate puts an earlier run's outputs back in their live places; there is no separate restored area, no "earlier run" label, and a stage judges or refines the latest output whichever run wrote it. §5's restored tier and §8 are withdrawn.
 **Amended:** 2026-10-06 (#2326) — §8: anything a stage reads from an earlier run's saved work is labelled as that run's, for reference only, wherever it shows (input index, prompts, input events), and a stage that judges results never counts it as this run's result.
@@ -452,9 +453,15 @@ Every file in `artifacts/` is saved and put back, so a file named after one item
 - `artifacts/handoffs/` holds the judge hand-offs (`<kept>-handed-<item>`, `<kept>-handoffs-<item>`, `scripts/lib/judge-handoff.sh`). A hand-off lives from one stage to the next within a run: hydrate drops an earlier run's before it puts that run's work back (`_artifact_persist_drop_run_only`), with the hand-off files and the negctl and reachability logs saved before their folders; a resumed run's own are put back, so a part still waiting keeps waiting.
 - Nothing outside these folders is cleared: not the finding ledgers, not each stage's latest output, not `attempts/`. (`authored-testfiles/` was already emptied by test-author before each write.)
 
+## Amendment 2026-11-29 (#2652) — §7: a run with a named work branch pushes its state after each stage
+
+§7 says the persist stage owns the final snapshot and the push. Since #2187 a run that names its work branch (`ZBUILD_WORKSPACE_BRANCH`, as CI sets it) also snapshots and pushes the state branch, and its commits, when each stage ends (`_runner_snapshot_artifacts`, `core/pipeline/runner.sh`), so a run killed mid-way leaves its work on origin. This was not written here; it is now. It holds for the CI deliver run (ADR-057, 2026-11-29), which has no persist stage: its state is pushed after `hydrate` and after `pr`, recording pr's result. The engine's own tokens are masked in each push, as in persist's (#2588), so the App token the deliver run holds as `GH_TOKEN`/`GITHUB_TOKEN` never leaves in a saved file.
+
 ## Enforced by
 
 - §3 amendment 2026-11-25 (#2611: a folder per type, cleared by type) → `tests/integration/acceptance-gate-test.sh` S8 (#2611: an old log is gone; nothing else is cleared); `tests/unit/hydrate-stage-test.sh` SPEC-1 (#2611: an earlier run's hand-offs and old logs are not put back), #2611 review (a resume keeps its own); `tests/unit/checks-handoff-test.sh` TH2 (the hand-off is in its folder)
+
+- §7 amendment 2026-11-29 (#2652: a named work branch pushes after each stage) → `tests/unit/stage-work-saved-test.sh` SPEC-2, SPEC-3 (#2187); the tokens masked → `tests/unit/persist-secret-mask-test.sh` M2
 
 - 2026-11-23 amendment (#2588: own tokens masked before a push or upload; GitHub tokens scanned; a refused push says why) → `tests/unit/persist-secret-mask-test.sh` M1–M7 (M7: the snapshot commit holds `<secret>`)
 
