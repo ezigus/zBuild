@@ -121,28 +121,38 @@ print_test_section "OF6: build reads a quote's path and a step's area once, quot
   source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
   export ZBUILD_RUN_ID=of6 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/of6-events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
   _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/of6.calls"; _ROUTE_RESPONSE='1: does'; return 0; }   # the model, at our innermost wrapper (ADR-012)
-  BR="$TEST_TEMP_DIR/of6-repo"; BA="$TEST_TEMP_DIR/of6-art"; mkdir -p "$BR/core" "$BA"
+  _of6() {   # <label> <reply> <artifact dir>: the check's findings, failure and model calls
+      : > "$TEST_TEMP_DIR/of6.calls"; _build_steps_check "$2" "$BR" "$3" T2
+      printf '%s|%s;disp=%s;calls=%s\n' "$1" "${_BUILD_STEP_FINDINGS[*]:-}" "${_BUILD_STEP_DISP:-}" "$(grep -c x "$TEST_TEMP_DIR/of6.calls")"
+  }
+  BR="$TEST_TEMP_DIR/of6-repo"; mkdir -p "$BR/core" "$TEST_TEMP_DIR/of6-a" "$TEST_TEMP_DIR/of6-b" "$TEST_TEMP_DIR/of6-c" "$TEST_TEMP_DIR/of6-d"
   git -C "$BR" init -q; git -C "$BR" config user.email t@t; git -C "$BR" config user.name t
   printf 'old line\n' > "$BR/core/a.sh"; git -C "$BR" add -A; git -C "$BR" commit -qm base
+  git -C "$BR" checkout -qb issue-of6   # the run's own branch: the merge base stays put
   ZBUILD_RUN_START_COMMIT="$(git -C "$BR" rev-parse HEAD)"; export ZBUILD_REPO_ROOT="$BR" ZBUILD_RUN_START_COMMIT
   printf 'old line\nadded_line_here\n' > "$BR/core/a.sh"   # the change, as build sees it: not committed
   _BUILD_STEP_DESC=("add the line"); _BUILD_STEP_AREAS=("core/a.sh")
-  _build_steps_check "step 1: done | QUOTE: core/a.sh | added_line_here" "$BR" "$BA" T2
-  printf 'P|%s\n' "${_BUILD_STEP_FINDINGS[*]:-}"
-  _build_steps_check "step 1: done | QUOTE: ./core/a.sh | added_line_here" "$BR" "$BA" T2
-  printf 'Q|%s\n' "${_BUILD_STEP_FINDINGS[*]:-}"
+  _of6 P "step 1: done | QUOTE: core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-a"
+  _of6 Q "step 1: done | QUOTE: ./core/a.sh | added_line_here" "$TEST_TEMP_DIR/of6-b"
   git -C "$BR" commit -qam change
-  _BUILD_STEP_DESC=("the old line already does it"); _BUILD_STEP_AREAS=("'core/a.sh'")
-  : > "$TEST_TEMP_DIR/of6.calls"
-  _build_steps_check "step 1: not needed — the old line does it" "$BR" "$BA" T2
+  for _a in "core/a.sh" "'core/a.sh'"; do
+      _d="$TEST_TEMP_DIR/of6-c"; [[ "$_a" == \'* ]] && _d="$TEST_TEMP_DIR/of6-d"
+      _BUILD_STEP_DESC=("the old line already does it"); _BUILD_STEP_AREAS=("$_a")
+      _of6 "K0 $_a" "step 1: not needed — the old line does it" "$_d"
+      _of6 "K1 $_a" "step 1: not needed — the old line does it" "$_d"
+  done
   printf 'old line\nadded_line_here\nand_more\n' > "$BR/core/a.sh"; git -C "$BR" commit -qam more
-  : > "$TEST_TEMP_DIR/of6.calls"
-  _build_steps_check "step 1: not needed — the old line does it" "$BR" "$BA" T2
-  printf 'N|%s\n' "$(grep -c x "$TEST_TEMP_DIR/of6.calls")" ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
-assert_eq "[OF6] setup: a done quote written core/a.sh passes" "" "$(_l P of6.out)"
-_q="$(_l Q of6.out)"
-assert_eq "[OF6] a done quote written ./core/a.sh is the line the change added there" "" "$( [[ "$_q" == *"did not add"* || "$_q" == *"outside the step"* ]] && printf '%s' "$_q")"
-assert_eq "[OF6] a kept not-needed step with a quoted area is judged again when its file changes" "1" "$(_l N of6.out)"
+  for _a in "core/a.sh" "'core/a.sh'"; do
+      _d="$TEST_TEMP_DIR/of6-c"; [[ "$_a" == \'* ]] && _d="$TEST_TEMP_DIR/of6-d"
+      _BUILD_STEP_AREAS=("$_a"); _of6 "K2 $_a" "step 1: not needed — the old line does it" "$_d"
+  done ) > "$TEST_TEMP_DIR/of6.out" 2>/dev/null
+assert_eq "[OF6] setup: a done quote written core/a.sh is judged and passes" ";disp=;calls=1" "$(_l P of6.out)"
+assert_eq "[OF6] a done quote written ./core/a.sh is judged and passes: it is the line the change added there" ";disp=;calls=1" "$(_l Q of6.out)"
+for _a in "core/a.sh" "'core/a.sh'"; do
+    assert_eq "[OF6] setup: a not-needed step on $_a is judged" ";disp=;calls=1" "$(_l "K0 $_a" of6.out)"
+    assert_eq "[OF6] ...and kept, with no call, while its file is unchanged" ";disp=;calls=0" "$(_l "K1 $_a" of6.out)"
+    assert_eq "[OF6] a kept not-needed step on $_a is judged again when its file changes" ";disp=;calls=1" "$(_l "K2 $_a" of6.out)"
+done
 
 cleanup_test_env
 print_test_results

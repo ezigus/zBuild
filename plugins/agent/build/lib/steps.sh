@@ -202,7 +202,7 @@ _build_steps_check() {
         : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
         for n in ${nn[@]+"${nn[@]}"}; do
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
-            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do paths+=("$a1"); done
+            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do zb_trace_path_v a1 "$a1"; paths+=("$a1"); done   # #2655: a pathspec, quotes and ./ aside
             [[ ${#_bsc_areas[@]} -gt 0 ]] || paths+=(.)
         done
         if [[ -n "$base" ]]; then
