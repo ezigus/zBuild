@@ -48,8 +48,8 @@ _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_
 assert_eq "[RS2] a line of 16000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
 
 print_test_section "RS3: the same output as before"
-# R9's yardstick for text that is not valid UTF-8: main's cut, in this shell's
-# locale — how bash matches an invalid byte is the platform's (glibc and macOS differ).
+# R9's yardstick where the platform decides (an invalid byte, a Unicode space):
+# main's cut, in this shell's locale — glibc and macOS differ there.
 _rs_main_trim_v() { local -n _rmt="$1"; _rmt="${2#"${2%%[![:space:]|*]*}"}"; _rmt="${_rmt%"${_rmt##*[![:space:]|*]}"}"; }
 _rs_case() {   # <text> <plain> <trimmed, or @main for main's cut>
     local o t
@@ -79,10 +79,11 @@ _rs_case \ \ é\ \|\  \ é\ \|\  é
 _rs_case a\|b\|c a\|b\|c a\|b\|c
 _rs_case $'\t|x|\t' \ \|x\|\  x
 
-# Unicode spaces at the end are trimmed as before (main's output).
-_rs_case $'x\u00a0' $'x\u00a0' 'x'
-_rs_case $'NEEDED: R-1\u3000' $'NEEDED: R-1\u3000' 'NEEDED: R-1'
-_rs_case $'some words\u3000|' $'some words\u3000|' 'some words'
+# Unicode spaces at the end are trimmed as main trims them: which characters are
+# [[:space:]] is the locale's (macOS counts U+00A0 and U+3000; glibc does not).
+_rs_case $'x\u00a0' $'x\u00a0' @main
+_rs_case $'NEEDED: R-1\u3000' $'NEEDED: R-1\u3000' @main
+_rs_case $'some words\u3000|' $'some words\u3000|' @main
 # Text that is not valid UTF-8 is trimmed as before, and never stops a shell
 # under set -e (the matches fall back to main's cuts).
 _rs_case $'caf\303 | |' $'caf\303 | |' $'caf\303'
