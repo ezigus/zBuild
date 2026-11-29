@@ -11,12 +11,11 @@
 - DSCLG-7 (covers RQLOCK-6 RQLOCK-7): A successful call leaves only the CHANGELOG change in the working tree
 - DSCLG-8 (covers RQLOCK-11): Without flock the write still happens, unlocked
 - DSCLG-11 (covers RQLOCK-11): A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
-- DSCLG-14 (covers RQLOCK-11 RQLOCK-19): An unlocked write caused by git failing in a real checkout says so
+- DSCLG-14 (covers RQLOCK-4 RQLOCK-19): A write in a real checkout whose git dir cannot be determined fails closed
 - DSCLG-12 (covers RQLOCK-8): A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses
 - DSCLG-13 (covers RQLOCK-8): With ZBUILD_CHANGELOG_LOCK_WAIT unset the lock wait is 30 seconds
 - DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
 - DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
-- answered: RLSRE-2: done — "not a git repository" stays silent and unlocked. Any other git failure writes unlocked and prints a stderr status line, specified by DSCLG-14.
-- answered: RLSECURITY-1: done — same change as RLSRE-2. The unlocked path now says on a status line that no lock was taken.
-- answered: BUFND-7: done — the design now decides it. The two cases are told apart by git's error text under `LC_ALL=C`; other failures warn and do not fail closed.
-- answered: BUFND-8: done — the design now decides it. Lock handling stays inline in `_release_prepend_changelog`, as explained above.
+- answered: DSFND-21: done — step 1.1 now fails closed when git fails in a real checkout, instead of writing unlocked with a stderr warning. Unlocked writes remain only for no `flock` or no git checkout at all.
+- answered: DSFND-22: done — the decision now fails closed in that case, with a non-zero exit, a message naming the lock, and the CHANGELOG unchanged. DSCLG-14 is rewritten to match.
+- answered: BUFND-9: wrong — `scripts/release.sh` was already over 500 lines before this change, and the issue's scope names no other code file. Splitting it is unrelated work.

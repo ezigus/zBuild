@@ -3,20 +3,21 @@
 ## Decision summary
 - Goal: two concurrent `_release_prepend_changelog` calls in one checkout must not lose or duplicate a section; a lock that cannot be had fails the release.
 - Context: `scripts/release.sh` `_release_prepend_changelog` does check-then-write (idempotency grep, temp file, `mv`) with no lock, so concurrent callers race. ADR-041 makes `flock` (guarded by `zbuild_has_flock` in `scripts/lib/compat.sh`) the chokepoint for shared writes and says authoritative writers fail soft on timeout.
-- Decision: take an exclusive `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30, the one variable) around the WHOLE read-check-write, idempotency grep included. Follows `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w`, `error`, exit 1). No new lib.
+- Decision: take an exclusive `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30, the one variable) around the WHOLE read-check-write, idempotency grep included. Follows `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w`, `error`, exit 1). No new lib: all inside `scripts/release.sh`.
 - The lock is held with `exec {fd}>file` inside the function (not a `( ) 9>` subshell) so `_RELEASE_CHANGELOG_SKIPPED` is set in the caller's shell; the fd is closed on every return path.
-- Lock file: `$(git -C <changelog dir> rev-parse --git-dir)/zbuild-changelog.lock`, always outside the working tree so `git status --porcelain` shows only the CHANGELOG. If git says "not a git repository" (run with LC_ALL=C; the CHANGELOG is not inside a checkout, as in release-sh-test.sh's sandbox), there is no checkout to race in: the write runs unlocked, silently, and no lock file is created. If git fails for any OTHER reason in a real checkout (safe.directory refusal, missing git, corrupt repo), the write still runs unlocked but a status line on stderr says no lock was taken and why (the git error text): the fallback is never silent there. Fail-closed is not chosen for this case: the lock location is unknowable, and ADR-041's fallback is unlocked. Safe to assume: ADR-041's own fallback is unlocked, and release-sh-test.sh T2 needs it. One lock for all versions (different versions rewrite the same file).
-- Timeout / unopenable lock: `error` naming the lock path and wait, `exit 1` before any write: CHANGELOG byte-identical. Fail closed, an exception to ADR-041's fail-soft: a skipped changelog would ship a release without notes.
-- No flock (`zbuild_has_flock` false): write unlocked, as ADR-041's fallback says. No warning is required or added.
+- Lock file: `$(git -C <changelog dir> rev-parse --git-dir)/zbuild-changelog.lock`, always outside the working tree so `git status --porcelain` shows only the CHANGELOG. One lock for all versions (different versions rewrite the same file).
+- Unlocked writes are allowed in exactly two cases: `flock` is absent (ADR-041's fallback), and the CHANGELOG is not inside any git checkout (git says "not a git repository", run with LC_ALL=C), where there is no checkout to race in and release-sh-test.sh T2 needs it. No lock file is created then.
+- Fail closed in every other case where the lock cannot be had: git fails in a real checkout for any other reason (safe.directory refusal, corrupt repo), the lock file cannot be opened, or the wait runs out. `error` names the lock (`zbuild-changelog.lock`, the full path when known, plus git's error text when git failed) and `exit 1` before any write: CHANGELOG byte-identical. This is an exception to ADR-041's fail-soft: a skipped changelog would ship a release without notes, and an unlocked write in a checkout risks a lost or duplicated section.
+- No flock (`zbuild_has_flock` false): write unlocked. No warning is required or added.
 - ADR-041 amendment: an "Amended" block (style of the existing 2026-10-24 one) recording the fail-closed exception, the variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path, and naming enforcing tests inline by file and SPEC tag. ADR-041 is in `config/adr-enforcement-baseline.txt`; the baseline is untouched.
-- Outside assumptions: `flock` binary (checked via `zbuild_has_flock`; fallback unlocked); git dir optional (else the write runs unlocked); the env variable is trusted operator input.
-- Placement (BUFND-8): the lock handling stays inline in `_release_prepend_changelog`: it is ~20 lines of one function, `core/state/atomic.sh` is the pattern and a new lib would be a one-off for one caller. `scripts/release.sh` was already over 500 lines before this change; splitting it is unrelated work and not done here.
+- Outside assumptions: `flock` binary (checked via `zbuild_has_flock`; fallback unlocked); git dir (checked: absent checkout means unlocked, any other failure fails clearly); the env variable is trusted operator input.
+- Placement: lock handling stays inline in `_release_prepend_changelog` in `scripts/release.sh`, the only code file the issue's scope names, reusing the `core/state/atomic.sh` acquire pattern. `locked_state_update` is not a fit (state-file callback, fixed wait). release.sh was already over 500 lines before this change; splitting it is unrelated work.
 - Existing tests `tests/integration/release-sh-test.sh`, `release-sh-apply-test.sh`, `release-sh-ship-idempotent-test.sh` must keep passing.
 - Not touched (LMSCOP-1): `--ship` preflight, branch/tag collision handling, `release.yml` `concurrency:`.
 - ABS: no closed set grows; no plugin dir, no wiki page.
 
 ```steps
-- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on the git-dir lock file, wait set by ZBUILD_CHANGELOG_LOCK_WAIT, failing closed on timeout or an unopenable lock, and writing unlocked when flock is absent or the CHANGELOG is not in a git checkout, and warning on stderr when git fails for another reason | areas: scripts/release.sh | serves: DSCLG-14, DSCLG-1, DSCLG-2, DSCLG-10, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-9, DSCLG-11, DSCLG-12, DSCLG-13
+- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on the git-dir lock file, wait set by ZBUILD_CHANGELOG_LOCK_WAIT, failing closed on timeout, an unopenable lock, or git failing in a real checkout, and writing unlocked only when flock is absent or the CHANGELOG is not in a git checkout | areas: scripts/release.sh | serves: DSCLG-14, DSCLG-1, DSCLG-2, DSCLG-10, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-9, DSCLG-11, DSCLG-12, DSCLG-13
 - 2.1 Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline | areas: docs/adr/ADR-041-flock-serialization-chokepoint.md | serves: DSCLG-5, DSCLG-6
 ```
 
@@ -56,11 +57,12 @@ DSCLG-11[no-code]: A CHANGELOG outside any git checkout is still written, unlock
   When: `_release_prepend_changelog` is called
   Then: the section is written and the call exits zero
   And: no zbuild-changelog.lock file is created in that directory
-DSCLG-14[code]: An unlocked write caused by git failing in a real checkout says so covers: RQLOCK-11, RQLOCK-19
+DSCLG-14[code]: A write in a real checkout whose git dir cannot be determined fails closed covers: RQLOCK-4, RQLOCK-19
   Given: a git checkout in which `git rev-parse` fails with an error other than "not a git repository"
   When: `_release_prepend_changelog` is called
-  Then: the section is written and the call exits zero
-  And: a status line on stderr says no lock was taken
+  Then: it exits non-zero
+  And: its output names the lock
+  And: the CHANGELOG is byte-for-byte unchanged
 DSCLG-12[code]: A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses covers: RQLOCK-8
   Given: ZBUILD_CHANGELOG_LOCK_WAIT is 7
   When: `_release_prepend_changelog` is called
@@ -85,26 +87,8 @@ WIRING:
 scripts/release.sh
 ```
 
-Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-2, 3, 4, 7 fail.
+Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-2, 3, 4, 7, 14 fail.
 
 ## Findings
-- RLSRE-2, RLSECURITY-1: fixed in the decision and new SPEC DSCLG-14: only "not a git repository" is silent; any other git failure writes unlocked with a stderr status line.
-- BUFND-7: decided: the two cases are told apart by git's error text under LC_ALL=C; other failures warn, no fail-closed.
-- BUFND-8: decided: inline, see Placement.
-- DSFND-16: DSCLG-10 is now [no-code]: the old code already skips an existing section (its grep runs before any lock) and exits zero with one section; only a test is needed, which stays as a regression guard for the check staying correct under the lock.
-- DSFND-13: dropped digit validation from the decision; only wait from the variable, default 30, passed to flock -w.
-- DSFND-14, DSFND-15: DSCLG-12/13 Given now states only the setting; Then states the wait the call uses (7 / 30) and exit zero.
-- DSFND-10: DSCLG-12 and DSCLG-13 now demand the wait value reaches `flock -w`: the set value, and 30 when unset. Observed with a recording flock stand-in, so no test waits on a clock; both fail on the old code, which never calls flock.
-- DSFND-11, DSFND-12: the held-lock-released scenarios were the old code's behaviour (it skips on the existing section) and duplicated DSCLG-10; they are dropped. DSCLG-10 stays as the one such scenario.
-- DSFND-3: removed the warning from step 1.1 and the decision.
-- DSFND-4: lock file is always in the git dir; with no git dir the call errors and exits 1, no dotfile fallback.
-- DSFND-5: no-flock case writes unlocked, no warning.
-- DSFND-6: DSCLG-4 now demands only the unchanged CHANGELOG.
-- DSFND-7: DSCLG-8 no longer requires a warning.
-- BUFND-3: settled: no git dir means unlocked write (not fail closed), so release-sh-test.sh T2 reaches its assertions; new SPEC DSCLG-11. This supersedes DSFND-4's fail-closed choice.
-- TEFND-2: WIRING stays scripts/release.sh; the old-file run passed because T2 aborted early on the fail-closed no-git case. With that fixed the tests reach DSCLG-2/3/4/7/10 and fail on the old file.
-- TAFND-8: DSCLG-9 rewritten as one observable behaviour (repeat call for an existing version is skipped, CHANGELOG unchanged); the existing test files stay as evidence and as regression guards.
-- DSFND-8: DSCLG-8 is now [no-code]: the old code has no lock, so it already writes unlocked; what remains is a test of the no-flock case.
-
-- TAFND-3: DSCLG-1 is now [done] (old code writes via unique temp + mv, so one section already); RQLOCK-12 moved to new [code] SPEC DSCLG-10, which fails on old code (check made before any lock).
-- REQ-CHANGE: RQLOCK-13 was removed (duplicate of RQLOCK-2), dropped from DSCLG-2. New RQLOCK-19 and RQADR-5 added to DSCLG-3/4 and DSCLG-5; RQTEST-1 (test first, red step) is a process rule covered by DSCLG-3, whose test must fail on the old code.
+- DSFND-21, DSFND-22: fixed. A git failure in a real checkout other than "not a git repository" now fails closed (non-zero, message naming the lock, CHANGELOG unchanged), not an unlocked write with a warning. DSCLG-14 is rewritten to say so. Unlocked writes remain only for no `flock` (RQLOCK-11) and no checkout at all (no race possible; release-sh-test.sh T2 needs it).
+- Earlier findings (DSFND-17..20, BUFND-9, RLSRE-2, RLSECURITY-1, BUFND-7/8, others) keep their earlier answers. BUFND-9: release.sh was over 500 lines before this change and the issue scope names no other code file; left.
