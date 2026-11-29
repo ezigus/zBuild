@@ -1,0 +1,19 @@
+{
+  "stage": "review_lenses",
+  "cycle_iter": 3,
+  "attempt": 8,
+  "rc": "0",
+  "generated_at": "2026-11-29T23:54:34Z",
+  "files": 6,
+  "outputs": {
+    "lens-red-team.json": "changed",
+    "lens-red-team-summary.md": "changed",
+    "lens-red-team-code-result.json": "unchanged",
+    "lens-red-team-test-result.json": "unchanged",
+    "lens-red-team-design-result.json": "unchanged",
+    "lens-red-team-reply.txt": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

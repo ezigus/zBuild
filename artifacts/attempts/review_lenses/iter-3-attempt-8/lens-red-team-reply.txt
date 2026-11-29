@@ -1,0 +1,13 @@
+--- reply 1 ---
+SCORE: 8
+
+FINDING
+severity: low
+category: logic
+fix: code
+introduced: no
+quote: scripts/release.sh | && grep -qE "^## \[${_v_esc}\]" "$path"; then
+message: The existing-section check only runs when the version matches `^[0-9]+(\.[0-9]+)*$`. For a version like `1.2.3-rc1`, the lock serializes the writes but the second caller still adds a duplicate section.
+trigger: Two releases for the same pre-release version (for example `1.2.3-rc1`) run in one checkout. The first holds the lock and writes. The second takes the lock and skips the check, because the version does not match the numeric pattern. It then prepends the section again.
+accepted if: Two releases can never add the same CHANGELOG section twice, whatever the version string.
+also at: scripts/release.sh | if [[ -n "$version" ]] && [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] \

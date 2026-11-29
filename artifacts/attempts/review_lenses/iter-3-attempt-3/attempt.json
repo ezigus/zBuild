@@ -1,0 +1,19 @@
+{
+  "stage": "review_lenses",
+  "cycle_iter": 3,
+  "attempt": 3,
+  "rc": "0",
+  "generated_at": "2026-11-29T23:54:01Z",
+  "files": 6,
+  "outputs": {
+    "lens-security.json": "unchanged",
+    "lens-security-summary.md": "unchanged",
+    "lens-security-code-result.json": "unchanged",
+    "lens-security-test-result.json": "unchanged",
+    "lens-security-design-result.json": "unchanged",
+    "lens-security-reply.txt": "unchanged",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": false
+}

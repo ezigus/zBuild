@@ -1,11 +1,2 @@
 --- reply 1 ---
-SCORE: 8
-FINDING
-severity: low
-category: silent fallback
-fix: code
-introduced: yes
-quote: scripts/release.sh | [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
-message: A malformed `ZBUILD_CHANGELOG_LOCK_WAIT` (for example `5s` or `-1`) is silently replaced by 30 seconds, so the operator's setting is ignored with no status line.
-trigger: An operator or CI sets the variable to a non-integer value, expecting a short or zero wait. The release then waits 30 seconds and nothing says the value was rejected.
-accepted if: A `ZBUILD_CHANGELOG_LOCK_WAIT` value that cannot be used as a wait is reported in a status line, or it fails the release, instead of being silently replaced.
+SCORE: 9
