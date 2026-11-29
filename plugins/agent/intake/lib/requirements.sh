@@ -314,7 +314,8 @@ _ireq_call_parsed() {
         for _x in ${_xs[@]+"${_xs[@]}"}; do
             if [[ "$_ik" == *" $_x "* ]]; then _ln+="$_x "; else _rn+="$_x "; fi
         done
-        for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do if [[ "$_ik" == *" $_x "* ]]; then _lr+="$_x "; else _rr+="$_x "; fi; done
+        # A removed id is a limit's if it is one now, or was one (LM id) in the last list (#1608).
+        for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do if [[ "$_ik" == *" $_x "* ]] || { [[ "${_IREQ_PREV_LIMS:-}" == *" $_x "* ]] && zb_id_new_form "$_x" "$_IREQ_LX"; }; then _lr+="$_x "; else _rr+="$_x "; fi; done
         local -a _ivl=()
         zb_ids_check_v _iv "$_rp" "$4" "$_rn" "$_rr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
         zb_ids_check_v _ivl "$3" "$4" "$_ln" "$_lr" "$5" "$_IREQ_LX" 0

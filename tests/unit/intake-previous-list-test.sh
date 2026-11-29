@@ -18,6 +18,10 @@
 # P3 [change] a list the same as the last says so
 # P4 [guard]  with no list from a last run there is nothing to start from and no
 #             change to report
+# P5 [change] a limit from the last list that the issue no longer states can be
+#             removed: its REMOVED line is counted against the limits (#1608 run
+#             46297173695: both tries were refused as dropping LMSCOP-1 though
+#             each said REMOVED: LMSCOP-1 — <why>)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -89,6 +93,26 @@ _prev
 _intake
 _lacks "[P4] with no last list, the call is not told of one" "$(cat "$TEST_TEMP_DIR/prompt-1" 2>/dev/null)" "last run"
 _lacks "[P4] ...and the summary reports no change" "$SUM" "last run"
+
+# ── P5 ───────────────────────────────────────────────────────────────────────
+# The last list is intake's own: a run that wrote a requirement and a limit.
+_prev
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.'
+CHECK_REPLY='MISSING: none'
+_intake
+assert_eq "[P5] premise: the last list holds the limit" "LMSCOP-1" \
+    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
+# The issue is edited: the limit is gone from its text.
+_set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Say how many lines it printed.' 0
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nREMOVED: LMSCOP-1 — the issue no longer says it'
+_intake
+assert_eq "[P5] premise: the edited issue was read again (a model call was made)" "yes" \
+    "$([[ -s "$TEST_TEMP_DIR/prompt-1" ]] && echo yes || echo no)"
+assert_eq "[P5] a limit the issue no longer states is removed, and intake passes" "pass" \
+    "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
+assert_eq "[P5] ...the list holds it no more" "" \
+    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
+assert_contains "[P5] ...and the summary names the removal" "$SUM" "removed: LMSCOP-1"
 
 cleanup_test_env
 print_test_results
