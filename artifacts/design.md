@@ -15,12 +15,12 @@
 - ABS: no closed set grows; no plugin dir, no wiki page.
 
 ```steps
-- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on the git-dir lock file, wait set by ZBUILD_CHANGELOG_LOCK_WAIT, failing closed on timeout or when no git dir is found, and writing unlocked when flock is absent | areas: scripts/release.sh | serves: DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-9
+- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on the git-dir lock file, wait set by ZBUILD_CHANGELOG_LOCK_WAIT, failing closed on timeout or when no git dir is found, and writing unlocked when flock is absent | areas: scripts/release.sh | serves: DSCLG-1, DSCLG-2, DSCLG-10, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-9
 - 2.1 Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline | areas: docs/adr/ADR-041-flock-serialization-chokepoint.md | serves: DSCLG-5, DSCLG-6
 ```
 
 ```acceptance
-DSCLG-1[code]: Two concurrent prepends of the same version leave exactly one section covers: RQLOCK-1, RQLOCK-5, RQLOCK-12, RQLOCK-15
+DSCLG-1[done]: Two concurrent prepends of the same version leave exactly one section covers: RQLOCK-1, RQLOCK-5, RQLOCK-15 evidence: scripts/release.sh | mv "$tmp" "$path"
   Given: a CHANGELOG with a header and one release section
   When: two `_release_prepend_changelog` calls for the same version run concurrently in one checkout
   Then: the CHANGELOG holds exactly one section for that version
@@ -50,6 +50,11 @@ DSCLG-8[no-code]: Without flock the write still happens, unlocked covers: RQLOCK
   Given: `zbuild_has_flock` reports false
   When: `_release_prepend_changelog` is called
   Then: the section is written to the CHANGELOG and the call exits zero
+DSCLG-10[code]: The existing-section check runs inside the lock covers: RQLOCK-12
+  Given: another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
+  When: `_release_prepend_changelog` is called for V and the holder then releases the lock
+  Then: the call exits zero and reports the section as skipped
+  And: the CHANGELOG holds exactly one section for V
 DSCLG-9[done]: The idempotent skip, release and apply flows keep their behaviour covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
   When: the existing release tests run against the locked writer
   Then: they pass unchanged
@@ -57,7 +62,7 @@ WIRING:
 scripts/release.sh
 ```
 
-Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-1..4, 7, 8 fail.
+Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-2, 3, 4, 7, 10 fail.
 
 ## Findings
 - DSFND-3: removed the warning from step 1.1 and the decision.
@@ -66,3 +71,5 @@ Note on WIRING: `_release_prepend_changelog` is called from the release flow in 
 - DSFND-6: DSCLG-4 now demands only the unchanged CHANGELOG.
 - DSFND-7: DSCLG-8 no longer requires a warning.
 - DSFND-8: DSCLG-8 is now [no-code]: the old code has no lock, so it already writes unlocked; what remains is a test of the no-flock case.
+
+- TAFND-3: DSCLG-1 is now [done] (old code writes via unique temp + mv, so one section already); RQLOCK-12 moved to new [code] SPEC DSCLG-10, which fails on old code (check made before any lock).
