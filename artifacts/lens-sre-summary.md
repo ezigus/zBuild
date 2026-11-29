@@ -1,5 +1,5 @@
-## review-lens-sre — fail
+## review-lens-sre — pass
 
-- found: medium: Any failure of `git rev-parse` silently drops the lock. The answer given last time, that the design decided on no warning, does not resolve this. That decision covers a CHANGELOG outside any checkout. It does not cover a real checkout where git fails, and the deliberate fail-open leaves no event or status line. (scripts/release.sh)
+- found: low: A malformed `ZBUILD_CHANGELOG_LOCK_WAIT` (for example `5s` or `-1`) is silently replaced by 30 seconds, so the operator's setting is ignored with no status line. (scripts/release.sh)
 
-- score: 6
+- score: 8

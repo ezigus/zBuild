@@ -1,8 +1,5 @@
 ## review-lens-tests — fail
 
-- found 3 findings: 2 medium, 1 low
+- found: medium: The answer to RLTESTS-5 does not resolve the finding. The concurrent different-version test is still a probabilistic 12-round race, so DSCLG-2 does not fail every time on code without the lock. (tests/integration/release-sh-changelog-lock-test.sh)
 
-- medium: The no-flock test runs with the lock free and nothing else contending, so it passes just as well if the function ignores `zbuild_has_flock` and takes the lock. (tests/integration/release-sh-test.sh)
-- medium: The concurrent-prepend tests depend on the scheduler. Two busy-spinning subshells race for twelve rounds, so code without the lock fails only on an unlucky interleaving. (tests/integration/release-sh-test.sh)
-- low: The amendment's inline Enforced-by list leaves out [DSCLG-11] and [DSCLG-12]/[DSCLG-13]. These cover the unlocked write outside a git checkout and the wait variable with its default, both of which the amendment states. (docs/adr/ADR-041-flock-serialization-chokepoint.md)
-- score: 6
+- score: 7

@@ -1,0 +1,13 @@
+--- reply 1 ---
+SCORE: 9
+
+FINDING
+severity: low
+category: process-spawn
+fix: code
+introduced: yes
+quote: scripts/release.sh | _gd="$(LC_ALL=C git -C "$dir" rev-parse --absolute-git-dir 2>&1)" || { _gerr="$_gd"; _gd=""; }
+message: Each call to `_release_prepend_changelog` now starts one extra `git` process and a command-substitution subshell, and it starts them even when the version section already exists and the call will skip.
+trigger: Every release run that writes or skips a CHANGELOG section. This is once per call, not per item, so the cost is small.
+accepted if: A release does not start more processes than it needs to take the CHANGELOG lock.
+also at: scripts/release.sh | local dir; dir="$(cd "$(dirname "$path")" && pwd)"

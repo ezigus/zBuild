@@ -1,24 +1,11 @@
 --- reply 1 ---
-SCORE: 5
-
-FINDING
-severity: medium
-category: file-size
-fix: test
-introduced: yes
-quote: tests/integration/release-sh-test.sh | [DSCLG-10]
-message: The change adds about 290 lines to release-sh-test.sh, taking it from about 233 lines to 523, so it now breaks the 500-line limit. The change did not split the new cases into a second test file.
-trigger: Any run of the "Keep files under 500 lines" rule on tests/integration/release-sh-test.sh.
-accepted if: No file the change touches is newly pushed past 500 lines. The new lock tests live in a file that stays under the limit.
-also at: scripts/release.sh | if ! flock -w "$_wait" "$_lock_fd"; then
-
+SCORE: 7
 FINDING
 severity: low
-category: file-size
+category: file size
 fix: code
 introduced: yes
 quote: scripts/release.sh | if ! flock -w "$_wait" "$_lock_fd"; then
-message: The change adds about 24 lines of inline lock handling to scripts/release.sh, which is already 815 lines, so the existing violation of "Keep files under 500 lines" gets bigger. The earlier answer, "design must decide where the lock handling lives", does not resolve this. The design chose inline code, and that choice is what grows the file past the rule. The rules do not exempt this file.
-trigger: Any run of the file-size rule on scripts/release.sh.
+message: The change adds about 25 lines of inline lock handling to scripts/release.sh, which was already well over 500 lines (it is about 815 now). That grows a file the rule says to keep under 500 lines. The earlier answer, that design chose inline code and the file was already over the limit, does not resolve this: the growth comes from this change, and the rules do not exempt the file.
+trigger: Run the "Keep files under 500 lines" rule on scripts/release.sh. It is over the limit and this change makes it longer.
 accepted if: The change does not grow a file that is already over 500 lines, or the lock handling lives outside the oversize file.
-also at: tests/integration/release-sh-test.sh | [DSCLG-10]

@@ -1,7 +1,5 @@
-## review-lens-rules — fail
+## review-lens-rules — pass
 
-- found 2 findings: 1 medium, 1 low
+- found: low: The change adds about 25 lines of inline lock handling to scripts/release.sh, which was already well over 500 lines (it is about 815 now). That grows a file the rule says to keep under 500 lines. The earlier answer, that design chose inline code and the file was already over the limit, does not resolve this: the growth comes from this change, and the rules do not exempt the file. (scripts/release.sh)
 
-- medium: The change adds about 290 lines to release-sh-test.sh, taking it from about 233 lines to 523, so it now breaks the 500-line limit. The change did not split the new cases into a second test file. (tests/integration/release-sh-test.sh)
-- low: The change adds about 24 lines of inline lock handling to scripts/release.sh, which is already 815 lines, so the existing violation of "Keep files under 500 lines" gets bigger. The earlier answer, "design must decide where the lock handling lives", does not resolve this. The design chose inline code, and that choice is what grows the file past the rule. The rules do not exempt this file. (scripts/release.sh)
-- score: 5
+- score: 7

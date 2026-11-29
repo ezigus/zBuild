@@ -1,13 +1,2 @@
 --- reply 1 ---
-SCORE: 8
-
-FINDING
-severity: low
-category: logic
-fix: code
-introduced: yes
-quote: scripts/release.sh | _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
-message: A failed `git rev-parse` inside a real checkout is treated the same as "not in a checkout", so the write runs unlocked and nothing is logged. The lock safeguard is silently turned off.
-trigger: Inside a real checkout, `git rev-parse` fails (git "dubious ownership" error, unreadable .git, or an unusual GIT_DIR environment). The call then skips the lock with no message while two releases write the same CHANGELOG, which is the race the issue targets. The failure is reachable from outside input, but it needs an unusual environment.
-accepted if: A CHANGELOG write that cannot get its lock fails the release, or says why it ran unlocked, whenever the CHANGELOG is inside a git checkout.
-also at: scripts/release.sh | if zbuild_has_flock; then
+SCORE: 9

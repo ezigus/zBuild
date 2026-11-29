@@ -8,5 +8,5 @@ all 8 lenses finished
 - correctness: pass — the correctness lens found no medium or high or critical problem the change introduced that fails it
 - tests: fail — the tests lens found a medium or high or critical problem the change introduced
 - scope: pass — the scope lens found no medium or high or critical problem the change introduced that fails it
-- sre: fail — the sre lens found a medium or high or critical problem the change introduced
-- rules: fail — the rules lens found a medium or high or critical problem the change introduced
+- sre: pass — the sre lens found no medium or high or critical problem the change introduced that fails it
+- rules: pass — the rules lens found no medium or high or critical problem the change introduced that fails it
