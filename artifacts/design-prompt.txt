@@ -373,9 +373,11 @@ DSCLG-10[code]: The existing-section check runs inside the lock covers: RQLOCK-1
   When: `_release_prepend_changelog` is called for V and the holder then releases the lock
   Then: the call exits zero and reports the section as skipped
   And: the CHANGELOG holds exactly one section for V
-DSCLG-9[done]: The idempotent skip, release and apply flows keep their behaviour covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
-  When: the existing release tests run against the locked writer
-  Then: they pass unchanged
+DSCLG-9[done]: An existing section is skipped, not rewritten, under the locked writer covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
+  Given: a CHANGELOG that already holds the section for version V
+  When: `_release_prepend_changelog` is called for V
+  Then: the call exits zero and reports the section as skipped
+  And: the CHANGELOG is byte-for-byte unchanged
 WIRING:
 scripts/release.sh
 ```
@@ -390,6 +392,7 @@ Note on WIRING: `_release_prepend_changelog` is called from the release flow in 
 - DSFND-7: DSCLG-8 no longer requires a warning.
 - BUFND-3: settled: no git dir means unlocked write (not fail closed), so release-sh-test.sh T2 reaches its assertions; new SPEC DSCLG-11. This supersedes DSFND-4's fail-closed choice.
 - TEFND-2: WIRING stays scripts/release.sh; the old-file run passed because T2 aborted early on the fail-closed no-git case. With that fixed the tests reach DSCLG-2/3/4/7/10 and fail on the old file.
+- TAFND-8: DSCLG-9 rewritten as one observable behaviour (repeat call for an existing version is skipped, CHANGELOG unchanged); the existing test files stay as evidence and as regression guards.
 - DSFND-8: DSCLG-8 is now [no-code]: the old code has no lock, so it already writes unlocked; what remains is a test of the no-flock case.
 
 - TAFND-3: DSCLG-1 is now [done] (old code writes via unique temp + mv, so one section already); RQLOCK-12 moved to new [code] SPEC DSCLG-10, which fails on old code (check made before any lock).
@@ -485,36 +488,13 @@ Summary:
 - DSCLG-8 (covers RQLOCK-11): Without flock the write still happens, unlocked
 - DSCLG-11 (covers RQLOCK-11): A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
 - DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
-- DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): The idempotent skip, release and apply flows keep their behaviour
-- answered: BUFND-3: done — I settled the no-git-dir conflict in the design. A CHANGELOG outside a git checkout is written unlocked, so `tests/integration/release-sh-test.sh` T2, which uses a CHANGELOG in a temp directory, no longer aborts. DSCLG-11 covers it.
-- answered: TEFND-2: done — WIRING stays `scripts/release.sh`, because `_release_prepend_changelog` lives there and is called from its release flow. I think the old file passed because T2 aborted early on the fail-closed no-git case, before reaching the new assertions. With that fixed, the tests should reach DSCLG-2, 3, 4, 7 and 10 and fail on the old file, though I haven't run that.
+- DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
+- answered: TAFND-8: done — I rewrote DSCLG-9 as that skip behaviour and added a TAFND-8 line to the draft's Findings section.
+- answered: BUFND-3: done — an earlier try already settled it: a CHANGELOG outside a git checkout is written unlocked (DSCLG-11), so `tests/integration/release-sh-test.sh` T2 no longer aborts.
+- answered: TEFND-2: done — an earlier try already answered it. WIRING stays `scripts/release.sh`, because `_release_prepend_changelog` lives there and its release flow calls it. The old-file run most likely passed because T2 aborted early on the fail-closed no-git case, which DSCLG-11 now removes.
 
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 Design revised for DSFND-3..7 (no warning, no dotfile fallback, DSCLG-4/8 trimmed). Nothing left.
-
-### test-author (verdict: fail)
-Outputs:
-- test_author_handoff: /home/runner/work/_temp/zbuild-state/artifacts/test-author-design-result.json
-
-Findings:
-- TAFND-8 (opened by test-author): DSCLG-9 When: The SPEC says the existing release tests "pass unchanged". That describes the outcome of other test files, so it has no pass or fail of its own. The tagged assertion only re-runs one idempotent call and does not run the existing release, ship or apply tests. — no test can prove it
-    DSCLG-9[done]: The idempotent skip, release and apply flows keep their behaviour covers: RQLOCK-16 RQLOCK-17 RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
-      When: the existing release tests run against the locked writer [FIX IN DESIGN: The SPEC says the existing release tests "pass unchanged". That describes the outcome of other test files, so it has no pass or fail of its own. The tagged assertion only re-runs one idempotent call and does not run the existing release, ship or apply tests. — ACCEPTED IF: When the existing release tests run against the locked writer, Then they pass unchanged]
-      Then: they pass unchanged
-
-### build (verdict: pass)
-Outputs:
-- build_design: /home/runner/work/_temp/zbuild-state/artifacts/build-design-result.json
-
-Findings:
-- BUFND-3 (opened by build): DSCLG-2: build answered not mine: design must settle the no-git-dir conflict: tests/integration/release-sh-test.sh aborts at T2 before reaching this assertion, because step 1.1 fails closed outside a git repo.
-
-### test (verdict: fail)
-Outputs:
-- acceptance_design: /home/runner/work/_temp/zbuild-state/artifacts/acceptance-gate-design-result.json
-
-Findings:
-- TEFND-2 (opened by test): scripts/release.sh was put back to its old version and every test still passed, so it is not what runs the new behaviour — name the file whose code calls it, or write WIRING: none
 
 ## What you must not do
 
