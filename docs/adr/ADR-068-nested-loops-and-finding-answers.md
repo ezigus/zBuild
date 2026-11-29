@@ -50,8 +50,9 @@ would only run again after the build loop's 3 rounds — about 9 hours at that r
   issue-acceptance; deployed.yaml: design, build, test). `delivery_loop` holds `build_test_cycle`, then
   the review lenses. Each round design is shown every finding on the topics it takes and answers only
   those a change to the design would fix (§10).
-- **§2, amended:** budgets: the build loop 3 rounds; `delivery_loop` 2, so the lenses can send the change
-  round once more (the build loop starts again at round 1, as before).
+- **§2, amended:** budgets are each loop's template `max_iterations`, 1 to 10 (the engine refuses a template that sets more). The
+  shipped templates set the defaults; the build loop's is 3, and `delivery_loop`'s lets the lenses send the
+  change round again more than once (raised 2026-11-29). The build loop starts again at round 1, as before.
 - **§3, amended:** a member a loop names in `stop_run_on_fail:` ends the **run** — an inner loop as much
   as a stage. `build_test_cycle` names design (a design that still fails ends the run, as before), and
   `delivery_loop` names `build_test_cycle`: a build loop that ends without passing ends the run; only the
@@ -379,7 +380,7 @@ On #2534 run 45997137687 test-author wrote nothing in rounds 1 and 2 of the buil
 - §6 amendment 2026-11-01 (#2443: build answers as soon as it is sure) → `tests/unit/build-test-is-wrong-test.sh` W4
 - §1 (impact retired from zBuild) → `tests/unit/retired-impact-review-report-inputs-test.sh` RT1
 - §1 → `tests/unit/no-fault-routing-test.sh` R1 (a template with `route_back` is refused, and the error says what replaces it); `tests/unit/template-simple-yaml-test.sh` SPEC-18 (delivery_loop flow is build_test_cycle,review_lenses), SPEC-14 (build_test_cycle starts with design); `tests/integration/deployed-template-e2e-test.sh` (deployed.yaml's loops)
-- Amendment 2026-10-31 §1, §2, §3 → `tests/unit/template-simple-yaml-test.sh` SPEC-14, SPEC-15, SPEC-18 and the deployed.yaml block (ADR-068 §1–§3); `tests/integration/stop-run-on-fail-test.sh` R5 (a design that fails inside the build loop ends the run), R6 (a build loop that does not pass ends the run after 3 rounds, with no review), R7 (the lenses send the change round once more), R8 (and the run stops when they fail again)
+- Amendment 2026-10-31 §1, §2, §3 → `tests/unit/template-simple-yaml-test.sh` SPEC-14, SPEC-15, SPEC-18 and the deployed.yaml block (ADR-068 §1–§3); `tests/unit/core-pipeline-template-cycles-test.sh` T4 (§2: a loop set above 10 is refused); `tests/integration/stop-run-on-fail-test.sh` R5 (a design that fails inside the build loop ends the run), R6 (a build loop that does not pass ends the run after 3 rounds, with no review), R7 (the lenses send the change round again), R8 (and the run stops at the loop's own cap: a two-round fixture)
 - Amendment 2026-10-31 §6 → `tests/unit/test-author-checks-own-output-test.sh` A10 (findings about its tests are its own), A11 (expected to fail on the code from before the change), A12 (its answers are in its result and summary)
 - §1, §2 (design checks its own design, #2369; no round inside the stage, 2026-10-18) → `tests/unit/design-checks-own-output-test.sh` C1–C5
 - §3 (`stop_run_on_fail:`, #2369, 2026-10-18) → `tests/integration/stop-run-on-fail-test.sh` R1–R4
