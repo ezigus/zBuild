@@ -95,6 +95,8 @@ assert_eq "[DP2] ...to the calling workflow" '${{ jobs.pipeline.outputs.handed }
     "$(_y '.on.workflow_call.outputs.handed.value + "|" + .on.workflow_call.outputs.ready.value + "|" + .on.workflow_call.outputs.route.value' "$P")"
 
 print_test_section "DJ1–DJ4: the deliver job"
+_dtm="$(_y '.jobs.deliver."timeout-minutes"' "$D")"
+assert_eq "[DJ1] it has a time limit of its own (a hung push would hold post-run up to GitHub's 6 hours)" "yes" "$([[ "$_dtm" =~ ^[0-9]+$ && "$_dtm" -le 30 ]] && echo yes || echo "no: '$_dtm'")"
 assert_contains "[DJ1] it needs the pipeline" " $(_y '.jobs.deliver.needs[]' "$D" | tr '\n' ' ') " " pipeline "
 assert_eq "[DJ1] ...runs only when it is ready, and not after a cancel" "\${{ !cancelled() && needs.pipeline.outputs.ready == 'yes' }}" "$(_y '.jobs.deliver.if' "$D")"
 assert_eq "[DJ1] ...downloads what the pipeline uploaded, by the same name" \

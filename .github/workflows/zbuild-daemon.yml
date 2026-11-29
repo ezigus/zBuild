@@ -72,6 +72,9 @@ jobs:
   deliver:
     name: "Deliver — issue #${{ needs.trigger.outputs.issue_number }}"
     needs: [trigger, pipeline]
+    # Its own limit: post-run waits on it, so a hung push must not hold the
+    # status comment and the label for GitHub's 6 hours.
+    timeout-minutes: 15
     # !cancelled(): the pipeline job can end failed after handing off (the work
     # push it cannot make, #1780); ready says whether there is a PR to deliver.
     # A cancel stops delivery.
