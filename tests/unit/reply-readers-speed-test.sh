@@ -83,6 +83,9 @@ _rs_case $'some words\u3000|' $'some words\u3000|' 'some words'
 _rs_case $'caf\303 | |' $'caf\303 | |' $'caf\303'
 _rs_case $'  ]1\303' $' ]1\303' $']1\303'
 _rs_case $'.\377`\303\377Z\f' $'.\377\303\377Z\f' $'.\377`\303\377Z'
+_rs_case $'  x\377' $' x\377' $'x\377'
+_rs_case $'| * x\377 |' $'| x\377 |' $'x\377'
+_rs_case $'x\377 **' $'x\377 ' $'x\377'
 _rs_e="$(set -euo pipefail; _judge_reply_trim_v _x $'ok \xff'; o=""; judge_reply_line_v o $'2: stands | WHY: caf\xc3 | QUOTE: a.sh | x'; printf 'reached')"
 assert_eq "[RS3] a reader under set -e reads a line with a byte that is not UTF-8" "reached" "$_rs_e"
 cleanup_test_env
