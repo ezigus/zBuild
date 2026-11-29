@@ -254,18 +254,31 @@ else
     assert_fail "newline in suggestion should be collapsed in table cell"
 fi
 
-# ─── Test 13b: a backslash before a pipe stays in its cell (ADR-065 §5) ──────
-# The cell goes through the shared md-text.sh helper: \ is escaped before |, so
-# `a\|b` (from a model) cannot end the cell early. The plugin keeps no escaper of its own.
+# ─── Test 13b: each cell is shown as written, in its own column (ADR-065 §5) ──
+# Cells go through md-text.sh's zb_md_line_v, the helper for text GitHub renders:
+# every punctuation mark escaped (so `\|` cannot end a cell early), and a model's
+# @mention or #issue does not ping or link. The plugin keeps no escaper of its own.
+_zw=$'\xe2\x80\x8b'
 rm -f "$ARTIFACTS_DIR"/*.json
 cat > "$ARTIFACTS_DIR/bs-findings.json" <<'JSON'
-{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\\|b","severity":"low","category":"style","file":"x:1","evidence":"e","suggestion":"s"}],"stub":false}
+{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\\|b @octo #12","severity":"low","category":"c|d","file":"x.sh:1","evidence":"e","suggestion":"s"}],"stub":false}
 JSON
 output_run "output" "$STATE_FILE" >/dev/null 2>&1
 report="$(cat "$STATE_DIR/report-test-run-001.md")"
-assert_contains "[13b] a backslash before a pipe is escaped, so the pipe stays in the cell" "$report" '| a\\\|b |'
+assert_contains "[13b] the whole row: each field in its column, punctuation escaped, no live mention or issue link" \
+    "$report" "| low | a\\\\\|b \\@${_zw}octo \\#${_zw}12 | c\\|d | x\\.sh\\:1 | s |"
 assert_eq "[13b] the plugin keeps no table-cell escaper of its own (md-text.sh's is the one)" "absent" \
     "$(declare -F _md_cell >/dev/null && echo present || echo absent)"
+
+# ─── Test 13c: a NUL inside a field moves no column and loses no row ──────────
+rm -f "$ARTIFACTS_DIR"/*.json
+cat > "$ARTIFACTS_DIR/nul-findings.json" <<'JSON'
+{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\u0000b","severity":"high","category":"c","file":"x","evidence":"e","suggestion":"s"},{"title":"t2","severity":"low","category":"c2","file":"y","evidence":"e","suggestion":"s2"}],"stub":false}
+JSON
+output_run "output" "$STATE_FILE" >/dev/null 2>&1
+report="$(cat "$STATE_DIR/report-test-run-001.md")"
+assert_contains "[13c] the row whose title held a NUL keeps its columns" "$report" "| high | ab | c | x | s |"
+assert_contains "[13c] ...and the row after it is whole" "$report" "| low | t2 | c2 | y | s2 |"
 
 # ─── Test 14: local-report destination writes correct path ───────────────────
 # (ZBUILD_OUTPUT is superseded by the destinations abstraction in #213;

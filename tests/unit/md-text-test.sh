@@ -15,8 +15,8 @@
 #             the text, three at least
 # M4 [change] zb_ansi_strip_v: terminal escapes out, everything else kept
 # M5 [change] none of them starts a process
-# M6 [change] zb_md_cell_v keeps a table a table: one line, \ and | escaped,
-#             the rest as written (a cell read in a terminal stays plain)
+# M6 retired 2026-11-29 (approved by the user): zb_md_cell_v lost its only
+#             caller, and is gone; a table cell for GitHub uses zb_md_line_v
 # M7 [change] zb_md_inline_v opens no code span: one line, backticks escaped,
 #             the rest as written (text for a model or a banner stays plain)
 set -euo pipefail
@@ -66,9 +66,9 @@ assert_eq "[M4] colour, cursor and single-character escapes are gone" "red and h
 _got=""; zb_ansi_strip_v _got 'no [31m escape'
 assert_eq "[M4] text that only looks like one stays" "no [31m escape" "$_got"
 
-print_test_section "M6: a table cell"
-_got=""; zb_md_cell_v _got $'ADR-012: a|b \\ *c*\nnext'
-assert_eq "[M6] one line, the pipe and backslash escaped, the rest as written" 'ADR-012: a\|b \\ *c* next' "$_got"
+print_test_section "M6 (retired): the table-cell helper is gone"
+assert_eq "[M6-retired] zb_md_cell_v, which nothing calls, is not defined" "absent" \
+    "$(declare -F zb_md_cell_v >/dev/null && echo present || echo absent)"
 
 print_test_section "M7: inline text"
 _got=""; zb_md_inline_v _got $'run `x` _now_\r\nok'

@@ -40,14 +40,6 @@ zb_md_text_v() {
 # zb_md_line_v <var> <text> — zb_md_text_v on one line: CR and LF as spaces.
 zb_md_line_v() { local _zml="${2//$'\r'/ }"; zb_md_text_v "$1" "${_zml//$'\n'/ }"; }
 
-# zb_md_cell_v <var> <text> — <text> in a table cell that keeps the table a
-# table: one line, \ and | escaped, the rest as written (a cell read in a
-# terminal stays plain).
-zb_md_cell_v() {
-    local _zmc="${2//$'\r'/ }"; _zmc="${_zmc//$'\n'/ }"; _zmc="${_zmc//\\/\\\\}"
-    printf -v "$1" '%s' "${_zmc//|/\\|}"
-}
-
 # zb_md_inline_v <var> <text> — <text> on one line that opens no code span:
 # backticks escaped, the rest as written (text for a model or a banner).
 zb_md_inline_v() {
