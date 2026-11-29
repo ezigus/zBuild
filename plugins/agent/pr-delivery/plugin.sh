@@ -156,21 +156,34 @@ _pr_stage_run_inner() {
     local _route=open
     if [[ "$_policy" == auto || ( "$_policy" == auto_unless_flagged && "$_gate_verdict_early" == pass \
           && "${ZBUILD_STAGE_REQUIRES_MET:-}" == yes ) ]]; then _route=merge; fi
-    if [[ "${ZBUILD_PR_DELIVER:-}" == 1 ]]; then
-        _route="$(jq -r '.data.handoff // empty' "$pr_result_out" 2>/dev/null || true)"
+    if [[ -n "${ZBUILD_PR_DELIVER:-}" ]]; then
+        # The run's hand-off, passed by its job (never read back from saved state,
+        # which an earlier run's hand-off can still be).
+        _route="$ZBUILD_PR_DELIVER"
         if [[ "$_route" != merge && "$_route" != open ]]; then
             stage_signal_end
             _pr_delivery_write_result "$artifacts_dir" fail \
-                "no hand-off recorded: no earlier pr result says what to deliver, so nothing was pushed"
+                "no hand-off to carry out: ZBUILD_PR_DELIVER is '${_route}', not merge or open, so nothing was pushed"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
-                "the delivery run found no hand-off from the run, so it delivered nothing" \
-                "No PR was opened. The run's pr stage records the hand-off; it was not found."
+                "the delivery run was given no hand-off it knows, so it delivered nothing" \
+                "No PR was opened. The run's hand-off is merge or open."
             return 1
         fi
         # The run decided; this run's own policy and loops (it has none) do not.
         if [[ "$_route" == merge ]]; then _policy=auto; else _policy=manual; fi
     elif [[ "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+        # Fail-closed as pr-open is (ADR-001, ADR-068 §3): no hand-off unless the
+        # stages pr requires passed.
+        if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail \
+                "no hand-off: the stages pr requires did not pass, so there is nothing to deliver"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
+                "handed nothing off: the stages pr requires did not pass" "No PR will be opened."
+            return 1
+        fi
         local _will="open the PR"; [[ "$_route" == merge ]] && _will="open the PR and merge it when its checks pass"
+        printf 'handed off: the deliver job opens the PR\n' | atomic_write "$pr_url_out" || true
         stage_signal_end
         _pr_delivery_write_result "$artifacts_dir" pass "handed off to the delivery job, which will $_will" "" "$_route"
         emit_event "pr.delivery.handed_off" "plugin=pr-delivery" "route=$_route"

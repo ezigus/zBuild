@@ -72,10 +72,14 @@ jobs:
   deliver:
     name: "Deliver — issue #${{ needs.trigger.outputs.issue_number }}"
     needs: [trigger, pipeline]
-    # always(): the pipeline job can end failed after handing off (the work
+    # !cancelled(): the pipeline job can end failed after handing off (the work
     # push it cannot make, #1780); ready says whether there is a PR to deliver.
-    if: always() && needs.pipeline.outputs.ready == 'yes'
+    # A cancel stops delivery.
+    if: ${{ !cancelled() && needs.pipeline.outputs.ready == 'yes' }}
     runs-on: ubuntu-latest
+    # The job's own token only clones the engine.
+    permissions:
+      contents: read
     env:
       ISSUE_NUMBER: ${{ needs.trigger.outputs.issue_number }}
       ZBUILD_WORKSPACE_BRANCH: zbuild/issue-${{ needs.trigger.outputs.issue_number }}-ci
@@ -86,15 +90,18 @@ jobs:
         with:
           app-id: ${{ secrets.ZBUILD_APP_ID }}
           private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
-          # Only what delivery needs; a permission the App lacks fails here.
+          # Only what delivery needs; a permission the App lacks fails here. No
+          # workflows: a branch must not rewrite the checks auto-merge waits on
+          # (a .github/workflows/ change stays by hand, ADR-057 gate 3b).
           permission-contents: write
           permission-pull-requests: write
-          permission-workflows: write
 
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          # git pushes with the App token: a push of .github/workflows/ needs it (#1780).
+          # main, not the work branch: the run's template is read from here at
+          # its start, so no template the branch holds is read. git pushes with
+          # the App token.
           token: ${{ steps.app.outputs.token }}
 
       - name: Configure git identity
@@ -111,8 +118,8 @@ jobs:
         run: |
           set -euo pipefail
           b="${ZBUILD_WORKSPACE_BRANCH}"
+          # Into a ref only: the run checks it out in its own worktree.
           git fetch "$RUNNER_TEMP/zbuild-work/zbuild-work.bundle" "+refs/heads/${b}:refs/heads/${b}"
-          git checkout "$b"
 
       - name: Install zbuild engine from main (ADR-023 / #1629)
         env:
@@ -127,12 +134,12 @@ jobs:
 
       - name: Deliver
         # hydrate puts the run's outputs back from its state branch; pr carries
-        # out the hand-off the run recorded. The status comment stays the run's
+        # out the route the run handed off. The status comment stays the run's
         # (post-run finishes it), and the claim is local: the run released its own.
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
-          ZBUILD_PR_DELIVER: "1"
+          ZBUILD_PR_DELIVER: ${{ needs.pipeline.outputs.route }}
           ZBUILD_STATUS_COMMENT: "0"
           ZBUILD_CLAIM_BACKEND: local-fs
           ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
@@ -159,6 +166,8 @@ jobs:
       ABORT_REASON: ${{ needs.pipeline.outputs.abort_reason }}
       ABORT_DETAIL: ${{ needs.pipeline.outputs.abort_detail }}
       CLAIM_LEFT: ${{ needs.pipeline.outputs.claim_left }}
+      READY: ${{ needs.pipeline.outputs.ready }}
+      DELIVER_RESULT: ${{ needs.deliver.result }}
     steps:
       # #2145: the run-status comment's tail loop dies with the pipeline job at
       # the 360-minute ceiling and leaves the header saying "running". This
@@ -188,6 +197,14 @@ jobs:
             rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" || true
           fi
 
+      - name: Fold in the delivery result (#2652)
+        # A run that handed its PR off has not delivered until the deliver job
+        # did: one that did not finish is a failure, whatever the run reported.
+        run: |
+          r="$PIPELINE_RESULT"
+          [[ "${READY:-}" == yes && "${DELIVER_RESULT:-}" != success ]] && r=failure
+          echo "RUN_RESULT=$r" >> "$GITHUB_ENV"
+
       - name: Finalize the run-status comment
         # Advisory: a comment that cannot be finalized never fails the job.
         run: |
@@ -196,7 +213,7 @@ jobs:
           # cancel; the run's start time lets the renderer tell them apart.
           STARTED="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq '.run_started_at // empty' 2>/dev/null || true)"
           echo "STARTED=${STARTED}" >> "$GITHUB_ENV"
-          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${PIPELINE_RESULT}" "${STARTED}" || true
+          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" || true
 
       - name: Remove zbuild-run label
         run: |
@@ -216,7 +233,7 @@ jobs:
         run: |
           source scripts/lib/run-open-items.sh
           source scripts/lib/run-status-comment.sh
-          body="$(run_completion_body "$PIPELINE_RESULT" "$ABORT_REASON" "$ABORT_DETAIL" "$RUN_URL" "${STARTED:-}" "${OPEN_ITEMS:-}" "${END_WORDS:-}")"
+          body="$(run_completion_body "${RUN_RESULT:-$PIPELINE_RESULT}" "$ABORT_REASON" "$ABORT_DETAIL" "$RUN_URL" "${STARTED:-}" "${OPEN_ITEMS:-}" "${END_WORDS:-}")"
           gh issue comment "${ISSUE_NUMBER}" \
             --repo "${{ github.repository }}" \
             --body "$body"

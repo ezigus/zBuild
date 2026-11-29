@@ -5,8 +5,8 @@
 # DT1 [change] its flow is hydrate, then pr
 # DT2 [change] pr requires hydrate by name: `all` would hold no stage, since
 #              hydrate is not blocking, and pr would refuse
-# DT3 [change] it frees what it held (release) and pushes no state (no persist),
-#              so the run's state branch is left as the run wrote it
+# DT3 [change] it frees what it held (release); it has no persist stage (the
+#              runner pushes the state after each stage, as every run does)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -32,7 +32,7 @@ assert_eq "[DT1] the template loads" "0" "$(_v rc)"
 assert_eq "[DT1] its flow is hydrate, then pr" "hydrate pr" "$(_v stages)"
 assert_eq "[DT2] pr requires hydrate by name" "hydrate" "$(_v requires)"
 assert_contains "[DT3] release frees what the run held" " $(_v always) " " release "
-if [[ " $(_v always) " == *" persist "* ]]; then assert_fail "[DT3] ...and it pushes no state" "always_run has persist"; else assert_pass "[DT3] ...and it pushes no state"; fi
+if [[ " $(_v always) " == *" persist "* ]]; then assert_fail "[DT3] ...and has no persist stage" "always_run has persist"; else assert_pass "[DT3] ...and has no persist stage"; fi
 
 cleanup_test_env
 print_test_results

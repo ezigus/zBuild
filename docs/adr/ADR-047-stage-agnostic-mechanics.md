@@ -172,7 +172,7 @@ modified — so confidence is substituted by these deterministic gates):
 >
 > **Retired 2026-10-09 (#2351, ADR-057 §2).** Gate 2 is retired, and with it this rule: a change that
 > removes or renames a stage is `Dogfood`. The run still executes the installed engine from
-> `main` (ADR-057 §1); CI and the human merge gate judge the change.
+> `main` (ADR-057 §1); CI and the human merge gate judge the change. *(Amended 2026-11-29, #2652: zBuild's own PRs are merged by GitHub once the required checks pass, auto-merge asked for by the delivery job — ADR-057.)*
 
 - **A** (#1278) — this ADR + amendments + agnostic base-prompt scrub.
 - **E** (#1279) — lint-contract scope derived from manifest contract-participation (§5 rule).

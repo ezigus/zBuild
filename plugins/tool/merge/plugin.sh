@@ -56,6 +56,9 @@ merge_run() {
     # "yes" (unset included) is not a pass.
     local gate_verdict=""
     [[ "${ZBUILD_RUN_LOOPS_PASSED:-}" == "yes" ]] && gate_verdict="pass"
+    # #2652 (ADR-057): a delivery run has no loops; the run that handed off a
+    # merge decided it, with its loops passed.
+    [[ "${ZBUILD_PR_DELIVER:-}" == "merge" ]] && gate_verdict="pass"
 
     # Safety guard: fall back to PR when gate absent or verdict != pass
     if [[ "$gate_verdict" != "pass" ]]; then

@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-24
-**Amended:** 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
+**Amended:** 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
 
 ## Context
 
@@ -41,7 +41,7 @@ knows the hooks, never what a claim is made of.
 
 ### §2 — One shared label; the holder in the run-status comment
 
-- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run —
+- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2652: a CI delivery run, which follows the run in the same workflow after it released its claim, claims locally — ADR-057)* —
   no machine name in it.
 - Who holds it is written in the holder's run-status comment (ADR-064): a run that has the claim emits
   `pipeline.claim.acquired holder=<holder>`, and the comment's header carries

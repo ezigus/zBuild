@@ -4,9 +4,9 @@ extends: null
 
 # #2652 (ADR-057): the delivery run. In CI the run that builds a change hands
 # its PR off (its pr stage records what to do, with ZBUILD_PR_HANDOFF=1), and a
-# job of its own, with a token minted for it, runs this template
-# (ZBUILD_PR_DELIVER=1): the work branch is already in place, hydrate puts the
-# run's outputs back from its state branch, and pr carries out the hand-off.
+# job of its own, with a token minted for it, runs this template with the
+# run's route (ZBUILD_PR_DELIVER=merge|open): the work branch is in a ref,
+# hydrate puts the run's outputs back from its state branch, and pr carries it out.
 # What to deliver is the run's decision; this template's merge policy is not
 # read on that path.
 merge_policy: auto_unless_flagged
@@ -17,8 +17,8 @@ flow:
   - hydrate
   - pr
 
-# release frees what the run held. No persist: the run's state branch stays as
-# the run wrote it — this run holds only what hydrate put back.
+# release frees what the run held. No persist stage: the runner pushes the
+# state after each stage, as every run does (ADR-050), recording pr's result.
 always_run:
   - release
 
