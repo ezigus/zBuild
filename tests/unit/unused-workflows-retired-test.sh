@@ -54,14 +54,21 @@ assert_eq "[UW2] zbuild --help lists no manifest or deferred command" "0" \
     "$(grep -cE '^ +(manifest|deferred) <sub>' <<< "$_help" || true)"
 
 print_test_section "UW3: nothing current names a removed file or command"
-# One pass over the tree (tracked and untracked files) for every name.
+# One pass over the tree (tracked and untracked files) for every name. A copy
+# with no git of its own (the test stage's, #2605) is searched as plain files.
 _names=(manifest-sync deferred-tracker deferred-backfill generate-issues gh-automation
     keepers-manifest deferred-scanned-prs orphan-prs workflows/claude.yml
     'zbuild deferred' 'zbuild manifest')
 _args=(); for _n in "${_names[@]}"; do _args+=(-e "$_n"); done
-_hits="$(git -C "$REPO_ROOT" grep -lF --untracked "${_args[@]}" -- scripts core plugins tests config \
+_where=(--untracked)
+git -C "$REPO_ROOT" rev-parse --is-inside-work-tree >/dev/null 2>&1 || _where=(--no-index)
+_rc=0
+_hits="$(cd "$REPO_ROOT" && git grep -lF "${_where[@]}" "${_args[@]}" -- scripts core plugins tests config \
     .github .zbuild install.sh package.json README.md CLAUDE.md docs/ARCHITECTURE.md docs/KEEPERS.md \
-    docs/wiki ':!tests/unit/unused-workflows-retired-test.sh' 2>/dev/null || true)"
+    docs/wiki ':!tests/unit/unused-workflows-retired-test.sh' 2>&1)" || _rc=$?
+assert_eq "[UW3] the search itself ran (git grep answered found or not found)" "yes" \
+    "$([[ "$_rc" == 0 || "$_rc" == 1 ]] && echo yes || echo "no: rc $_rc: $_hits")"
+[[ "$_rc" == 1 ]] && _hits=""
 assert_eq "[UW3] no script, test, workflow, config, prompt or current doc names a removed file or command" "" "$_hits"
 
 print_test_section "UW4: ADR-020 is not live"
