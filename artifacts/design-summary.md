@@ -12,6 +12,7 @@
 - DSCLG-8 (covers RQLOCK-11): Without flock the write still happens, unlocked
 - DSCLG-11 (covers RQLOCK-11): A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
 - DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
-- DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): The idempotent skip, release and apply flows keep their behaviour
-- answered: BUFND-3: done — I settled the no-git-dir conflict in the design. A CHANGELOG outside a git checkout is written unlocked, so `tests/integration/release-sh-test.sh` T2, which uses a CHANGELOG in a temp directory, no longer aborts. DSCLG-11 covers it.
-- answered: TEFND-2: done — WIRING stays `scripts/release.sh`, because `_release_prepend_changelog` lives there and is called from its release flow. I think the old file passed because T2 aborted early on the fail-closed no-git case, before reaching the new assertions. With that fixed, the tests should reach DSCLG-2, 3, 4, 7 and 10 and fail on the old file, though I haven't run that.
+- DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
+- answered: TAFND-8: done — I rewrote DSCLG-9 as that skip behaviour and added a TAFND-8 line to the draft's Findings section.
+- answered: BUFND-3: done — an earlier try already settled it: a CHANGELOG outside a git checkout is written unlocked (DSCLG-11), so `tests/integration/release-sh-test.sh` T2 no longer aborts.
+- answered: TEFND-2: done — an earlier try already answered it. WIRING stays `scripts/release.sh`, because `_release_prepend_changelog` lives there and its release flow calls it. The old-file run most likely passed because T2 aborted early on the fail-closed no-git case, which DSCLG-11 now removes.

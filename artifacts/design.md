@@ -60,9 +60,11 @@ DSCLG-10[code]: The existing-section check runs inside the lock covers: RQLOCK-1
   When: `_release_prepend_changelog` is called for V and the holder then releases the lock
   Then: the call exits zero and reports the section as skipped
   And: the CHANGELOG holds exactly one section for V
-DSCLG-9[done]: The idempotent skip, release and apply flows keep their behaviour covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
-  When: the existing release tests run against the locked writer
-  Then: they pass unchanged
+DSCLG-9[done]: An existing section is skipped, not rewritten, under the locked writer covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
+  Given: a CHANGELOG that already holds the section for version V
+  When: `_release_prepend_changelog` is called for V
+  Then: the call exits zero and reports the section as skipped
+  And: the CHANGELOG is byte-for-byte unchanged
 WIRING:
 scripts/release.sh
 ```
@@ -77,6 +79,7 @@ Note on WIRING: `_release_prepend_changelog` is called from the release flow in 
 - DSFND-7: DSCLG-8 no longer requires a warning.
 - BUFND-3: settled: no git dir means unlocked write (not fail closed), so release-sh-test.sh T2 reaches its assertions; new SPEC DSCLG-11. This supersedes DSFND-4's fail-closed choice.
 - TEFND-2: WIRING stays scripts/release.sh; the old-file run passed because T2 aborted early on the fail-closed no-git case. With that fixed the tests reach DSCLG-2/3/4/7/10 and fail on the old file.
+- TAFND-8: DSCLG-9 rewritten as one observable behaviour (repeat call for an existing version is skipped, CHANGELOG unchanged); the existing test files stay as evidence and as regression guards.
 - DSFND-8: DSCLG-8 is now [no-code]: the old code has no lock, so it already writes unlocked; what remains is a test of the no-flock case.
 
 - TAFND-3: DSCLG-1 is now [done] (old code writes via unique temp + mv, so one section already); RQLOCK-12 moved to new [code] SPEC DSCLG-10, which fails on old code (check made before any lock).
