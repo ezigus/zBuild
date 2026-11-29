@@ -1,0 +1,1 @@
+build: release.sh now writes unlocked when no git dir (or no flock). DSCLG-10 test uses ps -p with malformed comma list (improper list on procps 4.0.4) so it cannot detect the blocked caller; test wrong.

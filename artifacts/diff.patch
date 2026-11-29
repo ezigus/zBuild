@@ -21,25 +21,23 @@ index 7e248a19..3ac35d0c 100644
  - A **best-effort** writer (e.g. the unread event-bus SQLite mirror) acquires
    its lock NON-BLOCKING (`flock -n`) and SKIPS the write on contention rather
 diff --git a/scripts/release.sh b/scripts/release.sh
-index 5b6c35ca..ac6d4da7 100755
+index 5b6c35ca..94658723 100755
 --- a/scripts/release.sh
 +++ b/scripts/release.sh
-@@ -763,17 +763,40 @@ _release_prepend_changelog() {
+@@ -763,17 +763,38 @@ _release_prepend_changelog() {
          error "release: CHANGELOG.md not found at $path"
          exit 1
      fi
 +    local dir; dir="$(cd "$(dirname "$path")" && pwd)"
 +    # Serialise check-then-write on a lock in the git dir (outside the working tree).
 +    # Fail closed on a lock timeout: a skipped changelog would ship a release without notes (ADR-041 amendment).
-+    local _lock_fd=""
++    local _lock_fd="" _gd="" _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
++    [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
++    # No git dir means no checkout to race in: write unlocked, as with no flock.
 +    if zbuild_has_flock; then
-+        local _gd _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
-+        [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
 +        _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
-+        if [[ -z "$_gd" ]]; then
-+            error "release: no git dir found for $dir; cannot take the CHANGELOG lock"
-+            exit 1
-+        fi
++    fi
++    if [[ -n "$_gd" ]]; then
 +        _lock="$_gd/zbuild-changelog.lock"
 +        if ! exec {_lock_fd}>"$_lock"; then
 +            error "release: cannot open CHANGELOG lock $_lock"
@@ -66,7 +64,7 @@ index 5b6c35ca..ac6d4da7 100755
      local tmp; tmp="$(mktemp "${dir}/.changelog.XXXXXX")"
      local inserted=false line
      while IFS= read -r line || [[ -n "$line" ]]; do
-@@ -788,6 +811,7 @@ _release_prepend_changelog() {
+@@ -788,6 +809,7 @@ _release_prepend_changelog() {
          printf '\n%s\n' "$notes" >> "$tmp"
      fi
      mv "$tmp" "$path"
@@ -75,10 +73,10 @@ index 5b6c35ca..ac6d4da7 100755
  
  main "$@"
 diff --git a/tests/integration/release-sh-test.sh b/tests/integration/release-sh-test.sh
-index f14b43b0..26265275 100755
+index f14b43b0..34c8789c 100755
 --- a/tests/integration/release-sh-test.sh
 +++ b/tests/integration/release-sh-test.sh
-@@ -228,6 +228,198 @@ assert_contains "[SPEC-11] T7: zbuild release dispatch works" "$out_cli" "planne
+@@ -228,6 +228,242 @@ assert_contains "[SPEC-11] T7: zbuild release dispatch works" "$out_cli" "planne
  help_out="$(bash "$REPO_ROOT/scripts/zbuild" --help 2>&1)"
  assert_contains "[SPEC-12] T8: --help documents release" "$help_out" "release"
  
@@ -272,6 +270,50 @@ index f14b43b0..26265275 100755
 +    assert_pass "[DSCLG-8] without flock the section is still written, exit 0"
 +else
 +    assert_fail "[DSCLG-8] no-flock write failed (rc=${_nf_rc})"
++fi
++
++# Given — a CHANGELOG in a directory that is not inside a git repository
++_ng="$TEST_TEMP_DIR/dsclg-nogit"
++mkdir -p "$_ng"
++printf '# Changelog\n\nKeep a Changelog header.\n\n## [1.0.0]\n- first\n' > "$_ng/CHANGELOG.md"
++_ng_ceiling="GIT_CEILING_DIRECTORIES=$TEST_TEMP_DIR"
++# When — the function is called
++_ng_rc=0
++_ng_gitrc=0
++( cd "$_ng" && GIT_CEILING_DIRECTORIES="$TEST_TEMP_DIR" git rev-parse --git-dir >/dev/null 2>&1 ) || _ng_gitrc=$?
++_dsclg_call "$_ng" 1.0.1.7 "export $_ng_ceiling" >/dev/null 2>&1 || _ng_rc=$?
++# Then — the section is written, exit zero, and no lock file appears
++if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -eq 0 && "$(_dsclg_count "$_ng" '1\.0\.1\.7')" == "1" \
++      && "$(_dsclg_count "$_ng" '1\.0\.0')" == "1" ]]; then
++    assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
++else
++    assert_fail "[DSCLG-11] non-git write failed (gitrc=${_ng_gitrc} rc=${_ng_rc})"
++fi
++if [[ ! -e "$_ng/zbuild-changelog.lock" && ! -e "$_ng/.git/zbuild-changelog.lock" ]]; then
++    assert_pass "[DSCLG-11] no zbuild-changelog.lock created in the directory"
++else
++    assert_fail "[DSCLG-11] a lock file was created outside a git checkout"
++fi
++
++# Given — a git repo whose CHANGELOG already holds V's section from a first call
++_ix="$TEST_TEMP_DIR/dsclg-idem"; _dsclg_repo "$_ix"
++_dsclg_call "$_ix" 1.0.1.8 >/dev/null 2>&1 || true
++_ix_after_first="$TEST_TEMP_DIR/dsclg-idem-first.md"
++cp "$_ix/CHANGELOG.md" "$_ix_after_first"
++# When — the locked writer is called again for the same version
++_ix_out="$(cd "$_ix" && bash -c '
++    source "$1/scripts/lib/helpers.sh"; source "$2"
++    rc=0
++    _release_prepend_changelog "$3/CHANGELOG.md" "## [1.0.1.8]
++- entry 1.0.1.8" "1.0.1.8" || rc=$?
++    echo "RC=$rc SKIPPED=${_RELEASE_CHANGELOG_SKIPPED:-unset}"' _ "$REPO_ROOT" "$_dsclg_fn" "$_ix" 2>&1)"
++# Then — idempotent skip: exit zero, reported skipped, CHANGELOG unchanged
++assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped" \
++    "$_ix_out" "RC=0 SKIPPED=1"
++if cmp -s "$_ix/CHANGELOG.md" "$_ix_after_first" && [[ "$(_dsclg_count "$_ix" '1\.0\.1\.8')" == "1" ]]; then
++    assert_pass "[DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged"
++else
++    assert_fail "[DSCLG-9] idempotent re-run changed the CHANGELOG"
 +fi
 +
  cleanup_test_env
