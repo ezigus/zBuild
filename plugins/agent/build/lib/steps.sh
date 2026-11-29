@@ -27,6 +27,8 @@ source "${BASH_SOURCE[0]%/*}/steps-specs.sh"
 # How an answer's quote is read, and an accepted answer stands (#2582).
 # shellcheck source=steps-quote.sh
 source "${BASH_SOURCE[0]%/*}/steps-quote.sh"
+# shellcheck source=../../../../scripts/lib/trace.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh" 2>/dev/null || true
 
@@ -67,19 +69,9 @@ _build_steps_strip_v() {
 }
 
 # _build_steps_in_area <path> <areas> — rc 0 when <path> is one of <areas>, or
-# under one that is a folder; any path when the step names no area.
-_build_steps_in_area() {
-    local a
-    # A path that climbs out (..) or starts at / is in no area.
-    [[ "$1" == /* || "$1" == ../* || "$1" == */../* || "$1" == .. || "$1" == */.. ]] && return 1
-    [[ -n "$2" ]] || return 0
-    # read -a splits without pathname expansion: an area is never a glob.
-    local -a _ar=(); read -ra _ar <<< "$2"
-    for a in ${_ar[@]+"${_ar[@]}"}; do
-        [[ "$1" == "$a" || "$1" == "${a%/}/"* ]] && return 0
-    done
-    return 1
-}
+# under one that ends in /; any path when the step names no area. #2655 (ADR-073
+# §5): build's quote check reads areas as its trace check does — one reader.
+_build_steps_in_area() { zb_trace_covered "$1" "$2"; }
 
 # _build_steps_line_v <var> <text> — a line as it is compared: its ends' spaces,
 # and quote marks or backticks around it, set aside.
@@ -134,7 +126,8 @@ _build_steps_check() {
         _build_steps_strip_v rest "$rest"; said[$n]="$rest"; _build_steps_strip_v q "$q"
         qpath[$n]=""; qtxt[$n]=""; qune[$n]=""
         if [[ "${kind[$n]}" == "done" ]] && _judge_quote_split "$q"; then
-            qpath[$n]="${_jqs_path#"$repo"/}"; _build_steps_line_v "qtxt[$n]" "$_jqs_txt"
+            _jqs_path="${_jqs_path#"$repo"/}"; zb_trace_path_v _jqs_path "$_jqs_path"   # #2655: quotes and ./ aside, as areas are
+            qpath[$n]="$_jqs_path"; _build_steps_line_v "qtxt[$n]" "$_jqs_txt"
             # #2573 (ADR-072 §3): the quote as written, and with its escapes
             # read by the one un-escape step every quote check shares.
             if [[ "$_jqs_txt" == *\\* ]]; then
@@ -203,14 +196,21 @@ _build_steps_check() {
     # #2567 review: what the branch changed in each not-needed step's areas —
     # its kept answer holds only while that code is as it was (ADR-072 §4).
     local -A chg=() area_sig=()
-    local base="" a1; local -a _bsc_areas=()
+    local base="" a1 _n0; local -a _bsc_areas=()
     if [[ ${#ok[@]} -gt 0 || ${#nn[@]} -gt 0 ]]; then
         declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 && zbuild_resolve_merge_base_v base "$repo"
         : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
         for n in ${nn[@]+"${nn[@]}"}; do
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
-            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do paths+=("$a1"); done
-            [[ ${#_bsc_areas[@]} -gt 0 ]] || paths+=(.)
+            # #2655: each area a path, quotes and ./ aside; one empty or outside the
+            # repository (git refuses it, and with it the whole diff) adds none, and a
+            # step that adds none diffs the whole repository (design refuses both).
+            _n0=${#paths[@]}
+            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do
+                zb_trace_path_v a1 "$a1"
+                [[ -z "$a1" || "$a1" == /* || "$a1" == .. || "$a1" == ../* || "$a1" == */../* || "$a1" == */.. ]] || paths+=("$a1")
+            done
+            (( ${#paths[@]} > _n0 )) || paths+=(.)
         done
         if [[ -n "$base" ]]; then
             f=""
@@ -223,7 +223,8 @@ _build_steps_check() {
                 esac
             # The path quoting is set in the environment, so the command line is
             # `git -C <repo> diff`, as every other reader of build's repo has it.
-            done < <(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false \
+            # #2655: every path is literal — an area is never pathspec magic (`:!x`).
+            done < <(GIT_LITERAL_PATHSPECS=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false \
                 git -C "$repo" diff -U0 --no-color --no-ext-diff \
                 --src-prefix=a/ --dst-prefix=b/ "$base" -- "${paths[@]}" 2>/dev/null)
         fi

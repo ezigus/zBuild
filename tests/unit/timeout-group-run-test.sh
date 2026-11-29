@@ -8,7 +8,8 @@
 # ignores TERM outlived its timeout.
 #
 # G1 [change] zb_timeout_run under a child-only `timeout`: a grandchild that
-#             ignores TERM is gone when it returns
+#             ignores TERM is gone when it returns — known from the pipe it
+#             held closing, never from a clock (#2655)
 # G2 [guard]  it returns the command's own status, and a timed-out run is
 #             non-zero
 # G3 [change] no engine site runs a command under the timeout prefix itself —
@@ -35,16 +36,14 @@ source "$REPO_ROOT/scripts/lib/timeout-cmd.sh"
 print_test_section "G1/G2"
 GC="$TEST_TEMP_DIR/gc.pid"
 _acceptance_timeout_prefix 1 1
+# #2655 (ADR-062): the grandchild holds this read's pipe as its stdout, so the
+# read ends only when every process holding it has exited — an event, no clock.
+# A grandchild left alive keeps it open, and the runner's file timeout fails it.
 rc=0
-zb_timeout_run _ACCEPTANCE_TOUT bash -c "trap '' TERM; bash -c 'trap \"\" TERM; printf \"%s\\n\" \"\$\$\" > \"$GC\"; exec sleep 600' & wait" </dev/null >/dev/null 2>&1 || rc=$?
+_g1="$(zb_timeout_run _ACCEPTANCE_TOUT bash -c "trap '' TERM; bash -c 'trap \"\" TERM; printf \"%s\\n\" \"\$\$\" > \"$GC\"; exec sleep 600' & wait" </dev/null 2>/dev/null; printf 'pipe-closed %s' "$?")"; rc="${_g1##* }"
 _gc="$(cat "$GC" 2>/dev/null || true)"
 assert_eq "[G1] the grandchild wrote its pid" "yes" "$([[ "$_gc" =~ ^[0-9]+$ ]] && echo yes || echo no)"
-if [[ "$_gc" =~ ^[0-9]+$ ]] && kill -0 "$_gc" 2>/dev/null; then
-    assert_fail "[G1] a grandchild that ignores TERM is gone when it returns" "PID $_gc is alive"
-    kill -KILL "$_gc" 2>/dev/null || true
-else
-    assert_pass "[G1] a grandchild that ignores TERM is gone when it returns"
-fi
+assert_eq "[G1] a grandchild that ignores TERM has exited: the pipe it held is closed" "pipe-closed" "${_g1% *}"
 assert_eq "[G2] a timed-out run is non-zero" "yes" "$([[ $rc -ne 0 ]] && echo yes || echo no)"
 _acceptance_timeout_prefix 30 1
 rc=0; zb_timeout_run _ACCEPTANCE_TOUT bash -c 'exit 7' || rc=$?
