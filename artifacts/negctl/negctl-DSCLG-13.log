@@ -3,7 +3,7 @@
 [38;2;0;212;255m[1m  release.sh — CHANGELOG prepend lock (#1608)[0m
 [2m  ══════════════════════════════════════════[0m
 
-  [38;2;248;113;113m✗[0m [DSCLG-2] different-version race lost or misplaced a section in 12/12 rounds
+  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|
   [38;2;74;222;128m✓[0m [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
     [2moutput missing: RC=0 SKIPPED=1[0m
@@ -14,10 +14,11 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.YXOZew/dsclg-ok/.git/zbuild-changelog.lock[0m
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.Onv5ik/dsclg-ok/.git/zbuild-changelog.lock[0m
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
-  [38;2;74;222;128m✓[0m [DSCLG-14] git failing in a real checkout: section written, exit 0
-  [38;2;248;113;113m✗[0m [DSCLG-14] stderr must say no lock was taken, got: 
+  [38;2;248;113;113m✗[0m [DSCLG-14] must fail closed when git rev-parse fails, got rc=0
+  [38;2;248;113;113m✗[0m [DSCLG-14] output must name the lock, got: 
+  [38;2;248;113;113m✗[0m [DSCLG-14] CHANGELOG changed despite fail-closed
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
@@ -31,15 +32,17 @@
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m9 of 20 tests failed[0m
+  [38;2;248;113;113m[1m11 of 21 tests failed[0m
 
-  [38;2;248;113;113m✗[0m [DSCLG-2] different-version race lost or misplaced a section in 12/12 rounds
+  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
   [38;2;248;113;113m✗[0m [DSCLG-3] lock timeout must exit non-zero (rc=0)
   [38;2;248;113;113m✗[0m [DSCLG-3] lock timeout output names the lock file
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-  [38;2;248;113;113m✗[0m [DSCLG-14] stderr must say no lock was taken, got: 
+  [38;2;248;113;113m✗[0m [DSCLG-14] must fail closed when git rev-parse fails, got rc=0
+  [38;2;248;113;113m✗[0m [DSCLG-14] output must name the lock, got: 
+  [38;2;248;113;113m✗[0m [DSCLG-14] CHANGELOG changed despite fail-closed
   [38;2;248;113;113m✗[0m [DSCLG-12] the lock wait flock is given is 7 seconds
   [38;2;248;113;113m✗[0m [DSCLG-13] the default lock wait flock is given is 30 seconds
 
@@ -58,8 +61,9 @@
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;74;222;128m✓[0m [DSCLG-7] lock file exists in the git dir
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
-  [38;2;74;222;128m✓[0m [DSCLG-14] git failing in a real checkout: section written, exit 0
-  [38;2;74;222;128m✓[0m [DSCLG-14] stderr status line says no lock was taken
+  [38;2;74;222;128m✓[0m [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero
+  [38;2;74;222;128m✓[0m [DSCLG-14] output names the lock
+  [38;2;74;222;128m✓[0m [DSCLG-14] CHANGELOG is byte-for-byte unchanged
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
@@ -71,5 +75,5 @@
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;74;222;128m[1mAll 20 tests passed[0m
+  [38;2;74;222;128m[1mAll 21 tests passed[0m
 
