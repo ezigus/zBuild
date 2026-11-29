@@ -151,12 +151,10 @@ judge_reply_field_v() {
 # bold marks around it.
 _judge_reply_trim_v() {
     local -n _jrt="$1"
-    # #2655: the runs are found by an anchored match and a walk back over bytes
-    # (all the trimmed marks are ASCII), never a cut that tries every position.
-    [[ "$2" =~ ^[[:space:]\|*]* ]]; local _jrt_s="${2:${#BASH_REMATCH[0]}}" LC_ALL=C _jrt_e
-    _jrt_e=${#_jrt_s}
-    while (( _jrt_e > 0 )) && [[ "${_jrt_s:_jrt_e-1:1}" == [[:space:]\|*] ]]; do _jrt_e=$(( _jrt_e - 1 )); done
-    _jrt="${_jrt_s:0:_jrt_e}"
+    # #2655: each run is found by one match anchored at its end, in the caller's
+    # locale (a Unicode space is a space), never a cut that tries every position.
+    [[ "$2" =~ ^[[:space:]\|*]* ]]; local _jrt_s="${2:${#BASH_REMATCH[0]}}"
+    [[ "$_jrt_s" =~ [[:space:]\|*]*$ ]]; _jrt="${_jrt_s:0:${#_jrt_s}-${#BASH_REMATCH[0]}}"
 }
 
 # #2609 (ADR-072 §3): the one answer form — a head line (`UNMET: <id>`,

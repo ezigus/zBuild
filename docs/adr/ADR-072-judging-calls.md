@@ -419,7 +419,7 @@ A stage that reads text another stage, or a model, wrote reads it with the share
 
 `zb_reply_plain_v` walked text one character at a time, and in a UTF-8 locale each index walks the text from its start. `_judge_reply_trim_v` trimmed with a cut that tries every position. A long reply cost the square of its length in every stage that reads one.
 
-- **§3: the shared readers take time in step with a reply's length.** Text is split at its marks once (`read -a`), never indexed by character in the caller's locale; a run of spaces, bars or bold marks is measured by an anchored match and a walk back over bytes. The output is the same as before.
+- **§3: the shared readers take time in step with a reply's length.** Text is split at its marks once (`read -a`), never indexed by character in the caller's locale; a run of spaces, bars or bold marks is found by one match anchored at its end, in the caller's locale. The output is the same as before. A line is still read label by label, so it costs its length times its labels; a line holds a few.
 
 ## Enforced by
 
@@ -482,4 +482,4 @@ A stage that reads text another stage, or a model, wrote reads it with the share
 - §5 → `tests/unit/judge-kept-test.sh` K3, K5, K6, K7, K8; `tests/unit/design-stage-ids-test.sh` E5
 - Amendment 2026-11-05 §3 (#2474) → `tests/unit/judge-reply-format-test.sh` F1–F5 (one shared step; each reader reads a formatted line)
 - Amendment 2026-11-12 §3 (#2527: quote marks aside; one comparison for every quote) → `tests/unit/judge-quotes-test.sh` Q12; `tests/unit/gwt-judges-test.sh` J10, J11 (design's part readers), T11–T13 (test-author's); `tests/unit/design-checks-test.sh` G4b ([done] evidence)
-- §3 amendment 2026-11-28 (#2655: time in step with the reply) → `tests/unit/reply-readers-speed-test.sh` RS1, RS2 (a 400-line reply and 4000 bars within a bound), RS3 (the same output on edge text)
+- §3 amendment 2026-11-28 (#2655: time in step with the reply) → `tests/unit/reply-readers-speed-test.sh` RS1, RS2 (a 400-line reply and 4000 bars within a bound; 4x the bars under 8x the time), RS3 (the same output on edge text)

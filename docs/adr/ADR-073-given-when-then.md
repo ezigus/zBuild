@@ -169,7 +169,7 @@ Build's prompt lists the design's steps from the steps its step check uses, each
 
 Design's checks never asked that a step has an area, and counted only commas. Build reads no areas as any file, and splits areas on commas and then spaces, so a step with a missing label, `a.sh b.sh`, or a folder left build unbounded.
 
-- **§5: a step's areas, split as build splits them, are exactly one path: a file of the repository, or one the step creates.** Design refuses a step whose areas come out empty — a missing, misspelled or bar-less label, or `areas:` with nothing after it — as STEP_NO_AREA, more than one path as STEP_MANY_FILES, and `.`, the repository root or an existing folder as STEP_AREA_FOLDER. Each is said in plain words with what to write instead.
+- **§5: a step's areas, split and read as build splits and reads them (commas and spaces; quotes and `./` aside), are exactly one path: a file of the repository, or one the step creates.** Design refuses a step whose areas come out empty — a missing, misspelled or bar-less label, `areas:` with nothing after it, or empty quotes — as STEP_NO_AREA; more than one path as STEP_MANY_FILES; a path that starts at `/` or climbs out with `..` as STEP_AREA_OUTSIDE; and `.`, an existing folder, or any path ending in `/` (a folder even before it exists) as STEP_AREA_FOLDER. Each is said in plain words with what to write instead, and design's prompt says an area is one file, never a folder.
 
 ## Enforced by
 
@@ -200,4 +200,4 @@ Design's checks never asked that a step has an area, and counted only commas. Bu
 - §6 → `tests/unit/gwt-judges-test.sh` T1–T9
 - §7 → `tests/unit/gwt-format-test.sh` B1
 - Amendment 2026-11-05 §6 (#2474) → `tests/unit/acceptance-testfile-sections-test.sh` S1–S3 (headings shown, other comments not); `tests/unit/gwt-judges-test.sh` T1 (the question), T4b, T4c (a sections quote is checked), T8 (untestable ends the round)
-- §5 amendment 2026-11-28 (#2655: one file, as build reads it) → `tests/unit/design-steps-one-file-test.sh` OF1–OF4
+- §5 amendment 2026-11-28 (#2655: one file, as build reads it) → `tests/unit/design-steps-one-file-test.sh` OF1–OF4; `tests/unit/design-behaviour-not-tests-test.sh` BT1 (the prompt)

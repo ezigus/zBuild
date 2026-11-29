@@ -56,7 +56,8 @@ for _st in '- filter first | area: core/a.sh | serves: DSCLA-1' '- filter first 
 done
 
 print_test_section "OF2: more than one path"
-for _st in '- filter first | areas: core/a.sh core/b.sh | serves: DSCLA-1' '- filter first | areas: core/a.sh and core/b.sh | serves: DSCLA-1'; do
+for _st in '- filter first | areas: core/a.sh core/b.sh | serves: DSCLA-1' '- filter first | areas: core/a.sh and core/b.sh | serves: DSCLA-1' \
+           '- filter first | areas: core/a.sh,core/b.sh | serves: DSCLA-1'; do
     assert_contains "[OF2] '${_st:24:22}…' is refused for naming more than one file" "$(_viols "$_st")" "STEP_MANY_FILES"
 done
 
@@ -64,6 +65,18 @@ print_test_section "OF3: a folder or the repository"
 for _st in '- filter first | areas: . | serves: DSCLA-1' '- filter first | areas: ./ | serves: DSCLA-1' \
            '- filter first | areas: core | serves: DSCLA-1' '- filter first | areas: core/sub/ | serves: DSCLA-1'; do
     assert_contains "[OF3] '${_st:24:12}…' is refused for naming a folder" "$(_viols "$_st")" "STEP_AREA_FOLDER"
+done
+# Read as build's trace check reads it (quotes and ./ aside), and a trailing /
+# is a folder even before it exists.
+for _st in '- filter first | areas: "." | serves: DSCLA-1' "- filter first | areas: './' | serves: DSCLA-1" \
+           '- filter first | areas: "core" | serves: DSCLA-1' "- filter first | areas: 'core/' | serves: DSCLA-1" \
+           '- filter first | areas: newdir/ | serves: DSCLA-1'; do
+    assert_contains "[OF3] '${_st:24:12}…' is refused for naming a folder" "$(_viols "$_st")" "STEP_AREA_FOLDER"
+done
+assert_contains "[OF1] an area of empty quotes names no file" "$(_viols '- filter first | areas: "" | serves: DSCLA-1')" "STEP_NO_AREA"
+for _st in '- filter first | areas: /etc/hosts | serves: DSCLA-1' '- filter first | areas: ../x.sh | serves: DSCLA-1' \
+           "- filter first | areas: $CR/core/a.sh | serves: DSCLA-1"; do
+    assert_contains "[OF3] '${_st:24:12}…' is refused for naming a path outside the repository" "$(_viols "$_st")" "STEP_AREA_OUTSIDE"
 done
 assert_eq "[OF3] a file the step creates is allowed" "" "$(_viols '- add the reader | areas: core/new.sh | serves: DSCLA-1')"
 

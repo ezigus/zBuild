@@ -40,6 +40,12 @@ assert_eq "[RS1] a 400-line prose reply is read within 2 s (took ${_dt} us)" "ye
 _b=""; for (( _i = 0; _i < 4000; _i++ )); do _b+=" |"; done
 _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_us) - _t0 ))
 assert_eq "[RS2] a line of 4000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
+# The cost of 4x the bars stays near 4x: a reader that grows with the square of
+# the line costs ~16x, in any locale (a clock measures; it waits for nothing).
+_b1=""; for (( _i = 0; _i < 2000; _i++ )); do _b1+=" |"; done; _b4="$_b1$_b1$_b1$_b1"
+_t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b1"; _d1=$(( $(_rs_us) - _t0 + 1 ))
+_t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b4"; _d4=$(( $(_rs_us) - _t0 ))
+assert_eq "[RS2] 4x the bars costs under 8x the time (${_d1} us, then ${_d4} us)" "yes" "$( (( _d4 < 8 * _d1 + 50000 )) && echo yes || echo no)"
 
 print_test_section "RS3: the same output as before"
 _rs_case() {   # <text> <plain> <trimmed>
@@ -68,6 +74,10 @@ _rs_case \ \ é\ \|\  \ é\ \|\  é
 _rs_case a\|b\|c a\|b\|c a\|b\|c
 _rs_case $'\t|x|\t' \ \|x\|\  x
 
+# Unicode spaces at the end are trimmed as before (main's output).
+_rs_case x  x  x
+_rs_case NEEDED:\ R-1　 NEEDED:\ R-1　 NEEDED:\ R-1
+_rs_case some\ words　\| some\ words　\| some\ words
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
