@@ -1,10 +1,13 @@
 ## build — pass
 
-- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+12 / -5)
+- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+6 / -6)
 
-- over 1 pass(es), 1 iteration(s)
-- answered: RLREDTEAM-2: done — scripts/release.sh | `warn "release: no lock taken for CHANGELOG write, git failed: $_gerr"` — a git failure inside a checkout now warns on stderr before the unlocked write.
-- answered: TAFND-12: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | `tests/integration/release-sh-changelog-lock-test.sh` — the amendment now names the new test file and tests DSCLG-11 to DSCLG-14.
-- answered: RLRULES-2: not mine — design must settle where the lock handling lives. It chose inline, and `scripts/release.sh` was already over 500 lines before this change. The `[DSCLG-10]` hit is in `tests/integration/release-sh-test.sh`, which I may not edit.
-- step 1.1: done — scripts/release.sh | warn "release: no lock taken for CHANGELOG write, git failed: $_gerr"
-- step 2.1: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > status line on stderr saying no lock was taken. Enforced by
+- over 2 pass(es), 2 iteration(s)
+- answered: BUFND-10: wrong — the line exists. The amendment in `docs/adr/ADR-041-flock-serialization-chokepoint.md` contains `` `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on ``. The earlier quote was not a line in that file.
+- answered: RLPERFORMANCE-2: wrong — the `git rev-parse` call is needed to find the lock path before the idempotency check, which must run inside the lock. It runs once per call, and the design fixes that order.
+- answered: RLCORRECTNESS-2: done — an earlier try removed the `=~ ^[0-9]+$` fallback to 30 in `scripts/release.sh`. The value now goes straight to `flock -w`, and a bad value fails closed.
+- answered: RLSCOPE-2: done — an earlier try removed the same silent replacement in `scripts/release.sh`.
+- answered: RLSRE-3: done — an earlier try made a malformed wait fail `flock`, so the release exits 1 with "cannot take CHANGELOG lock".
+- answered: RLRULES-4: wrong — the design placed the lock handling inline in `scripts/release.sh`, and the issue names no other code file. The file was already over 500 lines before this change, and splitting it is unrelated work.
+- step 1.1: done — scripts/release.sh | error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
+- step 2.1: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
