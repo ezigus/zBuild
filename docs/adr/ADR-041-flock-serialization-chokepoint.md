@@ -37,6 +37,17 @@ Corollaries:
 > **Amended 2026-10-24 ([ADR-065](ADR-065-process-budget.md) §5).** The event-bus SQLite mirror, the example
 > in the two corollaries below, had no reader and was removed; `events.jsonl` and its lock are the
 > event bus's only writer. The rule and both corollaries stand for any other writer.
+>
+> **Amended 2026-11-29 (#1608).** The release CHANGELOG writer (`_release_prepend_changelog` in
+> `scripts/release.sh`) is an authoritative writer that **fails closed** on a lock timeout, an
+> exception to "fail soft" below: a skipped changelog would ship a release without notes, so it
+> prints an error naming the lock and exits 1 with the CHANGELOG untouched. It takes an exclusive
+> `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
+> `<git-dir>/zbuild-changelog.lock` around the whole check-and-write, outside the working tree.
+> Without `flock` it writes unlocked, as the fallback says. Enforced by
+> `tests/integration/release-sh-test.sh` — `[DSCLG-2]` (concurrent versions), `[DSCLG-3]`/`[DSCLG-4]`
+> (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree), `[DSCLG-8]` (no flock),
+> `[DSCLG-10]` (check inside the lock).
 
 - A **best-effort** writer (e.g. the unread event-bus SQLite mirror) acquires
   its lock NON-BLOCKING (`flock -n`) and SKIPS the write on contention rather

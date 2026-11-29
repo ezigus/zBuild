@@ -763,17 +763,39 @@ _release_prepend_changelog() {
         error "release: CHANGELOG.md not found at $path"
         exit 1
     fi
+    local dir; dir="$(cd "$(dirname "$path")" && pwd)"
+    # Serialise check-then-write on a lock in the git dir (outside the working tree).
+    # Fail closed on a lock timeout: a skipped changelog would ship a release without notes (ADR-041 amendment).
+    local _lock_fd=""
+    if zbuild_has_flock; then
+        local _gd _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
+        [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
+        _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+        # No git dir (a CHANGELOG outside any checkout): nothing to race on, write unlocked.
+        if [[ -n "$_gd" ]]; then
+            _lock="$_gd/zbuild-changelog.lock"
+            if ! exec {_lock_fd}>"$_lock"; then
+                error "release: cannot open CHANGELOG lock $_lock"
+                exit 1
+            fi
+        fi
+        if [[ -n "$_lock_fd" ]] && ! flock -w "$_wait" "$_lock_fd"; then
+            exec {_lock_fd}>&-
+            error "release: could not take CHANGELOG lock $_lock within ${_wait}s"
+            exit 1
+        fi
+    fi
     # Idempotency guard: if this version's section header already exists, skip.
     local _v_esc="${version//./\\.}"
     if [[ -n "$version" ]] && [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] \
        && grep -qE "^## \[${_v_esc}\]" "$path"; then
         _RELEASE_CHANGELOG_SKIPPED=1
+        [[ -z "$_lock_fd" ]] || exec {_lock_fd}>&-
         return 0
     fi
     # Create the temp file in the SAME directory as the target so the final `mv`
     # is a rename within one filesystem (atomic). A temp under $TMPDIR could be a
     # different mount → mv degrades to copy+unlink, which is not atomic.
-    local dir; dir="$(cd "$(dirname "$path")" && pwd)"
     local tmp; tmp="$(mktemp "${dir}/.changelog.XXXXXX")"
     local inserted=false line
     while IFS= read -r line || [[ -n "$line" ]]; do
@@ -788,6 +810,7 @@ _release_prepend_changelog() {
         printf '\n%s\n' "$notes" >> "$tmp"
     fi
     mv "$tmp" "$path"
+    [[ -z "$_lock_fd" ]] || exec {_lock_fd}>&-
 }
 
 main "$@"
