@@ -228,7 +228,6 @@ assert_contains "[SPEC-11] T7: zbuild release dispatch works" "$out_cli" "planne
 help_out="$(bash "$REPO_ROOT/scripts/zbuild" --help 2>&1)"
 assert_contains "[SPEC-12] T8: --help documents release" "$help_out" "release"
 
-
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
