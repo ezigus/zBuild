@@ -1,3 +1,5 @@
 {
-  "wiring_files": []
+  "wiring_files": [
+    "scripts/release.sh"
+  ]
 }

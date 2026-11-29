@@ -1,1 +1,1 @@
-Design fixed for DSFND-2; DSFND-1 answered wrong. Nothing left.
+Design revised for DSFND-3..7 (no warning, no dotfile fallback, DSCLG-4/8 trimmed). Nothing left.

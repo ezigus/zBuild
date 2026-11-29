@@ -127,7 +127,7 @@ The design document MUST include:
    acceptance block (serves: DSLOOP-1, DSLOOP-2) — the step's check is shown them, and a step's answer must not break any of them.
    A step says where and how; it points to the SPECs it serves with serves: and does not restate what they require — a step that rewords one can lose part of it.
    A step is code work only: it names no file or folder in the test folders. No step's work is writing or changing a test.
-   A step over more than one file is split into numbered parts, 1.1, 1.2, each naming one file: `- 1.1 <what> | areas: <file> | serves: <ids>`. An area is a file's path from the repository root, or a folder's ending in /: never a pattern, and nothing around it. Every file build changes must lie in a step's areas.
+   A step over more than one file is split into numbered parts, 1.1, 1.2, each naming one file: `- 1.1 <what> | areas: <file> | serves: <ids>`. An area is one file's path from the repository root: never a folder, a pattern, or anything around it. Every file build changes must lie in a step's areas.
    When the issue asks for a test, the requirement is the behaviour that test proves: write that behaviour as the SPEC,
    [done] when the code already does it. Your SPECs say what the tests must prove; the test author writes them.
 
@@ -206,10 +206,12 @@ WIRING: Which existing file calls the new code?
   to how it is today, at least one test of this change would fail.
 - A list, schema or config entry is never this file: adding a name to an event
   list, a schema or a config list changes no behaviour on its own.
-- One path per line; several lines are allowed:
+- One path, or a list of paths, one per item, as every list is written:
+    WIRING: plugins/agent/build/plugin.sh
+  or
     WIRING:
-    plugins/agent/build/plugin.sh
-    core/pipeline/runner.sh
+    - plugins/agent/build/plugin.sh
+    - core/pipeline/runner.sh
 - If nothing calls the new code yet (a helper used later), write
   `WIRING: none`.
 - After the build, the file you name is put back to its old version (everything
@@ -279,10 +281,25 @@ change this branch made, in this round and in earlier ones.
 - RQLOCK-1: Two concurrent `_release_prepend_changelog` calls for the same version in one checkout produce exactly one section.
 - RQLOCK-2: Two concurrent `_release_prepend_changelog` calls for different versions in one checkout produce both sections, in order.
 - RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
+- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
+- RQLOCK-5: Code: `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
+- RQLOCK-6: After a successful call, `git status --porcelain` shows only the CHANGELOG change: the lock file is not in the working tree.
+- RQLOCK-7: The lock file is outside the working tree: `$(git rev-parse --git-dir)/zbuild-changelog.lock`.
+- RQLOCK-8: The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`.
+- RQLOCK-9: A test sets `ZBUILD_CHANGELOG_LOCK_WAIT` to 0, so no test waits on a clock.
+- RQLOCK-10: Tests hold the lock with a real `flock` in a temp repo, and wait for a marker file the holder writes, never on a `sleep`.
+- RQLOCK-11: Without `flock` (`zbuild_has_flock` false), the write runs unlocked, as ADR-041's fallback says.
+- RQLOCK-12: The check for an existing section and the write both happen inside the lock.
 - RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
 - RQADR-2: The ADR-041 amendment names its enforcing tests inline.
-- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
-- RQLOCK-5: **Code:** `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
+- RQLOCK-13: Two concurrent calls for different versions produce both sections, newest first.
+- RQLOCK-14: With the lock held by another process and `ZBUILD_CHANGELOG_LOCK_WAIT=0`, the call exits non-zero, its message names the lock file, and the CHANGELOG is byte-for-byte unchanged.
+- RQLOCK-15: Two releases can never add the same CHANGELOG section twice, or lose one.
+- RQLOCK-16: `tests/integration/release-sh-ship-idempotent-test.sh`
+- RQLOCK-17: `tests/integration/release-sh-test.sh`
+- RQLOCK-18: `tests/integration/release-sh-apply-test.sh`
+- RQADR-3: Amend ADR-041 (flock serialization chokepoint): the release CHANGELOG writer fails closed on a lock timeout, with its wait variable and lock path.
+- RQADR-4: `docs/adr/ADR-041-flock-serialization-chokepoint.md`
 
 Every requirement above must be covered by at least one SPEC. End each SPEC line with ` covers: ` and the ids of the requirements it covers, before any ` evidence: ` — for example `DSLOOP-1[code]: <behaviour> covers: <requirement ids>`. A requirement the code already meets is covered by a [done] SPEC with evidence.
 
@@ -298,56 +315,69 @@ Every claim it makes about the repository — an ADR it relies on, a file it lis
 
 ## Decision summary
 - Goal: two concurrent `_release_prepend_changelog` calls in one checkout must not lose or duplicate a section; a lock that cannot be had fails the release.
-- Context: `scripts/release.sh` `_release_prepend_changelog` does check-then-write (idempotency grep, then build a temp file, then `mv`) with no lock, so two callers both pass the grep and the second `mv` overwrites the first (lost section, or duplicate). ADR-041 makes `flock` (guarded by `zbuild_has_flock`) the chokepoint for shared writes, and says an authoritative writer "must fail soft on timeout".
-- Decision: take an exclusive `flock -w N` on a lock file around the WHOLE read-check-write (the idempotency grep must be inside the lock, otherwise the same-version case still races). This follows the existing pattern in `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w 30`, `error ...; exit 1`) and the helper `zbuild_has_flock` in `scripts/lib/compat.sh` (already sourced by `scripts/lib/helpers.sh`, which release.sh sources). No new lib or mechanism.
-- Differences from `atomic.sh`: the lock is held via `exec {fd}>file` in the function itself, not a `( ... ) 9>file` subshell, because `_RELEASE_CHANGELOG_SKIPPED` must be set in the caller's shell. The fd is closed on every return path.
-- Lock file: `zbuild-changelog.lock` in the checkout's git dir (`git -C <changelog dir> rev-parse --git-dir`), falling back to a dotfile beside the CHANGELOG only when git gives no dir. A lock file beside CHANGELOG.md would dirty the tree, which `--ship` flow checks (#1601). Chosen over a per-version lock: different versions must also serialize (RQLOCK-2), because both rewrite the one file.
-- Timeout: 30s by default (same as `atomic.sh`), overridable by `ZBUILD_CHANGELOG_LOCK_TIMEOUT` (trusted engine/operator env, validated as digits, else default) so a test can hold the lock and observe a timeout without waiting 30s.
-- Timeout behaviour: `error "release: could not acquire CHANGELOG lock <path> within Ns"`, `exit 1`, before any temp file or write, so CHANGELOG is byte-identical. This is deliberately fail closed, an exception to ADR-041's "fail soft" for authoritative writers: a silently skipped changelog would ship a release without notes.
-- No-flock fallback: `warn` and proceed unserialized, as ADR-041 already says for non-flock environments.
-- ADR-041 amendment: add an "Amended" block (same style as the existing 2026-10-24 one) stating the release CHANGELOG writer fails closed on lock timeout as an exception to the fail-soft rule, and naming the enforcing tests inline (the new release-changelog-lock test file, by SPEC tag). ADR-041 is in `config/adr-enforcement-baseline.txt` (no `## Enforced by` section), so inline naming is what is asked; the baseline is not touched.
-- Outside assumptions: `flock` binary (checked by `zbuild_has_flock`; fallback warns); git dir writable (if the lock file cannot be opened, error and exit 1, fail closed); `ZBUILD_CHANGELOG_LOCK_TIMEOUT` is a trusted env value, validated.
-- Not touched (LMSCOP-1): `--ship` preflight, branch/tag collision handling, `release.yml` `concurrency:` group.
-- ABS check: no closed set (stages, plugins, events) grows; no enumeration/count sites. No new plugin dir, so no wiki page.
-- `scripts/release.sh` is already over 500 lines (793); the change adds a few lines to the one function and does not add a file.
+- Context: `scripts/release.sh` `_release_prepend_changelog` does check-then-write (idempotency grep, temp file, `mv`) with no lock, so concurrent callers race. ADR-041 makes `flock` (guarded by `zbuild_has_flock` in `scripts/lib/compat.sh`) the chokepoint for shared writes and says authoritative writers fail soft on timeout.
+- Decision: take an exclusive `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30, the one variable; digits-validated, else default) around the WHOLE read-check-write, idempotency grep included. Follows `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w`, `error`, exit 1). No new lib.
+- The lock is held with `exec {fd}>file` inside the function (not a `( ) 9>` subshell) so `_RELEASE_CHANGELOG_SKIPPED` is set in the caller's shell; the fd is closed on every return path.
+- Lock file: `$(git -C <changelog dir> rev-parse --git-dir)/zbuild-changelog.lock`, always outside the working tree so `git status --porcelain` shows only the CHANGELOG. If git gives no git dir, the function fails closed with `error` and exit 1 before writing anything; no lock file is ever created in the working tree. One lock for all versions (different versions rewrite the same file).
+- Timeout / unopenable lock: `error` naming the lock path and wait, `exit 1` before any write: CHANGELOG byte-identical. Fail closed, an exception to ADR-041's fail-soft: a skipped changelog would ship a release without notes.
+- No flock (`zbuild_has_flock` false): write unlocked, as ADR-041's fallback says. No warning is required or added.
+- ADR-041 amendment: an "Amended" block (style of the existing 2026-10-24 one) recording the fail-closed exception, the variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path, and naming enforcing tests inline by file and SPEC tag. ADR-041 is in `config/adr-enforcement-baseline.txt`; the baseline is untouched.
+- Outside assumptions: `flock` binary (checked via `zbuild_has_flock`; fallback unlocked); git dir present and writable (else error, exit 1); the env variable is trusted operator input, validated.
+- Existing tests `tests/integration/release-sh-test.sh`, `release-sh-apply-test.sh`, `release-sh-ship-idempotent-test.sh` must keep passing.
+- Not touched (LMSCOP-1): `--ship` preflight, branch/tag collision handling, `release.yml` `concurrency:`.
+- ABS: no closed set grows; no plugin dir, no wiki page.
 
 ```steps
-- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on a lock file in the git dir, failing closed (error naming the lock, exit 1, CHANGELOG untouched) on timeout and warning when flock is absent | areas: scripts/release.sh | serves: DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4
-- 2.1 Add an amendment to ADR-041 recording the fail-closed exception for the release CHANGELOG writer and naming its enforcing tests inline | areas: docs/adr/ADR-041-flock-serialization-chokepoint.md | serves: DSCLG-5, DSCLG-6
+- 1.1 Wrap the idempotency check, temp-file build and mv in `_release_prepend_changelog` in an exclusive `flock -w` on the git-dir lock file, wait set by ZBUILD_CHANGELOG_LOCK_WAIT, failing closed on timeout or when no git dir is found, and writing unlocked when flock is absent | areas: scripts/release.sh | serves: DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-9
+- 2.1 Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline | areas: docs/adr/ADR-041-flock-serialization-chokepoint.md | serves: DSCLG-5, DSCLG-6
 ```
 
 ```acceptance
-DSCLG-1[code]: Two concurrent prepends of the same version leave exactly one section covers: RQLOCK-1, RQLOCK-5
+DSCLG-1[code]: Two concurrent prepends of the same version leave exactly one section covers: RQLOCK-1, RQLOCK-5, RQLOCK-12, RQLOCK-15
   Given: a CHANGELOG with a header and one release section
   When: two `_release_prepend_changelog` calls for the same version run concurrently in one checkout
   Then: the CHANGELOG holds exactly one section for that version
   And: the earlier release section is still present
-DSCLG-2[code]: Two concurrent prepends of different versions keep both sections in order covers: RQLOCK-2, RQLOCK-5
+DSCLG-2[code]: Two concurrent prepends of different versions keep both sections, newest first covers: RQLOCK-2, RQLOCK-13, RQLOCK-15
   Given: a CHANGELOG with a header and one release section
   When: two `_release_prepend_changelog` calls for different versions run concurrently in one checkout
   Then: the CHANGELOG holds both new sections and the earlier one
-  And: each new section sits above the earlier existing section, with the header intact and no section duplicated, whichever call finishes first
-DSCLG-3[code]: A lock timeout fails the release covers: RQLOCK-3, RQLOCK-4, RQLOCK-5
-  Given: another process holds the CHANGELOG lock for longer than the timeout
+  And: both new sections sit above the earlier section, the header is intact and no section is duplicated
+DSCLG-3[code]: A lock timeout fails the release naming the lock covers: RQLOCK-3, RQLOCK-4, RQLOCK-8, RQLOCK-9, RQLOCK-10, RQLOCK-14
+  Given: another process holds the lock file in the git dir, and ZBUILD_CHANGELOG_LOCK_WAIT is 0
   When: `_release_prepend_changelog` is called
   Then: it exits non-zero
-  And: its output names the lock
-DSCLG-4[code]: A lock timeout leaves the CHANGELOG unchanged covers: RQLOCK-3, RQLOCK-4
-  Given: another process holds the CHANGELOG lock for longer than the timeout
+  And: its output names the lock file
+DSCLG-4[code]: A lock timeout leaves the CHANGELOG unchanged covers: RQLOCK-3, RQLOCK-14
+  Given: another process holds the lock file in the git dir, and ZBUILD_CHANGELOG_LOCK_WAIT is 0
   When: `_release_prepend_changelog` is called
-  Then: the CHANGELOG is byte-identical to before
-  And: no temp file is left in its directory
-DSCLG-5[doc]: ADR-041 records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to its "fail soft" rule for authoritative writers covers: RQADR-1
+  Then: the CHANGELOG is byte-for-byte unchanged
+DSCLG-5[doc]: ADR-041 records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to its "fail soft" rule, with its wait variable ZBUILD_CHANGELOG_LOCK_WAIT and lock path covers: RQADR-1, RQADR-3, RQADR-4
 DSCLG-6[doc]: ADR-041's amendment names its enforcing tests inline, by test file and SPEC tag covers: RQADR-2
+DSCLG-7[code]: A successful call leaves only the CHANGELOG change in the working tree covers: RQLOCK-6, RQLOCK-7
+  Given: a temp git repo with a committed CHANGELOG
+  When: `_release_prepend_changelog` succeeds
+  Then: `git status --porcelain` lists only the CHANGELOG
+  And: the lock file zbuild-changelog.lock exists in the git dir
+DSCLG-8[code]: Without flock the write still happens, unlocked covers: RQLOCK-11
+  Given: `zbuild_has_flock` reports false
+  When: `_release_prepend_changelog` is called
+  Then: the section is written to the CHANGELOG and the call exits zero
+DSCLG-9[done]: The idempotent skip, release and apply flows keep their behaviour covers: RQLOCK-16, RQLOCK-17, RQLOCK-18 evidence: tests/integration/release-sh-ship-idempotent-test.sh
+  When: the existing release tests run against the locked writer
+  Then: they pass unchanged
 WIRING:
 scripts/release.sh
 ```
 
-Note on WIRING: `_release_prepend_changelog` is called from `main()` in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-1..4 fail.
+Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-1..4, 7, 8 fail.
 
 ## Findings
-- DSFND-1: DSCLG-6 already covers RQADR-2 only (not scripts/release.sh); left unchanged.
-- DSFND-2: DSCLG-2 no longer asserts write order; it asserts both sections above the earlier one, header intact, none lost or duplicated.
+- DSFND-3: removed the warning from step 1.1 and the decision.
+- DSFND-4: lock file is always in the git dir; with no git dir the call errors and exits 1, no dotfile fallback.
+- DSFND-5: no-flock case writes unlocked, no warning.
+- DSFND-6: DSCLG-4 now demands only the unchanged CHANGELOG.
+- DSFND-7: DSCLG-8 no longer requires a warning.
 
 Refine YOUR LATEST DESIGN.
 
@@ -372,16 +402,51 @@ Outputs:
 Summary:
 ## intake — pass
 
-- 7 requirement(s): RQLOCK-1, RQLOCK-2, RQLOCK-3, RQADR-1, RQADR-2, RQLOCK-4, RQLOCK-5; 1 limit(s): LMSCOP-1
+- 22 requirement(s): RQLOCK-1, RQLOCK-2, RQLOCK-3, RQLOCK-4, RQLOCK-5, RQLOCK-6, RQLOCK-7, RQLOCK-8, RQLOCK-9, RQLOCK-10, RQLOCK-11, RQLOCK-12, RQADR-1, RQADR-2, RQLOCK-13, RQLOCK-14, RQLOCK-15, RQLOCK-16, RQLOCK-17, RQLOCK-18, RQADR-3, RQADR-4; 1 limit(s): LMSCOP-1
 
 - RQLOCK-1: Two concurrent `_release_prepend_changelog` calls for the same version in one checkout produce exactly one section.
 - RQLOCK-2: Two concurrent `_release_prepend_changelog` calls for different versions in one checkout produce both sections, in order.
 - RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
+- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
+- RQLOCK-5: Code: `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
+- RQLOCK-6: After a successful call, `git status --porcelain` shows only the CHANGELOG change: the lock file is not in the working tree.
+- RQLOCK-7: The lock file is outside the working tree: `$(git rev-parse --git-dir)/zbuild-changelog.lock`.
+- RQLOCK-8: The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`.
+- RQLOCK-9: A test sets `ZBUILD_CHANGELOG_LOCK_WAIT` to 0, so no test waits on a clock.
+- RQLOCK-10: Tests hold the lock with a real `flock` in a temp repo, and wait for a marker file the holder writes, never on a `sleep`.
+- RQLOCK-11: Without `flock` (`zbuild_has_flock` false), the write runs unlocked, as ADR-041's fallback says.
+- RQLOCK-12: The check for an existing section and the write both happen inside the lock.
 - RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
 - RQADR-2: The ADR-041 amendment names its enforcing tests inline.
 - LMSCOP-1: Do not change the `--ship` preflight, the branch and tag collision handling, or the `concurrency:` group on `release.yml`. (limit)
-- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
-- RQLOCK-5: **Code:** `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
+- RQLOCK-13: Two concurrent calls for different versions produce both sections, newest first.
+- RQLOCK-14: With the lock held by another process and `ZBUILD_CHANGELOG_LOCK_WAIT=0`, the call exits non-zero, its message names the lock file, and the CHANGELOG is byte-for-byte unchanged.
+- RQLOCK-15: Two releases can never add the same CHANGELOG section twice, or lose one.
+- RQLOCK-16: `tests/integration/release-sh-ship-idempotent-test.sh`
+- RQLOCK-17: `tests/integration/release-sh-test.sh`
+- RQLOCK-18: `tests/integration/release-sh-apply-test.sh`
+- RQADR-3: Amend ADR-041 (flock serialization chokepoint): the release CHANGELOG writer fails closed on a lock timeout, with its wait variable and lock path.
+- RQADR-4: `docs/adr/ADR-041-flock-serialization-chokepoint.md`
+- the requirements changed since the last run:
+  - added: RQLOCK-6 After a successful call, `git status --porcelain` shows only the CHANGELOG change: the lock file is not in the working tree.
+  - added: RQLOCK-7 The lock file is outside the working tree: `$(git rev-parse --git-dir)/zbuild-changelog.lock`.
+  - added: RQLOCK-8 The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`.
+  - added: RQLOCK-9 A test sets `ZBUILD_CHANGELOG_LOCK_WAIT` to 0, so no test waits on a clock.
+  - added: RQLOCK-10 Tests hold the lock with a real `flock` in a temp repo, and wait for a marker file the holder writes, never on a `sleep`.
+  - added: RQLOCK-11 Without `flock` (`zbuild_has_flock` false), the write runs unlocked, as ADR-041's fallback says.
+  - added: RQLOCK-12 The check for an existing section and the write both happen inside the lock.
+  - added: RQLOCK-13 Two concurrent calls for different versions produce both sections, newest first.
+  - added: RQLOCK-14 With the lock held by another process and `ZBUILD_CHANGELOG_LOCK_WAIT=0`, the call exits non-zero, its message names the lock file, and the CHANGELOG is byte-for-byte unchanged.
+  - added: RQLOCK-15 Two releases can never add the same CHANGELOG section twice, or lose one.
+  - added: RQLOCK-16 `tests/integration/release-sh-ship-idempotent-test.sh`
+  - added: RQLOCK-17 `tests/integration/release-sh-test.sh`
+  - added: RQLOCK-18 `tests/integration/release-sh-apply-test.sh`
+  - added: RQADR-3 Amend ADR-041 (flock serialization chokepoint): the release CHANGELOG writer fails closed on a lock timeout, with its wait variable and lock path.
+  - added: RQADR-4 `docs/adr/ADR-041-flock-serialization-chokepoint.md`
+- note: RQLOCK-16 is not in the issue's words: "`tests/integration/release-sh-ship-idempotent-test.sh`" — kept as the check wrote it
+- note: RQLOCK-17 is not in the issue's words: "`tests/integration/release-sh-test.sh`" — kept as the check wrote it
+- note: RQLOCK-18 is not in the issue's words: "`tests/integration/release-sh-apply-test.sh`" — kept as the check wrote it
+- note: RQADR-4 is not in the issue's words: "`docs/adr/ADR-041-flock-serialization-chokepoint.md`" — kept as the check wrote it
 
 ### design (verdict: unusable) — your own
 Outputs:
@@ -390,7 +455,11 @@ Outputs:
 - design_summary: /home/runner/work/_temp/zbuild-state/artifacts/design-summary.md
 
 Findings:
-- DSFND-1 (opened by design): DSCLG-6 covers scripts/release.sh, which is not a requirement or limit intake listed — name in its covers: the requirement it delivers, or take the SPEC out: a SPEC traces to what intake listed
+- DSFND-8 (opened by design): DSCLG-8: 1 part to fix
+    DSCLG-8[code]: Without flock the write still happens, unlocked covers: RQLOCK-11 [FIX IN DESIGN: The code from before this change has no lock, so it already writes the section and returns zero whether or not flock exists. The only work left is a test, so the status should be [no-code], not [code].: scripts/release.sh | mv "$tmp" "$path" — it is [no-code], not [code] — ACCEPTED IF: The SPEC is [no-code]. The existing unlocked write already meets it, and what remains is a test that covers the no-flock case.]
+      Given: `zbuild_has_flock` reports false
+      When: `_release_prepend_changelog` is called
+      Then: the section is written to the CHANGELOG and the call exits zero
 
 Summary:
 ## design — fail
@@ -398,11 +467,14 @@ Summary:
 - the design fails 1 check(s)
 
 The findings are in design's result. This try is kept as the working copy for the next run; design.md is unchanged.
-- answered: DSFND-1: wrong — DSCLG-6 already ends in `covers: RQADR-2`. It does not cover `scripts/release.sh`, so I left the SPEC unchanged. `scripts/release.sh` appears only in the issue's RQLOCK-5 text, and DSCLG-1 to DSCLG-4 cover RQLOCK-5.
-- answered: DSFND-2: done — I removed the write-order claim from DSCLG-2. Its last line now reads: each new section sits above the earlier existing section, with the header intact and no section duplicated, whichever call finishes first. That is the wording the finding accepted.
+- answered: DSFND-3: done — I removed the warning from step 1.1 and from the decision. Without flock, the write now runs unlocked and nothing more is promised.
+- answered: DSFND-4: done — the lock file is always `$(git rev-parse --git-dir)/zbuild-changelog.lock`, so it never sits in the working tree. I dropped the dotfile fallback. If git gives no git dir, the function errors and exits 1 before it writes anything.
+- answered: DSFND-5: done — the no-flock case now writes unlocked, as ADR-041's fallback says, with no warning required.
+- answered: DSFND-6: done — DSCLG-4 now requires only that the CHANGELOG is byte-for-byte unchanged on a lock timeout. The temp-file line is gone.
+- answered: DSFND-7: done — DSCLG-8 now requires only that the section is written and the call exits zero. The warning line is gone.
 
 Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
-Design fixed for DSFND-2; DSFND-1 answered wrong. Nothing left.
+Design revised for DSFND-3..7 (no warning, no dotfile fallback, DSCLG-4/8 trimmed). Nothing left.
 
 ## What you must not do
 
