@@ -90,17 +90,23 @@ _pr_delivery_merge_failed() {
 }
 
 # _pr_delivery_head_moved <artifacts_dir> <pr_url> — #2652 (ADR-057): in a
-# delivery run, rc 0 (and a fail result) when the PR's head is not the commit
-# the run tested: origin moved during delivery.
+# delivery run that opened a PR, rc 0 (and a fail result) when its head is not
+# the commit the run tested, or cannot be read. The merge route needs no such
+# check: GitHub checks its named commit when it turns auto-merge on.
 _PR_DELIVERY_TESTED=""
 _pr_delivery_head_moved() {
     [[ -n "${ZBUILD_PR_DELIVER:-}" && -n "$_PR_DELIVERY_TESTED" ]] || return 1
-    local h; h="$(gh pr view "$2" --json headRefOid -q .headRefOid 2>/dev/null || true)"
-    [[ "$h" == "$_PR_DELIVERY_TESTED" ]] && return 1
-    _pr_delivery_write_result "$1" fail \
-        "the PR's head (${h:-unknown}) is not the commit the run tested (${_PR_DELIVERY_TESTED}): origin moved during delivery" "$2"
+    local h="" why=""
+    if [[ -z "$2" ]] || ! h="$(gh pr view "$2" --json headRefOid -q .headRefOid 2>/dev/null)" || [[ -z "$h" ]]; then
+        why="could not read the PR's head, so cannot tell it is the commit the run tested (${_PR_DELIVERY_TESTED})"
+    elif [[ "$h" == "$_PR_DELIVERY_TESTED" ]]; then
+        return 1
+    else
+        why="the PR's head (${h}) is not the commit the run tested (${_PR_DELIVERY_TESTED}): origin moved during delivery"
+    fi
+    _pr_delivery_write_result "$1" fail "$why" "$2"
     stage_summary_write "$1/pr-delivery-summary.md" "pr-delivery" "fail" \
-        "the PR opened on a commit the run did not test" "Close it, or rerun the issue so its tests run on what origin holds."
+        "the PR may be open on a commit the run did not test" "Check the PR's head before merging; close it, or rerun the issue so its tests run on what origin holds."
     return 0
 }
 
@@ -254,7 +260,6 @@ _pr_stage_run_inner() {
                     return 1
                 fi
                 stage_signal_end
-                _pr_delivery_head_moved "$artifacts_dir" "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)" && return 1
                 _pr_delivery_write_result "$artifacts_dir" pass "merged by the merge stage" \
                     "$(jq -r '.data.pr_url // empty' "${MERGE_RESULT_FILE:-}" 2>/dev/null || true)"
                 emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=merge"

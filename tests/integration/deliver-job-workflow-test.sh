@@ -144,10 +144,10 @@ assert_contains "[DJ4] ...and says whether the PR was opened" "$_c" 'zb_ci_deliv
 mkdir -p "$TEST_TEMP_DIR/gbin"; printf '#!/usr/bin/env bash\nwhile (( $# )); do [[ "$1" == --body ]] && { printf "%%s" "$2" > "%s"; shift; }; shift; done\n' "$TEST_TEMP_DIR/body" > "$TEST_TEMP_DIR/gbin/gh"; chmod +x "$TEST_TEMP_DIR/gbin/gh"
 _comment() { ( cd "$SP" && PATH="$TEST_TEMP_DIR/gbin:$PATH" RUN_RESULT=failure PIPELINE_RESULT=success HANDED="$1" DELIVER_RESULT="$2" \
     ISSUE_NUMBER=7 RUN_URL=u ABORT_REASON="" ABORT_DETAIL="" bash -e -c "${_c//\$\{\{ github.repository \}\}/o/r}" ) >/dev/null 2>&1; cat "$TEST_TEMP_DIR/body" 2>/dev/null; }
-assert_contains "[DJ4] the comment itself says the PR was not opened when delivery failed" "$(_comment yes failure)" "not opened"
+assert_contains "[DJ4] the comment itself says delivery did not finish when it failed" "$(_comment yes failure)" "check its head before merging"
 assert_contains "[DJ4] ...and that it was, when it was" "$(_comment yes success)" "opened the PR"
 assert_contains "[DJ4] a delivered PR is said" "$(zb_ci_delivery_line yes success)" "opened the PR"
-assert_contains "[DJ4] ...and one that was not" "$(zb_ci_delivery_line yes failure)" "not opened"
+assert_contains "[DJ4] ...and one that did not finish: a PR it opened is to be checked before it is merged" "$(zb_ci_delivery_line yes failure)" "check its head before merging"
 assert_contains "[DJ4] ...and one never passed to the deliver job, saying why" "$(zb_ci_delivery_line yes skipped)" "could not pass it to the deliver job"
 assert_eq "[DJ4] ...and nothing when nothing was handed off" "" "$(zb_ci_delivery_line no skipped)"
 

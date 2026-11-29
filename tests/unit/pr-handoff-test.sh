@@ -48,6 +48,7 @@ cat > "$BIN/gh" <<'MOCK'
 #!/usr/bin/env bash
 printf 'gh %s\n' "$*" >> "$PR_HANDOFF_LOG"
 # The PR's head is what origin holds for the branch, unless a race is staged.
+[[ "${1:-} ${2:-}" == "pr view" && "$*" == *headRefOid* && "${PR_HEAD_SHA:-}" == unreadable ]] && exit 1
 [[ "${1:-} ${2:-}" == "pr view" && "$*" == *headRefOid* ]] && { [[ -n "${PR_HEAD_SHA:-}" ]] && echo "$PR_HEAD_SHA" || git -C "$PR_HANDOFF_ORIGIN" rev-parse "$ZBUILD_RUN_BRANCH" 2>/dev/null; exit 0; }
 [[ "${1:-} ${2:-}" == "pr create" || "${1:-} ${2:-}" == "pr view" ]] && { echo "https://github.com/mock/repo/pull/2652"; exit 0; }
 exit 0
@@ -125,11 +126,11 @@ assert_eq "[HO4] origin's branch ahead of the tested commit: the delivery run re
 assert_contains "[HO4] ...and says why" "${_r#*|}" "not tested"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 
-_deliver() {   # <branch> — a delivery run (merge) on <branch> as it stands; prints outcome|reason
-    local b="$1" d="$TEST_TEMP_DIR/run-${1##*/}"; mkdir -p "$d/artifacts"
+_deliver() {   # <branch> [route] — a delivery run (merge by default) on <branch> as it stands; prints outcome|reason
+    local b="$1" route="${2:-merge}" d="$TEST_TEMP_DIR/run-${1##*/}-${2:-merge}"; mkdir -p "$d/artifacts"
     printf '{"issue":2652,"branch":"%s"}\n' "$b" > "$d/pipeline-state.json"; printf '{"inputs":{}}\n' > "$d/si.json"; : > "$LOG"
     ( cd "$R" || exit 1; unset ZBUILD_STATE_FILE ZBUILD_RUN_LOOPS_PASSED
-      export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER=merge \
+      export PATH="$BIN:$PATH" ZBUILD_STAGE_INPUTS="$d/si.json" ZBUILD_DRY_RUN=0 ZBUILD_REPO_ROOT="$R" ZBUILD_PR_DELIVER="$route" \
           ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_BRANCH="$b" ZBUILD_BRANCH="$b"
       _TPL_MERGE_POLICY=manual _pr_stage_run_inner "$d/pipeline-state.json" ) >/dev/null 2>&1
     jq -r '"\(.outcome)|\(.reason)"' "$d/artifacts/pr-result.json" 2>/dev/null
@@ -160,9 +161,14 @@ assert_contains "[HO4] ...saying it could not tell" "${_r#*|}" "could not tell"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 # The PR opened, but on a head origin moved to during delivery.
 git -C "$R" checkout -q -B zbuild/issue-2652-d-moved main; printf 'm\n' > "$R/m.txt"; git -C "$R" add -A; git -C "$R" commit -qm moved
-_r="$(PR_HEAD_SHA=0123456789abcdef0123456789abcdef01234567 _deliver zbuild/issue-2652-d-moved)"
-assert_eq "[HO4] the PR's head is not the tested commit: a failure" "fail" "${_r%%|*}"
+_r="$(PR_HEAD_SHA=0123456789abcdef0123456789abcdef01234567 _deliver zbuild/issue-2652-d-moved open)"
+assert_eq "[HO4] an opened PR's head is not the tested commit: a failure" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying so" "${_r#*|}" "not the commit the run tested"
+_r="$(PR_HEAD_SHA=unreadable _deliver zbuild/issue-2652-d-moved open)"
+assert_eq "[HO4] the opened PR's head cannot be read: a failure" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...saying it could not read it, not that origin moved" "${_r#*|}" "could not read the PR's head"
+_r="$(PR_HEAD_SHA=0123456789abcdef0123456789abcdef01234567 _deliver zbuild/issue-2652-d-moved merge)"
+assert_eq "[HO4] a merge's head is GitHub's to check (the pinned commit): no second check" "0" "$(grep -c '^gh pr view .*headRefOid' "$LOG" || true)"
 
 print_test_section "HO5: a local run delivers as before"
 _r="$(_run local manual "${CLEAN[@]}")"
