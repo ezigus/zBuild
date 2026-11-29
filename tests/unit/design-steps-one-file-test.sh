@@ -119,7 +119,7 @@ _in=0; _build_steps_in_area core/x.sh "'core/'" && _build_steps_in_area core/x.s
 assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
 
 # The forms of one file's area a step may write: marks, and /./ or // inside, aside.
-OF6_K=("core/a.sh" "'core/a.sh'" '"core/a.sh"' "core/./a.sh" "core//a.sh" ".//core/a.sh" "core///a.sh" "core/././a.sh")
+OF6_K=("core/a.sh" "'core/a.sh'" '"core/a.sh"' "core/./a.sh" "core//a.sh" ".//core/a.sh" ".///core/a.sh" "core///a.sh" "core/././a.sh")
 OF6_X=("':^core/a.sh'" ":!core/a.sh" "''" "../x" "'/etc/passwd'" ".." "core/../../x")
 print_test_section "OF6: build reads a quote's path and a step's area once, quotes and ./ aside"
 ( # shellcheck source=../../plugins/agent/build/plugin.sh
