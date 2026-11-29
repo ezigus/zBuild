@@ -117,6 +117,3 @@ _ireq_in_issue() {
     local _ni; _ireq_issue_norm_v _ni "$2"
     _ireq_in_norm "$1" "$_ni"
 }
-
-# shellcheck source=removed-limits.sh
-source "${BASH_SOURCE[0]%/*}/removed-limits.sh"

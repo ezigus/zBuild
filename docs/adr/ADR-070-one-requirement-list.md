@@ -238,7 +238,7 @@ On #2533 run 45387034249 intake stopped. The prompt called a limit "not a requir
 On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 — <why>` for a limit the edited issue no longer stated, and both were refused as dropping it. A removed id was sorted by this answer's limits, and a limit being removed is not in this answer.
 
 - **§1 §2: a REMOVED id is checked with the limits when it is a limit in this answer, or was one, under an `LM` id, in the last list.** Removing a limit the issue no longer states is answered as a requirement's removal is: `REMOVED: <id> — <why>`, kept under `removed`.
-- **§1: a limit the issue still states is not removed.** The writer's `REMOVED:` for an old limit is refused while the limit's words are in the issue ("<id> is still in the issue … — keep it"), and the check call is shown removed limits apart (`REMOVED LIMITS`), told to write back as a new `LIMIT:` line any the issue still states in other words (`plugins/agent/intake/lib/removed-limits.sh`).
+- **§1: a limit the issue still states is not removed.** The writer's `REMOVED:` for an old limit is refused while the limit's words are in the issue ("<id> is still in the issue … — keep it"). Limits are written in intake's own words, so that check sees only a limit the issue states word for word; the check call therefore answers for every limit the writer removed, shown it under `REMOVED LIMITS` with its words: `GONE: <id> — <how the issue changed>`, or `STILL: <id>`, which puts the limit back under its own id. A check reply that answers a removed limit with neither, or a `GONE:` that does not say how the issue changed, is refused and asked again (`plugins/agent/intake/lib/previous-list.sh`, which also holds the last-list loader).
 
 ## Enforced by
 
@@ -246,7 +246,7 @@ On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 
 
 - §1 amendment 2026-11-26 (#2614: issue-check judges the issue against the system) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC1–IC11
 
-- §1 §2 amendment 2026-11-29 (#1608: a limit the issue no longer states can be removed; one it still states cannot) → `tests/unit/intake-previous-list-test.sh` P5 (removed), P6 (refused while in the issue), P7 (the check call is shown removed limits apart)
+- §1 §2 amendment 2026-11-29 (#1608: a limit the issue no longer states can be removed; one it still states cannot) → `tests/unit/intake-previous-list-test.sh` P5 (removed), P6 (refused while in the issue), P7 (the check call is shown removed limits apart, each with its words and the answer it needs; a requirement is not), P8 (a removed limit not answered, or GONE with no how, is refused), P9 (STILL keeps the limit under its own id)
 
 - §1 amendment 2026-11-24 (#2603: a do-not sorted; LM limit ids; a wrong id answered with a corrected one) → `tests/unit/limit-ids-test.sh` LI1–LI13; `tests/unit/limits-test.sh` LM1–LM12 (limits under LM)
 
