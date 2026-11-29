@@ -180,7 +180,7 @@ On #1608 run 46307335803 design used its three tries. Each of the check's findin
 
 ## Enforced by
 
-- §5 amendment 2026-11-29 (#2668: design is told the rules its check judges by) → `tests/unit/design-judged-rules-test.sh` JR1 (the rules in design's prompt), JR2 (the same words as the check's), JR3 (check the whole design before answering), JR4 (the check keeps them)
+- §5 amendment 2026-11-29 (#2668: design is told the rules its check judges by) → `tests/unit/design-judged-rules-test.sh` JR1 (the rules in design's prompt), JR2 (the same words as the check's), JR3 (check the whole design before answering), JR4 (the check keeps them), JR5 (every problem the check names a line by is in design's section)
 
 - 2026-11-23 amendment (#2590: build's prompt lists steps by their own numbers) → `plugins/agent/build/tests/build-step-parts-test.sh` SP6; `tests/unit/plugin-build-prompt-render-test.sh` IB2 (amended); `tests/unit/change-traces-to-ask-test.sh` AG2
 

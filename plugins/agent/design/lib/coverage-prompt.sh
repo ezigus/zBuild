@@ -24,9 +24,13 @@ Check EVERY requirement, and find EVERY one that no SPEC fully covers — not
 only the first you find. The design is revised once per round and fixes only
 what you list; a gap left out of this answer costs a whole round.
 EOF2
-    # #2668 (ADR-073 §5): the rules, in the words design's own prompt is given.
-    printf '\n%s\n\n%s\n' "$_DJR_PARTS" "$_DJR_STATUS"
-    cat <<'EOF2'
+    # #2668 (ADR-073 §5): the rules, in the words design's own prompt is given;
+    # an unquoted heredoc (its text has no $, backtick or backslash): no new cat.
+    cat <<EOF2
+
+${_DJR_PARTS}
+
+${_DJR_STATUS}
 Find every SPEC whose status is not the one these facts give. Then judge each
 of its parts.
 
@@ -59,7 +63,7 @@ why: <why nothing a test could observe after the change would show it met>
 accepted if: <what the requirement must say for a test to observe it met>
 quote: <the requirement's own words>
 EOF2
-    cat <<'EOF2'
+    cat <<EOF2
 
 At least one line for every SPEC shown in full. When nothing is wrong with it,
 one line:
@@ -78,16 +82,12 @@ quote: <words from that line>
 The QUOTE is copied from that line, and says which line it is when the SPEC has
 several. <problem> is one of:
 
-EOF2
-    printf '%s\n' "$_DJR_LINES_A"
-    cat <<'EOF2'
+${_DJR_LINES_A}
 
 For an untestable or a how line, ACCEPTED IF is what a test could observe after
 the When for the same requirement.
 
-EOF2
-    printf '%s\n' "$_DJR_LINES_B"
-    cat <<'EOF2'
+${_DJR_LINES_B}
 - status — only on Title, for a SPEC whose status is not the one its facts give,
   with the three facts, each yes or no, and a QUOTE from the code instead of the
   SPEC:
@@ -187,8 +187,7 @@ An issue contains more than requirements — context, rationale, links, history.
 Those are not requirements and their absence from the SPECs is not a gap. Judge
 what the issue REQUIRES, not everything it mentions.
 
-Several SPECs may cover one requirement together, one thing each: judge every
-SPEC that names it, together.
+${_DJR_SEVERAL}
 
 When a requirement is written so loosely that no SPEC could settle it — nothing
 anyone could observe would show it met — answer none for it:
