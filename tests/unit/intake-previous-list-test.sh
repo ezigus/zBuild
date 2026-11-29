@@ -32,9 +32,10 @@
 # P10 [change] each removed limit is answered by its own id: an answer for one
 #             answers no other, and a STILL for an id not asked keeps nothing
 # P11 [change] an answer is read as the reply's other labels are: a bullet, bold
-#             or a closing full stop aside
+#             or a closing full stop aside; nothing else after the id
 # P12 [change] a limit is kept once: removed twice and answered STILL, or answered
-#             STILL while the writer lists the same words under a new id
+#             STILL while the writer lists the same words as a limit under a new
+#             id; a requirement with its words does not count, it stays a limit
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -186,11 +187,19 @@ assert_eq "[P10] ...only the STILL limit is kept; an id not asked keeps nothing"
 _two "$_W2" $'MISSING: none\n- GONE: LMSCOP-1 — the item went\n**STILL:** LMOUT-1.'
 assert_eq "[P11] a bulleted GONE and a bold STILL with a full stop are read" "pass" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
 assert_eq "[P11] ...and the STILL limit is kept" "RQITEM-1 LMOUT-1" "$(_ids)"
+_two "$_W2" $'MISSING: none\nGONE: LMSCOP-1 — the item went\nSTILL: LMOUT-1x'
+assert_eq "[P11] an id with more after it is not read as that id" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
 _two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: LMOUT-1 Do not edit the docs.\nREMOVED: LMSCOP-1 — a\nREMOVED: LMSCOP-1 — b' $'MISSING: none\nSTILL: LMSCOP-1'
 assert_eq "[P12] a limit removed twice and answered STILL is kept once" "RQITEM-1 LMOUT-1 LMSCOP-1" "$(_ids)"
+_p12="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"; _p12="${_p12#*REMOVED LIMITS}";
+_p12k="${_p12//- LMSCOP-1 —/@}"; _p12k="${_p12k//[^@]/}"
+assert_eq "[P12] ...and asked about once" "1" "${#_p12k}"
 _two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: LMOUT-1 Do not edit the docs.\nLIMIT: LMSCOP-2 Do not change the exit code.\nREMOVED: LMSCOP-1 — reworded' $'MISSING: none\nSTILL: LMSCOP-1'
 assert_eq "[P12] a STILL limit whose words the list already has is not kept twice" "1" \
     "$(jq -r '[.requirements[]? | select(.text == "Do not change the exit code.")] | length' "$_REQ" 2>/dev/null)"
+_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nREQUIREMENT: RQITEM-2 Do not change the exit code.\nLIMIT: LMOUT-1 Do not edit the docs.\nREMOVED: LMSCOP-1 — now a requirement' $'MISSING: none\nSTILL: LMSCOP-1'
+assert_eq "[P12] a STILL limit whose words are only a requirement's is kept, as a limit" "true" \
+    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .limit] | first // empty' "$_REQ" 2>/dev/null)"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
 _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Do not change the exit code.' 0

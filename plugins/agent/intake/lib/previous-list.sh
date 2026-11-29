@@ -117,12 +117,12 @@ _ireq_rmlim_answers() {
 # _ireq_rmlim_restore — in the list builder: a limit the check answered STILL
 # goes back in the caller's list (ids, texts, _lims) under its own id, and out
 # of the removed ones (rm_ids, rm_why); once, and not when the list already has
-# its words under another id.
+# its words as a limit under another id.
 _ireq_rmlim_restore() {
     local _x i _t _have
     for _x in ${_IREQ_RMLIM_STILL:-}; do
         _t="${_IREQ_PREV_TEXT[$_x]:-}"; _have=""
-        for i in "${!ids[@]}"; do [[ "${ids[i]}" == "$_x" || "${texts[i]}" == "$_t" ]] && _have=1; done
+        for i in "${!ids[@]}"; do [[ "${ids[i]}" == "$_x" || ( "${texts[i]}" == "$_t" && "$_lims" == *" ${ids[i]} "* ) ]] && _have=1; done
         [[ -n "$_have" ]] && continue
         ids+=("$_x"); texts+=("${_IREQ_PREV_TEXT[$_x]:-}"); _lims+=" $_x "
         for i in "${!rm_ids[@]}"; do [[ "${rm_ids[i]}" == "$_x" ]] && unset 'rm_ids[i]' 'rm_why[i]'; done
