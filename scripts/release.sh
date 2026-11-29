@@ -770,7 +770,11 @@ _release_prepend_changelog() {
     [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
     # No git dir means no checkout to race in: write unlocked, as with no flock.
     if zbuild_has_flock; then
-        _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+        local _gerr=""
+        _gd="$(LC_ALL=C git -C "$dir" rev-parse --absolute-git-dir 2>&1)" || { _gerr="$_gd"; _gd=""; }
+        if [[ -n "$_gerr" && "$_gerr" != *"not a git repository"* ]]; then
+            warn "release: no lock taken for CHANGELOG write, git failed: $_gerr"
+        fi
     fi
     if [[ -n "$_gd" ]]; then
         _lock="$_gd/zbuild-changelog.lock"

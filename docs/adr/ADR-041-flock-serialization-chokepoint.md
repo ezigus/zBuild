@@ -44,10 +44,13 @@ Corollaries:
 > prints an error naming the lock and exits 1 with the CHANGELOG untouched. It takes an exclusive
 > `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
 > `<git-dir>/zbuild-changelog.lock` around the whole check-and-write, outside the working tree.
-> Without `flock` it writes unlocked, as the fallback says. Enforced by
-> `tests/integration/release-sh-test.sh` — `[DSCLG-2]` (concurrent versions), `[DSCLG-3]`/`[DSCLG-4]`
-> (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree), `[DSCLG-8]` (no flock),
-> `[DSCLG-10]` (check inside the lock).
+> Without `flock`, or when the CHANGELOG is not inside a git checkout, it writes unlocked, as the
+> fallback says; if git fails for any other reason in a checkout it also writes unlocked but prints a
+> status line on stderr saying no lock was taken. Enforced by
+> `tests/integration/release-sh-changelog-lock-test.sh` — `[DSCLG-2]` (concurrent versions),
+> `[DSCLG-3]`/`[DSCLG-4]` (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree),
+> `[DSCLG-8]` (no flock), `[DSCLG-10]` (check inside the lock), `[DSCLG-11]` (no checkout),
+> `[DSCLG-12]`/`[DSCLG-13]` (wait value and default), `[DSCLG-14]` (git failure warns).
 
 - A **best-effort** writer (e.g. the unread event-bus SQLite mirror) acquires
   its lock NON-BLOCKING (`flock -n`) and SKIPS the write on contention rather
