@@ -33,6 +33,7 @@ _j="$(_flat "$(cat "$LENSES/rules.md" 2>/dev/null)")"
 assert_contains "[RL1] it judges the change by the rules it is given" "$_j" "the rules under Rules above"
 assert_contains "[RL1] ...this repository's own, or the default rules when it has none" "$_j" "or the default rules when it has none"
 assert_contains "[RL1] ...and the specs those rules name, opened" "$_j" "the specs those rules name"
+assert_contains "[RL1] ...only inside this repository" "$_j" "never one outside this repository"
 assert_contains "[RL1] an ADR statement added with no test in its Enforced by section" "$_j" "a statement added to an ADR with no test named in its Enforced by section"
 assert_contains "[RL1] a pipe into head where the rules forbid one" "$_j" "a pipe into \`head\` where the rules forbid one"
 assert_contains "[RL1] a spec the change now contradicts" "$_j" "a change that contradicts an ADR or another spec the rules make binding"
@@ -44,11 +45,12 @@ print_test_section "RL2: the templates run it"
 source "$REPO_ROOT/core/pipeline/template.sh"
 for _tpl in simple deployed; do
     ( load_template "$REPO_ROOT/config/templates/$_tpl.yaml" >/dev/null 2>&1
-      printf '%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "$(template_map_element_persona review_lenses rules)" ) \
+      printf '%s\t%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "$(template_map_element_persona review_lenses rules)" "${_TPL_MAP_MAX_review_lenses:-}" ) \
         > "$TEST_TEMP_DIR/rl2-$_tpl"
-    IFS=$'\t' read -r _els _pr < "$TEST_TEMP_DIR/rl2-$_tpl"
+    IFS=$'\t' read -r _els _pr _max < "$TEST_TEMP_DIR/rl2-$_tpl"
     assert_contains "[RL2] $_tpl: the rules lens is in the lens group" ",$_els," ",rules,"
     assert_eq "[RL2] $_tpl: ...as the architect" "architect" "$_pr"
+    assert_eq "[RL2] $_tpl: ...at once with every other lens (max_parallel is the number of lenses)" "$(tr ',' '\n' <<< "$_els" | grep -c .)" "$_max"
 done
 
 # ── RL3 ──────────────────────────────────────────────────────────────────────
@@ -78,14 +80,14 @@ _fixture() {   # <dir> <with rules: yes|no> — a repository and a branch that p
       if [[ "$2" == yes ]]; then mkdir -p .zbuild
           printf '%s\n' '## Rules' '- Never pipe into a bare `head` in any .sh file.' '- Every ADR statement has a test, named in the ADR'"'"'s Enforced by section (docs/adr/).' > .zbuild/rules.md; fi
       /usr/bin/git add -A && /usr/bin/git commit -qm base && /usr/bin/git checkout -q -b zbuild/issue-1
-      printf 'ls | head -1\n' >> a.sh; /usr/bin/git commit -qam change ) >/dev/null 2>&1
+      printf 'ls | head -1\n' >> a.sh; /usr/bin/git commit -qam change ) >/dev/null 2>&1   # sigpipe-ok: the fixture plants the broken rule
 }
 _lens() {   # <repo> — run the rules lens once; its first prompt is in $TEST_TEMP_DIR/prompt
     local r="$1" b="$TEST_TEMP_DIR/blocks-${1##*/}" a="$TEST_TEMP_DIR/art-${1##*/}"
     mkdir -p "$b/state" "$a"; : > "$TEST_TEMP_DIR/prompt"
     _stage_block_from_repo review_lenses "$r" > "$b/from-repo.md" 2>/dev/null
     _stage_blocks_write_pw_rules "$b" review_lenses "$b/state" "$b/no-manifest.yaml" "$b/plugins" "" "$r" 2>/dev/null
-    printf 'diff --git a/a.sh b/a.sh\n+ls | head -1\n' > "$a/diff.patch"
+    printf 'diff --git a/a.sh b/a.sh\n+ls | head -1\n' > "$a/diff.patch"   # sigpipe-ok: the fixture's change, as text
     ZBUILD_STAGE_BLOCKS="$b" ZBUILD_REPO_ROOT="$r" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=rules \
         _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner rules "" "$a/diff.patch" "$a/lens-rules.json" "$a" >/dev/null 2>&1
@@ -97,17 +99,22 @@ _lens "$TEST_TEMP_DIR/with"; _p="$(_flat "$(cat "$TEST_TEMP_DIR/prompt")")"
 assert_contains "[RL4] the repository's own rules" "$_p" "Never pipe into a bare \`head\` in any .sh file."
 assert_contains "[RL4] ...named as its .zbuild/rules.md" "$_p" "from its .zbuild/rules.md"
 assert_contains "[RL4] the change: the file it changed, to read with git diff" "$_p" "M a.sh"
-assert_contains "[RL4] the rules lens's job" "$_p" "the specs those rules name"
+for _w in "the specs those rules name" "a statement added to an ADR with no test named in its Enforced by section" \
+    "a pipe into \`head\` where the rules forbid one" "a change that contradicts an ADR or another spec the rules make binding" \
+    "names the rule it breaks, in the rule's own words" "never one outside this repository"; do
+    assert_contains "[RL4] the rules lens's job, whole: $_w" "$_p" "$_w"
+done
 _lens "$TEST_TEMP_DIR/without"; _p="$(_flat "$(cat "$TEST_TEMP_DIR/prompt")")"
 assert_contains "[RL4] no rules file: the default rules" "$_p" "Never write secrets, credentials or tokens into any file."
 assert_contains "[RL4] ...said to be the default rules" "$_p" "has no .zbuild/rules.md"
 
 print_test_section "RL5: a broken rule is kept as a quoted finding"
-REPLY='{"score":4,"findings":[{"severity":"medium","category":"rules","file":"a.sh","quote":"ls | head -1","message":"breaks the rule: Never pipe into a bare `head` in any .sh file.","trigger":"any run of a.sh whose ls output is longer than one line","accepted_if":"a.sh reads ls without a pipe into head"}]}'
+REPLY='{"score":4,"findings":[{"severity":"medium","category":"rules","file":"a.sh","quote":"ls | head -1","message":"breaks the rule: Never pipe into a bare `head` in any .sh file.","trigger":"any run of a.sh whose ls output is longer than one line","accepted_if":"a.sh reads ls without a pipe into head"}]}'   # sigpipe-ok: the model's finding quotes the planted line
 _lens "$TEST_TEMP_DIR/with"
-_f="$(cat "$TEST_TEMP_DIR/art-with"/lens-rules*-result.json 2>/dev/null)"
-assert_contains "[RL5] the finding names the rule it breaks" "$_f" "Never pipe into a bare \`head\`"
-assert_contains "[RL5] ...and quotes the line" "$_f" "ls | head -1"
+_r="$TEST_TEMP_DIR/art-with/lens-rules.json"
+assert_eq "[RL5] one finding, checked (its quote is in the change)" "1 0" "$(jq -r '[(.findings | length), ([.findings[] | select(has("unchecked"))] | length)] | join(" ")' "$_r" 2>/dev/null)"
+assert_contains "[RL5] it names the rule it breaks" "$(jq -r '.findings[0].message' "$_r" 2>/dev/null)" "Never pipe into a bare \`head\`"
+assert_eq "[RL5] ...and keeps the line it quoted" "ls | head -1" "$(jq -r '.findings[0].quote' "$_r" 2>/dev/null)"   # sigpipe-ok: the line the fixture plants, compared as text
 
 cleanup_test_env
 print_test_results

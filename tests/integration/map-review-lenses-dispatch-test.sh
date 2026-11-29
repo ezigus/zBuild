@@ -5,7 +5,7 @@
 #         the `as:` env-target resolves to ZBUILD_REVIEW_LENS_ID.
 # SPEC-2: _strategy_run_map dispatches exactly 8 work units (one per element; #2630 adds the tests lens, #2650 the rules lens).
 # SPEC-3: each work unit bakes a DISTINCT ZBUILD_MAP_ELEMENT value AND the
-#         template-named ZBUILD_REVIEW_LENS_ID (via `as:`) — six elements
+#         template-named ZBUILD_REVIEW_LENS_ID (via `as:`) — every element
 #         security/performance/red-team/correctness/scope/sre.
 # SPEC-4: ZBUILD_MAP_ELEMENT + the `as:` env-target are readable in the work unit.
 # SPEC-5: ZBUILD_PLATFORM stays "generic" for all elements (platform not hijacked).

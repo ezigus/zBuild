@@ -382,7 +382,7 @@ Enforced by: `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4, S11�
 
 ## Amendment 2026-11-29 (#2650) — a rules lens
 
-- **A rules lens judges a change by the repository's own rules** (`plugins/agent/review-lens/lenses/rules.md`). It is given the rules every stage is given (ADR-067 §8): the repository's `.zbuild/rules.md`, or the default rules (`config/prompts/default-rules.md`) when it has none, said as such. It opens and reads the specs those rules name.
+- **A rules lens judges a change by the repository's own rules** (`plugins/agent/review-lens/lenses/rules.md`). It is given the rules every stage is given (ADR-067 §8, amended 2026-11-26): the repository's `.zbuild/rules.md`, or the default rules (`config/prompts/default-rules.md`) when it has none, said as such. It opens and reads the specs those rules name, in the repository only.
 - **What it finds:**
   - a line the change adds or changes that does what a rule forbids, such as a pipe into `head` where the rules forbid one;
   - something a rule requires that the change leaves out, such as an ADR statement with no test in its Enforced by section;
