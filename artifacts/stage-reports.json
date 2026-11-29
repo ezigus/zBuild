@@ -1,5 +1,10 @@
 {
   "wiring_files": [
     "scripts/release.sh"
-  ]
+  ],
+  "owned_files": {
+    "test-author": [
+      "tests/integration/release-sh-test.sh"
+    ]
+  }
 }
