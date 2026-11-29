@@ -1,0 +1,1 @@
+{"data":{"findings":[{"n":1,"text":"RLRULES-2: build answered not mine: design must settle where the lock handling lives. It chose inline, and `scripts/release.sh` was already over 500 lines before this change. The `[DSCLG-10]` hit is in `tests/integration/release-sh-test.sh`, which I may not edit.","id":"BUFND-9"}]}}
