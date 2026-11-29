@@ -1,48 +1,8 @@
-### scripts/release.sh reverted tests/integration/release-sh-test.sh
+### scripts/release.sh reverted tests/integration/release-sh-changelog-lock-test.sh
 
-[38;2;0;212;255m[1m  release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)[0m
+[38;2;0;212;255m[1m  release.sh — CHANGELOG prepend lock (#1608)[0m
 [2m  ══════════════════════════════════════════[0m
 
-  [38;2;74;222;128m✓[0m release --dry-run exits 0
-  [38;2;74;222;128m✓[0m T1: planned version 1.0.1.5 (D=5 closed issues)
-  [38;2;74;222;128m✓[0m T1: planned tag v1.0.1.5
-  [38;2;74;222;128m✓[0m T1: anchors on first-release tag v1.0.0
-  [38;2;74;222;128m✓[0m T1: issue #101 present
-  [38;2;74;222;128m✓[0m T1: issue #101 linked
-  [38;2;74;222;128m✓[0m T1: issue #102 present
-  [38;2;74;222;128m✓[0m T1: issue #102 linked
-  [38;2;74;222;128m✓[0m T1: issue #103 present
-  [38;2;74;222;128m✓[0m T1: issue #103 linked
-  [38;2;74;222;128m✓[0m T1: issue #104 present
-  [38;2;74;222;128m✓[0m T1: issue #104 linked
-  [38;2;74;222;128m✓[0m T1: issue #105 present
-  [38;2;74;222;128m✓[0m T1: issue #105 linked
-  [38;2;74;222;128m✓[0m T1: PR #201 present
-  [38;2;74;222;128m✓[0m T1: PR #201 linked to /pull/
-  [38;2;74;222;128m✓[0m T1: pre-window issue #100 excluded by since_iso
-  [38;2;74;222;128m✓[0m T1: pre-window PR #200 excluded by since_iso
-  [38;2;74;222;128m✓[0m T1: Features group
-  [38;2;74;222;128m✓[0m T1: Fixes group
-  [38;2;74;222;128m✓[0m T1: Docs group
-  [38;2;74;222;128m✓[0m T1: Architecture group
-  [38;2;74;222;128m✓[0m T1: Safety group
-  [38;2;74;222;128m✓[0m T1: plug-and-play note present
-  [38;2;74;222;128m✓[0m T1: note cites ADR-011/048
-  [38;2;74;222;128m✓[0m T1: note frames scheme as one example
-  [38;2;74;222;128m✓[0m [SPEC-10] T2: --dry-run does not mutate the configured CHANGELOG
-  [38;2;74;222;128m✓[0m T2: non-dry-run DOES prepend to the configured CHANGELOG
-  [38;2;74;222;128m✓[0m T2: --dry-run leaves repo CHANGELOG untouched
-  [38;2;74;222;128m✓[0m T3: dry-run is idempotent
-  [38;2;74;222;128m✓[0m T4: genesis path notes no prior tag
-  [38;2;74;222;128m✓[0m T4: genesis includes all closed issues (D=6 → 1.0.1.6)
-  [38;2;74;222;128m✓[0m T4: genesis includes the pre-window issue #100
-  [38;2;74;222;128m✓[0m T5: --major cadence bumps A, resets z → 2.0.0.0
-  [38;2;74;222;128m✓[0m T6: prepend keeps [1.0.0] section
-  [38;2;74;222;128m✓[0m T6: prepend adds [1.0.1.5] section
-  [38;2;74;222;128m✓[0m T6: Keep-a-Changelog header preserved
-  [38;2;74;222;128m✓[0m T6: new release section prepended above [1.0.0]
-  [38;2;74;222;128m✓[0m [SPEC-11] T7: zbuild release dispatch works
-  [38;2;74;222;128m✓[0m [SPEC-12] T8: --help documents release
   [38;2;248;113;113m✗[0m [DSCLG-2] different-version race lost or misplaced a section in 12/12 rounds
   [38;2;74;222;128m✓[0m [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
@@ -54,8 +14,10 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh.N8OUUs/dsclg-ok/.git/zbuild-changelog.lock[0m
-  [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written, exit 0
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.p3SFKC/dsclg-ok/.git/zbuild-changelog.lock[0m
+  [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
+  [38;2;74;222;128m✓[0m [DSCLG-14] git failing in a real checkout: section written, exit 0
+  [38;2;248;113;113m✗[0m [DSCLG-14] stderr must say no lock was taken, got: 
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
@@ -69,7 +31,7 @@
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m8 of 58 tests failed[0m
+  [38;2;248;113;113m[1m9 of 20 tests failed[0m
 
   [38;2;248;113;113m✗[0m [DSCLG-2] different-version race lost or misplaced a section in 12/12 rounds
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
@@ -77,54 +39,15 @@
   [38;2;248;113;113m✗[0m [DSCLG-3] lock timeout output names the lock file
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
+  [38;2;248;113;113m✗[0m [DSCLG-14] stderr must say no lock was taken, got: 
   [38;2;248;113;113m✗[0m [DSCLG-12] the lock wait flock is given is 7 seconds
   [38;2;248;113;113m✗[0m [DSCLG-13] the default lock wait flock is given is 30 seconds
 
-### scripts/release.sh head tests/integration/release-sh-test.sh
+### scripts/release.sh head tests/integration/release-sh-changelog-lock-test.sh
 
-[38;2;0;212;255m[1m  release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)[0m
+[38;2;0;212;255m[1m  release.sh — CHANGELOG prepend lock (#1608)[0m
 [2m  ══════════════════════════════════════════[0m
 
-  [38;2;74;222;128m✓[0m release --dry-run exits 0
-  [38;2;74;222;128m✓[0m T1: planned version 1.0.1.5 (D=5 closed issues)
-  [38;2;74;222;128m✓[0m T1: planned tag v1.0.1.5
-  [38;2;74;222;128m✓[0m T1: anchors on first-release tag v1.0.0
-  [38;2;74;222;128m✓[0m T1: issue #101 present
-  [38;2;74;222;128m✓[0m T1: issue #101 linked
-  [38;2;74;222;128m✓[0m T1: issue #102 present
-  [38;2;74;222;128m✓[0m T1: issue #102 linked
-  [38;2;74;222;128m✓[0m T1: issue #103 present
-  [38;2;74;222;128m✓[0m T1: issue #103 linked
-  [38;2;74;222;128m✓[0m T1: issue #104 present
-  [38;2;74;222;128m✓[0m T1: issue #104 linked
-  [38;2;74;222;128m✓[0m T1: issue #105 present
-  [38;2;74;222;128m✓[0m T1: issue #105 linked
-  [38;2;74;222;128m✓[0m T1: PR #201 present
-  [38;2;74;222;128m✓[0m T1: PR #201 linked to /pull/
-  [38;2;74;222;128m✓[0m T1: pre-window issue #100 excluded by since_iso
-  [38;2;74;222;128m✓[0m T1: pre-window PR #200 excluded by since_iso
-  [38;2;74;222;128m✓[0m T1: Features group
-  [38;2;74;222;128m✓[0m T1: Fixes group
-  [38;2;74;222;128m✓[0m T1: Docs group
-  [38;2;74;222;128m✓[0m T1: Architecture group
-  [38;2;74;222;128m✓[0m T1: Safety group
-  [38;2;74;222;128m✓[0m T1: plug-and-play note present
-  [38;2;74;222;128m✓[0m T1: note cites ADR-011/048
-  [38;2;74;222;128m✓[0m T1: note frames scheme as one example
-  [38;2;74;222;128m✓[0m [SPEC-10] T2: --dry-run does not mutate the configured CHANGELOG
-  [38;2;74;222;128m✓[0m T2: non-dry-run DOES prepend to the configured CHANGELOG
-  [38;2;74;222;128m✓[0m T2: --dry-run leaves repo CHANGELOG untouched
-  [38;2;74;222;128m✓[0m T3: dry-run is idempotent
-  [38;2;74;222;128m✓[0m T4: genesis path notes no prior tag
-  [38;2;74;222;128m✓[0m T4: genesis includes all closed issues (D=6 → 1.0.1.6)
-  [38;2;74;222;128m✓[0m T4: genesis includes the pre-window issue #100
-  [38;2;74;222;128m✓[0m T5: --major cadence bumps A, resets z → 2.0.0.0
-  [38;2;74;222;128m✓[0m T6: prepend keeps [1.0.0] section
-  [38;2;74;222;128m✓[0m T6: prepend adds [1.0.1.5] section
-  [38;2;74;222;128m✓[0m T6: Keep-a-Changelog header preserved
-  [38;2;74;222;128m✓[0m T6: new release section prepended above [1.0.0]
-  [38;2;74;222;128m✓[0m [SPEC-11] T7: zbuild release dispatch works
-  [38;2;74;222;128m✓[0m [SPEC-12] T8: --help documents release
   [38;2;74;222;128m✓[0m [DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact
   [38;2;74;222;128m✓[0m [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
   [38;2;74;222;128m✓[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
@@ -134,7 +57,9 @@
   [38;2;74;222;128m✓[0m [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;74;222;128m✓[0m [DSCLG-7] lock file exists in the git dir
-  [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written, exit 0
+  [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
+  [38;2;74;222;128m✓[0m [DSCLG-14] git failing in a real checkout: section written, exit 0
+  [38;2;74;222;128m✓[0m [DSCLG-14] stderr status line says no lock was taken
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
@@ -146,5 +71,5 @@
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;74;222;128m[1mAll 58 tests passed[0m
+  [38;2;74;222;128m[1mAll 20 tests passed[0m
 

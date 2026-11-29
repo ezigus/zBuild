@@ -3,10 +3,10 @@
 > bash tests/run-all.sh
 
 unit: 676/676 passed (5 skipped)
-integration: 278/278 passed
+integration: 279/279 passed
 e2e: 10/10 passed
 golden: 1/1 passed
 mutation: 25/25 passed
 lint: 1/1 passed
 
-total: 991/991 passed (5 skipped)
+total: 992/992 passed (5 skipped)
