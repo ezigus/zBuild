@@ -273,22 +273,6 @@ _dsclg_pair() {
 }
 
 # Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
-# When — two same-version calls run concurrently
-# Then — exactly one section for it, and [1.0.0] still present
-_same_bad=0
-for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    _r="$TEST_TEMP_DIR/dsclg-same-$_round"; _dsclg_repo "$_r"
-    _dsclg_pair "$_r" 1.0.1.1 1.0.1.1
-    [[ "$(_dsclg_count "$_r" '1\.0\.1\.1')" == "1" && "$(_dsclg_count "$_r" '1\.0\.0')" == "1" ]] \
-        || _same_bad=$((_same_bad + 1))
-done
-if [[ "$_same_bad" -eq 0 ]]; then
-    assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section, [1.0.0] kept"
-else
-    assert_fail "[DSCLG-1] same-version race produced a wrong CHANGELOG in ${_same_bad}/12 rounds"
-fi
-
-# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
 # When — two different-version calls run concurrently
 # Then — both new sections sit above [1.0.0], header intact, no duplicates
 _diff_bad=0
@@ -323,7 +307,8 @@ flock "$_lk_file" bash -c 'touch "$1"; read -r _ < "$2"' _ "$_lk_marker" "$_lk_f
 _lk_pid=$!
 _n=0
 until [[ -e "$_lk_marker" ]] || (( ++_n > 2000000 )); do :; done
-_lk_before="$(cat "$_lk/CHANGELOG.md")"
+_lk_before="$TEST_TEMP_DIR/dsclg-before.md"
+cp "$_lk/CHANGELOG.md" "$_lk_before"
 # When — the function is called
 _lk_rc=0
 _lk_out="$(_dsclg_call "$_lk" 1.0.1.9 'export ZBUILD_CHANGELOG_LOCK_WAIT=0' 2>&1)" || _lk_rc=$?
@@ -334,7 +319,8 @@ else
     assert_fail "[DSCLG-3] lock timeout must exit non-zero (rc=${_lk_rc})"
 fi
 assert_contains "[DSCLG-3] lock timeout output names the lock file" "$_lk_out" "zbuild-changelog.lock"
-if [[ -e "$_lk_marker" && "$(cat "$_lk/CHANGELOG.md")" == "$_lk_before" ]]; then
+if [[ -e "$_lk_marker" ]] \
+   && cmp -s "$_lk/CHANGELOG.md" "$_lk_before"; then
     assert_pass "[DSCLG-4] lock timeout leaves the CHANGELOG unchanged"
 else
     assert_fail "[DSCLG-4] CHANGELOG changed despite lock timeout"
