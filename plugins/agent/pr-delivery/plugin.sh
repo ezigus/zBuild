@@ -40,14 +40,14 @@ _PR_DELIVERY_ARTIFACTS_DIR=""
 # Contract 3 (#2366, ADR-054 §6): one outcome; branch, PR URL and draft ride
 # under data.
 _pr_delivery_write_result() {
-    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}"
+    local _out_dir="$1" _outcome="$2" _reason="${3:-}" _pr_url="${4:-}" _handoff="${5:-}"
     local _draft="${_TPL_PR_DRAFT:-false}"
     [[ "$_draft" == "true" ]] || _draft="false"
     [[ -z "$_out_dir" ]] && return 1
     stage_result_write "${_out_dir}/pr-result.json" "$_outcome" "$_reason" \
         "$(jq -nc --arg pr_url "$_pr_url" --argjson draft "$_draft" \
-            --arg branch "${ZBUILD_BRANCH:-unknown}" \
-            '{branch:$branch, pr_url:$pr_url, draft:$draft}')"
+            --arg branch "${ZBUILD_BRANCH:-unknown}" --arg handoff "$_handoff" \
+            '{branch:$branch, pr_url:$pr_url, draft:$draft} + (if $handoff != "" then {handoff:$handoff} else {} end)')"
 }
 
 # _pr_delivery_delegate_ending <result.json> — how a delegate (merge, pr-open)
@@ -87,6 +87,27 @@ _pr_delivery_merge_failed() {
     stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "fail" \
         "delegated to the merge stage, which did not complete (rc=$rc): ${why:-no reason given}" \
         "No PR was delivered. See the merge stage-summary.md for why."
+}
+
+# _pr_delivery_head_moved <artifacts_dir> <pr_url> — #2652 (ADR-057): in a
+# delivery run that opened a PR, rc 0 (and a fail result) when its head is not
+# the commit the run tested, or cannot be read. The merge route needs no such
+# check: GitHub checks its named commit when it turns auto-merge on.
+_PR_DELIVERY_TESTED=""
+_pr_delivery_head_moved() {
+    [[ -n "${ZBUILD_PR_DELIVER:-}" && -n "$_PR_DELIVERY_TESTED" ]] || return 1
+    local h="" why=""
+    if [[ -z "$2" ]] || ! h="$(gh pr view "$2" --json headRefOid -q .headRefOid 2>/dev/null)" || [[ -z "$h" ]]; then
+        why="could not read the PR's head, so cannot tell it is the commit the run tested (${_PR_DELIVERY_TESTED})"
+    elif [[ "$h" == "$_PR_DELIVERY_TESTED" ]]; then
+        return 1
+    else
+        why="the PR's head (${h}) is not the commit the run tested (${_PR_DELIVERY_TESTED}): origin moved during delivery"
+    fi
+    _pr_delivery_write_result "$1" fail "$why" "$2"
+    stage_summary_write "$1/pr-delivery-summary.md" "pr-delivery" "fail" \
+        "the PR may be open on a commit the run did not test" "Check the PR's head before merging; close it, or rerun the issue so its tests run on what origin holds."
+    return 0
 }
 
 _pr_delivery_on_signal() {
@@ -147,6 +168,96 @@ _pr_stage_run_inner() {
         stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "skip" \
             "dry run — no PR was opened and gh was not called" \
             "Nothing was delivered. This verdict asserts nothing about a real PR."
+        return 0
+    fi
+
+    # #2652 (ADR-057): in CI a job of its own delivers, with a token minted for
+    # it — the run's token starts no checks, and one minted before the run has
+    # expired by its end. The run records what it would do; that job does it.
+    # Merge only what the merge code would merge here: every loop passed (its own
+    # gate), and under auto_unless_flagged the stages pr requires passed too.
+    local _route=open
+    if [[ "$_gate_verdict_early" == pass && ( "$_policy" == auto || ( "$_policy" == auto_unless_flagged \
+          && "${ZBUILD_STAGE_REQUIRES_MET:-}" == yes ) ) ]]; then _route=merge; fi
+    if [[ -n "${ZBUILD_PR_DELIVER:-}" ]]; then
+        # The run's hand-off, passed by its job (never read back from saved state,
+        # which an earlier run's hand-off can still be).
+        _route="$ZBUILD_PR_DELIVER"
+        if [[ "$_route" != merge && "$_route" != open ]]; then
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail \
+                "no hand-off to carry out: ZBUILD_PR_DELIVER is '${_route}', not merge or open, so nothing was pushed"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
+                "the delivery run was given no hand-off it knows, so it delivered nothing" \
+                "No PR was opened. The run's hand-off is merge or open."
+            return 1
+        fi
+        # Origin's branch ahead of the commit the run tested: delivering it would
+        # open (and maybe merge) commits no loop of the run passed.
+        # A tip this clone has not seen is fetched first; any answer but "not
+        # ahead" (rc 1) — ahead, or one git cannot give — refuses.
+        local _dg="${ZBUILD_REPO_ROOT:-.}" _db="${ZBUILD_RUN_BRANCH:-${ZBUILD_BRANCH:-}}" _dl="" _dr="" _drc=0 _dahead=no _dls=""
+        _dl="$(git -C "$_dg" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
+        _PR_DELIVERY_TESTED="$_dl"
+        # No tested commit here, or a failed answer from origin: a refusal. An
+        # empty answer is no such branch on origin. ls-remote matches by the end
+        # of a ref's name, so only the branch's own ref is origin's tip.
+        local _dsha _dref
+        if [[ -z "$_dl" ]]; then
+            _dahead=absent
+        elif ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
+            _dahead=unknown
+        else
+            while read -r _dsha _dref; do
+                [[ "$_dref" == "refs/heads/${_db}" ]] && _dr="$_dsha"
+            done <<< "$_dls"
+        fi
+        if [[ "$_dahead" == no && -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]]; then
+            git -C "$_dg" cat-file -e "${_dr}^{commit}" 2>/dev/null \
+                || git -C "$_dg" fetch -q origin "refs/heads/${_db}" >/dev/null 2>&1 || true
+            git -C "$_dg" merge-base --is-ancestor "$_dl" "$_dr" 2>/dev/null || _drc=$?
+            [[ "$_drc" == 1 ]] || { [[ "$_drc" == 0 ]] && _dahead=yes || _dahead=unknown; }
+        fi
+        if [[ "$_dahead" != no ]]; then
+            local _dwhy="origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested"
+            local _dsum="origin's work branch holds commits the run did not test, so nothing was delivered"
+            local _dfix="No PR was opened. Rerun the issue so its tests run on what origin holds."
+            if [[ "$_dahead" == unknown ]]; then
+                _dwhy="could not tell whether origin's ${_db} is ahead of the commit the run tested"
+                _dsum="the delivery run could not read origin's ${_db}, so nothing was delivered"
+                _dfix="No PR was opened. Check origin can be reached, then rerun the issue."
+            fi
+            if [[ "$_dahead" == absent ]]; then
+                _dwhy="the branch to deliver ('${_db}') is not here, so there is no tested commit"
+                _dsum="the delivery run has no branch to deliver, so nothing was delivered"
+                _dfix="No PR was opened. Check the branch the deliver job fetched against the one the run names."
+            fi
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail "${_dwhy}, so nothing was delivered"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" "$_dsum" "$_dfix"
+            return 1
+        fi
+        # The run decided; this run's own policy and loops (it has none) do not.
+        if [[ "$_route" == merge ]]; then _policy=auto; else _policy=manual; fi
+    elif [[ "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+        # Fail-closed as pr-open is (ADR-001, ADR-068 §3): no hand-off unless the
+        # stages pr requires passed.
+        if [[ "${ZBUILD_STAGE_REQUIRES_MET:-}" != yes ]]; then
+            stage_signal_end
+            _pr_delivery_write_result "$artifacts_dir" fail \
+                "no hand-off: the stages pr requires did not pass, so there is nothing to deliver"
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
+                "handed nothing off: the stages pr requires did not pass" "No PR will be opened."
+            return 1
+        fi
+        local _will="open the PR"; [[ "$_route" == merge ]] && _will="open the PR and merge it when its checks pass"
+        printf 'handed off: the deliver job opens the PR\n' | atomic_write "$pr_url_out" || true
+        stage_signal_end
+        _pr_delivery_write_result "$artifacts_dir" pass "handed off to the delivery job, which will $_will" "" "$_route"
+        emit_event "pr.delivery.handed_off" "plugin=pr-delivery" "route=$_route"
+        stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \
+            "handed delivery off to the delivery job, which will $_will" \
+            "Nothing was pushed and no PR was opened here."
         return 0
     fi
 
@@ -246,6 +357,7 @@ _pr_stage_run_inner() {
             local _po_url=""
             [[ -f "$pr_url_out" ]] && _po_url="$(head -1 "$pr_url_out" 2>/dev/null || true)"
             stage_signal_end
+            _pr_delivery_head_moved "$artifacts_dir" "$_po_url" && return 1
             _pr_delivery_write_result "$artifacts_dir" pass "PR opened by pr-open: ${_po_url:-url not reported}" "$_po_url"
             emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=pr-open"
             stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "pass" \

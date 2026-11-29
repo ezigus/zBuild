@@ -63,10 +63,96 @@ jobs:
       template: simple
     secrets: inherit
 
-  # ─── Job 3: post-run cleanup — remove label and post comment ─────────────────
+  # ─── Job 3: deliver the PR with a token minted for it (#2652, ADR-057) ──────
+  # A PR opened with the pipeline job's token starts none of the required
+  # checks, and an App token lasts one hour while the run lasts up to 345
+  # minutes. So the run hands its PR off, and this job, on a fresh machine where
+  # no model has run, mints the zbuild-bot App token and has zbuild's own pr
+  # stage push the branch, open the PR and ask for auto-merge.
+  deliver:
+    name: "Deliver — issue #${{ needs.trigger.outputs.issue_number }}"
+    needs: [trigger, pipeline]
+    # Its own limit: post-run waits on it, so a hung push must not hold the
+    # status comment and the label for GitHub's 6 hours.
+    timeout-minutes: 15
+    # !cancelled(): the pipeline job can end failed after handing off (the work
+    # push it cannot make, #1780); ready says whether there is a PR to deliver.
+    # A cancel stops delivery.
+    if: ${{ !cancelled() && needs.pipeline.outputs.ready == 'yes' }}
+    runs-on: ubuntu-latest
+    # The job's own token only clones the engine.
+    permissions:
+      contents: read
+    env:
+      ISSUE_NUMBER: ${{ needs.trigger.outputs.issue_number }}
+      ZBUILD_WORKSPACE_BRANCH: zbuild/issue-${{ needs.trigger.outputs.issue_number }}-ci
+    steps:
+      - name: Mint the zbuild-bot App token
+        id: app
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.ZBUILD_APP_ID }}
+          private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
+          # Only what delivery needs; a permission the App lacks fails here. No
+          # workflows: a branch must not rewrite the checks auto-merge waits on
+          # (a .github/workflows/ change stays by hand, ADR-057 gate 3b).
+          permission-contents: write
+          permission-pull-requests: write
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          # main, not the work branch: the run's template is read from here at
+          # its start, so no template the branch holds is read. git pushes with
+          # the App token.
+          token: ${{ steps.app.outputs.token }}
+
+      - name: Configure git identity
+        run: |
+          git config --global user.name  "zbuild-pipeline[bot]"
+          git config --global user.email "zbuild-pipeline[bot]@users.noreply.github.com"
+
+      - uses: actions/download-artifact@v7
+        with:
+          name: zbuild-work-${{ needs.trigger.outputs.issue_number }}
+          path: ${{ runner.temp }}/zbuild-work
+
+      - name: Put the work branch in place
+        run: |
+          set -euo pipefail
+          b="${ZBUILD_WORKSPACE_BRANCH}"
+          # Into a ref only: the run checks it out in its own worktree.
+          git fetch "$RUNNER_TEMP/zbuild-work/zbuild-work.bundle" "+refs/heads/${b}:refs/heads/${b}"
+
+      - name: Install zbuild engine from main (ADR-023 / #1629)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          engine_src="$RUNNER_TEMP/zbuild-engine"
+          git clone --depth 1 --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$engine_src"
+          bash "$engine_src/install.sh"
+          [[ -x "$HOME/.local/bin/zbuild" ]] || { echo "::error::engine install produced no shim"; exit 1; }
+
+      - name: Deliver
+        # hydrate puts the run's outputs back from its state branch; pr carries
+        # out the route the run handed off. The status comment stays the run's
+        # (post-run finishes it), and the claim is local: the run released its own.
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+          ZBUILD_PR_DELIVER: ${{ needs.pipeline.outputs.route }}
+          ZBUILD_STATUS_COMMENT: "0"
+          ZBUILD_CLAIM_BACKEND: local-fs
+          ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
+        run: |
+          "$HOME/.local/bin/zbuild" pipeline start --issue "$ISSUE_NUMBER" --template deliver
+
+  # ─── Job 4: post-run cleanup — remove label and post comment ─────────────────
   post-run:
     name: "Post-run — remove label + comment"
-    needs: pipeline
+    needs: [pipeline, deliver]
     runs-on: ubuntu-latest
     # Run when the pipeline FAILED (so the label is still removed), but NOT when
     # it was SKIPPED. `always()` fires on a skipped dependency too, and this
@@ -83,6 +169,8 @@ jobs:
       ABORT_REASON: ${{ needs.pipeline.outputs.abort_reason }}
       ABORT_DETAIL: ${{ needs.pipeline.outputs.abort_detail }}
       CLAIM_LEFT: ${{ needs.pipeline.outputs.claim_left }}
+      HANDED: ${{ needs.pipeline.outputs.handed }}
+      DELIVER_RESULT: ${{ needs.deliver.result }}
     steps:
       # #2145: the run-status comment's tail loop dies with the pipeline job at
       # the 360-minute ceiling and leaves the header saying "running". This
@@ -112,6 +200,13 @@ jobs:
             rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" || true
           fi
 
+      - name: Fold in the delivery result (#2652)
+        # A run that handed its PR off has not delivered until the deliver job
+        # did: one that did not finish is a failure, whatever the run reported.
+        run: |
+          source scripts/lib/ci-handoff.sh
+          echo "RUN_RESULT=$(zb_ci_fold "$PIPELINE_RESULT" "${HANDED:-}" "${DELIVER_RESULT:-}")" >> "$GITHUB_ENV"
+
       - name: Finalize the run-status comment
         # Advisory: a comment that cannot be finalized never fails the job.
         run: |
@@ -120,7 +215,7 @@ jobs:
           # cancel; the run's start time lets the renderer tell them apart.
           STARTED="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq '.run_started_at // empty' 2>/dev/null || true)"
           echo "STARTED=${STARTED}" >> "$GITHUB_ENV"
-          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${PIPELINE_RESULT}" "${STARTED}" || true
+          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" || true
 
       - name: Remove zbuild-run label
         run: |
@@ -140,7 +235,10 @@ jobs:
         run: |
           source scripts/lib/run-open-items.sh
           source scripts/lib/run-status-comment.sh
-          body="$(run_completion_body "$PIPELINE_RESULT" "$ABORT_REASON" "$ABORT_DETAIL" "$RUN_URL" "${STARTED:-}" "${OPEN_ITEMS:-}" "${END_WORDS:-}")"
+          source scripts/lib/ci-handoff.sh
+          body="$(run_completion_body "${RUN_RESULT:-$PIPELINE_RESULT}" "$ABORT_REASON" "$ABORT_DETAIL" "$RUN_URL" "${STARTED:-}" "${OPEN_ITEMS:-}" "${END_WORDS:-}")"
+          line="$(zb_ci_delivery_line "${HANDED:-}" "${DELIVER_RESULT:-}")"
+          [[ -z "$line" ]] || body="${body}"$'\n\n'"${line}"
           gh issue comment "${ISSUE_NUMBER}" \
             --repo "${{ github.repository }}" \
             --body "$body"

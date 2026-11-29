@@ -30,6 +30,7 @@ provides:
     - pr.delivery.blocked
     - pr.delivery.opened
     - pr.delivery.dry_run
+    - pr.delivery.handed_off
 
 config:
   # No router: block — pr-delivery makes no direct model calls; it delegates to

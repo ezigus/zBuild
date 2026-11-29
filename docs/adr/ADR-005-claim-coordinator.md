@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-24
-**Amended:** 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
+**Amended:** 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
 
 ## Context
 
@@ -41,7 +41,7 @@ knows the hooks, never what a claim is made of.
 
 ### §2 — One shared label; the holder in the run-status comment
 
-- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run —
+- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2652: a CI delivery run, which follows the run in the same workflow after it released its claim, claims locally — ADR-057)* —
   no machine name in it.
 - Who holds it is written in the holder's run-status comment (ADR-064): a run that has the claim emits
   `pipeline.claim.acquired holder=<holder>`, and the comment's header carries
@@ -248,6 +248,8 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 - **§3d the old holder's comment is marked**, once the claim is this run's again (a run that claimed it in between keeps it, and nothing is marked or said taken over; claiming again failing on the coordinator's store is said as such, `failed: reclaim_failed`). The old holder's run-status comment has its `still running — …` line and its holder line replaced by `taken over — <when, UTC> — by <this run>` (`claim_takeover_mark_old`), so no refusal names the old run; one that cannot be marked is said, and the takeover stands. GitHub's `Date` is read in the C locale. The mark does not last if the old run wakes: its own status comment re-renders the body, and it is not told it lost the claim (#2533's, unchanged).
 
 ## Enforced by
+
+- §2 amendment 2026-11-29 (#2652: a CI delivery run claims locally) → `tests/integration/deliver-job-workflow-test.sh` DJ3 (`ZBUILD_CLAIM_BACKEND: local-fs` in the deliver step)
 
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]
