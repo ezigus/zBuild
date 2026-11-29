@@ -26,8 +26,6 @@ for d in scripts core plugins config; do
     cp -R "$REPO_ROOT/$d" "$SANDBOX_SRC/$d"
 done
 cp "$REPO_ROOT/install.sh" "$SANDBOX_SRC/install.sh"
-mkdir -p "$SANDBOX_SRC/.github/issues"
-cp -R "$REPO_ROOT/.github/issues/." "$SANDBOX_SRC/.github/issues/" 2>/dev/null || true
 [[ -f "$REPO_ROOT/VERSION" ]] && cp "$REPO_ROOT/VERSION" "$SANDBOX_SRC/VERSION"
 
 export ZBUILD_HOME="$TEST_TEMP_DIR/zhome"

@@ -32,18 +32,12 @@ setup_test_env "redaction-chokepoint"
 #   - docs/             (documentation only)
 #   - *.md              (markdown docs)
 #
-# Audited exception (issue A3, redaction-by-construction plan):
-#   - scripts/lib/gh-automation.sh :: gha_compute_similarity_llm sends only
-#     PUBLIC GitHub issue/PR text for dedup scoring (never scope-sensitive
-#     working-tree content), and runs as standalone GH-Actions automation with
-#     no RUN_ID/events.jsonl/scope-manifest, so route_to_model's C6 precondition
-#     is unsatisfiable. It is allowlisted BELOW by exact path — an intentional,
-#     documented exemption, not an arg-ordering accident. See ADR-004 / ADR-020
-#     v2 and the AUDITED-EXCEPTION marker in that file.
+# There is no exception. The one there was (A3, a GitHub-automation library's
+# dedup call) went with the scripts that used it (2026-11-29).
 
 # Pattern 1 regex (ERE): a `claude` token followed (possibly after other args)
-# by `--print` or a standalone `-p`. Shared by the main scan, the sentinel, and
-# the gh-automation detection assertion so all three stay in lockstep.
+# by `--print` or a standalone `-p`. Shared by the main scan and the sentinel so
+# both stay in lockstep.
 P1_PATTERN='claude.*(--print|[[:space:]]-p([[:space:]]|$))'
 
 VIOLATIONS=()
@@ -62,11 +56,6 @@ while IFS=: read -r file line content; do
         */tests/*|*/legacy-DoNotUse/*|*/docs/*|*.md|*/core/redaction/*|*/core/router/*)
             continue ;;
         */.git/*)
-            continue ;;
-        */scripts/lib/gh-automation.sh)
-            # AUDITED EXCEPTION (A3 / ADR-004 / ADR-020 v2): the only sanctioned
-            # raw `claude` call — public GitHub text only, no scope-manifest
-            # context, C6 unsatisfiable. Documented in-file + asserted below.
             continue ;;
     esac
     VIOLATIONS+=("$file:$line: raw 'claude -p/--print' invocation (must go through core/router)")
@@ -113,32 +102,6 @@ else
     for v in "${VIOLATIONS[@]}"; do
         assert_fail "chokepoint violation: $v"
     done
-fi
-
-# ─── Audited exception: gh-automation.sh raw-claude call (A3) ────────────────
-# The exemption must be BOTH detectable by the scanner (so it can't silently
-# regrow via arg-ordering) AND documented in-file (so it stays intentional).
-GHA_LIB="$REPO_ROOT/scripts/lib/gh-automation.sh"
-
-# 1) The broadened Pattern-1 regex MUST detect gh-automation's real call shape.
-#    (If this stops matching, the scanner has regressed to the #995-class
-#    arg-ordering blind spot and the allowlist would be hiding nothing.)
-#    Use a var + here-string (NOT `… | grep -q`) to avoid the SIGPIPE
-#    antipattern the unit tier forbids (#1015).
-_gha_scan="$(grep -En "$P1_PATTERN" "$GHA_LIB" 2>/dev/null || true)"
-_gha_hits="$(grep -vE '^[0-9]+:[[:space:]]*#' <<< "$_gha_scan" || true)"
-if [[ -n "$_gha_hits" ]]; then
-    assert_pass "chokepoint: scanner detects gh-automation raw-claude shape (exempt via explicit allowlist, not arg-ordering)"
-else
-    assert_fail "chokepoint: scanner no longer detects gh-automation raw-claude shape — arg-ordering evasion regressed"
-fi
-
-# 2) The exempt call MUST carry its AUDITED-EXCEPTION marker so the allowlist
-#    can never shelter an undocumented raw claude call.
-if grep -q 'AUDITED-EXCEPTION' "$GHA_LIB" 2>/dev/null; then
-    assert_pass "chokepoint: gh-automation.sh raw-claude exception carries AUDITED-EXCEPTION marker"
-else
-    assert_fail "chokepoint: gh-automation.sh is allowlisted but missing its AUDITED-EXCEPTION marker — undocumented raw claude call"
 fi
 
 # ─── Sentinel test: verify scanner CATCHES violations ────────────────────────

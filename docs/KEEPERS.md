@@ -144,7 +144,7 @@ Migration math:
 
 Still add golden-file diffing as a new capability (confirmed zero golden tests in legacy today).
 
-**Enumeration note:** the 50/30/20 split must be enumerated row-by-row in `.github/issues/keepers-manifest.yaml` so the test-migration acceptance criterion is checkable (not just forecasted).
+**Enumeration note:** the 50/30/20 split must be enumerated row-by-row on GitHub, one issue per row, so the test-migration acceptance criterion is checkable (not just forecasted).
 
 ---
 
@@ -288,7 +288,7 @@ Behaviors not wired today; build after migration stabilizes (not blocking Phase 
 
 ### Issue counts
 
-Counts are authoritative in `.github/issues/keepers-manifest.yaml` and on GitHub (the manifest-sync workflow from #227/#248 keeps them in lockstep).
+Counts are authoritative on GitHub: the issues, their milestones and the zBuild Roadmap project. (The issue manifest and the workflow that kept it in step were retired on 2026-11-29.)
 
 - **Phase 0 foundation:** entries labeled `phase-0`.
 - **Keepers:** entries labeled `keeper`, split across sections A–G.
@@ -318,7 +318,7 @@ When implementation begins, Phase 0 lands in this order:
 3. **Plugin registry skeleton:** manifest schema, filesystem-glob discovery, lock file, lifecycle hooks.
 4. **Telemetry event bus:** `emit_event` + single-writer JSONL contract. (The SQLite half of the legacy dual write was dropped: nothing read it — ADR-065 §5.)
 5. **First agent plugin POC:** migrate the `security` compound-audit lens. Verify 5-test trial. `git rm` the legacy block.
-6. **Issue generator + keepers manifest:** `scripts/generate-issues.sh` + `.github/issues/keepers-manifest.yaml` covering Phase 0–5. Run it.
+6. **Issue generator + keepers manifest:** a generator script and an issue manifest covering Phase 0–5. Run it. (Both retired on 2026-11-29: issues are filed directly on GitHub.)
 7. **Resume contract documentation:** explicit persisted vs. reconstructed lists; test coverage proves the boundary.
 
 Phase 0 ships when steps 0 through 7 land and Phase 1 issues are unblocked.

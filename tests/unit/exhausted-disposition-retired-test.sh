@@ -11,7 +11,7 @@
 #   1. core/pipeline/dispatch-rc.sh:166 comment
 #   2. plugins/agent/review-lens/plugin.sh:379 comment
 #   3. docs/wiki/plugins/review-report.md:137 prose (the page went with review-report, 2026-10-12)
-#   4. .github/issues/keepers-manifest.yaml:1430 body
+#   4. the issue manifest's body (the file went with its scripts, 2026-11-29)
 #   5. docs/adr/ADR-054-stage-contract.md:163 rc=10 table row (annotated, not removed)
 #   6. docs/adr/ADR-001-plugin-contract.md:163 retirement passage (annotated, not removed)
 #
@@ -38,11 +38,10 @@ setup_test_env "exhausted-disposition-retired"
 
 DISPATCH_RC="$REPO_ROOT/core/pipeline/dispatch-rc.sh"
 REVIEW_LENS="$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
-KEEPERS_MANIFEST="$REPO_ROOT/.github/issues/keepers-manifest.yaml"
 ADR054="$REPO_ROOT/docs/adr/ADR-054-stage-contract.md"
 ADR001="$REPO_ROOT/docs/adr/ADR-001-plugin-contract.md"
 
-for _f in "$DISPATCH_RC" "$REVIEW_LENS" "$KEEPERS_MANIFEST" "$ADR054" "$ADR001"; do
+for _f in "$DISPATCH_RC" "$REVIEW_LENS" "$ADR054" "$ADR001"; do
     if [[ ! -f "$_f" ]]; then
         assert_fail "required file for SPEC-3 (#2222) check" "not found: $_f"
     fi
@@ -80,13 +79,9 @@ assert_eq "[#2222/SPEC-3] review-lens/plugin.sh degrade-path comment does not na
 assert_eq "[#2222/SPEC-3] the review-report wiki page is gone with its plugin" "absent" \
     "$([[ -e "$REPO_ROOT/docs/wiki/plugins/review-report.md" ]] && echo present || echo absent)"
 
-# ── Site 4: keepers-manifest.yaml issue body ─────────────────────────────────
-# The manifest body at line 1430 contained "`disposition: exhausted` escalates".
-# After the fix it must use `disposition: out_of_turns`.
-# Fails when the prescriptive `disposition: exhausted` form is still present.
-_manifest_exhausted="$(grep -c 'disposition: exhausted' "$KEEPERS_MANIFEST" 2>/dev/null || true)"
-assert_eq "[#2222/SPEC-3] keepers-manifest.yaml does not prescribe disposition: exhausted (replaced with out_of_turns per §6a/#2187)" \
-    "0" "$_manifest_exhausted"
+# ── Site 4: the issue manifest — removed with the scripts that read it
+# (2026-11-29, approved by the user); tests/unit/unused-workflows-retired-test.sh
+# checks it is gone.
 
 # ── Site 5: ADR-054 rc=10 table row — annotated with backward-pointer ────────
 # The table row at ADR-054 line 163 retains `exhausted` as a historical record

@@ -2,7 +2,7 @@
 # scripts/lib/release-tarball.sh — release-artifact builder + signing seam (#875).
 #
 # Builds the versioned install-payload tarball `zbuild-vA.B.C.D.tar.gz` (the exact
-# set install.sh copies: scripts/ core/ plugins/ config/ .github/issues/ install.sh
+# set install.sh copies: scripts/ core/ plugins/ config/ install.sh
 # + VERSION) then hands it to the SELECTED `signing` backend (ADR-011) to emit a
 # SHA256SUMS integrity manifest (+ a crypto signature when a crypto backend is
 # configured). The default built-in backend is `checksums-only`.
@@ -29,8 +29,8 @@ _rt_err() {
 }
 
 # The install payload set — MUST stay in lockstep with install.sh's copy list.
-# (scripts/ core/ plugins/ config/ .github/issues/ install.sh + VERSION.)
-_ZBUILD_RELEASE_PAYLOAD=(scripts core plugins config .github/issues install.sh VERSION)
+# (scripts/ core/ plugins/ config/ install.sh + VERSION.)
+_ZBUILD_RELEASE_PAYLOAD=(scripts core plugins config install.sh VERSION)
 
 # ─── _release_resolve_signing_backend ────────────────────────────────────────
 # Select the `signing` backend, source its strategy INTO THE CALLER'S SCOPE, and

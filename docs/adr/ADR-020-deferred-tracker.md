@@ -1,6 +1,6 @@
 # ADR-020: Deferred-Work Tracker
 
-**Status:** Proposed
+**Status:** Deprecated (2026-11-29) — the tracker, its backfill scanner, the workflow that ran it and the library they shared were removed: nothing used them. Kept for history. Previously: Proposed.
 **Date:** 2026-05-31
 
 ## Context

@@ -86,8 +86,6 @@ Current entries (7/7 as of this issue):
 | `full-pipeline-sigint-test.sh` | asserts pipeline halts within 6–8s | §3 baseline |
 | `sigint-aborts-pipeline-test.sh` | asserts total wall-clock < 4s | §3 baseline |
 | `sigterm-aborts-pipeline-test.sh` | asserts wall-clock <= 5s | §3 baseline |
-| `manifest-sync-similarity-test.sh` | MS5 mtime sensitive under load (CI #1047) | §3 baseline |
-| `gh-automation-idempotency-log-test.sh` | unconditional sleep 1 in G8 mtime assertion (#1425) | §3 baseline |
 
 ### §6 — Timing baseline via `ZBUILD_TEST_TIMING_FILE`
 

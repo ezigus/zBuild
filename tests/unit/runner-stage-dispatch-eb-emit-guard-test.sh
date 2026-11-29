@@ -6,7 +6,7 @@
 #
 # Regression: after cycle.complete reason=max_iterations the review stage was
 # skipped because eb_emit_event "stage.start" returned non-zero (lock contention
-# from the deferred-tracker still writing to events.jsonl), and set -e was
+# from another writer still holding events.jsonl), and set -e was
 # re-enabled before the call, causing bash to exit without setting
 # _runner_ended=true, which triggered the EXIT trap → pipeline.abort.
 #

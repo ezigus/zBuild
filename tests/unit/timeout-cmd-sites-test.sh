@@ -8,7 +8,7 @@
 # S2 scripts/run-mutation.sh       per-mutant bound, with -k <ZBUILD_MUTATION_KILL_GRACE>
 # S3 core/router/route.sh          _route_call_claude — TERM-only, as before
 # S4 core/router/route.sh          route_to_model_loop — TERM-only, as before
-# S5 scripts/lib/gh-automation.sh  gha_compute_similarity_llm — TERM-only, as before
+# S5 (retired 2026-11-29: the GitHub-automation library it bounded was removed)
 # S6 scripts/lib/acceptance-negctl.sh _negctl_run — with -k <ZBUILD_NEGCTL_KILL_GRACE>
 # S7 build's false-completion guard: a red acceptance testfile is still reported
 #    (#1532 → inert_build), and it ran under the bound
@@ -159,24 +159,6 @@ _s4="$TEST_TEMP_DIR/s4"; mkdir -p "$_s4/events" "$_s4/state/artifacts/stage-io";
 ) >"$TEST_TEMP_DIR/s4.out" 2>&1 || true
 assert_eq "[S4] each loop call runs under gtimeout <secs>, TERM-only as before" "1" \
     "$(_logged '^[0-9]+ claude ')"
-
-# ─── S5: gh-automation.sh ────────────────────────────────────────────────────
-print_test_section "S5: scripts/lib/gh-automation.sh gha_compute_similarity_llm"
-cat > "$CLBIN/claude" <<'MOCK'
-#!/usr/bin/env bash
-echo '{"result":"{\"score\":0.75}"}'
-MOCK
-: > "$GT_LOG"
-_s5="$(
-    export PATH="$CLBIN:$GT_ONLY" ANTHROPIC_API_KEY=test LLM_TIEBREAKER_ENABLED=1 \
-        LLM_TIEBREAKER_TIMEOUT_SECS=21 LLM_TIEBREAKER_CACHE_DIR="$TEST_TEMP_DIR/llm-cache"
-    unset _ACCEPTANCE_TIMEOUT_KILL_OK
-    source "$REPO_ROOT/scripts/lib/gh-automation.sh"
-    gha_compute_similarity_llm "alpha beta" "alpha gamma" "0.50"
-)"
-assert_eq "[S5] premise: the tiebreak answered" "0.75|_LLM_OK" "${_s5##*$'\n'}"
-assert_eq "[S5] the model call runs under gtimeout <secs>, TERM-only as before" "1" \
-    "$(_logged '^21 claude ')"
 
 # ─── S6: the acceptance gate's own runner ────────────────────────────────────
 print_test_section "S6: scripts/lib/acceptance-negctl.sh _negctl_run"

@@ -43,7 +43,7 @@ Golden files MUST be reviewed in PRs. Untouched golden files are checked against
 
 ### Pillar 3: 5-test trial per keeper
 
-Every keeper has an issue with this checklist (template in `.github/issues/keepers-manifest.yaml`):
+Every keeper has a GitHub issue with this checklist:
 
 1. **Behavior preserved.** New code's behavior matches legacy's, verified by a regression test that exercises both.
 2. **Regression test exists.** Test path documented in the issue. Test fails before migration, passes after.
@@ -55,7 +55,7 @@ The trial is the gate to `git rm` the legacy source; nothing else is written (AD
 
 ### Migration matrix (from KEEPERS §G)
 
-Enumerated row-by-row in `.github/issues/keepers-manifest.yaml`. Each of legacy's 160 test files lands in one bucket:
+Enumerated row-by-row, one GitHub issue per row (the issue manifest that held them was retired on 2026-11-29). Each of legacy's 160 test files lands in one bucket:
 
 - **~50 migrate near-unchanged.** All 25 lib tests (daemon-state, pipeline-stages, helpers, compat, config). All 9 E2E tests. Core feature tests for pipeline/ci/loop/replay/daemon/init/cleanup/cost/db. Harness is reusable.
 - **~30 rewrite.** Adapters, agi-roadmap, chaos, postmortem-460, ruflo-adapter, tmux-pipeline, ai-provider, cross-repo-isolation, budget-chaos, evidence — all encode platform-specific assumptions that won't survive plugin migration.
