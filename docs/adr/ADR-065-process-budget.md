@@ -421,7 +421,8 @@ The written measures move down by what the standalone runs over-counted: 2391 pr
 - **The callers:**
   - the unclear report's model text;
   - `artifact-render`'s inline, block and fence helpers (the fence picker gave four backticks to text that held four);
-  - the event bus's value stripper.
+  - the event bus's value stripper;
+  - `output-github-comment`'s findings table cells (2026-11-29: its own escaper missed `\` and started three processes a cell; the five fields come from one `jq`, NUL-separated).
 
   `stage-io`'s width count, which nothing called, is gone. Each had its own rules and started `sed`, `tr` or `grep`.
 - **Escaped where the text enters markdown, at the boundary.** The questions section is built once. The status comment, the completion comment and the PR description show it escaped for GitHub, and the end-of-run banner shows the model's words as they are (`zb_unclear_text_v`, `open_items_questions_text`).
@@ -440,7 +441,7 @@ A jq `@tsv` record read with `IFS=$'\t' read` goes wrong two ways: jq's escapes 
 
 - §5 amendment 2026-11-27 (#2640: records read NUL-separated) → `tests/unit/readout-gates-test.sh` [#2640/SPEC-4] (no score / no pct, as the test stage's writer gives them, read as none, the floor kept and named in the reason); `tests/integration/release-notes-coverage-test.sh` [#2640/SPEC-4] (a title's backslash shown once; an unlabelled issue listed and counted; the coverage check reads the same rows); `tests/unit/lint-json-text-test.sh` [#2640/SPEC-4] (an `@tsv` read refused, with or without a pipe before it, in a plugin too, saying what to use; a comment holding one passes)
 
-- §5 amendment 2026-11-27 (one writer of text into markdown) → `tests/unit/md-text-test.sh` M1–M7 (every ASCII punctuation character escaped once, the rest as written; GitHub's mentions, issue links and autolinks stopped; one line; a fence the text cannot close; terminal escapes out; a cell and an inline span kept in shape; no process); `tests/unit/artifact-render-locale-safety-test.sh` T4 (the helpers and the fence run no program); `tests/unit/unclear-questions-shown-test.sh` Q2–Q9 (what GitHub shows; the banner as written, not escaped)
+- §5 amendment 2026-11-27 (one writer of text into markdown) → `tests/unit/md-text-test.sh` M1–M7 (every ASCII punctuation character escaped once, the rest as written; GitHub's mentions, issue links and autolinks stopped; one line; a fence the text cannot close; terminal escapes out; a cell and an inline span kept in shape; no process); `tests/unit/artifact-render-locale-safety-test.sh` T4 (the helpers and the fence run no program); `tests/unit/unclear-questions-shown-test.sh` Q2–Q9 (what GitHub shows; the banner as written, not escaped); `plugins/tool/output-github-comment/tests/output-test.sh` 13b (a backslash before a pipe stays in its cell; no escaper of the plugin's own)
 - §5 amendment 2026-11-27 (one JSON string writer and reader; git's names with -z) → `tests/unit/json-text-test.sh` J1 (written as jq writes it, jq the reference), J2 (read back from jq's or J1's, every escape, a surrogate pair), J3 (each string of an array whole), J4 (no process); `tests/unit/lint-json-text-test.sh` K1–K3; `tests/unit/call-hook-test.sh` G8 (a hook that cannot load its library refuses every tool); `plugins/agent/build/tests/build-step-answers-test.sh` BS26 (a rename either way, a tab in a name, with their lines); `tests/e2e/fork-budget-test.sh` (FORK_BUDGET 1813 and PROCESS_BUDGET 2258, each plus the margin: lowered)
 - §5 §1 amendment 2026-11-26 (#2615) → `tests/unit/digest-parts-test.sh` DG1, DG2; `tests/unit/fork-census-test.sh` SPEC-8; `tests/e2e/fork-budget-test.sh` (the counts unchanged)
 

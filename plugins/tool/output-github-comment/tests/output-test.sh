@@ -254,6 +254,19 @@ else
     assert_fail "newline in suggestion should be collapsed in table cell"
 fi
 
+# ─── Test 13b: a backslash before a pipe stays in its cell (ADR-065 §5) ──────
+# The cell goes through the shared md-text.sh helper: \ is escaped before |, so
+# `a\|b` (from a model) cannot end the cell early. The plugin keeps no escaper of its own.
+rm -f "$ARTIFACTS_DIR"/*.json
+cat > "$ARTIFACTS_DIR/bs-findings.json" <<'JSON'
+{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\\|b","severity":"low","category":"style","file":"x:1","evidence":"e","suggestion":"s"}],"stub":false}
+JSON
+output_run "output" "$STATE_FILE" >/dev/null 2>&1
+report="$(cat "$STATE_DIR/report-test-run-001.md")"
+assert_contains "[13b] a backslash before a pipe is escaped, so the pipe stays in the cell" "$report" '| a\\\|b |'
+assert_eq "[13b] the plugin keeps no table-cell escaper of its own (md-text.sh's is the one)" "absent" \
+    "$(declare -F _md_cell >/dev/null && echo present || echo absent)"
+
 # ─── Test 14: local-report destination writes correct path ───────────────────
 # (ZBUILD_OUTPUT is superseded by the destinations abstraction in #213;
 #  the local-report destination always writes state_dir/report-<run_id>.md)

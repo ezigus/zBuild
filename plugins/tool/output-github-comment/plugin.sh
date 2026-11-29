@@ -15,13 +15,9 @@ _OUTPUT_ROOT="$_ZBUILD_PLUGIN_ROOT"
 source "$_OUTPUT_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=../../../core/output/destinations.sh
 source "$_OUTPUT_ROOT/core/output/destinations.sh"
-
-# ─── helpers ─────────────────────────────────────────────────────────────────
-# Sanitize a string for use in a GFM table cell: collapse newlines → space,
-# escape pipe characters so the table structure doesn't break.
-_md_cell() {
-    printf '%s' "$1" | tr -d '\r' | tr '\n' ' ' | sed 's/|/\\|/g'
-}
+# A table cell is written by the shared helper (ADR-065 §5), with no process.
+# shellcheck source=../../../scripts/lib/md-text.sh
+source "$_OUTPUT_ROOT/scripts/lib/md-text.sh"
 
 # ─── run ─────────────────────────────────────────────────────────────────────
 # Args: $1 = stage_id (unused), $2 = state_file
@@ -83,15 +79,15 @@ output_run() {
         body="${body}"'| Severity | Title | Category | File | Suggestion |'$'\n'
         body="${body}"'|---|---|---|---|---|'$'\n'
 
-        while IFS= read -r finding; do
-            local severity title category file_loc suggestion
-            severity="$(_md_cell "$(printf '%s' "$finding" | jq -r '.severity // ""' 2>/dev/null)")"
-            title="$(_md_cell "$(printf '%s' "$finding" | jq -r '.title // ""' 2>/dev/null)")"
-            category="$(_md_cell "$(printf '%s' "$finding" | jq -r '.category // ""' 2>/dev/null)")"
-            file_loc="$(_md_cell "$(printf '%s' "$finding" | jq -r '.file // ""' 2>/dev/null)")"
-            suggestion="$(_md_cell "$(printf '%s' "$finding" | jq -r '.suggestion // ""' 2>/dev/null)")"
+        # One jq for the table: each finding's five fields, each ended by a NUL.
+        local severity title category file_loc suggestion
+        while IFS= read -r -d '' severity && IFS= read -r -d '' title && IFS= read -r -d '' category \
+            && IFS= read -r -d '' file_loc && IFS= read -r -d '' suggestion; do
+            zb_md_cell_v severity "$severity"; zb_md_cell_v title "$title"
+            zb_md_cell_v category "$category"; zb_md_cell_v file_loc "$file_loc"
+            zb_md_cell_v suggestion "$suggestion"
             body="${body}"'| '"${severity}"' | '"${title}"' | '"${category}"' | '"${file_loc}"' | '"${suggestion}"' |'$'\n'
-        done < <(printf '%s' "$sorted" | jq -c '.[]' 2>/dev/null)
+        done < <(jq -j '.[] | (.severity // ""), "\u0000", (.title // ""), "\u0000", (.category // ""), "\u0000", (.file // ""), "\u0000", (.suggestion // ""), "\u0000"' <<< "$sorted" 2>/dev/null)
     else
         body="${body}"$'\n'"No findings."$'\n'
     fi
