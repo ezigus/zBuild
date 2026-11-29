@@ -1,0 +1,4 @@
+--- reply 1 ---
+SCORE: 9
+
+The earlier finding RLPERFORMANCE-1 is not reported again. `tests/e2e/fork-budget-test.sh` does not measure the release path. Its only mention of "release" is an unrelated comment, so the one extra `git` process per release has no budget to exceed. That process runs once per release, outside any loop. The lock fd is closed on every return path, and the lock wait is bounded.

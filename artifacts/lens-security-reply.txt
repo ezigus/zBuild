@@ -3,10 +3,11 @@ SCORE: 9
 
 FINDING
 severity: low
-category: hardening
-fix: code
+category: fail-open
+fix: design
 introduced: yes
-quote: scripts/release.sh | if ! exec {_lock_fd}>"$_lock"; then
-message: The lock descriptor is opened without close-on-exec, so child processes started while it is held (for example `git` and `mktemp` inside the locked region) inherit it. A child that outlived the call could keep the lock held.
-trigger: Only a long-lived child started during the locked region would hold the lock. The children that run there (`grep`, `mktemp`, `mv`) are short-lived, and no outside input can reach this.
-accepted if: A write that cannot get its lock fails the release, and a lock held by one release is released when that release's write ends.
+quote: scripts/release.sh | _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+message: If `git rev-parse` fails inside a real checkout, the write runs unlocked with no message, so the race this change closes comes back without any sign. A fail-closed writer that ignores this failure is inconsistent.
+trigger: A release runs in a checkout where git fails, for example with a broken git dir or a `safe.directory` refusal. The CHANGELOG is then written with no lock and nothing logged.
+accepted if: A CHANGELOG write that cannot get its lock fails the release (fail closed), or the unlocked path says on a status line that no lock was taken.
+also at: scripts/release.sh | if zbuild_has_flock; then

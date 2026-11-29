@@ -1,0 +1,13 @@
+--- reply 1 ---
+SCORE: 6
+
+FINDING
+severity: medium
+category: silent fail-open
+fix: design
+introduced: yes
+quote: scripts/release.sh | _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+message: Any failure of `git rev-parse` silently drops the lock. The answer given last time, that the design decided on no warning, does not resolve this. That decision covers a CHANGELOG outside any checkout. It does not cover a real checkout where git fails, and the deliberate fail-open leaves no event or status line.
+trigger: A release runs in a real checkout where `git rev-parse` fails. Examples are a `safe.directory` ownership refusal in CI or a container, a missing `git`, or a corrupt repo. The CHANGELOG is then written with no lock, so the check-then-write race is back. stderr is discarded and nothing says the lock was skipped.
+accepted if: A CHANGELOG write that runs unlocked because the lock location could not be determined in a real checkout says so in an event or status line. Only a CHANGELOG that is genuinely outside a git checkout is skipped silently.
+also at: scripts/release.sh | [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30

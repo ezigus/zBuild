@@ -1,8 +1,2 @@
 --- reply 1 ---
 SCORE: 9
-
-SUSPICION
-quote: scripts/release.sh | mv "$tmp" "$path"
-suspicion: The lock is released only on the skip path and after the final `mv`. If `mktemp` or the write loop fails between lock and `mv` (for example a full disk), the function returns or exits under `set -e` with the temp file left behind. The lock fd then closes when the process exits, so that part is harmless. A leftover `.changelog.XXXXXX` file in the working tree would make `--ship`'s dirty-tree preflight refuse the next run. The code before the change had the same leftover-file behaviour, so this is not new.
-confirm by: Force `mktemp` or the write loop to fail in a temp repo, then check `git status --porcelain` and whether the lock is still held.
-fix: code

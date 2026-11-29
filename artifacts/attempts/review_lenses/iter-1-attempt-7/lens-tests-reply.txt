@@ -1,0 +1,33 @@
+--- reply 1 ---
+SCORE: 6
+
+FINDING
+severity: medium
+category: coverage
+fix: test
+introduced: yes
+quote: tests/integration/release-sh-test.sh | _dsclg_call "$_nf" 1.0.1.4 'zbuild_has_flock() { return 1; }' >/dev/null 2>&1 || _nf_rc=$?
+message: The no-flock test runs with the lock free and nothing else contending, so it passes just as well if the function ignores `zbuild_has_flock` and takes the lock.
+trigger: Someone drops the `zbuild_has_flock` guard from `_release_prepend_changelog`. The call then takes an uncontended lock, writes, and exits 0, so [DSCLG-8] stays green. Nothing in the test shows the unlocked path was taken.
+accepted if: Without flock the write still happens, unlocked: a test shows the section is written while another process holds the lock, or that no lock was taken.
+
+FINDING
+severity: medium
+category: determinism
+fix: test
+introduced: yes
+quote: tests/integration/release-sh-test.sh | _dsclg_pair "$_r" 1.0.1.1 1.0.1.2
+message: The concurrent-prepend tests depend on the scheduler. Two busy-spinning subshells race for twelve rounds, so code without the lock fails only on an unlucky interleaving.
+trigger: Without the lock, a round passes whenever one call finishes its `mv` before the other starts reading. A loaded runner can serialise every round, so [DSCLG-2] and [DSCLG-1] would stay green on the old code.
+accepted if: Two concurrent prepends of different versions keep both sections, newest first, and the test fails every time on code without the lock.
+also at: tests/integration/release-sh-test.sh | _dsclg_pair "$_r" 1.0.1.5 1.0.1.5
+
+FINDING
+severity: low
+category: coverage
+fix: test
+introduced: yes
+quote: docs/adr/ADR-041-flock-serialization-chokepoint.md | > `[DSCLG-10]` (check inside the lock).
+message: The amendment's inline Enforced-by list leaves out [DSCLG-11] and [DSCLG-12]/[DSCLG-13]. These cover the unlocked write outside a git checkout and the wait variable with its default, both of which the amendment states.
+trigger: The amendment states the 30-second default, the `ZBUILD_CHANGELOG_LOCK_WAIT` variable and the lock path inside the git dir. The no-git-dir branch has its own test, [DSCLG-11], and the wait value has [DSCLG-12] and [DSCLG-13], but a reader of ADR-041 cannot find them.
+accepted if: ADR-041's amendment names the test for every statement it adds, including the write outside a git checkout and the wait value.
