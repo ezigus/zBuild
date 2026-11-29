@@ -73,7 +73,7 @@ index 5b6c35ca..94658723 100755
  
  main "$@"
 diff --git a/tests/integration/release-sh-test.sh b/tests/integration/release-sh-test.sh
-index f14b43b0..34c8789c 100755
+index f14b43b0..9dfe4a06 100755
 --- a/tests/integration/release-sh-test.sh
 +++ b/tests/integration/release-sh-test.sh
 @@ -228,6 +228,242 @@ assert_contains "[SPEC-11] T7: zbuild release dispatch works" "$out_cli" "planne
@@ -198,7 +198,7 @@ index f14b43b0..34c8789c 100755
 +    for _i in 1 2 3 4; do
 +        _desc+=" $(ps -e -o pid=,ppid= | awk -v s="$_desc " '{ if (index(s, " "$2" ")) printf "%s ", $1 }')"
 +    done
-+    _blocked="$(ps -o stat=,args= -p "${_desc// /,}" 2>/dev/null | awk '$1 ~ /^S/ && $0 ~ /flock/' || true)"
++    _blocked="$(ps -e -o pid=,stat=,args= | awk -v s="$_desc " 'index(s, " "$1" ") && $2 ~ /^S/ && $0 ~ /flock/' || true)"
 +    [[ -n "$_blocked" ]] && break
 +done
 +echo go > "$_in_fifo"
