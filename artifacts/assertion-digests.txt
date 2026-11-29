@@ -1,2 +1,2 @@
 # authored_by: test-author
-170ed61deffa7dc4b75187f91fe26309caefa59f1b9c9991b894a5efa2feb9f1  tests/integration/release-sh-test.sh
+a0cff8ad19e88e3e8e6a4f9ce811ec9d79f75c3e5f6ab40782177313d96bfc45  tests/integration/release-sh-changelog-lock-test.sh

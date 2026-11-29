@@ -4,7 +4,7 @@
   ],
   "owned_files": {
     "test-author": [
-      "tests/integration/release-sh-test.sh"
+      "tests/integration/release-sh-changelog-lock-test.sh"
     ]
   }
 }
