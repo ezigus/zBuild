@@ -771,15 +771,16 @@ _release_prepend_changelog() {
         local _gd _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
         [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
         _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
-        # No git dir (a CHANGELOG outside any checkout): nothing to race on, write unlocked.
-        if [[ -n "$_gd" ]]; then
-            _lock="$_gd/zbuild-changelog.lock"
-            if ! exec {_lock_fd}>"$_lock"; then
-                error "release: cannot open CHANGELOG lock $_lock"
-                exit 1
-            fi
+        if [[ -z "$_gd" ]]; then
+            error "release: no git dir found for $dir; cannot take the CHANGELOG lock"
+            exit 1
         fi
-        if [[ -n "$_lock_fd" ]] && ! flock -w "$_wait" "$_lock_fd"; then
+        _lock="$_gd/zbuild-changelog.lock"
+        if ! exec {_lock_fd}>"$_lock"; then
+            error "release: cannot open CHANGELOG lock $_lock"
+            exit 1
+        fi
+        if ! flock -w "$_wait" "$_lock_fd"; then
             exec {_lock_fd}>&-
             error "release: could not take CHANGELOG lock $_lock within ${_wait}s"
             exit 1
