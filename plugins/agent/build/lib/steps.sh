@@ -202,7 +202,7 @@ _build_steps_check() {
         : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
         for n in ${nn[@]+"${nn[@]}"}; do
             read -ra _bsc_areas <<< "${_BUILD_STEP_AREAS[n-1]}"
-            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do zb_trace_path_v a1 "$a1"; paths+=("$a1"); done   # #2655: a pathspec, quotes and ./ aside
+            for a1 in ${_bsc_areas[@]+"${_bsc_areas[@]}"}; do zb_trace_path_v a1 "$a1"; [[ -n "$a1" ]] && paths+=("$a1"); done   # #2655: a path, quotes and ./ aside
             [[ ${#_bsc_areas[@]} -gt 0 ]] || paths+=(.)
         done
         if [[ -n "$base" ]]; then
@@ -216,7 +216,8 @@ _build_steps_check() {
                 esac
             # The path quoting is set in the environment, so the command line is
             # `git -C <repo> diff`, as every other reader of build's repo has it.
-            done < <(GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false \
+            # #2655: every path is literal — an area is never pathspec magic (`:!x`).
+            done < <(GIT_LITERAL_PATHSPECS=1 GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.quotePath GIT_CONFIG_VALUE_0=false \
                 git -C "$repo" diff -U0 --no-color --no-ext-diff \
                 --src-prefix=a/ --dst-prefix=b/ "$base" -- "${paths[@]}" 2>/dev/null)
         fi
