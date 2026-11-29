@@ -50,6 +50,7 @@ printf 'gh %s\n' "$*" >> "$PR_HANDOFF_LOG"
 # The PR's head is what origin holds for the branch, unless a race is staged.
 [[ "${1:-} ${2:-}" == "pr view" && "$*" == *headRefOid* && "${PR_HEAD_SHA:-}" == unreadable ]] && exit 1
 [[ "${1:-} ${2:-}" == "pr view" && "$*" == *headRefOid* ]] && { [[ -n "${PR_HEAD_SHA:-}" ]] && echo "$PR_HEAD_SHA" || git -C "$PR_HANDOFF_ORIGIN" rev-parse "$ZBUILD_RUN_BRANCH" 2>/dev/null; exit 0; }
+[[ "${1:-} ${2:-}" == "pr create" && -n "${PR_CREATE_SILENT:-}" ]] && exit 0
 [[ "${1:-} ${2:-}" == "pr create" || "${1:-} ${2:-}" == "pr view" ]] && { echo "https://github.com/mock/repo/pull/2652"; exit 0; }
 exit 0
 MOCK
@@ -167,6 +168,9 @@ assert_contains "[HO4] ...saying so" "${_r#*|}" "not the commit the run tested"
 _r="$(PR_HEAD_SHA=unreadable _deliver zbuild/issue-2652-d-moved open)"
 assert_eq "[HO4] the opened PR's head cannot be read: a failure" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying it could not read it, not that origin moved" "${_r#*|}" "could not read the PR's head"
+_r="$(PR_CREATE_SILENT=1 _deliver zbuild/issue-2652-d-moved open)"
+assert_eq "[HO4] the opened PR reported no URL: a failure" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...saying it could not read its head" "${_r#*|}" "could not read the PR's head"
 _r="$(PR_HEAD_SHA=0123456789abcdef0123456789abcdef01234567 _deliver zbuild/issue-2652-d-moved merge)"
 assert_eq "[HO4] a merge's head is GitHub's to check (the pinned commit): no second check" "0" "$(grep -c '^gh pr view .*headRefOid' "$LOG" || true)"
 
