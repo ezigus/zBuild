@@ -1,1 +1,1 @@
-Design revised for DSFND-3..7 (no warning, no dotfile fallback, DSCLG-4/8 trimmed). Nothing left.
+Design updated for changed requirements (RQLOCK-13 removed; RQLOCK-19, RQADR-5, RQTEST-1 covered). Nothing left.

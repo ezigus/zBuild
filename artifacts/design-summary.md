@@ -1,16 +1,8 @@
-## design — pass
+## design — fail
 
-- 11 SPEC(s): DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-5, DSCLG-6, DSCLG-7, DSCLG-8, DSCLG-11, DSCLG-10, DSCLG-9
+- the design fails 3 check(s)
 
-- DSCLG-1 (covers RQLOCK-1 RQLOCK-5 RQLOCK-15): Two concurrent prepends of the same version leave exactly one section
-- DSCLG-2 (covers RQLOCK-2 RQLOCK-13 RQLOCK-15): Two concurrent prepends of different versions keep both sections, newest first
-- DSCLG-3 (covers RQLOCK-3 RQLOCK-4 RQLOCK-8 RQLOCK-9 RQLOCK-10 RQLOCK-14): A lock timeout fails the release naming the lock
-- DSCLG-4 (covers RQLOCK-3 RQLOCK-14): A lock timeout leaves the CHANGELOG unchanged
-- DSCLG-5 (covers RQADR-1 RQADR-3 RQADR-4): ADR-041 records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to its "fail soft" rule, with its wait variable ZBUILD_CHANGELOG_LOCK_WAIT and lock path
-- DSCLG-6 (covers RQADR-2): ADR-041's amendment names its enforcing tests inline, by test file and SPEC tag
-- DSCLG-7 (covers RQLOCK-6 RQLOCK-7): A successful call leaves only the CHANGELOG change in the working tree
-- DSCLG-8 (covers RQLOCK-11): Without flock the write still happens, unlocked
-- DSCLG-11 (covers RQLOCK-11): A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
-- DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
-- DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
-- no finding was open for it
+The findings are in design's result. This try is kept as the working copy for the next run; design.md is unchanged.
+- answered: DSFND-10: done — DSCLG-12 and DSCLG-13 now demand that the wait value reaches `flock -w`: the set value, and 30 when unset. I did not add a case where a held lock times out after a positive wait. That would make a test wait on a clock, which RQLOCK-9 forbids.
+- answered: DSFND-11: done — I dropped the held-lock-released scenario from DSCLG-12, since the old code already skips on an existing section. DSCLG-12 now checks the wait value passed to `flock`.
+- answered: DSFND-12: done — I dropped DSCLG-13's duplicate scenario and gave it its own action (the unset default, checked at `flock -w`). DSCLG-10 stays as the single held-lock-released case.
