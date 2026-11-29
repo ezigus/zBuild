@@ -1,0 +1,1 @@
+{"data":{"findings":[{"n":1,"text":"DSCLG-2: build answered not mine: design must settle the no-git-dir conflict: tests/integration/release-sh-test.sh aborts at T2 before reaching this assertion, because step 1.1 fails closed outside a git repo.","id":"BUFND-3"}]}}

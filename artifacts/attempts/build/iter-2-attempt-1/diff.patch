@@ -1,0 +1,278 @@
+diff --git a/docs/adr/ADR-041-flock-serialization-chokepoint.md b/docs/adr/ADR-041-flock-serialization-chokepoint.md
+index 7e248a19..3ac35d0c 100644
+--- a/docs/adr/ADR-041-flock-serialization-chokepoint.md
++++ b/docs/adr/ADR-041-flock-serialization-chokepoint.md
+@@ -37,6 +37,17 @@ Corollaries:
+ > **Amended 2026-10-24 ([ADR-065](ADR-065-process-budget.md) §5).** The event-bus SQLite mirror, the example
+ > in the two corollaries below, had no reader and was removed; `events.jsonl` and its lock are the
+ > event bus's only writer. The rule and both corollaries stand for any other writer.
++>
++> **Amended 2026-11-29 (#1608).** The release CHANGELOG writer (`_release_prepend_changelog` in
++> `scripts/release.sh`) is an authoritative writer that **fails closed** on a lock timeout, an
++> exception to "fail soft" below: a skipped changelog would ship a release without notes, so it
++> prints an error naming the lock and exits 1 with the CHANGELOG untouched. It takes an exclusive
++> `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
++> `<git-dir>/zbuild-changelog.lock` around the whole check-and-write, outside the working tree.
++> Without `flock` it writes unlocked, as the fallback says. Enforced by
++> `tests/integration/release-sh-test.sh` — `[DSCLG-2]` (concurrent versions), `[DSCLG-3]`/`[DSCLG-4]`
++> (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree), `[DSCLG-8]` (no flock),
++> `[DSCLG-10]` (check inside the lock).
+ 
+ - A **best-effort** writer (e.g. the unread event-bus SQLite mirror) acquires
+   its lock NON-BLOCKING (`flock -n`) and SKIPS the write on contention rather
+diff --git a/scripts/release.sh b/scripts/release.sh
+index 5b6c35ca..a00a5b44 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -763,17 +763,39 @@ _release_prepend_changelog() {
+         error "release: CHANGELOG.md not found at $path"
+         exit 1
+     fi
++    local dir; dir="$(cd "$(dirname "$path")" && pwd)"
++    # Serialise check-then-write on a lock in the git dir (outside the working tree).
++    # Fail closed on a lock timeout: a skipped changelog would ship a release without notes (ADR-041 amendment).
++    local _lock_fd=""
++    if zbuild_has_flock; then
++        local _gd _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
++        [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
++        _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
++        # No git dir (a CHANGELOG outside any checkout): nothing to race on, write unlocked.
++        if [[ -n "$_gd" ]]; then
++            _lock="$_gd/zbuild-changelog.lock"
++            if ! exec {_lock_fd}>"$_lock"; then
++                error "release: cannot open CHANGELOG lock $_lock"
++                exit 1
++            fi
++        fi
++        if [[ -n "$_lock_fd" ]] && ! flock -w "$_wait" "$_lock_fd"; then
++            exec {_lock_fd}>&-
++            error "release: could not take CHANGELOG lock $_lock within ${_wait}s"
++            exit 1
++        fi
++    fi
+     # Idempotency guard: if this version's section header already exists, skip.
+     local _v_esc="${version//./\\.}"
+     if [[ -n "$version" ]] && [[ "$version" =~ ^[0-9]+(\.[0-9]+)*$ ]] \
+        && grep -qE "^## \[${_v_esc}\]" "$path"; then
+         _RELEASE_CHANGELOG_SKIPPED=1
++        [[ -z "$_lock_fd" ]] || exec {_lock_fd}>&-
+         return 0
+     fi
+     # Create the temp file in the SAME directory as the target so the final `mv`
+     # is a rename within one filesystem (atomic). A temp under $TMPDIR could be a
+     # different mount → mv degrades to copy+unlink, which is not atomic.
+-    local dir; dir="$(cd "$(dirname "$path")" && pwd)"
+     local tmp; tmp="$(mktemp "${dir}/.changelog.XXXXXX")"
+     local inserted=false line
+     while IFS= read -r line || [[ -n "$line" ]]; do
+@@ -788,6 +810,7 @@ _release_prepend_changelog() {
+         printf '\n%s\n' "$notes" >> "$tmp"
+     fi
+     mv "$tmp" "$path"
++    [[ -z "$_lock_fd" ]] || exec {_lock_fd}>&-
+ }
+ 
+ main "$@"
+diff --git a/tests/integration/release-sh-test.sh b/tests/integration/release-sh-test.sh
+index f14b43b0..26265275 100755
+--- a/tests/integration/release-sh-test.sh
++++ b/tests/integration/release-sh-test.sh
+@@ -228,6 +228,198 @@ assert_contains "[SPEC-11] T7: zbuild release dispatch works" "$out_cli" "planne
+ help_out="$(bash "$REPO_ROOT/scripts/zbuild" --help 2>&1)"
+ assert_contains "[SPEC-12] T8: --help documents release" "$help_out" "release"
+ 
++# ─── DSCLG: _release_prepend_changelog serialises on a git-dir lock (#1608) ───
++# release.sh runs main() on source, so extract just the function under test.
++_dsclg_fn="$TEST_TEMP_DIR/dsclg-fn.sh"
++awk '/^_release_prepend_changelog\(\) \{/{f=1} f{print} f && /^}/{exit}' \
++    "$REPO_ROOT/scripts/release.sh" > "$_dsclg_fn"
++[[ -s "$_dsclg_fn" ]] || assert_fail "DSCLG setup: _release_prepend_changelog extracted from release.sh"
++
++# _dsclg_call <repo> <version> [shell prefix]: run the function from inside repo.
++_dsclg_call() {
++    local repo="$1" ver="$2" pre="${3:-}"
++    ( cd "$repo" && bash -c '
++        source "$1/scripts/lib/helpers.sh"; source "$2"
++        '"$pre"'
++        _release_prepend_changelog "$3/CHANGELOG.md" "## [$4]
++- entry $4" "$4"' _ "$REPO_ROOT" "$_dsclg_fn" "$repo" "$ver" )
++}
++
++_dsclg_repo() {
++    local r="$1"
++    mkdir -p "$r"
++    git -C "$r" init -q
++    git -C "$r" config user.email t@example.com
++    git -C "$r" config user.name t
++    printf '# Changelog\n\nKeep a Changelog header.\n\n## [1.0.0]\n- first\n' > "$r/CHANGELOG.md"
++    git -C "$r" add CHANGELOG.md
++    git -C "$r" commit -q -m init
++}
++
++_dsclg_count() { grep -cE "^## \[$2\]" "$1/CHANGELOG.md" || true; }
++
++# Two calls released together by a busy barrier (no sleep).
++_dsclg_pair() {
++    local repo="$1" v1="$2" v2="$3" go="$TEST_TEMP_DIR/dsclg-go-$$"
++    rm -f "$go"
++    ( until [[ -e "$go" ]]; do :; done; _dsclg_call "$repo" "$v1" ) >/dev/null 2>&1 &
++    local p1=$!
++    ( until [[ -e "$go" ]]; do :; done; _dsclg_call "$repo" "$v2" ) >/dev/null 2>&1 &
++    local p2=$!
++    : > "$go"
++    wait "$p1" || true
++    wait "$p2" || true
++    rm -f "$go"
++}
++
++# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
++# When — two different-version calls run concurrently
++# Then — both new sections sit above [1.0.0], header intact, no duplicates
++_diff_bad=0
++for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
++    _r="$TEST_TEMP_DIR/dsclg-diff-$_round"; _dsclg_repo "$_r"
++    _dsclg_pair "$_r" 1.0.1.1 1.0.1.2
++    _cl="$_r/CHANGELOG.md"
++    _la="$(grep -nE '^## \[1\.0\.1\.1\]' "$_cl" | cut -d: -f1 || true)"
++    _lb="$(grep -nE '^## \[1\.0\.1\.2\]' "$_cl" | cut -d: -f1 || true)"
++    _lo="$(grep -nE '^## \[1\.0\.0\]' "$_cl" | cut -d: -f1 || true)"
++    if [[ "$_la" =~ ^[0-9]+$ && "$_lb" =~ ^[0-9]+$ && "$_lo" =~ ^[0-9]+$ ]] \
++       && (( _la < _lo && _lb < _lo )) \
++       && [[ "$(sed -n 1p "$_cl")" == "# Changelog" ]] \
++       && grep -q 'Keep a Changelog header' "$_cl"; then
++        :
++    else
++        _diff_bad=$((_diff_bad + 1))
++    fi
++done
++if [[ "$_diff_bad" -eq 0 ]]; then
++    assert_pass "[DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact"
++else
++    assert_fail "[DSCLG-2] different-version race lost or misplaced a section in ${_diff_bad}/12 rounds"
++fi
++
++# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
++# When — two same-version calls run concurrently
++# Then — exactly one section for that version, and [1.0.0] is still present
++_same_bad=0
++for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
++    _r="$TEST_TEMP_DIR/dsclg-same-$_round"; _dsclg_repo "$_r"
++    _dsclg_pair "$_r" 1.0.1.5 1.0.1.5
++    if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" != "1" ]] \
++       || [[ "$(_dsclg_count "$_r" '1\.0\.0')" != "1" ]]; then
++        _same_bad=$((_same_bad + 1))
++    fi
++done
++if [[ "$_same_bad" -eq 0 ]]; then
++    assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
++else
++    assert_fail "[DSCLG-1] same-version race duplicated or lost a section in ${_same_bad}/12 rounds"
++fi
++
++# Given — another process holds the lock and, while holding it, writes V's section
++_in="$TEST_TEMP_DIR/dsclg-inside"; _dsclg_repo "$_in"
++_in_file="$(git -C "$_in" rev-parse --absolute-git-dir)/zbuild-changelog.lock"
++_in_marker="$TEST_TEMP_DIR/dsclg-in-held"; _in_fifo="$TEST_TEMP_DIR/dsclg-in-fifo"
++mkfifo "$_in_fifo"
++flock "$_in_file" bash -c '
++    touch "$1"; read -r _ < "$2"
++    printf "# Changelog\n\nKeep a Changelog header.\n\n## [1.0.1.6]\n- by holder\n\n## [1.0.0]\n- first\n" > "$3"' \
++    _ "$_in_marker" "$_in_fifo" "$_in/CHANGELOG.md" &
++_in_pid=$!
++_n=0
++until [[ -e "$_in_marker" ]] || (( ++_n > 2000000 )); do :; done
++# When — the function is called for V, then the holder writes and releases
++(
++    cd "$_in" && bash -c '
++        source "$1/scripts/lib/helpers.sh"; source "$2"
++        rc=0
++        _release_prepend_changelog "$3/CHANGELOG.md" "## [1.0.1.6]
++- by caller" "1.0.1.6" || rc=$?
++        echo "RC=$rc SKIPPED=${_RELEASE_CHANGELOG_SKIPPED:-unset}"' \
++        _ "$REPO_ROOT" "$_dsclg_fn" "$_in"
++) > "$TEST_TEMP_DIR/dsclg-in-out" 2>&1 &
++_in_caller=$!
++# release the holder once the caller is blocked in flock (or has already finished)
++_n=0
++while kill -0 "$_in_caller" 2>/dev/null && (( ++_n < 300000 )); do
++    _desc=" $_in_caller"
++    for _i in 1 2 3 4; do
++        _desc+=" $(ps -e -o pid=,ppid= | awk -v s="$_desc " '{ if (index(s, " "$2" ")) printf "%s ", $1 }')"
++    done
++    _blocked="$(ps -o stat=,args= -p "${_desc// /,}" 2>/dev/null | awk '$1 ~ /^S/ && $0 ~ /flock/' || true)"
++    [[ -n "$_blocked" ]] && break
++done
++echo go > "$_in_fifo"
++wait "$_in_pid" || true
++wait "$_in_caller" || true
++_in_out="$(cat "$TEST_TEMP_DIR/dsclg-in-out")"
++# Then — exits zero and reports skipped; exactly one section for V
++assert_contains "[DSCLG-10] check inside the lock: exit zero and section reported skipped" \
++    "$_in_out" "RC=0 SKIPPED=1"
++if [[ "$(_dsclg_count "$_in" '1\.0\.1\.6')" == "1" ]]; then
++    assert_pass "[DSCLG-10] CHANGELOG holds exactly one section for V"
++else
++    assert_fail "[DSCLG-10] expected one [1.0.1.6] section, got $(_dsclg_count "$_in" '1\.0\.1\.6')"
++fi
++
++# Given — another process holds the lock file in the git dir; wait is 0
++_lk="$TEST_TEMP_DIR/dsclg-lock"; _dsclg_repo "$_lk"
++_lk_file="$(git -C "$_lk" rev-parse --absolute-git-dir)/zbuild-changelog.lock"
++_lk_marker="$TEST_TEMP_DIR/dsclg-held"; _lk_fifo="$TEST_TEMP_DIR/dsclg-fifo"
++mkfifo "$_lk_fifo"
++flock "$_lk_file" bash -c 'touch "$1"; read -r _ < "$2"' _ "$_lk_marker" "$_lk_fifo" &
++_lk_pid=$!
++_n=0
++until [[ -e "$_lk_marker" ]] || (( ++_n > 2000000 )); do :; done
++_lk_before="$TEST_TEMP_DIR/dsclg-before.md"
++cp "$_lk/CHANGELOG.md" "$_lk_before"
++# When — the function is called
++_lk_rc=0
++_lk_out="$(_dsclg_call "$_lk" 1.0.1.9 'export ZBUILD_CHANGELOG_LOCK_WAIT=0' 2>&1)" || _lk_rc=$?
++# Then — non-zero exit, output names the lock, CHANGELOG byte-for-byte unchanged
++if [[ -e "$_lk_marker" && "$_lk_rc" -ne 0 ]]; then
++    assert_pass "[DSCLG-3] lock timeout exits non-zero"
++else
++    assert_fail "[DSCLG-3] lock timeout must exit non-zero (rc=${_lk_rc})"
++fi
++assert_contains "[DSCLG-3] lock timeout output names the lock file" "$_lk_out" "zbuild-changelog.lock"
++if [[ -e "$_lk_marker" ]] \
++   && cmp -s "$_lk/CHANGELOG.md" "$_lk_before"; then
++    assert_pass "[DSCLG-4] lock timeout leaves the CHANGELOG unchanged"
++else
++    assert_fail "[DSCLG-4] CHANGELOG changed despite lock timeout"
++fi
++# Cleanup — release the holder
++echo go > "$_lk_fifo"
++wait "$_lk_pid" || true
++
++# Given — a temp git repo with a committed CHANGELOG
++_ok="$TEST_TEMP_DIR/dsclg-ok"; _dsclg_repo "$_ok"
++# When — the function succeeds
++_ok_rc=0
++_dsclg_call "$_ok" 1.0.1.3 >/dev/null 2>&1 || _ok_rc=$?
++# Then — only the CHANGELOG is dirty, and the lock lives in the git dir
++_ok_status="$(git -C "$_ok" status --porcelain)"
++if [[ "$_ok_rc" -eq 0 && "$_ok_status" == " M CHANGELOG.md" ]]; then
++    assert_pass "[DSCLG-7] successful call leaves only CHANGELOG.md modified"
++else
++    assert_fail "[DSCLG-7] expected only ' M CHANGELOG.md' (rc=${_ok_rc}) got: ${_ok_status}"
++fi
++assert_file_exists "[DSCLG-7] lock file exists in the git dir" \
++    "$(git -C "$_ok" rev-parse --absolute-git-dir)/zbuild-changelog.lock"
++
++# Given — zbuild_has_flock reports false
++_nf="$TEST_TEMP_DIR/dsclg-noflock"; _dsclg_repo "$_nf"
++# When — the function is called
++_nf_rc=0
++_dsclg_call "$_nf" 1.0.1.4 'zbuild_has_flock() { return 1; }' >/dev/null 2>&1 || _nf_rc=$?
++# Then — the section is written and the call exits zero
++if [[ "$_nf_rc" -eq 0 && "$(_dsclg_count "$_nf" '1\.0\.1\.4')" == "1" ]]; then
++    assert_pass "[DSCLG-8] without flock the section is still written, exit 0"
++else
++    assert_fail "[DSCLG-8] no-flock write failed (rc=${_nf_rc})"
++fi
++
+ cleanup_test_env
+ print_test_results
+ exit $((FAIL > 0))
