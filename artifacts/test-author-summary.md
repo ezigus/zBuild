@@ -1,11 +1,12 @@
-## test-author — pass
+## test-author — unusable
 
-- tests for DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-5, DSCLG-6, DSCLG-7, DSCLG-8, DSCLG-11, DSCLG-14, DSCLG-12, DSCLG-13, DSCLG-10, DSCLG-9
+- changed 0 test file(s); 2 finding(s) about its assertions are open — the next try fixes them
 
 - the test files, and the requirements each covers:
 - tests/integration/release-sh-changelog-lock-test.sh — DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-11, DSCLG-14, DSCLG-12, DSCLG-13, DSCLG-10, DSCLG-9
 - Each [code] requirement's test must fail on the code from before this change, and pass once the code is written.
-- answered: RLTESTS-4: done — DSCLG-8 now runs with a real `flock` held by another process and a zero wait, so only the unlocked path can succeed.
-- answered: RLTESTS-5: wrong — the lock-timeout tests (DSCLG-3 and DSCLG-4) prove the lock deterministically with a held lock and a zero wait. The race tests are a behavioural check on top and run 12 rounds each. A scheduler-free version would need a seam inside the unlocked code, and the requirements don't ask for one.
-- answered: RLTESTS-6: not mine — the ADR-041 amendment's Enforced-by list is `docs/adr/ADR-041-flock-serialization-chokepoint.md`, which is not a test file. Tests `[DSCLG-11]`, `[DSCLG-12]` and `[DSCLG-13]` exist and carry those tags. The file name changed, so the ADR also needs to point at `release-sh-changelog-lock-test.sh`.
-- answered: RLRULES-3: done — the new lock cases moved to `release-sh-changelog-lock-test.sh`, so no test file is over 500 lines. `scripts/release.sh` is code, not mine.
+- answered: TAFND-14: done — an earlier try already gave the DSCLG-1 test its own Given, When and Then comments, each directly above its own code. The repeated-rounds setup, the `_dsclg_pair` call and the section-count checks each sit under their own heading.
+- answered: TAFND-15: done — an earlier try already gave the DSCLG-2 test separate Given, When and Then comments above its repo setup, the `_dsclg_overlap_pair` call and the checks.
+- answered: TAFND-16: wrong — the DSCLG-1 test passes on the code from before this change. I ran the file against a copy of that code, and no DSCLG-1 assertion failed.
+- answered: RLTESTS-7: done — an earlier try already made DSCLG-2 deterministic. `_dsclg_overlap_pair` holds each call just before its `mv` until the other call reaches its own. The wait is a bounded spin on a counter, not a clock. On the old code the DSCLG-2 assertion failed, because a section was lost. The DSCLG-1 same-version rounds are still a race, but DSCLG-1 is the already-done requirement and is not meant to fail on the old code.
+- answered: RLSCOPE-3: done — `git diff` shows no change under `tests`, so `tests/integration/release-sh-test.sh` is back to its pre-change copy and the blank-line edit is gone.

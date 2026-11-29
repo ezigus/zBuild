@@ -58,30 +58,46 @@ _dsclg_pair() {
     rm -f "$go"
 }
 
-# Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
+# Deterministic overlap: each call, just before its final mv, announces itself and
+# spins (bounded by count, not clock) until the other has announced too. Without a
+# lock both have read the file by then, so the later mv drops the earlier section
+# every time. With the lock the second call cannot reach mv until the first is done,
+# so the spin simply runs out and the call goes on.
+_dsclg_overlap_pair() {
+    local repo="$1" v1="$2" v2="$3" d="$TEST_TEMP_DIR/dsclg-ov-$$"
+    rm -rf "$d"; mkdir -p "$d"
+    local hook='mv() {
+        : > "$DSCLG_D/at-$DSCLG_ME"
+        local n=0
+        until [[ -e "$DSCLG_D/at-$DSCLG_OTHER" ]] || (( ++n > 3000000 )); do :; done
+        command mv "$@"
+    }'
+    ( export DSCLG_D="$d" DSCLG_ME=a DSCLG_OTHER=b; _dsclg_call "$repo" "$v1" "$hook" ) >/dev/null 2>&1 &
+    local p1=$!
+    ( export DSCLG_D="$d" DSCLG_ME=b DSCLG_OTHER=a; _dsclg_call "$repo" "$v2" "$hook" ) >/dev/null 2>&1 &
+    local p2=$!
+    wait "$p1" || true
+    wait "$p2" || true
+    rm -rf "$d"
+}
+
+# Given — a CHANGELOG with header and [1.0.0]; both calls forced to overlap
 # When — two different-version calls run concurrently
 # Then — both new sections sit above [1.0.0], header intact, no duplicates
-_diff_bad=0
-for _round in 1 2 3 4 5 6 7 8 9 10 11 12; do
-    _r="$TEST_TEMP_DIR/dsclg-diff-$_round"; _dsclg_repo "$_r"
-    _dsclg_pair "$_r" 1.0.1.1 1.0.1.2
-    _cl="$_r/CHANGELOG.md"
-    _la="$(grep -nE '^## \[1\.0\.1\.1\]' "$_cl" | cut -d: -f1 || true)"
-    _lb="$(grep -nE '^## \[1\.0\.1\.2\]' "$_cl" | cut -d: -f1 || true)"
-    _lo="$(grep -nE '^## \[1\.0\.0\]' "$_cl" | cut -d: -f1 || true)"
-    if [[ "$_la" =~ ^[0-9]+$ && "$_lb" =~ ^[0-9]+$ && "$_lo" =~ ^[0-9]+$ ]] \
-       && (( _la < _lo && _lb < _lo )) \
-       && [[ "$(sed -n 1p "$_cl")" == "# Changelog" ]] \
-       && grep -q 'Keep a Changelog header' "$_cl"; then
-        :
-    else
-        _diff_bad=$((_diff_bad + 1))
-    fi
-done
-if [[ "$_diff_bad" -eq 0 ]]; then
+_r="$TEST_TEMP_DIR/dsclg-diff"; _dsclg_repo "$_r"
+_dsclg_overlap_pair "$_r" 1.0.1.1 1.0.1.2
+_cl="$_r/CHANGELOG.md"
+_la="$(grep -nE '^## \[1\.0\.1\.1\]' "$_cl" | cut -d: -f1 || true)"
+_lb="$(grep -nE '^## \[1\.0\.1\.2\]' "$_cl" | cut -d: -f1 || true)"
+_lo="$(grep -nE '^## \[1\.0\.0\]' "$_cl" | cut -d: -f1 || true)"
+if [[ "$_la" =~ ^[0-9]+$ && "$_lb" =~ ^[0-9]+$ && "$_lo" =~ ^[0-9]+$ ]] \
+   && (( _la < _lo && _lb < _lo )) \
+   && [[ "$(_dsclg_count "$_r" '1\.0\.1\.1')" == "1" && "$(_dsclg_count "$_r" '1\.0\.1\.2')" == "1" ]] \
+   && [[ "$(sed -n 1p "$_cl")" == "# Changelog" ]] \
+   && grep -q 'Keep a Changelog header' "$_cl"; then
     assert_pass "[DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact"
 else
-    assert_fail "[DSCLG-2] different-version race lost or misplaced a section in ${_diff_bad}/12 rounds"
+    assert_fail "[DSCLG-2] different-version overlap lost or misplaced a section: $(tr '\n' '|' < "$_cl")"
 fi
 
 # Given — repeated rounds, each a fresh CHANGELOG with header and [1.0.0]
@@ -231,19 +247,26 @@ exec "$_gf_real" "\$@"
 SHIM
 chmod +x "$_gf_shim/git"
 # When — the function is called
+_gf_before="$TEST_TEMP_DIR/dsclg-gf-before"
+cp "$_gf/CHANGELOG.md" "$_gf_before"
 _gf_rc=0
-_dsclg_call "$_gf" 1.0.1.14 "export PATH='$_gf_shim':\"\$PATH\"" >/dev/null 2>"$TEST_TEMP_DIR/dsclg-gf-err" || _gf_rc=$?
-_gf_err="$(cat "$TEST_TEMP_DIR/dsclg-gf-err")"
-# Then — the section is written, exit zero, and stderr says no lock was taken
-if [[ "$_gf_rc" -eq 0 && "$(_dsclg_count "$_gf" '1\.0\.1\.14')" == "1" ]]; then
-    assert_pass "[DSCLG-14] git failing in a real checkout: section written, exit 0"
+_dsclg_call "$_gf" 1.0.1.14 "export PATH='$_gf_shim':\"\$PATH\"" >"$TEST_TEMP_DIR/dsclg-gf-out" 2>&1 || _gf_rc=$?
+_gf_out="$(cat "$TEST_TEMP_DIR/dsclg-gf-out")"
+# Then — it exits non-zero, names the lock, and leaves the CHANGELOG unchanged
+if [[ "$_gf_rc" -ne 0 ]]; then
+    assert_pass "[DSCLG-14] git dir undeterminable in a real checkout: exits non-zero"
 else
-    assert_fail "[DSCLG-14] write failed when git rev-parse failed (rc=${_gf_rc})"
+    assert_fail "[DSCLG-14] must fail closed when git rev-parse fails, got rc=0"
 fi
-if [[ "$_gf_err" == *"no lock"* ]]; then
-    assert_pass "[DSCLG-14] stderr status line says no lock was taken"
+if [[ "$_gf_out" == *lock* ]]; then
+    assert_pass "[DSCLG-14] output names the lock"
 else
-    assert_fail "[DSCLG-14] stderr must say no lock was taken, got: ${_gf_err}"
+    assert_fail "[DSCLG-14] output must name the lock, got: ${_gf_out}"
+fi
+if cmp -s "$_gf_before" "$_gf/CHANGELOG.md"; then
+    assert_pass "[DSCLG-14] CHANGELOG is byte-for-byte unchanged"
+else
+    assert_fail "[DSCLG-14] CHANGELOG changed despite fail-closed"
 fi
 
 # Given — a CHANGELOG in a directory that is not inside a git repository
