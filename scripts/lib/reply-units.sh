@@ -153,8 +153,11 @@ _judge_reply_trim_v() {
     local -n _jrt="$1"
     # #2655: each run is found by one match anchored at its end, in the caller's
     # locale (a Unicode space is a space), never a cut that tries every position.
-    [[ "$2" =~ ^[[:space:]\|*]* ]]; local _jrt_s="${2:${#BASH_REMATCH[0]}}"
-    [[ "$_jrt_s" =~ [[:space:]\|*]*$ ]]; _jrt="${_jrt_s:0:${#_jrt_s}-${#BASH_REMATCH[0]}}"
+    # Text a match cannot read (not valid UTF-8) falls back to those cuts.
+    local _jrt_s
+    if [[ "$2" =~ ^[[:space:]\|*]* ]]; then _jrt_s="${2:${#BASH_REMATCH[0]}}"; else _jrt_s="${2#"${2%%[![:space:]|*]*}"}"; fi
+    if [[ "$_jrt_s" =~ [[:space:]\|*]*$ ]]; then _jrt="${_jrt_s:0:${#_jrt_s}-${#BASH_REMATCH[0]}}"
+    else _jrt="${_jrt_s%"${_jrt_s##*[![:space:]|*]}"}"; fi
 }
 
 # #2609 (ADR-072 §3): the one answer form — a head line (`UNMET: <id>`,

@@ -17,7 +17,7 @@
 _ZBUILD_TRACE_LOADED=1
 
 # zb_trace_covered <path> <areas> — rc 0 when <path> is one of the
-# space-separated <areas>, or lies under one that is a folder; any path when
+# space-separated <areas>, or lies under one that is a folder (ends in /); any path when
 # there is no area. A path that climbs out (..) or starts at / lies in none.
 # An area or path is read as written less its marks: backticks or quotes around
 # it, a leading ./ (review on #2629); `.` is the whole repository. An area is a
@@ -31,7 +31,7 @@ zb_trace_covered() {
     for a in ${areas[@]+"${areas[@]}"}; do
         zb_trace_path_v a "$a"
         [[ "$a" == "." || "$a" == "" ]] && return 0
-        [[ "$p" == "$a" || "$p" == "${a%/}/"* ]] && return 0
+        [[ "$p" == "$a" || ( "$a" == */ && "$p" == "$a"* ) ]] && return 0   # #2655: only an area ending in / is a folder
     done
     return 1
 }

@@ -76,7 +76,7 @@ _build_steps_in_area() {
     # read -a splits without pathname expansion: an area is never a glob.
     local -a _ar=(); read -ra _ar <<< "$2"
     for a in ${_ar[@]+"${_ar[@]}"}; do
-        [[ "$1" == "$a" || "$1" == "${a%/}/"* ]] && return 0
+        [[ "$1" == "$a" || ( "$a" == */ && "$1" == "$a"* ) ]] && return 0   # #2655: only an area ending in / is a folder
     done
     return 1
 }

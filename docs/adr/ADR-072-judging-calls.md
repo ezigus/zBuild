@@ -419,7 +419,7 @@ A stage that reads text another stage, or a model, wrote reads it with the share
 
 `zb_reply_plain_v` walked text one character at a time, and in a UTF-8 locale each index walks the text from its start. `_judge_reply_trim_v` trimmed with a cut that tries every position. A long reply cost the square of its length in every stage that reads one.
 
-- **§3: the shared readers take time in step with a reply's length.** Text is split at its marks once (`read -a`), never indexed by character in the caller's locale; a run of spaces, bars or bold marks is found by one match anchored at its end, in the caller's locale. The output is the same as before. A line is still read label by label, so it costs its length times its labels; a line holds a few.
+- **§3: the shared readers take time in step with a reply's length.** Text is split at its marks once (`read -a`), never indexed by character in the caller's locale; a run of spaces, bars or bold marks is found by one match anchored at its end, in the caller's locale; text a match cannot read (not valid UTF-8) is trimmed by the old cuts, never stopping the shell. The output is the same as before. A line is still read label by label, so it costs its length times its labels; a line holds a few.
 
 ## Enforced by
 

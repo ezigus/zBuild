@@ -88,6 +88,26 @@ _design_checks "$TEST_TEMP_DIR/d.md" "$CR" ""
 _plain=""; for _v in ${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}; do [[ "$_v" == STEP_NO_AREA* || "$_v" == STEP_AREA_FOLDER* ]] && _plain+="$(_dck_plain "$_v") "; done
 assert_contains "[OF4] no area is said in plain words, with the form to use" "$_plain" "| areas: <one file>"
 assert_contains "[OF4] ...and a folder" "$_plain" "names a folder (core)"
+_draft "$TEST_TEMP_DIR/d.md" '- filter first | areas: /etc/hosts | serves: DSCLA-1'
+_design_checks "$TEST_TEMP_DIR/d.md" "$CR" ""
+_plain=""; for _v in ${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}; do [[ "$_v" == STEP_AREA_OUTSIDE* ]] && _plain+="$(_dck_plain "$_v") "; done
+assert_contains "[OF4] ...and a path outside the repository" "$_plain" "a path outside the repository (/etc/hosts)"
+
+print_test_section "OF5: build reads an area with no trailing / as one file"
+# shellcheck source=../../plugins/agent/build/lib/steps.sh
+source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
+# A path design cannot tell from a new file (newdir) is that one file to build;
+# only an area ending in / is a folder (#2655, ADR-073 §5).
+_in=0; _build_steps_in_area newdir/a.sh newdir && _in=1
+assert_eq "[OF5] build's quote check: newdir covers no newdir/a.sh" "0" "$_in"
+_in=0; zb_trace_covered newdir/a.sh newdir && _in=1
+assert_eq "[OF5] build's trace check: newdir covers no newdir/a.sh" "0" "$_in"
+_in=0; zb_trace_covered newdir/a.sh '"newdir"' && _in=1
+assert_eq "[OF5] ...nor a quoted \"newdir\"" "0" "$_in"
+_in=0; zb_trace_covered newdir newdir && _build_steps_in_area newdir newdir && _in=1
+assert_eq "[OF5] ...and newdir is still its own file" "1" "$_in"
+_in=0; zb_trace_covered core/x.sh core/ && _build_steps_in_area core/x.sh core/ && _in=1
+assert_eq "[OF5] an area ending in / is still a folder" "1" "$_in"
 
 cleanup_test_env
 print_test_results

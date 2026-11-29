@@ -40,12 +40,17 @@ assert_eq "[RS1] a 400-line prose reply is read within 2 s (took ${_dt} us)" "ye
 _b=""; for (( _i = 0; _i < 4000; _i++ )); do _b+=" |"; done
 _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_us) - _t0 ))
 assert_eq "[RS2] a line of 4000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
-# The cost of 4x the bars stays near 4x: a reader that grows with the square of
-# the line costs ~16x, in any locale (a clock measures; it waits for nothing).
-_b1=""; for (( _i = 0; _i < 2000; _i++ )); do _b1+=" |"; done; _b4="$_b1$_b1$_b1$_b1"
-_t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b1"; _d1=$(( $(_rs_us) - _t0 + 1 ))
-_t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b4"; _d4=$(( $(_rs_us) - _t0 ))
-assert_eq "[RS2] 4x the bars costs under 8x the time (${_d1} us, then ${_d4} us)" "yes" "$( (( _d4 < 8 * _d1 + 50000 )) && echo yes || echo no)"
+# The cost of 8x the bars stays near 8x: a reader that grows with the square of
+# the line costs ~64x, in any locale. Each size is warmed, then timed three times
+# alternating, and the best of each is compared (a clock measures; it waits for nothing).
+_b1=""; for (( _i = 0; _i < 1000; _i++ )); do _b1+=" |"; done; _b4="$_b1$_b1$_b1$_b1"; _b4="$_b4$_b4"
+_rs_read_all "Report: already_done quote: a$_b1"; _rs_read_all "Report: already_done quote: a$_b4"
+_d1=999999999 _d4=999999999
+for _k in 1 2 3; do
+    _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b1"; _dt=$(( $(_rs_us) - _t0 )); (( _dt < _d1 )) && _d1=$_dt
+    _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b4"; _dt=$(( $(_rs_us) - _t0 )); (( _dt < _d4 )) && _d4=$_dt
+done
+assert_eq "[RS2] 8x the bars costs under 24x the time, best of three (${_d1} us, then ${_d4} us)" "yes" "$( (( _d4 < 24 * _d1 + 20000 )) && echo yes || echo no)"
 
 print_test_section "RS3: the same output as before"
 _rs_case() {   # <text> <plain> <trimmed>
@@ -75,9 +80,16 @@ _rs_case a\|b\|c a\|b\|c a\|b\|c
 _rs_case $'\t|x|\t' \ \|x\|\  x
 
 # Unicode spaces at the end are trimmed as before (main's output).
-_rs_case x  x  x
-_rs_case NEEDED:\ R-1　 NEEDED:\ R-1　 NEEDED:\ R-1
-_rs_case some\ words　\| some\ words　\| some\ words
+_rs_case $'x\u00a0' $'x\u00a0' 'x'
+_rs_case $'NEEDED: R-1\u3000' $'NEEDED: R-1\u3000' 'NEEDED: R-1'
+_rs_case $'some words\u3000|' $'some words\u3000|' 'some words'
+# Text that is not valid UTF-8 is trimmed as before, and never stops a shell
+# under set -e (the matches fall back to main's cuts).
+_rs_case $'caf\303 | |' $'caf\303 | |' $'caf\303'
+_rs_case $'  ]1\303' $' ]1\303' $']1\303'
+_rs_case $'.\377`\303\377Z\f' $'.\377\303\377Z\f' $'.\377`\303\377Z'
+_rs_e="$(set -euo pipefail; _judge_reply_trim_v _x $'ok \xff'; o=""; judge_reply_line_v o $'2: stands | WHY: caf\xc3 | QUOTE: a.sh | x'; printf 'reached')"
+assert_eq "[RS3] a reader under set -e reads a line with a byte that is not UTF-8" "reached" "$_rs_e"
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
