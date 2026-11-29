@@ -629,9 +629,12 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
   *Superseded 2026-11-20 (#2569, ADR-071 and ADR-038 amendments): one output per `fix:` word —
   `lens-<id>-code-result.json` (`code-findings`, build), `lens-<id>-test-result.json` (`test-findings`,
   test-author), `lens-<id>-design-result.json` (`design-findings`, design).*
-- **Four tries** (amended 2026-11-29; it was two). `delivery_loop` keeps `max_iterations: 4, on_max: halt`: if the lenses still fail in the
-  fourth round, the run stops with their findings as its open items, and no PR is opened. Two rounds left a
-  run whose lenses first ran in its last round no round to answer them (#1608's run of 2026-11-29).
+- **A set number of tries** (amended 2026-11-29). `delivery_loop` runs as many rounds as its template's
+  `max_iterations` allows (the engine caps any loop at 10), with `on_max: halt`: if the lenses still fail in
+  the last round, the run stops with their findings as its open items, and no PR is opened. The shipped
+  templates (`simple.yaml`, `deployed.yaml`) set the default; a repository's own template may set its own.
+  The default was raised on 2026-11-29: a run whose lenses first ran in its last round had no round left to
+  answer them (#1608's run of 2026-11-29).
 - **A lens that does not finish stops the run at once** (as #1753 made it at top level): the loop records
   the group failed and does not go round. So does a finding that **the issue itself is wrong** at a
   `fail_on` severity: the lens's outcome is `misconfigured` (the operator's to fix — no stage can fix an
@@ -643,7 +646,7 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
 Enforced by: `tests/integration/cycle-map-member-test.sh` M0 (a map group in a loop loads and folds under
 the loop), M1 (R5: fail then pass converges in round 2), M2 (R6: fail twice stops after round 2, not
 converged), M3 (R7, R8: a lens that did not finish stops at once), M4 (the group's verdict is recorded);
-`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 (four rounds), the deployed.yaml block (four rounds there too), #2433/R4, #2433/R2;
+`tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 and the deployed.yaml block (the shipped templates' default number of rounds), #2433/R4, #2433/R2;
 `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2, R3 (findings routed by what fixes them),
 R7 (the issue being wrong → `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
 
@@ -665,7 +668,7 @@ not in your change", so no stage took it as its own.
   limit, and says to make it, or the code it runs, faster. Other errors in its runs (a worktree that
   could not be made) are still the pipeline's.
 - **The loops (ADR-068, amended 2026-10-31):** `build_test_cycle` runs design first; `delivery_loop` holds
-  it and then the lenses, which send the change round again, up to four rounds (amended 2026-11-29).
+  it and then the lenses, which send the change round again, up to the loop's set number of rounds (amended 2026-11-29).
 
 Enforced by: `tests/unit/test-slow-file-check-test.sh` T1–T6; `tests/unit/acceptance-feedback-plain-test.sh`
 F5–F7.
