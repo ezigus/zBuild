@@ -1,0 +1,18 @@
+{
+  "stage": "test-author",
+  "cycle_iter": 3,
+  "attempt": 1,
+  "rc": "1",
+  "generated_at": "2026-11-29T17:19:05Z",
+  "files": 4,
+  "outputs": {
+    "test-author-result.json": "changed",
+    "test-author-design-result.json": "changed",
+    "test-author-code-result.json": "changed",
+    "test-author-summary.md": "changed",
+    "__repository__": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}
