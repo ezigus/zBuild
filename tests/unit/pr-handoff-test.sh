@@ -146,6 +146,16 @@ git -C "$R" push -q origin zbuild/issue-2652-d-unseen
 _r="$(_deliver zbuild/issue-2652-d-unseen)"
 assert_eq "[HO4] origin ahead with a commit this clone has not seen: the delivery run refuses" "fail" "${_r%%|*}"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
+# Origin ahead, with a decoy ref whose name ends in the branch's, at the tested
+# commit: ls-remote matches by the end of a name, and the decoy sorts first.
+git -C "$R" checkout -q -B zbuild/issue-2652-d-decoy main; printf 'd\n' > "$R/d.txt"; git -C "$R" add -A; git -C "$R" commit -qm tested
+_dt="$(git -C "$R" rev-parse HEAD)"; printf 'u\n' > "$R/du.txt"; git -C "$R" add -A; git -C "$R" commit -qm untested
+git -C "$R" push -q origin zbuild/issue-2652-d-decoy; git -C "$R" reset -q --hard "$_dt"
+git -C "$R" push -q origin "$_dt:refs/heads/a/refs/heads/zbuild/issue-2652-d-decoy"
+_r="$(_deliver zbuild/issue-2652-d-decoy)"
+assert_eq "[HO4] origin ahead behind a decoy ref named like the branch: the delivery run refuses" "fail" "${_r%%|*}"
+assert_contains "[HO4] ...as ahead (it read the branch's own ref)" "${_r#*|}" "is ahead of the commit the run tested"
+assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 # A rerun: origin holds an older delivery of the branch; the tested commit is newer.
 git -C "$R" checkout -q -B zbuild/issue-2652-d-behind main; printf 'o\n' > "$R/o.txt"; git -C "$R" add -A; git -C "$R" commit -qm old
 git -C "$R" push -q origin zbuild/issue-2652-d-behind; printf 'n\n' > "$R/n.txt"; git -C "$R" add -A; git -C "$R" commit -qm new
@@ -168,11 +178,12 @@ assert_contains "[HO4] ...saying so" "${_r#*|}" "not the commit the run tested"
 _r="$(PR_HEAD_SHA=unreadable _deliver zbuild/issue-2652-d-moved open)"
 assert_eq "[HO4] the opened PR's head cannot be read: a failure" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying it could not read it, not that origin moved" "${_r#*|}" "could not read the PR's head"
-# The branch to deliver is not here: there is no tested commit to deliver.
+# The branch to deliver is not here (origin has it): there is no tested commit to deliver.
+git -C "$R" push -q origin main:refs/heads/zbuild/issue-2652-d-absent
 for _rt in open merge; do
     _r="$(_deliver zbuild/issue-2652-d-absent "$_rt")"
     assert_eq "[HO4] no such branch here ($_rt): the delivery run refuses" "fail" "${_r%%|*}"
-    assert_contains "[HO4] ...saying it could not tell ($_rt)" "${_r#*|}" "could not tell"
+    assert_contains "[HO4] ...saying the branch is not here ($_rt)" "${_r#*|}" "is not here"
     assert_eq "[HO4] ...with no gh pr call ($_rt)" "0" "$(_gh '(create|merge)')"
 done
 _r="$(PR_CREATE_SILENT=1 _deliver zbuild/issue-2652-d-moved open)"

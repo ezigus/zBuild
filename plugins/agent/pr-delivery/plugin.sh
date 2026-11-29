@@ -200,11 +200,17 @@ _pr_stage_run_inner() {
         _dl="$(git -C "$_dg" rev-parse -q --verify "refs/heads/${_db}" 2>/dev/null || true)"
         _PR_DELIVERY_TESTED="$_dl"
         # No tested commit here, or a failed answer from origin: a refusal. An
-        # empty answer is no such branch on origin.
-        if [[ -z "$_dl" ]] || ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
+        # empty answer is no such branch on origin. ls-remote matches by the end
+        # of a ref's name, so only the branch's own ref is origin's tip.
+        local _dsha _dref
+        if [[ -z "$_dl" ]]; then
+            _dahead=absent
+        elif ! _dls="$(git -C "$_dg" ls-remote origin "refs/heads/${_db}" 2>/dev/null)"; then
             _dahead=unknown
         else
-            read -r _dr _ <<< "$_dls" || true
+            while read -r _dsha _dref; do
+                [[ "$_dref" == "refs/heads/${_db}" ]] && _dr="$_dsha"
+            done <<< "$_dls"
         fi
         if [[ "$_dahead" == no && -n "$_dl" && -n "$_dr" && "$_dr" != "$_dl" ]]; then
             git -C "$_dg" cat-file -e "${_dr}^{commit}" 2>/dev/null \
@@ -214,12 +220,17 @@ _pr_stage_run_inner() {
         fi
         if [[ "$_dahead" != no ]]; then
             local _dwhy="origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested"
+            local _dsum="origin's work branch holds commits the run did not test, so nothing was delivered"
+            local _dfix="No PR was opened. Rerun the issue so its tests run on what origin holds."
             [[ "$_dahead" == unknown ]] && _dwhy="could not tell whether origin's ${_db} is ahead of the commit the run tested"
+            if [[ "$_dahead" == absent ]]; then
+                _dwhy="the branch to deliver ('${_db}') is not here, so there is no tested commit"
+                _dsum="the delivery run has no branch to deliver, so nothing was delivered"
+                _dfix="No PR was opened. Check the branch the deliver job fetched against the one the run names."
+            fi
             stage_signal_end
             _pr_delivery_write_result "$artifacts_dir" fail "${_dwhy}, so nothing was delivered"
-            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" \
-                "origin's work branch holds commits the run did not test, so nothing was delivered" \
-                "No PR was opened. Rerun the issue so its tests run on what origin holds."
+            stage_summary_write "$artifacts_dir/pr-delivery-summary.md" "pr-delivery" "fail" "$_dsum" "$_dfix"
             return 1
         fi
         # The run decided; this run's own policy and loops (it has none) do not.

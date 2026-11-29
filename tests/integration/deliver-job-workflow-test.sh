@@ -82,6 +82,12 @@ assert_eq "[DP2] ...and an open is passed on as open" "yes|yes|open" "$(_hand co
 git -C "$W" branch -q zbuild/issue-8-ci main
 assert_eq "[DP2] the work could not be bundled (nothing since main): handed, not ready" "yes|no|" "$(_hand complete merge yes zbuild/issue-8-ci)"
 assert_eq "[DP2] no state branch for the issue, here or on origin: handed, not ready" "yes|no|" "$(_hand complete merge yes zbuild/issue-7-ci 9)"
+# A decoy ref on origin whose name ends in the state branch's, at the local state
+# tip: ls-remote matches by the end of a name. Origin's own state branch is not this run's.
+git -C "$W" push -q origin "zbuild/issue-7-ci:refs/heads/a/refs/heads/zbuild/state/issue-7" >/dev/null 2>&1
+assert_eq "[DP2] state not on origin, behind a decoy ref named like the state branch: handed, not ready" "yes|no|" "$(_hand complete open no)"
+git -C "$W" push -q origin --delete "refs/heads/a/refs/heads/zbuild/state/issue-7" >/dev/null 2>&1
+git -C "$W" update-ref refs/heads/zbuild/state/issue-7 "$(git -C "$O" rev-parse zbuild/state/issue-7)"
 # The step's own script, run as the workflow runs it, with the repository as the installed engine.
 _s="$TEST_TEMP_DIR/s-complete-merge-yes"; : > "$_s/out2"; mkdir -p "$TEST_TEMP_DIR/rt"
 ( cd "$W" && ZBUILD_HOME="$REPO_ROOT" ISSUE_NUMBER=7 ZBUILD_STATE_DIR="$_s" ZBUILD_WORKSPACE_BRANCH=zbuild/issue-7-ci \

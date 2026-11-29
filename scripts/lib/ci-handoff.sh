@@ -20,7 +20,7 @@ _ZB_CI_HANDOFF_DIR="${BASH_SOURCE[0]%/*}"
 #   route: merge or open when ready; empty otherwise.
 zb_ci_handoff() {
     local s="$1" b="$2" issue="$3" out="$4" bundle="$5" sb=""
-    local handed=no ready=no route="" st="" lt="" rt=""
+    local handed=no ready=no route="" st="" lt="" rt="" ls="" sha="" ref=""
     # The state branch is persist's to name (hydrate and persist own it). Loaded
     # here, not when sourced: post-run checks out scripts/lib alone, and uses
     # only the fold and the delivery line.
@@ -35,7 +35,12 @@ zb_ci_handoff() {
     fi
     if [[ "$handed" == yes ]]; then
         lt="$(git rev-parse -q --verify "refs/heads/${sb}" 2>/dev/null || true)"
-        read -r rt _ < <(git ls-remote origin "refs/heads/${sb}" 2>/dev/null) || true
+        # ls-remote matches by the end of a ref's name: only the state branch's
+        # own ref is origin's tip.
+        ls="$(git ls-remote origin "refs/heads/${sb}" 2>/dev/null || true)"
+        while read -r sha ref; do
+            [[ "$ref" == "refs/heads/${sb}" ]] && rt="$sha"
+        done <<< "$ls"
         if [[ -n "$lt" && "$lt" == "$rt" ]] \
             && git bundle create "$bundle" "origin/main..refs/heads/${b}" >/dev/null 2>&1; then
             ready=yes
