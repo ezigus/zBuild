@@ -379,7 +379,6 @@ zBuild has two distinct kinds of "memory." They share no storage and have indepe
 | `tests/` | migrated + new tests; `tests/golden/` for snapshot diffs |
 | `docs/adr/` | architecture decision records |
 | `legacy-DoNotUse/` | frozen upstream import, kept only so KEEPERS citations resolve; shrinks to zero as keepers land (ADR-002) |
-| `.github/issues/` | `keepers-manifest.yaml` (source of truth for issue generation) |
 | `.github/workflows/` | CI/CD |
 | `.claude/` | hook settings, conventions for AI agents |
 

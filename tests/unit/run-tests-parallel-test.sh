@@ -35,7 +35,7 @@
 # SPEC-12 GUARD   check-coverage.sh delegates tracing to the runner (--coverage-trace), no force-serial (#993)
 # SPEC-13 CHANGE  integration accounting + overall rc identical parallel vs JOBS=0 (#991)
 # SPEC-14 CHANGE  a ZBUILD_SERIAL_TESTS-matched file runs in the SERIAL bucket, not the pool (#991)
-# SPEC-15 CHANGE  gh-automation-idempotency-log-test.sh is serial-pinned in _ZBUILD_SERIAL_PIN (#1425)
+# SPEC-15 retired 2026-11-29 (approved by the user): the pinned test went with the library it tested
 # SPEC-16 GUARD   unit tier routes a ZBUILD_SERIAL_TESTS-pinned file to the serial bucket (#1425)
 # SPEC-17 GUARD   _ZBUILD_SERIAL_PIN entry count is <= 7 (ADR-053 ratchet cap)
 # SPEC-17b GUARD  the cap is demonstrated to bite at 8 and to miscount nothing (#1664)
@@ -258,13 +258,6 @@ esac
   _match 'pinned-3-test.sh' && _match 'other-9-test.sh' && ! _match 'free-1-test.sh'
 ) && assert_pass "[SPEC-14c] matcher: array glob + env glob match, non-pinned does not" \
   || assert_fail "[SPEC-14c] serial-pin matcher must match array+env globs and reject others" ""
-
-# ─── [SPEC-15] CHANGE: gh-automation-idempotency-log-test.sh in _ZBUILD_SERIAL_PIN ─────────────
-# Source-read grep: the literal basename must appear in the _ZBUILD_SERIAL_PIN block of
-# run-tests.sh. Fails at merge-base (entry absent) and passes once the pin is added (#1425).
-_pin_count="$(grep -c 'gh-automation-idempotency-log-test\.sh' "$RUN_TESTS" || true)"
-assert_eq "[SPEC-15] gh-automation-idempotency-log-test.sh is present in _ZBUILD_SERIAL_PIN" \
-  "1" "$_pin_count"
 
 # ─── [SPEC-16] GUARD: unit tier routes ZBUILD_SERIAL_TESTS-pinned file to serial bucket ────────
 # Mirrors SPEC-14 for the integration tier: the serial-pin routing mechanism is tier-agnostic.

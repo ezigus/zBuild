@@ -143,8 +143,6 @@ If the issue's state cannot be established — no `gh`, an API error, an unreada
 | `zbuild status` | Pipeline status (JSON) |
 | `zbuild doctor` | Validate install + config (checks bash≥5, gh, jq, sqlite3, and more) |
 | `zbuild plugin list` | List all discovered plugins |
-| `zbuild deferred <sub>` | Deferred-work scanners (`backfill` \| `tracker`). Run `zbuild deferred --help`. |
-| `zbuild manifest <sub>` | Manifest YAML drift management (`sync`). Run `zbuild manifest --help`. |
 | `zbuild upgrade --from <dir>` | Re-run `install.sh` from a source clone (pulls `main` first) |
 | `zbuild --version`, `version` | Print version — semver from `config/VERSION`; sha/branch from install metadata when set |
 | `zbuild --help`, `help`, `-h` | Show help |

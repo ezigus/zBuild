@@ -225,9 +225,6 @@ assert_contains "[SPEC-4] package.json lint script includes lint-grep-c.sh" \
 assert_contains "[SPEC-5] .github/workflows/test.yml references lint-grep-c step" \
     "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "lint-grep-c.sh"
 
-assert_contains "[SPEC-6] .github/workflows/deferred-tracker.yml has if: failure() step" \
-    "$(cat "$REPO_ROOT/.github/workflows/deferred-tracker.yml")" "if: failure()"
-
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

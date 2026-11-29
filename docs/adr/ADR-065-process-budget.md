@@ -421,7 +421,6 @@ The written measures move down by what the standalone runs over-counted: 2391 pr
 - **The callers:**
   - the unclear report's model text;
   - `artifact-render`'s inline, block and fence helpers (the fence picker gave four backticks to text that held four);
-  - `manifest-sync`'s table cells;
   - the event bus's value stripper.
 
   `stage-io`'s width count, which nothing called, is gone. Each had its own rules and started `sed`, `tr` or `grep`.
@@ -435,7 +434,7 @@ The written measures move down by what the standalone runs over-counted: 2391 pr
 
 ## Amendment 2026-11-27 (#2640) — §5: a record is read NUL-separated, never tab-separated
 
-A jq `@tsv` record read with `IFS=$'\t' read` goes wrong two ways: jq's escapes are never read back (a backslash comes back doubled, a tab as `\t`), and an empty field disappears, since a tab is whitespace to `read`, so the fields after it shift — `measured<TAB><TAB>60` read the mutation floor as the score. The remaining readers — the mutation and coverage gates, the status comment's pages, build's round, the release notes and their coverage check, the deploy tests' helper, the call-limits test — now print each field followed by a NUL (`jq -j "…\u0000…"`) and read each with `IFS= read -r -d ''`, as `manifest-sync` does since #2638. `scripts/lib/lint-json-text.sh` refuses a new `@tsv` read in engine code. The release-notes count reads the rows in the shell instead of piping them to `grep -c`.
+A jq `@tsv` record read with `IFS=$'\t' read` goes wrong two ways: jq's escapes are never read back (a backslash comes back doubled, a tab as `\t`), and an empty field disappears, since a tab is whitespace to `read`, so the fields after it shift — `measured<TAB><TAB>60` read the mutation floor as the score. The remaining readers — the mutation and coverage gates, the status comment's pages, build's round, the release notes and their coverage check, the deploy tests' helper, the call-limits test — now print each field followed by a NUL (`jq -j "…\u0000…"`) and read each with `IFS= read -r -d ''`. `scripts/lib/lint-json-text.sh` refuses a new `@tsv` read in engine code. The release-notes count reads the rows in the shell instead of piping them to `grep -c`.
 
 ## Enforced by
 

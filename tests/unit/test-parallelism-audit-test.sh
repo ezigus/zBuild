@@ -4,9 +4,9 @@
 # An audit doc rots silently. This guard asserts (a) the doc exists, (b) every
 # tests/integration/ or tests/unit/ file it names actually exists (no
 # hallucinated/stale references), (c) the "clean class" invariants the audit relied on still hold,
-# (d) exactly the 2 documented files skip setup_test_env (review M2), and (e) no
-# leaked $REPO_ROOT/.deferred-drift sentinel (canary for the C1 real-repo write)
-# — so a future change that reintroduces a hermeticity hazard trips here.
+# and (d) exactly the 2 documented files skip setup_test_env (review M2) — so a
+# future change that reintroduces a hermeticity hazard trips here. (The
+# .deferred-drift canary went with the test that wrote it, 2026-11-29.)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,16 +58,6 @@ assert_eq "no git worktree / git config --global in integration tests" "0" "$_gw
 _nosetup="$( { grep -L 'setup_test_env' "$ITDIR"/*.sh 2>/dev/null || true; } | xargs -n1 basename 2>/dev/null | sort | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "exactly the 2 documented files skip setup_test_env (review M2)" \
     "daemon-workflow-test.sh llm-agent-renderer-interop-test.sh" "$_nosetup"
-
-# ── 5: no leaked real-repo sentinel — canary for the C1 $REPO_ROOT write hazard ─
-# deferred-tracker-integration-test.sh writes $REPO_ROOT/.deferred-drift with no
-# trap (audit "Real-repo writes" table). A leaked sentinel here means a prior run
-# crashed mid-test and polluted the working tree — fail loud so it gets cleaned.
-if [[ -e "$REPO_ROOT/.deferred-drift" ]]; then
-    assert_fail "no leaked .deferred-drift sentinel in repo root (C1)" "found $REPO_ROOT/.deferred-drift — a deferred-tracker test leaked it; rm it and add the #990 trap"
-else
-    assert_pass "no leaked .deferred-drift sentinel in repo root (C1 canary)"
-fi
 
 cleanup_test_env
 print_test_results

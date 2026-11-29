@@ -14,7 +14,6 @@ ADR-015-stage-io-capture.md
 ADR-016-per-repository-template-resolution.md
 ADR-018-stage-invocation-modes.md
 ADR-019-review-fail-closed-on-test-failure.md
-ADR-020-deferred-tracker.md
 ADR-021-pipeline-cycle-semantics.md
 ADR-022-test-assessment-stage.md
 ADR-023-install-isolation.md

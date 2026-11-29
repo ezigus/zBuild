@@ -31,7 +31,7 @@ The repository's rules — test first, deterministic tests, the spec wins, Enfor
 - `/tests` — all tests and test helpers (`/tests/lib`); `/tests/golden` for snapshot diffs. A plugin keeps its own `tests/` folder. The test folders are listed in `.zbuild/test-paths.txt` (ADR-069 §10)
 - `/docs` — KEEPERS, ARCHITECTURE, ADRs, plans
 - `/legacy-DoNotUse` — frozen upstream import; FROZEN, do not run, do not read as zBuild code
-- `/.github` — workflows, issue templates, `keepers-manifest.yaml`
+- `/.github` — workflows, issue templates
 
 ## Working with `legacy-DoNotUse/`
 
@@ -41,7 +41,7 @@ The repository's rules — test first, deterministic tests, the spec wins, Enfor
 
 ## Migration discipline
 
-- Each keeper from KEEPERS.md gets one issue (template in `.github/issues/keepers-manifest.yaml`).
+- Each keeper from KEEPERS.md gets one issue on GitHub, in its phase's milestone.
 - Issue PRs include the 5-test trial checklist in the description, marked complete before merge.
 - After a keeper merges, its legacy source is removed (`git rm`) in the same PR; nothing else is written.
 - Phase milestones gate progression: Phase 1 issues are blocked until Phase 0 ships.

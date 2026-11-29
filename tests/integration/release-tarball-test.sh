@@ -28,6 +28,8 @@ source "$REPO_ROOT/scripts/lib/release-tarball.sh"
 
 # ─── Build a minimal fixture repo with the mandatory payload members ─────────
 FIX="$TEST_TEMP_DIR/repo"
+# A .github/issues folder in the tree is not shipped: it went from the payload
+# with the keepers manifest (2026-11-29).
 mkdir -p "$FIX/scripts" "$FIX/core" "$FIX/plugins" "$FIX/config" "$FIX/.github/issues"
 printf '#!/usr/bin/env bash\necho hi\n' > "$FIX/scripts/zbuild"
 printf 'core\n'    > "$FIX/core/marker"
@@ -51,9 +53,10 @@ assert_file_exists "SHA256SUMS produced" "$OUT/SHA256SUMS"
 # ─── Test 2: the tarball carries the install payload set ─────────────────────
 print_test_section "2. tarball contains the install payload set"
 listing="$(tar -tzf "$tarball")"
-for member in scripts/ core/ plugins/ config/ .github/issues/ install.sh VERSION; do
+for member in scripts/ core/ plugins/ config/ install.sh VERSION; do
     assert_contains "tarball includes $member" "$listing" "$member"
 done
+assert_eq "tarball carries no .github/issues, even when the tree has one (nothing reads it)" "0" "$(grep -c '\.github/issues' <<< "$listing" || true)"
 
 # ─── Test 3: verify OK on the untampered artifact ────────────────────────────
 print_test_section "3. verify_release_tarball OK on untampered artifact"

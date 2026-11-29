@@ -53,7 +53,7 @@ print_test_section "G3: one way to run under the timeout"
 # A command position that expands the prefix array: "${X[@]}" bash|… or
 # ${X[@]+"${X[@]}"} bash … — anything but building the array.
 _hits="$(cd "$REPO_ROOT" && git grep -nE '("\$\{_[a-z_]*tout\[@\]\}"|\$\{_ACCEPTANCE_TOUT\[@\]\+"\$\{_ACCEPTANCE_TOUT\[@\]\}"\}) +(bash|exec|"\$)' \
-    -- scripts core plugins ':!scripts/lib/timeout-cmd.sh' ':!core/router/route.sh' ':!scripts/lib/gh-automation.sh' 2>/dev/null || true)"
+    -- scripts core plugins ':!scripts/lib/timeout-cmd.sh' ':!core/router/route.sh' 2>/dev/null || true)"
 assert_eq "[G3] no site runs a command under the timeout prefix itself" "" "$_hits"
 _arr="$(cd "$REPO_ROOT" && git grep -nE 'runner=\("\$\{_ACCEPTANCE_TOUT\[@\]\}"' -- scripts core plugins 2>/dev/null || true)"
 assert_eq "[G3] ...nor builds it into a runner it calls" "" "$_arr"

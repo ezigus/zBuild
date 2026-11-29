@@ -23,7 +23,7 @@ _ZBUILD_TIMEOUT_CMD_LOADED=1
 #
 # kill_grace: the `-k` grace in seconds; omitted → ZBUILD_NEGCTL_KILL_GRACE
 # (default 10), the acceptance gates' contract. `none` → TERM-only, no `-k`
-# (the router and gh-automation keep the bound they always had).
+# (the router keeps the bound it always had).
 #
 # Sets a global rather than printing because the probe below is memoized, and a
 # `$(...)`/`< <(...)` caller would run it in a subshell where the memo dies.

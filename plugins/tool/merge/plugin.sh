@@ -205,8 +205,7 @@ _merge_run_inner() {
     fi
 
     # Create non-draft PR then immediately squash-merge. Include a Closes link so
-    # the issue auto-closes on merge and the PR isn't flagged as an orphan by the
-    # manifest-sync automation (scripts/manifest-sync.sh).
+    # the issue auto-closes on merge.
     local pr_body="Auto-merged by zBuild (merge_policy: auto)."
     if [[ -n "$issue_num" && "$issue_num" != "0" ]]; then
         pr_body="${pr_body}"$'\n\n'"Closes #${issue_num}"

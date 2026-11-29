@@ -77,7 +77,7 @@ merge.
 **The cap may only be raised by amending this ADR** (update the number in §5 and in the SPEC-17
 assertion) in the same PR that adds the new entry, with justification recorded here.
 
-Current entries (7/7 as of this issue):
+Current entries (5/7; two were removed with the tests they pinned, 2026-11-29):
 
 | File | Reason | Follow-up |
 |------|--------|-----------|
@@ -86,8 +86,6 @@ Current entries (7/7 as of this issue):
 | `full-pipeline-sigint-test.sh` | asserts pipeline halts within 6–8s | §3 baseline |
 | `sigint-aborts-pipeline-test.sh` | asserts total wall-clock < 4s | §3 baseline |
 | `sigterm-aborts-pipeline-test.sh` | asserts wall-clock <= 5s | §3 baseline |
-| `manifest-sync-similarity-test.sh` | MS5 mtime sensitive under load (CI #1047) | §3 baseline |
-| `gh-automation-idempotency-log-test.sh` | unconditional sleep 1 in G8 mtime assertion (#1425) | §3 baseline |
 
 ### §6 — Timing baseline via `ZBUILD_TEST_TIMING_FILE`
 

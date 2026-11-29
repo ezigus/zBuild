@@ -42,7 +42,6 @@ the suite: it writes to the live working tree regardless of HOME isolation.
 ### Real-repo `$REPO_ROOT` writes  → A3c (#990, repurposed)  ⚠ ACTIVE
 | Sev | File(s) | Issue | Fix |
 |-----|---------|-------|-----|
-| HIGH (active) | `deferred-tracker-integration-test.sh` (T10, ~lines 355–364) | T10 runs `bash "$REPO_ROOT/scripts/deferred-tracker.sh" --apply`, which `touch`es `DRIFT_SENTINEL="$REPO_ROOT/.deferred-drift"` (`scripts/deferred-tracker.sh:42,622`) — a write to the **live working tree**, independent of HOME isolation. The test `rm -f`s the sentinel around the assertion but has **no `trap`**, so a failure between the `--apply` and the final `rm -f` leaves `.deferred-drift` in the real repo, where it collides with any concurrent run and can poison the next `deferred-tracker` invocation. This is the only finding that bites today, not just under a shared-HOME runner. | Point the sentinel at a sandbox: run the script with `ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"` (or equivalent) so `DRIFT_SENTINEL` lands under `TEST_TEMP_DIR`; **add `trap 'rm -f "$REPO_ROOT/.deferred-drift"' EXIT`** as belt-and-suspenders. Verify `scripts/deferred-tracker.sh` honors an overridable repo root before relying on the env approach. |
 
 ### State / RUN_ID  → A3b (#989)
 | Sev | File(s) | Issue | Fix |
@@ -60,7 +59,6 @@ exported HOME for its `run-618` write; it still needs the `run-618-$$` fix.
 | Sev | File(s) | Issue | Fix |
 |-----|---------|-------|-----|
 | ~~MED~~ FIXED (#1019) | 9 mock-`claude` tests: `loop-auto-terminate-no-progress`, `router-loop-preserves-error-artifacts`, `build-test-cycle-progress`, `build-no-stash-flow`, `router-loop-rc124-honors-sentinel`, `loop-already-done-emits-complete`, `build-changed-files-summary`, `build-banner-llm-prompt-visible`, `build-loop-banner` | Mock `claude` body baked `mark="${MARK_FILE:-/tmp/mark}"` — a shared fixed fallback reached if `MARK_FILE` isn't inherited (env-strip / refactor). | Fixed in A3c-2 (#1019): interpolated the resolved path into the mock body at write time (`mark="$MARK_FILE"`); added `[SPEC-1]` non-empty guard at setup; dropped the `/tmp/mark` fallback. |
-| MED | `deferred-tracker-integration-test.sh:30` | Mock `gh` bakes `GH_CALLS_LOG="${GH_CALLS_LOG:-/tmp/gh-calls.log}"` — same shared-fallback pattern. | Same: bake `$TEST_TEMP_DIR` into the mock body; no `/tmp` fallback. |
 | MED | `cleanup-cli-e2e-test.sh:23,81`, `cleanup-stashes-e2e-test.sh:20`, `build-test-cycle-multi-iter-test.sh:48,99,146,213` | Top-level bare `cd "$REPO"` with no `trap` → process CWD leaks on early-exit/failure (latent for any in-process runner; also leaves CWD wrong on failure). | Wrap repo ops in a subshell `( cd "$REPO" && … )`, or `trap 'cd "$REPO_ROOT"' EXIT`. |
 
 ### Informational (no action for parallelism)
@@ -92,7 +90,7 @@ exported HOME for its `run-618` write; it still needs the `run-618-$$` fix.
 ## Recommendations for the fix issues
 1. **A3b (#989):** fix the `run-618` pair (priority) + append `$$` to the defensive RUN_IDs.
 2. **A3c (#990) — REPURPOSE:** its original class (worktree/port/global-git) is empty; rescope it to the
-   **active `$REPO_ROOT` write** (`deferred-tracker-integration-test.sh` — do this first, it's the only
+   **active `$REPO_ROOT` write** (the deferred-tracker integration test, since removed — do this first, it's the only
    non-latent hazard) + the temp-path fallbacks (`/tmp/mark` ×9, `/tmp/gh-calls.log`) + the bare-`cd` CWD
    hygiene + the `ZBUILD_CYCLE_ITER` bug. Partition by file so #989/#990 never edit the same test.
 3. **A3d (#991):** after the above, flip the integration tier to parallel and prove 10× stable; the 2
@@ -123,10 +121,8 @@ the bounded FIFO pool. Two pool/stability changes accompanied the flip:
   | `full-pipeline-sigint-test.sh` | asserts pipeline halts within 6–8 s (already bumped for slow runners) |
   | `sigint-aborts-pipeline-test.sh` | asserts total wall-clock < 4 s |
   | `sigterm-aborts-pipeline-test.sh` | asserts wall-clock ≤ 5 s |
-  | `manifest-sync-similarity-test.sh` | MS5 asserts manifest mtime preserved — wall-clock/mtime sensitive under load (surfaced on CI #1047) |
-  | `gh-automation-idempotency-log-test.sh` *(unit tier)* | unconditional `sleep 1` in G8 mtime assertion — load-sensitive under a saturated unit pool (#1425) |
 
-  Note: the table above lists 6 of the 7 `_ZBUILD_SERIAL_PIN` entries. The seventh names a
+  Note: the table above lists 4 of the 5 `_ZBUILD_SERIAL_PIN` entries. The fifth names a
   compound-quality pipeline test that **does not exist** — it is a stale pin matching nothing.
   It is omitted here deliberately: the audit-integrity guard (#988) requires every test file
   this doc names to be real, so writing it down would trip that guard. The exact entry is

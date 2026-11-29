@@ -42,7 +42,6 @@
 21	tests/integration/engine-run-branch-test.sh
 21	tests/integration/runner-job-control-abort-test.sh
 21	tests/unit/templates-dir-hermeticity-test.sh
-20	tests/integration/deferred-tracker-integration-test.sh
 20	tests/integration/nested-loop-rounds-build-test.sh
 20	tests/integration/stage-io-ordering-invariant-test.sh
 20	tests/integration/stop-run-on-fail-test.sh
@@ -84,7 +83,6 @@
 13	tests/integration/cycle-rate-limit-aborts-run-test.sh
 13	tests/integration/pipeline-test-stage-fresh-shell-test.sh
 13	tests/integration/runner-cycle-on-max-halt-test.sh
-13	tests/integration/zbuild-cli-scanners-e2e-test.sh
 13	tests/unit/cycle-g3-maxturns-escalation-test.sh
 13	tests/unit/head-on-run-branch-test.sh
 13	tests/unit/prompt-contract-every-stage-test.sh
@@ -263,7 +261,6 @@
 4	tests/integration/build-no-stash-flow-test.sh
 4	tests/integration/cycle-blocked-real-artifact-test.sh
 4	tests/integration/cycle-commit-summary-fallback-test.sh
-4	tests/integration/deferred-backfill-integration-test.sh
 4	tests/integration/install-copy-flow-test.sh
 4	tests/integration/release-orchestrates-docs-test.sh
 4	tests/integration/release-sh-major-guardrails-test.sh
@@ -319,7 +316,6 @@
 3	tests/unit/core-pipeline-cycle-final-gate-test.sh
 3	tests/unit/core-pipeline-verdict-test.sh
 3	tests/unit/coverage-parallel-safety-test.sh
-3	tests/unit/deferred-tracker-signal-match-test.sh
 3	tests/unit/design-acceptance-block-test.sh
 3	tests/unit/design-call-timeout-test.sh
 3	tests/unit/design-checks-own-output-test.sh
@@ -367,7 +363,6 @@
 2	tests/integration/cycle-nested-outer-converges-test.sh
 2	tests/integration/design-build-decisions-flow-test.sh
 2	tests/integration/intake-refuse-on-closed-subprocess-test.sh
-2	tests/integration/manifest-sync-similarity-test.sh
 2	tests/integration/merge-policy-auto-unless-flagged-test.sh
 2	tests/integration/release-sh-apply-test.sh
 2	tests/integration/release-sh-cadence-test.sh
@@ -520,7 +515,6 @@
 1	tests/unit/core-state-test.sh
 1	tests/unit/coverage-untraced-file-test.sh
 1	tests/unit/cycle-orchestrator-capability-flags-test.sh
-1	tests/unit/deferred-tracker-rotate-sections-test.sh
 1	tests/unit/design-prompt-scope-charter-test.sh
 1	tests/unit/dispatch-rc-test.sh
 1	tests/unit/doc-gather-test.sh
@@ -531,8 +525,6 @@
 1	tests/unit/file-mode-kept-on-replace-test.sh
 1	tests/unit/framework-result-test.sh
 1	tests/unit/gate-detail-outputs-test.sh
-1	tests/unit/gh-automation-idempotency-log-test.sh
-1	tests/unit/gh-automation-similarity-llm-test.sh
 1	tests/unit/git-remote-push-reconcile-test.sh
 1	tests/unit/harness-term-trap-test.sh
 1	tests/unit/identity-lib-test.sh
@@ -655,11 +647,6 @@
 0	tests/unit/coverage-trace-fd-collision-test.sh
 0	tests/unit/cycle-member-report-test.sh
 0	tests/unit/cycle-on-max-continue-pipeline-status-test.sh
-0	tests/unit/deferred-backfill-parse-index-spec-test.sh
-0	tests/unit/deferred-backfill-presented-log-test.sh
-0	tests/unit/deferred-tracker-bot-filter-test.sh
-0	tests/unit/deferred-tracker-idempotency-test.sh
-0	tests/unit/deferred-tracker-sanitize-test.sh
 0	tests/unit/design-checks-plain-test.sh
 0	tests/unit/design-cycle-on-max-abort-test.sh
 0	tests/unit/dispatch-disposition-wiring-test.sh
@@ -682,7 +669,6 @@
 0	tests/unit/extract-first-json-object-test.sh
 0	tests/unit/extract-json-and-surrounding-prose-test.sh
 0	tests/unit/fork-census-test.sh
-0	tests/unit/gh-automation-similarity-test.sh
 0	tests/unit/init-state-write-check-test.sh
 0	tests/unit/issue-scoped-spec-tags-test.sh
 0	tests/unit/layout-switch-test.sh
