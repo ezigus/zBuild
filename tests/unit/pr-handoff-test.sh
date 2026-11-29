@@ -147,11 +147,12 @@ _r="$(_deliver zbuild/issue-2652-d-unseen)"
 assert_eq "[HO4] origin ahead with a commit this clone has not seen: the delivery run refuses" "fail" "${_r%%|*}"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 # Origin ahead, with a decoy ref whose name ends in the branch's, at the tested
-# commit: ls-remote matches by the end of a name, and the decoy sorts first.
+# commit: ls-remote matches by the end of a name. One decoy sorts before the
+# branch's ref and one after, so neither the first line nor the last is right.
 git -C "$R" checkout -q -B zbuild/issue-2652-d-decoy main; printf 'd\n' > "$R/d.txt"; git -C "$R" add -A; git -C "$R" commit -qm tested
 _dt="$(git -C "$R" rev-parse HEAD)"; printf 'u\n' > "$R/du.txt"; git -C "$R" add -A; git -C "$R" commit -qm untested
 git -C "$R" push -q origin zbuild/issue-2652-d-decoy; git -C "$R" reset -q --hard "$_dt"
-git -C "$R" push -q origin "$_dt:refs/heads/a/refs/heads/zbuild/issue-2652-d-decoy"
+git -C "$R" push -q origin "$_dt:refs/heads/a/refs/heads/zbuild/issue-2652-d-decoy" "$_dt:refs/heads/zz/refs/heads/zbuild/issue-2652-d-decoy"
 _r="$(_deliver zbuild/issue-2652-d-decoy)"
 assert_eq "[HO4] origin ahead behind a decoy ref named like the branch: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...as ahead (it read the branch's own ref)" "${_r#*|}" "is ahead of the commit the run tested"
@@ -169,6 +170,7 @@ git -C "$R" push -q origin zbuild/issue-2652-d-blind; git -C "$R" remote set-url
 _r="$(_deliver zbuild/issue-2652-d-blind)"; git -C "$R" remote set-url origin "$ORIGIN"
 assert_eq "[HO4] origin cannot be read: the delivery run refuses" "fail" "${_r%%|*}"
 assert_contains "[HO4] ...saying it could not tell" "${_r#*|}" "could not tell"
+assert_contains "[HO4] ...and its summary says origin could not be read, not that it holds untested commits" "$(cat "$TEST_TEMP_DIR/run-issue-2652-d-blind-merge/artifacts/pr-delivery-summary.md" 2>/dev/null)" "could not read origin"
 assert_eq "[HO4] ...with no gh pr call" "0" "$(_gh '(create|merge)')"
 # The PR opened, but on a head origin moved to during delivery.
 git -C "$R" checkout -q -B zbuild/issue-2652-d-moved main; printf 'm\n' > "$R/m.txt"; git -C "$R" add -A; git -C "$R" commit -qm moved

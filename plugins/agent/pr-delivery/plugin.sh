@@ -222,7 +222,11 @@ _pr_stage_run_inner() {
             local _dwhy="origin's ${_db} is ahead of the commit the run tested: its newer commits were not tested"
             local _dsum="origin's work branch holds commits the run did not test, so nothing was delivered"
             local _dfix="No PR was opened. Rerun the issue so its tests run on what origin holds."
-            [[ "$_dahead" == unknown ]] && _dwhy="could not tell whether origin's ${_db} is ahead of the commit the run tested"
+            if [[ "$_dahead" == unknown ]]; then
+                _dwhy="could not tell whether origin's ${_db} is ahead of the commit the run tested"
+                _dsum="the delivery run could not read origin's ${_db}, so nothing was delivered"
+                _dfix="No PR was opened. Check origin can be reached, then rerun the issue."
+            fi
             if [[ "$_dahead" == absent ]]; then
                 _dwhy="the branch to deliver ('${_db}') is not here, so there is no tested commit"
                 _dsum="the delivery run has no branch to deliver, so nothing was delivered"
