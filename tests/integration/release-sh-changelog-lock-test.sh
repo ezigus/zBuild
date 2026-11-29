@@ -247,19 +247,26 @@ exec "$_gf_real" "\$@"
 SHIM
 chmod +x "$_gf_shim/git"
 # When — the function is called
+_gf_before="$TEST_TEMP_DIR/dsclg-gf-before"
+cp "$_gf/CHANGELOG.md" "$_gf_before"
 _gf_rc=0
-_dsclg_call "$_gf" 1.0.1.14 "export PATH='$_gf_shim':\"\$PATH\"" >/dev/null 2>"$TEST_TEMP_DIR/dsclg-gf-err" || _gf_rc=$?
-_gf_err="$(cat "$TEST_TEMP_DIR/dsclg-gf-err")"
-# Then — the section is written, exit zero, and stderr says no lock was taken
-if [[ "$_gf_rc" -eq 0 && "$(_dsclg_count "$_gf" '1\.0\.1\.14')" == "1" ]]; then
-    assert_pass "[DSCLG-14] git failing in a real checkout: section written, exit 0"
+_dsclg_call "$_gf" 1.0.1.14 "export PATH='$_gf_shim':\"\$PATH\"" >"$TEST_TEMP_DIR/dsclg-gf-out" 2>&1 || _gf_rc=$?
+_gf_out="$(cat "$TEST_TEMP_DIR/dsclg-gf-out")"
+# Then — it exits non-zero, names the lock, and leaves the CHANGELOG unchanged
+if [[ "$_gf_rc" -ne 0 ]]; then
+    assert_pass "[DSCLG-14] git dir undeterminable in a real checkout: exits non-zero"
 else
-    assert_fail "[DSCLG-14] write failed when git rev-parse failed (rc=${_gf_rc})"
+    assert_fail "[DSCLG-14] must fail closed when git rev-parse fails, got rc=0"
 fi
-if [[ "$_gf_err" == *"no lock"* ]]; then
-    assert_pass "[DSCLG-14] stderr status line says no lock was taken"
+if [[ "$_gf_out" == *lock* ]]; then
+    assert_pass "[DSCLG-14] output names the lock"
 else
-    assert_fail "[DSCLG-14] stderr must say no lock was taken, got: ${_gf_err}"
+    assert_fail "[DSCLG-14] output must name the lock, got: ${_gf_out}"
+fi
+if cmp -s "$_gf_before" "$_gf/CHANGELOG.md"; then
+    assert_pass "[DSCLG-14] CHANGELOG is byte-for-byte unchanged"
+else
+    assert_fail "[DSCLG-14] CHANGELOG changed despite fail-closed"
 fi
 
 # Given — a CHANGELOG in a directory that is not inside a git repository
