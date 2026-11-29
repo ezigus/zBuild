@@ -64,6 +64,24 @@ zb_answer_kind_v() {
     return 0
 }
 
+# zb_answer_not_mine_v <var> <answer> — rc 0 when <answer> (`<id>: …`) is a "not
+# mine" as zb_answer_kind_v reads it, its marks and case aside (#2649, ADR-072
+# §3); <var> its reason, the words after it with the dash or colon set aside.
+zb_answer_not_mine_v() {
+    local -n _zanm="$1"; local _zanm_k _zanm_w="${2#*:}"
+    _zanm=""
+    zb_answer_kind_v _zanm_k "$2"
+    [[ "$_zanm_k" == "not mine" ]] || return 1
+    local _zanm_o=""
+    if [[ "$_zanm_w" =~ ^[[:space:]]*([*_\`]*)[Nn][Oo][Tt][[:space:]]+[Mm][Ii][Nn][Ee]([*_\`]*)(.*)$ ]]; then
+        _zanm_w="${BASH_REMATCH[3]}"; [[ -z "${BASH_REMATCH[2]}" ]] && _zanm_o="${BASH_REMATCH[1]}"
+    fi
+    # Marks that wrapped the whole answer close it: they are not the reason's.
+    [[ -n "$_zanm_o" && "$_zanm_w" == *"$_zanm_o" ]] && _zanm_w="${_zanm_w%"$_zanm_o"}"
+    _zanm="${_zanm_w#"${_zanm_w%%[![:space:]—–:-]*}"}"
+    return 0
+}
+
 # zb_answers_finish <arr> <prompt> <reply> [own-result] — a stage's answers to the findings
 # its prompt showed it (ADR-068 §6), read from <reply> into <arr>. Sets
 # _ZB_ANS_SHOWN (how many it was shown), _ZB_ANS_MISSING (each not answered,

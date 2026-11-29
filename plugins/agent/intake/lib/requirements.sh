@@ -229,7 +229,7 @@ _ireq_issue_labels_v() {
 # _IREQ_RM_IDS / _IREQ_RM_WHY. A line with no id, or a removal with no reason,
 # goes to _IREQ_FORM (plain sentences).
 _ireq_parse() {
-    local label="$1" line rest re_id='^([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|:|-)?[[:space:]]*(.+)$'
+    local label="$1" line rest _nn re_id='^([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|:|-)?[[:space:]]*(.+)$'
     # #2603: an id in the wrong form (LIMIT-OUT1) is still an id: the id check
     # says what is wrong with it, never "has no id".
     local re_odd='^([A-Z][A-Z0-9_]*-[A-Z0-9_]+|[A-Za-z][A-Za-z0-9_]*[0-9][A-Za-z0-9_]*-[A-Za-z0-9_]+|[A-Za-z][A-Za-z0-9_]*-[A-Za-z_]*[0-9][A-Za-z0-9_]*)()[[:space:]]+(.+)$'
@@ -239,7 +239,7 @@ _ireq_parse() {
     local re_nr='^[[:space:]]*NOT-A-REQUIREMENT:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
     _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=() _IREQ_NR_IDS=() _IREQ_NR_WHY=()
     _IREQ_LIMITS=" "
-    while IFS= read -r line; do
+    while IFS= read -r line; do zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
         # #2550 (ADR-070 §1): an item the issue says not to do is a limit, in
         # either call's answer, and keeps its "Do not".
         if [[ "$line" =~ ^[[:space:]]*LIMIT:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]]; then
@@ -269,7 +269,7 @@ _ireq_parse() {
         fi
         [[ "$line" =~ ^[[:space:]]*$label:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]] || continue
         rest="${BASH_REMATCH[1]}"
-        [[ "$label" == MISSING && "${rest,,}" == none ]] && continue
+        _nn="${rest//[*_\`.]/}"; [[ "$label" == MISSING && "${_nn,,}" == none ]] && continue   # marks aside (#2649)
         if [[ "$rest" =~ $re_id || "$rest" =~ $re_odd ]]; then
             _IREQ_IDS+=("${BASH_REMATCH[1]}"); _IREQ_TEXTS+=("${BASH_REMATCH[3]}")
         else

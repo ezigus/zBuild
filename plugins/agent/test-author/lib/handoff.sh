@@ -29,11 +29,10 @@ _ta_write_code_findings() {
     zb_finding_code_v bcode "${BASH_SOURCE[0]%/*}/../../build/manifest.yaml"
     zb_answers_collect_v ans "${2:-}"
     for a in ${ans[@]+"${ans[@]}"}; do
-        why="${a#*:}"; why="${why#"${why%%[![:space:]]*}"}"
-        [[ "$why" =~ ^[Nn]ot[[:space:]]+mine ]] || continue
+        # #2649: a "not mine" in any marks or case (the shared answer reader).
+        zb_answer_not_mine_v why "$a" || continue
         # Its own check's findings are the old path's (stage_handoff_unchanged).
         [[ -n "${_TA_FCODE:-}" && "${a%%:*}" == "$_TA_FCODE"-* ]] && continue
-        why="${why:9}"; why="${why#"${why%%[![:space:]—-]*}"}"
         ft="${_ZB_ANS_FINDING[${a%%:*}]:-}"; ft="${ft:+ — the finding: ${ft//$'\n'/ }}"
         zb_not_mine_target_v t "$why"
         if [[ "$t" == design || ( -n "$bcode" && "${a%%:*}" == "$bcode"-* ) ]]; then

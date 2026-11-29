@@ -50,17 +50,48 @@ zb_design_step_lines_v() {
 # taken off, a word that is no id (_ACCEPTANCE_ID_ERE) set aside. Either part
 # may come first; each runs to the other or the end.
 _ZB_STEP_DESC="" _ZB_STEP_AREAS="" _ZB_STEP_SERVES=""
+# A step's label, its marks and case aside: group 1 its name; and the areas one.
+_ZB_STEP_AREAS_RE='[|][[:space:]*_`]*[Aa][Rr][Ee][Aa][Ss][[:space:]*_`]*:'
+_ZB_STEP_LABEL_RE='[[:space:]]*[|]([[:space:]*_`]*)([Aa][Rr][Ee][Aa][Ss]|[Ss][Ee][Rr][Vv][Ee][Ss])([[:space:]*_`]*):([*]+|_+[[:space:]])?'
 zb_design_step_split() {
-    local s="$1" a="" v="" w
+    local s="$1" a="" v="" w _r _m _n="" _a0
     [[ -n "${_ACCEPTANCE_ID_ERE:-}" ]] || source "${BASH_SOURCE[0]%/*}/acceptance-block.sh" 2>/dev/null || true
+    # #2649 (ADR-072 §3): a label in any case, bold or in backticks, with or
+    # without a space before its bar, is read as ` | areas:` / ` | serves:`.
+    # The first label of each kind is the step's. A second is named in
+    # _ZB_STEP_TWICE (design refuses the step: neither one can be told to be
+    # the real one) and kept as words, its bar masked (\x01, which no step text
+    # holds: \x1e and \x1f are the writer's) until the split is done.
+    local _k _po _seen=" "
+    _ZB_STEP_TWICE="" _r="$s"
+    while [[ "$_r" =~ $_ZB_STEP_LABEL_RE ]]; do
+        # A mark after the colon closes the label only when the label opened
+        # with it (**areas:**); otherwise it is the area's own (areas:*).
+        _m="${BASH_REMATCH[0]}"; _k="${BASH_REMATCH[2],,}"; _po="${BASH_REMATCH[4]}"
+        [[ -n "$_po" && "${BASH_REMATCH[1]}${BASH_REMATCH[3]}" != *"${_po:0:1}"* ]] && { _m="${_m%"$_po"}"; _po=""; }
+        _n+="${_r%%"$_m"*}"; _r="${_r#*"$_m"}"
+        if [[ "$_seen" == *" $_k "* ]]; then
+            _n+="${_m//|/$'\x01'}"; [[ " $_ZB_STEP_TWICE " == *" $_k "* ]] || _ZB_STEP_TWICE+="${_ZB_STEP_TWICE:+ }$_k"
+        else _n+=" | $_k:"; _seen+="$_k "; fi
+    done
+    s="$_n$_r"
     _ZB_STEP_DESC="${s%% | areas:*}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%% | serves:*}"
     [[ "$s" == *" | areas:"* ]] && { a="${s#* | areas:}"; a="${a%% | serves:*}"; }
     [[ "$s" == *" | serves:"* ]] && { v="${s#* | serves:}"; v="${v%% | areas:*}"; }
     _ZB_STEP_DESC="${_ZB_STEP_DESC#"${_ZB_STEP_DESC%%[![:space:]]*}"}"; _ZB_STEP_DESC="${_ZB_STEP_DESC%"${_ZB_STEP_DESC##*[![:space:]]}"}"
+    # Backticks and bold marks around a path are not part of it; a single * is
+    # (an area is never a glob: build refuses one, it is not "any"), and an area
+    # of marks alone stays as written. An id is never a glob: all its marks go
+    # (backticks and * here, a wrapping _ below).
+    _a0="$a"; a="${a//\`/}"; a="${a//\*\*/}"
+    [[ -z "${a//[[:space:],]/}" && -n "${_a0//[[:space:],]/}" ]] && a="$_a0"
+    v="${v//[\`*]/}"
+    a="${a//$'\x01'/|}"; v="${v//$'\x01'/|}"; _ZB_STEP_DESC="${_ZB_STEP_DESC//$'\x01'/|}"
     _ZB_STEP_AREAS="$a" _ZB_STEP_SERVES=""
     local -a ws=(); IFS=$' \t\n' read -ra ws <<< "${v//[,;]/ }"
     for w in ${ws[@]+"${ws[@]}"}; do
         w="${w#\[}"; w="${w%.}"; w="${w%\]}"; [[ "$w" == *\[* ]] && w="${w%%\[*}"
+        w="${w#"${w%%[!_]*}"}"; w="${w%"${w##*[!_]}"}"
         [[ "$w" =~ ^${_ACCEPTANCE_ID_ERE}$ && " $_ZB_STEP_SERVES " != *" $w "* ]] && _ZB_STEP_SERVES+="${_ZB_STEP_SERVES:+ }$w"
     done
     return 0
@@ -118,7 +149,7 @@ zb_design_step_areas_v() {
     _dsa=()
     zb_design_step_lines_v _dsa_lines "${2:-}"
     for _dsa_s in ${_dsa_lines[@]+"${_dsa_lines[@]}"}; do
-        [[ "$_dsa_s" == *" | areas:"* ]] || continue
+        [[ "$_dsa_s" =~ $_ZB_STEP_AREAS_RE ]] || continue   # #2649: as the step reader reads it
         zb_design_step_split "$_dsa_s"
         IFS=',' read -ra _dsa_ar <<< "$_ZB_STEP_AREAS"
         for _dsa_a in ${_dsa_ar[@]+"${_dsa_ar[@]}"}; do
@@ -141,7 +172,7 @@ zb_design_steps_unmarked_v() {
         if [[ "$_dsu_l" =~ ^'```steps'[[:space:]]*$ ]]; then _dsu_in=1; continue; fi
         (( _dsu_in == 1 )) || continue
         [[ "$_dsu_l" =~ ^'```'[[:space:]]*$ ]] && break
-        [[ "$_dsu_l" == *" | areas:"* && ! "$_dsu_l" =~ ^[[:space:]]*[-*0-9.]+[[:space:]]+ ]] && _dsu+=("$_dsu_l")
+        [[ "$_dsu_l" =~ $_ZB_STEP_AREAS_RE && ! "$_dsu_l" =~ ^[[:space:]]*[-*0-9.]+[[:space:]]+ ]] && _dsu+=("$_dsu_l")
     done < "$2"
     return 0
 }

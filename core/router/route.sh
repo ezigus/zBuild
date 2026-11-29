@@ -1162,13 +1162,13 @@ _route_loop_on_signal() {
 _route_parse_commit_summary_line() {
     local text="${1:-}" out
     [[ -z "$text" ]] && { printf ''; return 0; }
-    # #2460: a marker whose text is on the next line is read whole.
-    declare -F zb_reply_join_v >/dev/null 2>&1 && zb_reply_join_v text "$text"
-    out="$(printf '%s\n' "$text" \
-        | tail -n 50 \
-        | grep -E '^COMMIT_SUMMARY:[[:space:]]*(.+)$' \
-        | tail -n 1 \
-        | sed -E 's/^COMMIT_SUMMARY:[[:space:]]*//' \
+    # #2460: a marker whose text is on the next line is read whole. #2649: by
+    # the one reader build uses too (zb_commit_summary_v), its formatting aside.
+    declare -F zb_commit_summary_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/reply-units.sh" 2>/dev/null || true
+    out=""; declare -F zb_commit_summary_v >/dev/null 2>&1 && zb_commit_summary_v out "$text"
+    [[ -z "$out" ]] && { printf ''; return 0; }
+    out="$(printf '%s' "$out" \
         | LC_ALL=C tr -d '\000-\037\177' \
         | sed -E 's/^[[:space:]]*//; s/[[:space:]]*$//' \
         | cut -c1-72 || true)"
