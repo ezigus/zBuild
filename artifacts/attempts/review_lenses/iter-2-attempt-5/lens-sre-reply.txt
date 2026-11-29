@@ -1,0 +1,16 @@
+--- reply 1 ---
+SCORE: 6
+
+FINDING
+severity: medium
+category: silent fail-open
+fix: code
+introduced: yes
+quote: scripts/release.sh | _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+message: Any failure of `git rev-parse` drops the lock, and nothing says so. Only "not in a checkout" is a safe reason to skip it. A real checkout where git fails looks the same, for example a missing `git`, a `safe.directory` refusal or a corrupt repo. The release then writes the CHANGELOG with no lock, and stderr is discarded.
+trigger: A release runs in a real checkout where `git rev-parse` fails, for example a `safe.directory` ownership refusal in CI or a container. The check-then-write race is back, with no event or status line saying the lock was skipped.
+accepted if: A CHANGELOG write that runs unlocked because the lock location could not be determined in a real checkout says so in an event or status line. Only a CHANGELOG that is genuinely outside a git checkout is skipped silently.
+also at: scripts/release.sh | if zbuild_has_flock; then
+also at: scripts/release.sh | [[ "$_wait" =~ ^[0-9]+$ ]] || _wait=30
+
+The `zbuild_has_flock` fallback and the `_wait` fallback have the same problem. A missing `flock` runs the write unlocked, and an invalid `ZBUILD_CHANGELOG_LOCK_WAIT` silently becomes 30. Neither leaves an event or status line.

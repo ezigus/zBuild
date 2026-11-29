@@ -1,0 +1,19 @@
+{
+  "stage": "review_lenses",
+  "cycle_iter": 2,
+  "attempt": 8,
+  "rc": "0",
+  "generated_at": "2026-11-29T17:44:07Z",
+  "files": 6,
+  "outputs": {
+    "lens-tests.json": "changed",
+    "lens-tests-summary.md": "changed",
+    "lens-tests-code-result.json": "changed",
+    "lens-tests-test-result.json": "changed",
+    "lens-tests-design-result.json": "changed",
+    "lens-tests-reply.txt": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

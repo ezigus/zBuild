@@ -1,0 +1,12 @@
+--- reply 1 ---
+SCORE: 9
+
+FINDING
+severity: low
+category: process-budget
+fix: test
+introduced: yes
+quote: scripts/release.sh | _gd="$(git -C "$dir" rev-parse --absolute-git-dir 2>/dev/null)" || _gd=""
+message: The locked write adds one command substitution (a subshell) and one `git` process to each `_release_prepend_changelog` call. The change does not check whether this stays within the process budgets that ADR-065 and `tests/e2e/fork-budget-test.sh` enforce.
+trigger: Every release run that writes the CHANGELOG. This is once per release, not per item, so the cost is small.
+accepted if: The extra process per release is shown to fit the existing process and exec budget, or the budget is updated deliberately.

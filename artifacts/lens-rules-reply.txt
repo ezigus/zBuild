@@ -1,0 +1,13 @@
+--- reply 1 ---
+SCORE: 7
+
+FINDING
+severity: low
+category: file-size
+fix: code
+introduced: yes
+quote: scripts/release.sh | if ! flock -w "$_wait" "$_lock_fd"; then
+message: The change adds about 22 lines to scripts/release.sh, which was already well over the 500-line limit (about 760 non-blank lines). It adds the lock and git-dir logic inline instead of moving it out.
+trigger: Any run of the file-size rule, "Keep files under 500 lines", on scripts/release.sh. The change makes the existing violation larger.
+accepted if: The change does not grow a file that is already over 500 lines, or the lock handling lives outside the oversize file.
+also at: tests/integration/release-sh-test.sh | [DSCLG-10]

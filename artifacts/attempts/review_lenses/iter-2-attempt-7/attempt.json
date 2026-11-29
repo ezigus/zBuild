@@ -1,0 +1,19 @@
+{
+  "stage": "review_lenses",
+  "cycle_iter": 2,
+  "attempt": 7,
+  "rc": "0",
+  "generated_at": "2026-11-29T17:43:59Z",
+  "files": 6,
+  "outputs": {
+    "lens-rules.json": "changed",
+    "lens-rules-summary.md": "changed",
+    "lens-rules-code-result.json": "changed",
+    "lens-rules-test-result.json": "changed",
+    "lens-rules-design-result.json": "changed",
+    "lens-rules-reply.txt": "changed",
+    "__notes__": "absent",
+    "__cutoff__": "absent"
+  },
+  "progress": true
+}

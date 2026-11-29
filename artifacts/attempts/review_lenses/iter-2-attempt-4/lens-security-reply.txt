@@ -1,0 +1,12 @@
+--- reply 1 ---
+SCORE: 9
+
+FINDING
+severity: low
+category: hardening
+fix: code
+introduced: yes
+quote: scripts/release.sh | if ! exec {_lock_fd}>"$_lock"; then
+message: The lock descriptor is opened without close-on-exec, so child processes started while it is held (for example `git` and `mktemp` inside the locked region) inherit it. A child that outlived the call could keep the lock held.
+trigger: Only a long-lived child started during the locked region would hold the lock. The children that run there (`grep`, `mktemp`, `mv`) are short-lived, and no outside input can reach this.
+accepted if: A write that cannot get its lock fails the release, and a lock held by one release is released when that release's write ends.
