@@ -27,6 +27,8 @@ source "${BASH_SOURCE[0]%/*}/steps-specs.sh"
 # How an answer's quote is read, and an accepted answer stands (#2582).
 # shellcheck source=steps-quote.sh
 source "${BASH_SOURCE[0]%/*}/steps-quote.sh"
+# shellcheck source=../../../../scripts/lib/trace.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh" 2>/dev/null || true
 
@@ -67,19 +69,9 @@ _build_steps_strip_v() {
 }
 
 # _build_steps_in_area <path> <areas> — rc 0 when <path> is one of <areas>, or
-# under one that is a folder; any path when the step names no area.
-_build_steps_in_area() {
-    local a
-    # A path that climbs out (..) or starts at / is in no area.
-    [[ "$1" == /* || "$1" == ../* || "$1" == */../* || "$1" == .. || "$1" == */.. ]] && return 1
-    [[ -n "$2" ]] || return 0
-    # read -a splits without pathname expansion: an area is never a glob.
-    local -a _ar=(); read -ra _ar <<< "$2"
-    for a in ${_ar[@]+"${_ar[@]}"}; do
-        [[ "$1" == "$a" || ( "$a" == */ && "$1" == "$a"* ) ]] && return 0   # #2655: only an area ending in / is a folder
-    done
-    return 1
-}
+# under one that ends in /; any path when the step names no area. #2655 (ADR-073
+# §5): build's quote check reads areas as its trace check does — one reader.
+_build_steps_in_area() { zb_trace_covered "$1" "$2"; }
 
 # _build_steps_line_v <var> <text> — a line as it is compared: its ends' spaces,
 # and quote marks or backticks around it, set aside.

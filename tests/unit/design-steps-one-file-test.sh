@@ -108,6 +108,12 @@ _in=0; zb_trace_covered newdir newdir && _build_steps_in_area newdir newdir && _
 assert_eq "[OF5] ...and newdir is still its own file" "1" "$_in"
 _in=0; zb_trace_covered core/x.sh core/ && _build_steps_in_area core/x.sh core/ && _in=1
 assert_eq "[OF5] an area ending in / is still a folder" "1" "$_in"
+# Build's quote check reads an area as design and the trace check do: quotes
+# and a leading ./ aside, so a step design passes is answered (#2655).
+_n=0; for _ar in ./core/a.sh '"./core/a.sh"' "'core/a.sh'"; do _build_steps_in_area core/a.sh "$_ar" && _n=$((_n + 1)); done
+assert_eq "[OF5] build's quote check reads ./core/a.sh, \"./core/a.sh\" and 'core/a.sh' as core/a.sh" "3" "$_n"
+_in=0; _build_steps_in_area core/x.sh "'core/'" && _build_steps_in_area core/x.sh ./core/ && _in=1
+assert_eq "[OF5] ...and a quoted or ./ folder as that folder" "1" "$_in"
 
 cleanup_test_env
 print_test_results

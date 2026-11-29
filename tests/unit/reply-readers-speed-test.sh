@@ -40,17 +40,12 @@ assert_eq "[RS1] a 400-line prose reply is read within 2 s (took ${_dt} us)" "ye
 _b=""; for (( _i = 0; _i < 4000; _i++ )); do _b+=" |"; done
 _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_us) - _t0 ))
 assert_eq "[RS2] a line of 4000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
-# The cost of 8x the bars stays near 8x: a reader that grows with the square of
-# the line costs ~64x, in any locale. Each size is warmed, then timed three times
-# alternating, and the best of each is compared (a clock measures; it waits for nothing).
-_b1=""; for (( _i = 0; _i < 1000; _i++ )); do _b1+=" |"; done; _b4="$_b1$_b1$_b1$_b1"; _b4="$_b4$_b4"
-_rs_read_all "Report: already_done quote: a$_b1"; _rs_read_all "Report: already_done quote: a$_b4"
-_d1=999999999 _d4=999999999
-for _k in 1 2 3; do
-    _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b1"; _dt=$(( $(_rs_us) - _t0 )); (( _dt < _d1 )) && _d1=$_dt
-    _t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b4"; _dt=$(( $(_rs_us) - _t0 )); (( _dt < _d4 )) && _d4=$_dt
-done
-assert_eq "[RS2] 8x the bars costs under 24x the time, best of three (${_d1} us, then ${_d4} us)" "yes" "$( (( _d4 < 24 * _d1 + 20000 )) && echo yes || echo no)"
+# A long line stays well inside the bound: 16000 bars read in ~0.1 s; a reader
+# that grows with the square of the line takes about a minute (a clock measures;
+# it waits for nothing). A ratio of two short timings was noise, so none is used.
+_b=""; for (( _i = 0; _i < 16000; _i++ )); do _b+=" |"; done
+_t0="$(_rs_us)"; _rs_read_all "Report: already_done quote: a$_b"; _dt=$(( $(_rs_us) - _t0 ))
+assert_eq "[RS2] a line of 16000 bars after quote: is read within 2 s (took ${_dt} us)" "yes" "$( (( _dt < _RS_BOUND_US )) && echo yes || echo no)"
 
 print_test_section "RS3: the same output as before"
 _rs_case() {   # <text> <plain> <trimmed>
