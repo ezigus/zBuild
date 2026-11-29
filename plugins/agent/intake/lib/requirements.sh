@@ -186,7 +186,6 @@ _ireq_call_v() {
 # shellcheck source=previous-list.sh
 source "${BASH_SOURCE[0]%/*}/previous-list.sh"
 
-
 # _ireq_issue_labels_v <var> <issue> — the issue's own names for its items: a
 # line that starts, after any bullet, number or heading mark and any bold, with
 # 1 to 3 capital letters and a number, then a stop ("- **R1.** …", "R2: …").

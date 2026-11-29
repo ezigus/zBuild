@@ -84,6 +84,7 @@ _ireq_rmlim_block_v() {
     local _x _l=""
     for _x in $2; do
         _ireq_rmlim_was "$_x" || continue
+        [[ " $_IREQ_RMLIM_ASKED" == *" $_x "* ]] && continue   # removed twice, asked once
         _l+="- $_x — ${_IREQ_PREV_TEXT[$_x]:-}"$'\n'; _IREQ_RMLIM_ASKED+="$_x "
     done
     [[ -n "$_l" ]] || return 0
@@ -91,12 +92,14 @@ _ireq_rmlim_block_v() {
 }
 
 # _ireq_rmlim_answers <check reply> — each limit in _IREQ_RMLIM_ASKED needs a
-# GONE or STILL line; one without is refused in _IREQ_FORM. The STILL ids go in
+# GONE or STILL line, read as the reply's other labels are (bullet, bold and a
+# closing full stop aside); one without is refused in _IREQ_FORM. The STILL ids go in
 # _IREQ_RMLIM_STILL, for _ireq_rmlim_restore.
 _ireq_rmlim_answers() {
     _IREQ_RMLIM_STILL=""
-    local _x _line _gone=" " _still=" " _re='^[[:space:]]*(GONE|STILL):[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)([[:space:]]*(—|–|-|:)[[:space:]]*(.*[^[:space:]]))?[[:space:]]*$'
+    local _x _line _gone=" " _still=" " _re='^(GONE|STILL):[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)\.?([[:space:]]*(—|–|-|:)[[:space:]]*(.*[^[:space:]]))?[[:space:]]*$'
     while IFS= read -r _line; do
+        zb_reply_label_line_v _line "$_line" 'GONE|STILL'
         [[ "$_line" =~ $_re ]] || continue
         if [[ "${BASH_REMATCH[1]}" == STILL ]]; then _still+="${BASH_REMATCH[2]} "
         elif [[ -n "${BASH_REMATCH[5]}" ]]; then _gone+="${BASH_REMATCH[2]} "
@@ -113,10 +116,14 @@ _ireq_rmlim_answers() {
 
 # _ireq_rmlim_restore — in the list builder: a limit the check answered STILL
 # goes back in the caller's list (ids, texts, _lims) under its own id, and out
-# of the removed ones (rm_ids, rm_why).
+# of the removed ones (rm_ids, rm_why); once, and not when the list already has
+# its words under another id.
 _ireq_rmlim_restore() {
-    local _x i
+    local _x i _t _have
     for _x in ${_IREQ_RMLIM_STILL:-}; do
+        _t="${_IREQ_PREV_TEXT[$_x]:-}"; _have=""
+        for i in "${!ids[@]}"; do [[ "${ids[i]}" == "$_x" || "${texts[i]}" == "$_t" ]] && _have=1; done
+        [[ -n "$_have" ]] && continue
         ids+=("$_x"); texts+=("${_IREQ_PREV_TEXT[$_x]:-}"); _lims+=" $_x "
         for i in "${!rm_ids[@]}"; do [[ "${rm_ids[i]}" == "$_x" ]] && unset 'rm_ids[i]' 'rm_why[i]'; done
     done
