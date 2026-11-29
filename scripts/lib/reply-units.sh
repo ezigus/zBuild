@@ -39,12 +39,17 @@ _ZB_RU_KEY_ONLY='^[[:space:]>*_`]*([A-Z][A-Z0-9_-]*):[[:space:]*_`]*$'
 # word (done_wrong keeps its own), and tabs and runs of spaces as one space.
 zb_reply_plain_v() {
     local -n _rp="$1"
-    local _rp_t="${2//[*\`]/}" _rp_o="" _rp_p=" " _rp_c _rp_i
+    local _rp_t="${2//[*\`]/}" _rp_o="" _rp_p=" " _rp_n _rp_i
+    # #2655 (ADR-072 §3): split at each _ once, never indexing the text by
+    # character (in a UTF-8 locale each index walks the text from its start).
     if [[ "$_rp_t" == *_* ]]; then
-        for (( _rp_i = 0; _rp_i < ${#_rp_t}; _rp_i++ )); do
-            _rp_c="${_rp_t:_rp_i:1}"
-            [[ "$_rp_c" == _ && ! ( "$_rp_p" == [[:alnum:]] && "${_rp_t:_rp_i+1:1}" == [[:alnum:]_] ) ]] && continue
-            _rp_o+="$_rp_c"; _rp_p="$_rp_c"
+        local -a _rp_s=(); IFS=_ read -r -d '' -a _rp_s <<< "$_rp_t" || true
+        _rp_s[-1]="${_rp_s[-1]%$'\n'}"
+        for (( _rp_i = 0; _rp_i < ${#_rp_s[@]}; _rp_i++ )); do
+            _rp_o+="${_rp_s[_rp_i]}"; [[ -n "${_rp_s[_rp_i]}" ]] && _rp_p="${_rp_s[_rp_i]: -1}"
+            (( _rp_i + 1 < ${#_rp_s[@]} )) || break
+            _rp_n="${_rp_s[_rp_i+1]:0:1}"; [[ -z "$_rp_n" ]] && (( _rp_i + 2 < ${#_rp_s[@]} )) && _rp_n=_
+            [[ "$_rp_p" == [[:alnum:]] && "$_rp_n" == [[:alnum:]_] ]] && { _rp_o+=_; _rp_p=_; }
         done
         _rp_t="$_rp_o"
     fi
@@ -146,7 +151,12 @@ judge_reply_field_v() {
 # bold marks around it.
 _judge_reply_trim_v() {
     local -n _jrt="$1"
-    _jrt="${2#"${2%%[![:space:]|*]*}"}"; _jrt="${_jrt%"${_jrt##*[![:space:]|*]}"}"
+    # #2655: the runs are found by an anchored match and a walk back over bytes
+    # (all the trimmed marks are ASCII), never a cut that tries every position.
+    [[ "$2" =~ ^[[:space:]\|*]* ]]; local _jrt_s="${2:${#BASH_REMATCH[0]}}" LC_ALL=C _jrt_e
+    _jrt_e=${#_jrt_s}
+    while (( _jrt_e > 0 )) && [[ "${_jrt_s:_jrt_e-1:1}" == [[:space:]\|*] ]]; do _jrt_e=$(( _jrt_e - 1 )); done
+    _jrt="${_jrt_s:0:_jrt_e}"
 }
 
 # #2609 (ADR-072 §3): the one answer form — a head line (`UNMET: <id>`,
