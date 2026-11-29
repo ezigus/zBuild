@@ -216,14 +216,15 @@ until [[ -e "$_nf_marker" ]] || (( ++_n > 2000000 )); do :; done
 # When — the function is called with a zero lock wait
 _nf_rc=0
 _dsclg_call "$_nf" 1.0.1.4 'zbuild_has_flock() { return 1; }; export ZBUILD_CHANGELOG_LOCK_WAIT=0' >/dev/null 2>&1 || _nf_rc=$?
-echo go > "$_nf_fifo"
-wait "$_nf_pid" || true
 # Then — the section is written and the call exits zero despite the held lock
 if [[ "$_nf_rc" -eq 0 && "$(_dsclg_count "$_nf" '1\.0\.1\.4')" == "1" ]]; then
     assert_pass "[DSCLG-8] without flock the section is still written (unlocked), exit 0"
 else
     assert_fail "[DSCLG-8] no-flock write failed (rc=${_nf_rc})"
 fi
+# Cleanup — release the holder
+echo go > "$_nf_fifo"
+wait "$_nf_pid" || true
 
 # Given — a checkout in which git rev-parse fails with an error that is not "not a git repository"
 _gf="$TEST_TEMP_DIR/dsclg-gitfail"; _dsclg_repo "$_gf"
