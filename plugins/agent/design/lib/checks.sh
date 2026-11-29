@@ -221,6 +221,9 @@ _dck_plain() {
         STEP_IS_TEST*)       printf 'a step names %s, in the test folders — the tests are test-author'"'"'s to write: which cases, in which files, and how. Name only the code a step changes, and drop a step that is only about tests; the SPECs say what the tests must prove' "$id" ;;
         STEP_NO_SPEC*)       local _sd="${rest#* (}"; _sd="${_sd%)}"
             printf 'step %s names no SPEC it serves (%s) — end its line with " | serves: " and the ids of the SPECs it does part of, each a SPEC of the acceptance block: its checks are shown them' "$id" "$_sd" ;;
+        STEP_NO_AREA*)       local _na="${rest#(}"; _na="${_na%)}"
+            printf 'a step names no file it changes (%s) — end its line with " | areas: <one file>", the one file of the repository it changes' "$_na" ;;
+        STEP_AREA_FOLDER*)   printf 'a step names a folder (%s), not a file — name the one file it changes, or split it into numbered parts, one file each' "${id:-.}" ;;
         STEP_MANY_FILES*)    printf 'a step names more than one file (%s) — split it into numbered parts, 1.1, 1.2 …, each naming one file' "$rest" ;;
         STEP_LABEL_TWICE*)   local _lk="${rest%% (*}" _ld="${rest#* (}"; _lk="${_lk// /: and }"; _ld="${_ld%)}"
             printf 'a step writes its %s: label twice (%s) — write each label once, at the end of the step'"'"'s line; to name a label in the words, write it without its bar' "$_lk" "$_ld" ;;
@@ -434,12 +437,15 @@ _design_checks() {
     for _s in ${_sa[@]+"${_sa[@]}"}; do
         zb_is_test_path "$_s" "$repo_root" && violations+=("STEP_IS_TEST $_s (a work step names a file in the test folders)")
     done
-    # #2586 (ADR-073): a step, or a part of one, names one file; one over more
-    # is split into numbered parts, so build answers each with one quote.
+    # #2586 #2655 (ADR-073 §5): a step, or a part of one, names one file, split as
+    # build splits it (commas, then spaces); none, a folder or "." leaves build unbounded.
     [[ -f "$design_md" ]] && zb_design_step_lines_v _sa "$design_md"
     for _s in ${_sa[@]+"${_sa[@]}"}; do
         zb_design_step_split "$_s"
-        [[ "$_ZB_STEP_AREAS" == *,* ]] && violations+=("STEP_MANY_FILES $_ZB_STEP_DESC (areas:$_ZB_STEP_AREAS)")
+        local -a _ap=(); IFS=$' \t\n' read -ra _ap <<< "${_ZB_STEP_AREAS//,/ }"; local _a1="${_ap[0]:-}"
+        if (( ${#_ap[@]} == 0 )); then violations+=("STEP_NO_AREA ($_ZB_STEP_DESC)")
+        elif (( ${#_ap[@]} > 1 )); then violations+=("STEP_MANY_FILES $_ZB_STEP_DESC (areas:$_ZB_STEP_AREAS)")
+        elif [[ "${_a1%/}" == "" || "${_a1%/}" == . || -d "$repo_root/${_a1%/}" ]]; then violations+=("STEP_AREA_FOLDER ${_a1%/} ($_ZB_STEP_DESC)"); fi
         [[ -n "$_ZB_STEP_TWICE" ]] && violations+=("STEP_LABEL_TWICE $_ZB_STEP_TWICE ($_ZB_STEP_DESC)")   # #2649
     done
     # #2575: a step line with no list marker is read as the step above carrying on.
