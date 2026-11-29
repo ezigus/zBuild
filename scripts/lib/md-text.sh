@@ -4,7 +4,7 @@
 # any ASCII punctuation character may be escaped with a backslash and then
 # shows as itself, and a fenced block ends only on a run of backticks as long
 # as the one that opened it. GitHub adds what is not markdown — an @ mentions
-# someone, a # before a digit links an issue, :// makes a link — and a
+# someone, a # or GH- before a digit links an issue, :// makes a link — and a
 # zero-width space after the @, the # or the : stops each. And a terminal's
 # escapes are taken out of text here too (zb_ansi_strip_v), for a short
 # string; a whole captured output is sed's (core/output/stage-io.sh).
@@ -19,7 +19,7 @@ ZB_MD_ZWSP=$'\xe2\x80\x8b'
 _ZB_MD_PUNCT='!"#$%&'"'"'()*+,-./:;<=>?@[]^_`{|}~'
 
 # zb_md_text_v <var> <text> — <text> shown as written: a backslash before each
-# ASCII punctuation character; an @, a # before a digit and :// stopped.
+# ASCII punctuation character; an @, a # or GH- before a digit and :// stopped.
 # Letters, digits, spaces, newlines and non-ASCII text are as they are.
 zb_md_text_v() {
     local LC_ALL=C _zmt="$2" _zmt_c _zmt_d
