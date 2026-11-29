@@ -1,1 +1,1 @@
-Design updated for changed requirements (RQLOCK-13 removed; RQLOCK-19, RQADR-5, RQTEST-1 covered). Nothing left.
+Design refined for RLSRE-2/RLSECURITY-1/BUFND-7/8: DSCLG-14 added. Nothing left.
