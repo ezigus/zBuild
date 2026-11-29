@@ -4,8 +4,8 @@
 # any ASCII punctuation character may be escaped with a backslash and then
 # shows as itself, and a fenced block ends only on a run of backticks as long
 # as the one that opened it. GitHub adds what is not markdown — an @ mentions
-# someone, a # before a digit links an issue, :// makes a link — and a
-# zero-width space after the @, the # or the : stops each. And a terminal's
+# someone, a # or GH- before a digit links an issue, :// makes a link — and a
+# zero-width space after the @, the #, the GH- or the : stops each. And a terminal's
 # escapes are taken out of text here too (zb_ansi_strip_v), for a short
 # string; a whole captured output is sed's (core/output/stage-io.sh).
 #
@@ -19,7 +19,7 @@ ZB_MD_ZWSP=$'\xe2\x80\x8b'
 _ZB_MD_PUNCT='!"#$%&'"'"'()*+,-./:;<=>?@[]^_`{|}~'
 
 # zb_md_text_v <var> <text> — <text> shown as written: a backslash before each
-# ASCII punctuation character; an @, a # before a digit and :// stopped.
+# ASCII punctuation character; an @, a # or GH- before a digit and :// stopped.
 # Letters, digits, spaces, newlines and non-ASCII text are as they are.
 zb_md_text_v() {
     local LC_ALL=C _zmt="$2" _zmt_c _zmt_d
@@ -34,19 +34,18 @@ zb_md_text_v() {
     if [[ "$_zmt" == *\\#[0-9]* ]]; then
         for _zmt_d in 0 1 2 3 4 5 6 7 8 9; do _zmt="${_zmt//"\\#$_zmt_d"/"\\#$ZB_MD_ZWSP$_zmt_d"}"; done
     fi
+    # GH-<n> (any case) is an issue link too.
+    if [[ "$_zmt" == *[Gg][Hh]\\-[0-9]* ]]; then
+        local _zmt_g
+        for _zmt_g in GH Gh gH gh; do
+            for _zmt_d in 0 1 2 3 4 5 6 7 8 9; do _zmt="${_zmt//"$_zmt_g\\-$_zmt_d"/"$_zmt_g\\-$ZB_MD_ZWSP$_zmt_d"}"; done
+        done
+    fi
     printf -v "$1" '%s' "$_zmt"
 }
 
 # zb_md_line_v <var> <text> — zb_md_text_v on one line: CR and LF as spaces.
 zb_md_line_v() { local _zml="${2//$'\r'/ }"; zb_md_text_v "$1" "${_zml//$'\n'/ }"; }
-
-# zb_md_cell_v <var> <text> — <text> in a table cell that keeps the table a
-# table: one line, \ and | escaped, the rest as written (a cell read in a
-# terminal stays plain).
-zb_md_cell_v() {
-    local _zmc="${2//$'\r'/ }"; _zmc="${_zmc//$'\n'/ }"; _zmc="${_zmc//\\/\\\\}"
-    printf -v "$1" '%s' "${_zmc//|/\\|}"
-}
 
 # zb_md_inline_v <var> <text> — <text> on one line that opens no code span:
 # backticks escaped, the rest as written (text for a model or a banner).

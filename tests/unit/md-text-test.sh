@@ -15,8 +15,8 @@
 #             the text, three at least
 # M4 [change] zb_ansi_strip_v: terminal escapes out, everything else kept
 # M5 [change] none of them starts a process
-# M6 [change] zb_md_cell_v keeps a table a table: one line, \ and | escaped,
-#             the rest as written (a cell read in a terminal stays plain)
+# M6 retired 2026-11-29 (approved by the user): zb_md_cell_v lost its only
+#             caller, and is gone; a table cell for GitHub uses zb_md_line_v
 # M7 [change] zb_md_inline_v opens no code span: one line, backticks escaped,
 #             the rest as written (text for a model or a banner stays plain)
 set -euo pipefail
@@ -45,6 +45,18 @@ _got=""; zb_md_text_v _got 'see 2534'
 assert_eq "[M1] a number alone stays" "see 2534" "$_got"
 _got=""; zb_md_text_v _got 'see #2534'
 assert_eq "[M1] a # before a digit links no issue" "see \\#${Z}2534" "$_got"
+_got=""; zb_md_text_v _got 'see GH-12 and gh-3, not GH-x'
+assert_eq "[M1] GH- before a digit links no issue (any case)" "see GH\\-${Z}12 and gh\\-${Z}3\\, not GH\\-x" "$_got"
+for _gh in gh-3 Gh-7 gH-7; do
+    _got=""; zb_md_text_v _got "$_gh alone"
+    assert_eq "[M1] $_gh on its own links no issue" "${_gh:0:2}\\-${Z}${_gh:3} alone" "$_got"
+done
+for _d in 0 1 2 3 4 5 6 7 8 9; do
+    _got=""; zb_md_text_v _got "GH-$_d #$_d"
+    assert_eq "[M1] GH-$_d and #$_d link no issue" "GH\\-${Z}$_d \\#${Z}$_d" "$_got"
+done
+_got=""; zb_md_text_v _got '#5 #5 GH-5 GH-5'
+assert_eq "[M1] each of two same links links no issue" "\\#${Z}5 \\#${Z}5 GH\\-${Z}5 GH\\-${Z}5" "$_got"
 _got=""; zb_md_text_v _got 'go https://x.example'
 assert_eq "[M1] :// makes no link" "go https\\:${Z}\\/\\/x\\.example" "$_got"
 
@@ -66,9 +78,9 @@ assert_eq "[M4] colour, cursor and single-character escapes are gone" "red and h
 _got=""; zb_ansi_strip_v _got 'no [31m escape'
 assert_eq "[M4] text that only looks like one stays" "no [31m escape" "$_got"
 
-print_test_section "M6: a table cell"
-_got=""; zb_md_cell_v _got $'ADR-012: a|b \\ *c*\nnext'
-assert_eq "[M6] one line, the pipe and backslash escaped, the rest as written" 'ADR-012: a\|b \\ *c* next' "$_got"
+print_test_section "M6 (retired): the table-cell helper is gone"
+assert_eq "[M6-retired] zb_md_cell_v, which nothing calls, is not defined" "absent" \
+    "$(declare -F zb_md_cell_v >/dev/null && echo present || echo absent)"
 
 print_test_section "M7: inline text"
 _got=""; zb_md_inline_v _got $'run `x` _now_\r\nok'
