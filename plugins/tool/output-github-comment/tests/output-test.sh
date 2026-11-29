@@ -261,12 +261,12 @@ fi
 _zw=$'\xe2\x80\x8b'
 rm -f "$ARTIFACTS_DIR"/*.json
 cat > "$ARTIFACTS_DIR/bs-findings.json" <<'JSON'
-{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\\|b @octo #12","severity":"low","category":"c|d","file":"x.sh:1","evidence":"e","suggestion":"s"}],"stub":false}
+{"schema_version":1,"plugin_id":"test","findings":[{"title":"a\\|b @octo #12","severity":"low|x","category":"c|d","file":"x.sh:1","evidence":"e","suggestion":"ping @octo, see #12"}],"stub":false}
 JSON
 output_run "output" "$STATE_FILE" >/dev/null 2>&1
 report="$(cat "$STATE_DIR/report-test-run-001.md")"
 assert_contains "[13b] the whole row: each field in its column, punctuation escaped, no live mention or issue link" \
-    "$report" "| low | a\\\\\|b \\@${_zw}octo \\#${_zw}12 | c\\|d | x\\.sh\\:1 | s |"
+    "$report" "| low\\|x | a\\\\\|b \\@${_zw}octo \\#${_zw}12 | c\\|d | x\\.sh\\:1 | ping \\@${_zw}octo\\, see \\#${_zw}12 |"
 assert_eq "[13b] the plugin keeps no table-cell escaper of its own (md-text.sh's is the one)" "absent" \
     "$(declare -F _md_cell >/dev/null && echo present || echo absent)"
 
@@ -279,6 +279,32 @@ output_run "output" "$STATE_FILE" >/dev/null 2>&1
 report="$(cat "$STATE_DIR/report-test-run-001.md")"
 assert_contains "[13c] the row whose title held a NUL keeps its columns" "$report" "| high | ab | c | x | s |"
 assert_contains "[13c] ...and the row after it is whole" "$report" "| low | t2 | c2 | y | s2 |"
+
+# ─── Test 13d: a field that is not a string is shown, and the table stays ─────
+rm -f "$ARTIFACTS_DIR"/*.json
+cat > "$ARTIFACTS_DIR/num-findings.json" <<'JSON'
+{"schema_version":1,"plugin_id":"test","findings":[{"title":"t","severity":"low","category":"c","file":42,"evidence":"e","suggestion":"s"}],"stub":false}
+JSON
+output_run "output" "$STATE_FILE" >/dev/null 2>&1
+assert_contains "[13d] a number in a field is shown as text, and the row is there" \
+    "$(cat "$STATE_DIR/report-test-run-001.md")" "| low | t | c | 42 | s |"
+
+# ─── Test 13e: the table's fields are read by one jq, however many findings ───
+# A jq function that counts its runs, then runs the real one. The plugin's
+# subshells and process substitutions inherit it.
+_jqlog="$TEST_TEMP_DIR/jq-runs"
+jq() { printf x >> "$_jqlog"; command jq "$@"; }
+_jq_runs_for() {   # <n findings> — jq runs for one output_run over one file of n findings
+    local n="$1" i items=""
+    for (( i = 1; i <= n; i++ )); do items+="${items:+,}{\"title\":\"t$i\",\"severity\":\"low\",\"category\":\"c\",\"file\":\"f\",\"evidence\":\"e\",\"suggestion\":\"s\"}"; done
+    rm -f "$ARTIFACTS_DIR"/*.json
+    printf '{"schema_version":1,"plugin_id":"test","findings":[%s],"stub":false}\n' "$items" > "$ARTIFACTS_DIR/n-findings.json"
+    : > "$_jqlog"; output_run "output" "$STATE_FILE" >/dev/null 2>&1
+    local c; c="$(cat "$_jqlog")"; printf '%s' "${#c}"
+}
+_j1="$(_jq_runs_for 1)"; _j5="$(_jq_runs_for 5)"
+assert_eq "[13e] five findings run no more jq than one (one jq reads every row)" "$_j1" "$_j5"
+unset -f jq
 
 # ─── Test 14: local-report destination writes correct path ───────────────────
 # (ZBUILD_OUTPUT is superseded by the destinations abstraction in #213;

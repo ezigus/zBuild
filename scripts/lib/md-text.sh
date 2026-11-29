@@ -34,6 +34,13 @@ zb_md_text_v() {
     if [[ "$_zmt" == *\\#[0-9]* ]]; then
         for _zmt_d in 0 1 2 3 4 5 6 7 8 9; do _zmt="${_zmt//"\\#$_zmt_d"/"\\#$ZB_MD_ZWSP$_zmt_d"}"; done
     fi
+    # GH-<n> (any case) is an issue link too.
+    if [[ "$_zmt" == *[Gg][Hh]\\-[0-9]* ]]; then
+        local _zmt_g
+        for _zmt_g in GH Gh gH gh; do
+            for _zmt_d in 0 1 2 3 4 5 6 7 8 9; do _zmt="${_zmt//"$_zmt_g\\-$_zmt_d"/"$_zmt_g\\-$ZB_MD_ZWSP$_zmt_d"}"; done
+        done
+    fi
     printf -v "$1" '%s' "$_zmt"
 }
 

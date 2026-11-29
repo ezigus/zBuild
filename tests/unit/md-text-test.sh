@@ -45,6 +45,8 @@ _got=""; zb_md_text_v _got 'see 2534'
 assert_eq "[M1] a number alone stays" "see 2534" "$_got"
 _got=""; zb_md_text_v _got 'see #2534'
 assert_eq "[M1] a # before a digit links no issue" "see \\#${Z}2534" "$_got"
+_got=""; zb_md_text_v _got 'see GH-12 and gh-3, not GH-x'
+assert_eq "[M1] GH- before a digit links no issue (any case)" "see GH\\-${Z}12 and gh\\-${Z}3\\, not GH\\-x" "$_got"
 _got=""; zb_md_text_v _got 'go https://x.example'
 assert_eq "[M1] :// makes no link" "go https\\:${Z}\\/\\/x\\.example" "$_got"
 
