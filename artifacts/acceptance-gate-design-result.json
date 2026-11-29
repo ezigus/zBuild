@@ -1,1 +1,0 @@
-{"data":{"findings":[{"n":1,"text":"scripts/release.sh was put back to its old version and every test still passed, so it is not what runs the new behaviour — name the file whose code calls it, or write WIRING: none","id":"TEFND-2"}]}}

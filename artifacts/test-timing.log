@@ -2519,3 +2519,22 @@ cpu 125 94 /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.q
 file 202 /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/golden/golden-contracts-test.sh
 tier 259 golden
 tier 141496 lint
+run 2 targeted
+cpu 517 345 tests/integration/release-notes-coverage-test.sh
+file 973 tests/integration/release-notes-coverage-test.sh
+cpu 615 431 tests/integration/release-orchestrates-docs-test.sh
+file 1133 tests/integration/release-orchestrates-docs-test.sh
+cpu 0 0 tests/integration/release-sh-apply-test.sh
+file 1138 tests/integration/release-sh-apply-test.sh
+cpu 681 746 tests/integration/release-sh-cadence-test.sh
+file 1530 tests/integration/release-sh-cadence-test.sh
+cpu 378 292 tests/integration/release-sh-scheduled-test.sh
+file 735 tests/integration/release-sh-scheduled-test.sh
+cpu 1345 814 tests/integration/release-sh-ship-test.sh
+file 2307 tests/integration/release-sh-ship-test.sh
+cpu 945 884 tests/integration/release-wrapper-test.sh
+file 1938 tests/integration/release-wrapper-test.sh
+cpu 1675 925 tests/integration/release-sh-ship-idempotent-test.sh
+file 2779 tests/integration/release-sh-ship-idempotent-test.sh
+cpu 15636 29492 tests/integration/release-sh-test.sh
+file 33598 tests/integration/release-sh-test.sh

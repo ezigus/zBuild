@@ -1,0 +1,66 @@
+unit: FAIL tests/integration/release-sh-test.sh
+
+  release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)
+
+  ✓ release --dry-run exits 0
+  ✓ T1: planned version 1.0.1.5 (D=5 closed issues)
+  ✓ T1: planned tag v1.0.1.5
+  ✓ T1: anchors on first-release tag v1.0.0
+  ✓ T1: issue #101 present
+  ✓ T1: issue #101 linked
+  ✓ T1: issue #102 present
+  ✓ T1: issue #102 linked
+  ✓ T1: issue #103 present
+  ✓ T1: issue #103 linked
+  ✓ T1: issue #104 present
+  ✓ T1: issue #104 linked
+  ✓ T1: issue #105 present
+  ✓ T1: issue #105 linked
+  ✓ T1: PR #201 present
+  ✓ T1: PR #201 linked to /pull/
+  ✓ T1: pre-window issue #100 excluded by since_iso
+  ✓ T1: pre-window PR #200 excluded by since_iso
+  ✓ T1: Features group
+  ✓ T1: Fixes group
+  ✓ T1: Docs group
+  ✓ T1: Architecture group
+  ✓ T1: Safety group
+  ✓ T1: plug-and-play note present
+  ✓ T1: note cites ADR-011/048
+  ✓ T1: note frames scheme as one example
+  ✓ [SPEC-10] T2: --dry-run does not mutate the configured CHANGELOG
+  ✓ T2: non-dry-run DOES prepend to the configured CHANGELOG
+  ✓ T2: --dry-run leaves repo CHANGELOG untouched
+  ✓ T3: dry-run is idempotent
+  ✓ T4: genesis path notes no prior tag
+  ✓ T4: genesis includes all closed issues (D=6 → 1.0.1.6)
+  ✓ T4: genesis includes the pre-window issue #100
+  ✓ T5: --major cadence bumps A, resets z → 2.0.0.0
+  ✓ T6: prepend keeps [1.0.0] section
+  ✓ T6: prepend adds [1.0.1.5] section
+  ✓ T6: Keep-a-Changelog header preserved
+  ✓ T6: new release section prepended above [1.0.0]
+  ✓ [SPEC-11] T7: zbuild release dispatch works
+  ✓ [SPEC-12] T8: --help documents release
+  ✓ [DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact
+  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
+  ✗ [DSCLG-10] check inside the lock: exit zero and section reported skipped
+    output missing: RC=0 SKIPPED=1
+  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V
+  ✓ [DSCLG-3] lock timeout exits non-zero
+  ✓ [DSCLG-3] lock timeout output names the lock file
+  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
+  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified
+  ✓ [DSCLG-7] lock file exists in the git dir
+  ✓ [DSCLG-8] without flock the section is still written, exit 0
+  ✓ [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
+  ✓ [DSCLG-11] no zbuild-changelog.lock created in the directory
+  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
+  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+
+
+  1 of 54 tests failed
+
+  ✗ [DSCLG-10] check inside the lock: exit zero and section reported skipped
+
+unit: 8/9 passed

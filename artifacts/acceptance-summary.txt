@@ -1,14 +1,14 @@
-the acceptance check failed — DSCLG-9: no assertion in the test files carries its tag — add one labelled with it; scripts/release.sh was put back to its old version and every test still passed, so it is not what runs the new behaviour — name the file whose code calls it, or write WIRING: none; DSCLG-2 (the file stopped after SPEC-10), DSCLG-3 (the file stopped after SPEC-10), DSCLG-4 (the file stopped after SPEC-10), DSCLG-7 (the file stopped after SPEC-10), DSCLG-10 (the file stopped after SPEC-10): its test never ran on the new code — an earlier step in its test file stops the file before the assertion, so it was not checked
+the acceptance check failed — DSCLG-10: its test does not pass on the new code — the code or the test is wrong
 NEGCTL SKIP DSCLG-1 already_done
       design : Two concurrent prepends of the same version leave exactly one section
       asserts: assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
-NEGCTL FAIL DSCLG-2 unreached_at_head after=SPEC-10
+NEGCTL PASS DSCLG-2
       design : Two concurrent prepends of different versions keep both sections, newest first
       asserts: assert_pass "[DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], heade…
-NEGCTL FAIL DSCLG-3 unreached_at_head after=SPEC-10
+NEGCTL PASS DSCLG-3
       design : A lock timeout fails the release naming the lock
       asserts: assert_pass "[DSCLG-3] lock timeout exits non-zero"
-NEGCTL FAIL DSCLG-4 unreached_at_head after=SPEC-10
+NEGCTL PASS DSCLG-4
       design : A lock timeout leaves the CHANGELOG unchanged
       asserts: assert_pass "[DSCLG-4] lock timeout leaves the CHANGELOG unchanged"
 NEGCTL SKIP DSCLG-5 doc
@@ -17,16 +17,19 @@ NEGCTL SKIP DSCLG-5 doc
 NEGCTL SKIP DSCLG-6 doc
       design : ADR-041's amendment names its enforcing tests inline, by test file and SPEC tag
       asserts: <none found>
-NEGCTL FAIL DSCLG-7 unreached_at_head after=SPEC-10
+NEGCTL PASS DSCLG-7
       design : A successful call leaves only the CHANGELOG change in the working tree
       asserts: assert_pass "[DSCLG-7] successful call leaves only CHANGELOG.md modified"
 NEGCTL SKIP DSCLG-8 no_code
       design : Without flock the write still happens, unlocked
       asserts: assert_pass "[DSCLG-8] without flock the section is still written, exit 0"
-NEGCTL FAIL DSCLG-10 unreached_at_head after=SPEC-10
+NEGCTL SKIP DSCLG-11 no_code
+      design : A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
+      asserts: assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
+NEGCTL FAIL DSCLG-10 not_passing_at_head
       design : The existing-section check runs inside the lock
       asserts: assert_contains "[DSCLG-10] check inside the lock: exit zero and section reported skipped"      "$_i…
 NEGCTL SKIP DSCLG-9 already_done
-      design : The idempotent skip, release and apply flows keep their behaviour
-      asserts: <none found>
-REACHABILITY FAIL inert_wiring scripts/release.sh
+      design : An existing section is skipped, not rewritten, under the locked writer
+      asserts: assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped"      …
+REACHABILITY PASS scripts/release.sh

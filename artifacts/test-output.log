@@ -1,133 +1,4 @@
-
-> zbuild@0.1.0 test
-> bash tests/run-all.sh
-
-unit: 676/676 passed (5 skipped)
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-notes-coverage-test.sh
-
-  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)
-
-  ✓ T1: coverage gate passes when all closed issues are in the notes
-  ✓ T2: coverage gate fails when a closed issue is absent from the notes
-  ✓ T2: names the missing issue #102
-  ✓ T2: does not report covered issue #101 as missing
-  ✓ T2b: exact /issues/N) match — #12 does not cover #123
-  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page
-  ✓ T3: combined gate fails closed on a doc-style violation
-  ✓ T4: combined gate passes when docs conform AND coverage is complete
-  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails
-  ✓ T5: refused release did not mutate the CHANGELOG
-  ✗ T6: --force should bypass the gate (rc=1)
-  ✗ T6: --force run should have prepended to the CHANGELOG
-  ✓ T7: --dry-run with passing gate exits 0
-  ✓ T7: --dry-run mutates nothing even though the gate ran
-  ✓ [#2640/SPEC-4] a title with a backslash is shown as written
-  ✓ [#2640/SPEC-4] ...the backslash not doubled
-  ✓ [#2640/SPEC-4] an issue with no labels is listed too
-  ✓ [#2640/SPEC-4] ...and both are counted
-  ✓ [#2640/SPEC-4] the coverage check reads the same rows
-
-
-  2 of 19 tests failed
-
-  ✗ T6: --force should bypass the gate (rc=1)
-  ✗ T6: --force run should have prepended to the CHANGELOG
-
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-orchestrates-docs-test.sh
-
-  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)
-
-
-  SPEC-0: prepare (default apply) regens docs but does NOT push wiki
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-lint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.
-✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-orchestrates-docs.CPSNra; cannot take the CHANGELOG lock
-  ✗ [SPEC-0] prepare release.sh exits 0
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-apply-test.sh
-
-  release.sh — prepare + publish split (branch → commit → PR → publish, #1490)
-
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-lint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.
-✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-apply.nTYqOb; cannot take the CHANGELOG lock
-  ✗ [SPEC-P1] prepare (default apply) release.sh exits 0
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-cadence-test.sh
-
-  release.sh cadence flags + PR workflow (#1355 REL-B1)
-
-  ✓ [SPEC-1] --patch dry-run prints cadence: patch
-  ✓ [SPEC-1] --patch version is 1.0.1.5 (D=5)
-  ✓ [SPEC-2] --minor dry-run prints cadence: minor
-  ✓ [SPEC-2] --minor version bumps B, resets z → 1.1.0.0
-  ✓ [SPEC-3] --major dry-run prints cadence: major
-  ✓ [SPEC-3] --major version bumps A, resets z → 2.0.0.0
-  ✓ [SPEC-4] --patch --minor exits rc=2
-  ✓ [SPEC-4] --minor --major exits rc=2
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-scheduled-test.sh
-
-  release.sh --skip-if-no-issues + scheduled workflow (REL-F #1357)
-
-  ✓ [SPEC-1] --skip-if-no-issues exits rc=0 when D=0
-  ✓ [SPEC-2] --skip-if-no-issues prints skip notice when D=0
-  ✗ [SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
-    expected: 0, got: 1
-  ✗ [SPEC-3] VERSION file written — release proceeded, not skipped
-    file not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-scheduled.rvx112/sandbox-VERSION-spec3
-  ✓ [SPEC-4] dry-run + --skip-if-no-issues D=0: exits rc=0 (skip wins)
-  ✓ [SPEC-4] dry-run + --skip-if-no-issues D=0: prints skip notice
-  ✓ [SPEC-4] dry-run + --skip-if-no-issues D=0: 'planned version' absent (skip gate fired first)
-  ✓ [SPEC-5] dry-run + --skip-if-no-issues D>0: exits rc=0
-  ✓ [SPEC-5] dry-run + --skip-if-no-issues D>0: prints planned version
-  ✓ [SPEC-6] D>0: skip notice absent (only fires when D=0)
-  ✓ [SPEC-7] zbuild-release-scheduled.yml exists
-  ✓ [SPEC-7] workflow yml contains schedule/cron trigger
-  ✓ [SPEC-7] workflow defaults to Monday (DOW=1) in cron expression
-  ✓ [SPEC-8] workflow yml contains fork guard referencing ezigus/zBuild
-  ✓ [SPEC-9] scheduled workflow dispatches the shared release.yml flow
-  ✓ [SPEC-10] scheduled workflow no longer cuts a release directly (no release.sh call)
-  ✓ [SPEC-11a] dispatch passes skip_if_no_issues=true (empty weeks no-op)
-  ✓ [SPEC-11b] dispatch passes auto_merge=true (PR merges on green → publish)
-  ✓ [SPEC-12a] release.yml cadence enum includes 'patch'
-  ✓ [SPEC-12b] release.yml declares the skip_if_no_issues input
-
-
-  2 of 20 tests failed
-
-  ✗ [SPEC-3] --skip-if-no-issues does NOT skip when D>0 (rc=0)
-  ✗ [SPEC-3] VERSION file written — release proceeded, not skipped
-
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-ship-idempotent-test.sh
-
-  release.sh --ship: idempotent re-run / resume detection (SHIP-3, #1500)
-
-  ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1)
-    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-ship-idempotent.agIFBu; cannot take the CHANGELOG lock
-  ✓ [SPEC-13] checkout-b NOT in ORDER_LOG (prepare step skipped on PR-exists resume)
-  ✓ [SPEC-13] pr-create NOT in ORDER_LOG (step 3 skipped on PR-exists resume)
-  ✗ [SPEC-13] pr-checks → pr-merge → tag-a must appear in order on PR-exists resume
-    ORDER_LOG:  pch= pm= ta=
-  ✗ [SPEC-14] --ship must exit 0 when branch at origin, no PR (rc=1)
-    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-ship-idempotent.agIFBu; cannot take the CHANGELOG lock
-  ✓ [SPEC-14] checkout-b NOT in ORDER_LOG (prepare skipped when branch already at origin)
-  ✓ [SPEC-14] branch-push NOT in ORDER_LOG (step 2 also skipped when branch already at origin)
-  ✗ [SPEC-14] pr-create must appear when no open PR exists in branch-resume path
-    ORDER_LOG: 
-  ✗ [SPEC-15] preflight must accept HEAD on release/* (rc=1)
-    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-ship-idempotent.agIFBu; cannot take the CHANGELOG lock
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-ship-test.sh
-
-  release.sh --ship: one-shot orchestration engine (SHIP-1)
-
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.
-✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-ship.3gQBc2; cannot take the CHANGELOG lock
-  ✗ [SPEC-1] --ship exits 0
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-sh-test.sh
+unit: FAIL tests/integration/release-sh-test.sh
 
   release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)
 
@@ -158,58 +29,38 @@ integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-
   ✓ T1: note cites ADR-011/048
   ✓ T1: note frames scheme as one example
   ✓ [SPEC-10] T2: --dry-run does not mutate the configured CHANGELOG
-integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.qvlK59/tests/integration/release-wrapper-test.sh
-
-  zbuild release wrapper + --dry-run DOC-F preview (#1466)
-
-  ✓ [SPEC-1] zbuild release --dry-run prints cadence: minor (wrapper injection)
-  ✓ [SPEC-4] --dry-run prints planned docs regen line (doc_publish_run load-bearing)
-  ✓ [SPEC-5] --dry-run prints planned wiki push line (doc_publish_run load-bearing)
-  ✓ [SPEC-6] zbuild release --dry-run exits 0
-  ✓ [SPEC-7] dispatch reaches release.sh (planned version: present)
-  ✓ [SPEC-3] zbuild release --dry-run does not mutate CHANGELOG (byte-identical)
-  ✓ [SPEC-2] --major dry-run prints cadence: major
-  ✓ [SPEC-2] --major dry-run shows doc/wiki plan (doc_publish_run load-bearing)
-  ✓ [SPEC-8] --ship --dry-run exits 0
-  ✓ [SPEC-8] --ship --dry-run prints [1/7] step label
-  ✓ [SPEC-8] --ship --dry-run prints planned version
-  ✓ [SPEC-8] --ship --dry-run does not call gh pr create (no mutation)
-  ✓ [SPEC-8] --ship --dry-run does not create git tag (no mutation)
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.
-✗ release: no git dir found for /home/runner/work/_temp/zbuild-state/scratch/test/release-wrapper.29Zya8; cannot take the CHANGELOG lock
-  ✗ [SPEC-9] --ship --yes exits 0
-  ✓ [SPEC-9] --ship --yes exits 0 (confirm gate bypassed)
-  ✗ [SPEC-9] --ship --yes must drive through to publish (tag-a missing)
-    SHIP_ORDER_LOG: 
-  ✗ [SPEC-11] --ship output has [1/7] banner
-    output missing: [1/7]
-  ✗ [SPEC-11] --ship output has [4/7] banner
-    output missing: [4/7]
-  ✗ [SPEC-11] --ship output has [7/7] banner
-    output missing: [7/7]
-  ✓ [SPEC-10] --ship with confirm 'n' exits non-zero (aborted at confirm gate)
-  ✓ [SPEC-10] no pr-merge in ORDER_LOG when confirm returns n (aborted before merge)
-  ✓ [SPEC-10] no tag-a in ORDER_LOG when confirm returns n
-  ✓ [SPEC-10] no release-create in ORDER_LOG when confirm returns n
-  ✗ [SPEC-10] confirm 'y' without --yes must proceed to publish
-    rc=1 SHIP_ORDER_LOG: 
+  ✓ T2: non-dry-run DOES prepend to the configured CHANGELOG
+  ✓ T2: --dry-run leaves repo CHANGELOG untouched
+  ✓ T3: dry-run is idempotent
+  ✓ T4: genesis path notes no prior tag
+  ✓ T4: genesis includes all closed issues (D=6 → 1.0.1.6)
+  ✓ T4: genesis includes the pre-window issue #100
+  ✓ T5: --major cadence bumps A, resets z → 2.0.0.0
+  ✓ T6: prepend keeps [1.0.0] section
+  ✓ T6: prepend adds [1.0.1.5] section
+  ✓ T6: Keep-a-Changelog header preserved
+  ✓ T6: new release section prepended above [1.0.0]
+  ✓ [SPEC-11] T7: zbuild release dispatch works
+  ✓ [SPEC-12] T8: --help documents release
+  ✓ [DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], header intact
+  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
+  ✗ [DSCLG-10] check inside the lock: exit zero and section reported skipped
+    output missing: RC=0 SKIPPED=1
+  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V
+  ✓ [DSCLG-3] lock timeout exits non-zero
+  ✓ [DSCLG-3] lock timeout output names the lock file
+  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
+  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified
+  ✓ [DSCLG-7] lock file exists in the git dir
+  ✓ [DSCLG-8] without flock the section is still written, exit 0
+  ✓ [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
+  ✓ [DSCLG-11] no zbuild-changelog.lock created in the directory
+  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
+  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
 
 
-  6 of 24 tests failed
+  1 of 54 tests failed
 
-  ✗ [SPEC-9] --ship --yes exits 0
-  ✗ [SPEC-9] --ship --yes must drive through to publish (tag-a missing)
-  ✗ [SPEC-11] --ship output has [1/7] banner
-  ✗ [SPEC-11] --ship output has [4/7] banner
-  ✗ [SPEC-11] --ship output has [7/7] banner
-  ✗ [SPEC-10] confirm 'y' without --yes must proceed to publish
+  ✗ [DSCLG-10] check inside the lock: exit zero and section reported skipped
 
-integration: 269/278 passed
-e2e: 10/10 passed
-golden: 1/1 passed
-mutation: 25/25 passed
-lint: 1/1 passed
-
-total: 982/991 passed (5 skipped)
+unit: 8/9 passed

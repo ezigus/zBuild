@@ -1,0 +1,1 @@
+{"data":{"findings":[{"n":1,"text":"tests/integration/release-sh-test.sh fails: ✗ [DSCLG-10] check inside the lock: exit zero and section reported skipped — output missing: RC=0 SKIPPED=1 (and 1 more failing check in this file)","id":"TEFND-14"}]}}
