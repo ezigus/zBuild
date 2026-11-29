@@ -279,14 +279,16 @@ change this branch made, in this round and in earlier ones.
 
 ### Requirements from the issue (each with its id)
 - RQLOCK-15: Two releases can never add the same CHANGELOG section twice, or lose one.
-- RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
-- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
-- RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
+- RQLOCK-19: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
+- RQADR-5: This is an exception to ADR-041's "fail soft on timeout" rule for authoritative writers, recorded as an ADR-041 amendment.
 - RQLOCK-8: The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`.
 - RQLOCK-9: A test sets `ZBUILD_CHANGELOG_LOCK_WAIT` to 0, so no test waits on a clock.
 - RQLOCK-7: The lock file is outside the working tree: `$(git rev-parse --git-dir)/zbuild-changelog.lock`.
 - RQLOCK-11: Without `flock` (`zbuild_has_flock` false), the write runs unlocked, as ADR-041's fallback says.
 - RQLOCK-12: The check for an existing section and the write both happen inside the lock.
+- RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
+- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
+- RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
 - RQADR-3: Amend ADR-041 (flock serialization chokepoint): the release CHANGELOG writer fails closed on a lock timeout, with its wait variable and lock path.
 - RQADR-2: The ADR-041 amendment names its enforcing tests inline.
 - RQLOCK-1: Two concurrent `_release_prepend_changelog` calls for the same version in one checkout produce exactly one section.
@@ -294,14 +296,12 @@ change this branch made, in this round and in earlier ones.
 - RQLOCK-14: With the lock held by another process and `ZBUILD_CHANGELOG_LOCK_WAIT=0`, the call exits non-zero, its message names the lock file, and the CHANGELOG is byte-for-byte unchanged.
 - RQLOCK-6: After a successful call, `git status --porcelain` shows only the CHANGELOG change: the lock file is not in the working tree.
 - RQLOCK-10: Tests hold the lock with a real `flock` in a temp repo, and wait for a marker file the holder writes, never on a `sleep`.
+- RQTEST-1: Write each as a test first and watch it fail.
 - RQLOCK-5: Code: `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
 - RQADR-4: `docs/adr/ADR-041-flock-serialization-chokepoint.md`
 - RQLOCK-16: `tests/integration/release-sh-ship-idempotent-test.sh`
 - RQLOCK-17: `tests/integration/release-sh-test.sh`
 - RQLOCK-18: `tests/integration/release-sh-apply-test.sh`
-- RQLOCK-19: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
-- RQADR-5: This is an exception to ADR-041's "fail soft on timeout" rule for authoritative writers, recorded as an ADR-041 amendment.
-- RQTEST-1: Write each as a test first and watch it fail.
 
 Every requirement above must be covered by at least one SPEC. End each SPEC line with ` covers: ` and the ids of the requirements it covers, before any ` evidence: ` — for example `DSLOOP-1[code]: <behaviour> covers: <requirement ids>`. A requirement the code already meets is covered by a [done] SPEC with evidence.
 
@@ -313,13 +313,13 @@ Every claim it makes about the repository — an ADR it relies on, a file it lis
 ## Decision summary
 - Goal: two concurrent `_release_prepend_changelog` calls in one checkout must not lose or duplicate a section; a lock that cannot be had fails the release.
 - Context: `scripts/release.sh` `_release_prepend_changelog` does check-then-write (idempotency grep, temp file, `mv`) with no lock, so concurrent callers race. ADR-041 makes `flock` (guarded by `zbuild_has_flock` in `scripts/lib/compat.sh`) the chokepoint for shared writes and says authoritative writers fail soft on timeout.
-- Decision: take an exclusive `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30, the one variable; digits-validated, else default) around the WHOLE read-check-write, idempotency grep included. Follows `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w`, `error`, exit 1). No new lib.
+- Decision: take an exclusive `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30, the one variable) around the WHOLE read-check-write, idempotency grep included. Follows `core/state/atomic.sh` (`zbuild_has_flock`, `flock -w`, `error`, exit 1). No new lib.
 - The lock is held with `exec {fd}>file` inside the function (not a `( ) 9>` subshell) so `_RELEASE_CHANGELOG_SKIPPED` is set in the caller's shell; the fd is closed on every return path.
 - Lock file: `$(git -C <changelog dir> rev-parse --git-dir)/zbuild-changelog.lock`, always outside the working tree so `git status --porcelain` shows only the CHANGELOG. If git gives no git dir (the CHANGELOG is not inside a git checkout, as in release-sh-test.sh's sandbox CHANGELOG in a temp dir), there is no checkout to race in: the write runs unlocked, as with no flock, and no lock file is created anywhere. Safe to assume: ADR-041's own fallback is unlocked, and release-sh-test.sh T2 needs it. One lock for all versions (different versions rewrite the same file).
 - Timeout / unopenable lock: `error` naming the lock path and wait, `exit 1` before any write: CHANGELOG byte-identical. Fail closed, an exception to ADR-041's fail-soft: a skipped changelog would ship a release without notes.
 - No flock (`zbuild_has_flock` false): write unlocked, as ADR-041's fallback says. No warning is required or added.
 - ADR-041 amendment: an "Amended" block (style of the existing 2026-10-24 one) recording the fail-closed exception, the variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path, and naming enforcing tests inline by file and SPEC tag. ADR-041 is in `config/adr-enforcement-baseline.txt`; the baseline is untouched.
-- Outside assumptions: `flock` binary (checked via `zbuild_has_flock`; fallback unlocked); git dir optional (else the write runs unlocked); the env variable is trusted operator input, validated.
+- Outside assumptions: `flock` binary (checked via `zbuild_has_flock`; fallback unlocked); git dir optional (else the write runs unlocked); the env variable is trusted operator input.
 - Existing tests `tests/integration/release-sh-test.sh`, `release-sh-apply-test.sh`, `release-sh-ship-idempotent-test.sh` must keep passing.
 - Not touched (LMSCOP-1): `--ship` preflight, branch/tag collision handling, `release.yml` `concurrency:`.
 - ABS: no closed set grows; no plugin dir, no wiki page.
@@ -365,16 +365,16 @@ DSCLG-11[no-code]: A CHANGELOG outside any git checkout is still written, unlock
   When: `_release_prepend_changelog` is called
   Then: the section is written and the call exits zero
   And: no zbuild-changelog.lock file is created in that directory
-DSCLG-12[code]: With ZBUILD_CHANGELOG_LOCK_WAIT unset the call waits for a held lock (default 30 seconds) rather than failing at once covers: RQLOCK-8
-  Given: ZBUILD_CHANGELOG_LOCK_WAIT is unset, and another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
-  When: `_release_prepend_changelog` is called for V and the holder then releases the lock
-  Then: the call exits zero and reports the section as skipped
-  And: the CHANGELOG holds exactly one section for V
-DSCLG-13[code]: A set ZBUILD_CHANGELOG_LOCK_WAIT bounds the wait, and a lock released within it lets the call succeed covers: RQLOCK-8
-  Given: ZBUILD_CHANGELOG_LOCK_WAIT is a positive number of seconds, and another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
-  When: `_release_prepend_changelog` is called for V and the holder then releases the lock
-  Then: the call exits zero and reports the section as skipped
-  And: the CHANGELOG holds exactly one section for V
+DSCLG-12[code]: A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses covers: RQLOCK-8
+  Given: ZBUILD_CHANGELOG_LOCK_WAIT is 7
+  When: `_release_prepend_changelog` is called
+  Then: the lock wait the call uses is 7 seconds
+  And: the call exits zero
+DSCLG-13[code]: With ZBUILD_CHANGELOG_LOCK_WAIT unset the lock wait is 30 seconds covers: RQLOCK-8
+  Given: ZBUILD_CHANGELOG_LOCK_WAIT is unset
+  When: `_release_prepend_changelog` is called
+  Then: the lock wait the call uses is 30 seconds
+  And: the call exits zero
 DSCLG-10[code]: The existing-section check runs inside the lock covers: RQLOCK-12
   Given: another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
   When: `_release_prepend_changelog` is called for V and the holder then releases the lock
@@ -392,7 +392,10 @@ scripts/release.sh
 Note on WIRING: `_release_prepend_changelog` is called from the release flow in `scripts/release.sh`; restoring that file removes the lock, so DSCLG-2, 3, 4, 7, 10 fail.
 
 ## Findings
-- DSFND-9: added DSCLG-12 (unset variable: default wait, a held lock released within it lets the write succeed) and DSCLG-13 (set value bounds the wait the same way); both cover RQLOCK-8. The holder releases on a marker, so no clock.
+- DSFND-13: dropped digit validation from the decision; only wait from the variable, default 30, passed to flock -w.
+- DSFND-14, DSFND-15: DSCLG-12/13 Given now states only the setting; Then states the wait the call uses (7 / 30) and exit zero.
+- DSFND-10: DSCLG-12 and DSCLG-13 now demand the wait value reaches `flock -w`: the set value, and 30 when unset. Observed with a recording flock stand-in, so no test waits on a clock; both fail on the old code, which never calls flock.
+- DSFND-11, DSFND-12: the held-lock-released scenarios were the old code's behaviour (it skips on the existing section) and duplicated DSCLG-10; they are dropped. DSCLG-10 stays as the one such scenario.
 - DSFND-3: removed the warning from step 1.1 and the decision.
 - DSFND-4: lock file is always in the git dir; with no git dir the call errors and exits 1, no dotfile fallback.
 - DSFND-5: no-flock case writes unlocked, no warning.
@@ -517,17 +520,19 @@ Outputs:
 Summary:
 ## intake — pass
 
-- 24 requirement(s): RQLOCK-15, RQLOCK-3, RQLOCK-4, RQADR-1, RQLOCK-8, RQLOCK-9, RQLOCK-7, RQLOCK-11, RQLOCK-12, RQADR-3, RQADR-2, RQLOCK-1, RQLOCK-2, RQLOCK-14, RQLOCK-6, RQLOCK-10, RQLOCK-5, RQADR-4, RQLOCK-16, RQLOCK-17, RQLOCK-18, RQLOCK-19, RQADR-5, RQTEST-1
+- 24 requirement(s): RQLOCK-15, RQLOCK-19, RQADR-5, RQLOCK-8, RQLOCK-9, RQLOCK-7, RQLOCK-11, RQLOCK-12, RQLOCK-3, RQLOCK-4, RQADR-1, RQADR-3, RQADR-2, RQLOCK-1, RQLOCK-2, RQLOCK-14, RQLOCK-6, RQLOCK-10, RQTEST-1, RQLOCK-5, RQADR-4, RQLOCK-16, RQLOCK-17, RQLOCK-18
 
 - RQLOCK-15: Two releases can never add the same CHANGELOG section twice, or lose one.
-- RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
-- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
-- RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
+- RQLOCK-19: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
+- RQADR-5: This is an exception to ADR-041's "fail soft on timeout" rule for authoritative writers, recorded as an ADR-041 amendment.
 - RQLOCK-8: The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`.
 - RQLOCK-9: A test sets `ZBUILD_CHANGELOG_LOCK_WAIT` to 0, so no test waits on a clock.
 - RQLOCK-7: The lock file is outside the working tree: `$(git rev-parse --git-dir)/zbuild-changelog.lock`.
 - RQLOCK-11: Without `flock` (`zbuild_has_flock` false), the write runs unlocked, as ADR-041's fallback says.
 - RQLOCK-12: The check for an existing section and the write both happen inside the lock.
+- RQLOCK-3: A lock timeout in `_release_prepend_changelog` fails the release: it exits non-zero, prints a message naming the lock, and leaves the CHANGELOG unchanged.
+- RQLOCK-4: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, and a message naming the lock.
+- RQADR-1: The ADR-041 amendment records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to ADR-041's "fail soft" rule.
 - RQADR-3: Amend ADR-041 (flock serialization chokepoint): the release CHANGELOG writer fails closed on a lock timeout, with its wait variable and lock path.
 - RQADR-2: The ADR-041 amendment names its enforcing tests inline.
 - RQLOCK-1: Two concurrent `_release_prepend_changelog` calls for the same version in one checkout produce exactly one section.
@@ -535,20 +540,13 @@ Summary:
 - RQLOCK-14: With the lock held by another process and `ZBUILD_CHANGELOG_LOCK_WAIT=0`, the call exits non-zero, its message names the lock file, and the CHANGELOG is byte-for-byte unchanged.
 - RQLOCK-6: After a successful call, `git status --porcelain` shows only the CHANGELOG change: the lock file is not in the working tree.
 - RQLOCK-10: Tests hold the lock with a real `flock` in a temp repo, and wait for a marker file the holder writes, never on a `sleep`.
+- RQTEST-1: Write each as a test first and watch it fail.
 - RQLOCK-5: Code: `scripts/release.sh` (`_release_prepend_changelog`, using `zbuild_has_flock` from `scripts/lib/compat.sh`).
 - RQADR-4: `docs/adr/ADR-041-flock-serialization-chokepoint.md`
 - RQLOCK-16: `tests/integration/release-sh-ship-idempotent-test.sh`
 - RQLOCK-17: `tests/integration/release-sh-test.sh`
 - RQLOCK-18: `tests/integration/release-sh-apply-test.sh`
-- RQLOCK-19: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
-- RQADR-5: This is an exception to ADR-041's "fail soft on timeout" rule for authoritative writers, recorded as an ADR-041 amendment.
-- RQTEST-1: Write each as a test first and watch it fail.
-- the requirements changed since the last run:
-  - added: RQLOCK-19 A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
-  - added: RQADR-5 This is an exception to ADR-041's "fail soft on timeout" rule for authoritative writers, recorded as an ADR-041 amendment.
-  - added: RQTEST-1 Write each as a test first and watch it fail.
-  - removed: RQLOCK-13 Two concurrent calls for different versions produce both sections, newest first. — duplicate of RQLOCK-2; the issue's R2 is the same statement, now in the issue's words.
-  - removed: LMSCOP-1 Do not change the `--ship` preflight, the branch and tag collision handling, or the `concurrency:` group on `release.yml`. — the issue never says "do not" about the `--ship` preflight, the branch and tag collision handling, or the `concurrency:` group. Those are context, and the group is #1602's work, which is another issue's note, not a requirement here.
+- the requirements are the same as the last run's
 
 ### design (verdict: unusable) — your own
 Outputs:
@@ -559,27 +557,22 @@ Outputs:
 - work_steps: /home/runner/work/_temp/zbuild-state/artifacts/design-steps.json
 
 Findings:
-- DSFND-10 (opened by design): RQLOCK-8 is not covered: No SPEC demands that a set value bounds how long the call waits before it fails. DSCLG-12 and DSCLG-13 only show that a lock released within the wait lets the call succeed. A call that waited with no bound would pass them. The bound is exercised only at 0, in DSCLG-3. No SPEC demands the 30-second default either. — The wait is bounded and set by one variable, `ZBUILD_CHANGELOG_LOCK_WAIT` (seconds, default 30), passed to `flock -w`. [FIX IN DESIGN: ACCEPTED IF: The SPECs demand that a set value bounds how long the call waits before it fails. They also demand that, with no value set, the call waits for a held lock instead of failing at once.]
-- DSFND-11 (opened by design): DSCLG-12: 1 part to fix
-    DSCLG-12[code]: With ZBUILD_CHANGELOG_LOCK_WAIT unset the call waits for a held lock (default 30 seconds) rather than failing at once covers: RQLOCK-8 [FIX IN DESIGN: The Given has the holder write V's section into the CHANGELOG before the call. The old code never takes a lock. It finds the section, sets the skipped flag and exits 0, which is what the Then asks for. So the SPEC is not [code]. Only a test of the default-wait case is missing.: scripts/release.sh | && grep -qE "^## \[${_v_esc}\]" "$path"; then — it is [no-code], not [code] — ACCEPTED IF: The SPEC is [no-code], since the old code already behaves this way and only a test is missing. Otherwise the Given must describe a situation where the old code, which ignores the lock, behaves differently.]
-      Given: ZBUILD_CHANGELOG_LOCK_WAIT is unset, and another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
+- DSFND-16 (opened by design): DSCLG-10: 1 part to fix
+    DSCLG-10[code]: The existing-section check runs inside the lock covers: RQLOCK-12 [FIX IN DESIGN: Its Given says the section for V is already in the CHANGELOG when the call is made. The old code checks for the section and skips without ever looking at a lock, so it already exits zero, reports the section skipped, and leaves exactly one section. What is still needed is a test, which changes no behaviour.: scripts/release.sh | && grep -qE "^## \[${_v_esc}\]" "$path"; then — it is [no-code], not [code] — ACCEPTED IF: The status is [no-code]: the old code already behaves as the SPEC says, and only a test is still needed.]
+      Given: another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
       When: `_release_prepend_changelog` is called for V and the holder then releases the lock
-      Then: the call exits zero and reports the section as skipped
-      And: the CHANGELOG holds exactly one section for V
-- DSFND-12 (opened by design): DSCLG-13: 2 parts to fix
-    DSCLG-13[code]: A set ZBUILD_CHANGELOG_LOCK_WAIT bounds the wait, and a lock released within it lets the call succeed covers: RQLOCK-8 [FIX IN DESIGN: This is the same case as DSCLG-12, with a positive wait value set. The old code ignores the variable and the lock. It skips because the section is already there.: scripts/release.sh | && grep -qE "^## \[${_v_esc}\]" "$path"; then — it is [no-code], not [code] — ACCEPTED IF: The SPEC is [no-code]. Otherwise the Given must describe a situation where the old code, which ignores the lock, behaves differently.]
-      Given: ZBUILD_CHANGELOG_LOCK_WAIT is a positive number of seconds, and another process holds the lock and, while holding it, writes the section for version V into the CHANGELOG
-      When: `_release_prepend_changelog` is called for V and the holder then releases the lock [FIX IN DESIGN: The action and scenario are the same as DSCLG-12, and the holder's release during the call also appears in DSCLG-10. Only the environment value differs, and it changes nothing a test can observe. — ACCEPTED IF: The When is an action no other SPEC already has, or the SPEC is merged into DSCLG-12.]
       Then: the call exits zero and reports the section as skipped
       And: the CHANGELOG holds exactly one section for V
 
 Summary:
 ## design — fail
 
-- the design fails 3 check(s)
+- the design fails 1 check(s)
 
 The findings are in design's result. This try is kept as the working copy for the next run; design.md is unchanged.
-- answered: DSFND-9: done — I added two new [code] SPECs, both covering RQLOCK-8:
+- answered: DSFND-13: done — I removed the digit-validation wording from the decision and from the outside-assumptions line. The decision now commits only to a wait set by `ZBUILD_CHANGELOG_LOCK_WAIT`, default 30, passed to `flock -w`.
+- answered: DSFND-14: done — DSCLG-12's Given now says only that the wait setting is 7. Its Then says the lock wait the call uses is 7 seconds, and the call exits zero. The mention of a recording `flock` stand-in is gone.
+- answered: DSFND-15: done — DSCLG-13 gets the same treatment. Its Given says only that the setting is unset. Its Then says the lock wait the call uses is 30 seconds, and the call exits zero.
 
 Its last good output, from an earlier attempt:
 - /home/runner/work/_temp/zbuild-state/artifacts/attempts/design/iter-2-attempt-2/design-steps.json
@@ -605,7 +598,7 @@ Summary of that output:
 - DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
 - no finding was open for it
 
-Your notes so far (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
+Your notes so far, written for an earlier version of requirements — check them against the current one (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 Design updated for changed requirements (RQLOCK-13 removed; RQLOCK-19, RQADR-5, RQTEST-1 covered). Nothing left.
 
 ### review_lenses (verdict: pass)
