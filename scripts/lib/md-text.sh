@@ -5,7 +5,7 @@
 # shows as itself, and a fenced block ends only on a run of backticks as long
 # as the one that opened it. GitHub adds what is not markdown — an @ mentions
 # someone, a # or GH- before a digit links an issue, :// makes a link — and a
-# zero-width space after the @, the # or the : stops each. And a terminal's
+# zero-width space after the @, the #, the GH- or the : stops each. And a terminal's
 # escapes are taken out of text here too (zb_ansi_strip_v), for a short
 # string; a whole captured output is sed's (core/output/stage-io.sh).
 #
