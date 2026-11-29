@@ -91,7 +91,7 @@ assert_contains "[L2] red-team's prompt holds red-team's job" "$_p_rt" "${_rt_li
 assert_contains "[L2] correctness's prompt holds correctness's job" "$_p_co" "${_co_line:-<no correctness job>}"
 # The whole job reaches the prompt, not only its first line: what is not a
 # finding, and each severity example, for every lens.
-for _l in security performance red-team correctness scope sre; do
+for _l in security performance red-team correctness tests scope sre rules; do
     _pl="$(_rl_build_lens_prompt "$_l" "EVIDENCE" "CONTEXT" 2>/dev/null)"
     _miss=""
     while IFS= read -r _line; do
