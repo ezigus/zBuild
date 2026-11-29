@@ -55,6 +55,8 @@ for _d in 0 1 2 3 4 5 6 7 8 9; do
     _got=""; zb_md_text_v _got "GH-$_d #$_d"
     assert_eq "[M1] GH-$_d and #$_d link no issue" "GH\\-${Z}$_d \\#${Z}$_d" "$_got"
 done
+_got=""; zb_md_text_v _got '#5 #5 GH-5 GH-5'
+assert_eq "[M1] each of two same links links no issue" "\\#${Z}5 \\#${Z}5 GH\\-${Z}5 GH\\-${Z}5" "$_got"
 _got=""; zb_md_text_v _got 'go https://x.example'
 assert_eq "[M1] :// makes no link" "go https\\:${Z}\\/\\/x\\.example" "$_got"
 
