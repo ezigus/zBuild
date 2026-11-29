@@ -1,7 +1,7 @@
 ## build_test_cycle — round 1
 
 - design: pass — design_produced
-- test-author: pass — changed 2 test file(s); acceptance assertions for 12 SPEC(s) from the design contract
-- build: pass — build_complete
-- test: pass — 992 of 992 tests passed
-- issue-acceptance: pass — judged the change against the issue: every requirement is met
+- test-author: fail — changed 0 test file(s); 2 finding(s) about its assertions are open — the next try fixes them
+- build: missing
+- test: missing
+- issue-acceptance: missing

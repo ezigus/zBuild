@@ -16,6 +16,4 @@
 - DSCLG-13 (covers RQLOCK-8): With ZBUILD_CHANGELOG_LOCK_WAIT unset the lock wait is 30 seconds
 - DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
 - DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
-- answered: DSFND-21: done — step 1.1 now fails closed when git fails in a real checkout, instead of writing unlocked with a stderr warning. Unlocked writes remain only for no `flock` or no git checkout at all.
-- answered: DSFND-22: done — the decision now fails closed in that case, with a non-zero exit, a message naming the lock, and the CHANGELOG unchanged. DSCLG-14 is rewritten to match.
-- answered: BUFND-9: wrong — `scripts/release.sh` was already over 500 lines before this change, and the issue's scope names no other code file. Splitting it is unrelated work.
+- answered: BUFND-9: wrong — The design already settles where the lock handling lives. Its Placement line puts it inline in `_release_prepend_changelog`, reusing the `core/state/atomic.sh` acquire pattern, and says why `locked_state_update` doesn't fit. `scripts/release.sh` was already over 500 lines before this change. The issue's scope names no other code file, so splitting it would be unrelated work. The `[DSCLG-10]` hit in `tests/integration/release-sh-test.sh` is the test author's to fix, not the design's.
