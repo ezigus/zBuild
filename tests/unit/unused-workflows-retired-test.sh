@@ -9,7 +9,7 @@
 #   UW2: `zbuild manifest` and `zbuild deferred` are unknown commands, and
 #        `zbuild --help` names neither.
 #   UW3: nothing that runs or that a maintainer reads as current names a
-#        removed file (history — ADRs, audits, the changelog — may).
+#        removed file or command (history — ADRs, audits, the changelog — may).
 #   UW4: ADR-020 (the deferred-work tracker) is Deprecated, so it is not live.
 set -uo pipefail
 
@@ -53,19 +53,16 @@ _help="$(bash "$REPO_ROOT/scripts/zbuild" --help 2>&1)"
 assert_eq "[UW2] zbuild --help lists no manifest or deferred command" "0" \
     "$(grep -cE '^ +(manifest|deferred) <sub>' <<< "$_help" || true)"
 
-print_test_section "UW3: nothing current names a removed file"
+print_test_section "UW3: nothing current names a removed file or command"
+# One pass over the tree (tracked and untracked files) for every name.
 _names=(manifest-sync deferred-tracker deferred-backfill generate-issues gh-automation
-    keepers-manifest deferred-scanned-prs orphan-prs workflows/claude.yml)
-_hits=""
-for _n in "${_names[@]}"; do
-    _h="$(grep -rlF -- "$_n" "$REPO_ROOT/scripts" "$REPO_ROOT/core" "$REPO_ROOT/plugins" \
-        "$REPO_ROOT/tests" "$REPO_ROOT/config" "$REPO_ROOT/.github" "$REPO_ROOT/install.sh" \
-        "$REPO_ROOT/CLAUDE.md" "$REPO_ROOT/docs/ARCHITECTURE.md" "$REPO_ROOT/docs/KEEPERS.md" \
-        "$REPO_ROOT/docs/wiki" 2>/dev/null || true)"
-    _h="$(grep -vF -- "tests/unit/unused-workflows-retired-test.sh" <<< "$_h" || true)"
-    [[ -n "$_h" ]] && _hits+="$_n: ${_h//$'\n'/ }"$'\n'
-done
-assert_eq "[UW3] no script, test, workflow, config or current doc names a removed file" "" "$_hits"
+    keepers-manifest deferred-scanned-prs orphan-prs workflows/claude.yml
+    'zbuild deferred' 'zbuild manifest')
+_args=(); for _n in "${_names[@]}"; do _args+=(-e "$_n"); done
+_hits="$(git -C "$REPO_ROOT" grep -lF --untracked "${_args[@]}" -- scripts core plugins tests config \
+    .github .zbuild install.sh package.json README.md CLAUDE.md docs/ARCHITECTURE.md docs/KEEPERS.md \
+    docs/wiki ':!tests/unit/unused-workflows-retired-test.sh' 2>/dev/null || true)"
+assert_eq "[UW3] no script, test, workflow, config, prompt or current doc names a removed file or command" "" "$_hits"
 
 print_test_section "UW4: ADR-020 is not live"
 _st="$(grep -m1 '^\*\*Status:\*\*' "$REPO_ROOT/docs/adr/ADR-020-deferred-tracker.md" 2>/dev/null || true)"

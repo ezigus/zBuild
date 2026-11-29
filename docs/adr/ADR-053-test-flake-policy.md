@@ -77,7 +77,7 @@ merge.
 **The cap may only be raised by amending this ADR** (update the number in §5 and in the SPEC-17
 assertion) in the same PR that adds the new entry, with justification recorded here.
 
-Current entries (7/7 as of this issue):
+Current entries (5/7; two were removed with the tests they pinned, 2026-11-29):
 
 | File | Reason | Follow-up |
 |------|--------|-----------|

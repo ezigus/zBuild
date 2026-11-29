@@ -143,6 +143,17 @@ else
     assert_fail "chokepoint sentinel: unexpected violations after cleanup: ${post_cleanup_violations[*]}"
 fi
 
+# The flag after other arguments (the #995 arg-ordering gap): still caught.
+# Its file stays in the test's temp folder, which cleanup_test_env removes.
+SCRATCH2="$TEST_TEMP_DIR/scratch-violation-reordered.sh"
+cat > "$SCRATCH2" <<'VIOLATION'
+#!/usr/bin/env bash
+response="$(claude "${model_args[@]}" --output-format json --print "$prompt")"
+VIOLATION
+_reord="$(grep -En "$P1_PATTERN" "$SCRATCH2" 2>/dev/null || true)"
+assert_eq "chokepoint sentinel: a claude call with --print after other arguments is caught" "1" \
+    "$(grep -c . <<< "$_reord" || true)"
+
 # ─── C10 structural check: permissions.sh lives inside core/router/ ──────────
 # #1919 (C10): permissions.sh writes the settings file that replaces
 # --dangerously-skip-permissions. It must reside inside core/router/ so the

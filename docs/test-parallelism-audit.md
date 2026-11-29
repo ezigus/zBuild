@@ -122,7 +122,7 @@ the bounded FIFO pool. Two pool/stability changes accompanied the flip:
   | `sigint-aborts-pipeline-test.sh` | asserts total wall-clock < 4 s |
   | `sigterm-aborts-pipeline-test.sh` | asserts wall-clock ≤ 5 s |
 
-  Note: the table above lists 6 of the 7 `_ZBUILD_SERIAL_PIN` entries. The seventh names a
+  Note: the table above lists 4 of the 5 `_ZBUILD_SERIAL_PIN` entries. The fifth names a
   compound-quality pipeline test that **does not exist** — it is a stale pin matching nothing.
   It is omitted here deliberately: the audit-integrity guard (#988) requires every test file
   this doc names to be real, so writing it down would trip that guard. The exact entry is

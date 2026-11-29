@@ -83,7 +83,6 @@
 13	tests/integration/cycle-rate-limit-aborts-run-test.sh
 13	tests/integration/pipeline-test-stage-fresh-shell-test.sh
 13	tests/integration/runner-cycle-on-max-halt-test.sh
-13	tests/integration/zbuild-cli-scanners-e2e-test.sh
 13	tests/unit/cycle-g3-maxturns-escalation-test.sh
 13	tests/unit/head-on-run-branch-test.sh
 13	tests/unit/prompt-contract-every-stage-test.sh
