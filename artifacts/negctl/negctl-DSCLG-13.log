@@ -1,4 +1,4 @@
-### DSCLG-10 baseline tests/integration/release-sh-test.sh
+### DSCLG-13 baseline tests/integration/release-sh-test.sh
 
 [38;2;0;212;255m[1m  release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)[0m
 [2m  ══════════════════════════════════════════[0m
@@ -54,16 +54,22 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh.Gk2xe5/dsclg-ok/.git/zbuild-changelog.lock[0m
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh.Dxg4vu/dsclg-ok/.git/zbuild-changelog.lock[0m
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+  [38;2;248;113;113m✗[0m [DSCLG-12] the lock wait flock is given is 7 seconds
+    [2mexpected: 7, got: [0m
+  [38;2;74;222;128m✓[0m [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  [38;2;248;113;113m✗[0m [DSCLG-13] the default lock wait flock is given is 30 seconds
+    [2mexpected: 30, got: [0m
+  [38;2;74;222;128m✓[0m [DSCLG-13] call with the default wait exits zero and writes the section
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;248;113;113m[1m6 of 54 tests failed[0m
+  [38;2;248;113;113m[1m8 of 58 tests failed[0m
 
   [38;2;248;113;113m✗[0m [DSCLG-2] different-version race lost or misplaced a section in 12/12 rounds
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
@@ -71,8 +77,10 @@
   [38;2;248;113;113m✗[0m [DSCLG-3] lock timeout output names the lock file
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
+  [38;2;248;113;113m✗[0m [DSCLG-12] the lock wait flock is given is 7 seconds
+  [38;2;248;113;113m✗[0m [DSCLG-13] the default lock wait flock is given is 30 seconds
 
-### DSCLG-10 head tests/integration/release-sh-test.sh
+### DSCLG-13 head tests/integration/release-sh-test.sh
 
 [38;2;0;212;255m[1m  release.sh — per-issue notes + CHANGELOG generator (REL-B / #874)[0m
 [2m  ══════════════════════════════════════════[0m
@@ -131,8 +139,12 @@
   [38;2;74;222;128m✓[0m [DSCLG-11] no zbuild-changelog.lock created in the directory
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
   [38;2;74;222;128m✓[0m [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+  [38;2;74;222;128m✓[0m [DSCLG-12] the lock wait flock is given is 7 seconds
+  [38;2;74;222;128m✓[0m [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  [38;2;74;222;128m✓[0m [DSCLG-13] the default lock wait flock is given is 30 seconds
+  [38;2;74;222;128m✓[0m [DSCLG-13] call with the default wait exits zero and writes the section
 
 [2m  ──────────────────────────────────────────[0m
 
-  [38;2;74;222;128m[1mAll 54 tests passed[0m
+  [38;2;74;222;128m[1mAll 58 tests passed[0m
 

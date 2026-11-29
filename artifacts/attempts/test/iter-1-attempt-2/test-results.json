@@ -1,0 +1,70 @@
+{
+  "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 278/278 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/991 passed (5 skipped)",
+  "run_mode": "full",
+  "exit_code": 0,
+  "data": {
+    "exit_code": 0,
+    "passed": 991,
+    "failed": 0,
+    "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 278/278 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/991 passed (5 skipped)",
+    "diff_applied": false,
+    "test_cmd": "npm test",
+    "run_mode": "full",
+    "timing": {
+      "tiers": {
+        "lint": 197005,
+        "e2e": 148109,
+        "golden": 6393,
+        "unit": 428204,
+        "integration": 362717
+      },
+      "slowest_files": [
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/e2e/fork-budget-test.sh",
+          "ms": 140915
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/core-pipeline-runner-test.sh",
+          "ms": 55787
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/cycle-member-requires-test.sh",
+          "ms": 54614
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/run-timed-out-test.sh",
+          "ms": 38386
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/cycle-acceptance-terminal-failure-test.sh",
+          "ms": 37988
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/runner-release-exit-paths-test.sh",
+          "ms": 36434
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/e2e/parity-local-vs-ci-test.sh",
+          "ms": 35415
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/stop-run-on-fail-test.sh",
+          "ms": 35109
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/leaf-verdict-halts-test.sh",
+          "ms": 34668
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/unit/run-status-comment-pages-test.sh",
+          "ms": 33701
+        }
+      ]
+    },
+    "tree_sha": "c611cee73044b791c8acc5c358911041fab0e535",
+    "findings": []
+  },
+  "result_contract": 3,
+  "outcome": "pass",
+  "reason": "991 of 991 tests passed"
+}

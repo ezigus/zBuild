@@ -25,7 +25,13 @@ NEGCTL SKIP DSCLG-8 no_code
 NEGCTL SKIP DSCLG-11 no_code
       design : A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
       asserts: assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
-NEGCTL PASS DSCLG-10
+NEGCTL PASS DSCLG-12
+      design : A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses
+      asserts: assert_eq "[DSCLG-12] the lock wait flock is given is 7 seconds" "7" "$(_dsclg_wait_arg "$_w7_log")"
+NEGCTL PASS DSCLG-13
+      design : With ZBUILD_CHANGELOG_LOCK_WAIT unset the lock wait is 30 seconds
+      asserts: assert_eq "[DSCLG-13] the default lock wait flock is given is 30 seconds" "30" "$(_dsclg_wait_arg "$…
+NEGCTL SKIP DSCLG-10 no_code
       design : The existing-section check runs inside the lock
       asserts: assert_contains "[DSCLG-10] check inside the lock: exit zero and section reported skipped"      "$_i…
 NEGCTL SKIP DSCLG-9 already_done

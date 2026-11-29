@@ -1,6 +1,6 @@
 {
   "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 278/278 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/991 passed (5 skipped)",
-  "run_mode": "targeted+full",
+  "run_mode": "full",
   "exit_code": 0,
   "data": {
     "exit_code": 0,
@@ -9,65 +9,59 @@
     "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 278/278 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/991 passed (5 skipped)",
     "diff_applied": false,
     "test_cmd": "npm test",
-    "run_mode": "targeted+full",
+    "run_mode": "full",
     "timing": {
       "tiers": {
-        "lint": 145693,
-        "e2e": 108490,
-        "golden": 5253,
-        "unit": 316179,
-        "integration": 269454
+        "lint": 197005,
+        "e2e": 148109,
+        "golden": 6393,
+        "unit": 428204,
+        "integration": 362717
       },
       "slowest_files": [
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/e2e/fork-budget-test.sh",
-          "ms": 102713
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/e2e/fork-budget-test.sh",
+          "ms": 140915
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/core-pipeline-runner-test.sh",
-          "ms": 44566
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/core-pipeline-runner-test.sh",
+          "ms": 55787
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/cycle-member-requires-test.sh",
-          "ms": 39623
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/cycle-member-requires-test.sh",
+          "ms": 54614
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/run-timed-out-test.sh",
-          "ms": 36447
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/run-timed-out-test.sh",
+          "ms": 38386
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/runner-release-exit-paths-test.sh",
-          "ms": 34793
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/cycle-acceptance-terminal-failure-test.sh",
+          "ms": 37988
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/cycle-acceptance-terminal-failure-test.sh",
-          "ms": 27236
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/runner-release-exit-paths-test.sh",
+          "ms": 36434
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/e2e/parity-local-vs-ci-test.sh",
-          "ms": 25271
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/e2e/parity-local-vs-ci-test.sh",
+          "ms": 35415
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/stop-run-on-fail-test.sh",
-          "ms": 24920
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/stop-run-on-fail-test.sh",
+          "ms": 35109
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/integration/leaf-verdict-halts-test.sh",
-          "ms": 24570
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/integration/leaf-verdict-halts-test.sh",
+          "ms": 34668
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.U6ACol/tests/unit/run-status-comment-pages-test.sh",
-          "ms": 24333
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.sRK50J/tests/unit/run-status-comment-pages-test.sh",
+          "ms": 33701
         }
       ]
     },
-    "tree_sha": "e10c193dd9fbd4f66b5789e051247bdf1377eddc",
-    "targeted": {
-      "test_cmd": "bash scripts/run-tests.sh --files 'plugins/agent/build/tests/build-step-answers-test.sh' 'plugins/agent/build/tests/build-step-handoff-test.sh' 'plugins/agent/build/tests/build-step-parts-test.sh' 'tests/integration/release-notes-coverage-test.sh' 'tests/integration/release-orchestrates-docs-test.sh' 'tests/integration/release-repo-agnostic-test.sh' 'tests/integration/release-sh-apply-test.sh' 'tests/integration/release-sh-cadence-test.sh' 'tests/integration/release-sh-major-guardrails-test.sh' 'tests/integration/release-sh-scheduled-test.sh' 'tests/integration/release-sh-ship-idempotent-test.sh' 'tests/integration/release-sh-ship-test.sh' 'tests/integration/release-sh-test.sh' 'tests/integration/release-wrapper-test.sh' 'tests/integration/release-yml-test.sh' 'tests/integration/release-yml-version-test.sh' 'tests/unit/acceptance-one-reader-test.sh' 'tests/unit/lint-bare-timeout-test.sh'",
-      "verdict": "pass",
-      "passed": 18,
-      "failed": 0
-    },
+    "tree_sha": "c611cee73044b791c8acc5c358911041fab0e535",
     "findings": []
   },
   "result_contract": 3,

@@ -1,0 +1,40 @@
+NEGCTL SKIP DSCLG-1 already_done
+      design : Two concurrent prepends of the same version leave exactly one section
+      asserts: assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
+NEGCTL PASS DSCLG-2
+      design : Two concurrent prepends of different versions keep both sections, newest first
+      asserts: assert_pass "[DSCLG-2] concurrent different-version prepends keep both sections above [1.0.0], heade…
+NEGCTL PASS DSCLG-3
+      design : A lock timeout fails the release naming the lock
+      asserts: assert_pass "[DSCLG-3] lock timeout exits non-zero"
+NEGCTL PASS DSCLG-4
+      design : A lock timeout leaves the CHANGELOG unchanged
+      asserts: assert_pass "[DSCLG-4] lock timeout leaves the CHANGELOG unchanged"
+NEGCTL SKIP DSCLG-5 doc
+      design : ADR-041 records that the release CHANGELOG writer fails closed on a lock timeout, as an exception to…
+      asserts: <none found>
+NEGCTL SKIP DSCLG-6 doc
+      design : ADR-041's amendment names its enforcing tests inline, by test file and SPEC tag
+      asserts: <none found>
+NEGCTL PASS DSCLG-7
+      design : A successful call leaves only the CHANGELOG change in the working tree
+      asserts: assert_pass "[DSCLG-7] successful call leaves only CHANGELOG.md modified"
+NEGCTL SKIP DSCLG-8 no_code
+      design : Without flock the write still happens, unlocked
+      asserts: assert_pass "[DSCLG-8] without flock the section is still written, exit 0"
+NEGCTL SKIP DSCLG-11 no_code
+      design : A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
+      asserts: assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
+NEGCTL PASS DSCLG-12
+      design : A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses
+      asserts: assert_eq "[DSCLG-12] the lock wait flock is given is 7 seconds" "7" "$(_dsclg_wait_arg "$_w7_log")"
+NEGCTL PASS DSCLG-13
+      design : With ZBUILD_CHANGELOG_LOCK_WAIT unset the lock wait is 30 seconds
+      asserts: assert_eq "[DSCLG-13] the default lock wait flock is given is 30 seconds" "30" "$(_dsclg_wait_arg "$…
+NEGCTL SKIP DSCLG-10 no_code
+      design : The existing-section check runs inside the lock
+      asserts: assert_contains "[DSCLG-10] check inside the lock: exit zero and section reported skipped"      "$_i…
+NEGCTL SKIP DSCLG-9 already_done
+      design : An existing section is skipped, not rewritten, under the locked writer
+      asserts: assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped"      …
+REACHABILITY PASS scripts/release.sh
