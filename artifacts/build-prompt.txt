@@ -285,7 +285,7 @@ Your change is done when the test for every requirement below passes.
 The latest output of every stage that has run, as far as it is about what
 your job takes (ask, tests, change and code-findings), with where to find it. Use what your job needs.
 
-Files this issue's work has changed so far: docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh, tests/integration/release-sh-changelog-lock-test.sh, tests/integration/release-sh-test.sh
+Files this issue's work has changed so far: docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh, tests/integration/release-sh-apply-test.sh, tests/integration/release-sh-changelog-lock-test.sh, tests/integration/release-sh-ship-idempotent-test.sh, tests/integration/release-sh-ship-test.sh, tests/integration/release-sh-test.sh
 
 ### intake (verdict: pass)
 Outputs:
@@ -335,7 +335,11 @@ Outputs:
 
 ### test-author (verdict: pass)
 Outputs:
+- test_author_code: /home/runner/work/_temp/zbuild-state/artifacts/test-author-code-result.json
 - test_author_summary: /home/runner/work/_temp/zbuild-state/artifacts/test-author-summary.md
+
+Findings:
+- TAFND-20 (opened by test-author): IAFND-5: test-author answered not mine: the code must change: scripts/release.sh: `_release_prepend_changelog` fails closed on any `git rev-parse` failure. This stage is not the one to fix that. DSCLG-15 requires a CHANGELOG outside any git checkout to fail naming the lock. This stage changed the ship, ship-idempotent and apply test sandboxes into git checkouts, as the design's existing-checks note directs. The DSCLG-2 failure in that finding is not reproduced: DSCLG-2 passes. — the finding: The issue requires this and the change does not meet it: RQLOCK-15: The DSCLG-2 failure shows a section can still be lost. The code also does not guard the "not a git repository" case. `_release_prepend_changelog` sets `_gerr` to the git output on any `rev-parse` failure, then calls `error` and exits. The ship tests run it on a CHANGELOG outside a git checkout and exit 1 with "cannot take CHANGELOG lock … fatal: not a git repository". — scripts/release.sh | if [[ -n "$_gerr" ]]; then — ACCEPTED IF: Two releases can never add the same CHANGELOG section twice, or lose one.
 
 Summary:
 ## test-author — pass
@@ -345,55 +349,106 @@ Summary:
 - the test files, and the requirements each covers:
 - tests/integration/release-sh-changelog-lock-test.sh — DSCLG-1, DSCLG-2, DSCLG-3, DSCLG-4, DSCLG-7, DSCLG-8, DSCLG-14, DSCLG-12, DSCLG-13, DSCLG-10, DSCLG-9, DSCLG-15
 - Each [code] requirement's test must fail on the code from before this change, and pass once the code is written.
-- answered: RLTESTS-8: done — added a DSCLG-1 assertion that exactly one of the two same-version calls reaches the write; an unserialised pair fails it, so it can now fail without the lock.
+- answered: RLTESTS-8: done — an earlier try added a DSCLG-1 assertion that exactly one of the two same-version calls reaches the write. I did not change it in this try. I did not re-run it against a lock-free writer.
+- answered: IAFND-5: not mine — the code must change: scripts/release.sh: `_release_prepend_changelog` fails closed on any `git rev-parse` failure. This stage is not the one to fix that. DSCLG-15 requires a CHANGELOG outside any git checkout to fail naming the lock. This stage changed the ship, ship-idempotent and apply test sandboxes into git checkouts, as the design's existing-checks note directs. The DSCLG-2 failure in that finding is not reproduced: DSCLG-2 passes.
 
-### build (verdict: unusable) — your own
+### build (verdict: pass) — your own
 Outputs:
 - build_stage_summary: /home/runner/work/_temp/zbuild-state/artifacts/build-summary.md
 - build_summary: /home/runner/work/_temp/zbuild-state/artifacts/build-summary.json
 - diff_patch: /home/runner/work/_temp/zbuild-state/artifacts/diff.patch
 
-Findings:
-- BUFND-11 (opened by build): step 2.1: the line you quoted does not do what the step says: The ADR-041 amendment is present and records the fail-closed exception, the wait variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It does not name all of its enforcing tests. Its inline list covers DSCLG-2, 3, 4, 7, 8, 10, 12, 13, 14 and 15. It omits `[DSCLG-1]` and `[DSCLG-9]`, and both tags are asserted in `tests/integration/release-sh-changelog-lock-test.sh`. DSCLG-1 is the test that proves the same-version serialization the lock exists for. DSCLG-6 requires the amendment to name its enforcing tests by file and SPEC tag, and this list is incomplete. — ACCEPTED IF: The amendment records the fail-closed exception, `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It names all of its enforcing tests inline by file and SPEC tag, including the same-version concurrency test `[DSCLG-1]` and the skip test `[DSCLG-9]`. (the step: Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline; your answer: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > cannot be had (no git checkout, git failing, an unopenable lock file) it also fails closed (error)
-
 Summary:
-## build — unusable
-
-- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+6 / -6)
-
-- over 1 pass(es), 1 iteration(s)
-- answered: RLRULES-5: wrong — the design places the lock inline in `scripts/release.sh`, the only code file in scope. It named no other home for it, and splitting the file is unrelated work.
-- step 1.1: done — scripts/release.sh | if [[ -n "$_gerr" ]]; then
-- refused: step 2.1: the line you quoted does not do what the step says: The ADR-041 amendment is present and records the fail-closed exception, the wait variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It does not name all of its enforcing tests. Its inline list covers DSCLG-2, 3, 4, 7, 8, 10, 12, 13, 14 and 15. It omits `[DSCLG-1]` and `[DSCLG-9]`, and both tags are asserted in `tests/integration/release-sh-changelog-lock-test.sh`. DSCLG-1 is the test that proves the same-version serialization the lock exists for. DSCLG-6 requires the amendment to name its enforcing tests by file and SPEC tag, and this list is incomplete. — ACCEPTED IF: The amendment records the fail-closed exception, `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It names all of its enforcing tests inline by file and SPEC tag, including the same-version concurrency test `[DSCLG-1]` and the skip test `[DSCLG-9]`. (the step: Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline; your answer: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > cannot be had (no git checkout, git failing, an unopenable lock file) it also fails closed (error)
-
-Its last good output, from an earlier attempt:
-- /home/runner/work/_temp/zbuild-state/artifacts/attempts/build/iter-2-attempt-5/build-summary.json
-- /home/runner/work/_temp/zbuild-state/artifacts/attempts/build/iter-2-attempt-5/build-summary.md
-- /home/runner/work/_temp/zbuild-state/artifacts/attempts/build/iter-2-attempt-5/diff.patch
-
-Summary of that output:
 ## build — pass
 
-- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+6 / -6)
+- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+8 / -7)
 
 - over 2 pass(es), 2 iteration(s)
-- answered: BUFND-10: wrong — the line exists. The amendment in `docs/adr/ADR-041-flock-serialization-chokepoint.md` contains `` `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on ``. The earlier quote was not a line in that file.
-- answered: RLPERFORMANCE-2: wrong — the `git rev-parse` call is needed to find the lock path before the idempotency check, which must run inside the lock. It runs once per call, and the design fixes that order.
-- answered: RLCORRECTNESS-2: done — an earlier try removed the `=~ ^[0-9]+$` fallback to 30 in `scripts/release.sh`. The value now goes straight to `flock -w`, and a bad value fails closed.
-- answered: RLSCOPE-2: done — an earlier try removed the same silent replacement in `scripts/release.sh`.
-- answered: RLSRE-3: done — an earlier try made a malformed wait fail `flock`, so the release exits 1 with "cannot take CHANGELOG lock".
-- answered: RLRULES-4: wrong — the design placed the lock handling inline in `scripts/release.sh`, and the issue names no other code file. The file was already over 500 lines before this change, and splitting it is unrelated work.
+- answered: BUFND-11: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | `[DSCLG-1]` (concurrent same version, one section) and `[DSCLG-9]` (idempotent re-run is skipped) added to the amendment's list of enforcing tests.
+- answered: RLRULES-5: wrong — the design puts the lock handling inline in `scripts/release.sh`, which is the only code file the issue's scope names. Splitting a file that was already over 500 lines is unrelated work. The finding does not block.
 - step 1.1: done — scripts/release.sh | error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
-- step 2.1: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
+- step 2.1: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > `[DSCLG-9]` (idempotent re-run is skipped),
 
 Your notes so far, written for an earlier version of design, requirements and work_steps — check them against the current one (where they disagree with a list or a result elsewhere in this prompt, the list or the result is right):
 build: release.sh now writes unlocked when no git dir (or no flock). DSCLG-10 test uses ps -p with malformed comma list (improper list on procps 4.0.4) so it cannot detect the blocked caller; test wrong.
 
-### test (verdict: pass)
+### test (verdict: fail)
 Outputs:
 - acceptance_detail: /home/runner/work/_temp/zbuild-state/artifacts/acceptance-summary.txt
+- test_code: /home/runner/work/_temp/zbuild-state/artifacts/test-code-result.json
+- test_errors: /home/runner/work/_temp/zbuild-state/artifacts/test-errors.log
 - test_output_log: /home/runner/work/_temp/zbuild-state/artifacts/test-output.log
 - test_timing: /home/runner/work/_temp/zbuild-state/artifacts/test-timing.log
+
+Findings:
+- TEFND-4 (opened by test): tests/integration/release-notes-coverage-test.sh fails: ✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)
+- TEFND-15 (opened by test): tests/integration/release-orchestrates-docs-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)
+- TEFND-16 (opened by test): tests/integration/release-sh-apply-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)
+- TEFND-17 (opened by test): tests/integration/release-sh-changelog-lock-test.sh fails: ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first| (and 1 more failing check in this file)
+- TEFND-18 (opened by test): tests/integration/release-sh-ship-idempotent-test.sh fails: ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1) — output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 4 more failing checks in this file)
+- TEFND-19 (opened by test): tests/integration/release-sh-ship-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)
+
+Errors it hit (last 4096B of /home/runner/work/_temp/zbuild-state/artifacts/test-errors.log):
+  ✓ [DSCLG-3] lock timeout output names the lock file
+  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
+  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified
+  ✓ [DSCLG-7] lock file exists in the git dir
+  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0
+  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero
+  ✓ [DSCLG-14] output names the lock
+  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero
+  ✓ [DSCLG-15] output names the lock
+  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
+  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds
+  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds
+  ✓ [DSCLG-13] call with the default wait exits zero and writes the section
+
+  ──────────────────────────────────────────
+
+  1 of 23 tests failed
+
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|
+
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-idempotent-test.sh
+
+  release.sh --ship: idempotent re-run / resume detection (SHIP-3, #1500)
+  ══════════════════════════════════════════
+
+  ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1)
+    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
+  ✓ [SPEC-13] checkout-b NOT in ORDER_LOG (prepare step skipped on PR-exists resume)
+  ✓ [SPEC-13] pr-create NOT in ORDER_LOG (step 3 skipped on PR-exists resume)
+  ✗ [SPEC-13] pr-checks → pr-merge → tag-a must appear in order on PR-exists resume
+    ORDER_LOG:  pch= pm= ta=
+  ✗ [SPEC-14] --ship must exit 0 when branch at origin, no PR (rc=1)
+    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
+  ✓ [SPEC-14] checkout-b NOT in ORDER_LOG (prepare skipped when branch already at origin)
+  ✓ [SPEC-14] branch-push NOT in ORDER_LOG (step 2 also skipped when branch already at origin)
+  ✗ [SPEC-14] pr-create must appear when no open PR exists in branch-resume path
+    ORDER_LOG: 
+  ✗ [SPEC-15] preflight must accept HEAD on release/* (rc=1)
+    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-test.sh
+
+  release.sh --ship: one-shot orchestration engine (SHIP-1)
+  ══════════════════════════════════════════
+
+▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
+▸ release-gate: checking per-issue notes coverage…
+release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.
+✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
+  ✗ [SPEC-1] --ship exits 0
+
+### issue-acceptance (verdict: fail)
+Outputs:
+- issue_acceptance_code: /home/runner/work/_temp/zbuild-state/artifacts/issue-acceptance-code-result.json
+
+Findings:
+- IAFND-5 (opened by issue-acceptance): The issue requires this and the change does not meet it: RQLOCK-15: The DSCLG-2 failure shows a section can still be lost. The code also does not guard the "not a git repository" case. `_release_prepend_changelog` sets `_gerr` to the git output on any `rev-parse` failure, then calls `error` and exits. The ship tests run it on a CHANGELOG outside a git checkout and exit 1 with "cannot take CHANGELOG lock … fatal: not a git repository". — scripts/release.sh | if [[ -n "$_gerr" ]]; then — ACCEPTED IF: Two releases can never add the same CHANGELOG section twice, or lose one.
 
 ### review_lenses (verdict: pass)
 Outputs:

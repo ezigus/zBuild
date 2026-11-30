@@ -39,6 +39,19 @@ index c553b7c9..d5c032d2 100755
              error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
              exit 1
          fi
+diff --git a/tests/integration/release-sh-apply-test.sh b/tests/integration/release-sh-apply-test.sh
+index 867adcc3..cb694a93 100755
+--- a/tests/integration/release-sh-apply-test.sh
++++ b/tests/integration/release-sh-apply-test.sh
+@@ -40,6 +40,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG so the apply path never touches the real repo CHANGELOG.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ 
+ # Sandbox VERSION so the apply path never writes the tracked repo VERSION file.
 diff --git a/tests/integration/release-sh-changelog-lock-test.sh b/tests/integration/release-sh-changelog-lock-test.sh
 index b68e030c..15795df1 100755
 --- a/tests/integration/release-sh-changelog-lock-test.sh
@@ -112,6 +125,32 @@ index b68e030c..15795df1 100755
  fi
  
  # Given — a git repo whose CHANGELOG already holds V's section from a first call
+diff --git a/tests/integration/release-sh-ship-idempotent-test.sh b/tests/integration/release-sh-ship-idempotent-test.sh
+index 33fa9859..1b411f8b 100755
+--- a/tests/integration/release-sh-ship-idempotent-test.sh
++++ b/tests/integration/release-sh-ship-idempotent-test.sh
+@@ -35,6 +35,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG and VERSION so ship tests never touch tracked files.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ export ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/VERSION"
+ 
+diff --git a/tests/integration/release-sh-ship-test.sh b/tests/integration/release-sh-ship-test.sh
+index 099fcda3..a752c783 100755
+--- a/tests/integration/release-sh-ship-test.sh
++++ b/tests/integration/release-sh-ship-test.sh
+@@ -39,6 +39,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG and VERSION so ship tests never touch tracked files.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ export ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/VERSION"
+ 
 diff --git a/tests/integration/release-sh-test.sh b/tests/integration/release-sh-test.sh
 index f14b43b0..18d4785b 100755
 --- a/tests/integration/release-sh-test.sh
