@@ -21,6 +21,8 @@
 #              instruction too
 # JR7 [guard]  the check's unquoted heredocs expand only the rules
 # JR8 [change] the plain-prompts lint reads the section's heading too
+# JR9 [guard]  every line of design's section is a line of a heredoc the lint
+#              reads, heading and instruction included
 # JR5 [change] every problem the check can name a refused line by is in
 #              design's section too, so a rule added to the check alone is caught
 #              (status aside: design has its three facts, the check its form)
@@ -142,6 +144,24 @@ for _r in "${_RULES_ALWAYS[@]}"; do
     assert_contains "[JR4] the check's prompt, nothing asked: ${_r:0:50}" "$_cp_none" "$_r"
 done
 
+# The rules come in their order: in the check as it has always said them (its
+# own part, then the two on a requirement's SPECs in the judge part); in
+# design's section, those two follow the status rule.
+_in_order() {   # _in_order <text> <rule index>... — rc 0 when each comes after the last
+    local _txt="$1" _at=0 _rest _i; shift
+    for _i in "$@"; do
+        _rest="${_txt:_at}"
+        [[ "$_rest" == *"${_RULES[_i]}"* ]] || return 1
+        _rest="${_rest%%"${_RULES[_i]}"*}"; _at=$(( _at + ${#_rest} + ${#_RULES[_i]} ))
+    done
+}
+_CHECK_ORDER=(0 1 2 3 4 5 6 7 8 11 12 13 14 15 16 9 10)
+_DESIGN_ORDER=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)
+assert_eq "[JR4] the check's prompt says the rules in their order" "yes" \
+    "$(_in_order "$_cp" "${_CHECK_ORDER[@]}" && echo yes || echo no)"
+assert_eq "[JR2] design's section says the rules in their order" "yes" \
+    "$(_in_order "$_sec" "${_DESIGN_ORDER[@]}" && echo yes || echo no)"
+
 # ── JR5: every problem the check names a line by, design is told ────────────
 _cp_raw="$(_dcov_prompt_own reqs steps decision)" _names=""
 while IFS= read -r _l; do
@@ -162,21 +182,28 @@ assert_contains "[JR6] a later try is told to check the whole design" "$_dpr" "$
 
 # ── JR7: the check's heredocs that hold the rules expand only the rules ─────
 # They are unquoted so the rules go in with no extra cat; any other $, a
-# backtick or a backslash in their text would be run or dropped. Read in the
-# function that prints them (the judge part's heredoc expands its arguments).
-_bad="" _in=0 _fn=0 _ln=0
+# backtick or a backslash in their text would be run or dropped. Every
+# unquoted heredoc in the function that prints them is read, whatever its
+# delimiter (the judge part's heredoc expands its arguments on purpose).
+_bad="" _end="" _fn=0 _ln=0 _held=0 _has=0
 while IFS= read -r _l; do
     _ln=$(( _ln + 1 ))
-    [[ "$_l" == "_dcov_prompt_own() {" ]] && { _fn=1; continue; }
-    (( _fn )) || continue
-    [[ "$_l" == "}" ]] && break
-    if (( ! _in )); then [[ "$_l" =~ cat\ \<\<EOF2$ ]] && _in=1; continue; fi
-    [[ "$_l" == EOF2 ]] && { _in=0; continue; }
+    if [[ -z "$_end" ]]; then
+        [[ "$_l" == "_dcov_prompt_own() {" ]] && { _fn=1; continue; }
+        (( _fn )) || continue
+        [[ "$_l" == "}" ]] && break
+        if [[ "$_l" =~ \<\<-?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*) ]]; then _end="${BASH_REMATCH[1]}"; _has=0
+        elif [[ "$_l" =~ \<\<-?[[:space:]]*[\'\"]([A-Za-z_][A-Za-z0-9_]*) ]]; then _end="'${BASH_REMATCH[1]}"; _has=0; fi
+        continue
+    fi
+    if [[ "${_l#"${_l%%[![:space:]]*}"}" == "${_end#\'}" ]]; then (( _has )) && _held=$(( _held + 1 )); _end=""; continue; fi
+    [[ "$_end" == \'* ]] && continue
     _t="$_l"
-    while [[ "$_t" =~ \$\{_DJR_[A-Z_]+\} ]]; do _t="${_t/"${BASH_REMATCH[0]}"/}"; done
+    while [[ "$_t" =~ \$\{_DJR_[A-Z_]+\} ]]; do _t="${_t/"${BASH_REMATCH[0]}"/}"; _has=1; done
     [[ "$_t" == *[\$\`\\]* ]] && _bad+="coverage-prompt.sh:$_ln "
 done < "$REPO_ROOT/plugins/agent/design/lib/coverage-prompt.sh"
 assert_eq "[JR7] (fixture) the function was read" "1" "$_fn"
+assert_eq "[JR7] (fixture) both heredocs that hold the rules were read" "2" "$_held"
 assert_eq "[JR7] the rules' unquoted heredocs hold no other \$, backtick or backslash" "" "${_bad% }"
 
 # ── JR8: the plain-prompts lint reads every word of design's section ────────
@@ -188,5 +215,25 @@ sed 's/HOW YOUR DESIGN IS JUDGED — a check reads/HOW YOUR DESIGN IS JUDGED —
 assert_eq "[JR8] (fixture) the word is in the heading line" "1" "$(grep -c 'JUDGED — NEGCTL reads' "$_LR/plugins/agent/design/lib/judged-rules.sh")"
 _lrc=0; bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$_LR" >/dev/null 2>&1 || _lrc=$?
 assert_eq "[JR8] the lint reports a forbidden word in the section's heading" "1" "$_lrc"
+assert_eq "[JR8] npm run lint's own list has the file" "1" \
+    "$(grep -cx 'plugins/agent/design/lib/judged-rules.sh' "$REPO_ROOT/config/model-facing-sources.txt")"
+
+# ── JR9: every line of design's section is a line the lint reads ────────────
+# Each non-blank line, heading and instruction included, is a whole line of a
+# heredoc in judged-rules.sh: no word reaches the section from anywhere else.
+_hd="" _in=0
+while IFS= read -r _l; do
+    if (( _in )); then [[ "$_l" == EOF ]] && { _in=0; continue; }; _hd+="$_l"$'\n'; continue; fi
+    [[ "$_l" == *"<<'EOF'"* ]] && _in=1
+done < "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh"
+_stray="" _in=0
+while IFS= read -r _l; do
+    [[ "$_l" == *"HOW YOUR DESIGN IS JUDGED"* ]] && _in=1
+    (( _in )) || continue
+    [[ -n "${_l//[[:space:]]/}" ]] && { [[ $'\n'"$_hd" == *$'\n'"$_l"$'\n'* ]] || _stray+="$_l | "; }
+    [[ "$_l" == "Before you answer"* ]] && break
+done <<< "$_dp_raw"
+assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
 
 print_test_results
+cleanup_test_env
