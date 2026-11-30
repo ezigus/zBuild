@@ -139,8 +139,8 @@ jobs:
         # hydrate puts the run's outputs back from its state branch; pr carries
         # out the route the run handed off. #2663 (ADR-005, ADR-057): one claim
         # and one comment for the whole run — the pipeline job kept the label,
-        # this job takes it as its own (the same Actions run) and releases it;
-        # the status comment stays the run's, and post-run finishes it.
+        # this job takes it as its own (the same Actions run) and keeps it;
+        # post-run releases it, and finishes the run's status comment.
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
@@ -180,6 +180,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/lib
+            plugins/claim-coordinator
           sparse-checkout-cone-mode: false
 
       - name: Remove this run's claim label if it was left
@@ -197,9 +198,11 @@ jobs:
               || echo "zbuild:claimed already removed or not present — continuing."
           elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" || "${CLAIM_LEFT:-}" == "held" ]]; then
             # The run left no record (it died before writing one), or kept the
-            # claim for its deliver job (#2663), which may have released it
-            # already: taken off only while the status comment names this run.
-            rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" || true
+            # claim for its deliver job (#2663), which keeps it too: released
+            # here, through the coordinator (the label and this run's claim
+            # note), only while the status comment names this run.
+            source plugins/claim-coordinator/github-labels/plugin.sh
+            rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" claim_coordinator_release || true
           fi
 
       - name: Fold in the delivery result (#2652)

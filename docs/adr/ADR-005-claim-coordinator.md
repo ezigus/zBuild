@@ -249,8 +249,8 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 
 ## Amendment 2026-11-29 (#2663) — §1 §2 §3: one claim for the whole CI run
 
-- **§2: in CI the holder is the Actions run's URL, which every job of the run shares.** A job that finds the label held by its own run's URL takes the claim as its own, as a resumed local run does with its own id (`_zbuild_claim_own_v`). Another run's URL is refused as before.
-- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends, and so does the deliver job.** The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run alone releases it: only while the issue's newest run-status comment naming a holder names this run (`rsc_claim_cleanup`), saying so when it does not.
+- **§2: in CI the holder is the Actions run's URL, which every job of the run shares, and a re-run too.** Only the deliver job (`ZBUILD_PR_DELIVER`) takes a label held by its own run's URL as its own, as a resumed local run does with its own id (`_zbuild_claim_own_v`); any other job, a re-run of the pipeline job included, is judged as any run. Another run's URL is refused as before.
+- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends, and so does the deliver job that took it as its own** (one it had to make fresh it releases). The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run alone releases it, through the coordinator's release (the label and the run's claim note, §5): only while the issue's newest run-status comment naming a holder names this run (`rsc_claim_cleanup`), saying so when it does not.
 - **§3: the local-file claim (`local-fs`, for tests) with no `ZBUILD_CLAIM_STORE` set fails.** Its message names the setting, and it writes no file; before, it carried on with an empty path and wrote `.lock` where it ran.
 
 ## Enforced by

@@ -119,7 +119,7 @@ zbuild_claim_acquire() {
         # A resumed run finds its own claim (same run id, this machine): it is
         # this run's again (review of #2589).
         if [[ "$_zca_own" == mine ]]; then
-            _ZBUILD_CLAIM_ACQUIRED="$issue"
+            _ZBUILD_CLAIM_ACQUIRED="$issue"; _ZBUILD_CLAIM_MINE=1
             eb_emit_event "pipeline.claim.acquired" "issue=$issue" "holder=$_ZBUILD_CLAIM_THEIR_HOLDER" 2>/dev/null || true
             return 0
         fi
@@ -150,7 +150,9 @@ zbuild_claim_acquire() {
 # delivery off (read as the hand-off step reads it, scripts/lib/ci-handoff.sh).
 _zbuild_claim_held_for_delivery() {
     [[ "${GITHUB_ACTIONS:-}" == true ]] || return 1
-    [[ -n "${ZBUILD_PR_DELIVER:-}" ]] && return 0
+    # The deliver job keeps only the claim its run held; one it had to make fresh
+    # (a re-run after post-run finished) it releases, as any run does.
+    [[ -n "${ZBUILD_PR_DELIVER:-}" ]] && { [[ "${_ZBUILD_CLAIM_MINE:-}" == 1 ]]; return; }
     [[ "${ZBUILD_PR_HANDOFF:-}" == 1 && -n "${_ZBUILD_CLAIM_STATE_DIR:-}" ]] || return 1
     if ! declare -F zb_ci_handed_v >/dev/null 2>&1; then
         # shellcheck source=../../scripts/lib/ci-handoff.sh
@@ -168,10 +170,11 @@ _zbuild_claim_own_v() {
     local -n _zco="$1"; local h="$2" me="${ZBUILD_CLAIM_MACHINE_ID:-${HOSTNAME:-unknown}}"
     _zco=""
     # #2663: in CI the holder is the Actions run's URL, which every job of the
-    # run shares: the deliver job takes the claim the run's pipeline job holds.
+    # run shares, and a re-run too: only the deliver job takes the claim its run's
+    # pipeline job holds; any other job is judged as any run is.
     if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
         local _zco_me=""; _zbuild_claim_holder_v _zco_me
-        [[ "$h" == "$_zco_me" ]] && _zco=mine
+        [[ -n "${ZBUILD_PR_DELIVER:-}" && "$h" == "$_zco_me" ]] && _zco=mine
         return 0
     fi
     [[ "$h" =~ ^run_id=([^[:space:]]+)[[:space:]]+machine=([^[:space:]]+)[[:space:]]+pid=([0-9]+)$ ]] || return 0

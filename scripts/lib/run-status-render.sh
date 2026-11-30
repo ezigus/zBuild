@@ -316,7 +316,7 @@ rsc_render_header() {
     # going, its deliver job under the claim, until post-run finishes it.
     local _held=0
     [[ "$delivering" == true ]] && _held=1
-    if (( ! _held )) && [[ "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+    if (( ! _held )) && [[ "$status" != running && "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
         declare -F zb_ci_handed_v >/dev/null 2>&1 \
             || source "${BASH_SOURCE[0]%/*}/ci-handoff.sh" 2>/dev/null || true
         local _route=""; declare -F zb_ci_handed_v >/dev/null 2>&1 && zb_ci_handed_v _route "$state_dir" && _held=1

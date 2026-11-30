@@ -188,7 +188,8 @@ rsc_finalize_issue() {   # … [holder] — #2663: never a comment naming anothe
     if rsc_gh "$state_dir" "$out" api --paginate "repos/${slug}/issues/${issue}/comments" 2>/dev/null; then
         # --paginate writes one array per page; -s folds them so `last` is
         # the newest across ALL pages, not one id per page (review on #2146).
-        sel='[.[][]? | select((.body // "") | startswith($m) and ($h == "" or contains($hp + $h + " -->") or (contains($hp) | not)))] | last'
+        # This run's comment first; one naming no holder only when none names it; by a trusted author.
+        sel='[.[][]? | select((.body // "") | startswith($m))] | if $h == "" then last else (map(select(.user.login == "github-actions[bot]" or ((.author_association // "") | IN("OWNER","MEMBER","COLLABORATOR")))) | ((map(select(.body | contains($hp + $h + " -->"))) | last) // (map(select(.body | contains($hp) | not)) | last))) end'
         id="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" --arg h "$me" --arg hp "$_RSC_HOLDER_PREFIX" "$sel | .id // empty" "$out" 2>/dev/null || true)"
         body="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" --arg h "$me" --arg hp "$_RSC_HOLDER_PREFIX" "$sel | .body // empty" "$out" 2>/dev/null || true)"
     fi
@@ -202,13 +203,10 @@ rsc_finalize_issue() {   # … [holder] — #2663: never a comment naming anothe
 }
 
 # ─── rsc_holder_find <state_dir> <slug> <issue> — who holds the claim (ADR-005 §2) ─
-# The holder line of the newest run-status comment, read only from comments a
-# run could have posted: the CI bot's, or a repository owner's, member's or
-# collaborator's — an outside commenter cannot name the holder. Newest first
-# among those that name one: a finished run's comment names none (the writer
-# drops the line), so the one named is a run still going, or one that died
-# without finishing — which left the label too. Prints nothing when none
-# names one. Returns 0.
+# The holder line of the newest run-status comment that names one, read only from
+# comments a run could have posted (the CI bot's, or an owner's, member's or
+# collaborator's): a finished run's names none, so the one named is a run still
+# going, or one that died with its label on. Prints nothing when none does.
 rsc_holder_find() {
     local state_dir="$1" slug="$2" issue="$3" out body="" holder=""
     out="$(mktemp "${TMPDIR:-$state_dir}/rsc-holder.XXXXXX")" || return 0
@@ -228,12 +226,13 @@ rsc_holder_find() {
 # CI's clean-up: remove zbuild:claimed when the newest run-status comment names
 # <holder> (this run; its release can fail, or it held the claim for delivery).
 # Another run's claim is never touched. Read before the comment is finalized.
-rsc_claim_cleanup() {
-    local state_dir="$1" slug="$2" issue="$3" me="$4" held out
+rsc_claim_cleanup() {   # … [release fn] — #2663: the coordinator's release (label and claim note)
+    local state_dir="$1" slug="$2" issue="$3" me="$4" rel="${5:-}" held out
     [[ -n "$me" && -n "$issue" ]] || return 0
-    held="$(rsc_holder_find "$state_dir" "$slug" "$issue")"
+    held="$(rsc_holder_find "$state_dir" "$slug" "$issue")"; held="${held//[[:cntrl:]]/}"
     [[ "$held" == "$me" ]] || { printf 'post-run: zbuild:claimed left on #%s: the newest run-status comment names %s, not this run (%s)\n' \
         "$issue" "${held:-no holder (or the comments could not be read)}" "$me" >&2; return 0; }
+    if [[ -n "$rel" ]] && declare -F "$rel" >/dev/null 2>&1; then "$rel" "$issue" || true; return 0; fi
     out="$(mktemp "${TMPDIR:-$state_dir}/rsc-claim.XXXXXX")" || return 0
     rsc_gh "$state_dir" "$out" api --method DELETE "repos/${slug}/issues/${issue}/labels/zbuild:claimed" >/dev/null 2>&1 || true
     rm -f "$out"
