@@ -47,7 +47,8 @@ Corollaries:
 > Without `flock` it writes unlocked, as the fallback says; in every other case where the lock
 > cannot be had (no git checkout, git failing, an unopenable lock file) it also fails closed (error
 > naming the lock, exit 1, CHANGELOG untouched). Enforced by
-> `tests/integration/release-sh-changelog-lock-test.sh` — `[DSCLG-2]` (concurrent versions),
+> `tests/integration/release-sh-changelog-lock-test.sh` — `[DSCLG-1]` (concurrent same version, one section), `[DSCLG-2]` (concurrent versions),
+> `[DSCLG-9]` (idempotent re-run is skipped),
 > `[DSCLG-3]`/`[DSCLG-4]` (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree),
 > `[DSCLG-8]` (no flock), `[DSCLG-10]` (check inside the lock), `[DSCLG-15]` (no checkout fails closed),
 > `[DSCLG-12]`/`[DSCLG-13]` (wait value and default), `[DSCLG-14]` (git failure fails closed).
