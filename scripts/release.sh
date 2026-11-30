@@ -767,11 +767,11 @@ _release_prepend_changelog() {
     # Serialise check-then-write on a lock in the git dir (outside the working tree).
     # Fail closed on a lock timeout: a skipped changelog would ship a release without notes (ADR-041 amendment).
     local _lock_fd="" _gd="" _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
-    # No flock, or no git checkout at all, means write unlocked; any other git failure fails closed.
+    # No flock means write unlocked; with flock, any failure to find the git dir fails closed.
     if zbuild_has_flock; then
         local _gerr=""
         _gd="$(LC_ALL=C git -C "$dir" rev-parse --absolute-git-dir 2>&1)" || { _gerr="$_gd"; _gd=""; }
-        if [[ -n "$_gerr" && "$_gerr" != *"not a git repository"* ]]; then
+        if [[ -n "$_gerr" ]]; then
             error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
             exit 1
         fi
