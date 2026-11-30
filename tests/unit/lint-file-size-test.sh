@@ -58,6 +58,11 @@
 # F24 [change] a % in an added pattern reaches the warning as written
 # F25 [change] a file git cannot read fails the lint with git's own words: it is
 #              never skipped as uncounted (review on #2673)
+# F26 [guard]  a symlink is not read: a link to a long file is not named, and a
+#              long file it points to is named by its own path
+# F27 [change] a tracked file a .gitignore line matches is still counted: a
+#              listed file grown under one, or a new file added past it, fails
+#              (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -344,6 +349,27 @@ else
     assert_contains "[F25] as a git grep problem" "$out" "git grep"
 fi
 chmod 644 "$R/core/hidden.sh"
+
+# ── F26 ──────────────────────────────────────────────────────────────────────
+_repo f26; _lines "$TEST_TEMP_DIR/outside-600.txt" 600; ln -s "$TEST_TEMP_DIR/outside-600.txt" "$R/core/link.sh"
+git -C "$R" add core/link.sh; _commit; _lint
+assert_eq "[F26] a link to a long file outside is not read" "0" "$rc"
+_repo f26b; _lines "$R/core/real.sh" 600; ln -s real.sh "$R/core/link.sh"; _lint
+assert_contains "[F26] the long file is named by its own path" "$out" "core/real.sh: 600 lines"
+_link_named=0; [[ "$out" == *"core/link.sh"* ]] && _link_named=1
+assert_eq "[F26] the link is not named" "0" "$_link_named"
+
+# ── F27 ──────────────────────────────────────────────────────────────────────
+_repo f27; printf 'core/big.sh\n' > "$R/.gitignore"; _lines "$R/core/big.sh" 700
+grep -v 'core/big.sh' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
+    && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
+_commit; _lint
+assert_eq "[F27] a listed file grown under a .gitignore line, its entry removed, fails" "1" "$rc"
+assert_contains "[F27] named" "$out" "core/big.sh: 700 lines"
+_repo f27b; printf 'core/forced.sh\n' > "$R/.gitignore"; _lines "$R/core/forced.sh" 900
+git -C "$R" add -f core/forced.sh; _commit; _lint
+assert_eq "[F27] a new file added past a .gitignore line fails" "1" "$rc"
+assert_contains "[F27] named" "$out" "core/forced.sh: 900 lines"
 
 cleanup_test_env
 print_test_results

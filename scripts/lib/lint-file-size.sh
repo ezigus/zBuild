@@ -116,25 +116,33 @@ _always_text=""
 [[ -f "$ROOT/$_ALWAYS_F" ]] && _always_text="$(cat "$ROOT/$_ALWAYS_F")"
 _lfs_read_list "$_always_text" _rec _mark "$_ALWAYS_F"
 
-# Every file's line count, read as text, in one git call (rc 1: none matched).
-# Its errors are read with its counts: git grep reports a file it cannot read
-# and still exits 0, and such a file must fail, never go uncounted.
-_out=""; _grc=0
-_out="$("${_G[@]}" grep --untracked --text -c '' -- . ':!legacy-DoNotUse' 2>&1)" || _grc=$?
-_gerr=()
-while IFS= read -r _l; do
-    [[ -n "$_l" ]] || continue
-    if [[ "$_l" == *:* && "${_l##*:}" =~ ^[0-9]+$ ]]; then
-        _n["${_l%:*}"]="${_l##*:}"
-    else
-        _gerr+=("$_l")
+# _lfs_counts [--untracked] — line counts from one git grep (rc 1: none
+# matched) into _n. Its errors are read with its counts: git grep reports a
+# file it cannot read and still exits 0, and such a file must fail, never go
+# uncounted.
+_lfs_counts() {
+    local _o _l _grc=0
+    local -a _gerr=()
+    _o="$("${_G[@]}" grep "$@" --text -c '' -- . ':!legacy-DoNotUse' 2>&1)" || _grc=$?
+    while IFS= read -r _l; do
+        [[ -n "$_l" ]] || continue
+        if [[ "$_l" == *:* && "${_l##*:}" =~ ^[0-9]+$ ]]; then
+            _n["${_l%:*}"]="${_l##*:}"
+        else
+            _gerr+=("$_l")
+        fi
+    done <<< "$_o"
+    if (( _grc > 1 || ${#_gerr[@]} > 0 )); then
+        _lfs_say "git grep failed (rc=$_grc):"
+        for _l in ${_gerr[@]+"${_gerr[@]}"}; do _lfs_say "  $_l"; done
+        exit 1
     fi
-done <<< "$_out"
-if (( _grc > 1 || ${#_gerr[@]} > 0 )); then
-    _lfs_say "git grep failed (rc=$_grc):"
-    for _l in ${_gerr[@]+"${_gerr[@]}"}; do _lfs_say "  $_l"; done
-    exit 1
-fi
+    return 0
+}
+# Every tracked file — a .gitignore line cannot hide one git tracks — then the
+# untracked files git does not ignore.
+_lfs_counts
+_lfs_counts --untracked
 
 # What the branch changed since it started, committed or not, and the lists then.
 _base=""; zbuild_resolve_merge_base_v _base "$ROOT"
