@@ -1,6 +1,6 @@
 ## intake — pass
 
-- 24 requirement(s): RQLOCK-15, RQLOCK-19, RQADR-5, RQLOCK-8, RQLOCK-9, RQLOCK-7, RQLOCK-11, RQLOCK-12, RQLOCK-3, RQLOCK-4, RQADR-1, RQADR-3, RQADR-2, RQLOCK-1, RQLOCK-2, RQLOCK-14, RQLOCK-6, RQLOCK-10, RQTEST-1, RQLOCK-5, RQADR-4, RQLOCK-16, RQLOCK-17, RQLOCK-18
+- 25 requirement(s): RQLOCK-15, RQLOCK-19, RQADR-5, RQLOCK-8, RQLOCK-9, RQLOCK-7, RQLOCK-11, RQLOCK-12, RQLOCK-3, RQLOCK-4, RQADR-1, RQADR-3, RQADR-2, RQLOCK-1, RQLOCK-2, RQLOCK-14, RQLOCK-6, RQLOCK-10, RQTEST-1, RQLOCK-5, RQADR-4, RQLOCK-16, RQLOCK-17, RQLOCK-18, RQLOCK-20
 
 - RQLOCK-15: Two releases can never add the same CHANGELOG section twice, or lose one.
 - RQLOCK-19: A CHANGELOG write that cannot get its lock fails the release (fail closed): non-zero exit, a message naming the lock file, and the CHANGELOG unchanged.
@@ -26,4 +26,6 @@
 - RQLOCK-16: `tests/integration/release-sh-ship-idempotent-test.sh`
 - RQLOCK-17: `tests/integration/release-sh-test.sh`
 - RQLOCK-18: `tests/integration/release-sh-apply-test.sh`
-- the requirements are the same as the last run's
+- RQLOCK-20: A test sets it to 0, so no test waits on a clock.
+- the requirements changed since the last run:
+  - added: RQLOCK-20 A test sets it to 0, so no test waits on a clock.
