@@ -111,7 +111,7 @@ _lfs_base_file() {
     _lfs_run "$1" 0 "git show" show "$_base:$2"
 }
 
-declare -A _rec=() _mark=() _brec=() _bmark=() _n=() _edited=()
+declare -A _rec=() _mark=() _brec=() _bmark=() _n=() _edited=() _isnew=()
 _always_text=""
 [[ -f "$ROOT/$_ALWAYS_F" ]] && _always_text="$(cat "$ROOT/$_ALWAYS_F")"
 _lfs_read_list "$_always_text" _rec _mark "$_ALWAYS_F"
@@ -152,6 +152,11 @@ if [[ -n "$_base" ]]; then
     while IFS= read -r _p; do
         [[ -n "$_p" ]] && _edited[$_p]=1
     done <<< "$_d"
+    # Paths that are new since the start (added, or a rename's new name).
+    _d=""; _lfs_run _d 0 "git diff" diff --name-only --diff-filter=AR "$_base" --
+    while IFS= read -r _p; do
+        [[ -n "$_p" ]] && _isnew[$_p]=1
+    done <<< "$_d"
     _bt=""
     if _lfs_base_file _bt "$_ALWAYS_F"; then
         _base_list=1
@@ -182,8 +187,13 @@ for _p in "${!_n[@]}"; do
         elif [[ -n "${_edited[$_p]:-}" && "${_mark[$_p]}" != own-lint ]]; then
             _lfs_fail "$_p: this change edits it, so it must be under $_LIMIT lines ($_c now): split it in this change and remove its entry from $_ALWAYS_F ($_ADR §3)."
         fi
-    elif (( _c > _LIMIT )) && ! _lfs_is_never "$_p"; then
-        _lfs_fail "$_p: $_c lines, over $_LIMIT. Split it; only $_NEVER_F (with a human's review) can hold a file over $_LIMIT that is new to the rule ($_ADR §1)."
+    elif (( _c > _LIMIT )); then
+        if ! _lfs_is_never "$_p"; then
+            _lfs_fail "$_p: $_c lines, over $_LIMIT. Split it; only $_NEVER_F (with a human's review) can hold a file over $_LIMIT that is new to the rule ($_ADR §1)."
+        elif [[ -n "${_isnew[$_p]:-}" ]]; then
+            # Code renamed to a README passes no added pattern: the review sees it here.
+            _lfs_warn "$_NEVER_F" "$_p: $_c lines, new at a path $_NEVER_F holds. A file there may stay over $_LIMIT lines forever: this needs a human's review before it merges ($_ADR §2)."
+        fi
     fi
 done
 
