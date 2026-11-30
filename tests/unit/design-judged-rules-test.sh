@@ -185,18 +185,21 @@ assert_contains "[JR6] a later try is told to check the whole design" "$_dpr" "$
 # backtick or a backslash in their text would be run or dropped. Every
 # unquoted heredoc in the function that prints them is read, whatever its
 # delimiter (the judge part's heredoc expands its arguments on purpose).
-_bad="" _end="" _fn=0 _ln=0 _held=0 _has=0
+_bad="" _end="" _dash="" _cl="" _fn=0 _ln=0 _held=0 _has=0
 while IFS= read -r _l; do
     _ln=$(( _ln + 1 ))
     if [[ -z "$_end" ]]; then
         [[ "$_l" == "_dcov_prompt_own() {" ]] && { _fn=1; continue; }
         (( _fn )) || continue
         [[ "$_l" == "}" ]] && break
-        if [[ "$_l" =~ \<\<-?[[:space:]]*([A-Za-z_][A-Za-z0-9_]*) ]]; then _end="${BASH_REMATCH[1]}"; _has=0
-        elif [[ "$_l" =~ \<\<-?[[:space:]]*[\'\"]([A-Za-z_][A-Za-z0-9_]*) ]]; then _end="'${BASH_REMATCH[1]}"; _has=0; fi
+        _dash=""
+        if [[ "$_l" =~ \<\<(-?)[[:space:]]*([A-Za-z_][A-Za-z0-9_]*) ]]; then _dash="${BASH_REMATCH[1]}"; _end="${BASH_REMATCH[2]}"; _has=0
+        elif [[ "$_l" =~ \<\<(-?)[[:space:]]*[\'\"]([A-Za-z_][A-Za-z0-9_]*) ]]; then _dash="${BASH_REMATCH[1]}"; _end="'${BASH_REMATCH[2]}"; _has=0; fi
         continue
     fi
-    if [[ "${_l#"${_l%%[![:space:]]*}"}" == "${_end#\'}" ]]; then (( _has )) && _held=$(( _held + 1 )); _end=""; continue; fi
+    # Bash ends a heredoc only on its delimiter alone on a line (<<- strips tabs).
+    _cl="$_l"; [[ -n "$_dash" ]] && _cl="${_cl#"${_cl%%[!$'\t']*}"}"
+    if [[ "$_cl" == "${_end#\'}" ]]; then (( _has )) && _held=$(( _held + 1 )); _end=""; continue; fi
     [[ "$_end" == \'* ]] && continue
     _t="$_l"
     while [[ "$_t" =~ \$\{_DJR_[A-Z_]+\} ]]; do _t="${_t/"${BASH_REMATCH[0]}"/}"; _has=1; done
@@ -224,7 +227,7 @@ assert_eq "[JR8] npm run lint's own list has the file" "1" \
 _hd="" _in=0
 while IFS= read -r _l; do
     if (( _in )); then [[ "$_l" == EOF ]] && { _in=0; continue; }; _hd+="$_l"$'\n'; continue; fi
-    [[ "$_l" == *"<<'EOF'"* ]] && _in=1
+    [[ "$_l" == *"<<'EOF'"* && "$_l" != *"# not-model-facing"* ]] && _in=1
 done < "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh"
 _stray="" _in=0
 while IFS= read -r _l; do
@@ -235,5 +238,5 @@ while IFS= read -r _l; do
 done <<< "$_dp_raw"
 assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
 
-print_test_results
 cleanup_test_env
+print_test_results
