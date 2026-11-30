@@ -2,6 +2,9 @@
 # line; `*` crosses `/`. Adding a line needs a human's review: the lint cannot
 # tell whether a file can be split, so a person decides, in the PR.
 docs/*
-*.md
+README.md
+*/README.md
+CHANGELOG.md
+CLAUDE.md
 .github/workflows/*
 tests/test-durations.tsv

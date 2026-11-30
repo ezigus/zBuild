@@ -1,8 +1,7 @@
 # Files that were over 500 lines when ADR-076 came in, with their line count
 # then (`git grep -c ''`). This list only shrinks (ADR-076 §3):
 #   - a listed file never grows past its count;
-#   - a change that edits one brings it under 500, in a change of its own that
-#     only moves code, and removes its entry;
+#   - a change that edits one brings it under 500 and removes its entry;
 #   - nothing is ever added, and no count rises.
 # `own-lint`: a list another lint already shrinks; editing it does not have to
 # bring it under 500 (ADR-076 §4).

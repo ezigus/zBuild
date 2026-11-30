@@ -13,8 +13,8 @@
 #
 # F1  [change] a new file over 500 lines, on no list → fail, named, with its count
 # F2  [guard]  a file of exactly 500 lines passes
-# F3  [change] a file the never-shrink list matches passes (docs, *.md anywhere,
-#              workflows, test-durations.tsv)
+# F3  [change] a file the never-shrink list matches passes (docs, READMEs,
+#              workflows, test-durations.tsv); a long prompt file is not a doc
 # F4  [change] a listed file grown past its recorded count → fail
 # F5  [guard]  a listed file nobody touched passes
 # F6  [change] a listed file the change edits, still over 500 → fail (committed
@@ -29,8 +29,16 @@
 # F11 [guard]  a binary file is not counted; legacy-DoNotUse/ is not counted
 # F12 [guard]  the list's first appearance is not judged against a base that
 #              has none
-# F13 [change] the real lists hold what ADR-076 says, and npm run lint runs the
-#              lint (which judges the real tree there)
+# F13 [change] the real lists hold what ADR-076 says (the human-review line too),
+#              and npm run lint and the CI lint job (with main's history) run it
+# F14 [change] with no starting commit found, counts are still judged and the
+#              lint says what it did not check (review on #2673)
+# F15 [change] a pattern the branch adds to the never-shrink list is named in a
+#              warning for its human review; an always-shrink entry wins over a
+#              never-shrink pattern (review on #2673)
+# F16 [change] git's attributes cannot make a text file binary: a file is
+#              binary by its content (review on #2673)
+# F17 [change] a git that fails outright fails the lint, saying so (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,7 +66,7 @@ _repo() {
     _lines config/test-determinism-baseline.txt 700
     _lines core/small.sh 10
     if [[ "${2:-}" != no-list ]]; then
-        printf '%s\n' '# never shrink' 'docs/*' '*.md' '.github/workflows/*' 'tests/test-durations.tsv' \
+        printf '%s\n' '# never shrink' 'docs/*' 'README.md' '*/README.md' '.github/workflows/*' 'tests/test-durations.tsv' \
             > config/file-size-never-shrink.txt
         printf '%s\n' '# always shrink' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' \
             > config/file-size-always-shrink.txt
@@ -86,6 +94,8 @@ _lines "$R/.github/workflows/w.yml" 900
 _lines "$R/tests/test-durations.tsv" 900
 _lint
 assert_eq "[F3] files the never-shrink list matches pass" "0" "$rc"
+_repo f3b; _lines "$R/plugins/x/prompts/main.md" 600; _lint
+assert_eq "[F3] a long prompt file is not a doc: it fails" "1" "$rc"
 
 # ── F4 / F5 ──────────────────────────────────────────────────────────────────
 _repo f4; _lines "$R/core/big.sh" 601; _lint
@@ -109,7 +119,10 @@ assert_eq "[F6] an uncommitted edit counts too" "1" "$rc"
 # ── F7 ───────────────────────────────────────────────────────────────────────
 _repo f7; _lines "$R/core/big.sh" 400; _lint
 assert_eq "[F7] a listed file under 500 with its entry kept fails" "1" "$rc"
-assert_contains "[F7] the failure says to remove its entry" "$out" "remove its entry"
+assert_contains "[F7] the failure says it is under 500 now" "$out" "under 500 now"
+_repo f7c; _lines "$R/config/test-determinism-baseline.txt" 400; _lint
+assert_eq "[F7] the own-lint file under 500 with its entry kept fails too" "1" "$rc"
+assert_contains "[F7] and says it is under 500 now" "$out" "under 500 now"
 
 _repo f7b; _lines "$R/core/big.sh" 400
 grep -v 'core/big.sh' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
@@ -130,16 +143,18 @@ _repo f9b; _lines "$R/config/test-determinism-baseline.txt" 701; _lint
 assert_eq "[F9] the own-lint file may never grow" "1" "$rc"
 
 # ── F10 ──────────────────────────────────────────────────────────────────────
-_repo f10; _lines "$R/core/new.sh" 800
-printf '800|core/new.sh\n' >> "$R/config/file-size-always-shrink.txt"; _commit; _lint
+_repo f10; _lines "$R/core/other.sh" 700; git -C "$R" checkout -q main; _commit; git -C "$R" checkout -q work
+git -C "$R" merge -q main
+printf '700|core/other.sh\n' >> "$R/config/file-size-always-shrink.txt"; _commit; _lint
 assert_eq "[F10] an entry the branch adds fails" "1" "$rc"
-assert_contains "[F10] the failure names it" "$out" "core/new.sh"
+assert_contains "[F10] the failure says it was added" "$out" "core/other.sh was added"
 
-_repo f10b; _lines "$R/core/big.sh" 650
+_repo f10b
 sed 's/^600|core\/big.sh$/650|core\/big.sh/' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
     && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
 _lint
 assert_eq "[F10] a recorded count the branch raises fails" "1" "$rc"
+assert_contains "[F10] the failure says the count rose" "$out" "count rose from 600 to 650"
 
 _repo f10c
 sed 's/^600|core\/big.sh$/600|core\/big.sh|own-lint/' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
@@ -164,12 +179,40 @@ assert_eq "[F12] the lists' first appearance passes" "0" "$rc"
 
 # ── F13 ──────────────────────────────────────────────────────────────────────
 _never="$(cat "$REPO_ROOT/config/file-size-never-shrink.txt" 2>/dev/null)"
-for _p in 'docs/*' '*.md' '.github/workflows/*' 'tests/test-durations.tsv'; do
+for _p in 'docs/*' '*/README.md' '.github/workflows/*' 'tests/test-durations.tsv'; do
     assert_contains "[F13] the never-shrink list holds $_p" "$_never" "$_p"
 done
 assert_contains "[F13] the determinism baseline is marked own-lint" \
     "$(cat "$REPO_ROOT/config/file-size-always-shrink.txt" 2>/dev/null)" "|config/test-determinism-baseline.txt|own-lint"
+assert_contains "[F13] the never-shrink list says adding needs a human's review" "$_never" "needs a human's review"
 assert_eq "[F13] npm run lint runs it" "1" "$(grep -c 'lint-file-size.sh' "$REPO_ROOT/package.json")"
+_ci="$(cat "$REPO_ROOT/.github/workflows/test.yml")"
+assert_contains "[F13] the CI lint job runs it" "$_ci" "run: bash scripts/lib/lint-file-size.sh"
+_lintjob="${_ci#*$'\n  lint:\n'}"; _lintjob="${_lintjob%%$'\n  unit:'*}"
+assert_contains "[F13] the CI lint job checks out main's history" "$_lintjob" "fetch-depth: 0"
+
+# ── F14 ──────────────────────────────────────────────────────────────────────
+_repo f14; git -C "$R" branch -q -m main trunk-gone; _lines "$R/core/big.sh" 601; _lint
+assert_eq "[F14] with no starting commit, a grown file still fails" "1" "$rc"
+assert_contains "[F14] and the lint says what it did not check" "$out" "no commit the branch started from was found"
+
+# ── F15 ──────────────────────────────────────────────────────────────────────
+_repo f15; printf 'core/*\n' >> "$R/config/file-size-never-shrink.txt"; _lines "$R/core/new.sh" 900; _commit; _lint
+assert_contains "[F15] an added never-shrink pattern is named in a warning" "$out" "core/*"
+assert_contains "[F15] the warning asks for a human's review" "$out" "human's review"
+_repo f15b; printf 'core/*\n' >> "$R/config/file-size-never-shrink.txt"; _lines "$R/core/big.sh" 601; _lint
+assert_eq "[F15] an always-shrink entry wins over a never-shrink pattern" "1" "$rc"
+
+# ── F16 ──────────────────────────────────────────────────────────────────────
+_repo f16; printf 'core/** -diff\n' > "$R/.gitattributes"; _lines "$R/core/new.sh" 900; _lint
+assert_eq "[F16] a file .gitattributes calls binary is still counted" "1" "$rc"
+assert_contains "[F16] and named" "$out" "core/new.sh"
+
+# ── F17 ──────────────────────────────────────────────────────────────────────
+_repo f17; _bad_cfg="$TEST_TEMP_DIR/bad.gitconfig"; printf '[core\n' > "$_bad_cfg"
+out="$(GIT_CONFIG_GLOBAL="$_bad_cfg" bash "$LINT" "$R" 2>&1)"; rc=$?
+assert_eq "[F17] a git that fails outright fails the lint" "1" "$rc"
+assert_contains "[F17] and says git failed" "$out" "git grep failed"
 
 cleanup_test_env
 print_test_results
