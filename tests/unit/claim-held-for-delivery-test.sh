@@ -253,12 +253,15 @@ while IFS= read -r _p; do
     [[ -n "$_p" ]] || continue
     mkdir -p "$_PRCO/${_p%/*}"; cp -R "$REPO_ROOT/$_p" "$_PRCO/$_p"
 done < <(yq e '.jobs.post-run.steps[] | select(.uses // "" | test("^actions/checkout")) | .with.sparse-checkout' "$_WF")
+# post-run's RUN_URL as the workflow sets it, its ${{ }} parts filled from the run's own values.
+_PR_URL="$(yq e '.jobs.post-run.env.RUN_URL' "$_WF" | sed 's#\${{ github.server_url }}#https://github.com#; s#\${{ github.repository }}#o/r#; s#\${{ github.run_id }}#77#')"
+assert_eq "[HD7] (fixture) post-run's RUN_URL, as the workflow sets it, is the holder the claim wrote" "$ME" "$_PR_URL"
 _postrun_step() {   # <CLAIM_LEFT> — runs the step as Actions does (bash -e); its words in pr.out / pr.err
     local sc="$TEST_TEMP_DIR/postrun.sh"
     yq e '.jobs.post-run.steps[] | select(.name // "" | test("^Remove this run.s claim label")) | .run' "$_WF" \
         | sed 's#\${{ github.repository }}#o/r#g' > "$sc"
     _PR_RC=0
-    ( cd "$_PRCO" && env ZBUILD_CLAIM_BACKEND=gh CLAIM_LEFT="$1" ISSUE_NUMBER=7 RUN_URL="$ME" RUNNER_TEMP="$SP" GITHUB_ACTIONS=true \
+    ( cd "$_PRCO" && env ZBUILD_CLAIM_BACKEND=gh CLAIM_LEFT="$1" ISSUE_NUMBER=7 RUN_URL="$_PR_URL" RUNNER_TEMP="$SP" GITHUB_ACTIONS=true \
         GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=77 GH_TOKEN=x bash --noprofile --norc -eo pipefail "$sc" ) \
         >"$TEST_TEMP_DIR/pr.out" 2>"$TEST_TEMP_DIR/pr.err" || _PR_RC=$?
 }
@@ -273,6 +276,10 @@ _postrun_step held
 assert_eq "[HD7] post-run's step succeeds in its own checkout" "0" "$_PR_RC"
 assert_eq "[HD7] this run's comment is the newest naming a holder: the label comes off" "1" "$(grep -c 'issue edit 7 --remove-label zbuild:claimed\|DELETE.*labels/zbuild:claimed' "$G/log" || true)"
 assert_eq "[HD7] ...and this run's claim note goes with it" "0" "$(jq --arg n "$_note" '[.[] | select(.body == $n)] | length' "$G/comments.json")"
+_reset_gh; _post "$_ours"; : > "$G/fail-remove"
+_postrun_step held; mv "$G/fail-remove" "$G/fail-remove.off"
+assert_eq "[HD7] the label cannot be removed: the step still ends well" "0" "$_PR_RC"
+assert_contains "[HD7] ...and says so as a warning on the run" "$(cat "$TEST_TEMP_DIR/pr.out")" "::warning::claim-coordinator: could not remove zbuild:claimed"
 _reset_gh; _post "$_ours"; _post "$_theirs"
 _postrun_step held
 assert_eq "[HD7] a newer run's comment names the holder: nothing is removed" "0" "$(grep -c 'remove-label\|DELETE.*labels/zbuild:claimed' "$G/log" || true)"
@@ -302,6 +309,13 @@ _reset_gh; _post "$_noholder"; _post "$_theirs"
 rsc_finalize_issue "$SP" o/r 7 failure "" "$ME" >/dev/null 2>&1 || true
 assert_contains "[HD8] no comment names this run: a newer run's that names its holder is never finished" "$(_b 1)" "**running**"
 assert_contains "[HD8] ...and keeps its holder line" "$(_b 1)" "zbuild-holder: $OTHER -->"
+_reset_gh; _post "$_noholder"; _post "$_noholder" stranger
+rsc_finalize_issue "$SP" o/r 7 failure "" "$ME" >/dev/null 2>&1 || true
+assert_contains "[HD8] no comment names this run: a newer stranger's naming no holder is never finished" "$(_b 1)" "**running**"
+assert_contains "[HD8] ...the run's own is" "$(_b 0)" "**failure**"
+_reset_gh; _post "$(rsc_finalize_body "$_noholder" success)"; _post "$_noholder"
+rsc_finalize_issue "$SP" o/r 7 failure "" "$ME" >/dev/null 2>&1 || true
+assert_contains "[HD8] of two comments naming no holder, the newer one is finished" "$(_b 1)" "**failure**"
 
 # ── HD9: the workflow ───────────────────────────────────────────────────────
 _wf="$REPO_ROOT/.github/workflows/zbuild-daemon.yml"
