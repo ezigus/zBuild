@@ -43,12 +43,18 @@
 #              binary by its content (review on #2673)
 # F17 [change] a git that fails outright fails the lint, saying so (review on #2673)
 # F18 [change] a malformed always-shrink entry fails, named
-# F19 [change] a git diff or git show that fails fails the lint, saying so; a
-#              list missing at the starting commit is not a failure
+# F19 [change] a git diff or git show that fails (real git, its objects made
+#              unreadable) fails the lint, with git's own message; a list
+#              missing at the starting commit is not a failure, and one whose
+#              stored copy cannot be read is not taken for missing
 # F20 [change] every line the lint prints starts with its name and holds no
 #              control character, so no file name or pattern can forge a CI
 #              annotation
 # F21 [change] a file name with a non-ASCII letter is read as written
+# F22 [change] a count is plain decimal: a leading zero is a malformed entry, so
+#              it cannot turn the own-lint file's cap off (review on #2673)
+# F23 [change] a colour setting in git's config does not change what is counted
+# F24 [change] a % in an added pattern reaches the warning as written
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -69,20 +75,34 @@ _lines() { mkdir -p "$(dirname "$1")"; seq 1 "$2" > "$1"; }   # _lines <file> <n
 # a listed file (600 lines), the own-lint baseline (700) and a small file; the
 # working branch `work` starts there. With no-list, main holds neither list.
 _repo() {
-    R="$TEST_TEMP_DIR/$1"
-    mkdir -p "$R" && cd "$R" || return 1
-    git init -q -b main . && git config user.email t@t && git config user.name t
-    _lines core/big.sh 600
-    _lines config/test-determinism-baseline.txt 700
-    _lines core/small.sh 10
-    if [[ "${2:-}" != no-list ]]; then
-        printf '%s\n' '# never shrink' 'docs/*.md' 'README.md' '*/README.md' '.github/workflows/*.yml' 'tests/test-durations.tsv' \
-            > config/file-size-never-shrink.txt
-        printf '%s\n' '# always shrink' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' \
-            > config/file-size-always-shrink.txt
+    local kind="${2:-list}" tpl
+    tpl="$TEST_TEMP_DIR/_tpl-$kind"
+    if [[ ! -d "$tpl" ]]; then
+        mkdir -p "$tpl" && cd "$tpl" || return 1
+        git init -q -b main . && git config user.email t@t && git config user.name t
+        _lines core/big.sh 600
+        _lines config/test-determinism-baseline.txt 700
+        _lines core/small.sh 10
+        if [[ "$kind" != no-list ]]; then
+            printf '%s\n' '# never shrink' 'docs/*.md' 'README.md' '*/README.md' '.github/workflows/*.yml' 'tests/test-durations.tsv' \
+                > config/file-size-never-shrink.txt
+            printf '%s\n' '# always shrink' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' \
+                > config/file-size-always-shrink.txt
+        fi
+        git add -A && git commit -qm base && git checkout -qb work
+        cd - >/dev/null || return 1
     fi
-    git add -A && git commit -qm base && git checkout -qb work
-    cd - >/dev/null || return 1
+    R="$TEST_TEMP_DIR/$1"
+    # A copy's files are new to git's index: refresh it, so git diff reads only
+    # what really changed.
+    cp -R "$tpl" "$R" || return 1
+    git -C "$R" update-index -q --refresh >/dev/null || true
+}
+# _hide_object <rev> — move the starting commit's object for <rev> out of the
+# store, so real git cannot read it.
+_hide_object() {
+    local o; o="$(git -C "$R" rev-parse "$1")" || return 1
+    mkdir -p "$TEST_TEMP_DIR/hidden" && mv "$R/.git/objects/${o:0:2}/${o:2}" "$TEST_TEMP_DIR/hidden/$o"
 }
 _commit() { git -C "$R" add -A && git -C "$R" commit -qm change; }
 _lint() { out="$(bash "$LINT" "$R" 2>&1)"; rc=$?; }
@@ -240,20 +260,15 @@ assert_eq "[F18] a malformed entry fails" "1" "$rc"
 assert_contains "[F18] and is named" "$out" '"600 | core/other.sh" is not'
 
 # ── F19 ──────────────────────────────────────────────────────────────────────
-# A git that fails one command only: real git otherwise (git is local and runs
-# for real; only the failure is made).
-_fakebin="$TEST_TEMP_DIR/failgit"; mkdir -p "$_fakebin"
-_realgit="$(command -v git)"
-# shellcheck disable=SC2016  # the fake's own script: expanded when it runs
-printf '#!/usr/bin/env bash\nfor a in "$@"; do [[ "$a" == "$ZB_FAIL_GIT" ]] && { echo "fatal: made to fail" >&2; exit 128; }; done\nexec %q "$@"\n' "$_realgit" > "$_fakebin/git"
-chmod +x "$_fakebin/git"
-_lint_failing() { out="$(PATH="$_fakebin:$PATH" ZB_FAIL_GIT="$1" bash "$LINT" "$R" 2>&1)"; rc=$?; }
-_repo f19; _lines "$R/core/big.sh" 550; _lint_failing diff
+_repo f19; _lines "$R/core/small.sh" 20; _commit; _hide_object 'main^{tree}'; _lint
 assert_eq "[F19] a git diff that fails fails the lint" "1" "$rc"
 assert_contains "[F19] and says so" "$out" "git diff failed"
-_repo f19b; _lint_failing show
-assert_eq "[F19] a git show that fails fails the lint" "1" "$rc"
-assert_contains "[F19] and says so" "$out" "git show failed"
+assert_contains "[F19] with git's own message" "$out" "lint-file-size:   "
+# The list is unchanged, so git diff never reads its copy: git show is the call
+# that meets it (a changed list fails at git diff, also loudly).
+_repo f19b; _hide_object 'main:config/file-size-always-shrink.txt'; _lint
+assert_eq "[F19] a list whose stored copy cannot be read fails the lint" "1" "$rc"
+assert_contains "[F19] and says git show failed" "$out" "git show failed"
 _repo f19c no-list
 printf '%s\n' 'docs/*.md' > "$R/config/file-size-never-shrink.txt"
 printf '%s\n' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' > "$R/config/file-size-always-shrink.txt"
@@ -262,8 +277,10 @@ assert_eq "[F19] a list missing at the starting commit is not a failure" "0" "$r
 
 # ── F20 ──────────────────────────────────────────────────────────────────────
 _repo f20; printf 'foo\r::notice::forged\n' >> "$R/config/file-size-never-shrink.txt"
+printf '600|x\r::error::forged\n' >> "$R/config/file-size-always-shrink.txt"
 _lines "$R/core/::warning title=ok::hi" 600; _lint
 assert_eq "[F20] the long file still fails" "1" "$rc"
+assert_contains "[F20] a name with colons is read whole" "$out" "core/::warning title=ok::hi: 600 lines"
 _cr=$'\r'
 assert_eq "[F20] no line holds a carriage return" "0" "$([[ "$out" == *"$_cr"* ]] && echo 1 || echo 0)"
 _stray=""
@@ -273,11 +290,30 @@ done <<< "$out"
 assert_eq "[F20] every line starts with the lint's name or is its own warning" "" "$_stray"
 
 # ── F21 ──────────────────────────────────────────────────────────────────────
-_repo f21; _lines "$R/docs/é.md" 900; _lines "$R/core/bé.sh" 600; _lint
+_repo f21; _lines "$R/core/bé.sh" 600; _lint
 assert_eq "[F21] a non-ASCII long code file fails" "1" "$rc"
 assert_contains "[F21] named as written" "$out" "core/bé.sh: 600 lines"
-_doc_named=0; [[ "$out" == *"é.md"* ]] && _doc_named=1
-assert_eq "[F21] a non-ASCII doc matches docs/*.md and passes" "0" "$_doc_named"
+_repo f21b; _lines "$R/docs/é.md" 900; _lint
+assert_eq "[F21] a non-ASCII doc matches docs/*.md and passes" "0" "$rc"
+
+# ── F22 ──────────────────────────────────────────────────────────────────────
+_repo f22
+sed 's/^700|config/0900|config/' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
+    && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
+_lines "$R/config/test-determinism-baseline.txt" 5000; _lint
+assert_eq "[F22] a leading-zero count cannot turn the own-lint cap off" "1" "$rc"
+assert_contains "[F22] it is a malformed entry" "$out" '"0900|config/test-determinism-baseline.txt|own-lint" is not'
+
+# ── F23 ──────────────────────────────────────────────────────────────────────
+_repo f23; _lines "$R/core/new.sh" 900
+out="$(GIT_CONFIG_COUNT=2 GIT_CONFIG_KEY_0=color.grep GIT_CONFIG_VALUE_0=always \
+    GIT_CONFIG_KEY_1=color.ui GIT_CONFIG_VALUE_1=always bash "$LINT" "$R" 2>&1)"; rc=$?
+assert_eq "[F23] with colour forced, a long file still fails" "1" "$rc"
+assert_contains "[F23] named as written" "$out" "lint-file-size: core/new.sh: 900 lines"
+
+# ── F24 ──────────────────────────────────────────────────────────────────────
+_repo f24; printf 'x%%0A::error::y\n' >> "$R/config/file-size-never-shrink.txt"; _lint
+assert_contains "[F24] a % reaches the warning escaped, as written" "$out" '"x%250A::error::y" was added'
 
 cleanup_test_env
 print_test_results

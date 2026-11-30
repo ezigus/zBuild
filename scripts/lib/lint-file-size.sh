@@ -36,12 +36,17 @@ _LIMIT=500
 _NEVER_F="config/file-size-never-shrink.txt"
 _ALWAYS_F="config/file-size-always-shrink.txt"
 _ADR="ADR-076"
-_G=(git -c core.quotePath=false -C "$ROOT")
+_G=(git -c core.quotePath=false -c color.ui=never -c color.grep=never -C "$ROOT")
 _bad=0
 
 _lfs_say() { printf 'lint-file-size: %s\n' "${1//[[:cntrl:]]/?}" >&2; }
 _lfs_fail() { _lfs_say "$1"; _bad=1; }
-_lfs_warn() { printf '::warning file=%s::lint-file-size: %s\n' "$1" "${2//[[:cntrl:]]/?}" >&2; }
+# A workflow command's message decodes %25, %0D and %0A: a % is escaped so the
+# warning shows what was written.
+_lfs_warn() {
+    local _m="${2//[[:cntrl:]]/?}"
+    printf '::warning file=%s::lint-file-size: %s\n' "$1" "${_m//%/%25}" >&2
+}
 
 # _lfs_run <var> <highest-ok-rc> <what> <git args...> — git's output into <var>; a
 # higher rc fails the lint, with git's own message.
@@ -83,7 +88,8 @@ _lfs_read_list() {
     local -n _rlc="$2" _rlm="$3"; local _l _c _p _m
     while IFS= read -r _l; do
         [[ -z "${_l//[[:space:]]/}" || "$_l" == \#* ]] && continue
-        if [[ "$_l" =~ ^([0-9]+)\|([^|]+)(\|(own-lint))?$ ]]; then
+        # A count is plain decimal: a leading zero would be read as octal.
+        if [[ "$_l" =~ ^([1-9][0-9]{0,8})\|([^|]+)(\|(own-lint))?$ ]]; then
             _c="${BASH_REMATCH[1]}" _p="${BASH_REMATCH[2]}" _m="${BASH_REMATCH[4]}"
             # shellcheck disable=SC2004  # an associative key needs its $
             _rlc[$_p]="$_c"
@@ -96,9 +102,12 @@ _lfs_read_list() {
 }
 
 # _lfs_base_file <var> <path> — <path> as it was at the starting commit; rc 1 when
-# it was not there. A git that fails to read a file that was there fails.
+# it was not there (read from the tree, not the file, so a copy that cannot be
+# read is never taken for missing). A git that fails to read it fails.
 _lfs_base_file() {
-    "${_G[@]}" cat-file -e "$_base:$2" 2>/dev/null || return 1
+    local _t=""
+    _lfs_run _t 0 "git ls-tree" ls-tree --name-only "$_base" -- "$2"
+    [[ -n "$_t" ]] || return 1
     _lfs_run "$1" 0 "git show" show "$_base:$2"
 }
 
@@ -110,7 +119,13 @@ _lfs_read_list "$_always_text" _rec _mark "$_ALWAYS_F"
 # Every file's line count, read as text, in one git call (rc 1: none matched).
 _out=""; _lfs_run _out 1 "git grep" grep --untracked --text -c '' -- . ':!legacy-DoNotUse'
 while IFS= read -r _l; do
-    [[ -n "$_l" ]] && _n["${_l%:*}"]="${_l##*:}"
+    [[ -n "$_l" ]] || continue
+    if [[ "${_l##*:}" =~ ^[0-9]+$ ]]; then
+        _n["${_l%:*}"]="${_l##*:}"
+    else
+        _lfs_say "git grep gave a line that is not <path>:<count>: $_l"
+        exit 1
+    fi
 done <<< "$_out"
 
 # What the branch changed since it started, committed or not, and the lists then.
