@@ -16,4 +16,4 @@
 - DSCLG-10 (covers RQLOCK-12): The existing-section check runs inside the lock
 - DSCLG-9 (covers RQLOCK-16 RQLOCK-17 RQLOCK-18): An existing section is skipped, not rewritten, under the locked writer
 - DSCLG-15 (covers RQLOCK-4 RQLOCK-19): A CHANGELOG outside any git checkout fails the release naming the lock
-- answered: DSFND-24: done — I took out the exception that let a CHANGELOG outside a git checkout be written without the lock. Now only a missing `flock` allows an unlocked write, as RQLOCK-11 says.
+- no finding was open for it
