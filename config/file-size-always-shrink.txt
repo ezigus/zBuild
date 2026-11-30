@@ -1,0 +1,49 @@
+# Files that were over 500 lines when ADR-076 came in, with their line count
+# then (`git grep -c ''`). This list only shrinks (ADR-076 §3):
+#   - a listed file never grows past its count;
+#   - a change that edits one brings it under 500, in a change of its own that
+#     only moves code, and removes its entry;
+#   - nothing is ever added, and no count rises.
+# `own-lint`: a list another lint already shrinks; editing it does not have to
+# bring it under 500 (ADR-076 §4).
+924|config/test-determinism-baseline.txt|own-lint
+1458|core/output/stage-io.sh
+3060|core/pipeline/cycle-orchestrator.sh
+4492|core/pipeline/runner.sh
+2764|core/pipeline/template.sh
+697|core/pipeline/verdict.sh
+548|core/pipeline/write-boundary.sh
+809|core/plugin-registry/lifecycle.sh
+651|core/plugin-registry/manifest-validation.sh
+1981|core/router/route.sh
+674|core/state/artifact-persist.sh
+1129|plugins/agent/build/tests/build-test.sh
+521|plugins/agent/intake/lib/requirements.sh
+517|plugins/agent/validate/tests/validate-test.sh
+836|plugins/tool/test/tests/test-test.sh
+568|scripts/lib/acceptance-negctl.sh
+644|scripts/lib/artifact-render.sh
+1592|scripts/lib/cleanup.sh
+703|scripts/lib/helpers.sh
+502|scripts/lib/llm-agent.sh
+793|scripts/release.sh
+603|scripts/run-mutation.sh
+1096|scripts/run-tests.sh
+1273|scripts/zbuild
+502|tests/e2e/fork-budget-test.sh
+654|tests/integration/acceptance-gate-test.sh
+727|tests/integration/core-pipeline-runner-test.sh
+582|tests/integration/core-plugin-registry-test.sh
+523|tests/integration/core-router-route-test.sh
+626|tests/integration/cycle-abort-when-no-match-converges-test.sh
+549|tests/integration/runner-release-exit-paths-test.sh
+1689|tests/lib/test-helpers.sh
+560|tests/unit/acceptance-negctl-test.sh
+767|tests/unit/core-output-stage-io-test.sh
+651|tests/unit/core-pipeline-template-test.sh
+528|tests/unit/doc-generate-test.sh
+920|tests/unit/map-strategy-test.sh
+529|tests/unit/monitor-v2-result-test.sh
+524|tests/unit/persona-resolver-test.sh
+577|tests/unit/pr-delivery-v2-result-test.sh
+530|tests/unit/requires-core-resolution-test.sh

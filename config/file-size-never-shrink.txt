@@ -1,0 +1,7 @@
+# Files that never need to be under 500 lines (ADR-076 §2). One bash pattern per
+# line; `*` crosses `/`. Adding a line needs a human's review: the lint cannot
+# tell whether a file can be split, so a person decides, in the PR.
+docs/*
+*.md
+.github/workflows/*
+tests/test-durations.tsv

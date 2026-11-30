@@ -23,6 +23,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The file-size lint judges what the branch changed since it left
+          # main (ADR-076 §3), so it needs main's history, not one commit.
+          fetch-depth: 0
       - name: Forbidden model names (ADR-003)
         # ONE definition, shared with `npm run lint` (#1682). Do not inline the
         # grep here again — the duplicate copies are what drifted.
@@ -54,6 +58,10 @@ jobs:
         # #2225: one word for "stopped by a signal" (interrupted) and the
         # caller's handlers put back — no raw TERM/INT trap in plugins/.
         run: bash scripts/lib/lint-stage-signals.sh
+      - name: Files stay under 500 lines (ADR-076)
+        if: always()
+        # ONE definition, shared with `npm run lint` (#2673).
+        run: bash scripts/lib/lint-file-size.sh
       - name: Shellcheck (.sh files)
         if: always()
         run: |
