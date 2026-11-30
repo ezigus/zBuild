@@ -1,70 +1,133 @@
 {
-  "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 279/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 992/992 passed (5 skipped)\nrun-all: removed 1 test temp folder(s) left by earlier runs",
+  "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-notes-coverage-test.sh\n\n  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)\n\n  ✓ T1: coverage gate passes when all closed issues are in the notes\n  ✓ T2: coverage gate fails when a closed issue is absent from the notes\n  ✓ T2: names the missing issue #102\n  ✓ T2: does not report covered issue #101 as missing\n  ✓ T2b: exact /issues/N) match — #12 does not cover #123\n  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page\n  ✓ T3: combined gate fails closed on a doc-style violation\n  ✓ T4: combined gate passes when docs conform AND coverage is complete\n  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails\n  ✓ T5: refused release did not mutate the CHANGELOG\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n  ✓ T7: --dry-run with passing gate exits 0\n  ✓ T7: --dry-run mutates nothing even though the gate ran\n  ✓ [#2640/SPEC-4] a title with a backslash is shown as written\n  ✓ [#2640/SPEC-4] ...the backslash not doubled\n  ✓ [#2640/SPEC-4] an issue with no labels is listed too\n  ✓ [#2640/SPEC-4] ...and both are counted\n  ✓ [#2640/SPEC-4] the coverage check reads the same rows\n\n\n  2 of 19 tests failed\n\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-orchestrates-docs-test.sh\n\n  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)\n\n\n  SPEC-0: prepare (default apply) regens docs but does NOT push wiki\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-0] prepare release.sh exits 0\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-apply-test.sh\n\n  release.sh — prepare + publish split (branch → commit → PR → publish, #1490)\n\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-P1] prepare (default apply) release.sh exits 0\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-changelog-lock-test.sh\n\n  release.sh — CHANGELOG prepend lock (#1608)\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|\n  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]\n  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)\n  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped\n  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V\n  ✓ [DSCLG-3] lock timeout exits non-zero\n  ✓ [DSCLG-3] lock timeout output names the lock file\n  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged\n  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified\n  ✓ [DSCLG-7] lock file exists in the git dir\n  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0\n  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero\n  ✓ [DSCLG-14] output names the lock\n  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero\n  ✓ [DSCLG-15] output names the lock\n  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped\n  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged\n  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds\n  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section\n  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds\n  ✓ [DSCLG-13] call with the default wait exits zero and writes the section\n\n\n  1 of 23 tests failed\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|\n\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-idempotent-test.sh\n\n  release.sh --ship: idempotent re-run / resume detection (SHIP-3, #1500)\n\n  ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✓ [SPEC-13] checkout-b NOT in ORDER_LOG (prepare step skipped on PR-exists resume)\n  ✓ [SPEC-13] pr-create NOT in ORDER_LOG (step 3 skipped on PR-exists resume)\n  ✗ [SPEC-13] pr-checks → pr-merge → tag-a must appear in order on PR-exists resume\n    ORDER_LOG:  pch= pm= ta=\n  ✗ [SPEC-14] --ship must exit 0 when branch at origin, no PR (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✓ [SPEC-14] checkout-b NOT in ORDER_LOG (prepare skipped when branch already at origin)\n  ✓ [SPEC-14] branch-push NOT in ORDER_LOG (step 2 also skipped when branch already at origin)\n  ✗ [SPEC-14] pr-create must appear when no open PR exists in branch-resume path\n    ORDER_LOG: \n  ✗ [SPEC-15] preflight must accept HEAD on release/* (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-test.sh\n\n  release.sh --ship: one-shot orchestration engine (SHIP-1)\n\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-1] --ship exits 0\nintegration: 273/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 986/992 passed (5 skipped)",
   "run_mode": "full",
-  "exit_code": 0,
+  "exit_code": 1,
   "data": {
-    "exit_code": 0,
-    "passed": 992,
-    "failed": 0,
-    "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: 279/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 992/992 passed (5 skipped)\nrun-all: removed 1 test temp folder(s) left by earlier runs",
+    "exit_code": 1,
+    "passed": 986,
+    "failed": 6,
+    "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-notes-coverage-test.sh\n\n  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)\n\n  ✓ T1: coverage gate passes when all closed issues are in the notes\n  ✓ T2: coverage gate fails when a closed issue is absent from the notes\n  ✓ T2: names the missing issue #102\n  ✓ T2: does not report covered issue #101 as missing\n  ✓ T2b: exact /issues/N) match — #12 does not cover #123\n  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page\n  ✓ T3: combined gate fails closed on a doc-style violation\n  ✓ T4: combined gate passes when docs conform AND coverage is complete\n  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails\n  ✓ T5: refused release did not mutate the CHANGELOG\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n  ✓ T7: --dry-run with passing gate exits 0\n  ✓ T7: --dry-run mutates nothing even though the gate ran\n  ✓ [#2640/SPEC-4] a title with a backslash is shown as written\n  ✓ [#2640/SPEC-4] ...the backslash not doubled\n  ✓ [#2640/SPEC-4] an issue with no labels is listed too\n  ✓ [#2640/SPEC-4] ...and both are counted\n  ✓ [#2640/SPEC-4] the coverage check reads the same rows\n\n\n  2 of 19 tests failed\n\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-orchestrates-docs-test.sh\n\n  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)\n\n\n  SPEC-0: prepare (default apply) regens docs but does NOT push wiki\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-0] prepare release.sh exits 0\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-apply-test.sh\n\n  release.sh — prepare + publish split (branch → commit → PR → publish, #1490)\n\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-P1] prepare (default apply) release.sh exits 0\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-changelog-lock-test.sh\n\n  release.sh — CHANGELOG prepend lock (#1608)\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|\n  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]\n  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)\n  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped\n  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V\n  ✓ [DSCLG-3] lock timeout exits non-zero\n  ✓ [DSCLG-3] lock timeout output names the lock file\n  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged\n  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified\n  ✓ [DSCLG-7] lock file exists in the git dir\n  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0\n  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero\n  ✓ [DSCLG-14] output names the lock\n  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero\n  ✓ [DSCLG-15] output names the lock\n  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped\n  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged\n  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds\n  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section\n  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds\n  ✓ [DSCLG-13] call with the default wait exits zero and writes the section\n\n\n  1 of 23 tests failed\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|\n\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-idempotent-test.sh\n\n  release.sh --ship: idempotent re-run / resume detection (SHIP-3, #1500)\n\n  ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✓ [SPEC-13] checkout-b NOT in ORDER_LOG (prepare step skipped on PR-exists resume)\n  ✓ [SPEC-13] pr-create NOT in ORDER_LOG (step 3 skipped on PR-exists resume)\n  ✗ [SPEC-13] pr-checks → pr-merge → tag-a must appear in order on PR-exists resume\n    ORDER_LOG:  pch= pm= ta=\n  ✗ [SPEC-14] --ship must exit 0 when branch at origin, no PR (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✓ [SPEC-14] checkout-b NOT in ORDER_LOG (prepare skipped when branch already at origin)\n  ✓ [SPEC-14] branch-push NOT in ORDER_LOG (step 2 also skipped when branch already at origin)\n  ✗ [SPEC-14] pr-create must appear when no open PR exists in branch-resume path\n    ORDER_LOG: \n  ✗ [SPEC-15] preflight must accept HEAD on release/* (rc=1)\n    output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-ship-test.sh\n\n  release.sh --ship: one-shot orchestration engine (SHIP-1)\n\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-1] --ship exits 0\nintegration: 273/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 986/992 passed (5 skipped)",
     "diff_applied": false,
     "test_cmd": "npm test",
     "run_mode": "full",
     "timing": {
       "tiers": {
-        "lint": 195415,
-        "e2e": 149482,
-        "golden": 6315,
-        "unit": 427700,
-        "integration": 377725
+        "lint": 219079,
+        "e2e": 173936,
+        "golden": 7235,
+        "unit": 516090,
+        "integration": 451179
       },
       "slowest_files": [
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/e2e/fork-budget-test.sh",
-          "ms": 142137
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/e2e/fork-budget-test.sh",
+          "ms": 165454
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/cycle-member-requires-test.sh",
-          "ms": 57009
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/release-sh-changelog-lock-test.sh",
+          "ms": 70626
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/core-pipeline-runner-test.sh",
-          "ms": 56115
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/cycle-member-requires-test.sh",
+          "ms": 67871
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/release-sh-changelog-lock-test.sh",
-          "ms": 47956
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/core-pipeline-runner-test.sh",
+          "ms": 65789
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/run-timed-out-test.sh",
-          "ms": 38438
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/cycle-acceptance-terminal-failure-test.sh",
+          "ms": 45328
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/cycle-acceptance-terminal-failure-test.sh",
-          "ms": 38297
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/stop-run-on-fail-test.sh",
+          "ms": 42341
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/runner-release-exit-paths-test.sh",
-          "ms": 36535
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/e2e/parity-local-vs-ci-test.sh",
+          "ms": 42296
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/e2e/parity-local-vs-ci-test.sh",
-          "ms": 35514
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/leaf-verdict-halts-test.sh",
+          "ms": 41381
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/integration/stop-run-on-fail-test.sh",
-          "ms": 35459
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/integration/run-timed-out-test.sh",
+          "ms": 40482
         },
         {
-          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.RRbft6/tests/unit/run-status-comment-pages-test.sh",
-          "ms": 33599
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/unit/run-status-comment-pages-test.sh",
+          "ms": 40338
         }
       ]
     },
-    "tree_sha": "5187ff5b6b81d5c9ef2e5996759676026b361589",
-    "findings": []
+    "tree_sha": "a4bfdf5375e7253928e0a6eba118772fe4dc2ccb",
+    "failures": [
+      {
+        "file": "tests/integration/release-notes-coverage-test.sh",
+        "reason": "✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-orchestrates-docs-test.sh",
+        "reason": "✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-sh-apply-test.sh",
+        "reason": "✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-sh-changelog-lock-test.sh",
+        "reason": "✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first| (and 1 more failing check in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-sh-ship-idempotent-test.sh",
+        "reason": "✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1) — output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 4 more failing checks in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-sh-ship-test.sh",
+        "reason": "✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "points_at": []
+      }
+    ],
+    "findings": [
+      {
+        "n": 1,
+        "text": "tests/integration/release-notes-coverage-test.sh fails: ✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)",
+        "id": "TEFND-4"
+      },
+      {
+        "n": 2,
+        "text": "tests/integration/release-orchestrates-docs-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "id": "TEFND-15"
+      },
+      {
+        "n": 3,
+        "text": "tests/integration/release-sh-apply-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "id": "TEFND-16"
+      },
+      {
+        "n": 4,
+        "text": "tests/integration/release-sh-changelog-lock-test.sh fails: ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first| (and 1 more failing check in this file)",
+        "id": "TEFND-17"
+      },
+      {
+        "n": 5,
+        "text": "tests/integration/release-sh-ship-idempotent-test.sh fails: ✗ [SPEC-13] --ship must exit 0 when resuming from existing open PR (rc=1) — output: ▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)… ⏎ ▸ release-gate: checking per-issue notes coverage… ⏎ release-notes-coverage: OK — all 5 closed issue(s) in the release window are referenced in the notes. ⏎ ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 4 more failing checks in this file)",
+        "id": "TEFND-18"
+      },
+      {
+        "n": 6,
+        "text": "tests/integration/release-sh-ship-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "id": "TEFND-19"
+      }
+    ]
   },
   "result_contract": 3,
-  "outcome": "pass",
-  "reason": "992 of 992 tests passed"
+  "outcome": "fail",
+  "reason": "6 of 992 tests failed"
 }

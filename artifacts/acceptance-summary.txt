@@ -1,4 +1,4 @@
-NEGCTL SKIP DSCLG-1 already_done
+NEGCTL PASS DSCLG-1
       design : Two concurrent prepends of the same version leave exactly one section
       asserts: assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
 NEGCTL PASS DSCLG-2
@@ -22,11 +22,8 @@ NEGCTL PASS DSCLG-7
 NEGCTL SKIP DSCLG-8 no_code
       design : Without flock the write still happens, unlocked
       asserts: assert_pass "[DSCLG-8] without flock the section is still written (unlocked), exit 0"
-NEGCTL SKIP DSCLG-11 no_code
-      design : A CHANGELOG outside any git checkout is still written, unlocked, and no lock file appears
-      asserts: assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
 NEGCTL PASS DSCLG-14
-      design : A write in a real checkout whose git dir cannot be determined fails closed
+      design : A write in a checkout whose git dir cannot be determined fails closed
       asserts: assert_pass "[DSCLG-14] git dir undeterminable in a real checkout: exits non-zero"
 NEGCTL PASS DSCLG-12
       design : A set ZBUILD_CHANGELOG_LOCK_WAIT is the lock wait the call uses
@@ -40,4 +37,7 @@ NEGCTL SKIP DSCLG-10 no_code
 NEGCTL SKIP DSCLG-9 already_done
       design : An existing section is skipped, not rewritten, under the locked writer
       asserts: assert_contains "[DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped"      …
+NEGCTL PASS DSCLG-15
+      design : A CHANGELOG outside any git checkout fails the release naming the lock
+      asserts: assert_pass "[DSCLG-15] CHANGELOG outside a git checkout: exits non-zero"
 REACHABILITY PASS scripts/release.sh
