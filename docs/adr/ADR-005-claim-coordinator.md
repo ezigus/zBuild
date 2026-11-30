@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-24
-**Amended:** 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
+**Amended:** 2026-11-29 (#2663: one claim for the whole CI run — a run that hands its PR off keeps it, the deliver job takes it as its own, post-run clears it; a local-file claim with no folder fails); 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057 — replaced by #2663); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
 
 ## Context
 
@@ -41,7 +41,7 @@ knows the hooks, never what a claim is made of.
 
 ### §2 — One shared label; the holder in the run-status comment
 
-- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2652: a CI delivery run, which follows the run in the same workflow after it released its claim, claims locally — ADR-057)* —
+- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2663, replacing #2652's local claim: a CI run is one claim across its jobs — the run that hands its PR off keeps it, and the deliver job takes it as its own — ADR-057)* —
   no machine name in it.
 - Who holds it is written in the holder's run-status comment (ADR-064): a run that has the claim emits
   `pipeline.claim.acquired holder=<holder>`, and the comment's header carries
@@ -247,9 +247,15 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 - **§3b on GitHub's clock.** "Now" is the `Date` of GitHub's reply to a read of the repository (`claim_github_now_v`), so the age compares GitHub's times only; a time that cannot be read refuses. This supersedes §3b's "only this machine's now is compared with them".
 - **§3d the old holder's comment is marked**, once the claim is this run's again (a run that claimed it in between keeps it, and nothing is marked or said taken over; claiming again failing on the coordinator's store is said as such, `failed: reclaim_failed`). The old holder's run-status comment has its `still running — …` line and its holder line replaced by `taken over — <when, UTC> — by <this run>` (`claim_takeover_mark_old`), so no refusal names the old run; one that cannot be marked is said, and the takeover stands. GitHub's `Date` is read in the C locale. The mark does not last if the old run wakes: its own status comment re-renders the body, and it is not told it lost the claim (#2533's, unchanged).
 
+## Amendment 2026-11-29 (#2663) — §1 §2 §3: one claim for the whole CI run
+
+- **§2: in CI the holder is the Actions run's URL, which every job of the run shares.** A job that finds the label held by its own run's URL takes the claim as its own, as a resumed local run does with its own id (`_zbuild_claim_own_v`). Another run's URL is refused as before.
+- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends.** The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run removes it only while the issue's run-status comment still names this run (`rsc_claim_cleanup`).
+- **§3: the local-file claim (`local-fs`, for tests) with no `ZBUILD_CLAIM_STORE` set fails.** Its message names the setting, and it writes no file; before, it carried on with an empty path and wrote `.lock` where it ran.
+
 ## Enforced by
 
-- §2 amendment 2026-11-29 (#2652: a CI delivery run claims locally) → `tests/integration/deliver-job-workflow-test.sh` DJ3 (`ZBUILD_CLAIM_BACKEND: local-fs` in the deliver step)
+- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL), HD2/HD3 (held on a hand-off, released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
 
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]

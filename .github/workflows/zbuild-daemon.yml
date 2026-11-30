@@ -137,14 +137,15 @@ jobs:
 
       - name: Deliver
         # hydrate puts the run's outputs back from its state branch; pr carries
-        # out the route the run handed off. The status comment stays the run's
-        # (post-run finishes it), and the claim is local: the run released its own.
+        # out the route the run handed off. #2663 (ADR-005, ADR-057): one claim
+        # and one comment for the whole run — the pipeline job kept the label,
+        # this job takes it as its own (the same Actions run) and releases it;
+        # the status comment stays the run's, and post-run finishes it.
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           ZBUILD_PR_DELIVER: ${{ needs.pipeline.outputs.route }}
           ZBUILD_STATUS_COMMENT: "0"
-          ZBUILD_CLAIM_BACKEND: local-fs
           ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
         run: |
           "$HOME/.local/bin/zbuild" pipeline start --issue "$ISSUE_NUMBER" --template deliver
@@ -194,9 +195,10 @@ jobs:
           if [[ "${CLAIM_LEFT:-}" == "yes" ]]; then
             gh api --method DELETE "/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/labels/zbuild:claimed" \
               || echo "zbuild:claimed already removed or not present — continuing."
-          elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" ]]; then
-            # The run left no record (it died before writing one): fall back to
-            # the holder its status comment still names.
+          elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" || "${CLAIM_LEFT:-}" == "held" ]]; then
+            # The run left no record (it died before writing one), or kept the
+            # claim for its deliver job (#2663), which may have released it
+            # already: taken off only while the status comment names this run.
             rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" || true
           fi
 

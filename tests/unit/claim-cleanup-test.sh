@@ -92,7 +92,7 @@ PW="$REPO_ROOT/.github/workflows/zbuild-pipeline.yml"; DW="$REPO_ROOT/.github/wo
 assert_contains "[CL6] the pipeline job reports claim_left" "$(cat "$PW")" "claim_left: \${{ steps.abort.outputs.claim_left }}"
 _a="$(/usr/bin/grep -n "Remove this run's claim label if it was left" "$DW" | cut -d: -f1)"
 _b="$(/usr/bin/grep -n "Finalize the run-status comment" "$DW" | cut -d: -f1)"
-assert_contains "[CL6] the holder fallback runs only when the run left no record" "$(cat "$DW")" 'elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" ]]; then'
+assert_contains "[CL6] the holder fallback runs only when the run left no record, or held the claim for delivery (#2663)" "$(cat "$DW")" 'elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" || "${CLAIM_LEFT:-}" == "held" ]]; then'
 assert_eq "[CL6] the clean-up removes the claim before finalizing the comment" "yes" "$([[ -n "$_a" && -n "$_b" && "$_a" -lt "$_b" ]] && echo yes || echo no)"
 
 print_test_section "CL7: the end words"

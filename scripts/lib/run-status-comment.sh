@@ -226,10 +226,9 @@ rsc_holder_find() {
 }
 
 # ─── rsc_claim_cleanup <state_dir> <slug> <issue> <holder> (#2589) ──────────
-# CI's clean-up: remove zbuild:claimed when the issue's newest run-status
-# comment names <holder> (this run) — the run's own release can fail (a revoked
-# token, a crash, a cancel). Another run's claim is never touched. Read before
-# the comment is finalized: a finished run's header names no holder.
+# CI's clean-up: remove zbuild:claimed when the newest run-status comment names
+# <holder> (this run; its release can fail, or it held the claim for delivery).
+# Another run's claim is never touched. Read before the comment is finalized.
 rsc_claim_cleanup() {
     local state_dir="$1" slug="$2" issue="$3" me="$4" held out
     [[ -n "$me" && -n "$issue" ]] || return 0
@@ -241,16 +240,16 @@ rsc_claim_cleanup() {
     return 0
 }
 
-# rsc_claim_left <events.jsonl> — "yes" when the run took the claim and never
-# released it (acquired, and no completed release hook): a release that failed
-# or a run killed before it. "no" when it released or claimed nothing,
-# "unknown" when there is no record (#2589). Two fixed-string greps.
+# rsc_claim_left <events.jsonl> — "yes": the claim was taken and never released
+# (a release that failed, a run killed first); "held": kept for the deliver job
+# (#2663), cleared only via the holder; "no"; "unknown": no record (#2589).
 rsc_claim_left() {
     local ev="$1"
-    # No record is "unknown", never "released": the clean-up then checks the
-    # holder instead (review of #2589).
+    # No record is "unknown", never "released": the clean-up checks the holder.
     [[ -s "$ev" ]] || { printf 'unknown'; return 0; }
-    if grep -qF '"type":"pipeline.claim.acquired"' "$ev" 2>/dev/null \
+    if grep -qF '"type":"pipeline.claim.held_for_delivery"' "$ev" 2>/dev/null; then
+        printf 'held'
+    elif grep -qF '"type":"pipeline.claim.acquired"' "$ev" 2>/dev/null \
         && ! grep -qF '"type":"plugin.release.complete"' "$ev" 2>/dev/null; then
         printf 'yes'
     else

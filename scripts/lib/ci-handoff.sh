@@ -10,6 +10,18 @@
 _ZBUILD_CI_HANDOFF_LOADED=1
 _ZB_CI_HANDOFF_DIR="${BASH_SOURCE[0]%/*}"
 
+# zb_ci_handed_v <var> <state_dir> — rc 0 when THIS run's pr stage completed
+# and handed delivery off; <var> gets the route (merge or open). One reader for
+# the hand-off step and the engine's claim (#2663), so both say the same.
+zb_ci_handed_v() {
+    local -n _zch="$1"; local _s="$2" _st=""
+    _zch=""
+    _st="$(jq -r '.stage_statuses.pr // empty' "$_s/pipeline-state.json" 2>/dev/null || true)"
+    [[ "$_st" == complete ]] || return 1
+    _zch="$(jq -r '.data.handoff // empty' "$_s/artifacts/pr-result.json" 2>/dev/null || true)"
+    [[ "$_zch" == merge || "$_zch" == open ]] && return 0
+    _zch=""; return 1
+}
 # zb_ci_handoff <state_dir> <work_branch> <issue> <output_file> <bundle>
 # — appends handed=, ready= and route= to <output_file>.
 #   handed: THIS run's pr stage completed and handed off (pipeline-state.json is
@@ -20,7 +32,7 @@ _ZB_CI_HANDOFF_DIR="${BASH_SOURCE[0]%/*}"
 #   route: merge or open when ready; empty otherwise.
 zb_ci_handoff() {
     local s="$1" b="$2" issue="$3" out="$4" bundle="$5" sb=""
-    local handed=no ready=no route="" st="" lt="" rt="" ls="" sha="" ref=""
+    local handed=no ready=no route="" lt="" rt="" ls="" sha="" ref=""
     # The state branch is persist's to name (hydrate and persist own it). Loaded
     # here, not when sourced: post-run checks out scripts/lib alone, and uses
     # only the fold and the delivery line.
@@ -28,11 +40,7 @@ zb_ci_handoff() {
     declare -F _artifact_persist_branch_v >/dev/null 2>&1 \
         || source "$_ZB_CI_HANDOFF_DIR/../../core/state/artifact-persist.sh"
     _artifact_persist_branch_v sb "$issue"
-    st="$(jq -r '.stage_statuses.pr // empty' "$s/pipeline-state.json" 2>/dev/null || true)"
-    if [[ "$st" == complete ]]; then
-        route="$(jq -r '.data.handoff // empty' "$s/artifacts/pr-result.json" 2>/dev/null || true)"
-        [[ "$route" == merge || "$route" == open ]] && handed=yes
-    fi
+    zb_ci_handed_v route "$s" && handed=yes
     if [[ "$handed" == yes ]]; then
         lt="$(git rev-parse -q --verify "refs/heads/${sb}" 2>/dev/null || true)"
         # ls-remote matches by the end of a ref's name: only the state branch's

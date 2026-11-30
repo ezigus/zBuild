@@ -17,7 +17,7 @@
 #              into a ref (never checked out there, so no template the branch
 #              holds is read), and runs the deliver template with the run's
 #              route as ZBUILD_PR_DELIVER, the token as GH_TOKEN, no status
-#              comment and a local claim; its own token reads only; a cancel
+#              comment and the run's own claim (no local claim, #2663); its own token reads only; a cancel
 #              stops it; it uploads nothing
 # DJ4 [change] post-run needs it and reports a delivery that did not finish
 # DJ5 [change] the App key reaches only the action that mints the token, and no
@@ -128,8 +128,9 @@ assert_eq "[DJ3] its own token reads only" "read" "$(_y '.jobs.deliver.permissio
 assert_eq "[DJ3] it uploads nothing" "0" "$(_y '[.jobs.deliver.steps[] | select(.uses // "" | test("upload-artifact"))] | length' "$D")"
 _r="$(_step "$D" deliver 'Deliver' '.run')"
 assert_contains "[DJ3] ...runs the deliver template" "$_r" '--template deliver'
-assert_eq "[DJ3] ...carrying out the run's route, with the App token, no status comment and a local claim" \
-    "\${{ needs.pipeline.outputs.route }}|$_tok|0|local-fs" "$(_step "$D" deliver 'Deliver' '.env.ZBUILD_PR_DELIVER + "|" + .env.GH_TOKEN + "|" + .env.ZBUILD_STATUS_COMMENT + "|" + .env.ZBUILD_CLAIM_BACKEND')"
+# #2663 (ADR-005): the claim is the run's own (the GitHub label), never a local file.
+assert_eq "[DJ3] ...carrying out the run's route, with the App token, no status comment and the run's own claim" \
+    "\${{ needs.pipeline.outputs.route }}|$_tok|0|" "$(_step "$D" deliver 'Deliver' '.env.ZBUILD_PR_DELIVER + "|" + .env.GH_TOKEN + "|" + .env.ZBUILD_STATUS_COMMENT + "|" + (.env.ZBUILD_CLAIM_BACKEND // "")')"
 assert_contains "[DJ4] post-run needs it" " $(_y '.jobs.post-run.needs[]' "$D" | tr '\n' ' ') " " deliver "
 assert_contains "[DJ4] post-run folds the delivery in with the engine's fold" "$(_step "$D" post-run 'Fold in the delivery' '.run')" 'zb_ci_fold'
 assert_eq "[DJ4] post-run is told whether the run handed off" '${{ needs.pipeline.outputs.handed }}|${{ needs.deliver.result }}' \

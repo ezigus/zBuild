@@ -58,7 +58,7 @@ _zbuild_claim_skipped() {
 # coordinator's answer cannot be read, which may hide a claim that is there.
 zbuild_claim_acquire() {
     local issue="$1" state_dir="$2"
-    _ZBUILD_CLAIM_THEIR_HOLDER=""; _ZBUILD_CLAIM_REFUSED_WHY=""
+    _ZBUILD_CLAIM_THEIR_HOLDER=""; _ZBUILD_CLAIM_REFUSED_WHY=""; _ZBUILD_CLAIM_STATE_DIR="$state_dir"
     [[ "$issue" =~ ^[1-9][0-9]*$ ]] || return 0
 
     _zbuild_claim_coordinator_v _ZBUILD_COORDINATOR_DIR
@@ -145,6 +145,18 @@ zbuild_claim_acquire() {
     return 1
 }
 
+# _zbuild_claim_held_for_delivery — rc 0 when this is a CI run whose pr stage
+# handed delivery off (read as the hand-off step reads it, scripts/lib/ci-handoff.sh).
+_zbuild_claim_held_for_delivery() {
+    [[ "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 && -n "${_ZBUILD_CLAIM_STATE_DIR:-}" ]] || return 1
+    if ! declare -F zb_ci_handed_v >/dev/null 2>&1; then
+        # shellcheck source=../../scripts/lib/ci-handoff.sh
+        source "${_ZBUILD_ROOT:-${BASH_SOURCE[0]%/*}/../..}/scripts/lib/ci-handoff.sh" 2>/dev/null || return 1
+    fi
+    local _zchd_route=""
+    zb_ci_handed_v _zchd_route "$_ZBUILD_CLAIM_STATE_DIR"
+}
+
 # _zbuild_claim_own_v <var> <holder> — what a local holder on this machine is to
 # this run: "mine" (this run's id: a resume), "stale" (another run here whose
 # pid is gone), or "" (anything else: another machine, CI, a live run, or a
@@ -152,6 +164,13 @@ zbuild_claim_acquire() {
 _zbuild_claim_own_v() {
     local -n _zco="$1"; local h="$2" me="${ZBUILD_CLAIM_MACHINE_ID:-${HOSTNAME:-unknown}}"
     _zco=""
+    # #2663: in CI the holder is the Actions run's URL, which every job of the
+    # run shares: the deliver job takes the claim the run's pipeline job holds.
+    if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+        local _zco_me=""; _zbuild_claim_holder_v _zco_me
+        [[ "$h" == "$_zco_me" ]] && _zco=mine
+        return 0
+    fi
     [[ "$h" =~ ^run_id=([^[:space:]]+)[[:space:]]+machine=([^[:space:]]+)[[:space:]]+pid=([0-9]+)$ ]] || return 0
     [[ "${BASH_REMATCH[2]}" == "$me" ]] || return 0
     if [[ "${BASH_REMATCH[1]}" == "${ZBUILD_RUN_ID:-}" ]]; then _zco=mine; return 0; fi
@@ -165,6 +184,12 @@ zbuild_claim_release() {
     local issue="${_ZBUILD_CLAIM_ACQUIRED:-}"
     [[ -n "$issue" ]] || return 0
     _ZBUILD_CLAIM_ACQUIRED=""
+    # #2663 (ADR-005, ADR-057): a CI run that handed its PR off keeps the claim;
+    # the deliver job runs under it, and post-run takes it off.
+    if _zbuild_claim_held_for_delivery; then
+        eb_emit_event "pipeline.claim.held_for_delivery" "issue=$issue" 2>/dev/null || true
+        return 0
+    fi
     local rc=0
     plugin_hook_call "$_ZBUILD_COORDINATOR_DIR" release "$issue" >/dev/null || rc=$?
     if [[ "$rc" -ne 0 ]]; then

@@ -20,6 +20,7 @@
     "pipeline.claim.acquired",
     "pipeline.claim.skipped",
     "pipeline.claim.release_failed",
+    "pipeline.claim.held_for_delivery",
     "pipeline.claim.stale_cleared",
     "pipeline.claim.takeover_failed",
     "pipeline.claim.taken_over",
