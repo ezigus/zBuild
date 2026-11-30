@@ -60,6 +60,10 @@ IFS= read -r -d '' _DJR_LINES_B <<'EOF' || true
   line of that existing owner, as <file> | <one line of it>
 EOF
 
+IFS= read -r -d '' _DJR_HEAD <<'EOF' || true
+### HOW YOUR DESIGN IS JUDGED — a check reads your design and refuses every part that breaks one of these rules. They are the check's own words; it names a refused line by its problem.
+EOF
+
 IFS= read -r -d '' _DJR_RECHECK <<'EOF' || true
 Before you answer, check every part of the design against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names. A fix that breaks another rule is refused on the next try.
 EOF
@@ -67,14 +71,14 @@ EOF
 # Each value without the heredoc's last newline: the prompts place their own.
 _DJR_PARTS="${_DJR_PARTS%$'\n'}" _DJR_STATUS="${_DJR_STATUS%$'\n'}" _DJR_SEVERAL="${_DJR_SEVERAL%$'\n'}"
 _DJR_COVER="${_DJR_COVER%$'\n'}" _DJR_LINES_A="${_DJR_LINES_A%$'\n'}" _DJR_LINES_B="${_DJR_LINES_B%$'\n'}"
-_DJR_RECHECK="${_DJR_RECHECK%$'\n'}"
+_DJR_RECHECK="${_DJR_RECHECK%$'\n'}" _DJR_HEAD="${_DJR_HEAD%$'\n'}"
 
 # _design_judged_rules_v <var> — design's own section: the rules in the check's
 # words, then the instruction to check the whole design against them. A ###
 # heading: a part of What you own, never a section of the prompt's own.
 _design_judged_rules_v() {
     local -n _djr_out="$1"
-    _djr_out="### HOW YOUR DESIGN IS JUDGED — a check reads your design and refuses every part that breaks one of these rules. They are the check's own words; it names a refused line by its problem.
+    _djr_out="${_DJR_HEAD}
 
 ${_DJR_PARTS}
 

@@ -17,6 +17,10 @@
 # JR3 [change] design's prompt tells it to check every part of the design
 #              against those rules before it answers, kept parts included
 # JR4 [guard]  the check's prompt still has those rules
+# JR6 [guard]  a later try (a rejected working copy) gets the rules and the
+#              instruction too
+# JR7 [guard]  the check's unquoted heredocs expand only the rules
+# JR8 [change] the plain-prompts lint reads the section's heading too
 # JR5 [change] every problem the check can name a refused line by is in
 #              design's section too, so a rule added to the check alone is caught
 #              (status aside: design has its three facts, the check its form)
@@ -58,28 +62,46 @@ printf 'scope: all\n' > "$ST/scope-manifest.md"
 _dp_raw="$(cat "$_DP" 2>/dev/null)"
 _dp="$(_flat "$_dp_raw")"
 
-# The check's prompt with every item asked: requirements, steps, decisions.
+# The check's prompt with every item asked: requirements, steps, decisions;
+# and with none asked, as a try where only SPEC lines are judged again.
 _cp="$(_flat "$(_dcov_prompt_own reqs steps decision; _dcov_prompt_judge "$TEST_TEMP_DIR/d.md" "DSX-1[code]: x" "RQX-1: x")")"
+_cp_none="$(_flat "$(_dcov_prompt_own "" "" ""; _dcov_prompt_judge "$TEST_TEMP_DIR/d.md" "DSX-1[code]: x")")"
 
-# Every rule the check judges a SPEC line by, word for word as the check has
-# always said it (one sentence of each): the four #1608's writer was not told,
-# the three facts of a status, and each problem a refused line is named by.
+# Design's prompt on a later try: a rejected working copy is on disk, which
+# design refines (#1608's failures were on tries 2 and 3).
+_DP="$TEST_TEMP_DIR/design-prompt-retry.txt"
+sed -i.bak "s#design-prompt.txt#design-prompt-retry.txt#g" "$TEST_TEMP_DIR/bin/claude"
+printf '# Design\n\n```acceptance\nDSX-1[code]: x covers: RQX-1\n  When: x\n  Then: y\nWIRING: none\n```\n' > "$AD/design-draft.md"
+( export ZBUILD_REPO_ROOT="$D" PATH="$TEST_TEMP_DIR/bin:$PATH" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" \
+      ZBUILD_RUN_ID=jr-run
+  _design_stage_run_inner "$ST/scope-manifest.md" "$AD/design.md" "$AD" ) >/dev/null 2>&1
+_dpr="$(_flat "$(cat "$_DP" 2>/dev/null)")"
+
+# Every rule the check judges a SPEC line by, whole and word for word as the
+# check has always said it: the four #1608's writer was not told, the three
+# facts of a status, and each problem a refused line is named by.
 _RULES=(
-    "Every part must be needed by them and agree with them."
+    "Judge every part of the design — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
+    "Every part must be needed by them and agree with them. A part carried over from an earlier design is judged the same as a new one."
     "Find EVERY part that commits to something that the issue does not ask for, or that contradicts it — not only the first."
+    "Every SPEC shown in full is such a part, line by line."
+    "Check each SPEC's status against the code from before this change and the issue. Its status follows from three facts:"
     "- Is it a change to a document only? Then it is [doc]."
-    "does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code]."
-    "is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done]."
+    "- If not, does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code]."
+    "- If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done]."
+    "When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code]."
     "Several SPECs may cover one requirement together, one thing each: judge every SPEC that names it, together."
-    "Mapping is not enough: those SPECs together must demand ALL of the requirement."
-    "a subset of the cases, a weaker condition, some of the files, a narrower scope — leaves it uncovered."
+    "Mapping is not enough: those SPECs together must demand ALL of the requirement. A set of SPECs that demands less than the requirement — a subset of the cases, a weaker condition, some of the files, a narrower scope — leaves it uncovered. Name the requirement as uncovered and say what the SPECs leave out."
     "- not-asked — the line commits to something the issue does not ask for, or contradicts it"
-    "- untestable — only for a Then, or an And under a Then: it must be something a test can observe after the When"
+    "- untestable — only for a Then, or an And under a Then: it must be something a test can observe after the When — an output, a result, a file the code writes, an event — never what a file or a test contains, and never \"it works\""
     "- how — the line says how the code is built, or how a test sets something up or checks it; a Given names the situation the code is in, never the steps a test takes to get there"
-    "- contradicts — the line cannot be true together with something else"
-    "- duplicate — only for the When: another SPEC already has this action"
-    "- new-owner — only on Title: the SPEC builds something new for a job that something in the code from before this change already does"
+    "- contradicts — the line cannot be true together with something else, and WHY says what and where"
+    "- duplicate — only for the When: another SPEC already has this action, and WHY names it"
+    "- new-owner — only on Title: the SPEC builds something new for a job that something in the code from before this change already does; the QUOTE is a line of that existing owner, as <file> | <one line of it>"
 )
+# The rules the check says whatever it is asked (the two on a requirement's
+# SPECs are said only when requirements are asked).
+_RULES_ALWAYS=( "${_RULES[@]:0:9}" "${_RULES[@]:11}" )
 _RECHECK="Before you answer, check every part of the design against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names."
 
 # ── JR1: the section and the rules in design's prompt ───────────────────────
@@ -116,6 +138,10 @@ for _r in "${_RULES[@]}"; do
     assert_contains "[JR4] the check's prompt: ${_r:0:60}" "$_cp" "$_r"
 done
 
+for _r in "${_RULES_ALWAYS[@]}"; do
+    assert_contains "[JR4] the check's prompt, nothing asked: ${_r:0:50}" "$_cp_none" "$_r"
+done
+
 # ── JR5: every problem the check names a line by, design is told ────────────
 _cp_raw="$(_dcov_prompt_own reqs steps decision)" _names=""
 while IFS= read -r _l; do
@@ -126,5 +152,41 @@ while IFS= read -r _l; do
 done <<< "$_cp_raw"
 assert_eq "[JR5] the check names lines by its problems (fixture)" "yes" "$([[ "$_names" == *" how"*" duplicate"* ]] && echo yes || echo "no:$_names")"
 assert_eq "[JR5] every problem the check can name is in design's section" "" "${_missing5:-}"
+
+# ── JR6: a later try is told the rules and to check the whole design ─────────
+assert_contains "[JR6] (fixture) the later try refines a rejected working copy" "$_dpr" "which was rejected"
+for _r in "${_RULES[@]}"; do
+    assert_contains "[JR6] design's prompt on a later try: ${_r:0:50}" "$_dpr" "$_r"
+done
+assert_contains "[JR6] a later try is told to check the whole design" "$_dpr" "$_RECHECK"
+
+# ── JR7: the check's heredocs that hold the rules expand only the rules ─────
+# They are unquoted so the rules go in with no extra cat; any other $, a
+# backtick or a backslash in their text would be run or dropped. Read in the
+# function that prints them (the judge part's heredoc expands its arguments).
+_bad="" _in=0 _fn=0 _ln=0
+while IFS= read -r _l; do
+    _ln=$(( _ln + 1 ))
+    [[ "$_l" == "_dcov_prompt_own() {" ]] && { _fn=1; continue; }
+    (( _fn )) || continue
+    [[ "$_l" == "}" ]] && break
+    if (( ! _in )); then [[ "$_l" =~ cat\ \<\<EOF2$ ]] && _in=1; continue; fi
+    [[ "$_l" == EOF2 ]] && { _in=0; continue; }
+    _t="$_l"
+    while [[ "$_t" =~ \$\{_DJR_[A-Z_]+\} ]]; do _t="${_t/"${BASH_REMATCH[0]}"/}"; done
+    [[ "$_t" == *[\$\`\\]* ]] && _bad+="coverage-prompt.sh:$_ln "
+done < "$REPO_ROOT/plugins/agent/design/lib/coverage-prompt.sh"
+assert_eq "[JR7] (fixture) the function was read" "1" "$_fn"
+assert_eq "[JR7] the rules' unquoted heredocs hold no other \$, backtick or backslash" "" "${_bad% }"
+
+# ── JR8: the plain-prompts lint reads every word of design's section ────────
+# A forbidden word put into the section's heading line is reported.
+_LR="$TEST_TEMP_DIR/lintroot"; mkdir -p "$_LR/config" "$_LR/plugins/agent/design/lib"
+printf 'plugins/agent/design/lib/judged-rules.sh\n' > "$_LR/config/model-facing-sources.txt"
+sed 's/HOW YOUR DESIGN IS JUDGED — a check reads/HOW YOUR DESIGN IS JUDGED — NEGCTL reads/' \
+    "$REPO_ROOT/plugins/agent/design/lib/judged-rules.sh" > "$_LR/plugins/agent/design/lib/judged-rules.sh"
+assert_eq "[JR8] (fixture) the word is in the heading line" "1" "$(grep -c 'JUDGED — NEGCTL reads' "$_LR/plugins/agent/design/lib/judged-rules.sh")"
+_lrc=0; bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$_LR" >/dev/null 2>&1 || _lrc=$?
+assert_eq "[JR8] the lint reports a forbidden word in the section's heading" "1" "$_lrc"
 
 print_test_results

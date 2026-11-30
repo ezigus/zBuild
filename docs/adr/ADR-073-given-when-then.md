@@ -175,12 +175,12 @@ Design's checks never asked that a step has an area, and counted only commas. Bu
 
 On #1608 run 46307335803 design used its three tries. Each of the check's findings was real, but each fix broke a rule the writer had never been told: a SPEC whose action another already has (duplicate), the three facts of a SPEC's status, that every part must be needed by the issue, and that the SPECs covering a requirement must together demand all of it.
 
-- **§5: the rules design's check judges a design by are written once (`plugins/agent/design/lib/judged-rules.sh`), and both prompts are given that one text.** The check's prompt says what it said before. Design's prompt has them under HOW YOUR DESIGN IS JUDGED, in the check's own words: every part needed by the issue and agreeing with it, the three facts of a status, a requirement's SPECs demanding all of it, and each problem a refused line is named by (not-asked, untestable, how, contradicts, duplicate, new-owner).
+- **§5: the rules design's check judges every part and every SPEC line by are written once (`plugins/agent/design/lib/judged-rules.sh`), and both prompts are given that one text.** The check's prompt says what it said before. Design's prompt has them under HOW YOUR DESIGN IS JUDGED, in the check's own words: every part needed by the issue and agreeing with it, the three facts of a status, a requirement's SPECs demanding all of it, and each problem a refused line is named by (not-asked, untestable, how, contradicts, duplicate, new-owner).
 - **§5: design checks every part of its design against those rules before it answers** — the parts it kept as well as the parts it changed, not only the parts a finding names.
 
 ## Enforced by
 
-- §5 amendment 2026-11-29 (#2668: design is told the rules its check judges by) → `tests/unit/design-judged-rules-test.sh` JR1 (the rules in design's prompt), JR2 (the same words as the check's), JR3 (check the whole design before answering), JR4 (the check keeps them), JR5 (every problem the check names a line by is in design's section)
+- §5 amendment 2026-11-29 (#2668: design is told the rules its check judges by) → `tests/unit/design-judged-rules-test.sh` JR1 (the rules in design's prompt), JR2 (the same words as the check's), JR3 (check the whole design before answering), JR4 (the check keeps them, with or without the requirements asked), JR5 (every problem the check names a line by is in design's section), JR6 (a later try is given them too), JR7 (the check's heredocs that hold them expand nothing else), JR8 (the plain-prompts lint reads the whole section)
 
 - 2026-11-23 amendment (#2590: build's prompt lists steps by their own numbers) → `plugins/agent/build/tests/build-step-parts-test.sh` SP6; `tests/unit/plugin-build-prompt-render-test.sh` IB2 (amended); `tests/unit/change-traces-to-ask-test.sh` AG2
 
