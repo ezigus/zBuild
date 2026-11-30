@@ -1,0 +1,8 @@
+## build — unusable
+
+- changed docs/adr/ADR-041-flock-serialization-chokepoint.md, scripts/release.sh (+6 / -6)
+
+- over 1 pass(es), 1 iteration(s)
+- answered: RLRULES-5: wrong — the design places the lock inline in `scripts/release.sh`, the only code file in scope. It named no other home for it, and splitting the file is unrelated work.
+- step 1.1: done — scripts/release.sh | if [[ -n "$_gerr" ]]; then
+- refused: step 2.1: the line you quoted does not do what the step says: The ADR-041 amendment is present and records the fail-closed exception, the wait variable `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It does not name all of its enforcing tests. Its inline list covers DSCLG-2, 3, 4, 7, 8, 10, 12, 13, 14 and 15. It omits `[DSCLG-1]` and `[DSCLG-9]`, and both tags are asserted in `tests/integration/release-sh-changelog-lock-test.sh`. DSCLG-1 is the test that proves the same-version serialization the lock exists for. DSCLG-6 requires the amendment to name its enforcing tests by file and SPEC tag, and this list is incomplete. — ACCEPTED IF: The amendment records the fail-closed exception, `ZBUILD_CHANGELOG_LOCK_WAIT` and the lock path. It names all of its enforcing tests inline by file and SPEC tag, including the same-version concurrency test `[DSCLG-1]` and the skip test `[DSCLG-9]`. (the step: Add an amendment to ADR-041 recording the fail-closed exception, wait variable and lock path, and naming its enforcing tests inline; your answer: done — docs/adr/ADR-041-flock-serialization-chokepoint.md | > cannot be had (no git checkout, git failing, an unopenable lock file) it also fails closed (error)
