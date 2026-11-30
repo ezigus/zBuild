@@ -9,6 +9,8 @@
 _ZBUILD_DESIGN_COVERAGE_PROMPT_LOADED=1
 # shellcheck source=../../../../scripts/lib/outside-assumptions.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/outside-assumptions.sh"
+# shellcheck source=./judged-rules.sh
+source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
 # The call's three parts, composed with the engine's blocks in the one prompt
 # order (ADR-067 §8). #2470: requirement coverage is asked only when a SPEC
@@ -22,19 +24,13 @@ Check EVERY requirement, and find EVERY one that no SPEC fully covers — not
 only the first you find. The design is revised once per round and fixes only
 what you list; a gap left out of this answer costs a whole round.
 EOF2
-    cat <<'EOF2'
+    # #2668 (ADR-073 §5): the rules, in the words design's own prompt is given;
+    # an unquoted heredoc (its text has no $, backtick or backslash): no new cat.
+    cat <<EOF2
 
-Judge every part of the design — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words.
-Every part must be needed by them and agree with them. A part carried over from an earlier design is judged the same as a new one.
-Find EVERY part that commits to something that the issue does not ask for, or that contradicts it — not only the first.
-Every SPEC shown in full is such a part, line by line.
+${_DJR_PARTS}
 
-Check each SPEC's status against the code from before this change and the
-issue. Its status follows from three facts:
-- Is it a change to a document only? Then it is [doc].
-- If not, does the code from before this change already behave as the SPEC says — by any route, a fallback included? If not, it is [code].
-- If it does, is work still needed that changes no behaviour — a test, a config, a refactor? Then it is [no-code]; if none, it is [done].
-When a SPEC is a test the issue asks for, judge the behaviour that test proves: when the code already behaves so, no test of it existing yet does not make it [code].
+${_DJR_STATUS}
 Find every SPEC whose status is not the one these facts give. Then judge each
 of its parts.
 
@@ -67,7 +63,7 @@ why: <why nothing a test could observe after the change would show it met>
 accepted if: <what the requirement must say for a test to observe it met>
 quote: <the requirement's own words>
 EOF2
-    cat <<'EOF2'
+    cat <<EOF2
 
 At least one line for every SPEC shown in full. When nothing is wrong with it,
 one line:
@@ -86,24 +82,12 @@ quote: <words from that line>
 The QUOTE is copied from that line, and says which line it is when the SPEC has
 several. <problem> is one of:
 
-- not-asked — the line commits to something the issue does not ask for, or contradicts it
-- untestable — only for a Then, or an And under a Then: it must be something a
-  test can observe after the When — an output, a result, a file the code
-  writes, an event — never what a file or a test contains, and never "it works"
-- how — the line says how the code is built, or how a test sets something up or
-  checks it; a Given names the situation the code is in, never the steps a test
-  takes to get there
+${_DJR_LINES_A}
 
 For an untestable or a how line, ACCEPTED IF is what a test could observe after
 the When for the same requirement.
 
-- contradicts — the line cannot be true together with something else, and WHY
-  says what and where
-- duplicate — only for the When: another SPEC already has this action, and WHY
-  names it
-- new-owner — only on Title: the SPEC builds something new for a job that
-  something in the code from before this change already does; the QUOTE is a
-  line of that existing owner, as <file> | <one line of it>
+${_DJR_LINES_B}
 - status — only on Title, for a SPEC whose status is not the one its facts give,
   with the three facts, each yes or no, and a QUOTE from the code instead of the
   SPEC:
@@ -203,18 +187,14 @@ An issue contains more than requirements — context, rationale, links, history.
 Those are not requirements and their absence from the SPECs is not a gap. Judge
 what the issue REQUIRES, not everything it mentions.
 
-Several SPECs may cover one requirement together, one thing each: judge every
-SPEC that names it, together.
+${_DJR_SEVERAL}
 
 When a requirement is written so loosely that no SPEC could settle it — nothing
 anyone could observe would show it met — answer none for it:
 that is a finding against the requirement, for the issue's owner, not a gap a
 SPEC can close.
 
-Mapping is not enough: those SPECs together must demand ALL of the requirement.
-A set of SPECs that demands less than the requirement — a subset of the cases,
-a weaker condition, some of the files, a narrower scope — leaves it uncovered. Name the
-requirement as uncovered and say what the SPECs leave out.
+${_DJR_COVER}
 
 You judge the design before any code exists, so your part of each requirement
 is the BEHAVIOUR it asks of the software. A requirement about how the change is

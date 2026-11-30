@@ -104,6 +104,7 @@ _design_stage_run_inner() {
     else
         _start="There is no design yet. Write a first version in your first few turns, then improve it."
     fi
+    local _judged; _design_judged_rules_v _judged  # #2668 (ADR-073 §5): the check's rules, in its words
     local _triage="Previous work may hold findings from later stages. A finding is yours only if changing the design would fix it: its acceptance contract. Answer each of those in the design. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them. In a Findings section of the design, list every finding: what you changed for it, or why you left it. You do not debug code or work out why a test fails."
 
     cat > "$prompt_input_file" <<DESIGN_PROMPT
@@ -246,6 +247,8 @@ creates it, or checks it and fails clearly, or why it is safe to assume.
 Keep the prose focused and under 200 lines (the acceptance block may be as
 long as completeness requires).
 
+${_judged}
+
 ## What you judge against
 The issue may describe a solution as well as the
 problem. A section that records a decision (for example "Decision:") is binding: follow it.
@@ -302,12 +305,8 @@ DESIGN_PROMPT
         [[ -n "$_unfinished_body" ]] && printf '\n### Your last try, not finished — for reference; it was cut off or has no acceptance block\n\n%s\n' "$_unfinished_body" >> "$prompt_input_file"
     fi
 
-    # When a later check found a [code] requirement whose test already passes,
-    # say what design can do about it (build may not touch acceptance
-    # assertions, ADR-036). #2304 (ADR-069): no relabel offer — [done] needs
-    # evidence design's own checks look at. #2372: said whenever design refines
-    # an earlier design — the condition is in the words ("If Previous work
-    # says"), never in another stage's verdict.
+    # A [code] requirement whose test already passes: what design can do (ADR-036). #2304: no relabel
+    # offer, [done] needs evidence. #2372: said whenever design refines; the condition is in the words.
     if [[ -n "$_prior_design_body" ]]; then
         # #2269: plain words; no other stage named (ADR-061), no ADR number.
         printf '\nIf Previous work says a [code] requirement'"'"'s test already passes on the code from before this change, rewrite that requirement so its test fails on the old code and passes after — or, if the code already does it, mark it [done] and name the evidence (a file and one of its lines, or an existing test file) after " evidence: ". The evidence is checked. The tests cannot be changed later in this run, so this is where it is fixed. Check the other acceptance entries against the feedback too, and fix any it shows is wrong.\n' \
@@ -348,11 +347,8 @@ ${_dp_limits}")"; then
     fi
     printf '%s\n' "$_dp_composed" > "$prompt_input_file"
 
-    # ADR-068 §8: ONE model call per run. A repeat inside the stage starts from
-    # the same prompt and learns nothing; the engine re-runs the stage instead
-    # (the template's retry:), and that run is handed this one's result and the
-    # last good design. A valid design counts when the call ended normally, or
-    # when this call wrote it before it was cut off.
+    # ADR-068 §8: ONE model call per run; the engine re-runs the stage (retry:) with this one's result.
+    # A valid design counts when the call ended normally, or when this call wrote it before it was cut off.
     local router_rc=0 _draft_before _draft_after _dp_reply=""
     _draft_before="$(cksum 2>/dev/null < "$output_draft" || printf 'absent')"
     # #2464: the reply is kept for its ANSWER lines, through a file — the call
