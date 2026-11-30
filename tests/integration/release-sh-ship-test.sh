@@ -39,6 +39,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
 # Sandbox CHANGELOG and VERSION so ship tests never touch tracked files.
 sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
 cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
+# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
+git -C "$TEST_TEMP_DIR" init -q
 export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
 export ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/VERSION"
 
