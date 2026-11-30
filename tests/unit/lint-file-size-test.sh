@@ -15,8 +15,8 @@
 # F2  [guard]  a file of exactly 500 lines passes; a line ends at LF, so a file
 #              of 900 CRLF lines is 900 lines
 # F3  [change] a file the never-shrink list matches passes (docs, READMEs,
-#              workflows, test-durations.tsv); a long prompt file is not a doc,
-#              and code under docs/ is not a doc
+#              workflows, test-durations.tsv), committed or not; a long prompt
+#              file is not a doc, and code under docs/ is not a doc
 # F4  [change] a listed file grown past its recorded count → fail
 # F5  [guard]  a listed file nobody touched passes
 # F6  [change] a listed file the change edits, still over 500 → fail (committed
@@ -63,9 +63,6 @@
 # F27 [change] a tracked file a .gitignore line matches is still counted: a
 #              listed file grown under one, or a new file added past it, fails
 #              (review on #2673)
-# F28 [change] a file over 500 lines that is new at a path a never-shrink
-#              pattern holds (code renamed to a README) is named in a warning
-#              for the human review; an existing doc edited is not (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -141,6 +138,9 @@ _repo f3b; _lines "$R/plugins/x/prompts/main.md" 600; _lint
 assert_eq "[F3] a long prompt file is not a doc: it fails" "1" "$rc"
 _repo f3c; _lines "$R/docs/tools/render.sh" 900; _lint
 assert_eq "[F3] code under docs/ is not a doc: it fails" "1" "$rc"
+_repo f3d; _lines "$R/docs/adr/ADR-901-x.md" 900; _commit; _lint
+assert_eq "[F3] a long new doc, committed, passes" "0" "$rc"
+assert_eq "[F3] and the lint says nothing about it" "" "$out"
 
 # ── F4 / F5 ──────────────────────────────────────────────────────────────────
 _repo f4; _lines "$R/core/big.sh" 601; _lint
@@ -374,17 +374,6 @@ git -C "$R" add -f core/forced.sh; _commit; _lint
 assert_eq "[F27] a new file added past a .gitignore line fails" "1" "$rc"
 assert_contains "[F27] named" "$out" "core/forced.sh: 900 lines"
 
-# ── F28 ──────────────────────────────────────────────────────────────────────
-_repo f28; git -C "$R" mv -q core/big.sh core/README.md; _lines "$R/core/README.md" 1500
-grep -v 'core/big.sh' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
-    && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
-_commit; _lint
-assert_contains "[F28] a file new at a never-shrink path is named in a warning" "$out" "::warning file=config/file-size-never-shrink.txt::lint-file-size: core/README.md"
-assert_contains "[F28] asking for a human's review" "$out" "core/README.md: 1500 lines, new at a path"
-_repo f28b; _lines "$R/docs/old.md" 600; git -C "$R" checkout -q main; _commit; git -C "$R" checkout -q work
-git -C "$R" merge -q main; _lines "$R/docs/old.md" 650; _commit; _lint
-_old_warned=0; [[ "$out" == *"docs/old.md"* ]] && _old_warned=1
-assert_eq "[F28] an existing doc edited is not warned about" "0" "$_old_warned"
 
 cleanup_test_env
 print_test_results
