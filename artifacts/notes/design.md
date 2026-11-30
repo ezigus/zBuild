@@ -1,1 +1,1 @@
-Design refined for RLSRE-2/RLSECURITY-1/BUFND-7/8: DSCLG-14 added. Nothing left.
+Design confirmed. Only change this round: new requirement RQLOCK-20 (test sets wait to 0) added to DSCLG-3 covers. No open findings. Nothing left.
