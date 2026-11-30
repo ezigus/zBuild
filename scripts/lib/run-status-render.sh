@@ -286,16 +286,16 @@ rsc_render_row() {
 # ─── rsc_render_header <model_json> <state_dir> [status_override] ───────────
 rsc_render_header() {
     local model="$1" state_dir="$2" override="${3:-}"
-    local run_id issue sha branch started status reason detail pr current updated end_reason holder
+    local run_id issue sha branch started status reason detail pr current updated end_reason holder delivering
     # One jq for the whole header (ADR-065 §4); see rsc_render_row for the join.
     local _f
     _f="$(jq -r '. as $m | [.header.run_id, .header.issue, .header.engine_sha, .header.engine_branch,
                   .header.started, .terminal.status, .terminal.reason, .terminal.detail,
-                  .terminal.end_reason, .pr.url, .header.holder,
+                  .terminal.end_reason, .pr.url, .header.holder, .terminal.delivering,
                   ([$m.order[]? | $m.rows[. | tostring] | select(. != null and .kind != "reused" and .verdict == null)]
                    | last | if . == null then "" else "\(.seq) \(.stage)" end)]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$model")"
-    IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder current <<< "$_f" || true
+    IFS=$'\x1f' read -r -d '' run_id issue sha branch started status reason detail end_reason pr holder delivering current <<< "$_f" || true
     current="${current%$'\n'}"
     sha="${sha:0:7}"
     started="${started%%.*}"; [[ -n "$started" ]] && started="${started%Z}Z"
@@ -311,6 +311,19 @@ rsc_render_header() {
     fi
     [[ -n "$override" ]] && status="$override"
     [[ -z "$status" ]] && status="running"
+    # #2663 (ADR-057): a run that handed its PR off keeps the claim — recorded in
+    # the exit path, and known from the hand-off itself before that — and is still
+    # going, its deliver job under the claim, until post-run finishes it.
+    local _held=0
+    [[ "$delivering" == true ]] && _held=1
+    if (( ! _held )) && [[ "$status" != running && "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+        declare -F zb_ci_handed_v >/dev/null 2>&1 \
+            || source "${BASH_SOURCE[0]%/*}/ci-handoff.sh" 2>/dev/null || true
+        local _route=""; declare -F zb_ci_handed_v >/dev/null 2>&1 && zb_ci_handed_v _route "$state_dir" && _held=1
+    fi
+    if (( _held )) && [[ -z "$override" ]]; then
+        case "$status" in complete|success|complete_unconverged) status="delivering" ;; esac
+    fi
     # ZBUILD_STATUS_NOW: tests pin "now"; production reads the clock.
     updated="${ZBUILD_STATUS_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
     # #2145: the ceiling — GitHub kills the job at ZBUILD_STATUS_CEILING_MIN
@@ -332,7 +345,7 @@ rsc_render_header() {
     # ADR-005 §2: the claim's holder, on its own line, for the next run to read —
     # only while the run is going: a finished run holds nothing.
     holder="${holder//[[:cntrl:]]/}"
-    [[ "$status" == running ]] || holder=""
+    [[ "$status" == running ]] || (( _held )) || holder=""
     [[ -n "$holder" ]] && printf '%s%s -->\n' "$_RSC_HOLDER_PREFIX" "${holder//-->/}"
     # ADR-064 (#2533): heartbeat line — first visible line when running, so the
     # reader sees a fresh timestamp and the stage it is on without opening the log.
@@ -362,7 +375,7 @@ rsc_render_header() {
     # #2330 (ADR-068 §8): once the run has ended without passing, each open
     # item, with what would settle it.
     local items="" _ended=0
-    case "$status" in running|complete|success|complete_unconverged) ;; *) _ended=1 ;; esac
+    case "$status" in running|delivering|complete|success|complete_unconverged) ;; *) _ended=1 ;; esac
     (( _ended )) && items="$(open_items_markdown "$state_dir")"
     # #2330: the reason in words; the events keep the engine's code. #2586
     # (ADR-064 §4): a run that ended always says why — the end's reason when
@@ -393,7 +406,7 @@ rsc_render_header() {
         fi
     fi
     case "$status" in
-        running|complete|success|complete_unconverged) ;;
+        running|delivering|complete|success|complete_unconverged) ;;
         *)
             if [[ -n "$items" ]]; then
                 local words; words="$(run_end_words "${end_reason:-$reason}" "$(grep -c '^[0-9][0-9]*\. ' <<< "$items" || true)")"
@@ -475,7 +488,8 @@ rsc_finalize_body() {
     # a body the runner already finished (or post-run already finalized) is
     # returned unchanged, so two finalizers cannot stack two closing lines.
     printf '%s\n' "$body" | awk -v st="$status" -v closing="$closing" '
-        NR <= 4 && /· \*\*running\*\*/ { sub(/\*\*running\*\*/, "**" st "**"); hit = 1 }
+        NR <= 4 && /· \*\*(running|delivering)\*\*/ { sub(/\*\*(running|delivering)\*\*/, "**" st "**"); hit = 1 }
+        index($0, "<!-- zbuild-holder: ") == 1 { next }
         /^still running — / { next }
         /^current: / { next }
         { print }

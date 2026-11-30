@@ -2,7 +2,7 @@
 
 **Status:** Accepted
 **Date:** 2026-05-24
-**Amended:** 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
+**Amended:** 2026-11-29 (#2663: one claim for the whole CI run — a run that hands its PR off keeps it, the deliver job takes it as its own, post-run clears it; a local-file claim with no folder fails); 2026-11-29 (#2652: a CI delivery run claims locally, ADR-057 — replaced by #2663); 2026-11-28 (#2534: two claims at once — each writes a holder record, the first by GitHub's time wins, the loser says it did not start; its own window setting; release removes the record); 2026-11-26 (#2616: the coordinator owns a claim's age and its takeover; GitHub's clock; the old comment marked); 2026-11-21 (#1764: the engine claims and releases; one shared label; holder in the run-status comment)
 
 ## Context
 
@@ -41,11 +41,11 @@ knows the hooks, never what a claim is made of.
 
 ### §2 — One shared label; the holder in the run-status comment
 
-- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2652: a CI delivery run, which follows the run in the same workflow after it released its claim, claims locally — ADR-057)* —
+- The default coordinator's claim is one label, `zbuild:claimed`, the same for a laptop run and a CI run *(amended 2026-11-29, #2663, replacing #2652's local claim: a CI run is one claim across its jobs — the run that hands its PR off keeps it, and the deliver job takes it as its own — ADR-057)* —
   no machine name in it.
 - Who holds it is written in the holder's run-status comment (ADR-064): a run that has the claim emits
   `pipeline.claim.acquired holder=<holder>`, and the comment's header carries
-  `<!-- zbuild-holder: <holder> -->` while the run is running. A run that has no claim, or has finished,
+  `<!-- zbuild-holder: <holder> -->` while the run is running *(or delivering, #2663: while its claim is held for the deliver job — ADR-064)*. A run that has no claim, or has finished,
   names no holder. The holder is the CI run's
   URL in CI, and `run_id=<id> machine=<host>` elsewhere.
 - A refused run reads the holder from the newest run-status comment that names one, and only from comments
@@ -238,7 +238,7 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
      - If the holder is this very run (a resume after a crash keeps its run id), the claim is this run's again.
      - A claim held by another machine, by CI, by a live process, or written before holders carried a pid is never touched; that stays with #2533.
      - A refused run's message gives the command that clears a label by hand.
-  - **When CI's clean-up uses which signal:** the run's own record (`claim_left`) decides. The holder in the status comment is used only when the run left no record, so a run that reported its release is trusted.
+  - **When CI's clean-up uses which signal:** the run's own record (`claim_left`) decides. The holder in the status comment is used only when the run left no record *(or held the claim for delivery, #2663)*, so a run that reported its release is trusted.
 - **A run whose GitHub login is rejected stops at once and says so.** Two GitHub calls in a row refused with "Bad credentials" or HTTP 401 leave a marker (`rsc_gh`). Two, so a single short-lived 401 does not end a long run, and a call that works in between starts the count again. The marker is cleared when a run starts, so a resume, its token since fixed, is not stopped by it. The status sidecar then stops the run once. The run ends with the word `github_login_rejected`, with the plain words "GitHub no longer accepts this run's login", releasing what it holds on its way out. Before, the run went on for two more rounds with its status comment frozen. This works where the status sidecar runs (the run-status comment is on). A run with it off is not stopped by the engine's other GitHub calls, and its clean-up still covers the label.
 
 ## Amendment 2026-11-26 (#2616) — §3: the coordinator owns the age and the takeover
@@ -247,9 +247,15 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 - **§3b on GitHub's clock.** "Now" is the `Date` of GitHub's reply to a read of the repository (`claim_github_now_v`), so the age compares GitHub's times only; a time that cannot be read refuses. This supersedes §3b's "only this machine's now is compared with them".
 - **§3d the old holder's comment is marked**, once the claim is this run's again (a run that claimed it in between keeps it, and nothing is marked or said taken over; claiming again failing on the coordinator's store is said as such, `failed: reclaim_failed`). The old holder's run-status comment has its `still running — …` line and its holder line replaced by `taken over — <when, UTC> — by <this run>` (`claim_takeover_mark_old`), so no refusal names the old run; one that cannot be marked is said, and the takeover stands. GitHub's `Date` is read in the C locale. The mark does not last if the old run wakes: its own status comment re-renders the body, and it is not told it lost the claim (#2533's, unchanged).
 
+## Amendment 2026-11-29 (#2663) — §1 §2 §3: one claim for the whole CI run
+
+- **§2: in CI the holder is the Actions run's URL, which every job of the run shares, and a re-run too.** Only the deliver job (`ZBUILD_PR_DELIVER`) takes a label held by its own run's URL as its own, as a resumed local run does with its own id (`_zbuild_claim_own_v`); any other job, a re-run of the pipeline job included, is judged as any run. Another run's URL is refused as before.
+- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends, and so does the deliver job that took it as its own** (one it had to make fresh it releases). The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run alone releases it, through the coordinator's release (the label and the run's claim note, §5): only while the issue's newest run-status comment naming a holder names this run (`rsc_claim_cleanup`), saying so when it does not.
+- **§3: the local-file claim (`local-fs`, for tests) with no `ZBUILD_CLAIM_STORE` set fails.** Its message names the setting, and it writes no file; before, it carried on with an empty path and wrote `.lock` where it ran.
+
 ## Enforced by
 
-- §2 amendment 2026-11-29 (#2652: a CI delivery run claims locally) → `tests/integration/deliver-job-workflow-test.sh` DJ3 (`ZBUILD_CLAIM_BACKEND: local-fs` in the deliver step)
+- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL, read through the real coordinator; another run refused), HD2 (held on a hand-off and in the deliver job), HD5 (the holder line kept while delivering), HD3 (released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing), HD7 (post-run's own step: a held claim released through the coordinator only while the newest comment naming a holder names this run), HD9 (the deliver job has no local-file claim); `tests/unit/claim-cleanup-test.sh` CL6 (amended); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
 
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]

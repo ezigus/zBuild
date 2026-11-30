@@ -143,6 +143,8 @@ rsc_rows_json() {
             .terminal += {ended: true, status: ($d.status // "ended"), end_reason: ($d.reason // "")}
           elif $t == "pipeline.abort" then
             .terminal += {abort_trap: true, status: (.terminal.status // "interrupted")}
+          elif $t == "pipeline.claim.held_for_delivery" then
+            .terminal += {delivering: true}
           elif $t == "plugin.result" and ((if ($e.plugin // "") != "" then $e.plugin else ($d.plugin // "") end) == "pr-open") and ($d.pr_url // "") != "" then
             .pr = {url: $d.pr_url, number: ($d.pr_number // "")}
           else . end

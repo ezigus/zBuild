@@ -57,7 +57,7 @@ _ccgl_read_labels() {
     case "${ZBUILD_CLAIM_BACKEND:-gh}" in
         gh) _ccgl_slug && _ccgl_gh issue view "$issue" --json labels --jq '.labels[].name' --repo "$_CCGL_SLUG" ;;
         local-fs)
-            local f; f="$(_ccgl_lf_labels_file "$issue")"
+            local f; f="$(_ccgl_lf_labels_file "$issue")" || return 1  # #2663: no folder set — no claim, no file
             _CCGL_OUT=""
             [[ -f "$f" ]] && _CCGL_OUT="$(cat "$f")"
             return 0 ;;
@@ -92,7 +92,7 @@ _ccgl_add_label() {
             _ccgl_label_on "$issue" "$label"
             ;;
         local-fs)
-            local f; f="$(_ccgl_lf_labels_file "$issue")"
+            local f; f="$(_ccgl_lf_labels_file "$issue")" || return 1  # #2663: no folder set — no claim, no file
             local timeout; timeout="$(_ccgl_flock_timeout_sec)"
             (
                 exec 9>"${f}.lock"
@@ -112,7 +112,7 @@ _ccgl_remove_label() {
     case "${ZBUILD_CLAIM_BACKEND:-gh}" in
         gh) _ccgl_slug && _ccgl_gh issue edit "$issue" --remove-label "$label" --repo "$_CCGL_SLUG" ;;
         local-fs)
-            local f; f="$(_ccgl_lf_labels_file "$issue")"
+            local f; f="$(_ccgl_lf_labels_file "$issue")" || return 1  # #2663: no folder set — no claim, no file
             [[ ! -f "$f" ]] && return 0
             local timeout; timeout="$(_ccgl_flock_timeout_sec)"
             (

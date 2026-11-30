@@ -1,7 +1,7 @@
 # ADR-064 — One live run-status comment per run
 
 **Status:** Proposed (2026-09-18)
-**Amended:** 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
+**Amended:** 2026-11-29 (#2663) — a run that hands its PR off shows **delivering** and keeps its holder line until post-run finishes it; post-run finishes this run's comment, never another run's (§4; see the amendment below). 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
 **Amended:** 2026-11-06 (#2480) — a row shows what a stage said as text, names the round of every loop it is in, and says each finding once (§4; see the amendment below).
 **Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out.
 **Amended:** 2026-10-31 (#2439) — each try of a stage the engine runs again has its own row (see the amendment below).
@@ -173,7 +173,7 @@ Run 35412141973 was cancelled at GitHub's 360-minute ceiling and the comment sai
 
 - **Every row leads with WHEN**: `**9:39 PM ET → 10:38 PM ET (58m16s)** · **6.1.4 test** · iter 1 · **fail** — …`. The seq and stage stay bold and second; a running row reads `**9:39 PM ET → running**`.
 - **The reader's zone, Eastern by default.** Events and logs stay UTC; the comment renders `ZBUILD_STATUS_TZ` (default `America/New_York`, labelled `ET` in either season). Any zoneinfo name works; the label is the zone's abbreviation for zones without a fixed label.
-- **The ceiling is in the header**: `started 9:16 PM ET · ceiling 3:16 AM ET (1h 20m left)` (`ZBUILD_STATUS_CEILING_MIN`, default 360), and after it `(past ceiling)`. The daemon's post-run step finalizes the comment — `rsc_finalize_issue` finds the newest marker comment on the issue, rewrites **running** to the result, drops `current:`, and on `cancelled` appends `**cancelled at the 360-minute ceiling** — state persisted — re-add `zbuild-run` to resume`.
+- **The ceiling is in the header**: `started 9:16 PM ET · ceiling 3:16 AM ET (1h 20m left)` (`ZBUILD_STATUS_CEILING_MIN`, default 360), and after it `(past ceiling)`. The daemon's post-run step finalizes the comment — `rsc_finalize_issue` finds the newest marker comment on the issue *(amended 2026-11-29, #2663: the one naming this run as holder, else the newest naming none, by a trusted author — never another run's)*, rewrites **running** *(or **delivering**)* to the result, drops the holder line, drops `current:`, and on `cancelled` appends `**cancelled at the 360-minute ceiling** — state persisted — re-add `zbuild-run` to resume`.
 
 ## Amendment 2026-09-19 (#2154) — a closed row is a record
 
@@ -377,7 +377,14 @@ On #2533 run 45403848593 the engine stopped the run because the test stage chang
 
 A run whose claim is refused (`pipeline.refused.claimed`: another run holds the issue, or claimed it first at the same moment, ADR-005 §5) ends before `pipeline.start`, so it has no status comment and no `pipeline.end`. Its end reason is `claimed` (`run_end_reason`), and its words are "did not start: another run is working on this issue" (`run_end_words`), which the completion comment opens with. A refusal because the claim could not tell whether another run was first (its event carries `why`) is `claim_unsure`: "did not start: it could not tell whether another run had claimed this issue first". Only these refusals are; a run refused by the run cap is not.
 
+## Amendment 2026-11-29 (#2663) — §4: delivering, and post-run finishes only this run's comment
+
+- **A CI run that hands its PR off is shown as **delivering**, not finished.** From the run's end on — known from the hand-off itself (`zb_ci_handed_v`), and recorded in the exit path as `pipeline.claim.held_for_delivery` — the header says **delivering** and keeps the holder line, because the claim is still held while the deliver job runs (ADR-005, ADR-057).
+- **post-run finishes this run's comment, never another run's.** `rsc_finalize_issue` is given the run's URL. Among comments by a trusted author (the CI bot, an owner, a member, a collaborator) it takes the newest that names this run as holder; only when none does, the newest that names no holder (a run with no claim). A comment naming another holder, or a stranger's, is never finished. The finish turns **running** or **delivering** into the result and drops the holder line.
+
 ## Enforced by
+
+- §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
 
 - §4 amendment 2026-11-28 (#2534: a refused claim's end words) → `tests/integration/claim-refusal-test.sh` [#2534/SPEC-1] (from the real runner's events, into `run_completion_body`), [#2534/SPEC-4] (`claim_unsure`, F3); `tests/unit/run-open-items-test.sh` [#2534/SPEC-1] (the run cap's refusal is not one)
 

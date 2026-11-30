@@ -75,6 +75,8 @@ if [[ "$1" == api ]]; then
             --input) input="${args[i+1]}"; i=$(( i + 1 )) ;;
             -f|-F|--field|--raw-field)
                 [[ "${args[i+1]}" == body=* ]] && body="${args[i+1]#body=}"
+                # As gh does, -F/--field reads a value given as @<file> from the file.
+                [[ "${args[i]}" == -F || "${args[i]}" == --field ]] && [[ "$body" == @* && -f "${body#@}" ]] && body="$(cat "${body#@}")"
                 [[ -n "$method" ]] || method=POST; i=$(( i + 1 )) ;;
             -H|--header|--jq|-q|--hostname|-t|--template|-p|--preview|--cache) i=$(( i + 1 )) ;;
             --slurp|--silent|-i|--include|--verbose) ;;

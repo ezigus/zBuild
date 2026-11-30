@@ -137,14 +137,15 @@ jobs:
 
       - name: Deliver
         # hydrate puts the run's outputs back from its state branch; pr carries
-        # out the route the run handed off. The status comment stays the run's
-        # (post-run finishes it), and the claim is local: the run released its own.
+        # out the route the run handed off. #2663 (ADR-005, ADR-057): one claim
+        # and one comment for the whole run — the pipeline job kept the label,
+        # this job takes it as its own (the same Actions run) and keeps it;
+        # post-run releases it, and finishes the run's status comment.
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           GITHUB_TOKEN: ${{ steps.app.outputs.token }}
           ZBUILD_PR_DELIVER: ${{ needs.pipeline.outputs.route }}
           ZBUILD_STATUS_COMMENT: "0"
-          ZBUILD_CLAIM_BACKEND: local-fs
           ZBUILD_STATE_DIR: ${{ runner.temp }}/zbuild-state
         run: |
           "$HOME/.local/bin/zbuild" pipeline start --issue "$ISSUE_NUMBER" --template deliver
@@ -179,6 +180,7 @@ jobs:
         with:
           sparse-checkout: |
             scripts/lib
+            plugins/claim-coordinator
           sparse-checkout-cone-mode: false
 
       - name: Remove this run's claim label if it was left
@@ -194,10 +196,15 @@ jobs:
           if [[ "${CLAIM_LEFT:-}" == "yes" ]]; then
             gh api --method DELETE "/repos/${{ github.repository }}/issues/${ISSUE_NUMBER}/labels/zbuild:claimed" \
               || echo "zbuild:claimed already removed or not present — continuing."
-          elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" ]]; then
-            # The run left no record (it died before writing one): fall back to
-            # the holder its status comment still names.
-            rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" || true
+          elif [[ -z "${CLAIM_LEFT:-}" || "${CLAIM_LEFT:-}" == "unknown" || "${CLAIM_LEFT:-}" == "held" ]]; then
+            # The run left no record (it died before writing one), or kept the
+            # claim for its deliver job (#2663), which keeps it too: released
+            # here, through the coordinator (the label and this run's claim
+            # note), only while the status comment names this run.
+            source plugins/claim-coordinator/github-labels/plugin.sh
+            # What it could not do is a warning on the run, not a line in the log.
+            why="$(rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" claim_coordinator_release 2>&1 >/dev/null)" || true
+            if [[ -n "$why" ]]; then printf '::warning::%s\n' "${why//$'\n'/ — }"; fi
           fi
 
       - name: Fold in the delivery result (#2652)
@@ -215,7 +222,8 @@ jobs:
           # cancel; the run's start time lets the renderer tell them apart.
           STARTED="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq '.run_started_at // empty' 2>/dev/null || true)"
           echo "STARTED=${STARTED}" >> "$GITHUB_ENV"
-          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" || true
+          # #2663: only this run's comment (it names this run as holder).
+          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" "${RUN_URL}" || true
 
       - name: Remove zbuild-run label
         run: |
