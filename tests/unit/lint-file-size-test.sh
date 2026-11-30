@@ -14,7 +14,8 @@
 # F1  [change] a new file over 500 lines, on no list → fail, named, with its count
 # F2  [guard]  a file of exactly 500 lines passes
 # F3  [change] a file the never-shrink list matches passes (docs, READMEs,
-#              workflows, test-durations.tsv); a long prompt file is not a doc
+#              workflows, test-durations.tsv); a long prompt file is not a doc,
+#              and code under docs/ is not a doc
 # F4  [change] a listed file grown past its recorded count → fail
 # F5  [guard]  a listed file nobody touched passes
 # F6  [change] a listed file the change edits, still over 500 → fail (committed
@@ -26,7 +27,9 @@
 #              never grow
 # F10 [change] an entry the branch adds → fail; a recorded count the branch
 #              raises → fail; an own-lint mark the branch adds → fail
-# F11 [guard]  a binary file is not counted; legacy-DoNotUse/ is not counted
+# F11 [change] every file is counted as text, a binary one too (one NUL must not
+#              hide a script); an ignored file and legacy-DoNotUse/ are not
+#              counted (review on #2673)
 # F12 [guard]  the list's first appearance is not judged against a base that
 #              has none
 # F13 [change] the real lists hold what ADR-076 says (the human-review line too),
@@ -39,6 +42,13 @@
 # F16 [change] git's attributes cannot make a text file binary: a file is
 #              binary by its content (review on #2673)
 # F17 [change] a git that fails outright fails the lint, saying so (review on #2673)
+# F18 [change] a malformed always-shrink entry fails, named
+# F19 [change] a git diff or git show that fails fails the lint, saying so; a
+#              list missing at the starting commit is not a failure
+# F20 [change] every line the lint prints starts with its name and holds no
+#              control character, so no file name or pattern can forge a CI
+#              annotation
+# F21 [change] a file name with a non-ASCII letter is read as written
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -66,7 +76,7 @@ _repo() {
     _lines config/test-determinism-baseline.txt 700
     _lines core/small.sh 10
     if [[ "${2:-}" != no-list ]]; then
-        printf '%s\n' '# never shrink' 'docs/*' 'README.md' '*/README.md' '.github/workflows/*' 'tests/test-durations.tsv' \
+        printf '%s\n' '# never shrink' 'docs/*.md' 'README.md' '*/README.md' '.github/workflows/*.yml' 'tests/test-durations.tsv' \
             > config/file-size-never-shrink.txt
         printf '%s\n' '# always shrink' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' \
             > config/file-size-always-shrink.txt
@@ -96,6 +106,8 @@ _lint
 assert_eq "[F3] files the never-shrink list matches pass" "0" "$rc"
 _repo f3b; _lines "$R/plugins/x/prompts/main.md" 600; _lint
 assert_eq "[F3] a long prompt file is not a doc: it fails" "1" "$rc"
+_repo f3c; _lines "$R/docs/tools/render.sh" 900; _lint
+assert_eq "[F3] code under docs/ is not a doc: it fails" "1" "$rc"
 
 # ── F4 / F5 ──────────────────────────────────────────────────────────────────
 _repo f4; _lines "$R/core/big.sh" 601; _lint
@@ -117,7 +129,7 @@ _repo f6b; _lines "$R/core/big.sh" 599; _lint
 assert_eq "[F6] an uncommitted edit counts too" "1" "$rc"
 
 # ── F7 ───────────────────────────────────────────────────────────────────────
-_repo f7; _lines "$R/core/big.sh" 400; _lint
+_repo f7; _lines "$R/core/big.sh" 500; _lint
 assert_eq "[F7] a listed file under 500 with its entry kept fails" "1" "$rc"
 assert_contains "[F7] the failure says it is under 500 now" "$out" "under 500 now"
 _repo f7c; _lines "$R/config/test-determinism-baseline.txt" 400; _lint
@@ -164,10 +176,17 @@ assert_eq "[F10] an own-lint mark the branch adds fails" "1" "$rc"
 
 # ── F11 ──────────────────────────────────────────────────────────────────────
 _repo f11
-{ for _i in $(seq 1 600); do printf 'a\0b\n'; done; } > "$R/core/blob.bin"
 _lines "$R/legacy-DoNotUse/old.sh" 900
+printf 'ign/\n' > "$R/.gitignore"; _lines "$R/ign/x.sh" 900
 _lint
-assert_eq "[F11] a binary file and legacy-DoNotUse/ are not counted" "0" "$rc"
+assert_eq "[F11] an ignored file and legacy-DoNotUse/ are not counted" "0" "$rc"
+_repo f11b
+{ for _i in $(seq 1 600); do printf 'a\0b\n'; done; } > "$R/core/blob.bin"
+{ seq 1 100; printf '# pad \0 here\n'; seq 1 700; } > "$R/core/nul.sh"
+_lint
+assert_eq "[F11] a file with a NUL is still counted" "1" "$rc"
+assert_contains "[F11] a binary file is named" "$out" "core/blob.bin"
+assert_contains "[F11] a script with one NUL is named" "$out" "core/nul.sh"
 
 # ── F12 ──────────────────────────────────────────────────────────────────────
 _repo f12 no-list
@@ -179,7 +198,7 @@ assert_eq "[F12] the lists' first appearance passes" "0" "$rc"
 
 # ── F13 ──────────────────────────────────────────────────────────────────────
 _never="$(cat "$REPO_ROOT/config/file-size-never-shrink.txt" 2>/dev/null)"
-for _p in 'docs/*' '*/README.md' '.github/workflows/*' 'tests/test-durations.tsv'; do
+for _p in 'docs/*.md' '*/README.md' '.github/workflows/*.yml' 'tests/test-durations.tsv'; do
     assert_contains "[F13] the never-shrink list holds $_p" "$_never" "$_p"
 done
 assert_contains "[F13] the determinism baseline is marked own-lint" \
@@ -195,6 +214,7 @@ assert_contains "[F13] the CI lint job checks out main's history" "$_lintjob" "f
 _repo f14; git -C "$R" branch -q -m main trunk-gone; _lines "$R/core/big.sh" 601; _lint
 assert_eq "[F14] with no starting commit, a grown file still fails" "1" "$rc"
 assert_contains "[F14] and the lint says what it did not check" "$out" "no commit the branch started from was found"
+assert_contains "[F14] as a warning the CI run shows" "$out" "::warning"
 
 # ── F15 ──────────────────────────────────────────────────────────────────────
 _repo f15; printf 'core/*\n' >> "$R/config/file-size-never-shrink.txt"; _lines "$R/core/new.sh" 900; _commit; _lint
@@ -213,6 +233,51 @@ _repo f17; _bad_cfg="$TEST_TEMP_DIR/bad.gitconfig"; printf '[core\n' > "$_bad_cf
 out="$(GIT_CONFIG_GLOBAL="$_bad_cfg" bash "$LINT" "$R" 2>&1)"; rc=$?
 assert_eq "[F17] a git that fails outright fails the lint" "1" "$rc"
 assert_contains "[F17] and says git failed" "$out" "git grep failed"
+
+# ── F18 ──────────────────────────────────────────────────────────────────────
+_repo f18; printf '600 | core/other.sh\n' >> "$R/config/file-size-always-shrink.txt"; _lint
+assert_eq "[F18] a malformed entry fails" "1" "$rc"
+assert_contains "[F18] and is named" "$out" '"600 | core/other.sh" is not'
+
+# ── F19 ──────────────────────────────────────────────────────────────────────
+# A git that fails one command only: real git otherwise (git is local and runs
+# for real; only the failure is made).
+_fakebin="$TEST_TEMP_DIR/failgit"; mkdir -p "$_fakebin"
+_realgit="$(command -v git)"
+# shellcheck disable=SC2016  # the fake's own script: expanded when it runs
+printf '#!/usr/bin/env bash\nfor a in "$@"; do [[ "$a" == "$ZB_FAIL_GIT" ]] && { echo "fatal: made to fail" >&2; exit 128; }; done\nexec %q "$@"\n' "$_realgit" > "$_fakebin/git"
+chmod +x "$_fakebin/git"
+_lint_failing() { out="$(PATH="$_fakebin:$PATH" ZB_FAIL_GIT="$1" bash "$LINT" "$R" 2>&1)"; rc=$?; }
+_repo f19; _lines "$R/core/big.sh" 550; _lint_failing diff
+assert_eq "[F19] a git diff that fails fails the lint" "1" "$rc"
+assert_contains "[F19] and says so" "$out" "git diff failed"
+_repo f19b; _lint_failing show
+assert_eq "[F19] a git show that fails fails the lint" "1" "$rc"
+assert_contains "[F19] and says so" "$out" "git show failed"
+_repo f19c no-list
+printf '%s\n' 'docs/*.md' > "$R/config/file-size-never-shrink.txt"
+printf '%s\n' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' > "$R/config/file-size-always-shrink.txt"
+_lint
+assert_eq "[F19] a list missing at the starting commit is not a failure" "0" "$rc"
+
+# ── F20 ──────────────────────────────────────────────────────────────────────
+_repo f20; printf 'foo\r::notice::forged\n' >> "$R/config/file-size-never-shrink.txt"
+_lines "$R/core/::warning title=ok::hi" 600; _lint
+assert_eq "[F20] the long file still fails" "1" "$rc"
+_cr=$'\r'
+assert_eq "[F20] no line holds a carriage return" "0" "$([[ "$out" == *"$_cr"* ]] && echo 1 || echo 0)"
+_stray=""
+while IFS= read -r _ln; do
+    [[ "$_ln" == "lint-file-size:"* || "$_ln" == "::warning file=config/"* ]] || _stray+="$_ln"$'\n'
+done <<< "$out"
+assert_eq "[F20] every line starts with the lint's name or is its own warning" "" "$_stray"
+
+# ── F21 ──────────────────────────────────────────────────────────────────────
+_repo f21; _lines "$R/docs/é.md" 900; _lines "$R/core/bé.sh" 600; _lint
+assert_eq "[F21] a non-ASCII long code file fails" "1" "$rc"
+assert_contains "[F21] named as written" "$out" "core/bé.sh: 600 lines"
+_doc_named=0; [[ "$out" == *"é.md"* ]] && _doc_named=1
+assert_eq "[F21] a non-ASCII doc matches docs/*.md and passes" "0" "$_doc_named"
 
 cleanup_test_env
 print_test_results
