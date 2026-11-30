@@ -1,0 +1,45 @@
+unit: FAIL tests/integration/release-notes-coverage-test.sh
+
+  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)
+  ══════════════════════════════════════════
+
+  ✓ T1: coverage gate passes when all closed issues are in the notes
+  ✓ T2: coverage gate fails when a closed issue is absent from the notes
+  ✓ T2: names the missing issue #102
+  ✓ T2: does not report covered issue #101 as missing
+  ✓ T2b: exact /issues/N) match — #12 does not cover #123
+  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page
+  ✓ T3: combined gate fails closed on a doc-style violation
+  ✓ T4: combined gate passes when docs conform AND coverage is complete
+  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails
+  ✓ T5: refused release did not mutate the CHANGELOG
+  ✗ T6: --force should bypass the gate (rc=1)
+  ✗ T6: --force run should have prepended to the CHANGELOG
+  ✓ T7: --dry-run with passing gate exits 0
+  ✓ T7: --dry-run mutates nothing even though the gate ran
+  ✓ [#2640/SPEC-4] a title with a backslash is shown as written
+  ✓ [#2640/SPEC-4] ...the backslash not doubled
+  ✓ [#2640/SPEC-4] an issue with no labels is listed too
+  ✓ [#2640/SPEC-4] ...and both are counted
+  ✓ [#2640/SPEC-4] the coverage check reads the same rows
+
+  ──────────────────────────────────────────
+
+  2 of 19 tests failed
+
+  ✗ T6: --force should bypass the gate (rc=1)
+  ✗ T6: --force run should have prepended to the CHANGELOG
+
+unit: FAIL tests/integration/release-orchestrates-docs-test.sh
+
+  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)
+  ══════════════════════════════════════════
+
+
+  SPEC-0: prepare (default apply) regens docs but does NOT push wiki
+▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
+lint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).
+▸ release-gate: checking per-issue notes coverage…
+release-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.
+✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
+  ✗ [SPEC-0] prepare release.sh exits 0

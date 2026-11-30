@@ -3,7 +3,7 @@
 [38;2;0;212;255m[1m  release.sh — CHANGELOG prepend lock (#1608)[0m
 [2m  ══════════════════════════════════════════[0m
 
-  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|
+  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
   [38;2;74;222;128m✓[0m [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
   [38;2;248;113;113m✗[0m [DSCLG-1] 2 same-version calls reached the write; the check is not serialised with it
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
@@ -15,7 +15,7 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.TrrMIO/dsclg-ok/.git/zbuild-changelog.lock[0m
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.sel78j/dsclg-ok/.git/zbuild-changelog.lock[0m
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
   [38;2;248;113;113m✗[0m [DSCLG-14] must fail closed when git rev-parse fails, got rc=0
   [38;2;248;113;113m✗[0m [DSCLG-14] output must name the lock, got: 
@@ -36,7 +36,7 @@
 
   [38;2;248;113;113m[1m15 of 23 tests failed[0m
 
-  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.1]|- entry 1.0.1.1||## [1.0.0]|- first|
+  [38;2;248;113;113m✗[0m [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
   [38;2;248;113;113m✗[0m [DSCLG-1] 2 same-version calls reached the write; the check is not serialised with it
   [38;2;248;113;113m✗[0m [DSCLG-10] check inside the lock: exit zero and section reported skipped
   [38;2;248;113;113m✗[0m [DSCLG-3] lock timeout must exit non-zero (rc=0)

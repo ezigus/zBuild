@@ -1,0 +1,86 @@
+{
+  "test_output": "unit: FAIL tests/integration/release-notes-coverage-test.sh\n\n  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)\n\n  ✓ T1: coverage gate passes when all closed issues are in the notes\n  ✓ T2: coverage gate fails when a closed issue is absent from the notes\n  ✓ T2: names the missing issue #102\n  ✓ T2: does not report covered issue #101 as missing\n  ✓ T2b: exact /issues/N) match — #12 does not cover #123\n  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page\n  ✓ T3: combined gate fails closed on a doc-style violation\n  ✓ T4: combined gate passes when docs conform AND coverage is complete\n  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails\n  ✓ T5: refused release did not mutate the CHANGELOG\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n  ✓ T7: --dry-run with passing gate exits 0\n  ✓ T7: --dry-run mutates nothing even though the gate ran\n  ✓ [#2640/SPEC-4] a title with a backslash is shown as written\n  ✓ [#2640/SPEC-4] ...the backslash not doubled\n  ✓ [#2640/SPEC-4] an issue with no labels is listed too\n  ✓ [#2640/SPEC-4] ...and both are counted\n  ✓ [#2640/SPEC-4] the coverage check reads the same rows\n\n\n  2 of 19 tests failed\n\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n\nunit: FAIL tests/integration/release-orchestrates-docs-test.sh\n\n  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)\n\n\n  SPEC-0: prepare (default apply) regens docs but does NOT push wiki\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-0] prepare release.sh exits 0\nunit: 17/19 passed",
+  "run_mode": "targeted",
+  "exit_code": 1,
+  "data": {
+    "exit_code": 1,
+    "passed": 17,
+    "failed": 2,
+    "test_output": "unit: FAIL tests/integration/release-notes-coverage-test.sh\n\n  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)\n\n  ✓ T1: coverage gate passes when all closed issues are in the notes\n  ✓ T2: coverage gate fails when a closed issue is absent from the notes\n  ✓ T2: names the missing issue #102\n  ✓ T2: does not report covered issue #101 as missing\n  ✓ T2b: exact /issues/N) match — #12 does not cover #123\n  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page\n  ✓ T3: combined gate fails closed on a doc-style violation\n  ✓ T4: combined gate passes when docs conform AND coverage is complete\n  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails\n  ✓ T5: refused release did not mutate the CHANGELOG\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n  ✓ T7: --dry-run with passing gate exits 0\n  ✓ T7: --dry-run mutates nothing even though the gate ran\n  ✓ [#2640/SPEC-4] a title with a backslash is shown as written\n  ✓ [#2640/SPEC-4] ...the backslash not doubled\n  ✓ [#2640/SPEC-4] an issue with no labels is listed too\n  ✓ [#2640/SPEC-4] ...and both are counted\n  ✓ [#2640/SPEC-4] the coverage check reads the same rows\n\n\n  2 of 19 tests failed\n\n  ✗ T6: --force should bypass the gate (rc=1)\n  ✗ T6: --force run should have prepended to the CHANGELOG\n\nunit: FAIL tests/integration/release-orchestrates-docs-test.sh\n\n  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)\n\n\n  SPEC-0: prepare (default apply) regens docs but does NOT push wiki\n▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…\nlint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).\n▸ release-gate: checking per-issue notes coverage…\nrelease-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.\n✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git\n  ✗ [SPEC-0] prepare release.sh exits 0\nunit: 17/19 passed",
+    "diff_applied": false,
+    "test_cmd": "bash scripts/run-tests.sh --files 'plugins/agent/build/tests/build-step-answers-test.sh' 'plugins/agent/build/tests/build-step-handoff-test.sh' 'plugins/agent/build/tests/build-step-parts-test.sh' 'tests/integration/release-notes-coverage-test.sh' 'tests/integration/release-orchestrates-docs-test.sh' 'tests/integration/release-repo-agnostic-test.sh' 'tests/integration/release-sh-apply-test.sh' 'tests/integration/release-sh-cadence-test.sh' 'tests/integration/release-sh-changelog-lock-test.sh' 'tests/integration/release-sh-major-guardrails-test.sh' 'tests/integration/release-sh-scheduled-test.sh' 'tests/integration/release-sh-ship-idempotent-test.sh' 'tests/integration/release-sh-ship-test.sh' 'tests/integration/release-sh-test.sh' 'tests/integration/release-wrapper-test.sh' 'tests/integration/release-yml-test.sh' 'tests/integration/release-yml-version-test.sh' 'tests/unit/acceptance-one-reader-test.sh' 'tests/unit/lint-bare-timeout-test.sh'",
+    "run_mode": "targeted",
+    "timing": {
+      "tiers": {},
+      "slowest_files": [
+        {
+          "file": "tests/integration/release-sh-changelog-lock-test.sh",
+          "ms": 52401
+        },
+        {
+          "file": "plugins/agent/build/tests/build-step-answers-test.sh",
+          "ms": 33507
+        },
+        {
+          "file": "plugins/agent/build/tests/build-step-handoff-test.sh",
+          "ms": 16700
+        },
+        {
+          "file": "tests/integration/release-sh-test.sh",
+          "ms": 4427
+        },
+        {
+          "file": "tests/integration/release-sh-ship-idempotent-test.sh",
+          "ms": 4384
+        },
+        {
+          "file": "tests/integration/release-sh-ship-test.sh",
+          "ms": 3791
+        },
+        {
+          "file": "plugins/agent/build/tests/build-step-parts-test.sh",
+          "ms": 3757
+        },
+        {
+          "file": "tests/integration/release-wrapper-test.sh",
+          "ms": 3332
+        },
+        {
+          "file": "tests/integration/release-sh-cadence-test.sh",
+          "ms": 2348
+        },
+        {
+          "file": "tests/integration/release-sh-apply-test.sh",
+          "ms": 1971
+        }
+      ]
+    },
+    "failures": [
+      {
+        "file": "tests/integration/release-notes-coverage-test.sh",
+        "reason": "✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)",
+        "points_at": []
+      },
+      {
+        "file": "tests/integration/release-orchestrates-docs-test.sh",
+        "reason": "✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "points_at": []
+      }
+    ],
+    "findings": [
+      {
+        "n": 1,
+        "text": "tests/integration/release-notes-coverage-test.sh fails: ✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)",
+        "id": "TEFND-4"
+      },
+      {
+        "n": 2,
+        "text": "tests/integration/release-orchestrates-docs-test.sh fails: ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)",
+        "id": "TEFND-15"
+      }
+    ]
+  },
+  "result_contract": 3,
+  "outcome": "fail",
+  "reason": "2 of 19 tests failed"
+}

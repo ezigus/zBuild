@@ -15191,3 +15191,42 @@ cpu 122 195 /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.
 file 287 /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.spzfB2/tests/golden/golden-contracts-test.sh
 tier 367 golden
 tier 218498 lint
+run 9 targeted
+cpu 380 543 tests/integration/release-notes-coverage-test.sh
+file 1023 tests/integration/release-notes-coverage-test.sh
+cpu 175 396 tests/integration/release-orchestrates-docs-test.sh
+file 591 tests/integration/release-orchestrates-docs-test.sh
+cpu 472 373 tests/integration/release-repo-agnostic-test.sh
+file 1150 tests/integration/release-repo-agnostic-test.sh
+cpu 2004 1124 plugins/agent/build/tests/build-step-parts-test.sh
+file 3757 plugins/agent/build/tests/build-step-parts-test.sh
+cpu 630 957 tests/integration/release-sh-apply-test.sh
+file 1971 tests/integration/release-sh-apply-test.sh
+cpu 867 1332 tests/integration/release-sh-cadence-test.sh
+file 2348 tests/integration/release-sh-cadence-test.sh
+cpu 585 1102 tests/integration/release-sh-major-guardrails-test.sh
+file 1816 tests/integration/release-sh-major-guardrails-test.sh
+cpu 505 548 tests/integration/release-sh-scheduled-test.sh
+file 1138 tests/integration/release-sh-scheduled-test.sh
+cpu 2237 1883 tests/integration/release-sh-ship-idempotent-test.sh
+file 4384 tests/integration/release-sh-ship-idempotent-test.sh
+cpu 10139 5413 plugins/agent/build/tests/build-step-handoff-test.sh
+file 16700 plugins/agent/build/tests/build-step-handoff-test.sh
+cpu 1778 1710 tests/integration/release-sh-ship-test.sh
+file 3791 tests/integration/release-sh-ship-test.sh
+cpu 1291 1776 tests/integration/release-wrapper-test.sh
+file 3332 tests/integration/release-wrapper-test.sh
+cpu 1505 2782 tests/integration/release-sh-test.sh
+file 4427 tests/integration/release-sh-test.sh
+cpu 88 136 tests/integration/release-yml-version-test.sh
+file 235 tests/integration/release-yml-version-test.sh
+cpu 162 226 tests/integration/release-yml-test.sh
+file 410 tests/integration/release-yml-test.sh
+cpu 252 497 tests/unit/lint-bare-timeout-test.sh
+file 775 tests/unit/lint-bare-timeout-test.sh
+cpu 777 410 tests/unit/acceptance-one-reader-test.sh
+file 1211 tests/unit/acceptance-one-reader-test.sh
+cpu 20571 12064 plugins/agent/build/tests/build-step-answers-test.sh
+file 33507 plugins/agent/build/tests/build-step-answers-test.sh
+cpu 38992 13282 tests/integration/release-sh-changelog-lock-test.sh
+file 52401 tests/integration/release-sh-changelog-lock-test.sh
