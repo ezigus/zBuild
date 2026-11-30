@@ -1,0 +1,45 @@
+
+> zbuild@0.1.0 test
+> bash tests/run-all.sh
+
+unit: 676/676 passed (5 skipped)
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh
+
+  release.sh — CHANGELOG prepend lock (#1608)
+
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
+  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
+  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)
+  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped
+  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V
+  ✓ [DSCLG-3] lock timeout exits non-zero
+  ✓ [DSCLG-3] lock timeout output names the lock file
+  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
+  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified
+  ✓ [DSCLG-7] lock file exists in the git dir
+  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0
+  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero
+  ✓ [DSCLG-14] output names the lock
+  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero
+  ✓ [DSCLG-15] output names the lock
+  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
+  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds
+  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds
+  ✓ [DSCLG-13] call with the default wait exits zero and writes the section
+
+
+  1 of 23 tests failed
+
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
+
+integration: 278/279 passed
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 25/25 passed
+lint: 1/1 passed
+
+total: 991/992 passed (5 skipped)

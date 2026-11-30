@@ -1,0 +1,89 @@
+{
+  "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh\n\n  release.sh — CHANGELOG prepend lock (#1608)\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|\n  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]\n  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)\n  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped\n  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V\n  ✓ [DSCLG-3] lock timeout exits non-zero\n  ✓ [DSCLG-3] lock timeout output names the lock file\n  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged\n  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified\n  ✓ [DSCLG-7] lock file exists in the git dir\n  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0\n  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero\n  ✓ [DSCLG-14] output names the lock\n  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero\n  ✓ [DSCLG-15] output names the lock\n  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped\n  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged\n  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds\n  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section\n  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds\n  ✓ [DSCLG-13] call with the default wait exits zero and writes the section\n\n\n  1 of 23 tests failed\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|\n\nintegration: 278/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/992 passed (5 skipped)",
+  "run_mode": "targeted+full",
+  "exit_code": 1,
+  "data": {
+    "exit_code": 1,
+    "passed": 991,
+    "failed": 1,
+    "test_output": "\n> zbuild@0.1.0 test\n> bash tests/run-all.sh\n\nunit: 676/676 passed (5 skipped)\nintegration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh\n\n  release.sh — CHANGELOG prepend lock (#1608)\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|\n  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]\n  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)\n  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped\n  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V\n  ✓ [DSCLG-3] lock timeout exits non-zero\n  ✓ [DSCLG-3] lock timeout output names the lock file\n  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged\n  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified\n  ✓ [DSCLG-7] lock file exists in the git dir\n  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0\n  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero\n  ✓ [DSCLG-14] output names the lock\n  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero\n  ✓ [DSCLG-15] output names the lock\n  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged\n  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped\n  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged\n  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds\n  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section\n  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds\n  ✓ [DSCLG-13] call with the default wait exits zero and writes the section\n\n\n  1 of 23 tests failed\n\n  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|\n\nintegration: 278/279 passed\ne2e: 10/10 passed\ngolden: 1/1 passed\nmutation: 25/25 passed\nlint: 1/1 passed\n\ntotal: 991/992 passed (5 skipped)",
+    "diff_applied": false,
+    "test_cmd": "npm test",
+    "run_mode": "targeted+full",
+    "timing": {
+      "tiers": {
+        "lint": 218294,
+        "e2e": 172597,
+        "golden": 7292,
+        "unit": 514539,
+        "integration": 453575
+      },
+      "slowest_files": [
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/e2e/fork-budget-test.sh",
+          "ms": 164389
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh",
+          "ms": 71826
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/cycle-member-requires-test.sh",
+          "ms": 67478
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/core-pipeline-runner-test.sh",
+          "ms": 65616
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/cycle-acceptance-terminal-failure-test.sh",
+          "ms": 45476
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/stop-run-on-fail-test.sh",
+          "ms": 42337
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/e2e/parity-local-vs-ci-test.sh",
+          "ms": 41799
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/leaf-verdict-halts-test.sh",
+          "ms": 41047
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/run-timed-out-test.sh",
+          "ms": 40810
+        },
+        {
+          "file": "/home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/unit/run-status-comment-pages-test.sh",
+          "ms": 39566
+        }
+      ]
+    },
+    "tree_sha": "918b993acc5f6057ee720a3cd1f7a71fdc908474",
+    "targeted": {
+      "test_cmd": "bash scripts/run-tests.sh --files 'tests/integration/release-notes-coverage-test.sh' 'tests/integration/release-orchestrates-docs-test.sh' 'tests/integration/release-sh-changelog-lock-test.sh'",
+      "verdict": "pass",
+      "passed": 3,
+      "failed": 0
+    },
+    "failures": [
+      {
+        "file": "tests/integration/release-sh-changelog-lock-test.sh",
+        "reason": "✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first| (and 1 more failing check in this file)",
+        "points_at": []
+      }
+    ],
+    "findings": [
+      {
+        "n": 1,
+        "text": "tests/integration/release-sh-changelog-lock-test.sh fails: ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first| (and 1 more failing check in this file)",
+        "id": "TEFND-20"
+      }
+    ]
+  },
+  "result_contract": 3,
+  "outcome": "fail",
+  "reason": "1 of 992 tests failed"
+}

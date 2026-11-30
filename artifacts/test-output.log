@@ -1,43 +1,45 @@
-unit: FAIL tests/integration/release-notes-coverage-test.sh
 
-  release-notes-coverage.sh — per-issue coverage gate + doc-style gate (REL-E / #876)
+> zbuild@0.1.0 test
+> bash tests/run-all.sh
 
-  ✓ T1: coverage gate passes when all closed issues are in the notes
-  ✓ T2: coverage gate fails when a closed issue is absent from the notes
-  ✓ T2: names the missing issue #102
-  ✓ T2: does not report covered issue #101 as missing
-  ✓ T2b: exact /issues/N) match — #12 does not cover #123
-  ✓ T3: doc-style gate fails when lint-doc-style reports a non-conforming page
-  ✓ T3: combined gate fails closed on a doc-style violation
-  ✓ T4: combined gate passes when docs conform AND coverage is complete
-  ✓ T5: release flow REFUSES (rc!=0) when doc-style gate fails
-  ✓ T5: refused release did not mutate the CHANGELOG
-  ✗ T6: --force should bypass the gate (rc=1)
-  ✗ T6: --force run should have prepended to the CHANGELOG
-  ✓ T7: --dry-run with passing gate exits 0
-  ✓ T7: --dry-run mutates nothing even though the gate ran
-  ✓ [#2640/SPEC-4] a title with a backslash is shown as written
-  ✓ [#2640/SPEC-4] ...the backslash not doubled
-  ✓ [#2640/SPEC-4] an issue with no labels is listed too
-  ✓ [#2640/SPEC-4] ...and both are counted
-  ✓ [#2640/SPEC-4] the coverage check reads the same rows
+unit: 676/676 passed (5 skipped)
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh
+
+  release.sh — CHANGELOG prepend lock (#1608)
+
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
+  ✓ [DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]
+  ✓ [DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)
+  ✓ [DSCLG-10] check inside the lock: exit zero and section reported skipped
+  ✓ [DSCLG-10] CHANGELOG holds exactly one section for V
+  ✓ [DSCLG-3] lock timeout exits non-zero
+  ✓ [DSCLG-3] lock timeout output names the lock file
+  ✓ [DSCLG-4] lock timeout leaves the CHANGELOG unchanged
+  ✓ [DSCLG-7] successful call leaves only CHANGELOG.md modified
+  ✓ [DSCLG-7] lock file exists in the git dir
+  ✓ [DSCLG-8] without flock the section is still written (unlocked), exit 0
+  ✓ [DSCLG-14] git dir undeterminable in a real checkout: exits non-zero
+  ✓ [DSCLG-14] output names the lock
+  ✓ [DSCLG-14] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-15] CHANGELOG outside a git checkout: exits non-zero
+  ✓ [DSCLG-15] output names the lock
+  ✓ [DSCLG-15] CHANGELOG is byte-for-byte unchanged
+  ✓ [DSCLG-9] idempotent re-run through the locked writer exits 0 and is skipped
+  ✓ [DSCLG-9] idempotent re-run leaves exactly one section, CHANGELOG unchanged
+  ✓ [DSCLG-12] the lock wait flock is given is 7 seconds
+  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds
+  ✓ [DSCLG-13] call with the default wait exits zero and writes the section
 
 
-  2 of 19 tests failed
+  1 of 23 tests failed
 
-  ✗ T6: --force should bypass the gate (rc=1)
-  ✗ T6: --force run should have prepended to the CHANGELOG
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
 
-unit: FAIL tests/integration/release-orchestrates-docs-test.sh
+integration: 278/279 passed
+e2e: 10/10 passed
+golden: 1/1 passed
+mutation: 25/25 passed
+lint: 1/1 passed
 
-  release.sh — orchestrates doc regen + wiki publish (DOC-F / #1467)
-
-
-  SPEC-0: prepare (default apply) regens docs but does NOT push wiki
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-lint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.
-✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
-  ✗ [SPEC-0] prepare release.sh exits 0
-unit: 17/19 passed
+total: 991/992 passed (5 skipped)

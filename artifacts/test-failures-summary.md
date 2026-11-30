@@ -1,31 +1,23 @@
 # Test stage summary
 
-- failed: tests/integration/release-notes-coverage-test.sh, tests/integration/release-orchestrates-docs-test.sh
+- failed: tests/integration/release-sh-changelog-lock-test.sh
 - verdict: fail
-- passed: 17
-- failed: 2
+- passed: 991
+- failed: 1
 - exit_code: 1
 
 ## Failing files
 
-- tests/integration/release-notes-coverage-test.sh — ✗ T6: --force should bypass the gate (rc=1) (and 3 more failing checks in this file)
-- tests/integration/release-orchestrates-docs-test.sh — ✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git (and 1 more failing check in this file)
+- tests/integration/release-sh-changelog-lock-test.sh — ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first| (and 1 more failing check in this file)
 
 ## Failing lines (extracted)
 
 ```
-  ✗ T6: --force should bypass the gate (rc=1)
-  ✗ T6: --force run should have prepended to the CHANGELOG
-✗ release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: fatal: not a git repository (or any of the parent directories): .git
-  ✗ [SPEC-0] prepare release.sh exits 0
-unit: FAIL tests/integration/release-notes-coverage-test.sh
-unit: FAIL tests/integration/release-orchestrates-docs-test.sh
-  ✓ [#2640/SPEC-4] ...and both are counted
-  ✓ [#2640/SPEC-4] the coverage check reads the same rows
+  ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first|
+integration: FAIL /home/runner/work/_temp/zbuild-state/scratch/test/zbuild-test-stage.Z2Q1KJ/tests/integration/release-sh-changelog-lock-test.sh
+  ✓ [DSCLG-12] call with a 7 second wait exits zero and writes the section
+  ✓ [DSCLG-13] the default lock wait flock is given is 30 seconds
+  ✓ [DSCLG-13] call with the default wait exits zero and writes the section
   ──────────────────────────────────────────
-  2 of 19 tests failed
-▸ release-gate: checking doc-style conformance (DOC-STYLE.md / #1406)…
-lint-doc-style: OK — 13 in-scope page(s) have a plain-language newcomer opening (README + docs/wiki/*.md, excluding _Sidebar.md and generated subdirs).
-▸ release-gate: checking per-issue notes coverage…
-release-notes-coverage: OK — all 1 closed issue(s) in the release window are referenced in the notes.
+  1 of 23 tests failed
 ```

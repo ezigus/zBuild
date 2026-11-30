@@ -1,0 +1,1 @@
+{"data":{"findings":[{"n":1,"text":"tests/integration/release-sh-changelog-lock-test.sh fails: ✗ [DSCLG-2] different-version overlap lost or misplaced a section: # Changelog||Keep a Changelog header.||## [1.0.1.2]|- entry 1.0.1.2||## [1.0.0]|- first| (and 1 more failing check in this file)","id":"TEFND-20"}]}}

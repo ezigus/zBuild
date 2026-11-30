@@ -15,7 +15,7 @@
   [38;2;248;113;113m✗[0m [DSCLG-4] CHANGELOG changed despite lock timeout
   [38;2;74;222;128m✓[0m [DSCLG-7] successful call leaves only CHANGELOG.md modified
   [38;2;248;113;113m✗[0m [DSCLG-7] lock file exists in the git dir
-    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.sel78j/dsclg-ok/.git/zbuild-changelog.lock[0m
+    [2mfile not found: /home/runner/work/_temp/zbuild-state/scratch/test/release-sh-changelog-lock.Kd7kba/dsclg-ok/.git/zbuild-changelog.lock[0m
   [38;2;74;222;128m✓[0m [DSCLG-8] without flock the section is still written (unlocked), exit 0
   [38;2;248;113;113m✗[0m [DSCLG-14] must fail closed when git rev-parse fails, got rc=0
   [38;2;248;113;113m✗[0m [DSCLG-14] output must name the lock, got: 
