@@ -39,6 +39,32 @@ index c553b7c9..d5c032d2 100755
              error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
              exit 1
          fi
+diff --git a/tests/integration/release-notes-coverage-test.sh b/tests/integration/release-notes-coverage-test.sh
+index e95ac39b..aecfa99e 100644
+--- a/tests/integration/release-notes-coverage-test.sh
++++ b/tests/integration/release-notes-coverage-test.sh
+@@ -144,6 +144,8 @@ fi
+ # ─── T5: the release FLOW refuses to cut when the doc-style gate fails ────────
+ # Run scripts/release.sh (non-dry-run, no --force) with the non-conforming lint
+ # stub. It must exit non-zero and NOT mutate the sandbox CHANGELOG.
++# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
++git -C "$TEST_TEMP_DIR" init -q
+ sandbox_cl="$TEST_TEMP_DIR/CHANGELOG-flow.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_cl"
+ before="$(shasum -a 256 "$sandbox_cl" | awk '{print $1}')"
+diff --git a/tests/integration/release-orchestrates-docs-test.sh b/tests/integration/release-orchestrates-docs-test.sh
+index 90541f72..f30fc84c 100755
+--- a/tests/integration/release-orchestrates-docs-test.sh
++++ b/tests/integration/release-orchestrates-docs-test.sh
+@@ -28,6 +28,8 @@ export ZBUILD_VERSION_RELEASE_COUNT="1"
+ export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z"
+ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ 
++# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
++git -C "$TEST_TEMP_DIR" init -q
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
 diff --git a/tests/integration/release-sh-apply-test.sh b/tests/integration/release-sh-apply-test.sh
 index 867adcc3..cb694a93 100755
 --- a/tests/integration/release-sh-apply-test.sh

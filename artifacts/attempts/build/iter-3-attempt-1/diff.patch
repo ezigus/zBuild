@@ -1,0 +1,192 @@
+diff --git a/docs/adr/ADR-041-flock-serialization-chokepoint.md b/docs/adr/ADR-041-flock-serialization-chokepoint.md
+index 8d3181d8..8e02ea87 100644
+--- a/docs/adr/ADR-041-flock-serialization-chokepoint.md
++++ b/docs/adr/ADR-041-flock-serialization-chokepoint.md
+@@ -44,12 +44,13 @@ Corollaries:
+ > prints an error naming the lock and exits 1 with the CHANGELOG untouched. It takes an exclusive
+ > `flock -w "$ZBUILD_CHANGELOG_LOCK_WAIT"` (seconds, default 30) on
+ > `<git-dir>/zbuild-changelog.lock` around the whole check-and-write, outside the working tree.
+-> Without `flock`, or when the CHANGELOG is not inside a git checkout, it writes unlocked, as the
+-> fallback says; if git fails for any other reason in a checkout it also fails closed (error naming
+-> the lock, exit 1, CHANGELOG untouched). Enforced by
+-> `tests/integration/release-sh-changelog-lock-test.sh` — `[DSCLG-2]` (concurrent versions),
++> Without `flock` it writes unlocked, as the fallback says; in every other case where the lock
++> cannot be had (no git checkout, git failing, an unopenable lock file) it also fails closed (error
++> naming the lock, exit 1, CHANGELOG untouched). Enforced by
++> `tests/integration/release-sh-changelog-lock-test.sh` — `[DSCLG-1]` (concurrent same version, one section), `[DSCLG-2]` (concurrent versions),
++> `[DSCLG-9]` (idempotent re-run is skipped),
+ > `[DSCLG-3]`/`[DSCLG-4]` (timeout fails, CHANGELOG unchanged), `[DSCLG-7]` (lock outside the tree),
+-> `[DSCLG-8]` (no flock), `[DSCLG-10]` (check inside the lock), `[DSCLG-11]` (no checkout),
++> `[DSCLG-8]` (no flock), `[DSCLG-10]` (check inside the lock), `[DSCLG-15]` (no checkout fails closed),
+ > `[DSCLG-12]`/`[DSCLG-13]` (wait value and default), `[DSCLG-14]` (git failure fails closed).
+ 
+ - A **best-effort** writer (e.g. the unread event-bus SQLite mirror) acquires
+diff --git a/scripts/release.sh b/scripts/release.sh
+index c553b7c9..d5c032d2 100755
+--- a/scripts/release.sh
++++ b/scripts/release.sh
+@@ -767,11 +767,11 @@ _release_prepend_changelog() {
+     # Serialise check-then-write on a lock in the git dir (outside the working tree).
+     # Fail closed on a lock timeout: a skipped changelog would ship a release without notes (ADR-041 amendment).
+     local _lock_fd="" _gd="" _lock _wait="${ZBUILD_CHANGELOG_LOCK_WAIT:-30}"
+-    # No flock, or no git checkout at all, means write unlocked; any other git failure fails closed.
++    # No flock means write unlocked; with flock, any failure to find the git dir fails closed.
+     if zbuild_has_flock; then
+         local _gerr=""
+         _gd="$(LC_ALL=C git -C "$dir" rev-parse --absolute-git-dir 2>&1)" || { _gerr="$_gd"; _gd=""; }
+-        if [[ -n "$_gerr" && "$_gerr" != *"not a git repository"* ]]; then
++        if [[ -n "$_gerr" ]]; then
+             error "release: cannot take CHANGELOG lock zbuild-changelog.lock, git failed: $_gerr"
+             exit 1
+         fi
+diff --git a/tests/integration/release-notes-coverage-test.sh b/tests/integration/release-notes-coverage-test.sh
+index e95ac39b..aecfa99e 100644
+--- a/tests/integration/release-notes-coverage-test.sh
++++ b/tests/integration/release-notes-coverage-test.sh
+@@ -144,6 +144,8 @@ fi
+ # ─── T5: the release FLOW refuses to cut when the doc-style gate fails ────────
+ # Run scripts/release.sh (non-dry-run, no --force) with the non-conforming lint
+ # stub. It must exit non-zero and NOT mutate the sandbox CHANGELOG.
++# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
++git -C "$TEST_TEMP_DIR" init -q
+ sandbox_cl="$TEST_TEMP_DIR/CHANGELOG-flow.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_cl"
+ before="$(shasum -a 256 "$sandbox_cl" | awk '{print $1}')"
+diff --git a/tests/integration/release-orchestrates-docs-test.sh b/tests/integration/release-orchestrates-docs-test.sh
+index 90541f72..f30fc84c 100755
+--- a/tests/integration/release-orchestrates-docs-test.sh
++++ b/tests/integration/release-orchestrates-docs-test.sh
+@@ -28,6 +28,8 @@ export ZBUILD_VERSION_RELEASE_COUNT="1"
+ export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z"
+ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ 
++# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
++git -C "$TEST_TEMP_DIR" init -q
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+diff --git a/tests/integration/release-sh-apply-test.sh b/tests/integration/release-sh-apply-test.sh
+index 867adcc3..cb694a93 100755
+--- a/tests/integration/release-sh-apply-test.sh
++++ b/tests/integration/release-sh-apply-test.sh
+@@ -40,6 +40,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG so the apply path never touches the real repo CHANGELOG.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ 
+ # Sandbox VERSION so the apply path never writes the tracked repo VERSION file.
+diff --git a/tests/integration/release-sh-changelog-lock-test.sh b/tests/integration/release-sh-changelog-lock-test.sh
+index b68e030c..15795df1 100755
+--- a/tests/integration/release-sh-changelog-lock-test.sh
++++ b/tests/integration/release-sh-changelog-lock-test.sh
+@@ -78,6 +78,7 @@ _dsclg_overlap_pair() {
+     local p2=$!
+     wait "$p1" || true
+     wait "$p2" || true
++    _dsclg_mv_calls="$(find "$d" -name 'at-*' | wc -l)"
+     rm -rf "$d"
+ }
+ 
+@@ -111,6 +112,13 @@ if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" == "1" ]] \
+ else
+     assert_fail "[DSCLG-1] same-version overlap duplicated or lost a section: $(tr '\n' '|' < "$_r/CHANGELOG.md")"
+ fi
++# Serialised: the second call's check sees the first's section and never writes.
++# Unserialised, both pass the check and both reach the write.
++if [[ "$_dsclg_mv_calls" == "1" ]]; then
++    assert_pass "[DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)"
++else
++    assert_fail "[DSCLG-1] ${_dsclg_mv_calls} same-version calls reached the write; the check is not serialised with it"
++fi
+ 
+ # Given — another process holds the lock and, while holding it, writes V's section
+ _in="$TEST_TEMP_DIR/dsclg-inside"; _dsclg_repo "$_in"
+@@ -264,27 +272,33 @@ else
+     assert_fail "[DSCLG-14] CHANGELOG changed despite fail-closed"
+ fi
+ 
+-# Given — a CHANGELOG in a directory that is not inside a git repository
++# Given — a CHANGELOG in a directory that is not inside a git repository, flock available
+ _ng="$TEST_TEMP_DIR/dsclg-nogit"
+ mkdir -p "$_ng"
+ printf '# Changelog\n\nKeep a Changelog header.\n\n## [1.0.0]\n- first\n' > "$_ng/CHANGELOG.md"
+-_ng_ceiling="GIT_CEILING_DIRECTORIES=$TEST_TEMP_DIR"
+-# When — the function is called
+-_ng_rc=0
++_ng_before="$TEST_TEMP_DIR/dsclg-ng-before"
++cp "$_ng/CHANGELOG.md" "$_ng_before"
+ _ng_gitrc=0
+ ( cd "$_ng" && GIT_CEILING_DIRECTORIES="$TEST_TEMP_DIR" git rev-parse --git-dir >/dev/null 2>&1 ) || _ng_gitrc=$?
+-_dsclg_call "$_ng" 1.0.1.7 "export $_ng_ceiling" >/dev/null 2>&1 || _ng_rc=$?
+-# Then — the section is written, exit zero, and no lock file appears
+-if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -eq 0 && "$(_dsclg_count "$_ng" '1\.0\.1\.7')" == "1" \
+-      && "$(_dsclg_count "$_ng" '1\.0\.0')" == "1" ]]; then
+-    assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
++# When — the function is called
++_ng_rc=0
++_dsclg_call "$_ng" 1.0.1.7 "export GIT_CEILING_DIRECTORIES='$TEST_TEMP_DIR'" >"$TEST_TEMP_DIR/dsclg-ng-out" 2>&1 || _ng_rc=$?
++_ng_out="$(cat "$TEST_TEMP_DIR/dsclg-ng-out")"
++# Then — it exits non-zero, names the lock, and leaves the CHANGELOG unchanged
++if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -ne 0 ]]; then
++    assert_pass "[DSCLG-15] CHANGELOG outside a git checkout: exits non-zero"
++else
++    assert_fail "[DSCLG-15] must fail closed outside git (gitrc=${_ng_gitrc} rc=${_ng_rc})"
++fi
++if [[ "$_ng_out" == *lock* ]]; then
++    assert_pass "[DSCLG-15] output names the lock"
+ else
+-    assert_fail "[DSCLG-11] non-git write failed (gitrc=${_ng_gitrc} rc=${_ng_rc})"
++    assert_fail "[DSCLG-15] output must name the lock, got: ${_ng_out}"
+ fi
+-if [[ ! -e "$_ng/zbuild-changelog.lock" && ! -e "$_ng/.git/zbuild-changelog.lock" ]]; then
+-    assert_pass "[DSCLG-11] no zbuild-changelog.lock created in the directory"
++if cmp -s "$_ng_before" "$_ng/CHANGELOG.md"; then
++    assert_pass "[DSCLG-15] CHANGELOG is byte-for-byte unchanged"
+ else
+-    assert_fail "[DSCLG-11] a lock file was created outside a git checkout"
++    assert_fail "[DSCLG-15] CHANGELOG changed outside a git checkout"
+ fi
+ 
+ # Given — a git repo whose CHANGELOG already holds V's section from a first call
+diff --git a/tests/integration/release-sh-ship-idempotent-test.sh b/tests/integration/release-sh-ship-idempotent-test.sh
+index 33fa9859..1b411f8b 100755
+--- a/tests/integration/release-sh-ship-idempotent-test.sh
++++ b/tests/integration/release-sh-ship-idempotent-test.sh
+@@ -35,6 +35,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG and VERSION so ship tests never touch tracked files.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ export ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/VERSION"
+ 
+diff --git a/tests/integration/release-sh-ship-test.sh b/tests/integration/release-sh-ship-test.sh
+index 099fcda3..a752c783 100755
+--- a/tests/integration/release-sh-ship-test.sh
++++ b/tests/integration/release-sh-ship-test.sh
+@@ -39,6 +39,8 @@ export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
+ # Sandbox CHANGELOG and VERSION so ship tests never touch tracked files.
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked CHANGELOG writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
+ export ZBUILD_RELEASE_VERSION_FILE="$TEST_TEMP_DIR/VERSION"
+ 
+diff --git a/tests/integration/release-sh-test.sh b/tests/integration/release-sh-test.sh
+index f14b43b0..18d4785b 100755
+--- a/tests/integration/release-sh-test.sh
++++ b/tests/integration/release-sh-test.sh
+@@ -147,6 +147,8 @@ assert_contains "T1: note frames scheme as one example" "$out" "one example"
+ sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
+ sandbox_vf_t2="$TEST_TEMP_DIR/VERSION-t2"
+ cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
++# The locked writer needs a git dir for its lock; a non-git sandbox fails closed.
++git -C "$TEST_TEMP_DIR" init -q
+ before="$(shasum -a 256 "$sandbox_changelog" | awk '{print $1}')"
+ # Point the dry-run at the sandbox changelog so the assertion is real, not vacuous.
+ ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog" \
