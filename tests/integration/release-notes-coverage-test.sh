@@ -144,6 +144,8 @@ fi
 # ─── T5: the release FLOW refuses to cut when the doc-style gate fails ────────
 # Run scripts/release.sh (non-dry-run, no --force) with the non-conforming lint
 # stub. It must exit non-zero and NOT mutate the sandbox CHANGELOG.
+# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
+git -C "$TEST_TEMP_DIR" init -q
 sandbox_cl="$TEST_TEMP_DIR/CHANGELOG-flow.md"
 cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_cl"
 before="$(shasum -a 256 "$sandbox_cl" | awk '{print $1}')"

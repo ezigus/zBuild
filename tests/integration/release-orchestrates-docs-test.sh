@@ -28,6 +28,8 @@ export ZBUILD_VERSION_RELEASE_COUNT="1"
 export ZBUILD_RELEASE_SINCE="2026-07-04T00:00:00Z"
 export ZBUILD_RELEASE_LAST_TAG="v1.0.0"
 
+# The CHANGELOG write takes a lock in the git dir (#1608): the sandbox is a checkout.
+git -C "$TEST_TEMP_DIR" init -q
 sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
 cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
 export ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog"
