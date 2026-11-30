@@ -12,7 +12,8 @@
 # not have to bring it under 500.
 #
 # F1  [change] a new file over 500 lines, on no list → fail, named, with its count
-# F2  [guard]  a file of exactly 500 lines passes
+# F2  [guard]  a file of exactly 500 lines passes; a line ends at LF, so a file
+#              of 900 CRLF lines is 900 lines
 # F3  [change] a file the never-shrink list matches passes (docs, READMEs,
 #              workflows, test-durations.tsv); a long prompt file is not a doc,
 #              and code under docs/ is not a doc
@@ -43,7 +44,7 @@
 #              binary by its content (review on #2673)
 # F17 [change] a git that fails outright fails the lint, saying so (review on #2673)
 # F18 [change] a malformed always-shrink entry fails, named
-# F19 [change] a git diff or git show that fails (real git, its objects made
+# F19 [change] a git diff, ls-tree or show that fails (real git, its objects made
 #              unreadable) fails the lint, with git's own message; a list
 #              missing at the starting commit is not a failure, and one whose
 #              stored copy cannot be read is not taken for missing
@@ -117,6 +118,8 @@ assert_contains "[F1] the failure gives its count" "$out" "501 lines"
 
 _repo f2; _lines "$R/core/new.sh" 500; _lint
 assert_eq "[F2] a file of exactly 500 lines passes" "0" "$rc"
+_repo f2b; { for _i in $(seq 1 900); do printf 'x\r\n'; done; } > "$R/core/crlf.txt"; _lint
+assert_contains "[F2] 900 CRLF lines are 900 lines" "$out" "core/crlf.txt: 900 lines"
 
 # ── F3 ───────────────────────────────────────────────────────────────────────
 _repo f3
@@ -154,6 +157,9 @@ assert_eq "[F6] an uncommitted edit counts too" "1" "$rc"
 _repo f7; _lines "$R/core/big.sh" 500; _lint
 assert_eq "[F7] a listed file under 500 with its entry kept fails" "1" "$rc"
 assert_contains "[F7] the failure says it is under 500 now" "$out" "under 500 now"
+_repo f7e; : > "$R/core/big.sh"; _lint
+assert_eq "[F7] a listed file emptied, its entry kept, fails" "1" "$rc"
+assert_contains "[F7] and says no lines are counted" "$out" "no lines are counted"
 _repo f7c; _lines "$R/config/test-determinism-baseline.txt" 400; _lint
 assert_eq "[F7] the own-lint file under 500 with its entry kept fails too" "1" "$rc"
 assert_contains "[F7] and says it is under 500 now" "$out" "under 500 now"
