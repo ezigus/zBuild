@@ -117,16 +117,24 @@ _always_text=""
 _lfs_read_list "$_always_text" _rec _mark "$_ALWAYS_F"
 
 # Every file's line count, read as text, in one git call (rc 1: none matched).
-_out=""; _lfs_run _out 1 "git grep" grep --untracked --text -c '' -- . ':!legacy-DoNotUse'
+# Its errors are read with its counts: git grep reports a file it cannot read
+# and still exits 0, and such a file must fail, never go uncounted.
+_out=""; _grc=0
+_out="$("${_G[@]}" grep --untracked --text -c '' -- . ':!legacy-DoNotUse' 2>&1)" || _grc=$?
+_gerr=()
 while IFS= read -r _l; do
     [[ -n "$_l" ]] || continue
-    if [[ "${_l##*:}" =~ ^[0-9]+$ ]]; then
+    if [[ "$_l" == *:* && "${_l##*:}" =~ ^[0-9]+$ ]]; then
         _n["${_l%:*}"]="${_l##*:}"
     else
-        _lfs_say "git grep gave a line that is not <path>:<count>: $_l"
-        exit 1
+        _gerr+=("$_l")
     fi
 done <<< "$_out"
+if (( _grc > 1 || ${#_gerr[@]} > 0 )); then
+    _lfs_say "git grep failed (rc=$_grc):"
+    for _l in ${_gerr[@]+"${_gerr[@]}"}; do _lfs_say "  $_l"; done
+    exit 1
+fi
 
 # What the branch changed since it started, committed or not, and the lists then.
 _base=""; zbuild_resolve_merge_base_v _base "$ROOT"

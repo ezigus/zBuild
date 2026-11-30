@@ -55,6 +55,8 @@
 #              it cannot turn the own-lint file's cap off (review on #2673)
 # F23 [change] a colour setting in git's config does not change what is counted
 # F24 [change] a % in an added pattern reaches the warning as written
+# F25 [change] a file git cannot read fails the lint with git's own words: it is
+#              never skipped as uncounted (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -258,6 +260,11 @@ assert_contains "[F17] and says git failed" "$out" "git grep failed"
 _repo f18; printf '600 | core/other.sh\n' >> "$R/config/file-size-always-shrink.txt"; _lint
 assert_eq "[F18] a malformed entry fails" "1" "$rc"
 assert_contains "[F18] and is named" "$out" '"600 | core/other.sh" is not'
+_repo f18b; sed 's/^600|core\/big.sh$/600|core\/big.sh|own-lnt/' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" \
+    && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
+_lint
+assert_eq "[F18] a misspelt mark is malformed too" "1" "$rc"
+assert_contains "[F18] and is named" "$out" '"600|core/big.sh|own-lnt" is not'
 
 # ── F19 ──────────────────────────────────────────────────────────────────────
 _repo f19; _lines "$R/core/small.sh" 20; _commit; _hide_object 'main^{tree}'; _lint
@@ -269,6 +276,11 @@ assert_contains "[F19] with git's own message" "$out" "lint-file-size:   "
 _repo f19b; _hide_object 'main:config/file-size-always-shrink.txt'; _lint
 assert_eq "[F19] a list whose stored copy cannot be read fails the lint" "1" "$rc"
 assert_contains "[F19] and says git show failed" "$out" "git show failed"
+# The list folder's tree unreadable while git diff can still use the index's
+# cached copy of it: git ls-tree is the call that meets it.
+_repo f19d; _hide_object 'main:config'; _lint
+assert_eq "[F19] a git ls-tree that fails fails the lint" "1" "$rc"
+assert_contains "[F19] and says so" "$out" "git ls-tree failed"
 _repo f19c no-list
 printf '%s\n' 'docs/*.md' > "$R/config/file-size-never-shrink.txt"
 printf '%s\n' '600|core/big.sh' '700|config/test-determinism-baseline.txt|own-lint' > "$R/config/file-size-always-shrink.txt"
@@ -314,6 +326,18 @@ assert_contains "[F23] named as written" "$out" "lint-file-size: core/new.sh: 90
 # ── F24 ──────────────────────────────────────────────────────────────────────
 _repo f24; printf 'x%%0A::error::y\n' >> "$R/config/file-size-never-shrink.txt"; _lint
 assert_contains "[F24] a % reaches the warning escaped, as written" "$out" '"x%250A::error::y" was added'
+
+# ── F25 ──────────────────────────────────────────────────────────────────────
+_repo f25; _lines "$R/core/hidden.sh" 900; chmod 000 "$R/core/hidden.sh"
+if [[ -r "$R/core/hidden.sh" ]]; then
+    printf '  (F25 skipped: this user can read a mode-000 file)\n'
+else
+    _lint
+    assert_eq "[F25] a file git cannot read fails the lint" "1" "$rc"
+    assert_contains "[F25] with git's own words" "$out" "core/hidden.sh"
+    assert_contains "[F25] as a git grep problem" "$out" "git grep"
+fi
+chmod 644 "$R/core/hidden.sh"
 
 cleanup_test_env
 print_test_results
