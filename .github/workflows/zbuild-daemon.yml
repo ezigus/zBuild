@@ -202,7 +202,9 @@ jobs:
             # here, through the coordinator (the label and this run's claim
             # note), only while the status comment names this run.
             source plugins/claim-coordinator/github-labels/plugin.sh
-            rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" claim_coordinator_release || true
+            # What it could not do is a warning on the run, not a line in the log.
+            why="$(rsc_claim_cleanup "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_URL}" claim_coordinator_release 2>&1 >/dev/null)" || true
+            if [[ -n "$why" ]]; then printf '::warning::%s\n' "${why//$'\n'/ — }"; fi
           fi
 
       - name: Fold in the delivery result (#2652)

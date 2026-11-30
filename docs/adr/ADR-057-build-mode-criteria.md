@@ -176,7 +176,7 @@ The pipeline, deliver and post-run jobs are one GitHub Actions run, with one run
 - **The deliver job runs under that claim.** It uses the GitHub label (no local-file claim), finds the label held by its own run's URL, and takes the claim as its own; no other job does (a re-run of the pipeline job shares the URL, and is judged as any run). It keeps that claim: post-run alone releases it, so no other run can claim between the jobs. A claim it had to make fresh (a re-run after post-run) it releases. It writes no comment of its own, so the run's comment keeps the whole run.
 - **post-run finishes the run's comment with the delivery result, and releases the claim.** It releases through the claim coordinator (the label and this run's claim note), only while the issue's newest comment naming a holder names this run, and says so when it does not. It finishes this run's comment, never another run's (ADR-064).
 - **A local run is unchanged.** It hands nothing off: its pr stage delivers before release.
-- **The known limit above is gone:** while delivery runs, a second run of the issue finds it claimed and does not start.
+- **The known limit above is gone:** while delivery runs, a second run of the issue finds it claimed and does not start. What remains: a claim's age runs from its run's last comment update, and the deliver job writes none, so a claim not released within `ZBUILD_CLAIM_STALE_S` (30 minutes) of the pipeline job's end can be taken over as stale; the deliver job's time limit is 15 minutes.
 
 ## Enforced by
 

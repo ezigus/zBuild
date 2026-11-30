@@ -230,7 +230,7 @@ rsc_claim_cleanup() {   # … [release fn] — #2663: the coordinator's release 
     local state_dir="$1" slug="$2" issue="$3" me="$4" rel="${5:-}" held out
     [[ -n "$me" && -n "$issue" ]] || return 0
     held="$(rsc_holder_find "$state_dir" "$slug" "$issue")"; held="${held//[[:cntrl:]]/}"
-    [[ "$held" == "$me" ]] || { printf 'post-run: zbuild:claimed left on #%s: the newest run-status comment names %s, not this run (%s)\n' \
+    [[ "$held" == "$me" ]] || { printf 'post-run: zbuild:claimed not removed from #%s: the newest run-status comment names %s, not this run (%s)\n' \
         "$issue" "${held:-no holder (or the comments could not be read)}" "$me" >&2; return 0; }
     if [[ -n "$rel" ]] && declare -F "$rel" >/dev/null 2>&1; then "$rel" "$issue" || true; return 0; fi
     out="$(mktemp "${TMPDIR:-$state_dir}/rsc-claim.XXXXXX")" || return 0

@@ -45,7 +45,7 @@ knows the hooks, never what a claim is made of.
   no machine name in it.
 - Who holds it is written in the holder's run-status comment (ADR-064): a run that has the claim emits
   `pipeline.claim.acquired holder=<holder>`, and the comment's header carries
-  `<!-- zbuild-holder: <holder> -->` while the run is running. A run that has no claim, or has finished,
+  `<!-- zbuild-holder: <holder> -->` while the run is running *(or delivering, #2663: while its claim is held for the deliver job — ADR-064)*. A run that has no claim, or has finished,
   names no holder. The holder is the CI run's
   URL in CI, and `run_id=<id> machine=<host>` elsewhere.
 - A refused run reads the holder from the newest run-status comment that names one, and only from comments
@@ -255,7 +255,7 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 
 ## Enforced by
 
-- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL, read through the real coordinator), HD2 (held on a hand-off and in the deliver job), HD3 (released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing), HD7 (post-run's holder check), HD9 (held goes through the holder check); `tests/unit/claim-cleanup-test.sh` CL6 (amended); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
+- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL, read through the real coordinator), HD2 (held on a hand-off and in the deliver job), HD3 (released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing), HD7 (post-run's own step: a held claim released through the coordinator only while the newest comment naming a holder names this run), HD9 (the deliver job has no local-file claim); `tests/unit/claim-cleanup-test.sh` CL6 (amended); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
 
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]

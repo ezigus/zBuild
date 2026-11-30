@@ -379,7 +379,7 @@ A run whose claim is refused (`pipeline.refused.claimed`: another run holds the 
 
 ## Amendment 2026-11-29 (#2663) — §4: delivering, and post-run finishes only this run's comment
 
-- **A CI run that hands its PR off is shown as **delivering**, not finished.** From the run's end on — known from the hand-off itself (`zb_ci_handed_v`), and recorded in the exit path as `pipeline.claim.held_for_delivery` — the header says **delivering** and keeps the holder line, because the claim is still held while the deliver job runs (ADR-005, ADR-057). The hand-off is read only once the run has ended, not on every update.
+- **A CI run that hands its PR off is shown as **delivering**, not finished.** From the run's end on — known from the hand-off itself (`zb_ci_handed_v`), and recorded in the exit path as `pipeline.claim.held_for_delivery` — the header says **delivering** and keeps the holder line, because the claim is still held while the deliver job runs (ADR-005, ADR-057).
 - **post-run finishes this run's comment, never another run's.** `rsc_finalize_issue` is given the run's URL. Among comments by a trusted author (the CI bot, an owner, a member, a collaborator) it takes the newest that names this run as holder; only when none does, the newest that names no holder (a run with no claim). A comment naming another holder, or a stranger's, is never finished. The finish turns **running** or **delivering** into the result and drops the holder line.
 
 ## Enforced by

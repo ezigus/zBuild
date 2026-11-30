@@ -247,29 +247,44 @@ assert_eq "[HD7] (fixture) a run with no claim names no holder" "0" "$(grep -c '
 
 # post-run's own step, as the workflow has it.
 _WF="$REPO_ROOT/.github/workflows/zbuild-daemon.yml"
-_postrun_step() {   # <CLAIM_LEFT> — runs the step; its words in $TEST_TEMP_DIR/pr.err
+# post-run's checkout, as the workflow has it: only the paths its sparse checkout names.
+_PRCO="$TEST_TEMP_DIR/postrun-checkout"; mkdir -p "$_PRCO"
+while IFS= read -r _p; do
+    [[ -n "$_p" ]] || continue
+    mkdir -p "$_PRCO/${_p%/*}"; cp -R "$REPO_ROOT/$_p" "$_PRCO/$_p"
+done < <(yq e '.jobs.post-run.steps[] | select(.uses // "" | test("^actions/checkout")) | .with.sparse-checkout' "$_WF")
+_postrun_step() {   # <CLAIM_LEFT> — runs the step as Actions does (bash -e); its words in pr.out / pr.err
     local sc="$TEST_TEMP_DIR/postrun.sh"
     yq e '.jobs.post-run.steps[] | select(.name // "" | test("^Remove this run.s claim label")) | .run' "$_WF" \
         | sed 's#\${{ github.repository }}#o/r#g' > "$sc"
-    ( cd "$REPO_ROOT" && env ZBUILD_CLAIM_BACKEND=gh CLAIM_LEFT="$1" ISSUE_NUMBER=7 RUN_URL="$ME" RUNNER_TEMP="$SP" GITHUB_ACTIONS=true \
-        GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=77 GH_TOKEN=x bash "$sc" ) >/dev/null 2>"$TEST_TEMP_DIR/pr.err" || true
+    _PR_RC=0
+    ( cd "$_PRCO" && env ZBUILD_CLAIM_BACKEND=gh CLAIM_LEFT="$1" ISSUE_NUMBER=7 RUN_URL="$ME" RUNNER_TEMP="$SP" GITHUB_ACTIONS=true \
+        GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=77 GH_TOKEN=x bash --noprofile --norc -eo pipefail "$sc" ) \
+        >"$TEST_TEMP_DIR/pr.out" 2>"$TEST_TEMP_DIR/pr.err" || _PR_RC=$?
 }
 _note="concurrent claim by \`$ME\`"
-_reset_gh; _post "$_note"; _post "$_ours"
+_reset_gh; : > "$G/labels"
+env ZBUILD_CLAIM_BACKEND=gh GITHUB_ACTIONS=true GITHUB_SERVER_URL=https://github.com GITHUB_REPOSITORY=o/r GITHUB_RUN_ID=77 \
+    bash -c 'source "$1/scripts/lib/helpers.sh"; _ZBUILD_ROOT="$1"; source "$1/plugins/claim-coordinator/github-labels/plugin.sh"; claim_coordinator_claim 7' _ "$REPO_ROOT" >/dev/null 2>&1 || true
+assert_eq "[HD7] (fixture) the pipeline job's claim wrote its label and its note" "1 1" \
+    "$(grep -cx 'zbuild:claimed' "$G/labels") $(jq --arg n "$_note" '[.[] | select(.body == $n)] | length' "$G/comments.json")"
+_post "$_ours"
 _postrun_step held
+assert_eq "[HD7] post-run's step succeeds in its own checkout" "0" "$_PR_RC"
 assert_eq "[HD7] this run's comment is the newest naming a holder: the label comes off" "1" "$(grep -c 'issue edit 7 --remove-label zbuild:claimed\|DELETE.*labels/zbuild:claimed' "$G/log" || true)"
 assert_eq "[HD7] ...and this run's claim note goes with it" "0" "$(jq --arg n "$_note" '[.[] | select(.body == $n)] | length' "$G/comments.json")"
 _reset_gh; _post "$_ours"; _post "$_theirs"
 _postrun_step held
 assert_eq "[HD7] a newer run's comment names the holder: nothing is removed" "0" "$(grep -c 'remove-label\|DELETE.*labels/zbuild:claimed' "$G/log" || true)"
-assert_contains "[HD7] ...and the step says why" "$(cat "$TEST_TEMP_DIR/pr.err")" "names $OTHER, not this run"
+assert_contains "[HD7] ...and the step says why, as a warning on the run" "$(cat "$TEST_TEMP_DIR/pr.out")" "::warning::post-run: zbuild:claimed not removed from #7"
+assert_contains "[HD7] ...naming the holder it found" "$(cat "$TEST_TEMP_DIR/pr.out")" "names $OTHER, not this run"
 _reset_gh; _post "$_ours"; : > "$G/fail-get"
 _postrun_step held; mv "$G/fail-get" "$G/fail-get.off"
-assert_contains "[HD7] the comments cannot be read: it says so" "$(cat "$TEST_TEMP_DIR/pr.err")" "could not be read"
+assert_contains "[HD7] the comments cannot be read: it says so" "$(cat "$TEST_TEMP_DIR/pr.out")" "could not be read"
 _reset_gh; _post "$(printf '%s x -->\n<!-- zbuild-holder: x\r::warning::forged -->\n### zbuild run' "$_RSC_MARKER_PREFIX")" octocat-member MEMBER
 _postrun_step held
-assert_contains "[HD7] (fixture) a member's comment names a holder with a carriage return" "$(cat "$TEST_TEMP_DIR/pr.err")" "forged"
-assert_eq "[HD7] a holder read from a comment reaches the log with no control character" "0" "$(tr -cd '\r' < "$TEST_TEMP_DIR/pr.err" | wc -c | tr -d ' ')"
+assert_contains "[HD7] (fixture) a member's comment names a holder with a carriage return" "$(cat "$TEST_TEMP_DIR/pr.out")" "forged"
+assert_eq "[HD7] a holder read from a comment reaches the log with no control character" "0" "$(tr -cd '\r' < "$TEST_TEMP_DIR/pr.out" | wc -c | tr -d ' ')"
 
 # HD8: the finish, with this run's comment under newer ones.
 _reset_gh; _post "$_ours"; _post "$_theirs"; _post "$_noholder"; _post "$(sed "s#zbuild-holder: .* -->#zbuild-holder: $ME -->#" <<< "$_theirs")" stranger
@@ -283,6 +298,10 @@ assert_contains "[HD8] ...nor a stranger's that names this run" "$(_b 3)" "**run
 _reset_gh; _post "$_noholder"
 rsc_finalize_issue "$SP" o/r 7 cancelled "" "$ME" >/dev/null 2>&1 || true
 assert_contains "[HD8] a run that named no holder (no claim) still has its comment finished" "$(_b 0)" "cancelled"
+_reset_gh; _post "$_noholder"; _post "$_theirs"
+rsc_finalize_issue "$SP" o/r 7 failure "" "$ME" >/dev/null 2>&1 || true
+assert_contains "[HD8] no comment names this run: a newer run's that names its holder is never finished" "$(_b 1)" "**running**"
+assert_contains "[HD8] ...and keeps its holder line" "$(_b 1)" "zbuild-holder: $OTHER -->"
 
 # ── HD9: the workflow ───────────────────────────────────────────────────────
 _wf="$REPO_ROOT/.github/workflows/zbuild-daemon.yml"
