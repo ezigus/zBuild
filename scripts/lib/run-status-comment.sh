@@ -181,17 +181,16 @@ rsc_comment_patch() {
 # ceiling, so the newest run-status comment on the issue is still "running".
 # Find it by marker (any run id — post-run does not know the pipeline's), run
 # the body through rsc_finalize_body, PATCH it. Advisory: always returns 0.
-rsc_finalize_issue() {
-    local state_dir="$1" slug="$2" issue="$3" result="${4:-}" started="${5:-}" out id="" body=""
+rsc_finalize_issue() {   # … [holder] — #2663: never a comment naming another holder
+    local state_dir="$1" slug="$2" issue="$3" result="${4:-}" started="${5:-}" me="${6:-}" out id="" body="" sel
     mkdir -p "$state_dir" 2>/dev/null || true
     out="$(mktemp "${TMPDIR:-$state_dir}/rsc-fin.XXXXXX")" || return 0
     if rsc_gh "$state_dir" "$out" api --paginate "repos/${slug}/issues/${issue}/comments" 2>/dev/null; then
         # --paginate writes one array per page; -s folds them so `last` is
         # the newest across ALL pages, not one id per page (review on #2146).
-        id="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" \
-            '[.[][]? | select((.body // "") | startswith($m))] | last | .id // empty' "$out" 2>/dev/null || true)"
-        body="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" \
-            '[.[][]? | select((.body // "") | startswith($m))] | last | .body // empty' "$out" 2>/dev/null || true)"
+        sel='[.[][]? | select((.body // "") | startswith($m) and ($h == "" or contains($hp + $h + " -->") or (contains($hp) | not)))] | last'
+        id="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" --arg h "$me" --arg hp "$_RSC_HOLDER_PREFIX" "$sel | .id // empty" "$out" 2>/dev/null || true)"
+        body="$(jq -rs --arg m "$_RSC_MARKER_PREFIX" --arg h "$me" --arg hp "$_RSC_HOLDER_PREFIX" "$sel | .body // empty" "$out" 2>/dev/null || true)"
     fi
     rm -f "$out"
     [[ "$id" =~ ^[0-9]+$ && -n "$body" ]] || { rsc_log "$state_dir" "finalize: no run-status comment on #${issue}"; return 0; }
@@ -233,7 +232,8 @@ rsc_claim_cleanup() {
     local state_dir="$1" slug="$2" issue="$3" me="$4" held out
     [[ -n "$me" && -n "$issue" ]] || return 0
     held="$(rsc_holder_find "$state_dir" "$slug" "$issue")"
-    [[ "$held" == "$me" ]] || return 0
+    [[ "$held" == "$me" ]] || { printf 'post-run: zbuild:claimed left on #%s: the newest run-status comment names %s, not this run (%s)\n' \
+        "$issue" "${held:-no holder (or the comments could not be read)}" "$me" >&2; return 0; }
     out="$(mktemp "${TMPDIR:-$state_dir}/rsc-claim.XXXXXX")" || return 0
     rsc_gh "$state_dir" "$out" api --method DELETE "repos/${slug}/issues/${issue}/labels/zbuild:claimed" >/dev/null 2>&1 || true
     rm -f "$out"

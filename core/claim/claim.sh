@@ -145,10 +145,13 @@ zbuild_claim_acquire() {
     return 1
 }
 
-# _zbuild_claim_held_for_delivery — rc 0 when this is a CI run whose pr stage
-# handed delivery off (read as the hand-off step reads it, scripts/lib/ci-handoff.sh).
+# _zbuild_claim_held_for_delivery — rc 0 when this CI run's claim is post-run's
+# to release: the deliver job (ZBUILD_PR_DELIVER), or a run whose pr stage handed
+# delivery off (read as the hand-off step reads it, scripts/lib/ci-handoff.sh).
 _zbuild_claim_held_for_delivery() {
-    [[ "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 && -n "${_ZBUILD_CLAIM_STATE_DIR:-}" ]] || return 1
+    [[ "${GITHUB_ACTIONS:-}" == true ]] || return 1
+    [[ -n "${ZBUILD_PR_DELIVER:-}" ]] && return 0
+    [[ "${ZBUILD_PR_HANDOFF:-}" == 1 && -n "${_ZBUILD_CLAIM_STATE_DIR:-}" ]] || return 1
     if ! declare -F zb_ci_handed_v >/dev/null 2>&1; then
         # shellcheck source=../../scripts/lib/ci-handoff.sh
         source "${_ZBUILD_ROOT:-${BASH_SOURCE[0]%/*}/../..}/scripts/lib/ci-handoff.sh" 2>/dev/null || return 1
@@ -184,8 +187,9 @@ zbuild_claim_release() {
     local issue="${_ZBUILD_CLAIM_ACQUIRED:-}"
     [[ -n "$issue" ]] || return 0
     _ZBUILD_CLAIM_ACQUIRED=""
-    # #2663 (ADR-005, ADR-057): a CI run that handed its PR off keeps the claim;
-    # the deliver job runs under it, and post-run takes it off.
+    # #2663 (ADR-005, ADR-057): a CI run that handed its PR off keeps the claim,
+    # and so does the deliver job that runs under it: post-run alone takes it off,
+    # so no other run can claim between the jobs.
     if _zbuild_claim_held_for_delivery; then
         eb_emit_event "pipeline.claim.held_for_delivery" "issue=$issue" 2>/dev/null || true
         return 0

@@ -250,12 +250,12 @@ A claim hook whose reply says `"acquired": true` holds the claim, whatever the h
 ## Amendment 2026-11-29 (#2663) — §1 §2 §3: one claim for the whole CI run
 
 - **§2: in CI the holder is the Actions run's URL, which every job of the run shares.** A job that finds the label held by its own run's URL takes the claim as its own, as a resumed local run does with its own id (`_zbuild_claim_own_v`). Another run's URL is refused as before.
-- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends.** The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run removes it only while the issue's run-status comment still names this run (`rsc_claim_cleanup`).
+- **§1: a CI run whose pr stage handed delivery off keeps its claim when it ends, and so does the deliver job.** The engine skips the release and records `pipeline.claim.held_for_delivery`. `rsc_claim_left` reports the claim as `held`, and post-run alone releases it: only while the issue's newest run-status comment naming a holder names this run (`rsc_claim_cleanup`), saying so when it does not.
 - **§3: the local-file claim (`local-fs`, for tests) with no `ZBUILD_CLAIM_STORE` set fails.** Its message names the setting, and it writes no file; before, it carried on with an empty path and wrote `.lock` where it ran.
 
 ## Enforced by
 
-- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL), HD2/HD3 (held on a hand-off, released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
+- §1 §2 §3 amendment 2026-11-29 (#2663: one claim for the whole CI run) → `tests/unit/claim-held-for-delivery-test.sh` HD1 (a CI holder that is this run's own URL, read through the real coordinator), HD2 (held on a hand-off and in the deliver job), HD3 (released otherwise), HD4 (`held`), HD6 (a local-file claim with no folder fails and writes nothing), HD7 (post-run's holder check), HD9 (held goes through the holder check); `tests/unit/claim-cleanup-test.sh` CL6 (amended); `tests/integration/deliver-job-workflow-test.sh` DJ3 (amended: the deliver step has no local claim)
 
 - §5 amendment 2026-11-28 (#2534: two claims at once):
   - §5 the first claim wins; the loser keeps the label, says it did not start and who was first; same second → the lower id → `plugins/claim-coordinator/github-labels/tests/claim-race-unit-test.sh` [#2534/SPEC-1], [#2534/SPEC-3]

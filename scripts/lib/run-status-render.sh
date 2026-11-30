@@ -311,9 +311,17 @@ rsc_render_header() {
     fi
     [[ -n "$override" ]] && status="$override"
     [[ -z "$status" ]] && status="running"
-    # #2663 (ADR-057): a run that handed its PR off and kept the claim is still
-    # going — its deliver job runs under the claim — until post-run finishes it.
-    if [[ "$delivering" == true && -z "$override" ]]; then
+    # #2663 (ADR-057): a run that handed its PR off keeps the claim — recorded in
+    # the exit path, and known from the hand-off itself before that — and is still
+    # going, its deliver job under the claim, until post-run finishes it.
+    local _held=0
+    [[ "$delivering" == true ]] && _held=1
+    if (( ! _held )) && [[ "${GITHUB_ACTIONS:-}" == true && "${ZBUILD_PR_HANDOFF:-}" == 1 ]]; then
+        declare -F zb_ci_handed_v >/dev/null 2>&1 \
+            || source "${BASH_SOURCE[0]%/*}/ci-handoff.sh" 2>/dev/null || true
+        local _route=""; declare -F zb_ci_handed_v >/dev/null 2>&1 && zb_ci_handed_v _route "$state_dir" && _held=1
+    fi
+    if (( _held )) && [[ -z "$override" ]]; then
         case "$status" in complete|success|complete_unconverged) status="delivering" ;; esac
     fi
     # ZBUILD_STATUS_NOW: tests pin "now"; production reads the clock.
@@ -337,7 +345,7 @@ rsc_render_header() {
     # ADR-005 §2: the claim's holder, on its own line, for the next run to read —
     # only while the run is going: a finished run holds nothing.
     holder="${holder//[[:cntrl:]]/}"
-    [[ "$status" == running || "$status" == delivering ]] || holder=""
+    [[ "$status" == running ]] || (( _held )) || holder=""
     [[ -n "$holder" ]] && printf '%s%s -->\n' "$_RSC_HOLDER_PREFIX" "${holder//-->/}"
     # ADR-064 (#2533): heartbeat line — first visible line when running, so the
     # reader sees a fresh timestamp and the stage it is on without opening the log.

@@ -217,7 +217,8 @@ jobs:
           # cancel; the run's start time lets the renderer tell them apart.
           STARTED="$(gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" --jq '.run_started_at // empty' 2>/dev/null || true)"
           echo "STARTED=${STARTED}" >> "$GITHUB_ENV"
-          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" || true
+          # #2663: only this run's comment (it names this run as holder).
+          rsc_finalize_issue "$RUNNER_TEMP" "${{ github.repository }}" "${ISSUE_NUMBER}" "${RUN_RESULT:-$PIPELINE_RESULT}" "${STARTED}" "${RUN_URL}" || true
 
       - name: Remove zbuild-run label
         run: |
