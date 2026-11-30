@@ -23,6 +23,8 @@
 # JR8 [change] the plain-prompts lint reads the section's heading too
 # JR9 [guard]  every line of design's section is a line of a heredoc the lint
 #              reads, heading and instruction included
+# JR10 [guard] the check's whole prompt, every item asked and none, is byte
+#              for byte what it was before this change (a golden)
 # JR5 [change] every problem the check can name a refused line by is in
 #              design's section too, so a rule added to the check alone is caught
 #              (status aside: design has its three facts, the check its form)
@@ -237,6 +239,22 @@ while IFS= read -r _l; do
     [[ "$_l" == "Before you answer"* ]] && break
 done <<< "$_dp_raw"
 assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
+
+# ── JR10: the check's whole prompt says what it said before ────────────────
+# The golden is the check's prompt rendered from the code before this change
+# (origin/main 1d2069e68), every item asked and none: byte for byte.
+_jr10="$TEST_TEMP_DIR/check-prompt.txt"
+{
+    printf '=== every item asked ===\n'
+    _dcov_prompt_own reqs steps decision
+    _dcov_prompt_judge /design.md "DSX-1[code]: x" "RQX-1: x" "DSX-2[code]: y" "scripts/x.sh | f()" /base "the issue" "LMX-1: no" "TERM: word" "- step | areas: a.sh | serves: DSX-1" "Decision: d" "RQX-2: z"
+    printf '=== nothing asked ===\n'
+    _dcov_prompt_own "" "" ""
+    _dcov_prompt_judge /design.md "DSX-1[code]: x"
+    _dcov_prompt_limits
+} > "$_jr10" 2>/dev/null
+assert_eq "[JR10] the check's whole prompt is byte for byte what it was" "same" \
+    "$(cmp -s "$_jr10" "$REPO_ROOT/tests/golden/design-check-prompt.golden" && echo same || diff "$REPO_ROOT/tests/golden/design-check-prompt.golden" "$_jr10" | sed -n '1,6p')"
 
 cleanup_test_env
 print_test_results
