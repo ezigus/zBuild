@@ -147,6 +147,8 @@ assert_contains "T1: note frames scheme as one example" "$out" "one example"
 sandbox_changelog="$TEST_TEMP_DIR/CHANGELOG.md"
 sandbox_vf_t2="$TEST_TEMP_DIR/VERSION-t2"
 cp "$REPO_ROOT/CHANGELOG.md" "$sandbox_changelog"
+# The locked writer needs a git dir for its lock; a non-git sandbox fails closed.
+git -C "$TEST_TEMP_DIR" init -q
 before="$(shasum -a 256 "$sandbox_changelog" | awk '{print $1}')"
 # Point the dry-run at the sandbox changelog so the assertion is real, not vacuous.
 ZBUILD_RELEASE_CHANGELOG="$sandbox_changelog" \

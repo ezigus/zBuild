@@ -78,6 +78,7 @@ _dsclg_overlap_pair() {
     local p2=$!
     wait "$p1" || true
     wait "$p2" || true
+    _dsclg_mv_calls="$(find "$d" -name 'at-*' | wc -l)"
     rm -rf "$d"
 }
 
@@ -110,6 +111,13 @@ if [[ "$(_dsclg_count "$_r" '1\.0\.1\.5')" == "1" ]] \
     assert_pass "[DSCLG-1] concurrent same-version prepends leave exactly one section and keep [1.0.0]"
 else
     assert_fail "[DSCLG-1] same-version overlap duplicated or lost a section: $(tr '\n' '|' < "$_r/CHANGELOG.md")"
+fi
+# Serialised: the second call's check sees the first's section and never writes.
+# Unserialised, both pass the check and both reach the write.
+if [[ "$_dsclg_mv_calls" == "1" ]]; then
+    assert_pass "[DSCLG-1] only one of two same-version calls wrote (the other saw the section under the lock)"
+else
+    assert_fail "[DSCLG-1] ${_dsclg_mv_calls} same-version calls reached the write; the check is not serialised with it"
 fi
 
 # Given — another process holds the lock and, while holding it, writes V's section
@@ -264,27 +272,33 @@ else
     assert_fail "[DSCLG-14] CHANGELOG changed despite fail-closed"
 fi
 
-# Given — a CHANGELOG in a directory that is not inside a git repository
+# Given — a CHANGELOG in a directory that is not inside a git repository, flock available
 _ng="$TEST_TEMP_DIR/dsclg-nogit"
 mkdir -p "$_ng"
 printf '# Changelog\n\nKeep a Changelog header.\n\n## [1.0.0]\n- first\n' > "$_ng/CHANGELOG.md"
-_ng_ceiling="GIT_CEILING_DIRECTORIES=$TEST_TEMP_DIR"
-# When — the function is called
-_ng_rc=0
+_ng_before="$TEST_TEMP_DIR/dsclg-ng-before"
+cp "$_ng/CHANGELOG.md" "$_ng_before"
 _ng_gitrc=0
 ( cd "$_ng" && GIT_CEILING_DIRECTORIES="$TEST_TEMP_DIR" git rev-parse --git-dir >/dev/null 2>&1 ) || _ng_gitrc=$?
-_dsclg_call "$_ng" 1.0.1.7 "export $_ng_ceiling" >/dev/null 2>&1 || _ng_rc=$?
-# Then — the section is written, exit zero, and no lock file appears
-if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -eq 0 && "$(_dsclg_count "$_ng" '1\.0\.1\.7')" == "1" \
-      && "$(_dsclg_count "$_ng" '1\.0\.0')" == "1" ]]; then
-    assert_pass "[DSCLG-11] CHANGELOG outside a git checkout is written unlocked, exit 0"
+# When — the function is called
+_ng_rc=0
+_dsclg_call "$_ng" 1.0.1.7 "export GIT_CEILING_DIRECTORIES='$TEST_TEMP_DIR'" >"$TEST_TEMP_DIR/dsclg-ng-out" 2>&1 || _ng_rc=$?
+_ng_out="$(cat "$TEST_TEMP_DIR/dsclg-ng-out")"
+# Then — it exits non-zero, names the lock, and leaves the CHANGELOG unchanged
+if [[ "$_ng_gitrc" -ne 0 && "$_ng_rc" -ne 0 ]]; then
+    assert_pass "[DSCLG-15] CHANGELOG outside a git checkout: exits non-zero"
 else
-    assert_fail "[DSCLG-11] non-git write failed (gitrc=${_ng_gitrc} rc=${_ng_rc})"
+    assert_fail "[DSCLG-15] must fail closed outside git (gitrc=${_ng_gitrc} rc=${_ng_rc})"
 fi
-if [[ ! -e "$_ng/zbuild-changelog.lock" && ! -e "$_ng/.git/zbuild-changelog.lock" ]]; then
-    assert_pass "[DSCLG-11] no zbuild-changelog.lock created in the directory"
+if [[ "$_ng_out" == *lock* ]]; then
+    assert_pass "[DSCLG-15] output names the lock"
 else
-    assert_fail "[DSCLG-11] a lock file was created outside a git checkout"
+    assert_fail "[DSCLG-15] output must name the lock, got: ${_ng_out}"
+fi
+if cmp -s "$_ng_before" "$_ng/CHANGELOG.md"; then
+    assert_pass "[DSCLG-15] CHANGELOG is byte-for-byte unchanged"
+else
+    assert_fail "[DSCLG-15] CHANGELOG changed outside a git checkout"
 fi
 
 # Given — a git repo whose CHANGELOG already holds V's section from a first call
