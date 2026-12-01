@@ -14,7 +14,7 @@
 #
 # R1  [change] a record holds an id, its kind, text, who wrote it, its state
 #              and its history (state, by, run, try)
-# R2  [change] ids are the kind's prefix and a number, never reused: removed
+# R2  [change] ids are a code (the kind's prefix first) and a number, never reused: removed
 #              records count, and a later run continuing the store goes on
 #              from the highest; two writers at once get two ids
 # R3  [change] the six kinds and their states come from config/records.json;
@@ -288,6 +288,10 @@ _o="$(jq '.kinds.test.create = [] | .kinds.test.fields.file.by = []' "$REPO_ROOT
       ZBUILD_RECORD_RULES="$T/bad-rules2.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
 assert_contains "[R8] and a kind naming no one who may create it" "$_o" "test: names no one who may create it"
 assert_contains "[R8] and a field naming no one who may set it" "$_o" "test: field file needs a JSON type and who may set it"
+_o="$(jq '.kinds.test.prefixes = ["TSX"] | del(.kinds.change.prefixes)' "$REPO_ROOT/config/records.json" > "$T/bad-rules3.json"
+      ZBUILD_RECORD_RULES="$T/bad-rules3.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
+assert_contains "[R8] and prefixes that are not two capital letters" "$_o" "test: its prefixes must be two capital letters each"
+assert_contains "[R8] and a kind with no prefixes" "$_o" "change: its prefixes must be two capital letters each"
 assert_eq "[R8] a store that is not JSON fails" "1" "$(printf 'nope' > "$T/bad5.json"; zb_rec_check "$T/bad5.json" > /dev/null 2>&1; echo $?)"
 
 # ── R10 ──────────────────────────────────────────────────────────────────────
@@ -385,10 +389,10 @@ zb_rec_apply "$_X" '[1]' 2> "$T/r11e.err"
 assert_contains "[R11] a change that is not an object is refused, named" "$(cat "$T/r11e.err")" "change 1: not a change"
 _bak="$(cat "$_X.bak")"
 assert_eq "[R12] a refused write leaves .bak as it was" "$(cat "$_X")" "$_bak"
-_out="$(zb_rec_apply "$_X" '[{"op":"new","code":"RQITEM","by":"intake","text":"r","fields":{"limit":true,"tag":"code"}},
-    {"op":"field","id":"RQITEM-1","field":"limit","value":false,"by":"intake"}]')"
-assert_eq "[R11] a batch new keeps its fields, and a batch field sets false" '{"limit":false,"tag":"code"}' \
-    "$(zb_rec_get "$_X" RQITEM-1 | jq -c .fields)"
+_out="$(zb_rec_apply "$_X" '[{"op":"new","code":"FNBOOL","by":"test","text":"f","fields":{"proven":true,"severity":"high"}},
+    {"op":"field","id":"FNBOOL-1","field":"proven","value":false,"by":"test"}]')"
+assert_eq "[R11] a batch new keeps its fields, and a batch field sets false" '{"proven":false,"severity":"high"}' \
+    "$(zb_rec_get "$_X" FNBOOL-1 | jq -c .fields)"
 zb_rec_apply "$_X" '[{"op":"burn","id":"FNITEM-1"}]' 2> "$T/r11c.err"; _rc=$?
 assert_contains "[R11] an unknown change is refused, named" "$(cat "$T/r11c.err")" "change 1: no change burn"
 _lines=0; while IFS= read -r _; do _lines=$((_lines + 1)); done < "$_X"

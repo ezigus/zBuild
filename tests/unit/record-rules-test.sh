@@ -31,10 +31,13 @@ _rules="${ZBUILD_RECORD_RULES:-$REPO_ROOT/config/records.json}"
 _have="$(jq -r '.kinds | to_entries[] | .key as $k | .value as $K
   | "kind \($k) prefixes=\($K.prefixes | join(",")) create=\($K.create | join(",")) initial=\($K.initial) states=\($K.states | join(","))",
     ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to) by \(.by | join(","))"),
+    (($K.prefix_fields // {}) | to_entries[] | "prefixfield \($k) \(.key) \(.value | tojson)"),
     ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | join(","))")' "$_rules" 2>&1)"
 
 _want="$(cat <<'RULES'
 kind requirement prefixes=RQ,LM create=intake initial=open states=open,covered,met,untestable,removed,rejudge
+prefixfield requirement RQ {"limit":false}
+prefixfield requirement LM {"limit":true}
 move requirement open,rejudge > covered by test-author
 move requirement untestable > covered by test-author
 move requirement open,covered,rejudge > untestable by test-author,design

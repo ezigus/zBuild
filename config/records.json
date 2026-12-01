@@ -1,9 +1,10 @@
 {
-  "_doc": "The shared record's rules (ADR-077, #2675): the six kinds of statement, each kind's two-letter id prefixes (an id is a prefix, a 3–4 character code describing the item, a dash and a number: RQFSTG-1; LM is a requirement that is a limit), who may create its records, its first state, the moves between its states and who may make each, and its fields with who may set each. `raiser` is the stage that wrote the record; `any` is any stage; `engine` is the engine itself. scripts/lib/record-store.sh enforces these rules and nothing else does; changing what a record may do means changing this file.",
+  "_doc": "The shared record's rules (ADR-077, #2675): the six kinds of statement, each kind's two-letter id prefixes (an id is a prefix, a 3–4 character code describing the item, a dash and a number: RQFSTG-1; LM is a requirement that is a limit: `prefix_fields` fixes a field by the id's prefix), who may create its records, its first state, the moves between its states and who may make each, and its fields with who may set each. `raiser` is the stage that wrote the record; `any` is any stage; `engine` is the engine itself. scripts/lib/record-store.sh enforces these rules and nothing else does; changing what a record may do means changing this file.",
   "schema": 1,
   "kinds": {
     "requirement": {
       "prefixes": ["RQ", "LM"],
+      "prefix_fields": {"RQ": {"limit": false}, "LM": {"limit": true}},
       "create": ["intake"],
       "initial": "open",
       "states": ["open", "covered", "met", "untestable", "removed", "rejudge"],

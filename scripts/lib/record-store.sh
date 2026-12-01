@@ -50,7 +50,9 @@ def nextnum($code): .next[$code] // 1;
 # An id is the two-letter prefix of a kind, a code of 3 or 4 capital letters
 # or digits describing the item, a dash and a number (RQFSTG-1, #2676): the
 # model names the prefix and code, the store gives the number.
-def codeok($c): ($c | type) == "string" and ($c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"));
+def codeok($c): ($c | type) == "string" and ($c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) and ($c | contains("\n") | not);
+# A field the prefix of an id fixes (LM: a limit), by the kind rules.
+def pfields($K; $id): ($K.prefix_fields // {})[$id[0:2]] // {};
 def kindof($c): [rules.kinds | to_entries[] | select(.value.prefixes | index($c[0:2])) | .key][0];
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
     | {p: .[0][0], n: ([.[][1] | select(length <= 15) | . as $d | tonumber? | select(tostring == $d and . == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
@@ -72,8 +74,12 @@ def new($code; $by; $text; $fields0):
   if codeok($code) | not then {error: "a code is the two-letter prefix of a kind and 3 or 4 capital letters or digits, a letter first (RQFSTG): \($code | tojson) is not one"}
   elif kindof($code) == null then {error: "no kind has the prefix \($code[0:2])"}
   else kindof($code) as $k | kind($k) as $K
-  | (if $code[0:2] == "LM" and ($fields0 | type) == "object" then $fields0 + {limit: true} else $fields0 end) as $fields
-  | if $text == "" then {error: "a record needs its text"}
+  | pfields($K; $code) as $pf
+  | ([ $pf | to_entries[] | . as $e | select(($fields0 | type) == "object" and ($fields0 | has($e.key)) and $fields0[$e.key] != $e.value)
+       | "\(.key) follows the prefix \($code[0:2]): it is \(.value | tojson)" ][0]) as $pferr
+  | (if ($fields0 | type) == "object" then $fields0 + $pf else $fields0 end) as $fields
+  | if $pferr != null then {error: $pferr}
+    elif $text == "" then {error: "a record needs its text"}
     elif $by == "" then {error: "a record needs who wrote it"}
     elif notstage($by) != null then {error: notstage($by)}
     elif ((($K.create // []) | index($by)) == null and (($K.create // []) | index("any")) == null)
@@ -109,6 +115,7 @@ def field($id; $f; $v; $by):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
     elif $i == null then {error: "no record \($id)"}
+    elif (pfields(kind(.records[$i].kind); $id) | has($f)) then {error: "\($f) follows the prefix of \($id): it is never set"}
     else .records[$i] as $r
       | fielderr(kind($r.kind); $r.kind; $f; $v; $by; $r.by) as $e
       | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end
@@ -267,7 +274,7 @@ zb_rec_field() {
 }
 
 # zb_rec_apply <store> <changes-json> — several changes in one write, all or
-# none: a list of {op: "new", kind, by, text, fields} | {op: "move", id, to,
+# none: a list of {op: "new", code, by, text, fields} | {op: "move", id, to,
 # by} | {op: "field", id, field, value, by}. Prints each change's id, one a line.
 zb_rec_apply() {
     _zb_rec_update "$1" '(parsed($ops[:-1])) as $o
@@ -448,6 +455,8 @@ zb_rec_check() {
             elif ($r.id | test("^(" + ($K.prefixes | join("|")) + ")[A-Z][A-Z0-9]{2,3}-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
             elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
               then "\($r.id): at or above its counter, so it could be minted again"
+            elif ([ pfields($K; $r.id) | to_entries[] | . as $e | select($r.fields[$e.key] != $e.value) ] | length) > 0
+              then "\($r.id): \([pfields($K; $r.id) | to_entries[] | . as $e | select($r.fields[$e.key] != $e.value) | .key] | join(", ")) follows the prefix \($r.id[0:2])"
             else ([ $r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)" ][]) end end)' "$1" 2>&1)" \
         || { printf 'record-store: %s: %s\n' "$1" "$_out"; return 1; }
     [[ -z "$_out" ]] && return 0

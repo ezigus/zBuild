@@ -21,7 +21,14 @@
 # I4 [change] a limit is a requirement with the LM prefix: its limit field is
 #             true
 # I5 [change] restore moves each code's counter past the ids the broken file
-#             shows for that code, and no other
+#             shows for that code, and no other, a code with digits too
+# I6 [change] a requirement's limit field follows its prefix (LM a limit, RQ
+#             not): a value that disagrees is refused, and so is setting it
+#             later; zb_rec_check passes an LM record and names a mismatch
+# I7 [change] zb_rec_check fails an id whose code is not of the form
+# I8 [change] no stage declares a record kind's prefix as its own, unless it
+#             is the one stage that creates that kind (intake RQ and LM,
+#             design DS) (ADR-001 amended)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,7 +72,7 @@ assert_eq "[I2] …and one whose counter is behind" "RQFSTG-4" "$_id"
 
 # ── I3 ───────────────────────────────────────────────────────────────────────
 _before="$(cat "$S")"
-for _bad in RQ RQAB RQABCDE RQ1ABC rqitem RQITEM-3 'RQ IT'; do
+for _bad in RQ RQAB RQABCDE RQ1ABC rqitem RQITEM-3 'RQ IT' $'RQITEM\n'; do
     zb_rec_new_v _id "$S" "$_bad" intake "x" 2> "$T/i3.err"; _rc=$?
     assert_eq "[I3] '$_bad' is not a code: refused" "1|" "$_rc|$_id"
     assert_contains "[I3] …saying what a code is" "$(cat "$T/i3.err")" "a code is the two-letter prefix of a kind and 3 or 4 capital letters or digits"
@@ -88,5 +95,53 @@ _s="$(cat "$_R")"; _s="${_s//\"FNLOCK-1\"/\"FNLOCK-7\"}"; printf '%s' "${_s:0:${
 zb_rec_restore "$_R"
 zb_rec_new_v _a "$_R" FNLOCK test "after"; zb_rec_new_v _b "$_R" FNCODE test "after"
 assert_eq "[I5] restore moves a code's counter past the ids the broken file shows for it, and no other" "FNLOCK-8|FNCODE-2" "$_a|$_b"
+_R2="$T/restore2.json"; zb_rec_new_v _id "$_R2" FNA12 test "one"
+_s="$(cat "$_R2")"; _s="${_s//\"FNA12-1\"/\"FNA12-7\"}"; printf '%s' "${_s:0:${#_s}-5}" > "$_R2"
+zb_rec_restore "$_R2"; zb_rec_new_v _a "$_R2" FNA12 test "after"
+assert_eq "[I5] …a code with digits too" "FNA12-8" "$_a"
+
+# ── I6 ───────────────────────────────────────────────────────────────────────
+_L="$T/limits.json"; zb_rec_new_v _id "$_L" LMTIME intake "do not run past 345 minutes"
+zb_rec_new_v _id "$_L" LMSIZE intake "x" '{"limit":false}' 2> "$T/i6a.err"; _rc=$?
+assert_eq "[I6] an LM requirement said not to be a limit is refused" "1" "$_rc"
+assert_contains "[I6] saying the field follows the prefix" "$(cat "$T/i6a.err")" "limit follows the prefix"
+zb_rec_new_v _id "$_L" RQSIZE intake "x" '{"limit":true}' 2> /dev/null; _rc=$?
+assert_eq "[I6] an RQ requirement said to be a limit is refused" "1" "$_rc"
+zb_rec_field "$_L" LMTIME-1 limit false intake 2> "$T/i6b.err"; _rc=$?
+assert_eq "[I6] setting the limit field later is refused" "1|true" "$_rc|$(zb_rec_get "$_L" LMTIME-1 | jq -r .fields.limit)"
+assert_contains "[I6] saying so" "$(cat "$T/i6b.err")" "limit follows the prefix"
+zb_rec_check "$_L" > /dev/null 2>&1; _rc=$?
+assert_eq "[I6] zb_rec_check passes a store holding an LM record" "0" "$_rc"
+jq -c '.records[0].fields.limit = false' "$_L" > "$T/limits-bad.json"
+zb_rec_check "$T/limits-bad.json" > "$T/i6c.out" 2>&1
+assert_contains "[I6] zb_rec_check names a limit field that disagrees with the prefix" "$(cat "$T/i6c.out")" "LMTIME-1: limit follows the prefix"
+
+# ── I7 ───────────────────────────────────────────────────────────────────────
+for _bid in RQ-1 RQITEMLONGER-1 RQ1TEM-1; do
+    jq -c --arg i "$_bid" '.records[0].id = $i | .next = {"RQ": 5, "RQITEMLONGER": 5, "RQ1TEM": 5}' "$_L" > "$T/i7.json"
+    zb_rec_check "$T/i7.json" > "$T/i7.out" 2>&1; _rc=$?
+    assert_eq "[I7] zb_rec_check fails an id whose code is not of the form ($_bid)" "1" "$_rc"
+    assert_contains "[I7] …naming it" "$(cat "$T/i7.out")" "$_bid: not a requirement id"
+done
+
+# ── I8 ───────────────────────────────────────────────────────────────────────
+_i8() {   # <case> <stage>=<prefix lines>…
+    local _c="$1"; shift
+    ( source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null; source "$REPO_ROOT/scripts/lib/item-ids.sh"
+      P="$T/plugins-$_c"
+      for _sp in "$@"; do
+          _s="${_sp%%=*}"; mkdir -p "$P/tool/$_s"
+          printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\n%s\nhooks:\n  run: %s_run\ninputs: []\noutputs: []\n' "$_s" "$_s" "${_sp#*=}" "$_s" > "$P/tool/$_s/manifest.yaml"
+          printf '%s_run() { return 0; }\n' "$_s" > "$P/tool/$_s/plugin.sh"
+      done
+      zb_id_prefixes_check "$P"; echo "rc=$?" ) 2>&1
+}
+_o="$(_i8 a intake=$'id_prefix: RQ\nlimit_id_prefix: LM' design='id_prefix: DS')"
+assert_contains "[I8] intake may declare RQ and LM, design DS: their kinds are theirs alone" "$_o" "rc=0"
+_o="$(_i8 b intake=$'id_prefix: RQ\nlimit_id_prefix: LM' alpha='id_prefix: FN')"
+assert_contains "[I8] a stage declaring a record kind's prefix is refused" "$_o" "rc=1"
+assert_contains "[I8] …naming it" "$_o" "FN is the prefix of the record kind finding"
+_o="$(_i8 c beta='id_prefix: RQ')"
+assert_contains "[I8] so is one declaring the prefix of a kind another stage creates" "$_o" "rc=1"
 
 print_test_results
