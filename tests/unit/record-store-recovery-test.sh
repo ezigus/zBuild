@@ -340,6 +340,11 @@ for _bad in '.next = 5' '.records[0].id = 7' '.records += ["x"]' 'del(.records[0
     zb_rec_check "$T/r18ck.b" > "$T/r18ck.out" 2>&1; _rc=$?
     _o="$(cat "$T/r18ck.out")"
     assert_eq "[R18] zb_rec_check names the fault, never a jq error ($_bad)" "1|no" "$_rc|$([[ "$_o" == *"jq: error"* || "$_o" == *"cannot be matched"* ]] && echo yes || echo no)"
+    if [[ "$_bad" == .next* ]]; then
+        assert_contains "[R18] …naming the counters ($_bad)" "$_o" "the counters (next) must be an object"
+    else
+        assert_contains "[R18] …naming the record's shape ($_bad)" "$_o" "its fields must be an object and its history a list, with a text id"
+    fi
 done
 
 zb_rec_field "$_Nn" FND-1 score 1e1000 test 2> /dev/null; _ri=$?
