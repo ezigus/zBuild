@@ -39,6 +39,11 @@ while IFS= read -r _f; do
         */docs/adr/*) continue ;;
         # Skip the guard test itself (this file)
         */orch-sequential-absent-guard-test.sh) continue ;;
+        # The durations file lists every test file (ADR-065, #2674), this one
+        # too: only a line naming something else counts.
+        */tests/test-durations.tsv)
+            awk '/orch-sequential/ && !/\/orch-sequential-absent-guard-test\.sh$/ { f = 1 } END { exit !f }' "$_f" \
+                || continue ;;
     esac
     _hits="${_hits}${_f}"$'\n'
 done < <(grep -rl "orch-sequential" \

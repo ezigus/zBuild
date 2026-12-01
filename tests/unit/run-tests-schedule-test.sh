@@ -9,6 +9,8 @@
 # SPEC-1 CHANGE  the pool starts files longest-first by tests/test-durations.tsv
 #                (ZBUILD_TEST_DURATIONS_FILE); a file with no recorded time
 #                starts before every recorded one
+# SPEC-1b GUARD  a `new` line (test-author's mark for a file with no time yet,
+#                #2674) counts as no recorded time: the file still starts first
 # SPEC-2 CHANGE  serial-pinned files run in their own lane while the pool runs
 # SPEC-3 GUARD   …still one at a time
 # SPEC-4 GUARD   the summary and FAIL lines are what they were: counts, and FAIL
@@ -109,8 +111,14 @@ for _n in m1 m2; do
     printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${ZBUILD_DISCOVERY_MEMO_DIR:-unset}" >> "%s"\n' "$TEST_TEMP_DIR/memo.log" > "$FAKE/unit/$_n-test.sh"
     chmod +x "$FAKE/unit/$_n-test.sh"
 done
+# SPEC-1b rides on this run: its durations file gives the `new` file a line
+# that says new (m1 and m2 log no start, so the pool order is the other files).
+cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
+printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
 : > "$TEST_TEMP_DIR/memo.log"
-_run ZBUILD_TEST_DURATIONS_FILE="$DUR"
+_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
+assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
+    "new c b a d" "$(_pool_order)"
 _md="$(sort -u "$TEST_TEMP_DIR/memo.log")"
 assert_eq "[SPEC-7] both files saw the same, set memo directory" "1|set" \
     "$(grep -c . <<< "$_md" || true)|$([[ -n "$_md" && "$_md" != unset ]] && echo set || echo "$_md")"
