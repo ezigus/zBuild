@@ -169,6 +169,17 @@ assert_eq "[R17] an id of 16 digits never steers the counter" "REQ-2|REQ-3" "$_a
 _s="$(cat "$_O")"; printf '%s' "${_s//\"REQ-2\"/\"REQ-1.5\"}" > "$_O"
 zb_rec_new_v _a "$_O" requirement intake "c"
 assert_eq "[R17] nor a fraction" "REQ-4" "$_a"
+_V="$T/r17v.json"; zb_rec_new_v _id "$_V" requirement intake "one"
+_s="$(cat "$_V")"; printf '%s' "${_s//\"REQ-1\"/\"REQ-2.5\"}" > "$_V"
+zb_rec_new_v _a "$_V" requirement intake "a"
+assert_eq "[R17] a fraction above every id never steers the counter" "REQ-2" "$_a"
+_s="$(cat "$_V")"; printf '%s' "${_s//\"REQ-2\"/\"REQ-1e5\"}" > "$_V"
+zb_rec_new_v _a "$_V" requirement intake "b"
+assert_eq "[R17] nor an exponent (REQ-1e5)" "REQ-3" "$_a"
+_R="$T/r17r.json"; zb_rec_new_v _id "$_R" finding test "one"
+_s="$(cat "$_R")"; _s="${_s//\"FND-1\"/\"FND-5\"}"; printf '%s' "${_s:0:${#_s}-5}" > "$_R"
+zb_rec_restore "$_R"; zb_rec_new_v _a "$_R" finding test "after"
+assert_eq "[R17] restore moves the counter past an id only the broken file shows" "FND-6" "$_a"
 _K="$T/r17k.json"; : > "$_K.bak"
 zb_rec_new_v _id "$_K" finding test "x" 2> "$T/r17k.err"; _rc=$?
 assert_eq "[R17] an empty .bak with no store is refused" "1" "$_rc"
@@ -177,5 +188,9 @@ zb_rec_new_v _id "$T/r17l.json" finding review_lenses "a lens finding"; _rc=$?
 assert_eq "[R17] a stage name may hold _ (review_lenses)" "0|FND-1" "$_rc|$_id"
 zb_rec_new_v _id "$T/r17l.json" finding $'raiser\n' "a name with a newline at its end" 2> /dev/null; _rc=$?
 assert_eq "[R17] a stage name with a newline at its end is refused" "1" "$_rc"
+for _n in Build 'build!' '1build' 'build lens'; do
+    zb_rec_new_v _id "$T/r17l.json" finding "$_n" "x" 2> /dev/null; _rc=$?
+    assert_eq "[R17] '$_n' is not a stage name" "1" "$_rc"
+done
 
 print_test_results

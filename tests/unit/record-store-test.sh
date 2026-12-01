@@ -304,6 +304,8 @@ assert_eq "[R10] any may not be who moves, even a move any stage may make" "1" "
 assert_contains "[R10] saying any is not a stage" "$(cat "$T/r10e.err")" "any is not a stage"
 zb_rec_new_v _id "$S" finding any "written by any" 2> /dev/null; _rc=$?
 assert_eq "[R10] nor create, though any stage may create a finding" "1" "$_rc"
+zb_rec_field "$S" "$_fo" answer '"y"' any 2> /dev/null; _rc=$?
+assert_eq "[R10] nor set, though any stage may set an answer" "1" "$_rc"
 assert_eq "[R9] the refused writes left the store as it was" "$_before" "$(cat "$S")"
 jq 'del(.next)' "$S" > "$T/nonext.json"
 zb_rec_new_v _id "$T/nonext.json" finding test "a store with no counter"
@@ -326,7 +328,8 @@ printf '{"x":1}' > "$T/notstore.json"
 zb_rec_new_v _id "$T/notstore.json" finding test "x" 2> /dev/null; _rc=$?
 assert_eq "[R10] a file that is not a store is refused" "1" "$_rc"
 assert_eq "[R10] and left as it was" '{"x":1}' "$(cat "$T/notstore.json")"
-zb_rec_new_v _id "$S" finding test "fields that are not an object" '["x"]' 2> /dev/null; _rc=$?
+zb_rec_new_v _id "$S" finding test "fields that are not an object" '[]' 2> "$T/r10f.err"; _rc=$?
+assert_contains "[R10] saying so" "$(cat "$T/r10f.err")" "fields must be an object"
 assert_eq "[R10] fields that are not an object are refused" "1" "$_rc"
 mkdir -p "$T/noflock-bin"
 for _b in jq mkdir mv rm cat bash dirname; do _w="$(command -v "$_b")" && ln -sf "$_w" "$T/noflock-bin/$_b"; done

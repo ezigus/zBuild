@@ -44,7 +44,7 @@ def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: n
   elif ($b | test("^[a-z][a-z0-9_-]*$") | not) or ($b | contains("\n")) then "\($b | tojson) is not a stage name" else null end;
 def nextnum($K): .next[$K.prefix] // 1;
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
-    | {p: .[0][0], n: ([.[][1] | select(length <= 15) | tonumber? | select(. == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
+    | {p: .[0][0], n: ([.[][1] | select(length <= 15) | . as $d | tonumber? | select(tostring == $d and . == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
 def fielderr($K; $kname; $f; $v; $b; $raiser):
   $K.fields[$f] as $spec
   | if $spec == null then "a \($kname) has no field \($f)"
