@@ -180,6 +180,15 @@ _R="$T/r17r.json"; zb_rec_new_v _id "$_R" finding test "one"
 _s="$(cat "$_R")"; _s="${_s//\"FND-1\"/\"FND-5\"}"; printf '%s' "${_s:0:${#_s}-5}" > "$_R"
 zb_rec_restore "$_R"; zb_rec_new_v _a "$_R" finding test "after"
 assert_eq "[R17] restore moves the counter past an id only the broken file shows" "FND-6" "$_a"
+_N2="$T/r17n.json"; zb_rec_new_v _id "$_N2" requirement intake "x" '{"source":{"id":"REQ-999999999999999","issue_text":"ISS-1","part":"Goal"}}'
+_s="$(cat "$_N2")"; printf '%s' "${_s:0:${#_s}-5}" > "$_N2"
+zb_rec_restore "$_N2"; zb_rec_new_v _a "$_N2" requirement intake "y"
+assert_eq "[R17] restore takes no id from inside a record's fields" "REQ-2" "$_a"
+_Y="$T/r17y.json"; zb_rec_new_v _id "$_Y" finding test "one"; printf 'garbage' > "$_Y"
+ln -s "$T/r17-outside" "$_Y.bad"
+zb_rec_restore "$_Y"; _rc=$?
+assert_eq "[R17] restore never writes through a link at .bad" "0|no|garbage" \
+    "$_rc|$([[ -e "$T/r17-outside" ]] && echo yes || echo no)|$(cat "$_Y.bad.2")"
 _K="$T/r17k.json"; : > "$_K.bak"
 zb_rec_new_v _id "$_K" finding test "x" 2> "$T/r17k.err"; _rc=$?
 assert_eq "[R17] an empty .bak with no store is refused" "1" "$_rc"

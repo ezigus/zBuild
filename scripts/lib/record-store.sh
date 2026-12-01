@@ -245,7 +245,7 @@ zb_rec_restore() {
           if store(\$broken) != null then \"SOUND\"
           else store(\$bak) as \$b
             | if \$b == null then \"BAD\"
-              else \$b | reduce (\$broken | scan(\"\\\"id\\\":\\\"([A-Z]+)-([0-9]{1,15})\\\"\")) as \$m (.;
+              else \$b | reduce (\$broken | scan(\"\\\"id\\\":\\\"([A-Z]+)-([0-9]{1,15})\\\",\\\"kind\\\":\\\"\")) as \$m (.;
                 .next[\$m[0]] = ([.next[\$m[0]] // 1, (\$m[1] | tonumber) + 1] | max)) | tojson
               end
           end" 2>&1)" || { _zb_rec_fail "$_store.bak could not be read: ${_res//$'\n'/ }"; return 1; }
@@ -258,7 +258,7 @@ zb_rec_restore() {
         # never finds the store gone), and an earlier copy is kept.
         if [[ -e "$_store" ]]; then
             local _bad="$_store.bad" _k=2
-            while [[ -e "$_bad" ]]; do _bad="$_store.bad.$_k"; _k=$((_k + 1)); done
+            while [[ -e "$_bad" || -L "$_bad" ]]; do _bad="$_store.bad.$_k"; _k=$((_k + 1)); done
             cp "$_store" "$_bad" 2>/dev/null || { _zb_rec_fail "could not keep $_bad"; return 1; }
         fi
         mv -f "$_tmp" "$_store" || { _zb_rec_fail "could not write $_store"; return 1; }
