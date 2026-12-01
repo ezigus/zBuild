@@ -25,14 +25,17 @@ _ZB_TOC_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_TOC_DIR/compat.sh"
 
 # zb_test_order_cache_path_v <var> <repo_root> — the repository's cache file:
-# its git directory (or, with no git, its path) made readable, then a checksum
-# of the exact path, so two different paths never share a file.
+# the end of its git directory (or, with no git, its path) made readable, at
+# most 80 characters so the name fits any file system, then a checksum of the
+# exact path, so two different paths never share a file.
 zb_test_order_cache_path_v() {
-    local _zt_gd="" _zt_sum
+    local _zt_gd="" _zt_sum _zt_name
     _zt_gd="$(git -C "$2" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || _zt_gd=""
     [[ "$_zt_gd" == /* ]] || _zt_gd="$(cd "$2" 2>/dev/null && pwd -P)" || _zt_gd="$2"
     _zt_sum="$(printf '%s' "$_zt_gd" | cksum)"
-    printf -v "$1" '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/zbuild/test-order/${_zt_gd//[^A-Za-z0-9._-]/_}-${_zt_sum%% *}.tsv"
+    _zt_name="${_zt_gd//[^A-Za-z0-9._-]/_}"
+    (( ${#_zt_name} > 80 )) && _zt_name="${_zt_name: -80}"
+    printf -v "$1" '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/zbuild/test-order/${_zt_name}-${_zt_sum%% *}.tsv"
 }
 
 # zb_test_order_note <log> <t0> <file> — the file's wall-clock since <t0> (an
@@ -54,12 +57,19 @@ zb_test_order_note() {
 zb_test_order_merge() {
     local _log="$1" _cache="$2" _root="${3%/}" _inside="${4:-}"
     [[ -s "$_log" ]] || return 0
-    mkdir -p "${_cache%/*}" 2>/dev/null || return 1
+    if ! mkdir -p "${_cache%/*}" 2>/dev/null; then
+        printf 'test-order-cache: could not make %s; this run'\''s times are not kept\n' "${_cache%/*}" >&2
+        return 1
+    fi
+    if ! { : >> "$_cache.lock"; } 2>/dev/null; then
+        printf 'test-order-cache: could not write %s; this run'\''s times are not kept\n' "$_cache" >&2
+        return 1
+    fi
     if zbuild_has_flock; then
         {
             flock -w 30 9 || { printf 'test-order-cache: could not lock %s; this run'\''s times are not kept\n' "$_cache" >&2; return 1; }
             _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
-        } 9> "$_cache.lock"
+        } 9>> "$_cache.lock"
     else
         _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
     fi
@@ -85,10 +95,13 @@ _zb_test_order_merge_locked() {
         _zt_t[$_k]="$_sec"
     done < "$_log"
     local _tmp="$_cache.$$.tmp"
-    for _k in "${_zt_keys[@]+"${_zt_keys[@]}"}"; do
-        printf '%s\t%s\n' "${_zt_t[$_k]}" "$_k"
-    done > "$_tmp" || { rm -f "$_tmp"; return 1; }
-    mv -f "$_tmp" "$_cache"
+    if ! { for _k in "${_zt_keys[@]+"${_zt_keys[@]}"}"; do
+               printf '%s\t%s\n' "${_zt_t[$_k]}" "$_k"
+           done > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_cache" 2>/dev/null; then
+        rm -f "$_tmp" 2>/dev/null
+        printf 'test-order-cache: could not write %s; this run'\''s times are not kept\n' "$_cache" >&2
+        return 1
+    fi
 }
 
 # zb_test_order_prune_ids <ref> — read `gh cache list --json id,key,ref,createdAt`
@@ -112,23 +125,24 @@ _zto_gh() { gh "$@"; }
 # fork's pull request) is a warning on the run, never a failure.
 zb_test_order_prune() {
     local _ref="$1" _list _ids _id _n=0
-    local -a _lc=(cache list --key test-order- --ref "$_ref" --limit 100 --json id,key,ref,createdAt)
+    local -a _lc=(cache list --key test-order- --ref "$_ref" --limit 100 --json "id,key,ref,createdAt")
     # The list alone (gh may print notices on stderr); its message only on failure.
     if ! _list="$(_zto_gh "${_lc[@]}" 2>/dev/null)"; then
         _list="$(_zto_gh "${_lc[@]}" 2>&1 >/dev/null)" || true
         printf '::warning::test-order-cache-prune: could not list caches on %s: %s\n' "$_ref" "${_list//$'\n'/ }"
         return 0
     fi
-    if ! _ids="$(zb_test_order_prune_ids "$_ref" <<< "$_list" 2>/dev/null)"; then
-        printf '::warning::test-order-cache-prune: could not read the cache list on %s\n' "$_ref"
+    if ! _ids="$(zb_test_order_prune_ids "$_ref" <<< "$_list" 2>&1)"; then
+        printf '::warning::test-order-cache-prune: could not read the cache list on %s: %s\n' "$_ref" "${_ids//$'\n'/ }"
         return 0
     fi
+    local _e
     while IFS= read -r _id; do
         [[ -n "$_id" ]] || continue
-        if _zto_gh cache delete "$_id" >/dev/null 2>&1; then
+        if _e="$(_zto_gh cache delete "$_id" 2>&1 >/dev/null)"; then
             _n=$((_n + 1))
         else
-            printf '::warning::test-order-cache-prune: could not delete cache %s\n' "$_id"
+            printf '::warning::test-order-cache-prune: could not delete cache %s: %s\n' "$_id" "${_e//$'\n'/ }"
         fi
     done <<< "$_ids"
     printf 'test-order-cache-prune: %s: %d older order cache(s) deleted\n' "$_ref" "$_n"

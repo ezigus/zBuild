@@ -16,9 +16,10 @@
 #              the order cache learns its time (#2684); every line for a
 #              deleted file is named, not just the first, with the fix
 # D3  [change] a line for a deleted file fails, saying it no longer exists
-# D4  [guard]  what the suite does not run is not asked for: a helper, a test
-#              file one folder below a tier, a folder that is not a tier,
-#              legacy-DoNotUse/
+# D4  [guard]  a line for anything the suite does not run fails, each named: a
+#              helper, a test file one folder below a tier, a folder that is
+#              not a tier, legacy-DoNotUse/ (review on #2684: with a missing
+#              line now passing, this is where discovery is tested)
 # D5  [change] a line for a file that exists but is not a test the suite runs
 #              fails, named
 # D6  [change] a line that is not `<seconds>TAB<path>` fails as such, named by
@@ -122,12 +123,14 @@ assert_contains "[D2] the failure names the fix" "$out" "bash scripts/lib/test-d
 
 # ── D4 ───────────────────────────────────────────────────────────────────────
 _repo d4
-_touch "$R/tests/lib/helper.sh"
-_touch "$R/tests/unit/fixtures/h-test.sh"
-_touch "$R/tests/other/i-test.sh"
-_touch "$R/legacy-DoNotUse/tests/unit/j-test.sh"
+for _f in tests/lib/helper.sh tests/unit/fixtures/h-test.sh tests/other/i-test.sh legacy-DoNotUse/tests/unit/j-test.sh; do
+    _touch "$R/$_f"; printf '2\t%s\n' "$_f" >> "$R/$TSV"
+done
 _lint
-assert_eq "[D4] files the suite does not run are not asked for" "0" "$rc"
+assert_eq "[D4] lines for files the suite does not run fail" "1" "$rc"
+for _f in tests/lib/helper.sh tests/unit/fixtures/h-test.sh tests/other/i-test.sh legacy-DoNotUse/tests/unit/j-test.sh; do
+    assert_contains "[D4] $_f is named as not run" "$out" "lists $_f, which is not a test file the suite runs"
+done
 
 # ── D5 ───────────────────────────────────────────────────────────────────────
 _repo d5; _touch "$R/tests/unit/fixtures/h-test.sh"

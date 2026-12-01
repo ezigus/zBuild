@@ -40,6 +40,12 @@
 #              delete is a warning, never a failed job
 # Q11 [change] the order sorts the cache's decimal seconds the same in a locale
 #              whose decimal mark is a comma
+# Q12 [change] a merge that cannot write the cache says so on stderr, and
+#              leaves no temporary file; a very long repository path still
+#              gets a cache file (review on #2684)
+# Q13 [change] a test's own runs never reach a developer's cache: every test
+#              file the runner runs sees ZBUILD_TEST_ORDER_CACHE=off, so a run
+#              it starts writes none unless it names one (review on #2684)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -253,6 +259,7 @@ assert_contains "[Q10] it is a warning on the run" "$_o" "::warning::test-order-
 : > "$_GHLOG"; _o="$(_FAIL_DELETE=40 zb_test_order_prune "refs/pull/5/merge" 2>&1)"; _rc=$?
 assert_eq "[Q10] a token that may not delete is not a failed job" "0" "$_rc"
 assert_contains "[Q10] it is a warning naming the cache" "$_o" "::warning::test-order-cache-prune: could not delete cache 40"
+assert_contains "[Q10] with GitHub's own reason" "$_o" "HTTP 403"
 
 # ── Q11 ──────────────────────────────────────────────────────────────────────
 _comma=""
@@ -265,5 +272,35 @@ if [[ -n "$_comma" ]]; then
     _run LC_ALL="$_comma" ZBUILD_TEST_ORDER_CACHE="$T/q11.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
     assert_eq "[Q11] in $_comma, b (30s, seed) still starts before a (2.xxx s, cache)" "c b a" "$(_order)"
 fi
+
+# ── Q12 ──────────────────────────────────────────────────────────────────────
+: > "$T/q12.log"; _note "$T/q12.log" 3 "$R/tests/unit/x-test.sh"
+mkdir -p "$T/ro"; chmod 555 "$T/ro"
+if [[ "$(id -u)" != 0 ]]; then
+    zb_test_order_merge "$T/q12.log" "$T/ro/sub/c.tsv" "$R" 2> "$T/q12.err"; _mrc=$?
+    assert_eq "[Q12] a cache folder that cannot be made fails the merge" "1" "$_mrc"
+    assert_contains "[Q12] saying so" "$(cat "$T/q12.err")" "test-order-cache: could not"
+    mkdir -p "$T/ro2"; chmod 555 "$T/ro2"
+    zb_test_order_merge "$T/q12.log" "$T/ro2/c.tsv" "$R" 2> "$T/q12b.err"; _mrc=$?
+    assert_eq "[Q12] a cache it cannot write fails the merge" "1" "$_mrc"
+    assert_contains "[Q12] saying so" "$(cat "$T/q12b.err")" "test-order-cache: could not"
+    assert_eq "[Q12] no temporary file is left" "" "$(find "$T/ro2" -name '*.tmp' 2>/dev/null)"
+    chmod 755 "$T/ro" "$T/ro2"
+fi
+_long="$T/$(printf 'd%.0s' $(seq 1 120))/$(printf 'e%.0s' $(seq 1 120))"
+mkdir -p "$_long"; _pl=""; zb_test_order_cache_path_v _pl "$_long"
+_base="${_pl##*/}"
+assert_eq "[Q12] a very long repository path gets a cache file name a file system takes" "yes" \
+    "$( (( ${#_base} + 5 <= 255 )) && echo yes || echo "no (${#_base})")"
+: > "$T/q12c.log"; _note "$T/q12c.log" 2 "$_long/tests/unit/z-test.sh"
+zb_test_order_merge "$T/q12c.log" "$_pl" "$_long" 2> "$T/q12c.err"; _mrc=$?
+assert_eq "[Q12] and the merge writes it" "0" "$_mrc"
+
+# ── Q13 ──────────────────────────────────────────────────────────────────────
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${ZBUILD_TEST_ORDER_CACHE:-unset}" > "%s"\n' "$T/q13.seen" > "$R/tests/unit/env-test.sh"
+_rrun
+assert_eq "[Q13] a test file the runner runs sees the order cache off" "off" "$(cat "$T/q13.seen" 2>/dev/null)"
+assert_eq "[Q13] while the run itself still writes its own cache" "yes" "$([[ -s "$RC" ]] && echo yes || echo no)"
+mv "$R/tests/unit/env-test.sh" "$T/env-test-away"
 
 print_test_results

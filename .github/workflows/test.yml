@@ -366,10 +366,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          # Through the environment, never written into the script.
+          PRUNE_REF: ${{ github.ref }}
         run: |
           # The PR that adds the script runs before the default branch has it.
           [[ -f scripts/lib/test-order-cache-prune.sh ]] || { echo "no prune script on the default branch yet"; exit 0; }
-          bash scripts/lib/test-order-cache-prune.sh "${{ github.ref }}"
+          bash scripts/lib/test-order-cache-prune.sh "$PRUNE_REF"
 
   summary:
     name: Summary

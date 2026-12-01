@@ -18,6 +18,9 @@ if [[ -z "${ZBUILD_TEST_ORDER_CACHE:-}" && "$TESTS_DIR" == "$REPO_ROOT/tests" &&
   zb_test_order_cache_path_v _RT_ORDER_CACHE "$REPO_ROOT"
   _RT_ORDER_INSIDE=inside   # the default cache takes only the repository's own files
 fi
+# Every test file this run starts sees the cache off: a run it starts itself
+# (a nested run) writes none unless it names one.
+export ZBUILD_TEST_ORDER_CACHE=off
 _RT_ORDER_LOG=""
 if [[ -n "$_RT_ORDER_CACHE" ]]; then
   _RT_ORDER_LOG="$(mktemp -t zbuild-order.XXXXXX 2>/dev/null)" || _RT_ORDER_LOG=""
