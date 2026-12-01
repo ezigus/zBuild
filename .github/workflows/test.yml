@@ -5,6 +5,11 @@ on:
     branches: [main]
   pull_request:
 
+# Every job's token reads only, whatever the repository's default: the jobs run
+# a change's code. The one job that deletes caches says so itself (#2684).
+permissions:
+  contents: read
+
 jobs:
   smoke:
     name: Smoke (CLI sanity + legacy sentinel)

@@ -188,6 +188,9 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$T/fixture-test.sh"
 ( cd "$T" || exit 1; "${_clean_env[@]}" bash "$R/scripts/run-tests.sh" --files fixture-test.sh > /dev/null 2>&1 )
 assert_eq "[Q4] a file outside the repository, run with --files, is not cached" "" "$(_secs "$RC" "$T/fixture-test.sh")"
 assert_eq "[Q4] …nor when named by a path relative to where the run started" "" "$(_secs "$RC" fixture-test.sh)"
+( cd "$R" || exit 1; "${_clean_env[@]}" bash "$R/scripts/run-tests.sh" --files ../fixture-test.sh ./tests/unit/x-test.sh > /dev/null 2>&1 )
+assert_eq "[Q4] …nor when its relative path climbs out with .." "" "$(grep -F '..' "$RC" 2>/dev/null)"
+assert_eq "[Q4] a ./ path is cached under the file's one key" "" "$(grep -F './' "$RC" 2>/dev/null)"
 
 # ── Q5 ───────────────────────────────────────────────────────────────────────
 _p1=""; _p2=""; _p3=""; _p4=""; _p5=""; _p6=""
@@ -253,6 +256,8 @@ done
 _top="$(awk '/^jobs:/ { exit } { print }' "$REPO_ROOT/.github/workflows/test.yml")"
 _w=no; grep -q 'actions: write' <<< "$_top" && _w=yes
 assert_eq "[Q8] no workflow-wide permission hands every job Actions write" "no" "$_w"
+assert_contains "[Q8] the workflow holds every job to read, whatever the repository's default" "$_top" $'permissions:\n  contents: read'
+
 _b="$(_job prune-test-order-cache)"
 assert_contains "[Q8] a separate job prunes" "$_b" "bash scripts/lib/test-order-cache-prune.sh"
 assert_contains "[Q8] it may delete caches" "$_b" "actions: write"

@@ -49,8 +49,21 @@ zb_test_order_cache_path_v() {
 # interleave. Never fails the caller.
 zb_test_order_note() {
     [[ -n "${1:-}" ]] || return 0
-    local _a="${2/[.,]/}" _b="${EPOCHREALTIME/[.,]/}" _p="$3"
-    [[ "$_p" == /* ]] || _p="$PWD/$_p"   # a relative path names a place, as the merge's filter needs
+    local _a="${2/[.,]/}" _b="${EPOCHREALTIME/[.,]/}" _p="$3" _s
+    local -a _seg=() _out=()
+    # One key per file, wherever the run started: absolute, with `.` and `..`
+    # resolved (builtins only), so the merge's filter sees where it really is.
+    [[ "$_p" == /* ]] || _p="$PWD/$_p"
+    IFS=/ read -r -a _seg <<< "$_p"
+    for _s in "${_seg[@]}"; do
+        case "$_s" in
+            ''|.) ;;
+            ..) (( ${#_out[@]} )) && unset '_out[-1]' ;;
+            *) _out+=("$_s") ;;
+        esac
+    done
+    _p=""; for _s in "${_out[@]+"${_out[@]}"}"; do _p+="/$_s"; done
+    [[ -n "$_p" ]] || _p=/
     printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$_p" >> "$1" 2>/dev/null || true
 }
 
