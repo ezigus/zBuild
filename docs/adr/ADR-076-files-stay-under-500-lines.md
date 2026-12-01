@@ -40,6 +40,12 @@ The CI lint job checks out main's history so the starting commit is found. When 
 - A change to one of the 40 files carries the split of that file with it. The shared-record work (#2675–#2681) will touch several, `runner.sh` and `cycle-orchestrator.sh` likely among them. As a working practice (not checked by the lint), that work puts each split first, in a PR that only moves code, so a review reads a move or a change, never both.
 - `.zbuild/rules.md` keeps its one line and points here.
 
+## Implementation Notes
+
+- `scripts/lib/lint-file-size.sh` counts lines with two `git grep -c ''` calls (tracked files, then untracked ones git does not ignore) and asks `git check-attr --stdin` for `filter` and `working-tree-encoding` on the tracked files. Every git call goes through one helper that fails the lint, with git's own message, on an error.
+- The starting commit comes from `scripts/lib/merge-base.sh` (`zbuild_resolve_merge_base_v`); the CI lint job checks out with `fetch-depth: 0` so it resolves there.
+- `config/file-size-always-shrink.txt` was written once, from the counts on main when this ADR came in; it is never regenerated, only shortened by hand as files are split.
+
 ## Enforced by
 
 - §1 → `tests/unit/lint-file-size-test.sh` F1 (a new file over 500 fails, named, with its count), F2 (exactly 500 passes; a line ends at LF), F13 (`npm run lint` and the CI lint job run it), F11 (a binary file and a script with one NUL are counted; an ignored file and `legacy-DoNotUse/` are not), F16 (`.gitattributes` cannot hide a file), F17 (a git grep that fails fails the lint, saying so), F19 (so does a git diff, ls-tree or show, real git with its objects made unreadable, with git's own message), F25 (a file git cannot read fails, in git's words), F26 (a symlink is not read; its target is judged under its own name), F27 (a tracked file a `.gitignore` line matches is still counted), F28 (a tracked file with any filter or a working-tree-encoding fails; an unset one passes; `legacy-DoNotUse/` is not read), F29 (a name git quotes is read in git's quoted form — a long `docs/` name with a quote mark fails — and is still asked for its attributes), F14 (a starting commit git cannot find gives a warning), F23 (a colour setting does not change what is counted), F20 (every printed line starts with the lint's name and holds no control character), F21 (a non-ASCII name is read as written)
