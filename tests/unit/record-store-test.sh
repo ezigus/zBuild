@@ -42,11 +42,16 @@
 #              records it writes: zb_rec_apply writes a batch at once, all or
 #              none; the store is kept compact (review on #2675)
 # R12 [change] a broken store is told apart from a missing record (rc 2);
-#              each write keeps the store it replaced in <store>.bak, and
-#              zb_rec_restore puts it back, keeping the broken one aside
+#              each write keeps a copy of the store it wrote in <store>.bak,
+#              and zb_rec_restore puts it back, keeping the broken one aside
 # R13 [change] text of any length is stored as written; fields that are not
 #              JSON are refused, said plainly; a refused move names the moves
 #              there are from that state
+# R14 [change] a change's names (kind, by, text, id, to, field) are text, or
+#              it is refused, never read as a broken store; a store file that
+#              is null or holds two values is broken; restore refuses a sound
+#              store and moves each counter past every id the broken file
+#              still shows (review round 2 on #2675)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -355,9 +360,9 @@ assert_eq "[R11] the store is kept compact, on one line" "1" "$_lines"
 
 # ── R12 ──────────────────────────────────────────────────────────────────────
 _B="$T/r12.json"; zb_rec_new_v _id "$_B" finding test "kept"
-_prev="$(cat "$_B")"
 zb_rec_new_v _id "$_B" finding test "next"
-assert_eq "[R12] each write keeps the store it replaced in .bak" "$_prev" "$(cat "$_B.bak")"
+_prev="$(cat "$_B")"
+assert_eq "[R12] each write keeps a copy of the store it wrote in .bak" "$_prev" "$(cat "$_B.bak")"
 printf '{"schema":1,"rec' > "$_B"
 zb_rec_get "$_B" FND-1 2> "$T/r12a.err"; _rc=$?
 assert_eq "[R12] reading a broken store is rc 2, not a missing record" "2" "$_rc"
@@ -379,7 +384,7 @@ zb_rec_restore "$_B"; _rc=$?
 assert_eq "[R12] restore puts the kept store back" "0|$_prev" "$_rc|$(cat "$_B")"
 assert_eq "[R12] keeping the broken one aside" "$_broken" "$(cat "$_B.bad")"
 zb_rec_new_v _id "$_B" finding test "after the restore"
-assert_eq "[R12] and the store is written again, past every id it had" "FND-2" "$_id"
+assert_eq "[R12] and the store is written again, past every id it had" "FND-3" "$_id"
 printf 'not a store' > "$T/r12d.json"; printf 'nor this' > "$T/r12d.json.bak"
 zb_rec_restore "$T/r12d.json" 2> /dev/null; _rc=$?
 assert_eq "[R12] a kept store that is broken too is not put back" "1|not a store" "$_rc|$(cat "$T/r12d.json")"
@@ -399,5 +404,46 @@ zb_rec_new_v _id "$T/r13.json" requirement intake "from open"
 zb_rec_move "$T/r13.json" "$_id" met issue-acceptance 2> "$T/r13b.err"
 assert_contains "[R13] a refused move names the moves there are" "$(cat "$T/r13b.err")" \
     "moves from open: covered (test-author), untestable (test-author, design), removed (intake), rejudge (engine)"
+
+# ── R14 ──────────────────────────────────────────────────────────────────────
+_Q="$T/r14.json"; zb_rec_new_v _id "$_Q" finding lens-a "raised by lens-a"
+zb_rec_new_v _id "$_Q" requirement intake "a requirement" '{"source":{"issue_text":"ISS-1","part":"Goal"}}'
+_before="$(cat "$_Q")"
+for _op in '{"op":"move","id":"FND-1","to":"closed","by":["raiser"]}' \
+           '{"op":"field","id":"REQ-1","field":"source","value":{"part":"Z"},"by":["raiser"]}' \
+           '{"op":"new","kind":"finding","by":"test","text":["not","text"]}' \
+           '{"op":"new","kind":["finding"],"by":"test","text":"x"}' \
+           '{"op":"field","id":"REQ-1","field":["source"],"value":1,"by":"intake"}' \
+           '{"op":"move","id":["FND-1"],"to":"closed","by":"lens-a"}'; do
+    zb_rec_apply "$_Q" "[$_op]" > /dev/null 2> "$T/r14.err"; _rc=$?
+    assert_eq "[R14] a change whose names are not text is refused: $_op" "1" "$_rc"
+    assert_contains "[R14] …said as a refused change, not a broken store" "$(cat "$T/r14.err")" "change 1:"
+done
+assert_eq "[R14] and none of them landed" "$_before" "$(cat "$_Q")"
+_N="$T/r14n.json"; zb_rec_new_v _id "$_N" finding test "one"; zb_rec_new_v _id "$_N" finding test "two"
+printf 'null\n' > "$_N"
+zb_rec_new_v _id "$_N" finding test "onto null" 2> "$T/r14n.err"; _rc=$?
+assert_eq "[R14] a store file holding null is broken, never started again" "1|" "$_rc|$_id"
+assert_contains "[R14] said so" "$(cat "$T/r14n.err")" "is not a record store"
+_D="$T/r14d.json"; zb_rec_new_v _id "$_D" finding test "one"
+_one="$(cat "$_D")"; printf '%s\n%s\n' "$_one" "$_one" > "$_D"
+zb_rec_check "$_D" > /dev/null 2>&1; _rc=$?
+assert_eq "[R14] a store holding two values fails the check" "1" "$_rc"
+zb_rec_new_v _id "$_D" finding test "onto two values" 2> /dev/null; _rc=$?
+assert_eq "[R14] and is not written to" "1" "$_rc"
+zb_rec_list "$_D" > /dev/null 2>&1; _rc=$?
+assert_eq "[R14] and lists as broken" "2" "$_rc"
+_H="$T/r14h.json"; zb_rec_new_v _id "$_H" finding test "one"; zb_rec_new_v _id "$_H" finding test "two"
+_sound="$(cat "$_H")"
+zb_rec_restore "$_H" 2> "$T/r14h.err"; _rc=$?
+assert_eq "[R14] restore refuses a sound store" "1|$_sound" "$_rc|$(cat "$_H")"
+assert_contains "[R14] saying there is nothing to restore" "$(cat "$T/r14h.err")" "is sound: nothing to put back"
+printf '%s' "${_sound:0:${#_sound}-20}" > "$_H"
+zb_rec_restore "$_H"; _rc=$?
+zb_rec_new_v _id "$_H" finding test "after the restore"
+assert_eq "[R14] after a restore no id the broken file shows is minted again" "0|FND-3" "$_rc|$_id"
+printf '1 {"schema":1,"next":{},"records":[]}' > "$_H.bak"; printf 'broken' > "$_H"
+zb_rec_restore "$_H" 2> /dev/null; _rc=$?
+assert_eq "[R14] a kept store holding two values is not put back" "1|broken" "$_rc|$(cat "$_H")"
 
 print_test_results

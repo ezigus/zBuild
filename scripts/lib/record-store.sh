@@ -28,6 +28,7 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 _ZB_REC_JQ_BASE='
 def sound: type == "object" and (.records | type) == "array";
 def parsed($raw): [$raw | try fromjson catch empty];
+def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
 '
 _ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE"'
 def rules: $rules[0];
@@ -88,8 +89,11 @@ def field($id; $f; $v; $by):
       | fielderr(kind($r.kind); $r.kind; $f; $v; $by; $r.by) as $e
       | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end
     end;
+def badname($o): [("op", "kind", "by", "text", "id", "to", "field") as $k
+  | select(($o | has($k)) and ($o[$k] | type) != "string") | $k][0];
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
+  elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   elif $o.op == "new" then new($o.kind // ""; $o.by // ""; $o.text // ""; $o.fields // {})
   elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // "")
   elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
@@ -128,43 +132,44 @@ _zb_rec_update() {
 
 _zb_rec_broken() {
     local _hint="no earlier store is kept"
-    [[ -s "$1.bak" ]] && _hint="the store before the last write is kept in $1.bak; zb_rec_restore $1 puts it back"
+    [[ -s "$1.bak" ]] && _hint="a copy of the last store written is kept in $1.bak; zb_rec_restore $1 puts it back"
     _zb_rec_fail "$1 is not a record store ($2); $_hint"
 }
 
 _zb_rec_update_locked() {
-    local _store="$1" _prog="$2" _cur="" _res _head _try="${ZBUILD_STAGE_TRY:-0}" _had=""
-    local _in=/dev/null _n=-n
+    local _store="$1" _prog="$2" _res _head _try="${ZBUILD_STAGE_TRY:-0}"
+    local _in=/dev/null _absent=true
     shift 2
     [[ "$_try" =~ ^[0-9]+$ ]] || _try=0
     if [[ -e "$_store" ]]; then
         # A file that is there but empty was cut short: never start it again.
         [[ -s "$_store" ]] || { _zb_rec_broken "$_store" "it is empty"; return 1; }
-        IFS= read -r -d '' _cur < "$_store" || true
-        _in="$_store"; _n=""; _had=1
+        _in="$_store"; _absent=false
     fi
-    _res="$(jq ${_n:+"$_n"} -rc --slurpfile rules "$_ZB_REC_RULES" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
-        --arg storename "$_store" "$_ZB_REC_JQ_DEFS
-        (if . == null then {schema: 1, next: {}, records: []} else . end)
-        | if sound | not then {broken: true} else ($_prog) end
+    # The store is read whole (--rawfile; -R would split a character across its
+    # buffers) and parsed here once: a file that is null, empty or holds two
+    # values is broken; a jq error after that is the change's.
+    _res="$(jq -n -rc --rawfile zbraw "$_in" --slurpfile rules "$_ZB_REC_RULES" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
+        --argjson absent "$_absent" "$_ZB_REC_JQ_DEFS
+        (if \$absent then {schema: 1, next: {}, records: []} else store(\$zbraw) end)
+        | if . == null then {broken: true} else ($_prog) end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
-          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" < "$_in" 2>&1)" \
-        || { _zb_rec_broken "$_store" "${_res//$'\n'/ }"; return 1; }
+          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" 2>&1)" \
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
     _head="${_res%%$'\n'*}"
     case "$_head" in
-        BROKEN) _zb_rec_broken "$_store" "its records are not a list"; return 1 ;;
+        BROKEN) _zb_rec_broken "$_store" "it is not one JSON object with a list of records"; return 1 ;;
         "ERR "*) _zb_rec_fail "${_head#ERR }"; return 1 ;;
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
-    local _tmp="$_store.$BASHPID.tmp"
-    if [[ -n "$_had" ]] && ! { printf '%s' "$_cur" > "$_store.bak"; } 2>/dev/null; then
-        _zb_rec_fail "could not keep $_store.bak"; return 1
-    fi
-    if ! { printf '%s\n' "${_res#*$'\n'}" > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
+    local _tmp="$_store.$BASHPID.tmp" _new="${_res#*$'\n'}"
+    if ! { printf '%s\n' "$_new" > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
         _zb_rec_fail "could not write $_store"
         return 1
     fi
+    # A copy of what was just written, so a restore loses no write and mints no id again.
+    { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null || _zb_rec_fail "wrote $_store but could not keep its copy in $_store.bak"
 }
 
 # zb_rec_new_v <var> <store> <kind> <by> <text> [fields-json] — a new record in
@@ -202,18 +207,37 @@ zb_rec_apply() {
     [[ -z "$_ZB_REC_OUT" ]] || printf '%s\n' ${_ZB_REC_OUT}
 }
 
-# zb_rec_restore <store> — put back the store kept before the last write,
-# keeping the broken one as <store>.bad. Refused when the kept one is broken too.
+# zb_rec_restore <store> — when the store is broken, put back the one kept
+# before the last write, keeping the broken one as <store>.bad. Each counter is
+# moved past every id the broken file still shows, so no id is minted again. A
+# sound store, or a kept one that is broken too, is refused.
 zb_rec_restore() {
-    local _store="$1" _bak
+    local _store="$1" _res _tmp="$1.$BASHPID.tmp" _broken=/dev/null
     zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store; install it"; return 1; }
-    jq -e 'type == "object" and (.records | type) == "array"' "$_store.bak" >/dev/null 2>&1 \
-        || { _zb_rec_fail "$_store.bak is not a record store either: nothing put back"; return 1; }
-    IFS= read -r -d '' _bak < "$_store.bak" || true
     {
         flock -w 30 9 || { _zb_rec_fail "could not lock $_store within 30 s"; return 1; }
-        if [[ -e "$_store" ]]; then mv -f "$_store" "$_store.bad" || return 1; fi
-        { printf '%s' "$_bak" > "$_store"; } 2>/dev/null || { _zb_rec_fail "could not write $_store"; return 1; }
+        [[ -e "$_store" ]] && _broken="$_store"
+        [[ -e "$_store.bak" ]] || { _zb_rec_fail "no $_store.bak is kept: nothing put back"; return 1; }
+        _res="$(jq -n -rc --rawfile broken "$_broken" --rawfile bak "$_store.bak" "$_ZB_REC_JQ_BASE
+          if store(\$broken) != null then \"SOUND\"
+          else store(\$bak) as \$b
+            | if \$b == null then \"BAD\"
+              else \$b | reduce (\$broken | scan(\"([A-Z]+)-([0-9]+)\")) as \$m (.;
+                .next[\$m[0]] = ([.next[\$m[0]] // 1, (\$m[1] | tonumber) + 1] | max)) | tojson
+              end
+          end" 2>&1)" || { _zb_rec_fail "$_store.bak could not be read: ${_res//$'\n'/ }"; return 1; }
+        case "$_res" in
+            SOUND) _zb_rec_fail "$_store is sound: nothing to put back"; return 1 ;;
+            BAD) _zb_rec_fail "$_store.bak is not a record store either: nothing put back"; return 1 ;;
+        esac
+        { printf '%s\n' "$_res" > "$_tmp"; } 2>/dev/null || { _zb_rec_fail "could not write $_tmp"; return 1; }
+        # The broken one is copied aside, never moved: a reader never finds the store gone.
+        if [[ -e "$_store" ]]; then
+            local _bad=""
+            IFS= read -r -d '' _bad < "$_store" || true
+            { printf '%s' "$_bad" > "$_store.bad"; } 2>/dev/null || { _zb_rec_fail "could not keep $_store.bad"; return 1; }
+        fi
+        mv -f "$_tmp" "$_store" || { _zb_rec_fail "could not write $_store"; return 1; }
     } 9>> "$_store.lock"
 }
 
@@ -223,14 +247,14 @@ _zb_rec_read() {
     local _store="$1" _prog="$2" _res
     shift 2
     if [[ ! -e "$_store" ]]; then
-        _res="$(jq -nc "$_ZB_REC_JQ_BASE {schema: 1, next: {}, records: []} | $_prog" "$@")" || return 1
+        _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 1, next: {}, records: []} | $_prog" "$@")" || return 1
     else
-        _res="$(jq -c "$_ZB_REC_JQ_BASE if sound then ($_prog) else \"BROKEN\" end" "$@" 2>/dev/null < "$_store")" || _res='"BROKEN"'
-        [[ -n "$_res" ]] || _res='"BROKEN"'
+        _res="$(jq -n -rc --rawfile zbraw "$_store" "$_ZB_REC_JQ_BASE store(\$zbraw) as \$zbst | if \$zbst == null then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>/dev/null)" || _res=BROKEN
+        [[ -n "$_res" ]] || _res=BROKEN
     fi
     case "$_res" in
-        '"BROKEN"') _zb_rec_fail "$_store is not a record store"; return 2 ;;
-        '"ERR '*) _res="${_res#\"ERR }"; _zb_rec_fail "${_res%\"}"; return 1 ;;
+        BROKEN) _zb_rec_fail "$_store is not a record store"; return 2 ;;
+        "ERR "*) _zb_rec_fail "${_res#ERR }"; return 1 ;;
     esac
     printf '%s\n' "$_res"
 }
@@ -320,7 +344,7 @@ zb_rec_issue_changed() {
 # fields. Prints each problem; rc 1 when there is one.
 zb_rec_check() {
     local _out
-    jq -e 'type == "object" and (.records | type) == "array"' "$1" >/dev/null 2>&1 \
+    jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE store(\$zbraw) != null" >/dev/null 2>&1 \
         || { printf 'record-store: %s is not a record store\n' "$1"; return 1; }
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
