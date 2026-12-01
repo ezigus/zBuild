@@ -90,7 +90,11 @@ for _n in x y; do printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/$_n-te
 git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.email=t@t -c user.name=t commit -qm base
 R="$(cd "$R" && pwd)"
 RC=""; zb_test_order_cache_path_v RC "$R"
-_rrun() { "${_clean_env[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 "$@" bash "$R/scripts/run-tests.sh" --tier unit > "$T/rout" 2> "$T/rerr"; }
+# The repository's own tests, named as such: the runner's nested-run guard
+# (ZBUILD_RUN_TESTS_ACTIVE, set when this file runs in the suite) lets a run
+# through that names its test folders, and these are the repository's own.
+_rown=(ZBUILD_TESTS_DIR="$R/tests" ZBUILD_PLUGINS_DIR="$R/plugins")
+_rrun() { "${_clean_env[@]}" "${_rown[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 "$@" bash "$R/scripts/run-tests.sh" --tier unit > "$T/rout" 2> "$T/rerr"; }
 
 # A fake tier elsewhere, its files logging when they start.
 FAKE="$T/fake"; EMPTY="$T/empty"; LOG="$T/started.log"
@@ -372,7 +376,8 @@ mv "$R/tests/unit/env-test.sh" "$T/env-test-away"
 : > "$T/q14c.log"; _note "$T/q14c.log" 77 "$R/tests/unit/x-test.sh"; _note "$T/q14c.log" 77 "$R/tests/unit/y-test.sh"
 zb_test_order_merge "$T/q14c.log" "$RC" "$R"
 cp "$RC" "$T/q14-before.tsv"
-"${_clean_env[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 bash "$R/scripts/run-tests.sh" --tier unit --coverage-trace "$T/q14.trace" > /dev/null 2>&1
+"${_clean_env[@]}" "${_rown[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 bash "$R/scripts/run-tests.sh" --tier unit --coverage-trace "$T/q14.trace" > "$T/q14cov.out" 2>&1
+assert_contains "[Q14] the coverage run ran its tests" "$(cat "$T/q14cov.out")" "unit: 2/2 passed"
 assert_eq "[Q14] a coverage run merges nothing" "$(cat "$T/q14-before.tsv")" "$(cat "$RC")"
 if [[ "$(id -u)" != 0 ]]; then
     chmod 555 "${RC%/*}"
