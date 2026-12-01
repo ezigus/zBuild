@@ -43,8 +43,15 @@
 # D16 [change] a CRLF line fails as not <seconds>TAB<path>; a find that fails
 #              shows its own message on its own line; a root that does not
 #              exist fails, saying so (review on #2674)
-# D17 [change] test-durations.sh refuses an empty or missing timing log and
-#              leaves the file as it was (review on #2674)
+# D17 [change] test-durations.sh refuses a timing log that holds no test file
+#              of this tree (empty, missing, or another checkout's) and leaves
+#              the file as it was (review on #2674)
+# D18 [change] seconds have at most 8 digits: the runner sorts a file with no
+#              time (or `new`) at 999999999, and a bigger number would start
+#              ahead of it (review on #2674)
+# D16 also: a root that is a file fails, saying it is not a folder
+# D8 also: with nothing found before an unreadable folder, the lint still says
+#              so, with find's exit code, every line prefixed
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,28 +72,33 @@ FILES=(tests/unit/a-test.sh tests/integration/b-test.sh tests/e2e/c-test.sh test
 _touch() { mkdir -p "$(dirname "$1")" && printf '#!/usr/bin/env bash\n' > "$1"; }
 
 # _repo <name> — a tree with one test file in each tier and two plugin test
-# files, and the durations file its writer (test-durations.sh, copied in so it
-# writes under this tree) makes from a full run's timing log.
+# files, and its durations file made as a real rebuild makes it: the runner
+# (scripts/run-tests.sh, each tier) writes the timing log, and the writer
+# (test-durations.sh, copied in so it writes under this tree) makes the file
+# from it. Built once, then copied (the file's paths are relative).
 _repo() {
-    local f ms=1000 log
-    # The runner logs paths under its normalized root; TEST_TEMP_DIR may hold `//`.
-    R="$TEST_TEMP_DIR/$1"; log="$TEST_TEMP_DIR/$1.timing.log"
-    mkdir -p "$R/scripts/lib" || return 1
-    R="$(cd "$R" && pwd)"
-    cp "$REPO_ROOT/scripts/lib/test-durations.sh" "$R/scripts/lib/"
-    : > "$log"
-    for f in "${FILES[@]}"; do
-        _touch "$R/$f"
-        printf 'file %d %s\n' "$ms" "$R/$f" >> "$log"
-        ms=$((ms + 1000))
-    done
-    bash "$R/scripts/lib/test-durations.sh" "$log" "$R/$TSV"
+    local tpl="$TEST_TEMP_DIR/_tpl" f t log="$TEST_TEMP_DIR/_tpl.timing.log"
+    if [[ ! -d "$tpl" ]]; then
+        mkdir -p "$tpl/scripts/lib" || return 1
+        tpl="$(cd "$tpl" && pwd)"   # the runner logs normalized paths; TEST_TEMP_DIR may hold `//`
+        cp "$REPO_ROOT/scripts/lib/test-durations.sh" "$tpl/scripts/lib/"
+        for f in "${FILES[@]}"; do _touch "$tpl/$f"; chmod +x "$tpl/$f"; done
+        : > "$log"
+        for t in unit integration e2e golden; do
+            env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_SERIAL_TESTS -u ZBUILD_TEST_DURATIONS_FILE \
+                ZBUILD_TESTS_DIR="$tpl/tests" ZBUILD_PLUGINS_DIR="$tpl/plugins" ZBUILD_TEST_TIMING_FILE="$log" \
+                bash "$REPO_ROOT/scripts/run-tests.sh" --tier "$t" > /dev/null 2>&1
+        done
+        bash "$tpl/scripts/lib/test-durations.sh" "$log" "$tpl/$TSV"
+    fi
+    R="$TEST_TEMP_DIR/$1"
+    cp -R "$tpl" "$R"
 }
 _lint() { out="$(bash "$LINT" "$R" 2>&1)"; rc=$?; }
 
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _repo d1; _lint
-assert_eq "[D1] the file its writer makes from a full run passes" "0" "$rc"
+assert_eq "[D1] the file a real rebuild makes (the runner's log, then the writer) passes" "0" "$rc"
 assert_eq "[D1] a clean pass prints nothing" "" "$out"
 assert_eq "[D1] the writer listed every test file" "${#FILES[@]}" "$(grep -c . "$R/$TSV")"
 
@@ -139,6 +151,14 @@ if [[ "$(id -u)" != 0 ]]; then
     _repo d8; chmod 000 "$R/tests/integration"; _lint; chmod 755 "$R/tests/integration"
     assert_eq "[D8] a folder the lint cannot read fails the lint" "1" "$rc"
     assert_contains "[D8] it says finding the test files failed" "$out" "finding the test files failed"
+    assert_contains "[D8] it gives find's exit code" "$out" "failed (rc=1)"
+    # Nothing found before the unreadable folder: the lint still says so.
+    _repo d8b; mkdir -p "$TEST_TEMP_DIR/d8b-away"
+    mv "$R/tests/integration" "$R/tests/e2e" "$R/tests/golden" "$R/plugins" "$TEST_TEMP_DIR/d8b-away/"
+    chmod 000 "$R/tests/unit"; _lint; chmod 755 "$R/tests/unit"
+    assert_eq "[D8] an unreadable first tier with nothing found fails the lint" "1" "$rc"
+    assert_contains "[D8] it says finding the test files failed, with find's exit code" "$out" "finding the test files failed (rc=1)"
+    assert_eq "[D8] every printed line starts with the lint's name" "0" "$(grep -vc '^lint-test-durations: ' <<< "$out")"
 fi
 
 # ── D9 ───────────────────────────────────────────────────────────────────────
@@ -197,6 +217,9 @@ fi
 R="$TEST_TEMP_DIR/no-such-root"; _lint
 assert_eq "[D16] a root that does not exist fails" "1" "$rc"
 assert_contains "[D16] it says the root does not exist" "$out" "no-such-root is not a folder"
+R="$TEST_TEMP_DIR/a-file-root"; printf 'x\n' > "$R"; _lint
+assert_eq "[D16] a root that is a file fails" "1" "$rc"
+assert_contains "[D16] it says the root is not a folder" "$out" "a-file-root is not a folder"
 
 # ── D17 ──────────────────────────────────────────────────────────────────────
 _repo d17; cp "$R/$TSV" "$TEST_TEMP_DIR/d17-before"
@@ -208,5 +231,16 @@ assert_eq "[D17] the file is left as it was" "$(cat "$TEST_TEMP_DIR/d17-before")
 bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-absent.log" "$R/$TSV" 2>/dev/null; _wrc=$?
 assert_eq "[D17] a missing timing log is refused" "1" "$_wrc"
 assert_eq "[D17] the file is still as it was" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
+printf 'file 1000 /elsewhere/tests/unit/z-test.sh\n' > "$TEST_TEMP_DIR/d17-other.log"
+bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-other.log" "$R/$TSV" 2>/dev/null; _wrc=$?
+assert_eq "[D17] a log holding only another checkout's files is refused" "1" "$_wrc"
+assert_eq "[D17] the file is left as it was then too" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
+
+# ── D18 ──────────────────────────────────────────────────────────────────────
+_repo d18; _touch "$R/tests/unit/big-test.sh"; printf '999999999\ttests/unit/big-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D18] a 9-digit time fails" "1" "$rc"
+assert_contains "[D18] it is named as not <seconds>TAB<path>" "$out" "line 7 is not <seconds>TAB<path>"
+_repo d18b; _touch "$R/tests/unit/big-test.sh"; printf '99999999\ttests/unit/big-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D18] an 8-digit time passes" "0" "$rc"
 
 print_test_results

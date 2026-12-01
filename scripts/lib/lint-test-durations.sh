@@ -24,10 +24,12 @@ _TSV="tests/test-durations.tsv"
 # The timing log is only appended to: the rebuild starts it empty, or an old
 # run's deleted file would come back.
 _REBUILD=": > /tmp/zbuild-timing.log; ZBUILD_TEST_TIMING_FILE=/tmp/zbuild-timing.log npm test; bash scripts/lib/test-durations.sh /tmp/zbuild-timing.log"
-# A time is whole or decimal seconds, or `new`: test-author's mark for a test
+# A time is whole or decimal seconds (at most 8 digits: the runner sorts a
+# file with no time at 999999999, and a bigger number would start ahead of it),
+# or `new`: test-author's mark for a test
 # file it added before the test stage has timed it (the runner reads it as no
 # recorded time, so the file starts first).
-_LINE_RE=$'^([0-9]+([.][0-9]+)?|new)\t([^\t[:cntrl:]]+)$'
+_LINE_RE=$'^([0-9]{1,8}([.][0-9]+)?|new)\t([^\t[:cntrl:]]+)$'
 
 _ltd_say() { printf 'lint-test-durations: %s\n' "${1//[[:cntrl:]]/?}" >&2; }
 # Problems are kept and printed after the rebuild command, so a reader that
@@ -51,11 +53,13 @@ _finds() {
     [[ ! -d plugins ]] || find plugins -path '*/tests/*-test.sh' -print0
 }
 _recs=()
-mapfile -d '' -t _recs < <(cd "$ROOT" && _finds 2>/dev/null; printf 'rc=%s\0' "$?")
+# The subshell inherits set -e: find's failure is caught with ||, so the rc
+# record is always written.
+mapfile -d '' -t _recs < <(_frc=0; { cd "$ROOT" && _finds 2>/dev/null; } || _frc=$?; printf 'rc=%s\0' "$_frc")
 _rc="${_recs[-1]#rc=}"; unset '_recs[-1]'
 if [[ "$_rc" != 0 ]]; then
     _ltd_say "finding the test files failed (rc=$_rc):"
-    while IFS= read -r _m; do _ltd_say "  $_m"; done < <(cd "$ROOT" && _finds 2>&1 >/dev/null)
+    while IFS= read -r _m; do _ltd_say "  $_m"; done < <(cd "$ROOT" && _finds 2>&1 >/dev/null || true)
     exit 1
 fi
 declare -A _test=() _seen=()
