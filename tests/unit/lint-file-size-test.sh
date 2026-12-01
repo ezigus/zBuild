@@ -264,6 +264,10 @@ assert_contains "[F14] as a warning the CI run shows" "$out" "::warning"
 _repo f15; printf 'core/*\n' >> "$R/config/file-size-never-shrink.txt"; _lines "$R/core/new.sh" 900; _commit; _lint
 assert_contains "[F15] an added never-shrink pattern is named in a warning" "$out" "core/*"
 assert_contains "[F15] the warning asks for a human's review" "$out" "human's review"
+_repo f15c; printf '%s\n' 'core/*' 'lib/*' >> "$R/config/file-size-never-shrink.txt"; _commit; _lint
+assert_contains "[F15] every added pattern is in one warning" "$out" '2 pattern(s) added: "core/*", "lib/*"'
+_nwarn=0; while IFS= read -r _ln; do [[ "$_ln" == "::warning file=config/file-size-never-shrink.txt"* ]] && _nwarn=$((_nwarn + 1)); done <<< "$out"
+assert_eq "[F15] and only one warning line" "1" "$_nwarn"
 _repo f15b; printf 'core/*\n' >> "$R/config/file-size-never-shrink.txt"; _lines "$R/core/big.sh" 601; _lint
 assert_eq "[F15] an always-shrink entry wins over a never-shrink pattern" "1" "$rc"
 
@@ -412,6 +416,10 @@ assert_contains "[F29] a backslash in the name" "$out" 'sl.sh": has the git attr
 assert_contains "[F29] a tab in the name" "$out" 'ab.sh": has the git attribute filter=crypt'
 _plain_named=0; [[ "$out" == *plain* ]] && _plain_named=1
 assert_eq "[F29] a short quoted name with no filter passes" "0" "$_plain_named"
+_repo f29b; _lines "$R/docs/q\"x.md" 600; _lines "$R/docs/plain.md" 600; _lint
+assert_contains "[F29] a long doc whose name git quotes matches no pattern: it fails" "$out" '"docs/q\"x.md": 600 lines'
+_pd=0; [[ "$out" == *"docs/plain.md"* ]] && _pd=1
+assert_eq "[F29] a long plain doc still passes" "0" "$_pd"
 
 
 cleanup_test_env
