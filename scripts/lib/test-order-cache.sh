@@ -35,7 +35,9 @@ zb_test_order_cache_path_v() {
     _zt_sum="$(printf '%s' "$_zt_gd" | cksum)"
     _zt_name="${_zt_gd//[^A-Za-z0-9._-]/_}"
     (( ${#_zt_name} > 80 )) && _zt_name="${_zt_name: -80}"
-    printf -v "$1" '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/zbuild/test-order/${_zt_name}-${_zt_sum%% *}.tsv"
+    # Under $HOME, never XDG_CACHE_HOME: a test's setup sandboxes HOME, so a
+    # run a test starts can never reach a developer's cache.
+    printf -v "$1" '%s' "$HOME/.cache/zbuild/test-order/${_zt_name}-${_zt_sum%% *}.tsv"
 }
 
 # zb_test_order_note <log> <t0> <file> — the file's wall-clock since <t0> (an
@@ -44,8 +46,9 @@ zb_test_order_cache_path_v() {
 # interleave. Never fails the caller.
 zb_test_order_note() {
     [[ -n "${1:-}" ]] || return 0
-    local _a="${2/[.,]/}" _b="${EPOCHREALTIME/[.,]/}"
-    printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$3" >> "$1" 2>/dev/null || true
+    local _a="${2/[.,]/}" _b="${EPOCHREALTIME/[.,]/}" _p="$3"
+    [[ "$_p" == /* ]] || _p="$PWD/$_p"   # a relative path names a place, as the merge's filter needs
+    printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$_p" >> "$1" 2>/dev/null || true
 }
 
 # zb_test_order_merge <timing-log> <cache> <repo_root> [inside] — merge the

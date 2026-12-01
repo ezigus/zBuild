@@ -33,6 +33,10 @@ _rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
 # top-level shell's exit (a tier's subshell runs no EXIT trap).
 _rt_order_merge() {
   [[ -n "${_RT_ORDER_LOG:-}" && -n "${_RT_ORDER_CACHE:-}" ]] || return 0
+  # A coverage run's times are its tracer's, not the tests': it merges nothing.
+  if [[ -n "${_RT_COVERAGE_TRACE:-}" ]]; then
+    rm -f "$_RT_ORDER_LOG" 2>/dev/null || true; _RT_ORDER_LOG=""; return 0
+  fi
   zb_test_order_merge "$_RT_ORDER_LOG" "$_RT_ORDER_CACHE" "$REPO_ROOT" "$_RT_ORDER_INSIDE" || true
   rm -f "$_RT_ORDER_LOG" 2>/dev/null || true
   _RT_ORDER_LOG=""

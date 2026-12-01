@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/lib/lint-test-durations.sh — tests/test-durations.tsv lists every test
-# file the suite runs, and no other (#2674, ADR-065).
+# scripts/lib/lint-test-durations.sh — tests/test-durations.tsv, the order's
+# seed, lists only test files the suite runs, each once (#2674, #2684, ADR-065).
 #
 # scripts/run-tests.sh starts a tier's pool longest-first: by the order cache
 # it learns from its own runs (#2684), then by this file, the seed for a fresh
