@@ -5,7 +5,7 @@
 # A record is {id, kind, text, by, state, fields, history}. Its kind, states,
 # moves and fields come from config/records.json and from nowhere else: this
 # library is the one place they are enforced. A store is one JSON file,
-# {schema, next, records}; `next` holds each prefix's next number, so an id is
+# {schema, next, records}; `next` holds each code's next number, so an id is
 # never reused, a removed record's included. Every write is made under
 # <store>.lock, checked before it lands, and written to a temporary file beside
 # the store and moved: a refused change leaves the store as it was. History
@@ -46,7 +46,12 @@ def may($b; $allowed; $raiser):
   or (($allowed | index("raiser")) != null and $b == $raiser);
 def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: name who writes"
   elif ($b | test("^[a-z][a-z0-9_-]*$") | not) or ($b | contains("\n")) then "\($b | tojson) is not a stage name" else null end;
-def nextnum($K): .next[$K.prefix] // 1;
+def nextnum($code): .next[$code] // 1;
+# An id is the two-letter prefix of a kind, a code of 3 or 4 capital letters
+# or digits describing the item, a dash and a number (RQFSTG-1, #2676): the
+# model names the prefix and code, the store gives the number.
+def codeok($c): ($c | type) == "string" and ($c | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"));
+def kindof($c): [rules.kinds | to_entries[] | select(.value.prefixes | index($c[0:2])) | .key][0];
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
     | {p: .[0][0], n: ([.[][1] | select(length <= 15) | . as $d | tonumber? | select(tostring == $d and . == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
 # A value sits a few levels deeper in the store than on its own; jq reads no
@@ -63,10 +68,12 @@ def fielderr($K; $kname; $f; $v; $b; $raiser):
     elif may($b; $spec.by; $raiser) | not then "\($b) may not set \($f) on a \($kname)"
     else null end;
 def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | "\(.to) (\(.by | join(", ")))"] | join(", "));
-def new($k; $by; $text; $fields):
-  kind($k) as $K
-  | if $K == null then {error: "unknown kind \($k)"}
-    elif $text == "" then {error: "a record needs its text"}
+def new($code; $by; $text; $fields0):
+  if codeok($code) | not then {error: "a code is the two-letter prefix of a kind and 3 or 4 capital letters or digits, a letter first (RQFSTG): \($code | tojson) is not one"}
+  elif kindof($code) == null then {error: "no kind has the prefix \($code[0:2])"}
+  else kindof($code) as $k | kind($k) as $K
+  | (if $code[0:2] == "LM" and ($fields0 | type) == "object" then $fields0 + {limit: true} else $fields0 end) as $fields
+  | if $text == "" then {error: "a record needs its text"}
     elif $by == "" then {error: "a record needs who wrote it"}
     elif notstage($by) != null then {error: notstage($by)}
     elif ((($K.create // []) | index($by)) == null and (($K.create // []) | index("any")) == null)
@@ -75,14 +82,15 @@ def new($k; $by; $text; $fields):
     else
       ([ $fields | to_entries[] | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
       | if $e != null then {error: $e}
-        else nextnum($K) as $n
-          | if $n >= 1e15 then {error: "\($K.prefix) ids are used up (15 digits)"} else "\($K.prefix)-\($n)" as $id
-          | {out: $id, store: (.next[$K.prefix] = $n + 1
+        else nextnum($code) as $n
+          | if $n >= 1e15 then {error: "\($code) ids are used up (15 digits)"} else "\($code)-\($n)" as $id
+          | {out: $id, store: (.next[$code] = $n + 1
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial,
                               fields: $fields, history: [hist($K.initial; $by)]}])}
           end
         end
-    end;
+    end
+  end;
 def move($id; $to; $by):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
@@ -105,12 +113,12 @@ def field($id; $f; $v; $by):
       | fielderr(kind($r.kind); $r.kind; $f; $v; $by; $r.by) as $e
       | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end
     end;
-def badname($o): [("op", "kind", "by", "text", "id", "to", "field") as $k
+def badname($o): [("op", "code", "by", "text", "id", "to", "field") as $k
   | select(($o | has($k)) and ($o[$k] | type) != "string") | $k][0];
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
-  elif $o.op == "new" then new($o.kind // ""; $o.by // ""; $o.text // ""; $o.fields // {})
+  elif $o.op == "new" then new($o.code // ""; $o.by // ""; $o.text // ""; $o.fields // {})
   elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // "")
   elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
   else {error: "no change \($o.op)"} end;
@@ -232,14 +240,15 @@ _zb_rec_update_locked() {
     return 0
 }
 
-# zb_rec_new_v <var> <store> <kind> <by> <text> [fields-json] — a new record in
-# its kind's first state; <var> gets its id.
+# zb_rec_new_v <var> <store> <code> <by> <text> [fields-json] — a new record,
+# its kind the code's prefix (RQFSTG: a requirement), in that kind's first
+# state; <var> gets its id, the code and the next number (RQFSTG-1).
 zb_rec_new_v() {
     local -n _zrn_out="$1"
     _zrn_out=""
     _zb_rec_update "$2" '(parsed($fraw[:-1])) as $f
-      | if ($f | length) != 1 then {error: "the fields are not JSON"} else new($k; $by; $text[:-1]; $f[0]) end' \
-        --arg k "$3" --arg by "$4" --rawfile text /dev/fd/3 --rawfile fraw /dev/fd/4 3<<< "$5" 4<<< "${6:-{\}}" || return 1
+      | if ($f | length) != 1 then {error: "the fields are not JSON"} else new($code; $by; $text[:-1]; $f[0]) end' \
+        --arg code "$3" --arg by "$4" --rawfile text /dev/fd/3 --rawfile fraw /dev/fd/4 3<<< "$5" 4<<< "${6:-{\}}" || return 1
     _zrn_out="$_ZB_REC_OUT"
 }
 
@@ -286,7 +295,7 @@ zb_rec_restore() {
           if store(\$broken) != null then \"SOUND\"
           else store(\$bak) as \$b
             | if \$b == null then \"BAD\"
-              else \$b | reduce (\$broken | scan(\"\\\"id\\\":\\\"([A-Z]+)-([0-9]{1,15})\\\",\\\"kind\\\":\\\"\")) as \$m (.;
+              else \$b | reduce (\$broken | scan(\"\\\"id\\\":\\\"([A-Z]{3}[A-Z0-9]{2,3})-([0-9]{1,15})\\\",\\\"kind\\\":\\\"\")) as \$m (.;
                 .next[\$m[0]] = ([.next[\$m[0]] // 1, (\$m[1] | tonumber) + 1] | max)) | tojson
               end
           end" 2>&1)" || { _zb_rec_fail "jq: ${_res//$'\n'/ }: nothing put back"; return 1; }
@@ -411,7 +420,7 @@ zb_rec_issue_changed() {
 }
 
 # zb_rec_check <store> — the store against the rules: JSON, known kinds and
-# states, ids unique, each id its kind's prefix and below its counter, known
+# states, ids unique, each id of its kind's form and below its code's counter, known
 # fields. Prints each problem; rc 1 when there is one.
 zb_rec_check() {
     local _out
@@ -436,8 +445,8 @@ zb_rec_check() {
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
-            elif ($r.id | test("^" + $K.prefix + "-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
-            elif ($r.id | split("-")[1] | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$K.prefix]) // 1)
+            elif ($r.id | test("^(" + ($K.prefixes | join("|")) + ")[A-Z][A-Z0-9]{2,3}-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
+            elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
               then "\($r.id): at or above its counter, so it could be minted again"
             else ([ $r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)" ][]) end end)' "$1" 2>&1)" \
         || { printf 'record-store: %s: %s\n' "$1" "$_out"; return 1; }
@@ -446,13 +455,16 @@ zb_rec_check() {
     return 1
 }
 
-# zb_rec_rules_check — the rules are consistent: each kind's prefix is unique,
+# zb_rec_rules_check — the rules are consistent: each kind's prefixes are two
+# capital letters, none shared,
 # its first state and every move's states are its own, every move and field
 # names who may make it, and field types are JSON's.
 zb_rec_rules_check() {
     local _out
     _out="$(jq -r '
-      (.kinds | to_entries | map(.value.prefix) | group_by(.) | map(select(length > 1) | "prefix \(.[0]) used twice")[]),
+      (.kinds | [.[].prefixes // [] | .[]] | group_by(.) | map(select(length > 1) | "prefix \(.[0]) used twice")[]),
+      (.kinds | to_entries[] | select((.value.prefixes | type) != "array" or (.value.prefixes | length) == 0
+          or any(.value.prefixes[]; test("^[A-Z]{2}$") | not)) | "\(.key): its prefixes must be two capital letters each"),
       (.kinds | to_entries[] | .key as $k | .value as $K
         | (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
           ($K.moves[] | (.from + [.to])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)"),
