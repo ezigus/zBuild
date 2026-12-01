@@ -26,7 +26,7 @@
 #              for `off`, or for a file outside the repository
 # Q5  [change] the default cache is keyed by the repository's git directory:
 #              two worktrees and the test stage's copy share it; different
-#              paths never share a key, with or without git
+#              repositories never share a key; a tree with no git has none
 # Q6  [change] each tier says where its order came from, on stderr
 # Q7  [change] --from-cache writes the seed from the default cache: files of
 #              this tree the suite runs, whole seconds; with no cache it fails
@@ -47,7 +47,8 @@
 #              file the runner runs sees ZBUILD_TEST_ORDER_CACHE=off, so a run
 #              it starts writes none unless it names one (review on #2684)
 # Q14 [change] the cache lives under $HOME (which a test's setup sandboxes),
-#              never XDG_CACHE_HOME; a coverage run, slowed by its tracer,
+#              never XDG_CACHE_HOME, and with HOME unset there is none and the
+#              run goes on; a coverage run, slowed by its tracer,
 #              merges nothing; a run whose cache cannot be written still passes,
 #              saying so; the per-file note starts no process (review on #2684)
 set -uo pipefail
@@ -131,8 +132,7 @@ _run ZBUILD_TEST_ORDER_CACHE="$T/q2-run2.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/see
 assert_eq "[Q2] a file in neither starts first" "d a b c" "$(_order)"
 
 # ── Q6 ───────────────────────────────────────────────────────────────────────
-cp "$T/q2.tsv" "$T/q6.tsv"
-_run ZBUILD_TEST_ORDER_CACHE="$T/q6.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
+# Q2's second run: a and c from the cache, b from the seed, d new.
 assert_contains "[Q6] the tier says where its order came from" "$(cat "$T/err")" \
     "order (unit): 2 from cache, 1 from seed, 1 new"
 mv "$FAKE/unit/d-test.sh" "$T/d-gone"
@@ -198,11 +198,11 @@ mkdir -p "$T/stage"
 ( source "$REPO_ROOT/plugins/tool/test/lib/run.sh" 2>/dev/null; _test_own_git "$G" "$T/stage" )
 zb_test_order_cache_path_v _p3 "$T/stage"
 assert_eq "[Q5] the test stage's copy (made by _test_own_git) shares it too" "$_p1" "$_p3"
-mkdir -p "$T/k/b_c" "$T/k/b/c" "$T/k/b c"
+for _d in "$T/k/b_c" "$T/k/b/c" "$T/k/b c"; do mkdir -p "$_d" && git -C "$_d" init -q; done
 zb_test_order_cache_path_v _p4 "$T/k/b_c"; zb_test_order_cache_path_v _p5 "$T/k/b/c"; zb_test_order_cache_path_v _p6 "$T/k/b c"
-assert_eq "[Q5] different paths never share a key" "3" "$(printf '%s\n' "$_p4" "$_p5" "$_p6" | sort -u | grep -c .)"
-zb_test_order_cache_path_v _p5 "$T/k/b_c"
-assert_eq "[Q5] the same tree with no git keeps its key" "$_p4" "$_p5"
+assert_eq "[Q5] different repositories never share a key" "3" "$(printf '%s\n' "$_p4" "$_p5" "$_p6" | sort -u | grep -c .)"
+mkdir -p "$T/nogit"; _p5="x"; zb_test_order_cache_path_v _p5 "$T/nogit"
+assert_eq "[Q5] a tree with no git has no cache (a test-stage copy without git would make a new one every run)" "" "$_p5"
 
 # ── Q7 ───────────────────────────────────────────────────────────────────────
 printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/z-test.sh"
@@ -327,7 +327,7 @@ if [[ "$(id -u)" != 0 ]]; then
     chmod 755 "$T/ro" "$T/ro2"
 fi
 _long="$T/$(printf 'd%.0s' $(seq 1 120))/$(printf 'e%.0s' $(seq 1 120))"
-mkdir -p "$_long"; _pl=""; zb_test_order_cache_path_v _pl "$_long"
+mkdir -p "$_long" && git -C "$_long" init -q; _pl=""; zb_test_order_cache_path_v _pl "$_long"
 _base="${_pl##*/}"
 assert_eq "[Q12] a very long repository path gets a cache file name a file system takes" "yes" \
     "$( (( ${#_base} + 5 <= 255 )) && echo yes || echo "no (${#_base})")"
@@ -337,16 +337,15 @@ assert_eq "[Q12] and the merge writes it" "0" "$_mrc"
 
 # ── Q13 ──────────────────────────────────────────────────────────────────────
 printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${ZBUILD_TEST_ORDER_CACHE:-unset}" > "%s"\n' "$T/q13.seen" > "$R/tests/unit/env-test.sh"
+rm -f "$RC"
 _rrun
 assert_eq "[Q13] a test file the runner runs sees the order cache off" "off" "$(cat "$T/q13.seen" 2>/dev/null)"
 assert_eq "[Q13] while the run itself still writes its own cache" "yes" "$([[ -s "$RC" ]] && echo yes || echo no)"
+assert_eq "[Q14] the default cache is under \$HOME" "yes" "$([[ -s "$RC" && "$RC" == "$HOME/.cache/zbuild/test-order/"* ]] && echo yes || echo no)"
+assert_eq "[Q14] nothing lands in XDG_CACHE_HOME" "" "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null)"
 mv "$R/tests/unit/env-test.sh" "$T/env-test-away"
 
 # ── Q14 ──────────────────────────────────────────────────────────────────────
-rm -f "$RC"
-_rrun
-assert_eq "[Q14] the default cache is under \$HOME" "yes" "$([[ -s "$RC" && "$RC" == "$HOME/.cache/zbuild/test-order/"* ]] && echo yes || echo no)"
-assert_eq "[Q14] nothing lands in XDG_CACHE_HOME" "" "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null)"
 cp "$RC" "$T/q14-before.tsv"
 "${_clean_env[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 bash "$R/scripts/run-tests.sh" --tier unit --coverage-trace "$T/q14.trace" > /dev/null 2>&1
 assert_eq "[Q14] a coverage run merges nothing" "$(cat "$T/q14-before.tsv")" "$(cat "$RC")"
@@ -361,5 +360,13 @@ mkdir -p "$T/nobin"
 # shellcheck disable=SC2123  # an empty PATH on purpose: no program can start
 ( PATH="$T/nobin"; zb_test_order_note "$T/q14np.log" "$(_ago 1)" "$R/tests/unit/x-test.sh" )
 assert_eq "[Q14] the per-file note starts no process: it works with no program on PATH" "1" "$(grep -c '^file [0-9]' "$T/q14np.log" 2>/dev/null || true)"
+
+# HOME unset (env -i, a service account): the run goes on with no cache.
+env -i PATH="$PATH" TMPDIR="$T" bash "$R/scripts/run-tests.sh" --tier unit > "$T/q14h.out" 2> "$T/q14h.err"; _hrc=$?
+assert_eq "[Q14] with HOME unset the run still passes" "0" "$_hrc"
+assert_contains "[Q14] …and runs its tests" "$(cat "$T/q14h.out")" "unit: 2/2 passed"
+env -i PATH="$PATH" TMPDIR="$T" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q14h2.err"; _hrc=$?
+assert_eq "[Q14] with HOME unset --from-cache fails" "1" "$_hrc"
+assert_contains "[Q14] …saying there is no cache" "$(cat "$T/q14h2.err")" "no order cache"
 
 print_test_results

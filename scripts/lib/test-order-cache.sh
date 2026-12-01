@@ -25,13 +25,16 @@ _ZB_TOC_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_TOC_DIR/compat.sh"
 
 # zb_test_order_cache_path_v <var> <repo_root> — the repository's cache file:
-# the end of its git directory (or, with no git, its path) made readable, at
-# most 80 characters so the name fits any file system, then a checksum of the
-# exact path, so two different paths never share a file.
+# the end of its git directory made readable, at most 80 characters so the name
+# fits any file system, then a checksum of the exact path, so two different
+# repositories never share a file. Empty — no cache — with no git (a copy with
+# no git of its own would make a new file every run) or no HOME.
 zb_test_order_cache_path_v() {
     local _zt_gd="" _zt_sum _zt_name
+    printf -v "$1" '%s' ""
+    [[ -n "${HOME:-}" ]] || return 0
     _zt_gd="$(git -C "$2" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || _zt_gd=""
-    [[ "$_zt_gd" == /* ]] || _zt_gd="$(cd "$2" 2>/dev/null && pwd -P)" || _zt_gd="$2"
+    [[ "$_zt_gd" == /* ]] || return 0
     _zt_sum="$(printf '%s' "$_zt_gd" | cksum)"
     _zt_name="${_zt_gd//[^A-Za-z0-9._-]/_}"
     (( ${#_zt_name} > 80 )) && _zt_name="${_zt_name: -80}"

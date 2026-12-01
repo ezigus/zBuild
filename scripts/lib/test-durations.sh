@@ -24,6 +24,10 @@ if [[ "${1:-}" == "--from-cache" ]]; then
     cache="${ZBUILD_TEST_ORDER_CACHE:-}"
     [[ -n "$cache" && "$cache" != off ]] || zb_test_order_cache_path_v cache "$_TD_ROOT"
     out="${2:-$_TD_ROOT/tests/test-durations.tsv}"
+    if [[ -z "$cache" ]]; then
+        printf 'test-durations: no order cache (it needs HOME and a git repository): %s left as it was\n' "$out" >&2
+        exit 1
+    fi
     if [[ ! -s "$cache" ]]; then
         printf 'test-durations: no order cache at %s (a run of the suite makes one): %s left as it was\n' "$cache" "$out" >&2
         exit 1
