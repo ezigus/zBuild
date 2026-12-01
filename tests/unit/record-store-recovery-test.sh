@@ -281,7 +281,9 @@ _Fs="$T/r18fs.json"; zb_rec_new_v _id "$_Fs" requirement intake "one"
 jq -c '.records[0].history = false' "$_Fs" > "$T/r18fs.a"; cp "$T/r18fs.a" "$_Fs"
 zb_rec_list "$_Fs" > /dev/null 2>&1; _rl=$?
 assert_eq "[R18] a history of false makes the store broken" "2" "$_rl"
-jq -c 'del(.records[0].history) | .records[0].fields = false' "$T/r18fs.a" > "$T/r18fs.b"
+jq -c '.records[0].fields = false' "$T/r18fs.a" | jq -c '.records[0].history = []' > "$T/r18fs.b" # sigpipe-ok: jq reads all its input
+zb_rec_list "$T/r18fs.b" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] fields of false alone make the store broken" "2" "$_rl"
 zb_rec_check "$T/r18fs.b" > "$T/r18fs.out" 2>&1
 assert_contains "[R18] zb_rec_check names a record whose fields or history has the wrong shape" "$(cat "$T/r18fs.out")" "REQ-1: its fields must be an object and its history a list"
 
@@ -303,5 +305,15 @@ _out="$(ZBUILD_RECORD_RULES="$T/r18rules.json" bash -c '
     zb_rec_issue_changed "$S" "$a" "$b" Scope > /dev/null 2>&1
     zb_rec_get "$S" "$r" | jq -r .state' _ "$REPO_ROOT/scripts/lib/record-store.sh" "$_Rj" 2>/dev/null)"
 assert_eq "[R18] rejudge on an issue change follows who the rules let make the move" "open" "$_out"
+
+for _c in 1.5 -5; do
+    printf '{"schema":1,"next":{"FND":%s},"records":[]}' "$_c" > "$T/r18c.json"
+    zb_rec_new_v _id "$T/r18c.json" finding test "x" 2> /dev/null; _rc=$?
+    zb_rec_list "$T/r18c.json" > /dev/null 2> "$T/r18c.err"; _rl=$?
+    assert_eq "[R18] a counter of $_c makes the store broken: nothing minted, read as broken" "1||2" "$_rc|$_id|$_rl"
+    zb_rec_check "$T/r18c.json" > "$T/r18c.out" 2>&1
+    assert_contains "[R18] zb_rec_check names a counter of $_c" "$(cat "$T/r18c.out")" "counter FND is not a whole number of at most 10^15"
+done
+assert_contains "[R18] a read's broken-store message names zb_rec_check too" "$(cat "$T/r18c.err")" "zb_rec_check $T/r18c.json names why"
 
 print_test_results
