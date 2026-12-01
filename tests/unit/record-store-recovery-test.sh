@@ -21,6 +21,11 @@
 #              store names zb_rec_restore, and one it cannot read says so; .bad
 #              is the broken file byte for byte, and an earlier one is kept
 #              (review round 2 on #2675)
+# R17 [change] a reader during the first write never sees the store as lost;
+#              a write whose move fails leaves .bak as the store; ids the
+#              library cannot have minted (fractions, 16+ digits) never steer
+#              the counters; an empty .bak with no store says to move it
+#              aside; stage names may hold `_` (review round 3 on #2675)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,14 +92,14 @@ _L="$T/r15.json"; zb_rec_new_v _id "$_L" finding test "one"
 mkfifo "$T/held" "$T/release"
 ( exec 9>> "$_L.lock"; flock 9; printf 'held\n' > "$T/held"; read -r _ < "$T/release" ) &
 _holder=$!
-read -r -t 10 _ < "$T/held"
+read -r -t 10 _ <> "$T/held"
 _sound="$(cat "$_L")"; printf 'broken' > "$_L"
 ZBUILD_RECORD_LOCK_WAIT=0 zb_rec_restore "$_L" 2> "$T/r15a.err"; _rc=$?
 assert_eq "[R15] restore waits for the lock another writer holds" "1|broken" "$_rc|$(cat "$_L")"
 assert_contains "[R15] saying so" "$(cat "$T/r15a.err")" "could not lock"
 ZBUILD_RECORD_LOCK_WAIT=0 zb_rec_new_v _id "$T/r15.json" finding test "two" 2> /dev/null; _rc=$?
 assert_eq "[R15] and so does a write" "1|broken" "$_rc|$(cat "$_L")"
-printf 'go\n' > "$T/release"; wait "$_holder"
+printf 'go\n' 1<> "$T/release"; wait "$_holder"
 zb_rec_restore "$_L"; _rc=$?
 assert_eq "[R15] once it is free, restore runs" "0|$_sound" "$_rc|$(cat "$_L")"
 
@@ -104,6 +109,9 @@ _kept="$(cat "$_G.bak")"; mv "$_G" "$T/r16.moved"
 zb_rec_new_v _id "$_G" finding test "after the store is gone" 2> "$T/r16a.err"; _rc=$?
 assert_eq "[R16] a store gone while its .bak is there is refused" "1|no|$_kept" "$_rc|$([[ -e "$_G" ]] && echo yes || echo no)|$(cat "$_G.bak")"
 assert_contains "[R16] naming restore" "$(cat "$T/r16a.err")" "zb_rec_restore $_G"
+zb_rec_list "$_G" > "$T/r16g.out" 2> "$T/r16g.err"; _rc=$?
+assert_eq "[R16] a read of it is rc 2, never an empty list" "2|" "$_rc|$(cat "$T/r16g.out")"
+assert_contains "[R16] naming restore too" "$(cat "$T/r16g.err")" "zb_rec_restore $_G"
 zb_rec_restore "$_G"; zb_rec_new_v _id "$_G" finding test "three"
 assert_eq "[R16] restore brings it back, and ids go on" "FND-3" "$_id"
 _P="$T/r16p.json"; zb_rec_new_v _id "$_P" finding test "one"
@@ -136,8 +144,36 @@ zb_rec_restore "$_E"
 zb_rec_new_v _a "$_E" requirement intake "a"; zb_rec_new_v _b "$_E" requirement intake "b"
 assert_eq "[R16] restore takes ids only where ids are, never a number in a record's text" "REQ-1|REQ-2|FND-1" \
     "$_a|$_b|$(zb_rec_new_v _c "$_E" finding test c; printf '%s' "$_c")"
+_W="$T/r16w.json"; zb_rec_new_v _id "$_W" finding test "one"
+_s="$(cat "$_W")"; _s="${_s//FND-1/FND-1234567890123456}"; printf '%s' "${_s:0:${#_s}-5}" > "$_W"
+zb_rec_restore "$_W"; zb_rec_new_v _id "$_W" finding test "two"
+assert_eq "[R16] restore takes no id past 15 digits, even in an id's place" "FND-2" "$_id"
 zb_rec_new_v _id "$_E" finding $'by\nOK FND-5' "an author that is not a stage name" 2> "$T/r16f.err"; _rc=$?
 assert_eq "[R16] who writes must be a stage name" "1" "$_rc"
 assert_contains "[R16] saying so" "$(cat "$T/r16f.err")" "is not a stage name"
+
+# ── R17 ──────────────────────────────────────────────────────────────────────
+_rs="$REPO_ROOT/scripts/lib/record-store.sh"; _ms="$T/mvshim"; mkdir -p "$_ms"
+printf '#!/bin/bash\nbash -c '"'"'source "$1"; zb_rec_list "$2" > /dev/null 2>&1; printf "%%s\\n" "$?" >> "$3"'"'"' _ "%s" "%s" "%s"\nexec "%s" "$@"\n' \
+    "$_rs" "$T/r17.json" "$T/r17.reads" "$(command -v mv)" > "$_ms/mv"; chmod +x "$_ms/mv"
+( PATH="$_ms:$PATH"; zb_rec_new_v _x "$T/r17.json" finding test "the first write" ); _rc=$?
+assert_eq "[R17] a reader during the first write sees a sound store (rc 0), never a lost one" "0|0" "$_rc|$(cat "$T/r17.reads")"
+_F="$T/r17f.json"; zb_rec_new_v _id "$_F" finding test "one"
+printf '#!/bin/bash\nexit 1\n' > "$_ms/mv"
+( PATH="$_ms:$PATH"; zb_rec_new_v _x "$_F" finding test "a write whose move fails" ) 2> /dev/null; _rc=$?
+assert_eq "[R17] a write whose move fails is refused, leaving .bak as the store" "1|$(cat "$_F")" "$_rc|$(cat "$_F.bak")"
+_O="$T/r17o.json"; zb_rec_new_v _id "$_O" requirement intake "one"
+_s="$(cat "$_O")"; printf '%s' "${_s//\"REQ-1\"/\"REQ-9007199254740993\"}" > "$_O"
+zb_rec_new_v _a "$_O" requirement intake "a"; zb_rec_new_v _b "$_O" requirement intake "b"
+assert_eq "[R17] an id of 16 digits never steers the counter" "REQ-2|REQ-3" "$_a|$_b"
+_s="$(cat "$_O")"; printf '%s' "${_s//\"REQ-2\"/\"REQ-1.5\"}" > "$_O"
+zb_rec_new_v _a "$_O" requirement intake "c"
+assert_eq "[R17] nor a fraction" "REQ-4" "$_a"
+_K="$T/r17k.json"; : > "$_K.bak"
+zb_rec_new_v _id "$_K" finding test "x" 2> "$T/r17k.err"; _rc=$?
+assert_eq "[R17] an empty .bak with no store is refused" "1" "$_rc"
+assert_contains "[R17] saying to move it aside to start a new store" "$(cat "$T/r17k.err")" "move $_K.bak aside"
+zb_rec_new_v _id "$T/r17l.json" finding review_lenses "a lens finding"; _rc=$?
+assert_eq "[R17] a stage name may hold _ (review_lenses)" "0|FND-1" "$_rc|$_id"
 
 print_test_results

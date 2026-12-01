@@ -41,10 +41,10 @@ def may($b; $allowed; $raiser):
   or (($allowed | index("any")) != null)
   or (($allowed | index("raiser")) != null and $b == $raiser);
 def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: name who writes"
-  elif ($b | test("^[a-z][a-z0-9-]*$") | not) then "\($b | tojson) is not a stage name" else null end;
+  elif ($b | test("^[a-z][a-z0-9_-]*$") | not) then "\($b | tojson) is not a stage name" else null end;
 def nextnum($K): .next[$K.prefix] // 1;
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
-    | {p: .[0][0], n: ([.[][1] | tonumber?] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
+    | {p: .[0][0], n: ([.[][1] | select(length <= 15) | tonumber? | select(. == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
 def fielderr($K; $kname; $f; $v; $b; $raiser):
   $K.fields[$f] as $spec
   | if $spec == null then "a \($kname) has no field \($f)"
@@ -114,8 +114,8 @@ def changes($ops):
 
 # _zb_rec_update <store> <program> [jq args…] — run <program> (a change: it
 # yields {store, out} or {error}) over the store under <store>.lock. One jq does
-# the reading, the checking and the change; the store it replaced is kept in
-# <store>.bak, the new one written beside it and moved: flock, jq and mv are
+# the reading, the checking and the change; a copy of the new store is kept in
+# <store>.bak, and the new store written beside it and moved: flock, jq and mv are
 # the only programs a write runs. A refused change writes nothing. Long values
 # reach jq on file descriptors 3 and 4, never as arguments. _ZB_REC_OUT holds
 # `out`.
@@ -146,7 +146,10 @@ _zb_rec_update_locked() {
     shift 2
     [[ "$_try" =~ ^[0-9]+$ ]] || _try=0
     # A store gone while its copy is there was lost, not new: never start it again.
-    [[ ! -e "$_store" && -e "$_store.bak" ]] && { _zb_rec_broken "$_store" "it is gone"; return 1; }
+    if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
+        [[ -s "$_store.bak" ]] || { _zb_rec_fail "$_store is gone and $_store.bak, its only copy, is empty: move $_store.bak aside to start a new store"; return 1; }
+        _zb_rec_broken "$_store" "it is gone"; return 1
+    fi
     if [[ -e "$_store" ]]; then
         # A file that is there but empty was cut short: never start it again.
         [[ -s "$_store" ]] || { _zb_rec_broken "$_store" "it is empty"; return 1; }
@@ -169,14 +172,26 @@ _zb_rec_update_locked() {
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
-    local _tmp="$_store.$BASHPID.tmp" _new="${_res#*$'\n'}"
-    # The copy is kept first: a restore then loses no write and mints no id
-    # again, and a write whose copy cannot be kept writes nothing.
-    { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null || { _zb_rec_fail "could not keep $_store.bak: nothing written"; return 1; }
+    local _tmp="$_store.$BASHPID.tmp" _new="${_res#*$'\n'}" _old=""
+    # The copy is kept first (a restore then loses no write and mints no id
+    # again; a write whose copy cannot be kept writes nothing), except for a
+    # new store: its copy comes after, so a reader never finds a copy without it.
+    if [[ "$_absent" == false ]]; then
+        { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null || { _zb_rec_fail "could not keep $_store.bak: nothing written"; return 1; }
+    fi
     if ! { printf '%s\n' "$_new" > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
+        # The store is as it was: so is its copy.
+        if [[ "$_absent" == false ]]; then
+            IFS= read -r -d '' _old < "$_store" || true
+            { printf '%s' "$_old" > "$_store.bak"; } 2>/dev/null
+        fi
         _zb_rec_fail "could not write $_store"
         return 1
     fi
+    if [[ "$_absent" == true ]]; then
+        { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null || _zb_rec_fail "wrote $_store but could not keep its copy in $_store.bak"
+    fi
+    return 0
 }
 
 # zb_rec_new_v <var> <store> <kind> <by> <text> [fields-json] — a new record in
@@ -236,7 +251,7 @@ zb_rec_restore() {
           end" 2>&1)" || { _zb_rec_fail "$_store.bak could not be read: ${_res//$'\n'/ }"; return 1; }
         case "$_res" in
             SOUND) _zb_rec_fail "$_store is sound: nothing to put back"; return 1 ;;
-            BAD) _zb_rec_fail "$_store.bak is not a record store either: nothing put back"; return 1 ;;
+            BAD) _zb_rec_fail "$_store.bak is not a record store either: nothing put back (move $_store.bak aside to start a new store)"; return 1 ;;
         esac
         { printf '%s\n' "$_res" > "$_tmp"; } 2>/dev/null || { _zb_rec_fail "could not write $_tmp"; return 1; }
         # The broken one is copied aside byte for byte, never moved (a reader
