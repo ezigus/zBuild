@@ -198,5 +198,11 @@ chmod 000 "$T/tree-l/plugins/agent/hidden"
 _o="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$T/tree-l" 2>&1; echo "rc=$?")"
 chmod 755 "$T/tree-l/plugins/agent/hidden"
 assert_contains "[I8] a folder of manifests it cannot read fails the lint, never passes it" "$_o" "rc=1"
+_o="$(_i8 m "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: LM' agent/locked='id_prefix: QQ' agent/beta='id_prefix: FN')"
+chmod 000 "$T/tree-m/plugins/agent/locked/manifest.yaml"
+_o="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$T/tree-m" 2>&1; echo "rc=$?")"
+chmod 644 "$T/tree-m/plugins/agent/locked/manifest.yaml"
+assert_contains "[I8] a manifest it cannot read is named, and the lint fails" "$_o" "cannot read plugins/agent/locked/manifest.yaml"
+assert_contains "[I8] …and goes on to check the others" "$_o" "FN is the prefix of the record kind finding"
 
 print_test_results

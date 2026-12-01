@@ -47,7 +47,11 @@ _lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f
 [[ -n "$_lrr_mans" ]] || { printf 'lint-records-rules: no stage manifest found under %s/plugins: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
 while IFS= read -r _m; do
     [[ -n "$_m" ]] || continue
-    _sid=""; yaml_get_v _sid "$_m" id
+    if [[ ! -r "$_m" ]]; then
+        printf 'lint-records-rules: cannot read %s: its prefixes were not checked\n' "${_m#"$_LRR_ROOT"/}" >&2
+        _lrr_rc=1; continue
+    fi
+    _sid=""; yaml_get_v _sid "$_m" id || true
     # Every prefix line, read as the engine reads one (quotes off, the first
     # word): a key declared twice is refused, since the readers differ on
     # which line counts (yaml_get_v the first, zb_id_prefix_v the first unquoted).
