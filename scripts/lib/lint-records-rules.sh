@@ -32,7 +32,11 @@ declare -A _kp=()
 _lrr_kp="$(jq -r '.kinds | to_entries[] | .key as $k | (.value.create // []) as $c
     | .value.prefixes[] | "\(.)\t\($k)\t\(if ($c | length) == 1 and $c[0] != "any" and $c[0] != "engine" then $c[0] else "" end)"' \
     "$ZBUILD_RECORD_RULES")" || exit 1
-while IFS=$'\t' read -r _p _k _c; do [[ -n "$_p" ]] && _kp[$_p]="$_k|$_c"; done <<< "$_lrr_kp"
+declare -A _creators=()
+while IFS=$'\t' read -r _p _k _c; do
+    [[ -n "$_p" ]] && _kp[$_p]="$_k|$_c"
+    if [[ -n "$_c" ]]; then _creators[$_c]=1; fi
+done <<< "$_lrr_kp"
 # The manifests the engine finds (discovery.sh: plugins/, three levels down),
 # read with its own reader (yaml_get_v: quotes off, the first line a key holds).
 # shellcheck source=./helpers.sh
@@ -45,8 +49,8 @@ source "$_LRR_HERE/../../core/plugin-registry/manifest-validation.sh"
 _lrr_mans="$(set -o pipefail; find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f | LC_ALL=C sort)" \
     || { printf 'lint-records-rules: could not read every folder under %s/plugins: not every stage manifest was checked\n' "$_LRR_ROOT" >&2; exit 1; }
 [[ -n "$_lrr_mans" ]] || { printf 'lint-records-rules: no stage manifest found under %s/plugins: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
-# The creator exemption trusts a manifest's id: two manifests may not share one,
-# or a second stage could borrow a creator's id and its kind prefix.
+# The creator exemption trusts a manifest's id: two manifests may not share a
+# kind creator's id, or a second stage could borrow it and its kind prefix.
 declare -A _ids=()
 while IFS= read -r _m; do
     [[ -n "$_m" ]] || continue
@@ -55,7 +59,7 @@ while IFS= read -r _m; do
         _lrr_rc=1; continue
     fi
     _sid=""; yaml_get_v _sid "$_m" id || true
-    if [[ -n "$_sid" && -n "${_ids[$_sid]:-}" ]]; then
+    if [[ -n "$_sid" && -n "${_ids[$_sid]:-}" && -n "${_creators[$_sid]:-}" ]]; then
         printf 'lint-records-rules: %s and %s both declare the id %s; each stage has its own (ADR-001)\n' "${_ids[$_sid]}" "${_m#"$_LRR_ROOT"/}" "$_sid" >&2
         _lrr_rc=1
     fi

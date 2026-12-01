@@ -61,7 +61,8 @@ zb_rec_rules_check() {
         | (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
           ($K.moves[] | (.from + [.to])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)"),
           ($K.moves[] | select((.by | length) == 0) | "\($k): a move to \(.to) names no one"),
-          (if (($K.create // []) | length) == 0 then "\($k): names no one who may create it" else empty end),
+          (if ($K.create | type) != "array" or any($K.create[]?; type != "string") then "\($k): create must be a list of stage names"
+           elif ($K.create | length) == 0 then "\($k): names no one who may create it" else empty end),
           ([($K.prefix_fields // {})[] | keys[]] | unique) as $fixed
           | ($K.fields | to_entries[] | . as $fd
             | select(((.value.by | length) == 0 and ($fixed | index($fd.key) | not)) or ([.value.type] | inside(["string","number","boolean","array","object"]) | not))

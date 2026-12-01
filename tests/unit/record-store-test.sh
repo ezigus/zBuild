@@ -302,6 +302,9 @@ _o="$(jq '.kinds.test.prefixes = [] | .kinds.requirement.prefix_fields.LM = {}' 
       ZBUILD_RECORD_RULES="$T/bad-rules4.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
 assert_contains "[R8] and an empty list of prefixes" "$_o" "test: its prefixes must be two capital letters each"
 assert_contains "[R8] and a field no stage sets that some prefix leaves unfixed" "$_o" "requirement: field limit is set by no stage, so every prefix must fix it; LM does not"
+_o="$(jq '.kinds.test.create = {"a": 1}' "$REPO_ROOT/config/records.json" > "$T/bad-rules5.json"
+      ZBUILD_RECORD_RULES="$T/bad-rules5.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
+assert_contains "[R8] and a create that is not a list of stage names" "$_o" "test: create must be a list of stage names"
 assert_eq "[R8] a store that is not JSON fails" "1" "$(printf 'nope' > "$T/bad5.json"; zb_rec_check "$T/bad5.json" > /dev/null 2>&1; echo $?)"
 
 # ── R10 ──────────────────────────────────────────────────────────────────────
