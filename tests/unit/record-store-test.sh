@@ -288,10 +288,16 @@ _o="$(jq '.kinds.test.create = [] | .kinds.test.fields.file.by = []' "$REPO_ROOT
       ZBUILD_RECORD_RULES="$T/bad-rules2.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
 assert_contains "[R8] and a kind naming no one who may create it" "$_o" "test: names no one who may create it"
 assert_contains "[R8] and a field naming no one who may set it" "$_o" "test: field file needs a JSON type and who may set it"
-_o="$(jq '.kinds.test.prefixes = ["TSX"] | del(.kinds.change.prefixes)' "$REPO_ROOT/config/records.json" > "$T/bad-rules3.json"
+_o="$(jq '.kinds.test.prefixes = ["TSX"] | del(.kinds.change.prefixes) | .kinds.finding.prefixes = ["fn"]
+        | .kinds.requirement.prefix_fields.LN = {"limit": true} | .kinds.requirement.prefix_fields.RQ = {"limt": false}
+        | .kinds.requirement.prefix_fields.LM = {"limit": "yes"}' "$REPO_ROOT/config/records.json" > "$T/bad-rules3.json"
       ZBUILD_RECORD_RULES="$T/bad-rules3.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
 assert_contains "[R8] and prefixes that are not two capital letters" "$_o" "test: its prefixes must be two capital letters each"
 assert_contains "[R8] and a kind with no prefixes" "$_o" "change: its prefixes must be two capital letters each"
+assert_contains "[R8] and a lower-case prefix" "$_o" "finding: its prefixes must be two capital letters each"
+assert_contains "[R8] and prefix fields for a prefix the kind has not" "$_o" "requirement: prefix_fields names LN, not one of its prefixes"
+assert_contains "[R8] and a prefix field the kind has not" "$_o" "requirement: prefix_fields for RQ sets limt, not one of its fields"
+assert_contains "[R8] and a prefix field of the wrong type" "$_o" "requirement: prefix_fields for LM sets limit to a string, not a boolean"
 assert_eq "[R8] a store that is not JSON fails" "1" "$(printf 'nope' > "$T/bad5.json"; zb_rec_check "$T/bad5.json" > /dev/null 2>&1; echo $?)"
 
 # ── R10 ──────────────────────────────────────────────────────────────────────

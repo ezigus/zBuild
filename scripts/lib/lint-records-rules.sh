@@ -33,14 +33,19 @@ _lrr_kp="$(jq -r '.kinds | to_entries[] | .key as $k | (.value.create // []) as 
     | .value.prefixes[] | "\(.)\t\($k)\t\(if ($c | length) == 1 and $c[0] != "any" and $c[0] != "engine" then $c[0] else "" end)"' \
     "$ZBUILD_RECORD_RULES")" || exit 1
 while IFS=$'\t' read -r _p _k _c; do [[ -n "$_p" ]] && _kp[$_p]="$_k|$_c"; done <<< "$_lrr_kp"
-shopt -s nullglob
-for _m in "$_LRR_ROOT"/plugins/*/*/manifest.yaml; do
-    _sid=""; _pxs=()
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
-        [[ "$_l" =~ ^id:[[:space:]]*([^[:space:]#]+) ]] && _sid="${BASH_REMATCH[1]}"
-        [[ "$_l" =~ ^(limit_)?id_prefix:[[:space:]]*([^[:space:]#]+) ]] && _pxs+=("${BASH_REMATCH[2]}")
-    done < "$_m"
-    for _p in ${_pxs[@]+"${_pxs[@]}"}; do
+# The manifests the engine finds (discovery.sh: plugins/, three levels down),
+# read with its own reader (yaml_get_v: quotes off, the first line a key holds).
+# shellcheck source=./helpers.sh
+source "$_LRR_HERE/helpers.sh"
+# shellcheck source=../../core/plugin-registry/manifest-validation.sh
+source "$_LRR_HERE/../../core/plugin-registry/manifest-validation.sh"
+_lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f 2>/dev/null)" || true
+while IFS= read -r _m; do
+    [[ -n "$_m" ]] || continue
+    _sid=""; _p1=""; _p2=""
+    yaml_get_v _sid "$_m" id; yaml_get_v _p1 "$_m" id_prefix; yaml_get_v _p2 "$_m" limit_id_prefix
+    for _p in "$_p1" "$_p2"; do
+        [[ -n "$_p" ]] || continue
         _e="${_kp[$_p]:-}"
         [[ -z "$_e" ]] && continue
         _k="${_e%%|*}" _c="${_e#*|}"
@@ -52,6 +57,6 @@ for _m in "$_LRR_ROOT"/plugins/*/*/manifest.yaml; do
         fi
         _lrr_rc=1
     done
-done
+done <<< "$_lrr_mans"
 (( _lrr_rc == 0 )) && printf 'lint-records-rules: %s is consistent, and no stage declares a record kind prefix\n' "$_ZB_REC_RULES"
 exit "$_lrr_rc"

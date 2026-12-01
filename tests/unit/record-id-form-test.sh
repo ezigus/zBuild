@@ -88,7 +88,7 @@ zb_rec_new_v _id "$S" LMTIME intake "do not run past 345 minutes"
 assert_eq "[I4] a limit is a requirement with the LM prefix, its limit field true" "LMTIME-1|requirement|true" \
     "$_id|$(zb_rec_get "$S" LMTIME-1 | jq -r '"\(.kind)|\(.fields.limit)"')"
 zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
-assert_eq "[I4] an RQ requirement is not a limit" "false" "$(zb_rec_get "$S" RQTIME-1 | jq -r '.fields.limit // false')"
+assert_eq "[I4] an RQ requirement is not a limit: its limit field is false" "false" "$(zb_rec_get "$S" RQTIME-1 | jq -r '.fields.limit')"
 
 # ── I5 ───────────────────────────────────────────────────────────────────────
 _R="$T/restore.json"; zb_rec_new_v _id "$_R" FNLOCK test "one"; zb_rec_new_v _id "$_R" FNCODE test "two"
@@ -111,6 +111,11 @@ assert_eq "[I6] an RQ requirement said to be a limit is refused" "1" "$_rc"
 zb_rec_field "$_L" LMTIME-1 limit false intake 2> "$T/i6b.err"; _rc=$?
 assert_eq "[I6] setting the limit field later is refused" "1|true" "$_rc|$(zb_rec_get "$_L" LMTIME-1 | jq -r .fields.limit)"
 assert_contains "[I6] saying so" "$(cat "$T/i6b.err")" "limit follows the prefix"
+zb_rec_new_v _id "$_L" RQSIZE intake "x"
+for _lr in "LMTIME-1 false" "RQSIZE-1 true"; do
+    zb_rec_field "$_L" ${_lr% *} limit "${_lr#* }" engine 2> /dev/null; _rc=$?
+    assert_eq "[I6] not even the engine sets the limit field later (${_lr% *})" "1" "$_rc"
+done
 zb_rec_check "$_L" > /dev/null 2>&1; _rc=$?
 assert_eq "[I6] zb_rec_check passes a store holding an LM record" "0" "$_rc"
 jq -c '.records[0].fields.limit = false' "$_L" > "$T/limits-bad.json"
@@ -145,8 +150,16 @@ assert_contains "[I8] a kind the engine or any stage creates is declared by no s
 _o="$(_i8 c "$_RULES" agent/beta='id_prefix: RQ')"
 assert_contains "[I8] so is one declaring the prefix of a kind another stage creates" "$_o" "rc=1"
 assert_contains "[I8] …naming the stage that may, and what to do" "$_o" "only intake may declare it; choose two capital letters no record kind uses"
-_o="$(_i8 d "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: XX\nlimit_id_prefix: LM')"
-assert_contains "[I8] every prefix line a manifest holds is read" "$_o" "rc=0"
+_o="$(_i8 d "$_RULES" agent/beta=$'id_prefix: BE\nlimit_id_prefix: FN')"
+assert_contains "[I8] a kind prefix on a limit_id_prefix line is refused too" "$_o" "FN is the prefix of the record kind finding"
+_o="$(_i8 d2 "$_RULES" agent/beta='id_prefix: LM')"
+assert_contains "[I8] a kind's second prefix (LM) is the kind's too" "$_o" "LM is the prefix of the record kind requirement; only intake may declare it"
+_o="$(_i8 d3 "$_RULES" agent/beta='id_prefix: "FN"')"
+assert_contains "[I8] a quoted prefix is read as the engine reads it" "$_o" "FN is the prefix of the record kind finding"
+_o="$(_i8 d4 "$_RULES" agent/intake=$'id: "intake"\nid_prefix: RQ\nlimit_id_prefix: LM')"
+assert_contains "[I8] a quoted id is read as the engine reads it" "$_o" "rc=0"
+_o="$(_i8 d5 "$_RULES" gamma='id_prefix: TS')"
+assert_contains "[I8] a manifest one level down, where the engine also looks, is read" "$_o" "TS is the prefix of the record kind test"
 for _form in pretty minified reordered; do
     case "$_form" in
         pretty) jq . "$_RULES" > "$T/rules-$_form.json" ;;
@@ -158,5 +171,11 @@ for _form in pretty minified reordered; do
 done
 _o="$(_i8 g /dev/null tool/alpha='id_prefix: AL')"
 assert_contains "[I8] rules it cannot read fail the lint, never pass it" "$_o" "rc=1"
+{ cat "$_RULES"; printf '{"x":1}\n'; } > "$T/rules-two.json"
+_o="$(_i8 h "$T/rules-two.json" tool/alpha='id_prefix: AL')"
+assert_contains "[I8] rules holding two values fail the lint" "$_o" "the rules file is not one JSON object with its kinds"
+printf '{"kinds":{}}\n' > "$T/rules-none.json"
+_o="$(_i8 i "$T/rules-none.json" tool/alpha='id_prefix: AL')"
+assert_contains "[I8] rules with no kinds fail the lint" "$_o" "the rules file is not one JSON object with its kinds"
 
 print_test_results
