@@ -62,6 +62,10 @@ jobs:
         if: always()
         # ONE definition, shared with `npm run lint` (#2673).
         run: bash scripts/lib/lint-file-size.sh
+      - name: The test-durations file lists every test file (ADR-065)
+        if: always()
+        # ONE definition, shared with `npm run lint` (#2674).
+        run: bash scripts/lib/lint-test-durations.sh
       - name: Shellcheck (.sh files)
         if: always()
         run: |

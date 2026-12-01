@@ -437,7 +437,16 @@ The written measures move down by what the standalone runs over-counted: 2391 pr
 
 A jq `@tsv` record read with `IFS=$'\t' read` goes wrong two ways: jq's escapes are never read back (a backslash comes back doubled, a tab as `\t`), and an empty field disappears, since a tab is whitespace to `read`, so the fields after it shift — `measured<TAB><TAB>60` read the mutation floor as the score. The remaining readers — the mutation and coverage gates, the status comment's pages, build's round, the release notes and their coverage check, the deploy tests' helper, the call-limits test — now print each field followed by a NUL (`jq -j "…\u0000…"`) and read each with `IFS= read -r -d ''`. `scripts/lib/lint-json-text.sh` refuses a new `@tsv` read in engine code. The release-notes count reads the rows in the shell instead of piping them to `grep -c`.
 
+## Amendment 2026-12-01 (#2674) — §1: the test-durations file lists every test file
+
+The pool's longest-first order (round 2, above) is only as good as `tests/test-durations.tsv`, and the file was rebuilt only by hand: it listed 15 deleted test files and missed 242, each of which started first, ahead of the known slow ones.
+
+- **The file lists exactly the test files the suite runs**: `tests/{unit,integration,e2e,golden}/*-test.sh` and every `*-test.sh` under a plugin's `tests/` folder, on disk (tracked, or untracked and not ignored). `scripts/lib/lint-test-durations.sh` (in `npm run lint` and the CI lint job) fails a test file with no line, a line for anything else (a file gone, or one the suite does not run), a line that is not `<seconds>TAB<path>` and a path listed twice. It names each, and the command that rebuilds the file.
+- **A change that adds or deletes a test file rebuilds the file in the same change**, from the full run made before its PR: `ZBUILD_TEST_TIMING_FILE=<log> npm test`, then `bash scripts/lib/test-durations.sh <log>`. Only the order is used, so the machine the times come from does not matter.
+
 ## Enforced by
+
+- §1 amendment 2026-12-01 (#2674: the test-durations file lists every test file) → `tests/unit/lint-test-durations-test.sh` D1 (every test file the suite runs, and nothing else, passes), D2 (a test file with no line fails, named, with the rebuild command, committed or not), D3 (a line for a deleted file fails), D4 (what the suite does not run is not asked for), D5 (a line for a file the suite does not run fails), D6 (a malformed line and a repeated path fail, by line number), D7 (no file fails), D8 (a failing git fails the lint), D9 (printed lines prefixed, no control character), D10 (`npm run lint` and the CI lint job run it)
 
 - §5 amendment 2026-11-27 (#2640: records read NUL-separated) → `tests/unit/readout-gates-test.sh` [#2640/SPEC-4] (no score / no pct, as the test stage's writer gives them, read as none, the floor kept and named in the reason); `tests/integration/release-notes-coverage-test.sh` [#2640/SPEC-4] (a title's backslash shown once; an unlabelled issue listed and counted; the coverage check reads the same rows); `tests/unit/lint-json-text-test.sh` [#2640/SPEC-4] (an `@tsv` read refused, with or without a pipe before it, in a plugin too, saying what to use; a comment holding one passes)
 
