@@ -23,8 +23,13 @@ declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_REC_DIR/compat.sh"
 
 _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 
-# The rules and the helpers every program shares.
-_ZB_REC_JQ_DEFS='
+# The rules, and the changes every write is made of. A change is applied to a
+# store (.) and yields {store, out} or {error}.
+_ZB_REC_JQ_BASE='
+def sound: type == "object" and (.records | type) == "array";
+def parsed($raw): [$raw | try fromjson catch empty];
+'
+_ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE"'
 def rules: $rules[0];
 def kind($k): rules.kinds[$k];
 def at($id): (.records | map(.id == $id) | index(true));
@@ -42,46 +47,121 @@ def fielderr($K; $kname; $f; $v; $b; $raiser):
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
     elif may($b; $spec.by; $raiser) | not then "\($b) may not set \($f) on a \($kname)"
     else null end;
+def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | "\(.to) (\(.by | join(", ")))"] | join(", "));
+def new($k; $by; $text; $fields):
+  kind($k) as $K
+  | if $K == null then {error: "unknown kind \($k)"}
+    elif $text == "" then {error: "a record needs its text"}
+    elif $by == "" then {error: "a record needs who wrote it"}
+    elif notstage($by) != null then {error: notstage($by)}
+    elif ((($K.create // []) | index($by)) == null and (($K.create // []) | index("any")) == null)
+      then {error: "\($by) may not create a \($k)"}
+    elif ($fields | type) != "object" then {error: "fields must be an object"}
+    else
+      ([ $fields | to_entries[] | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
+      | if $e != null then {error: $e}
+        else nextnum($K) as $n | "\($K.prefix)-\($n)" as $id
+          | {out: $id, store: (.next[$K.prefix] = $n + 1
+              | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial,
+                              fields: $fields, history: [hist($K.initial; $by)]}])}
+        end
+    end;
+def move($id; $to; $by):
+  at($id) as $i
+  | if notstage($by) != null then {error: notstage($by)}
+    elif $i == null then {error: "no record \($id)"}
+    else .records[$i] as $r | kind($r.kind) as $K
+      | if ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
+        else [ $K.moves[] | select(.to == $to and (.from | index($r.state)) != null) ] as $ms
+          | if ($ms | length) == 0 then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
+            elif ([ $ms[] | select(may($by; .by; $r.by)) ] | length) == 0
+              then {error: "\($by) may not move \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
+            else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by)])}
+            end
+        end
+    end;
+def field($id; $f; $v; $by):
+  at($id) as $i
+  | if notstage($by) != null then {error: notstage($by)}
+    elif $i == null then {error: "no record \($id)"}
+    else .records[$i] as $r
+      | fielderr(kind($r.kind); $r.kind; $f; $v; $by; $r.by) as $e
+      | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end
+    end;
+def change($o):
+  if ($o | type) != "object" then {error: "not a change"}
+  elif $o.op == "new" then new($o.kind // ""; $o.by // ""; $o.text // ""; $o.fields // {})
+  elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // "")
+  elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
+  else {error: "no change \($o.op)"} end;
+def changes($ops):
+  if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
+  else reduce range(0; $ops | length) as $n ({store: ., outs: []};
+      if .error then . else
+        (.store | change($ops[$n])) as $r
+        | if $r.error then {error: "change \($n + 1): \($r.error)"} else {store: $r.store, outs: (.outs + [$r.out])} end
+      end)
+    | if .error then . else {store, out: (.outs | join(" "))} end
+  end;
 '
 
-# _zb_rec_update <store> <program> [jq args…] — run <program> over the store
-# ({schema, next, records}, made empty when absent) under <store>.lock. The
-# program yields {store, out} or {error}; an error is said and nothing is
-# written. _ZB_REC_OUT holds `out`.
+# _zb_rec_update <store> <program> [jq args…] — run <program> (a change: it
+# yields {store, out} or {error}) over the store under <store>.lock. One jq does
+# the reading, the checking and the change; the store it replaced is kept in
+# <store>.bak, the new one written beside it and moved: flock, jq and mv are
+# the only programs a write runs. A refused change writes nothing. Long values
+# reach jq on file descriptors 3 and 4, never as arguments. _ZB_REC_OUT holds
+# `out`.
 _ZB_REC_OUT=""
 _zb_rec_update() {
     local _store="$1" _dir="."
     [[ "$_store" == */* ]] && _dir="${_store%/*}"
     # flock is required software (#2688): without it two writers could mint one id.
     zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store (two writers could mint one id); install it"; return 1; }
-    mkdir -p "$_dir" 2>/dev/null || { _zb_rec_fail "could not make $_dir"; return 1; }
+    [[ -d "$_dir" ]] || mkdir -p "$_dir" 2>/dev/null || { _zb_rec_fail "could not make $_dir"; return 1; }
     { : >> "$_store.lock"; } 2>/dev/null || { _zb_rec_fail "could not write $_store.lock"; return 1; }
     {
-        flock -w 30 9 || { _zb_rec_fail "could not lock $_store"; return 1; }
+        flock -w 30 9 || { _zb_rec_fail "could not lock $_store within 30 s: another writer holds $_store.lock"; return 1; }
         _zb_rec_update_locked "$@"
     } 9>> "$_store.lock"
 }
 
+_zb_rec_broken() {
+    local _hint="no earlier store is kept"
+    [[ -s "$1.bak" ]] && _hint="the store before the last write is kept in $1.bak; zb_rec_restore $1 puts it back"
+    _zb_rec_fail "$1 is not a record store ($2); $_hint"
+}
+
 _zb_rec_update_locked() {
-    local _store="$1" _prog="$2" _cur _res _err _try="${ZBUILD_STAGE_TRY:-0}"
+    local _store="$1" _prog="$2" _cur="" _res _head _try="${ZBUILD_STAGE_TRY:-0}" _had=""
+    local _in=/dev/null _n=-n
     shift 2
     [[ "$_try" =~ ^[0-9]+$ ]] || _try=0
-    _cur='{"schema":1,"next":{},"records":[]}'
-    # A file that is there but empty was cut short: never start it again.
-    [[ -e "$_store" && ! -s "$_store" ]] && { _zb_rec_fail "$_store is empty, not a record store"; return 1; }
-    if [[ -s "$_store" ]]; then
-        _cur="$(<"$_store")"
-        jq -e 'type == "object" and (.records | type) == "array"' >/dev/null 2>&1 <<< "$_cur" \
-            || { _zb_rec_fail "$_store is not a record store"; return 1; }
+    if [[ -e "$_store" ]]; then
+        # A file that is there but empty was cut short: never start it again.
+        [[ -s "$_store" ]] || { _zb_rec_broken "$_store" "it is empty"; return 1; }
+        IFS= read -r -d '' _cur < "$_store" || true
+        _in="$_store"; _n=""; _had=1
     fi
-    _res="$(jq -c --slurpfile rules "$_ZB_REC_RULES" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
-        "$@" "$_ZB_REC_JQ_DEFS $_prog" <<< "$_cur" 2>&1)" || { _zb_rec_fail "jq: $_res"; return 1; }
-    _err="$(jq -r '.error // empty' <<< "$_res")"
-    [[ -z "$_err" ]] || { _zb_rec_fail "$_err"; return 1; }
-    _ZB_REC_OUT="$(jq -r '.out // empty' <<< "$_res")"
+    _res="$(jq ${_n:+"$_n"} -rc --slurpfile rules "$_ZB_REC_RULES" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
+        --arg storename "$_store" "$_ZB_REC_JQ_DEFS
+        (if . == null then {schema: 1, next: {}, records: []} else . end)
+        | if sound | not then {broken: true} else ($_prog) end
+        | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
+          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" < "$_in" 2>&1)" \
+        || { _zb_rec_broken "$_store" "${_res//$'\n'/ }"; return 1; }
+    _head="${_res%%$'\n'*}"
+    case "$_head" in
+        BROKEN) _zb_rec_broken "$_store" "its records are not a list"; return 1 ;;
+        "ERR "*) _zb_rec_fail "${_head#ERR }"; return 1 ;;
+        "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
+        *) _zb_rec_fail "jq: $_res"; return 1 ;;
+    esac
     local _tmp="$_store.$BASHPID.tmp"
-    if ! jq '.store' <<< "$_res" > "$_tmp" 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
-        rm -f "$_tmp" 2>/dev/null
+    if [[ -n "$_had" ]] && ! { printf '%s' "$_cur" > "$_store.bak"; } 2>/dev/null; then
+        _zb_rec_fail "could not keep $_store.bak"; return 1
+    fi
+    if ! { printf '%s\n' "${_res#*$'\n'}" > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
         _zb_rec_fail "could not write $_store"
         return 1
     fi
@@ -92,112 +172,124 @@ _zb_rec_update_locked() {
 zb_rec_new_v() {
     local -n _zrn_out="$1"
     _zrn_out=""
-    _zb_rec_update "$2" '
-      kind($k) as $K
-      | if $K == null then {error: "unknown kind \($k)"}
-        elif $text == "" then {error: "a record needs its text"}
-        elif $by == "" then {error: "a record needs who wrote it"}
-        elif notstage($by) != null then {error: notstage($by)}
-        elif ((($K.create // []) | index($by)) == null and (($K.create // []) | index("any")) == null)
-          then {error: "\($by) may not create a \($k)"}
-        elif ($fields | type) != "object" then {error: "fields must be an object"}
-        else
-          ([ $fields | to_entries[] | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
-          | if $e != null then {error: $e}
-            else nextnum($K) as $n | "\($K.prefix)-\($n)" as $id
-              | {out: $id,
-                 store: (.next[$K.prefix] = $n + 1
-                   | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial,
-                                   fields: $fields, history: [hist($K.initial; $by)]}])}
-            end
-        end' --arg k "$3" --arg by "$4" --arg text "$5" --argjson fields "${6:-{\}}" || return 1
+    _zb_rec_update "$2" '(parsed($fraw[:-1])) as $f
+      | if ($f | length) != 1 then {error: "the fields are not JSON"} else new($k; $by; $text[:-1]; $f[0]) end' \
+        --arg k "$3" --arg by "$4" --rawfile text /dev/fd/3 --rawfile fraw /dev/fd/4 3<<< "$5" 4<<< "${6:-{\}}" || return 1
     _zrn_out="$_ZB_REC_OUT"
 }
 
 # zb_rec_move <store> <id> <state> <by> — change a record's state, if its kind
 # has the move and the move names <by>; the change joins its history.
 zb_rec_move() {
-    _zb_rec_update "$1" '
-      at($id) as $i
-      | if notstage($by) != null then {error: notstage($by)}
-        elif $i == null then {error: "no record \($id)"}
-        else .records[$i] as $r | kind($r.kind) as $K
-          | if ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
-            else [ $K.moves[] | select(.to == $to and (.from | index($r.state)) != null) ] as $ms
-              | if ($ms | length) == 0 then {error: "no move for \($id) from \($r.state) to \($to)"}
-                elif ([ $ms[] | select(may($by; .by; $r.by)) ] | length) == 0
-                  then {error: "\($by) may not move \($id) from \($r.state) to \($to)"}
-                else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by)])}
-                end
-            end
-        end' --arg id "$2" --arg to "$3" --arg by "$4"
+    _zb_rec_update "$1" 'move($id; $to; $by)' --arg id "$2" --arg to "$3" --arg by "$4"
 }
 
 # zb_rec_field <store> <id> <field> <json-value> <by> — set one of the kind's
 # fields, if <by> may set it and the value has its type.
 zb_rec_field() {
-    jq . >/dev/null 2>&1 <<< "$4" || { _zb_rec_fail "the value of $3 is not JSON: $4"; return 1; }
-    _zb_rec_update "$1" '
-      at($id) as $i
-      | if notstage($by) != null then {error: notstage($by)}
-        elif $i == null then {error: "no record \($id)"}
-        else .records[$i] as $r
-          | fielderr(kind($r.kind); $r.kind; $f; $v; $by; $r.by) as $e
-          | if $e != null then {error: $e}
-            else {out: $id, store: (.records[$i].fields[$f] = $v)} end
-        end' --arg id "$2" --arg f "$3" --argjson v "$4" --arg by "$5"
+    _zb_rec_update "$1" '(parsed($vraw[:-1])) as $v
+      | if ($v | length) != 1 then {error: "the value of \($f) is not JSON"} else field($id; $f; $v[0]; $by) end' \
+        --arg id "$2" --arg f "$3" --arg by "$5" --rawfile vraw /dev/fd/3 3<<< "$4"
 }
 
-# zb_rec_get <store> <id> — the record as JSON; rc 1 when there is none.
+# zb_rec_apply <store> <changes-json> — several changes in one write, all or
+# none: a list of {op: "new", kind, by, text, fields} | {op: "move", id, to,
+# by} | {op: "field", id, field, value, by}. Prints each change's id, one a line.
+zb_rec_apply() {
+    _zb_rec_update "$1" '(parsed($ops[:-1])) as $o
+      | if ($o | length) != 1 then {error: "the changes are not a JSON list"} else changes($o[0]) end' \
+        --rawfile ops /dev/fd/3 3<<< "$2" || return 1
+    [[ -z "$_ZB_REC_OUT" ]] || printf '%s\n' ${_ZB_REC_OUT}
+}
+
+# zb_rec_restore <store> — put back the store kept before the last write,
+# keeping the broken one as <store>.bad. Refused when the kept one is broken too.
+zb_rec_restore() {
+    local _store="$1" _bak
+    zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store; install it"; return 1; }
+    jq -e 'type == "object" and (.records | type) == "array"' "$_store.bak" >/dev/null 2>&1 \
+        || { _zb_rec_fail "$_store.bak is not a record store either: nothing put back"; return 1; }
+    IFS= read -r -d '' _bak < "$_store.bak" || true
+    {
+        flock -w 30 9 || { _zb_rec_fail "could not lock $_store within 30 s"; return 1; }
+        if [[ -e "$_store" ]]; then mv -f "$_store" "$_store.bad" || return 1; fi
+        { printf '%s' "$_bak" > "$_store"; } 2>/dev/null || { _zb_rec_fail "could not write $_store"; return 1; }
+    } 9>> "$_store.lock"
+}
+
+# _zb_rec_read <store> <program> [jq args…] — a read over a store: rc 2 when it
+# is not a record store, said so, never a missing record or an empty list.
+_zb_rec_read() {
+    local _store="$1" _prog="$2" _res
+    shift 2
+    if [[ ! -e "$_store" ]]; then
+        _res="$(jq -nc "$_ZB_REC_JQ_BASE {schema: 1, next: {}, records: []} | $_prog" "$@")" || return 1
+    else
+        _res="$(jq -c "$_ZB_REC_JQ_BASE if sound then ($_prog) else \"BROKEN\" end" "$@" 2>/dev/null < "$_store")" || _res='"BROKEN"'
+        [[ -n "$_res" ]] || _res='"BROKEN"'
+    fi
+    case "$_res" in
+        '"BROKEN"') _zb_rec_fail "$_store is not a record store"; return 2 ;;
+        '"ERR '*) _res="${_res#\"ERR }"; _zb_rec_fail "${_res%\"}"; return 1 ;;
+    esac
+    printf '%s\n' "$_res"
+}
+
+# zb_rec_get <store> <id> — the record as JSON; rc 1 when there is none, rc 2
+# when the store is broken.
 zb_rec_get() {
-    [[ -s "$1" ]] || { _zb_rec_fail "no record $2"; return 1; }
-    jq -ce --arg id "$2" '.records[] | select(.id == $id)' "$1" 2>/dev/null || { _zb_rec_fail "no record $2"; return 1; }
+    _zb_rec_read "$1" '([.records[] | select(.id == $id)][0]) // "ERR no record \($id)"' --arg id "$2"
 }
 
 # zb_rec_list <store> [kind] [state] — the records, as a JSON array.
 zb_rec_list() {
-    [[ -s "$1" ]] || { printf '[]\n'; return 0; }
-    jq -c --arg k "${2:-}" --arg s "${3:-}" \
-        '[.records[] | select(($k == "" or .kind == $k) and ($s == "" or .state == $s))]' "$1"
+    _zb_rec_read "$1" '[.records[] | select(($k == "" or .kind == $k) and ($s == "" or .state == $s))]' \
+        --arg k "${2:-}" --arg s "${3:-}"
 }
 
 # zb_rec_message <store> <from> <to> <carries> <owes> — a message from one stage
 # to another: the records it carries, and those its reply owes an answer for
-# (space-separated ids; owed ones must be carried). An unknown id is refused.
+# (ids split on white space, never globbed; owed ones must be carried). An
+# unknown id is refused.
 zb_rec_message() {
-    local _store="$1" _id _known=" "
     local -a _c=() _o=()
-    # Split on any white space, never globbed: an id is taken as written.
     read -r -d '' -a _c <<< "$4" || true
     read -r -d '' -a _o <<< "$5" || true
-    if [[ -s "$_store" ]]; then _known+="$(jq -r '[.records[].id] | join(" ")' "$_store") "; fi
-    for _id in "${_c[@]+"${_c[@]}"}"; do [[ "$_known" == *" $_id "* ]] || { _zb_rec_fail "a message carries no unknown record: $_id"; return 1; }; done
-    for _id in "${_o[@]+"${_o[@]}"}"; do [[ " ${_c[*]-} " == *" $_id "* ]] || { _zb_rec_fail "a reply may owe only what the message carries: $_id"; return 1; }; done
-    local _cj _oj
-    _cj="$(jq -cn '$ARGS.positional' --args "${_c[@]+"${_c[@]}"}")"
-    _oj="$(jq -cn '$ARGS.positional' --args "${_o[@]+"${_o[@]}"}")"
-    jq -cn --arg from "$2" --arg to "$3" --argjson c "$_cj" --argjson o "$_oj" '{from: $from, to: $to, carries: $c, owes: $o}'
+    _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | [.records[].id] as $known
+      | ([$c[] | select(. as $i | $known | index($i) | not)][0]) as $u
+      | ([$o[] | select(. as $i | $c | index($i) | not)][0]) as $x
+      | if $u != null then "ERR a message carries no unknown record: \($u)"
+        elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
+        else {from: $from, to: $to, carries: $c, owes: $o} end' \
+        --arg from "$2" --arg to "$3" --argjson nc "${#_c[@]}" --args "${_c[@]+"${_c[@]}"}" "${_o[@]+"${_o[@]}"}"
 }
 
 # zb_rec_unanswered <message> <reply> — the owed ids the reply ({answers:[{id}]})
-# leaves unanswered, in the message's order, space-separated.
-_ZB_REC_REPLY_OK='type == "object" and (.answers | type) == "array" and all(.answers[]; type == "object" and (.id | type) == "string")'
+# leaves unanswered, in the message's order, space-separated. A reply it cannot
+# read answers nothing: every owed id is printed, and rc is 1.
+_ZB_REC_REPLY='def reply($r): parsed($r) | if length == 1 and (.[0] | type == "object" and (.answers | type) == "array"
+    and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;'
 zb_rec_unanswered() {
-    if ! jq -e "$_ZB_REC_REPLY_OK" >/dev/null 2>&1 <<< "$2"; then
-        jq -r '.owes | join(" ")' <<< "$1"
-        _zb_rec_fail "a reply it cannot read answers nothing: every owed record stays unanswered"
-        return 1
-    fi
-    jq -rn --argjson m "$1" --argjson r "$2" \
-        '([$r.answers[]?.id]) as $a | [$m.owes[] | . as $o | select(($a | index($o)) == null)] | join(" ")'
+    local _res
+    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      reply($r) as $p
+      | if $p == null then "BAD " + ($m.owes | join(" "))
+        else "OK " + ([$p.answers[].id] as $a | [$m.owes[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end')" || return 1
+    printf '%s\n' "${_res#* }"
+    [[ "$_res" == "OK "* ]] && return 0
+    _zb_rec_fail "a reply it cannot read answers nothing: every owed record stays unanswered"
 }
 
 # zb_rec_unowed <message> <reply> — ids the reply answers that the message does
-# not owe, space-separated.
+# not owe, space-separated; rc 1 on a reply it cannot read.
 zb_rec_unowed() {
-    jq -e "$_ZB_REC_REPLY_OK" >/dev/null 2>&1 <<< "$2" || { _zb_rec_fail "a reply it cannot read"; return 1; }
-    jq -rn --argjson m "$1" --argjson r "$2" \
-        '[$r.answers[]?.id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")'
+    local _res
+    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      reply($r) as $p
+      | if $p == null then "BAD"
+        else "OK " + ([$p.answers[].id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end')" || return 1
+    [[ "$_res" == "OK "* ]] || { _zb_rec_fail "a reply it cannot read"; return 1; }
+    printf '%s\n' "${_res#OK }"
 }
 
 # zb_rec_issue_changed <store> <old-issue-text> <new-issue-text> <part…> — the
@@ -207,9 +299,9 @@ zb_rec_unowed() {
 zb_rec_issue_changed() {
     local _store="$1" _old="$2" _new="$3"; shift 3
     (( $# )) || return 0
-    local _parts; _parts="$(jq -cn '$ARGS.positional' --args "$@")"
     _zb_rec_update "$_store" '
-      if (at($old) == null or .records[at($old)].kind != "issue-text") then {error: "no issue text \($old)"}
+      $ARGS.positional as $parts
+      | if (at($old) == null or .records[at($old)].kind != "issue-text") then {error: "no issue text \($old)"}
       elif (at($new) == null or .records[at($new)].kind != "issue-text") then {error: "no issue text \($new)"}
       else kind("requirement") as $K
         | [ .records | to_entries[]
@@ -219,7 +311,7 @@ zb_rec_issue_changed() {
             | .key ] as $ix
         | {out: ([$ix[] as $x | .records[$x].id] | join(" ")),
            store: (reduce $ix[] as $x (.; .records[$x].state = "rejudge" | .records[$x].history += [hist("rejudge"; "engine")]))}
-      end' --arg old "$_old" --arg new "$_new" --argjson parts "$_parts" || return 1
+      end' --arg old "$_old" --arg new "$_new" --args "$@" || return 1
     printf '%s\n' "$_ZB_REC_OUT"
 }
 

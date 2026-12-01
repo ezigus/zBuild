@@ -38,6 +38,15 @@
 #              store that is empty or not a store, nothing is written; a
 #              store whose counter is missing or behind still mints above
 #              its highest id (review on #2675)
+# R11 [change] a write runs three programs (flock, jq, mv) however many
+#              records it writes: zb_rec_apply writes a batch at once, all or
+#              none; the store is kept compact (review on #2675)
+# R12 [change] a broken store is told apart from a missing record (rc 2);
+#              each write keeps the store it replaced in <store>.bak, and
+#              zb_rec_restore puts it back, keeping the broken one aside
+# R13 [change] text of any length is stored as written; fields that are not
+#              JSON are refused, said plainly; a refused move names the moves
+#              there are from that state
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -178,6 +187,7 @@ zb_rec_field "$S" "$_id" severity '"low"' build 2> "$T/r5c.err"; _rc=$?
 assert_eq "[R5] a stage the field does not name may not set it" "1" "$_rc"
 zb_rec_field "$S" "$_id" severity 'not json' review-lens 2> "$T/r5d.err"; _rc=$?
 assert_eq "[R5] a value that is not JSON is refused" "1" "$_rc"
+assert_contains "[R5] saying so" "$(cat "$T/r5d.err")" "the value of severity is not JSON"
 assert_eq "[R9] the refused fields left the store as it was" "$_before" "$(cat "$S")"
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
@@ -308,5 +318,86 @@ assert_eq "[R10] and no store appears" "no" "$([[ -s "$T/noflock.json" ]] && ech
 ( cd "$T" || exit 1; zb_rec_new_v _x rel.json finding test "a store named without a folder" ); _rc=$?
 assert_eq "[R10] a store named without a folder is the working folder's file" "0|yes" "$_rc|$([[ -f "$T/rel.json" ]] && echo yes || echo no)"
 assert_eq "[R5] list takes a kind" "requirement" "$(zb_rec_list "$S" requirement | jq -r '[.[].kind] | unique | join(" ")')"
+
+# ── R11 ──────────────────────────────────────────────────────────────────────
+_shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
+for _b in jq flock mv mkdir cp; do
+    _w="$(command -v "$_b")" || continue
+    printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_w" > "$_shim/$_b"
+    chmod +x "$_shim/$_b"
+done
+_count_execs() { : > "$T/execs.log"; ( PATH="$_shim:$PATH"; "$@" ) > /dev/null 2>&1; _c=0; while IFS= read -r _; do _c=$((_c + 1)); done < "$T/execs.log"; printf '%s' "$_c"; }
+_X="$T/r11.json"; zb_rec_new_v _id "$_X" finding test "first"
+assert_eq "[R11] a new record is three programs: flock, jq, mv" "3" "$(_count_execs zb_rec_new_v _id "$_X" finding test "second")"
+assert_eq "[R11] a move is three" "3" "$(_count_execs zb_rec_move "$_X" FND-1 answered build)"
+assert_eq "[R11] a field is three" "3" "$(_count_execs zb_rec_field "$_X" FND-1 answer '"done"' build)"
+_ops="$(jq -cn '[range(25) | {op: "new", kind: "finding", by: "test", text: "batch \(.)"}]
+    + [{op: "move", id: "FND-2", to: "answered", by: "build"}, {op: "field", id: "FND-2", field: "answer", value: "x.sh", by: "build"}]')"
+assert_eq "[R11] twenty-seven changes in one batch are three programs too" "3" "$(_count_execs zb_rec_apply "$_X" "$_ops")"
+_out="$(zb_rec_apply "$_X" '[{"op":"new","kind":"finding","by":"test","text":"a"},{"op":"move","id":"FND-1","to":"closed","by":"test"}]')"; _rc=$?
+assert_eq "[R11] a batch prints the id of each change, in order" "0|FND-28 FND-1" "$_rc|${_out//$'\n'/ }"
+assert_eq "[R11] and every change landed" "closed|25|answered|x.sh" \
+    "$(jq -r '[.records[] | select(.id == "FND-1")][0].state as $a | [.records[] | select(.text | startswith("batch"))] as $b
+        | [.records[] | select(.id == "FND-2")][0] as $c | "\($a)|\($b | length)|\($c.state)|\($c.fields.answer)"' "$_X")"
+_before="$(cat "$_X")"
+zb_rec_apply "$_X" '[{"op":"new","kind":"finding","by":"test","text":"ok"},{"op":"move","id":"FND-2","to":"closed","by":"lens"},{"op":"new","kind":"nope","by":"test","text":"x"}]' 2> "$T/r11.err"; _rc=$?
+assert_eq "[R11] a batch with a refused change writes none of it" "1|yes" "$_rc|$([[ "$(cat "$_X")" == "$_before" ]] && echo yes || echo no)"
+assert_contains "[R11] naming the change refused, counted from 1" "$(cat "$T/r11.err")" "change 2: lens may not move FND-2 from answered to closed"
+zb_rec_apply "$_X" 'not json' 2> "$T/r11b.err"; _rc=$?
+assert_eq "[R11] changes that are not JSON are refused" "1" "$_rc"
+assert_contains "[R11] saying so" "$(cat "$T/r11b.err")" "the changes are not a JSON list"
+zb_rec_apply "$_X" '{"op":"new"}' 2> /dev/null; _rc=$?
+assert_eq "[R11] nor a JSON value that is not a list" "1" "$_rc"
+zb_rec_apply "$_X" '[{"op":"burn","id":"FND-1"}]' 2> "$T/r11c.err"; _rc=$?
+assert_contains "[R11] an unknown change is refused, named" "$(cat "$T/r11c.err")" "change 1: no change burn"
+_lines=0; while IFS= read -r _; do _lines=$((_lines + 1)); done < "$_X"
+assert_eq "[R11] the store is kept compact, on one line" "1" "$_lines"
+
+# ── R12 ──────────────────────────────────────────────────────────────────────
+_B="$T/r12.json"; zb_rec_new_v _id "$_B" finding test "kept"
+_prev="$(cat "$_B")"
+zb_rec_new_v _id "$_B" finding test "next"
+assert_eq "[R12] each write keeps the store it replaced in .bak" "$_prev" "$(cat "$_B.bak")"
+printf '{"schema":1,"rec' > "$_B"
+zb_rec_get "$_B" FND-1 2> "$T/r12a.err"; _rc=$?
+assert_eq "[R12] reading a broken store is rc 2, not a missing record" "2" "$_rc"
+assert_contains "[R12] saying the store is broken" "$(cat "$T/r12a.err")" "$_B is not a record store"
+zb_rec_list "$_B" > /dev/null 2>&1; _rc=$?
+assert_eq "[R12] listing it is rc 2, not an empty list" "2" "$_rc"
+zb_rec_message "$_B" engine build FND-1 FND-1 > /dev/null 2>&1; _rc=$?
+assert_eq "[R12] a message over it is rc 2, not an unknown record" "2" "$_rc"
+printf '{"schema":1,"records":{}}' > "$T/r12b.json"
+zb_rec_list "$T/r12b.json" > /dev/null 2>&1; _rc=$?
+assert_eq "[R12] a store whose records are not a list is broken too" "2" "$_rc"
+zb_rec_get "$S" FND-999 > /dev/null 2>&1; _rc=$?
+assert_eq "[R12] a missing record in a sound store is rc 1" "1" "$_rc"
+zb_rec_new_v _id "$_B" finding test "onto a broken store" 2> "$T/r12c.err"; _rc=$?
+assert_eq "[R12] writing to a broken store is refused" "1" "$_rc"
+assert_contains "[R12] naming the store it replaced" "$(cat "$T/r12c.err")" "$_B.bak"
+_broken="$(cat "$_B")"
+zb_rec_restore "$_B"; _rc=$?
+assert_eq "[R12] restore puts the kept store back" "0|$_prev" "$_rc|$(cat "$_B")"
+assert_eq "[R12] keeping the broken one aside" "$_broken" "$(cat "$_B.bad")"
+zb_rec_new_v _id "$_B" finding test "after the restore"
+assert_eq "[R12] and the store is written again, past every id it had" "FND-2" "$_id"
+printf 'not a store' > "$T/r12d.json"; printf 'nor this' > "$T/r12d.json.bak"
+zb_rec_restore "$T/r12d.json" 2> /dev/null; _rc=$?
+assert_eq "[R12] a kept store that is broken too is not put back" "1|not a store" "$_rc|$(cat "$T/r12d.json")"
+
+# ── R13 ──────────────────────────────────────────────────────────────────────
+_big=""; printf -v _big '%*s' 600000 ''; _big="${_big// /é}"
+zb_rec_new_v _id "$T/r13.json" issue-text engine "$_big"; _rc=$?
+assert_eq "[R13] a text past the one-argument limit (1.2 MB) is stored" "0|600000" \
+    "$_rc|$(zb_rec_get "$T/r13.json" "$_id" | jq -r '.text | length')"
+zb_rec_new_v _id "$T/r13.json" finding test $'ends in a newline\n'
+assert_eq "[R13] a text is stored as written, its last newline too" '"ends in a newline\n"' \
+    "$(zb_rec_get "$T/r13.json" "$_id" | jq -c .text)"
+zb_rec_new_v _id "$T/r13.json" requirement intake "x" '{"limit": tru}' 2> "$T/r13.err"; _rc=$?
+assert_eq "[R13] fields that are not JSON are refused" "1" "$_rc"
+assert_contains "[R13] said plainly" "$(cat "$T/r13.err")" "the fields are not JSON"
+zb_rec_new_v _id "$T/r13.json" requirement intake "from open"
+zb_rec_move "$T/r13.json" "$_id" met issue-acceptance 2> "$T/r13b.err"
+assert_contains "[R13] a refused move names the moves there are" "$(cat "$T/r13b.err")" \
+    "moves from open: covered (test-author), untestable (test-author, design), removed (intake), rejudge (engine)"
 
 print_test_results

@@ -2,7 +2,7 @@
 
 **Status:** Accepted (2026-12-01)
 **Issue:** #2675 (the shared record, 1/7; the stages move in #2676–#2681)
-**Related:** ADR-060 (JSON between engine and stages), ADR-055 §1 (stages find what they need by content), ADR-068 (findings and their answers), ADR-069 (a requirement's status), ADR-071 (topics), ADR-072 (judging calls), ADR-059 (issue and run keying)
+**Related:** ADR-041 (flock; amended: no unlocked fallback here), ADR-060 (JSON between engine and stages), ADR-055 §1 (stages find what they need by content), ADR-068 (findings and their answers), ADR-069 (a requirement's status), ADR-071 (topics), ADR-072 (judging calls), ADR-059 (issue and run keying)
 
 ## Context
 
@@ -28,17 +28,17 @@ Changing what a record may do means changing this file. `scripts/lib/record-stor
 
 ### §3 — Every change names who may make it
 
-Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. `raiser` and `any` are words of the rules, not stages: neither may be who writes, moves or sets. For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type. A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which. A refused change leaves the store as it was.
+Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. `raiser` and `any` are words of the rules, not stages: neither may be who writes, moves or sets. For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type. A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which; a refused move names the moves there are from the record's state and who may make each, so a stage can correct itself. A refused change leaves the store as it was.
 
 ### §4 — Ids are minted by the store and never reused
 
-An id is the kind's prefix and a number (`REQ-12`, `FND-3`). The store keeps each prefix's next number, so a removed record's id is never minted again, and a later run continuing the store goes on from the highest. A counter that is missing or behind the store's ids is not believed: the next id is above both. Writes are made under `<store>.lock` with flock, which is required: without it nothing is written, so two writers can never mint one id. A store file that is there but empty, or is not a store, is refused, never started again.
+An id is the kind's prefix and a number (`REQ-12`, `FND-3`). The store keeps each prefix's next number, so a removed record's id is never minted again, and a later run continuing the store goes on from the highest. A counter that is missing or behind the store's ids is not believed: the next id is above both. Writes are made under `<store>.lock` with flock, which is required: without it nothing is written, so two writers can never mint one id. A store file that is there but empty, or is not a store, is refused, never started again. Each write keeps the store it replaced in `<store>.bak`; a refusal of a broken store names it, and `zb_rec_restore` puts it back, keeping the broken one as `<store>.bad`. A kept store that is broken too is not put back.
 
 ### §5 — One store, one library, checked against the rules
 
 A store is one JSON file, `{schema, next, records}`, read and written only through `scripts/lib/record-store.sh`:
-- **Writing:** `zb_rec_new_v`, `zb_rec_move` and `zb_rec_field`. Each is checked against the rules before it lands, written to a temporary file beside the store and moved.
-- **Reading:** `zb_rec_get` and `zb_rec_list`.
+- **Writing:** `zb_rec_new_v`, `zb_rec_move` and `zb_rec_field` make one change; `zb_rec_apply` makes a list of them in one write, all or none, naming the change refused. Every write is checked against the rules before it lands, written compact to a temporary file beside the store and moved. A write runs three programs (flock, jq, mv) however many changes it makes. A record's text, fields and values reach jq on file descriptors, never as arguments, so text of any length is stored as written.
+- **Reading:** `zb_rec_get` and `zb_rec_list`. A store that is not one is rc 2, said so: never a missing record (rc 1) or an empty list.
 - **Checking:** `zb_rec_check` checks a store against the rules (known kinds and states, unique ids, each id below its counter, known fields). `zb_rec_rules_check` checks the rules themselves (every move's states and every kind's first state are its own, prefixes unique, every move and field names who may make it).
 
 Where a store lives is its caller's choice. A stage that moves to it keeps it among the issue's artifacts, which hydrate and persist carry across runs (ADR-059).
@@ -62,10 +62,12 @@ A requirement's `source` field names the issue text and the part of it the requi
   - #2681: removing the old forms.
 - A model never writes JSON: the engine writes records, and a model's reply stays plain lines (ADR-060, #2676).
 - What the engine shows a person (the status comment, the PR body, reports) moves to reading records with the stages that write them (#2677–#2680); #2681 removes the readers of the old result files.
+- A record's text and free fields are stored as written, newlines, markdown and control characters included. Whatever shows them escapes them for where they go: a prompt or a line a parser reads (#2676), a comment or PR body (#2677–#2680), a terminal. Ids and states are safe as they are.
+- Left for the stages that write records (#2677–#2680): a stage writes its records in one `zb_rec_apply` per step, not one write per record; any other writer of the artifacts folder (persist's secret masking) takes `<store>.lock` before rewriting the store; and an id named outside the store (a comment, a PR body) is named only after the store holding it is persisted, so a run killed before its snapshot cannot mint it again.
 
 ## Implementation Notes
 
-- `scripts/lib/record-store.sh` runs one `jq` program per write over the whole store, with the rules from `config/records.json` (`ZBUILD_RECORD_RULES` names another rules file, for a test). The program returns `{store, out}` or `{error}`; an error is said on stderr, prefixed `record-store:`, and nothing is written.
+- `scripts/lib/record-store.sh` runs one `jq` program per write over the whole store (it reads the store, checks its shape, makes the change and prints a status line and the new store), with the rules from `config/records.json` (`ZBUILD_RECORD_RULES` names another rules file, for a test). The program returns `{store, out}` or `{error}`; an error is said on stderr, prefixed `record-store:`, and nothing is written.
 - A history entry takes the run from `ZBUILD_RUN_ID` and the try from `ZBUILD_STAGE_TRY` (0 when it is not a number). No clock.
 - The lock is flock, required software (#2688 enforces the list at start). This library writes nothing without it, rather than fall back to an unlocked write. A temporary file carries the writer's own process id ($BASHPID), so writers never share one.
 
@@ -78,3 +80,4 @@ A requirement's `source` field names the issue text and the part of it the requi
 - §5 → `tests/unit/record-store-test.sh` R8 (a store its writers made passes; an unknown kind or state, a duplicate id, an id at its counter, an id not its kind's or a field the kind lacks fails, named; a store that is not JSON fails; the real rules are consistent, and rules naming an unknown state or first state, a shared prefix, a move naming no one or a field type that is not JSON's fail, named)
 - §6 → `tests/unit/record-store-test.sh` R6 (a message names sender, receiver, what it carries and what it owes; an unknown id or an owed id it does not carry is refused; the unanswered and the unowed are named; a reply it cannot read leaves every owed id unanswered and fails; ids split the same on a newline; an id is never a file pattern)
 - §7 → `tests/unit/record-store-test.sh` R7 (a requirement records its issue text and part; a changed part sends its requirements to rejudge, by the engine; an unchanged part, another text's part of the same name and a removed one keep their state; no changed part moves nothing; an unknown issue text is refused)
+- §3, §4, §5 (review on #2675) → `tests/unit/record-store-test.sh` R11 (a write, and a batch of twenty-seven changes, runs flock, jq and mv only; a batch is all or none, naming the change refused; changes that are not a JSON list or an unknown change are refused; the store is one compact line), R12 (each write keeps `.bak`; a broken store is rc 2 to get, list and message, a missing record rc 1; a write to a broken store is refused naming `.bak`; restore puts it back and keeps `.bad`; a broken `.bak` is not put back), R13 (a 1.2 MB text is stored; a last newline is kept; fields that are not JSON are refused, said plainly; a refused move names the moves from its state)
