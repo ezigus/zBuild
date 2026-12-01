@@ -13,6 +13,9 @@
 # RL2 [change] each kind's moves, and who may make each, are as decided
 # RL3 [change] each kind's fields, their types and who may set each, are as
 #              decided
+# RL4 [change] npm run lint checks the rules are consistent
+#              (scripts/lib/lint-records-rules.sh, zb_rec_rules_check): a bad
+#              rules file fails it, named
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,6 +24,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "the shared record's rules, as decided (#2675, ADR-077)"
+setup_test_env "record-rules"
 
 # The rules the library reads (ZBUILD_RECORD_RULES names another file, as there).
 _rules="${ZBUILD_RECORD_RULES:-$REPO_ROOT/config/records.json}"
@@ -108,5 +112,17 @@ done <<< "$_want"
 _m=0
 while IFS= read -r _line; do [[ -n "$_line" ]] && _m=$((_m + 1)); done <<< "$_have"
 assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_m"
+
+_lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
+_fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
+cp "$_rules" "$_fx/config/records.json"
+_o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+assert_eq "[RL4] the lint passes the decided rules" "0" "$_rc"
+jq '.kinds.change.initial = "begun"' "$_rules" > "$_fx/config/records.json"
+_o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+assert_eq "[RL4] rules whose first state is not the kind's fail the lint" "1" "$_rc"
+assert_contains "[RL4] naming it" "$_o" "change: first state begun"
+_inlint=no; [[ "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" == *"bash scripts/lib/lint-records-rules.sh"* ]] && _inlint=yes
+assert_eq "[RL4] npm run lint runs it" "yes" "$_inlint"
 
 print_test_results
