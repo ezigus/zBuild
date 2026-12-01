@@ -47,9 +47,23 @@ _lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f
 [[ -n "$_lrr_mans" ]] || { printf 'lint-records-rules: no stage manifest found under %s/plugins: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
 while IFS= read -r _m; do
     [[ -n "$_m" ]] || continue
-    _sid=""; _p1=""; _p2=""
-    yaml_get_v _sid "$_m" id; yaml_get_v _p1 "$_m" id_prefix; yaml_get_v _p2 "$_m" limit_id_prefix
-    for _p in "$_p1" "$_p2"; do
+    _sid=""; yaml_get_v _sid "$_m" id
+    # Every prefix line, read as the engine reads one (quotes off, the first
+    # word): a key declared twice is refused, since the readers differ on
+    # which line counts (yaml_get_v the first, zb_id_prefix_v the first unquoted).
+    _pxs=(); declare -A _seen=()
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        [[ "$_l" =~ ^((limit_)?id_prefix):(.*)$ ]] || continue
+        _key="${BASH_REMATCH[1]}" _v="${BASH_REMATCH[3]%%#*}"
+        _v="${_v#"${_v%%[![:space:]]*}"}"; _v="${_v#[\"\']}"; _v="${_v%%[[:space:]]*}"; _v="${_v%[\"\']}"
+        if [[ -n "${_seen[$_key]:-}" ]]; then
+            printf 'lint-records-rules: %s declares %s more than once; declare it once (ADR-001)\n' "${_m#"$_LRR_ROOT"/}" "$_key" >&2
+            _lrr_rc=1
+        fi
+        _seen[$_key]=1; _pxs+=("$_v")
+    done < "$_m"
+    unset _seen
+    for _p in ${_pxs[@]+"${_pxs[@]}"}; do
         [[ -n "$_p" ]] || continue
         _e="${_kp[$_p]:-}"
         [[ -z "$_e" ]] && continue

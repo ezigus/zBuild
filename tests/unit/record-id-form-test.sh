@@ -108,6 +108,8 @@ assert_eq "[I6] an LM requirement said not to be a limit is refused" "1" "$_rc"
 assert_contains "[I6] saying the field follows the prefix" "$(cat "$T/i6a.err")" "limit follows the prefix"
 zb_rec_new_v _id "$_L" RQSIZE intake "x" '{"limit":true}' 2> /dev/null; _rc=$?
 assert_eq "[I6] an RQ requirement said to be a limit is refused" "1" "$_rc"
+zb_rec_new_v _id "$_L" LMSTOP intake "a limit said to be one" '{"limit":true}'; _rc=$?
+assert_eq "[I6] a value that agrees with the prefix is taken" "0|LMSTOP-1" "$_rc|$_id"
 zb_rec_field "$_L" LMTIME-1 limit false intake 2> "$T/i6b.err"; _rc=$?
 assert_eq "[I6] setting the limit field later is refused" "1|true" "$_rc|$(zb_rec_get "$_L" LMTIME-1 | jq -r .fields.limit)"
 assert_contains "[I6] saying so" "$(cat "$T/i6b.err")" "limit follows the prefix"
@@ -123,8 +125,8 @@ zb_rec_check "$T/limits-bad.json" > "$T/i6c.out" 2>&1
 assert_contains "[I6] zb_rec_check names a limit field that disagrees with the prefix" "$(cat "$T/i6c.out")" "LMTIME-1: limit follows the prefix"
 
 # ── I7 ───────────────────────────────────────────────────────────────────────
-for _bid in RQ-1 RQITEMLONGER-1 RQ1TEM-1; do
-    jq -c --arg i "$_bid" '.records[0].id = $i | .next = {"RQ": 5, "RQITEMLONGER": 5, "RQ1TEM": 5}' "$_L" > "$T/i7.json"
+for _bid in RQ-1 RQITEMLONGER-1 RQ1TEM-1 RQABCDE-1 RQITEM-1x RQITEM-1-2; do
+    jq -c --arg i "$_bid" '.records[0].id = $i | .next = {"RQ": 5, "RQITEMLONGER": 5, "RQ1TEM": 5, "RQABCDE": 5, "RQITEM": 5}' "$_L" > "$T/i7.json"
     zb_rec_check "$T/i7.json" > "$T/i7.out" 2>&1; _rc=$?
     assert_eq "[I7] zb_rec_check fails an id whose code is not of the form ($_bid)" "1" "$_rc"
     assert_contains "[I7] …naming it" "$(cat "$T/i7.out")" "$_bid: not a requirement id"
@@ -154,6 +156,14 @@ _o="$(_i8 d "$_RULES" agent/beta=$'id_prefix: BE\nlimit_id_prefix: FN')"
 assert_contains "[I8] a kind prefix on a limit_id_prefix line is refused too" "$_o" "FN is the prefix of the record kind finding"
 _o="$(_i8 d2 "$_RULES" agent/beta='id_prefix: LM')"
 assert_contains "[I8] a kind's second prefix (LM) is the kind's too" "$_o" "LM is the prefix of the record kind requirement; only intake may declare it"
+_o="$(_i8 d6 "$_RULES" agent/beta='id_prefix: IS')"
+assert_contains "[I8] the engine's kind is declared by no stage" "$_o" "IS is the prefix of the record kind issue-text; no stage may declare it"
+_o="$(_i8 d7 "$_RULES" agent/test-author='id_prefix: TS')"
+assert_contains "[I8] a kind's one creator may declare its prefix (test-author TS)" "$_o" "rc=0"
+_o="$(_i8 d8 "$_RULES" agent/beta=$'id_prefix: "QQ"\nid_prefix: TS')"
+assert_contains "[I8] a manifest declaring id_prefix twice is refused" "$_o" "declares id_prefix more than once"
+_o="$(_i8 d9 "$_RULES" agent/beta=$'id_prefix: QR\nlimit_id_prefix: CH extra')"
+assert_contains "[I8] a prefix is its first word, as the engine reads it" "$_o" "CH is the prefix of the record kind change"
 _o="$(_i8 d3 "$_RULES" agent/beta='id_prefix: "FN"')"
 assert_contains "[I8] a quoted prefix is read as the engine reads it" "$_o" "FN is the prefix of the record kind finding"
 _o="$(_i8 d4 "$_RULES" agent/intake=$'id: "intake"\nid_prefix: RQ\nlimit_id_prefix: LM')"

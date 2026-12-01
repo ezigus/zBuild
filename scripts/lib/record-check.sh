@@ -66,6 +66,10 @@ zb_rec_rules_check() {
           | ($K.fields | to_entries[] | . as $fd
             | select(((.value.by | length) == 0 and ($fixed | index($fd.key) | not)) or ([.value.type] | inside(["string","number","boolean","array","object"]) | not))
             | "\($k): field \(.key) needs a JSON type and who may set it"),
+          ($K.fields | to_entries[] | select((.value.by | length) == 0) | .key as $fk
+            | ([$K.prefixes // [] | .[] | select((($K.prefix_fields // {})[.] // {}) | has($fk) | not)][0]) as $miss
+            | select($miss != null and ($fixed | index($fk)) != null)
+            | "\($k): field \($fk) is set by no stage, so every prefix must fix it; \($miss) does not"),
           (($K.prefix_fields // {}) | to_entries[] | . as $pe
             | if ($K.prefixes // [] | index($pe.key)) == null then "\($k): prefix_fields names \($pe.key), not one of its prefixes"
               else ($pe.value | to_entries[]
