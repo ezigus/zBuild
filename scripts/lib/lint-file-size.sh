@@ -144,19 +144,30 @@ _lfs_counts() {
 _lfs_counts
 _lfs_counts --untracked
 
-# A tracked file with a git filter (Git LFS, say) is checked out without the
-# filter as what the filter stored — a 3-line pointer — so its count says
-# nothing about the file. The repository uses no filter: any such file fails.
+# A tracked file with a git filter (Git LFS, say) or a working-tree-encoding is
+# checked out as something other than the file — a 3-line pointer, another
+# encoding's lines — so its count says nothing about the file. The repository
+# uses neither: any such file fails. A name git quotes (a quote mark, a
+# backslash, a tab, a control character) cannot be read as written, so its
+# attributes cannot be asked for: it fails too.
 _lsf=""; _lfs_run _lsf 0 "git ls-files" ls-files
 _files=()
-while IFS= read -r _p; do [[ -n "$_p" ]] && _files+=("$_p"); done <<< "$_lsf"
+while IFS= read -r _p; do
+    [[ -n "$_p" ]] || continue
+    if [[ "$_p" == \"* ]]; then
+        _lfs_fail "$_p: its name has a character git quotes, so it cannot be read as written; rename it ($_ADR §1)."
+    else
+        _files+=("$_p")
+    fi
+done <<< "$_lsf"
 if (( ${#_files[@]} > 0 )); then
-    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr filter -- "${_files[@]}"
+    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr filter working-tree-encoding -- "${_files[@]}"
     while IFS= read -r _l; do
-        [[ "$_l" == *": filter: "* ]] || continue
-        _v="${_l##*: filter: }"
-        [[ "$_v" == unspecified || "$_v" == unset ]] && continue
-        _lfs_fail "${_l%: filter: *}: has the git filter \"$_v\", so a checkout without it holds what the filter stored, not the file; the repository uses no filter ($_ADR §1)."
+        if [[ "$_l" =~ ^(.*):\ (filter|working-tree-encoding):\ (.*)$ ]]; then
+            _v="${BASH_REMATCH[3]}"
+            [[ "$_v" == unspecified || "$_v" == unset ]] && continue
+            _lfs_fail "${BASH_REMATCH[1]}: has the git attribute ${BASH_REMATCH[2]}=$_v, so a checkout holds something other than the file; the repository uses neither filters nor working-tree encodings ($_ADR §1)."
+        fi
     done <<< "$_ca"
 fi
 

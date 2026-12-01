@@ -63,9 +63,12 @@
 # F27 [change] a tracked file a .gitignore line matches is still counted: a
 #              listed file grown under one, or a new file added past it, fails
 #              (review on #2673)
-# F28 [change] a tracked file with a filter attribute (Git LFS, say) fails: a
-#              checkout without the filter holds a 3-line pointer, not the file
+# F28 [change] a tracked file with a filter attribute (Git LFS, any filter) or
+#              a working-tree-encoding fails: a checkout holds something other
+#              than the file; a file whose filter is unset (-filter) passes
 #              (review on #2673)
+# F29 [change] a tracked file whose name git quotes (a quote mark in it) fails:
+#              its attributes and count cannot be read as written (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -379,11 +382,23 @@ assert_eq "[F27] a new file added past a .gitignore line fails" "1" "$rc"
 assert_contains "[F27] named" "$out" "core/forced.sh: 900 lines"
 
 # ── F28 ──────────────────────────────────────────────────────────────────────
-_repo f28; printf 'core/new.sh filter=lfs diff=lfs merge=lfs -text\n' > "$R/.gitattributes"
+_repo f28; printf '%s\n' 'core/new.sh filter=lfs diff=lfs merge=lfs -text' 'core/c.sh filter=crypt' \
+    'core/*.txt filter=lfs' 'core/small.txt -filter' 'core/e.sh working-tree-encoding=ISO-8859-1' > "$R/.gitattributes"
+printf 'a\n' > "$R/core/c.sh"; printf 'a\n' > "$R/core/small.txt"; printf 'a\n' > "$R/core/e.sh"
 printf 'version https://git-lfs.github.com/spec/v1\noid sha256:%064d\nsize 9000\n' 0 > "$R/core/new.sh"
-git -C "$R" -c filter.lfs.clean=cat -c filter.lfs.smudge=cat add .gitattributes core/new.sh; _commit; _lint
+git -C "$R" -c filter.lfs.clean=cat -c filter.lfs.smudge=cat -c filter.crypt.clean=cat -c filter.crypt.smudge=cat \
+    add .gitattributes core/new.sh core/c.sh core/small.txt core/e.sh; _commit; _lint
 assert_eq "[F28] a tracked file with a filter attribute fails" "1" "$rc"
-assert_contains "[F28] named, with its filter" "$out" "core/new.sh: has the git filter \"lfs\""
+assert_contains "[F28] named, with its filter" "$out" "core/new.sh: has the git attribute filter=lfs"
+assert_contains "[F28] any filter, not only LFS" "$out" "core/c.sh: has the git attribute filter=crypt"
+assert_contains "[F28] a working-tree-encoding too" "$out" "core/e.sh: has the git attribute working-tree-encoding=ISO-8859-1"
+_small_named=0; [[ "$out" == *"core/small.txt"* ]] && _small_named=1
+assert_eq "[F28] a file whose filter is unset passes" "0" "$_small_named"
+
+# ── F29 ──────────────────────────────────────────────────────────────────────
+_repo f29; printf 'a\n' > "$R/core/q\"uote.sh"; _commit; _lint
+assert_eq "[F29] a tracked file whose name git quotes fails" "1" "$rc"
+assert_contains "[F29] named, saying why" "$out" "its name has a character git quotes"
 
 
 cleanup_test_env
