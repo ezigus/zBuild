@@ -150,7 +150,7 @@ _lfs_counts --untracked
 # uses neither: any such file fails. A name git quotes (a quote mark, a
 # backslash, a tab, a control character) cannot be read as written, so its
 # attributes cannot be asked for: it fails too.
-_lsf=""; _lfs_run _lsf 0 "git ls-files" ls-files
+_lsf=""; _lfs_run _lsf 0 "git ls-files" ls-files -- . ':!legacy-DoNotUse'
 _files=()
 while IFS= read -r _p; do
     [[ -n "$_p" ]] || continue
@@ -161,12 +161,14 @@ while IFS= read -r _p; do
     fi
 done <<< "$_lsf"
 if (( ${#_files[@]} > 0 )); then
-    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr filter working-tree-encoding -- "${_files[@]}"
+    # The names go on stdin: one per line, so no command line grows with the repo.
+    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr --stdin filter working-tree-encoding \
+        < <(printf '%s\n' "${_files[@]}")
     while IFS= read -r _l; do
         if [[ "$_l" =~ ^(.*):\ (filter|working-tree-encoding):\ (.*)$ ]]; then
             _v="${BASH_REMATCH[3]}"
             [[ "$_v" == unspecified || "$_v" == unset ]] && continue
-            _lfs_fail "${BASH_REMATCH[1]}: has the git attribute ${BASH_REMATCH[2]}=$_v, so a checkout holds something other than the file; the repository uses neither filters nor working-tree encodings ($_ADR §1)."
+            _lfs_fail "${BASH_REMATCH[1]}: has the git attribute ${BASH_REMATCH[2]}=$_v, so a checkout holds something other than the file; the repository uses neither filters nor working-tree encodings — look in .gitattributes, .git/info/attributes and your core.attributesFile ($_ADR §1)."
         fi
     done <<< "$_ca"
 fi
