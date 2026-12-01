@@ -265,6 +265,7 @@ assert_contains "[Q8] it runs the default branch's code, not the change's" "$_b"
 _tests=no; grep -qE 'run-tests\.sh|npm (run )?test' <<< "$_b" && _tests=yes
 assert_eq "[Q8] it runs no tests" "no" "$_tests"
 assert_contains "[Q8] it runs even when a test job failed" "$_b" "if: always()"
+assert_contains "[Q8] it is bounded: a stalled GitHub call cannot hold the run for hours" "$_b" "timeout-minutes: 5"
 assert_contains "[Q8] the ref reaches it through the environment" "$_b" 'PRUNE_REF: ${{ github.ref }}'
 assert_contains "[Q8] …and is never written into the script" "$_b" 'bash scripts/lib/test-order-cache-prune.sh "$PRUNE_REF"'
 # The key CI writes, for Q9 and Q10: the workflow's own template, filled in.
