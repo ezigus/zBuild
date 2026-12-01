@@ -570,3 +570,7 @@ auto-merge); `tests/unit/pr-open-v2-result-test.sh` SPEC-11 (no review word, no 
 On #1805 run 41845438073 every design finding was shown twice to the next try: once from design's result, once from its summary, which listed them again. A summary says what the stage did and where its output is. When a stage's result carries findings, its summary does not repeat them: Previous work shows them once, numbered, from the result (ADR-067 §8). design's summary for a design that fails its checks says how many checks it fails and that the findings are in its result.
 
 Enforced by: `tests/unit/judge-feedback-test.sh` F3 (the finding is in design's result, and not in its summary).
+
+## Amendment 2026-12-01 (#2675) — §1: records, not result files
+
+ADR-077's shared record will hold what a stage now finds in earlier stages' outputs (§1): its requirements, design parts, tests, changes and findings, each with its state. A stage still names no other stage; it reads records by kind and state. Nothing moves in #2675: each stage moves in #2677–#2680, which amend this section then.

@@ -147,3 +147,7 @@ What #2460 says of a reply holds for the text a model wrote into a file, where a
 ## Amendment 2026-11-28 (#2648) — a Decision after a question is a unit of its own
 
 The #2567 rule above — only a check's `Decision:` answer starts a unit; prose that begins with the word does not — has one exception, set in ADR-072 §3 (amended 2026-11-28, #2648): a `Decision:` line straight after an `UNCLEAR` question that holds its assumption (the form's `ASSUMED:` label, at a line's start (marks aside) or after a `|` in any case, or after a space in capitals or title case, or the old form's third field) starts a unit, so a design's decision is never read as the question's assumption. Before the assumption, it is the question's own words. Enforced by `tests/unit/reply-shared-forms-test.sh` [#2648/R4]; the #2567 rule itself by `tests/unit/reply-multiline-test.sh` J6.
+
+## Amendment 2026-12-01 (#2675) — §1–§2: the shared record is the JSON form
+
+ADR-077 defines the shared record: every statement a stage makes or answers is a record, kept as JSON in one store through one library. As each stage moves to it (#2677–#2680), stage-to-engine and stage-to-stage data is records, and a message names the records it carries and owes. A model still replies in plain lines, never JSON: the engine turns them into records (#2676). Until a stage moves, its reply is read as §1–§2 and the 2026-11-02 amendment say.
