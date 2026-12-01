@@ -9,8 +9,8 @@
 # SPEC-1 CHANGE  the pool starts files longest-first by tests/test-durations.tsv
 #                (ZBUILD_TEST_DURATIONS_FILE); a file with no recorded time
 #                starts before every recorded one
-# SPEC-1b GUARD  a `new` line (test-author's mark for a file with no time yet,
-#                #2674) counts as no recorded time: the file still starts first
+# SPEC-1b GUARD  a line whose time is not a number (`new`, from #2674, since
+#                dropped) counts as no recorded time: the file still starts first
 # SPEC-2 CHANGE  serial-pinned files run in their own lane while the pool runs
 # SPEC-3 GUARD   …still one at a time
 # SPEC-4 GUARD   the summary and FAIL lines are what they were: counts, and FAIL

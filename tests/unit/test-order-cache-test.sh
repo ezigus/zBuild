@@ -113,12 +113,15 @@ assert_eq "[Q1] a run of the repository's own tests writes its default cache" "2
     "$(grep -cE $'^[0-9]+\\.[0-9]{3}\ttests/unit/[xy]-test\\.sh$' "$RC" 2>/dev/null || true)"
 assert_eq "[Q1] nothing in the tree changed" "" "$(git -C "$R" status --porcelain)"
 mv "$RC" "$T/q1-first.tsv" 2>/dev/null
+# A file that takes a known while, so a wrong start time cannot pass.
+printf '#!/usr/bin/env bash\nsleep 0.4\n' > "$R/tests/unit/slow-test.sh"
 _rrun ZBUILD_TEST_TIMING_FILE="$T/q1-timing.log"
-_tms="$(awk '$1 == "file" && $3 ~ /x-test\.sh$/ { print $2 }' "$T/q1-timing.log" 2>/dev/null)"
-_cs="$(awk -F'\t' '$2 == "tests/unit/x-test.sh" { print $1 }' "$RC" 2>/dev/null)"
+mv "$R/tests/unit/slow-test.sh" "$T/slow-test-away"
+_tms="$(awk '$1 == "file" && $3 ~ /slow-test\.sh$/ { print $2 }' "$T/q1-timing.log" 2>/dev/null)"
+_cs="$(awk -F'\t' '$2 == "tests/unit/slow-test.sh" { print $1 }' "$RC" 2>/dev/null)"
 _agree=no
-[[ -n "$_tms" && -n "$_cs" ]] && awk -v m="$_tms" -v s="$_cs" 'BEGIN { d = m / 1000 - s; exit !(d < 1 && d > -1) }' && _agree=yes
-assert_eq "[Q1] with CI's timing file set, the same time reaches the cache, in seconds" "yes" "$_agree"
+[[ -n "$_tms" && -n "$_cs" ]] && awk -v m="$_tms" -v s="$_cs" 'BEGIN { d = m / 1000 - s; exit !(m >= 400 && d < 0.05 && d > -0.05) }' && _agree=yes
+assert_eq "[Q1] with CI's timing file set, the same time reaches the cache, in seconds (${_tms:-?} ms, ${_cs:-?} s)" "yes" "$_agree"
 
 # ── Q2 ───────────────────────────────────────────────────────────────────────
 printf '30\t%s\n10\t%s\n' "$FAKE/unit/b-test.sh" "$FAKE/unit/a-test.sh" > "$T/seed.tsv"
@@ -241,10 +244,15 @@ for _j in unit integration e2e-mocked; do
     _w=no; grep -q 'actions: write' <<< "$_b" && _w=yes
     assert_eq "[Q8] $_j, which runs the change's code, may not write Actions" "no" "$_w"
     _cdir=""; zb_test_order_cache_path_v _cdir "$R"; _cdir="~${_cdir%/*}"; _cdir="${_cdir/#"~$HOME"/\~}"
-    assert_contains "[Q8] $_j caches the folder the harness writes" "$_b" "path: $_cdir"
-    _save="$(awk '/name: Save the test order cache/ { on = 1 } on && /^      - name:/ && !/Save the test order cache/ { exit } on' <<< "$_b")"
+    _restore="$(awk '/name: Restore the test order cache/ { on = 1 } on && /^      - / && !/Restore the test order cache/ { exit } on' <<< "$_b")"
+    _save="$(awk '/name: Save the test order cache/ { on = 1 } on && /^      - / && !/Save the test order cache/ { exit } on' <<< "$_b")"
+    assert_contains "[Q8] $_j restores the folder the harness writes" "$_restore" "path: $_cdir"
+    assert_contains "[Q8] $_j saves the folder the harness writes" "$_save" "path: $_cdir"
     assert_contains "[Q8] $_j saves even when a test failed" "$_save" "if: always()"
 done
+_top="$(awk '/^jobs:/ { exit } { print }' "$REPO_ROOT/.github/workflows/test.yml")"
+_w=no; grep -q 'actions: write' <<< "$_top" && _w=yes
+assert_eq "[Q8] no workflow-wide permission hands every job Actions write" "no" "$_w"
 _b="$(_job prune-test-order-cache)"
 assert_contains "[Q8] a separate job prunes" "$_b" "bash scripts/lib/test-order-cache-prune.sh"
 assert_contains "[Q8] it may delete caches" "$_b" "actions: write"
@@ -300,6 +308,13 @@ assert_eq "[Q10] a token that may not delete is not a failed job" "0" "$_rc"
 assert_contains "[Q10] it is a warning naming the cache" "$_o" "::warning::test-order-cache-prune: could not delete cache 40"
 assert_contains "[Q10] with GitHub's own reason" "$_o" "HTTP 403"
 
+# The script CI runs: it loads the library (already loaded, so the fake above
+# stays) and prunes the ref it is given.
+: > "$_GHLOG"
+_o="$( source "$REPO_ROOT/scripts/lib/test-order-cache-prune.sh" refs/pull/7/merge 2>&1 )"; _rc=$?
+assert_eq "[Q10] the prune script CI runs succeeds" "0" "$_rc"
+assert_contains "[Q10] …and lists the ref it is given" "$(cat "$_GHLOG")" "--ref refs/pull/7/merge"
+
 # ── Q11 ──────────────────────────────────────────────────────────────────────
 _comma=""
 for _l in de_DE.UTF-8 de_DE.utf8 fr_FR.UTF-8 fr_FR.utf8; do
@@ -328,7 +343,8 @@ if [[ "$(id -u)" != 0 ]]; then
 fi
 _long="$T/$(printf 'd%.0s' $(seq 1 120))/$(printf 'e%.0s' $(seq 1 120))"
 mkdir -p "$_long" && git -C "$_long" init -q; _pl=""; zb_test_order_cache_path_v _pl "$_long"
-_base="${_pl##*/}"
+_base="${_pl##*/}"; _readable="${_base%-*}"
+assert_eq "[Q12] the readable part of the name is at most 80 characters" "yes" "$( (( ${#_readable} <= 80 )) && echo yes || echo "no (${#_readable})")"
 assert_eq "[Q12] a very long repository path gets a cache file name a file system takes" "yes" \
     "$( (( ${#_base} + 5 <= 255 )) && echo yes || echo "no (${#_base})")"
 : > "$T/q12c.log"; _note "$T/q12c.log" 2 "$_long/tests/unit/z-test.sh"
@@ -346,6 +362,9 @@ assert_eq "[Q14] nothing lands in XDG_CACHE_HOME" "" "$(find "$XDG_CACHE_HOME" -
 mv "$R/tests/unit/env-test.sh" "$T/env-test-away"
 
 # ── Q14 ──────────────────────────────────────────────────────────────────────
+# Times no run of these files could measure, so a merge would show.
+: > "$T/q14c.log"; _note "$T/q14c.log" 77 "$R/tests/unit/x-test.sh"; _note "$T/q14c.log" 77 "$R/tests/unit/y-test.sh"
+zb_test_order_merge "$T/q14c.log" "$RC" "$R"
 cp "$RC" "$T/q14-before.tsv"
 "${_clean_env[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 bash "$R/scripts/run-tests.sh" --tier unit --coverage-trace "$T/q14.trace" > /dev/null 2>&1
 assert_eq "[Q14] a coverage run merges nothing" "$(cat "$T/q14-before.tsv")" "$(cat "$RC")"
