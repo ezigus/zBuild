@@ -22,9 +22,10 @@ set -euo pipefail
 _LTD_HERE="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 ROOT="${1:-$(cd "$_LTD_HERE/../.." && pwd)}"
 _TSV="tests/test-durations.tsv"
-# The timing log is only appended to: the rebuild starts it empty, or an old
-# run's deleted file would come back.
-_REBUILD=": > /tmp/zbuild-timing.log; ZBUILD_TEST_TIMING_FILE=/tmp/zbuild-timing.log npm test; bash scripts/lib/test-durations.sh /tmp/zbuild-timing.log"
+# The timing log is only appended to, and a shared path could be emptied by
+# another rebuild: the rebuild starts a new, empty log of its own.
+# shellcheck disable=SC2016  # the command is printed for a person to run
+_REBUILD='L="$(mktemp)"; ZBUILD_TEST_TIMING_FILE="$L" npm test; bash scripts/lib/test-durations.sh "$L"'
 # A time is whole or decimal seconds (at most 8 digits: the runner sorts a
 # file with no time at 999999999, and a bigger number would start ahead of it),
 # or `new`: test-author's mark for a test
@@ -78,6 +79,10 @@ fi
 if [[ ! -r "$ROOT/$_TSV" ]]; then
     _ltd_say "cannot read $_TSV"
     exit 1
+fi
+# The runner does not read a last line with no newline after it.
+if [[ -s "$ROOT/$_TSV" && "$(tail -c 1 "$ROOT/$_TSV")" != "" ]]; then
+    _ltd_fail "$_TSV does not end with a newline: the runner does not read its last line"
 fi
 
 _n=0

@@ -7,11 +7,11 @@
 # `<whole seconds>TAB<path relative to the repo root>`, longest first; a file
 # timed twice keeps its slowest record; a file outside the repo is dropped.
 #
-# The runner only appends to the log, so start it empty: an old run's deleted
-# file would come back. A log with no test file in it is refused, and the file
-# is left as it was.
+# The runner only appends to the log, so start a new, empty one: an old run's
+# deleted file would come back. A log with no test file in it is refused, and
+# the file is left as it was.
 #
-#   : > /tmp/t.log; ZBUILD_TEST_TIMING_FILE=/tmp/t.log npm test; bash scripts/lib/test-durations.sh /tmp/t.log
+#   L="$(mktemp)"; ZBUILD_TEST_TIMING_FILE="$L" npm test; bash scripts/lib/test-durations.sh "$L"
 set -euo pipefail
 
 _TD_ROOT="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)"

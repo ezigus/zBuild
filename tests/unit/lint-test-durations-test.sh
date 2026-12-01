@@ -27,9 +27,10 @@
 # D9  [change] every printed line starts with the lint's name and holds no
 #              control character, a file name with a newline, CR or ESC too
 # D10 [change] npm run lint and the CI lint job run it
-# D11 [change] the rebuild command starts from an empty timing log: the log is
-#              only appended to, so an old run's deleted file would come back
-#              (review on #2674)
+# D11 [change] the rebuild command starts from a new, empty timing log of its
+#              own (mktemp): the log is only appended to, so an old run's
+#              deleted file would come back, and a shared path could be
+#              emptied by another rebuild (review on #2674)
 # D12 [change] a tier file named just `-test.sh` is asked for: the suite runs
 #              it (review on #2674)
 # D13 [change] the files are found as the suite finds them, on disk: an
@@ -54,6 +55,8 @@
 #              not yet timed (all a run without a full suite can write); a
 #              durations file it cannot read fails with its own message
 #              (review on #2674)
+# D20 [change] a last line with no final newline fails: the runner does not
+#              read it (review on #2674)
 # D8 also: with nothing found before an unreadable folder, the lint still says
 #              so, with find's exit code, every line prefixed
 set -uo pipefail
@@ -180,8 +183,9 @@ assert_contains "[D10] the CI lint job runs it" "$(cat "$REPO_ROOT/.github/workf
 
 # ── D11 ──────────────────────────────────────────────────────────────────────
 _repo d11; _touch "$R/tests/unit/new-test.sh"; _lint
-assert_contains "[D11] the rebuild command empties the timing log before the run" "$out" \
-    ": > /tmp/zbuild-timing.log; ZBUILD_TEST_TIMING_FILE=/tmp/zbuild-timing.log npm test"
+# shellcheck disable=SC2016  # the command is printed, not run
+assert_contains "[D11] the rebuild command starts the run with a new, empty log of its own" "$out" \
+    'L="$(mktemp)"; ZBUILD_TEST_TIMING_FILE="$L" npm test; bash scripts/lib/test-durations.sh "$L"'
 
 # ── D12 ──────────────────────────────────────────────────────────────────────
 _repo d12; _touch "$R/tests/unit/-test.sh"; _lint
@@ -235,8 +239,8 @@ assert_eq "[D17] the file is left as it was" "$(cat "$TEST_TEMP_DIR/d17-before")
 bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-absent.log" "$R/$TSV" 2>/dev/null; _wrc=$?
 assert_eq "[D17] a missing timing log is refused" "1" "$_wrc"
 assert_eq "[D17] the file is still as it was" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
-printf 'file 1000 /elsewhere/tests/unit/z-test.sh\n' > "$TEST_TEMP_DIR/d17-other.log"
-bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-other.log" "$R/$TSV" 2>/dev/null; _wrc=$?
+# The template's own timing log, written by the runner, names another tree.
+bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/_tpl.timing.log" "$R/$TSV" 2>/dev/null; _wrc=$?
 assert_eq "[D17] a log holding only another checkout's files is refused" "1" "$_wrc"
 assert_eq "[D17] the file is left as it was then too" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
 
@@ -256,5 +260,10 @@ if [[ "$(id -u)" != 0 ]]; then
     assert_contains "[D19] it says so" "$out" "cannot read tests/test-durations.tsv"
     assert_eq "[D19] every printed line starts with the lint's name" "0" "$(grep -vc '^lint-test-durations: ' <<< "$out")"
 fi
+
+# ── D20 ──────────────────────────────────────────────────────────────────────
+_repo d20; _touch "$R/tests/unit/tail-test.sh"; printf '4\ttests/unit/tail-test.sh' >> "$R/$TSV"; _lint
+assert_eq "[D20] a last line with no final newline fails" "1" "$rc"
+assert_contains "[D20] it says the file must end with a newline" "$out" "does not end with a newline"
 
 print_test_results
