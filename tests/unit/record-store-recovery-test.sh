@@ -123,7 +123,7 @@ _before="$(cat "$_P")"; chmod 000 "$_P.bak"
 zb_rec_new_v _id "$_P" finding test "two" 2> "$T/r16b.err"; _rc=$?
 chmod 600 "$_P.bak"
 assert_eq "[R16] a write whose .bak cannot be kept writes nothing" "1||$_before" "$_rc|$_id|$(cat "$_P")"
-assert_contains "[R16] saying so" "$(cat "$T/r16b.err")" "could not keep"
+assert_contains "[R16] saying so" "$(cat "$T/r16b.err")" "$_P.bak is not writable"
 printf 'broken' > "$_P"
 zb_rec_list "$_P" > /dev/null 2> "$T/r16c.err"; _rc=$?
 assert_eq "[R16] a read of a broken store is rc 2" "2" "$_rc"
@@ -384,5 +384,25 @@ _Rb="$T/r18rb.json"; zb_rec_new_v _id "$_Rb" finding test "$_big2"
 ( trap '' XFSZ; ulimit -f 2; zb_rec_new_v _x "$_Rb" finding test "two" ) 2> "$T/r18rb.err"; _rc=$?
 assert_eq "[R18] when even the rebuild of the copy fails, the write is refused" "1" "$_rc"
 assert_contains "[R18] …saying the copy may hold no good store until the next write" "$(cat "$T/r18rb.err")" "it holds no good copy until the next write"
+
+_Ms="$T/r18ms.json"; zb_rec_new_v _id "$_Ms" finding test "one"
+chmod 000 "$_Ms"; zb_rec_check "$_Ms" > "$T/r18ms.out" 2>&1; chmod 644 "$_Ms"
+assert_contains "[R18] zb_rec_check says it cannot read a store, never that it is broken" "$(cat "$T/r18ms.out")" "cannot read $_Ms"
+# shellcheck disable=SC2123  # a PATH with no jq on purpose
+( PATH="$T/nojq"; zb_rec_check "$_Ms" ) > "$T/r18ms2.out" 2>&1
+_o="$(cat "$T/r18ms2.out")"
+assert_eq "[R18] zb_rec_check with no jq says so, never that the store is broken" "yes|no" \
+    "$([[ "$_o" == *jq* ]] && echo yes || echo no)|$([[ "$_o" == *"not a record store"* ]] && echo yes || echo no)"
+printf 'broken' > "$_Ms"
+# shellcheck disable=SC2123  # a PATH with no jq on purpose
+mkdir -p "$T/onlyjqgone"; for _b in flock mv cp; do ln -sf "$(command -v "$_b")" "$T/onlyjqgone/$_b"; done
+( PATH="$T/onlyjqgone"; zb_rec_restore "$_Ms" ) 2> "$T/r18ms3.err"
+assert_eq "[R18] restore with no jq blames jq, not the copy" "no|yes" \
+    "$(grep -q 'bak could not be read' "$T/r18ms3.err" && echo yes || echo no)|$(grep -q 'jq' "$T/r18ms3.err" && echo yes || echo no)"
+zb_rec_restore "$_Ms"
+chmod 444 "$_Ms.bak"
+zb_rec_new_v _id "$_Ms" finding test "two" 2> "$T/r18ms4.err"; _rc=$?; chmod 644 "$_Ms.bak"
+assert_contains "[R18] a copy that cannot be written is said to be not writable" "$(cat "$T/r18ms4.err")" "$_Ms.bak is not writable"
+assert_eq "[R18] …and no recovery is promised that will not come" "1|no" "$_rc|$(grep -q 'until the next write' "$T/r18ms4.err" && echo yes || echo no)"
 
 print_test_results

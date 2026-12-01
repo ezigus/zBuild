@@ -209,8 +209,13 @@ _zb_rec_update_locked() {
     # again; a write whose copy cannot be kept writes nothing), except for a
     # new store: its copy comes after, so a reader never finds a copy without it.
     if [[ "$_absent" == false ]]; then
+        # A copy that cannot be opened is left as it is: say why, promise nothing.
+        if [[ -e "$_store.bak" && ! -w "$_store.bak" ]]; then
+            _zb_rec_fail "$_store.bak is not writable: nothing written; make it writable"
+            return 1
+        fi
         if ! { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null; then
-            _zb_rec_fail "could not keep $_store.bak: nothing written"
+            _zb_rec_fail "could not keep $_store.bak (a full disk?): nothing written"
             _zb_rec_rebak "$_store"
             return 1
         fi
@@ -276,6 +281,7 @@ zb_rec_restore() {
         _zb_rec_plain "$_store" "$_tmp" || return 1
         [[ -e "$_store" ]] && _broken="$_store"
         [[ -e "$_store.bak" ]] || { _zb_rec_fail "no $_store.bak is kept: nothing put back"; return 1; }
+        [[ -r "$_store.bak" ]] || { _zb_rec_fail "cannot read $_store.bak: nothing put back"; return 1; }
         _res="$(jq -n -rc --rawfile broken "$_broken" --rawfile bak "$_store.bak" "$_ZB_REC_JQ_BASE
           if store(\$broken) != null then \"SOUND\"
           else store(\$bak) as \$b
@@ -283,7 +289,7 @@ zb_rec_restore() {
               else \$b | reduce (\$broken | scan(\"\\\"id\\\":\\\"([A-Z]+)-([0-9]{1,15})\\\",\\\"kind\\\":\\\"\")) as \$m (.;
                 .next[\$m[0]] = ([.next[\$m[0]] // 1, (\$m[1] | tonumber) + 1] | max)) | tojson
               end
-          end" 2>&1)" || { _zb_rec_fail "$_store.bak could not be read: ${_res//$'\n'/ }"; return 1; }
+          end" 2>&1)" || { _zb_rec_fail "jq: ${_res//$'\n'/ }: nothing put back"; return 1; }
         case "$_res" in
             SOUND) _zb_rec_fail "$_store is sound: nothing to put back"; return 1 ;;
             BAD) _zb_rec_fail "$_store.bak is not a record store either: nothing put back (move $_store.bak aside to start a new store)"; return 1 ;;
@@ -409,9 +415,15 @@ zb_rec_issue_changed() {
 # fields. Prints each problem; rc 1 when there is one.
 zb_rec_check() {
     local _out
+    [[ -r "$1" ]] || { printf 'record-store: cannot read %s\n' "$1"; return 1; }
     # Only the shape is required here; what is wrong inside is named below.
-    jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\" and (.records | type) == \"array\")" >/dev/null 2>&1 \
-        || { printf 'record-store: %s is not a record store\n' "$1"; return 1; }
+    # jq -e exits 1 for "false"; any other failure is jq's own.
+    _out="$(jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\" and (.records | type) == \"array\")" 2>&1)"
+    case $? in
+        0) ;;
+        1) printf 'record-store: %s is not a record store\n' "$1"; return 1 ;;
+        *) printf 'record-store: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
+    esac
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
       | ([.records[] | objects | .id | strings] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
