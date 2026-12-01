@@ -27,7 +27,8 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 # The rules, and the changes every write is made of. A change is applied to a
 # store (.) and yields {store, out} or {error}.
 _ZB_REC_JQ_BASE='
-def sound: type == "object" and (.records | type) == "array";
+def sound: type == "object" and (.records | type) == "array" and ((.next // {}) | type) == "object"
+  and all(.records[]; type == "object" and (.id | type) == "string");
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
 '
@@ -172,7 +173,7 @@ _zb_rec_update_locked() {
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
-    local _tmp="$_store.$BASHPID.tmp" _new="${_res#*$'\n'}" _old=""
+    local _tmp="$_store.tmp" _new="${_res#*$'\n'}" _old=""
     # The copy is kept first (a restore then loses no write and mints no id
     # again; a write whose copy cannot be kept writes nothing), except for a
     # new store: its copy comes after, so a reader never finds a copy without it.
@@ -234,11 +235,12 @@ zb_rec_apply() {
 # moved past every id the broken file still shows, so no id is minted again. A
 # sound store, or a kept one that is broken too, is refused.
 zb_rec_restore() {
-    local _store="$1" _res _tmp="$1.$BASHPID.tmp" _broken=/dev/null
+    local _store="$1" _res _tmp="$1.tmp" _broken=/dev/null
     zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store; install it"; return 1; }
     _zb_rec_wait
     {
         flock -w "$_ZB_REC_WAIT" 9 || { _zb_rec_fail "could not lock $_store within $_ZB_REC_WAIT s"; return 1; }
+        [[ -e "$_store" && ! -r "$_store" ]] && { _zb_rec_fail "cannot read $_store: nothing put back"; return 1; }
         [[ -e "$_store" ]] && _broken="$_store"
         [[ -e "$_store.bak" ]] || { _zb_rec_fail "no $_store.bak is kept: nothing put back"; return 1; }
         _res="$(jq -n -rc --rawfile broken "$_broken" --rawfile bak "$_store.bak" "$_ZB_REC_JQ_BASE

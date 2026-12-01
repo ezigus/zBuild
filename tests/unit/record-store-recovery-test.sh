@@ -162,6 +162,9 @@ _F="$T/r17f.json"; zb_rec_new_v _id "$_F" finding test "one"
 printf '#!/bin/bash\nexit 1\n' > "$_ms/mv"
 ( PATH="$_ms:$PATH"; zb_rec_new_v _x "$_F" finding test "a write whose move fails" ) 2> /dev/null; _rc=$?
 assert_eq "[R17] a write whose move fails is refused, leaving .bak as the store" "1|$(cat "$_F")" "$_rc|$(cat "$_F.bak")"
+( PATH="$_ms:$PATH"; zb_rec_new_v _x "$_F" finding test "a second failed move" ) 2> /dev/null
+_tmps=0; for _f in "$_F".*tmp; do [[ -e "$_f" ]] && _tmps=$((_tmps + 1)); done
+assert_eq "[R17] failed writes leave at most one temporary file, never one each" "1" "$_tmps"
 _O="$T/r17o.json"; zb_rec_new_v _id "$_O" requirement intake "one"
 _s="$(cat "$_O")"; printf '%s' "${_s//\"REQ-1\"/\"REQ-9007199254740993\"}" > "$_O"
 zb_rec_new_v _a "$_O" requirement intake "a"; zb_rec_new_v _b "$_O" requirement intake "b"
@@ -201,5 +204,17 @@ for _n in Build 'build!' '1build' 'build lens'; do
     zb_rec_new_v _id "$T/r17l.json" finding "$_n" "x" 2> /dev/null; _rc=$?
     assert_eq "[R17] '$_n' is not a stage name" "1" "$_rc"
 done
+
+_U="$T/r17u.json"; zb_rec_new_v _id "$_U" finding test "one"
+_s="$(cat "$_U")"; printf '%s' "${_s%]\}},\"x\"]}" > "$_U"
+zb_rec_list "$_U" > /dev/null 2>&1; _rl=$?
+zb_rec_restore "$_U" 2> /dev/null; _rc=$?
+assert_eq "[R17] a store with a record that is not an object reads as broken, and restore puts it back" "2|0" "$_rl|$_rc"
+printf '{"schema":1,"next":"x","records":[]}' > "$_U"
+zb_rec_new_v _id "$_U" finding test "two" 2> "$T/r17u.err"; _rc=$?
+assert_contains "[R17] a store whose next is not an object is refused as broken, naming restore" "$(cat "$T/r17u.err")" "zb_rec_restore $_U"
+_H2="$T/r17h.json"; zb_rec_new_v _id "$_H2" finding test "one"; printf 'broken' > "$_H2"; chmod 000 "$_H2"
+zb_rec_restore "$_H2" 2> "$T/r17h.err"; chmod 600 "$_H2"
+assert_contains "[R17] restore says which file it cannot read" "$(cat "$T/r17h.err")" "cannot read $_H2"
 
 print_test_results
