@@ -144,6 +144,22 @@ _lfs_counts() {
 _lfs_counts
 _lfs_counts --untracked
 
+# A tracked file with a git filter (Git LFS, say) is checked out without the
+# filter as what the filter stored — a 3-line pointer — so its count says
+# nothing about the file. The repository uses no filter: any such file fails.
+_lsf=""; _lfs_run _lsf 0 "git ls-files" ls-files
+_files=()
+while IFS= read -r _p; do [[ -n "$_p" ]] && _files+=("$_p"); done <<< "$_lsf"
+if (( ${#_files[@]} > 0 )); then
+    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr filter -- "${_files[@]}"
+    while IFS= read -r _l; do
+        [[ "$_l" == *": filter: "* ]] || continue
+        _v="${_l##*: filter: }"
+        [[ "$_v" == unspecified || "$_v" == unset ]] && continue
+        _lfs_fail "${_l%: filter: *}: has the git filter \"$_v\", so a checkout without it holds what the filter stored, not the file; the repository uses no filter ($_ADR §1)."
+    done <<< "$_ca"
+fi
+
 # What the branch changed since it started, committed or not, and the lists then.
 _base=""; zbuild_resolve_merge_base_v _base "$ROOT"
 _base_list=0
