@@ -35,6 +35,16 @@
 # D13 [change] the files are found as the suite finds them, on disk: an
 #              ignored test file and one inside a nested git repository under
 #              plugins/ are asked for (review on #2674)
+# D14 [change] a line whose time is `new` (test-author's mark for a test file
+#              it added, before the test stage has timed it) passes; a `new`
+#              line for a gone file still fails
+# D15 [change] the rebuild command comes first, so a reader that keeps only
+#              the first lines still sees it (review on #2674)
+# D16 [change] a CRLF line fails as not <seconds>TAB<path>; a find that fails
+#              shows its own message on its own line; a root that does not
+#              exist fails, saying so (review on #2674)
+# D17 [change] test-durations.sh refuses an empty or missing timing log and
+#              leaves the file as it was (review on #2674)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -163,5 +173,40 @@ _lint
 assert_eq "[D13] test files git would not list fail when unlisted" "1" "$rc"
 assert_contains "[D13] an ignored test file is asked for" "$out" "tests/unit/scratch-x-test.sh is a test file with no line"
 assert_contains "[D13] a test file in a nested repository is asked for" "$out" "plugins/agent/v/tests/v-test.sh is a test file with no line"
+
+# ── D14 ──────────────────────────────────────────────────────────────────────
+_repo d14; _touch "$R/tests/unit/added-test.sh"; printf 'new\ttests/unit/added-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D14] a new line for a test file passes" "0" "$rc"
+_repo d14b; printf 'new\ttests/unit/never-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D14] a new line for a file that does not exist fails" "1" "$rc"
+assert_contains "[D14] it is named as gone" "$out" "lists tests/unit/never-test.sh, which no longer exists"
+
+# ── D15 ──────────────────────────────────────────────────────────────────────
+_repo d15; _touch "$R/tests/unit/z1-test.sh"; _touch "$R/tests/unit/z2-test.sh"; _lint
+assert_contains "[D15] the first line printed is the rebuild command" "$(head -n 1 <<< "$out")" "bash scripts/lib/test-durations.sh"
+
+# ── D16 ──────────────────────────────────────────────────────────────────────
+_repo d16; _touch "$R/tests/unit/cr-test.sh"; printf '3\ttests/unit/cr-test.sh\r\n' >> "$R/$TSV"; _lint
+assert_contains "[D16] a CRLF line fails as not <seconds>TAB<path>" "$out" "line 7 is not <seconds>TAB<path>"
+if [[ "$(id -u)" != 0 ]]; then
+    _repo d16b; chmod 000 "$R/tests/integration"; _lint; chmod 755 "$R/tests/integration"
+    assert_contains "[D16] find's own message is shown" "$out" "Permission denied"
+    _glued=no; [[ "$out" == *'rc=find'* || "$out" == *'?rc='* ]] && _glued=yes
+    assert_eq "[D16] find's message is not glued to the exit code" "no" "$_glued"
+fi
+R="$TEST_TEMP_DIR/no-such-root"; _lint
+assert_eq "[D16] a root that does not exist fails" "1" "$rc"
+assert_contains "[D16] it says the root does not exist" "$out" "no-such-root is not a folder"
+
+# ── D17 ──────────────────────────────────────────────────────────────────────
+_repo d17; cp "$R/$TSV" "$TEST_TEMP_DIR/d17-before"
+: > "$TEST_TEMP_DIR/d17-empty.log"
+bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-empty.log" "$R/$TSV" 2> "$TEST_TEMP_DIR/d17-err"; _wrc=$?
+assert_eq "[D17] an empty timing log is refused" "1" "$_wrc"
+assert_contains "[D17] it says the log holds no test file" "$(cat "$TEST_TEMP_DIR/d17-err")" "no test file"
+assert_eq "[D17] the file is left as it was" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
+bash "$R/scripts/lib/test-durations.sh" "$TEST_TEMP_DIR/d17-absent.log" "$R/$TSV" 2>/dev/null; _wrc=$?
+assert_eq "[D17] a missing timing log is refused" "1" "$_wrc"
+assert_eq "[D17] the file is still as it was" "$(cat "$TEST_TEMP_DIR/d17-before")" "$(cat "$R/$TSV")"
 
 print_test_results

@@ -9,6 +9,8 @@
 # SPEC-1 CHANGE  the pool starts files longest-first by tests/test-durations.tsv
 #                (ZBUILD_TEST_DURATIONS_FILE); a file with no recorded time
 #                starts before every recorded one
+# SPEC-1b GUARD  a `new` line (test-author's mark for a file with no time yet,
+#                #2674) counts as no recorded time: the file still starts first
 # SPEC-2 CHANGE  serial-pinned files run in their own lane while the pool runs
 # SPEC-3 GUARD   …still one at a time
 # SPEC-4 GUARD   the summary and FAIL lines are what they were: counts, and FAIL
@@ -72,6 +74,14 @@ print_test_section "SPEC-1: longest first"
 _run ZBUILD_TEST_DURATIONS_FILE="$DUR"
 assert_eq "[SPEC-1] with one worker the pool starts the unrecorded file, then 30s, 20s, 10s, 5s" \
     "new c b a d" "$(_pool_order)"
+
+print_test_section "SPEC-1b: a new line counts as no time"
+cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
+printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
+_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
+assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
+    "new c b a d" "$(_pool_order)"
+_run ZBUILD_TEST_DURATIONS_FILE="$DUR"
 
 print_test_section "SPEC-2/3: the pinned lane"
 _p1s="$(_t start p1)"; _p1e="$(_t end p1)"; _p2s="$(_t start p2)"

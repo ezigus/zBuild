@@ -10,7 +10,7 @@
 # lint finds them the same way, so an ignored file or one in a nested
 # repository counts as it does for the suite. It fails a
 # test file with no line, a line for anything else, a line that is not
-# `<seconds>TAB<path>`, and a path listed twice — and names the command that
+# `<seconds>TAB<path>` (or `new` for the seconds), and a path listed twice — and names the command that
 # rebuilds the file from a full run. Every line printed starts with the lint's
 # name and holds no control character.
 #
@@ -24,27 +24,38 @@ _TSV="tests/test-durations.tsv"
 # The timing log is only appended to: the rebuild starts it empty, or an old
 # run's deleted file would come back.
 _REBUILD=": > /tmp/zbuild-timing.log; ZBUILD_TEST_TIMING_FILE=/tmp/zbuild-timing.log npm test; bash scripts/lib/test-durations.sh /tmp/zbuild-timing.log"
-_LINE_RE=$'^[0-9]+([.][0-9]+)?\t([^\t]+)$'
-_bad=0
+# A time is whole or decimal seconds, or `new`: test-author's mark for a test
+# file it added before the test stage has timed it (the runner reads it as no
+# recorded time, so the file starts first).
+_LINE_RE=$'^([0-9]+([.][0-9]+)?|new)\t([^\t[:cntrl:]]+)$'
 
 _ltd_say() { printf 'lint-test-durations: %s\n' "${1//[[:cntrl:]]/?}" >&2; }
-_ltd_fail() { _ltd_say "$1"; _bad=1; }
+# Problems are kept and printed after the rebuild command, so a reader that
+# keeps only the first lines still sees how to fix them.
+_probs=()
+_ltd_fail() { _probs+=("$1"); }
+
+if [[ ! -d "$ROOT" ]]; then
+    _ltd_say "$ROOT is not a folder"
+    exit 1
+fi
 
 # The test files, found as scripts/run-tests.sh (run_tier) finds them. find's
-# rc comes back as the last record, so a folder it cannot read fails the lint.
-_recs=()
-mapfile -d '' -t _recs < <(cd "$ROOT" || exit 1
-    _rc=0
+# rc comes back as the last record, so a folder it cannot read fails the lint;
+# its message is read by running it again.
+_finds() {
+    local _t
     for _t in unit integration e2e golden; do
-        [[ -d "tests/$_t" ]] || continue
-        find "tests/$_t" -maxdepth 1 -name '*-test.sh' -print0 2>&1 || _rc=$?
+        [[ ! -d "tests/$_t" ]] || find "tests/$_t" -maxdepth 1 -name '*-test.sh' -print0 || return
     done
-    [[ ! -d plugins ]] || find plugins -path '*/tests/*-test.sh' -print0 2>&1 || _rc=$?
-    printf 'rc=%s\0' "$_rc")
+    [[ ! -d plugins ]] || find plugins -path '*/tests/*-test.sh' -print0
+}
+_recs=()
+mapfile -d '' -t _recs < <(cd "$ROOT" && _finds 2>/dev/null; printf 'rc=%s\0' "$?")
 _rc="${_recs[-1]#rc=}"; unset '_recs[-1]'
 if [[ "$_rc" != 0 ]]; then
     _ltd_say "finding the test files failed (rc=$_rc):"
-    for _m in "${_recs[@]}"; do _ltd_say "  $_m"; done
+    while IFS= read -r _m; do _ltd_say "  $_m"; done < <(cd "$ROOT" && _finds 2>&1 >/dev/null)
     exit 1
 fi
 declare -A _test=() _seen=()
@@ -55,7 +66,7 @@ for _p in "${_recs[@]}"; do
 done
 
 if [[ ! -f "$ROOT/$_TSV" ]]; then
-    _ltd_fail "$_TSV is missing. Rebuild it from a full run: $_REBUILD"
+    _ltd_say "$_TSV is missing. Rebuild it from a full run: $_REBUILD"
     exit 1
 fi
 
@@ -66,7 +77,7 @@ while IFS= read -r _l || [[ -n "$_l" ]]; do
         _ltd_fail "$_TSV line $_n is not <seconds>TAB<path>: $_l"
         continue
     fi
-    _p="${BASH_REMATCH[2]}"
+    _p="${BASH_REMATCH[3]}"
     if [[ -n "${_seen[$_p]+x}" ]]; then
         _ltd_fail "$_TSV line $_n lists $_p again (first on line ${_seen[$_p]})"
         continue
@@ -85,8 +96,9 @@ for _p in "${_order[@]}"; do
     [[ -n "${_seen[$_p]+x}" ]] || _ltd_fail "$_p is a test file with no line in $_TSV"
 done
 
-if (( _bad )); then
+if (( ${#_probs[@]} )); then
     _ltd_say "Rebuild $_TSV from a full run, in the change that adds or deletes a test file: $_REBUILD"
+    for _m in "${_probs[@]}"; do _ltd_say "$_m"; done
     exit 1
 fi
 exit 0
