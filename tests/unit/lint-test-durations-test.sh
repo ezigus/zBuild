@@ -50,6 +50,10 @@
 #              time (or `new`) at 999999999, and a bigger number would start
 #              ahead of it (review on #2674)
 # D16 also: a root that is a file fails, saying it is not a folder
+# D19 [change] the fix the lint names includes a `new` line for a test file
+#              not yet timed (all a run without a full suite can write); a
+#              durations file it cannot read fails with its own message
+#              (review on #2674)
 # D8 also: with nothing found before an unreadable folder, the lint still says
 #              so, with find's exit code, every line prefixed
 set -uo pipefail
@@ -242,5 +246,15 @@ assert_eq "[D18] a 9-digit time fails" "1" "$rc"
 assert_contains "[D18] it is named as not <seconds>TAB<path>" "$out" "line 7 is not <seconds>TAB<path>"
 _repo d18b; _touch "$R/tests/unit/big-test.sh"; printf '99999999\ttests/unit/big-test.sh\n' >> "$R/$TSV"; _lint
 assert_eq "[D18] an 8-digit time passes" "0" "$rc"
+
+# ── D19 ──────────────────────────────────────────────────────────────────────
+_repo d19; _touch "$R/tests/unit/later-test.sh"; _lint
+assert_contains "[D19] the fix names a new line for a test file not yet timed" "$(head -n 1 <<< "$out")" "new<TAB><path>"
+if [[ "$(id -u)" != 0 ]]; then
+    _repo d19b; chmod 000 "$R/$TSV"; _lint; chmod 644 "$R/$TSV"
+    assert_eq "[D19] a durations file that cannot be read fails" "1" "$rc"
+    assert_contains "[D19] it says so" "$out" "cannot read tests/test-durations.tsv"
+    assert_eq "[D19] every printed line starts with the lint's name" "0" "$(grep -vc '^lint-test-durations: ' <<< "$out")"
+fi
 
 print_test_results

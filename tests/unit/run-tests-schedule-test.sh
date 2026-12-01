@@ -75,14 +75,6 @@ _run ZBUILD_TEST_DURATIONS_FILE="$DUR"
 assert_eq "[SPEC-1] with one worker the pool starts the unrecorded file, then 30s, 20s, 10s, 5s" \
     "new c b a d" "$(_pool_order)"
 
-print_test_section "SPEC-1b: a new line counts as no time"
-cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
-printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
-_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
-assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
-    "new c b a d" "$(_pool_order)"
-_run ZBUILD_TEST_DURATIONS_FILE="$DUR"
-
 print_test_section "SPEC-2/3: the pinned lane"
 _p1s="$(_t start p1)"; _p1e="$(_t end p1)"; _p2s="$(_t start p2)"
 _first_pool="$(awk '$1 == "start" && $2 !~ /^p[0-9]/ { print $3; exit }' "$LOG")"
@@ -102,6 +94,13 @@ assert_contains "[SPEC-4] the summary counts every file" "$(cat "$TEST_TEMP_DIR/
 assert_eq "[SPEC-4] FAIL lines are in file order, whatever order the files ran in" \
     "d-test.sh p2-test.sh" "$(grep -oE 'FAIL [^ ]+' "$TEST_TEMP_DIR/err" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
 
+# Run after SPEC-2–4, which read the SPEC-1 run's log; SPEC-5 starts its own.
+print_test_section "SPEC-1b: a new line counts as no time"
+cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
+printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
+_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
+assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
+    "new c b a d" "$(_pool_order)"
 print_test_section "SPEC-5: no durations file"
 _run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/absent.tsv"
 assert_eq "[SPEC-5] the pool takes files in file order" "a b c d new" "$(_pool_order)"

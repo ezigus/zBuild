@@ -12,7 +12,8 @@
 # test file with no line, a line for anything else, a line that is not
 # `<seconds>TAB<path>` (or `new` for the seconds), and a path listed twice — and names the command that
 # rebuilds the file from a full run. Every line printed starts with the lint's
-# name and holds no control character.
+# name and holds no ASCII control character (a byte of the 8-bit control range
+# is shown as it is: GitHub's log does not act on one).
 #
 # Usage: bash scripts/lib/lint-test-durations.sh [repo_root]
 # Exit:  0 clean; 1 the file is out of date or malformed, or a folder could not be read.
@@ -74,6 +75,11 @@ if [[ ! -f "$ROOT/$_TSV" ]]; then
     exit 1
 fi
 
+if [[ ! -r "$ROOT/$_TSV" ]]; then
+    _ltd_say "cannot read $_TSV"
+    exit 1
+fi
+
 _n=0
 while IFS= read -r _l || [[ -n "$_l" ]]; do
     _n=$((_n + 1))
@@ -101,7 +107,7 @@ for _p in "${_order[@]}"; do
 done
 
 if (( ${#_probs[@]} )); then
-    _ltd_say "Rebuild $_TSV from a full run, in the change that adds or deletes a test file: $_REBUILD"
+    _ltd_say "Rebuild $_TSV from a full run, in the change that adds or deletes a test file: $_REBUILD -- or, for a test file not yet timed, add the line new<TAB><path>"
     for _m in "${_probs[@]}"; do _ltd_say "$_m"; done
     exit 1
 fi
