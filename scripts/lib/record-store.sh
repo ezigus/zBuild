@@ -56,6 +56,9 @@ def fielderr($K; $kname; $f; $v; $b; $raiser):
   $K.fields[$f] as $spec
   | if $spec == null then "a \($kname) has no field \($f)"
     elif deep($v) then "\($kname) field \($f) is nested more than 64 levels"
+    elif any($v | ..; type == "object" and has("id") and has("kind"))
+      then "\($kname) field \($f) holds an object with an id and a kind, the shape of a record"
+    elif any($v | ..; type == "number" and (isnan or isinfinite)) then "\($kname) field \($f) holds a number JSON cannot keep (NaN or infinite)"
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
     elif may($b; $spec.by; $raiser) | not then "\($b) may not set \($f) on a \($kname)"
     else null end;
@@ -400,7 +403,8 @@ zb_rec_check() {
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
       | ([.records[].id] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
-        ((.next // {}) | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
+        (if ((.next // {}) | type) != "object" then "the counters (next) must be an object" else empty end),
+        ((.next // {}) | objects | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
           | "counter \(.key) is not a whole number of at most 10^15"),
         (.records[] | . as $r | kind($r.kind) as $K
           | if ($r | type) != "object" or ($r.fields | type) != "object" or ($r.history | type) != "array"

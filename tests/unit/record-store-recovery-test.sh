@@ -316,4 +316,22 @@ for _c in 1.5 -5; do
 done
 assert_contains "[R18] a read's broken-store message names zb_rec_check too" "$(cat "$T/r18c.err")" "zb_rec_check $T/r18c.json names why"
 
+_Nn="$T/r18nn.json"; zb_rec_new_v _id "$_Nn" finding test "one"
+zb_rec_new_v _id "$_Nn" finding test "nan" '{"score":nan}' 2> "$T/r18nn.err"; _rc=$?
+zb_rec_field "$_Nn" FND-1 score 'NaN' test 2> /dev/null; _rf=$?
+zb_rec_field "$_Nn" FND-1 about '[1, nan]' test 2> /dev/null; _ra=$?
+assert_eq "[R18] a value holding NaN is refused, never stored as null" "1|1|1|{}" "$_rc|$_rf|$_ra|$(zb_rec_get "$_Nn" FND-1 | jq -c .fields)"
+assert_contains "[R18] saying so" "$(cat "$T/r18nn.err")" "holds a number JSON cannot keep"
+
+_Ks="$T/r18ks.json"; zb_rec_new_v _id "$_Ks" finding test "one"
+zb_rec_field "$_Ks" FND-1 about '[{"id":"FND-999999999999999","kind":"x"}]' test 2> "$T/r18ks.err"; _rc=$?
+assert_eq "[R18] a field holding an object shaped like a record (id and kind) is refused" "1" "$_rc"
+assert_contains "[R18] saying so" "$(cat "$T/r18ks.err")" "holds an object with an id and a kind"
+printf garbage >> "$_Ks"; zb_rec_restore "$_Ks"; zb_rec_new_v _a "$_Ks" finding test "after"
+assert_eq "[R18] so restore never runs a kind out of ids" "FND-2" "$_a"
+printf '{"schema":1,"next":[],"records":[]}' > "$T/r18nx.json"
+zb_rec_check "$T/r18nx.json" > "$T/r18nx.out" 2>&1; _rc=$?
+assert_eq "[R18] zb_rec_check fails a store whose counters are not an object" "1" "$_rc"
+assert_contains "[R18] naming it" "$(cat "$T/r18nx.out")" "the counters (next) must be an object"
+
 print_test_results
