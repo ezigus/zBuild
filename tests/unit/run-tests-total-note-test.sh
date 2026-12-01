@@ -22,6 +22,8 @@ set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 RUN_TESTS="$REPO_ROOT/scripts/run-tests.sh"
+# run-tests.sh and its two companions (ADR-076 split, #2684), read as one script.
+_RT_SRC="$(cat "$RUN_TESTS" "$REPO_ROOT/scripts/run-tests-files.sh" "$REPO_ROOT/scripts/run-tests-tiers.sh")"
 
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$REPO_ROOT/scripts/lib/helpers.sh"
@@ -119,19 +121,19 @@ assert_eq "[SPEC-3] integration tier emits bare-(1 skipped) summary" "1" \
 # only that the function exists would still pass with a second inline renderer
 # left behind, which is the duplication that caused this bug in the first place.
 assert_eq "[SPEC-5] exactly one _rt_build_note definition" "1" \
-    "$(grep -cF '_rt_build_note()' "$RUN_TESTS")"
+    "$(grep -cF '_rt_build_note()' <<< "$_RT_SRC")"
 
 # No inline note construction survives anywhere else in the script. The old
 # third copy in the --files targeted-rerun path built its suffix with a literal
 # printf; if any renderer reappears, this reddens.
 assert_eq "[SPEC-5b] no inline '(N timed out)' printf renderer remains" "0" \
-    "$(grep -cF "printf ' (%d timed out)'" "$RUN_TESTS")"
+    "$(grep -cF "printf ' (%d timed out)'" <<< "$_RT_SRC" || true)"
 
 # All three emit sites route through the helper: --files, per-tier, and total:.
 # Match the call SHAPE `$(_rt_build_note ` so the helper's own doc comment and
 # definition are not counted as call sites.
 assert_eq "[SPEC-5c] all three summary emit sites call _rt_build_note" "3" \
-    "$(grep -cF '$(_rt_build_note ' "$RUN_TESTS")"
+    "$(grep -cF '$(_rt_build_note ' <<< "$_RT_SRC")"
 
 # ─── [SPEC-6/6b] a timeout-only tier renders a bare (N timed out) ────────────
 # SPEC-6 is a GUARD: #1613 already made the PER-TIER line correct, and it stays

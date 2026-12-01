@@ -307,9 +307,10 @@ _count_pins() {
   ' "$1"
 }
 
-_pin_entry_count=$(_count_pins "$RUN_TESTS")
+# The pin list moved to run-tests-files.sh (ADR-076 split, #2684): read all three files.
+_pin_entry_count=$(_count_pins <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh"))
 if [[ "$_pin_entry_count" == "NOBLOCK" ]]; then
-  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN array not found in run-tests.sh — the ADR-053 cap is unenforceable" \
+  assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN array not found in run-tests.sh or its companions — the ADR-053 cap is unenforceable" \
     "the counter found no _ZBUILD_SERIAL_PIN=( block; renamed, removed, or reformatted?"
 elif [[ "$_pin_entry_count" -le 7 ]]; then
   assert_pass "[SPEC-17] _ZBUILD_SERIAL_PIN count ($_pin_entry_count) is within the ADR-053 cap of 7"
@@ -371,7 +372,8 @@ fi
 # Verifies that the bash-4.3 fallback variable _waitn is gone from run-tests.sh.
 # Fails at merge-base (where _waitn exists as a branch guard) and passes once
 # the fallback is removed and wait -n is used unconditionally (Bash 5 floor).
-_waitn_count="$(grep -c '_waitn' "$RUN_TESTS" || true)"
+# The tier pool's `wait -n` moved to run-tests-tiers.sh (ADR-076 split, #2684): read all three.
+_waitn_count="$(grep -c '_waitn' <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh") || true)"
 assert_eq "[SPEC-18] _waitn dead-code fallback removed from run-tests.sh (wait -n is unconditional)" \
   "0" "$_waitn_count"
 
