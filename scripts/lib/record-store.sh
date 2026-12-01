@@ -28,7 +28,9 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 # store (.) and yields {store, out} or {error}.
 _ZB_REC_JQ_BASE='
 def sound: type == "object" and (.records | type) == "array" and ((.next // {}) | type) == "object"
-  and all(.records[]; type == "object" and (.id | type) == "string");
+  and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . < 1e15)
+  and all(.records[]; type == "object" and (.id | type) == "string")
+  and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
 '
@@ -135,6 +137,15 @@ _zb_rec_update() {
     } 9>> "$_store.lock"
 }
 
+# _zb_rec_plain <store> <path> — <path> beside the store may be written: absent,
+# or a plain file that is neither a link nor another name for the store.
+_zb_rec_plain() {
+    if [[ -L "$2" || ( -e "$2" && ! -f "$2" ) || "$2" -ef "$1" ]]; then
+        _zb_rec_fail "$2 is a link, a folder or another name for $1: move it aside; nothing written"
+        return 1
+    fi
+}
+
 _zb_rec_broken() {
     local _hint="no earlier store is kept"
     [[ -s "$1.bak" ]] && _hint="a copy of the last store written is kept in $1.bak; zb_rec_restore $1 puts it back"
@@ -174,6 +185,7 @@ _zb_rec_update_locked() {
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
     local _tmp="$_store.tmp" _new="${_res#*$'\n'}" _old=""
+    _zb_rec_plain "$_store" "$_tmp" && _zb_rec_plain "$_store" "$_store.bak" || return 1
     # The copy is kept first (a restore then loses no write and mints no id
     # again; a write whose copy cannot be kept writes nothing), except for a
     # new store: its copy comes after, so a reader never finds a copy without it.
@@ -241,6 +253,7 @@ zb_rec_restore() {
     {
         flock -w "$_ZB_REC_WAIT" 9 || { _zb_rec_fail "could not lock $_store within $_ZB_REC_WAIT s"; return 1; }
         [[ -e "$_store" && ! -r "$_store" ]] && { _zb_rec_fail "cannot read $_store: nothing put back"; return 1; }
+        _zb_rec_plain "$_store" "$_tmp" || return 1
         [[ -e "$_store" ]] && _broken="$_store"
         [[ -e "$_store.bak" ]] || { _zb_rec_fail "no $_store.bak is kept: nothing put back"; return 1; }
         _res="$(jq -n -rc --rawfile broken "$_broken" --rawfile bak "$_store.bak" "$_ZB_REC_JQ_BASE
@@ -373,11 +386,14 @@ zb_rec_issue_changed() {
 # fields. Prints each problem; rc 1 when there is one.
 zb_rec_check() {
     local _out
-    jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE store(\$zbraw) != null" >/dev/null 2>&1 \
+    # Only the shape is required here; what is wrong inside is named below.
+    jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\" and (.records | type) == \"array\")" >/dev/null 2>&1 \
         || { printf 'record-store: %s is not a record store\n' "$1"; return 1; }
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
       | ([.records[].id] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
+        ((.next // {}) | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . < 1e15) | not)
+          | "counter \(.key) is not a whole number below 10^15"),
         (.records[] | . as $r | kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"

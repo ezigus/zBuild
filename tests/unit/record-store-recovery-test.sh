@@ -26,6 +26,10 @@
 #              library cannot have minted (fractions, 16+ digits) never steer
 #              the counters; an empty .bak with no store says to move it
 #              aside; stage names may hold `_` (review round 3 on #2675)
+# R18 [change] a link, a folder or a second name of the store at <store>.tmp
+#              or <store>.bak is refused, never written through; counters
+#              past 15 digits or ids written twice make a store broken
+#              (review round 4 on #2675)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -216,5 +220,46 @@ assert_contains "[R17] a store whose next is not an object is refused as broken,
 _H2="$T/r17h.json"; zb_rec_new_v _id "$_H2" finding test "one"; printf 'broken' > "$_H2"; chmod 000 "$_H2"
 zb_rec_restore "$_H2" 2> "$T/r17h.err"; chmod 600 "$_H2"
 assert_contains "[R17] restore says which file it cannot read" "$(cat "$T/r17h.err")" "cannot read $_H2"
+
+# ── R18 ──────────────────────────────────────────────────────────────────────
+mkdir -p "$T/r18a" "$T/r18b"
+_A="$T/r18a/store.json"; _Bs="$T/r18b/store.json"
+zb_rec_new_v _id "$_A" finding test "a-one"; zb_rec_new_v _id "$_Bs" finding test "b-one"
+_bwas="$(cat "$_Bs")"; ln -s "$_Bs" "$_A.tmp"
+zb_rec_new_v _id "$_A" finding test "a-two" 2> "$T/r18a.err"; _rc=$?
+assert_eq "[R18] a link at .tmp is refused, the other store untouched, the store not a link" "1|$_bwas|no" \
+    "$_rc|$(cat "$_Bs")|$([[ -L "$_A" ]] && echo yes || echo no)"
+assert_contains "[R18] naming .tmp" "$(cat "$T/r18a.err")" "$_A.tmp"
+_C="$T/r18c.json"; zb_rec_new_v _id "$_C" finding test "one"; ln "$_C" "$_C.tmp"
+zb_rec_new_v _id "$_C" finding test "two" 2> /dev/null; _rc=$?
+assert_eq "[R18] a second name of the store at .tmp is refused" "1" "$_rc"
+_D2="$T/r18d.json"; zb_rec_new_v _id "$_D2" finding test "one"; _dwas="$(cat "$_Bs")"
+mv "$_D2.bak" "$T/r18d.oldbak"; ln -s "$_Bs" "$_D2.bak"
+zb_rec_new_v _id "$_D2" finding test "two" 2> /dev/null; _rc=$?
+assert_eq "[R18] a link at .bak is refused, never written through" "1|$_dwas" "$_rc|$(cat "$_Bs")"
+_Gx="$T/r18g.json"; zb_rec_new_v _id "$_Gx" finding test "one"; printf 'broken' > "$_Gx"
+ln -s "$_Bs" "$_Gx.tmp"; _gwas="$(cat "$_Bs")"
+zb_rec_restore "$_Gx" 2> /dev/null; _rc=$?
+assert_eq "[R18] restore refuses a link at .tmp too" "1|$_gwas" "$_rc|$(cat "$_Bs")"
+printf '{"schema":1,"next":{"FND":9007199254740994},"records":[]}' > "$T/r18n.json"
+zb_rec_new_v _id "$T/r18n.json" finding test "x" 2> "$T/r18n.err"; _rc=$?
+assert_eq "[R18] a counter past 15 digits makes a store broken" "1" "$_rc"
+assert_contains "[R18] said so" "$(cat "$T/r18n.err")" "is not a record store"
+_Dp="$T/r18p.json"; zb_rec_new_v _id "$_Dp" finding test "one"
+_s="$(cat "$_Dp")"; _r="${_s#*\"records\":[}"; _r="${_r%]\}}"; printf '%s' "${_s%]\}},$_r]}" > "$_Dp"
+zb_rec_new_v _id "$_Dp" finding test "two" 2> /dev/null; _rc=$?
+zb_rec_list "$_Dp" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] a store holding an id twice is broken, not written, read as broken" "1|2" "$_rc|$_rl"
+
+_I="$T/r18i.json"; zb_rec_new_v _id "$_I" finding test "one"; zb_rec_new_v _id "$_I" finding test "two"
+_s="$(cat "$_I")"; printf '%s' "${_s/\"id\":\"FND-2\",/}" > "$_I"
+zb_rec_list "$_I" > /dev/null 2>&1; _rl=$?
+zb_rec_restore "$_I" 2> /dev/null; _rc=$?
+assert_eq "[R18] a record without a text id reads as broken, and restore puts the store back" "2|0" "$_rl|$_rc"
+_J="$T/r18j.json"; zb_rec_new_v _id "$_J" finding test "one"; printf 'broken' > "$_J"
+printf '#!/bin/bash\nexit 1\n' > "$_ms/cp"; chmod +x "$_ms/cp"
+( PATH="$_ms:$PATH"; zb_rec_restore "$_J" ) 2> /dev/null; ( PATH="$_ms:$PATH"; zb_rec_restore "$_J" ) 2> /dev/null
+_tmps=0; for _f in "$_J".*tmp; do [[ -e "$_f" ]] && _tmps=$((_tmps + 1)); done
+assert_eq "[R18] failed restores leave at most one temporary file" "1|broken" "$_tmps|$(cat "$_J")"
 
 print_test_results

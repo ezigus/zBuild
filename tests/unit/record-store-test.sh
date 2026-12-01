@@ -265,6 +265,9 @@ assert_contains "[R8] named" "$(cat "$T/r8d.out")" "at or above its counter"
 jq '(.records[] | select(.id == "REQ-3") | .id) = "DES-1"' "$S" > "$T/bad6.json"
 zb_rec_check "$T/bad6.json" > "$T/r8f.out" 2>&1; _rc=$?
 assert_contains "[R8] an id that is not its kind's fails, named" "$(cat "$T/r8f.out")" "DES-1: not a requirement id"
+jq '.next.REQ = 9007199254740994' "$S" > "$T/bad8.json"
+zb_rec_check "$T/bad8.json" > "$T/r8h.out" 2>&1
+assert_contains "[R8] a counter that is not a whole number below 10^15 fails, named" "$(cat "$T/r8h.out")" "counter REQ is not a whole number below 10^15"
 jq '(.records[] | select(.id == "REQ-3") | .fields.colour) = "red"' "$S" > "$T/bad7.json"
 zb_rec_check "$T/bad7.json" > "$T/r8g.out" 2>&1
 assert_contains "[R8] a field the kind does not have fails, named" "$(cat "$T/r8g.out")" "REQ-3: a requirement has no field colour"
