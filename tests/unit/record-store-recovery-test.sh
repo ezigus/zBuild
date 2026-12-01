@@ -380,4 +380,9 @@ zb_rec_new_v _id "$_Ro" finding test "two" 2> "$T/r18ro.err"; _rc=$?; chmod 644 
 assert_eq "[R18] a copy that cannot be opened stays as it was" "1|$(cat "$_Ro")" "$_rc|$(cat "$_Ro.bak")"
 assert_eq "[R18] …and is not said to be cut short" "no" "$(grep -q 'is cut short' "$T/r18ro.err" && echo yes || echo no)"
 
+_Rb="$T/r18rb.json"; zb_rec_new_v _id "$_Rb" finding test "$_big2"
+( trap '' XFSZ; ulimit -f 2; zb_rec_new_v _x "$_Rb" finding test "two" ) 2> "$T/r18rb.err"; _rc=$?
+assert_eq "[R18] when even the rebuild of the copy fails, the write is refused" "1" "$_rc"
+assert_contains "[R18] …saying the copy may hold no good store until the next write" "$(cat "$T/r18rb.err")" "it holds no good copy until the next write"
+
 print_test_results
