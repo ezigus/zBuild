@@ -15,6 +15,12 @@
 #              still shows (review round 2 on #2675)
 # R15 [change] restore and writes wait for the lock another writer holds
 #              (ZBUILD_RECORD_LOCK_WAIT seconds, 30 by default)
+# R16 [change] a store gone while its .bak is there is refused, never started
+#              again; .bak is kept before the store is replaced, and a write
+#              whose .bak cannot be kept writes nothing; a read of a broken
+#              store names zb_rec_restore, and one it cannot read says so; .bad
+#              is the broken file byte for byte, and an earlier one is kept
+#              (review round 2 on #2675)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,5 +97,47 @@ assert_eq "[R15] and so does a write" "1|broken" "$_rc|$(cat "$_L")"
 printf 'go\n' > "$T/release"; wait "$_holder"
 zb_rec_restore "$_L"; _rc=$?
 assert_eq "[R15] once it is free, restore runs" "0|$_sound" "$_rc|$(cat "$_L")"
+
+# ── R16 ──────────────────────────────────────────────────────────────────────
+_G="$T/r16.json"; zb_rec_new_v _id "$_G" finding test "one"; zb_rec_new_v _id "$_G" finding test "two"
+_kept="$(cat "$_G.bak")"; mv "$_G" "$T/r16.moved"
+zb_rec_new_v _id "$_G" finding test "after the store is gone" 2> "$T/r16a.err"; _rc=$?
+assert_eq "[R16] a store gone while its .bak is there is refused" "1|no|$_kept" "$_rc|$([[ -e "$_G" ]] && echo yes || echo no)|$(cat "$_G.bak")"
+assert_contains "[R16] naming restore" "$(cat "$T/r16a.err")" "zb_rec_restore $_G"
+zb_rec_restore "$_G"; zb_rec_new_v _id "$_G" finding test "three"
+assert_eq "[R16] restore brings it back, and ids go on" "FND-3" "$_id"
+_P="$T/r16p.json"; zb_rec_new_v _id "$_P" finding test "one"
+_before="$(cat "$_P")"; chmod 000 "$_P.bak"
+zb_rec_new_v _id "$_P" finding test "two" 2> "$T/r16b.err"; _rc=$?
+chmod 600 "$_P.bak"
+assert_eq "[R16] a write whose .bak cannot be kept writes nothing" "1||$_before" "$_rc|$_id|$(cat "$_P")"
+assert_contains "[R16] saying so" "$(cat "$T/r16b.err")" "could not keep"
+printf 'broken' > "$_P"
+zb_rec_list "$_P" > /dev/null 2> "$T/r16c.err"; _rc=$?
+assert_eq "[R16] a read of a broken store is rc 2" "2" "$_rc"
+assert_contains "[R16] naming restore" "$(cat "$T/r16c.err")" "zb_rec_restore $_P"
+zb_rec_restore "$_P"; chmod 000 "$_P"
+zb_rec_list "$_P" > /dev/null 2> "$T/r16d.err"; _rc=$?
+chmod 600 "$_P"
+assert_eq "[R16] a store it cannot read is rc 2" "2" "$_rc"
+assert_contains "[R16] saying it cannot be read, not that it is broken" "$(cat "$T/r16d.err")" "cannot read $_P"
+_Z="$T/r16z.json"; zb_rec_new_v _id "$_Z" finding test "one"
+printf '{"schema":1\0\0\0FND-7 tail' > "$_Z"; cp "$_Z" "$T/r16z.first"
+zb_rec_restore "$_Z"
+assert_eq "[R16] .bad is the broken file byte for byte" "same" "$(cmp -s "$_Z.bad" "$T/r16z.first" && echo same || echo differs)"
+printf 'broken again' > "$_Z"; zb_rec_restore "$_Z"
+assert_eq "[R16] and a later restore keeps the earlier one" "same|broken again" \
+    "$(cmp -s "$_Z.bad" "$T/r16z.first" && echo same || echo differs)|$(cat "$_Z.bad.2")"
+
+_a=""; _b=""; _c=""
+_E="$T/r16e.json"; zb_rec_new_v _id "$_E" issue-text engine "see REQ-9007199254740993 and FND-12"
+_s="$(cat "$_E")"; printf '%s' "${_s:0:${#_s}-5}" > "$_E"
+zb_rec_restore "$_E"
+zb_rec_new_v _a "$_E" requirement intake "a"; zb_rec_new_v _b "$_E" requirement intake "b"
+assert_eq "[R16] restore takes ids only where ids are, never a number in a record's text" "REQ-1|REQ-2|FND-1" \
+    "$_a|$_b|$(zb_rec_new_v _c "$_E" finding test c; printf '%s' "$_c")"
+zb_rec_new_v _id "$_E" finding $'by\nOK FND-5' "an author that is not a stage name" 2> "$T/r16f.err"; _rc=$?
+assert_eq "[R16] who writes must be a stage name" "1" "$_rc"
+assert_contains "[R16] saying so" "$(cat "$T/r16f.err")" "is not a stage name"
 
 print_test_results
