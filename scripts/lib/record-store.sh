@@ -156,6 +156,15 @@ _zb_rec_plain() {
     fi
 }
 
+# _zb_rec_rebak <store> — the copy mirrors the store: rebuild it from the store
+# (sound and untouched) after a failed write cut it short.
+_zb_rec_rebak() {
+    local _cur=""
+    IFS= read -r -d '' _cur < "$1" || true
+    { printf '%s' "$_cur" > "$1.bak"; } 2>/dev/null \
+        || _zb_rec_fail "$1.bak is cut short and could not be rebuilt from $1: it holds no good copy until the next write"
+}
+
 _zb_rec_broken() {
     local _hint="no earlier store is kept"
     [[ -s "$1.bak" ]] && _hint="a copy of the last store written is kept in $1.bak; zb_rec_restore $1 puts it back"
@@ -194,20 +203,21 @@ _zb_rec_update_locked() {
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
-    local _tmp="$_store.tmp" _new="${_res#*$'\n'}" _old=""
+    local _tmp="$_store.tmp" _new="${_res#*$'\n'}"
     _zb_rec_plain "$_store" "$_tmp" && _zb_rec_plain "$_store" "$_store.bak" || return 1
     # The copy is kept first (a restore then loses no write and mints no id
     # again; a write whose copy cannot be kept writes nothing), except for a
     # new store: its copy comes after, so a reader never finds a copy without it.
     if [[ "$_absent" == false ]]; then
-        { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null || { _zb_rec_fail "could not keep $_store.bak: nothing written"; return 1; }
+        if ! { printf '%s\n' "$_new" > "$_store.bak"; } 2>/dev/null; then
+            _zb_rec_fail "could not keep $_store.bak: nothing written"
+            _zb_rec_rebak "$_store"
+            return 1
+        fi
     fi
     if ! { printf '%s\n' "$_new" > "$_tmp"; } 2>/dev/null || ! mv -f "$_tmp" "$_store" 2>/dev/null; then
         # The store is as it was: so is its copy.
-        if [[ "$_absent" == false ]]; then
-            IFS= read -r -d '' _old < "$_store" || true
-            { printf '%s' "$_old" > "$_store.bak"; } 2>/dev/null
-        fi
+        [[ "$_absent" == false ]] && _zb_rec_rebak "$_store"
         _zb_rec_fail "could not write $_store"
         return 1
     fi
@@ -301,7 +311,9 @@ _zb_rec_read() {
         [[ -e "$_store.bak" ]] && { _zb_rec_broken "$_store" "it is gone"; return 2; }
         _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 1, next: {}, records: []} | $_prog" "$@")" || return 1
     else
-        _res="$(jq -n -rc --rawfile zbraw "$_store" "$_ZB_REC_JQ_BASE store(\$zbraw) as \$zbst | if \$zbst == null then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>/dev/null)" || _res=BROKEN
+        # store() itself never fails on a broken file: a jq failure here is jq's.
+        _res="$(jq -n -rc --rawfile zbraw "$_store" "$_ZB_REC_JQ_BASE store(\$zbraw) as \$zbst | if \$zbst == null then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>&1)" \
+            || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
         [[ -n "$_res" ]] || _res=BROKEN
     fi
     case "$_res" in

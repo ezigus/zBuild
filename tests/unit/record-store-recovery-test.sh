@@ -355,4 +355,16 @@ zb_rec_field "$_Nn" FND-1 about "$_d64" test 2> /dev/null; _r64=$?
 zb_rec_field "$_Nn" FND-1 about "$_d65" test 2> /dev/null; _r65=$?
 assert_eq "[R18] a value 64 levels deep is kept, one of 65 refused" "0|1" "$_r64|$_r65"
 
+_Q2="$T/r18q2.json"; zb_rec_new_v _id "$_Q2" finding test "one"
+_big2=""; printf -v _big2 '%*s' 3000 ''; _big2="${_big2// /x}"
+( trap '' XFSZ; ulimit -f 2; zb_rec_new_v _x "$_Q2" finding test "$_big2" ) 2> "$T/r18q2.err"; _rc=$?
+zb_rec_check "$_Q2.bak" > /dev/null 2>&1; _rb=$?
+assert_eq "[R18] a copy cut short by a full disk is put back whole from the store" "1|0|$(cat "$_Q2")" "$_rc|$_rb|$(cat "$_Q2.bak")"
+mkdir -p "$T/nojq"
+# shellcheck disable=SC2123  # a PATH with no jq on purpose
+( PATH="$T/nojq"; zb_rec_list "$_Q2" ) > /dev/null 2> "$T/r18nj.err"; _rc=$?
+_o="$(cat "$T/r18nj.err")"
+assert_eq "[R18] a read whose jq fails says so, never that the store is broken" "1|no" "$_rc|$([[ "$_o" == *"not a record store"* ]] && echo yes || echo no)"
+assert_contains "[R18] naming jq" "$_o" "jq"
+
 print_test_results
