@@ -39,7 +39,8 @@ chmod +x "$FAKE_TIER/tests/unit/fd3-probe-test.sh"
 # guards stdin with </dev/null).
 out="$(mktemp -t fd3probe.XXXXXX)"
 set +e
-spawn_line="$(grep -E 'bash "\$1"' "$REPO_ROOT/scripts/run-tests.sh" | sed -n 1p)"
+# _rt_run lives in run-tests-files.sh since the ADR-076 split (#2684): read all three.
+spawn_line="$(grep -hE 'bash "\$1"' "$REPO_ROOT/scripts/run-tests.sh" "$REPO_ROOT/scripts/run-tests-files.sh" "$REPO_ROOT/scripts/run-tests-tiers.sh" | sed -n 1p)"
 set -e
 
 [[ -n "$spawn_line" ]] \

@@ -110,12 +110,13 @@ assert_gt "[SPEC-1b] the trace reaches the trace fd, not stderr" \
 # ─── SPEC-2: static — the trace fd is not one the engine redirects ──────────
 # The durable form: a future `N>` on the trace fd re-creates the defect, and a
 # behavioural probe only covers the idiom it happens to mirror.
-# run-tests.sh is excluded: it is the TRACER, and its own `21>"$3"` is the
+# run-tests.sh (and its companions run-tests-files.sh and run-tests-tiers.sh,
+# split from it for the 500-line cap, #2684) is excluded: it is the TRACER, and its own `21>"$3"` is the
 # wiring under test, not a collision with it. Everything else is engine code
 # whose redirects the tracer must stay clear of.
 _USED_FDS="$(grep -rhoE '\b(exec )?[0-9]+>' \
     "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" 2>/dev/null \
-    --exclude=run-tests.sh \
+    --exclude=run-tests.sh --exclude=run-tests-files.sh --exclude=run-tests-tiers.sh \
     | grep -oE '[0-9]+' | sort -un | { grep -vE '^[0-2]$' || true; })"
 _collides=0
 while IFS= read -r _fd; do

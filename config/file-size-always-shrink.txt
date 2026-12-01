@@ -26,7 +26,6 @@
 502|scripts/lib/llm-agent.sh
 793|scripts/release.sh
 603|scripts/run-mutation.sh
-1096|scripts/run-tests.sh
 1273|scripts/zbuild
 502|tests/e2e/fork-budget-test.sh
 654|tests/integration/acceptance-gate-test.sh

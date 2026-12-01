@@ -307,7 +307,8 @@ _count_pins() {
   ' "$1"
 }
 
-_pin_entry_count=$(_count_pins "$RUN_TESTS")
+# The pin list moved to run-tests-files.sh (ADR-076 split, #2684): read all three files.
+_pin_entry_count=$(_count_pins <(cat "$RUN_TESTS" "${RUN_TESTS%/*}/run-tests-files.sh" "${RUN_TESTS%/*}/run-tests-tiers.sh"))
 if [[ "$_pin_entry_count" == "NOBLOCK" ]]; then
   assert_fail "[SPEC-17] _ZBUILD_SERIAL_PIN array not found in run-tests.sh — the ADR-053 cap is unenforceable" \
     "the counter found no _ZBUILD_SERIAL_PIN=( block; renamed, removed, or reformatted?"

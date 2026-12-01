@@ -10,7 +10,7 @@
 
 ## Context
 
-`_ZBUILD_SERIAL_PIN` is an escape hatch in `scripts/run-tests.sh` (line 261) that routes named
+`_ZBUILD_SERIAL_PIN` is an escape hatch in `scripts/run-tests-files.sh` (sourced by `scripts/run-tests.sh`; split out for the 500-line cap, #2684) that routes named
 integration-test files to a serial execution bucket, letting them run unloaded after the parallel
 pool drains. It was added in #991 (5 entries), extended in CI lane #1047 (6 entries), and extended
 again in #1425 (7 entries). Each addition had a legitimate wall-clock-budget reason, but the hatch
