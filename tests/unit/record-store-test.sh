@@ -145,6 +145,7 @@ _before="$(cat "$S")"
 zb_rec_move "$S" "$_id" closed build 2> "$T/r4.err"; _rc=$?
 assert_eq "[R4] another stage may not close it" "1" "$_rc"
 assert_contains "[R4] saying who may" "$(cat "$T/r4.err")" "may not move $_id from open to closed"
+assert_contains "[R4] and naming the moves there are" "$(cat "$T/r4.err")" "moves from open: answered (any), assumed (any), closed (raiser)"
 zb_rec_move "$S" REQ-1 met issue-acceptance 2> "$T/r4b.err"; _rc=$?
 assert_eq "[R4] a move the rules do not have is refused (open to met skips covered)" "1" "$_rc"
 assert_contains "[R4] saying there is no such move" "$(cat "$T/r4b.err")" "no move for REQ-1 from open to met"
@@ -169,7 +170,9 @@ assert_eq "[R4] an untestable requirement can be covered again" "0" "$_rc"
 zb_rec_move "$S" "$_ru" open test-author; _rc=$?
 assert_eq "[R4] a covered requirement goes back to open when its test goes" "0" "$_rc"
 zb_rec_new_v _dp "$S" design-part design "a step build has done"
-zb_rec_move "$S" "$_dp" "done" build; zb_rec_move "$S" "$_dp" wrong test-author; _rc=$?
+zb_rec_move "$S" "$_dp" "done" build; _rc=$?
+assert_eq "[R4] build marks a design part done" "0" "$_rc"
+zb_rec_move "$S" "$_dp" wrong test-author; _rc=$?
 assert_eq "[R4] test-author says a done design part is wrong (its test must change)" "0" "$_rc"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
@@ -260,9 +263,10 @@ assert_contains "[R8] named" "$(cat "$T/r8b.out")" "REQ-3"
 jq '.records += [.records[0]]' "$S" > "$T/bad3.json"
 zb_rec_check "$T/bad3.json" > "$T/r8c.out" 2>&1; _rc=$?
 assert_eq "[R8] a duplicate id fails" "1" "$_rc"
-jq '.next.REQ = 2' "$S" > "$T/bad4.json"
+jq '.next.REQ = ([.records[] | select(.kind == "requirement") | .id | split("-")[1] | tonumber] | max)' "$S" > "$T/bad4.json"
 zb_rec_check "$T/bad4.json" > "$T/r8d.out" 2>&1; _rc=$?
-assert_eq "[R8] an id at or above its counter fails (it could be minted again)" "1" "$_rc"
+assert_eq "[R8] an id at its counter fails (it could be minted again)" "1" "$_rc"
+assert_contains "[R8] named" "$(cat "$T/r8d.out")" "at or above its counter"
 jq '(.records[] | select(.id == "REQ-3") | .id) = "DES-1"' "$S" > "$T/bad6.json"
 zb_rec_check "$T/bad6.json" > "$T/r8f.out" 2>&1; _rc=$?
 assert_contains "[R8] an id that is not its kind's fails, named" "$(cat "$T/r8f.out")" "DES-1: not a requirement id"
@@ -281,6 +285,10 @@ assert_contains "[R8] and a first state that is not one of the kind's" "$_o" "ch
 assert_contains "[R8] and a prefix two kinds share" "$_o" "prefix REQ used twice"
 assert_contains "[R8] and a move that names no one" "$_o" "test: a move to passing names no one"
 assert_contains "[R8] and a field type that is not JSON's" "$_o" "finding: field score needs a JSON type"
+_o="$(jq '.kinds.test.create = [] | .kinds.test.fields.file.by = []' "$REPO_ROOT/config/records.json" > "$T/bad-rules2.json"
+      ZBUILD_RECORD_RULES="$T/bad-rules2.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
+assert_contains "[R8] and a kind naming no one who may create it" "$_o" "test: names no one who may create it"
+assert_contains "[R8] and a field naming no one who may set it" "$_o" "test: field file needs a JSON type and who may set it"
 assert_eq "[R8] a store that is not JSON fails" "1" "$(printf 'nope' > "$T/bad5.json"; zb_rec_check "$T/bad5.json" > /dev/null 2>&1; echo $?)"
 
 # ── R10 ──────────────────────────────────────────────────────────────────────
@@ -294,6 +302,13 @@ zb_rec_move "$S" "$_fa" closed raiser 2> "$T/r10b.err"; _rc=$?
 assert_eq "[R10] raiser is not a stage: it may not be who moves" "1" "$_rc"
 zb_rec_field "$S" "$_fa" severity '"low"' any 2> /dev/null; _rc=$?
 assert_eq "[R10] nor any" "1" "$_rc"
+_fo=""; zb_rec_new_v _fo "$S" finding test "an open finding any stage may answer"
+_before="$(cat "$S")"
+zb_rec_move "$S" "$_fo" answered any 2> "$T/r10e.err"; _rc=$?
+assert_eq "[R10] any may not be who moves, even a move any stage may make" "1" "$_rc"
+assert_contains "[R10] saying any is not a stage" "$(cat "$T/r10e.err")" "any is not a stage"
+zb_rec_new_v _id "$S" finding any "written by any" 2> /dev/null; _rc=$?
+assert_eq "[R10] nor create, though any stage may create a finding" "1" "$_rc"
 assert_eq "[R9] the refused writes left the store as it was" "$_before" "$(cat "$S")"
 jq 'del(.next)' "$S" > "$T/nonext.json"
 zb_rec_new_v _id "$T/nonext.json" finding test "a store with no counter"
@@ -306,6 +321,11 @@ assert_eq "[R10] a counter behind the store's ids is not believed" "yes" \
        (( $(jq '[.records[] | select(.id == "'"$_id"'")] | length' "$T/behind.json") == 1 )) && echo yes || echo no)"
 : > "$T/empty.json"
 zb_rec_new_v _id "$T/empty.json" finding test "into an empty file" 2> "$T/r10c.err"; _rc=$?
+assert_contains "[R10] saying the store is empty" "$(cat "$T/r10c.err")" "it is empty"
+assert_contains "[R10] and that no earlier store is kept" "$(cat "$T/r10c.err")" "no earlier store is kept"
+assert_eq "[R10] the empty file is left empty" "no" "$([[ -s "$T/empty.json" ]] && echo yes || echo no)"
+_rl=0; zb_rec_list "$T/empty.json" > /dev/null 2>&1 || _rl=$?
+assert_eq "[R12] an empty store file lists as broken" "2" "$_rl"
 assert_eq "[R10] an empty store file is refused, never started again" "1" "$_rc"
 printf '{"x":1}' > "$T/notstore.json"
 zb_rec_new_v _id "$T/notstore.json" finding test "x" 2> /dev/null; _rc=$?
@@ -318,29 +338,31 @@ for _b in jq mkdir mv rm cat bash dirname; do _w="$(command -v "$_b")" && ln -sf
 # shellcheck disable=SC2123  # a PATH with no flock on purpose
 ( PATH="$T/noflock-bin"; zb_rec_new_v _x "$T/noflock.json" finding test "with no flock" ) 2> "$T/r10d.err"; _rc=$?
 assert_eq "[R10] with no flock nothing is written" "1" "$_rc"
-assert_contains "[R10] saying flock is required" "$(cat "$T/r10d.err")" "flock"
+assert_contains "[R10] saying flock is required" "$(cat "$T/r10d.err")" "flock is required"
 assert_eq "[R10] and no store appears" "no" "$([[ -s "$T/noflock.json" ]] && echo yes || echo no)"
 ( cd "$T" || exit 1; zb_rec_new_v _x rel.json finding test "a store named without a folder" ); _rc=$?
 assert_eq "[R10] a store named without a folder is the working folder's file" "0|yes" "$_rc|$([[ -f "$T/rel.json" ]] && echo yes || echo no)"
 assert_eq "[R5] list takes a kind" "requirement" "$(zb_rec_list "$S" requirement | jq -r '[.[].kind] | unique | join(" ")')"
+assert_eq "[R5] and a state" "removed" "$(zb_rec_list "$S" requirement removed | jq -r '[.[].state] | unique | join(" ")')"
 
 # ── R11 ──────────────────────────────────────────────────────────────────────
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
-for _b in jq flock mv mkdir cp; do
+for _b in jq flock mv; do
     _w="$(command -v "$_b")" || continue
     printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_w" > "$_shim/$_b"
     chmod +x "$_shim/$_b"
 done
-_count_execs() { : > "$T/execs.log"; ( PATH="$_shim:$PATH"; "$@" ) > /dev/null 2>&1; _c=0; while IFS= read -r _; do _c=$((_c + 1)); done < "$T/execs.log"; printf '%s' "$_c"; }
+_count_execs() { : > "$T/execs.log"; ( PATH="$_shim"; "$@" ) > /dev/null 2>&1; _c=0; while IFS= read -r _; do _c=$((_c + 1)); done < "$T/execs.log"; printf '%s' "$_c"; }
 _X="$T/r11.json"; zb_rec_new_v _id "$_X" finding test "first"
 assert_eq "[R11] a new record is three programs: flock, jq, mv" "3" "$(_count_execs zb_rec_new_v _id "$_X" finding test "second")"
+assert_eq "[R11] and with only those three to run, it keeps its .bak whole" "$(cat "$_X")" "$(cat "$_X.bak")"
 assert_eq "[R11] a move is three" "3" "$(_count_execs zb_rec_move "$_X" FND-1 answered build)"
 assert_eq "[R11] a field is three" "3" "$(_count_execs zb_rec_field "$_X" FND-1 answer '"done"' build)"
 _ops="$(jq -cn '[range(25) | {op: "new", kind: "finding", by: "test", text: "batch \(.)"}]
     + [{op: "move", id: "FND-2", to: "answered", by: "build"}, {op: "field", id: "FND-2", field: "answer", value: "x.sh", by: "build"}]')"
 assert_eq "[R11] twenty-seven changes in one batch are three programs too" "3" "$(_count_execs zb_rec_apply "$_X" "$_ops")"
 _out="$(zb_rec_apply "$_X" '[{"op":"new","kind":"finding","by":"test","text":"a"},{"op":"move","id":"FND-1","to":"closed","by":"test"}]')"; _rc=$?
-assert_eq "[R11] a batch prints the id of each change, in order" "0|FND-28 FND-1" "$_rc|${_out//$'\n'/ }"
+assert_eq "[R11] a batch prints the id of each change, one a line, in order" "0|FND-28|FND-1" "$_rc|${_out//$'\n'/|}"
 assert_eq "[R11] and every change landed" "closed|25|answered|x.sh" \
     "$(jq -r '[.records[] | select(.id == "FND-1")][0].state as $a | [.records[] | select(.text | startswith("batch"))] as $b
         | [.records[] | select(.id == "FND-2")][0] as $c | "\($a)|\($b | length)|\($c.state)|\($c.fields.answer)"' "$_X")"
@@ -353,6 +375,16 @@ assert_eq "[R11] changes that are not JSON are refused" "1" "$_rc"
 assert_contains "[R11] saying so" "$(cat "$T/r11b.err")" "the changes are not a JSON list"
 zb_rec_apply "$_X" '{"op":"new"}' 2> /dev/null; _rc=$?
 assert_eq "[R11] nor a JSON value that is not a list" "1" "$_rc"
+zb_rec_apply "$_X" '{"op":"new"}' 2> "$T/r11d.err"
+assert_contains "[R11] …said as such, never as a broken store" "$(cat "$T/r11d.err")" "the changes are not a JSON list"
+zb_rec_apply "$_X" '[1]' 2> "$T/r11e.err"
+assert_contains "[R11] a change that is not an object is refused, named" "$(cat "$T/r11e.err")" "change 1: not a change"
+_bak="$(cat "$_X.bak")"
+assert_eq "[R12] a refused write leaves .bak as it was" "$(cat "$_X")" "$_bak"
+_out="$(zb_rec_apply "$_X" '[{"op":"new","kind":"requirement","by":"intake","text":"r","fields":{"limit":true,"tag":"code"}},
+    {"op":"field","id":"REQ-1","field":"limit","value":false,"by":"intake"}]')"
+assert_eq "[R11] a batch new keeps its fields, and a batch field sets false" '{"limit":false,"tag":"code"}' \
+    "$(zb_rec_get "$_X" REQ-1 | jq -c .fields)"
 zb_rec_apply "$_X" '[{"op":"burn","id":"FND-1"}]' 2> "$T/r11c.err"; _rc=$?
 assert_contains "[R11] an unknown change is refused, named" "$(cat "$T/r11c.err")" "change 1: no change burn"
 _lines=0; while IFS= read -r _; do _lines=$((_lines + 1)); done < "$_X"
@@ -390,7 +422,7 @@ zb_rec_restore "$T/r12d.json" 2> /dev/null; _rc=$?
 assert_eq "[R12] a kept store that is broken too is not put back" "1|not a store" "$_rc|$(cat "$T/r12d.json")"
 
 # ── R13 ──────────────────────────────────────────────────────────────────────
-_big=""; printf -v _big '%*s' 600000 ''; _big="${_big// /é}"
+_big="é"; while (( ${#_big} < 600000 )); do _big+="$_big"; done; _big="${_big:0:600000}"
 zb_rec_new_v _id "$T/r13.json" issue-text engine "$_big"; _rc=$?
 assert_eq "[R13] a text past the one-argument limit (1.2 MB) is stored" "0|600000" \
     "$_rc|$(zb_rec_get "$T/r13.json" "$_id" | jq -r '.text | length')"
