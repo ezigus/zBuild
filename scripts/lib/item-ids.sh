@@ -19,24 +19,6 @@
 
 [[ -n "${_ZBUILD_ITEM_IDS_LOADED:-}" ]] && return 0
 _ZBUILD_ITEM_IDS_LOADED=1
-_ZB_IDS_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
-
-# _zb_id_kind_prefixes_v <assoc> — each record kind's prefix (ADR-077 §4) →
-# "<kind>|<creators>", read from config/records.json by the shell, as no
-# program per run (ADR-065): one key a line, as the file is kept.
-_zb_id_kind_prefixes_v() {
-    local -n _zkp="$1"; local _l _k="" _px="" _cr="" _p
-    local _f="${ZBUILD_RECORD_RULES:-$_ZB_IDS_DIR/../../config/records.json}"
-    [[ -r "$_f" ]] || return 0
-    while IFS= read -r _l || [[ -n "$_l" ]]; do
-        if [[ "$_l" =~ ^\ {4}\"([a-z-]+)\":\ \{$ ]]; then _k="${BASH_REMATCH[1]}"; _px=""; _cr=""
-        elif [[ "$_l" =~ \"prefixes\":\ \[([^]]*)\] ]]; then _px="${BASH_REMATCH[1]//[\" ]/}"
-        elif [[ "$_l" =~ \"create\":\ \[([^]]*)\] ]]; then
-            _cr="${BASH_REMATCH[1]//[\" ]/}"
-            for _p in ${_px//,/ }; do [[ -n "$_k" ]] && _zkp[$_p]="$_k|$_cr"; done
-        fi
-    done < "$_f"
-}
 
 # Any id's form, with or without a prefix: what is read as an id. SPEC is the
 # code of the old design ids (SPEC-1, …): still read everywhere, never written.
@@ -193,18 +175,15 @@ zb_ids_check_v() {
 # stage without one, with one of another form, or sharing one, is an `error`
 # line; rc 1 when there is any. Read from the manifest index: no process.
 zb_id_prefixes_check() {
-    local root="$1" d m kind px rc=0 _ml sid
+    local root="$1" d m kind px rc=0 _ml
     local -a dirs=()
-    local -A owner=() kindpx=()
+    local -A owner=()
     discover_plugins_into dirs "$root" || return 1
-    _zb_id_kind_prefixes_v kindpx
     for d in ${dirs[@]+"${dirs[@]}"}; do
         m="$d/manifest.yaml"
         yaml_get_v kind "$m" kind
         [[ "$kind" == agent || "$kind" == tool ]] || continue
         yaml_get_v px "$m" id_prefix
-        yaml_get_v sid "$m" id
-        _zb_id_kind_px_ok "$px" "$sid" "$m" || rc=1
         if [[ -z "$px" ]]; then
             error "$m declares no id_prefix: — every stage declares its own, two capital letters (ADR-001)"; rc=1
         elif [[ ! "$px" =~ ^[A-Z][A-Z]$ ]]; then
@@ -221,7 +200,6 @@ zb_id_prefixes_check() {
             [[ "$_ml" =~ ^limit_id_prefix:[[:space:]]*([^[:space:]#]+) ]] && { px="${BASH_REMATCH[1]}"; break; }
         done < "$m"
         if [[ -n "$px" ]]; then
-            _zb_id_kind_px_ok "$px" "$sid" "$m" || rc=1
             if [[ ! "$px" =~ ^[A-Z][A-Z]$ ]]; then
                 error "$m: limit_id_prefix '$px' is not two capital letters (ADR-001)"; rc=1
             elif [[ -n "${owner[$px]:-}" ]]; then
@@ -230,18 +208,6 @@ zb_id_prefixes_check() {
         fi
     done
     return "$rc"
-}
-
-# _zb_id_kind_px_ok <prefix> <stage id> <manifest> — a record kind's prefix is
-# the record store's (ADR-077 §4, ADR-001 amended): only the one stage that
-# creates that kind may declare it (intake RQ and LM, design DS). Reads the
-# caller's kindpx.
-_zb_id_kind_px_ok() {
-    local _e="${kindpx[$1]:-}"
-    [[ -z "$1" || -z "$_e" ]] && return 0
-    [[ "${_e#*|}" == "$2" ]] && return 0
-    error "$3: $1 is the prefix of the record kind ${_e%%|*} (config/records.json); only the one stage that creates that kind may declare it (ADR-001, ADR-077)"
-    return 1
 }
 
 # _zb_id_suggest_v <var> <id> <prefix> — a corrected id (#2603): <prefix>, the

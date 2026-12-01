@@ -20,7 +20,7 @@
         {"from": ["covered"], "to": "open", "by": ["test-author", "engine"]}
       ],
       "fields": {
-        "limit": {"type": "boolean", "by": ["raiser"]},
+        "limit": {"type": "boolean", "by": ["engine"]},
         "tag": {"type": "string", "by": ["raiser", "test-author"]},
         "source": {"type": "object", "by": ["raiser"]},
         "evidence": {"type": "string", "by": ["issue-acceptance"]}

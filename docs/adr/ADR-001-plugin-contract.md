@@ -321,7 +321,7 @@ On #1805 run 42293991602 a SPEC and a requirement could take the same code, and 
 
 ## Amendment 2026-12-01 (#2676) — a record's id starts with its kind's prefix
 
-The shared record (ADR-077 §4) gives every record an id of the same form — a two-letter prefix, a 3–4 character code, a dash and a number — where the prefix is the record's kind, not the stage that wrote it: requirement RQ (LM a limit), design part DS, test TS, change CH, finding FN, issue text IS. So a finding test-author raises and one a lens raises both start with FN; who wrote a record is its `by`, not its prefix. A stage's own prefix still starts the ids it writes outside the record store, until it moves to records (#2677–#2681). A record kind's prefix is the store's: no stage declares it as its own, except the one stage that creates that kind (intake RQ and LM, design DS, whose ids they already are) — `zb_id_prefixes_check` refuses any other, naming the kind.
+The shared record (ADR-077 §4) gives every record an id of the same form — a two-letter prefix, a 3–4 character code, a dash and a number — where the prefix is the record's kind, not the stage that wrote it: requirement RQ (LM a limit), design part DS, test TS, change CH, finding FN, issue text IS. So a finding test-author raises and one a lens raises both start with FN; who wrote a record is its `by`, not its prefix. A stage's own prefix still starts the ids it writes outside the record store, until it moves to records (#2677–#2681). A record kind's prefix is the store's: no stage declares it as its own, except the one stage that creates that kind (intake RQ and LM, design DS, whose ids they already are). `npm run lint` holds it (`scripts/lib/lint-records-rules.sh` reads the manifests under `plugins/` and the rules with jq), naming the kind and the stage that may, rather than the start-of-run prefix check, which would pay a process on every run to read the rules (ADR-065).
 
 ## Consequences
 
@@ -356,7 +356,7 @@ The shared record (ADR-077 §4) gives every record an id of the same form — a 
 
 ## Enforced by
 
-- Amendment 2026-12-01 (#2676: a record's id starts with its kind's prefix) — `tests/unit/record-id-form-test.sh` I8 (intake may declare RQ and LM and design DS; a stage declaring a record kind's prefix, or the prefix of a kind another stage creates, is refused, naming the kind), I1 (a record's kind comes from its prefix).
+- Amendment 2026-12-01 (#2676: a record's id starts with its kind's prefix) — `tests/unit/record-id-form-test.sh` I8 (the rules lint lets intake declare RQ and LM and design DS; it refuses a stage declaring a record kind's prefix, or the prefix of a kind another stage creates, naming the kind and the stage that may; it reads the rules however the file is laid out, and fails rules it cannot read), I1 (a record's kind comes from its prefix).
 
 - Amendment 2026-11-06 (#2482: every stage declares its own id prefix) — `tests/unit/template-resolvability-preflight-test.sh` [SPEC-9] (no prefix, a bad form and a shared one are refused, naming the manifest; every shipped stage declares its own; intake's is RQ and design's DS; the runner checks before a run starts).
 

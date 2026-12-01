@@ -86,7 +86,7 @@ def new($code; $by; $text; $fields0):
       then {error: "\($by) may not create a \($k)"}
     elif ($fields | type) != "object" then {error: "fields must be an object"}
     else
-      ([ $fields | to_entries[] | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
+      ([ $fields | to_entries[] | . as $fe | select(($pf | has($fe.key)) | not) | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
       | if $e != null then {error: $e}
         else nextnum($code) as $n
           | if $n >= 1e15 then {error: "\($code) ids are used up (15 digits)"} else "\($code)-\($n)" as $id
@@ -470,7 +470,10 @@ zb_rec_check() {
 # names who may make it, and field types are JSON's.
 zb_rec_rules_check() {
     local _out
-    _out="$(jq -r '
+    # One JSON object with kinds, or it is no rules file: an empty file passes no check.
+    _out="$(jq -n -r --slurpfile zbr "$_ZB_REC_RULES" '
+      if ($zbr | length) != 1 or (($zbr[0].kinds | type) != "object") or (($zbr[0].kinds | length) == 0)
+      then "the rules file is not one JSON object with its kinds" else $zbr[0] |
       (.kinds | [.[].prefixes // [] | .[]] | group_by(.) | map(select(length > 1) | "prefix \(.[0]) used twice")[]),
       (.kinds | to_entries[] | select((.value.prefixes | type) != "array" or (.value.prefixes | length) == 0
           or any(.value.prefixes[]; test("^[A-Z]{2}$") | not)) | "\(.key): its prefixes must be two capital letters each"),
@@ -480,7 +483,7 @@ zb_rec_rules_check() {
           ($K.moves[] | select((.by | length) == 0) | "\($k): a move to \(.to) names no one"),
           (if (($K.create // []) | length) == 0 then "\($k): names no one who may create it" else empty end),
           ($K.fields | to_entries[] | select((.value.by | length) == 0 or ([.value.type] | inside(["string","number","boolean","array","object"]) | not))
-            | "\($k): field \(.key) needs a JSON type and who may set it"))' "$_ZB_REC_RULES" 2>&1)" \
+            | "\($k): field \(.key) needs a JSON type and who may set it")) end' 2>&1)" \
         || { printf 'record-store: %s: %s\n' "$_ZB_REC_RULES" "$_out"; return 1; }
     [[ -z "$_out" ]] && return 0
     printf 'record-store: %s\n' "${_out//$'\n'/$'\n'record-store: }"

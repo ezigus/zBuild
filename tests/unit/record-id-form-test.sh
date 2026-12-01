@@ -28,7 +28,8 @@
 # I7 [change] zb_rec_check fails an id whose code is not of the form
 # I8 [change] no stage declares a record kind's prefix as its own, unless it
 #             is the one stage that creates that kind (intake RQ and LM,
-#             design DS) (ADR-001 amended)
+#             design DS): npm run lint (lint-records-rules.sh) refuses it,
+#             however the rules file is laid out (ADR-001 amended)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -125,23 +126,37 @@ for _bid in RQ-1 RQITEMLONGER-1 RQ1TEM-1; do
 done
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
-_i8() {   # <case> <stage>=<prefix lines>…
-    local _c="$1"; shift
-    ( source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null; source "$REPO_ROOT/scripts/lib/item-ids.sh"
-      P="$T/plugins-$_c"
-      for _sp in "$@"; do
-          _s="${_sp%%=*}"; mkdir -p "$P/tool/$_s"
-          printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\n%s\nhooks:\n  run: %s_run\ninputs: []\noutputs: []\n' "$_s" "$_s" "${_sp#*=}" "$_s" > "$P/tool/$_s/manifest.yaml"
-          printf '%s_run() { return 0; }\n' "$_s" > "$P/tool/$_s/plugin.sh"
-      done
-      zb_id_prefixes_check "$P"; echo "rc=$?" ) 2>&1
+_i8() {   # <case> <rules file> <kind>/<stage>=<prefix lines>… — the rules lint over a tree of its own
+    local _c="$1" _rf="$2" _root="$T/tree-$1"; shift 2
+    mkdir -p "$_root/config"; cp "$_rf" "$_root/config/records.json"
+    for _sp in "$@"; do
+        _s="${_sp%%=*}"; mkdir -p "$_root/plugins/$_s"
+        printf 'id: %s\nkind: %s\n%s\n' "${_s#*/}" "${_s%%/*}" "${_sp#*=}" > "$_root/plugins/$_s/manifest.yaml"
+    done
+    bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$_root" 2>&1; echo "rc=$?"
 }
-_o="$(_i8 a intake=$'id_prefix: RQ\nlimit_id_prefix: LM' design='id_prefix: DS')"
+_RULES="$REPO_ROOT/config/records.json"
+_o="$(_i8 a "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: LM' agent/design='id_prefix: DS' agent/build='id_prefix: BU')"
 assert_contains "[I8] intake may declare RQ and LM, design DS: their kinds are theirs alone" "$_o" "rc=0"
-_o="$(_i8 b intake=$'id_prefix: RQ\nlimit_id_prefix: LM' alpha='id_prefix: FN')"
+_o="$(_i8 b "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: LM' tool/alpha='id_prefix: FN')"
 assert_contains "[I8] a stage declaring a record kind's prefix is refused" "$_o" "rc=1"
 assert_contains "[I8] …naming it" "$_o" "FN is the prefix of the record kind finding"
-_o="$(_i8 c beta='id_prefix: RQ')"
+assert_contains "[I8] a kind the engine or any stage creates is declared by no stage" "$_o" "no stage may declare it"
+_o="$(_i8 c "$_RULES" agent/beta='id_prefix: RQ')"
 assert_contains "[I8] so is one declaring the prefix of a kind another stage creates" "$_o" "rc=1"
+assert_contains "[I8] …naming the stage that may, and what to do" "$_o" "only intake may declare it; choose two capital letters no record kind uses"
+_o="$(_i8 d "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: XX\nlimit_id_prefix: LM')"
+assert_contains "[I8] every prefix line a manifest holds is read" "$_o" "rc=0"
+for _form in pretty minified reordered; do
+    case "$_form" in
+        pretty) jq . "$_RULES" > "$T/rules-$_form.json" ;;
+        minified) jq -c . "$_RULES" > "$T/rules-$_form.json" ;;
+        reordered) jq '.kinds |= with_entries(.value |= ({create} + del(.create)))' "$_RULES" > "$T/rules-$_form.json" ;;
+    esac
+    _o="$(_i8 "f-$_form" "$T/rules-$_form.json" tool/alpha='id_prefix: FN')"
+    assert_contains "[I8] the lint reads the rules however the file is laid out ($_form)" "$_o" "FN is the prefix of the record kind finding"
+done
+_o="$(_i8 g /dev/null tool/alpha='id_prefix: AL')"
+assert_contains "[I8] rules it cannot read fail the lint, never pass it" "$_o" "rc=1"
 
 print_test_results

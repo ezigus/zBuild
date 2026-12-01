@@ -47,7 +47,7 @@ move requirement open,covered,met,untestable,rejudge > removed by intake
 move requirement open,covered,met,untestable > rejudge by engine
 move requirement rejudge > open by intake
 move requirement covered > open by test-author,engine
-field requirement limit boolean by raiser
+field requirement limit boolean by engine
 field requirement tag string by raiser,test-author
 field requirement source object by raiser
 field requirement evidence string by issue-acceptance
