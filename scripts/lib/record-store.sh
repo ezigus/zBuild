@@ -42,8 +42,9 @@ def may($b; $allowed; $raiser):
   or (($allowed | index("raiser")) != null and $b == $raiser);
 def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: name who writes"
   elif ($b | test("^[a-z][a-z0-9-]*$") | not) then "\($b | tojson) is not a stage name" else null end;
-def nextnum($K): ([.records[] | select(.id | startswith($K.prefix + "-")) | .id | split("-")[1] | tonumber] | max // 0) as $hi
-  | [(.next[$K.prefix] // 1), $hi + 1] | max;
+def nextnum($K): .next[$K.prefix] // 1;
+def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
+    | {p: .[0][0], n: ([.[][1] | tonumber?] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
 def fielderr($K; $kname; $f; $v; $b; $raiser):
   $K.fields[$f] as $spec
   | if $spec == null then "a \($kname) has no field \($f)"
@@ -157,7 +158,7 @@ _zb_rec_update_locked() {
     _res="$(jq -n -rc --rawfile zbraw "$_in" --slurpfile rules "$_ZB_REC_RULES" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --argjson absent "$_absent" "$_ZB_REC_JQ_DEFS
         (if \$absent then {schema: 1, next: {}, records: []} else store(\$zbraw) end)
-        | if . == null then {broken: true} else ($_prog) end
+        | if . == null then {broken: true} else (fixnext | $_prog) end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
           else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
