@@ -94,13 +94,6 @@ assert_contains "[SPEC-4] the summary counts every file" "$(cat "$TEST_TEMP_DIR/
 assert_eq "[SPEC-4] FAIL lines are in file order, whatever order the files ran in" \
     "d-test.sh p2-test.sh" "$(grep -oE 'FAIL [^ ]+' "$TEST_TEMP_DIR/err" | sed 's|.*/||' | tr '\n' ' ' | sed 's/ $//')"
 
-# Run after SPEC-2–4, which read the SPEC-1 run's log; SPEC-5 starts its own.
-print_test_section "SPEC-1b: a new line counts as no time"
-cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
-printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
-_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
-assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
-    "new c b a d" "$(_pool_order)"
 print_test_section "SPEC-5: no durations file"
 _run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/absent.tsv"
 assert_eq "[SPEC-5] the pool takes files in file order" "a b c d new" "$(_pool_order)"
@@ -118,8 +111,14 @@ for _n in m1 m2; do
     printf '#!/usr/bin/env bash\nprintf "%%s\\n" "${ZBUILD_DISCOVERY_MEMO_DIR:-unset}" >> "%s"\n' "$TEST_TEMP_DIR/memo.log" > "$FAKE/unit/$_n-test.sh"
     chmod +x "$FAKE/unit/$_n-test.sh"
 done
+# SPEC-1b rides on this run: its durations file gives the `new` file a line
+# that says new (m1 and m2 log no start, so the pool order is the other files).
+cp "$DUR" "$TEST_TEMP_DIR/durations-new.tsv"
+printf 'new\t%s\n' "$FAKE/unit/new-test.sh" >> "$TEST_TEMP_DIR/durations-new.tsv"
 : > "$TEST_TEMP_DIR/memo.log"
-_run ZBUILD_TEST_DURATIONS_FILE="$DUR"
+_run ZBUILD_TEST_DURATIONS_FILE="$TEST_TEMP_DIR/durations-new.tsv"
+assert_eq "[SPEC-1b] a file whose line says new starts before every recorded one" \
+    "new c b a d" "$(_pool_order)"
 _md="$(sort -u "$TEST_TEMP_DIR/memo.log")"
 assert_eq "[SPEC-7] both files saw the same, set memo directory" "1|set" \
     "$(grep -c . <<< "$_md" || true)|$([[ -n "$_md" && "$_md" != unset ]] && echo set || echo "$_md")"
