@@ -10,26 +10,36 @@
 # tree, every environment learning from its own runs, and the committed file is
 # only the seed for a fresh machine.
 #
-# Q1 [change] a run merges each file it ran into the cache, in seconds, and
-#             changes nothing in the tree; the runner's own log is what the
-#             merge reads (the format the other cases' logs use)
-# Q2 [change] the order reads the cache before the seed, and a file in neither
-#             starts first
-# Q3 [change] a partial run updates only the files it ran; a file that no
-#             longer exists drops out of the cache
-# Q4 [guard]  a run on a test tree other than the repository's writes no cache
-#             unless one is named (ZBUILD_TEST_ORDER_CACHE), so a test's nested
-#             run never touches a developer's cache
-# Q5 [change] the default cache is keyed by the repository's git directory:
-#             two worktrees and a test-stage copy (.git/commondir) share it, it
-#             lives under XDG_CACHE_HOME, and a tree with no git keys by path
-# Q6 [change] each tier says where its order came from, on stderr
-# Q7 [change] test-durations.sh --from-cache writes the seed from the cache;
-#             the lint passes on it
-# Q8 [change] CI restores the cache, saves it under a new key, and deletes the
-#             job's older entries
-# Q9 [change] the prune keeps the newest entry of the job's key prefix on the
-#             ref and names every older one, and no other job's or ref's entry
+# The timing logs the merge cases read are written by the runner's own writer,
+# zb_test_order_note, with a start time it is given.
+#
+# Q1  [change] a run of a repository's own tests writes the repository's
+#              default cache: a line per file, in seconds; nothing in the tree
+#              changes; with CI's timing file set, the same times reach it
+# Q2  [change] the order reads the cache before the seed; a file in neither
+#              starts first
+# Q3  [change] the merge: the last time wins, a file the run did not run keeps
+#              its time, a gone file stays (worktrees share the cache); the
+#              default cache takes only files inside the repository; two merges
+#              at once both land; the cache is replaced, never written in place
+# Q4  [guard]  no cache is written for another test tree unless one is named,
+#              for `off`, or for a file outside the repository
+# Q5  [change] the default cache is keyed by the repository's git directory:
+#              two worktrees and the test stage's copy share it; different
+#              paths never share a key, with or without git
+# Q6  [change] each tier says where its order came from, on stderr
+# Q7  [change] --from-cache writes the seed from the default cache: files of
+#              this tree the suite runs, whole seconds; with no cache it fails
+#              and leaves the seed as it was; the lint passes on what it writes
+# Q8  [change] CI: each job that runs a pool restores its newest cache and saves
+#              a new one; only a separate job, running the default branch's
+#              code, may delete caches
+# Q9  [change] the prune keeps the newest entry of each OS-and-job on the ref,
+#              by date, and names every older one, never another ref's
+# Q10 [change] the prune deletes what Q9 names; a token that may not list or
+#              delete is a warning, never a failed job
+# Q11 [change] the order sorts the cache's decimal seconds the same in a locale
+#              whose decimal mark is a comma
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,130 +49,221 @@ RUN_TESTS="$REPO_ROOT/scripts/run-tests.sh"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/test-order-cache.sh
+source "$REPO_ROOT/scripts/lib/test-order-cache.sh"
 
 print_test_header "the harness keeps the test order itself (#2684, ADR-065)"
 setup_test_env "test-order-cache"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
-LIB="$REPO_ROOT/scripts/lib/test-order-cache.sh"
 export XDG_CACHE_HOME="$T/xdg"   # never the developer's cache
 
+# _ago <seconds> — a start time that many seconds before now, as EPOCHREALTIME
+# writes it, for zb_test_order_note.
+_ago() {
+    local _n="${EPOCHREALTIME/[.,]/}"; _n=$((10#$_n - $1 * 1000000))
+    printf '%d.%06d' $((_n / 1000000)) $((_n % 1000000))
+}
+_note() { zb_test_order_note "$1" "$(_ago "$2")" "$3"; }   # <log> <seconds> <file>
+_secs() { awk -F'\t' -v p="$2" '$2 == p { print int($1) }' "$1" 2>/dev/null; }   # <cache> <key>
+_clean_env=(env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_SERIAL_TESTS -u ZBUILD_TEST_DURATIONS_FILE
+    -u ZBUILD_DISCOVERY_MEMO_DIR -u ZBUILD_TEST_ORDER_CACHE -u ZBUILD_TEST_TIMING_FILE
+    -u ZBUILD_TESTS_DIR -u ZBUILD_PLUGINS_DIR)
+
+# A repository shaped like this one: its own scripts/, two unit tests, git.
+R="$T/repo"
+mkdir -p "$R/tests/unit" "$R/plugins" && cp -R "$REPO_ROOT/scripts" "$R/"
+for _n in x y; do printf '#!/usr/bin/env bash\nexit 0\n' > "$R/tests/unit/$_n-test.sh"; done
+git -C "$R" init -q && git -C "$R" add -A && git -C "$R" -c user.email=t@t -c user.name=t commit -qm base
+R="$(cd "$R" && pwd)"
+RC=""; zb_test_order_cache_path_v RC "$R"
+_rrun() { "${_clean_env[@]}" ZBUILD_TEST_PARALLEL_JOBS=1 "$@" bash "$R/scripts/run-tests.sh" --tier unit > "$T/rout" 2> "$T/rerr"; }
+
+# A fake tier elsewhere, its files logging when they start.
 FAKE="$T/fake"; EMPTY="$T/empty"; LOG="$T/started.log"
 mkdir -p "$FAKE/unit" "$EMPTY"
-_mk() {   # <name>: a passing test file that logs when it starts
+_mk() {
     printf '#!/usr/bin/env bash\nprintf "%%s\\n" "%s" >> "%s"\n' "$1" "$LOG" > "$FAKE/unit/$1-test.sh"
     chmod +x "$FAKE/unit/$1-test.sh"
 }
 _mk a; _mk b; _mk c
-_run() {   # [env assignments...] [-- extra args]
+_run() {
     : > "$LOG"
-    env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_SERIAL_TESTS -u ZBUILD_TEST_DURATIONS_FILE \
-        -u ZBUILD_DISCOVERY_MEMO_DIR -u ZBUILD_TEST_ORDER_CACHE -u ZBUILD_TEST_TIMING_FILE \
-        ZBUILD_TESTS_DIR="$FAKE" ZBUILD_PLUGINS_DIR="$EMPTY" ZBUILD_TEST_PARALLEL_JOBS=1 \
+    "${_clean_env[@]}" ZBUILD_TESTS_DIR="$FAKE" ZBUILD_PLUGINS_DIR="$EMPTY" ZBUILD_TEST_PARALLEL_JOBS=1 \
         "$@" bash "$RUN_TESTS" --tier unit > "$T/out" 2> "$T/err" || true
 }
 _order() { tr '\n' ' ' < "$LOG" | sed 's/ $//'; }
 
 # ── Q1 ───────────────────────────────────────────────────────────────────────
-C="$T/q1.tsv"
-_before="$(cd "$FAKE" && ls -la unit)"
-_run ZBUILD_TEST_ORDER_CACHE="$C"
-assert_eq "[Q1] the cache holds one line per file run" "3" "$(grep -c . "$C" 2>/dev/null || true)"
-assert_eq "[Q1] each line is <seconds>TAB<path>" "3" \
-    "$(grep -cE $'^[0-9]+([.][0-9]+)?\t'"$FAKE"'/unit/[abc]-test\.sh$' "$C" 2>/dev/null || true)"
-assert_eq "[Q1] nothing in the tree changed" "$_before" "$(cd "$FAKE" && ls -la unit)"
-# The runner's own timing log, merged by the lib, gives the same lines: the
-# hand-written logs below use the format the runner writes.
-_run ZBUILD_TEST_TIMING_FILE="$T/q1-timing.log"
-# shellcheck source=../../scripts/lib/test-order-cache.sh
-source "$LIB"
-zb_test_order_merge "$T/q1-timing.log" "$T/q1-from-log.tsv" "$REPO_ROOT"
-assert_eq "[Q1] the runner's timing log merges into the same paths" \
-    "$(cut -f2 "$C" | sort)" "$(cut -f2 "$T/q1-from-log.tsv" 2>/dev/null | sort)"
+_rrun
+assert_eq "[Q1] a run of the repository's own tests writes its default cache" "2" \
+    "$(grep -cE $'^[0-9]+\\.[0-9]{3}\ttests/unit/[xy]-test\\.sh$' "$RC" 2>/dev/null || true)"
+assert_eq "[Q1] nothing in the tree changed" "" "$(git -C "$R" status --porcelain)"
+mv "$RC" "$T/q1-first.tsv" 2>/dev/null
+_rrun ZBUILD_TEST_TIMING_FILE="$T/q1-timing.log"
+_tms="$(awk '$1 == "file" && $3 ~ /x-test\.sh$/ { print $2 }' "$T/q1-timing.log" 2>/dev/null)"
+_cs="$(awk -F'\t' '$2 == "tests/unit/x-test.sh" { print $1 }' "$RC" 2>/dev/null)"
+_agree=no
+[[ -n "$_tms" && -n "$_cs" ]] && awk -v m="$_tms" -v s="$_cs" 'BEGIN { d = m / 1000 - s; exit !(d < 1 && d > -1) }' && _agree=yes
+assert_eq "[Q1] with CI's timing file set, the same time reaches the cache, in seconds" "yes" "$_agree"
 
 # ── Q2 ───────────────────────────────────────────────────────────────────────
-# The seed says b, then a; the cache says a, then c. c starts after a (cache),
-# b has only the seed, and nothing is unknown here.
 printf '30\t%s\n10\t%s\n' "$FAKE/unit/b-test.sh" "$FAKE/unit/a-test.sh" > "$T/seed.tsv"
-printf 'file 50000 %s\nfile 20000 %s\n' "$FAKE/unit/a-test.sh" "$FAKE/unit/c-test.sh" > "$T/q2.log"
-: > "$T/q2.tsv"; zb_test_order_merge "$T/q2.log" "$T/q2.tsv" "$REPO_ROOT"
+: > "$T/q2.log"; _note "$T/q2.log" 50 "$FAKE/unit/a-test.sh"; _note "$T/q2.log" 20 "$FAKE/unit/c-test.sh"
+zb_test_order_merge "$T/q2.log" "$T/q2.tsv" "$REPO_ROOT"
 cp "$T/q2.tsv" "$T/q2-run1.tsv"
 _run ZBUILD_TEST_ORDER_CACHE="$T/q2-run1.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
 assert_eq "[Q2] the cache wins over the seed: a 50s, b 30s (seed), c 20s" "a b c" "$(_order)"
-_mk d
-cp "$T/q2.tsv" "$T/q2-run2.tsv"
+_mk d; cp "$T/q2.tsv" "$T/q2-run2.tsv"
 _run ZBUILD_TEST_ORDER_CACHE="$T/q2-run2.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
 assert_eq "[Q2] a file in neither starts first" "d a b c" "$(_order)"
-mv "$FAKE/unit/d-test.sh" "$T/d-gone"
-
-# ── Q3 ───────────────────────────────────────────────────────────────────────
-printf 'file 7000 %s\nfile 8000 %s\nfile 9000 %s\n' "$FAKE/unit/a-test.sh" "$FAKE/unit/b-test.sh" "$T/gone-test.sh" > "$T/q3a.log"
-: > "$T/q3.tsv"; zb_test_order_merge "$T/q3a.log" "$T/q3.tsv" "$REPO_ROOT"
-printf 'file 1000 %s\n' "$FAKE/unit/a-test.sh" > "$T/q3b.log"
-zb_test_order_merge "$T/q3b.log" "$T/q3.tsv" "$REPO_ROOT"
-assert_contains "[Q3] the file the run ran takes its new time" "$(cat "$T/q3.tsv")" $'1.000\t'"$FAKE/unit/a-test.sh"
-assert_contains "[Q3] a file the run did not run keeps its time" "$(cat "$T/q3.tsv")" $'8.000\t'"$FAKE/unit/b-test.sh"
-_gone=no; grep -qF "$T/gone-test.sh" "$T/q3.tsv" && _gone=yes
-assert_eq "[Q3] a file that no longer exists drops out" "no" "$_gone"
-
-# ── Q4 ───────────────────────────────────────────────────────────────────────
-_run
-_made=no; [[ -e "$XDG_CACHE_HOME/zbuild" ]] && _made=yes
-assert_eq "[Q4] a run on another test tree, with no cache named, writes none" "no" "$_made"
-
-# ── Q5 ───────────────────────────────────────────────────────────────────────
-_p1=""; _p2=""; _p3=""; _p4=""
-G="$T/repo"; mkdir -p "$G" && git -C "$G" init -q && git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base
-git -C "$G" worktree add -q "$T/wt" -b w 2>/dev/null
-zb_test_order_cache_path_v _p1 "$G"; zb_test_order_cache_path_v _p2 "$T/wt"
-assert_eq "[Q5] two worktrees of one repository share one cache" "$_p1" "$_p2"
-case "$_p1" in "$XDG_CACHE_HOME/zbuild/"*) _under=yes ;; *) _under=no ;; esac
-assert_eq "[Q5] the cache lives under XDG_CACHE_HOME/zbuild" "yes" "$_under"
-mkdir -p "$T/stage/.git"; git -C "$G" rev-parse --path-format=absolute --git-common-dir > "$T/stage/.git/commondir"
-git -C "$G" rev-parse HEAD > "$T/stage/.git/HEAD"
-zb_test_order_cache_path_v _p3 "$T/stage"
-assert_eq "[Q5] a test-stage copy (.git/commondir) shares it too" "$_p1" "$_p3"
-mkdir -p "$T/nogit"; zb_test_order_cache_path_v _p4 "$T/nogit"
-_differs=no; [[ -n "$_p4" && "$_p4" != "$_p1" ]] && _differs=yes
-assert_eq "[Q5] a tree with no git gets its own cache, by path" "yes" "$_differs"
 
 # ── Q6 ───────────────────────────────────────────────────────────────────────
-_mk d
 cp "$T/q2.tsv" "$T/q6.tsv"
 _run ZBUILD_TEST_ORDER_CACHE="$T/q6.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
 assert_contains "[Q6] the tier says where its order came from" "$(cat "$T/err")" \
     "order (unit): 2 from cache, 1 from seed, 1 new"
-mv "$FAKE/unit/d-test.sh" "$T/d-gone-2"
+mv "$FAKE/unit/d-test.sh" "$T/d-gone"
+
+# ── Q3 ───────────────────────────────────────────────────────────────────────
+: > "$T/q3a.log"; _note "$T/q3a.log" 7 "$R/tests/unit/x-test.sh"; _note "$T/q3a.log" 8 "$R/tests/unit/y-test.sh"
+_note "$T/q3a.log" 9 "$R/tests/unit/gone-test.sh"; _note "$T/q3a.log" 6 "$T/outside-test.sh"
+zb_test_order_merge "$T/q3a.log" "$T/q3.tsv" "$R"
+: > "$T/q3b.log"; _note "$T/q3b.log" 1 "$R/tests/unit/x-test.sh"
+zb_test_order_merge "$T/q3b.log" "$T/q3.tsv" "$R"
+assert_eq "[Q3] the file the run ran takes its new time" "1" "$(_secs "$T/q3.tsv" tests/unit/x-test.sh)"
+assert_eq "[Q3] a file the run did not run keeps its time" "8" "$(_secs "$T/q3.tsv" tests/unit/y-test.sh)"
+assert_eq "[Q3] a file gone from this tree stays: another worktree may have it" "9" "$(_secs "$T/q3.tsv" tests/unit/gone-test.sh)"
+assert_eq "[Q3] a named cache keeps a file outside the repository" "6" "$(_secs "$T/q3.tsv" "$T/outside-test.sh")"
+zb_test_order_merge "$T/q3a.log" "$T/q3-in.tsv" "$R" inside
+assert_eq "[Q3] the default cache takes only files inside the repository" "" "$(_secs "$T/q3-in.tsv" "$T/outside-test.sh")"
+_ino0="$(ls -i "$T/q3.tsv" | awk '{ print $1 }')"
+zb_test_order_merge "$T/q3b.log" "$T/q3.tsv" "$R"
+_ino1="$(ls -i "$T/q3.tsv" | awk '{ print $1 }')"
+_replaced=no; [[ "$_ino0" != "$_ino1" ]] && _replaced=yes
+assert_eq "[Q3] the cache is replaced by a new file, never written in place" "yes" "$_replaced"
+_left="$(find "$T" -maxdepth 1 -name 'q3.tsv.*.tmp' | wc -l | tr -d ' ')"
+assert_eq "[Q3] no temporary file is left behind" "0" "$_left"
+if zbuild_has_flock; then
+    : > "$T/q3c1.log"; : > "$T/q3c2.log"
+    for _i in $(seq 1 400); do
+        printf 'file 1000 %s/c1-%d-test.sh\n' "$R" "$_i" >> "$T/q3c1.log"
+        printf 'file 1000 %s/c2-%d-test.sh\n' "$R" "$_i" >> "$T/q3c2.log"
+    done
+    zb_test_order_merge "$T/q3c1.log" "$T/q3c.tsv" "$R" & _w1=$!
+    zb_test_order_merge "$T/q3c2.log" "$T/q3c.tsv" "$R" & _w2=$!
+    wait "$_w1" "$_w2"
+    assert_eq "[Q3] two merges at once both land" "800" "$(grep -c . "$T/q3c.tsv")"
+fi
+
+# ── Q4 ───────────────────────────────────────────────────────────────────────
+mv "$RC" "$T/q4-before.tsv"
+_run
+_made=no; [[ -n "$(find "$XDG_CACHE_HOME" -name '*.tsv' 2>/dev/null)" ]] && _made=yes
+assert_eq "[Q4] a run on another test tree, with no cache named, writes none" "no" "$_made"
+_rrun ZBUILD_TEST_ORDER_CACHE=off
+_made=no; [[ -e "$RC" ]] && _made=yes
+assert_eq "[Q4] off writes no cache" "no" "$_made"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$T/fixture-test.sh"
+"${_clean_env[@]}" bash "$R/scripts/run-tests.sh" --files "$T/fixture-test.sh" > /dev/null 2>&1
+assert_eq "[Q4] a file outside the repository, run with --files, is not cached" "" "$(_secs "$RC" "$T/fixture-test.sh")"
+
+# ── Q5 ───────────────────────────────────────────────────────────────────────
+_p1=""; _p2=""; _p3=""; _p4=""; _p5=""; _p6=""
+G="$T/g"; mkdir -p "$G" && git -C "$G" init -q && git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty -m base
+git -C "$G" worktree add -q "$T/wt" -b w 2>/dev/null
+zb_test_order_cache_path_v _p1 "$G"; zb_test_order_cache_path_v _p2 "$T/wt"
+assert_eq "[Q5] two worktrees of one repository share one cache" "$_p1" "$_p2"
+case "$_p1" in "$XDG_CACHE_HOME/zbuild/test-order/"*) _under=yes ;; *) _under=no ;; esac
+assert_eq "[Q5] the cache lives under XDG_CACHE_HOME/zbuild/test-order" "yes" "$_under"
+mkdir -p "$T/stage"
+( source "$REPO_ROOT/plugins/tool/test/lib/run.sh" 2>/dev/null; _test_own_git "$G" "$T/stage" )
+zb_test_order_cache_path_v _p3 "$T/stage"
+assert_eq "[Q5] the test stage's copy (made by _test_own_git) shares it too" "$_p1" "$_p3"
+mkdir -p "$T/k/b_c" "$T/k/b/c" "$T/k/b c"
+zb_test_order_cache_path_v _p4 "$T/k/b_c"; zb_test_order_cache_path_v _p5 "$T/k/b/c"; zb_test_order_cache_path_v _p6 "$T/k/b c"
+assert_eq "[Q5] different paths never share a key" "3" "$(printf '%s\n' "$_p4" "$_p5" "$_p6" | sort -u | grep -c .)"
+zb_test_order_cache_path_v _p5 "$T/k/b_c"
+assert_eq "[Q5] the same tree with no git keeps its key" "$_p4" "$_p5"
 
 # ── Q7 ───────────────────────────────────────────────────────────────────────
-R="$T/seedrepo"; mkdir -p "$R/scripts/lib" "$R/tests/unit"
-cp "$REPO_ROOT/scripts/lib/test-durations.sh" "$REPO_ROOT/scripts/lib/test-order-cache.sh" "$R/scripts/lib/"
-for _n in x y; do printf '#!/usr/bin/env bash\n' > "$R/tests/unit/$_n-test.sh"; done
-R="$(cd "$R" && pwd)"
-printf 'file 4000 %s\nfile 9000 %s\n' "$R/tests/unit/x-test.sh" "$R/tests/unit/y-test.sh" > "$T/q7.log"
-: > "$T/q7.tsv"; zb_test_order_merge "$T/q7.log" "$T/q7.tsv" "$R"
-ZBUILD_TEST_ORDER_CACHE="$T/q7.tsv" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q7.err"; _frc=$?
-assert_eq "[Q7] --from-cache succeeds" "0" "$_frc"
-assert_eq "[Q7] the seed is the cache, repo-relative, longest first" \
+: > "$T/q7.log"; _note "$T/q7.log" 9 "$R/tests/unit/y-test.sh"; _note "$T/q7.log" 4 "$R/tests/unit/x-test.sh"
+_note "$T/q7.log" 5 "$R/tests/unit/gone-test.sh"; _note "$T/q7.log" 3 "$R/scripts/lib/helpers.sh"
+rm -f "$RC"
+zb_test_order_merge "$T/q7.log" "$RC" "$R"
+printf '2\t%s\n' "$T/elsewhere-test.sh" >> "$RC"
+"${_clean_env[@]}" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q7.err"; _frc=$?
+assert_eq "[Q7] --from-cache reads the default cache and succeeds" "0" "$_frc"
+assert_eq "[Q7] the seed: this tree's test files only, whole seconds, longest first" \
     "$(printf '9\ttests/unit/y-test.sh\n4\ttests/unit/x-test.sh')" "$(cat "$R/tests/test-durations.tsv" 2>/dev/null)"
 bash "$REPO_ROOT/scripts/lib/lint-test-durations.sh" "$R" > "$T/q7.lint" 2>&1; _lrc=$?
 assert_eq "[Q7] the lint passes on the seed --from-cache writes" "0" "$_lrc"
+cp "$R/tests/test-durations.tsv" "$T/q7-seed-before"; mv "$RC" "$T/q7-cache-away"
+"${_clean_env[@]}" bash "$R/scripts/lib/test-durations.sh" --from-cache 2> "$T/q7b.err"; _frc=$?
+assert_eq "[Q7] with no cache it fails" "1" "$_frc"
+assert_contains "[Q7] saying so" "$(cat "$T/q7b.err")" "no order cache"
+assert_eq "[Q7] and leaves the seed as it was" "$(cat "$T/q7-seed-before")" "$(cat "$R/tests/test-durations.tsv")"
 
 # ── Q8 ───────────────────────────────────────────────────────────────────────
-_wf="$(cat "$REPO_ROOT/.github/workflows/test.yml")"
-assert_contains "[Q8] CI restores the order cache" "$_wf" "uses: actions/cache/restore@"
-assert_contains "[Q8] CI saves it under a new key each run" "$_wf" 'test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
-assert_contains "[Q8] CI saves it" "$_wf" "uses: actions/cache/save@"
-assert_contains "[Q8] CI deletes the job's older entries" "$_wf" "bash scripts/lib/test-order-cache-prune.sh"
+# _job <name> — one job's block of the workflow.
+_job() { awk -v j="  $1:" '$0 == j { on = 1; print; next } on && /^  [a-z][a-z0-9-]*:$/ { exit } on' "$REPO_ROOT/.github/workflows/test.yml"; }
+for _j in unit integration e2e-mocked; do
+    _b="$(_job "$_j")"
+    assert_contains "[Q8] $_j restores its newest order cache" "$_b" 'restore-keys: test-order-${{ runner.os }}-${{ github.job }}-'
+    assert_contains "[Q8] $_j saves a new one" "$_b" 'key: test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}'
+    _w=no; grep -q 'actions: write' <<< "$_b" && _w=yes
+    assert_eq "[Q8] $_j, which runs the change's code, may not write Actions" "no" "$_w"
+done
+_b="$(_job prune-test-order-cache)"
+assert_contains "[Q8] a separate job prunes" "$_b" "bash scripts/lib/test-order-cache-prune.sh"
+assert_contains "[Q8] it may delete caches" "$_b" "actions: write"
+assert_contains "[Q8] it runs the default branch's code, not the change's" "$_b" 'ref: ${{ github.event.repository.default_branch }}'
+_tests=no; grep -qE 'run-tests\.sh|npm (run )?test' <<< "$_b" && _tests=yes
+assert_eq "[Q8] it runs no tests" "no" "$_tests"
 
 # ── Q9 ───────────────────────────────────────────────────────────────────────
-# The JSON shape `gh cache list --json id,key,ref,createdAt` gives.
-_list='[{"id":11,"key":"test-order-Linux-unit-100-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T10:00:00Z"},
+# The JSON shape `gh cache list --json id,key,ref,createdAt` gives; ids do not
+# follow dates.
+_list='[{"id":31,"key":"test-order-Linux-unit-100-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T12:00:00Z"},
 {"id":12,"key":"test-order-Linux-unit-101-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T11:00:00Z"},
-{"id":13,"key":"test-order-Linux-unit-102-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T12:00:00Z"},
+{"id":40,"key":"test-order-Linux-unit-99-2","ref":"refs/pull/5/merge","createdAt":"2026-12-01T10:00:00Z"},
 {"id":14,"key":"test-order-Linux-integration-100-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T09:00:00Z"},
-{"id":15,"key":"test-order-Linux-unit-90-1","ref":"refs/heads/main","createdAt":"2026-11-30T09:00:00Z"}]'
-_ids="$(zb_test_order_prune_ids "test-order-Linux-unit-" "refs/pull/5/merge" <<< "$_list" | tr '\n' ' ' | sed 's/ $//')"
-assert_eq "[Q9] the job's older entries on this ref are named, the newest kept" "11 12" "$_ids"
+{"id":15,"key":"test-order-macOS-unit-100-1","ref":"refs/pull/5/merge","createdAt":"2026-12-01T09:30:00Z"},
+{"id":16,"key":"test-order-Linux-unit-90-1","ref":"refs/heads/main","createdAt":"2026-11-30T09:00:00Z"},
+{"id":17,"key":"other-cache-1","ref":"refs/pull/5/merge","createdAt":"2026-11-30T08:00:00Z"}]'
+_ids="$(zb_test_order_prune_ids "refs/pull/5/merge" <<< "$_list" | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "[Q9] each OS-and-job keeps its newest by date; the older are named; other refs and caches are not" "12 40" "$_ids"
+
+# ── Q10 ──────────────────────────────────────────────────────────────────────
+_GHLOG="$T/gh.log"; _GH_LIST="$_list"   # a name the prune does not declare local
+_zto_gh() {   # the fake at the prune's gh wrapper (config/test-fake-wrappers.txt)
+    printf '%s\n' "$*" >> "$_GHLOG"
+    case "$1 $2" in
+        "cache list") [[ -n "${_FAIL_LIST:-}" ]] && { echo "HTTP 403" >&2; return 1; }; printf '%s' "$_GH_LIST" ;;
+        "cache delete") [[ "$3" == "${_FAIL_DELETE:-}" ]] && { echo "HTTP 403" >&2; return 1; }; return 0 ;;
+    esac
+}
+: > "$_GHLOG"; _o="$(zb_test_order_prune "refs/pull/5/merge" 2>&1)"; _rc=$?
+assert_eq "[Q10] the prune succeeds" "0" "$_rc"
+assert_eq "[Q10] it deletes exactly what Q9 names" "cache delete 12|cache delete 40" \
+    "$(grep '^cache delete' "$_GHLOG" | tr '\n' '|' | sed 's/|$//')"
+: > "$_GHLOG"; _o="$(_FAIL_LIST=1 zb_test_order_prune "refs/pull/5/merge" 2>&1)"; _rc=$?
+assert_eq "[Q10] a token that may not list is not a failed job" "0" "$_rc"
+assert_contains "[Q10] it is a warning on the run" "$_o" "::warning::test-order-cache-prune: could not list"
+: > "$_GHLOG"; _o="$(_FAIL_DELETE=40 zb_test_order_prune "refs/pull/5/merge" 2>&1)"; _rc=$?
+assert_eq "[Q10] a token that may not delete is not a failed job" "0" "$_rc"
+assert_contains "[Q10] it is a warning naming the cache" "$_o" "::warning::test-order-cache-prune: could not delete cache 40"
+
+# ── Q11 ──────────────────────────────────────────────────────────────────────
+_comma=""
+for _l in de_DE.UTF-8 de_DE.utf8 fr_FR.UTF-8 fr_FR.utf8; do
+    [[ "$(LC_ALL="$_l" locale -k decimal_point 2>/dev/null)" == *','* ]] && { _comma="$_l"; break; }
+done
+if [[ -n "$_comma" ]]; then
+    : > "$T/q11.log"; _note "$T/q11.log" 2 "$FAKE/unit/a-test.sh"
+    zb_test_order_merge "$T/q11.log" "$T/q11.tsv" "$REPO_ROOT"
+    _run LC_ALL="$_comma" ZBUILD_TEST_ORDER_CACHE="$T/q11.tsv" ZBUILD_TEST_DURATIONS_FILE="$T/seed.tsv"
+    assert_eq "[Q11] in $_comma, b (30s, seed) still starts before a (2.xxx s, cache)" "c b a" "$(_order)"
+fi
 
 print_test_results

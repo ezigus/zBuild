@@ -50,7 +50,8 @@ _rt_duration_order() {
         fi
     done
     printf 'order (%s): %d from cache, %d from seed, %d new\n' "${name:-files}" "$_nc" "$_ns" "$_nn" >&2
-    printf '%s\n' "${_rows[@]}" | sort -t $'\t' -k1,1nr -k2,2n -s | cut -f2
+    # LC_ALL=C: the cache's seconds have a '.', which a comma-decimal locale reads otherwise.
+    printf '%s\n' "${_rows[@]}" | LC_ALL=C sort -t $'\t' -k1,1nr -k2,2n -s | cut -f2
 }
 
 # _rt_run_serial_file <tier> <file> <cov_dir> — run one test file serially,

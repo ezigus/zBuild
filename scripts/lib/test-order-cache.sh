@@ -4,36 +4,69 @@
 #
 # scripts/run-tests.sh starts the longest test files first. It reads this cache
 # first, then the committed tests/test-durations.tsv (the seed for a fresh
-# machine); a file in neither starts first. After each run it merges what it
-# measured into the cache, so every environment orders by its own runs and
-# nothing in the working tree changes.
+# machine); a file in neither starts first. Each file run adds a line to the
+# run's log (zb_test_order_note), and the run merges the log into the cache
+# when it ends (zb_test_order_merge), so every environment orders by its own
+# runs and nothing in the working tree changes.
 #
 # The cache is `<seconds>TAB<path>`, a path under the repository relative to
 # it, seconds to the millisecond. It is keyed by the repository's git
 # directory, so every worktree of a clone, and the test stage's copy (whose
-# .git/commondir names it), shares one.
+# .git/commondir names it), shares one — which is why a merge never drops a
+# file its own tree lacks: another worktree may have it.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 [[ -n "${_ZB_TEST_ORDER_CACHE_LOADED:-}" ]] && return 0
 _ZB_TEST_ORDER_CACHE_LOADED=1
 
-# zb_test_order_cache_path_v <var> <repo_root> — the repository's cache file.
+_ZB_TOC_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
+# shellcheck source=./compat.sh
+declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_TOC_DIR/compat.sh"
+
+# zb_test_order_cache_path_v <var> <repo_root> — the repository's cache file:
+# its git directory (or, with no git, its path) made readable, then a checksum
+# of the exact path, so two different paths never share a file.
 zb_test_order_cache_path_v() {
-    local _zt_gd="" _zt_key
+    local _zt_gd="" _zt_sum
     _zt_gd="$(git -C "$2" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || _zt_gd=""
     [[ "$_zt_gd" == /* ]] || _zt_gd="$(cd "$2" 2>/dev/null && pwd -P)" || _zt_gd="$2"
-    _zt_key="${_zt_gd//[^A-Za-z0-9._-]/_}"
-    printf -v "$1" '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/zbuild/test-order/${_zt_key}.tsv"
+    _zt_sum="$(printf '%s' "$_zt_gd" | cksum)"
+    printf -v "$1" '%s' "${XDG_CACHE_HOME:-$HOME/.cache}/zbuild/test-order/${_zt_gd//[^A-Za-z0-9._-]/_}-${_zt_sum%% *}.tsv"
 }
 
-# zb_test_order_merge <timing-log> <cache> <repo_root> — merge the log's
-# `file <ms> <path>` lines into the cache: the last line for a path wins, a
-# path the log does not name keeps its time, a path that no longer exists drops
-# out. Written to a temporary file and moved, so a reader never sees half.
+# zb_test_order_note <log> <t0> <file> — the file's wall-clock since <t0> (an
+# EPOCHREALTIME value), in ms, as one `file <ms> <path>` line of <log>.
+# Builtins only; a line under PIPE_BUF, so pool workers appending at once never
+# interleave. Never fails the caller.
+zb_test_order_note() {
+    [[ -n "${1:-}" ]] || return 0
+    local _a="${2/[.,]/}" _b="${EPOCHREALTIME/[.,]/}"
+    printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$3" >> "$1" 2>/dev/null || true
+}
+
+# zb_test_order_merge <timing-log> <cache> <repo_root> [inside] — merge the
+# log's `file <ms> <path>` lines into the cache: the last line for a path wins,
+# a path the log does not name keeps its time. With `inside` (the default
+# cache), a path outside the repository is not taken. Held under <cache>.lock
+# while it reads and replaces, so two runs ending at once both land; written to
+# a temporary file beside the cache and moved, so a reader never sees half.
 zb_test_order_merge() {
-    local _log="$1" _cache="$2" _root="${3%/}" _s _p _w _ms _k _sec _abs
+    local _log="$1" _cache="$2" _root="${3%/}" _inside="${4:-}"
     [[ -s "$_log" ]] || return 0
+    mkdir -p "${_cache%/*}" 2>/dev/null || return 1
+    if zbuild_has_flock; then
+        {
+            flock -w 30 9 || { printf 'test-order-cache: could not lock %s; this run'\''s times are not kept\n' "$_cache" >&2; return 1; }
+            _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
+        } 9> "$_cache.lock"
+    else
+        _zb_test_order_merge_locked "$_log" "$_cache" "$_root" "$_inside"
+    fi
+}
+
+_zb_test_order_merge_locked() {
+    local _log="$1" _cache="$2" _root="$3" _inside="$4" _s _p _w _ms _k _sec
     local -A _zt_t=()
     local -a _zt_keys=()
     if [[ -f "$_cache" ]]; then
@@ -46,25 +79,57 @@ zb_test_order_merge() {
     while read -r _w _ms _p; do
         [[ "$_w" == file && "$_ms" =~ ^[0-9]+$ && -n "$_p" ]] || continue
         _k="${_p#"$_root"/}"
+        [[ -n "$_inside" && "$_k" == /* ]] && continue
         printf -v _sec '%d.%03d' $((10#$_ms / 1000)) $((10#$_ms % 1000))
         [[ -n "${_zt_t[$_k]+x}" ]] || _zt_keys+=("$_k")
         _zt_t[$_k]="$_sec"
     done < "$_log"
-    mkdir -p "${_cache%/*}" 2>/dev/null || return 1
-    local _tmp="$_cache.tmp.$$"
+    local _tmp="$_cache.$$.tmp"
     for _k in "${_zt_keys[@]+"${_zt_keys[@]}"}"; do
-        _abs="$_k"; [[ "$_k" == /* ]] || _abs="$_root/$_k"
-        [[ -e "$_abs" ]] || continue
         printf '%s\t%s\n' "${_zt_t[$_k]}" "$_k"
-    done > "$_tmp" || return 1
+    done > "$_tmp" || { rm -f "$_tmp"; return 1; }
     mv -f "$_tmp" "$_cache"
 }
 
-# zb_test_order_prune_ids <key-prefix> <ref> — read `gh cache list --json
-# id,key,ref,createdAt` on stdin; print the id of every entry of this prefix on
-# this ref but the newest, one a line. Another prefix or ref is never named.
+# zb_test_order_prune_ids <ref> — read `gh cache list --json id,key,ref,createdAt`
+# on stdin; print the id of every test-order entry on <ref> but the newest of
+# its OS and job (the key less its run id and attempt), by date, one a line.
+# Another ref's entry, and any other cache, is never named.
 zb_test_order_prune_ids() {
-    jq -r --arg p "$1" --arg r "$2" '
-        [ .[] | select(.ref == $r and (.key | startswith($p))) ]
-        | sort_by(.createdAt) | reverse | .[1:] | sort_by(.id) | .[].id'
+    jq -r --arg r "$1" '
+        [ .[] | select(.ref == $r and (.key | test("^test-order-.+-[0-9]+-[0-9]+$")))
+          | . + { group: (.key | sub("-[0-9]+-[0-9]+$"; "")) } ]
+        | group_by(.group)
+        | map(sort_by(.createdAt) | reverse | .[1:]) | add // []
+        | map(.id) | sort | .[]'
+}
+
+# _zto_gh — the prune's one call out to GitHub (config/test-fake-wrappers.txt).
+_zto_gh() { gh "$@"; }
+
+# zb_test_order_prune <ref> — delete the test-order caches zb_test_order_prune_ids
+# names on <ref>. Housekeeping only: a token that may not list or delete (a
+# fork's pull request) is a warning on the run, never a failure.
+zb_test_order_prune() {
+    local _ref="$1" _list _ids _id _n=0
+    local -a _lc=(cache list --key test-order- --ref "$_ref" --limit 100 --json id,key,ref,createdAt)
+    # The list alone (gh may print notices on stderr); its message only on failure.
+    if ! _list="$(_zto_gh "${_lc[@]}" 2>/dev/null)"; then
+        _list="$(_zto_gh "${_lc[@]}" 2>&1 >/dev/null)" || true
+        printf '::warning::test-order-cache-prune: could not list caches on %s: %s\n' "$_ref" "${_list//$'\n'/ }"
+        return 0
+    fi
+    if ! _ids="$(zb_test_order_prune_ids "$_ref" <<< "$_list" 2>/dev/null)"; then
+        printf '::warning::test-order-cache-prune: could not read the cache list on %s\n' "$_ref"
+        return 0
+    fi
+    while IFS= read -r _id; do
+        [[ -n "$_id" ]] || continue
+        if _zto_gh cache delete "$_id" >/dev/null 2>&1; then
+            _n=$((_n + 1))
+        else
+            printf '::warning::test-order-cache-prune: could not delete cache %s\n' "$_id"
+        fi
+    done <<< "$_ids"
+    printf 'test-order-cache-prune: %s: %d older order cache(s) deleted\n' "$_ref" "$_n"
 }

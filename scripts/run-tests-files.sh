@@ -13,28 +13,24 @@
 source "$SCRIPT_DIR/lib/test-order-cache.sh"
 _RT_ORDER_CACHE="${ZBUILD_TEST_ORDER_CACHE:-}"
 [[ "$_RT_ORDER_CACHE" == off ]] && _RT_ORDER_CACHE=""
+_RT_ORDER_INSIDE=""
 if [[ -z "${ZBUILD_TEST_ORDER_CACHE:-}" && "$TESTS_DIR" == "$REPO_ROOT/tests" && "$PLUGINS_DIR" == "$REPO_ROOT/plugins" ]]; then
   zb_test_order_cache_path_v _RT_ORDER_CACHE "$REPO_ROOT"
+  _RT_ORDER_INSIDE=inside   # the default cache takes only the repository's own files
 fi
 _RT_ORDER_LOG=""
 if [[ -n "$_RT_ORDER_CACHE" ]]; then
   _RT_ORDER_LOG="$(mktemp -t zbuild-order.XXXXXX 2>/dev/null)" || _RT_ORDER_LOG=""
 fi
 
-# _rt_order_note <t0> <file> — the file's wall-clock since <t0>, in ms, as one
-# line of the order log. Builtins only; a line under PIPE_BUF, so pool workers
-# appending at once never interleave.
-_rt_order_note() {
-  [[ -n "${_RT_ORDER_LOG:-}" ]] || return 0
-  local _a="${1/[.,]/}" _b="${EPOCHREALTIME/[.,]/}"
-  printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$2" >> "$_RT_ORDER_LOG" 2>/dev/null || true
-}
+# _rt_order_note <t0> <file> — this run's log line for one file (the lib's writer).
+_rt_order_note() { zb_test_order_note "${_RT_ORDER_LOG:-}" "$1" "$2"; }
 
 # _rt_order_merge — merge this run's order log into the cache, once, from the
 # top-level shell's exit (a tier's subshell runs no EXIT trap).
 _rt_order_merge() {
   [[ -n "${_RT_ORDER_LOG:-}" && -n "${_RT_ORDER_CACHE:-}" ]] || return 0
-  zb_test_order_merge "$_RT_ORDER_LOG" "$_RT_ORDER_CACHE" "$REPO_ROOT" || true
+  zb_test_order_merge "$_RT_ORDER_LOG" "$_RT_ORDER_CACHE" "$REPO_ROOT" "$_RT_ORDER_INSIDE" || true
   rm -f "$_RT_ORDER_LOG" 2>/dev/null || true
   _RT_ORDER_LOG=""
 }
@@ -175,7 +171,8 @@ _rt_run_inner() {
   # ZBUILD_TEST_TIMING_FILE being set+non-empty — when unset this function's
   # behavior + output is byte-identical to the pre-#1058 version (the parallel
   # path's byte-identical-output guarantee depends on this). EPOCHREALTIME is a
-  # bash builtin (free, no fork) so the unset-path cost is two var reads. The
+  # bash builtin (free, no fork); the unset path also appends the order log's
+  # one line (#2684), with builtins only, so it still starts no process. The
   # timing append never affects the test rc (`|| true`) — instrumentation must
   # never turn a green run red.
   if [[ -z "${ZBUILD_TEST_TIMING_FILE:-}" ]]; then

@@ -17,3 +17,5 @@ run_gh
 rsc_gh
 _hydrate_fetch
 _ccgl_gh
+# GitHub's Actions caches, pruned by CI (scripts/lib/test-order-cache.sh, #2684).
+_zto_gh

@@ -86,11 +86,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # actions: write lets the last step delete this job's older order caches
-    # (#2684); contents: read is what checkout needs.
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v7
       - name: Ensure Bash 5 + flock + coreutils (macOS)
@@ -141,11 +136,6 @@ jobs:
         with:
           path: ~/.cache/zbuild/test-order
           key: test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Delete this job's older test order caches (#2684)
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/lib/test-order-cache-prune.sh "test-order-${{ runner.os }}-${{ github.job }}-" "${{ github.ref }}"
       - name: Upload unit results
         uses: actions/upload-artifact@v7
         if: always()
@@ -171,11 +161,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
     runs-on: ${{ matrix.os }}
-    # actions: write lets the last step delete this job's older order caches
-    # (#2684); contents: read is what checkout needs.
-    permissions:
-      contents: read
-      actions: write
     steps:
       - uses: actions/checkout@v7
       - name: Ensure Bash 5 + flock + coreutils (macOS)
@@ -223,11 +208,6 @@ jobs:
         with:
           path: ~/.cache/zbuild/test-order
           key: test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
-      - name: Delete this job's older test order caches (#2684)
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: bash scripts/lib/test-order-cache-prune.sh "test-order-${{ runner.os }}-${{ github.job }}-" "${{ github.ref }}"
       - name: Upload integration results
         uses: actions/upload-artifact@v7
         if: always()
@@ -246,6 +226,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+      - name: Restore the test order cache (#2684)
+        # The order this job learned on earlier runs (ADR-065 §5): the newest
+        # entry of this OS and job. A miss falls back to the committed seed.
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/zbuild/test-order
+          key: test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: test-order-${{ runner.os }}-${{ github.job }}-
       - name: Run e2e tier (mocked claude+gh)
         run: |
           export ZBUILD_TEST_TMP="$(mktemp -d)"
@@ -264,6 +252,13 @@ jobs:
           # append-only sink as the only channel that survives. #1839 halted
           # here and could not say which path caused it (ADR-058 C9, #1809).
           ZBUILD_WRITE_BOUNDARY_LOG: ${{ runner.temp }}/zbuild-write-boundary-violations.txt
+      - name: Save the test order cache (#2684)
+        if: always()
+        # A new key each run: an Actions cache key cannot be overwritten.
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/zbuild/test-order
+          key: test-order-${{ runner.os }}-${{ github.job }}-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Upload e2e write-boundary violations
         uses: actions/upload-artifact@v7
         if: always()
@@ -350,6 +345,31 @@ jobs:
             ${{ runner.temp }}/zbuild-coverage-timing.txt
             ${{ runner.temp }}/zbuild-write-boundary-violations.txt
           if-no-files-found: ignore
+
+  prune-test-order-cache:
+    name: Prune test order caches
+    # #2684 (ADR-065 §5): the unit, integration and e2e jobs save a new order
+    # cache each run; this job deletes each OS-and-job's older ones. It runs
+    # only the default branch's code and no tests, so it is the one job whose
+    # token may write Actions: the jobs that run a change's code never hold it.
+    runs-on: ubuntu-latest
+    needs: [unit, integration, e2e-mocked]
+    if: always()
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - name: Delete older test order caches
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # The PR that adds the script runs before the default branch has it.
+          [[ -f scripts/lib/test-order-cache-prune.sh ]] || { echo "no prune script on the default branch yet"; exit 0; }
+          bash scripts/lib/test-order-cache-prune.sh "${{ github.ref }}"
 
   summary:
     name: Summary
