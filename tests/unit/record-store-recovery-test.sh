@@ -367,4 +367,17 @@ _o="$(cat "$T/r18nj.err")"
 assert_eq "[R18] a read whose jq fails says so, never that the store is broken" "1|no" "$_rc|$([[ "$_o" == *"not a record store"* ]] && echo yes || echo no)"
 assert_contains "[R18] naming jq" "$_o" "jq"
 
+_Kd="$T/r18kd.json"; zb_rec_new_v _id "$_Kd" requirement intake "one"
+for _bad in 'del(.records[0].kind)' '.records[0].kind = 5'; do
+    jq -c "$_bad" "$_Kd" > "$T/r18kd.b"
+    zb_rec_list "$T/r18kd.b" > /dev/null 2>&1; _rl=$?
+    zb_rec_check "$T/r18kd.b" > "$T/r18kd.out" 2>&1
+    assert_eq "[R18] a record whose kind is not text makes the store broken, named ($_bad)" "2|no" \
+        "$_rl|$([[ "$(cat "$T/r18kd.out")" == *"jq: error"* ]] && echo yes || echo no)"
+done
+_Ro="$T/r18ro.json"; zb_rec_new_v _id "$_Ro" finding test "one"; chmod 444 "$_Ro.bak"
+zb_rec_new_v _id "$_Ro" finding test "two" 2> "$T/r18ro.err"; _rc=$?; chmod 644 "$_Ro.bak"
+assert_eq "[R18] a copy that cannot be opened stays as it was" "1|$(cat "$_Ro")" "$_rc|$(cat "$_Ro.bak")"
+assert_eq "[R18] …and is not said to be cut short" "no" "$(grep -q 'is cut short' "$T/r18ro.err" && echo yes || echo no)"
+
 print_test_results

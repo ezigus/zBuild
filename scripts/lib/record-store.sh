@@ -29,7 +29,7 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 _ZB_REC_JQ_BASE='
 def sound: type == "object" and (.records | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
-  and all(.records[]; type == "object" and (.id | type) == "string" and (.fields | type) == "object"
+  and all(.records[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and (.fields | type) == "object"
     and (.history | type) == "array")
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -162,7 +162,7 @@ _zb_rec_rebak() {
     local _cur=""
     IFS= read -r -d '' _cur < "$1" || true
     { printf '%s' "$_cur" > "$1.bak"; } 2>/dev/null \
-        || _zb_rec_fail "$1.bak is cut short and could not be rebuilt from $1: it holds no good copy until the next write"
+        || _zb_rec_fail "$1.bak could not be rewritten from $1: if it was cut short, it holds no good copy until the next write"
 }
 
 _zb_rec_broken() {
@@ -419,8 +419,8 @@ zb_rec_check() {
         ((.next // {}) | objects | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
           | "counter \(.key) is not a whole number of at most 10^15"),
         (.records[] | . as $r
-          | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
-              then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id"
+          | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.kind | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
+              then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id and kind"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
