@@ -262,4 +262,19 @@ printf '#!/bin/bash\nexit 1\n' > "$_ms/cp"; chmod +x "$_ms/cp"
 _tmps=0; for _f in "$_J".*tmp; do [[ -e "$_f" ]] && _tmps=$((_tmps + 1)); done
 assert_eq "[R18] failed restores leave at most one temporary file" "1|broken" "$_tmps|$(cat "$_J")"
 
+_T2="$T/r18t.json"; printf '{"schema":1,"next":{"REQ":999999999999999},"records":[]}' > "$_T2"
+zb_rec_new_v _a "$_T2" requirement intake "the last id"; _rc=$?
+zb_rec_new_v _b "$_T2" requirement intake "one past it" 2> "$T/r18t.err"; _rb=$?
+zb_rec_list "$_T2" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] the last 15-digit id is minted, the next refused, the store still sound" "0|REQ-999999999999999|1|0" "$_rc|$_a|$_rb|$_rl"
+assert_contains "[R18] saying the kind's ids are used up" "$(cat "$T/r18t.err")" "REQ ids are used up"
+assert_contains "[R18] a broken store's message points to zb_rec_check" "$(cat "$T/r18n.err")" "zb_rec_check $T/r18n.json"
+
+_Hs="$T/r18h.json"; zb_rec_new_v _id "$_Hs" finding test "one"
+_s="$(cat "$_Hs")"; printf '%s' "${_s/\"history\":\[*\]\}\]/\"history\":\"SECRET-sk-ABCDEFGHIJ\"\}\]}" > "$_Hs"
+zb_rec_move "$_Hs" FND-1 closed test 2> "$T/r18h.err"; _rc=$?
+zb_rec_list "$_Hs" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] a record whose history is not a list makes the store broken" "1|2" "$_rc|$_rl"
+assert_eq "[R18] and no stored value reaches the message" "no" "$(grep -q SECRET "$T/r18h.err" && echo yes || echo no)"
+
 print_test_results

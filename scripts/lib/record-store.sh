@@ -28,8 +28,9 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 # store (.) and yields {store, out} or {error}.
 _ZB_REC_JQ_BASE='
 def sound: type == "object" and (.records | type) == "array" and ((.next // {}) | type) == "object"
-  and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . < 1e15)
-  and all(.records[]; type == "object" and (.id | type) == "string")
+  and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
+  and all(.records[]; type == "object" and (.id | type) == "string" and ((.fields // {}) | type) == "object"
+    and ((.history // []) | type) == "array")
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
@@ -67,10 +68,12 @@ def new($k; $by; $text; $fields):
     else
       ([ $fields | to_entries[] | fielderr($K; $k; .key; .value; $by; $by) | select(. != null) ][0]) as $e
       | if $e != null then {error: $e}
-        else nextnum($K) as $n | "\($K.prefix)-\($n)" as $id
+        else nextnum($K) as $n
+          | if $n >= 1e15 then {error: "\($K.prefix) ids are used up (15 digits)"} else "\($K.prefix)-\($n)" as $id
           | {out: $id, store: (.next[$K.prefix] = $n + 1
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial,
                               fields: $fields, history: [hist($K.initial; $by)]}])}
+          end
         end
     end;
 def move($id; $to; $by):
@@ -179,7 +182,7 @@ _zb_rec_update_locked() {
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
     _head="${_res%%$'\n'*}"
     case "$_head" in
-        BROKEN) _zb_rec_broken "$_store" "it is not one JSON object with a list of records"; return 1 ;;
+        BROKEN) _zb_rec_broken "$_store" "it is not a sound record store; zb_rec_check $_store names why"; return 1 ;;
         "ERR "*) _zb_rec_fail "${_head#ERR }"; return 1 ;;
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
@@ -295,7 +298,7 @@ _zb_rec_read() {
         [[ -n "$_res" ]] || _res=BROKEN
     fi
     case "$_res" in
-        BROKEN) _zb_rec_broken "$_store" "it is not one JSON object with a list of records"; return 2 ;;
+        BROKEN) _zb_rec_broken "$_store" "it is not a sound record store; zb_rec_check $_store names why"; return 2 ;;
         "ERR "*) _zb_rec_fail "${_res#ERR }"; return 1 ;;
     esac
     printf '%s\n' "$_res"
@@ -392,8 +395,8 @@ zb_rec_check() {
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
       | ([.records[].id] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
-        ((.next // {}) | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . < 1e15) | not)
-          | "counter \(.key) is not a whole number below 10^15"),
+        ((.next // {}) | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
+          | "counter \(.key) is not a whole number of at most 10^15"),
         (.records[] | . as $r | kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
