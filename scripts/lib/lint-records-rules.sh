@@ -39,7 +39,12 @@ while IFS=$'\t' read -r _p _k _c; do [[ -n "$_p" ]] && _kp[$_p]="$_k|$_c"; done 
 source "$_LRR_HERE/helpers.sh"
 # shellcheck source=../../core/plugin-registry/manifest-validation.sh
 source "$_LRR_HERE/../../core/plugin-registry/manifest-validation.sh"
-_lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f 2>/dev/null)" || true
+# Nothing read is nothing checked: a missing plugins folder, a folder find
+# cannot read, or no manifest at all fails the lint rather than pass it.
+[[ -d "$_LRR_ROOT/plugins" ]] || { printf 'lint-records-rules: no plugins folder under %s: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
+_lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f)" \
+    || { printf 'lint-records-rules: could not read every folder under %s/plugins: not every stage manifest was checked\n' "$_LRR_ROOT" >&2; exit 1; }
+[[ -n "$_lrr_mans" ]] || { printf 'lint-records-rules: no stage manifest found under %s/plugins: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
 while IFS= read -r _m; do
     [[ -n "$_m" ]] || continue
     _sid=""; _p1=""; _p2=""

@@ -117,7 +117,8 @@ while IFS= read -r _line; do [[ -n "$_line" ]] && _m=$((_m + 1)); done <<< "$_ha
 assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_m"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
-_fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
+_fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config" "$_fx/plugins/agent/intake"
+printf 'id: intake\nkind: agent\nid_prefix: RQ\nlimit_id_prefix: LM\n' > "$_fx/plugins/agent/intake/manifest.yaml"
 cp "$_rules" "$_fx/config/records.json"
 _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] the lint passes the decided rules" "0" "$_rc"

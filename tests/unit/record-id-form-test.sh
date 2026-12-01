@@ -133,7 +133,7 @@ done
 # ── I8 ───────────────────────────────────────────────────────────────────────
 _i8() {   # <case> <rules file> <kind>/<stage>=<prefix lines>… — the rules lint over a tree of its own
     local _c="$1" _rf="$2" _root="$T/tree-$1"; shift 2
-    mkdir -p "$_root/config"; cp "$_rf" "$_root/config/records.json"
+    mkdir -p "$_root/config" "$_root/plugins"; cp "$_rf" "$_root/config/records.json"
     for _sp in "$@"; do
         _s="${_sp%%=*}"; mkdir -p "$_root/plugins/$_s"
         printf 'id: %s\nkind: %s\n%s\n' "${_s#*/}" "${_s%%/*}" "${_sp#*=}" > "$_root/plugins/$_s/manifest.yaml"
@@ -177,5 +177,16 @@ assert_contains "[I8] rules holding two values fail the lint" "$_o" "the rules f
 printf '{"kinds":{}}\n' > "$T/rules-none.json"
 _o="$(_i8 i "$T/rules-none.json" tool/alpha='id_prefix: AL')"
 assert_contains "[I8] rules with no kinds fail the lint" "$_o" "the rules file is not one JSON object with its kinds"
+_o="$(_i8 j "$_RULES")"
+assert_contains "[I8] a tree with no stage manifest fails the lint: nothing was checked" "$_o" "no stage manifest found under"
+assert_contains "[I8] …rc 1" "$_o" "rc=1"
+mkdir -p "$T/tree-k/config"; cp "$_RULES" "$T/tree-k/config/records.json"
+_o="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$T/tree-k" 2>&1; echo "rc=$?")"
+assert_contains "[I8] a tree with no plugins folder fails the lint" "$_o" "no plugins folder"
+_o="$(_i8 l "$_RULES" agent/intake=$'id_prefix: RQ\nlimit_id_prefix: LM' agent/hidden='id_prefix: FN')"
+chmod 000 "$T/tree-l/plugins/agent/hidden"
+_o="$(bash "$REPO_ROOT/scripts/lib/lint-records-rules.sh" "$T/tree-l" 2>&1; echo "rc=$?")"
+chmod 755 "$T/tree-l/plugins/agent/hidden"
+assert_contains "[I8] a folder of manifests it cannot read fails the lint, never passes it" "$_o" "rc=1"
 
 print_test_results
