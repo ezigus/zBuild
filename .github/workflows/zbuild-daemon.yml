@@ -89,7 +89,7 @@ jobs:
     steps:
       - name: Mint the zbuild-bot App token
         id: app
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
           app-id: ${{ secrets.ZBUILD_APP_ID }}
           private-key: ${{ secrets.ZBUILD_APP_PRIVATE_KEY }}
