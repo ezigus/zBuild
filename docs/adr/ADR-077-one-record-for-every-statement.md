@@ -64,8 +64,8 @@ A requirement's `source` field names the issue text and the part of it the requi
 - What the engine shows a person (the status comment, the PR body, the logs) is drawn from the records by one helper (#2676), used as each stage moves (#2677–#2680); #2681 removes the readers of the old result files.
 - A record's text and free fields are stored as written, newlines, markdown and control characters included. Whatever shows them escapes them for where they go: a prompt, a line a parser reads, a comment or a PR body (#2676's one helper for them), a terminal. Ids and states are safe as they are.
 - Left for later issues, each to be named in its text before it is built:
-  - #2677 (the first stage to write records): a stage writes its records in one `zb_rec_apply` per step, not one write per record; the engine turns a refusal (rc 1) and a broken store (rc 2) into an event and a status line, and calls `zb_rec_restore` when a store is broken; the secret masking at every snapshot (`core/state/artifact-persist-mask.sh`, which rewrites files without the store's lock) takes `<store>.lock` before rewriting the store.
-  - #2676 (the helper that shows records): an id is named in a comment or PR body only after the store holding it is persisted, so a run killed before its snapshot cannot mint it again.
+  - #2677 (the first stage to write records; its Scope to name `core/state/artifact-persist-mask.sh`): a stage writes its records in one `zb_rec_apply` per step, not one write per record; the engine turns a refusal (rc 1) and a broken store (rc 2) into an event, and calls `zb_rec_restore` when a store is broken; the secret masking at every snapshot (`core/state/artifact-persist-mask.sh`, which rewrites files without the store's lock) takes `<store>.lock` before rewriting the store.
+  - #2676 (the helper that shows records to people): the status line for a refusal or a broken store; and the helper names an id in a comment or PR body only once the persisted copy of the store holds it, so a run killed before its snapshot cannot mint it again.
 
 ## Implementation Notes
 
