@@ -285,4 +285,23 @@ jq -c 'del(.records[0].history) | .records[0].fields = false' "$T/r18fs.a" > "$T
 zb_rec_check "$T/r18fs.b" > "$T/r18fs.out" 2>&1
 assert_contains "[R18] zb_rec_check names a record whose fields or history has the wrong shape" "$(cat "$T/r18fs.out")" "REQ-1: its fields must be an object and its history a list"
 
+_Dd="$T/r18dd.json"; zb_rec_new_v _id "$_Dd" finding test "one"
+_deep="$(jq -cn '[range(100)] | reduce .[] as $i ("x"; [.])')"
+zb_rec_new_v _id "$_Dd" finding test "deep" "{\"about\":$_deep}" 2> "$T/r18dd.err"; _rc=$?
+zb_rec_list "$_Dd" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] a value nested past 64 levels is refused, the store still sound" "1|0" "$_rc|$_rl"
+assert_contains "[R18] saying so" "$(cat "$T/r18dd.err")" "nested more than 64 levels"
+zb_rec_new_v _id "$_Dd" design-part design "a part"
+zb_rec_field "$_Dd" "$_id" requirements "$_deep" design 2> /dev/null; _rc=$?
+assert_eq "[R18] a field set nested past 64 levels too" "1" "$_rc"
+jq '(.kinds.requirement.moves[] | select(.to == "rejudge") | .by) = ["intake"]' "$REPO_ROOT/config/records.json" > "$T/r18rules.json"
+_Rj="$T/r18rj.json"
+_out="$(ZBUILD_RECORD_RULES="$T/r18rules.json" bash -c '
+    source "$1"; S="$2"
+    zb_rec_new_v a "$S" issue-text engine "## Scope\nA"; zb_rec_new_v b "$S" issue-text engine "## Scope\nB"
+    zb_rec_new_v r "$S" requirement intake "x" "{\"source\":{\"issue_text\":\"$a\",\"part\":\"Scope\"}}"
+    zb_rec_issue_changed "$S" "$a" "$b" Scope > /dev/null 2>&1
+    zb_rec_get "$S" "$r" | jq -r .state' _ "$REPO_ROOT/scripts/lib/record-store.sh" "$_Rj" 2>/dev/null)"
+assert_eq "[R18] rejudge on an issue change follows who the rules let make the move" "open" "$_out"
+
 print_test_results

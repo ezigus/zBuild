@@ -28,7 +28,7 @@ Changing what a record may do means changing this file. `scripts/lib/record-stor
 
 ### §3 — Every change names who may make it
 
-Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. `raiser` and `any` are words of the rules, not stages: neither may be who writes, moves or sets, and who writes must be a stage name (lower-case letters, digits, `_` and `-`, as `review_lenses`). For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type. A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which; a refused move names the moves there are from the record's state and who may make each, so a stage can correct itself. A refused change leaves the store as it was.
+Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. `raiser` and `any` are words of the rules, not stages: neither may be who writes, moves or sets, and who writes must be a stage name (lower-case letters, digits, `_` and `-`, as `review_lenses`). For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type, nested at most 64 levels (jq reads no JSON past 256, and a value sits deeper in the store than on its own). A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which; a refused move names the moves there are from the record's state and who may make each, so a stage can correct itself. A refused change leaves the store as it was.
 
 ### §4 — Ids are minted by the store and never reused
 
@@ -49,7 +49,7 @@ The engine makes every message (`zb_rec_message`): who it comes from, who it goe
 
 ### §7 — A requirement knows where it came from
 
-A requirement's `source` field names the issue text and the part of it the requirement was taken from. When the issue's text changes from one version to the next in some parts, `zb_rec_issue_changed` moves every requirement taken from those parts of the old version to `rejudge`, by the engine, where its state allows it. A requirement from an unchanged part, from another text (a comment with a part of the same name), or already removed keeps its state; with no changed part, nothing moves.
+A requirement's `source` field names the issue text and the part of it the requirement was taken from. When the issue's text changes from one version to the next in some parts, `zb_rec_issue_changed` moves every requirement taken from those parts of the old version to `rejudge`, by the engine, where its state allows it and the rules let the engine make the move. A requirement from an unchanged part, from another text (a comment with a part of the same name), or already removed keeps its state; with no changed part, nothing moves.
 
 ## Consequences
 
@@ -92,3 +92,4 @@ A requirement's `source` field names the issue text and the part of it the requi
 - §5 (review round 4 on #2675) → `tests/unit/record-rules-test.sh` RL4 (the rules lint passes the decided rules, fails a rules file whose first state is not the kind's, naming it, and `npm run lint` runs it)
 - §4, §5 (review round 4 on #2675, batch 2) → `tests/unit/record-store-recovery-test.sh` R18 (the last 15-digit id is minted and the next refused, the store still sound; a broken store's message names `zb_rec_check`; a record whose history is not a list makes the store broken, with no stored value in the message)
 - §5 (review round 5 on #2675) → `tests/unit/record-store-recovery-test.sh` R18 (a history of `false` makes the store broken; `zb_rec_check` names a record whose fields or history has the wrong shape)
+- §3, §7 (review round 5 on #2675) → `tests/unit/record-store-recovery-test.sh` R18 (a value nested past 64 levels is refused, on a new record and on a field, the store still sound; rejudge on an issue change follows who the rules let make the move)

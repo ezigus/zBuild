@@ -49,9 +49,13 @@ def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: n
 def nextnum($K): .next[$K.prefix] // 1;
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
     | {p: .[0][0], n: ([.[][1] | select(length <= 15) | . as $d | tonumber? | select(tostring == $d and . == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));
+# A value sits a few levels deeper in the store than on its own; jq reads no
+# JSON past 256 levels, so a value is kept far below that.
+def deep($v): ([$v | paths | length] | max // 0) > 64;
 def fielderr($K; $kname; $f; $v; $b; $raiser):
   $K.fields[$f] as $spec
   | if $spec == null then "a \($kname) has no field \($f)"
+    elif deep($v) then "\($kname) field \($f) is nested more than 64 levels"
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
     elif may($b; $spec.by; $raiser) | not then "\($b) may not set \($f) on a \($kname)"
     else null end;
@@ -376,7 +380,8 @@ zb_rec_issue_changed() {
         | [ .records | to_entries[]
             | select(.value.kind == "requirement" and (.value.fields.source.issue_text // null) == $old)
             | select((.value.fields.source.part // null) as $p | ($parts | index($p)) != null)
-            | select(.value.state as $s | [$K.moves[] | select(.to == "rejudge" and (.from | index($s)) != null)] | length > 0)
+            | select(.value as $r | [$K.moves[] | select(.to == "rejudge" and (.from | index($r.state)) != null
+                and may("engine"; .by; $r.by))] | length > 0)
             | .key ] as $ix
         | {out: ([$ix[] as $x | .records[$x].id] | join(" ")),
            store: (reduce $ix[] as $x (.; .records[$x].state = "rejudge" | .records[$x].history += [hist("rejudge"; "engine")]))}
