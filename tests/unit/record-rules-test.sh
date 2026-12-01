@@ -32,7 +32,7 @@ _have="$(jq -r '.kinds | to_entries[] | .key as $k | .value as $K
   | "kind \($k) prefixes=\($K.prefixes | join(",")) create=\($K.create | join(",")) initial=\($K.initial) states=\($K.states | join(","))",
     ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to) by \(.by | join(","))"),
     (($K.prefix_fields // {}) | to_entries[] | "prefixfield \($k) \(.key) \(.value | tojson)"),
-    ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | join(","))")' "$_rules" 2>&1)"
+    ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | if length == 0 then "no stage" else join(",") end)")' "$_rules" 2>&1)"
 
 _want="$(cat <<'RULES'
 kind requirement prefixes=RQ,LM create=intake initial=open states=open,covered,met,untestable,removed,rejudge
@@ -47,7 +47,7 @@ move requirement open,covered,met,untestable,rejudge > removed by intake
 move requirement open,covered,met,untestable > rejudge by engine
 move requirement rejudge > open by intake
 move requirement covered > open by test-author,engine
-field requirement limit boolean by 
+field requirement limit boolean by no stage
 field requirement tag string by raiser,test-author
 field requirement source object by raiser
 field requirement evidence string by issue-acceptance

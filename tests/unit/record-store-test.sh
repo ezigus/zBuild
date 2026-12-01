@@ -298,7 +298,7 @@ assert_contains "[R8] and a lower-case prefix" "$_o" "finding: its prefixes must
 assert_contains "[R8] and prefix fields for a prefix the kind has not" "$_o" "requirement: prefix_fields names LN, not one of its prefixes"
 assert_contains "[R8] and a prefix field the kind has not" "$_o" "requirement: prefix_fields for RQ sets limt, not one of its fields"
 assert_contains "[R8] and a prefix field of the wrong type" "$_o" "requirement: prefix_fields for LM sets limit to a string, not a boolean"
-_o="$(jq '.kinds.test.prefixes = [] | del(.kinds.requirement.prefix_fields.LM)' "$REPO_ROOT/config/records.json" > "$T/bad-rules4.json"
+_o="$(jq '.kinds.test.prefixes = [] | .kinds.requirement.prefix_fields.LM = {}' "$REPO_ROOT/config/records.json" > "$T/bad-rules4.json"
       ZBUILD_RECORD_RULES="$T/bad-rules4.json" bash -c 'source "$1"; zb_rec_rules_check' _ "$REPO_ROOT/scripts/lib/record-store.sh" 2>&1)"
 assert_contains "[R8] and an empty list of prefixes" "$_o" "test: its prefixes must be two capital letters each"
 assert_contains "[R8] and a field no stage sets that some prefix leaves unfixed" "$_o" "requirement: field limit is set by no stage, so every prefix must fix it; LM does not"

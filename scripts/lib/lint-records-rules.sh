@@ -42,9 +42,12 @@ source "$_LRR_HERE/../../core/plugin-registry/manifest-validation.sh"
 # Nothing read is nothing checked: a missing plugins folder, a folder find
 # cannot read, or no manifest at all fails the lint rather than pass it.
 [[ -d "$_LRR_ROOT/plugins" ]] || { printf 'lint-records-rules: no plugins folder under %s: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
-_lrr_mans="$(find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f)" \
+_lrr_mans="$(set -o pipefail; find "$_LRR_ROOT/plugins" -maxdepth 3 -name 'manifest.yaml' -type f | LC_ALL=C sort)" \
     || { printf 'lint-records-rules: could not read every folder under %s/plugins: not every stage manifest was checked\n' "$_LRR_ROOT" >&2; exit 1; }
 [[ -n "$_lrr_mans" ]] || { printf 'lint-records-rules: no stage manifest found under %s/plugins: nothing was checked\n' "$_LRR_ROOT" >&2; exit 1; }
+# The creator exemption trusts a manifest's id: two manifests may not share one,
+# or a second stage could borrow a creator's id and its kind prefix.
+declare -A _ids=()
 while IFS= read -r _m; do
     [[ -n "$_m" ]] || continue
     if [[ ! -r "$_m" ]]; then
@@ -52,19 +55,30 @@ while IFS= read -r _m; do
         _lrr_rc=1; continue
     fi
     _sid=""; yaml_get_v _sid "$_m" id || true
+    if [[ -n "$_sid" && -n "${_ids[$_sid]:-}" ]]; then
+        printf 'lint-records-rules: %s and %s both declare the id %s; each stage has its own (ADR-001)\n' "${_ids[$_sid]}" "${_m#"$_LRR_ROOT"/}" "$_sid" >&2
+        _lrr_rc=1
+    fi
+    [[ -n "$_sid" ]] && _ids[$_sid]="${_m#"$_LRR_ROOT"/}"
     # Every prefix line, read as the engine reads one (quotes off, the first
     # word): a key declared twice is refused, since the readers differ on
     # which line counts (yaml_get_v the first, zb_id_prefix_v the first unquoted).
     _pxs=(); declare -A _seen=()
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^((limit_)?id_prefix):(.*)$ ]] || continue
-        _key="${BASH_REMATCH[1]}" _v="${BASH_REMATCH[3]%%#*}"
+        _key="${BASH_REMATCH[1]}" _raw="${BASH_REMATCH[3]}"; _v="${_raw%%#*}"
         _v="${_v#"${_v%%[![:space:]]*}"}"; _v="${_v#[\"\']}"; _v="${_v%%[[:space:]]*}"; _v="${_v%[\"\']}"
         if [[ -n "${_seen[$_key]:-}" ]]; then
             printf 'lint-records-rules: %s declares %s more than once; declare it once (ADR-001)\n' "${_m#"$_LRR_ROOT"/}" "$_key" >&2
             _lrr_rc=1
         fi
         _seen[$_key]=1; _pxs+=("$_v")
+        # The start-of-run check refuses one that is not two capital letters
+        # (ADR-001); so does this, so no odd form reads as a kind prefix.
+        if [[ ! "$_raw" =~ ^[[:space:]]*[\"\']?[A-Z][A-Z][\"\']?[[:space:]]*(#.*)?$'\r'?$ ]]; then
+            printf 'lint-records-rules: %s: %s %s is not two capital letters (ADR-001)\n' "${_m#"$_LRR_ROOT"/}" "$_key" "${_raw%$'\r'}" >&2
+            _lrr_rc=1
+        fi
     done < "$_m"
     unset _seen
     for _p in ${_pxs[@]+"${_pxs[@]}"}; do
