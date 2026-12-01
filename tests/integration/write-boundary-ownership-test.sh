@@ -197,8 +197,8 @@ assert_contains "[O11] ...and the third" "$_o11" "tracked.txt"
 git -C "$WT" checkout -q -- tracked.txt other.txt; rm -f "$WT/third.txt"
 
 print_test_section "O9: no timing heuristic"
-if grep -qE 'SETTLE_MS|_wb_external_writer_witness' "$REPO_ROOT/core/pipeline/write-boundary.sh"; then
-    assert_fail "[O9] the settle-window witness is gone" "still referenced in write-boundary.sh"
+if grep -qE 'SETTLE_MS|_wb_external_writer_witness' "$REPO_ROOT/core/pipeline/write-boundary.sh" "$REPO_ROOT/core/pipeline/write-boundary-sweep.sh"; then
+    assert_fail "[O9] the settle-window witness is gone" "still referenced in write-boundary.sh or write-boundary-sweep.sh"
 else
     assert_pass "[O9] the settle-window witness is gone"
 fi

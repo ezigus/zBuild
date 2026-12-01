@@ -23,6 +23,8 @@ print_test_header "write-boundary allow list + static guards (#1809, #1952, ADR-
 setup_test_env "write-boundary-allow-guards"
 
 WB_LIB="$REPO_ROOT/core/pipeline/write-boundary.sh"
+# The watch list and allow list live in its companion since #2684's split.
+WB_SWEEP="$REPO_ROOT/core/pipeline/write-boundary-sweep.sh"
 assert_file_exists "[SPEC-1] core/pipeline/write-boundary.sh exists" "$WB_LIB"
 
 # Stub emit_event so no real event bus is needed.
@@ -265,16 +267,16 @@ assert_eq "[SPEC-3] a nested \${VAR} inside a default expands too" \
 # once the expander is general it has no business being named in engine code.
 # Comment lines are exempt: the expander's own comment cites the nested shape it
 # has to keep handling, and naming it there is documentation, not a code path.
-_hardcoded="$(grep -n 'CLAUDE_CONFIG_DIR' "$WB_LIB" | grep -v '^[0-9]*: *#' || true)"
+_hardcoded="$(grep -n 'CLAUDE_CONFIG_DIR' "$WB_LIB" "$WB_SWEEP" | grep -v '^[^:]*:[0-9]*: *#' || true)"
 if [[ -n "$_hardcoded" ]]; then
     assert_fail "[SPEC-3] no per-token hardcoded expansion remains in the lib" \
         "$_hardcoded"
 else
     assert_pass "[SPEC-3] no per-token hardcoded expansion remains in the lib"
 fi
-if grep -qF 'TMPDIR:-\/tmp' "$WB_LIB"; then
+if grep -qF 'TMPDIR:-\/tmp' "$WB_LIB" "$WB_SWEEP"; then
     assert_fail "[SPEC-3] no hardcoded TMPDIR substitution remains in the lib" \
-        "$(grep -nF 'TMPDIR:-\/tmp' "$WB_LIB")"
+        "$(grep -nF 'TMPDIR:-\/tmp' "$WB_LIB" "$WB_SWEEP")"
 else
     assert_pass "[SPEC-3] no hardcoded TMPDIR substitution remains in the lib"
 fi

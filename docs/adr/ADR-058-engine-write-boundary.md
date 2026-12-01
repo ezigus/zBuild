@@ -246,7 +246,7 @@ Both `write_boundary_mark` and `write_boundary_check` are guarded `[[ -z "$state
 
 ## Implementation Notes (#1809, Phase 0 C9)
 
-`core/pipeline/write-boundary.sh` owns the six functions. `config/write-boundary-watch.txt` and `config/write-boundary-allow.txt` ship the operator-facing defaults. `config/mechanics.yaml`'s `write-boundary.defined_in` is repointed from `core/pipeline/stage-scratch.sh` to `core/pipeline/write-boundary.sh` — the resolver now lives in the new file.
+`core/pipeline/write-boundary.sh` owns the six functions (since #2684's split for the 500-line cap, ADR-076: the watch list, allow list, sweep and classifier live in its companion `core/pipeline/write-boundary-sweep.sh`). `config/write-boundary-watch.txt` and `config/write-boundary-allow.txt` ship the operator-facing defaults. `config/mechanics.yaml`'s `write-boundary.defined_in` is repointed from `core/pipeline/stage-scratch.sh` to `core/pipeline/write-boundary.sh` — the resolver now lives in the new file.
 
 **One resolver, two consumers.** `core/plugin-registry/output-paths.sh` is extracted from `scan_plugin_outputs` and carries both halves of "where does this declared output live?" — `_registry_output_path_rows` (the manifest parser, including the `required: false` omission from #511 F2) and `_registry_resolve_output_path` (the `${state_dir}` / `${artifact_dir}` substitutions plus the bounded indirect `${VAR}` expansion). `scan_plugin_outputs` and `write_boundary_classify` both source it. The two copies were byte-equivalent when first written, so this fixes no live defect; it removes the drift hazard. A boundary whose two halves disagree about where a declared output lives is not a boundary.
 
@@ -626,7 +626,8 @@ amendment of 2026-10-14). Enforced by `tests/integration/artifacts-write-ownersh
 ## References
 
 - `core/pipeline/stage-scratch.sh` — the resolver (§2)
-- `core/pipeline/write-boundary.sh` — the enforcement sweep (C9)
+- `core/pipeline/write-boundary.sh` — mark and check, the enforcement entry points (C9)
+- `core/pipeline/write-boundary-sweep.sh` — its watch list, allow list, sweep and classifier (C9)
 - `core/plugin-registry/lifecycle.sh` — `plugin_hook_call`, the dispatch chokepoint (§3, C9)
 - `core/plugin-registry/output-paths.sh` — the shared declared-output resolver (C9)
 - `scripts/lib/shape-floor.sh` — `_sf_is_schema_append_only`, the exemption C9's schema append depends on
