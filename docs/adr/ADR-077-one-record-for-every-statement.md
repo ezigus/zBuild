@@ -20,7 +20,7 @@ A record is `{id, kind, text, by, state, fields, history}`: what was said, who s
 
 The kinds are **requirement** (limits too), **design part** (a decision, a SPEC, a step, the wiring, the checks it breaks), **test**, **change** (build's work for a step), **finding** (a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words) and **issue text** (each version of the issue's body, and each comment).
 
-`config/records.json` holds each kind's id prefix, its first state, its states, the moves between them, and its fields. What used to be separate is a state or a field:
+`config/records.json` holds each kind's id prefix, who may create its records (for example, only the engine writes issue text and only intake a requirement), its first state, its states, the moves between them, and its fields. What used to be separate is a state or a field:
 - **States:** a requirement's covered, met, untestable, removed and rejudge; a design part's or change's done, wrong and not-mine; a test's held pass; a question's assumed, confirmed and overturned; a finding's answered and closed.
 - **Fields:** a finding's severity, score, `proven` and `confirm_by` (a suspicion), its quote and the check that raised it; issue-check's verdict on an issue text; a requirement's limit flag, tag, source and evidence.
 
@@ -28,11 +28,11 @@ Changing what a record may do means changing this file. `scripts/lib/record-stor
 
 ### §3 — Every change names who may make it
 
-Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type. A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which. A refused change leaves the store as it was.
+Each move between states names who may make it: a stage, `raiser` (the stage that wrote the record), `any` stage, or the `engine`. `raiser` and `any` are words of the rules, not stages: neither may be who writes, moves or sets. For example, only the stage that raised a finding closes it. Each field names who may set it, and takes one JSON type. A move the kind does not have, a move by a stage the move does not name, an unknown field, a value of the wrong type, and a field set by a stage it does not name are all refused, saying which. A refused change leaves the store as it was.
 
 ### §4 — Ids are minted by the store and never reused
 
-An id is the kind's prefix and a number (`REQ-12`, `FND-3`). The store keeps each prefix's next number, so a removed record's id is never minted again, and a later run continuing the store goes on from the highest. Writes are made under `<store>.lock` (flock), so two writers at once get two ids.
+An id is the kind's prefix and a number (`REQ-12`, `FND-3`). The store keeps each prefix's next number, so a removed record's id is never minted again, and a later run continuing the store goes on from the highest. A counter that is missing or behind the store's ids is not believed: the next id is above both. Writes are made under `<store>.lock` with flock, which is required: without it nothing is written, so two writers can never mint one id. A store file that is there but empty, or is not a store, is refused, never started again.
 
 ### §5 — One store, one library, checked against the rules
 
@@ -45,11 +45,11 @@ Where a store lives is its caller's choice. A stage that moves to it keeps it am
 
 ### §6 — A message carries records and says what its reply owes
 
-A message from one stage to another (`zb_rec_message`) names who sends it, to whom, the records it carries, and the records its reply owes an answer for. An unknown record is refused, and so is an owed one it does not carry. `zb_rec_unanswered` names the owed records a reply leaves unanswered, and `zb_rec_unowed` the ones it answers without owing them, so neither is dropped without a word.
+The engine makes every message (`zb_rec_message`): who it comes from, who it goes to, the records it carries, and the records its reply owes an answer for. A stage never names another stage (ADR-055 §1): a stage's reply names records, and the engine decides where a message goes. Ids are taken as written, split on white space, never as file patterns. An unknown record is refused, and so is an owed one the message does not carry. `zb_rec_unanswered` names the owed records a reply leaves unanswered, and `zb_rec_unowed` the ones it answers without owing them, so neither is dropped without a word. A reply it cannot read answers nothing: every owed record stays unanswered, and the call fails.
 
 ### §7 — A requirement knows where it came from
 
-A requirement's `source` field names the issue text and the part of it the requirement was taken from. When parts of the issue change, `zb_rec_issue_changed` moves every requirement taken from a changed part to `rejudge`, by the engine. A requirement from an unchanged part keeps its state.
+A requirement's `source` field names the issue text and the part of it the requirement was taken from. When the issue's text changes from one version to the next in some parts, `zb_rec_issue_changed` moves every requirement taken from those parts of the old version to `rejudge`, by the engine, where its state allows it. A requirement from an unchanged part, from another text (a comment with a part of the same name), or already removed keeps its state; with no changed part, nothing moves.
 
 ## Consequences
 
@@ -61,19 +61,20 @@ A requirement's `source` field names the issue text and the part of it the requi
   - #2680: delivery and running;
   - #2681: removing the old forms.
 - A model never writes JSON: the engine writes records, and a model's reply stays plain lines (ADR-060, #2676).
+- What the engine shows a person (the status comment, the PR body, reports) moves to reading records with the stages that write them (#2677–#2680); #2681 removes the readers of the old result files.
 
 ## Implementation Notes
 
 - `scripts/lib/record-store.sh` runs one `jq` program per write over the whole store, with the rules from `config/records.json` (`ZBUILD_RECORD_RULES` names another rules file, for a test). The program returns `{store, out}` or `{error}`; an error is said on stderr, prefixed `record-store:`, and nothing is written.
 - A history entry takes the run from `ZBUILD_RUN_ID` and the try from `ZBUILD_STAGE_TRY` (0 when it is not a number). No clock.
-- The lock is flock, required software. Until #2688 enforces the list at start, a machine without flock writes unlocked, as the engine's other locks do.
+- The lock is flock, required software (#2688 enforces the list at start). This library writes nothing without it, rather than fall back to an unlocked write. A temporary file carries the writer's own process id ($BASHPID), so writers never share one.
 
 ## Enforced by
 
-- §1 → `tests/unit/record-store-test.sh` R1 (a record holds its id, kind, text, author, state and its history with run and try)
-- §2 → `tests/unit/record-store-test.sh` R3 (the six kinds and their prefixes come from `config/records.json`; an unknown kind, an empty text or no author is refused), R5 (each kind's fields: severity, score, `proven` and `confirm_by` on a finding)
-- §3 → `tests/unit/record-store-test.sh` R4 (only the raiser closes its finding; a move the rules lack, an unknown state or id is refused; a named move by the named stage is taken), R5 (an unknown field, a wrong type, a value that is not JSON, or the wrong stage is refused), R9 (a refused change leaves the store as it was)
-- §4 → `tests/unit/record-store-test.sh` R2 (a kind's next number; kinds count apart; a removed id never reused; a later run goes on from the highest; twenty writers at once get twenty ids)
-- §5 → `tests/unit/record-store-test.sh` R8 (a store its writers made passes; an unknown kind or state, a duplicate id or an id at its counter fails, named; a store that is not JSON fails; the real rules are consistent, and rules naming an unknown state or first state fail, named)
-- §6 → `tests/unit/record-store-test.sh` R6 (a message names sender, receiver, what it carries and what it owes; an unknown id or an owed id it does not carry is refused; the unanswered and the unowed are named)
-- §7 → `tests/unit/record-store-test.sh` R7 (a requirement records its issue text and part; a changed part sends its requirements to rejudge; an unchanged one keeps its state)
+- §1 → `tests/unit/record-store-test.sh` R1 (a record holds its id, kind, text, author, state and its history with run and try; a try that is not a number is kept as 0)
+- §2 → `tests/unit/record-store-test.sh` R3 (the six kinds and their prefixes; every state and field the section names is in `config/records.json`, issue-check setting the verdict; an unknown kind, an empty text or no author is refused), R5 (a finding's severity, score, `proven` and `confirm_by`; list takes a kind), R10 (only those a kind names create its records)
+- §3 → `tests/unit/record-store-test.sh` R4 (only the raiser closes its finding; any stage answers one; a move the rules lack, an unknown state or id is refused, each saying which; a named move by the named stage is taken; untestable back to covered, covered back to open, a done design part said wrong), R5 (an unknown field, a wrong type, a value that is not JSON, or the wrong stage is refused, saying which), R9 (a refused change leaves the store as it was), R10 (`raiser` and `any` may not be who writes)
+- §4 → `tests/unit/record-store-test.sh` R2 (a kind's next number; kinds count apart; a removed id never reused; a later run goes on from the highest, its history naming that run; twenty writers at once get twenty ids), R10 (a missing or behind counter is not believed; an empty file or one that is not a store is refused and left; with no flock nothing is written; fields that are not an object are refused; a store named without a folder is the working folder's)
+- §5 → `tests/unit/record-store-test.sh` R8 (a store its writers made passes; an unknown kind or state, a duplicate id, an id at its counter, an id not its kind's or a field the kind lacks fails, named; a store that is not JSON fails; the real rules are consistent, and rules naming an unknown state or first state, a shared prefix, a move naming no one or a field type that is not JSON's fail, named)
+- §6 → `tests/unit/record-store-test.sh` R6 (a message names sender, receiver, what it carries and what it owes; an unknown id or an owed id it does not carry is refused; the unanswered and the unowed are named; a reply it cannot read leaves every owed id unanswered and fails; ids split the same on a newline; an id is never a file pattern)
+- §7 → `tests/unit/record-store-test.sh` R7 (a requirement records its issue text and part; a changed part sends its requirements to rejudge, by the engine; an unchanged part, another text's part of the same name and a removed one keep their state; no changed part moves nothing; an unknown issue text is refused)

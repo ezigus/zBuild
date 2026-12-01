@@ -423,7 +423,7 @@ A stage that reads text another stage, or a model, wrote reads it with the share
 
 ## Amendment 2026-12-01 (#2675) — judging calls write records
 
-ADR-077's records will hold a judge's findings, each with its quote, severity and state, and the verdict a judge keeps while what it judged is unchanged. The judges move in #2679, which amends this ADR. Nothing moves in #2675.
+ADR-077's records will hold a judge's findings, each with its quote, severity and state. How a judge keeps its verdict while what it judged is unchanged is decided when the judges move (#2679), which amends this ADR and ADR-077. Nothing moves in #2675.
 
 ## Enforced by
 

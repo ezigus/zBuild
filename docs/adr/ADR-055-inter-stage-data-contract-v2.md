@@ -573,4 +573,4 @@ Enforced by: `tests/unit/judge-feedback-test.sh` F3 (the finding is in design's 
 
 ## Amendment 2026-12-01 (#2675) — §1: records, not result files
 
-ADR-077's shared record will hold what a stage now finds in earlier stages' outputs (§1): its requirements, design parts, tests, changes and findings, each with its state. A stage still names no other stage; it reads records by kind and state. Nothing moves in #2675: each stage moves in #2677–#2680, which amend this section then.
+ADR-077's shared record will hold what a stage now finds in earlier stages' outputs (§1): its requirements, design parts, tests, changes and findings, each with its state. A stage still names no other stage; it reads records by kind and state, and the engine, not the stage, decides where a message of records goes (ADR-077 §6). Nothing moves in #2675: each stage moves in #2677–#2680, which amend this section then.
