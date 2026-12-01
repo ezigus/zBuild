@@ -21,6 +21,7 @@ _ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records.json}"
 # shellcheck source=./compat.sh
 declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_REC_DIR/compat.sh"
 
+_zb_rec_wait() { _ZB_REC_WAIT="${ZBUILD_RECORD_LOCK_WAIT:-30}"; [[ "$_ZB_REC_WAIT" =~ ^[0-9]+$ ]] || _ZB_REC_WAIT=30; }
 _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 
 # The rules, and the changes every write is made of. A change is applied to a
@@ -124,8 +125,9 @@ _zb_rec_update() {
     zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store (two writers could mint one id); install it"; return 1; }
     [[ -d "$_dir" ]] || mkdir -p "$_dir" 2>/dev/null || { _zb_rec_fail "could not make $_dir"; return 1; }
     { : >> "$_store.lock"; } 2>/dev/null || { _zb_rec_fail "could not write $_store.lock"; return 1; }
+    _zb_rec_wait
     {
-        flock -w 30 9 || { _zb_rec_fail "could not lock $_store within 30 s: another writer holds $_store.lock"; return 1; }
+        flock -w "$_ZB_REC_WAIT" 9 || { _zb_rec_fail "could not lock $_store within $_ZB_REC_WAIT s: another writer holds $_store.lock"; return 1; }
         _zb_rec_update_locked "$@"
     } 9>> "$_store.lock"
 }
@@ -214,8 +216,9 @@ zb_rec_apply() {
 zb_rec_restore() {
     local _store="$1" _res _tmp="$1.$BASHPID.tmp" _broken=/dev/null
     zbuild_has_flock || { _zb_rec_fail "flock is required to write $_store; install it"; return 1; }
+    _zb_rec_wait
     {
-        flock -w 30 9 || { _zb_rec_fail "could not lock $_store within 30 s"; return 1; }
+        flock -w "$_ZB_REC_WAIT" 9 || { _zb_rec_fail "could not lock $_store within $_ZB_REC_WAIT s"; return 1; }
         [[ -e "$_store" ]] && _broken="$_store"
         [[ -e "$_store.bak" ]] || { _zb_rec_fail "no $_store.bak is kept: nothing put back"; return 1; }
         _res="$(jq -n -rc --rawfile broken "$_broken" --rawfile bak "$_store.bak" "$_ZB_REC_JQ_BASE
