@@ -12,12 +12,14 @@
 # D1  [change] the file test-durations.sh writes from a full run's timing log
 #              passes, silently: tests/{unit,integration,e2e,golden}/*-test.sh
 #              and any *-test.sh under a plugin's tests/ folder
-# D2  [change] every problem is named, not just the first: two test files with
-#              no line and a line for a deleted file, with the rebuild command
+# D2  [change] a test file with no line passes, silently: it starts first, and
+#              the order cache learns its time (#2684); every line for a
+#              deleted file is named, not just the first, with the fix
 # D3  [change] a line for a deleted file fails, saying it no longer exists
-# D4  [guard]  what the suite does not run is not asked for: a helper, a test
-#              file one folder below a tier, a folder that is not a tier,
-#              legacy-DoNotUse/
+# D4  [guard]  a line for anything the suite does not run fails, each named: a
+#              helper, a test file one folder below a tier, a folder that is
+#              not a tier, legacy-DoNotUse/ (review on #2684: with a missing
+#              line now passing, this is where discovery is tested)
 # D5  [change] a line for a file that exists but is not a test the suite runs
 #              fails, named
 # D6  [change] a line that is not `<seconds>TAB<path>` fails as such, named by
@@ -25,22 +27,22 @@
 # D7  [change] no durations file fails, with the rebuild command
 # D8  [change] a folder the lint cannot read fails the lint, saying so
 # D9  [change] every printed line starts with the lint's name and holds no
-#              control character, a file name with a newline, CR or ESC too
+#              control character, a line with a CR or ESC too; an unlisted file
+#              whose name holds one passes
 # D10 [change] npm run lint and the CI lint job run it
-# D11 [change] the rebuild command starts from a new, empty timing log of its
-#              own (mktemp): the log is only appended to, so an old run's
-#              deleted file would come back, and a shared path could be
-#              emptied by another rebuild (review on #2674)
-# D12 [change] a tier file named just `-test.sh` is asked for: the suite runs
-#              it (review on #2674)
-# D13 [change] the files are found as the suite finds them, on disk: an
-#              ignored test file and one inside a nested git repository under
-#              plugins/ are asked for (review on #2674)
-# D14 [change] a line whose time is `new` (test-author's mark for a test file
-#              it added, before the test stage has timed it) passes; a `new`
-#              line for a gone file still fails
-# D15 [change] the rebuild command comes first, so a reader that keeps only
-#              the first lines still sees it (review on #2674)
+# D11 [change] the fix writes the seed from this machine's order cache
+#              (--from-cache, #2684), or from a full run that starts a new,
+#              empty timing log of its own (mktemp): the log is only appended
+#              to, so an old run's deleted file would come back (#2674)
+# D12 [change] a line for a tier file named just `-test.sh` passes: the suite
+#              runs it (review on #2674)
+# D13 [change] the files are found as the suite finds them, on disk: lines for
+#              an ignored test file and one inside a nested git repository
+#              under plugins/ pass (review on #2674)
+# D14 [change] `new` in place of the seconds fails as malformed: a missing
+#              line now means the same (#2684)
+# D15 [change] the fix comes first, so a reader that keeps only the first
+#              lines still sees it (review on #2674)
 # D16 [change] a CRLF line fails as not <seconds>TAB<path>; a find that fails
 #              shows its own message on its own line; a root that does not
 #              exist fails, saying so (review on #2674)
@@ -48,12 +50,10 @@
 #              of this tree (empty, missing, or another checkout's) and leaves
 #              the file as it was (review on #2674)
 # D18 [change] seconds have at most 8 digits: the runner sorts a file with no
-#              time (or `new`) at 999999999, and a bigger number would start
+#              time at 999999999, and a bigger number would start
 #              ahead of it (review on #2674)
 # D16 also: a root that is a file fails, saying it is not a folder
-# D19 [change] the fix the lint names includes a `new` line for a test file
-#              not yet timed (all a run without a full suite can write); a
-#              durations file it cannot read fails with its own message
+# D19 [change] a durations file it cannot read fails with its own message
 #              (review on #2674)
 # D20 [change] a last line with no final newline fails: the runner does not
 #              read it (review on #2674)
@@ -110,25 +110,27 @@ assert_eq "[D1] a clean pass prints nothing" "" "$out"
 assert_eq "[D1] the writer listed every test file" "${#FILES[@]}" "$(grep -c . "$R/$TSV")"
 
 # ── D2 / D3 ──────────────────────────────────────────────────────────────────
+_repo d2a; _touch "$R/tests/unit/new1-test.sh"; _touch "$R/plugins/tool/y/tests/new2-test.sh"; _lint
+assert_eq "[D2] test files with no line pass: they start first, and the order cache learns them (#2684)" "0" "$rc"
+assert_eq "[D2] silently" "" "$out"
 _repo d2
-_touch "$R/tests/unit/new1-test.sh"; _touch "$R/plugins/tool/y/tests/new2-test.sh"
-mv "$R/tests/e2e/c-test.sh" "$TEST_TEMP_DIR/d2-gone"
+mv "$R/tests/e2e/c-test.sh" "$TEST_TEMP_DIR/d2-gone-c"; mv "$R/tests/golden/d-test.sh" "$TEST_TEMP_DIR/d2-gone-d"
 _lint
-assert_eq "[D2] test files with no line and a line for a deleted file fail" "1" "$rc"
-assert_contains "[D2] the first missing file is named" "$out" "tests/unit/new1-test.sh is a test file with no line"
-assert_contains "[D2] the second missing file is named" "$out" "plugins/tool/y/tests/new2-test.sh is a test file with no line"
-assert_contains "[D3] the line for the deleted file is named" "$out" "lists tests/e2e/c-test.sh, which no longer exists"
-assert_contains "[D2] the failure names the rebuild command" "$out" "bash scripts/lib/test-durations.sh"
-assert_contains "[D2] the rebuild command runs the full suite with a timing log" "$out" "ZBUILD_TEST_TIMING_FILE="
+assert_eq "[D2] lines for deleted files fail" "1" "$rc"
+assert_contains "[D3] the first line for a deleted file is named" "$out" "lists tests/e2e/c-test.sh, which no longer exists"
+assert_contains "[D2] every one is named, not only the first" "$out" "lists tests/golden/d-test.sh, which no longer exists"
+assert_contains "[D2] the failure names the fix" "$out" "bash scripts/lib/test-durations.sh"
 
 # ── D4 ───────────────────────────────────────────────────────────────────────
 _repo d4
-_touch "$R/tests/lib/helper.sh"
-_touch "$R/tests/unit/fixtures/h-test.sh"
-_touch "$R/tests/other/i-test.sh"
-_touch "$R/legacy-DoNotUse/tests/unit/j-test.sh"
+for _f in tests/lib/helper.sh tests/unit/fixtures/h-test.sh tests/other/i-test.sh legacy-DoNotUse/tests/unit/j-test.sh; do
+    _touch "$R/$_f"; printf '2\t%s\n' "$_f" >> "$R/$TSV"
+done
 _lint
-assert_eq "[D4] files the suite does not run are not asked for" "0" "$rc"
+assert_eq "[D4] lines for files the suite does not run fail" "1" "$rc"
+for _f in tests/lib/helper.sh tests/unit/fixtures/h-test.sh tests/other/i-test.sh legacy-DoNotUse/tests/unit/j-test.sh; do
+    assert_contains "[D4] $_f is named as not run" "$out" "lists $_f, which is not a test file the suite runs"
+done
 
 # ── D5 ───────────────────────────────────────────────────────────────────────
 _repo d5; _touch "$R/tests/unit/fixtures/h-test.sh"
@@ -172,7 +174,9 @@ fi
 _repo d9
 for _n in $'evil\r::error::x' $'evil\n::error::y' $'e\e[31mz'; do _touch "$R/tests/unit/$_n-test.sh"; done
 _lint
-assert_eq "[D9] test files with control characters in their names, unlisted, fail" "1" "$rc"
+assert_eq "[D9] test files with control characters in their names, unlisted, pass" "0" "$rc"
+_repo d9b; printf '1\ttests/unit/evil\r::error::x-test.sh\n1\ttests/unit/e\e[31mz-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D9] lines with control characters fail" "1" "$rc"
 assert_eq "[D9] every printed line starts with the lint's name" "0" "$(grep -vc '^lint-test-durations: ' <<< "$out")"
 _has_cc=no; [[ "$out" == *[$'\r\e']* ]] && _has_cc=yes
 assert_eq "[D9] no CR or ESC reaches the output" "no" "$_has_cc"
@@ -182,36 +186,34 @@ assert_contains "[D10] npm run lint runs it" "$(cat "$REPO_ROOT/package.json")" 
 assert_contains "[D10] the CI lint job runs it" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "run: bash scripts/lib/lint-test-durations.sh"
 
 # ── D11 ──────────────────────────────────────────────────────────────────────
-_repo d11; _touch "$R/tests/unit/new-test.sh"; _lint
+_repo d11; printf '3\ttests/unit/gone-test.sh\n' >> "$R/$TSV"; _lint
+assert_contains "[D11] the fix writes the seed from this machine's order cache" "$out" \
+    "bash scripts/lib/test-durations.sh --from-cache"
 # shellcheck disable=SC2016  # the command is printed, not run
-assert_contains "[D11] the rebuild command starts the run with a new, empty log of its own" "$out" \
+assert_contains "[D11] …or from a full run that starts a new, empty log of its own" "$out" \
     'L="$(mktemp)"; ZBUILD_TEST_TIMING_FILE="$L" npm test; bash scripts/lib/test-durations.sh "$L"'
 
 # ── D12 ──────────────────────────────────────────────────────────────────────
-_repo d12; _touch "$R/tests/unit/-test.sh"; _lint
-assert_eq "[D12] a tier file named just -test.sh is asked for" "1" "$rc"
-assert_contains "[D12] it is named" "$out" "tests/unit/-test.sh is a test file with no line"
+_repo d12; _touch "$R/tests/unit/-test.sh"; printf '2\ttests/unit/-test.sh\n' >> "$R/$TSV"; _lint
+assert_eq "[D12] a line for a tier file named just -test.sh passes: the suite runs it" "0" "$rc"
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _repo d13
 printf 'tests/unit/scratch-*\n' > "$R/.gitignore"; _touch "$R/tests/unit/scratch-x-test.sh"
 _touch "$R/plugins/agent/v/tests/v-test.sh"
 git -C "$R" init -q . && git -C "$R/plugins/agent/v" init -q .
+printf '2\ttests/unit/scratch-x-test.sh\n2\tplugins/agent/v/tests/v-test.sh\n' >> "$R/$TSV"
 _lint
-assert_eq "[D13] test files git would not list fail when unlisted" "1" "$rc"
-assert_contains "[D13] an ignored test file is asked for" "$out" "tests/unit/scratch-x-test.sh is a test file with no line"
-assert_contains "[D13] a test file in a nested repository is asked for" "$out" "plugins/agent/v/tests/v-test.sh is a test file with no line"
+assert_eq "[D13] lines for an ignored test file and one in a nested repository pass: the suite runs them" "0" "$rc"
 
 # ── D14 ──────────────────────────────────────────────────────────────────────
 _repo d14; _touch "$R/tests/unit/added-test.sh"; printf 'new\ttests/unit/added-test.sh\n' >> "$R/$TSV"; _lint
-assert_eq "[D14] a new line for a test file passes" "0" "$rc"
-_repo d14b; printf 'new\ttests/unit/never-test.sh\n' >> "$R/$TSV"; _lint
-assert_eq "[D14] a new line for a file that does not exist fails" "1" "$rc"
-assert_contains "[D14] it is named as gone" "$out" "lists tests/unit/never-test.sh, which no longer exists"
+assert_eq "[D14] new in place of the seconds fails: a missing line means the same (#2684)" "1" "$rc"
+assert_contains "[D14] as not <seconds>TAB<path>" "$out" "line 7 is not <seconds>TAB<path>"
 
 # ── D15 ──────────────────────────────────────────────────────────────────────
-_repo d15; _touch "$R/tests/unit/z1-test.sh"; _touch "$R/tests/unit/z2-test.sh"; _lint
-assert_contains "[D15] the first line printed is the rebuild command" "$(head -n 1 <<< "$out")" "bash scripts/lib/test-durations.sh"
+_repo d15; printf '1\ttests/unit/z1-test.sh\n1\ttests/unit/z2-test.sh\n' >> "$R/$TSV"; _lint
+assert_contains "[D15] the first line printed is the fix" "$(head -n 1 <<< "$out")" "bash scripts/lib/test-durations.sh"
 
 # ── D16 ──────────────────────────────────────────────────────────────────────
 _repo d16; _touch "$R/tests/unit/cr-test.sh"; printf '3\ttests/unit/cr-test.sh\r\n' >> "$R/$TSV"; _lint
@@ -252,8 +254,6 @@ _repo d18b; _touch "$R/tests/unit/big-test.sh"; printf '99999999\ttests/unit/big
 assert_eq "[D18] an 8-digit time passes" "0" "$rc"
 
 # ── D19 ──────────────────────────────────────────────────────────────────────
-_repo d19; _touch "$R/tests/unit/later-test.sh"; _lint
-assert_contains "[D19] the fix names a new line for a test file not yet timed" "$(head -n 1 <<< "$out")" "new<TAB><path>"
 if [[ "$(id -u)" != 0 ]]; then
     _repo d19b; chmod 000 "$R/$TSV"; _lint; chmod 644 "$R/$TSV"
     assert_eq "[D19] a durations file that cannot be read fails" "1" "$rc"

@@ -8,7 +8,7 @@
 
 `.zbuild/rules.md` says "Keep files under 500 lines", and every stage is given it. Nothing checked it. When this ADR was written, 57 tracked files were over 500 lines: 14 ADRs and other docs, one workflow, two data files, and 40 engine and test files, `core/pipeline/runner.sh` at 4,492 lines and `core/pipeline/cycle-orchestrator.sh` at 3,060 among them. A rule that lives only in prose is a missing test (rules.md: "Every ADR statement has a test").
 
-Some files never need to be smaller: a document says what it has to say, a workflow cannot be split into files GitHub would still run as one, and the test-durations file holds one line per test. The rest can be split, but splitting 40 files at once would be one enormous change nobody could review. They are split when work touches them.
+Some files never need to be smaller: a document says what it has to say, a workflow cannot be split into files GitHub would still run as one, and the test-durations file holds at most one line per test. The rest can be split, but splitting 40 files at once would be one enormous change nobody could review. They are split when work touches them.
 
 ## Decision
 

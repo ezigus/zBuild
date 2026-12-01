@@ -17,32 +17,41 @@ _rt_slot_run() {
     fi
 }
 
-# _rt_duration_order <job_dir> <slot...> — the slots longest-first by
-# ZBUILD_TEST_DURATIONS_FILE (default tests/test-durations.tsv: `<seconds>TAB
-# <path>`, the path relative to the repo root). A file with no recorded time
-# goes first: it may be long, and a new file is where a long tail hides. Ties
-# and an absent file keep slot (file) order. Order only — every slot runs.
+# _rt_duration_order <job_dir> <slot...> — the slots longest-first: by the
+# order cache (_RT_ORDER_CACHE, what this machine measured, #2684), then by the
+# seed ZBUILD_TEST_DURATIONS_FILE (default tests/test-durations.tsv: `<seconds>
+# TAB<path>`, the path relative to the repo root). A file in neither goes
+# first: it may be long, and a new file is where a long tail hides. Ties keep
+# slot (file) order. Order only — every slot runs. Says on stderr how many
+# files each source ordered.
 _rt_duration_order() {
     local job_dir="$1"; shift
+    (( $# == 0 )) && return 0
     local dfile="${ZBUILD_TEST_DURATIONS_FILE:-$REPO_ROOT/tests/test-durations.tsv}"
-    if [[ ! -s "$dfile" ]] || (( $# == 0 )); then
-        (( $# == 0 )) || printf '%s\n' "$@"
-        return 0
-    fi
-    local -A _dur=()
-    local _s _p _i _f _k
-    while IFS=$'\t' read -r _s _p; do
-        [[ -n "$_p" && "$_s" =~ ^[0-9]+([.][0-9]+)?$ ]] && _dur["$_p"]="${_s%%.*}"
-    done < "$dfile"
+    local -A _dur=() _src=()
+    local _s _p _i _f _k _nc=0 _ns=0 _nn=0 _from
+    for _from in seed cache; do
+        _f="$dfile"; [[ "$_from" == cache ]] && _f="${_RT_ORDER_CACHE:-}"
+        [[ -n "$_f" && -s "$_f" ]] || continue
+        while IFS=$'\t' read -r _s _p; do
+            [[ -n "$_p" && "$_s" =~ ^[0-9]+([.][0-9]+)?$ ]] || continue
+            _dur["$_p"]="$_s"; _src["$_p"]="$_from"
+        done < "$_f"
+    done
+    local -a _rows=()
     for _i in "$@"; do
         _f="$(<"$job_dir/$_i.file")"
         _k="${_f#"$REPO_ROOT"/}"
-        if [[ -n "${_dur[$_k]+x}" ]]; then
-            printf '%s\t%s\n' "${_dur[$_k]}" "$_i"
+        if [[ -z "${_dur[$_k]+x}" ]]; then
+            _nn=$((_nn + 1)); _rows+=("999999999"$'\t'"$_i")
         else
-            printf '%s\t%s\n' 999999999 "$_i"
+            if [[ "${_src[$_k]}" == cache ]]; then _nc=$((_nc + 1)); else _ns=$((_ns + 1)); fi
+            _rows+=("${_dur[$_k]}"$'\t'"$_i")
         fi
-    done | sort -t $'\t' -k1,1nr -k2,2n -s | cut -f2
+    done
+    printf 'order (%s): %d from cache, %d from seed, %d new\n' "${name:-files}" "$_nc" "$_ns" "$_nn" >&2
+    # LC_ALL=C: the cache's seconds have a '.', which a comma-decimal locale reads otherwise.
+    printf '%s\n' "${_rows[@]}" | LC_ALL=C sort -t $'\t' -k1,1nr -k2,2n -s | cut -f2
 }
 
 # _rt_run_serial_file <tier> <file> <cov_dir> — run one test file serially,
