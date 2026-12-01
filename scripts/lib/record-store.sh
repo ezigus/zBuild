@@ -41,7 +41,7 @@ def may($b; $allowed; $raiser):
   or (($allowed | index("any")) != null)
   or (($allowed | index("raiser")) != null and $b == $raiser);
 def notstage($b): if $b == "raiser" or $b == "any" then "\($b) is not a stage: name who writes"
-  elif ($b | test("^[a-z][a-z0-9_-]*$") | not) then "\($b | tojson) is not a stage name" else null end;
+  elif ($b | test("^[a-z][a-z0-9_-]*$") | not) or ($b | contains("\n")) then "\($b | tojson) is not a stage name" else null end;
 def nextnum($K): .next[$K.prefix] // 1;
 def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_by(.[0])[]
     | {p: .[0][0], n: ([.[][1] | select(length <= 15) | tonumber? | select(. == floor and . >= 0)] | max // 0)}) as $h (.next |= (. // {}); .next[$h.p] = ([.next[$h.p] // 1, $h.n + 1] | max));

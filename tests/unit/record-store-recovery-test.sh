@@ -175,5 +175,7 @@ assert_eq "[R17] an empty .bak with no store is refused" "1" "$_rc"
 assert_contains "[R17] saying to move it aside to start a new store" "$(cat "$T/r17k.err")" "move $_K.bak aside"
 zb_rec_new_v _id "$T/r17l.json" finding review_lenses "a lens finding"; _rc=$?
 assert_eq "[R17] a stage name may hold _ (review_lenses)" "0|FND-1" "$_rc|$_id"
+zb_rec_new_v _id "$T/r17l.json" finding $'raiser\n' "a name with a newline at its end" 2> /dev/null; _rc=$?
+assert_eq "[R17] a stage name with a newline at its end is refused" "1" "$_rc"
 
 print_test_results
