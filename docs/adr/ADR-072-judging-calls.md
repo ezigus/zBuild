@@ -421,6 +421,10 @@ A stage that reads text another stage, or a model, wrote reads it with the share
 
 - **§3: the shared readers take time in step with a reply's length.** Text is split at its marks once (`read -a`), never indexed by character in the caller's locale; a run of spaces, bars or bold marks is found by one match anchored at its end, in the caller's locale; text a match cannot read (not valid UTF-8) is trimmed by the old cuts, never stopping the shell. The output is the same as before, except that text mixing a valid non-ASCII character with an invalid byte has its leading run trimmed, where the old cut stopped at the bad byte. A line is still read label by label, so it costs its length times its labels; a line holds a few.
 
+## Amendment 2026-12-01 (#2675) — judging calls write records
+
+ADR-077's records will hold a judge's findings, each with its quote, severity and state. How a judge keeps its verdict while what it judged is unchanged is decided when the judges move (#2679), which amends this ADR and ADR-077. Nothing moves in #2675.
+
 ## Enforced by
 
 - §3 amendment 2026-11-28 (#2649: every stage reads with the shared readers) → `tests/unit/shared-readers-test.sh` [#2649/R1] (intake's labels), [#2649/R2] (a step's areas and serves; build's area check; a label written twice, refused in `tests/unit/design-steps-serve-specs-test.sh` SV8), [#2649/R3] (not mine routed in test-author and build), [#2649/R4] and `tests/unit/already-done-report-forms-test.sh` (the already-done report; an ACCEPTED IF it carries reaches design; a SPEC no report reads is still owed its test: `tests/unit/acceptance-coverage-test.sh` C2, C4), [#2649/R5] (the lens reads build's own labels), [#2649/R6] (COMMIT_SUMMARY: one reader, router and build), and, in the same file, [#2649] (acceptance_units_v's second pass starts with no part, #2647's follow-up)

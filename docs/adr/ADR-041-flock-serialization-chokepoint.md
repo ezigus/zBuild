@@ -67,6 +67,10 @@ Corollaries:
   unsynchronized appends/writes to a shared file or DB; depending on
   `sqlite3 busy_timeout` for write serialization where a `flock` is available.
 
+## Amendment 2026-12-01 (#2675) — the record store has no unlocked fallback
+
+The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.lock` with flock and has no best-effort fallback: without flock it writes nothing and says flock is required, because an unlocked write could mint one id twice, which ADR-077 §4 forbids. flock is required software; #2688 will enforce the list at start and remove the other fallbacks this ADR's Decision describes, amending it then. Enforced by `tests/unit/record-store-test.sh` R10 (with no flock nothing is written).
+
 ## References
 
 - [ADR-004 — redaction chokepoint](ADR-004-redaction-chokepoint.md)

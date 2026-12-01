@@ -227,6 +227,10 @@ Test-author's check for tests nothing asks for is told that a line which only ch
 
 The acceptance block's WIRING is written as every list is: `WIRING: <path>`, or `WIRING:` with one `- <path>` item a line, and `WIRING: none`. It is read by the one reader (ADR-072 §3, amended 2026-11-28), so a bare path line, an indent or a bullet reads the same, and a path is never a word of the SPEC above it.
 
+## Amendment 2026-12-01 (#2675) — a requirement becomes a record: its tag a field, its life a state
+
+ADR-077 makes every requirement a record whose state (open, covered, met, untestable, removed, rejudge) and fields (its tag, source and evidence) replace the status tags kept in requirements.json. Ids are minted by the store and never reused (ADR-077 §4). Intake and the judges move in #2678–#2679, which amend this ADR. Nothing moves in #2675.
+
 ## Enforced by
 
 - §1 amendment 2026-11-28 (#2647: the WIRING list is a `KEY:` list) → `tests/unit/acceptance-one-reader-test.sh` [#2647/SPEC-1], [#2647/SPEC-6]

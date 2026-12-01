@@ -322,6 +322,10 @@ On #2534 run 45997137687 test-author wrote nothing in rounds 1 and 2 of the buil
 - **A loop out of rounds whose last round ended this way ends failed, `not_run:<member>:<requirement>`** — "ran out of rounds: build never ran — test-author did not pass" — not as a timeout or as tests that failed.
 - **`simple.yaml` gives build `requires: [test-author]`.** This narrows #2491: test-author still does not end the run, but a round in which it did not pass ends before build. `deployed.yaml`'s build loop has no test-author.
 
+## Amendment 2026-12-01 (#2675) — findings and their answers become records
+
+ADR-077 makes every finding a record: the check that raised it, its state (open, answered, closed…) and who may change it (only its raiser closes it), and a message names the findings its reply owes an answer for. When the checks and their answers move (#2677–#2679), §5–§7's numbered items and kept answers are replaced by records; those issues amend this ADR. Nothing moves in #2675.
+
 ## Enforced by
 
 - §3 amendment 2026-11-27 (#2640: a loop member requires earlier members to have passed this round) → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] (what a loop member may require, `all`, a later member and one outside the loop refused; through the real runner: an unmet one ends the round and the next starts at the top, the event, the status row, a loop out of rounds ends `not_run:` and says so, a member after an inner loop that requires one before it runs, a pass in an earlier round does not count, a reused member and one taken from the saved state count when they passed; a group member's requires refused; simple.yaml's build requires test-author); `tests/integration/test-author-out-of-tries-goes-on-test.sh` T1; `tests/unit/stage-requires-test.sh` RQ8 (a loop member requiring a stage outside its loop refused)

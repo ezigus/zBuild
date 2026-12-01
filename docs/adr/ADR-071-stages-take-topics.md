@@ -287,6 +287,10 @@ On #1764 run 44530053809 the topic names mixed two ideas. `requirement-findings`
 
 A lens finding about a file in the test folders (`.zbuild/test-paths.txt`, else `config/test-paths.txt`) goes to test-author, even when the lens marked it fix: code or design (fix: issue is left alone). Only test-author may change those files. The globs become regexes in bash, with no process (`zb_test_path_regexes_json_v`), and the lens's routing jq reads them.
 
+## Amendment 2026-12-01 (#2675) — topics and records
+
+ADR-077's records carry a kind and a state, so what a stage is shown can be chosen by kind and state as each stage moves (#2677–#2680). Until then, topics and `takes:` decide as this ADR says. Nothing moves in #2675.
+
 ## Enforced by
 
 - §1 amendment 2026-11-23 (#2599: a test file's finding is the tests' to fix) → `tests/unit/not-mine-handoff-test.sh` N1, N2, N13 (globs read as bash reads them), N14
