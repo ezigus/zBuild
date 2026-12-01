@@ -277,4 +277,12 @@ zb_rec_list "$_Hs" > /dev/null 2>&1; _rl=$?
 assert_eq "[R18] a record whose history is not a list makes the store broken" "1|2" "$_rc|$_rl"
 assert_eq "[R18] and no stored value reaches the message" "no" "$(grep -q SECRET "$T/r18h.err" && echo yes || echo no)"
 
+_Fs="$T/r18fs.json"; zb_rec_new_v _id "$_Fs" requirement intake "one"
+jq -c '.records[0].history = false' "$_Fs" > "$T/r18fs.a"; cp "$T/r18fs.a" "$_Fs"
+zb_rec_list "$_Fs" > /dev/null 2>&1; _rl=$?
+assert_eq "[R18] a history of false makes the store broken" "2" "$_rl"
+jq -c 'del(.records[0].history) | .records[0].fields = false' "$T/r18fs.a" > "$T/r18fs.b"
+zb_rec_check "$T/r18fs.b" > "$T/r18fs.out" 2>&1
+assert_contains "[R18] zb_rec_check names a record whose fields or history has the wrong shape" "$(cat "$T/r18fs.out")" "REQ-1: its fields must be an object and its history a list"
+
 print_test_results

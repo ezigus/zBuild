@@ -29,8 +29,8 @@ _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
 _ZB_REC_JQ_BASE='
 def sound: type == "object" and (.records | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
-  and all(.records[]; type == "object" and (.id | type) == "string" and ((.fields // {}) | type) == "object"
-    and ((.history // []) | type) == "array")
+  and all(.records[]; type == "object" and (.id | type) == "string" and (.fields | type) == "object"
+    and (.history | type) == "array")
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
@@ -398,7 +398,9 @@ zb_rec_check() {
         ((.next // {}) | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
           | "counter \(.key) is not a whole number of at most 10^15"),
         (.records[] | . as $r | kind($r.kind) as $K
-          | if $K == null then "\($r.id): unknown kind \($r.kind)"
+          | if ($r | type) != "object" or ($r.fields | type) != "object" or ($r.history | type) != "array"
+              then "\($r.id? // "a record"): its fields must be an object and its history a list"
+            elif $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
             elif ($r.id | test("^" + $K.prefix + "-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
             elif ($r.id | split("-")[1] | tonumber) >= ($st.next[$K.prefix] // 1) then "\($r.id): at or above its counter, so it could be minted again"
