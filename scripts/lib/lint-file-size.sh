@@ -49,14 +49,16 @@ _lfs_warn() {
 }
 
 # _lfs_run <var> <highest-ok-rc> <what> <git args...> — git's output into <var>; a
-# higher rc fails the lint, with git's own message.
+# higher rc fails the lint, with git's own message (git is run again for it,
+# given the same input: _LFS_STDIN, when set, is git's stdin both times).
+_LFS_STDIN=""
 _lfs_run() {
     local -n _rv="$1"; local _ok="$2" _what="$3" _e _rrc=0
     shift 3
-    _rv="$("${_G[@]}" "$@" 2>/dev/null)" || _rrc=$?
+    _rv="$("${_G[@]}" "$@" 2>/dev/null <<< "$_LFS_STDIN")" || _rrc=$?
     if (( _rrc > _ok )); then
         _lfs_say "$_what failed (rc=$_rrc):"
-        while IFS= read -r _e; do _lfs_say "  $_e"; done < <("${_G[@]}" "$@" 2>&1 >/dev/null || true)
+        while IFS= read -r _e; do _lfs_say "  $_e"; done < <("${_G[@]}" "$@" 2>&1 >/dev/null <<< "$_LFS_STDIN" || true)
         exit 1
     fi
     return 0
@@ -147,23 +149,15 @@ _lfs_counts --untracked
 # A tracked file with a git filter (Git LFS, say) or a working-tree-encoding is
 # checked out as something other than the file — a 3-line pointer, another
 # encoding's lines — so its count says nothing about the file. The repository
-# uses neither: any such file fails. A name git quotes (a quote mark, a
-# backslash, a tab, a control character) cannot be read as written, so its
-# attributes cannot be asked for: it fails too.
+# uses neither: any such file fails. The names go to check-attr on stdin, as
+# ls-files wrote them: a name git quotes (a quote mark, a backslash, a tab) is
+# read back by check-attr, so it is asked for like any other, and no command
+# line grows with the repository.
 _lsf=""; _lfs_run _lsf 0 "git ls-files" ls-files -- . ':!legacy-DoNotUse'
-_files=()
-while IFS= read -r _p; do
-    [[ -n "$_p" ]] || continue
-    if [[ "$_p" == \"* ]]; then
-        _lfs_fail "$_p: its name has a character git quotes, so it cannot be read as written; rename it ($_ADR §1)."
-    else
-        _files+=("$_p")
-    fi
-done <<< "$_lsf"
-if (( ${#_files[@]} > 0 )); then
-    # The names go on stdin: one per line, so no command line grows with the repo.
-    _ca=""; _lfs_run _ca 0 "git check-attr" check-attr --stdin filter working-tree-encoding \
-        < <(printf '%s\n' "${_files[@]}")
+if [[ -n "$_lsf" ]]; then
+    _ca=""; _LFS_STDIN="$_lsf"
+    _lfs_run _ca 0 "git check-attr" check-attr --stdin filter working-tree-encoding
+    _LFS_STDIN=""
     while IFS= read -r _l; do
         if [[ "$_l" =~ ^(.*):\ (filter|working-tree-encoding):\ (.*)$ ]]; then
             _v="${BASH_REMATCH[3]}"
@@ -188,12 +182,16 @@ if [[ -n "$_base" ]]; then
     fi
     if _lfs_base_file _bt "$_NEVER_F"; then
         _bnever=(); _lfs_patterns "$_bt" _bnever
+        # One warning for every added pattern: a CI run shows only so many.
+        _added=0 _alist=""
         for _q in ${_never[@]+"${_never[@]}"}; do
             _had=0
             for _b in ${_bnever[@]+"${_bnever[@]}"}; do [[ "$_b" == "$_q" ]] && _had=1; done
             (( _had )) && continue
-            _lfs_warn "$_NEVER_F" "$_NEVER_F: \"$_q\" was added. A file it matches may stay over $_LIMIT lines forever: this needs a human's review before it merges ($_ADR §2)."
+            _added=$(( _added + 1 )); _alist+="${_alist:+, }\"$_q\""
         done
+        (( _added )) && _lfs_warn "$_NEVER_F" "$_NEVER_F: $_added pattern(s) added: $_alist. A file one matches may stay over $_LIMIT lines forever: this needs a human's review before it merges ($_ADR §2)."
+
     fi
 else
     _lfs_warn "$_ALWAYS_F" "no commit the branch started from was found; edits to listed files and additions to the lists are not checked ($_ADR §3)."

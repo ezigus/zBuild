@@ -67,8 +67,9 @@
 #              a working-tree-encoding fails: a checkout holds something other
 #              than the file; a file whose filter is unset (-filter) passes
 #              (review on #2673)
-# F29 [change] a tracked file whose name git quotes (a quote mark in it) fails:
-#              its attributes and count cannot be read as written (review on #2673)
+# F29 [change] a tracked file whose name git quotes (a quote mark, a backslash,
+#              a tab) is still asked for its attributes: one with a filter
+#              fails; a short one with none passes (review on #2673)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -346,7 +347,7 @@ assert_contains "[F23] named as written" "$out" "lint-file-size: core/new.sh: 90
 
 # ── F24 ──────────────────────────────────────────────────────────────────────
 _repo f24; printf 'x%%0A::error::y\n' >> "$R/config/file-size-never-shrink.txt"; _lint
-assert_contains "[F24] a % reaches the warning escaped, as written" "$out" '"x%250A::error::y" was added'
+assert_contains "[F24] a % reaches the warning escaped, as written" "$out" '1 pattern(s) added: "x%250A::error::y"'
 
 # ── F25 ──────────────────────────────────────────────────────────────────────
 _repo f25; _lines "$R/core/hidden.sh" 900; chmod 000 "$R/core/hidden.sh"
@@ -383,7 +384,7 @@ assert_contains "[F27] named" "$out" "core/forced.sh: 900 lines"
 
 # ── F28 ──────────────────────────────────────────────────────────────────────
 _repo f28; printf '%s\n' 'core/new.sh filter=lfs diff=lfs merge=lfs -text' 'core/c.sh filter=crypt' \
-    'core/*.txt filter=lfs' 'core/small.txt -filter' 'core/e.sh working-tree-encoding=ISO-8859-1' \
+    'core/*.txt filter=lfs working-tree-encoding=ISO-8859-1' 'core/small.txt -filter -working-tree-encoding' 'core/e.sh working-tree-encoding=ISO-8859-1' \
     'legacy-DoNotUse/l.sh filter=crypt' > "$R/.gitattributes"
 printf 'a\n' > "$R/core/c.sh"; printf 'a\n' > "$R/core/small.txt"; printf 'a\n' > "$R/core/e.sh"
 mkdir -p "$R/legacy-DoNotUse"; printf 'a\n' > "$R/legacy-DoNotUse/l.sh"
@@ -395,15 +396,22 @@ assert_contains "[F28] named, with its filter" "$out" "core/new.sh: has the git 
 assert_contains "[F28] any filter, not only LFS" "$out" "core/c.sh: has the git attribute filter=crypt"
 assert_contains "[F28] a working-tree-encoding too" "$out" "core/e.sh: has the git attribute working-tree-encoding=ISO-8859-1"
 _small_named=0; [[ "$out" == *"core/small.txt"* ]] && _small_named=1
-assert_eq "[F28] a file whose filter is unset passes" "0" "$_small_named"
+assert_eq "[F28] a file whose filter and encoding are unset passes" "0" "$_small_named"
 _legacy_named=0; [[ "$out" == *"legacy-DoNotUse/l.sh"* ]] && _legacy_named=1
 assert_eq "[F28] legacy-DoNotUse/ is not read for attributes either" "0" "$_legacy_named"
 assert_contains "[F28] the message names where an attribute can come from" "$out" "core.attributesFile"
 
 # ── F29 ──────────────────────────────────────────────────────────────────────
-_repo f29; printf 'a\n' > "$R/core/q\"uote.sh"; _commit; _lint
-assert_eq "[F29] a tracked file whose name git quotes fails" "1" "$rc"
-assert_contains "[F29] named, saying why" "$out" "its name has a character git quotes"
+_repo f29; printf '%s\n' 'core/q* filter=crypt' 'core/b* filter=crypt' 'core/t* filter=crypt' > "$R/.gitattributes"
+printf 'a\n' > "$R/core/q\"uote.sh"; printf 'a\n' > "$R/core/b\\sl.sh"; printf 'a\n' > "$R/core/t"$'\t'"ab.sh"
+printf 'a\n' > "$R/core/plain\"name.sh"
+git -C "$R" -c filter.crypt.clean=cat -c filter.crypt.smudge=cat add -A; _commit; _lint
+assert_eq "[F29] quoted names with a filter fail" "1" "$rc"
+assert_contains "[F29] a quote mark in the name" "$out" 'uote.sh": has the git attribute filter=crypt'
+assert_contains "[F29] a backslash in the name" "$out" 'sl.sh": has the git attribute filter=crypt'
+assert_contains "[F29] a tab in the name" "$out" 'ab.sh": has the git attribute filter=crypt'
+_plain_named=0; [[ "$out" == *plain* ]] && _plain_named=1
+assert_eq "[F29] a short quoted name with no filter passes" "0" "$_plain_named"
 
 
 cleanup_test_env
