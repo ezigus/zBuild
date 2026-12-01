@@ -79,7 +79,7 @@ if [[ -z "${ZBUILD_DISCOVERY_MEMO_DIR:-}" ]]; then
     unset ZBUILD_DISCOVERY_MEMO_DIR
   fi
 fi
-_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR" ]] || rm -rf "$_RT_OWN_MEMO_DIR"; }
+_rt_memo_cleanup() { [[ -z "$_RT_OWN_MEMO_DIR" ]] || rm -rf "$_RT_OWN_MEMO_DIR"; _rt_order_merge; }
 trap '_rt_memo_cleanup' EXIT
 
 if [[ "${1:-}" == "--files" ]]; then

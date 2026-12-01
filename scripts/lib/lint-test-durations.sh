@@ -2,18 +2,19 @@
 # scripts/lib/lint-test-durations.sh — tests/test-durations.tsv lists every test
 # file the suite runs, and no other (#2674, ADR-065).
 #
-# scripts/run-tests.sh starts a tier's pool longest-first by that file, and a
-# file with no recorded time starts first: a file missing from it jumps ahead
-# of the known slow ones, and an entry for a gone file is dead weight. The
-# suite runs tests/{unit,integration,e2e,golden}/*-test.sh (one level) and
-# every *-test.sh under a plugin's tests/ folder, found on disk with find; the
-# lint finds them the same way, so an ignored file or one in a nested
-# repository counts as it does for the suite. It fails a
-# test file with no line, a line for anything else, a line that is not
-# `<seconds>TAB<path>` (or `new` for the seconds), and a path listed twice — and names the command that
-# rebuilds the file from a full run. Every line printed starts with the lint's
-# name and holds no ASCII control character (a byte of the 8-bit control range
-# is shown as it is: GitHub's log does not act on one).
+# scripts/run-tests.sh starts a tier's pool longest-first: by the order cache
+# it learns from its own runs (#2684), then by this file, the seed for a fresh
+# machine. A file in neither starts first, which is the safe order, so a test
+# file with no line passes. What fails is a seed that has rotted: a line for a
+# file that is gone or that the suite does not run, a line that is not
+# `<seconds>TAB<path>`, a path listed twice, a missing final newline. The suite
+# runs tests/{unit,integration,e2e,golden}/*-test.sh (one level) and every
+# *-test.sh under a plugin's tests/ folder, found on disk with find; the lint
+# finds them the same way, so an ignored file or one in a nested repository
+# counts as it does for the suite. A failure names every problem, after the
+# fix. Every line printed starts with the lint's name and holds no ASCII
+# control character (a byte of the 8-bit control range is shown as it is:
+# GitHub's log does not act on one).
 #
 # Usage: bash scripts/lib/lint-test-durations.sh [repo_root]
 # Exit:  0 clean; 1 the file is out of date or malformed, or a folder could not be read.
@@ -26,12 +27,9 @@ _TSV="tests/test-durations.tsv"
 # another rebuild: the rebuild starts a new, empty log of its own.
 # shellcheck disable=SC2016  # the command is printed for a person to run
 _REBUILD='L="$(mktemp)"; ZBUILD_TEST_TIMING_FILE="$L" npm test; bash scripts/lib/test-durations.sh "$L"'
-# A time is whole or decimal seconds (at most 8 digits: the runner sorts a
-# file with no time at 999999999, and a bigger number would start ahead of it),
-# or `new`: test-author's mark for a test
-# file it added before the test stage has timed it (the runner reads it as no
-# recorded time, so the file starts first).
-_LINE_RE=$'^([0-9]{1,8}([.][0-9]+)?|new)\t([^\t[:cntrl:]]+)$'
+# A time is whole or decimal seconds, at most 8 digits: the runner sorts a file
+# with no time at 999999999, and a bigger number would start ahead of it.
+_LINE_RE=$'^([0-9]{1,8}([.][0-9]+)?)\t([^\t[:cntrl:]]+)$'
 
 _ltd_say() { printf 'lint-test-durations: %s\n' "${1//[[:cntrl:]]/?}" >&2; }
 # Problems are kept and printed after the rebuild command, so a reader that
@@ -65,14 +63,13 @@ if [[ "$_rc" != 0 ]]; then
     exit 1
 fi
 declare -A _test=() _seen=()
-_order=()
 for _p in "${_recs[@]}"; do
     [[ -z "${_test[$_p]+x}" ]] || continue
-    _test["$_p"]=1; _order+=("$_p")
+    _test["$_p"]=1
 done
 
 if [[ ! -f "$ROOT/$_TSV" ]]; then
-    _ltd_say "$_TSV is missing. Rebuild it from a full run: $_REBUILD"
+    _ltd_say "$_TSV is missing. Rebuild it from this machine's order cache: bash scripts/lib/test-durations.sh --from-cache -- or from a full run: $_REBUILD"
     exit 1
 fi
 
@@ -107,12 +104,9 @@ while IFS= read -r _l || [[ -n "$_l" ]]; do
     fi
 done < "$ROOT/$_TSV"
 
-for _p in "${_order[@]}"; do
-    [[ -n "${_seen[$_p]+x}" ]] || _ltd_fail "$_p is a test file with no line in $_TSV"
-done
 
 if (( ${#_probs[@]} )); then
-    _ltd_say "Rebuild $_TSV from a full run, in the change that adds or deletes a test file: $_REBUILD -- or, for a test file not yet timed, add the line new<TAB><path>"
+    _ltd_say "Rebuild $_TSV from this machine's order cache: bash scripts/lib/test-durations.sh --from-cache -- or from a full run: $_REBUILD"
     for _m in "${_probs[@]}"; do _ltd_say "$_m"; done
     exit 1
 fi

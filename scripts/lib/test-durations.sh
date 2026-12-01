@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/test-durations.sh <timing-log> [out] — write tests/test-durations.tsv
+# scripts/lib/test-durations.sh <timing-log> [out] | --from-cache [out] — write tests/test-durations.tsv
 # from a ZBUILD_TEST_TIMING_FILE log (ADR-065).
 #
 # scripts/run-tests.sh starts a tier's pool longest-first by this file, so a
@@ -15,7 +15,29 @@
 set -euo pipefail
 
 _TD_ROOT="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)"
-log="${1:?usage: test-durations.sh <timing-log> [out]}"
+# --from-cache [out]: write the seed from the order cache this machine learned
+# (#2684, scripts/lib/test-order-cache.sh) — whole seconds, repo-relative,
+# longest first; a path outside the repository is dropped. No run needed.
+if [[ "${1:-}" == "--from-cache" ]]; then
+    # shellcheck source=./test-order-cache.sh
+    source "$_TD_ROOT/scripts/lib/test-order-cache.sh"
+    cache="${ZBUILD_TEST_ORDER_CACHE:-}"
+    [[ -n "$cache" && "$cache" != off ]] || zb_test_order_cache_path_v cache "$_TD_ROOT"
+    out="${2:-$_TD_ROOT/tests/test-durations.tsv}"
+    if [[ ! -s "$cache" ]]; then
+        printf 'test-durations: no order cache at %s (a run of the suite makes one): %s left as it was\n' "$cache" "$out" >&2
+        exit 1
+    fi
+    rows="$(awk -F'\t' '$1 ~ /^[0-9]+(\.[0-9]+)?$/ && $2 != "" && $2 !~ /^\// { printf "%d\t%s\n", int($1), $2 }' "$cache")"
+    if [[ -z "$rows" ]]; then
+        printf 'test-durations: %s holds no test file of this repository: %s left as it was\n' "$cache" "$out" >&2
+        exit 1
+    fi
+    sort -t $'\t' -k1,1nr -k2,2 <<< "$rows" > "$out"
+    exit 0
+fi
+
+log="${1:?usage: test-durations.sh <timing-log> [out] | --from-cache [out]}"
 out="${2:-$_TD_ROOT/tests/test-durations.tsv}"
 
 rows="$(awk -v root="$_TD_ROOT/" '

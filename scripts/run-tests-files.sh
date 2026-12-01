@@ -4,6 +4,41 @@
 # companion file for the 500-line cap (ADR-076), not a separate mechanism. It
 # uses run-tests.sh's variables and runs in its shell.
 
+# #2684 (ADR-065 §5): the order cache the harness learns from its own runs.
+# Named (ZBUILD_TEST_ORDER_CACHE) → that file, `off` → none; the repository's
+# own tests → the repository's cache; another test tree (a test's nested run)
+# → none, so a test never writes a developer's cache. Each file run adds one
+# `file <ms> <path>` line to _RT_ORDER_LOG; the run merges it on exit.
+# shellcheck source=./lib/test-order-cache.sh
+source "$SCRIPT_DIR/lib/test-order-cache.sh"
+_RT_ORDER_CACHE="${ZBUILD_TEST_ORDER_CACHE:-}"
+[[ "$_RT_ORDER_CACHE" == off ]] && _RT_ORDER_CACHE=""
+if [[ -z "${ZBUILD_TEST_ORDER_CACHE:-}" && "$TESTS_DIR" == "$REPO_ROOT/tests" && "$PLUGINS_DIR" == "$REPO_ROOT/plugins" ]]; then
+  zb_test_order_cache_path_v _RT_ORDER_CACHE "$REPO_ROOT"
+fi
+_RT_ORDER_LOG=""
+if [[ -n "$_RT_ORDER_CACHE" ]]; then
+  _RT_ORDER_LOG="$(mktemp -t zbuild-order.XXXXXX 2>/dev/null)" || _RT_ORDER_LOG=""
+fi
+
+# _rt_order_note <t0> <file> — the file's wall-clock since <t0>, in ms, as one
+# line of the order log. Builtins only; a line under PIPE_BUF, so pool workers
+# appending at once never interleave.
+_rt_order_note() {
+  [[ -n "${_RT_ORDER_LOG:-}" ]] || return 0
+  local _a="${1/[.,]/}" _b="${EPOCHREALTIME/[.,]/}"
+  printf 'file %d %s\n' $(( (10#$_b - 10#$_a) / 1000 )) "$2" >> "$_RT_ORDER_LOG" 2>/dev/null || true
+}
+
+# _rt_order_merge — merge this run's order log into the cache, once, from the
+# top-level shell's exit (a tier's subshell runs no EXIT trap).
+_rt_order_merge() {
+  [[ -n "${_RT_ORDER_LOG:-}" && -n "${_RT_ORDER_CACHE:-}" ]] || return 0
+  zb_test_order_merge "$_RT_ORDER_LOG" "$_RT_ORDER_CACHE" "$REPO_ROOT" || true
+  rm -f "$_RT_ORDER_LOG" 2>/dev/null || true
+  _RT_ORDER_LOG=""
+}
+
 # _rt_is_timeout_rc <rc> — true when the rc is the shape a killed file exits
 # with (#1613). 124 = GNU timeout/gtimeout gave up; 137 = SIGKILL (128+9);
 # 143 = SIGTERM (128+15), which is what the file sees when `timeout` signals it.
@@ -144,12 +179,14 @@ _rt_run_inner() {
   # timing append never affects the test rc (`|| true`) — instrumentation must
   # never turn a green run red.
   if [[ -z "${ZBUILD_TEST_TIMING_FILE:-}" ]]; then
+    local _o0="$EPOCHREALTIME" _orc=0
     if [[ -n "${3:-}" ]]; then
-      zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null 8>"$3" >"$2" 2>&1
+      zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null 8>"$3" >"$2" 2>&1 || _orc=$?
     else
-      zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null >"$2" 2>&1
+      zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null >"$2" 2>&1 || _orc=$?
     fi
-    return
+    _rt_order_note "$_o0" "$1"
+    return "$_orc"
   fi
   local _t0 _t1 _rc=0
   # CPU time as well as wall-clock. The two answer different questions and the
@@ -183,6 +220,7 @@ _rt_run_inner() {
     zb_timeout_run _rt_tout bash "$1" </dev/null 3>/dev/null >"$2" 2>&1 || _rc=$?
   fi
   _t1="$EPOCHREALTIME"
+  _rt_order_note "$_t0" "$1"
   times > "$_cpuf" 2>/dev/null || true
   _c1="$(tail -1 "$_cpuf" 2>/dev/null || true)"
   rm -f "$_cpuf" 2>/dev/null || true
