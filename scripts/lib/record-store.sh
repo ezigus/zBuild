@@ -402,18 +402,20 @@ zb_rec_check() {
         || { printf 'record-store: %s is not a record store\n' "$1"; return 1; }
     _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
       . as $st
-      | ([.records[].id] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
+      | ([.records[] | objects | .id | strings] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
         (if ((.next // {}) | type) != "object" then "the counters (next) must be an object" else empty end),
         ((.next // {}) | objects | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
           | "counter \(.key) is not a whole number of at most 10^15"),
-        (.records[] | . as $r | kind($r.kind) as $K
-          | if ($r | type) != "object" or ($r.fields | type) != "object" or ($r.history | type) != "array"
-              then "\($r.id? // "a record"): its fields must be an object and its history a list"
-            elif $K == null then "\($r.id): unknown kind \($r.kind)"
+        (.records[] | . as $r
+          | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
+              then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id"
+            else kind($r.kind) as $K
+          | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
             elif ($r.id | test("^" + $K.prefix + "-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
-            elif ($r.id | split("-")[1] | tonumber) >= ($st.next[$K.prefix] // 1) then "\($r.id): at or above its counter, so it could be minted again"
-            else ([ $r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)" ][]) end)' "$1" 2>&1)" \
+            elif ($r.id | split("-")[1] | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$K.prefix]) // 1)
+              then "\($r.id): at or above its counter, so it could be minted again"
+            else ([ $r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)" ][]) end end)' "$1" 2>&1)" \
         || { printf 'record-store: %s: %s\n' "$1" "$_out"; return 1; }
     [[ -z "$_out" ]] && return 0
     printf 'record-store: %s\n' "${_out//$'\n'/$'\n'record-store: }"

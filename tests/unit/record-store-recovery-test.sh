@@ -334,4 +334,20 @@ zb_rec_check "$T/r18nx.json" > "$T/r18nx.out" 2>&1; _rc=$?
 assert_eq "[R18] zb_rec_check fails a store whose counters are not an object" "1" "$_rc"
 assert_contains "[R18] naming it" "$(cat "$T/r18nx.out")" "the counters (next) must be an object"
 
+_Ck="$T/r18ck.json"; zb_rec_new_v _id "$_Ck" requirement intake "one"
+for _bad in '.next = 5' '.records[0].id = 7' '.records += ["x"]' 'del(.records[0].id)'; do
+    jq -c "$_bad" "$_Ck" > "$T/r18ck.b"
+    zb_rec_check "$T/r18ck.b" > "$T/r18ck.out" 2>&1; _rc=$?
+    _o="$(cat "$T/r18ck.out")"
+    assert_eq "[R18] zb_rec_check names the fault, never a jq error ($_bad)" "1|no" "$_rc|$([[ "$_o" == *"jq: error"* || "$_o" == *"cannot be matched"* ]] && echo yes || echo no)"
+done
+
+zb_rec_field "$_Nn" FND-1 score 1e1000 test 2> /dev/null; _ri=$?
+zb_rec_field "$_Nn" FND-1 about '[-1e1000]' test 2> /dev/null; _rj=$?
+assert_eq "[R18] an infinite number is refused too" "1|1" "$_ri|$_rj"
+_d64="$(jq -cn '[range(64)] | reduce .[] as $i ("x"; [.])')"; _d65="$(jq -cn '[range(65)] | reduce .[] as $i ("x"; [.])')"
+zb_rec_field "$_Nn" FND-1 about "$_d64" test 2> /dev/null; _r64=$?
+zb_rec_field "$_Nn" FND-1 about "$_d65" test 2> /dev/null; _r65=$?
+assert_eq "[R18] a value 64 levels deep is kept, one of 65 refused" "0|1" "$_r64|$_r65"
+
 print_test_results
