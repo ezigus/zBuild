@@ -61,7 +61,7 @@ def hassecret: strip | pats != .;
 # U+FFFD, which the patterns take as part of it.
 def mask: (explode | map(select(invisible | not)) | implode) as $t | ($t | strip) as $u
   | ($u | pats) as $m | if $m != $u then $m
-    else ($t | cleanc) as $c | ($c | pats) as $mc | if $mc != $c then $mc else $t end end;
+    else ($t | cleanc) as $c | if $c == $u then $t else ($c | pats) as $mc | if $mc != $c then $mc else $t end end end;
 def clean: mask | cleanc;
 # A list of strings is joined, then masked as one text, so a secret split
 # across its lines is still whole. Anything else is written out only if its keys
@@ -286,6 +286,9 @@ zb_rec_status_line() {
     # Printable ASCII only: an invisible character drops out, so a secret it
     # split is whole again for the mask, and no control or escape passes.
     local LC_ALL=C
+    # Bounded first: the replaces below cost the square of their matches, and
+    # only 2,000 characters reach the line.
+    _m="${_m:0:8000}"
     _m="${_m//[^ -~$'\n']/}"
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
@@ -321,9 +324,9 @@ zb_rec_status_line() {
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
         if (( ${#_ids[@]} > 8 )); then
             mapfile -d '{' -t _parts <<< "$_keep"
-            for _p in "${_parts[@]}"; do [[ "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             mapfile -d '{' -t _parts <<< "$_st"
-            for _p in "${_parts[@]}"; do [[ "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             _n=1
         fi
         for _id in "${_ids[@]}"; do
