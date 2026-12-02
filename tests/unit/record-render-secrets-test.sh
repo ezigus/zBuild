@@ -107,7 +107,7 @@ zb_rec_new_v _idf "$_N" FNNEWW lens "about $_idnew and $_idold" "{\"about\":[\"$
 for _w in markdown terminal; do
     _o="$(zb_rec_render_people "$_N" "$_NK" "$_w")"
     assert_eq "[D30] an id the persisted copy does not hold is shown nowhere; a persisted one is ($_w)" "no|yes|yes" \
-        "$([[ "$_o" == *RQNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *FNOLDD* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
+        "$([[ "$_o" == *RQNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *"and FNOLDD-1"*"about: new requirement, FNOLDD-1"* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
 done
 
 # ── D31 ──────────────────────────────────────────────────────────────────────
