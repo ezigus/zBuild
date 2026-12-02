@@ -85,8 +85,12 @@ def recby($st; $id): $st.ix[$id].by;
           elif .given["\(.cur)|\($key)"] then .probs += ["line \($k): \($key) of \(.ops[.cur] | .id // .code) is given twice"] | .last = null
           else .given["\(.cur)|\($key)"] = true | .ops[.cur] as $op | opkind($st; $op) as $kd0
             | rules.kinds[$kd0].fields[$key] as $own
-            | if ($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))
-                 and ($own == null or (may($by; $own.by; recby($st; $op.id)) | not) or ($st.ix[$op.id].set | index($key)) != null)
+            | (($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))) as $notekey
+            | ($notekey and $own != null and (may($by; $own.by; recby($st; $op.id)))) as $mine
+            | if $notekey and $mine and ($st.ix[$op.id].set | index($key)) != null
+                 and $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null
+              then .probs += ["line \($k): \($key) of \($op.id) was set since it was read"] | .last = null
+              elif $notekey and (($mine | not) or ($st.ix[$op.id].set | index($key)) != null)
               then .ops[.cur].note[$key] = $f.val | .last = {at: "note", key: $key}
               else $kd0 as $kd
                 | rules.kinds[$kd].fields[$key] as $spec

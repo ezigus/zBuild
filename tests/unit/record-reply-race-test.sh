@@ -33,7 +33,8 @@
 #              before the model was asked is the reply's, rc 2; skipping under
 #              a stale answer ends at a blank line or the next record line;
 #              each change is named once; fields set since it was read are
-#              never capped (review round 5)
+#              never capped (review round 5); a kind's own why set during the
+#              call is named, not quietly kept as a note (round 5, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -235,5 +236,13 @@ _askC16() { printf 'x\n' >> "$T/asksC16"; local _x
     for _x in $_ids2; do zb_rec_field "$_C2" "$_x" answer '"theirs"' review > /dev/null; printf '%s: answered — ok\nanswer: mine\n' "$_x"; done; }
 zb_rec_reply_take "$_C2" "$_m16" build _askC16 "## T" > /dev/null 2>&1; _rc=$?
 assert_eq "[P16] fields set since it was read are never capped: 21 on the last ask is rc 3" "3" "$_rc"
+
+_DW="$T/dsw16.json"; zb_rec_new_v _id "$_DW" DSLOCK design "a part"; : > "$T/asksDW"
+_askDW() { printf 'x\n' >> "$T/asksDW"; printf '%s\n' "$1" > "$T/pDW-$(_calls "$T/asksDW").txt"
+    [[ "$(_calls "$T/asksDW")" == 1 ]] && zb_rec_field "$_DW" DSLOCK-1 why '"test-author reason"' test-author > /dev/null
+    printf 'DSLOCK-1: done — built\nwhy: build reason\n'; }
+zb_rec_reply_take "$_DW" "$(zb_rec_message "$_DW" engine build DSLOCK-1 DSLOCK-1)" build _askDW "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P16] a kind's own why set during the call is named and asked again, not quietly a note" "2|yes" \
+    "$(_calls "$T/asksDW")|$(grep -q 'why of DSLOCK-1 was set since it was read' "$T/pDW-2.txt" 2>/dev/null && echo yes || echo no)"
 
 print_test_results
