@@ -67,7 +67,9 @@
 #              a store gone beside an empty copy says to move the copy aside;
 #              the parser names a store it cannot open (round 10, batch 2);
 #              through a take too; both empty names both; a jq failure or a
-#              rules file it cannot open is not the store's (round 11)
+#              rules file it cannot open is not the store's (round 11); a
+#              carried record the store does not hold is rc 3 before any ask
+#              (round 11, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -467,5 +469,14 @@ assert_eq "[P21] a store and its copy both empty names both to move aside" "yes"
 _R22="$T/r22.json"; zb_rec_new_v _id "$_R22" FNLOCK build "x"
 _ZB_REC_RULES="$T/no-rules.json" zb_rec_reply_ops_v _ops _probs "$_R22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
 assert_eq "[P21] a rules file it cannot open is not the store's" "2|no" "$_rc|$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
+
+_A23="$T/a23.json"; _B23="$T/b23.json"; zb_rec_new_v _id "$_A23" FNLOCK build "x"; zb_rec_new_v _id "$_B23" FNOTHR build "y"
+_m23="$(zb_rec_message "$_A23" engine build FNLOCK-1 FNLOCK-1)"; : > "$T/asks23"
+_ask23() { printf 'x\n' >> "$T/asks23"; printf 'FNLOCK-1: answered — ok\n'; }
+zb_rec_reply_take "$_B23" "$_m23" build _ask23 "## T" > /dev/null 2> "$T/a23.err"; _rc=$?
+assert_eq "[P21] a carried record the store does not hold is rc 3 before any ask, named" "3|0|yes" "$_rc|$(_calls "$T/asks23")|$(grep -q 'does not hold: FNLOCK-1' "$T/a23.err" && echo yes || echo no)"
+mkdir -p "$T/cfg"; zb_rec_new_v _id "$T/cfg/rec" FNLOCK build "x"
+_ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'
+assert_eq "[P21] a rules file whose path starts with the store's is still not the store's" "no" "$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
 
 print_test_results

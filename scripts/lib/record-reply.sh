@@ -153,7 +153,9 @@ _ZB_REC_REPLY_SEEN_JQ='
 else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
   | if $s == null then "BROKEN"
     else [$s.records[] | select(.id as $i | ($m.carries // []) | index($i))] as $rs
-      | ($rs | map({key: .id, value: .state}) | from_entries) as $now
+      | [($m.carries // [])[] | select(. as $i | $rs | map(.id) | index($i) | not)] as $gone
+      | if ($gone | length) > 0 then "MISSING \($gone | join(" "))" else
+        ($rs | map({key: .id, value: .state}) | from_entries) as $now
       | ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries) as $nowset
       # The first reading keeps what the message showed, if it says.
       | (if $keep and $m.seen != null then {seen: $m.seen, seenset: ($m.seenset // {})} else {seen: $now, seenset: $nowset} end) as $base
@@ -161,6 +163,7 @@ else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
         (if $m.seen == null then empty else
           ($rs[] | select($m.seen[.id] != null and $m.seen[.id] != .state) | "\(.id) is \(.state) now, not \($m.seen[.id])"),
           ($rs[] | .id as $i | ($nowset[$i] - ($m.seenset[$i] // []))[] | "\(.) of \($i) was set since it was read") end)
+      end
     end end'
 
 # What to do about an empty store, as the store itself says it: restore its
@@ -190,7 +193,7 @@ zb_rec_reply_ops_v() {
     fi
     _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
-        || { [[ "$_res" == *"Could not open $_store"* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
+        || { [[ "$_res" == *"Could not open $_store: "* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
                  || _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
@@ -218,8 +221,11 @@ _zb_rec_reply_seen() {
     # The message reaches jq on a descriptor: with every carried record's state
     # in it, it can be longer than one argument may be.
     _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$_keep" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
-        || { [[ "$_res" == *"Could not open $4"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
-    if [[ "$_res" == NOMSG ]]; then
+        || { [[ "$_res" == *"Could not open $4: "* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
+    if [[ "$_res" == "MISSING "* ]]; then
+        # The message was made from another store, or this one lost them: not the model's.
+        _zb_rec_fail "the record store $4 does not hold: ${_res#MISSING } (carried by the message; zb_rec_check $4 names what it holds); $_asked"; return 1
+    elif [[ "$_res" == NOMSG ]]; then
         _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
     elif [[ "$_res" == BROKEN ]]; then
         _zb_rec_fail "the record store $4 cannot be read: zb_rec_check $4 names why; $_asked"; return 1
