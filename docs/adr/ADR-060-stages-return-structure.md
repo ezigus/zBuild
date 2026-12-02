@@ -151,3 +151,7 @@ The #2567 rule above — only a check's `Decision:` answer starts a unit; prose 
 ## Amendment 2026-12-01 (#2675) — §1–§2: the shared record is the JSON form
 
 ADR-077 defines the shared record: every statement a stage makes or answers is a record, kept as JSON in one store through one library. As each stage moves to it (#2677–#2680), stage-to-engine and stage-to-stage data is records, and a message names the records it carries and owes. A model still replies in plain lines, never JSON: the engine turns them into records (#2676). Until a stage moves, its reply is read as §1–§2 and the 2026-11-02 amendment say.
+
+## Amendment 2026-12-01 (#2676) — §6–§8: the shared reply form and its parser
+
+A stage that moves to records (#2677–#2680) reads its model's reply in ADR-077 §8's one plain-line form with `zb_rec_reply_take`, not a parser of its own. §6–§8 hold as they are: a malformed reply is asked again once, never repaired; the re-ask names each wrong line (a line not in the form, an unknown id, a missed owed answer, a change the rules refuse) and shows the reply (`stage_prompt_reask`); still wrong, the stage is unusable and says why. Until a stage moves, its own parser reads its reply as before.

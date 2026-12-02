@@ -51,6 +51,16 @@ The engine makes every message (`zb_rec_message`): who it comes from, who it goe
 
 A requirement's `source` field names the issue text and the part of it the requirement was taken from. When the issue's text changes from one version to the next in some parts, `zb_rec_issue_changed` moves every requirement taken from those parts of the old version to `rejudge`, by the engine, where its state allows it and the rules let the engine make the move. A requirement from an unchanged part, from another text (a comment with a part of the same name), or already removed keeps its state; with no changed part, nothing moves.
 
+### §8 — One reply form, one parser (#2676)
+
+A model replies in plain lines, never JSON, in one form for every stage, and `scripts/lib/record-reply.sh` turns them into records:
+- `<CODE>: <first state> — <text>` makes a record (`FNLOCK: open — the lock is not released`); the store gives the number (§4).
+- `<ID>: <state> — <text>` answers one: the record moves to `<state>` (the move's rules apply, §3).
+- `<field>: <value>` under either sets a field of the record's kind, typed by the rules; under an answer, `why`, `accepted if` and `quote` (`<file> | <line>`, as today) are kept with the move, with its text, in the move's history entry.
+- A line right under a header or a field that is neither carries on its text; a blank line ends the item; the stop word is the engine's.
+
+`zb_rec_reply_ops_v` turns a reply into one batch of changes and the reply's problems, one a line: a line not in the form, an unknown id, a new record not in its kind's first state, a field its kind lacks or of the wrong type, and every owed answer the message (§6) lacks. `zb_rec_reply_take` asks the model, applies the batch in one write (§5), and turns a change the rules refuse into its line's problem; a reply with problems is asked again once, naming each wrong line and showing the reply (ADR-060 §8, `stage_prompt_reask`); still wrong, the stage is unusable — rc 2, saying why, nothing written.
+
 ## Consequences
 
 - No stage moves in #2675. The stages move to the record in #2676–#2681, and each move amends this ADR and the ADR it replaces:
@@ -112,3 +122,4 @@ Decided with the user for #2676: every kind's ids take the form intake and desig
 - §5 (review round 3 on #2676, batch 2) → `tests/unit/record-id-form-test.sh` I8 (a manifest the lint cannot read is named and fails the lint, and the others are still checked)
 - §5 (review round 4 on #2676) → `tests/unit/record-id-form-test.sh` I8 (a key declared twice fails the lint though neither value is a kind's; a prefix that is not two capital letters is refused; two manifests with one id are refused; an unreadable manifest fails the lint though nothing else is wrong, and the manifests after it are still checked); `tests/unit/record-store-test.sh` R8 (a prefix's entry that does not set a field no stage sets); `tests/unit/record-rules-test.sh` RL3 (a field no stage sets reads "by no stage")
 - §5 (review round 4 on #2676, batch 2) → `tests/unit/record-id-form-test.sh` I8 (two manifests sharing an id that creates no kind pass the lint); `tests/unit/record-store-test.sh` R8 (a `create` that is not a list of stage names fails the rules check, named)
+- §8 (#2676) → `tests/unit/record-reply-test.sh` P1 (a new record's line makes it, its fields from the lines below), P2 (an answer moves the record; its text, why, accepted if and quote are kept in the move's history), P3 (a wrapped line carries on; blank lines and the stop word are not the form), P4 (a line not in the form, an unknown id, a new record not in its first state, a field its kind lacks and a missed owed answer are each named by line, nothing written), P5 (a reply the rules refuse is asked again once, naming the line and showing the reply; the second is applied in one write), P6 (still wrong, the stage is unusable: rc 2, saying why, nothing written)

@@ -16,6 +16,10 @@
 # F4 [code] the real tree has no test helper outside its test folders
 # F5 [code] this repository's test folders are read from its own .zbuild/test-paths.txt
 # F6 [code] every *-test.sh file of this repository is inside those folders
+# F8 [change] engine code waiting for its first caller is let pass while it is
+#             listed in config/test-helper-place-waiting.txt with the issue
+#             that brings the caller; once a production file uses it, or it is
+#             gone, the entry must go (#2676: the reply parser waits for #2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,5 +106,30 @@ while IFS= read -r _f; do
     zb_is_test_path "$_f" "$REPO_ROOT" || _outside+="$_f "
 done < <(git -C "$REPO_ROOT" ls-files --cached --others --exclude-standard -- '*-test.sh' ':!legacy-DoNotUse')
 assert_eq "[F6] every *-test.sh file is inside the test folders" "" "$_outside"
+
+# ── F8 ───────────────────────────────────────────────────────────────────────
+W="$TEST_TEMP_DIR/repo-wait"
+mkdir -p "$W/.zbuild" "$W/scripts/lib" "$W/tests/unit" "$W/config"
+printf 'tests/*\n' > "$W/.zbuild/test-paths.txt"
+printf '#!/usr/bin/env bash\nw() { :; }\n' > "$W/scripts/lib/waiting.sh"
+printf '#!/usr/bin/env bash\nsource "$ROOT/scripts/lib/waiting.sh"\n' > "$W/tests/unit/w-test.sh"
+printf '# engine code waiting for its first caller: <path> <issue>\nscripts/lib/waiting.sh #9999\n' > "$W/config/test-helper-place-waiting.txt"
+git -C "$W" init -q; git -C "$W" add -A
+_rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
+assert_eq "[F8] engine code listed as waiting for its first caller passes" "0" "$_rc"
+printf '#!/usr/bin/env bash\nsource "$ROOT/scripts/lib/waiting.sh"\n' > "$W/scripts/main.sh"; git -C "$W" add -A
+_rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
+assert_eq "[F8] once production code uses it, its entry must go" "1" "$_rc"
+assert_contains "[F8] …saying so" "$_out" "scripts/lib/waiting.sh has a caller now: remove it from config/test-helper-place-waiting.txt"
+printf 'scripts/lib/gone.sh #9999\n' > "$W/config/test-helper-place-waiting.txt"; git -C "$W" add -A
+_rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
+assert_eq "[F8] an entry for a file that is gone must go too" "1" "$_rc"
+assert_contains "[F8] …saying so" "$_out" "scripts/lib/gone.sh is listed as waiting but is gone"
+printf 'scripts/lib/waiting.sh\n' > "$W/config/test-helper-place-waiting.txt"; git -C "$W" add -A
+git -C "$W" rm -q --cached scripts/main.sh
+_rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
+assert_contains "[F8] an entry must name the issue that brings the caller" "$_out" "names no issue"
+assert_eq "[F8] the real list waits only for issues still open in name: each entry names one" "yes" \
+    "$(_ok=yes; while IFS= read -r _wl; do [[ -z "$_wl" || "$_wl" == \#* ]] && continue; [[ "$_wl" =~ \ \#[0-9]+$ ]] || _ok=no; done < "$REPO_ROOT/config/test-helper-place-waiting.txt"; printf '%s' "$_ok")"
 
 print_test_results

@@ -67,8 +67,29 @@ done < <(git -C "$ROOT" grep --untracked -I -E "$_RUN_RE" -- . \
     ':!legacy-DoNotUse' ':!docs' ':!*.md' 2>/dev/null || true)
 
 _bad=0
+# Engine code waiting for its first caller (#2676): listed with the issue that
+# brings it, let pass until a production file uses it; then, or once it is gone,
+# the entry must go, so the list only shrinks.
+declare -A _waiting=()
+_wf="$ROOT/config/test-helper-place-waiting.txt"
+if [[ -f "$_wf" ]]; then
+    while IFS= read -r _wl || [[ -n "$_wl" ]]; do
+        [[ -z "${_wl//[[:space:]]/}" || "$_wl" == \#* ]] && continue
+        _wp="${_wl%%[[:space:]]*}"
+        if [[ ! "$_wl" =~ [[:space:]]\#[0-9]+[[:space:]]*$ ]]; then
+            printf '%s: %s names no issue that brings its caller\n' "${_wf#"$ROOT"/}" "$_wp" >&2; _bad=1
+        fi
+        if [[ ! -f "$ROOT/$_wp" ]]; then
+            printf '%s is listed as waiting but is gone: remove it from %s\n' "$_wp" "${_wf#"$ROOT"/}" >&2; _bad=1
+        elif [[ -n "${_by_prod[${_wp##*/}]:-}" ]]; then
+            printf '%s has a caller now: remove it from %s\n' "$_wp" "${_wf#"$ROOT"/}" >&2; _bad=1
+        fi
+        _waiting[$_wp]=1
+    done < "$_wf"
+fi
 while IFS= read -r _f; do
     _in_tests "$_f" && continue
+    [[ -n "${_waiting[$_f]:-}" ]] && continue
     _name="${_f##*/}"
     _dir="${_f%/*}"; _dir="${_dir##*/}"
     [[ -n "${_dyn_dirs[$_dir]:-}" ]] && continue

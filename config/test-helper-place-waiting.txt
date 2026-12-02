@@ -1,0 +1,6 @@
+# Engine code waiting for its first caller (ADR-069 §10, amended #2676): a file
+# in scripts/, core/ or plugins/ that only tests load yet, and the issue that
+# brings its first production caller. lint-test-helper-place.sh lets a listed
+# file pass, and fails once a production file uses it or it is gone — then its
+# entry goes. This list only shrinks.
+scripts/lib/record-reply.sh #2677

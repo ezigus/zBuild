@@ -231,6 +231,10 @@ The acceptance block's WIRING is written as every list is: `WIRING: <path>`, or 
 
 ADR-077 makes every requirement a record whose state (open, covered, met, untestable, removed, rejudge) and fields (its tag, source and evidence) replace the status tags kept in requirements.json. Ids are minted by the store and never reused (ADR-077 §4). Intake and the judges move in #2678–#2679, which amend this ADR. Nothing moves in #2675.
 
+
+## Amendment 2026-12-01 (#2676) — §10: engine code waiting for its first caller
+
+A script outside the test folders that only tests load is a test helper and is refused — unless it is engine code waiting for its first caller: listed in `config/test-helper-place-waiting.txt` with the issue that brings the caller (the shared record's reply parser, `scripts/lib/record-reply.sh`, waits for #2677, the first stage to move to records). `lint-test-helper-place.sh` lets a listed file pass, and fails once a production file uses it or it is gone, so each entry leaves when its caller lands and the list only shrinks. An entry names its issue, or it fails.
 ## Enforced by
 
 - §1 amendment 2026-11-28 (#2647: the WIRING list is a `KEY:` list) → `tests/unit/acceptance-one-reader-test.sh` [#2647/SPEC-1], [#2647/SPEC-6]
@@ -281,3 +285,4 @@ ADR-077 makes every requirement a record whose state (open, covered, met, untest
 - §10 → `tests/unit/design-names-no-files-test.sh` N3, N5 (a requirement's test is found only in the test folders, and a repository's `.zbuild/test-paths.txt` replaces the default); `tests/unit/acceptance-unclaimed-code-test.sh` U3 (the acceptance check reads the same list)
 - §8 → `tests/unit/no-guard-paths-test.sh` N1, N2 (no retired guard path in engine code); `tests/unit/lint-plain-prompts-test.sh` P9 (`[guard]` in model-facing text is refused) and P6 (the real tree passes); `tests/unit/design-checks-test.sh` G2 (the old-tag message does not write the tag)
 - Amendment 2026-11-05 §9 (#2474) → `tests/unit/design-checks-test.sh` G7 (`[done]`, `[no-code]` and #1805's BNDY-1 refused; a doc requirement about what a reader is told passes); `tests/unit/design-acceptance-block-test.sh` T6 (the prompt)
+- Amendment 2026-12-01 §10 (#2676) → `tests/unit/test-folders-test.sh` F8 (a listed file waiting for its first caller passes; once production code uses it, or it is gone, it fails until the entry goes; an entry names its issue; the real list's entries each name one)

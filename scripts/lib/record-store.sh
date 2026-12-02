@@ -97,9 +97,15 @@ def new($code; $by; $text; $fields0):
         end
     end
   end;
-def move($id; $to; $by):
+# A move may keep what was said with it (#2676, the reply form): its text, why,
+# accepted if and quote, as text, in its history entry.
+def noteerr($n): if ($n | type) != "object" then "a move note must be an object"
+  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote") | not) then "a move note keeps only text, why, accepted_if and quote"
+  elif any($n[]; type != "string") then "a move note keeps text only" else null end;
+def move($id; $to; $by; $note):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
+    elif noteerr($note) != null then {error: noteerr($note)}
     elif $i == null then {error: "no record \($id)"}
     else .records[$i] as $r | kind($r.kind) as $K
       | if ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
@@ -107,10 +113,11 @@ def move($id; $to; $by):
           | if ($ms | length) == 0 then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
             elif ([ $ms[] | select(may($by; .by; $r.by)) ] | length) == 0
               then {error: "\($by) may not move \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
-            else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by)])}
+            else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by) + $note])}
             end
         end
     end;
+def move($id; $to; $by): move($id; $to; $by; {});
 def field($id; $f; $v; $by):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
@@ -126,7 +133,7 @@ def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   elif $o.op == "new" then new($o.code // ""; $o.by // ""; $o.text // ""; $o.fields // {})
-  elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // "")
+  elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {})
   elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
   else {error: "no change \($o.op)"} end;
 def changes($ops):
