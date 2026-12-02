@@ -51,6 +51,8 @@
 #             copy rc 0; a sound store beside an unusable copy is rc 3; a write's
 #             rc 1 on a store it could not use says so with the advice, not the
 #             store's words; the caller's nocasematch is given back on every path
+# D68 [change] a draw whose jq fails (here the rules file is missing) is rc 2
+#             and says the records could not be drawn — never rc 0 with nothing
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -300,5 +302,14 @@ _lkw="$(zb_rec_status_line 2 "$_D/kw.json" build "record-store: could not read t
 _lkd="$(zb_rec_status_line 2 "$_D/kwdir.json" build "record-store: the token")"
 assert_eq "[D63] an rc 2 line ending its store words in a keyword holds nothing the scan flags, and still says what to do" "clean|clean|yes|yes" \
     "$(zbuild_scan_secret_content "$_lkw" > /dev/null && echo flagged || echo clean)|$(zbuild_scan_secret_content "$_lkd" > /dev/null && echo flagged || echo clean)|$([[ "$_lkw" == *"zb_rec_check $_D/kw.json names why"* ]] && echo yes || echo no)|$([[ "$_lkd" == *"$_D/kwdir.json is a folder: move it aside"* ]] && echo yes || echo no)"
+assert_eq "[D63] the rc 2 line ends with the store's words" "yes" "$([[ "$_lkw" == *": zb_rec_check "*" (the store said: could not read the field token)" ]] && echo yes || echo no)"
+
+# ── D68 ──────────────────────────────────────────────────────────────────────
+_J="$T/j68.json"; zb_rec_new_v _id "$_J" FNJQFL lens "drawn only when jq runs"
+_jm="$(zb_rec_message "$_J" engine build "FNJQFL-1" "")"
+_j1="$( (_ZB_REC_RULES="$T/no-rules.json"; zb_rec_render_prompt "$_J" "$_jm" 2> "$T/j68a.err"; echo "rc=$?") )"
+_j2="$( (_ZB_REC_RULES="$T/no-rules.json"; zb_rec_render_people "$_J" "$_J" terminal 2> "$T/j68b.err"; echo "rc=$?") )"
+assert_eq "[D68] a draw whose jq fails is rc 2 and says so, in both draws" "rc=2|yes|rc=2|yes" \
+    "$_j1|$(grep -q 'could not be drawn' "$T/j68a.err" && echo yes || echo no)|$_j2|$(grep -q 'could not be drawn' "$T/j68b.err" && echo yes || echo no)"
 
 print_test_results
