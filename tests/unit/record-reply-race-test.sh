@@ -289,7 +289,9 @@ assert_eq "[P17] a store lost during the second call is rc 3, naming zb_rec_rest
 
 _deep2="1"; for _i in $(seq 1 300); do _deep2="[$_deep2]"; done
 zb_rec_reply_ops_v _ops _probs "$_E" "$(_mm "$_E" intake)" intake "RQDEQ: open — deep"$'\n'"source: {\"a\":$_deep2}"
-assert_contains "[P17] JSON past what jq reads is named as too deep, not the wrong type" "$_probs" "line 2: source is not JSON, or is nested more than 64 levels"
+# A jq that reads it says nested past 64; one that cannot says not JSON, or nested past 64.
+assert_eq "[P17] JSON past what jq reads is named as too deep, not the wrong type" "yes|no" \
+    "$([[ "$_probs" == "line 2: source "*"nested more than 64 levels" ]] && echo yes || echo no)|$([[ "$_probs" == *"takes a"* ]] && echo yes || echo no)"
 _X="$T/x17.json"; zb_rec_new_v _id "$_X" FNLOCK build "x"
 _askX() { printf 'FNLOCK-1: %s — x\n' "$(printf 'a%.0s' $(seq 1 3000))"; }
 zb_rec_reply_take "$_X" "$(zb_rec_message "$_X" engine build FNLOCK-1 FNLOCK-1)" build _askX "## T" > /dev/null 2> "$T/x17.err"; _rc=$?
