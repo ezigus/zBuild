@@ -398,7 +398,8 @@ zb_rec_message() {
     read -r -d '' -a _o <<< "$5" || true
     _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | (.records | map({key: .id, value: true}) | from_entries) as $known
       | ([$c[] | select($known[.] | not)][0]) as $u
-      | ([$o[] | select(. as $i | $c | index($i) | not)][0]) as $x
+      | ($c | map({key: ., value: true}) | from_entries) as $ctab
+      | ([$o[] | select($ctab[.] | not)][0]) as $x
       | if $u != null then "ERR a message carries no unknown record: \($u)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else ($c | map({key: ., value: true}) | from_entries) as $want | [.records[] | select($want[.id])] as $rs

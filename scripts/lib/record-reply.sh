@@ -55,6 +55,7 @@ def recby($st; $id): $st.ix[$id].by;
   else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
+| ($carried | map({key: ., value: true}) | from_entries) as $ctab
 | ($m.seen // {}) as $seen
 | ($zbreply | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
@@ -74,7 +75,7 @@ def recby($st; $id): $st.ix[$id].by;
         | if false then .
           elif $h.n != null then ("\($h.code)-\($h.n)") as $id
             | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null | .skip = true
-              elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null | .skip = true
+              elif ($ctab[$id] | not) then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null | .skip = true
               elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null | .skip = true
               elif $h.text | hastext | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null | .skip = true
               elif $seen[$id] != null and $seen[$id] != $st.ix[$id].state then
