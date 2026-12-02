@@ -64,6 +64,10 @@
 # D28 [change] a persisted copy that cannot be used (unreadable, not a store,
 #             a folder, empty): rc 3, the records drawn without ids, said why;
 #             no persisted copy yet: rc 0
+# D42 [change] rc 1 from a read is not called a write; a store gone with no
+#             copy while the persisted copy holds records says to copy it back;
+#             a message whose seen or seenset entries are of the wrong type is
+#             rc 2, naming zb_rec_message (round 6, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -133,7 +137,7 @@ assert_eq "[D5] with no persisted copy, no id is named" "no|yes" \
 
 # ── D6 ───────────────────────────────────────────────────────────────────────
 assert_eq "[D6] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$S" build)"
-assert_eq "[D6] rc 1: the write was not taken" "build: the record store did not take its write (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
+assert_eq "[D6] rc 1: the call was not carried out" "build: the record store did not carry out the call (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
 assert_eq "[D6] rc 2: the store is broken, naming zb_rec_check and zb_rec_restore" \
     "build: the record store $S is broken (record-store rc 2): zb_rec_check $S names why; zb_rec_restore $S puts its copy back" "$(zb_rec_status_line 2 "$S" build)"
 
@@ -235,11 +239,11 @@ assert_eq "[D16] no run of seven hex digits is left whole; the Arabic letter mar
 : > "$T/e17.json"; _msg17="$(zb_rec_move "$T/e17.json" FNX-1 answered build 2>&1)"; _r17=$?
 _l17="$(zb_rec_status_line "$_r17" "$T/e17.json" build "$_msg17")"
 assert_eq "[D17] a write to a broken store is not called refused; it says what the store said" "1|no|yes|yes" \
-    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == "build: the record store did not take its write: "* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)"
+    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == "build: the record store did not carry out the call: "* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)"
 _msg17b="$(zb_rec_move "$S" FNLOCK-1 met build 2>&1)"; _r17b=$?
 _l17b="$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")"
 assert_eq "[D17] a refused change is said, with its reason" "1|yes|yes" \
-    "$_r17b|$([[ "$_l17b" == "build: the record store did not take its write: "* ]] && echo yes || echo no)|$([[ "$_l17b" == *"has no state met"* ]] && echo yes || echo no)"
+    "$_r17b|$([[ "$_l17b" == "build: the record store did not carry out the call: "* ]] && echo yes || echo no)|$([[ "$_l17b" == *"has no state met"* ]] && echo yes || echo no)"
 
 # ── D18 ──────────────────────────────────────────────────────────────────────
 # The message is made by its writer, against a copy that holds one record more.
@@ -339,5 +343,20 @@ for _k in "$T/keepdir" "$T/keep0.json" "$T/badkeep.json"; do
 done
 _o="$(zb_rec_render_people "$S" "$T/none-yet.json" terminal FNLOCK-1 2> "$T/d28n.err")"; _rc=$?
 assert_eq "[D28] no persisted copy yet: rc 0, drawn without ids, nothing said" "0|yes|" "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$(cat "$T/d28n.err")"
+
+# ── D42 ──────────────────────────────────────────────────────────────────────
+_m42="$(zb_rec_get "$S" FNZZZZ-9 2>&1)"; _r42=$?
+_l42="$(zb_rec_status_line "$_r42" "$S" review "$_m42")"
+assert_eq "[D42] rc 1 from a read is not called a write" "1|no|yes" \
+    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"FNZZZZ-9"* ]] && echo yes || echo no)"
+cp "$S" "$T/g42.keep"
+zb_rec_render_people "$T/g42.json" "$T/g42.keep" terminal > /dev/null 2> "$T/g42.err"; _rc=$?
+assert_eq "[D42] a store gone with no copy while the persisted copy holds records: copy it back" "2|yes" \
+    "$_rc|$(grep -q "copy $T/g42.keep to $T/g42.json" "$T/g42.err" && echo yes || echo no)"
+for _bad in '{"carries":["FNLOCK-1"],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLOCK-1":"quoteseverity"}}' '{"carries":["FNLOCK-1"],"seenset":{"FNLOCK-1":5}}' '{"carries":["FNLOCK-1"],"seen":{"FNLOCK-1":3}}'; do
+    _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d42.err")"; _rc=$?
+    assert_eq "[D42] a message with an entry of the wrong type ($_bad): rc 2, zb_rec_message named" "2||yes" \
+        "$_rc|$_o|$(grep -q zb_rec_message "$T/d42.err" && echo yes || echo no)"
+done
 
 print_test_results

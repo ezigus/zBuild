@@ -125,7 +125,8 @@ zb_rec_render_prompt() {
         # there, a list of owed ids and objects of states and set fields.
         | def strs: type == "array" and all(.[]; type == "string");
           if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
-             or (($m.seen // {}) | type) != "object" or (($m.seenset // {}) | type) != "object" then "NOTMSG"
+             or (($m.seen // {}) | type != "object" or any(.[]; type != "string"))
+             or (($m.seenset // {}) | type != "object" or any(.[]; strs | not)) then "NOTMSG"
           elif $s == null then "BROKEN" else
           ($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
@@ -191,7 +192,9 @@ zb_rec_render_people() {
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     case "$_res" in
         BROKEN) _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2 ;;
-        GONE) _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $(zb_rec_kept_hint "$1")"; return 2 ;;
+        GONE) local _gh; zb_rec_kept_hint_v _gh "$1"
+            [[ "$_gh" == "no earlier store is kept" ]] && _gh="copy $2 to $1 to carry on from the persisted copy"
+            _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
         "MISSING "*) _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
     esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
@@ -202,11 +205,11 @@ zb_rec_render_people() {
 
 # zb_rec_status_line <rc> <store> <stage> [store's message] — what the status
 # line says of a stage's record write or read (R6), not of a draw: nothing for
-# rc 0. A write returns
-# rc 1 both for a refused change and for a store it could not use, so rc 1 says
-# only that the write was not taken, in the store's own words (masked). For
-# rc 2, a store that cannot be opened is to be made readable; otherwise the
-# store's own advice (restore its copy, or what to move aside).
+# rc 0. rc 1 means a refused change, a store a write could not use, or no such
+# record for a read, so it says only that the call was not carried out, in the
+# store's own words (masked). For rc 2, a store that cannot be opened is to be
+# made readable; otherwise the store's own advice (restore its copy, or what to
+# move aside).
 zb_rec_status_line() {
     local _m="${4:-}" _fix
     # Printable ASCII only: an invisible character drops out, so a secret it
@@ -222,8 +225,8 @@ zb_rec_status_line() {
     zbuild_mask_secrets_v _m "$_m"
     case "$1" in
         0) ;;
-        1) if [[ -n "$_m" ]]; then printf '%s: the record store did not take its write: %s\n' "$3" "$_m"
-           else printf '%s: the record store did not take its write (record-store rc 1)\n' "$3"; fi ;;
+        1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"
+           else printf '%s: the record store did not carry out the call (record-store rc 1)\n' "$3"; fi ;;
         2) if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _fix="make $2 readable"
            else zb_rec_kept_hint_v _fix "$2"; fi
            printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
