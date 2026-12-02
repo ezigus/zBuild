@@ -79,6 +79,9 @@
 # D35 [change] an invisible character inside a secret does not hide it
 # D36 [change] a run's first draw (no store, no persisted copy) is rc 0,
 #             nothing drawn; a store that is a folder is to be made readable
+# D37 [change] a draw from a store there but not openable says make it
+#             readable; a message that is not a JSON object is rc 2, naming
+#             zb_rec_message (round 4, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -423,10 +426,11 @@ done
 # ── D35 ──────────────────────────────────────────────────────────────────────
 _V="$T/invis.json"
 zb_rec_new_v _id "$_V" FNINVS lens $'AKIA­IOSFODNN7EXAMPLE and ghp_​'"$(printf 'a%.0s' $(seq 1 40))"$' and -----BEGIN RSA PRIVATE⁠ KEY-----\nMIIEinvisbody'
+zb_rec_new_v _id "$_V" FNINVT lens "ghp_QQQQQQ͏QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ and ghp_RRRRRR️RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR and ghp_SSSSSSㅤSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
 for _w in markdown terminal; do
     _o="$(zb_rec_render_people "$_V" "$_V" "$_w")"
-    assert_eq "[D35] an invisible character inside a secret does not hide it ($_w)" "no|no|no" \
-        "$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)"
+    assert_eq "[D35] an invisible character inside a secret does not hide it ($_w)" "no|no|no|no|no|no" \
+        "$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
 done
 _l35="$(zb_rec_status_line 1 "$S" build "$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA Private KEY-----\nMIIEcasebody' BEGIN)" build 2>&1)")"
 assert_eq "[D35] the status line cuts a private key whatever its case" "no" "$([[ "$_l35" == *casebody* ]] && echo yes || echo no)"
@@ -438,5 +442,17 @@ mkdir "$T/dirstore.json"
 _l36="$(zb_rec_status_line 2 "$T/dirstore.json" build)"
 assert_eq "[D36] a store that is a folder: make it readable, never move it aside" "yes|no" \
     "$([[ "$_l36" == *"make $T/dirstore.json readable"* ]] && echo yes || echo no)|$([[ "$_l36" == *aside* ]] && echo yes || echo no)"
+
+# ── D37 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/dir37.json"
+zb_rec_render_people "$T/dir37.json" "$S" terminal > /dev/null 2> "$T/d37p.err"; _r1=$?
+zb_rec_render_prompt "$T/dir37.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/d37m.err"; _r2=$?
+assert_eq "[D37] a draw from a store that cannot be opened: rc 2, make it readable" "2|2|yes|yes" \
+    "$_r1|$_r2|$(grep -q "make $T/dir37.json readable" "$T/d37p.err" && echo yes || echo no)|$(grep -q "make $T/dir37.json readable" "$T/d37m.err" && echo yes || echo no)"
+for _bad in null '[]' '"x"'; do
+    _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d37b.err")"; _rc=$?
+    assert_eq "[D37] a message that is not a JSON object ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
+        "$_rc|$_o|$(grep -q zb_rec_message "$T/d37b.err" && echo yes || echo no)"
+done
 
 print_test_results

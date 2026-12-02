@@ -29,12 +29,17 @@ _ZB_REC_RENDER_JQ='
 # (an escape would hide a secret from them); a private key goes whole, from its
 # header to its end line, or to the end of the text. Control characters but tab and
 # newline, and the direction and line-separator marks, become U+FFFD.
-# Invisible characters (soft hyphen, zero-width, word joiner, byte-order mark)
-# go first: one inside a secret would hide it from the patterns.
-def invisible: . == 173 or . == 6158 or (. >= 8203 and . <= 8205) or (. >= 8288 and . <= 8292) or . == 65279;
+# Invisible characters (soft hyphen, joiner marks, zero-width, word joiner,
+# variation selectors, Hangul fillers, byte-order mark, tags) go first: one
+# inside a secret would hide it from the patterns. Direction marks are left to
+# clean, which shows them as U+FFFD.
+def invisible: . == 173 or . == 847 or . == 4447 or . == 4448 or (. >= 6155 and . <= 6158)
+  or (. >= 8203 and . <= 8205) or (. >= 8288 and . <= 8292) or . == 12644
+  or (. >= 65024 and . <= 65039) or . == 65279 or . == 65440 or (. >= 917504 and . <= 917631);
 def mask: (explode | map(select(invisible | not)) | implode) | reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
-def clean: mask | explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
+def cleanc: explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
     or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
+def clean: mask | cleanc;
 # A list of strings is joined, then masked as one text, so a secret split
 # across its lines is still whole. Anything else is written out only if its keys
 # and strings, joined, hold no secret: an escaped quote would hide one, and a
@@ -49,7 +54,8 @@ def val: if type == "string" then .
 # letter, a CJK one too, as part of the id.
 def hideids($unk): if ($unk | length) == 0 then . else gsub("(?<![A-Za-z0-9])(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)(?![0-9])"; if $unk[.i] then "new \($unk[.i])" else .i end) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
-def onterm: clean | split("\n") | join(" ⏎ ");
+# The people path masks before it hides ids, so these only clean.
+def onterm: cleanc | split("\n") | join(" ⏎ ");
 # One pass over the characters: a regex replace in jq 1.7 miscounts after a
 # character of more than one byte. GitHub links nothing drawn: a zero-width
 # space breaks @, #, GH-n, the ":" of a URL, "www." and every six hex digits.
@@ -66,7 +72,7 @@ def ishex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 1
 def flushhex: if (.run | length) > 0
   then .run as $r | .o[.o | length] = (reduce range(0; $r | length; 6) as $i (""; (if $i > 0 then . + "​" else . end) + ($r[$i:$i + 6] | implode)))
   else . end | .run = [];
-def onmd: clean | explode | reduce .[] as $u ({o: [], run: [], prev: ""};
+def onmd: cleanc | explode | reduce .[] as $u ({o: [], run: [], prev: ""};
     if ($u | ishex) then .run[.run | length] = $u | .prev = (.prev + ([$u] | implode))[-3:]
     else flushhex | ([$u] | implode) as $c | .o[.o | length] = mdc($c; .prev) | .prev = (.prev + $c)[-3:] end)
   | flushhex | .o | join("");
@@ -76,6 +82,7 @@ def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 # A store empty, or gone beside its copy, cannot be read (ADR-077 §5, §8); the
 # message says what to do as the store itself does.
 _zb_rec_render_unreadable() {
+    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_fail "the record store $1 cannot be opened: make $1 readable"; return 0; fi
     if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_fail "the record store $1 is gone: $(zb_rec_kept_hint "$1")"; return 0; fi
     if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_fail "the record store $1 is empty: $(zb_rec_kept_hint "$1")"; return 0; fi
     return 1
@@ -97,8 +104,8 @@ zb_rec_render_prompt() {
     _zb_rec_render_unreadable "$1" && return 2
     [[ -e "$1" ]] && _raw="$1"
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
-        readstore($zbraw) as $s | ($mraw | fromjson) as $m
-        | if $s == null then "BROKEN" else
+        readstore($zbraw) as $s | ($mraw | try fromjson catch null) as $m
+        | if ($m | type) != "object" then "NOTMSG" elif $s == null then "BROKEN" else
           ($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
           | reduce ($m.carries // [])[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids
@@ -114,6 +121,8 @@ zb_rec_render_prompt() {
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2
+    elif [[ "$_res" == NOTMSG ]]; then
+        _zb_rec_fail "the message is not a message (a JSON object): make it with zb_rec_message"; return 2
     elif [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
