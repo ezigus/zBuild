@@ -157,7 +157,7 @@ def change($o):
   elif $o.op == "field" then (at($o.id // "") as $i
     # A field from a reply only fills an empty one: one set since it was read is kept (#2676 §8).
     | if $o.fresh == true and $i != null and (.records[$i].fields[$o.field // ""] // null) != null
-      then {error: "\($o.field) of \($o.id) is set already"}
+      then {error: "\($o.field) of \($o.id) was set since it was read"}
       else field($o.id // ""; $o.field // ""; $o.value; $o.by // "") end)
   else {error: "no change \($o.op)"} end;
 def changes($ops):
