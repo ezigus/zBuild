@@ -145,8 +145,10 @@ zb_rec_reply_ops_v() {
     if [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
     fi
-    _zro_ops="${_res%%$'\n'*}"
-    [[ "$_res" == *$'\n'* ]] && _zro_probs="${_res#*$'\n'}"
+    # The first line by read and the rest by its length: a pattern cut costs the
+    # square of the text, which is long for a long reply.
+    IFS= read -r _zro_ops <<< "$_res"
+    _zro_probs="${_res:${#_zro_ops}+1}"
     [[ -z "$_zro_probs" ]]
 }
 
@@ -168,8 +170,8 @@ _zb_rec_reply_seen() {
     elif [[ "$_res" == BROKEN ]]; then
         _zb_rec_fail "the record store $4 cannot be read: zb_rec_check $4 names why; $_asked"; return 1
     fi
-    _zrs_m="${_res%%$'\n'*}"; _zrs_c=""
-    [[ "$_res" == *$'\n'* ]] && _zrs_c="${_res#*$'\n'}"
+    IFS= read -r _zrs_m <<< "$_res"
+    _zrs_c="${_res:${#_zrs_m}+1}"
     return 0
 }
 
@@ -182,7 +184,8 @@ _zb_rec_reply_seen() {
 # a model call that fails is the call's: rc 4 (ADR-060 §8), not asked again.
 # Prints the changes' ids.
 zb_rec_reply_take() {
-    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _changed _other _pl
+    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _changed _other _pl _first
+    local -A _have=()
     _p="$_prompt"
     # What the model cannot fix is said before it is asked: rc 3.
     if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
@@ -226,9 +229,14 @@ zb_rec_reply_take() {
         # Every carried record that moved, and every field set, since the model
         # was shown them is named, then read against the store as it is now.
         _zb_rec_reply_seen _seen _changed "$_seen" "$_store" || return 3
+        _have=(); _first=""
         while IFS= read -r _pl; do
-            [[ -n "$_pl" && "$_probs" != *"$_pl"* ]] && _probs="$_pl"$'\n'"$_probs"
+            [[ "$_pl" =~ ^line\ [0-9]+:\ (.+)$ ]] && _have["${BASH_REMATCH[1]}"]=1
+        done <<< "$_probs"
+        while IFS= read -r _pl; do
+            [[ -n "$_pl" && -z "${_have[$_pl]:-}" ]] && _first+="$_pl"$'\n'
         done <<< "$_changed"
+        _probs="$_first$_probs"
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
     _zb_rec_fail "unusable: ${_probs//$'\n'/; }"
