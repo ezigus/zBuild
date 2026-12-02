@@ -79,6 +79,9 @@
 #             (round 8, batch 2)
 # D51 [change] a folder store with no persisted copy: move it aside, no
 #             copy-back, and a caller under set -e goes on (round 9)
+# D54 [change] a prompt draw given the persisted copy gives the same advice as
+#             a people draw; a persisted copy cut short is not taken as holding
+#             records (round 9, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -406,5 +409,18 @@ mkdir "$T/f51.json"
 ( set -euo pipefail; zb_rec_status_line 2 "$T/f51.json" build > "$T/d51.out"; echo after >> "$T/d51.out" )
 assert_eq "[D51] a folder store with no persisted copy: move it aside, no copy-back, the set -e caller goes on" "yes|no|yes" \
     "$(grep -q "$T/f51.json is a folder: move it aside" "$T/d51.out" && echo yes || echo no)|$(grep -q 'copy ' "$T/d51.out" && echo yes || echo no)|$(grep -q '^after$' "$T/d51.out" && echo yes || echo no)"
+
+# ── D54 ──────────────────────────────────────────────────────────────────────
+_K54="$T/k54.keep"; cp "$S" "$_K54"
+printf 'garbage' > "$T/b54.json"
+zb_rec_render_prompt "$T/b54.json" '{"carries":[]}' "$_K54" > /dev/null 2> "$T/b54.err"; _rc=$?
+assert_eq "[D54] a prompt draw given the persisted copy: copy it back, never start a new store" "2|yes|no" \
+    "$_rc|$(grep -q "copy $_K54 to $T/b54.json" "$T/b54.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/b54.err" && echo yes || echo no)"
+_full="$(< "$S")"; _pre="${_full%%\"id\"*}"; printf '%s' "${_full:0:${#_pre}+20}" > "$T/cut54.keep"
+assert_eq "[D54] the cut copy names an id" "yes" "$(grep -q '"id"' "$T/cut54.keep" && echo yes || echo no)"
+zb_rec_render_people "$T/b54.json" "$T/cut54.keep" terminal > /dev/null 2> "$T/c54.err"
+_l54="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/cut54.keep")"
+assert_eq "[D54] a persisted copy cut short is not taken as holding records" "no|no" \
+    "$(grep -q "copy $T/cut54.keep" "$T/c54.err" && echo yes || echo no)|$([[ "$_l54" == *"copy $T/cut54.keep"* ]] && echo yes || echo no)"
 
 print_test_results

@@ -124,10 +124,11 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 # while the persisted copy holds records — a new store would mint their ids
 # again, so the persisted copy is copied back instead. No subshell.
 _zb_rec_render_fix_v() {
-    local -n _zrf="$1"; local _zrc="" _zrk=false
+    local -n _zrf="$1"; local _zrk=false
+    # Read as a store, not searched as text: a copy cut short holds no records.
+    # One jq, on this error path only.
     if [[ -n "${3:-}" && ! -d "$3" && -r "$3" && ! -s "$2.bak" ]]; then
-        IFS= read -r -d '' _zrc < "$3" || :
-        [[ "$_zrc" == *'"id"'* ]] && _zrk=true
+        jq -e '(.records | type) == "array" and (.records | length) > 0' "$3" > /dev/null 2>&1 && _zrk=true
     fi
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
@@ -157,13 +158,14 @@ _zb_rec_render_jq() {
         --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)" "$@"
 }
 
-# zb_rec_render_prompt <store> <message> — what the message shows, drawn in the
-# reply form: the records it carries, each once, with the state and set fields
-# it holds for them, open ones and owed ones. rc 2 when the store cannot be
-# read or lacks a record the message carries, nothing drawn.
+# zb_rec_render_prompt <store> <message> [persisted copy] — what the message
+# shows, drawn in the reply form: the records it carries, each once, with the
+# state and set fields it holds for them, open ones and owed ones. rc 2 when
+# the store cannot be read or lacks a record the message carries, nothing
+# drawn; given the persisted copy, its advice is the people draw's.
 zb_rec_render_prompt() {
     local _raw=/dev/null _res
-    _zb_rec_render_unreadable "$1" && return 2
+    _zb_rec_render_unreadable "$1" "${3:-}" && return 2
     [[ -e "$1" ]] && _raw="$1"
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
         readstore($zbraw) as $s | ($mraw | try fromjson catch null) as $m
@@ -188,7 +190,7 @@ zb_rec_render_prompt() {
             | join("\n\n") end end' 3<<< "$2" 2>&1)" \
         || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
-        local _fx; _zb_rec_render_fix_v _fx "$1"
+        local _fx; _zb_rec_render_fix_v _fx "$1" "${3:-}"
         _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
         _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
