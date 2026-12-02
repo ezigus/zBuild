@@ -36,6 +36,18 @@
 #             set fields as the message holds them, an owed record even if
 #             closed, a record carried twice once
 # D14 [change] each draw runs one jq (round 1 on #2676 C)
+# D15 [change] a secret in a record is masked in every place, before escaping
+# D16 [change] no run of seven hex digits is left whole; the Arabic letter mark
+#             is replaced too
+# D17 [change] the status line says what the store said: a broken store's
+#             write (rc 1 from a write) is not called refused, and zb_rec_restore
+#             is named only when a copy is kept
+# D18 [change] what cannot be drawn is said, never drawn short: a carried
+#             record the store lacks (rc 2), a store gone with its copy while the
+#             persisted copy holds records (rc 2), an unknown place (rc 2); a
+#             persisted copy that exists but cannot be read is named
+# D19 [change] a gone or empty store says what to do as the store does
+# D20 [change] a long text is drawn whole in markdown (round 1, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -139,7 +151,7 @@ assert_eq "[D9] …in markdown too" "no|yes" \
 _K="$T/k.json"
 zb_rec_new_v _id "$_K" FNMRKS lens 'a\b _c_ |d| ~e~ !f $g$ GH-12 https://x.io/a www.y.io 7498141a9e1b'
 assert_eq "[D10] every mark escaped; no GH-n, URL, www. or hash links" \
-    '- **FNMRKS-1** (open): a\\b \_c\_ \|d\| \~e\~ \!f \$g\$ GH'$'​''-12 https:'$'​''//x.io/a www'$'​''.y.io 7'$'​''498141a9e1b' \
+    '- **FNMRKS-1** (open): a\\b \_c\_ \|d\| \~e\~ \!f \$g\$ GH'$'​''-12 https:'$'​''//x.io/a www'$'​''.y.io 749814'$'​''1a9e1b' \
     "$(zb_rec_render_people "$_K" "$_K" markdown)"
 
 # ── D11 ──────────────────────────────────────────────────────────────────────
@@ -151,7 +163,7 @@ assert_eq "[D11] for people, only the records named are drawn" "FNLOCK-1 RQOPEN-
 for _bad in "$T/empty.json" "$T/gone.json"; do
     zb_rec_render_prompt "$_bad" "$_m2" > /dev/null 2> "$T/d12.err"; _r1=$?
     zb_rec_render_people "$_bad" "$S" terminal > /dev/null 2>&1; _r2=$?
-    assert_eq "[D12] a store empty or gone beside its copy cannot be read: rc 2 ($_bad)" "2|2|yes" "$_r1|$_r2|$(grep -q 'zb_rec_' "$T/d12.err" && echo yes || echo no)"
+    assert_eq "[D12] a store empty or gone beside its copy cannot be read: rc 2 ($_bad)" "2|2|yes" "$_r1|$_r2|$(grep -q 'the record store .* is \(empty\|gone\)' "$T/d12.err" && echo yes || echo no)"
 done
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
@@ -168,5 +180,59 @@ for _b in jq cat sed awk; do _w="$(command -v "$_b")" && printf '#!/bin/bash\npr
 # shellcheck disable=SC2123  # only the counted programs on PATH, on purpose
 ( PATH="$_sh"; zb_rec_render_prompt "$S" "$_m" > /dev/null; zb_rec_render_people "$S" "$S" markdown > /dev/null ) 2> /dev/null
 assert_eq "[D14] each draw runs one jq" $'jq\njq' "$(cat "$T/execs")"
+
+# ── D15 ──────────────────────────────────────────────────────────────────────
+_X="$T/x.json"; _gh="ghs_ABCDEFabcdef0123456789abcdefABCDEF1234"
+zb_rec_new_v _id "$_X" FNSECR lens "the summary printed $_gh and AKIAIOSFODNN7EXAMPLE" '{"quote":"config has password: hunter2hunter2_x"}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_X" "$_X" "$_w")"
+    assert_eq "[D15] a secret is masked ($_w)" "no|no|no|yes" \
+        "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$_X" "$(zb_rec_message "$_X" engine x FNSECR-1 "")")"
+assert_eq "[D15] …in a prompt too" "no|no" "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+
+# ── D16 ──────────────────────────────────────────────────────────────────────
+_H="$T/h.json"; zb_rec_new_v _id "$_H" FNHEXS lens $'a5bbcc13fb 0123456789abcdef0123 x؜y'
+_o="$(zb_rec_render_people "$_H" "$_H" markdown)"; _z=$'​'
+_plain="${_o//$_z/ }"
+assert_eq "[D16] no run of seven hex digits is left whole; the Arabic letter mark is replaced" "no|no|yes" \
+    "$([[ "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)|$([[ "$_o" == *$'؜'* ]] && echo yes || echo no)|$([[ "$_o" == *$'x�y'* ]] && echo yes || echo no)"
+
+# ── D17 ──────────────────────────────────────────────────────────────────────
+: > "$T/e17.json"; _msg17="$(zb_rec_move "$T/e17.json" FNX-1 answered build 2>&1)"; _r17=$?
+_l17="$(zb_rec_status_line "$_r17" "$T/e17.json" build "$_msg17")"
+assert_eq "[D17] a write to a broken store is not called refused; it says what the store said" "1|no|yes|no" \
+    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)|$([[ "$_l17" == *zb_rec_restore* ]] && echo yes || echo no)"
+_msg17b="$(zb_rec_move "$S" FNLOCK-1 met build 2>&1)"; _r17b=$?
+assert_eq "[D17] a refused change is called refused, with its reason" "1|yes|yes" \
+    "$_r17b|$([[ "$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")" == "build: the record store refused its write: "* ]] && echo yes || echo no)|$([[ "$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")" == *"has no state met"* ]] && echo yes || echo no)"
+
+# ── D18 ──────────────────────────────────────────────────────────────────────
+zb_rec_render_prompt "$S" '{"from":"engine","to":"x","carries":["FNLOCK-1","FNZZZZ-9"],"owes":["FNZZZZ-9"],"seen":{"FNLOCK-1":"open"},"seenset":{}}' > "$T/d18.out" 2> "$T/d18.err"; _rc=$?
+assert_eq "[D18] a carried record the store lacks: rc 2, named, nothing drawn" "2|yes|" "$_rc|$(grep -q 'FNZZZZ-9' "$T/d18.err" && echo yes || echo no)|$(cat "$T/d18.out")"
+_G="$T/g18.json"; cp "$S" "$T/g18.keep"
+zb_rec_render_people "$_G" "$T/g18.keep" markdown > /dev/null 2> "$T/g18.err"; _rc=$?
+assert_eq "[D18] a store gone with its copy while the persisted copy holds records: rc 2" "2|yes" "$_rc|$(grep -q 'gone' "$T/g18.err" && echo yes || echo no)"
+zb_rec_render_people "$S" "$S" markdwn > /dev/null 2>&1; _rc=$?
+assert_eq "[D18] an unknown place: rc 2" "2" "$_rc"
+printf '{broken' > "$T/badkeep.json"
+_o="$(zb_rec_render_people "$S" "$T/badkeep.json" terminal FNLOCK-1 2> "$T/bk.err")"; _rc=$?
+assert_eq "[D18] a persisted copy that cannot be read is named, no id shown" "0|yes|no" \
+    "$_rc|$(grep -q 'badkeep.json' "$T/bk.err" && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
+
+# ── D19 ──────────────────────────────────────────────────────────────────────
+: > "$T/g19.json.bak"
+zb_rec_render_people "$T/g19.json" "$S" terminal > /dev/null 2> "$T/g19.err"
+assert_eq "[D19] a store gone beside an empty copy says to move the copy aside, not to restore" "yes|no" \
+    "$(grep -q 'move .*g19.json.bak aside' "$T/g19.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/g19.err" && echo yes || echo no)"
+: > "$T/e19.json"; cp "$S" "$T/e19.json.bak"
+zb_rec_render_people "$T/e19.json" "$S" terminal > /dev/null 2> "$T/e19.err"
+assert_eq "[D19] an empty store with its copy kept says zb_rec_restore puts it back" "yes" "$(grep -q 'zb_rec_restore .*e19.json' "$T/e19.err" && echo yes || echo no)"
+
+# ── D20 ──────────────────────────────────────────────────────────────────────
+_L="$T/l.json"; zb_rec_new_v _id "$_L" FNLONG lens "$(printf 'a*b_%.0s' $(seq 1 12000))"
+_n0="$(zb_rec_render_people "$_L" "$_L" markdown | wc -c)"
+assert_eq "[D20] a long text is drawn whole in markdown (48,000 characters, every mark escaped)" "yes" "$( (( _n0 > 72000 )) && echo yes || echo no)"
 
 print_test_results
