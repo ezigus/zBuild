@@ -57,6 +57,8 @@
 #             and the persisted copy does not, as "a new <kind>"; an id in no
 #             store is named; an "id" inside a field of the copy is not a record
 #             (round 14, batch 2)
+# D63 [change] the status line keeps the store's words to 2,000 characters,
+#             one status line, however long the message (round 14, perf)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -321,5 +323,11 @@ zb_rec_new_v _id "$_S62" RQFSTG intake "third"
 _l62="$(zb_rec_status_line 1 "$_S62" build "record-store: change 2: no move for RQFSTG-2 from open to met; change 5: no move for RQFSTG-3; no record RQTYPO-9" "$_K62")"
 assert_eq "[D62] only ids the store holds and the copy does not are hidden, by kind; an id in no store is named; a field's id is not a record" "no|no|yes|yes" \
     "$([[ "$_l62" == *RQFSTG-2* ]] && echo yes || echo no)|$([[ "$_l62" == *RQFSTG-3* ]] && echo yes || echo no)|$([[ "$_l62" == *"no move for a new requirement"* ]] && echo yes || echo no)|$([[ "$_l62" == *RQTYPO-9* ]] && echo yes || echo no)"
+
+# ── D63 ──────────────────────────────────────────────────────────────────────
+_long63="record-store:"; for ((_n = 1; _n <= 400; _n++)); do _long63+=" change $_n: no move for RQZZZZ-$_n;"; done
+_l63="$(zb_rec_status_line 1 "$_S62" build "$_long63" "$_K62")"
+assert_eq "[D63] a long message is cut to 2,000 characters on the status line" "yes|yes" \
+    "$( (( ${#_long63} > 4000 )) && echo yes || echo no)|$( (( ${#_l63} <= 2100 )) && echo yes || echo no)"
 
 print_test_results

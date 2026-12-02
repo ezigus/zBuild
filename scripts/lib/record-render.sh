@@ -346,15 +346,24 @@ zb_rec_status_line() {
     # the store holds but that copy does not (any, when no copy is given) is
     # said as "a new <kind>"; an id in no store was never minted, so it is
     # named. A record starts {"id":..,"kind":..}, which no field may hold.
-    local _keep="" _st="" _rest="$_m" _out="" _id _k
+    # The words go on one status line: cut to 2,000 characters first, which
+    # also bounds the loop below. Each id is looked up once, by one regex
+    # match in each file (a glob or a prefix strip would cost the square).
+    _m="${_m:0:2000}"
+    local _keep="" _st="" _rest="$_m" _out="" _id _re
+    local -A _said=()
     [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
     [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
         _id="${BASH_REMATCH[0]}"
         _out+="${_rest%%"$_id"*}"; _rest="${_rest#*"$_id"}"
-        _k="${_st#*"{\"id\":\"$_id\",\"kind\":\""}"
-        if [[ "$_keep" == *"{\"id\":\"$_id\",\"kind\":\""* || "$_k" == "$_st" ]]; then _out+="$_id"
-        else _out+="a new ${_k%%\"*}"; fi
+        if [[ -z "${_said[$_id]+x}" ]]; then
+            _re='\{"id":"'"$_id"'","kind":"([^"]*)"'
+            if [[ "$_keep" =~ $_re ]]; then _said[$_id]="$_id"
+            elif [[ "$_st" =~ $_re ]]; then _said[$_id]="a new ${BASH_REMATCH[1]}"
+            else _said[$_id]="$_id"; fi
+        fi
+        _out+="${_said[$_id]}"
     done
     _m="$_out$_rest"
     case "$1" in
