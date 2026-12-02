@@ -66,6 +66,8 @@ def recby($st; $id): $st.ix[$id].by;
               elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null
               elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null
               elif $h.text | hastext | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
+              elif $seen[$id] != null and $seen[$id] != $st.ix[$id].state then
+                .probs += ["line \($k): \($id) is \($st.ix[$id].state) now, not \($seen[$id])"] | .ans[$id] = true | .cur = null | .last = null
               else ($seen[$id] // $st.ix[$id].state) as $rs
                 | (if $h.state == $rs then {op: "note", id: $id, at: $rs, by: $by, note: {text: $h.text}, line: $k}
                    else {op: "move", id: $id, at: $rs, to: $h.state, by: $by, note: {text: $h.text}, line: $k} end) as $o
@@ -98,8 +100,8 @@ def recby($st; $id): $st.ix[$id].by;
       elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
       elif .last.at == "field" then .ops[.cur].fields[.last.key] += " " + $l
       else .ops[.last.i].value += " " + $l end)
-| [.ops[] | select(.op != "new") | .id] as $answered
-| .probs += [$m.owes[]? | select(. as $o | $answered | index($o) | not) | "\(.) is owed an answer and has none"]
+| .ans as $answered
+| .probs += [$m.owes[]? | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 | (.probs | length) as $np
 | (.ops | tojson), (if $np > 20 then .probs[:20] + ["… and \($np - 20) more"] else .probs end)[]
 end'
@@ -137,7 +139,7 @@ zb_rec_reply_ops_v() {
 # a model call that fails is the call's: rc 4 (ADR-060 §8), not asked again.
 # Prints the changes' ids.
 zb_rec_reply_take() {
-    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _raw=/dev/null
+    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _raw=/dev/null _moved _other _pl
     _p="$_prompt"
     # What the model cannot fix is said before it is asked: rc 3.
     if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
@@ -176,14 +178,27 @@ zb_rec_reply_take() {
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _n="${BASH_REMATCH[1]}"; _ln="$(jq -r --argjson n "$_n" '.[$n - 1].line' <<< "$_ops")"
                 _probs="line $_ln: ${BASH_REMATCH[2]}"
-                if [[ "${BASH_REMATCH[2]}" =~ ^([A-Z0-9-]+)\ is\ ([a-z-]+)\ now,\ not\  ]]; then
-                    _seen="$(jq -c --arg i "${BASH_REMATCH[1]}" --arg s "${BASH_REMATCH[2]}" '.seen[$i] = $s' <<< "$_seen")"
-                fi
             else
                 _zb_rec_fail "the record store refused the write for its own reasons: $_out"; return 3
             fi
         fi
-        (( _try == 1 )) && _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
+        # A record that moved under the stage is named to the model with its
+        # state now, which is then what its answer is read against; on the last
+        # ask, a store that changed is not the reply's fault.
+        _moved=""; _other=0
+        while IFS= read -r _pl; do
+            if [[ "$_pl" =~ ^line\ [0-9]+:\ ([A-Z0-9-]+)\ is\ ([a-z-]+)\ now,\ not\  ]]; then
+                _moved+="${_moved:+,}\"${BASH_REMATCH[1]}\":\"${BASH_REMATCH[2]}\""
+            else
+                _other=1
+            fi
+        done <<< "$_probs"
+        if (( _try == 2 )); then
+            (( _other )) || { _zb_rec_fail "the record store changed under the stage while it was asked: ${_probs//$'\n'/; }"; return 3; }
+            break
+        fi
+        [[ -z "$_moved" ]] || _seen="$(jq -c --argjson u "{$_moved}" '.seen += $u' <<< "$_seen")"
+        _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
     _zb_rec_fail "unusable: ${_probs//$'\n'/; }"
     return 2
