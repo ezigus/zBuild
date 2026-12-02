@@ -1,9 +1,10 @@
 {
-  "_doc": "The shared record's rules (ADR-077, #2675): the six kinds of statement, each kind's id prefix, who may create its records, its first state, the moves between its states and who may make each, and its fields with who may set each. `raiser` is the stage that wrote the record; `any` is any stage; `engine` is the engine itself. scripts/lib/record-store.sh enforces these rules and nothing else does; changing what a record may do means changing this file.",
+  "_doc": "The shared record's rules (ADR-077, #2675): the six kinds of statement, each kind's two-letter id prefixes (an id is a prefix, a 3–4 character code describing the item, a dash and a number: RQFSTG-1; LM is a requirement that is a limit: `prefix_fields` fixes a field by the id's prefix), who may create its records, its first state, the moves between its states and who may make each, and its fields with who may set each. `raiser` is the stage that wrote the record; `any` is any stage; `engine` is the engine itself. scripts/lib/record-store.sh enforces these rules and nothing else does; changing what a record may do means changing this file.",
   "schema": 1,
   "kinds": {
     "requirement": {
-      "prefix": "REQ",
+      "prefixes": ["RQ", "LM"],
+      "prefix_fields": {"RQ": {"limit": false}, "LM": {"limit": true}},
       "create": ["intake"],
       "initial": "open",
       "states": ["open", "covered", "met", "untestable", "removed", "rejudge"],
@@ -19,14 +20,14 @@
         {"from": ["covered"], "to": "open", "by": ["test-author", "engine"]}
       ],
       "fields": {
-        "limit": {"type": "boolean", "by": ["raiser"]},
+        "limit": {"type": "boolean", "by": []},
         "tag": {"type": "string", "by": ["raiser", "test-author"]},
         "source": {"type": "object", "by": ["raiser"]},
         "evidence": {"type": "string", "by": ["issue-acceptance"]}
       }
     },
     "design-part": {
-      "prefix": "DES",
+      "prefixes": ["DS"],
       "create": ["design"],
       "initial": "proposed",
       "states": ["proposed", "done", "wrong", "not-mine", "removed"],
@@ -46,7 +47,7 @@
       }
     },
     "test": {
-      "prefix": "TST",
+      "prefixes": ["TS"],
       "create": ["test-author"],
       "initial": "written",
       "states": ["written", "passing", "failing", "held-pass", "removed"],
@@ -62,7 +63,7 @@
       }
     },
     "change": {
-      "prefix": "CHG",
+      "prefixes": ["CH"],
       "create": ["build"],
       "initial": "open",
       "states": ["open", "done", "wrong", "not-mine"],
@@ -78,7 +79,7 @@
       }
     },
     "finding": {
-      "prefix": "FND",
+      "prefixes": ["FN"],
       "create": ["any"],
       "initial": "open",
       "states": ["open", "answered", "assumed", "confirmed", "overturned", "closed"],
@@ -102,7 +103,7 @@
       }
     },
     "issue-text": {
-      "prefix": "ISS",
+      "prefixes": ["IS"],
       "create": ["engine"],
       "initial": "current",
       "states": ["current", "superseded"],

@@ -8,7 +8,7 @@
 # pass every library test. This file states the decided rules line by line, so
 # such a change fails until it is decided again and this file changes with it.
 #
-# RL1 [change] each kind's prefix, who may create it, its first state and its
+# RL1 [change] each kind's prefixes, who may create it, its first state and its
 #              states are as decided
 # RL2 [change] each kind's moves, and who may make each, are as decided
 # RL3 [change] each kind's fields, their types and who may set each, are as
@@ -29,12 +29,15 @@ setup_test_env "record-rules"
 # The rules the library reads (ZBUILD_RECORD_RULES names another file, as there).
 _rules="${ZBUILD_RECORD_RULES:-$REPO_ROOT/config/records.json}"
 _have="$(jq -r '.kinds | to_entries[] | .key as $k | .value as $K
-  | "kind \($k) prefix=\($K.prefix) create=\($K.create | join(",")) initial=\($K.initial) states=\($K.states | join(","))",
+  | "kind \($k) prefixes=\($K.prefixes | join(",")) create=\($K.create | join(",")) initial=\($K.initial) states=\($K.states | join(","))",
     ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to) by \(.by | join(","))"),
-    ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | join(","))")' "$_rules" 2>&1)"
+    (($K.prefix_fields // {}) | to_entries[] | "prefixfield \($k) \(.key) \(.value | tojson)"),
+    ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | if length == 0 then "no stage" else join(",") end)")' "$_rules" 2>&1)"
 
 _want="$(cat <<'RULES'
-kind requirement prefix=REQ create=intake initial=open states=open,covered,met,untestable,removed,rejudge
+kind requirement prefixes=RQ,LM create=intake initial=open states=open,covered,met,untestable,removed,rejudge
+prefixfield requirement RQ {"limit":false}
+prefixfield requirement LM {"limit":true}
 move requirement open,rejudge > covered by test-author
 move requirement untestable > covered by test-author
 move requirement open,covered,rejudge > untestable by test-author,design
@@ -44,11 +47,11 @@ move requirement open,covered,met,untestable,rejudge > removed by intake
 move requirement open,covered,met,untestable > rejudge by engine
 move requirement rejudge > open by intake
 move requirement covered > open by test-author,engine
-field requirement limit boolean by raiser
+field requirement limit boolean by no stage
 field requirement tag string by raiser,test-author
 field requirement source object by raiser
 field requirement evidence string by issue-acceptance
-kind design-part prefix=DES create=design initial=proposed states=proposed,done,wrong,not-mine,removed
+kind design-part prefixes=DS create=design initial=proposed states=proposed,done,wrong,not-mine,removed
 move design-part proposed > done by build
 move design-part proposed > wrong by build,test-author
 move design-part done > wrong by build,test-author
@@ -59,21 +62,21 @@ field design-part part string by raiser
 field design-part requirements array by raiser
 field design-part breaks array by raiser
 field design-part why string by build,test-author
-kind test prefix=TST create=test-author initial=written states=written,passing,failing,held-pass,removed
+kind test prefixes=TS create=test-author initial=written states=written,passing,failing,held-pass,removed
 move test written,failing,held-pass > passing by test
 move test written,passing,held-pass > failing by test
 move test failing > held-pass by test
 move test written,passing,failing,held-pass > removed by raiser
 field test file string by raiser
 field test requirements array by raiser
-kind change prefix=CHG create=build initial=open states=open,done,wrong,not-mine
+kind change prefixes=CH create=build initial=open states=open,done,wrong,not-mine
 move change open > done by raiser
 move change open > wrong by raiser
 move change open > not-mine by raiser
 move change done,wrong,not-mine > open by raiser
 field change step string by raiser
 field change files array by raiser
-kind finding prefix=FND create=any initial=open states=open,answered,assumed,confirmed,overturned,closed
+kind finding prefixes=FN create=any initial=open states=open,answered,assumed,confirmed,overturned,closed
 move finding open > answered by any
 move finding open > assumed by any
 move finding assumed > confirmed by raiser
@@ -88,7 +91,7 @@ field finding score number by raiser
 field finding proven boolean by raiser
 field finding confirm_by string by raiser
 field finding answer string by any
-kind issue-text prefix=ISS create=engine initial=current states=current,superseded
+kind issue-text prefixes=IS create=engine initial=current states=current,superseded
 move issue-text current > superseded by engine
 field issue-text form string by engine
 field issue-text parts array by engine
@@ -114,7 +117,8 @@ while IFS= read -r _line; do [[ -n "$_line" ]] && _m=$((_m + 1)); done <<< "$_ha
 assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_m"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
-_fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
+_fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config" "$_fx/plugins/agent/intake"
+printf 'id: intake\nkind: agent\nid_prefix: RQ\nlimit_id_prefix: LM\n' > "$_fx/plugins/agent/intake/manifest.yaml"
 cp "$_rules" "$_fx/config/records.json"
 _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] the lint passes the decided rules" "0" "$_rc"
