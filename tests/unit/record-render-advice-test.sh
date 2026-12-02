@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# tests/unit/record-render-advice-test.sh — what a draw or the status line
+# says when the store, or its persisted copy, cannot be used (#2676 R6, R7,
+# ADR-077 §9); split from record-render-test.sh to keep each under 500 lines
+# (ADR-076).
+#
+# Why: advice an operator follows must work, and must never start a new store
+# while the persisted copy holds records — that would mint their ids again.
+#
+# D42 [change] rc 1 from a read is not called a write; a store gone with no
+#             copy while the persisted copy holds records says to copy it back;
+#             a message whose seen or seenset entries are of the wrong type is
+#             rc 2, naming zb_rec_message (round 6, batch 2)
+# D46 [change] the copy-back advice works for a caller under set -e: the line
+#             is printed, the draw says why and returns 2 (round 8)
+# D47 [change] markdown masks each line on its own: a short value at the end
+#             of a line does not swallow the next line
+# D48 [change] a persisted copy with no records gets the store's own advice,
+#             not copy-back
+# D49 [change] a store that is a folder while the persisted copy holds
+#             records: move it aside, then copy the persisted copy back
+#             (round 8, batch 2)
+# D51 [change] a folder store with no persisted copy: move it aside, no
+#             copy-back, and a caller under set -e goes on (round 9)
+# D54 [change] a prompt draw given the persisted copy gives the same advice as
+#             a people draw; a persisted copy that may not be sound is never
+#             copied back unchecked (round 9, batch 2; rounds 10–11)
+# D55 [change] a prompt draw given a sound persisted copy draws as without it;
+#             given one that cannot be used (a folder, empty, not a store) it is
+#             rc 3 with the records drawn and the copy named, before any missing
+#             record is (round 11)
+# D56 [change] a persisted copy there but not readable: make it readable
+#             first, never start a new store; a gone store beside one says so
+#             (round 11, batch 2)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+
+print_test_header "what a draw says when a store cannot be used (#2676 R6, R7, ADR-077 §9)"
+setup_test_env "record-render-advice"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+S="$T/records.json"; _id=""
+zb_rec_new_v _id "$S" FNLOCK review_lenses $'the lock is not released\non error' \
+    '{"severity":"high","about":["RQTIME-1","RQOPEN-1"],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+zb_rec_new_v _id "$S" FNDONE review_lenses "an old finding"
+zb_rec_move "$S" FNDONE-1 closed review_lenses > /dev/null
+zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
+zb_rec_move "$S" RQTIME-1 covered test-author > /dev/null; zb_rec_move "$S" RQTIME-1 met issue-acceptance > /dev/null
+zb_rec_new_v _id "$S" RQOPEN intake "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
+
+# ── D42 ──────────────────────────────────────────────────────────────────────
+_m42="$(zb_rec_get "$S" FNZZZZ-9 2>&1)"; _r42=$?
+_l42="$(zb_rec_status_line "$_r42" "$S" review "$_m42")"
+assert_eq "[D42] rc 1 from a read is not called a write" "1|no|yes" \
+    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"FNZZZZ-9"* ]] && echo yes || echo no)"
+cp "$S" "$T/g42.keep"
+zb_rec_render_people "$T/g42.json" "$T/g42.keep" terminal > /dev/null 2> "$T/g42.err"; _rc=$?
+assert_eq "[D42] a store gone with no copy while the persisted copy holds records: copy it back" "2|yes" \
+    "$_rc|$(grep -q "copy $T/g42.keep to $T/g42.json" "$T/g42.err" && echo yes || echo no)"
+for _bad in '{"carries":["FNLOCK-1"],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLOCK-1":"quoteseverity"}}' '{"carries":["FNLOCK-1"],"seenset":{"FNLOCK-1":5}}' '{"carries":["FNLOCK-1"],"seen":{"FNLOCK-1":3}}'; do
+    _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d42.err")"; _rc=$?
+    assert_eq "[D42] a message with an entry of the wrong type ($_bad): rc 2, zb_rec_message named" "2||yes" \
+        "$_rc|$_o|$(grep -q zb_rec_message "$T/d42.err" && echo yes || echo no)"
+done
+
+# ── D46 ──────────────────────────────────────────────────────────────────────
+_K46="$T/k46.keep"; cp "$S" "$_K46"
+( set -euo pipefail; zb_rec_status_line 2 "$T/g46.json" build "gone" "$_K46" > "$T/d46.out"; echo after >> "$T/d46.out" )
+assert_eq "[D46] the status line under set -e: printed, the caller goes on" "yes|yes" \
+    "$(grep -q "copy $_K46 to $T/g46.json" "$T/d46.out" && echo yes || echo no)|$(grep -q '^after$' "$T/d46.out" && echo yes || echo no)"
+( set -euo pipefail; zb_rec_render_people "$T/g46.json" "$_K46" terminal > /dev/null 2> "$T/d46.err" ); _rc=$?
+assert_eq "[D46] a draw under set -e: rc 2, the copy-back advice said" "2|yes" "$_rc|$(grep -q "copy $_K46 to $T/g46.json" "$T/d46.err" && echo yes || echo no)"
+printf '{"bad":1}' > "$T/b46.json"
+( set -euo pipefail; zb_rec_render_prompt "$T/b46.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/d46m.err" ); _rc=$?
+assert_eq "[D46] a prompt draw under set -e: rc 2, said why" "2|yes" "$_rc|$(grep -q 'cannot be read' "$T/d46m.err" && echo yes || echo no)"
+
+# ── D47 ──────────────────────────────────────────────────────────────────────
+_B="$T/br.json"; zb_rec_new_v _id "$_B" FNBRKS lens $'set token=abc\nthe retry loop never ends'
+_o="$(zb_rec_render_people "$_B" "$_B" markdown)"
+assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *" <br> the retry loop never ends"* ]] && echo yes || echo no)"
+
+# ── D48 ──────────────────────────────────────────────────────────────────────
+zb_rec_apply "$T/none48.keep" '[]' engine > /dev/null
+printf '{"bad":1}' > "$T/b48.json"
+_l48="$(zb_rec_status_line 2 "$T/b48.json" build "" "$T/none48.keep")"
+zb_rec_render_people "$T/b48.json" "$T/none48.keep" terminal > /dev/null 2> "$T/b48.err"
+assert_eq "[D48] a persisted copy with no records: the store's own advice, not copy-back" "no|no|yes" \
+    "$([[ "$_l48" == *"copy "* ]] && echo yes || echo no)|$(grep -q 'copy ' "$T/b48.err" && echo yes || echo no)|$(grep -q "move $T/b48.json aside" "$T/b48.err" && echo yes || echo no)"
+
+# ── D49 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/f49.json"; _K49="$T/k49.keep"; cp "$S" "$_K49"
+zb_rec_render_people "$T/f49.json" "$_K49" terminal > /dev/null 2> "$T/f49.err"; _rc=$?
+_l49="$(zb_rec_status_line 2 "$T/f49.json" build "" "$_K49")"
+assert_eq "[D49] a folder store while the persisted copy holds records: move it aside, then copy it back" "2|yes|yes" \
+    "$_rc|$(grep -q "move it aside, then copy $_K49 to $T/f49.json" "$T/f49.err" && echo yes || echo no)|$([[ "$_l49" == *"move it aside, then copy $_K49 to $T/f49.json"* ]] && echo yes || echo no)"
+
+# ── D51 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/f51.json"
+( set -euo pipefail; zb_rec_status_line 2 "$T/f51.json" build > "$T/d51.out"; echo after >> "$T/d51.out" )
+assert_eq "[D51] a folder store with no persisted copy: move it aside, no copy-back, the set -e caller goes on" "yes|no|yes" \
+    "$(grep -q "$T/f51.json is a folder: move it aside" "$T/d51.out" && echo yes || echo no)|$(grep -q 'copy ' "$T/d51.out" && echo yes || echo no)|$(grep -q '^after$' "$T/d51.out" && echo yes || echo no)"
+
+# ── D54 ──────────────────────────────────────────────────────────────────────
+_K54="$T/k54.keep"; cp "$S" "$_K54"
+printf 'garbage' > "$T/b54.json"
+_m54="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_prompt "$T/b54.json" "$_m54" "$_K54" > /dev/null 2> "$T/b54.err"; _rc=$?
+assert_eq "[D54] a prompt draw given the persisted copy: copy it back once checked, never start a new store" "2|yes|no" \
+    "$_rc|$(grep -q "copy $_K54 to $T/b54.json once zb_rec_check $_K54 finds it sound" "$T/b54.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/b54.err" && echo yes || echo no)"
+# A copy cut just after an id, and one cut where a record closes (it ends in
+# "}" yet does not parse), and one that parses but is not a store: no advice
+# ever sends anyone to copy one back unchecked.
+_full="$(< "$S")"; _pre="${_full%%\"id\"*}"; printf '%s' "${_full:0:${#_pre}+20}" > "$T/cut54.keep"
+_rec1="${_full#*\"records\":[}"; _rec1="${_rec1%%\},\{\"id\"*}"; printf '%s' "${_full%%\"records\":\[*}\"records\":[$_rec1}" > "$T/cutb54.keep"
+printf '{"records":[{"id":"x"}]}' > "$T/odd54b.keep"
+assert_eq "[D54] the cut copies name an id; the second ends in } and does not parse" "yes|yes|no" \
+    "$(grep -q '"id"' "$T/cut54.keep" && echo yes || echo no)|$([[ "$(< "$T/cutb54.keep")" == *'}' ]] && echo yes || echo no)|$(jq -e . "$T/cutb54.keep" > /dev/null 2>&1 && echo yes || echo no)"
+for _k in cut54 cutb54 odd54b; do
+    zb_rec_render_people "$T/b54.json" "$T/$_k.keep" terminal > /dev/null 2> "$T/c54.err"
+    _l54="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/$_k.keep")"
+    _bad=""
+    for _said in "$(cat "$T/c54.err")" "$_l54"; do
+        [[ "$_said" == *"copy $T/$_k.keep"* && "$_said" != *"once zb_rec_check $T/$_k.keep finds it sound"* ]] && _bad=yes
+    done
+    assert_eq "[D54] a persisted copy that may not be sound ($_k): never copied back unchecked" "" "$_bad"
+done
+_m54g="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_prompt "$T/gone54.json" "$_m54g" "$T/cutb54.keep" > /dev/null 2>&1; _rp=$?
+zb_rec_render_people "$T/gone54.json" "$T/cutb54.keep" terminal > /dev/null 2>&1; _rq=$?
+assert_eq "[D54] a gone store beside a copy that does not parse: the prompt and people draws agree" "$_rq" "$_rp"
+
+# ── D54 (every kind of store, and a copy that is not a store) ────────────────
+: > "$T/e54.json"; mkdir "$T/f54.json"
+for _c in e54 g54 f54; do
+    zb_rec_render_prompt "$T/$_c.json" "$_m54" "$_K54" > /dev/null 2> "$T/p$_c.err"; _rc=$?
+    assert_eq "[D54] a prompt draw, $_c store, persisted copy with records: rc 2, copy it back" "2|yes|no" \
+        "$_rc|$(grep -q "copy $_K54 to $T/$_c.json" "$T/p$_c.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/p$_c.err" && echo yes || echo no)"
+done
+printf '{"records":[1]}' > "$T/odd54.keep"
+_l54b="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/odd54.keep")"
+zb_rec_render_people "$T/b54.json" "$T/odd54.keep" terminal > /dev/null 2> "$T/o54.err"
+assert_eq "[D54] a persisted copy that is not a store is not taken as holding records" "no|no" \
+    "$([[ "$_l54b" == *"copy $T/odd54.keep"* ]] && echo yes || echo no)|$(grep -q "copy $T/odd54.keep" "$T/o54.err" && echo yes || echo no)"
+
+# ── D55 ──────────────────────────────────────────────────────────────────────
+_m55="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+_o="$(zb_rec_render_prompt "$S" "$_m55" "$S" 2> "$T/d55.err")"; _rc=$?
+assert_eq "[D55] a sound store and a sound persisted copy: rc 0, drawn, nothing said" "0|yes|" \
+    "$_rc|$([[ "$_o" == "FNLOCK-1: open — the lock"* ]] && echo yes || echo no)|$(cat "$T/d55.err")"
+mkdir "$T/f55.keep"; : > "$T/e55.keep"; printf '{"records":[1]}' > "$T/n55.keep"
+for _k in f55 e55 n55; do
+    _o="$(zb_rec_render_prompt "$S" "$_m55" "$T/$_k.keep" 2> "$T/d55$_k.err")"; _rc=$?
+    assert_eq "[D55] a persisted copy that cannot be used ($_k): rc 3, the record drawn, the copy named" "3|yes|yes" \
+        "$_rc|$([[ "$_o" == "FNLOCK-1: open"* ]] && echo yes || echo no)|$(grep -q "$T/$_k.keep" "$T/d55$_k.err" && echo yes || echo no)"
+done
+_m55b="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+zb_rec_render_prompt "$T/gone55.json" "$_m55b" "$T/n55.keep" > /dev/null 2> "$T/g55.err"; _rc=$?
+assert_eq "[D55] a gone store, a persisted copy not a store, a carried record: rc 2, both said" "2|yes|yes" \
+    "$_rc|$(grep -q "persisted copy $T/n55.keep is not a record store" "$T/g55.err" && echo yes || echo no)|$(grep -q 'does not hold: FNLOCK-1' "$T/g55.err" && echo yes || echo no)"
+
+# ── D56 ──────────────────────────────────────────────────────────────────────
+cp "$S" "$T/u56.keep"; chmod 000 "$T/u56.keep"; : > "$T/e56.json"
+if [[ -r "$T/u56.keep" ]]; then
+    echo "  (D56: running as a user who reads any file; the unreadable copy is not tried)"
+else
+    _m56="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+    zb_rec_render_prompt "$T/e56.json" "$_m56" "$T/u56.keep" > /dev/null 2> "$T/p56.err"
+    zb_rec_render_people "$T/e56.json" "$T/u56.keep" terminal > /dev/null 2> "$T/q56.err"
+    _l56="$(zb_rec_status_line 2 "$T/e56.json" build "" "$T/u56.keep")"
+    for _said in "$(cat "$T/p56.err")" "$(cat "$T/q56.err")" "$_l56"; do
+        assert_eq "[D56] a persisted copy not readable: make it readable first, never a new store" "yes|no" \
+            "$([[ "$_said" == *"make $T/u56.keep readable"* ]] && echo yes || echo no)|$([[ "$_said" == *"start a new store"* ]] && echo yes || echo no)"
+    done
+    zb_rec_render_prompt "$T/gone56.json" "$_m56" "$T/u56.keep" > /dev/null 2> "$T/g56.err"; _rc=$?
+    assert_eq "[D56] a gone store beside a persisted copy not readable: rc 2, gone said, make it readable" "2|yes|yes" \
+        "$_rc|$(grep -q "$T/gone56.json is gone" "$T/g56.err" && echo yes || echo no)|$(grep -q "make $T/u56.keep readable" "$T/g56.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/u56.keep"
+
+print_test_results
