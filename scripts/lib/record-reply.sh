@@ -159,7 +159,8 @@ _ZB_REC_REPLY_SEEN_JQ='
 | if ($m | type) != "object" then "NOMSG"
 else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
   | if $s == null then "BROKEN"
-    else [$s.records[] | select(.id as $i | ($m.carries // []) | index($i))] as $rs
+    else (($m.carries // []) | map({key: ., value: true}) | from_entries) as $want
+      | [$s.records[] | select($want[.id])] as $rs
       | ($rs | map({key: .id, value: true}) | from_entries) as $have
       | [($m.carries // [])[] | select($have[.] | not)] as $gone
       | if $keep and (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"

@@ -396,12 +396,12 @@ zb_rec_message() {
     local -a _c=() _o=()
     read -r -d '' -a _c <<< "$4" || true
     read -r -d '' -a _o <<< "$5" || true
-    _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | [.records[].id] as $known
-      | ([$c[] | select(. as $i | $known | index($i) | not)][0]) as $u
+    _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | (.records | map({key: .id, value: true}) | from_entries) as $known
+      | ([$c[] | select($known[.] | not)][0]) as $u
       | ([$o[] | select(. as $i | $c | index($i) | not)][0]) as $x
       | if $u != null then "ERR a message carries no unknown record: \($u)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
-        else [.records[] | select(.id as $i | $c | index($i))] as $rs
+        else ($c | map({key: ., value: true}) | from_entries) as $want | [.records[] | select($want[.id])] as $rs
           # What the prompt shows: an answer is read against it (#2676 §8).
           | {from: $from, to: $to, carries: $c, owes: $o,
              seen: ($rs | map({key: .id, value: .state}) | from_entries),
