@@ -41,6 +41,11 @@
 #             line ends an item; a field under an answer is its own change; a
 #             refused change is named by its line, not its change number; the
 #             problems are capped; the changes' ids are printed (review round 1)
+# P10 [change] an answer naming the record's current state keeps it there:
+#              its text joins the history and its field lines set fields (an
+#              issue text's verdict); a lost store or a caller's bad <by> is
+#              rc 3 before any ask; NaN is a problem on its own line; a take
+#              starts five programs (review round 1, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -224,5 +229,33 @@ zb_rec_apply "$_A9" '[{"op":"move","id":"FNLOCK-1","to":"answered","by":"build",
 assert_eq "[P9] a move note keeps only text, why, accepted_if and quote: anything else is refused" "1|open" "$_rc|$(zb_rec_get "$_A9" FNLOCK-1 | jq -r .state)"
 zb_rec_apply "$_A9" '[{"op":"move","id":"FNLOCK-1","to":"answered","by":"build","note":{"text":5}}]' 2> /dev/null; _rc=$?
 assert_eq "[P9] …as text" "1" "$_rc"
+
+# ── P10 ──────────────────────────────────────────────────────────────────────
+_V="$T/verdict.json"; zb_rec_new_v _id "$_V" ISBODY engine "## Goal\nA"
+zb_rec_reply_ops_v _ops _probs "$_V" '{"from":"engine","to":"issue-check","carries":["ISBODY-1"],"owes":["ISBODY-1"]}' issue-check \
+    $'ISBODY-1: current — reads clearly\nverdict: clear'; _rc=$?
+assert_eq "[P10] an answer naming the current state is a note, not a move" '0|note' "$_rc|$(jq -r '.[0].op' <<< "$_ops")"
+zb_rec_apply "$_V" "$_ops" > /dev/null; _rc=$?
+assert_eq "[P10] applied: the state stays, the text joins the history, the verdict is set" "0|current|reads clearly|clear" \
+    "$_rc|$(zb_rec_get "$_V" ISBODY-1 | jq -r '"\(.state)|\(.history[-1].text)|\(.fields.verdict)"')"
+_L="$T/lost.json"; zb_rec_new_v _id "$_L" FNLOCK lens "x"; zb_rec_new_v _id "$_L" FNLOCK lens "y"; mv "$_L" "$T/lost.moved"
+: > "$T/asks10"; _ask10() { printf 'x\n' >> "$T/asks10"; printf 'FNLOCK-1: answered — y\n'; }
+zb_rec_reply_take "$_L" "$_msg" build _ask10 "## T" > /dev/null 2> "$T/p10.err"; _rc=$?
+assert_eq "[P10] a lost store (gone beside its .bak) is rc 3, the model not asked" "3|0" "$_rc|$(_calls "$T/asks10")"
+for _badby in raiser Build; do
+    : > "$T/asks10"
+    zb_rec_reply_take "$S" "$_msg" "$_badby" _ask10 "## T" > /dev/null 2> "$T/p10b.err"; _rc=$?
+    assert_eq "[P10] a caller's bad <by> ($_badby) is rc 3, the model not asked" "3|0" "$_rc|$(_calls "$T/asks10")"
+done
+zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNAN: open — x\nscore: nan'
+assert_contains "[P10] NaN is a problem on its own line" "$_probs" "line 2: score takes a number"
+_shim10="$T/shim10"; mkdir -p "$_shim10"; : > "$T/execs10"
+for _b in jq flock mv mkdir; do _w="$(command -v "$_b")" && printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs10" "$_w" > "$_shim10/$_b" && chmod +x "$_shim10/$_b"; done
+_P="$T/progs.json"; zb_rec_new_v _id "$_P" FNLOCK lens "x"
+_m10="$(zb_rec_message "$_P" engine build FNLOCK-1 FNLOCK-1)"
+_askp() { printf 'FNLOCK-1: answered — done\n'; }
+# shellcheck disable=SC2123  # only the counted programs on PATH, on purpose
+( PATH="$_shim10"; zb_rec_reply_take "$_P" "$_m10" build _askp "## T" ) > /dev/null 2>&1; _rc=$?
+assert_eq "[P10] a take starts five programs: a soundness check, the parse, and the write's jq, flock and mv" "0|5" "$_rc|$(_calls "$T/execs10")"
 
 print_test_results

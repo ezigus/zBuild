@@ -117,6 +117,10 @@ printf '# engine code waiting for its first caller: <path> <issue>\nscripts/lib/
 git -C "$W" init -q; git -C "$W" add -A
 _rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
 assert_eq "[F8] engine code listed as waiting for its first caller passes" "0" "$_rc"
+printf '  scripts/lib/waiting.sh #9999\n' > "$W/config/test-helper-place-waiting.txt"; git -C "$W" add -A
+_rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
+assert_eq "[F8] an indented entry is read the same" "0" "$_rc"
+printf '# engine code waiting for its first caller: <path> <issue>\nscripts/lib/waiting.sh #9999\n' > "$W/config/test-helper-place-waiting.txt"; git -C "$W" add -A
 printf '#!/usr/bin/env bash\nsource "$ROOT/scripts/lib/waiting.sh"\n' > "$W/scripts/main.sh"; git -C "$W" add -A
 _rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
 assert_eq "[F8] once production code uses it, its entry must go" "1" "$_rc"

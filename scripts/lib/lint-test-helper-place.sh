@@ -75,7 +75,7 @@ _wf="$ROOT/config/test-helper-place-waiting.txt"
 if [[ -f "$_wf" ]]; then
     while IFS= read -r _wl || [[ -n "$_wl" ]]; do
         [[ -z "${_wl//[[:space:]]/}" || "$_wl" == \#* ]] && continue
-        _wp="${_wl%%[[:space:]]*}"
+        _wl="${_wl#"${_wl%%[![:space:]]*}"}"; _wp="${_wl%%[[:space:]]*}"
         if [[ ! "$_wl" =~ [[:space:]]\#[0-9]+[[:space:]]*$ ]]; then
             printf '%s: %s names no issue that brings its caller\n' "${_wf#"$ROOT"/}" "$_wp" >&2; _bad=1
         fi

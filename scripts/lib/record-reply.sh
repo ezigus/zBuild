@@ -27,18 +27,20 @@ declare -F stage_prompt_reask >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/st
 
 _ZB_REC_REPLY_JQ='
 def ws: gsub("^[ \t]+|[ \t\r]+$"; "");
-def kindrec($st; $id): ([$st.records[] | select(.id == $id)][0].kind);
+def kindrec($st; $id): $st.ix[$id].kind;
 def typed($t; $v):
   if $t == "string" then {v: $v}
   elif $t == "boolean" then (if $v == "true" then {v: true} elif $v == "false" then {v: false} else null end)
-  elif $t == "number" then ([$v | tonumber?] | if length == 1 then {v: .[0]} else null end)
+  elif $t == "number" then ([$v | tonumber?] | if length == 1 and ((.[0] | isnan or isinfinite) | not) then {v: .[0]} else null end)
   elif $t == "array" then {v: ($v | split(",") | map(ws) | map(select(. != "")))}
   else ([$v | fromjson?] | if length == 1 and (.[0] | type) == "object" then {v: .[0]} else null end) end;
 def notekeys: ["why", "accepted_if", "quote"];
 def opkind($st; $op): if $op.op == "new" then kindof($op.code) else kindrec($st; $op.id) end;
 def allfields: [rules.kinds[].fields | keys[]] | unique;
-def recby($st; $id): ([$st.records[] | select(.id == $id)][0].by);
-(if $zbraw == "" then {records: []} else store($zbraw) end) as $st
+def recby($st; $id): $st.ix[$id].by;
+(if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
+| if $st0 == null then "BROKEN" else
+($st0 | {ix: (.records | map({key: .id, value: {kind, by, state}}) | from_entries)}) as $st
 | ($zbreply | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null};
     ($e.key + 1) as $k | ($e.value | ws) as $l
@@ -58,6 +60,8 @@ def recby($st; $id): ([$st.records[] | select(.id == $id)][0].by);
           elif $h.n != null then ("\($h.code)-\($h.n)") as $id
             | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null
               elif ($h.text // "") == "" then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
+              elif $h.state == $st.ix[$id].state then .ops += [{op: "note", id: $id, by: $by, note: {text: $h.text}, line: $k}]
+                | .cur = (.ops | length - 1) | .last = {at: "text"}
               else .ops += [{op: "move", id: $id, to: $h.state, by: $by, note: {text: $h.text}, line: $k}]
                 | .cur = (.ops | length - 1) | .last = {at: "text"} end
           else kindof($h.code) as $kd
@@ -71,7 +75,7 @@ def recby($st; $id): ([$st.records[] | select(.id == $id)][0].by);
         | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
           else .ops[.cur] as $op | opkind($st; $op) as $kd0
             | rules.kinds[$kd0].fields[$key] as $own
-            | if $op.op == "move" and ($key | IN("why", "accepted_if", "quote"))
+            | if ($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))
                  and ($own == null or (may($by; $own.by; recby($st; $op.id)) | not))
               then .ops[.cur].note[$key] = $f.val | .last = {at: "note", key: $key}
               else $kd0 as $kd
@@ -90,7 +94,8 @@ def recby($st; $id): ([$st.records[] | select(.id == $id)][0].by);
 | [.ops[] | select(.op != "new") | .id] as $answered
 | .probs += [$m.owes[]? | select(. as $o | $answered | index($o) | not) | "\(.) is owed an answer and has none"]
 | (.probs | length) as $np
-| {ops, probs: (if $np > 20 then .probs[:20] + ["… and \($np - 20) more"] else .probs end)}'
+| (.ops | tojson), (if $np > 20 then .probs[:20] + ["… and \($np - 20) more"] else .probs end)[]
+end'
 
 # zb_rec_reply_ops_v <ops-var> <problems-var> <store> <message-json> <by> <reply>
 # — the reply's record changes (a JSON list, each with its line) and its
@@ -102,14 +107,17 @@ zb_rec_reply_ops_v() {
     _zro_ops="[]"; _zro_probs=""
     [[ -e "$_store" ]] && _raw="$_store"
     # A store it cannot read is not the reply's fault: rc 2, said so.
-    if [[ -e "$_store" ]] && ! zb_rec_list "$_store" > /dev/null 2>&1; then
-        _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
+    if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
+        _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
     fi
-    _res="$(jq -n -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --argjson m "$4" --arg by "$5" \
+    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --argjson m "$4" --arg by "$5" \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
-    _zro_ops="$(jq -c '.ops' <<< "$_res")"
-    _zro_probs="$(jq -r '.probs[]' <<< "$_res")"
+    if [[ "$_res" == BROKEN ]]; then
+        _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
+    fi
+    _zro_ops="${_res%%$'\n'*}"
+    [[ "$_res" == *$'\n'* ]] && _zro_probs="${_res#*$'\n'}"
     [[ -z "$_zro_probs" ]]
 }
 
@@ -124,7 +132,11 @@ zb_rec_reply_ops_v() {
 zb_rec_reply_take() {
     local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln
     _p="$_prompt"
-    if [[ -e "$_store" ]] && ! zb_rec_list "$_store" > /dev/null 2>&1; then
+    # What the model cannot fix is said before it is asked: rc 3.
+    if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
+        _zb_rec_fail "the caller named no stage as who writes (${_by@Q}): the model was not asked"; return 3
+    fi
+    if [[ -e "$_store" || -e "$_store.bak" ]] && ! jq -n -e --rawfile zbraw "$_store" "$_ZB_REC_JQ_BASE store(\$zbraw) != null" > /dev/null 2>&1; then
         _zb_rec_fail "the record store $_store cannot be read: zb_rec_check $_store names why; the model was not asked"; return 3
     fi
     for _try in 1 2; do
@@ -133,8 +145,9 @@ zb_rec_reply_take() {
         zb_rec_reply_ops_v _ops _probs "$_store" "$_msg" "$_by" "$_reply"; _n=$?
         (( _n == 2 )) && { _zb_rec_fail "$_probs"; return 3; }
         if (( _n == 0 )); then
-            if _out="$(zb_rec_apply "$_store" "$_ops" 2>&1)"; then
-                [[ -z "$_out" ]] || printf '%s\n' "$_out"
+            # The ids go out as they come; the store's messages are kept apart.
+            if { _out="$(zb_rec_apply "$_store" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
+                [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
             fi
             _out="${_out#record-store: }"

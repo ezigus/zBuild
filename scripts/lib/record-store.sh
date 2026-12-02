@@ -118,6 +118,15 @@ def move($id; $to; $by; $note):
         end
     end;
 def move($id; $to; $by): move($id; $to; $by; {});
+# A note keeps the record in its state: what was said joins its history, no
+# move made (an answer naming the current state, #2676 §8).
+def note($id; $by; $note):
+  at($id) as $i
+  | if notstage($by) != null then {error: notstage($by)}
+    elif noteerr($note) != null then {error: noteerr($note)}
+    elif $i == null then {error: "no record \($id)"}
+    elif ($note.text // "") == "" then {error: "a note needs its text"}
+    else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; $by) + $note])} end;
 def field($id; $f; $v; $by):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
@@ -134,6 +143,7 @@ def change($o):
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   elif $o.op == "new" then new($o.code // ""; $o.by // ""; $o.text // ""; $o.fields // {})
   elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {})
+  elif $o.op == "note" then note($o.id // ""; $o.by // ""; $o.note // {})
   elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
   else {error: "no change \($o.op)"} end;
 def changes($ops):
