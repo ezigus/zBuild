@@ -166,7 +166,10 @@ else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
 # What to do about an empty store, as the store itself says it: restore its
 # copy if one is kept, else there is none.
 _zb_rec_reply_kept() {
-    if [[ -s "$1.bak" ]]; then printf 'zb_rec_restore %s puts its copy back' "$1"; else printf 'no earlier store is kept'; fi
+    if [[ -s "$1.bak" ]]; then printf 'zb_rec_restore %s puts its copy back' "$1"
+    elif [[ -e "$1.bak" ]]; then printf 'its only copy, %s, is empty: move %s aside to start a new store' "$1.bak" "$1.bak"
+    elif [[ -e "$1" ]]; then printf 'no earlier store is kept: move %s aside to start a new store' "$1"
+    else printf 'no earlier store is kept'; fi
 }
 
 # zb_rec_reply_ops_v <ops-var> <problems-var> <store> <message-json> <by> <reply>
@@ -180,14 +183,15 @@ zb_rec_reply_ops_v() {
     [[ -e "$_store" ]] && _raw="$_store"
     # A store it cannot read is not the reply's fault: rc 2, said so.
     if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
-        _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
+        _zro_probs="the record store $_store is gone: $(_zb_rec_reply_kept "$_store")"; return 2
     elif [[ -e "$_store" && ! -s "$_store" ]]; then
         # Empty is broken, as the store itself reads it; only a store not there is new.
         _zro_probs="the record store $_store is empty: $(_zb_rec_reply_kept "$_store")"; return 2
     fi
     _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
-        || { _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
+        || { [[ "$_res" == *"Could not open"* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
+                 || _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
     fi
@@ -206,7 +210,7 @@ _zb_rec_reply_seen() {
     local _res _raw=/dev/null _asked="the model was not asked" _keep=false
     [[ "$5" == 1 ]] && _keep=true || _asked="the model is not asked again"
     if [[ ! -e "$4" && -e "$4.bak" ]]; then
-        _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
+        _zb_rec_fail "the record store $4 is gone: $(_zb_rec_reply_kept "$4"); $_asked"; return 1
     elif [[ -e "$4" && ! -s "$4" ]]; then
         _zb_rec_fail "the record store $4 is empty: $(_zb_rec_reply_kept "$4"); $_asked"; return 1
     fi

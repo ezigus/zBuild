@@ -63,7 +63,9 @@
 #              empty store file is broken, not empty (round 9, batch 2)
 # P21 [change] a field set after the message is made, before the take, is
 #              named; lines under every kind of refused record line are not
-#              problems; an empty store with no copy kept says so (round 10)
+#              problems; an empty store with no copy kept says so (round 10);
+#              a store gone beside an empty copy says to move the copy aside;
+#              the parser names a store it cannot open (round 10, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -436,7 +438,15 @@ CASES
 assert_eq "[P21] lines under every kind of refused record line are not problems: one problem each" "yes" "$_skipok"
 _E21="$T/e21.json"; : > "$_E21"
 zb_rec_reply_ops_v _ops _probs "$_E21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
-assert_eq "[P21] an empty store with no copy kept says no earlier store is kept, not to restore one" "2|yes|no" \
-    "$_rc|$([[ "$_probs" == *"no earlier store is kept"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
+assert_eq "[P21] an empty store with no copy kept says no earlier store is kept, and to move it aside" "2|yes|yes|no" \
+    "$_rc|$([[ "$_probs" == *"no earlier store is kept"* ]] && echo yes || echo no)|$([[ "$_probs" == *"move $_E21 aside"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
+_G21="$T/g21.json"; : > "$_G21.bak"
+zb_rec_reply_ops_v _ops _probs "$_G21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+assert_eq "[P21] a store gone beside an empty copy says to move the copy aside, not to restore it" "2|yes|no" \
+    "$_rc|$([[ "$_probs" == *"move $_G21.bak aside"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
+_O21="$T/o21.json"; zb_rec_new_v _id "$_O21" FNLOCK build "x"; chmod 000 "$_O21"
+zb_rec_reply_ops_v _ops _probs "$_O21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+chmod 644 "$_O21"
+assert_eq "[P21] the parser names a store it cannot open as the store, not jq" "2|yes" "$_rc|$([[ "$_probs" == "the record store $_O21 cannot be read"* ]] && echo yes || echo no)"
 
 print_test_results
