@@ -113,11 +113,13 @@ def recby($st; $id): $st.ix[$id].by;
                 | rules.kinds[$kd].fields[$key] as $spec
                 | if $spec == null then .probs += ["line \($k): a \($kd) has no field \($key)"] | .last = null
                   else typed($spec.type; $f.val) as $tv
-                    | if $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then {at: "skip"} else null end)
+                    | if $op.op != "new" and (pfields(rules.kinds[$kd]; $op.id) | has($key)) then .probs += ["line \($k): \($key) follows the prefix of \($op.id): it is never set"] | .last = null
+                      elif $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then {at: "skip"} else null end)
                       elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
                       elif $tv == null and $spec.type == "object" and ($f.val | test("^\\s*\\{")) then .probs += ["line \($k): \($key) is not JSON, or is nested more than 64 levels"] | .last = null
                       elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
-                      elif (may($by; $spec.by; (if $op.op == "new" then $by else recby($st; $op.id) end)) | not) then .probs += ["line \($k): \($by) may not set \($key) on a \($kd)"] | .last = null
+                      elif fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)) != null
+                        then .probs += ["line \($k): \(fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)))"] | .last = null
                       elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
                       else .ops += [{op: "field", id: $op.id, field: $key, value: $tv.v, by: $by, fresh: true, line: $k}]
                         | .last = (if $spec.type == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end end
@@ -127,6 +129,10 @@ def recby($st; $id): $st.ix[$id].by;
       elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
       elif .last.at == "field" then .ops[.cur].fields[.last.key] += " " + $l
       else .ops[.last.i].value += " " + $l end)
+# A new record is checked by new() of the store itself, on an empty store: who may
+# create it, and the fields its prefix fixes, in the words of the store.
+| . as $r | .probs += [$r.ops[] | select(.op == "new") | . as $o
+    | ({records: [], next: {}} | new($o.code; $o.by; $o.text; $o.fields)) | select(.error) | "line \($o.line): \(.error)"]
 | .ans as $answered
 | .probs += [$m.owes[]? | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 # What changed in the store is never cut: only the problems of the reply itself are capped.
@@ -167,7 +173,7 @@ zb_rec_reply_ops_v() {
     if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
         _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
     fi
-    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" \
+    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then

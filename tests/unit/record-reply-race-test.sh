@@ -52,6 +52,10 @@
 #              and in the snapshot is named as jq's; CR, tabs and a line of
 #              blanks are trimmed and end an item; a cut problem ends in …
 #              (round 8)
+# P19 [change] a new record the stage may not create, a record-shaped value
+#              and a field the prefix fixes are named on their line, so on the
+#              last ask they stay the reply's; the parser and the store refuse
+#              alike, in the same words (round 8, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -335,5 +339,34 @@ zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — 
 assert_eq "[P18] a problem of exactly 200 characters is kept whole" "no|200" "$([[ "$_probs" == *"…"* ]] && echo yes || echo no)|${#_probs}"
 zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — a"$'\n'"$(printf 'b%.0s' $(seq 1 300)): x"
 assert_eq "[P18] a cut problem ends in …" "yes" "$([[ "$_probs" == *"…" ]] && echo yes || echo no)"
+
+# ── P19 ──────────────────────────────────────────────────────────────────────
+_mk18 c1; zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'RQNEWW: open — not this stage'
+assert_eq "[P19] a new record the stage may not create is named on its line" "line 1: build may not create a requirement" "$_probs"
+_mk18 c2; _ask19() { printf 'x\n' >> "$T/asks-c2"
+    case "$(_calls "$T/asks-c2")" in
+        1) printf 'garbage\n' ;;
+        *) zb_rec_move "$_S18" FNTWO-1 answered review > /dev/null; printf 'FNLOCK-1: answered — a\nFNTWO-1: answered — b\n\nRQNEWW: open — not this stage\n' ;; esac; }
+zb_rec_reply_take "$_S18" "$_M18" build _ask19 "## T" > /dev/null 2> "$T/c2.err"; _rc=$?
+assert_eq "[P19] …so on the last ask it stays the reply's: rc 2, named" "2|yes" "$_rc|$(grep -q 'line 4: build may not create a requirement' "$T/c2.err" && echo yes || echo no)"
+zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake $'RQSHP: open — x\nsource: {"id":"A","kind":"b"}'
+assert_eq "[P19] a value shaped like a record is named on its line" "line 2: requirement field source holds an object with an id and a kind, the shape of a record" "$_probs"
+_L19="$T/lm19.json"; zb_rec_new_v _id "$_L19" LMTIME intake "a limit"
+zb_rec_reply_ops_v _ops _probs "$_L19" '{"from":"engine","to":"test-author","carries":["LMTIME-1"],"owes":[]}' test-author $'LMTIME-1: covered — tested\nlimit: false'
+assert_eq "[P19] a field the prefix fixes is named on its line" "line 2: limit follows the prefix of LMTIME-1: it is never set" "$_probs"
+_mk18 d1; _agree=yes
+while IFS='|' read -r _who _reply _op; do
+    zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"x","carries":["FNLOCK-1"],"owes":[]}' "$_who" "${_reply//\\n/$'\n'}"
+    _p=""; [[ "$_probs" =~ ^line\ [0-9]+:\ (.*)$ ]] && _p="${BASH_REMATCH[1]}"
+    _s="$(zb_rec_apply "$_S18" "[$_op]" 2>&1 > /dev/null)"; _s="${_s#record-store: change 1: }"
+    [[ "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
+done <<'CASES'
+build|FNLOCK-1: confirmed — a|{"op":"move","id":"FNLOCK-1","to":"confirmed","by":"build","at":"open"}
+build|FNLOCK-1: closed — a|{"op":"move","id":"FNLOCK-1","to":"closed","by":"build","at":"open"}
+build|FNLOCK-1: shut — a|{"op":"move","id":"FNLOCK-1","to":"shut","by":"build","at":"open"}
+build|FNLOCK-1: answered — a\nscore: 3|{"op":"field","id":"FNLOCK-1","field":"score","value":3,"by":"build"}
+build|RQNEWW: open — a|{"op":"new","code":"RQNEWW","by":"build","text":"a"}
+CASES
+assert_eq "[P19] the parser and the store refuse alike, in the same words" "yes" "$_agree"
 
 print_test_results
