@@ -364,13 +364,12 @@ zb_rec_status_line() {
                [[ -n "$_m" ]] || _line+=" (record-store rc 1)" ;;
             2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
                [[ "$_fix" == *"is a folder"* ]] || _fix="zb_rec_check $2 names why; $_fix"
-               _line="$3: the record store $2 is broken (record-store rc 2)${_m:+: $_m}: $_fix" ;;
+               _line="$3: the record store $2 is broken (record-store rc 2): $_fix${_m:+ (the store said: $_m)}" ;;
             *) _line="$3: the record store answered rc $1" ;;
         esac
     fi
-    # The finished line is masked once more: words joined after the store's
-    # (": zb_rec_check …") could complete a credential its last word began.
-    [[ -n "$_line" ]] && zbuild_mask_secrets_v _line "$_line"
+    # The store's masked words always come last: nothing joined after them can
+    # complete a credential their last word began, or be hidden by one.
     [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0

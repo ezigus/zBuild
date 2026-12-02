@@ -293,12 +293,12 @@ _pad=""; while (( ${#_pad} < 2000 )); do _pad+="no move for x; "; done; _pad="${
 _tok="ghp_AAAAAAAAAAAAAAAAAAAAABCDEFGHIJKLMNOP"
 _lpad="$(zb_rec_status_line 1 "$_D/nopad.json" build "${_pad}text $_tok trailing")"
 assert_eq "[D63] a long message never leaves part of a secret on the line (the token across the cut)" "no" "$([[ "$_lpad" == *ghp_AAAA* ]] && echo yes || echo no)"
-# The rc 2 line is masked as a whole: a message ending in a keyword must not
-# spell a credential with the advice joined after it.
+# The rc 2 line gives its advice before the store's words: a message ending in
+# a keyword must neither spell a credential with the advice nor hide it.
 mkdir "$_D/kwdir.json"
 _lkw="$(zb_rec_status_line 2 "$_D/kw.json" build "record-store: could not read the field token")"
 _lkd="$(zb_rec_status_line 2 "$_D/kwdir.json" build "record-store: the token")"
-assert_eq "[D63] an rc 2 line ending its store words in a keyword holds nothing the scan flags" "clean|clean" \
-    "$(zbuild_scan_secret_content "$_lkw" > /dev/null && echo flagged || echo clean)|$(zbuild_scan_secret_content "$_lkd" > /dev/null && echo flagged || echo clean)"
+assert_eq "[D63] an rc 2 line ending its store words in a keyword holds nothing the scan flags, and still says what to do" "clean|clean|yes|yes" \
+    "$(zbuild_scan_secret_content "$_lkw" > /dev/null && echo flagged || echo clean)|$(zbuild_scan_secret_content "$_lkd" > /dev/null && echo flagged || echo clean)|$([[ "$_lkw" == *"zb_rec_check $_D/kw.json names why"* ]] && echo yes || echo no)|$([[ "$_lkd" == *"$_D/kwdir.json is a folder: move it aside"* ]] && echo yes || echo no)"
 
 print_test_results
