@@ -286,4 +286,11 @@ _lfw="$(zb_rec_status_line "$_rfw" "$_D/fw.json" design "$_wfw" "$_D/fw.keep")"
 assert_eq "[D67] a first write refused: the store's reason, never the repair advice" "1|yes|no" \
     "$_rfw|$([[ "$_lfw" == *"did not carry out the call: design may not create a requirement"* ]] && echo yes || echo no)|$([[ "$_lfw" == *"could not be used"* ]] && echo yes || echo no)"
 
+# A long message is masked whole before any cut: padding that is removed
+# later must not leave part of a secret at the end of the line.
+_pad=""; for ((_i = 0; _i < 567; _i++)); do _pad+="record-store: "; done
+_tok="ghp_AAAAAAAAAAAAAAAAAAAAABCDEFGHIJKLMNOP"
+_lpad="$(zb_rec_status_line 1 "$_D/nopad.json" build "${_pad}xxxxxxxx refused: text $_tok trailing")"
+assert_eq "[D63] a long message never leaves part of a secret on the line" "no" "$([[ "$_lpad" == *ghp_AAAA* ]] && echo yes || echo no)"
+
 print_test_results

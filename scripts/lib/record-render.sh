@@ -286,9 +286,6 @@ zb_rec_status_line() {
     # Printable ASCII only: an invisible character drops out, so a secret it
     # split is whole again for the mask, and no control or escape passes.
     local LC_ALL=C
-    # Bounded first: the replaces below cost the square of their matches, and
-    # only 2,000 characters reach the line.
-    _m="${_m:0:8000}"
     _m="${_m//[^ -~$'\n']/}"
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
