@@ -269,19 +269,22 @@ assert_eq "[D41] the status line gives back nocasematch when the caller had it o
 shopt -u nocasematch
 printf '{x' > "$T/fork.json"; : > "$T/fork.pids"
 # Every command run records its process: under set -T a subshell runs the trap
-# too, so a fork shows as a second process.
+# too, so a fork shows as a second process; with PATH empty, an outside
+# program called by name fails and says so on stderr.
 (
-    _main=$BASHPID; set -T
+    _main=$BASHPID; _sp="$PATH"; set -T
+    # shellcheck disable=SC2123  # no programs on PATH, on purpose
+    PATH="$T/no-programs"
     trap 'printf "%s\n" "$BASHPID" >> "$T/fork.pids"' DEBUG
-    zb_rec_status_line 2 "$T/fork.json" build > "$T/fork.out"
-    zb_rec_status_line 2 "$T/fork.json" build "the field token" >> "$T/fork.out"
-    zb_rec_status_line 1 "$_G3" build "change 1: RQNEW-1 and FNOLD-1 refused, token=abcdefghijk" "$_G3K" >> "$T/fork.out"
-    zb_rec_status_line 1 "$_G3" build "RQNEW-1 FNOLD-1 RQNEW-2 FNOLD-2 RQNEW-3 FNOLD-3 RQNEW-4 FNOLD-4 RQNEW-5" "$_G3K" >> "$T/fork.out"
-    trap - DEBUG; set +T
+    zb_rec_status_line 2 "$T/fork.json" build > "$T/fork.out" 2> "$T/fork.err"
+    zb_rec_status_line 2 "$T/fork.json" build "the field token" >> "$T/fork.out" 2>> "$T/fork.err"
+    zb_rec_status_line 1 "$_G3" build "change 1: RQNEW-1 and FNOLD-1 refused, token=abcdefghijk" "$_G3K" >> "$T/fork.out" 2>> "$T/fork.err"
+    zb_rec_status_line 1 "$_G3" build "RQNEW-1 FNOLD-1 RQNEW-2 FNOLD-2 RQNEW-3 FNOLD-3 RQNEW-4 FNOLD-4 RQNEW-5" "$_G3K" >> "$T/fork.out" 2>> "$T/fork.err"
+    trap - DEBUG; set +T; PATH="$_sp"
     if grep -qv "^$_main\$" "$T/fork.pids"; then echo forked; else echo same; fi > "$T/fork.res"
 )
-assert_eq "[D41] the status line starts no process: rc 2 with or without the store's words, rc 1 hiding ids by lookup and by index" "same|yes|2" \
-    "$(cat "$T/fork.res" 2>/dev/null)|$(grep -q 'move .*fork.json aside' "$T/fork.out" && echo yes || echo no)|$(grep -c 'a new requirement' "$T/fork.out")"
+assert_eq "[D41] the status line starts no process: rc 2 with or without the store's words, rc 1 hiding ids by lookup and by index" "same||yes|2" \
+    "$(cat "$T/fork.res" 2>/dev/null)|$(cat "$T/fork.err" 2>/dev/null)|$(grep -q 'move .*fork.json aside' "$T/fork.out" && echo yes || echo no)|$(grep -c 'a new requirement' "$T/fork.out")"
 
 # ── D43 ──────────────────────────────────────────────────────────────────────
 _C3="$T/ctlfirst.json"
