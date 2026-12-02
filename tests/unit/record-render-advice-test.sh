@@ -104,9 +104,9 @@ printf '{"bad":1}' > "$T/b46.json"
 assert_eq "[D46] a prompt draw under set -e: rc 2, said why" "2|yes" "$_rc|$(grep -q 'cannot be read' "$T/d46m.err" && echo yes || echo no)"
 
 # ── D47 ──────────────────────────────────────────────────────────────────────
-_B="$T/br.json"; zb_rec_new_v _id "$_B" FNBRKS lens $'set token=abc\nthe retry loop never ends'
+_B="$T/br.json"; zb_rec_new_v _id "$_B" FNBRKS lens $'set token=\n**** the retry loop never ends'
 _o="$(zb_rec_render_people "$_B" "$_B" markdown)"
-assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *" <br> the retry loop never ends"* ]] && echo yes || echo no)"
+assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *'token= <br> \*\*\*\* the retry loop never ends'* ]] && echo yes || echo no)"
 
 # ── D51 ──────────────────────────────────────────────────────────────────────
 mkdir "$T/f51.json"
