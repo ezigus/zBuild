@@ -45,6 +45,8 @@
 #             (round 7)
 # D44 [change] markdown escaping cannot make a value the secret scan flags
 #             (round 7, batch 2)
+# D50 [change] a keyword at a line end and a short value on the next line
+#             make no drawn line the secret scan flags (round 8, batch 2)
 # D45 [change] a store gone, empty or broken while the persisted copy holds
 #             records says to copy it back, never to start a new store (which
 #             would mint its ids again); so does the status line given the
@@ -316,5 +318,12 @@ zb_rec_new_v _id "$_J2" FNTCHD lens "see SEE-RQFSTG-1 here"
 _o="$(zb_rec_render_people "$_J2" "$_J2K" terminal "FNTCHB-1 FNTCHC-1 FNTCHD-1")"
 assert_eq "[D34] each touched form alone, with no bare copy beside it: hidden" "no|no|3" \
     "$([[ "$_o" == *RQNEW-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$(grep -c 'new requirement here' <<< "$_o")"
+
+# ── D50 ──────────────────────────────────────────────────────────────────────
+_LB="$T/linebreak.json"
+zb_rec_new_v _id "$_LB" FNLBRK lens $'token=\nabcd and password:\nxyz1 and secret=\n\nab'
+_o="$(zb_rec_render_people "$_LB" "$_LB" markdown)"
+assert_eq "[D50] a keyword at a line end and a short value on the next make no line the scan flags" "clean|yes" \
+    "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_o" == *"abcd and"* ]] && echo yes || echo no)"
 
 print_test_results

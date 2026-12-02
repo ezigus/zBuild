@@ -17,7 +17,7 @@
 #             characters are replaced
 # D3 [change] for a comment or PR body, records are markdown with their text
 #             escaped: HTML, markdown marks, @mentions and #links are made
-#             inert, newlines become <br>
+#             inert, newlines become " <br> "
 # D4 [change] for a terminal, control characters (escape sequences too) are
 #             replaced and newlines shown as ⏎
 # D5 [change] an id reaches people only once the persisted copy of the store
@@ -74,6 +74,9 @@
 #             of a line does not swallow the next line
 # D48 [change] a persisted copy with no records gets the store's own advice,
 #             not copy-back
+# D49 [change] a store that is a folder while the persisted copy holds
+#             records: move it aside, then copy the persisted copy back
+#             (round 8, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -125,7 +128,7 @@ _M="$T/md.json"
 zb_rec_new_v _id "$_M" FNMARK lens $'<b>x</b> & *bold* `code` [l](u) @alice #12\nsecond line' '{"severity":"high"}'
 _md="$(zb_rec_render_people "$_M" "$_M" markdown)"; _rc=$?
 assert_eq "[D3] markdown: id, state and escaped text, fields below" \
-    $'0|- **FNMARK-1** (open): &lt;b&gt;x&lt;/b&gt; &amp; \\*bold\\* \\`code\\` \\[l\\](u) @​alice #​12<br>second line\n  - severity: high' "$_rc|$_md"
+    $'0|- **FNMARK-1** (open): &lt;b&gt;x&lt;/b&gt; &amp; \\*bold\\* \\`code\\` \\[l\\](u) @​alice #​12 <br> second line\n  - severity: high' "$_rc|$_md"
 
 # ── D4 ───────────────────────────────────────────────────────────────────────
 _tm="$(zb_rec_render_people "$_E" "$_E" terminal)"
@@ -160,7 +163,7 @@ zb_rec_new_v _id "$_Q" FNQUOT lens "x" '{"quote":"a.sh | <b>@bob</b>\nFNFAKE: op
 _qp="$(zb_rec_render_prompt "$_Q" "$(zb_rec_message "$_Q" engine x FNQUOT-1 "")")"
 assert_eq "[D8] a field runs on with | in a prompt" $'FNQUOT-1: open — x\nquote: a.sh | <b>@bob</b>\n| FNFAKE: open — injected�[1m' "$_qp"
 _qm="$(zb_rec_render_people "$_Q" "$_Q" markdown)"
-_z=$'\u200b'; _want8="  - quote: a.sh \\| &lt;b&gt;@${_z}bob&lt;/b&gt;<br>FNFAKE:${_z} open"
+_z=$'\u200b'; _want8="  - quote: a.sh \\| &lt;b&gt;@${_z}bob&lt;/b&gt; <br> FNFAKE:${_z} open"
 assert_eq "[D8] a field is escaped in markdown" "yes|no|no" "$([[ "$_qm" == *"$_want8"* ]] && echo yes || echo no)|$([[ "$_qm" == *"<b>"* ]] && echo yes || echo no)|$([[ "$_qm" == *$'\x1b'* ]] && echo yes || echo no)"
 _qt="$(zb_rec_render_people "$_Q" "$_Q" terminal)"
 assert_eq "[D8] a field is escaped for a terminal" $'FNQUOT-1 [open] x\n    quote: a.sh | <b>@bob</b> ⏎ FNFAKE: open — injected�[1m' "$_qt"
@@ -379,7 +382,7 @@ assert_eq "[D46] a prompt draw under set -e: rc 2, said why" "2|yes" "$_rc|$(gre
 # ── D47 ──────────────────────────────────────────────────────────────────────
 _B="$T/br.json"; zb_rec_new_v _id "$_B" FNBRKS lens $'set token=abc\nthe retry loop never ends'
 _o="$(zb_rec_render_people "$_B" "$_B" markdown)"
-assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *"<br>the retry loop never ends"* ]] && echo yes || echo no)"
+assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *" <br> the retry loop never ends"* ]] && echo yes || echo no)"
 
 # ── D48 ──────────────────────────────────────────────────────────────────────
 zb_rec_apply "$T/none48.keep" '[]' engine > /dev/null
@@ -388,5 +391,12 @@ _l48="$(zb_rec_status_line 2 "$T/b48.json" build "" "$T/none48.keep")"
 zb_rec_render_people "$T/b48.json" "$T/none48.keep" terminal > /dev/null 2> "$T/b48.err"
 assert_eq "[D48] a persisted copy with no records: the store's own advice, not copy-back" "no|no|yes" \
     "$([[ "$_l48" == *"copy "* ]] && echo yes || echo no)|$(grep -q 'copy ' "$T/b48.err" && echo yes || echo no)|$(grep -q "move $T/b48.json aside" "$T/b48.err" && echo yes || echo no)"
+
+# ── D49 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/f49.json"; _K49="$T/k49.keep"; cp "$S" "$_K49"
+zb_rec_render_people "$T/f49.json" "$_K49" terminal > /dev/null 2> "$T/f49.err"; _rc=$?
+_l49="$(zb_rec_status_line 2 "$T/f49.json" build "" "$_K49")"
+assert_eq "[D49] a folder store while the persisted copy holds records: move it aside, then copy it back" "2|yes|yes" \
+    "$_rc|$(grep -q "move it aside, then copy $_K49 to $T/f49.json" "$T/f49.err" && echo yes || echo no)|$([[ "$_l49" == *"move it aside, then copy $_K49 to $T/f49.json"* ]] && echo yes || echo no)"
 
 print_test_results

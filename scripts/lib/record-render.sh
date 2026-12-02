@@ -8,7 +8,7 @@
 #              field; a text that runs on carries on with "| ", which the parser
 #              reads as more text, never as a record or a field
 #   markdown   a comment or PR body: HTML and markdown marks escaped, nothing
-#              GitHub would link left whole, newlines as <br>
+#              GitHub would link left whole, newlines as " <br> "
 #   terminal   a log: control characters replaced, newlines shown as ⏎
 # An id reaches people only once the persisted copy of the store holds it
 # (R7): a run killed before its snapshot could mint that id again. Wiring these
@@ -49,7 +49,8 @@ def ctl: . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
 def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 # Escaping only lengthens a value, so markdown is looked at again once drawn: a
 # short value grown past the minimum of the credential pattern is masked.
-def patsmd: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "&lt;secret&gt;"; "i"));
+def patsmd: if test("api|secret|token|passw|gh[pousr]_|github_pat|akia|private"; "i")
+  then reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "&lt;secret&gt;"; "i")) else . end;
 # Secrets are looked for with every invisible and control character taken out,
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
@@ -73,13 +74,14 @@ def val: if type == "string" then .
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
 # it is written (R7), whatever touches it. A code is the last 5 or 6
-# characters before a dash in a run of capitals, digits and dashes, so each
-# dash is tried once (linear in the run); each unpersisted id found is then
-# replaced where it is not followed by another digit.
-def hideids($unk): if ($unk | length) == 0 then . else . as $x
-  | ([$x | scan("[A-Z0-9][A-Z0-9-]*") | split("-") as $p | range(1; $p | length) as $k
-      | ($p[$k] | capture("^(?<d>[0-9]+)").d) as $d | $p[$k - 1] | (.[-6:], .[-5:])
-      | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) | . + "-" + $d] | unique | map(select($unk[.]))) as $hit
+# characters before a dash and the number the first digits after it, so the
+# text is split on dashes, with no scan of every token (a scan costs the square
+# of the text in jq 1.7); each unpersisted id found is then replaced where it
+# is not followed by another digit.
+def hideids($unk): if ($unk | length) == 0 then . else . as $x | ($x | split("-")) as $p
+  | ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
+      | $p[$k - 1][-6:] | (., .[-5:]) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) | . + "-" + $d]
+     | unique | map(select($unk[.]))) as $hit
   | reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
@@ -93,7 +95,7 @@ def mdc($c; $prev):
   elif $c == "@" or $c == "#" or $c == ":" then $c + "​"
   elif $c == "-" and ($prev | ascii_downcase | endswith("gh")) then "​-"
   elif $c == "." and ($prev | ascii_downcase | endswith("www")) then "​."
-  elif $c == "\n" then "<br>" else $c end;
+  else $c end;
 def ishex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
 # Appended by index, and built without join: "+=", or a join (its "// \"\""
 # holds the state), copies the list each time, the square of the text.
@@ -104,8 +106,9 @@ def onmdline: explode | reduce .[] as $u ({o: [], run: [], prev: ""};
     if ($u | ishex) then .run[.run | length] = $u | .prev = (.prev + ([$u] | implode))[-3:]
     else flushhex | ([$u] | implode) as $c | .o[.o | length] = mdc($c; .prev) | .prev = (.prev + $c)[-3:] end)
   | flushhex | .o | join("") | patsmd;
-# Each line on its own, so the mask never runs across the <br> between two.
-def onmd: cleanc | split("\n") | map(onmdline) | join("<br>");
+# Each line on its own, so the mask never runs across the break between two;
+# the break has a space each side, so no value on either side runs into it.
+def onmd: cleanc | split("\n") | map(onmdline) | join(" <br> ");
 def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 '
 
@@ -119,13 +122,19 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 # while the persisted copy holds records — a new store would mint their ids
 # again, so the persisted copy is copied back instead. No subshell.
 _zb_rec_render_fix_v() {
-    local -n _zrf="$1"; local _zrc=""
-    if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside"; return 0; fi
+    local -n _zrf="$1"; local _zrc="" _zrk=false
+    if [[ -n "${3:-}" && ! -d "$3" && -r "$3" && ! -s "$2.bak" ]]; then
+        IFS= read -r -d '' _zrc < "$3" || :
+        [[ "$_zrc" == *'"id"'* ]] && _zrk=true
+    fi
+    if [[ -d "$2" ]]; then
+        _zrf="$2 is a folder: move it aside"
+        [[ "$_zrk" == true ]] && _zrf+=", then copy $3 to $2 to carry on from the persisted copy"
+        return 0
+    fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
     zb_rec_kept_hint_v _zrf "$2"
-    [[ "$_zrf" == zb_rec_restore* || -z "${3:-}" || -d "$3" || ! -r "$3" ]] && return 0
-    IFS= read -r -d '' _zrc < "$3" || :
-    [[ "$_zrc" == *'"id"'* ]] && _zrf="copy $3 to $2 to carry on from the persisted copy"
+    [[ "$_zrk" == true && "$_zrf" != zb_rec_restore* ]] && _zrf="copy $3 to $2 to carry on from the persisted copy"
     return 0
 }
 
