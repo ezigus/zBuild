@@ -103,8 +103,11 @@ def recby($st; $id): $st.ix[$id].by;
       else .ops[.last.i].value += " " + $l end)
 | .ans as $answered
 | .probs += [$m.owes[]? | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
-| (.probs | length) as $np
-| (.ops | tojson), (if $np > 20 then .probs[:20] + ["… and \($np - 20) more"] else .probs end)[]
+# What changed in the store is never cut: only the problems of the reply itself are capped.
+| ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)"))]) as $moved
+| ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)") | not)]) as $own
+| ($own | length) as $np
+| (.ops | tojson), ($moved + (if $np > 20 then $own[:20] + ["… and \($np - 20) more"] else $own end))[]
 end'
 
 # The message with the states and set fields of the records it carries, as the
@@ -147,18 +150,23 @@ zb_rec_reply_ops_v() {
     [[ -z "$_zro_probs" ]]
 }
 
-# _zb_rec_reply_seen <msg-var> <changed-var> <raw> <message-json> <store> — the
+# _zb_rec_reply_seen <msg-var> <changed-var> <message-json> <store> — the
 # message with what its records are now, and what changed since (one jq); a
 # message that is not one, or a store that cannot be read, is said and rc 1.
 _zb_rec_reply_seen() {
     local -n _zrs_m="$1" _zrs_c="$2"
-    local _res
-    _res="$(jq -n -r --rawfile zbraw "$3" --argjson m "$4" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 2>&1)" \
+    local _res _raw=/dev/null _asked="the model was not asked"
+    [[ "$3" == *'"seen":'* ]] && _asked="the model is not asked again"
+    if [[ ! -e "$4" && -e "$4.bak" ]]; then
+        _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
+    fi
+    [[ -e "$4" ]] && _raw="$4"
+    _res="$(jq -n -r --rawfile zbraw "$_raw" --argjson m "$3" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 2>&1)" \
         || { [[ "$_res" == *--argjson* ]] && _res=NOMSG || _res=BROKEN; }
     if [[ "$_res" == NOMSG ]]; then
-        _zb_rec_fail "the caller's message is not a message (a JSON object): the model was not asked"; return 1
+        _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
     elif [[ "$_res" == BROKEN ]]; then
-        _zb_rec_fail "the record store $5 cannot be read: zb_rec_check $5 names why; the model was not asked"; return 1
+        _zb_rec_fail "the record store $4 cannot be read: zb_rec_check $4 names why; $_asked"; return 1
     fi
     _zrs_m="${_res%%$'\n'*}"; _zrs_c=""
     [[ "$_res" == *$'\n'* ]] && _zrs_c="${_res#*$'\n'}"
@@ -174,7 +182,7 @@ _zb_rec_reply_seen() {
 # a model call that fails is the call's: rc 4 (ADR-060 §8), not asked again.
 # Prints the changes' ids.
 zb_rec_reply_take() {
-    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _changed _raw=/dev/null _other _pl
+    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _changed _other _pl
     _p="$_prompt"
     # What the model cannot fix is said before it is asked: rc 3.
     if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
@@ -183,15 +191,14 @@ zb_rec_reply_take() {
     if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
         _zb_rec_fail "the record store $_store is gone: zb_rec_restore $_store puts its copy back; the model was not asked"; return 3
     fi
-    [[ -e "$_store" ]] && _raw="$_store"
     # The states the model is shown are the ones its answers are read against:
     # a record moved during the call is refused, never moved back unseen.
-    _zb_rec_reply_seen _seen _changed "$_raw" "$_msg" "$_store" || return 3
+    _zb_rec_reply_seen _seen _changed "$_msg" "$_store" || return 3
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _n=$?; _zb_rec_fail "the model call failed (rc $_n): the router's disposition, not the reply's form"; return 4; }
         zb_rec_reply_ops_v _ops _probs "$_store" "$_seen" "$_by" "$_reply"; _n=$?
-        (( _n == 2 )) && { _zb_rec_fail "$_probs"; return 3; }
+        (( _n == 2 )) && { _zb_rec_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )); then
             # The ids go out as they come; the store's messages are kept apart.
             if { _out="$(zb_rec_apply "$_store" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
@@ -218,7 +225,7 @@ zb_rec_reply_take() {
         fi
         # Every carried record that moved, and every field set, since the model
         # was shown them is named, then read against the store as it is now.
-        _zb_rec_reply_seen _seen _changed "$_raw" "$_seen" "$_store" || return 3
+        _zb_rec_reply_seen _seen _changed "$_seen" "$_store" || return 3
         while IFS= read -r _pl; do
             [[ -n "$_pl" && "$_probs" != *"$_pl"* ]] && _probs="$_pl"$'\n'"$_probs"
         done <<< "$_changed"

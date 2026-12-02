@@ -75,7 +75,9 @@
 #              and the second ask is read against the store as it is then;
 #              lines under a stale answer are not problems; on the last try a
 #              store change alone is rc 3, with a real problem rc 2; a new
-#              record's text needs a letter that shows (review round 4)
+#              record's text needs a letter that shows (review round 4); store
+#              changes are never capped; a store lost between the asks names
+#              zb_rec_restore (review round 4, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -472,5 +474,18 @@ for _blank in $'ᅟ' $'ᅠ' $'ㅤ' $'ﾠ' $'​'; do
 done
 zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNEW: open — ㅤ'
 assert_contains "[P15] …nor in a new record" "$_probs" "line 1: a new record needs its text"
+
+_C="$T/cap.json"; _ids=""; for _i in $(seq 1 21); do zb_rec_new_v _id "$_C" FNLOCK build "x$_i"; _ids+="$_id "; done
+_mC="$(zb_rec_message "$_C" engine build "$_ids" "$_ids")"; : > "$T/asksC"
+_askC() { printf 'x\n' >> "$T/asksC"; local _x
+    if [[ "$(_calls "$T/asksC")" == 1 ]]; then printf 'junk\n'; for _x in $_ids; do printf '%s: answered — ok\n' "$_x"; done; return; fi
+    for _x in $_ids; do zb_rec_move "$_C" "$_x" answered review > /dev/null; printf '%s: open — stays\n' "$_x"; done; }
+zb_rec_reply_take "$_C" "$_mC" build _askC "## T" > /dev/null 2> "$T/c15.err"; _rc=$?
+assert_eq "[P15] store changes are never capped: 21 moved during the second call is rc 3" "3" "$_rc"
+_G="$T/gone.json"; zb_rec_new_v _id "$_G" FNLOCK build "x"; zb_rec_new_v _id "$_G" FNLOCK build "y"
+_askG() { mv "$_G" "$T/gone.moved"; printf 'FNLOCK-1: answered — ok\n\njunk\n'; }
+zb_rec_reply_take "$_G" "$(zb_rec_message "$_G" engine build FNLOCK-1 FNLOCK-1)" build _askG "## T" > /dev/null 2> "$T/g15.err"; _rc=$?
+assert_eq "[P15] a store lost between the asks names zb_rec_restore, not asked again" "3|yes|yes" \
+    "$_rc|$(grep -q zb_rec_restore "$T/g15.err" && echo yes || echo no)|$(grep -q 'not asked again' "$T/g15.err" && echo yes || echo no)"
 
 print_test_results
