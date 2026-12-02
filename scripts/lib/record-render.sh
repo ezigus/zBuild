@@ -216,10 +216,10 @@ zb_rec_render_prompt() {
         _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2
     fi
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store"; _kb=1; }
     if [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
 }

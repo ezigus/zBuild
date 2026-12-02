@@ -80,8 +80,12 @@
 # D51 [change] a folder store with no persisted copy: move it aside, no
 #             copy-back, and a caller under set -e goes on (round 9)
 # D54 [change] a prompt draw given the persisted copy gives the same advice as
-#             a people draw; a persisted copy cut short is not taken as holding
-#             records (round 9, batch 2)
+#             a people draw; a persisted copy that may not be sound is never
+#             copied back unchecked (round 9, batch 2; rounds 10–11)
+# D55 [change] a prompt draw given a sound persisted copy draws as without it;
+#             given one that cannot be used (a folder, empty, not a store) it is
+#             rc 3 with the records drawn and the copy named, before any missing
+#             record is (round 11)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -451,5 +455,21 @@ _l54b="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/odd54.keep")"
 zb_rec_render_people "$T/b54.json" "$T/odd54.keep" terminal > /dev/null 2> "$T/o54.err"
 assert_eq "[D54] a persisted copy that is not a store is not taken as holding records" "no|no" \
     "$([[ "$_l54b" == *"copy $T/odd54.keep"* ]] && echo yes || echo no)|$(grep -q "copy $T/odd54.keep" "$T/o54.err" && echo yes || echo no)"
+
+# ── D55 ──────────────────────────────────────────────────────────────────────
+_m55="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+_o="$(zb_rec_render_prompt "$S" "$_m55" "$S" 2> "$T/d55.err")"; _rc=$?
+assert_eq "[D55] a sound store and a sound persisted copy: rc 0, drawn, nothing said" "0|yes|" \
+    "$_rc|$([[ "$_o" == "FNLOCK-1: open — the lock"* ]] && echo yes || echo no)|$(cat "$T/d55.err")"
+mkdir "$T/f55.keep"; : > "$T/e55.keep"; printf '{"records":[1]}' > "$T/n55.keep"
+for _k in f55 e55 n55; do
+    _o="$(zb_rec_render_prompt "$S" "$_m55" "$T/$_k.keep" 2> "$T/d55$_k.err")"; _rc=$?
+    assert_eq "[D55] a persisted copy that cannot be used ($_k): rc 3, the record drawn, the copy named" "3|yes|yes" \
+        "$_rc|$([[ "$_o" == "FNLOCK-1: open"* ]] && echo yes || echo no)|$(grep -q "$T/$_k.keep" "$T/d55$_k.err" && echo yes || echo no)"
+done
+_m55b="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+zb_rec_render_prompt "$T/gone55.json" "$_m55b" "$T/n55.keep" > /dev/null 2> "$T/g55.err"; _rc=$?
+assert_eq "[D55] a gone store, a persisted copy not a store, a carried record: rc 2, both said" "2|yes|yes" \
+    "$_rc|$(grep -q "persisted copy $T/n55.keep is not a record store" "$T/g55.err" && echo yes || echo no)|$(grep -q 'does not hold: FNLOCK-1' "$T/g55.err" && echo yes || echo no)"
 
 print_test_results
