@@ -43,7 +43,7 @@ def val: if type == "string" then .
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
 # it is written (R7).
-def hideids($unk): gsub("(?<i>\\b[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+\\b)"; if $unk[.i] then "new \($unk[.i])" else .i end);
+def hideids($unk): if ($unk | length) == 0 then . else gsub("(?<i>\\b[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+\\b)"; if $unk[.i] then "new \($unk[.i])" else .i end) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 def onterm: clean | split("\n") | join(" ⏎ ");
 # One pass over the characters: a regex replace in jq 1.7 miscounts after a
@@ -109,7 +109,7 @@ zb_rec_render_prompt() {
             | join("\n\n") end end' 3<<< "$2" 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
-        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why"; return 2
+        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2
     elif [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
@@ -127,6 +127,7 @@ zb_rec_render_prompt() {
 zb_rec_render_people() {
     local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
+    [[ -n "$2" ]] || { _zb_rec_fail "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
     _zb_rec_render_unreadable "$1" && return 2
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_fail "the persisted copy $2 cannot be read: no id is shown"; _kb=1
@@ -148,14 +149,14 @@ zb_rec_render_people() {
             | [$s.records[] | select(($want | length) == 0 or $wanted[.id])
                | (if $kept[.id] then .id else "new \(.kind)" end) as $label
                | if $where == "markdown"
-                 then "- **\($label)** (\(.state)): \(.text | hideids($unk) | onmd)"
-                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | hideids($unk) | onmd)"] | join(""))
-                 else "\($label) [\(.state)] \(.text | hideids($unk) | onterm)"
-                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | hideids($unk) | onterm)"] | join("")) end]
+                 then "- **\($label)** (\(.state)): \(.text | mask | hideids($unk) | onmd)"
+                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | mask | hideids($unk) | onmd)"] | join(""))
+                 else "\($label) [\(.state)] \(.text | mask | hideids($unk) | onterm)"
+                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($unk) | onterm)"] | join("")) end]
             | join("\n")) end end' 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     case "$_res" in
-        BROKEN) _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why"; return 2 ;;
+        BROKEN) _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2 ;;
         GONE) _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $(zb_rec_kept_hint "$1")"; return 2 ;;
         "MISSING "*) _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
     esac
@@ -166,7 +167,8 @@ zb_rec_render_people() {
 }
 
 # zb_rec_status_line <rc> <store> <stage> [store's message] — what the status
-# line says of a stage's record write (R6): nothing for rc 0. A write returns
+# line says of a stage's record write or read (R6), not of a draw: nothing for
+# rc 0. A write returns
 # rc 1 both for a refused change and for a store it could not use, so rc 1 says
 # only that the write was not taken, in the store's own words (masked). For
 # rc 2, a store that cannot be opened is to be made readable; otherwise the
@@ -174,6 +176,9 @@ zb_rec_render_people() {
 zb_rec_status_line() {
     local _m="${4:-}" _fix
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
+    # A private key goes whole, from its header on: the scan's pattern is its
+    # header only, and the store's lines are joined here.
+    [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
     zbuild_mask_secrets_v _m "$_m"
     case "$1" in
         0) ;;

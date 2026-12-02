@@ -69,6 +69,11 @@
 #             object's key (round 3)
 # D30 [change] for people, an id the persisted copy does not hold is not shown
 #             anywhere: not in another record's field, not in a text (round 3)
+# D31 [change] a secret is masked before ids are hidden: a credential that
+#             starts with an unpersisted id is masked whole (round 3, batch 2)
+# D32 [change] the status line masks a private key whole, not only its header
+# D33 [change] a broken store's draw says what to do as the store does; an empty
+#             persisted-copy path is the caller's mistake: rc 2
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -371,5 +376,28 @@ for _w in markdown terminal; do
     assert_eq "[D30] an id the persisted copy does not hold is shown nowhere; a persisted one is ($_w)" "no|yes|yes" \
         "$([[ "$_o" == *RQNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *FNOLDD* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
 done
+
+# ── D31 ──────────────────────────────────────────────────────────────────────
+_I="$T/idsec.json"
+zb_rec_new_v _id "$_I" RQABCD intake "a requirement"
+zb_rec_new_v _id "$_I" FNIDSC lens "password=RQABCD-1/s3cr3tvalue99xyz"
+_o="$(zb_rec_render_people "$_I" "$T/none31.json" terminal FNIDSC-1)"
+assert_eq "[D31] a credential that starts with an unpersisted id is masked whole" "no|yes" \
+    "$([[ "$_o" == *s3cr3t* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
+
+# ── D32 ──────────────────────────────────────────────────────────────────────
+_msg32="$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEfakebodybodybody\n-----END RSA PRIVATE KEY-----' BEGIN)" build 2>&1)"; _r32=$?
+_l32="$(zb_rec_status_line "$_r32" "$S" build "$_msg32")"
+assert_eq "[D32] the status line masks a private key whole" "1|no|no|yes" \
+    "$_r32|$([[ "$_l32" == *MIIEfake* ]] && echo yes || echo no)|$([[ "$_l32" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_l32" == *secret* ]] && echo yes || echo no)"
+
+# ── D33 ──────────────────────────────────────────────────────────────────────
+cp "$S" "$T/b33.json.bak"; printf '{"x":' > "$T/b33.json"
+zb_rec_render_people "$T/b33.json" "$S" terminal > /dev/null 2> "$T/b33p.err"; _r1=$?
+zb_rec_render_prompt "$T/b33.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/b33m.err"; _r2=$?
+assert_eq "[D33] a broken store's draw names zb_rec_restore when a copy is kept" "2|2|yes|yes" \
+    "$_r1|$_r2|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33p.err" && echo yes || echo no)|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33m.err" && echo yes || echo no)"
+zb_rec_render_people "$S" "" terminal > /dev/null 2> "$T/e33.err"; _rc=$?
+assert_eq "[D33] an empty persisted-copy path: rc 2, said" "2|yes" "$_rc|$(grep -q 'persisted' "$T/e33.err" && echo yes || echo no)"
 
 print_test_results
