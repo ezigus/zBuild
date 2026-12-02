@@ -39,6 +39,10 @@
 #             rc 2 in both draws, naming zb_rec_check, never drawn as a new store;
 #             a sound store beside a copy not a store, or not readable, is rc 3
 #             saying what to do (round 12, batch 2)
+# D59 [change] what each message says to do: a gone store beside a copy cut
+#             after an id: copy it back once checked, never a new store; a sound
+#             store beside an unusable copy, in both draws: move a folder aside,
+#             make a file readable, zb_rec_check names why (round 13)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -220,5 +224,29 @@ if [[ ! -r "$T/u58.keep" ]]; then
     assert_eq "[D58] a sound store beside a copy not readable: rc 3, make it readable" "3|yes" "$_rc|$(grep -q "make $T/u58.keep readable" "$T/u58.err" && echo yes || echo no)"
 fi
 chmod 600 "$T/u58.keep"
+
+# ── D59 ──────────────────────────────────────────────────────────────────────
+_full59="$(< "$S")"; _pre59="${_full59%%\"id\":\"FNLOCK-1\"*}"
+printf '%s' "${_full59:0:${#_pre59}}\"id\":\"FNLOCK-1\"," > "$T/cut59.keep"
+_m59="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_people "$T/gone59.json" "$T/cut59.keep" terminal > /dev/null 2> "$T/p59.err"
+zb_rec_render_prompt "$T/gone59.json" "$_m59" "$T/cut59.keep" > /dev/null 2> "$T/m59.err"
+for _e in p59 m59; do
+    assert_eq "[D59] a gone store beside a copy cut after an id ($_e): copy it back once checked, never a new store" "yes|no" \
+        "$(grep -q "copy $T/cut59.keep to $T/gone59.json once zb_rec_check $T/cut59.keep finds it sound" "$T/$_e.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/$_e.err" && echo yes || echo no)"
+done
+_m59b="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+mkdir "$T/f59.keep"; printf '{"records":[1]}' > "$T/n59.keep"
+zb_rec_render_people "$S" "$T/f59.keep" terminal > /dev/null 2> "$T/pf59.err"
+zb_rec_render_prompt "$S" "$_m59b" "$T/f59.keep" > /dev/null 2> "$T/mf59.err"
+zb_rec_render_prompt "$S" "$_m59b" "$T/n59.keep" > /dev/null 2> "$T/mn59.err"
+assert_eq "[D59] a sound store beside an unusable copy: what to do, in both draws" "yes|yes|yes" \
+    "$(grep -q "$T/f59.keep is a folder: move it aside" "$T/pf59.err" && echo yes || echo no)|$(grep -q "$T/f59.keep is a folder: move it aside" "$T/mf59.err" && echo yes || echo no)|$(grep -q "zb_rec_check $T/n59.keep names why" "$T/mn59.err" && echo yes || echo no)"
+cp "$S" "$T/u59.keep"; chmod 000 "$T/u59.keep"
+if [[ ! -r "$T/u59.keep" ]]; then
+    zb_rec_render_prompt "$S" "$_m59b" "$T/u59.keep" > /dev/null 2> "$T/mu59.err"
+    assert_eq "[D59] the prompt draw beside a copy not readable: make it readable" "yes" "$(grep -q "make $T/u59.keep readable" "$T/mu59.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/u59.keep"
 
 print_test_results
