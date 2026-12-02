@@ -35,6 +35,10 @@
 # D57 [change] the people draw too: a gone store beside a persisted copy not
 #             readable is rc 2 saying so; a folder store beside one: move it
 #             aside, then make the copy readable (round 12)
+# D58 [change] a store gone beside a persisted copy there but not a store is
+#             rc 2 in both draws, naming zb_rec_check, never drawn as a new store;
+#             a sound store beside a copy not a store, or not readable, is rc 3
+#             saying what to do (round 12, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -169,8 +173,8 @@ for _k in f55 e55 n55; do
 done
 _m55b="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
 zb_rec_render_prompt "$T/gone55.json" "$_m55b" "$T/n55.keep" > /dev/null 2> "$T/g55.err"; _rc=$?
-assert_eq "[D55] a gone store, a persisted copy not a store, a carried record: rc 2, both said" "2|yes|yes" \
-    "$_rc|$(grep -q "persisted copy $T/n55.keep is not a record store" "$T/g55.err" && echo yes || echo no)|$(grep -q 'does not hold: FNLOCK-1' "$T/g55.err" && echo yes || echo no)"
+assert_eq "[D55] a gone store, a persisted copy not a store, a carried record: rc 2, the gone store and the copy said (as amended in round 12)" "2|yes|yes" \
+    "$_rc|$(grep -q "persisted copy $T/n55.keep is not a record store" "$T/g55.err" && echo yes || echo no)|$(grep -q "$T/gone55.json is gone" "$T/g55.err" && echo yes || echo no)"
 
 # ── D56 ──────────────────────────────────────────────────────────────────────
 cp "$S" "$T/u56.keep"; chmod 000 "$T/u56.keep"; : > "$T/e56.json"
@@ -200,5 +204,21 @@ if [[ ! -r "$T/u56.keep" ]]; then
         "$(grep -q "move it aside, then make $T/u56.keep readable" "$T/f57.err" && echo yes || echo no)|$([[ "$_l57" == *"move it aside, then make $T/u56.keep readable"* ]] && echo yes || echo no)"
 fi
 chmod 600 "$T/u56.keep"
+
+# ── D58 ──────────────────────────────────────────────────────────────────────
+_full58="$(< "$S")"; printf '%s' "${_full58:0:60}" > "$T/cut58.keep"
+_m58="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_people "$T/gone58.json" "$T/cut58.keep" terminal > "$T/p58.out" 2> "$T/p58.err"; _r1=$?
+zb_rec_render_prompt "$T/gone58.json" "$_m58" "$T/cut58.keep" > "$T/m58.out" 2> "$T/m58.err"; _r2=$?
+assert_eq "[D58] a gone store beside a copy not a store: rc 2 in both draws, nothing drawn, zb_rec_check named" "2|2|||yes|yes" \
+    "$_r1|$_r2|$(cat "$T/p58.out")|$(cat "$T/m58.out")|$(grep -q "zb_rec_check $T/cut58.keep" "$T/p58.err" && echo yes || echo no)|$(grep -q "zb_rec_check $T/cut58.keep" "$T/m58.err" && echo yes || echo no)"
+zb_rec_render_people "$S" "$T/cut58.keep" terminal > /dev/null 2> "$T/s58.err"; _rc=$?
+assert_eq "[D58] a sound store beside a copy not a store: rc 3, zb_rec_check named" "3|yes" "$_rc|$(grep -q "zb_rec_check $T/cut58.keep" "$T/s58.err" && echo yes || echo no)"
+cp "$S" "$T/u58.keep"; chmod 000 "$T/u58.keep"
+if [[ ! -r "$T/u58.keep" ]]; then
+    zb_rec_render_people "$S" "$T/u58.keep" terminal > /dev/null 2> "$T/u58.err"; _rc=$?
+    assert_eq "[D58] a sound store beside a copy not readable: rc 3, make it readable" "3|yes" "$_rc|$(grep -q "make $T/u58.keep readable" "$T/u58.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/u58.keep"
 
 print_test_results

@@ -189,7 +189,8 @@ zb_rec_render_prompt() {
     # The persisted copy, when given, is read as the people draw reads it, in
     # this one jq: a store gone while it holds records is not a new store.
     if [[ -n "${3:-}" ]]; then
-        if [[ -d "$3" || ( -e "$3" && ! -r "$3" ) ]]; then _zb_rec_render_say "the persisted copy $3 cannot be read"; _kb=1
+        if [[ -d "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is a folder: move it aside"; _kb=1
+        elif [[ -e "$3" && ! -r "$3" ]]; then _zb_rec_render_say "the persisted copy $3 cannot be read: make $3 readable"; _kb=1
         elif [[ -e "$3" && ! -s "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is empty"; _kb=1
         elif [[ -e "$3" ]]; then _praw="$3"; fi
     fi
@@ -203,7 +204,8 @@ zb_rec_render_prompt() {
              or (($m.seen // {}) | type != "object" or any(.[]; type != "string"))
              or (($m.seenset // {}) | type != "object" or any(.[]; strs | not)) then "NOTMSG"
           elif $s == null then "BROKEN"
-          elif $absent and (($p // {records: []}).records | length) > 0 then "GONE" else
+          elif $absent and (($p // {records: []}).records | length) > 0 then "GONE"
+          elif $absent and $p == null then "GONEBAD" else
           (if $p == null then "keptbad" else "ok" end),
           (($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
@@ -223,12 +225,15 @@ zb_rec_render_prompt() {
         _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
         _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
+    elif [[ "$_res" == GONEBAD ]]; then
+        local _gb; _zb_rec_render_fix_v _gb "$1" "$3"
+        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 is not a record store: zb_rec_check $3 names why; $_gb"; return 2
     elif [[ "$_res" == GONE ]]; then
         local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
         _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2
     fi
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store"; _kb=1; }
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store: zb_rec_check $3 names why"; _kb=1; }
     if [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
@@ -254,7 +259,8 @@ zb_rec_render_people() {
         _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 cannot be read: $_gu"; return 2
     fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: no id is shown"; _kb=1
+    if [[ -d "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is a folder: move it aside; no id is shown"; _kb=1
+    elif [[ -e "$2" && ! -r "$2" ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: make $2 readable; no id is shown"; _kb=1
     elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: no id is shown"; _kb=1
     elif [[ -e "$2" ]]; then _praw="$2"; fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
@@ -264,6 +270,7 @@ zb_rec_render_people() {
         | ($ids | split(" ") | map(select(. != ""))) as $want
         | if $s == null then "BROKEN"
           elif $absent and ($kept | length) > 0 then "GONE"
+          elif $absent and $p == null then "GONEBAD"
           else ($s.records | map({key: .id, value: true}) | from_entries) as $have
           | ([$s.records[] | select($kept[.id] | not) | {key: .id, value: .kind}] | from_entries) as $unk
           | [$want[] | select($have[.] | not)] as $gone
@@ -284,10 +291,12 @@ zb_rec_render_people() {
             _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
         GONE) local _gh; _zb_rec_render_fix_v _gh "$1" "$2"
             _zb_rec_render_say "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
+        GONEBAD) local _gb; _zb_rec_render_fix_v _gb "$1" "$2"
+            _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 is not a record store: zb_rec_check $2 names why; $_gb"; return 2 ;;
         "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
     esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 is not a record store: no id is shown"; _kb=1; }
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 is not a record store: zb_rec_check $2 names why; no id is shown"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
 }
