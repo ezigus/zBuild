@@ -46,7 +46,7 @@ def recby($st; $id): $st.ix[$id].by;
 | ($m.carries // []) as $carried
 | ($m.seen // {}) as $seen
 | ($zbreply | split("\n") | to_entries) as $lines
-| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false};
+| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $hdr
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
@@ -82,7 +82,8 @@ def recby($st; $id): $st.ix[$id].by;
       elif $isfield then
         {val: $fc.val} as $f | $fkey as $key
         | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
-          else .ops[.cur] as $op | opkind($st; $op) as $kd0
+          elif .given["\(.cur)|\($key)"] then .probs += ["line \($k): \($key) of \(.ops[.cur] | .id // .code) is given twice"] | .last = null
+          else .given["\(.cur)|\($key)"] = true | .ops[.cur] as $op | opkind($st; $op) as $kd0
             | rules.kinds[$kd0].fields[$key] as $own
             | if ($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))
                  and ($own == null or (may($by; $own.by; recby($st; $op.id)) | not) or ($st.ix[$op.id].set | index($key)) != null)
@@ -190,9 +191,6 @@ zb_rec_reply_take() {
     # What the model cannot fix is said before it is asked: rc 3.
     if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
         _zb_rec_fail "the caller named no stage as who writes (${_by@Q}): the model was not asked"; return 3
-    fi
-    if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
-        _zb_rec_fail "the record store $_store is gone: zb_rec_restore $_store puts its copy back; the model was not asked"; return 3
     fi
     # The states the model is shown are the ones its answers are read against:
     # a record moved during the call is refused, never moved back unseen.

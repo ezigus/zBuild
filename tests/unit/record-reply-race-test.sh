@@ -28,6 +28,12 @@
 #              record's text needs a letter that shows (review round 4); store
 #              changes are never capped; a store lost between the asks names
 #              zb_rec_restore (review round 4, batch 2)
+# P16 [change] a field given twice in one reply is the reply's own problem,
+#              never the store's; a field set to false is set; a field set
+#              before the model was asked is the reply's, rc 2; skipping under
+#              a stale answer ends at a blank line or the next record line;
+#              each change is named once; fields set since it was read are
+#              never capped (review round 5)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -193,5 +199,41 @@ _askG() { mv "$_G" "$T/gone.moved"; printf 'FNLOCK-1: answered — ok\n\njunk\n'
 zb_rec_reply_take "$_G" "$(zb_rec_message "$_G" engine build FNLOCK-1 FNLOCK-1)" build _askG "## T" > /dev/null 2> "$T/g15.err"; _rc=$?
 assert_eq "[P15] a store lost between the asks names zb_rec_restore, not asked again" "3|yes|yes" \
     "$_rc|$(grep -q zb_rec_restore "$T/g15.err" && echo yes || echo no)|$(grep -q 'not asked again' "$T/g15.err" && echo yes || echo no)"
+
+# ── P16 ──────────────────────────────────────────────────────────────────────
+_mk16() { _S16="$T/$1.json"; zb_rec_new_v _id "$_S16" FNLOCK review_lenses "x"; zb_rec_new_v _id "$_S16" FNLOCK review_lenses "y"
+    _M16="$(zb_rec_message "$_S16" engine build "FNLOCK-1 FNLOCK-2" "FNLOCK-1 FNLOCK-2")"; : > "$T/asks-$1"; }
+_take16() { zb_rec_reply_take "$_S16" "$_M16" build "$1" "## T" > /dev/null 2> "$T/$2.err"; }
+_mk16 a16; _ask16a() { printf 'x\n' >> "$T/asks-a16"; printf '%s\n' "$1" > "$T/pa16-$(_calls "$T/asks-a16").txt"
+    printf 'FNLOCK-1: answered — fixed\nanswer: in a trap\nanswer: and again\nFNLOCK-2: answered — ok\n'; }
+: > "$T/asks-a16"; _take16 _ask16a a16; _rc=$?
+assert_contains "[P16] a field given twice under an answer is named as the reply's" "$(cat "$T/pa16-2.txt")" "line 3: answer of FNLOCK-1 is given twice"
+assert_eq "[P16] …and still there, the stage is unusable: rc 2" "2|yes" "$_rc|$(grep -q unusable "$T/a16.err" && echo yes || echo no)"
+zb_rec_reply_ops_v _ops _probs "$_S16" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNEW: open — x\nseverity: high\nseverity: low'
+assert_contains "[P16] a field given twice on a new record is named" "$_probs" "line 3: severity of FNNEW is given twice"
+_mk16 b16; zb_rec_field "$_S16" FNLOCK-1 proven false review_lenses > /dev/null
+zb_rec_apply "$_S16" '[{"op":"field","id":"FNLOCK-1","field":"proven","value":true,"by":"review_lenses","fresh":true}]' 2> /dev/null; _rc=$?
+assert_eq "[P16] a field set to false is set: a reply's field does not overwrite it" "1|false" "$_rc|$(zb_rec_get "$_S16" FNLOCK-1 | jq -c .fields.proven)"
+_mk16 c16; zb_rec_field "$_S16" FNLOCK-1 answer '"theirs"' review > /dev/null
+_ask16c() { printf 'FNLOCK-1: answered — done\nanswer: mine\nFNLOCK-2: answered — ok\n'; }
+_take16 _ask16c c16; _rc=$?
+assert_eq "[P16] a field set before the model was asked is the reply's: rc 2, is set already" "2|yes" "$_rc|$(grep -q 'answer of FNLOCK-1 is set already' "$T/c16.err" && echo yes || echo no)"
+_mk16 d16; : > "$T/asks-d16"
+_ask16d() { printf 'x\n' >> "$T/asks-d16"; printf '%s\n' "$1" > "$T/pd16-$(_calls "$T/asks-d16").txt"
+    case "$(_calls "$T/asks-d16")" in
+        1) zb_rec_move "$_S16" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — stays\nwhy: held\nFNLOCK-2: answered — ok\nscore: high\n' ;;
+        *) zb_rec_move "$_S16" FNLOCK-2 assumed review > /dev/null; printf 'FNLOCK-1: answered — fine\nFNLOCK-2: answered — ok\n\njunk\n' ;; esac; }
+_take16 _ask16d d16; _rc=$?
+assert_contains "[P16] skipping under a stale answer ends at the next record line" "$(cat "$T/pd16-2.txt")" "line 4: score takes a number"
+assert_eq "[P16] …and at a blank line: a line after it is the reply's, rc 2" "2|yes" "$_rc|$(grep -q 'line 4: not in the form' "$T/d16.err" && echo yes || echo no)"
+_n16=0; while IFS= read -r _l; do [[ "$_l" == *"FNLOCK-1 is answered now, not open"* ]] && _n16=$((_n16 + 1)); done < "$T/pd16-2.txt"
+assert_eq "[P16] each change is named once" "1" "$_n16"
+_C2="$T/cap16.json"; _ids2=""; for _i in $(seq 1 21); do zb_rec_new_v _id "$_C2" FNLOCK review_lenses "x$_i"; _ids2+="$_id "; done
+_m16="$(zb_rec_message "$_C2" engine build "$_ids2" "$_ids2")"; : > "$T/asksC16"
+_askC16() { printf 'x\n' >> "$T/asksC16"; local _x
+    if [[ "$(_calls "$T/asksC16")" == 1 ]]; then printf 'junk\n'; for _x in $_ids2; do printf '%s: answered — ok\n' "$_x"; done; return; fi
+    for _x in $_ids2; do zb_rec_field "$_C2" "$_x" answer '"theirs"' review > /dev/null; printf '%s: answered — ok\nanswer: mine\n' "$_x"; done; }
+zb_rec_reply_take "$_C2" "$_m16" build _askC16 "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P16] fields set since it was read are never capped: 21 on the last ask is rc 3" "3" "$_rc"
 
 print_test_results
