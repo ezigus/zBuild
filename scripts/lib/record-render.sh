@@ -130,19 +130,26 @@ _zb_rec_render_fix_v() {
     # names a record is copied back once zb_rec_check finds it sound. Read in
     # bash, a regular file only, so no draw runs a second jq and the status line
     # starts no process.
-    if [[ -n "${3:-}" && -f "$3" && -r "$3" && ! -s "$2.bak" ]]; then
-        IFS= read -r -d '' _zrc < "$3" || :
-        [[ "$_zrc" == *'"id":"'* ]] && _zrk=true
+    if [[ -n "${3:-}" && ! -s "$2.bak" ]]; then
+        if [[ -d "$3" || ( -e "$3" && ! -s "$3" ) ]]; then _zrk=lost
+        elif [[ -f "$3" && -r "$3" ]]; then
+            IFS= read -r -d '' _zrc < "$3" || :
+            [[ "$_zrc" == *'"id":"'* ]] && _zrk=true
+        fi
     fi
     local _back="copy $3 to $2 once zb_rec_check $3 finds it sound, to carry on from the persisted copy"
     # A persisted copy there but not readable may hold records too: it is
     # made readable first, never passed over for a new store.
     local _unr="make ${3:-} readable, then run this again: it may hold records a new store would mint again"
     [[ -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" && ! -s "$2.bak" ]] && _zrk=unreadable
+    # A persisted copy empty or a folder holds nothing to carry on from, yet a
+    # new store would mint again the ids it should have held.
+    local _lost="find the last good copy of the store before going on; a new store would mint its ids again"
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
         [[ "$_zrk" == true ]] && _zrf+=", then $_back"
         [[ "$_zrk" == unreadable ]] && _zrf+=", then $_unr"
+        [[ "$_zrk" == lost ]] && _zrf+=", then $_lost"
         return 0
     fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
@@ -150,6 +157,7 @@ _zb_rec_render_fix_v() {
     if [[ "$_zrf" != zb_rec_restore* ]]; then
         [[ "$_zrk" == true ]] && _zrf="$_back"
         [[ "$_zrk" == unreadable ]] && _zrf="$_unr"
+        [[ "$_zrk" == lost ]] && _zrf="$_lost"
     fi
     return 0
 }
@@ -334,6 +342,16 @@ zb_rec_status_line() {
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
     (( _nc )) || shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
+    # An id reaches people only once the persisted copy holds it (R7): one it
+    # does not hold, or any when no copy is given, is said as "a new record".
+    local _keep="" _rest="$_m" _out="" _id
+    [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
+    while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
+        _id="${BASH_REMATCH[0]}"
+        _out+="${_rest%%"$_id"*}"; _rest="${_rest#*"$_id"}"
+        if [[ "$_keep" == *"\"id\":\"$_id\""* ]]; then _out+="$_id"; else _out+="a new record"; fi
+    done
+    _m="$_out$_rest"
     case "$1" in
         0) ;;
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"

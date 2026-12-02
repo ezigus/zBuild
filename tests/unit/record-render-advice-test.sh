@@ -47,6 +47,12 @@
 #             is rc 2 in both draws, saying the store is gone and that a new store
 #             would mint its ids again; an empty copy beside a sound store names
 #             zb_rec_check (round 13, batch 2)
+# D61 [change] round 14: the status line hides an id the persisted copy does
+#             not hold (all ids when none is given); a persisted copy empty or a
+#             folder never leaves "start a new store" as the advice; the prompt
+#             draw: rc 3 beside an unreadable copy, zb_rec_check for an empty
+#             one; a folder store with a good copy kept: move it aside only; a
+#             gone store names its copy's kind
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,8 +83,8 @@ zb_rec_new_v _id "$S" RQOPEN intake "a requirement with a source" '{"source":{"p
 # ── D42 ──────────────────────────────────────────────────────────────────────
 _m42="$(zb_rec_get "$S" FNZZZZ-9 2>&1)"; _r42=$?
 _l42="$(zb_rec_status_line "$_r42" "$S" review "$_m42")"
-assert_eq "[D42] rc 1 from a read is not called a write" "1|no|yes" \
-    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"FNZZZZ-9"* ]] && echo yes || echo no)"
+assert_eq "[D42] rc 1 from a read is not called a write (the unpersisted id said as a new record, round 14)" "1|no|yes" \
+    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"a new record"* ]] && echo yes || echo no)"
 cp "$S" "$T/g42.keep"
 zb_rec_render_people "$T/g42.json" "$T/g42.keep" terminal > /dev/null 2> "$T/g42.err"; _rc=$?
 assert_eq "[D42] a store gone with no copy while the persisted copy holds records: copy it back" "2|yes" \
@@ -264,5 +270,43 @@ for _k in e60 f60; do
 done
 zb_rec_render_people "$S" "$T/e60.keep" terminal > /dev/null 2> "$T/se60.err"; _rc=$?
 assert_eq "[D60] a sound store beside an empty copy: rc 3, zb_rec_check named" "3|yes" "$_rc|$(grep -q "zb_rec_check $T/e60.keep" "$T/se60.err" && echo yes || echo no)"
+
+# ── D61 ──────────────────────────────────────────────────────────────────────
+_S61="$T/s61.json"; _K61="$T/k61.keep"
+zb_rec_new_v _id "$_S61" CHOLDX build "an old change"; cp "$_S61" "$_K61"
+zb_rec_new_v _id "$_S61" CHNEWX build "a change made this run"
+_msg61="$(zb_rec_move "$_S61" CHNEWX-1 wrong test 2>&1)"; _r61=$?
+_msg61b="$(zb_rec_move "$_S61" CHOLDX-1 wrong test 2>&1)"
+_l61="$(zb_rec_status_line "$_r61" "$_S61" test "$_msg61" "$_K61")"
+_l61b="$(zb_rec_status_line 1 "$_S61" test "$_msg61b" "$_K61")"
+_l61c="$(zb_rec_status_line 1 "$_S61" test "$_msg61b")"
+assert_eq "[D61] the status line hides an id the persisted copy does not hold; shows one it holds; hides all with no copy given" "1|no|yes|yes|no" \
+    "$_r61|$([[ "$_l61" == *CHNEWX* ]] && echo yes || echo no)|$([[ "$_l61" == *"a new record"* ]] && echo yes || echo no)|$([[ "$_l61b" == *CHOLDX-1* ]] && echo yes || echo no)|$([[ "$_l61c" == *CHOLDX* ]] && echo yes || echo no)"
+: > "$T/e61.json"; : > "$T/e61.keep"; mkdir "$T/f61.keep"
+for _k in e61 f61; do
+    zb_rec_render_people "$T/e61.json" "$T/$_k.keep" terminal > /dev/null 2> "$T/pe$_k.err"
+    _l="$(zb_rec_status_line 2 "$T/e61.json" build "" "$T/$_k.keep")"
+    assert_eq "[D61] an empty store beside a persisted copy $_k: never start a new store" "no|no|yes" \
+        "$(grep -q 'start a new store' "$T/pe$_k.err" && echo yes || echo no)|$([[ "$_l" == *"start a new store"* ]] && echo yes || echo no)|$(grep -q 'last good copy' "$T/pe$_k.err" && echo yes || echo no)"
+done
+_m61="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+zb_rec_render_prompt "$S" "$_m61" "$T/e61.keep" > /dev/null 2> "$T/mp61.err"
+assert_eq "[D61] the prompt draw beside an empty copy names zb_rec_check" "yes" "$(grep -q "zb_rec_check $T/e61.keep names why" "$T/mp61.err" && echo yes || echo no)"
+cp "$S" "$T/u61.keep"; chmod 000 "$T/u61.keep"
+if [[ ! -r "$T/u61.keep" ]]; then
+    _o="$(zb_rec_render_prompt "$S" "$_m61" "$T/u61.keep" 2> /dev/null)"; _rc=$?
+    assert_eq "[D61] the prompt draw beside an unreadable copy: rc 3, the record drawn" "3|yes" "$_rc|$([[ "$_o" == "FNLOCK-1: open"* ]] && echo yes || echo no)"
+fi
+chmod 600 "$T/u61.keep"
+mkdir "$T/fb61.json"; cp "$S" "$T/fb61.json.bak"; cp "$S" "$T/kb61.keep"
+zb_rec_render_people "$T/fb61.json" "$T/kb61.keep" terminal > /dev/null 2> "$T/fb61.err"
+_lfb="$(zb_rec_status_line 2 "$T/fb61.json" build "" "$T/kb61.keep")"
+assert_eq "[D61] a folder store with a good copy kept: move it aside, never copy the persisted copy over" "yes|no|no" \
+    "$(grep -q 'is a folder: move it aside' "$T/fb61.err" && echo yes || echo no)|$(grep -q "copy $T/kb61.keep" "$T/fb61.err" && echo yes || echo no)|$([[ "$_lfb" == *"copy $T/kb61.keep"* ]] && echo yes || echo no)"
+for _k in e61 f61; do
+    zb_rec_render_people "$T/gone61.json" "$T/$_k.keep" terminal > /dev/null 2> "$T/g$_k.err"
+    _want="empty"; [[ "$_k" == f61 ]] && _want="a folder"
+    assert_eq "[D61] a gone store names its persisted copy's kind ($_k)" "yes" "$(grep -q "persisted copy $T/$_k.keep is $_want:" "$T/g$_k.err" && echo yes || echo no)"
+done
 
 print_test_results
