@@ -45,7 +45,10 @@ def allfields: [rules.kinds[].fields | keys[]] | unique;
 def recby($st; $id): $st.ix[$id].by;
 ($mraw | fromjson) as $m
 | (if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
-| if $st0 == null then "BROKEN" else
+# A message carrying records says what it showed; without it, an answer could not
+# be told from a move another stage made.
+| if (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
+  elif $st0 == null then "BROKEN" else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
 | ($m.seen // {}) as $seen
@@ -195,7 +198,9 @@ zb_rec_reply_ops_v() {
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { [[ "$_res" == *"Could not open $_store: "* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
                  || _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
-    if [[ "$_res" == BROKEN ]]; then
+    if [[ "$_res" == NOSEEN ]]; then
+        _zro_probs="the message carries records but not what it showed of them (seen): make it with zb_rec_message"; return 2
+    elif [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
     fi
     # The first line by read and the rest by its length: a pattern cut costs the

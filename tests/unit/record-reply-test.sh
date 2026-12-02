@@ -74,6 +74,8 @@ S="$T/records.json"; _id=""; _ops=""; _probs=""
 zb_rec_new_v _id "$S" FNLOCK review_lenses "the lock is not released on error"
 zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
 _msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"
+# Every message is made by its writer, never by hand (.zbuild/rules.md).
+_mm() { zb_rec_message "$1" engine "$2" "${3:-}" "${4:-}"; }
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _reply='FNCODE: open — the code path is not tested
@@ -168,7 +170,7 @@ assert_eq "[P7] a value that cannot be its type is a problem, and loses nothing 
 assert_contains "[P7] …named" "$_probs" "line 4: score takes a number"
 assert_contains "[P7] …with the line before it still named" "$_probs" "line 1: not in the form"
 _r7b=$'RQNEW: open — a req\nsource: not json'
-zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "$_r7b"
+zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" intake)" intake "$_r7b"
 assert_contains "[P7] so does an object field" "$_probs" "line 2: source takes a object"
 _r7c=$'FNNEW: open — new one\nConfirm_By: test-author\nFNLOCK-1: answered — x\nAccepted If: a\nWhy: because\nthen it fails: always'
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "$_r7c"; _rc=$?
@@ -178,7 +180,7 @@ assert_eq "[P7] a line with a colon whose words name no field carries on the lin
     "$(jq -r '.[1].note.text' <<< "$_ops")"
 zb_rec_new_v _id "$S" DSPART design "release the lock in a trap"
 _r7d=$'DSPART-1: wrong — the test must change\nwhy: it reads a file the step removes'
-zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"build","carries":["DSPART-1"],"owes":["DSPART-1"]}' build "$_r7d"
+zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" build "DSPART-1" "DSPART-1")" build "$_r7d"
 assert_eq "[P7] a kind's own why is set as its field" '{"op":"field","id":"DSPART-1","field":"why","value":"it reads a file the step removes","by":"build","fresh":true,"line":2}' \
     "$(jq -c '.[1]' <<< "$_ops")"
 
@@ -222,13 +224,13 @@ zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "$_many"
 _np=0; while IFS= read -r _; do _np=$((_np + 1)); done <<< "$_probs"
 assert_eq "[P9] the problems are capped, the rest counted" "21|yes" "$_np|$([[ "$_probs" == *"and 41 more"* ]] && echo yes || echo no)"
 _ask_fail() { return 7; }
-zb_rec_reply_take "$S" '{"from":"engine","to":"build","carries":[],"owes":[]}' build _ask_fail "## T" > /dev/null 2> "$T/p9f.err"; _rc=$?
+zb_rec_reply_take "$S" "$(_mm "$S" build)" build _ask_fail "## T" > /dev/null 2> "$T/p9f.err"; _rc=$?
 assert_eq "[P9] a model call that fails is the call's disposition (rc 4), not an unusable reply" "4" "$_rc"
 assert_contains "[P9] …saying so" "$(cat "$T/p9f.err")" "the model call failed (rc 7)"
 zb_rec_reply_ops_v _ops _probs "$T/no-store-yet.json" "$_msg" build 'FNLOCK-1: answered — x'
 assert_contains "[P9] a store not made yet is empty: an id in it is unknown, named" "$_probs" "line 1: no record FNLOCK-1"
 for _b in $'ZZABC: open — x' $'FNABC: open' $'severity: high' $'FNABC:' $'FNLOCK-1: answered – en dash' $'FNLOCK-1: answered -- two dashes'; do
-    zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":["FNLOCK-1"],"owes":[]}' lens "$_b"; _rc=$?
+    zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" lens "FNLOCK-1")" lens "$_b"; _rc=$?
     case "$_b" in
         ZZ*) assert_contains "[P9] a code of no kind is named" "$_probs" "no kind has the prefix ZZ" ;;
         'FNABC: open') assert_contains "[P9] a new record with no text is named" "$_probs" "a new record needs its text" ;;
@@ -246,7 +248,7 @@ assert_eq "[P9] …as text" "1" "$_rc"
 # ── P10 ──────────────────────────────────────────────────────────────────────
 _msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _V="$T/verdict.json"; zb_rec_new_v _id "$_V" ISBODY engine "## Goal\nA"
-zb_rec_reply_ops_v _ops _probs "$_V" '{"from":"engine","to":"issue-check","carries":["ISBODY-1"],"owes":["ISBODY-1"]}' issue-check \
+zb_rec_reply_ops_v _ops _probs "$_V" "$(_mm "$_V" issue-check "ISBODY-1" "ISBODY-1")" issue-check \
     $'ISBODY-1: current — reads clearly\nverdict: clear'; _rc=$?
 assert_eq "[P10] an answer naming the current state is a note, not a move" '0|note' "$_rc|$(jq -r '.[0].op' <<< "$_ops")"
 zb_rec_apply "$_V" "$_ops" > /dev/null; _rc=$?
@@ -261,7 +263,7 @@ for _badby in raiser Build; do
     zb_rec_reply_take "$S" "$_msg" "$_badby" _ask10 "## T" > /dev/null 2> "$T/p10b.err"; _rc=$?
     assert_eq "[P10] a caller's bad <by> ($_badby) is rc 3, the model not asked" "3|0" "$_rc|$(_calls "$T/asks10")"
 done
-zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNAN: open — x\nscore: nan'
+zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" lens)" lens $'FNNAN: open — x\nscore: nan'
 assert_contains "[P10] NaN is a problem on its own line" "$_probs" "line 2: score takes a number"
 _shim10="$T/shim10"; mkdir -p "$_shim10"; : > "$T/execs10"
 for _b in jq flock mv mkdir; do _w="$(command -v "$_b")" && printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs10" "$_w" > "$_shim10/$_b" && chmod +x "$_shim10/$_b"; done
@@ -289,7 +291,7 @@ done
 zb_rec_apply "$_N" '[{"op":"note","id":"RQTIME-1","at":"open","by":"intake","note":{"text":"ok","why":"because","quote":"a.sh | x"}}]' > /dev/null; _rc=$?
 assert_eq "[P11] a note keeps its state, is marked, and keeps why and quote" '0|{"state":"open","by":"intake","text":"ok","why":"because","quote":"a.sh | x","noted":true}' \
     "$_rc|$(zb_rec_get "$_N" RQTIME-1 | jq -c '.history[-1] | del(.run, .try)')"
-_m11='{"from":"engine","to":"lens","carries":["FNLOCK-1"],"owes":[]}'
+_m11="$(_mm "$_N" lens FNLOCK-1)"
 zb_rec_reply_ops_v _ops _probs "$_N" "$_m11" lens 'RQTIME-1: open — still open'
 assert_contains "[P11] an answer to a record the message does not carry is a problem" "$_probs" "line 1: RQTIME-1 is not in this message"
 zb_rec_reply_ops_v _ops _probs "$_N" "$_m11" lens $'FNLOCK-1: answered — a\n\nFNLOCK-1: open — b'

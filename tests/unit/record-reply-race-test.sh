@@ -92,6 +92,8 @@ zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
 _msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"
 # The model stand-in runs in a subshell: it counts its calls in a file.
 _calls() { local _c=0; [[ -f "$1" ]] && while IFS= read -r _; do _c=$((_c + 1)); done < "$1"; printf '%s' "$_c"; }
+# Every message is made by its writer, never by hand (.zbuild/rules.md).
+_mm() { zb_rec_message "$1" engine "$2" "${3:-}" "${4:-}"; }
 
 # ── P12 ──────────────────────────────────────────────────────────────────────
 _R="$T/race.json"; zb_rec_new_v _id "$_R" FNLOCK build "x"
@@ -123,10 +125,10 @@ assert_eq "[P13] a stage that may move a record from its state may note it" "0" 
 zb_rec_apply "$_Q" '[{"op":"note","id":"RQMETS-1","at":"met","by":"design","note":{"text":"seen"}}]' > /dev/null 2>&1; _rc=$?
 assert_eq "[P13] …but not from a state it has no move from" "1" "$_rc"
 _D="$T/d13.json"; zb_rec_new_v _id "$_D" DSPART design "a part"
-zb_rec_reply_ops_v _ops _probs "$_D" '{"from":"engine","to":"build","carries":["DSPART-1"],"owes":[]}' build 'DSPART-1: not-mine — the lock belongs to another step'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$_D" "$(_mm "$_D" build "DSPART-1")" build 'DSPART-1: not-mine — the lock belongs to another step'; _rc=$?
 assert_eq "[P13] a hyphenated state is read whole" "0|not-mine|the lock belongs to another step" "$_rc|$(jq -r '"\(.[0].to)|\(.[0].note.text)"' <<< "$_ops")"
 _askNew() { printf 'RQLOCK: open — the lock is released\n'; }
-zb_rec_reply_take "$T/new13/s.json" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake _askNew "## T" > "$T/new13.out" 2>&1; _rc=$?
+zb_rec_reply_take "$T/new13/s.json" "$(_mm "$T/new13/s.json" intake)" intake _askNew "## T" > "$T/new13.out" 2>&1; _rc=$?
 assert_eq "[P13] a take into a store not made yet makes it" "0|RQLOCK-1" "$_rc|$(cat "$T/new13.out")"
 _R2="$T/race2.json"; zb_rec_new_v _id "$_R2" FNLOCK build "x"
 : > "$T/asksR2"
@@ -137,13 +139,13 @@ _askR2() { printf 'x\n' >> "$T/asksR2"; printf '%s\n' "$1" > "$T/pR2-$(_calls "$
 zb_rec_reply_take "$_R2" "$(zb_rec_message "$_R2" engine build FNLOCK-1 FNLOCK-1)" build _askR2 "## T" > /dev/null 2>&1; _rc=$?
 assert_contains "[P13] a move during the call is told to the model even when its reply fails for another reason" "$(cat "$T/pR2-2.txt" 2>/dev/null)" "line 1: FNLOCK-1 is answered now, not open"
 _U="$T/u13"; mkdir -p "$_U"; zb_rec_new_v _id "$_U/s.json" FNLOCK lens "x"; chmod 000 "$_U/s.json"
-zb_rec_reply_take "$_U/s.json" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens _askNew "## T" > /dev/null 2> "$T/u13.err"; _rc=$?
+zb_rec_reply_take "$_U/s.json" "$(_mm "$T/none.json" lens)" lens _askNew "## T" > /dev/null 2> "$T/u13.err"; _rc=$?
 chmod 644 "$_U/s.json"
 assert_eq "[P13] an unreadable store is named as the store, not the caller's message" "3|yes|no" \
     "$_rc|$(grep -q "cannot be read" "$T/u13.err" && echo yes || echo no)|$(grep -q "caller's message" "$T/u13.err" && echo yes || echo no)"
 _F="$T/f13.json"; zb_rec_new_v _id "$_F" FNLOCK review_lenses "x"
 zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"released in the trap","by":"build"}]' > /dev/null
-zb_rec_reply_ops_v _ops _probs "$_F" '{"from":"engine","to":"deploy","carries":["FNLOCK-1"],"owes":[]}' deploy $'FNLOCK-1: open — ok\nanswer: never fixed'
+zb_rec_reply_ops_v _ops _probs "$_F" "$(_mm "$_F" deploy "FNLOCK-1")" deploy $'FNLOCK-1: open — ok\nanswer: never fixed'
 assert_contains "[P13] a field already set is never overwritten from a reply" "$_probs" "line 2: answer of FNLOCK-1 is set already"
 zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"raced","by":"deploy","fresh":true}]' 2> "$T/f13.err"; _rc=$?
 assert_eq "[P13] …not even in a race: a reply's field is refused once set" "1|released in the trap" "$_rc|$(zb_rec_get "$_F" FNLOCK-1 | jq -r .fields.answer)"
@@ -220,7 +222,7 @@ for _blank in $'ᅟ' $'ᅠ' $'ㅤ' $'ﾠ' $'​'; do
     zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "FNLOCK-1: answered — $_blank"
     assert_contains "[P15] a blank letter is no text in an answer" "$_probs" "line 1: an answer needs its text"
 done
-zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNEW: open — ㅤ'
+zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" lens)" lens $'FNNEW: open — ㅤ'
 assert_contains "[P15] …nor in a new record" "$_probs" "line 1: a new record needs its text"
 
 _C="$T/cap.json"; _ids=""; for _i in $(seq 1 21); do zb_rec_new_v _id "$_C" FNLOCK build "x$_i"; _ids+="$_id "; done
@@ -245,7 +247,7 @@ _mk16 a16; _ask16a() { printf 'x\n' >> "$T/asks-a16"; printf '%s\n' "$1" > "$T/p
 : > "$T/asks-a16"; _take16 _ask16a a16; _rc=$?
 assert_contains "[P16] a field given twice under an answer is named as the reply's" "$(cat "$T/pa16-2.txt")" "line 3: answer of FNLOCK-1 is given twice"
 assert_eq "[P16] …and still there, the stage is unusable: rc 2" "2|yes" "$_rc|$(grep -q unusable "$T/a16.err" && echo yes || echo no)"
-zb_rec_reply_ops_v _ops _probs "$_S16" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNEW: open — x\nseverity: high\nseverity: low'
+zb_rec_reply_ops_v _ops _probs "$_S16" "$(_mm "$_S16" lens)" lens $'FNNEW: open — x\nseverity: high\nseverity: low'
 assert_contains "[P16] a field given twice on a new record is named" "$_probs" "line 3: severity of FNNEW is given twice"
 _mk16 b16; zb_rec_field "$_S16" FNLOCK-1 proven false review_lenses > /dev/null
 zb_rec_apply "$_S16" '[{"op":"field","id":"FNLOCK-1","field":"proven","value":true,"by":"review_lenses","fresh":true}]' 2> /dev/null; _rc=$?
@@ -281,13 +283,13 @@ assert_eq "[P16] a kind's own why set during the call is named and asked again, 
     "$(_calls "$T/asksDW")|$(grep -q 'why of DSLOCK-1 was set since it was read' "$T/pDW-2.txt" 2>/dev/null && echo yes || echo no)"
 
 # ── P17 ──────────────────────────────────────────────────────────────────────
-_E="$T/e17.json"; zb_rec_new_v _id "$_E" DSPRT design "a part"; zb_rec_field "$_E" DSPRT-1 why '"theirs"' build > /dev/null
-zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"build","carries":["DSPRT-1"],"owes":[],"seen":{"DSPRT-1":"proposed"},"seenset":{"DSPRT-1":[]}}' build $'DSPRT-1: proposed — keep\nwhy: because\n  and more'
+_E="$T/e17.json"; zb_rec_new_v _id "$_E" DSPRT design "a part"; _mE="$(_mm "$_E" build DSPRT-1)"; zb_rec_field "$_E" DSPRT-1 why '"theirs"' build > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_E" "$_mE" build $'DSPRT-1: proposed — keep\nwhy: because\n  and more'
 assert_eq "[P17] a line wrapping a field set since it was read is not the reply's problem" "line 2: why of DSPRT-1 was set since it was read" "$_probs"
 _deep="1"; for _i in $(seq 1 252); do _deep="[$_deep]"; done
-zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "RQDEP: open — deep"$'\n'"source: {\"a\":$_deep}"
+zb_rec_reply_ops_v _ops _probs "$_E" "$(_mm "$_E" intake)" intake "RQDEP: open — deep"$'\n'"source: {\"a\":$_deep}"
 assert_contains "[P17] a value nested past 64 levels is named on its line" "$_probs" "line 2: source is nested more than 64 levels"
-zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens "FNLNG: open — x"$'\n'"$(printf 'a%.0s' $(seq 1 3000)): x"
+zb_rec_reply_ops_v _ops _probs "$_E" "$(_mm "$_E" lens)" lens "FNLNG: open — x"$'\n'"$(printf 'a%.0s' $(seq 1 3000)): x"
 assert_eq "[P17] a problem of the reply's own is cut to 200 characters" "200" "${#_probs}"
 _K="$T/k17.json"; zb_rec_new_v _id "$_K" DSKEP design "a part"; zb_rec_field "$_K" DSKEP-1 why '"theirs"' build > /dev/null
 _askK() { printf 'DSKEP-1: done — built\nwhy: build reason\n'; }
@@ -300,7 +302,7 @@ zb_rec_reply_take "$_G2" "$(zb_rec_message "$_G2" engine build FNLOCK-1 FNLOCK-1
 assert_eq "[P17] a store lost during the second call is rc 3, naming zb_rec_restore" "3|yes" "$_rc|$(grep -q zb_rec_restore "$T/g17.err" && echo yes || echo no)"
 
 _deep2="1"; for _i in $(seq 1 300); do _deep2="[$_deep2]"; done
-zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "RQDEQ: open — deep"$'\n'"source: {\"a\":$_deep2}"
+zb_rec_reply_ops_v _ops _probs "$_E" "$(_mm "$_E" intake)" intake "RQDEQ: open — deep"$'\n'"source: {\"a\":$_deep2}"
 assert_contains "[P17] JSON past what jq reads is named as too deep, not the wrong type" "$_probs" "line 2: source is not JSON, or is nested more than 64 levels"
 _X="$T/x17.json"; zb_rec_new_v _id "$_X" FNLOCK build "x"
 _askX() { printf 'FNLOCK-1: %s — x\n' "$(printf 'a%.0s' $(seq 1 3000))"; }
@@ -308,17 +310,17 @@ zb_rec_reply_take "$_X" "$(zb_rec_message "$_X" engine build FNLOCK-1 FNLOCK-1)"
 _x17="$(cat "$T/x17.err")"; _x17="${_x17#record-store: unusable: }"
 assert_eq "[P17] a store refusal is cut to 200 characters too, its line number with it" "2|200" "$_rc|${#_x17}"
 
-_A17="$T/a17.json"; zb_rec_new_v _id "$_A17" FNLOCK review_lenses "x"; zb_rec_field "$_A17" FNLOCK-1 answer '"theirs"' review > /dev/null
-zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLOCK-1":[]}}' build $'FNLOCK-1: answered — x\nanswer: mine\n  and it wraps'
+_A17="$T/a17.json"; zb_rec_new_v _id "$_A17" FNLOCK review_lenses "x"; _mA="$(_mm "$_A17" build FNLOCK-1)"; zb_rec_field "$_A17" FNLOCK-1 answer '"theirs"' review > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_A17" "$_mA" build $'FNLOCK-1: answered — x\nanswer: mine\n  and it wraps'
 assert_eq "[P17] a line wrapping a plain field set since it was read is not the reply's problem" "line 2: answer of FNLOCK-1 was set since it was read" "$_probs"
 _blank="a$(printf ' %.0s' $(seq 1 10000))b"
-zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "FNLOCK-1: answered — start"$'\n'"$_blank"$'\n'"more"
+zb_rec_reply_ops_v _ops _probs "$_A17" "$(_mm "$_A17" build "FNLOCK-1")" build "FNLOCK-1: answered — start"$'\n'"$_blank"$'\n'"more"
 assert_eq "[P17] a line with a run of blanks inside keeps it, its wrapped line after it" "0|start ${_blank} more" "$?|$(jq -r '.[0].note.text' <<< "$_ops")"
 
 _BM="$T/bigmsg.json"; zb_rec_new_v _id "$_BM" FNLOCK build "x"
 _pad="$(printf 'p%.0s' $(seq 1 1200000))"
 _askBM() { printf 'FNLOCK-1: answered — ok\n'; }
-zb_rec_reply_take "$_BM" "{\"from\":\"engine\",\"to\":\"build\",\"carries\":[\"FNLOCK-1\"],\"owes\":[\"FNLOCK-1\"],\"pad\":\"$_pad\"}" build _askBM "## T" > /dev/null 2> "$T/bm.err"; _rc=$?
+zb_rec_reply_take "$_BM" "$(_mm "$_BM" build FNLOCK-1 FNLOCK-1 | jq -c --rawfile p /dev/fd/3 '. + {pad: $p}' 3<<< "$_pad")" build _askBM "## T" > /dev/null 2> "$T/bm.err"; _rc=$?
 assert_eq "[P17] a message too long to be an argument still works" "0|answered" "$_rc|$(zb_rec_get "$_BM" FNLOCK-1 | jq -r .state)"
 
 # ── P18 ──────────────────────────────────────────────────────────────────────
@@ -336,27 +338,27 @@ _mk18 r2; _ask18() { printf 'x\n' >> "$T/asks-r2"
         *) zb_rec_move "$_S18" FNTWO-1 answered review > /dev/null; printf 'FNLOCK-1: confirmed — mine\nFNTWO-1: closed — x\n' ;; esac; }
 zb_rec_reply_take "$_S18" "$_M18" build _ask18 "## T" > /dev/null 2> "$T/r2.err"; _rc=$?
 assert_eq "[P18] a refused move is the reply's even when the store also changed: rc 2" "2|yes" "$_rc|$(grep -q unusable "$T/r2.err" && echo yes || echo no)"
-zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"test-author","carries":["FNLOCK-1"],"owes":[]}' build $'FNNOPE-9: open — a\n  wrapped one\nwhy: and a field\nFNLOCK-1: answered — b'
+zb_rec_reply_ops_v _ops _probs "$_S18" "$(_mm "$_S18" test-author "FNLOCK-1")" build $'FNNOPE-9: open — a\n  wrapped one\nwhy: and a field\nFNLOCK-1: answered — b'
 assert_eq "[P18] lines under a refused record line are not problems" "line 1: no record FNNOPE-9" "$_probs"
 _shim18="$T/shim18"; mkdir -p "$_shim18"; _realjq="$(command -v jq)"
 printf '#!/bin/bash\nfor a in "$@"; do [[ "$a" == "$JQ_FAIL_ON" ]] && { echo "jq: killed" >&2; exit 137; }; done\nexec "%s" "$@"\n' "$_realjq" > "$_shim18/jq"; chmod +x "$_shim18/jq"
 _mk18 r3; _askOne() { printf 'x\n' >> "$T/asks-r3"; printf 'FNLOCK-1: answered — a\nFNTWO-1: answered — b\n'; }
 ( PATH="$_shim18:$PATH" JQ_FAIL_ON=zbreply zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r3.err"; _rc=$?
-assert_eq "[P18] a jq that fails in the parse is not the reply's: rc 3, not asked again, named as jq's" "3|1|yes|no" \
-    "$_rc|$(_calls "$T/asks-r3")|$(grep -q 'not asked again' "$T/r3.err" && echo yes || echo no)|$(grep -q 'cannot be read' "$T/r3.err" && echo yes || echo no)"
+assert_eq "[P18] a jq that fails in the parse is not the reply's: rc 3, not asked again, named as jq's" "3|1|yes|yes" \
+    "$_rc|$(_calls "$T/asks-r3")|$(grep -q 'not asked again' "$T/r3.err" && echo yes || echo no)|$(grep -q 'record-store: jq: ' "$T/r3.err" && echo yes || echo no)"
 _mk18 r4; ( PATH="$_shim18:$PATH" JQ_FAIL_ON=mraw zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r4.err"; _rc=$?
 assert_eq "[P18] a jq that fails in the snapshot is named as jq's, not the store's" "3|yes|no" \
     "$_rc|$(grep -q 'jq could not run' "$T/r4.err" && echo yes || echo no)|$(grep -q 'cannot be read' "$T/r4.err" && echo yes || echo no)"
 _mk18 r5; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: answered — done\t\r\nwhy: because\r\n \t \nFNTWO-1: answered — ok\r'; _rc=$?
 assert_eq "[P18] CR and tabs are trimmed, and a line of blanks ends an item" "0|done|because|ok" "$_rc|$(jq -r '"\(.[0].note.text)|\(.[0].note.why)|\(.[1].note.text)"' <<< "$_ops")"
-_m18one='{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}'
+_m18one="$(_mm "$_S18" build FNLOCK-1)"
 zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — a"$'\n'"$(printf 'b%.0s' $(seq 1 169)): x"
 assert_eq "[P18] a problem of exactly 200 characters is kept whole" "no|200" "$([[ "$_probs" == *"…"* ]] && echo yes || echo no)|${#_probs}"
 zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — a"$'\n'"$(printf 'b%.0s' $(seq 1 300)): x"
 assert_eq "[P18] a cut problem ends in …" "yes" "$([[ "$_probs" == *"…" ]] && echo yes || echo no)"
 
 # ── P19 ──────────────────────────────────────────────────────────────────────
-_mk18 c1; zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'RQNEWW: open — not this stage'
+_mk18 c1; zb_rec_reply_ops_v _ops _probs "$_S18" "$(_mm "$_S18" build)" build 'RQNEWW: open — not this stage'
 assert_eq "[P19] a new record the stage may not create is named on its line" "line 1: build may not create a requirement" "$_probs"
 _mk18 c2; _ask19() { printf 'x\n' >> "$T/asks-c2"
     case "$(_calls "$T/asks-c2")" in
@@ -364,14 +366,14 @@ _mk18 c2; _ask19() { printf 'x\n' >> "$T/asks-c2"
         *) zb_rec_move "$_S18" FNTWO-1 answered review > /dev/null; printf 'FNLOCK-1: answered — a\nFNTWO-1: answered — b\n\nRQNEWW: open — not this stage\n' ;; esac; }
 zb_rec_reply_take "$_S18" "$_M18" build _ask19 "## T" > /dev/null 2> "$T/c2.err"; _rc=$?
 assert_eq "[P19] …so on the last ask it stays the reply's: rc 2, named" "2|yes" "$_rc|$(grep -q 'line 4: build may not create a requirement' "$T/c2.err" && echo yes || echo no)"
-zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake $'RQSHP: open — x\nsource: {"id":"A","kind":"b"}'
+zb_rec_reply_ops_v _ops _probs "$_S18" "$(_mm "$_S18" intake)" intake $'RQSHP: open — x\nsource: {"id":"A","kind":"b"}'
 assert_eq "[P19] a value shaped like a record is named on its line" "line 2: requirement field source holds an object with an id and a kind, the shape of a record" "$_probs"
 _L19="$T/lm19.json"; zb_rec_new_v _id "$_L19" LMTIME intake "a limit"
-zb_rec_reply_ops_v _ops _probs "$_L19" '{"from":"engine","to":"test-author","carries":["LMTIME-1"],"owes":[]}' test-author $'LMTIME-1: covered — tested\nlimit: false'
+zb_rec_reply_ops_v _ops _probs "$_L19" "$(_mm "$_L19" test-author "LMTIME-1")" test-author $'LMTIME-1: covered — tested\nlimit: false'
 assert_eq "[P19] a field the prefix fixes is named on its line" "line 2: limit follows the prefix of LMTIME-1: it is never set" "$_probs"
 _mk18 d1; _agree=yes
 while IFS='|' read -r _who _reply _op; do
-    zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"x","carries":["FNLOCK-1"],"owes":[]}' "$_who" "${_reply//\\n/$'\n'}"
+    zb_rec_reply_ops_v _ops _probs "$_S18" "$(_mm "$_S18" x "FNLOCK-1")" "$_who" "${_reply//\\n/$'\n'}"
     _p=""; [[ "$_probs" =~ ^line\ [0-9]+:\ (.*)$ ]] && _p="${BASH_REMATCH[1]}"
     _s="$(zb_rec_apply "$_S18" "[$_op]" 2>&1 > /dev/null)"; _s="${_s#record-store: change 1: }"
     [[ -n "$_p" && "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
@@ -386,7 +388,7 @@ CASES
 _Q20="$T/q20.json"; zb_rec_new_v _id "$_Q20" RQTIME intake "y"; zb_rec_new_v _id "$_Q20" RQMETS intake "z"
 zb_rec_move "$_Q20" RQMETS-1 covered test-author > /dev/null; zb_rec_move "$_Q20" RQMETS-1 met issue-acceptance > /dev/null
 while IFS='|' read -r _who _id _reply _op; do
-    zb_rec_reply_ops_v _ops _probs "$_Q20" "{\"from\":\"engine\",\"to\":\"x\",\"carries\":[\"$_id\"],\"owes\":[]}" "$_who" "$_reply"
+    zb_rec_reply_ops_v _ops _probs "$_Q20" "$(_mm "$_Q20" x "$_id")" "$_who" "$_reply"
     _p=""; [[ "$_probs" =~ ^line\ [0-9]+:\ (.*)$ ]] && _p="${BASH_REMATCH[1]}"
     _s="$(zb_rec_apply "$_Q20" "[$_op]" 2>&1 > /dev/null)"; _s="${_s#record-store: change 1: }"
     [[ -n "$_p" && "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
@@ -404,7 +406,7 @@ zb_rec_move "$_R20" FNLOCK-1 answered build > /dev/null
 zb_rec_reply_take "$_R20" "$_m20" red-team _ask20 "## T" > /dev/null 2>&1; _rc=$?
 assert_contains "[P20] a move after the message is made, before the take, is named" "$(cat "$T/p20-2.txt" 2>/dev/null)" "FNLOCK-1 is answered now, not open"
 assert_eq "[P20] …the first answer read against what the message showed: asked again, not applied unseen" "2" "$(_calls "$T/asks20")"
-zb_rec_reply_ops_v _ops _probs "$T/l20.json" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake $'LMTIM: open — a limit\nlimit: true'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$T/l20.json" "$(_mm ""$T/l20.json"" intake)" intake $'LMTIM: open — a limit\nlimit: true'; _rc=$?
 assert_eq "[P20] a new limit may state its own limit" "0|" "$_rc|$_probs"
 _mk18 s20; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: confirmed — a\n  wrapped\nwhy: because\nFNTWO-1: answered — b'
 assert_eq "[P20] lines under a refused move are not problems" "line 1: no move for FNLOCK-1 from open to confirmed; moves from open: answered (any), assumed (any), closed (raiser)" "$_probs"
@@ -428,7 +430,7 @@ assert_eq "[P21] a field set after the message is made, before the take, is name
     "$(_calls "$T/asks21")|$(grep -q 'why of DSLOCK-1 was set since it was read' "$T/p21-2.txt" 2>/dev/null && echo yes || echo no)"
 _mk18 k21; _skipok=yes
 while IFS='|' read -r _reply; do
-    zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "${_reply//\\n/$'\n'}"
+    zb_rec_reply_ops_v _ops _probs "$_S18" "$(_mm "$_S18" build "FNLOCK-1")" build "${_reply//\\n/$'\n'}"
     _np=0; while IFS= read -r _; do _np=$((_np + 1)); done <<< "$_probs"
     [[ "$_np" == 1 && "$_probs" == "line 1:"* || ( "$_np" == 1 && "$_probs" == "line 2:"* ) ]] || { _skipok=no; printf '    %s => %s\n' "$_reply" "${_probs//$'\n'/ | }"; }
 done <<'CASES'
@@ -442,41 +444,47 @@ FNLOCK-1: Answered — a\nwhy: w\n  wrap
 CASES
 assert_eq "[P21] lines under every kind of refused record line are not problems: one problem each" "yes" "$_skipok"
 _E21="$T/e21.json"; : > "$_E21"
-zb_rec_reply_ops_v _ops _probs "$_E21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$_E21" "$(_mm "$T/none.json" build)" build 'FNNEW: open — x'; _rc=$?
 assert_eq "[P21] an empty store with no copy kept says no earlier store is kept, and to move it aside" "2|yes|yes|no" \
     "$_rc|$([[ "$_probs" == *"no earlier store is kept"* ]] && echo yes || echo no)|$([[ "$_probs" == *"move $_E21 aside"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
 _G21="$T/g21.json"; : > "$_G21.bak"
-zb_rec_reply_ops_v _ops _probs "$_G21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$_G21" "$(_mm "$T/none.json" build)" build 'FNNEW: open — x'; _rc=$?
 assert_eq "[P21] a store gone beside an empty copy says to move the copy aside, not to restore it" "2|yes|no" \
     "$_rc|$([[ "$_probs" == *"move $_G21.bak aside"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
 _O21="$T/o21.json"; zb_rec_new_v _id "$_O21" FNLOCK build "x"; chmod 000 "$_O21"
-zb_rec_reply_ops_v _ops _probs "$_O21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$_O21" "$(_mm "$T/none.json" build)" build 'FNNEW: open — x'; _rc=$?
 chmod 644 "$_O21"
 assert_eq "[P21] the parser names a store it cannot open as the store, not jq" "2|yes" "$_rc|$([[ "$_probs" == "the record store $_O21 cannot be read"* ]] && echo yes || echo no)"
 
 _askT21() { printf 'FNNEW: open — x\n'; }
 _E22="$T/e22.json"; : > "$_E22"
-zb_rec_reply_take "$_E22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build _askT21 "## T" > /dev/null 2> "$T/e22.err"; _rc=$?
+zb_rec_reply_take "$_E22" "$(_mm "$T/none.json" build)" build _askT21 "## T" > /dev/null 2> "$T/e22.err"; _rc=$?
 assert_eq "[P21] through a take, an empty store with no copy says to move it aside, not to restore" "3|yes|no" \
     "$_rc|$(grep -q "move $_E22 aside" "$T/e22.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/e22.err" && echo yes || echo no)"
 _G22="$T/g22.json"; : > "$_G22.bak"
-zb_rec_reply_take "$_G22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build _askT21 "## T" > /dev/null 2> "$T/g22.err"; _rc=$?
+zb_rec_reply_take "$_G22" "$(_mm "$T/none.json" build)" build _askT21 "## T" > /dev/null 2> "$T/g22.err"; _rc=$?
 assert_eq "[P21] through a take, a store gone beside an empty copy says to move the copy aside" "3|yes|no" \
     "$_rc|$(grep -q "move $_G22.bak aside" "$T/g22.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/g22.err" && echo yes || echo no)"
 _B22="$T/b22.json"; : > "$_B22"; : > "$_B22.bak"
-zb_rec_reply_ops_v _ops _probs "$_B22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'
+zb_rec_reply_ops_v _ops _probs "$_B22" "$(_mm "$T/none.json" build)" build 'FNNEW: open — x'
 assert_eq "[P21] a store and its copy both empty names both to move aside" "yes" "$([[ "$_probs" == *"move $_B22 and $_B22.bak aside"* ]] && echo yes || echo no)"
 _R22="$T/r22.json"; zb_rec_new_v _id "$_R22" FNLOCK build "x"
-_ZB_REC_RULES="$T/no-rules.json" zb_rec_reply_ops_v _ops _probs "$_R22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+_ZB_REC_RULES="$T/no-rules.json" zb_rec_reply_ops_v _ops _probs "$_R22" "$(_mm "$_R22" build)" build 'FNNEW: open — x'; _rc=$?
 assert_eq "[P21] a rules file it cannot open is not the store's" "2|no" "$_rc|$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
 
-_A23="$T/a23.json"; _B23="$T/b23.json"; zb_rec_new_v _id "$_A23" FNLOCK build "x"; zb_rec_new_v _id "$_B23" FNOTHR build "y"
-_m23="$(zb_rec_message "$_A23" engine build FNLOCK-1 FNLOCK-1)"; : > "$T/asks23"
+_A23="$T/a23.json"; _B23="$T/b23.json"; zb_rec_new_v _id "$_A23" FNLOCK build "x"; zb_rec_new_v _id "$_A23" FNLOCK build "y"; zb_rec_new_v _id "$_B23" FNOTHR build "z"
+_m23="$(_mm "$_A23" build "FNLOCK-1 FNLOCK-2" FNLOCK-1)"; : > "$T/asks23"
 _ask23() { printf 'x\n' >> "$T/asks23"; printf 'FNLOCK-1: answered — ok\n'; }
 zb_rec_reply_take "$_B23" "$_m23" build _ask23 "## T" > /dev/null 2> "$T/a23.err"; _rc=$?
-assert_eq "[P21] a carried record the store does not hold is rc 3 before any ask, named" "3|0|yes" "$_rc|$(_calls "$T/asks23")|$(grep -q 'does not hold: FNLOCK-1' "$T/a23.err" && echo yes || echo no)"
+assert_eq "[P21] a carried record the store does not hold is rc 3 before any ask, named" "3|0|yes" "$_rc|$(_calls "$T/asks23")|$(grep -q 'does not hold: FNLOCK-1 FNLOCK-2' "$T/a23.err" && echo yes || echo no)"
+: > "$T/asks23"; _ask23b() { printf 'x\n' >> "$T/asks23"; cp "$_B23" "$_A23"; printf 'junk\n'; }
+zb_rec_reply_take "$_A23" "$_m23" build _ask23b "## T" > /dev/null 2> "$T/a23b.err"; _rc=$?
+assert_eq "[P21] …and so is one gone before the second ask: rc 3, not asked again" "3|1|yes" "$_rc|$(_calls "$T/asks23")|$(grep -q 'not asked again' "$T/a23b.err" && echo yes || echo no)"
+# By hand on purpose: the one message shape the writer never makes.
+zb_rec_reply_ops_v _ops _probs "$_B23" '{"from":"engine","to":"build","carries":["FNOTHR-1"],"owes":[]}' build 'FNOTHR-1: answered — x'; _rc=$?
+assert_eq "[P21] a message carrying records with no seen (not made by zb_rec_message) is refused" "2|yes" "$_rc|$([[ "$_probs" == *zb_rec_message* ]] && echo yes || echo no)"
 mkdir -p "$T/cfg"; zb_rec_new_v _id "$T/cfg/rec" FNLOCK build "x"
-_ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'
+_ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" "$(_mm ""$T/cfg/rec"" build)" build 'FNNEW: open — x'
 assert_eq "[P21] a rules file whose path starts with the store's is still not the store's" "no" "$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
 
 print_test_results
