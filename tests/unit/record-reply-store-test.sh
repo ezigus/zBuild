@@ -20,7 +20,8 @@
 #              (round 11, batch 2)
 # P22 [change] through a take, a message carrying records without seen is
 #              refused before any ask; a carried record gone during an ask is
-#              the store's, rc 3, never the reply's (round 12, batch 2)
+#              the store's, rc 3, never the reply's (round 12, batch 2); so is
+#              one gone between the last parse and the write (round 13)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,7 +59,7 @@ zb_rec_move "$_R20" FNLOCK-1 answered build > /dev/null
 zb_rec_reply_take "$_R20" "$_m20" red-team _ask20 "## T" > /dev/null 2>&1; _rc=$?
 assert_contains "[P20] a move after the message is made, before the take, is named" "$(cat "$T/p20-2.txt" 2>/dev/null)" "FNLOCK-1 is answered now, not open"
 assert_eq "[P20] …the first answer read against what the message showed: asked again, not applied unseen" "2" "$(_calls "$T/asks20")"
-zb_rec_reply_ops_v _ops _probs "$T/l20.json" "$(_mm ""$T/l20.json"" intake)" intake $'LMTIM: open — a limit\nlimit: true'; _rc=$?
+zb_rec_reply_ops_v _ops _probs "$T/l20.json" "$(_mm "$T/l20.json" intake)" intake $'LMTIM: open — a limit\nlimit: true'; _rc=$?
 assert_eq "[P20] a new limit may state its own limit" "0|" "$_rc|$_probs"
 _mk18 s20; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: confirmed — a\n  wrapped\nwhy: because\nFNTWO-1: answered — b'
 assert_eq "[P20] lines under a refused move are not problems" "line 1: no move for FNLOCK-1 from open to confirmed; moves from open: answered (any), assumed (any), closed (raiser)" "$_probs"
@@ -136,7 +137,7 @@ assert_eq "[P21] …and so is one gone before the second ask: rc 3, not asked ag
 zb_rec_reply_ops_v _ops _probs "$_B23" '{"from":"engine","to":"build","carries":["FNOTHR-1"],"owes":[]}' build 'FNOTHR-1: answered — x'; _rc=$?
 assert_eq "[P21] a message carrying records with no seen (not made by zb_rec_message) is refused" "2|yes" "$_rc|$([[ "$_probs" == *zb_rec_message* ]] && echo yes || echo no)"
 mkdir -p "$T/cfg"; zb_rec_new_v _id "$T/cfg/rec" FNLOCK build "x"
-_ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" "$(_mm ""$T/cfg/rec"" build)" build 'FNNEW: open — x'
+_ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" "$(_mm "$T/cfg/rec" build)" build 'FNNEW: open — x'
 assert_eq "[P21] a rules file whose path starts with the store's is still not the store's" "no" "$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
 
 # ── P22 ──────────────────────────────────────────────────────────────────────
@@ -146,12 +147,21 @@ _m22="$(_mm "$_N22" build FNLOCK-1 FNLOCK-1 | jq -c 'del(.seen, .seenset)')"
 zb_rec_reply_take "$_N22" "$_m22" build _ask22 "## T" > /dev/null 2> "$T/n22.err"; _rc=$?
 assert_eq "[P22] through a take, a message carrying records without seen is refused before any ask" "3|0|yes" \
     "$_rc|$(_calls "$T/asks22")|$(grep -q zb_rec_message "$T/n22.err" && echo yes || echo no)"
-_V22="$T/v22.json"; zb_rec_new_v _id "$_V22" RQTIME intake "y"; cp "$_V22" "$T/v22.old"; zb_rec_new_v _id "$_V22" FNLOCK build "x"
-_mV="$(_mm "$_V22" build FNLOCK-1 FNLOCK-1)"; : > "$T/asksV22"
+_V22="$T/v22.json"; zb_rec_new_v _id "$_V22" RQTIME intake "y"; cp "$_V22" "$T/v22.old"; zb_rec_new_v _id "$_V22" FNLOCK build "x"; zb_rec_new_v _id "$_V22" FNLOCK build "z"
+_mV="$(_mm "$_V22" build "FNLOCK-1 FNLOCK-2" FNLOCK-1)"; : > "$T/asksV22"
 _askV22() { printf 'x\n' >> "$T/asksV22"
     case "$(_calls "$T/asksV22")" in 1) printf 'garbage line\n' ;; *) cp "$T/v22.old" "$_V22"; printf 'FNLOCK-1: answered — done\n' ;; esac; }
 zb_rec_reply_take "$_V22" "$_mV" build _askV22 "## T" > /dev/null 2> "$T/v22.err"; _rc=$?
 assert_eq "[P22] a carried record gone during an ask is the store's: rc 3, named, not unusable" "3|yes|no" \
-    "$_rc|$(grep -q 'does not hold: FNLOCK-1' "$T/v22.err" && echo yes || echo no)|$(grep -q unusable "$T/v22.err" && echo yes || echo no)"
+    "$_rc|$(grep -q 'does not hold: FNLOCK-1 FNLOCK-2' "$T/v22.err" && echo yes || echo no)|$(grep -q unusable "$T/v22.err" && echo yes || echo no)"
+# A rival writer between the last parse and the write: the real apply runs after it.
+_W22="$T/w22.json"; zb_rec_new_v _id "$_W22" RQTIME intake "y"; cp "$_W22" "$T/w22.old"; zb_rec_new_v _id "$_W22" FNLOCK build "x"
+_mW="$(_mm "$_W22" build FNLOCK-1 FNLOCK-1)"; : > "$T/asksW22"
+_askW22() { printf 'x\n' >> "$T/asksW22"; case "$(_calls "$T/asksW22")" in 1) printf 'junk\n' ;; *) printf 'FNLOCK-1: answered — ok\n' ;; esac; }
+eval "_zb_real_apply() $(declare -f zb_rec_apply | tail -n +2)"
+zb_rec_apply() { [[ "$(_calls "$T/asksW22")" == 2 ]] && cp "$T/w22.old" "$_W22"; _zb_real_apply "$@"; }
+zb_rec_reply_take "$_W22" "$_mW" build _askW22 "## T" > /dev/null 2> "$T/w22.err"; _rc=$?
+eval "zb_rec_apply() $(declare -f _zb_real_apply | tail -n +2)"
+assert_eq "[P22] a carried record gone between the last parse and the write is the store's: rc 3" "3|no" "$_rc|$(grep -q unusable "$T/w22.err" && echo yes || echo no)"
 
 print_test_results
