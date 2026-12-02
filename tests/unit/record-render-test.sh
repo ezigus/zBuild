@@ -22,7 +22,7 @@
 #             replaced and newlines shown as ⏎
 # D5 [change] an id reaches people only once the persisted copy of the store
 #             holds it; until then the record is shown as new, without its id
-# D6 [change] the status line says when a stage's write was refused (rc 1) or
+# D6 [change] the status line says when a stage's write was not taken (rc 1) or
 #             its store is broken (rc 2, naming zb_rec_check and zb_rec_restore)
 # D7 [change] a store that cannot be read is said so, rc 2, nothing drawn
 # D8 [change] a record's fields are escaped in every place, as its text is
@@ -64,6 +64,11 @@
 # D28 [change] a persisted copy that cannot be used (unreadable, not a store,
 #             a folder, empty): rc 3, the records drawn without ids, said why;
 #             no persisted copy yet: rc 0
+# D29 [change] a secret split across a field's strings is masked whole: a key
+#             as a list of lines or as an object's values, a credential in an
+#             object's key (round 3)
+# D30 [change] for people, an id the persisted copy does not hold is not shown
+#             anywhere: not in another record's field, not in a text (round 3)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -133,7 +138,7 @@ assert_eq "[D5] with no persisted copy, no id is named" "no|yes" \
 
 # ── D6 ───────────────────────────────────────────────────────────────────────
 assert_eq "[D6] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$S" build)"
-assert_eq "[D6] rc 1: the write was refused" "build: the record store did not take its write (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
+assert_eq "[D6] rc 1: the write was not taken" "build: the record store did not take its write (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
 assert_eq "[D6] rc 2: the store is broken, naming zb_rec_check and zb_rec_restore" \
     "build: the record store $S is broken (record-store rc 2): zb_rec_check $S names why; zb_rec_restore $S puts its copy back" "$(zb_rec_status_line 2 "$S" build)"
 
@@ -207,6 +212,13 @@ for _w in markdown terminal; do
 done
 _P="$T/p.json"
 zb_rec_new_v _id "$_P" FNPEMK lens "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAzQ1secretbody\n-----END RSA PRIVATE KEY-----\nafter API_KEY=Zx9Qw8Er7Ty6Ui' BEGIN)"
+_PC="$T/pc.json"
+zb_rec_new_v _id "$_PC" FNPEMC lens "$(printf -- 'the log ends: -----%s RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAzQ1cutbody\nMIIcut' BEGIN)"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_PC" "$_PC" "$_w")"
+    assert_eq "[D15] a private key cut before its end line is masked to the end of the text ($_w)" "no|no|yes" \
+        "$([[ "$_o" == *cutbody* ]] && echo yes || echo no)|$([[ "$_o" == *MIIcut* ]] && echo yes || echo no)|$([[ "$_o" == *"the log ends"* ]] && echo yes || echo no)"
+done
 for _w in markdown terminal; do
     _o="$(zb_rec_render_people "$_P" "$_P" "$_w")"
     assert_eq "[D15] a private key is masked whole, its body and end too; the match ignores case ($_w)" "no|no|no|yes" \
@@ -332,5 +344,32 @@ for _k in "$T/keepdir" "$T/keep0.json" "$T/badkeep.json"; do
 done
 _o="$(zb_rec_render_people "$S" "$T/none-yet.json" terminal FNLOCK-1 2> "$T/d28n.err")"; _rc=$?
 assert_eq "[D28] no persisted copy yet: rc 0, drawn without ids, nothing said" "0|yes|" "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$(cat "$T/d28n.err")"
+
+# ── D29 ──────────────────────────────────────────────────────────────────────
+_hdr="-----BEGIN RSA PRIVATE"" KEY-----"; _end="-----END RSA PRIVATE KEY-----"
+_SP="$T/split.json"
+zb_rec_new_v _id "$_SP" FNSPLT lens "a key as lines" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{about: [$h, "FAKEBODYLINEONEfake", "FAKEBODYLINETWOfake", $e]}')"
+zb_rec_new_v _id "$_SP" RQSPLT intake "a key as an object" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{source: {l1: $h, l2: "FAKEBODYOBJECTfake", l3: $e}}')"
+zb_rec_new_v _id "$_SP" RQKEYS intake "a credential in a key" '{"source":{"x":{"password=\"hunter2hunter2\"":1}}}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_SP" "$_SP" "$_w")"
+    assert_eq "[D29] a secret split across a field's strings is masked whole ($_w)" "no|no|no|no" \
+        "$([[ "$_o" == *FAKEBODYLINE* ]] && echo yes || echo no)|$([[ "$_o" == *FAKEBODYOBJECT* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$_SP" "$(zb_rec_message "$_SP" engine x "FNSPLT-1 RQSPLT-1 RQKEYS-1" "")")"
+assert_eq "[D29] …in a prompt too" "no|no|no" \
+    "$([[ "$_o" == *FAKEBODY* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+
+# ── D30 ──────────────────────────────────────────────────────────────────────
+_N="$T/n.json"; _NK="$T/n.keep"; _idold=""; _idnew=""
+zb_rec_new_v _idold "$_N" FNOLDD lens "an old finding"
+cp "$_N" "$_NK"
+zb_rec_new_v _idnew "$_N" RQNEWW intake "a new requirement"
+zb_rec_new_v _idf "$_N" FNNEWW lens "about $_idnew and $_idold" "{\"about\":[\"$_idnew\",\"$_idold\"]}"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_N" "$_NK" "$_w")"
+    assert_eq "[D30] an id the persisted copy does not hold is shown nowhere; a persisted one is ($_w)" "no|yes|yes" \
+        "$([[ "$_o" == *RQNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *FNOLDD* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
+done
 
 print_test_results

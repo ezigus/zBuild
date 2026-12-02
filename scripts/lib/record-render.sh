@@ -32,9 +32,18 @@ _ZB_REC_RENDER_JQ='
 def mask: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 def clean: mask | explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
     or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
-# Every string inside a value is masked before an object is written out: its
-# quotes, once escaped, would hide a secret from the patterns.
-def val: walk(if type == "string" then mask else . end) | if type == "string" then . elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end;
+# A list of strings is joined, then masked as one text, so a secret split
+# across its lines is still whole. Anything else is written out only if its keys
+# and strings, joined, hold no secret: an escaped quote would hide one, and a
+# per-string mask would miss one split across strings; else all of it is masked.
+def val: if type == "string" then .
+  elif type == "array" and all(.[]; type == "string") then join(", ")
+  else (([.. | objects | keys_unsorted[]] + [.. | strings]) | join("\n")) as $flat
+    | if ($flat | mask) != $flat then "<secret>"
+      elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
+# For people: an id the persisted copy does not hold is shown as new, wherever
+# it is written (R7).
+def hideids($unk): gsub("(?<i>\\b[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+\\b)"; if $unk[.i] then "new \($unk[.i])" else .i end);
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 def onterm: clean | split("\n") | join(" ⏎ ");
 # One pass over the characters: a regex replace in jq 1.7 miscounts after a
@@ -131,6 +140,7 @@ zb_rec_render_people() {
         | if $s == null then "BROKEN"
           elif $absent and ($kept | length) > 0 then "GONE"
           else ($s.records | map({key: .id, value: true}) | from_entries) as $have
+          | ([$s.records[] | select($kept[.id] | not) | {key: .id, value: .kind}] | from_entries) as $unk
           | [$want[] | select($have[.] | not)] as $gone
           | if ($gone | length) > 0 then "MISSING \($gone | join(" "))"
             else (if $p == null then "keptbad" else "ok" end),
@@ -138,10 +148,10 @@ zb_rec_render_people() {
             | [$s.records[] | select(($want | length) == 0 or $wanted[.id])
                | (if $kept[.id] then .id else "new \(.kind)" end) as $label
                | if $where == "markdown"
-                 then "- **\($label)** (\(.state)): \(.text | onmd)"
-                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | onmd)"] | join(""))
-                 else "\($label) [\(.state)] \(.text | onterm)"
-                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | onterm)"] | join("")) end]
+                 then "- **\($label)** (\(.state)): \(.text | hideids($unk) | onmd)"
+                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | hideids($unk) | onmd)"] | join(""))
+                 else "\($label) [\(.state)] \(.text | hideids($unk) | onterm)"
+                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | hideids($unk) | onterm)"] | join("")) end]
             | join("\n")) end end' 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     case "$_res" in
