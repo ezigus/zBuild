@@ -21,41 +21,35 @@
 #             given one that cannot be used (a folder, empty, not a store) it is
 #             rc 3 with the records drawn and the copy named, before any missing
 #             record is (round 11)
-# D61 [change] round 14: the status line hides an id the persisted copy does
-#             not hold (every id the store holds, when none is given); a persisted copy empty or a
-#             folder never leaves "start a new store" as the advice; the prompt
-#             draw: rc 3 beside an unreadable copy, zb_rec_check for an empty
-#             one; a folder store with a good copy kept: move it aside only; a
-#             gone store names its copy's kind
+# D61 [change] the status line says a record the persisted copy does not hold
+#             as "a new <kind>", shows one it holds, and with no copy given hides
+#             every record the store holds; the prompt draw beside an unreadable
+#             copy is rc 3 with the record drawn (round 14)
 # D62 [change] the status line hides only an id the store holds as a record
 #             and the persisted copy does not, as "a new <kind>"; an id in no
 #             store is named; an "id" inside a field of the copy is not a record
 #             (round 14, batch 2)
 # D63 [change] the status line keeps the store's words to 2,000 characters,
 #             one status line, however long the message (round 14, perf)
-# D64 [change] round 15: the status line masks again after hiding ids, hides
-#             an id behind a capital, with a 5-character code or a digit in its
-#             code, and is never cut inside an id; a folder store beside an empty
-#             copy is told to find the last good copy; the prompt draw names a
-#             gone store's copy as a folder
-# D65 [change] round 15, batch 2: a write's rc 1 on a store that cannot be
-#             used, with the persisted copy given, gets the persisted-copy advice,
-#             never "start a new store"; a backup kept beside it is restored, and
-#             if that is refused the persisted copy is next; a record the message
-#             carries that the store lacks says to make the message from this
-#             store
-# D66 [change] round 16: a refusal that quotes "not a record store" from a
-#             model is a refusal, said in the store's words; a write's rc 1 on a
-#             store it could not use keeps the store's reason, without its "start
-#             a new store"; an id asked for that the store lacks says to ask only
-#             for ids it holds; a caller's nocasematch does not change which ids
-#             are hidden
-# D67 [change] round 16, simplified: with a persisted copy there, whatever is
-#             wrong with the store, every place gives one advice — zb_rec_check
-#             both, carry on from the sound one, never starting a new store; with
-#             none, the store's own advice; a gone store beside a copy that holds
-#             records or cannot be read is rc 2 in both draws, beside a sound
-#             empty copy rc 0; a sound store beside an unusable copy is rc 3
+# D64 [change] the status line masks again after hiding ids, hides an id behind
+#             a capital, with a 5-character code or a digit in its code, and is
+#             never cut inside an id (round 15)
+# D65 [change] a record the message carries that the store lacks says to make
+#             the message from this store (round 15)
+# D66 [change] a refusal that quotes "not a record store" stays a refusal in
+#             the store's words; an id asked for that the store lacks says to ask
+#             only for ids it holds; a caller's nocasematch changes no hiding
+#             (round 16)
+# D67 [change] simplified (round 16–17): with a persisted copy there, whatever
+#             is wrong with the store, every place gives one advice — restore the
+#             store first, and if that refuses, copy the persisted copy over once
+#             zb_rec_check finds it sound, never starting a new store; a folder
+#             is moved aside and an unreadable file made readable first; with no
+#             copy, the store's own advice; a gone store beside a copy that holds
+#             records or cannot be read is rc 2 in both draws, beside a sound empty
+#             copy rc 0; a sound store beside an unusable copy is rc 3; a write's
+#             rc 1 on a store it could not use says so with the advice, not the
+#             store's words; the caller's nocasematch is given back on every path
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -219,7 +213,9 @@ _D="$T/d67"; mkdir "$_D"; _bad67=""
 cp "$S" "$_D/rec.keep"; : > "$_D/empty.keep"; mkdir "$_D/dir.keep"; printf '{"records":[1]}' > "$_D/odd.keep"
 zb_rec_apply "$_D/none.keep" '[]' engine > /dev/null
 _m67="$(zb_rec_message "$S" engine build "" "")"
-for _st in gone goneb empty broken folder; do
+_sts="gone goneb empty broken folder"
+: > "$_D/probe"; chmod 000 "$_D/probe"; [[ -r "$_D/probe" ]] || _sts+=" unread"; chmod 600 "$_D/probe"
+for _st in $_sts; do
     for _pk in rec empty dir odd absent; do
         _s="$_D/$_st.$_pk.json"; _p="$_D/$_pk.keep"
         case "$_st" in
@@ -227,20 +223,28 @@ for _st in gone goneb empty broken folder; do
             empty) : > "$_s" ;;
             broken) printf '{bad' > "$_s" ;;
             folder) mkdir "$_s" ;;
+            unread) cp "$S" "$_s"; chmod 000 "$_s" ;;
         esac
         _l2="$(zb_rec_status_line 2 "$_s" build "" "$_p")"
         zb_rec_render_people "$_s" "$_p" terminal > /dev/null 2> "$_D/pp.err"; _rp=$?
         zb_rec_render_prompt "$_s" "$_m67" "$_p" > /dev/null 2> "$_D/pm.err"; _rm=$?
         # A write after the draws: one that fails (rc 1) is said with the advice;
         # one that succeeds (a gone store with no copy kept) has no line to say.
-        _l1="$_l2"; _w1="$(zb_rec_new_v _id "$_s" RQFSTG intake "x" 2>&1)" || _l1="$(zb_rec_status_line 1 "$_s" build "$_w1" "$_p")"
+        _l1="$_l2"; _w1="$(zb_rec_new_v _id "$_s" RQFSTG intake "x" 2>&1)" || {
+            shopt -s nocasematch
+            _l1="$(zb_rec_status_line 1 "$_s" build "$_w1" "$_p"; shopt -q nocasematch || echo NOCASE-LOST)"
+            shopt -u nocasematch
+        }
+        [[ "$_l1" == *NOCASE-LOST* ]] && _bad67+="$_st/$_pk:nocase "
         if [[ "$_pk" == absent ]]; then
             [[ "$_l2" == *"never starting a new store"* ]] && _bad67+="$_st/$_pk:status2 "
         else
             for _said in "$_l2" "$_l1" "$(cat "$_D/pp.err")" "$(cat "$_D/pm.err")"; do
-                [[ "$_said" == *"never starting a new store"* && "$_said" == *"zb_rec_check $_p"* && "$_said" != *"to start a new store"* ]] || { _bad67+="$_st/$_pk:advice "; break; }
+                [[ "$_said" == *"zb_rec_restore $_s first"* && "$_said" == *"never starting a new store"* && "$_said" == *"zb_rec_check $_p"* && "$_said" != *"to start a new store"* ]] || { _bad67+="$_st/$_pk:advice "; break; }
             done
             (( _rp == 2 && _rm == 2 )) || _bad67+="$_st/$_pk:rc$_rp/$_rm "
+            [[ "$_l2" == *"is broken (record-store rc 2)"* ]] || _bad67+="$_st/$_pk:rc2-wording "
+            [[ "$_st" == unread && "$_l2" != *"make $_s readable, then"* ]] && _bad67+="$_st/$_pk:readable "
         fi
     done
 done
@@ -258,10 +262,20 @@ assert_eq "[D67] a sound store beside a persisted copy that cannot be used: rc 3
 cp "$S" "$_D/unr.keep"; chmod 000 "$_D/unr.keep"
 if [[ ! -r "$_D/unr.keep" ]]; then
     zb_rec_render_people "$_D/goneu.json" "$_D/unr.keep" terminal > /dev/null 2> "$_D/gu.err"; _rp=$?
+    zb_rec_render_prompt "$_D/goneu.json" "$_m67" "$_D/unr.keep" > /dev/null 2> "$_D/gum.err"; _rg=$?
     zb_rec_render_prompt "$S" "$_m67" "$_D/unr.keep" > /dev/null 2>&1; _rm=$?
-    assert_eq "[D67] a persisted copy not readable: a gone store is rc 2 with the advice; beside a sound store rc 3" "2|yes|3" \
-        "$_rp|$(grep -q 'never starting a new store' "$_D/gu.err" && echo yes || echo no)|$_rm"
+    assert_eq "[D67] a persisted copy not readable: a gone store is rc 2 with the advice in both draws; beside a sound store rc 3" "2|2|yes|yes|3" \
+        "$_rp|$_rg|$(grep -q 'never starting a new store' "$_D/gu.err" && echo yes || echo no)|$(grep -q 'never starting a new store' "$_D/gum.err" && echo yes || echo no)|$_rm"
 fi
 chmod 600 "$_D/unr.keep"
+
+# A store's words with "start a new store" in them never reach the rc 1 line
+# beside a persisted copy, so no cut can join a secret or an id.
+_S67="$_D/rt.json"; zb_rec_new_v _id "$_S67" RQFSTG intake "first"
+zb_rec_apply "$_D/rt.keep" '[]' engine > /dev/null; : > "$_D/rtg.json.bak"
+_wrt="$(zb_rec_new_v _id "$_D/rtg.json" RQFSTG intake "x" 2>&1)"
+_lrt="$(zb_rec_status_line 1 "$_D/rtg.json" build "$_wrt quoted: tok: move a to start a new storeen=abcdefgh12345 RQ(move b to start a new storeFSTG-1" "$_D/rt.keep")"
+assert_eq "[D67] the rc 1 line beside a persisted copy carries no store words: nothing a cut could join" "clean|no|yes" \
+    "$(zbuild_scan_secret_content "$_lrt" > /dev/null && echo flagged || echo clean)|$([[ "$_lrt" == *quoted* ]] && echo yes || echo no)|$([[ "$_lrt" == *"could not be used"* ]] && echo yes || echo no)"
 
 print_test_results

@@ -120,14 +120,15 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 
 # _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
 # that cannot be used. A folder is moved aside and an unreadable file made
-# readable. Then, when a persisted copy is there, one rule: a new store would
-# mint its ids again, so zb_rec_check names which of the two is sound and work
-# carries on from that one. With none, the store's own advice. No subshell.
+# readable. Then, when a persisted copy is there, one rule: the store's kept
+# copy is restored first, and if that refuses, the persisted copy is copied
+# over once zb_rec_check finds it sound — never a new store, which would mint
+# its ids again. With none, the store's own advice. No subshell.
 _zb_rec_render_fix_v() {
     local -n _zrf="$1"; local _adv=""
-    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_check $2 and zb_rec_check $3 name why; carry on from whichever is sound (zb_rec_restore $2 puts back its kept copy, or copy $3 to $2), never starting a new store while $3 may hold records"
+    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_restore $2 first; if it refuses, copy $3 to $2 once zb_rec_check $3 finds it sound, never starting a new store while $3 may hold records"
     if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside${_adv:+, then $_adv}"; return 0; fi
-    if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
+    if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable${_adv:+, then $_adv}"; return 0; fi
     if [[ -n "$_adv" ]]; then _zrf="$_adv"; else zb_rec_kept_hint_v _zrf "$2"; fi
     return 0
 }
@@ -347,30 +348,27 @@ zb_rec_status_line() {
         # Masked again: "a new test" before "oken=" would spell a secret.
         zbuild_mask_secrets_v _m "$_out$_rest"
     fi
-    # A write returns rc 1 for a store it could not use too: then the advice is
-    # the persisted copy's, never the store's own "start a new store".
-    # The store's own sentence is matched with its path, never the phrase
-    # anywhere: a refusal may quote words a model wrote.
+    # A write returns rc 1 for a store it could not use too (by the file tests,
+    # or the store's own sentence with its path — never a phrase a refusal may
+    # quote): beside a persisted copy that line says so and gives the advice,
+    # without the store's words, whose "start a new store" is the wrong fix.
+    local _line=""
     if [[ "$1" == 1 && -n "${5:-}" && -e "$5" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"$2 is not a record store ("* ) ]]; then
         _zb_rec_render_fix_v _fix "$2" "$5"
-        # The store's reason stays; only its "start a new store" goes.
-        local _nre='^(.*)(: |\()move [^;)]*to start a new store\)?(.*)$'
-        while [[ "$_m" =~ $_nre ]]; do
-            _m="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
-        done
-        printf '%s: the record store did not carry out the call: %s; %s\n' "$3" "$_m" "$_fix"
-        (( _nc )) && shopt -s nocasematch
-        return 0
+        _line="$3: the record store $2 could not be used: zb_rec_check $2 names why; $_fix"
     fi
-    case "$1" in
-        0) ;;
-        1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"
-           else printf '%s: the record store did not carry out the call (record-store rc 1)\n' "$3"; fi ;;
-        2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
-           [[ "$_fix" == zb_rec_check* || "$_fix" == *"is a folder"* ]] || _fix="zb_rec_check $2 names why; $_fix"
-           printf '%s: the record store %s is broken (record-store rc 2)%s: %s\n' "$3" "$2" "${_m:+: $_m}" "$_fix" ;;
-        *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;
-    esac
+    if [[ -z "$_line" ]]; then
+        case "$1" in
+            0) ;;
+            1) _line="$3: the record store did not carry out the call${_m:+: $_m}"
+               [[ -n "$_m" ]] || _line+=" (record-store rc 1)" ;;
+            2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
+               [[ "$_fix" == *"is a folder"* ]] || _fix="zb_rec_check $2 names why; $_fix"
+               _line="$3: the record store $2 is broken (record-store rc 2)${_m:+: $_m}: $_fix" ;;
+            *) _line="$3: the record store answered rc $1" ;;
+        esac
+    fi
+    [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0
 }
