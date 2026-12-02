@@ -415,14 +415,29 @@ _K54="$T/k54.keep"; cp "$S" "$_K54"
 printf 'garbage' > "$T/b54.json"
 _m54="$(zb_rec_message "$S" engine build "" "")"
 zb_rec_render_prompt "$T/b54.json" "$_m54" "$_K54" > /dev/null 2> "$T/b54.err"; _rc=$?
-assert_eq "[D54] a prompt draw given the persisted copy: copy it back, never start a new store" "2|yes|no" \
-    "$_rc|$(grep -q "copy $_K54 to $T/b54.json" "$T/b54.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/b54.err" && echo yes || echo no)"
+assert_eq "[D54] a prompt draw given the persisted copy: copy it back once checked, never start a new store" "2|yes|no" \
+    "$_rc|$(grep -q "copy $_K54 to $T/b54.json once zb_rec_check $_K54 finds it sound" "$T/b54.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/b54.err" && echo yes || echo no)"
+# A copy cut just after an id, and one cut where a record closes (it ends in
+# "}" yet does not parse), and one that parses but is not a store: no advice
+# ever sends anyone to copy one back unchecked.
 _full="$(< "$S")"; _pre="${_full%%\"id\"*}"; printf '%s' "${_full:0:${#_pre}+20}" > "$T/cut54.keep"
-assert_eq "[D54] the cut copy names an id" "yes" "$(grep -q '"id"' "$T/cut54.keep" && echo yes || echo no)"
-zb_rec_render_people "$T/b54.json" "$T/cut54.keep" terminal > /dev/null 2> "$T/c54.err"
-_l54="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/cut54.keep")"
-assert_eq "[D54] a persisted copy cut short is not taken as holding records" "no|no" \
-    "$(grep -q "copy $T/cut54.keep" "$T/c54.err" && echo yes || echo no)|$([[ "$_l54" == *"copy $T/cut54.keep"* ]] && echo yes || echo no)"
+_rec1="${_full#*\"records\":[}"; _rec1="${_rec1%%\},\{\"id\"*}"; printf '%s' "${_full%%\"records\":\[*}\"records\":[$_rec1}" > "$T/cutb54.keep"
+printf '{"records":[{"id":"x"}]}' > "$T/odd54b.keep"
+assert_eq "[D54] the cut copies name an id; the second ends in } and does not parse" "yes|yes|no" \
+    "$(grep -q '"id"' "$T/cut54.keep" && echo yes || echo no)|$([[ "$(< "$T/cutb54.keep")" == *'}' ]] && echo yes || echo no)|$(jq -e . "$T/cutb54.keep" > /dev/null 2>&1 && echo yes || echo no)"
+for _k in cut54 cutb54 odd54b; do
+    zb_rec_render_people "$T/b54.json" "$T/$_k.keep" terminal > /dev/null 2> "$T/c54.err"
+    _l54="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/$_k.keep")"
+    _bad=""
+    for _said in "$(cat "$T/c54.err")" "$_l54"; do
+        [[ "$_said" == *"copy $T/$_k.keep"* && "$_said" != *"once zb_rec_check $T/$_k.keep finds it sound"* ]] && _bad=yes
+    done
+    assert_eq "[D54] a persisted copy that may not be sound ($_k): never copied back unchecked" "" "$_bad"
+done
+_m54g="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_prompt "$T/gone54.json" "$_m54g" "$T/cutb54.keep" > /dev/null 2>&1; _rp=$?
+zb_rec_render_people "$T/gone54.json" "$T/cutb54.keep" terminal > /dev/null 2>&1; _rq=$?
+assert_eq "[D54] a gone store beside a copy that does not parse: the prompt and people draws agree" "$_rq" "$_rp"
 
 # ── D54 (every kind of store, and a copy that is not a store) ────────────────
 : > "$T/e54.json"; mkdir "$T/f54.json"

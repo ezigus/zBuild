@@ -125,23 +125,24 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 # again, so the persisted copy is copied back instead. No subshell.
 _zb_rec_render_fix_v() {
     local -n _zrf="$1"; local _zrk=false _zrc=""
-    # The copy holds records when it is whole (its JSON ends) and its list of
-    # records starts with a record, an object: a copy cut short, or one whose
-    # list holds anything else, does not. Read in bash, so no draw runs a
-    # second jq and the status line starts no process.
-    if [[ -n "${3:-}" && ! -d "$3" && -r "$3" && ! -s "$2.bak" ]]; then
+    # Whether the copy is sound only zb_rec_check can say (bash cannot tell
+    # whole JSON from a copy cut short), so the advice names it: a copy that
+    # names a record is copied back once zb_rec_check finds it sound. Read in
+    # bash, a regular file only, so no draw runs a second jq and the status line
+    # starts no process.
+    if [[ -n "${3:-}" && -f "$3" && -r "$3" && ! -s "$2.bak" ]]; then
         IFS= read -r -d '' _zrc < "$3" || :
-        _zrc="${_zrc%"${_zrc##*[![:space:]]}"}"
-        [[ "$_zrc" == *'}' && "$_zrc" == *'"records":[{'* && "$_zrc" == *'"id":"'* ]] && _zrk=true
+        [[ "$_zrc" == *'"id":"'* ]] && _zrk=true
     fi
+    local _back="copy $3 to $2 once zb_rec_check $3 finds it sound, to carry on from the persisted copy"
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
-        [[ "$_zrk" == true ]] && _zrf+=", then copy $3 to $2 to carry on from the persisted copy"
+        [[ "$_zrk" == true ]] && _zrf+=", then $_back"
         return 0
     fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
     zb_rec_kept_hint_v _zrf "$2"
-    [[ "$_zrk" == true && "$_zrf" != zb_rec_restore* ]] && _zrf="copy $3 to $2 to carry on from the persisted copy"
+    [[ "$_zrk" == true && "$_zrf" != zb_rec_restore* ]] && _zrf="$_back"
     return 0
 }
 
@@ -166,27 +167,33 @@ _zb_rec_render_jq() {
 # shows, drawn in the reply form: the records it carries, each once, with the
 # state and set fields it holds for them, open ones and owed ones. rc 2 when
 # the store cannot be read or lacks a record the message carries, nothing
-# drawn; given the persisted copy, its advice is the people draw's.
+# drawn; given the persisted copy, it is read as the people draw reads it (a
+# store gone while it holds records is rc 2, not a new store), and rc 3 when
+# the records are drawn but that copy cannot be used.
 zb_rec_render_prompt() {
-    local _raw=/dev/null _res
+    local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     _zb_rec_render_unreadable "$1" "${3:-}" && return 2
-    # Gone with no copy kept, while the persisted copy holds records: not a new
-    # store (that would mint their ids again), as the people draw says.
-    if [[ ! -e "$1" && -n "${3:-}" ]]; then
-        local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
-        [[ "$_gx" == copy* ]] && { _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2; }
+    if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
+    # The persisted copy, when given, is read as the people draw reads it, in
+    # this one jq: a store gone while it holds records is not a new store.
+    if [[ -n "${3:-}" ]]; then
+        if [[ -d "$3" || ( -e "$3" && ! -r "$3" ) ]]; then _zb_rec_render_say "the persisted copy $3 cannot be read"; _kb=1
+        elif [[ -e "$3" && ! -s "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is empty"; _kb=1
+        elif [[ -e "$3" ]]; then _praw="$3"; fi
     fi
-    [[ -e "$1" ]] && _raw="$1"
-    _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
-        readstore($zbraw) as $s | ($mraw | try fromjson catch null) as $m
+    _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
+        --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
+        readstore($zbraw) as $s | readstore($praw) as $p | ($mraw | try fromjson catch null) as $m
         # A message is what zb_rec_message makes: a list of carried ids, and if
         # there, a list of owed ids and objects of states and set fields.
         | def strs: type == "array" and all(.[]; type == "string");
           if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
              or (($m.seen // {}) | type != "object" or any(.[]; type != "string"))
              or (($m.seenset // {}) | type != "object" or any(.[]; strs | not)) then "NOTMSG"
-          elif $s == null then "BROKEN" else
-          ($s.records | map({key: .id, value: .}) | from_entries) as $ix
+          elif $s == null then "BROKEN"
+          elif $absent and (($p // {records: []}).records | length) > 0 then "GONE" else
+          (if $p == null then "keptbad" else "ok" end),
+          (($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
           | reduce ($m.carries // [])[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids
           | [.[] | select($ix[.] == null)] as $gone
@@ -197,17 +204,24 @@ zb_rec_render_prompt() {
              | ($m.seenset[$r.id] // ($r.fields | keys)) as $shown
              | ("\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | select(.key as $k | $shown | index($k)) | "\n\(.key): \(.value | val | onprompt)"] | join("")))]
-            | join("\n\n") end end' 3<<< "$2" 2>&1)" \
+            | join("\n\n") end) end' 3<<< "$2" 2>&1)" \
         || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         local _fx; _zb_rec_render_fix_v _fx "$1" "${3:-}"
         _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
         _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
-    elif [[ "$_res" == "MISSING "* ]]; then
+    elif [[ "$_res" == GONE ]]; then
+        local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
+        _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2
+    fi
+    IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
+    if [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
+    return $(( _kb ? 3 : 0 ))
 }
 
 # zb_rec_render_people <store> <persisted-store> <markdown|terminal> [ids] —
