@@ -59,6 +59,14 @@
 #              the model asked again naming its state now; a lost store names
 #              zb_rec_restore and a message that is not one is the caller's,
 #              both before any ask (review round 2, batch 2)
+# P13 [change] a stage that may move a record from its state may note it, but
+#              not from a state it has no move from; a hyphenated state is read
+#              whole; a take into a store not made yet makes it; the second ask
+#              reads answers against what the model was shown, so a move it was
+#              not told of is never undone; an unreadable store is named as the
+#              store; a field already set is never overwritten from a reply,
+#              not even in a race; a letter that shows as blank is no text
+#              (review round 3)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -182,7 +190,7 @@ assert_eq "[P7] a line with a colon whose words name no field carries on the lin
 zb_rec_new_v _id "$S" DSPART design "release the lock in a trap"
 _r7d=$'DSPART-1: wrong — the test must change\nwhy: it reads a file the step removes'
 zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"build","carries":["DSPART-1"],"owes":["DSPART-1"]}' build "$_r7d"
-assert_eq "[P7] a kind's own why is set as its field" '{"op":"field","id":"DSPART-1","field":"why","value":"it reads a file the step removes","by":"build","line":2}' \
+assert_eq "[P7] a kind's own why is set as its field" '{"op":"field","id":"DSPART-1","field":"why","value":"it reads a file the step removes","by":"build","fresh":true,"line":2}' \
     "$(jq -c '.[1]' <<< "$_ops")"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
@@ -208,7 +216,7 @@ assert_eq "[P9] a wrapped line carries on whatever it is under" \
     "$(jq -r '"\(.[0].text)|\(.[0].fields.quote)|\(.[0].fields.severity)|\(.[1].note.why)"' <<< "$_ops")"
 assert_contains "[P9] a blank line ends the item: prose after it is not in the form" "$_probs" "line 11: not in the form"
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — done\nseverity: low'
-assert_eq "[P9] a field under an answer is its own change" '{"op":"field","id":"FNLOCK-1","field":"severity","value":"low","by":"build","line":2}' "$(jq -c '.[1]' <<< "$_ops")"
+assert_eq "[P9] a field under an answer is its own change" '{"op":"field","id":"FNLOCK-1","field":"severity","value":"low","by":"build","fresh":true,"line":2}' "$(jq -c '.[1]' <<< "$_ops")"
 _s9="$T/s9.json"; zb_rec_new_v _id "$_s9" FNLOCK review_lenses "x"; zb_rec_new_v _id "$_s9" RQTIME intake "y"
 _m9="$(zb_rec_message "$_s9" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"
 : > "$T/asks9"
@@ -347,5 +355,40 @@ assert_eq "[P12] a lost store names zb_rec_restore, the model not asked" "3|0|ye
 : > "$T/asksL"
 zb_rec_reply_take "$S" '{carries:' build _askL "## T" > /dev/null 2> "$T/m12.err"; _rc=$?
 assert_eq "[P12] a message that is not one is the caller's: rc 3, the model not asked" "3|0|yes" "$_rc|$(_calls "$T/asksL")|$(grep -q "the caller's message is not a message" "$T/m12.err" && echo yes || echo no)"
+
+# ── P13 ──────────────────────────────────────────────────────────────────────
+_Q="$T/q13.json"; zb_rec_new_v _id "$_Q" RQTIME intake "y"; zb_rec_new_v _id "$_Q" RQMETS intake "z"
+zb_rec_move "$_Q" RQMETS-1 covered test-author > /dev/null; zb_rec_move "$_Q" RQMETS-1 met issue-acceptance > /dev/null
+zb_rec_apply "$_Q" '[{"op":"note","id":"RQTIME-1","at":"open","by":"design","note":{"text":"seen"}}]' > /dev/null 2>&1; _rc=$?
+assert_eq "[P13] a stage that may move a record from its state may note it" "0" "$_rc"
+zb_rec_apply "$_Q" '[{"op":"note","id":"RQMETS-1","at":"met","by":"design","note":{"text":"seen"}}]' > /dev/null 2>&1; _rc=$?
+assert_eq "[P13] …but not from a state it has no move from" "1" "$_rc"
+_D="$T/d13.json"; zb_rec_new_v _id "$_D" DSPART design "a part"
+zb_rec_reply_ops_v _ops _probs "$_D" '{"from":"engine","to":"build","carries":["DSPART-1"],"owes":[]}' build 'DSPART-1: not-mine — the lock belongs to another step'; _rc=$?
+assert_eq "[P13] a hyphenated state is read whole" "0|not-mine|the lock belongs to another step" "$_rc|$(jq -r '"\(.[0].to)|\(.[0].note.text)"' <<< "$_ops")"
+_askNew() { printf 'RQLOCK: open — the lock is released\n'; }
+zb_rec_reply_take "$T/new13/s.json" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake _askNew "## T" > "$T/new13.out" 2>&1; _rc=$?
+assert_eq "[P13] a take into a store not made yet makes it" "0|RQLOCK-1" "$_rc|$(cat "$T/new13.out")"
+_R2="$T/race2.json"; zb_rec_new_v _id "$_R2" FNLOCK build "x"
+: > "$T/asksR2"
+_askR2() { printf 'x\n' >> "$T/asksR2"
+    case "$(_calls "$T/asksR2")" in
+        1) zb_rec_move "$_R2" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — still open\n\njunk\n' ;;
+        *) printf 'FNLOCK-1: open — still open\n' ;; esac; }
+zb_rec_reply_take "$_R2" "$(zb_rec_message "$_R2" engine build FNLOCK-1 FNLOCK-1)" build _askR2 "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P13] a move the model was not told of is never undone on the second ask" "answered" "$(zb_rec_get "$_R2" FNLOCK-1 | jq -r .state)"
+_U="$T/u13"; mkdir -p "$_U"; zb_rec_new_v _id "$_U/s.json" FNLOCK lens "x"; chmod 000 "$_U/s.json"
+zb_rec_reply_take "$_U/s.json" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens _askNew "## T" > /dev/null 2> "$T/u13.err"; _rc=$?
+chmod 644 "$_U/s.json"
+assert_eq "[P13] an unreadable store is named as the store, not the caller's message" "3|yes|no" \
+    "$_rc|$(grep -q "cannot be read" "$T/u13.err" && echo yes || echo no)|$(grep -q "caller's message" "$T/u13.err" && echo yes || echo no)"
+_F="$T/f13.json"; zb_rec_new_v _id "$_F" FNLOCK review_lenses "x"
+zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"released in the trap","by":"build"}]' > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_F" '{"from":"engine","to":"deploy","carries":["FNLOCK-1"],"owes":[]}' deploy $'FNLOCK-1: open — ok\nanswer: never fixed'
+assert_contains "[P13] a field already set is never overwritten from a reply" "$_probs" "line 2: answer of FNLOCK-1 is set already"
+zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"raced","by":"deploy","fresh":true}]' 2> "$T/f13.err"; _rc=$?
+assert_eq "[P13] …not even in a race: a reply's field is refused once set" "1|released in the trap" "$_rc|$(zb_rec_get "$_F" FNLOCK-1 | jq -r .fields.answer)"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — ㅤ'
+assert_contains "[P13] a letter that shows as blank is no text" "$_probs" "line 1: an answer needs its text"
 
 print_test_results

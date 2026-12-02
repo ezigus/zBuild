@@ -154,7 +154,11 @@ def change($o):
       then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at | tostring)"}
       else move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {}) end)
   elif $o.op == "note" then note($o.id // ""; $o.at; $o.by // ""; $o.note // {})
-  elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
+  elif $o.op == "field" then (at($o.id // "") as $i
+    # A field from a reply only fills an empty one: one set since it was read is kept (#2676 §8).
+    | if $o.fresh == true and $i != null and (.records[$i].fields[$o.field // ""] // null) != null
+      then {error: "\($o.field) of \($o.id) is set already"}
+      else field($o.id // ""; $o.field // ""; $o.value; $o.by // "") end)
   else {error: "no change \($o.op)"} end;
 def changes($ops):
   if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
