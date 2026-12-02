@@ -278,9 +278,8 @@ zb_rec_render_people() {
 # line says of a stage's record write or read (R6), not of a draw: nothing for
 # rc 0. rc 1 means a refused change, a store a write could not use, or no such
 # record for a read, so it says only that the call was not carried out, in the
-# store's own words (masked). For rc 2, a store that cannot be opened is to be
-# made readable; otherwise the store's own advice (restore its copy, or what to
-# move aside).
+# store's own words (masked). For rc 2, and for rc 1 on a store it could not
+# use beside a persisted copy, what to do is _zb_rec_render_fix_v's one rule.
 zb_rec_status_line() {
     local _m="${4:-}" _fix
     # Printable ASCII only: an invisible character drops out, so a secret it
@@ -369,6 +368,9 @@ zb_rec_status_line() {
             *) _line="$3: the record store answered rc $1" ;;
         esac
     fi
+    # The finished line is masked once more: words joined after the store's
+    # (": zb_rec_check …") could complete a credential its last word began.
+    [[ -n "$_line" ]] && zbuild_mask_secrets_v _line "$_line"
     [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0
