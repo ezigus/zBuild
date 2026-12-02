@@ -40,11 +40,12 @@ def allfields: [rules.kinds[].fields | keys[]] | unique;
 def recby($st; $id): $st.ix[$id].by;
 (if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
 | if $st0 == null then "BROKEN" else
-($st0 | {ix: (.records | map({key: .id, value: {kind, by, state}}) | from_entries)}) as $st
+($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
+| ($m.carries // []) as $carried
 | ($zbreply | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null};
     ($e.key + 1) as $k | ($e.value | ws) as $l
-    | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z][a-z-]*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $hdr
+    | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $hdr
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null then false
@@ -52,22 +53,24 @@ def recby($st; $id): $st.ix[$id].by;
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
     | if $l == "" then .cur = null | .last = null
       elif $l == "LOOP_COMPLETE" then .
-      elif $hdr == null and ($isfield | not) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")) then
+      elif $hdr == null and ($isfield | not) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")) and kindof($l) != null then
         .probs += ["line \($k): a record line is <id or code>: <state> — <text>"] | .cur = null | .last = null
       elif $hdr != null then
         $hdr as $h
         | if false then .
           elif $h.n != null then ("\($h.code)-\($h.n)") as $id
             | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null
-              elif ($h.text // "") == "" then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
-              elif $h.state == $st.ix[$id].state then .ops += [{op: "note", id: $id, by: $by, note: {text: $h.text}, line: $k}]
+              elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null
+              elif ([.ops[] | select(.op != "new" and .id == $id)] | length) > 0 then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null
+              elif ($h.text // "") | test("[\\p{L}\\p{N}]") | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
+              elif $h.state == $st.ix[$id].state then .ops += [{op: "note", id: $id, at: $h.state, by: $by, note: {text: $h.text}, line: $k}]
                 | .cur = (.ops | length - 1) | .last = {at: "text"}
               else .ops += [{op: "move", id: $id, to: $h.state, by: $by, note: {text: $h.text}, line: $k}]
                 | .cur = (.ops | length - 1) | .last = {at: "text"} end
           else kindof($h.code) as $kd
             | if $kd == null then .probs += ["line \($k): no kind has the prefix \($h.code[0:2])"] | .cur = null | .last = null
               elif $h.state != rules.kinds[$kd].initial then .probs += ["line \($k): a new \($kd) starts \(rules.kinds[$kd].initial), not \($h.state)"] | .cur = null | .last = null
-              elif ($h.text // "") == "" then .probs += ["line \($k): a new record needs its text"] | .cur = null | .last = null
+              elif ($h.text // "") | test("[\\p{L}\\p{N}]") | not then .probs += ["line \($k): a new record needs its text"] | .cur = null | .last = null
               else .ops += [{op: "new", code: $h.code, by: $by, text: $h.text, fields: {}, line: $k}]
                 | .cur = (.ops | length - 1) | .last = {at: "text"} end end
       elif $isfield then
@@ -76,7 +79,7 @@ def recby($st; $id): $st.ix[$id].by;
           else .ops[.cur] as $op | opkind($st; $op) as $kd0
             | rules.kinds[$kd0].fields[$key] as $own
             | if ($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))
-                 and ($own == null or (may($by; $own.by; recby($st; $op.id)) | not))
+                 and ($own == null or (may($by; $own.by; recby($st; $op.id)) | not) or ($st.ix[$op.id].set | index($key)) != null)
               then .ops[.cur].note[$key] = $f.val | .last = {at: "note", key: $key}
               else $kd0 as $kd
                 | rules.kinds[$kd].fields[$key] as $spec

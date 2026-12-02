@@ -46,6 +46,14 @@
 #              issue text's verdict); a lost store or a caller's bad <by> is
 #              rc 3 before any ask; NaN is a problem on its own line; a take
 #              starts five programs (review round 1, batch 2)
+# P11 [change] only a stage a record's rules name may note it, on the state it
+#              read, and the note is marked; an answer names a record the
+#              message carries, once; a field already set is kept, what an
+#              answer says of it going into the history; text needs a letter or
+#              digit; a word like FIXME: carries on; a dash with no spaces ends
+#              the state; the ids alone reach stdout; a write the store refuses
+#              for its own reasons is rc 3; the parser names a broken store;
+#              a failed call is asked once (review round 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -108,16 +116,17 @@ assert_eq "[P3] a wrapped line carries on the text; blank lines and the stop wor
 _before="$(cat "$S")"
 _bad='Here is my answer.
 RQTIME-1: covered — tested
+size: big
 FNNOPE-7: closed — gone
 FNCODE: closed — a new one cannot start closed
-RQTIME-1: met — wrong stage
-size: big'
+RQTIME-1: met — a second answer'
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "$_bad"; _rc=$?
 assert_eq "[P4] a wrong reply is rc 1" "1" "$_rc"
 assert_contains "[P4] a line outside the form is named" "$_probs" "line 1: not in the form"
-assert_contains "[P4] an unknown id is named" "$_probs" "line 3: no record FNNOPE-7"
-assert_contains "[P4] a new record not in its kind's first state is named" "$_probs" "line 4: a new finding starts open, not closed"
-assert_contains "[P4] a field the record's kind has not is named" "$_probs" "line 6: a requirement has no field size"
+assert_contains "[P4] an unknown id is named" "$_probs" "line 4: no record FNNOPE-7"
+assert_contains "[P4] a new record not in its kind's first state is named" "$_probs" "line 5: a new finding starts open, not closed"
+assert_contains "[P4] a field the record's kind has not is named" "$_probs" "line 3: a requirement has no field size"
+assert_contains "[P4] a second answer to one record is named" "$_probs" "line 6: RQTIME-1 is answered once a reply"
 assert_contains "[P4] a missed owed answer is named" "$_probs" "FNLOCK-1 is owed an answer and has none"
 assert_eq "[P4] and nothing is written" "$_before" "$(cat "$S")"
 
@@ -215,7 +224,7 @@ assert_contains "[P9] …saying so" "$(cat "$T/p9f.err")" "the model call failed
 zb_rec_reply_ops_v _ops _probs "$T/no-store-yet.json" "$_msg" build 'FNLOCK-1: answered — x'
 assert_contains "[P9] a store not made yet is empty: an id in it is unknown, named" "$_probs" "line 1: no record FNLOCK-1"
 for _b in $'ZZABC: open — x' $'FNABC: open' $'severity: high' $'FNABC:' $'FNLOCK-1: answered – en dash' $'FNLOCK-1: answered -- two dashes'; do
-    zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens "$_b"; _rc=$?
+    zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":["FNLOCK-1"],"owes":[]}' lens "$_b"; _rc=$?
     case "$_b" in
         ZZ*) assert_contains "[P9] a code of no kind is named" "$_probs" "no kind has the prefix ZZ" ;;
         'FNABC: open') assert_contains "[P9] a new record with no text is named" "$_probs" "a new record needs its text" ;;
@@ -257,5 +266,59 @@ _askp() { printf 'FNLOCK-1: answered — done\n'; }
 # shellcheck disable=SC2123  # only the counted programs on PATH, on purpose
 ( PATH="$_shim10"; zb_rec_reply_take "$_P" "$_m10" build _askp "## T" ) > /dev/null 2>&1; _rc=$?
 assert_eq "[P10] a take starts five programs: a soundness check, the parse, and the write's jq, flock and mv" "0|5" "$_rc|$(_calls "$T/execs10")"
+
+# ── P11 ──────────────────────────────────────────────────────────────────────
+_N="$T/n11.json"; zb_rec_new_v _id "$_N" FNLOCK lens "x" '{"quote":"a.sh | flock 9"}'; zb_rec_new_v _id "$_N" RQTIME intake "y"
+zb_rec_apply "$_N" '[{"op":"note","id":"RQTIME-1","at":"open","by":"build","note":{"text":"hi"}}]' 2> "$T/n11.err"; _rc=$?
+assert_eq "[P11] a stage no rule of the record names may not note it" "1|yes" "$_rc|$(grep -q 'build may not note RQTIME-1' "$T/n11.err" && echo yes || echo no)"
+zb_rec_apply "$_N" '[{"op":"note","id":"RQTIME-1","at":"covered","by":"intake","note":{"text":"hi"}}]' 2> "$T/n11.err"; _rc=$?
+assert_eq "[P11] a note on a state the record has left is refused" "1|yes" "$_rc|$(grep -q 'RQTIME-1 is open now, not covered' "$T/n11.err" && echo yes || echo no)"
+for _bad in '{"op":"note","id":"RQTIME-1","at":"open","by":"raiser","note":{"text":"hi"}}' \
+            '{"op":"note","id":"RQTIME-1","at":"open","by":"intake","note":{"text":"hi","state":"met"}}' \
+            '{"op":"note","id":"RQTIME-1","at":"open","by":"intake","note":{"why":"no text"}}' \
+            '{"op":"note","id":"RQTIME-1","by":"intake","note":{"text":"no state read"}}'; do
+    zb_rec_apply "$_N" "[$_bad]" 2> /dev/null; _rc=$?
+    assert_eq "[P11] a note is refused: $_bad" "1" "$_rc"
+done
+zb_rec_apply "$_N" '[{"op":"note","id":"RQTIME-1","at":"open","by":"intake","note":{"text":"ok","why":"because","quote":"a.sh | x"}}]' > /dev/null; _rc=$?
+assert_eq "[P11] a note keeps its state, is marked, and keeps why and quote" '0|{"state":"open","by":"intake","text":"ok","why":"because","quote":"a.sh | x","noted":true}' \
+    "$_rc|$(zb_rec_get "$_N" RQTIME-1 | jq -c '.history[-1] | del(.run, .try)')"
+_m11='{"from":"engine","to":"lens","carries":["FNLOCK-1"],"owes":[]}'
+zb_rec_reply_ops_v _ops _probs "$_N" "$_m11" lens 'RQTIME-1: open — still open'
+assert_contains "[P11] an answer to a record the message does not carry is a problem" "$_probs" "line 1: RQTIME-1 is not in this message"
+zb_rec_reply_ops_v _ops _probs "$_N" "$_m11" lens $'FNLOCK-1: answered — a\n\nFNLOCK-1: open — b'
+assert_contains "[P11] a record answered twice is a problem" "$_probs" "line 3: FNLOCK-1 is answered once a reply"
+zb_rec_reply_ops_v _ops _probs "$_N" "$_m11" lens $'FNLOCK-1: closed — fixed now\nquote: b.sh | flock -u 9'; _rc=$?
+zb_rec_apply "$_N" "$_ops" > /dev/null
+assert_eq "[P11] a quote already set is kept; the answer's quote goes into its history" "0|a.sh | flock 9|b.sh | flock -u 9" \
+    "$_rc|$(zb_rec_get "$_N" FNLOCK-1 | jq -r '"\(.fields.quote)|\(.history[-1].quote)"')"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — ​'
+assert_contains "[P11] text with no letter or digit is no text" "$_probs" "line 1: an answer needs its text"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — done, the code was\nFIXME: unlock here\nremoved'; _rc=$?
+assert_eq "[P11] a word like FIXME: carries on the text" "0|done, the code was FIXME: unlock here removed" "$_rc|$(jq -r '.[0].note.text' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build 'FNLOCK-1: answered--done'; _rc=$?
+assert_eq "[P11] a dash with no spaces ends the state" "0|answered|done" "$_rc|$(jq -r '"\(.[0].to // .[0].at)|\(.[0].note.text)"' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — x\nproven: maybe\njunk'
+assert_eq "[P11] with problems, the changes are still one JSON list" "yes" "$(jq -e 'type == "array"' <<< "$_ops" > /dev/null 2>&1 && echo yes || echo no)"
+assert_contains "[P11] a boolean that is neither true nor false is a problem" "$_probs" "line 2: proven takes a boolean"
+_I="$T/ids.json"; zb_rec_new_v _id "$_I" FNLOCK lens "x"
+_askI() { printf 'FNLOCK-1: answered — done\nFNNEW: open — a new one\n'; }
+zb_rec_reply_take "$_I" "$(zb_rec_message "$_I" engine build FNLOCK-1 FNLOCK-1)" build _askI "## T" > "$T/i.out" 2> "$T/i.err"; _rc=$?
+assert_eq "[P11] the ids alone reach stdout, nothing on stderr" "0|FNLOCK-1 FNNEW-1|" "$_rc|$(tr '\n' ' ' < "$T/i.out" | sed 's/ $//')|$(cat "$T/i.err")"
+_RO="$T/ro"; mkdir -p "$_RO"; zb_rec_new_v _id "$_RO/r.json" FNLOCK lens "x"; chmod 555 "$_RO"
+: > "$T/asksro"; _askro() { printf 'x\n' >> "$T/asksro"; printf 'FNLOCK-1: answered — done\n'; }
+zb_rec_reply_take "$_RO/r.json" "$(zb_rec_message "$_RO/r.json" engine build FNLOCK-1 FNLOCK-1)" build _askro "## T" > /dev/null 2> "$T/ro.err"; _rc=$?
+chmod 755 "$_RO"
+assert_eq "[P11] a write the store refuses for its own reasons is rc 3, not asked again" "3|1|yes" \
+    "$_rc|$(_calls "$T/asksro")|$(grep -q 'refused the write for its own reasons' "$T/ro.err" && echo yes || echo no)"
+printf '{"broken":' > "$T/broken11.json"
+zb_rec_reply_ops_v _ops _probs "$T/broken11.json" "$_msg" build 'FNLOCK-1: answered — x'; _rc=$?
+assert_eq "[P11] the parser names a broken store: rc 2" "2|yes" "$_rc|$([[ "$_probs" == *"zb_rec_check"* ]] && echo yes || echo no)"
+: > "$T/asks11"; _ask11() { printf 'x\n' >> "$T/asks11"; printf 'FNLOCK-1: answered — y\n'; }
+zb_rec_reply_take "$S" "$_msg" any _ask11 "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P11] a caller's bad <by> (any) is rc 3, the model not asked" "3|0" "$_rc|$(_calls "$T/asks11")"
+: > "$T/asksf"; _ask_fail2() { printf 'x\n' >> "$T/asksf"; return 7; }
+zb_rec_reply_take "$S" "$_msg" build _ask_fail2 "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P11] a failed model call is asked once: rc 4" "4|1" "$_rc|$(_calls "$T/asksf")"
 
 print_test_results
