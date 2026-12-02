@@ -251,13 +251,16 @@ shopt -s nocasematch
 zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGIN)" > /dev/null
 assert_eq "[D41] the status line gives back nocasematch when the caller had it on" "on" "$(shopt -q nocasematch && echo on || echo off)"
 shopt -u nocasematch
-printf '{x' > "$T/fork.json"
+printf '{x' > "$T/fork.json"; : > "$T/fork.pids"
+# Every command run records its process: under set -T a subshell runs the trap
+# too, so a fork shows as a second process.
 (
-    _main=$BASHPID
-    zb_rec_kept_hint_v() { echo "$BASHPID" > "$T/fork.pid"; printf -v "$1" '%s' "hint"; }
+    _main=$BASHPID; set -T
+    trap 'printf "%s\n" "$BASHPID" >> "$T/fork.pids"' DEBUG
     zb_rec_status_line 2 "$T/fork.json" build > "$T/fork.out"
-    [[ "$(< "$T/fork.pid")" == "$_main" ]] && echo same > "$T/fork.res" || echo forked > "$T/fork.res"
+    trap - DEBUG; set +T
+    if grep -qv "^$_main\$" "$T/fork.pids"; then echo forked; else echo same; fi > "$T/fork.res"
 )
-assert_eq "[D41] the status line's rc 2 does not fork for its hint" "same|yes" "$(cat "$T/fork.res" 2>/dev/null)|$(grep -q hint "$T/fork.out" && echo yes || echo no)"
+assert_eq "[D41] the status line's rc 2 does not fork for its hint" "same|yes" "$(cat "$T/fork.res" 2>/dev/null)|$(grep -q 'move .*fork.json aside' "$T/fork.out" && echo yes || echo no)"
 
 print_test_results
