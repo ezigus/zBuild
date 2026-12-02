@@ -167,9 +167,9 @@ else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
 # copy if one is kept, else there is none.
 _zb_rec_reply_kept() {
     if [[ -s "$1.bak" ]]; then printf 'zb_rec_restore %s puts its copy back' "$1"
-    elif [[ -e "$1.bak" ]]; then printf 'its only copy, %s, is empty: move %s aside to start a new store' "$1.bak" "$1.bak"
+    elif [[ -e "$1" && -e "$1.bak" ]]; then printf 'no earlier store is kept: move %s and %s aside to start a new store' "$1" "$1.bak"
     elif [[ -e "$1" ]]; then printf 'no earlier store is kept: move %s aside to start a new store' "$1"
-    else printf 'no earlier store is kept'; fi
+    else printf 'its only copy, %s, is empty: move %s aside to start a new store' "$1.bak" "$1.bak"; fi
 }
 
 # zb_rec_reply_ops_v <ops-var> <problems-var> <store> <message-json> <by> <reply>
@@ -190,7 +190,7 @@ zb_rec_reply_ops_v() {
     fi
     _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
-        || { [[ "$_res" == *"Could not open"* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
+        || { [[ "$_res" == *"Could not open $_store"* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
                  || _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
@@ -218,7 +218,7 @@ _zb_rec_reply_seen() {
     # The message reaches jq on a descriptor: with every carried record's state
     # in it, it can be longer than one argument may be.
     _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$_keep" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
-        || { [[ "$_res" == *"Could not open"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
+        || { [[ "$_res" == *"Could not open $4"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
     if [[ "$_res" == NOMSG ]]; then
         _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
     elif [[ "$_res" == BROKEN ]]; then

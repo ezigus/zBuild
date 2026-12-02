@@ -65,7 +65,9 @@
 #              named; lines under every kind of refused record line are not
 #              problems; an empty store with no copy kept says so (round 10);
 #              a store gone beside an empty copy says to move the copy aside;
-#              the parser names a store it cannot open (round 10, batch 2)
+#              the parser names a store it cannot open (round 10, batch 2);
+#              through a take too; both empty names both; a jq failure or a
+#              rules file it cannot open is not the store's (round 11)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -338,7 +340,8 @@ _shim18="$T/shim18"; mkdir -p "$_shim18"; _realjq="$(command -v jq)"
 printf '#!/bin/bash\nfor a in "$@"; do [[ "$a" == "$JQ_FAIL_ON" ]] && { echo "jq: killed" >&2; exit 137; }; done\nexec "%s" "$@"\n' "$_realjq" > "$_shim18/jq"; chmod +x "$_shim18/jq"
 _mk18 r3; _askOne() { printf 'x\n' >> "$T/asks-r3"; printf 'FNLOCK-1: answered — a\nFNTWO-1: answered — b\n'; }
 ( PATH="$_shim18:$PATH" JQ_FAIL_ON=zbreply zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r3.err"; _rc=$?
-assert_eq "[P18] a jq that fails in the parse is not the reply's: rc 3, not asked again" "3|1|yes" "$_rc|$(_calls "$T/asks-r3")|$(grep -q 'not asked again' "$T/r3.err" && echo yes || echo no)"
+assert_eq "[P18] a jq that fails in the parse is not the reply's: rc 3, not asked again, named as jq's" "3|1|yes|no" \
+    "$_rc|$(_calls "$T/asks-r3")|$(grep -q 'not asked again' "$T/r3.err" && echo yes || echo no)|$(grep -q 'cannot be read' "$T/r3.err" && echo yes || echo no)"
 _mk18 r4; ( PATH="$_shim18:$PATH" JQ_FAIL_ON=mraw zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r4.err"; _rc=$?
 assert_eq "[P18] a jq that fails in the snapshot is named as jq's, not the store's" "3|yes|no" \
     "$_rc|$(grep -q 'jq could not run' "$T/r4.err" && echo yes || echo no)|$(grep -q 'cannot be read' "$T/r4.err" && echo yes || echo no)"
@@ -448,5 +451,21 @@ _O21="$T/o21.json"; zb_rec_new_v _id "$_O21" FNLOCK build "x"; chmod 000 "$_O21"
 zb_rec_reply_ops_v _ops _probs "$_O21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
 chmod 644 "$_O21"
 assert_eq "[P21] the parser names a store it cannot open as the store, not jq" "2|yes" "$_rc|$([[ "$_probs" == "the record store $_O21 cannot be read"* ]] && echo yes || echo no)"
+
+_askT21() { printf 'FNNEW: open — x\n'; }
+_E22="$T/e22.json"; : > "$_E22"
+zb_rec_reply_take "$_E22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build _askT21 "## T" > /dev/null 2> "$T/e22.err"; _rc=$?
+assert_eq "[P21] through a take, an empty store with no copy says to move it aside, not to restore" "3|yes|no" \
+    "$_rc|$(grep -q "move $_E22 aside" "$T/e22.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/e22.err" && echo yes || echo no)"
+_G22="$T/g22.json"; : > "$_G22.bak"
+zb_rec_reply_take "$_G22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build _askT21 "## T" > /dev/null 2> "$T/g22.err"; _rc=$?
+assert_eq "[P21] through a take, a store gone beside an empty copy says to move the copy aside" "3|yes|no" \
+    "$_rc|$(grep -q "move $_G22.bak aside" "$T/g22.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/g22.err" && echo yes || echo no)"
+_B22="$T/b22.json"; : > "$_B22"; : > "$_B22.bak"
+zb_rec_reply_ops_v _ops _probs "$_B22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'
+assert_eq "[P21] a store and its copy both empty names both to move aside" "yes" "$([[ "$_probs" == *"move $_B22 and $_B22.bak aside"* ]] && echo yes || echo no)"
+_R22="$T/r22.json"; zb_rec_new_v _id "$_R22" FNLOCK build "x"
+_ZB_REC_RULES="$T/no-rules.json" zb_rec_reply_ops_v _ops _probs "$_R22" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+assert_eq "[P21] a rules file it cannot open is not the store's" "2|no" "$_rc|$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
 
 print_test_results
