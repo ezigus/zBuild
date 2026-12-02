@@ -120,13 +120,13 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 
 # _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
 # that cannot be used. A folder is moved aside and an unreadable file made
-# readable. Then, when a persisted copy is there, one rule: the store's kept
-# copy is restored first, and if that refuses, the persisted copy is copied
-# over once zb_rec_check finds it sound — never a new store, which would mint
-# its ids again. With none, the store's own advice. No subshell.
+# readable. Then, when a persisted copy is there, one rule: zb_rec_check the
+# store first (once readable it may be sound); if not, restore its kept copy;
+# if that refuses, copy the persisted copy over once zb_rec_check finds it
+# sound — never a new store, which would mint its ids again. With none, the store's own advice. No subshell.
 _zb_rec_render_fix_v() {
     local -n _zrf="$1"; local _adv=""
-    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_restore $2 first; if it refuses, copy $3 to $2 once zb_rec_check $3 finds it sound, never starting a new store while $3 may hold records"
+    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_check $2 first: if it is sound, carry on; if not, zb_rec_restore $2, and if that refuses, copy $3 to $2 once zb_rec_check $3 finds it sound, never starting a new store while $3 may hold records"
     if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside${_adv:+, then $_adv}"; return 0; fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable${_adv:+, then $_adv}"; return 0; fi
     if [[ -n "$_adv" ]]; then _zrf="$_adv"; else zb_rec_kept_hint_v _zrf "$2"; fi

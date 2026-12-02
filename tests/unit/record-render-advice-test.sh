@@ -240,7 +240,7 @@ for _st in $_sts; do
             [[ "$_l2" == *"never starting a new store"* ]] && _bad67+="$_st/$_pk:status2 "
         else
             for _said in "$_l2" "$_l1" "$(cat "$_D/pp.err")" "$(cat "$_D/pm.err")"; do
-                [[ "$_said" == *"zb_rec_restore $_s first"* && "$_said" == *"never starting a new store"* && "$_said" == *"zb_rec_check $_p"* && "$_said" != *"to start a new store"* ]] || { _bad67+="$_st/$_pk:advice "; break; }
+                [[ "$_said" == *"zb_rec_check $_s first: if it is sound, carry on; if not, zb_rec_restore $_s"* && "$_said" == *"never starting a new store"* && "$_said" == *"zb_rec_check $_p"* && "$_said" != *"to start a new store"* ]] || { _bad67+="$_st/$_pk:advice "; break; }
             done
             (( _rp == 2 && _rm == 2 )) || _bad67+="$_st/$_pk:rc$_rp/$_rm "
             [[ "$_l2" == *"is broken (record-store rc 2)"* ]] || _bad67+="$_st/$_pk:rc2-wording "
