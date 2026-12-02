@@ -1,0 +1,197 @@
+#!/usr/bin/env bash
+# tests/unit/record-reply-race-test.sh — the reply parser and a store another
+# stage writes while the model is asked (#2676 R1, ADR-077 §3, §8). Moved out
+# of record-reply-test.sh to keep each file under 500 lines (ADR-076); the
+# form and P1–P11 are there.
+#
+# P12 [change] an answer is read against the state the model was shown: a
+#              record another stage moved during the call is not moved back,
+#              the model asked again naming its state now; a lost store names
+#              zb_rec_restore and a message that is not one is the caller's,
+#              both before any ask (review round 2, batch 2)
+# P13 [change] a stage that may move a record from its state may note it, but
+#              not from a state it has no move from; a hyphenated state is read
+#              whole; a take into a store not made yet makes it; a move during
+#              the call is told to the model even when its reply fails for
+#              another reason; an unreadable store is named as the
+#              store; a field already set is never overwritten from a reply,
+#              not even in a race; a letter that shows as blank is no text
+#              (review round 3)
+# P14 [change] every record moved during the call is named and the second ask
+#              told of each; one moved during the second call is the store's
+#              change, rc 3, never the reply's (review round 3, batch 2)
+# P15 [change] before the second ask every carried record that moved and
+#              every field set since is named, answered or not, past the cap,
+#              and the second ask is read against the store as it is then;
+#              lines under a stale answer are not problems; on the last try a
+#              store change alone is rc 3, with a real problem rc 2; a new
+#              record's text needs a letter that shows (review round 4); store
+#              changes are never capped; a store lost between the asks names
+#              zb_rec_restore (review round 4, batch 2)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+
+print_test_header "one reply form, one parser: a store that changes while the model is asked (#2676 R1, ADR-077 §8)"
+setup_test_env "record-reply-race"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+S="$T/records.json"; _id=""; _ops=""; _probs=""
+zb_rec_new_v _id "$S" FNLOCK review_lenses "the lock is not released on error"
+zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"
+# The model stand-in runs in a subshell: it counts its calls in a file.
+_calls() { local _c=0; [[ -f "$1" ]] && while IFS= read -r _; do _c=$((_c + 1)); done < "$1"; printf '%s' "$_c"; }
+
+# ── P12 ──────────────────────────────────────────────────────────────────────
+_R="$T/race.json"; zb_rec_new_v _id "$_R" FNLOCK build "x"
+_mR="$(zb_rec_message "$_R" engine build FNLOCK-1 FNLOCK-1)"
+: > "$T/asksR"
+_askR() { printf 'x\n' >> "$T/asksR"; printf '%s\n' "$1" > "$T/pR-$(_calls "$T/asksR").txt"
+    case "$(_calls "$T/asksR")" in
+        1) zb_rec_move "$_R" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — it stays open\n' ;;
+        *) printf 'FNLOCK-1: answered — then it is answered\n' ;; esac; }
+zb_rec_reply_take "$_R" "$_mR" build _askR "## T" > /dev/null 2>&1; _rc=$?
+assert_contains "[P12] a record moved during the call is named, not moved back" "$(cat "$T/pR-2.txt" 2>/dev/null)" "line 1: FNLOCK-1 is answered now, not open"
+assert_eq "[P12] …and the second answer, read against its state now, is a note" "0|answered|true|review" \
+    "$_rc|$(zb_rec_get "$_R" FNLOCK-1 | jq -r '"\(.state)|\(.history[-1].noted)|\([.history[] | select(.state == "answered" and (.noted | not))][0].by)"')"
+zb_rec_apply "$_R" '[{"op":"move","id":"FNLOCK-1","at":"open","to":"closed","by":"build"}]' 2> "$T/r12.err"; _rc=$?
+assert_eq "[P12] a move on a state the record has left is refused" "1|yes" "$_rc|$(grep -q 'FNLOCK-1 is answered now, not open' "$T/r12.err" && echo yes || echo no)"
+_L2="$T/lost2.json"; zb_rec_new_v _id "$_L2" FNLOCK lens "x"; zb_rec_new_v _id "$_L2" FNLOCK lens "y"; mv "$_L2" "$T/lost2.moved"
+: > "$T/asksL"; _askL() { printf 'x\n' >> "$T/asksL"; printf 'FNLOCK-1: answered — y\n'; }
+zb_rec_reply_take "$_L2" "$_msg" build _askL "## T" > /dev/null 2> "$T/l12.err"; _rc=$?
+assert_eq "[P12] a lost store names zb_rec_restore, the model not asked" "3|0|yes" "$_rc|$(_calls "$T/asksL")|$(grep -q "zb_rec_restore" "$T/l12.err" && echo yes || echo no)"
+: > "$T/asksL"
+zb_rec_reply_take "$S" '{carries:' build _askL "## T" > /dev/null 2> "$T/m12.err"; _rc=$?
+assert_eq "[P12] a message that is not one is the caller's: rc 3, the model not asked" "3|0|yes" "$_rc|$(_calls "$T/asksL")|$(grep -q "the caller's message is not a message" "$T/m12.err" && echo yes || echo no)"
+
+# ── P13 ──────────────────────────────────────────────────────────────────────
+_Q="$T/q13.json"; zb_rec_new_v _id "$_Q" RQTIME intake "y"; zb_rec_new_v _id "$_Q" RQMETS intake "z"
+zb_rec_move "$_Q" RQMETS-1 covered test-author > /dev/null; zb_rec_move "$_Q" RQMETS-1 met issue-acceptance > /dev/null
+zb_rec_apply "$_Q" '[{"op":"note","id":"RQTIME-1","at":"open","by":"design","note":{"text":"seen"}}]' > /dev/null 2>&1; _rc=$?
+assert_eq "[P13] a stage that may move a record from its state may note it" "0" "$_rc"
+zb_rec_apply "$_Q" '[{"op":"note","id":"RQMETS-1","at":"met","by":"design","note":{"text":"seen"}}]' > /dev/null 2>&1; _rc=$?
+assert_eq "[P13] …but not from a state it has no move from" "1" "$_rc"
+_D="$T/d13.json"; zb_rec_new_v _id "$_D" DSPART design "a part"
+zb_rec_reply_ops_v _ops _probs "$_D" '{"from":"engine","to":"build","carries":["DSPART-1"],"owes":[]}' build 'DSPART-1: not-mine — the lock belongs to another step'; _rc=$?
+assert_eq "[P13] a hyphenated state is read whole" "0|not-mine|the lock belongs to another step" "$_rc|$(jq -r '"\(.[0].to)|\(.[0].note.text)"' <<< "$_ops")"
+_askNew() { printf 'RQLOCK: open — the lock is released\n'; }
+zb_rec_reply_take "$T/new13/s.json" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake _askNew "## T" > "$T/new13.out" 2>&1; _rc=$?
+assert_eq "[P13] a take into a store not made yet makes it" "0|RQLOCK-1" "$_rc|$(cat "$T/new13.out")"
+_R2="$T/race2.json"; zb_rec_new_v _id "$_R2" FNLOCK build "x"
+: > "$T/asksR2"
+_askR2() { printf 'x\n' >> "$T/asksR2"; printf '%s\n' "$1" > "$T/pR2-$(_calls "$T/asksR2").txt"
+    case "$(_calls "$T/asksR2")" in
+        1) zb_rec_move "$_R2" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — still open\n\njunk\n' ;;
+        *) printf 'FNLOCK-1: open — still open\n' ;; esac; }
+zb_rec_reply_take "$_R2" "$(zb_rec_message "$_R2" engine build FNLOCK-1 FNLOCK-1)" build _askR2 "## T" > /dev/null 2>&1; _rc=$?
+assert_contains "[P13] a move during the call is told to the model even when its reply fails for another reason" "$(cat "$T/pR2-2.txt" 2>/dev/null)" "line 1: FNLOCK-1 is answered now, not open"
+_U="$T/u13"; mkdir -p "$_U"; zb_rec_new_v _id "$_U/s.json" FNLOCK lens "x"; chmod 000 "$_U/s.json"
+zb_rec_reply_take "$_U/s.json" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens _askNew "## T" > /dev/null 2> "$T/u13.err"; _rc=$?
+chmod 644 "$_U/s.json"
+assert_eq "[P13] an unreadable store is named as the store, not the caller's message" "3|yes|no" \
+    "$_rc|$(grep -q "cannot be read" "$T/u13.err" && echo yes || echo no)|$(grep -q "caller's message" "$T/u13.err" && echo yes || echo no)"
+_F="$T/f13.json"; zb_rec_new_v _id "$_F" FNLOCK review_lenses "x"
+zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"released in the trap","by":"build"}]' > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_F" '{"from":"engine","to":"deploy","carries":["FNLOCK-1"],"owes":[]}' deploy $'FNLOCK-1: open — ok\nanswer: never fixed'
+assert_contains "[P13] a field already set is never overwritten from a reply" "$_probs" "line 2: answer of FNLOCK-1 is set already"
+zb_rec_apply "$_F" '[{"op":"field","id":"FNLOCK-1","field":"answer","value":"raced","by":"deploy","fresh":true}]' 2> "$T/f13.err"; _rc=$?
+assert_eq "[P13] …not even in a race: a reply's field is refused once set" "1|released in the trap" "$_rc|$(zb_rec_get "$_F" FNLOCK-1 | jq -r .fields.answer)"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — ㅤ'
+assert_contains "[P13] a letter that shows as blank is no text" "$_probs" "line 1: an answer needs its text"
+
+# ── P14 ──────────────────────────────────────────────────────────────────────
+_W="$T/two.json"; zb_rec_new_v _id "$_W" FNLOCK build "x"; zb_rec_new_v _id "$_W" FNLOCK build "y"
+: > "$T/asksW"
+_askW() { printf 'x\n' >> "$T/asksW"; printf '%s\n' "$1" > "$T/pW-$(_calls "$T/asksW").txt"
+    case "$(_calls "$T/asksW")" in
+        1) zb_rec_move "$_W" FNLOCK-1 answered review > /dev/null; zb_rec_move "$_W" FNLOCK-2 answered review > /dev/null
+           printf 'FNLOCK-1: open — stays\nFNLOCK-2: open — stays\n' ;;
+        *) printf 'FNLOCK-1: answered — then fine\nFNLOCK-2: answered — then fine\n' ;; esac; }
+zb_rec_reply_take "$_W" "$(zb_rec_message "$_W" engine build "FNLOCK-1 FNLOCK-2" "FNLOCK-1 FNLOCK-2")" build _askW "## T" > /dev/null 2>&1; _rc=$?
+assert_contains "[P14] every record moved during the call is named" "$(cat "$T/pW-2.txt" 2>/dev/null)" "line 2: FNLOCK-2 is answered now, not open"
+assert_eq "[P14] …and the second ask is read against each one's state now" "0|answered|true" "$_rc|$(zb_rec_get "$_W" FNLOCK-2 | jq -r '"\(.state)|\(.history[-1].noted)"')"
+_V2="$T/second.json"; zb_rec_new_v _id "$_V2" FNLOCK build "x"
+: > "$T/asksV"
+_askV() { printf 'x\n' >> "$T/asksV"
+    case "$(_calls "$T/asksV")" in
+        1) printf 'FNLOCK-1: open — stays\n\njunk line\n' ;;
+        *) zb_rec_move "$_V2" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — stays\n' ;; esac; }
+zb_rec_reply_take "$_V2" "$(zb_rec_message "$_V2" engine build FNLOCK-1 FNLOCK-1)" build _askV "## T" > /dev/null 2> "$T/v14.err"; _rc=$?
+assert_eq "[P14] a record moved during the second call is the store's change: rc 3, not unusable" "3|yes|no" \
+    "$_rc|$(grep -q "changed under the stage" "$T/v14.err" && echo yes || echo no)|$(grep -q "unusable" "$T/v14.err" && echo yes || echo no)"
+
+# ── P15 ──────────────────────────────────────────────────────────────────────
+_mk15() { _S15="$T/$1.json"; zb_rec_new_v _id "$_S15" FNLOCK build "x"; zb_rec_new_v _id "$_S15" FNLOCK build "y"
+    _M15="$(zb_rec_message "$_S15" engine build "FNLOCK-1 FNLOCK-2" "FNLOCK-1 FNLOCK-2")"; : > "$T/asks-$1"; }
+_take15() { zb_rec_reply_take "$_S15" "$_M15" build "$1" "## T" > /dev/null 2> "$T/$2.err"; }
+# a stale answer with a why line, moved during the second call
+_mk15 a; _ask15a() { printf 'x\n' >> "$T/asks-a"; printf '%s\n' "$1" > "$T/pa-$(_calls "$T/asks-a").txt"
+    case "$(_calls "$T/asks-a")" in
+        1) zb_rec_move "$_S15" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — stays\nwhy: held\nFNLOCK-2: answered — ok\n\njunk\n' ;;
+        *) zb_rec_move "$_S15" FNLOCK-2 answered review > /dev/null; printf 'FNLOCK-1: answered — fine\nFNLOCK-2: open — stays\nwhy: the lock is still held\n  and wraps\n' ;; esac; }
+_take15 _ask15a a; _rc=$?
+assert_eq "[P15] lines under a stale answer are not problems" "no" "$(grep -q 'line 2:' "$T/pa-2.txt" && echo yes || echo no)"
+assert_eq "[P15] a move during the second call, its answer with a why and a wrapped line, is rc 3 and not undone" "3|answered|yes" \
+    "$_rc|$(zb_rec_get "$_S15" FNLOCK-2 | jq -r .state)|$(grep -q 'changed under the stage' "$T/a.err" && echo yes || echo no)"
+# a move hidden past the cap, and a move with no answer at all, are named
+_mk15 b; _ask15b() { printf 'x\n' >> "$T/asks-b"; printf '%s\n' "$1" > "$T/pb-$(_calls "$T/asks-b").txt"
+    case "$(_calls "$T/asks-b")" in
+        1) zb_rec_move "$_S15" FNLOCK-1 answered review > /dev/null; zb_rec_move "$_S15" FNLOCK-2 answered review > /dev/null
+           for _j in $(seq 1 22); do printf 'junk %s\n' "$_j"; done; printf 'FNLOCK-1: open — stays\n' ;;
+        *) printf 'FNLOCK-1: answered — fine\nFNLOCK-2: answered — fine\n' ;; esac; }
+_take15 _ask15b b; _rc=$?
+assert_contains "[P15] a record answered past the cap that moved is named" "$(cat "$T/pb-2.txt")" "FNLOCK-1 is answered now, not open"
+assert_contains "[P15] a carried record not answered that moved is named" "$(cat "$T/pb-2.txt")" "FNLOCK-2 is answered now, not open"
+assert_eq "[P15] …and the second ask, read against the store then, lands" "0" "$_rc"
+# an answer with no text, moved during the first call
+_mk15 c; _ask15c() { printf 'x\n' >> "$T/asks-c"
+    case "$(_calls "$T/asks-c")" in
+        1) zb_rec_move "$_S15" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open —\nFNLOCK-2: answered — ok\n' ;;
+        *) printf 'FNLOCK-1: answered — fine\nFNLOCK-2: answered — ok\n' ;; esac; }
+_take15 _ask15c c; _rc=$?
+assert_eq "[P15] a move behind an answer with no text is named, and the second ask lands" "0" "$_rc"
+# a field set during the first call is named; during the second, rc 3
+_mk15 d; _ask15d() { printf 'x\n' >> "$T/asks-d"; printf '%s\n' "$1" > "$T/pd-$(_calls "$T/asks-d").txt"
+    case "$(_calls "$T/asks-d")" in
+        1) zb_rec_field "$_S15" FNLOCK-1 answer '"fixed in a trap"' review > /dev/null; printf 'FNLOCK-1: answered — done\nFNLOCK-2: answered — ok\n\njunk\n' ;;
+        *) zb_rec_field "$_S15" FNLOCK-2 answer '"theirs"' review > /dev/null; printf 'FNLOCK-1: answered — done\nFNLOCK-2: answered — ok\nanswer: mine\n' ;; esac; }
+_take15 _ask15d d; _rc=$?
+assert_contains "[P15] a field set during the first call is named" "$(cat "$T/pd-2.txt")" "answer of FNLOCK-1 was set since it was read"
+assert_eq "[P15] a field set during the second call is the store's change: rc 3, kept" "3|theirs" "$_rc|$(zb_rec_get "$_S15" FNLOCK-2 | jq -r .fields.answer)"
+# a move during the second call plus a real problem is the reply's
+_mk15 e; _ask15e() { printf 'x\n' >> "$T/asks-e"
+    case "$(_calls "$T/asks-e")" in
+        1) printf 'FNLOCK-1: open — stays\nFNLOCK-2: answered — ok\n\njunk\n' ;;
+        *) zb_rec_move "$_S15" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — stays\nFNLOCK-2: answered — ok\n\njunk\n' ;; esac; }
+_take15 _ask15e e; _rc=$?
+assert_eq "[P15] on the last try a store change with a real problem is unusable: rc 2" "2|yes" "$_rc|$(grep -q 'unusable' "$T/e.err" && echo yes || echo no)"
+for _blank in $'ᅟ' $'ᅠ' $'ㅤ' $'ﾠ' $'​'; do
+    zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "FNLOCK-1: answered — $_blank"
+    assert_contains "[P15] a blank letter is no text in an answer" "$_probs" "line 1: an answer needs its text"
+done
+zb_rec_reply_ops_v _ops _probs "$S" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens $'FNNEW: open — ㅤ'
+assert_contains "[P15] …nor in a new record" "$_probs" "line 1: a new record needs its text"
+
+_C="$T/cap.json"; _ids=""; for _i in $(seq 1 21); do zb_rec_new_v _id "$_C" FNLOCK build "x$_i"; _ids+="$_id "; done
+_mC="$(zb_rec_message "$_C" engine build "$_ids" "$_ids")"; : > "$T/asksC"
+_askC() { printf 'x\n' >> "$T/asksC"; local _x
+    if [[ "$(_calls "$T/asksC")" == 1 ]]; then printf 'junk\n'; for _x in $_ids; do printf '%s: answered — ok\n' "$_x"; done; return; fi
+    for _x in $_ids; do zb_rec_move "$_C" "$_x" answered review > /dev/null; printf '%s: open — stays\n' "$_x"; done; }
+zb_rec_reply_take "$_C" "$_mC" build _askC "## T" > /dev/null 2> "$T/c15.err"; _rc=$?
+assert_eq "[P15] store changes are never capped: 21 moved during the second call is rc 3" "3" "$_rc"
+_G="$T/gone.json"; zb_rec_new_v _id "$_G" FNLOCK build "x"; zb_rec_new_v _id "$_G" FNLOCK build "y"
+_askG() { mv "$_G" "$T/gone.moved"; printf 'FNLOCK-1: answered — ok\n\njunk\n'; }
+zb_rec_reply_take "$_G" "$(zb_rec_message "$_G" engine build FNLOCK-1 FNLOCK-1)" build _askG "## T" > /dev/null 2> "$T/g15.err"; _rc=$?
+assert_eq "[P15] a store lost between the asks names zb_rec_restore, not asked again" "3|yes|yes" \
+    "$_rc|$(grep -q zb_rec_restore "$T/g15.err" && echo yes || echo no)|$(grep -q 'not asked again' "$T/g15.err" && echo yes || echo no)"
+
+print_test_results
