@@ -54,6 +54,16 @@
 #             DEL, U+009F, U+200E, U+2028, U+202E, U+2066, U+2069 (round 2)
 # D23 [change] GitHub links nothing whatever the case: gh-n, WWW., upper-case
 #             hex (round 2)
+# D24 [change] a secret inside an object field is masked before the object is
+#             written out (round 2, batch 2)
+# D25 [change] the status line masks the store's message
+# D26 [change] a store that cannot be opened: the status line says make it
+#             readable, never move it aside or restore it
+# D27 [change] for people, an id asked for that the store does not hold: rc 2,
+#             named
+# D28 [change] a persisted copy that cannot be used (unreadable, not a store,
+#             a folder, empty): rc 3, the records drawn without ids, said why;
+#             no persisted copy yet: rc 0
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -237,14 +247,14 @@ zb_rec_render_people "$S" "$S" markdwn > /dev/null 2>&1; _rc=$?
 assert_eq "[D18] an unknown place: rc 2" "2" "$_rc"
 printf '{broken' > "$T/badkeep.json"
 _o="$(zb_rec_render_people "$S" "$T/badkeep.json" terminal FNLOCK-1 2> "$T/bk.err")"; _rc=$?
-assert_eq "[D18] a persisted copy that cannot be read is named, no id shown" "0|yes|no" \
+assert_eq "[D18] a persisted copy that cannot be read is named, no id shown" "3|yes|no" \
     "$_rc|$(grep -q 'badkeep.json' "$T/bk.err" && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
 cp "$S" "$T/nokeep.json"; chmod 000 "$T/nokeep.json"
 if [[ -r "$T/nokeep.json" ]]; then
     echo "  (D18: running as a user who reads any file; the unreadable copy is not tried)"
 else
     _o="$(zb_rec_render_people "$S" "$T/nokeep.json" terminal FNLOCK-1 2> "$T/nk.err")"; _rc=$?
-    assert_eq "[D18] a persisted copy with no read permission is named; the records are drawn, no id shown" "0|yes|yes|no" \
+    assert_eq "[D18] a persisted copy with no read permission is named; the records are drawn, no id shown" "3|yes|yes|no" \
         "$_rc|$(grep -q 'nokeep.json' "$T/nk.err" && echo yes || echo no)|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
 fi
 chmod 600 "$T/nokeep.json"
@@ -279,5 +289,48 @@ assert_eq "[D22] the edges of every replaced range are replaced (and a letter ju
 _U="$T/case.json"; zb_rec_new_v _id "$_U" FNCASE lens 'gh-12 WWW.y.io DEADBEEF12'
 assert_eq "[D23] GitHub links nothing whatever the case" \
     "- **FNCASE-1** (open): gh"$'​'"-12 WWW"$'​'".y.io DEADBE"$'​'"EF12" "$(zb_rec_render_people "$_U" "$_U" markdown)"
+
+# ── D24 ──────────────────────────────────────────────────────────────────────
+_O="$T/obj.json"
+zb_rec_new_v _id "$_O" RQOBJS intake "a requirement" '{"source":{"issue_text":"set password = \"Zq9xYw8vUt7s\" in the env","other":["api_key:\n  Yq9xYw8vUt7s"]}}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_O" "$_O" "$_w")"
+    assert_eq "[D24] a secret inside an object field is masked ($_w)" "no|no|yes" \
+        "$([[ "$_o" == *Zq9x* ]] && echo yes || echo no)|$([[ "$_o" == *Yq9x* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$_O" "$(zb_rec_message "$_O" engine x RQOBJS-1 "")")"
+assert_eq "[D24] …in a prompt too" "no|no" "$([[ "$_o" == *Zq9x* ]] && echo yes || echo no)|$([[ "$_o" == *Yq9x* ]] && echo yes || echo no)"
+
+# ── D25 ──────────────────────────────────────────────────────────────────────
+_msg25="$(zb_rec_move "$S" FNLOCK-1 "token=Zq9xYw8vUt7s" build 2>&1)"; _r25=$?
+assert_eq "[D25] the status line masks the store's message" "1|no" \
+    "$_r25|$([[ "$(zb_rec_status_line "$_r25" "$S" build "$_msg25")" == *Zq9x* ]] && echo yes || echo no)"
+
+# ── D26 ──────────────────────────────────────────────────────────────────────
+cp "$S" "$T/shut.json"; cp "$S" "$T/shut.json.bak"; chmod 000 "$T/shut.json"
+if [[ -r "$T/shut.json" ]]; then
+    echo "  (D26: running as a user who reads any file; the unreadable store is not tried)"
+else
+    _msg26="$(zb_rec_list "$T/shut.json" 2>&1 >/dev/null)"; _r26=$?
+    _l26="$(zb_rec_status_line "$_r26" "$T/shut.json" build "$_msg26")"
+    assert_eq "[D26] a store that cannot be opened: make it readable, never restore or move it aside" "2|yes|no|no" \
+        "$_r26|$([[ "$_l26" == *"make $T/shut.json readable"* ]] && echo yes || echo no)|$([[ "$_l26" == *zb_rec_restore* ]] && echo yes || echo no)|$([[ "$_l26" == *aside* ]] && echo yes || echo no)"
+fi
+chmod 600 "$T/shut.json"
+
+# ── D27 ──────────────────────────────────────────────────────────────────────
+_o="$(zb_rec_render_people "$S" "$S" terminal "FNLOCK-1 FNZZZZ-9" 2> "$T/d27.err")"; _rc=$?
+assert_eq "[D27] an id asked for that the store does not hold: rc 2, named, nothing drawn" "2|yes|" \
+    "$_rc|$(grep -q 'FNZZZZ-9' "$T/d27.err" && echo yes || echo no)|$_o"
+
+# ── D28 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/keepdir"; : > "$T/keep0.json"
+for _k in "$T/keepdir" "$T/keep0.json" "$T/badkeep.json"; do
+    _o="$(zb_rec_render_people "$S" "$_k" terminal FNLOCK-1 2> "$T/d28.err")"; _rc=$?
+    assert_eq "[D28] a persisted copy that cannot be used: rc 3, drawn without ids, said why (${_k##*/})" "3|yes|no|yes" \
+        "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)|$(grep -q "${_k##*/}" "$T/d28.err" && echo yes || echo no)"
+done
+_o="$(zb_rec_render_people "$S" "$T/none-yet.json" terminal FNLOCK-1 2> "$T/d28n.err")"; _rc=$?
+assert_eq "[D28] no persisted copy yet: rc 0, drawn without ids, nothing said" "0|yes|" "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$(cat "$T/d28n.err")"
 
 print_test_results

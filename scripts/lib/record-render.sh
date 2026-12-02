@@ -32,7 +32,9 @@ _ZB_REC_RENDER_JQ='
 def mask: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 def clean: mask | explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
     or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
-def val: if type == "string" then . elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end;
+# Every string inside a value is masked before an object is written out: its
+# quotes, once escaped, would hide a secret from the patterns.
+def val: walk(if type == "string" then mask else . end) | if type == "string" then . elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 def onterm: clean | split("\n") | join(" ⏎ ");
 # One pass over the characters: a regex replace in jq 1.7 miscounts after a
@@ -46,9 +48,11 @@ def mdc($c; $prev):
   elif $c == "." and ($prev | ascii_downcase | endswith("www")) then "​."
   elif $c == "\n" then "<br>" else $c end;
 def ishex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 102);
-# Appended by index: "+=" copies the list each time, the square of the text.
+# Appended by index, and built without join: "+=", or a join (its "// \"\""
+# holds the state), copies the list each time, the square of the text.
 def flushhex: if (.run | length) > 0
-  then .o[.o | length] = ([range(0; .run | length; 6) as $i | .run[$i:$i + 6] | implode] | join("​")) else . end | .run = [];
+  then .run as $r | .o[.o | length] = (reduce range(0; $r | length; 6) as $i (""; (if $i > 0 then . + "​" else . end) + ($r[$i:$i + 6] | implode)))
+  else . end | .run = [];
 def onmd: clean | explode | reduce .[] as $u ({o: [], run: [], prev: ""};
     if ($u | ishex) then .run[.run | length] = $u | .prev = (.prev + ([$u] | implode))[-3:]
     else flushhex | ([$u] | implode) as $c | .o[.o | length] = mdc($c; .prev) | .prev = (.prev + $c)[-3:] end)
@@ -105,57 +109,70 @@ zb_rec_render_prompt() {
 
 # zb_rec_render_people <store> <persisted-store> <markdown|terminal> [ids] —
 # the records named (all, when none are), escaped for where they go; an id the
-# persisted copy does not hold yet is shown as new. rc 2 when the store cannot
-# be read, or is gone while the persisted copy holds records, or for an
-# unknown place. A persisted copy there but unreadable is named, no id shown.
+# persisted copy does not hold yet is shown as new. rc 2, nothing drawn, when
+# the store cannot be read, lacks an id asked for, or is gone while the
+# persisted copy holds records, and for an unknown place. rc 3 when the records
+# are drawn but no id is shown because the persisted copy cannot be used (not
+# readable, not a store, a folder, empty), said why; no persisted copy yet is
+# rc 0.
 zb_rec_render_people() {
-    local _raw=/dev/null _praw=/dev/null _res _absent=false _head
+    local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
     _zb_rec_render_unreadable "$1" && return 2
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    if [[ -e "$2" && ! -r "$2" ]]; then _zb_rec_fail "the persisted copy $2 cannot be read: no id is shown"
+    if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_fail "the persisted copy $2 cannot be read: no id is shown"; _kb=1
+    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_fail "the persisted copy $2 is empty: no id is shown"; _kb=1
     elif [[ -e "$2" ]]; then _praw="$2"; fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
         --arg where "$3" --arg ids "${4:-}" "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
         readstore($zbraw) as $s | readstore($praw) as $p
         | ($p // {records: []} | .records | map({key: .id, value: true}) | from_entries) as $kept
+        | ($ids | split(" ") | map(select(. != ""))) as $want
         | if $s == null then "BROKEN"
           elif $absent and ($kept | length) > 0 then "GONE"
-          else (if $p == null then "keptbad" else "ok" end),
-          (($ids | split(" ") | map(select(. != ""))) as $want
-          | ($want | map({key: ., value: true}) | from_entries) as $wanted
-          | [$s.records[] | select(($want | length) == 0 or $wanted[.id])
-             | (if $kept[.id] then .id else "new \(.kind)" end) as $label
-             | if $where == "markdown"
-               then "- **\($label)** (\(.state)): \(.text | onmd)"
-                    + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | onmd)"] | join(""))
-               else "\($label) [\(.state)] \(.text | onterm)"
-                    + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | onterm)"] | join("")) end]
-          | join("\n")) end' 2>&1)" \
+          else ($s.records | map({key: .id, value: true}) | from_entries) as $have
+          | [$want[] | select($have[.] | not)] as $gone
+          | if ($gone | length) > 0 then "MISSING \($gone | join(" "))"
+            else (if $p == null then "keptbad" else "ok" end),
+            (($want | map({key: ., value: true}) | from_entries) as $wanted
+            | [$s.records[] | select(($want | length) == 0 or $wanted[.id])
+               | (if $kept[.id] then .id else "new \(.kind)" end) as $label
+               | if $where == "markdown"
+                 then "- **\($label)** (\(.state)): \(.text | onmd)"
+                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | onmd)"] | join(""))
+                 else "\($label) [\(.state)] \(.text | onterm)"
+                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | onterm)"] | join("")) end]
+            | join("\n")) end end' 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
-    if [[ "$_res" == BROKEN ]]; then
-        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why"; return 2
-    elif [[ "$_res" == GONE ]]; then
-        _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $(zb_rec_kept_hint "$1")"; return 2
-    fi
+    case "$_res" in
+        BROKEN) _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why"; return 2 ;;
+        GONE) _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $(zb_rec_kept_hint "$1")"; return 2 ;;
+        "MISSING "*) _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
+    esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && _zb_rec_fail "the persisted copy $2 is not a record store: no id is shown"
+    [[ "$_head" == keptbad ]] && { _zb_rec_fail "the persisted copy $2 is not a record store: no id is shown"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
+    return $(( _kb ? 3 : 0 ))
 }
 
 # zb_rec_status_line <rc> <store> <stage> [store's message] — what the status
 # line says of a stage's record write (R6): nothing for rc 0. A write returns
 # rc 1 both for a refused change and for a store it could not use, so rc 1 says
-# only that the write was not taken, in the store's own words.
+# only that the write was not taken, in the store's own words (masked). For
+# rc 2, a store that cannot be opened is to be made readable; otherwise the
+# store's own advice (restore its copy, or what to move aside).
 zb_rec_status_line() {
-    local _m="${4:-}"
+    local _m="${4:-}" _fix
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
+    zbuild_mask_secrets_v _m "$_m"
     case "$1" in
         0) ;;
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not take its write: %s\n' "$3" "$_m"
            else printf '%s: the record store did not take its write (record-store rc 1)\n' "$3"; fi ;;
-        2) printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
-               "$3" "$2" "${_m:+: $_m}" "$2" "$(zb_rec_kept_hint "$2")" ;;
+        2) if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _fix="make $2 readable"
+           else _fix="$(zb_rec_kept_hint "$2")"; fi
+           printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
+               "$3" "$2" "${_m:+: $_m}" "$2" "$_fix" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;
     esac
 }
