@@ -64,6 +64,12 @@
 #             code, and is never cut inside an id; a folder store beside an empty
 #             copy is told to find the last good copy; the prompt draw names a
 #             gone store's copy as a folder
+# D65 [change] round 15, batch 2: a write's rc 1 on a store that cannot be
+#             used, with the persisted copy given, gets the persisted-copy advice,
+#             never "start a new store"; a backup kept beside it is restored, and
+#             if that is refused the persisted copy is next; a record the message
+#             carries that the store lacks says to make the message from this
+#             store
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -364,5 +370,21 @@ assert_eq "[D64] a folder store beside an empty persisted copy: move it aside, t
 mkdir "$T/fk64.keep"
 zb_rec_render_prompt "$T/gone64.json" "$(zb_rec_message "$S" engine build "" "")" "$T/fk64.keep" > /dev/null 2> "$T/g64.err"
 assert_eq "[D64] the prompt draw names a gone store's copy as a folder" "yes" "$(grep -q "persisted copy $T/fk64.keep is a folder:" "$T/g64.err" && echo yes || echo no)"
+
+# ── D65 ──────────────────────────────────────────────────────────────────────
+_K65="$T/k65.keep"; cp "$S" "$_K65"
+: > "$T/w65.json.bak"
+_w65="$(zb_rec_new_v _id "$T/w65.json" RQFSTG intake "x" 2>&1)"; _r65=$?
+_l65="$(zb_rec_status_line "$_r65" "$T/w65.json" build "$_w65" "$_K65")"
+assert_eq "[D65] a write to a gone store (rc 1), the persisted copy holding records: copy it back, never start a new store" "1|yes|no" \
+    "$_r65|$([[ "$_l65" == *"copy $_K65 to $T/w65.json once zb_rec_check"* ]] && echo yes || echo no)|$([[ "$_l65" == *"start a new store"* ]] && echo yes || echo no)"
+printf 'garbage2' > "$T/b65.json"; printf 'garbage' > "$T/b65.json.bak"
+_l65b="$(zb_rec_status_line 2 "$T/b65.json" build "" "$_K65")"
+zb_rec_render_people "$T/b65.json" "$_K65" terminal > /dev/null 2> "$T/b65.err"
+assert_eq "[D65] a backup kept: zb_rec_restore, and if it refuses, the persisted copy" "yes|yes" \
+    "$([[ "$_l65b" == *"zb_rec_restore $T/b65.json"*"if it refuses, copy $_K65 to $T/b65.json"* ]] && echo yes || echo no)|$(grep -q "if it refuses, copy $_K65 to $T/b65.json" "$T/b65.err" && echo yes || echo no)"
+_idm=""; cp "$S" "$T/more65.json"; zb_rec_new_v _idm "$T/more65.json" FNMORX lens "only in the copy"
+zb_rec_render_prompt "$S" "$(zb_rec_message "$T/more65.json" engine x "$_idm" "")" > /dev/null 2> "$T/mi65.err"; _rc=$?
+assert_eq "[D65] a carried record the store lacks: rc 2, make the message from this store" "2|yes" "$_rc|$(grep -q "zb_rec_message" "$T/mi65.err" && echo yes || echo no)"
 
 print_test_results

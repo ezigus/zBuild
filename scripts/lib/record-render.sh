@@ -130,7 +130,7 @@ _zb_rec_render_fix_v() {
     # names a record is copied back once zb_rec_check finds it sound. Read in
     # bash, a regular file only, so no draw runs a second jq and the status line
     # starts no process.
-    if [[ -n "${3:-}" && ! -s "$2.bak" ]]; then
+    if [[ -n "${3:-}" && ( ! -s "$2.bak" || ! -d "$2" ) ]]; then
         if [[ -d "$3" || ( -e "$3" && ! -s "$3" ) ]]; then _zrk=lost
         elif [[ -f "$3" && -r "$3" ]]; then
             IFS= read -r -d '' _zrc < "$3" || :
@@ -141,12 +141,13 @@ _zb_rec_render_fix_v() {
     # A persisted copy there but not readable may hold records too: it is
     # made readable first, never passed over for a new store.
     local _unr="make ${3:-} readable, then run this again: it may hold records a new store would mint again"
-    [[ -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" && ! -s "$2.bak" ]] && _zrk=unreadable
+    [[ -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" && ( ! -s "$2.bak" || ! -d "$2" ) ]] && _zrk=unreadable
     # A persisted copy empty or a folder holds nothing to carry on from, yet a
     # new store would mint again the ids it should have held.
     local _lost="find the last good copy of the store before going on; a new store would mint its ids again"
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
+        [[ -s "$2.bak" ]] && return 0
         [[ "$_zrk" == true ]] && _zrf+=", then $_back"
         [[ "$_zrk" == unreadable ]] && _zrf+=", then $_unr"
         [[ "$_zrk" == lost ]] && _zrf+=", then $_lost"
@@ -154,10 +155,14 @@ _zb_rec_render_fix_v() {
     fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
     zb_rec_kept_hint_v _zrf "$2"
-    if [[ "$_zrf" != zb_rec_restore* ]]; then
-        [[ "$_zrk" == true ]] && _zrf="$_back"
-        [[ "$_zrk" == unreadable ]] && _zrf="$_unr"
-        [[ "$_zrk" == lost ]] && _zrf="$_lost"
+    # A backup kept is tried first; bash cannot tell whether it is sound, so if
+    # zb_rec_restore refuses it, the persisted copy's advice comes next.
+    local _then=""
+    [[ "$_zrk" == true ]] && _then="$_back"
+    [[ "$_zrk" == unreadable ]] && _then="$_unr"
+    [[ "$_zrk" == lost ]] && _then="$_lost"
+    if [[ -n "$_then" ]]; then
+        if [[ "$_zrf" == zb_rec_restore* ]]; then _zrf+="; if it refuses, $_then"; else _zrf="$_then"; fi
     fi
     return 0
 }
@@ -249,7 +254,7 @@ zb_rec_render_prompt() {
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
     [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store: zb_rec_check $3 names why"; _kb=1; }
     if [[ "$_res" == "MISSING "* ]]; then
-        _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
+        _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message): make the message with zb_rec_message from this store"; return 2
     fi
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
@@ -313,7 +318,7 @@ zb_rec_render_people() {
             _zb_rec_render_say "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
         GONEBAD) local _gb; _zb_rec_render_fix_v _gb "$1" "$2"
             _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 is not a record store: zb_rec_check $2 names why; $_gb"; return 2 ;;
-        "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
+        "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw): ask only for ids this store holds"; return 2 ;;
     esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
     [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 is not a record store: zb_rec_check $2 names why; no id is shown"; _kb=1; }
@@ -342,40 +347,65 @@ zb_rec_status_line() {
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
     (( _nc )) || shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
+    # The words go on one status line: cut to 2,000 characters, never inside
+    # an id (a trailing part of one is dropped).
+    if (( ${#_m} > 2000 )); then
+        if [[ "${_m:2000:1}" == [A-Z0-9-] ]]; then _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"
+        else _m="${_m:0:2000}"; fi
+    fi
     # An id reaches people only once the persisted copy holds it (R7): a record
     # the store holds but that copy does not (any, when no copy is given) is
     # said as "a new <kind>"; an id in no store was never minted, so it is
-    # named. A record starts {"id":..,"kind":..}, which no field may hold.
-    # The words go on one status line: cut to 4,000 characters first, which
-    # bounds the loop below, and to 2,000 once ids are hidden. Each id is
-    # looked up once, by one regex match in each file (a glob or a prefix
-    # strip would cost the square).
-    _m="${_m:0:4000}"
-    local _keep="" _st="" _rest="$_m" _out="" _id _re _c
-    local -A _said=()
-    [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
-    [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
+    # named. A record starts {"id":..,"kind":..}, which no field may hold. A
+    # capital before a 5-character code makes a 6-character token: the id is
+    # tried whole, then as its last 5 before the dash. A few ids are looked up
+    # by one regex match per file; more, by indexing each file once (a match
+    # per id over a large file, or a glob, would cost ids times its size).
+    local _keep="" _st="" _rest="$_m" _out="" _id _c _p _n=0
+    local -A _said=() _kk=() _sk=()
+    local -a _ids=() _parts=()
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
-        _id="${BASH_REMATCH[0]}"
-        _out+="${_rest%%"$_id"*}"; _rest="${_rest#*"$_id"}"
-        if [[ -z "${_said[$_id]+x}" ]]; then
+        _ids+=("${BASH_REMATCH[0]}"); _rest="${_rest#*"${BASH_REMATCH[0]}"}"
+    done
+    if (( ${#_ids[@]} > 0 )); then
+        [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
+        [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
+        if (( ${#_ids[@]} > 8 )); then
+            mapfile -d '{' -t _parts <<< "$_keep"
+            for _p in "${_parts[@]}"; do [[ "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            mapfile -d '{' -t _parts <<< "$_st"
+            for _p in "${_parts[@]}"; do [[ "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            _n=1
+        fi
+        for _id in "${_ids[@]}"; do
+            [[ -n "${_said[$_id]+x}" ]] && continue
             _said[$_id]="$_id"
-            # A capital before a 5-character code makes a 6-character token:
-            # the id is tried whole, then as its last 5 before the dash.
             for _c in "$_id" "${_id:1}"; do
                 [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
-                _re='\{"id":"'"$_c"'","kind":"([^"]*)"'
-                if [[ "$_keep" =~ $_re ]]; then break
-                elif [[ "$_st" =~ $_re ]]; then _said[$_id]="${_id%"$_c"}a new ${BASH_REMATCH[1]}"; break; fi
+                if (( _n )); then
+                    [[ -n "${_kk[$_c]+x}" ]] && break
+                    [[ -n "${_sk[$_c]+x}" ]] && { _said[$_id]="${_id%"$_c"}a new ${_sk[$_c]}"; break; }
+                else
+                    local _re='\{"id":"'"$_c"'","kind":"([^"]*)"'
+                    [[ "$_keep" =~ $_re ]] && break
+                    [[ "$_st" =~ $_re ]] && { _said[$_id]="${_id%"$_c"}a new ${BASH_REMATCH[1]}"; break; }
+                fi
             done
+        done
+        _rest="$_m"
+        for _id in "${_ids[@]}"; do
+            _out+="${_rest%%"$_id"*}${_said[$_id]}"; _rest="${_rest#*"$_id"}"
+        done
+        # Masked again: "a new test" before "oken=" would spell a secret.
+        zbuild_mask_secrets_v _m "$_out$_rest"
+    fi
+    # A write returns rc 1 for a store it could not use too: then the advice is
+    # the persisted copy's, never the store's own "start a new store".
+    if [[ "$1" == 1 && -n "${5:-}" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"not a record store"* ) ]]; then
+        local _own=""; _zb_rec_render_fix_v _fix "$2" "$5"; zb_rec_kept_hint_v _own "$2"
+        if [[ "$_fix" != "$_own" ]]; then
+            printf '%s: the record store %s could not take the call: zb_rec_check %s names why; %s\n' "$3" "$2" "$2" "$_fix"; return 0
         fi
-        _out+="${_said[$_id]}"
-    done
-    # Masked again: "a new test" before "oken=" would spell a secret. Then cut
-    # to one status line, dropping an id the cut would leave in part.
-    zbuild_mask_secrets_v _m "$_out$_rest"
-    if (( ${#_m} > 2000 )); then
-        [[ "${_m:2000:1}" == [A-Z0-9-] ]] && { _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"; } || _m="${_m:0:2000}"
     fi
     case "$1" in
         0) ;;
