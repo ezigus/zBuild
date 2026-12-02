@@ -292,11 +292,13 @@ zb_rec_reply_take() {
         if (( _try == 2 )); then
             # On the last ask, a store that changed under the stage, and nothing
             # else, is not the reply's fault.
-            # A carried record the store no longer holds is the store's too.
+            # A carried record the store no longer holds is the store's too: carried
+            # ids are the keys of seen, written "ID":"state" (no cut of the message,
+            # which costs the square of its length).
             _other=0
             while IFS= read -r _pl; do
                 [[ "$_pl" =~ ^line\ [0-9]+:\ ([A-Z0-9-]+\ is\ [a-z-]+\ now,\ not\ |[a-z_]+\ of\ [A-Z0-9-]+\ was\ set\ since\ it\ was\ read$) ]] && continue
-                [[ "$_pl" =~ ^line\ [0-9]+:\ no\ record\ ([A-Z0-9-]+)$ && "${_seen%%\"seen\":*}" == *"\"${BASH_REMATCH[1]}\""* ]] && continue
+                [[ "$_pl" =~ ^line\ [0-9]+:\ no\ record\ ([A-Z0-9-]+)$ && "$_seen" == *"\"${BASH_REMATCH[1]}\":\""* ]] && continue
                 _other=1
             done <<< "$_probs"
             (( _other )) || { _zb_rec_fail "the record store changed under the stage while it was asked: ${_probs//$'\n'/; }"; return 3; }
