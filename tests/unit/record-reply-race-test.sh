@@ -56,6 +56,10 @@
 #              and a field the prefix fixes are named on their line, so on the
 #              last ask they stay the reply's; the parser and the store refuse
 #              alike, in the same words (round 8, batch 2)
+# P20 [change] a move made after the message is made, before the take, is
+#              named, never undone: the message holds what the prompt showed;
+#              a new limit may state its own limit; notes are refused alike;
+#              lines under a refused move are not problems (round 9)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -359,14 +363,39 @@ while IFS='|' read -r _who _reply _op; do
     zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"x","carries":["FNLOCK-1"],"owes":[]}' "$_who" "${_reply//\\n/$'\n'}"
     _p=""; [[ "$_probs" =~ ^line\ [0-9]+:\ (.*)$ ]] && _p="${BASH_REMATCH[1]}"
     _s="$(zb_rec_apply "$_S18" "[$_op]" 2>&1 > /dev/null)"; _s="${_s#record-store: change 1: }"
-    [[ "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
+    [[ -n "$_p" && "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
 done <<'CASES'
 build|FNLOCK-1: confirmed — a|{"op":"move","id":"FNLOCK-1","to":"confirmed","by":"build","at":"open"}
 build|FNLOCK-1: closed — a|{"op":"move","id":"FNLOCK-1","to":"closed","by":"build","at":"open"}
 build|FNLOCK-1: shut — a|{"op":"move","id":"FNLOCK-1","to":"shut","by":"build","at":"open"}
 build|FNLOCK-1: answered — a\nscore: 3|{"op":"field","id":"FNLOCK-1","field":"score","value":3,"by":"build"}
 build|RQNEWW: open — a|{"op":"new","code":"RQNEWW","by":"build","text":"a"}
+intake|LMNEW: open — a\nlimit: false|{"op":"new","code":"LMNEW","by":"intake","text":"a","fields":{"limit":false}}
+CASES
+_Q20="$T/q20.json"; zb_rec_new_v _id "$_Q20" RQTIME intake "y"; zb_rec_new_v _id "$_Q20" RQMETS intake "z"
+zb_rec_move "$_Q20" RQMETS-1 covered test-author > /dev/null; zb_rec_move "$_Q20" RQMETS-1 met issue-acceptance > /dev/null
+while IFS='|' read -r _who _id _reply _op; do
+    zb_rec_reply_ops_v _ops _probs "$_Q20" "{\"from\":\"engine\",\"to\":\"x\",\"carries\":[\"$_id\"],\"owes\":[]}" "$_who" "$_reply"
+    _p=""; [[ "$_probs" =~ ^line\ [0-9]+:\ (.*)$ ]] && _p="${BASH_REMATCH[1]}"
+    _s="$(zb_rec_apply "$_Q20" "[$_op]" 2>&1 > /dev/null)"; _s="${_s#record-store: change 1: }"
+    [[ -n "$_p" && "$_p" == "$_s" ]] || { _agree=no; printf '    parser: %s\n    store:  %s\n' "$_p" "$_s"; }
+done <<'CASES'
+build|RQTIME-1|RQTIME-1: open — hi|{"op":"note","id":"RQTIME-1","at":"open","by":"build","note":{"text":"hi"}}
+design|RQMETS-1|RQMETS-1: met — seen|{"op":"note","id":"RQMETS-1","at":"met","by":"design","note":{"text":"seen"}}
 CASES
 assert_eq "[P19] the parser and the store refuse alike, in the same words" "yes" "$_agree"
+
+# ── P20 ──────────────────────────────────────────────────────────────────────
+_R20="$T/r20.json"; zb_rec_new_v _id "$_R20" FNLOCK red-team "x"
+_m20="$(zb_rec_message "$_R20" engine red-team FNLOCK-1 FNLOCK-1)"
+zb_rec_move "$_R20" FNLOCK-1 answered build > /dev/null
+: > "$T/asks20"; _ask20() { printf 'x\n' >> "$T/asks20"; printf '%s\n' "$1" > "$T/p20-$(_calls "$T/asks20").txt"; printf 'FNLOCK-1: open — still open\n'; }
+zb_rec_reply_take "$_R20" "$_m20" red-team _ask20 "## T" > /dev/null 2>&1; _rc=$?
+assert_contains "[P20] a move after the message is made, before the take, is named" "$(cat "$T/p20-2.txt" 2>/dev/null)" "FNLOCK-1 is answered now, not open"
+assert_eq "[P20] …the first answer read against what the message showed: asked again, not applied unseen" "2" "$(_calls "$T/asks20")"
+zb_rec_reply_ops_v _ops _probs "$T/l20.json" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake $'LMTIM: open — a limit\nlimit: true'; _rc=$?
+assert_eq "[P20] a new limit may state its own limit" "0|" "$_rc|$_probs"
+_mk18 s20; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: confirmed — a\n  wrapped\nwhy: because\nFNTWO-1: answered — b'
+assert_eq "[P20] lines under a refused move are not problems" "line 1: no move for FNLOCK-1 from open to confirmed; moves from open: answered (any), assumed (any), closed (raiser)" "$_probs"
 
 print_test_results

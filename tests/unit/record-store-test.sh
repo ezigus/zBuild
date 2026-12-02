@@ -198,7 +198,10 @@ assert_eq "[R9] the refused fields left the store as it was" "$_before" "$(cat "
 _m="$(zb_rec_message "$S" test-author design "RQITEM-1 RQITEM-3" "RQITEM-3")"; _rc=$?
 assert_eq "[R6] a message is made" "0" "$_rc"
 assert_eq "[R6] it names who sends it, to whom, what it carries and what its reply owes" \
-    '{"from":"test-author","to":"design","carries":["RQITEM-1","RQITEM-3"],"owes":["RQITEM-3"]}' "$(jq -c . <<< "$_m")"
+    '{"from":"test-author","to":"design","carries":["RQITEM-1","RQITEM-3"],"owes":["RQITEM-3"]}' "$(jq -c 'del(.seen, .seenset)' <<< "$_m")"
+assert_eq "[R6] …and the state and set fields of each record it carries, as the prompt shows them (#2676)" \
+    "$(for _i in RQITEM-1 RQITEM-3; do zb_rec_get "$S" "$_i"; done | jq -sc '{seen: (map({key: .id, value: .state}) | from_entries), seenset: (map({key: .id, value: (.fields | keys)}) | from_entries)}')" \
+    "$(jq -c '{seen, seenset}' <<< "$_m")"
 zb_rec_message "$S" test-author design "RQITEM-1 RQITEM-77" "" > /dev/null 2> "$T/r6.err"; _rc=$?
 assert_eq "[R6] a message carrying an unknown id is refused" "1" "$_rc"
 assert_contains "[R6] naming it" "$(cat "$T/r6.err")" "RQITEM-77"

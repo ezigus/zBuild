@@ -149,6 +149,7 @@ assert_eq "[P5] the first reply wrote nothing, not even its good change: one bat
 assert_eq "[P5] the model was asked twice" "2" "$(_calls "$T/asks5")"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _ask_bad() { printf 'x\n' >> "$T/asks6"; printf 'not the form at all\n'; }
 _msg2="$(zb_rec_message "$S" engine build "RQTIME-1" "RQTIME-1")"
 _before="$(cat "$S")"
@@ -159,6 +160,7 @@ assert_contains "[P6] …and the owed answer it still lacks" "$(cat "$T/p6.err")
 assert_eq "[P6] nothing written" "$_before" "$(cat "$S")"
 
 # ── P7 ───────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _r7=$'Here is junk\nFNLOCK-1: answered — y\nFNNEW: open — t\nscore: high\nFNTWO: open — kept'
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "$_r7"; _rc=$?
 assert_eq "[P7] a value that cannot be its type is a problem, and loses nothing before it" \
@@ -181,6 +183,7 @@ assert_eq "[P7] a kind's own why is set as its field" '{"op":"field","id":"DSPAR
     "$(jq -c '.[1]' <<< "$_ops")"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _B="$T/broken.json"; printf '{"schema":1,"next":{},"records":[' > "$_B"
 : > "$T/asks8"
 _ask8() { printf 'x\n' >> "$T/asks8"; printf 'FNLOCK-1: answered — y\n'; }
@@ -191,6 +194,7 @@ _bad8="$(grep -c 'only its form was wrong' "$T/p8.err")"
 assert_eq "[P8] …never that the reply's form was wrong" "0" "$_bad8"
 
 # ── P9 ───────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build 'FNLOCK-1: assumed'; _rc=$?
 assert_contains "[P9] an answer with no text is a problem" "$_probs" "line 1: an answer needs its text"
 _t9=$'FNTYP: open — typed\nscore: 3\nproven: true\nabout: RQTIME-1, FNLOCK-1\nFNLOCK-1: answered — ok'
@@ -240,6 +244,7 @@ zb_rec_apply "$_A9" '[{"op":"move","id":"FNLOCK-1","to":"answered","by":"build",
 assert_eq "[P9] …as text" "1" "$_rc"
 
 # ── P10 ──────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _V="$T/verdict.json"; zb_rec_new_v _id "$_V" ISBODY engine "## Goal\nA"
 zb_rec_reply_ops_v _ops _probs "$_V" '{"from":"engine","to":"issue-check","carries":["ISBODY-1"],"owes":["ISBODY-1"]}' issue-check \
     $'ISBODY-1: current — reads clearly\nverdict: clear'; _rc=$?
@@ -268,6 +273,7 @@ _askp() { printf 'FNLOCK-1: answered — done\n'; }
 assert_eq "[P10] a take starts five programs: a soundness check, the parse, and the write's jq, flock and mv" "0|5" "$_rc|$(_calls "$T/execs10")"
 
 # ── P11 ──────────────────────────────────────────────────────────────────────
+_msg="$(zb_rec_message "$S" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"  # what the store shows now
 _N="$T/n11.json"; zb_rec_new_v _id "$_N" FNLOCK lens "x" '{"quote":"a.sh | flock 9"}'; zb_rec_new_v _id "$_N" RQTIME intake "y"
 zb_rec_apply "$_N" '[{"op":"note","id":"RQTIME-1","at":"open","by":"build","note":{"text":"hi"}}]' 2> "$T/n11.err"; _rc=$?
 assert_eq "[P11] a stage no rule of the record names may not note it" "1|yes" "$_rc|$(grep -q 'build may not note RQTIME-1' "$T/n11.err" && echo yes || echo no)"

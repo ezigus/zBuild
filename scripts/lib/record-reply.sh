@@ -118,6 +118,7 @@ def recby($st; $id): $st.ix[$id].by;
                       elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
                       elif $tv == null and $spec.type == "object" and ($f.val | test("^\\s*\\{")) then .probs += ["line \($k): \($key) is not JSON, or is nested more than 64 levels"] | .last = null
                       elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
+                      elif $op.op == "new" and (pfields(rules.kinds[$kd]; $op.code) | has($key)) then .ops[.cur].fields[$key] = $tv.v | .last = null
                       elif fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)) != null
                         then .probs += ["line \($k): \(fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)))"] | .last = null
                       elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
@@ -154,7 +155,9 @@ else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
     else [$s.records[] | select(.id as $i | ($m.carries // []) | index($i))] as $rs
       | ($rs | map({key: .id, value: .state}) | from_entries) as $now
       | ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries) as $nowset
-      | ($m + {seen: $now, seenset: $nowset} | tojson),
+      # The first reading keeps what the message showed, if it says.
+      | (if $keep and $m.seen != null then {seen: $m.seen, seenset: ($m.seenset // {})} else {seen: $now, seenset: $nowset} end) as $base
+      | ($m + $base | tojson),
         (if $m.seen == null then empty else
           ($rs[] | select($m.seen[.id] != null and $m.seen[.id] != .state) | "\(.id) is \(.state) now, not \($m.seen[.id])"),
           ($rs[] | .id as $i | ($nowset[$i] - ($m.seenset[$i] // []))[] | "\(.) of \($i) was set since it was read") end)
@@ -186,20 +189,20 @@ zb_rec_reply_ops_v() {
     [[ -z "$_zro_probs" ]]
 }
 
-# _zb_rec_reply_seen <msg-var> <changed-var> <message-json> <store> — the
+# _zb_rec_reply_seen <msg-var> <changed-var> <message-json> <store> <first> — the
 # message with what its records are now, and what changed since (one jq); a
 # message that is not one, or a store that cannot be read, is said and rc 1.
 _zb_rec_reply_seen() {
     local -n _zrs_m="$1" _zrs_c="$2"
     local _res _raw=/dev/null _asked="the model was not asked"
-    [[ "$3" == *'"seen":'* ]] && _asked="the model is not asked again"
+    [[ "$5" == 1 ]] || _asked="the model is not asked again"
     if [[ ! -e "$4" && -e "$4.bak" ]]; then
         _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
     fi
     [[ -e "$4" ]] && _raw="$4"
     # The message reaches jq on a descriptor: with every carried record's state
     # in it, it can be longer than one argument may be.
-    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
+    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$([[ "$5" == 1 ]] && echo true || echo false)" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
         || { [[ "$_res" == *"Could not open"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
     if [[ "$_res" == NOMSG ]]; then
         _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
@@ -229,7 +232,7 @@ zb_rec_reply_take() {
     fi
     # The states the model is shown are the ones its answers are read against:
     # a record moved during the call is refused, never moved back unseen.
-    _zb_rec_reply_seen _seen _changed "$_msg" "$_store" || return 3
+    _zb_rec_reply_seen _seen _changed "$_msg" "$_store" 1 || return 3
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _n=$?; _zb_rec_fail "the model call failed (rc $_n): the router's disposition, not the reply's form"; return 4; }
@@ -262,7 +265,7 @@ zb_rec_reply_take() {
         fi
         # Every carried record that moved, and every field set, since the model
         # was shown them is named, then read against the store as it is now.
-        _zb_rec_reply_seen _seen _changed "$_seen" "$_store" || return 3
+        _zb_rec_reply_seen _seen _changed "$_seen" "$_store" 0 || return 3
         _have=(); _first=""
         while IFS= read -r _pl; do
             [[ "$_pl" =~ ^line\ [0-9]+:\ (.+)$ ]] && _have["${BASH_REMATCH[1]}"]=1

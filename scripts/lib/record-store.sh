@@ -401,7 +401,11 @@ zb_rec_message() {
       | ([$o[] | select(. as $i | $c | index($i) | not)][0]) as $x
       | if $u != null then "ERR a message carries no unknown record: \($u)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
-        else {from: $from, to: $to, carries: $c, owes: $o} end' \
+        else [.records[] | select(.id as $i | $c | index($i))] as $rs
+          # What the prompt shows: an answer is read against it (#2676 §8).
+          | {from: $from, to: $to, carries: $c, owes: $o,
+             seen: ($rs | map({key: .id, value: .state}) | from_entries),
+             seenset: ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries)} end' \
         --arg from "$2" --arg to "$3" --argjson nc "${#_c[@]}" --args "${_c[@]+"${_c[@]}"}" "${_o[@]+"${_o[@]}"}"
 }
 
