@@ -82,6 +82,10 @@
 # D37 [change] a draw from a store there but not openable says make it
 #             readable; a message that is not a JSON object is rc 2, naming
 #             zb_rec_message (round 4, batch 2)
+# D38 [change] every invisible character (each default-ignorable range) and
+#             every control or direction mark inside a secret does not hide it;
+#             an id split by one is still hidden; a field with an invisible
+#             character and no secret is drawn, not masked (round 5)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -454,5 +458,49 @@ for _bad in null '[]' '"x"'; do
     assert_eq "[D37] a message that is not a JSON object ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
         "$_rc|$_o|$(grep -q zb_rec_message "$T/d37b.err" && echo yes || echo no)"
 done
+
+# ── D38 ──────────────────────────────────────────────────────────────────────
+# One record per character, each a token split by it; then the draws.
+_W="$T/allinv.json"; _n=0; _L=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069"
+for _h in $_codes; do
+    printf -v _ch "\\U$(printf %08X "$((16#$_h))")"
+    _code="FNI${_L:_n / 26:1}${_L:_n % 26:1}"
+    zb_rec_new_v _id "$_W" "$_code" lens "U+$_h ghp_QQQQQQ${_ch}QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+    _n=$((_n + 1))
+done
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_W" "$_W" "$_w")"
+    _leak=""; while IFS= read -r _l; do [[ "$_l" == *QQQQQQ* ]] && _leak+="${_l%% ghp*} "; done <<< "$_o"
+    assert_eq "[D38] no invisible or control character inside a secret hides it ($_w)" "" "$_leak"
+done
+_o="$(zb_rec_render_prompt "$_W" "$(zb_rec_message "$_W" engine x "FNIAE-1 FNIAZ-1 FNIBH-1 FNIBO-1" "")")"; _rc=$?
+assert_eq "[D38] …in a prompt too (U+17B4, U+1D17A, U+007F, U+2069)" "0|4|no" "$_rc|$(grep -c '^FNI' <<< "$_o")|$([[ "$_o" == *QQQQQQ* ]] && echo yes || echo no)"
+_Y="$T/idinv.json"; _YK="$T/idinv.keep"
+zb_rec_new_v _id "$_Y" FNOLDY lens "placeholder"; cp "$_Y" "$_YK"
+zb_rec_new_v _id "$_Y" FNNEWY lens "new one"
+zb_rec_field "$_Y" FNOLDY-1 quote "$(jq -n '"see FNNEWY󠄀-1 and FN᠏NEWY-1"')" lens; _rc=$?
+_o="$(zb_rec_render_people "$_Y" "$_YK" terminal FNOLDY-1)"
+assert_eq "[D38] an id split by an invisible character is still hidden" "0|no" "$_rc|$([[ "$_o" == *NEWY* ]] && echo yes || echo no)"
+_E8="$T/emoji.json"
+zb_rec_new_v _id "$_E8" RQEMOJ intake "a requirement" "$(jq -n '{source: {issue_text: "⚠️ the run must stop", part: "Goal­line"}}')"
+_o="$(zb_rec_render_people "$_E8" "$_E8" terminal)"
+assert_eq "[D38] a field with an invisible character and no secret is drawn, not masked" "no|yes" \
+    "$([[ "$_o" == *secret* ]] && echo yes || echo no)|$([[ "$_o" == *"the run must stop"* ]] && echo yes || echo no)"
+
+# ── D37 (a store with no read permission) ────────────────────────────────────
+cp "$S" "$T/shut37.json"; chmod 000 "$T/shut37.json"
+if [[ -r "$T/shut37.json" ]]; then
+    echo "  (D37: running as a user who reads any file; the unreadable store is not tried)"
+else
+    zb_rec_render_people "$T/shut37.json" "$S" terminal > /dev/null 2> "$T/s37.err"; _rc=$?
+    assert_eq "[D37] a store with no read permission: rc 2, make it readable" "2|yes" "$_rc|$(grep -q "make $T/shut37.json readable" "$T/s37.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/shut37.json"
+
+# ── D32 (the caller's shell options) ─────────────────────────────────────────
+shopt -u nocasematch
+zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGIN)" > /dev/null
+assert_eq "[D32] the status line gives back the caller's nocasematch" "off" "$(shopt -q nocasematch && echo on || echo off)"
 
 print_test_results

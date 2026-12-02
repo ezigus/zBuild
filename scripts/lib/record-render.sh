@@ -29,16 +29,28 @@ _ZB_REC_RENDER_JQ='
 # (an escape would hide a secret from them); a private key goes whole, from its
 # header to its end line, or to the end of the text. Control characters but tab and
 # newline, and the direction and line-separator marks, become U+FFFD.
-# Invisible characters (soft hyphen, joiner marks, zero-width, word joiner,
-# variation selectors, Hangul fillers, byte-order mark, tags) go first: one
-# inside a secret would hide it from the patterns. Direction marks are left to
-# clean, which shows them as U+FFFD.
-def invisible: . == 173 or . == 847 or . == 4447 or . == 4448 or (. >= 6155 and . <= 6158)
-  or (. >= 8203 and . <= 8205) or (. >= 8288 and . <= 8292) or . == 12644
-  or (. >= 65024 and . <= 65039) or . == 65279 or . == 65440 or (. >= 917504 and . <= 917631);
-def mask: (explode | map(select(invisible | not)) | implode) | reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
-def cleanc: explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
-    or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
+# Default-ignorable characters draw as nothing: one inside a secret or an id
+# would hide it from the patterns, so they are dropped first (the full Unicode
+# list, by hand: jq builds differ in which properties they know). Direction
+# marks are left to cleanc, which shows them as U+FFFD.
+def invisible: . == 173 or . == 847 or . == 4447 or . == 4448 or . == 6068 or . == 6069
+  or (. >= 6155 and . <= 6159) or (. >= 8203 and . <= 8205) or (. >= 8288 and . <= 8293)
+  or (. >= 8298 and . <= 8303) or . == 12644 or (. >= 65024 and . <= 65039) or . == 65279
+  or . == 65440 or (. >= 65520 and . <= 65528) or (. >= 113824 and . <= 113827)
+  or (. >= 119155 and . <= 119162) or (. >= 917504 and . <= 921599);
+# What cleanc replaces: controls but tab and newline, direction and
+# line-separator marks.
+def ctl: . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
+  or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297);
+def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
+# Secrets are looked for with every invisible and control character taken out,
+# so none can split one. With none found the text keeps its marks (cleanc
+# shows them); with one found, the stripped text is drawn, masked.
+def strip: explode | map(select((invisible or ctl) | not)) | implode;
+def hassecret: strip | pats != .;
+def mask: (explode | map(select(invisible | not)) | implode) as $t | ($t | strip) as $u
+  | ($u | pats) as $m | if $m != $u then $m else $t end;
+def cleanc: explode | map(if ctl then 65533 else . end) | implode;
 def clean: mask | cleanc;
 # A list of strings is joined, then masked as one text, so a secret split
 # across its lines is still whole. Anything else is written out only if its keys
@@ -47,7 +59,7 @@ def clean: mask | cleanc;
 def val: if type == "string" then .
   elif type == "array" and all(.[]; type == "string") then join(", ")
   else (([.. | objects | keys_unsorted[]] + [.. | strings]) | join("\n")) as $flat
-    | if ($flat | mask) != $flat then "<secret>"
+    | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
 # it is written (R7); bounded by hand, as a word boundary counts "_" and any
