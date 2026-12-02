@@ -12,7 +12,8 @@
 #             as a list of lines or as an object's values, a credential in an
 #             object's key (round 3)
 # D30 [change] for people, an id the persisted copy does not hold is not shown
-#             anywhere: not in another record's field, not in a text (round 3)
+#             anywhere: not in another record's field, not in a text; a
+#             persisted one stays named where they name it (round 3)
 # D31 [change] a secret is masked before ids are hidden: a credential that
 #             starts with an unpersisted id is masked whole (round 3, batch 2)
 # D32 [change] the status line masks a private key whole, not only its header

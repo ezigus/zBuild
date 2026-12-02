@@ -30,7 +30,8 @@
 #             store is named; an "id" inside a field of the copy is not a record
 #             (round 14, batch 2)
 # D63 [change] the status line keeps the store's words to 2,000 characters,
-#             one status line, however long the message (round 14, perf)
+#             masked whole before the cut, and last on the line after what to
+#             do, so no part of a secret reaches it and the advice survives
 # D64 [change] the status line masks again after hiding ids, hides an id behind
 #             a capital, with a 5-character code or a digit in its code, and is
 #             never cut inside an id (round 15)
