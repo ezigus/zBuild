@@ -21,7 +21,8 @@
 # P22 [change] through a take, a message carrying records without seen is
 #              refused before any ask; a carried record gone during an ask is
 #              the store's, rc 3, never the reply's (round 12, batch 2); so is
-#              one gone between the last parse and the write (round 13)
+#              one gone between the last parse and the write (round 13); a
+#              made-up id on both asks stays the reply's, rc 2 (round 14)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -163,5 +164,10 @@ zb_rec_apply() { [[ "$(_calls "$T/asksW22")" == 2 ]] && cp "$T/w22.old" "$_W22";
 zb_rec_reply_take "$_W22" "$_mW" build _askW22 "## T" > /dev/null 2> "$T/w22.err"; _rc=$?
 eval "zb_rec_apply() $(declare -f _zb_real_apply | tail -n +2)"
 assert_eq "[P22] a carried record gone between the last parse and the write is the store's: rc 3" "3|no" "$_rc|$(grep -q unusable "$T/w22.err" && echo yes || echo no)"
+
+_U22="$T/u22.json"; zb_rec_new_v _id "$_U22" FNLOCK build "x"; zb_rec_new_v _id "$_U22" FNLOCK build "y"
+_askU22() { printf 'FNNOPE-9: answered — made up\n'; }
+zb_rec_reply_take "$_U22" "$(_mm "$_U22" build FNLOCK-2)" build _askU22 "## T" > /dev/null 2> "$T/u22.err"; _rc=$?
+assert_eq "[P22] a made-up id on both asks stays the reply's: rc 2, unusable" "2|yes" "$_rc|$(grep -q 'unusable: line 1: no record FNNOPE-9' "$T/u22.err" && echo yes || echo no)"
 
 print_test_results
