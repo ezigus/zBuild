@@ -50,11 +50,14 @@ def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<s
 # Secrets are looked for with every invisible and control character taken out,
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
+def cleanc: explode | map(if ctl then 65533 else . end) | implode;
 def strip: explode | map(select((invisible or ctl) | not)) | implode;
 def hassecret: strip | pats != .;
+# The text as drawn is looked at too: a control first in a value shows as
+# U+FFFD, which the patterns take as part of it.
 def mask: (explode | map(select(invisible | not)) | implode) as $t | ($t | strip) as $u
-  | ($u | pats) as $m | if $m != $u then $m else $t end;
-def cleanc: explode | map(if ctl then 65533 else . end) | implode;
+  | ($u | pats) as $m | if $m != $u then $m
+    else ($t | cleanc) as $c | ($c | pats) as $mc | if $mc != $c then $mc else $t end end;
 def clean: mask | cleanc;
 # A list of strings is joined, then masked as one text, so a secret split
 # across its lines is still whole. Anything else is written out only if its keys
@@ -66,9 +69,13 @@ def val: if type == "string" then .
     | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
-# it is written (R7); bounded by hand, as a word boundary counts "_" and any
-# letter, a CJK one too, as part of the id.
-def hideids($unk): if ($unk | length) == 0 then . else gsub("(?<![A-Za-z0-9])(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)(?![0-9])"; if $unk[.i] then "new \($unk[.i])" else .i end) end;
+# it is written (R7), whatever touches it: every place in a run of capitals,
+# digits and dashes where an id could start is tried, then each unpersisted id
+# found is replaced where it is not followed by another digit.
+def hideids($unk): if ($unk | length) == 0 then . else . as $x
+  | ([$x | scan("[A-Z0-9][A-Z0-9-]*") | . as $r | range(0; length) | $r[.:]
+      | capture("^(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)").i] | unique | map(select($unk[.]))) as $hit
+  | reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
 def onterm: cleanc | split("\n") | join(" ⏎ ");

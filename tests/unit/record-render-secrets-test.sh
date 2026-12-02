@@ -40,6 +40,9 @@
 #             an id with a 3-character code is hidden; the status line gives
 #             back nocasematch when the caller had it on, and does not fork
 #             (round 6)
+# D43 [change] a drawing never holds text the secret scan flags: a control
+#             character first in a credential's value cannot slip one past
+#             (round 7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -124,7 +127,7 @@ _J="$T/touch.json"; _JK="$T/touch.keep"
 zb_rec_new_v _id "$_J" FNABCD lens "placeholder"
 cp "$_J" "$_JK"
 zb_rec_new_v _id "$_J" RQFSTG intake "a new requirement"
-zb_rec_field "$_J" FNABCD-1 quote "$(jq -Rn '"a: RQFSTG-1 | b: 見るRQFSTG-1です | d: RQFSTG-1_ | e: _RQFSTG-1_ | f: RQFSTG-1é | g: (RQFSTG-1)"')" lens; _rc=$?
+zb_rec_field "$_J" FNABCD-1 quote "$(jq -Rn '"a: RQFSTG-1 | b: 見るRQFSTG-1です | d: RQFSTG-1_ | e: _RQFSTG-1_ | f: RQFSTG-1é | g: (RQFSTG-1) | h: xRQFSTG-1 | i: 2RQFSTG-1 | j: ABRQFSTG-1"')" lens; _rc=$?
 assert_eq "[D34] the field is written" "0" "$_rc"
 for _w in markdown terminal; do
     _o="$(zb_rec_render_people "$_J" "$_JK" "$_w" FNABCD-1)"
@@ -167,7 +170,7 @@ done
 # ── D38 ──────────────────────────────────────────────────────────────────────
 # One record per character, each a token split by it; then the draws.
 _W="$T/allinv.json"; _n=0; _L=ABCDEFGHIJKLMNOPQRSTUVWXYZ
-_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1BCA3 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069 0600 0605 06DD 070F 0890 0891 08E2 FFF9 FFFB 110BD 110CD 13430 13438"
+_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1BCA3 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069 0600 0605 06DD 070F 0890 0891 08E2 FFF9 FFFB 110BD 110CD 13430 13438 13439 1343F"
 for _h in $_codes; do
     printf -v _ch "\\U$(printf %08X "$((16#$_h))")"
     _code="FNI${_L:_n / 26:1}${_L:_n % 26:1}"
@@ -262,5 +265,15 @@ printf '{x' > "$T/fork.json"; : > "$T/fork.pids"
     if grep -qv "^$_main\$" "$T/fork.pids"; then echo forked; else echo same; fi > "$T/fork.res"
 )
 assert_eq "[D41] the status line's rc 2 does not fork for its hint" "same|yes" "$(cat "$T/fork.res" 2>/dev/null)|$(grep -q 'move .*fork.json aside' "$T/fork.out" && echo yes || echo no)"
+
+# ── D43 ──────────────────────────────────────────────────────────────────────
+_C3="$T/ctlfirst.json"
+zb_rec_new_v _id "$_C3" FNCTLF lens $'a password=\x01abcdefg here' '{"quote":"token=\u0002$hunter2hunter2 there"}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_C3" "$_C3" "$_w")"
+    assert_eq "[D43] the drawing holds nothing the secret scan flags ($_w)" "clean" "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)"
+done
+_o="$(zb_rec_render_prompt "$_C3" "$(zb_rec_message "$_C3" engine x FNCTLF-1 "")")"
+assert_eq "[D43] …in a prompt too" "clean" "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)"
 
 print_test_results
