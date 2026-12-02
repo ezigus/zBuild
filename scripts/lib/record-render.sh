@@ -77,12 +77,14 @@ def val: if type == "string" then .
 # characters before a dash and the number the first digits after it, so the
 # text is split on dashes, with no scan of every token (a scan costs the square
 # of the text in jq 1.7); each unpersisted id found is then replaced where it
-# is not followed by another digit.
+# is not followed by another digit, and the text masked again: "new test"
+# before "oken=" would spell a secret.
 def hideids($unk): if ($unk | length) == 0 then . else . as $x | ($x | split("-")) as $p
   | ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
       | $p[$k - 1][-6:] | (., .[-5:]) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) | . + "-" + $d]
      | unique | map(select($unk[.]))) as $hit
-  | reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) end;
+  | if ($hit | length) == 0 then $x
+    else reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) | mask end end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
 def onterm: cleanc | split("\n") | join(" ⏎ ");

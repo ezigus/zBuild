@@ -77,6 +77,8 @@
 # D49 [change] a store that is a folder while the persisted copy holds
 #             records: move it aside, then copy the persisted copy back
 #             (round 8, batch 2)
+# D51 [change] a folder store with no persisted copy: move it aside, no
+#             copy-back, and a caller under set -e goes on (round 9)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -398,5 +400,11 @@ zb_rec_render_people "$T/f49.json" "$_K49" terminal > /dev/null 2> "$T/f49.err";
 _l49="$(zb_rec_status_line 2 "$T/f49.json" build "" "$_K49")"
 assert_eq "[D49] a folder store while the persisted copy holds records: move it aside, then copy it back" "2|yes|yes" \
     "$_rc|$(grep -q "move it aside, then copy $_K49 to $T/f49.json" "$T/f49.err" && echo yes || echo no)|$([[ "$_l49" == *"move it aside, then copy $_K49 to $T/f49.json"* ]] && echo yes || echo no)"
+
+# ── D51 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/f51.json"
+( set -euo pipefail; zb_rec_status_line 2 "$T/f51.json" build > "$T/d51.out"; echo after >> "$T/d51.out" )
+assert_eq "[D51] a folder store with no persisted copy: move it aside, no copy-back, the set -e caller goes on" "yes|no|yes" \
+    "$(grep -q "$T/f51.json is a folder: move it aside" "$T/d51.out" && echo yes || echo no)|$(grep -q 'copy ' "$T/d51.out" && echo yes || echo no)|$(grep -q '^after$' "$T/d51.out" && echo yes || echo no)"
 
 print_test_results

@@ -47,6 +47,11 @@
 #             (round 7, batch 2)
 # D50 [change] a keyword at a line end and a short value on the next line
 #             make no drawn line the secret scan flags (round 8, batch 2)
+# D52 [change] markdown escaping cannot make a flagged value whatever the one
+#             keyword on a line, whatever its case (round 9)
+# D53 [change] an unpersisted id numbered 10 or more, or with a digit in its
+#             code, is hidden; hiding an id cannot spell a secret with the text
+#             after it; an upper-case F is a hex digit
 # D45 [change] a store gone, empty or broken while the persisted copy holds
 #             records says to copy it back, never to start a new store (which
 #             would mint its ids again); so does the status line given the
@@ -325,5 +330,33 @@ zb_rec_new_v _id "$_LB" FNLBRK lens $'token=\nabcd and password:\nxyz1 and secre
 _o="$(zb_rec_render_people "$_LB" "$_LB" markdown)"
 assert_eq "[D50] a keyword at a line end and a short value on the next make no line the scan flags" "clean|yes" \
     "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_o" == *"abcd and"* ]] && echo yes || echo no)"
+
+# ── D52 ──────────────────────────────────────────────────────────────────────
+_KW="$T/onekw.json"
+zb_rec_new_v _id "$_KW" FNKWAA lens 'token=**** in a fixture'
+zb_rec_new_v _id "$_KW" FNKWAB lens 'password=<<<< in a fixture'
+zb_rec_new_v _id "$_KW" FNKWAC lens 'TOKEN=&&&& in a fixture'
+zb_rec_new_v _id "$_KW" FNKWAD lens 'secret=$$$$ in a fixture'
+zb_rec_new_v _id "$_KW" FNKWAE lens 'apikey=!!!! in a fixture'
+zb_rec_new_v _id "$_KW" FNKWAF lens 'passwd=~~~~ in a fixture'
+_o="$(zb_rec_render_people "$_KW" "$_KW" markdown)"; _fl=""
+while IFS= read -r _l; do zbuild_scan_secret_content "$_l" > /dev/null && _fl+="${_l%% (*} "; done <<< "$_o"
+assert_eq "[D52] one keyword per line, any case: no drawn line the scan flags" "" "$_fl"
+
+# ── D53 ──────────────────────────────────────────────────────────────────────
+_M="$T/many.json"; _MK="$T/many.keep"
+zb_rec_new_v _id "$_M" FNOLDM lens "placeholder"; cp "$_M" "$_MK"
+for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do zb_rec_new_v _id "$_M" RQMANY intake "many $_i"; done
+zb_rec_new_v _id "$_M" RQUTF8 intake "a digit in the code"
+zb_rec_new_v _id "$_M" TSABC test-author "a test"
+zb_rec_new_v _id "$_M" FNMNYA lens "see RQMANY-12 and RQUTF8-1"
+zb_rec_new_v _id "$_M" FNMNYB lens "see TSABC-1oken=abcdefgh12 now"
+zb_rec_new_v _id "$_M" FNMNYC lens "commit 12345F1234567"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_M" "$_MK" "$_w" "FNMNYA-1 FNMNYB-1 FNMNYC-1")"
+    _plain="${_o//$'​'/ }"
+    assert_eq "[D53] ids numbered 10+ or with a digit in the code hidden; no secret spelt by a hidden id; F is hex ($_w)" "no|no|clean|no" \
+        "$([[ "$_o" == *RQMANY-12* ]] && echo yes || echo no)|$([[ "$_o" == *RQUTF8-1* ]] && echo yes || echo no)|$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_w" == markdown && "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)"
+done
 
 print_test_results
