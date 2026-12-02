@@ -68,6 +68,12 @@
 #             copy while the persisted copy holds records says to copy it back;
 #             a message whose seen or seenset entries are of the wrong type is
 #             rc 2, naming zb_rec_message (round 6, batch 2)
+# D46 [change] the copy-back advice works for a caller under set -e: the line
+#             is printed, the draw says why and returns 2 (round 8)
+# D47 [change] markdown masks each line on its own: a short value at the end
+#             of a line does not swallow the next line
+# D48 [change] a persisted copy with no records gets the store's own advice,
+#             not copy-back
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -358,5 +364,29 @@ for _bad in '{"carries":["FNLOCK-1"],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLO
     assert_eq "[D42] a message with an entry of the wrong type ($_bad): rc 2, zb_rec_message named" "2||yes" \
         "$_rc|$_o|$(grep -q zb_rec_message "$T/d42.err" && echo yes || echo no)"
 done
+
+# ── D46 ──────────────────────────────────────────────────────────────────────
+_K46="$T/k46.keep"; cp "$S" "$_K46"
+( set -euo pipefail; zb_rec_status_line 2 "$T/g46.json" build "gone" "$_K46" > "$T/d46.out"; echo after >> "$T/d46.out" )
+assert_eq "[D46] the status line under set -e: printed, the caller goes on" "yes|yes" \
+    "$(grep -q "copy $_K46 to $T/g46.json" "$T/d46.out" && echo yes || echo no)|$(grep -q '^after$' "$T/d46.out" && echo yes || echo no)"
+( set -euo pipefail; zb_rec_render_people "$T/g46.json" "$_K46" terminal > /dev/null 2> "$T/d46.err" ); _rc=$?
+assert_eq "[D46] a draw under set -e: rc 2, the copy-back advice said" "2|yes" "$_rc|$(grep -q "copy $_K46 to $T/g46.json" "$T/d46.err" && echo yes || echo no)"
+printf '{"bad":1}' > "$T/b46.json"
+( set -euo pipefail; zb_rec_render_prompt "$T/b46.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/d46m.err" ); _rc=$?
+assert_eq "[D46] a prompt draw under set -e: rc 2, said why" "2|yes" "$_rc|$(grep -q 'cannot be read' "$T/d46m.err" && echo yes || echo no)"
+
+# ── D47 ──────────────────────────────────────────────────────────────────────
+_B="$T/br.json"; zb_rec_new_v _id "$_B" FNBRKS lens $'set token=abc\nthe retry loop never ends'
+_o="$(zb_rec_render_people "$_B" "$_B" markdown)"
+assert_eq "[D47] a short value at a line end does not swallow the next line" "yes" "$([[ "$_o" == *"<br>the retry loop never ends"* ]] && echo yes || echo no)"
+
+# ── D48 ──────────────────────────────────────────────────────────────────────
+zb_rec_apply "$T/none48.keep" '[]' engine > /dev/null
+printf '{"bad":1}' > "$T/b48.json"
+_l48="$(zb_rec_status_line 2 "$T/b48.json" build "" "$T/none48.keep")"
+zb_rec_render_people "$T/b48.json" "$T/none48.keep" terminal > /dev/null 2> "$T/b48.err"
+assert_eq "[D48] a persisted copy with no records: the store's own advice, not copy-back" "no|no|yes" \
+    "$([[ "$_l48" == *"copy "* ]] && echo yes || echo no)|$(grep -q 'copy ' "$T/b48.err" && echo yes || echo no)|$(grep -q "move $T/b48.json aside" "$T/b48.err" && echo yes || echo no)"
 
 print_test_results

@@ -100,12 +100,18 @@ def ishex: (. >= 48 and . <= 57) or (. >= 65 and . <= 70) or (. >= 97 and . <= 1
 def flushhex: if (.run | length) > 0
   then .run as $r | .o[.o | length] = (reduce range(0; $r | length; 6) as $i (""; (if $i > 0 then . + "​" else . end) + ($r[$i:$i + 6] | implode)))
   else . end | .run = [];
-def onmd: cleanc | explode | reduce .[] as $u ({o: [], run: [], prev: ""};
+def onmdline: explode | reduce .[] as $u ({o: [], run: [], prev: ""};
     if ($u | ishex) then .run[.run | length] = $u | .prev = (.prev + ([$u] | implode))[-3:]
     else flushhex | ([$u] | implode) as $c | .o[.o | length] = mdc($c; .prev) | .prev = (.prev + $c)[-3:] end)
   | flushhex | .o | join("") | patsmd;
+# Each line on its own, so the mask never runs across the <br> between two.
+def onmd: cleanc | split("\n") | map(onmdline) | join("<br>");
 def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 '
+
+# Says why on stderr and returns 0, so a caller under set -e gets the rc the
+# draw returns next, not the 1 of the store's own _zb_rec_fail.
+_zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 
 # _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
 # that cannot be used: a folder is moved aside, an unreadable file made
@@ -118,7 +124,7 @@ _zb_rec_render_fix_v() {
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
     zb_rec_kept_hint_v _zrf "$2"
     [[ "$_zrf" == zb_rec_restore* || -z "${3:-}" || -d "$3" || ! -r "$3" ]] && return 0
-    IFS= read -r -d '' _zrc < "$3"
+    IFS= read -r -d '' _zrc < "$3" || :
     [[ "$_zrc" == *'"id"'* ]] && _zrf="copy $3 to $2 to carry on from the persisted copy"
     return 0
 }
@@ -127,9 +133,9 @@ _zb_rec_render_fix_v() {
 # (ADR-077 §5, §8); the message says what to do.
 _zb_rec_render_unreadable() {
     local _fx
-    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 cannot be opened: $_fx"; return 0; fi
-    if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 is gone: $_fx"; return 0; fi
-    if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 is empty: $_fx"; return 0; fi
+    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 cannot be opened: $_fx"; return 0; fi
+    if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 is gone: $_fx"; return 0; fi
+    if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 is empty: $_fx"; return 0; fi
     return 1
 }
 
@@ -169,14 +175,14 @@ zb_rec_render_prompt() {
              | ("\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | select(.key as $k | $shown | index($k)) | "\n\(.key): \(.value | val | onprompt)"] | join("")))]
             | join("\n\n") end end' 3<<< "$2" 2>&1)" \
-        || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
+        || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         local _fx; _zb_rec_render_fix_v _fx "$1"
-        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
+        _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
-        _zb_rec_fail "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
+        _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
     elif [[ "$_res" == "MISSING "* ]]; then
-        _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
+        _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
@@ -191,12 +197,12 @@ zb_rec_render_prompt() {
 # rc 0.
 zb_rec_render_people() {
     local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
-    [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
-    [[ -n "$2" ]] || { _zb_rec_fail "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
+    [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_render_say "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
+    [[ -n "$2" ]] || { _zb_rec_render_say "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
     _zb_rec_render_unreadable "$1" "$2" && return 2
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_fail "the persisted copy $2 cannot be read: no id is shown"; _kb=1
-    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_fail "the persisted copy $2 is empty: no id is shown"; _kb=1
+    if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: no id is shown"; _kb=1
+    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: no id is shown"; _kb=1
     elif [[ -e "$2" ]]; then _praw="$2"; fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
         --arg where "$3" --arg ids "${4:-}" "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
@@ -219,16 +225,16 @@ zb_rec_render_people() {
                  else "\($label) [\(.state)] \(.text | mask | hideids($unk) | onterm)"
                       + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($unk) | onterm)"] | join("")) end]
             | join("\n")) end end' 2>&1)" \
-        || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
+        || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     case "$_res" in
         BROKEN) local _fx; _zb_rec_render_fix_v _fx "$1" "$2"
-            _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
+            _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
         GONE) local _gh; _zb_rec_render_fix_v _gh "$1" "$2"
-            _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
-        "MISSING "*) _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
+            _zb_rec_render_say "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
+        "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
     esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_fail "the persisted copy $2 is not a record store: no id is shown"; _kb=1; }
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 is not a record store: no id is shown"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
 }

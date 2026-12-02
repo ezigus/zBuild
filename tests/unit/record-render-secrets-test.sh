@@ -22,7 +22,7 @@
 #             accented letter, "_", brackets (round 4)
 # D35 [change] an invisible character inside a secret does not hide it
 # D36 [change] a run's first draw (no store, no persisted copy) is rc 0,
-#             nothing drawn; a store that is a folder is to be made readable
+#             nothing drawn; a store that is a folder is to be moved aside
 # D37 [change] a draw from a store there but not openable says make it
 #             readable; a message that is not a JSON object is rc 2, naming
 #             zb_rec_message (round 4, batch 2)
@@ -286,8 +286,8 @@ assert_eq "[D43] …in a prompt too" "clean" "$(zbuild_scan_secret_content "$_o"
 _MD="$T/mdgrow.json"
 zb_rec_new_v _id "$_MD" FNMDGR lens 'api_key=1234567 in the fixture; token:abcdefg; token=****' '{"quote":"token=&&& and password=<<<"}'
 _o="$(zb_rec_render_people "$_MD" "$_MD" markdown)"
-assert_eq "[D44] markdown escaping cannot make a value the secret scan flags" "clean|yes" \
-    "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_o" == *"in the fixture"* ]] && echo yes || echo no)"
+assert_eq "[D44] markdown escaping cannot make a value the secret scan flags; the mark is escaped" "clean|yes|yes|no" \
+    "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_o" == *"in the fixture"* ]] && echo yes || echo no)|$([[ "$_o" == *"&lt;secret&gt;"* ]] && echo yes || echo no)|$([[ "$_o" == *"<secret>"* ]] && echo yes || echo no)"
 
 # ── D45 ──────────────────────────────────────────────────────────────────────
 _K45="$T/k45.keep"; cp "$S" "$_K45"
@@ -304,5 +304,17 @@ done
 _l45="$(zb_rec_status_line 2 "$T/b45.json" build "" "$_K45")"
 assert_eq "[D45] the status line, given the persisted copy, says to copy it back" "yes|no" \
     "$([[ "$_l45" == *"copy $_K45 to $T/b45.json"* ]] && echo yes || echo no)|$([[ "$_l45" == *"start a new store"* ]] && echo yes || echo no)"
+
+# ── D34 (each touched form alone) ────────────────────────────────────────────
+_J2="$T/touch2.json"; _J2K="$T/touch2.keep"
+zb_rec_new_v _id "$_J2" FNTCHA lens "placeholder"; cp "$_J2" "$_J2K"
+zb_rec_new_v _id "$_J2" RQNEW intake "new five"
+zb_rec_new_v _id "$_J2" RQFSTG intake "new six"
+zb_rec_new_v _id "$_J2" FNTCHB lens "see 2RQNEW-1 here"
+zb_rec_new_v _id "$_J2" FNTCHC lens "see ABRQFSTG-1 here"
+zb_rec_new_v _id "$_J2" FNTCHD lens "see SEE-RQFSTG-1 here"
+_o="$(zb_rec_render_people "$_J2" "$_J2K" terminal "FNTCHB-1 FNTCHC-1 FNTCHD-1")"
+assert_eq "[D34] each touched form alone, with no bare copy beside it: hidden" "no|no|3" \
+    "$([[ "$_o" == *RQNEW-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$(grep -c 'new requirement here' <<< "$_o")"
 
 print_test_results
