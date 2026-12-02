@@ -47,6 +47,9 @@ def ctl: . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
   or (. >= 1536 and . <= 1541) or . == 1757 or . == 1807 or . == 2192 or . == 2193 or . == 2274
   or (. >= 65529 and . <= 65531) or . == 69821 or . == 69837 or (. >= 78896 and . <= 78911);
 def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
+# Escaping only lengthens a value, so markdown is looked at again once drawn: a
+# short value grown past the minimum of the credential pattern is masked.
+def patsmd: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "&lt;secret&gt;"; "i"));
 # Secrets are looked for with every invisible and control character taken out,
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
@@ -69,12 +72,14 @@ def val: if type == "string" then .
     | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
-# it is written (R7), whatever touches it: every place in a run of capitals,
-# digits and dashes where an id could start is tried, then each unpersisted id
-# found is replaced where it is not followed by another digit.
+# it is written (R7), whatever touches it. A code is the last 5 or 6
+# characters before a dash in a run of capitals, digits and dashes, so each
+# dash is tried once (linear in the run); each unpersisted id found is then
+# replaced where it is not followed by another digit.
 def hideids($unk): if ($unk | length) == 0 then . else . as $x
-  | ([$x | scan("[A-Z0-9][A-Z0-9-]*") | . as $r | range(0; length) | $r[.:]
-      | capture("^(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)").i] | unique | map(select($unk[.]))) as $hit
+  | ([$x | scan("[A-Z0-9][A-Z0-9-]*") | split("-") as $p | range(1; $p | length) as $k
+      | ($p[$k] | capture("^(?<d>[0-9]+)").d) as $d | $p[$k - 1] | (.[-6:], .[-5:])
+      | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) | . + "-" + $d] | unique | map(select($unk[.]))) as $hit
   | reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
@@ -98,16 +103,33 @@ def flushhex: if (.run | length) > 0
 def onmd: cleanc | explode | reduce .[] as $u ({o: [], run: [], prev: ""};
     if ($u | ishex) then .run[.run | length] = $u | .prev = (.prev + ([$u] | implode))[-3:]
     else flushhex | ([$u] | implode) as $c | .o[.o | length] = mdc($c; .prev) | .prev = (.prev + $c)[-3:] end)
-  | flushhex | .o | join("");
+  | flushhex | .o | join("") | patsmd;
 def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 '
 
-# A store empty, or gone beside its copy, cannot be read (ADR-077 §5, §8); the
-# message says what to do as the store itself does.
+# _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
+# that cannot be used: a folder is moved aside, an unreadable file made
+# readable; else the store's own advice, unless that is to start a new store
+# while the persisted copy holds records — a new store would mint their ids
+# again, so the persisted copy is copied back instead. No subshell.
+_zb_rec_render_fix_v() {
+    local -n _zrf="$1"; local _zrc=""
+    if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside"; return 0; fi
+    if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
+    zb_rec_kept_hint_v _zrf "$2"
+    [[ "$_zrf" == zb_rec_restore* || -z "${3:-}" || -d "$3" || ! -r "$3" ]] && return 0
+    IFS= read -r -d '' _zrc < "$3"
+    [[ "$_zrc" == *'"id"'* ]] && _zrf="copy $3 to $2 to carry on from the persisted copy"
+    return 0
+}
+
+# A store a folder, unreadable, empty, or gone beside its copy cannot be read
+# (ADR-077 §5, §8); the message says what to do.
 _zb_rec_render_unreadable() {
-    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_fail "the record store $1 cannot be opened: make $1 readable"; return 0; fi
-    if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_fail "the record store $1 is gone: $(zb_rec_kept_hint "$1")"; return 0; fi
-    if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_fail "the record store $1 is empty: $(zb_rec_kept_hint "$1")"; return 0; fi
+    local _fx
+    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 cannot be opened: $_fx"; return 0; fi
+    if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 is gone: $_fx"; return 0; fi
+    if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_fail "the record store $1 is empty: $_fx"; return 0; fi
     return 1
 }
 
@@ -149,7 +171,8 @@ zb_rec_render_prompt() {
             | join("\n\n") end end' 3<<< "$2" 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
-        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2
+        local _fx; _zb_rec_render_fix_v _fx "$1"
+        _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
         _zb_rec_fail "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
     elif [[ "$_res" == "MISSING "* ]]; then
@@ -170,7 +193,7 @@ zb_rec_render_people() {
     local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
     [[ -n "$2" ]] || { _zb_rec_fail "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
-    _zb_rec_render_unreadable "$1" && return 2
+    _zb_rec_render_unreadable "$1" "$2" && return 2
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_fail "the persisted copy $2 cannot be read: no id is shown"; _kb=1
     elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_fail "the persisted copy $2 is empty: no id is shown"; _kb=1
@@ -198,9 +221,9 @@ zb_rec_render_people() {
             | join("\n")) end end' 2>&1)" \
         || { _zb_rec_fail "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
     case "$_res" in
-        BROKEN) _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2 ;;
-        GONE) local _gh; zb_rec_kept_hint_v _gh "$1"
-            [[ "$_gh" == "no earlier store is kept" ]] && _gh="copy $2 to $1 to carry on from the persisted copy"
+        BROKEN) local _fx; _zb_rec_render_fix_v _fx "$1" "$2"
+            _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
+        GONE) local _gh; _zb_rec_render_fix_v _gh "$1" "$2"
             _zb_rec_fail "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
         "MISSING "*) _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (asked to draw)"; return 2 ;;
     esac
@@ -210,7 +233,8 @@ zb_rec_render_people() {
     return $(( _kb ? 3 : 0 ))
 }
 
-# zb_rec_status_line <rc> <store> <stage> [store's message] — what the status
+# zb_rec_status_line <rc> <store> <stage> [store's message] [persisted copy] —
+# what the status
 # line says of a stage's record write or read (R6), not of a draw: nothing for
 # rc 0. rc 1 means a refused change, a store a write could not use, or no such
 # record for a read, so it says only that the call was not carried out, in the
@@ -234,8 +258,7 @@ zb_rec_status_line() {
         0) ;;
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"
            else printf '%s: the record store did not carry out the call (record-store rc 1)\n' "$3"; fi ;;
-        2) if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _fix="make $2 readable"
-           else zb_rec_kept_hint_v _fix "$2"; fi
+        2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
            printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
                "$3" "$2" "${_m:+: $_m}" "$2" "$_fix" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;

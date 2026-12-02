@@ -43,6 +43,12 @@
 # D43 [change] a drawing never holds text the secret scan flags: a control
 #             character first in a credential's value cannot slip one past
 #             (round 7)
+# D44 [change] markdown escaping cannot make a value the secret scan flags
+#             (round 7, batch 2)
+# D45 [change] a store gone, empty or broken while the persisted copy holds
+#             records says to copy it back, never to start a new store (which
+#             would mint its ids again); so does the status line given the
+#             persisted copy
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -152,15 +158,15 @@ zb_rec_render_people "$T/fresh.json" "$T/fresh.keep" terminal > "$T/d36.out" 2> 
 assert_eq "[D36] a run's first draw: rc 0, nothing drawn, nothing said" "0||" "$_rc|$(cat "$T/d36.out")|$(cat "$T/d36.err")"
 mkdir "$T/dirstore.json"
 _l36="$(zb_rec_status_line 2 "$T/dirstore.json" build)"
-assert_eq "[D36] a store that is a folder: make it readable, never move it aside" "yes|no" \
-    "$([[ "$_l36" == *"make $T/dirstore.json readable"* ]] && echo yes || echo no)|$([[ "$_l36" == *aside* ]] && echo yes || echo no)"
+assert_eq "[D36] a store that is a folder: move it aside, never make it readable" "yes|no" \
+    "$([[ "$_l36" == *"$T/dirstore.json is a folder: move it aside"* ]] && echo yes || echo no)|$([[ "$_l36" == *readable* ]] && echo yes || echo no)"
 
 # ── D37 ──────────────────────────────────────────────────────────────────────
 mkdir "$T/dir37.json"
 zb_rec_render_people "$T/dir37.json" "$S" terminal > /dev/null 2> "$T/d37p.err"; _r1=$?
 zb_rec_render_prompt "$T/dir37.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/d37m.err"; _r2=$?
-assert_eq "[D37] a draw from a store that cannot be opened: rc 2, make it readable" "2|2|yes|yes" \
-    "$_r1|$_r2|$(grep -q "make $T/dir37.json readable" "$T/d37p.err" && echo yes || echo no)|$(grep -q "make $T/dir37.json readable" "$T/d37m.err" && echo yes || echo no)"
+assert_eq "[D37] a draw from a store that is a folder: rc 2, move it aside" "2|2|yes|yes" \
+    "$_r1|$_r2|$(grep -q "$T/dir37.json is a folder: move it aside" "$T/d37p.err" && echo yes || echo no)|$(grep -q "$T/dir37.json is a folder: move it aside" "$T/d37m.err" && echo yes || echo no)"
 for _bad in null '[]' '"x"'; do
     _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d37b.err")"; _rc=$?
     assert_eq "[D37] a message that is not a JSON object ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
@@ -275,5 +281,28 @@ for _w in markdown terminal; do
 done
 _o="$(zb_rec_render_prompt "$_C3" "$(zb_rec_message "$_C3" engine x FNCTLF-1 "")")"
 assert_eq "[D43] …in a prompt too" "clean" "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)"
+
+# ── D44 ──────────────────────────────────────────────────────────────────────
+_MD="$T/mdgrow.json"
+zb_rec_new_v _id "$_MD" FNMDGR lens 'api_key=1234567 in the fixture; token:abcdefg; token=****' '{"quote":"token=&&& and password=<<<"}'
+_o="$(zb_rec_render_people "$_MD" "$_MD" markdown)"
+assert_eq "[D44] markdown escaping cannot make a value the secret scan flags" "clean|yes" \
+    "$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_o" == *"in the fixture"* ]] && echo yes || echo no)"
+
+# ── D45 ──────────────────────────────────────────────────────────────────────
+_K45="$T/k45.keep"; cp "$S" "$_K45"
+: > "$T/g45.json.bak"
+zb_rec_render_people "$T/g45.json" "$_K45" terminal > /dev/null 2> "$T/g45.err"
+: > "$T/e45.json"
+zb_rec_render_people "$T/e45.json" "$_K45" terminal > /dev/null 2> "$T/e45.err"
+printf '{"bad":1}' > "$T/b45.json"
+zb_rec_render_people "$T/b45.json" "$_K45" terminal > /dev/null 2> "$T/b45.err"
+for _c in g45 e45 b45; do
+    assert_eq "[D45] a $_c store while the persisted copy holds records: copy it back, never start a new store" "yes|no" \
+        "$(grep -q "copy $_K45 to $T/$_c.json" "$T/$_c.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/$_c.err" && echo yes || echo no)"
+done
+_l45="$(zb_rec_status_line 2 "$T/b45.json" build "" "$_K45")"
+assert_eq "[D45] the status line, given the persisted copy, says to copy it back" "yes|no" \
+    "$([[ "$_l45" == *"copy $_K45 to $T/b45.json"* ]] && echo yes || echo no)|$([[ "$_l45" == *"start a new store"* ]] && echo yes || echo no)"
 
 print_test_results

@@ -272,7 +272,7 @@ chmod 600 "$T/nokeep.json"
 
 # ── D19 ──────────────────────────────────────────────────────────────────────
 : > "$T/g19.json.bak"
-zb_rec_render_people "$T/g19.json" "$S" terminal > /dev/null 2> "$T/g19.err"
+zb_rec_render_people "$T/g19.json" "$T/none19.json" terminal > /dev/null 2> "$T/g19.err"
 assert_eq "[D19] a store gone beside an empty copy says to move the copy aside, not to restore" "yes|no" \
     "$(grep -q 'move .*g19.json.bak aside' "$T/g19.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/g19.err" && echo yes || echo no)"
 : > "$T/e19.json"; cp "$S" "$T/e19.json.bak"
