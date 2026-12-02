@@ -97,9 +97,15 @@ def new($code; $by; $text; $fields0):
         end
     end
   end;
-def move($id; $to; $by):
+# A move may keep what was said with it (#2676, the reply form): its text, why,
+# accepted if and quote, as text, in its history entry.
+def noteerr($n): if ($n | type) != "object" then "a move note must be an object"
+  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote") | not) then "a move note keeps only text, why, accepted_if and quote"
+  elif any($n[]; type != "string") then "a move note keeps text only" else null end;
+def move($id; $to; $by; $note):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
+    elif noteerr($note) != null then {error: noteerr($note)}
     elif $i == null then {error: "no record \($id)"}
     else .records[$i] as $r | kind($r.kind) as $K
       | if ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
@@ -107,10 +113,27 @@ def move($id; $to; $by):
           | if ($ms | length) == 0 then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
             elif ([ $ms[] | select(may($by; .by; $r.by)) ] | length) == 0
               then {error: "\($by) may not move \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
-            else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by)])}
+            else {out: $id, store: (.records[$i].state = $to | .records[$i].history += [hist($to; $by) + $note])}
             end
         end
     end;
+def move($id; $to; $by): move($id; $to; $by; {});
+# A note keeps the record in the state its writer read: what was said joins its
+# history, marked as a note, no move made (#2676 §8). Its raiser may note it,
+# and so may a stage the rules let move it from that state or set a field.
+def note($id; $at; $by; $note):
+  at($id) as $i
+  | if notstage($by) != null then {error: notstage($by)}
+    elif noteerr($note) != null then {error: noteerr($note)}
+    elif $i == null then {error: "no record \($id)"}
+    elif ($note.text // "") == "" then {error: "a note needs its text"}
+    else .records[$i] as $r | kind($r.kind) as $K
+      | if $at != $r.state then {error: "\($id) is \($r.state) now, not \($at | tostring)"}
+        elif ($by != $r.by
+              and ([$K.moves[] | select((.from | index($r.state)) != null and may($by; .by; $r.by))] | length) == 0
+              and ([$K.fields[] | select(may($by; .by; $r.by))] | length) == 0)
+          then {error: "\($by) may not note \($id): no move from \($r.state) or field of a \($r.kind) is theirs"}
+        else {out: $id, store: (.records[$i].history += [hist($r.state; $by) + $note + {noted: true}])} end end;
 def field($id; $f; $v; $by):
   at($id) as $i
   | if notstage($by) != null then {error: notstage($by)}
@@ -126,8 +149,16 @@ def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   elif $o.op == "new" then new($o.code // ""; $o.by // ""; $o.text // ""; $o.fields // {})
-  elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // "")
-  elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
+  elif $o.op == "move" then (at($o.id // "") as $i
+    | if ($o | has("at")) and $i != null and .records[$i].state != $o.at
+      then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at | tostring)"}
+      else move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {}) end)
+  elif $o.op == "note" then note($o.id // ""; $o.at; $o.by // ""; $o.note // {})
+  elif $o.op == "field" then (at($o.id // "") as $i
+    # A field from a reply only fills an empty one: one set since it was read is kept (#2676 §8).
+    | if $o.fresh == true and $i != null and (.records[$i].fields | has($o.field // ""))
+      then {error: "\($o.field) of \($o.id) was set since it was read"}
+      else field($o.id // ""; $o.field // ""; $o.value; $o.by // "") end)
   else {error: "no change \($o.op)"} end;
 def changes($ops):
   if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
@@ -365,12 +396,17 @@ zb_rec_message() {
     local -a _c=() _o=()
     read -r -d '' -a _c <<< "$4" || true
     read -r -d '' -a _o <<< "$5" || true
-    _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | [.records[].id] as $known
-      | ([$c[] | select(. as $i | $known | index($i) | not)][0]) as $u
-      | ([$o[] | select(. as $i | $c | index($i) | not)][0]) as $x
+    _zb_rec_read "$1" '$ARGS.positional[:$nc] as $c | $ARGS.positional[$nc:] as $o | (.records | map({key: .id, value: true}) | from_entries) as $known
+      | ([$c[] | select($known[.] | not)][0]) as $u
+      | ($c | map({key: ., value: true}) | from_entries) as $ctab
+      | ([$o[] | select($ctab[.] | not)][0]) as $x
       | if $u != null then "ERR a message carries no unknown record: \($u)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
-        else {from: $from, to: $to, carries: $c, owes: $o} end' \
+        else ($c | map({key: ., value: true}) | from_entries) as $want | [.records[] | select($want[.id])] as $rs
+          # What the prompt shows: an answer is read against it (#2676 §8).
+          | {from: $from, to: $to, carries: $c, owes: $o,
+             seen: ($rs | map({key: .id, value: .state}) | from_entries),
+             seenset: ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries)} end' \
         --arg from "$2" --arg to "$3" --argjson nc "${#_c[@]}" --args "${_c[@]+"${_c[@]}"}" "${_o[@]+"${_o[@]}"}"
 }
 
