@@ -98,6 +98,7 @@ def recby($st; $id): $st.ix[$id].by;
                   else typed($spec.type; $f.val) as $tv
                     | if $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then {at: "skip"} else null end)
                       elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
+                      elif $tv == null and $spec.type == "object" and ($f.val | test("^\\s*\\{")) then .probs += ["line \($k): \($key) is not JSON, or is nested more than 64 levels"] | .last = null
                       elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
                       elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
                       else .ops += [{op: "field", id: $op.id, field: $key, value: $tv.v, by: $by, fresh: true, line: $k}]
@@ -216,7 +217,7 @@ zb_rec_reply_take() {
             _out="${_out#record-store: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _n="${BASH_REMATCH[1]}"; _ln="$(jq -r --argjson n "$_n" '.[$n - 1].line' <<< "$_ops")"
-                _probs="line $_ln: ${BASH_REMATCH[2]}"
+                _probs="line $_ln: ${BASH_REMATCH[2]:0:200}"
             else
                 _zb_rec_fail "the record store refused the write for its own reasons: $_out"; return 3
             fi

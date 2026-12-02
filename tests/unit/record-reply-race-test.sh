@@ -39,7 +39,9 @@
 #              reply's problem; a value nested past 64 levels is named on its
 #              line; a problem of the reply's own is cut to 200 characters; a
 #              kind's own why set before the ask is kept, the reply's in the
-#              history; a store lost during the second call is rc 3 (round 6)
+#              history; a store lost during the second call is rc 3 (round 6);
+#              a store refusal is cut too; JSON past what jq reads is named as
+#              too deep, not the wrong type (round 6, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -268,5 +270,13 @@ _G2="$T/gone17.json"; zb_rec_new_v _id "$_G2" FNLOCK build "x"; zb_rec_new_v _id
 _askG2() { printf 'x\n' >> "$T/asksG2"; [[ "$(_calls "$T/asksG2")" == 2 ]] && mv "$_G2" "$T/gone17.moved"; printf 'FNLOCK-1: answered — ok\n\njunk\n'; }
 zb_rec_reply_take "$_G2" "$(zb_rec_message "$_G2" engine build FNLOCK-1 FNLOCK-1)" build _askG2 "## T" > /dev/null 2> "$T/g17.err"; _rc=$?
 assert_eq "[P17] a store lost during the second call is rc 3, naming zb_rec_restore" "3|yes" "$_rc|$(grep -q zb_rec_restore "$T/g17.err" && echo yes || echo no)"
+
+_deep2="1"; for _i in $(seq 1 300); do _deep2="[$_deep2]"; done
+zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "RQDEQ: open — deep"$'\n'"source: {\"a\":$_deep2}"
+assert_contains "[P17] JSON past what jq reads is named as too deep, not the wrong type" "$_probs" "line 2: source is not JSON, or is nested more than 64 levels"
+_X="$T/x17.json"; zb_rec_new_v _id "$_X" FNLOCK build "x"
+_askX() { printf 'FNLOCK-1: %s — x\n' "$(printf 'a%.0s' $(seq 1 3000))"; }
+zb_rec_reply_take "$_X" "$(zb_rec_message "$_X" engine build FNLOCK-1 FNLOCK-1)" build _askX "## T" > /dev/null 2> "$T/x17.err"; _rc=$?
+assert_eq "[P17] a store refusal is cut to 200 characters too" "2|yes" "$_rc|$( (( $(wc -c < "$T/x17.err") < 400 )) && echo yes || echo no)"
 
 print_test_results
