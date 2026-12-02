@@ -41,7 +41,9 @@
 #              kind's own why set before the ask is kept, the reply's in the
 #              history; a store lost during the second call is rc 3 (round 6);
 #              a store refusal is cut too; JSON past what jq reads is named as
-#              too deep, not the wrong type (round 6, batch 2)
+#              too deep, not the wrong type (round 6, batch 2); so is a line
+#              wrapping a plain field set since; a line of blanks parses in
+#              time (round 7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -260,7 +262,7 @@ _deep="1"; for _i in $(seq 1 252); do _deep="[$_deep]"; done
 zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "RQDEP: open — deep"$'\n'"source: {\"a\":$_deep}"
 assert_contains "[P17] a value nested past 64 levels is named on its line" "$_probs" "line 2: source is nested more than 64 levels"
 zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens "FNLNG: open — x"$'\n'"$(printf 'a%.0s' $(seq 1 3000)): x"
-assert_eq "[P17] a problem of the reply's own is cut to 200 characters" "yes" "$( (( ${#_probs} <= 201 )) && echo yes || echo no)"
+assert_eq "[P17] a problem of the reply's own is cut to 200 characters" "200" "${#_probs}"
 _K="$T/k17.json"; zb_rec_new_v _id "$_K" DSKEP design "a part"; zb_rec_field "$_K" DSKEP-1 why '"theirs"' build > /dev/null
 _askK() { printf 'DSKEP-1: done — built\nwhy: build reason\n'; }
 zb_rec_reply_take "$_K" "$(zb_rec_message "$_K" engine build DSKEP-1 DSKEP-1)" build _askK "## T" > /dev/null 2>&1; _rc=$?
@@ -277,6 +279,16 @@ assert_contains "[P17] JSON past what jq reads is named as too deep, not the wro
 _X="$T/x17.json"; zb_rec_new_v _id "$_X" FNLOCK build "x"
 _askX() { printf 'FNLOCK-1: %s — x\n' "$(printf 'a%.0s' $(seq 1 3000))"; }
 zb_rec_reply_take "$_X" "$(zb_rec_message "$_X" engine build FNLOCK-1 FNLOCK-1)" build _askX "## T" > /dev/null 2> "$T/x17.err"; _rc=$?
-assert_eq "[P17] a store refusal is cut to 200 characters too" "2|yes" "$_rc|$( (( $(wc -c < "$T/x17.err") < 400 )) && echo yes || echo no)"
+_x17="$(cat "$T/x17.err")"; _x17="${_x17#record-store: unusable: }"
+assert_eq "[P17] a store refusal is cut to 200 characters too, its line number with it" "2|200" "$_rc|${#_x17}"
+
+_A17="$T/a17.json"; zb_rec_new_v _id "$_A17" FNLOCK review_lenses "x"; zb_rec_field "$_A17" FNLOCK-1 answer '"theirs"' review > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLOCK-1":[]}}' build $'FNLOCK-1: answered — x\nanswer: mine\n  and it wraps'
+assert_eq "[P17] a line wrapping a plain field set since it was read is not the reply's problem" "line 2: answer of FNLOCK-1 was set since it was read" "$_probs"
+_blank="a$(printf ' %.0s' $(seq 1 10000))b"; _wr=""; for _i in $(seq 1 100); do _wr+=$'\nmore'; done
+zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "FNLOCK-1: answered — start"$'\n'"$_blank$_wr" &
+_bp=$!; _waited=0; while kill -0 "$_bp" 2> /dev/null && (( _waited < 100 )); do read -r -t 0.1 <> <(:) || true; _waited=$((_waited + 1)); done
+assert_eq "[P17] a line of blanks with wrapped lines after it parses in time (10s)" "yes" "$(kill -0 "$_bp" 2> /dev/null && { kill "$_bp"; echo no; } || echo yes)"
+wait "$_bp" 2> /dev/null
 
 print_test_results

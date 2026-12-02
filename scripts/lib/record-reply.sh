@@ -26,7 +26,10 @@ source "${BASH_SOURCE[0]%/*}/record-store.sh"
 declare -F stage_prompt_reask >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-prompt.sh"
 
 _ZB_REC_REPLY_JQ='
-def ws: gsub("^[ \t]+|[ \t\r]+$"; "");
+# One pass, no backtracking: a regex trim tries again from every blank inside
+# the text, which costs the square of a long run of blanks.
+def ws: explode as $c | [$c | to_entries[] | select(.value != 32 and .value != 9 and .value != 13) | .key] as $k
+  | if ($k | length) == 0 then "" else $c[$k[0]:$k[-1] + 1] | implode end;
 def kindrec($st; $id): $st.ix[$id].kind;
 def typed($t; $v):
   if $t == "string" then {v: $v}
@@ -105,7 +108,7 @@ def recby($st; $id): $st.ix[$id].by;
                         | .last = (if $spec.type == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end end
       elif .last == null then .probs += ["line \($k): not in the form"]
       elif .last.at == "skip" then .
-      elif .last.at == "text" then (if .ops[.cur].op == "new" then .ops[.cur].text += " " + $l else .ops[.cur].note.text = (((.ops[.cur].note.text // "") + " " + $l) | ws) end)
+      elif .last.at == "text" then (if .ops[.cur].op == "new" then .ops[.cur].text += " " + $l else .ops[.cur].note.text += " " + $l end)
       elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
       elif .last.at == "field" then .ops[.cur].fields[.last.key] += " " + $l
       else .ops[.last.i].value += " " + $l end)
@@ -217,7 +220,8 @@ zb_rec_reply_take() {
             _out="${_out#record-store: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _n="${BASH_REMATCH[1]}"; _ln="$(jq -r --argjson n "$_n" '.[$n - 1].line' <<< "$_ops")"
-                _probs="line $_ln: ${BASH_REMATCH[2]:0:200}"
+                _probs="line $_ln: ${BASH_REMATCH[2]}"
+                (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
             else
                 _zb_rec_fail "the record store refused the write for its own reasons: $_out"; return 3
             fi
