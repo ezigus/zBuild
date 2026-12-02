@@ -348,12 +348,13 @@ zb_rec_status_line() {
         # Masked again: "a new test" before "oken=" would spell a secret.
         zbuild_mask_secrets_v _m "$_out$_rest"
     fi
-    # A write returns rc 1 for a store it could not use too (by the file tests,
+    # A write returns rc 1 for a store it could not use too (by the file tests —
+    # a store not there with no copy kept is new, not broken —
     # or the store's own sentence with its path — never a phrase a refusal may
     # quote): beside a persisted copy that line says so and gives the advice,
     # without the store's words, whose "start a new store" is the wrong fix.
     local _line=""
-    if [[ "$1" == 1 && -n "${5:-}" && -e "$5" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"$2 is not a record store ("* ) ]]; then
+    if [[ "$1" == 1 && -n "${5:-}" && -e "$5" && ( ( ! -e "$2" && -e "$2.bak" ) || -d "$2" || ( -e "$2" && ! -r "$2" ) || ( -e "$2" && ! -s "$2" ) || "$_m" == *"$2 is not a record store ("* ) ]]; then
         _zb_rec_render_fix_v _fix "$2" "$5"
         _line="$3: the record store $2 could not be used: zb_rec_check $2 names why; $_fix"
     fi

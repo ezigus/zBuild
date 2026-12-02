@@ -278,4 +278,12 @@ _lrt="$(zb_rec_status_line 1 "$_D/rtg.json" build "$_wrt quoted: tok: move a to 
 assert_eq "[D67] the rc 1 line beside a persisted copy carries no store words: nothing a cut could join" "clean|no|yes" \
     "$(zbuild_scan_secret_content "$_lrt" > /dev/null && echo flagged || echo clean)|$([[ "$_lrt" == *quoted* ]] && echo yes || echo no)|$([[ "$_lrt" == *"could not be used"* ]] && echo yes || echo no)"
 
+# A run's first write (no store yet, no copy kept) that is refused keeps the
+# store's own reason: a store not there yet is new, not broken.
+zb_rec_apply "$_D/fw.keep" '[]' engine > /dev/null
+_wfw="$(zb_rec_new_v _id "$_D/fw.json" RQFSTG design "x" 2>&1)"; _rfw=$?
+_lfw="$(zb_rec_status_line "$_rfw" "$_D/fw.json" design "$_wfw" "$_D/fw.keep")"
+assert_eq "[D67] a first write refused: the store's reason, never the repair advice" "1|yes|no" \
+    "$_rfw|$([[ "$_lfw" == *"did not carry out the call: design may not create a requirement"* ]] && echo yes || echo no)|$([[ "$_lfw" == *"could not be used"* ]] && echo yes || echo no)"
+
 print_test_results
