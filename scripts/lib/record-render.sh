@@ -346,11 +346,12 @@ zb_rec_status_line() {
     # the store holds but that copy does not (any, when no copy is given) is
     # said as "a new <kind>"; an id in no store was never minted, so it is
     # named. A record starts {"id":..,"kind":..}, which no field may hold.
-    # The words go on one status line: cut to 2,000 characters first, which
-    # also bounds the loop below. Each id is looked up once, by one regex
-    # match in each file (a glob or a prefix strip would cost the square).
-    _m="${_m:0:2000}"
-    local _keep="" _st="" _rest="$_m" _out="" _id _re
+    # The words go on one status line: cut to 4,000 characters first, which
+    # bounds the loop below, and to 2,000 once ids are hidden. Each id is
+    # looked up once, by one regex match in each file (a glob or a prefix
+    # strip would cost the square).
+    _m="${_m:0:4000}"
+    local _keep="" _st="" _rest="$_m" _out="" _id _re _c
     local -A _said=()
     [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
     [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
@@ -358,14 +359,24 @@ zb_rec_status_line() {
         _id="${BASH_REMATCH[0]}"
         _out+="${_rest%%"$_id"*}"; _rest="${_rest#*"$_id"}"
         if [[ -z "${_said[$_id]+x}" ]]; then
-            _re='\{"id":"'"$_id"'","kind":"([^"]*)"'
-            if [[ "$_keep" =~ $_re ]]; then _said[$_id]="$_id"
-            elif [[ "$_st" =~ $_re ]]; then _said[$_id]="a new ${BASH_REMATCH[1]}"
-            else _said[$_id]="$_id"; fi
+            _said[$_id]="$_id"
+            # A capital before a 5-character code makes a 6-character token:
+            # the id is tried whole, then as its last 5 before the dash.
+            for _c in "$_id" "${_id:1}"; do
+                [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
+                _re='\{"id":"'"$_c"'","kind":"([^"]*)"'
+                if [[ "$_keep" =~ $_re ]]; then break
+                elif [[ "$_st" =~ $_re ]]; then _said[$_id]="${_id%"$_c"}a new ${BASH_REMATCH[1]}"; break; fi
+            done
         fi
         _out+="${_said[$_id]}"
     done
-    _m="$_out$_rest"
+    # Masked again: "a new test" before "oken=" would spell a secret. Then cut
+    # to one status line, dropping an id the cut would leave in part.
+    zbuild_mask_secrets_v _m "$_out$_rest"
+    if (( ${#_m} > 2000 )); then
+        [[ "${_m:2000:1}" == [A-Z0-9-] ]] && { _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"; } || _m="${_m:0:2000}"
+    fi
     case "$1" in
         0) ;;
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"

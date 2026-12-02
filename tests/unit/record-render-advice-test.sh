@@ -48,7 +48,7 @@
 #             would mint its ids again; an empty copy beside a sound store names
 #             zb_rec_check (round 13, batch 2)
 # D61 [change] round 14: the status line hides an id the persisted copy does
-#             not hold (all ids when none is given); a persisted copy empty or a
+#             not hold (every id the store holds, when none is given); a persisted copy empty or a
 #             folder never leaves "start a new store" as the advice; the prompt
 #             draw: rc 3 beside an unreadable copy, zb_rec_check for an empty
 #             one; a folder store with a good copy kept: move it aside only; a
@@ -59,6 +59,11 @@
 #             (round 14, batch 2)
 # D63 [change] the status line keeps the store's words to 2,000 characters,
 #             one status line, however long the message (round 14, perf)
+# D64 [change] round 15: the status line masks again after hiding ids, hides
+#             an id behind a capital, with a 5-character code or a digit in its
+#             code, and is never cut inside an id; a folder store beside an empty
+#             copy is told to find the last good copy; the prompt draw names a
+#             gone store's copy as a folder
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -320,14 +325,44 @@ _S62="$T/s62.json"; _K62="$T/k62.keep"
 zb_rec_new_v _id "$_S62" RQFSTG intake "first" '{"source":{"id":"RQFSTG-2"}}'; cp "$_S62" "$_K62"
 zb_rec_new_v _id "$_S62" RQFSTG intake "second"
 zb_rec_new_v _id "$_S62" RQFSTG intake "third"
-_l62="$(zb_rec_status_line 1 "$_S62" build "record-store: change 2: no move for RQFSTG-2 from open to met; change 5: no move for RQFSTG-3; no record RQTYPO-9" "$_K62")"
+_w62a="$(zb_rec_move "$_S62" RQFSTG-2 met build 2>&1)"
+_w62b="$(zb_rec_move "$_S62" RQFSTG-3 met build 2>&1)"
+_w62c="$(zb_rec_get "$_S62" RQTYPO-9 2>&1)"
+_l62="$(zb_rec_status_line 1 "$_S62" build "$_w62a; $_w62b; $_w62c" "$_K62")"
 assert_eq "[D62] only ids the store holds and the copy does not are hidden, by kind; an id in no store is named; a field's id is not a record" "no|no|yes|yes" \
-    "$([[ "$_l62" == *RQFSTG-2* ]] && echo yes || echo no)|$([[ "$_l62" == *RQFSTG-3* ]] && echo yes || echo no)|$([[ "$_l62" == *"no move for a new requirement"* ]] && echo yes || echo no)|$([[ "$_l62" == *RQTYPO-9* ]] && echo yes || echo no)"
+    "$([[ "$_l62" == *RQFSTG-2* ]] && echo yes || echo no)|$([[ "$_l62" == *RQFSTG-3* ]] && echo yes || echo no)|$([[ "$_l62" == *"a new requirement"* ]] && echo yes || echo no)|$([[ "$_l62" == *RQTYPO-9* ]] && echo yes || echo no)"
 
 # ── D63 ──────────────────────────────────────────────────────────────────────
-_long63="record-store:"; for ((_n = 1; _n <= 400; _n++)); do _long63+=" change $_n: no move for RQZZZZ-$_n;"; done
+_long63=""; _w63="$(zb_rec_move "$_S62" RQFSTG-1 met build 2>&1)"
+while (( ${#_long63} < 5000 )); do _long63+="$_w63; "; done
 _l63="$(zb_rec_status_line 1 "$_S62" build "$_long63" "$_K62")"
-assert_eq "[D63] a long message is cut to 2,000 characters on the status line" "yes|yes" \
-    "$( (( ${#_long63} > 4000 )) && echo yes || echo no)|$( (( ${#_l63} <= 2100 )) && echo yes || echo no)"
+_said63="${_l63#*carry out the call: }"
+assert_eq "[D63] the store's words are cut to 2,000 characters on the status line, never inside an id" "yes|yes" \
+    "$( (( ${#_said63} <= 2000 && ${#_said63} >= 1980 )) && echo yes || echo no)|$([[ "$_said63" =~ [A-Z0-9-]$ && "$_said63" != *RQFSTG-1 ]] && echo no || echo yes)"
+
+# ── D64 ──────────────────────────────────────────────────────────────────────
+_S64="$T/s64.json"; _K64="$T/k64.keep"
+zb_rec_new_v _id "$_S64" RQABC intake "kept"; cp "$_S64" "$_K64"
+for _i in 2 3 4 5 6 7 8 9 10 11 12; do zb_rec_new_v _id "$_S64" RQABC intake "new $_i"; done
+zb_rec_new_v _id "$_S64" RQUTF8 intake "a digit in the code"
+zb_rec_new_v _id "$_S64" TSLOCK test-author "a test"
+_l64="$(zb_rec_status_line 1 "$_S64" build "$(zb_rec_get "$_S64" TSLOCK-1oken=abcdefgh12345 2>&1); $(zb_rec_get "$_S64" XRQABC-2 2>&1); $(zb_rec_move "$_S64" RQABC-3 met build 2>&1); $(zb_rec_move "$_S64" RQUTF8-1 met build 2>&1)" "$_K64")"
+assert_eq "[D64] the status line: masked again after an id is hidden; a capital before a 5-character code; a 5-character code; a digit in the code" "clean|no|no|no|yes" \
+    "$(zbuild_scan_secret_content "$_l64" > /dev/null && echo flagged || echo clean)|$([[ "$_l64" == *RQABC-2* ]] && echo yes || echo no)|$([[ "$_l64" == *RQABC-3* ]] && echo yes || echo no)|$([[ "$_l64" == *RQUTF8-1* ]] && echo yes || echo no)|$([[ "$_l64" == *"Xa new requirement"* ]] && echo yes || echo no)"
+_w64="$(zb_rec_move "$_S64" RQABC-1 met build 2>&1)"; _f64=""
+while (( ${#_f64} < 2400 )); do _f64+="$_w64; "; done
+_tail64="$(zb_rec_move "$_S64" RQABC-12 met build 2>&1)"; _bad64=""
+for ((_n = 2170; _n <= 2185; _n++)); do
+    _l="$(zb_rec_status_line 1 "$_S64" build "${_f64:0:$_n} $_tail64" "$_K64")"
+    [[ "$_l" == *RQABC-12* || "$_l" =~ RQABC-1?$ ]] && _bad64+="$_n "
+done
+assert_eq "[D64] a cut never leaves part of a hidden id (RQABC-12 cut to RQABC-1)" "" "$_bad64"
+mkdir "$T/f64.json"; : > "$T/e64.keep"
+zb_rec_render_people "$T/f64.json" "$T/e64.keep" terminal > /dev/null 2> "$T/f64.err"
+assert_eq "[D64] a folder store beside an empty persisted copy: move it aside, then find the last good copy" "yes|no" \
+    "$(grep -q 'move it aside, then find the last good copy' "$T/f64.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/f64.err" && echo yes || echo no)"
+mkdir "$T/fk64.keep"
+zb_rec_render_prompt "$T/gone64.json" "$(zb_rec_message "$S" engine build "" "")" "$T/fk64.keep" > /dev/null 2> "$T/g64.err"
+assert_eq "[D64] the prompt draw names a gone store's copy as a folder" "yes" "$(grep -q "persisted copy $T/fk64.keep is a folder:" "$T/g64.err" && echo yes || echo no)"
 
 print_test_results
