@@ -124,11 +124,15 @@ _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 # while the persisted copy holds records — a new store would mint their ids
 # again, so the persisted copy is copied back instead. No subshell.
 _zb_rec_render_fix_v() {
-    local -n _zrf="$1"; local _zrk=false
-    # Read as a store, not searched as text: a copy cut short holds no records.
-    # One jq, on this error path only.
+    local -n _zrf="$1"; local _zrk=false _zrc=""
+    # The copy holds records when it is whole (its JSON ends) and its list of
+    # records starts with a record, an object: a copy cut short, or one whose
+    # list holds anything else, does not. Read in bash, so no draw runs a
+    # second jq and the status line starts no process.
     if [[ -n "${3:-}" && ! -d "$3" && -r "$3" && ! -s "$2.bak" ]]; then
-        jq -e '(.records | type) == "array" and (.records | length) > 0' "$3" > /dev/null 2>&1 && _zrk=true
+        IFS= read -r -d '' _zrc < "$3" || :
+        _zrc="${_zrc%"${_zrc##*[![:space:]]}"}"
+        [[ "$_zrc" == *'}' && "$_zrc" == *'"records":[{'* && "$_zrc" == *'"id":"'* ]] && _zrk=true
     fi
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
@@ -166,6 +170,12 @@ _zb_rec_render_jq() {
 zb_rec_render_prompt() {
     local _raw=/dev/null _res
     _zb_rec_render_unreadable "$1" "${3:-}" && return 2
+    # Gone with no copy kept, while the persisted copy holds records: not a new
+    # store (that would mint their ids again), as the people draw says.
+    if [[ ! -e "$1" && -n "${3:-}" ]]; then
+        local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
+        [[ "$_gx" == copy* ]] && { _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2; }
+    fi
     [[ -e "$1" ]] && _raw="$1"
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
         readstore($zbraw) as $s | ($mraw | try fromjson catch null) as $m

@@ -413,7 +413,8 @@ assert_eq "[D51] a folder store with no persisted copy: move it aside, no copy-b
 # ── D54 ──────────────────────────────────────────────────────────────────────
 _K54="$T/k54.keep"; cp "$S" "$_K54"
 printf 'garbage' > "$T/b54.json"
-zb_rec_render_prompt "$T/b54.json" '{"carries":[]}' "$_K54" > /dev/null 2> "$T/b54.err"; _rc=$?
+_m54="$(zb_rec_message "$S" engine build "" "")"
+zb_rec_render_prompt "$T/b54.json" "$_m54" "$_K54" > /dev/null 2> "$T/b54.err"; _rc=$?
 assert_eq "[D54] a prompt draw given the persisted copy: copy it back, never start a new store" "2|yes|no" \
     "$_rc|$(grep -q "copy $_K54 to $T/b54.json" "$T/b54.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/b54.err" && echo yes || echo no)"
 _full="$(< "$S")"; _pre="${_full%%\"id\"*}"; printf '%s' "${_full:0:${#_pre}+20}" > "$T/cut54.keep"
@@ -422,5 +423,18 @@ zb_rec_render_people "$T/b54.json" "$T/cut54.keep" terminal > /dev/null 2> "$T/c
 _l54="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/cut54.keep")"
 assert_eq "[D54] a persisted copy cut short is not taken as holding records" "no|no" \
     "$(grep -q "copy $T/cut54.keep" "$T/c54.err" && echo yes || echo no)|$([[ "$_l54" == *"copy $T/cut54.keep"* ]] && echo yes || echo no)"
+
+# ── D54 (every kind of store, and a copy that is not a store) ────────────────
+: > "$T/e54.json"; mkdir "$T/f54.json"
+for _c in e54 g54 f54; do
+    zb_rec_render_prompt "$T/$_c.json" "$_m54" "$_K54" > /dev/null 2> "$T/p$_c.err"; _rc=$?
+    assert_eq "[D54] a prompt draw, $_c store, persisted copy with records: rc 2, copy it back" "2|yes|no" \
+        "$_rc|$(grep -q "copy $_K54 to $T/$_c.json" "$T/p$_c.err" && echo yes || echo no)|$(grep -q 'start a new store' "$T/p$_c.err" && echo yes || echo no)"
+done
+printf '{"records":[1]}' > "$T/odd54.keep"
+_l54b="$(zb_rec_status_line 2 "$T/b54.json" build "" "$T/odd54.keep")"
+zb_rec_render_people "$T/b54.json" "$T/odd54.keep" terminal > /dev/null 2> "$T/o54.err"
+assert_eq "[D54] a persisted copy that is not a store is not taken as holding records" "no|no" \
+    "$([[ "$_l54b" == *"copy $T/odd54.keep"* ]] && echo yes || echo no)|$(grep -q "copy $T/odd54.keep" "$T/o54.err" && echo yes || echo no)"
 
 print_test_results

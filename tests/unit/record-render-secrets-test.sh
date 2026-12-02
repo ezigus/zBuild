@@ -349,14 +349,14 @@ zb_rec_new_v _id "$_M" FNOLDM lens "placeholder"; cp "$_M" "$_MK"
 for _i in 1 2 3 4 5 6 7 8 9 10 11 12; do zb_rec_new_v _id "$_M" RQMANY intake "many $_i"; done
 zb_rec_new_v _id "$_M" RQUTF8 intake "a digit in the code"
 zb_rec_new_v _id "$_M" TSABC test-author "a test"
-zb_rec_new_v _id "$_M" FNMNYA lens "see RQMANY-12 and RQUTF8-1"
+zb_rec_new_v _id "$_M" FNMNYA lens "see RQMANY-12 and RQMANY-1 and RQUTF8-1"
 zb_rec_new_v _id "$_M" FNMNYB lens "see TSABC-1oken=abcdefgh12 now"
 zb_rec_new_v _id "$_M" FNMNYC lens "commit 12345F1234567"
 for _w in markdown terminal; do
     _o="$(zb_rec_render_people "$_M" "$_MK" "$_w" "FNMNYA-1 FNMNYB-1 FNMNYC-1")"
     _plain="${_o//$'​'/ }"
-    assert_eq "[D53] ids numbered 10+ or with a digit in the code hidden; no secret spelt by a hidden id; F is hex ($_w)" "no|no|clean|no" \
-        "$([[ "$_o" == *RQMANY-12* ]] && echo yes || echo no)|$([[ "$_o" == *RQUTF8-1* ]] && echo yes || echo no)|$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_w" == markdown && "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)"
+    assert_eq "[D53] ids numbered 10+ or with a digit in the code hidden, one id never cut from a longer; no secret spelt by a hidden id; F is hex ($_w)" "no|no|no|clean|no" \
+        "$([[ "$_o" == *RQMANY-12* ]] && echo yes || echo no)|$([[ "$_o" == *requirement2* ]] && echo yes || echo no)|$([[ "$_o" == *RQUTF8-1* ]] && echo yes || echo no)|$(zbuild_scan_secret_content "$_o" > /dev/null && echo flagged || echo clean)|$([[ "$_w" == markdown && "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)"
 done
 
 print_test_results
