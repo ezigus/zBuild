@@ -117,7 +117,12 @@ zb_rec_render_prompt() {
     [[ -e "$1" ]] && _raw="$1"
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
         readstore($zbraw) as $s | ($mraw | try fromjson catch null) as $m
-        | if ($m | type) != "object" then "NOTMSG" elif $s == null then "BROKEN" else
+        # A message is what zb_rec_message makes: a list of carried ids, and if
+        # there, a list of owed ids and objects of states and set fields.
+        | def strs: type == "array" and all(.[]; type == "string");
+          if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
+             or (($m.seen // {}) | type) != "object" or (($m.seenset // {}) | type) != "object" then "NOTMSG"
+          elif $s == null then "BROKEN" else
           ($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
           | reduce ($m.carries // [])[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids
@@ -134,7 +139,7 @@ zb_rec_render_prompt() {
     if [[ "$_res" == BROKEN ]]; then
         _zb_rec_fail "the record store $1 cannot be read: zb_rec_check $1 names why; $(zb_rec_kept_hint "$1")"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
-        _zb_rec_fail "the message is not a message (a JSON object): make it with zb_rec_message"; return 2
+        _zb_rec_fail "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
     elif [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_fail "the record store $1 does not hold: ${_res#MISSING } (carried by the message)"; return 2
     fi
@@ -200,6 +205,10 @@ zb_rec_render_people() {
 # store's own advice (restore its copy, or what to move aside).
 zb_rec_status_line() {
     local _m="${4:-}" _fix
+    # Printable ASCII only: an invisible character drops out, so a secret it
+    # split is whole again for the mask, and no control or escape passes.
+    local LC_ALL=C
+    _m="${_m//[^ -~$'\n']/}"
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
     # header only, and the store's lines are joined here.

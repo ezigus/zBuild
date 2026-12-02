@@ -30,6 +30,11 @@
 #             every control or direction mark inside a secret does not hide it;
 #             an id split by one is still hidden; a field with an invisible
 #             character and no secret is drawn, not masked (round 5)
+# D39 [change] the status line keeps printable ASCII only: an invisible
+#             character inside a secret cannot hide it, no escape sequence
+#             passes (round 5, batch 2)
+# D40 [change] a JSON object that is not a message (no carries list, or a
+#             field of the wrong type) is rc 2, naming zb_rec_message
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -197,5 +202,24 @@ chmod 600 "$T/shut37.json"
 shopt -u nocasematch
 zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGIN)" > /dev/null
 assert_eq "[D32] the status line gives back the caller's nocasematch" "off" "$(shopt -q nocasematch && echo on || echo off)"
+
+# ── D39 ──────────────────────────────────────────────────────────────────────
+_msg39="$(zb_rec_move "$S" FNLOCK-1 $'ghp_QQQQQQQQQQQQQQQQQQ​QQQQQQQQQQQQQQQQQQ' build 2>&1)"; _r39=$?
+_l39="$(zb_rec_status_line "$_r39" "$S" build "$_msg39")"
+assert_eq "[D39] an invisible character inside a secret does not hide it on the status line" "1|no|yes" \
+    "$_r39|$([[ "$_l39" == *QQQQQQ* ]] && echo yes || echo no)|$([[ "$_l39" == *secret* ]] && echo yes || echo no)"
+_msg39b="$(zb_rec_move "$S" FNLOCK-1 $'x\e[2J\e]8;;http://e\ay' build 2>&1)"; _r39b=$?
+_l39b="$(zb_rec_status_line "$_r39b" "$S" build "$_msg39b")"
+assert_eq "[D39] no escape sequence reaches the status line" "1|no|no" \
+    "$_r39b|$([[ "$_l39b" == *$'\e'* ]] && echo yes || echo no)|$([[ "$_l39b" == *$'\a'* ]] && echo yes || echo no)"
+
+# ── D40 ──────────────────────────────────────────────────────────────────────
+for _bad in '{}' '{"carry":["FNLOCK-1"]}' '{"carries":"FNLOCK-1"}' '{"carries":[1]}' '{"carries":["FNLOCK-1"],"seen":"x"}' '{"carries":["FNLOCK-1"],"owes":"FNLOCK-1"}' '{"carries":["FNLOCK-1"],"seenset":[]}'; do
+    _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d40.err")"; _rc=$?
+    assert_eq "[D40] not a message ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
+        "$_rc|$_o|$(grep -q zb_rec_message "$T/d40.err" && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$S" "$(zb_rec_message "$S" engine x "" "")" 2>&1)"; _rc=$?
+assert_eq "[D40] a message carrying nothing, made by its writer: rc 0, nothing drawn" "0|" "$_rc|$_o"
 
 print_test_results
