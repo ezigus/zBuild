@@ -35,6 +35,11 @@
 #              each change is named once; fields set since it was read are
 #              never capped (review round 5); a kind's own why set during the
 #              call is named, not quietly kept as a note (round 5, batch 2)
+# P17 [change] a line wrapping a field set since it was read is not the
+#              reply's problem; a value nested past 64 levels is named on its
+#              line; a problem of the reply's own is cut to 200 characters; a
+#              kind's own why set before the ask is kept, the reply's in the
+#              history; a store lost during the second call is rc 3 (round 6)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -244,5 +249,24 @@ _askDW() { printf 'x\n' >> "$T/asksDW"; printf '%s\n' "$1" > "$T/pDW-$(_calls "$
 zb_rec_reply_take "$_DW" "$(zb_rec_message "$_DW" engine build DSLOCK-1 DSLOCK-1)" build _askDW "## T" > /dev/null 2>&1; _rc=$?
 assert_eq "[P16] a kind's own why set during the call is named and asked again, not quietly a note" "2|yes" \
     "$(_calls "$T/asksDW")|$(grep -q 'why of DSLOCK-1 was set since it was read' "$T/pDW-2.txt" 2>/dev/null && echo yes || echo no)"
+
+# ── P17 ──────────────────────────────────────────────────────────────────────
+_E="$T/e17.json"; zb_rec_new_v _id "$_E" DSPRT design "a part"; zb_rec_field "$_E" DSPRT-1 why '"theirs"' build > /dev/null
+zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"build","carries":["DSPRT-1"],"owes":[],"seen":{"DSPRT-1":"proposed"},"seenset":{"DSPRT-1":[]}}' build $'DSPRT-1: proposed — keep\nwhy: because\n  and more'
+assert_eq "[P17] a line wrapping a field set since it was read is not the reply's problem" "line 2: why of DSPRT-1 was set since it was read" "$_probs"
+_deep="1"; for _i in $(seq 1 252); do _deep="[$_deep]"; done
+zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"intake","carries":[],"owes":[]}' intake "RQDEP: open — deep"$'\n'"source: {\"a\":$_deep}"
+assert_contains "[P17] a value nested past 64 levels is named on its line" "$_probs" "line 2: source is nested more than 64 levels"
+zb_rec_reply_ops_v _ops _probs "$_E" '{"from":"engine","to":"lens","carries":[],"owes":[]}' lens "FNLNG: open — x"$'\n'"$(printf 'a%.0s' $(seq 1 3000)): x"
+assert_eq "[P17] a problem of the reply's own is cut to 200 characters" "yes" "$( (( ${#_probs} <= 201 )) && echo yes || echo no)"
+_K="$T/k17.json"; zb_rec_new_v _id "$_K" DSKEP design "a part"; zb_rec_field "$_K" DSKEP-1 why '"theirs"' build > /dev/null
+_askK() { printf 'DSKEP-1: done — built\nwhy: build reason\n'; }
+zb_rec_reply_take "$_K" "$(zb_rec_message "$_K" engine build DSKEP-1 DSKEP-1)" build _askK "## T" > /dev/null 2>&1; _rc=$?
+assert_eq "[P17] a kind's own why set before the ask is kept, the reply's in the history" "0|done|theirs|build reason" \
+    "$_rc|$(zb_rec_get "$_K" DSKEP-1 | jq -r '"\(.state)|\(.fields.why)|\(.history[-1].why)"')"
+_G2="$T/gone17.json"; zb_rec_new_v _id "$_G2" FNLOCK build "x"; zb_rec_new_v _id "$_G2" FNLOCK build "y"; : > "$T/asksG2"
+_askG2() { printf 'x\n' >> "$T/asksG2"; [[ "$(_calls "$T/asksG2")" == 2 ]] && mv "$_G2" "$T/gone17.moved"; printf 'FNLOCK-1: answered — ok\n\njunk\n'; }
+zb_rec_reply_take "$_G2" "$(zb_rec_message "$_G2" engine build FNLOCK-1 FNLOCK-1)" build _askG2 "## T" > /dev/null 2> "$T/g17.err"; _rc=$?
+assert_eq "[P17] a store lost during the second call is rc 3, naming zb_rec_restore" "3|yes" "$_rc|$(grep -q zb_rec_restore "$T/g17.err" && echo yes || echo no)"
 
 print_test_results

@@ -89,19 +89,21 @@ def recby($st; $id): $st.ix[$id].by;
             | ($notekey and $own != null and (may($by; $own.by; recby($st; $op.id)))) as $mine
             | if $notekey and $mine and ($st.ix[$op.id].set | index($key)) != null
                  and $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null
-              then .probs += ["line \($k): \($key) of \($op.id) was set since it was read"] | .last = null
+              then .probs += ["line \($k): \($key) of \($op.id) was set since it was read"] | .last = {at: "skip"}
               elif $notekey and (($mine | not) or ($st.ix[$op.id].set | index($key)) != null)
               then .ops[.cur].note[$key] = $f.val | .last = {at: "note", key: $key}
               else $kd0 as $kd
                 | rules.kinds[$kd].fields[$key] as $spec
                 | if $spec == null then .probs += ["line \($k): a \($kd) has no field \($key)"] | .last = null
                   else typed($spec.type; $f.val) as $tv
-                    | if $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = null
+                    | if $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then {at: "skip"} else null end)
+                      elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
                       elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
                       elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
                       else .ops += [{op: "field", id: $op.id, field: $key, value: $tv.v, by: $by, fresh: true, line: $k}]
                         | .last = (if $spec.type == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end end
       elif .last == null then .probs += ["line \($k): not in the form"]
+      elif .last.at == "skip" then .
       elif .last.at == "text" then (if .ops[.cur].op == "new" then .ops[.cur].text += " " + $l else .ops[.cur].note.text = (((.ops[.cur].note.text // "") + " " + $l) | ws) end)
       elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
       elif .last.at == "field" then .ops[.cur].fields[.last.key] += " " + $l
@@ -111,6 +113,7 @@ def recby($st; $id): $st.ix[$id].by;
 # What changed in the store is never cut: only the problems of the reply itself are capped.
 | ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)"))]) as $moved
 | ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)") | not)]) as $own
+| ($own | map(if length > 200 then .[:199] + "…" else . end)) as $own
 | ($own | length) as $np
 | (.ops | tojson), ($moved + (if $np > 20 then $own[:20] + ["… and \($np - 20) more"] else $own end))[]
 end'
