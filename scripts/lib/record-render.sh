@@ -119,51 +119,16 @@ def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 _zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
 
 # _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
-# that cannot be used: a folder is moved aside, an unreadable file made
-# readable; else the store's own advice, unless that is to start a new store
-# while the persisted copy holds records — a new store would mint their ids
-# again, so the persisted copy is copied back instead. No subshell.
+# that cannot be used. A folder is moved aside and an unreadable file made
+# readable. Then, when a persisted copy is there, one rule: a new store would
+# mint its ids again, so zb_rec_check names which of the two is sound and work
+# carries on from that one. With none, the store's own advice. No subshell.
 _zb_rec_render_fix_v() {
-    local -n _zrf="$1"; local _zrk=false _zrc=""
-    # Whether the copy is sound only zb_rec_check can say (bash cannot tell
-    # whole JSON from a copy cut short), so the advice names it: a copy that
-    # names a record is copied back once zb_rec_check finds it sound. Read in
-    # bash, a regular file only, so no draw runs a second jq and the status line
-    # starts no process.
-    if [[ -n "${3:-}" && ( ! -s "$2.bak" || ! -d "$2" ) ]]; then
-        if [[ -d "$3" || ( -e "$3" && ! -s "$3" ) ]]; then _zrk=lost
-        elif [[ -f "$3" && -r "$3" ]]; then
-            IFS= read -r -d '' _zrc < "$3" || :
-            [[ "$_zrc" == *'"id":"'* ]] && _zrk=true
-        fi
-    fi
-    local _back="copy $3 to $2 once zb_rec_check $3 finds it sound, to carry on from the persisted copy"
-    # A persisted copy there but not readable may hold records too: it is
-    # made readable first, never passed over for a new store.
-    local _unr="make ${3:-} readable, then run this again: it may hold records a new store would mint again"
-    [[ -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" && ( ! -s "$2.bak" || ! -d "$2" ) ]] && _zrk=unreadable
-    # A persisted copy empty or a folder holds nothing to carry on from, yet a
-    # new store would mint again the ids it should have held.
-    local _lost="find the last good copy of the store before going on; a new store would mint its ids again"
-    if [[ -d "$2" ]]; then
-        _zrf="$2 is a folder: move it aside"
-        [[ -s "$2.bak" ]] && return 0
-        [[ "$_zrk" == true ]] && _zrf+=", then $_back"
-        [[ "$_zrk" == unreadable ]] && _zrf+=", then $_unr"
-        [[ "$_zrk" == lost ]] && _zrf+=", then $_lost"
-        return 0
-    fi
+    local -n _zrf="$1"; local _adv=""
+    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_check $2 and zb_rec_check $3 name why; carry on from whichever is sound (zb_rec_restore $2 puts back its kept copy, or copy $3 to $2), never starting a new store while $3 may hold records"
+    if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside${_adv:+, then $_adv}"; return 0; fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
-    zb_rec_kept_hint_v _zrf "$2"
-    # A backup kept is tried first; bash cannot tell whether it is sound, so if
-    # zb_rec_restore refuses it, the persisted copy's advice comes next.
-    local _then=""
-    [[ "$_zrk" == true ]] && _then="$_back"
-    [[ "$_zrk" == unreadable ]] && _then="$_unr"
-    [[ "$_zrk" == lost ]] && _then="$_lost"
-    if [[ -n "$_then" ]]; then
-        if [[ "$_zrf" == zb_rec_restore* ]]; then _zrf+="; if it refuses, $_then"; else _zrf="$_then"; fi
-    fi
+    if [[ -n "$_adv" ]]; then _zrf="$_adv"; else zb_rec_kept_hint_v _zrf "$2"; fi
     return 0
 }
 
@@ -194,23 +159,17 @@ _zb_rec_render_jq() {
 zb_rec_render_prompt() {
     local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     _zb_rec_render_unreadable "$1" "${3:-}" && return 2
-    if [[ ! -e "$1" && -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" ]]; then
+    # Gone beside a persisted copy this draw cannot read: the copy may hold
+    # records, so this is not a new store.
+    if [[ ! -e "$1" && -n "${3:-}" && -e "$3" && ( ! -f "$3" || ! -r "$3" || ! -s "$3" ) ]]; then
         local _gu; _zb_rec_render_fix_v _gu "$1" "$3"
-        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 cannot be read: $_gu"; return 2
-    fi
-    # Gone beside a copy that is empty or a folder: nothing to carry on from, but
-    # a new store would mint again the ids that copy should have held.
-    if [[ ! -e "$1" && -n "${3:-}" && ( -d "$3" || ( -e "$3" && ! -s "$3" ) ) ]]; then
-        local _gk="empty"; [[ -d "$3" ]] && _gk="a folder"
-        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 is $_gk: find the last good copy of the store before going on; a new store would mint its ids again"; return 2
+        _zb_rec_render_say "the record store $1 is gone: $_gu"; return 2
     fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     # The persisted copy, when given, is read as the people draw reads it, in
     # this one jq: a store gone while it holds records is not a new store.
     if [[ -n "${3:-}" ]]; then
-        if [[ -d "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is a folder: move it aside"; _kb=1
-        elif [[ -e "$3" && ! -r "$3" ]]; then _zb_rec_render_say "the persisted copy $3 cannot be read: make $3 readable"; _kb=1
-        elif [[ -e "$3" && ! -s "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is empty: zb_rec_check $3 names why"; _kb=1
+        if [[ -e "$3" && ( ! -f "$3" || ! -r "$3" || ! -s "$3" ) ]]; then _zb_rec_render_say "the persisted copy $3 cannot be used: zb_rec_check $3 names why"; _kb=1
         elif [[ -e "$3" ]]; then _praw="$3"; fi
     fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
@@ -223,8 +182,7 @@ zb_rec_render_prompt() {
              or (($m.seen // {}) | type != "object" or any(.[]; type != "string"))
              or (($m.seenset // {}) | type != "object" or any(.[]; strs | not)) then "NOTMSG"
           elif $s == null then "BROKEN"
-          elif $absent and (($p // {records: []}).records | length) > 0 then "GONE"
-          elif $absent and $p == null then "GONEBAD" else
+          elif $absent and ($p == null or ($p.records | length) > 0) then "GONE" else
           (if $p == null then "keptbad" else "ok" end),
           (($s.records | map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
@@ -244,15 +202,12 @@ zb_rec_render_prompt() {
         _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
     elif [[ "$_res" == NOTMSG ]]; then
         _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
-    elif [[ "$_res" == GONEBAD ]]; then
-        local _gb; _zb_rec_render_fix_v _gb "$1" "$3"
-        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 is not a record store: zb_rec_check $3 names why; $_gb"; return 2
     elif [[ "$_res" == GONE ]]; then
         local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
-        _zb_rec_render_say "the record store $1 is gone, though its persisted copy $3 holds records: $_gx"; return 2
+        _zb_rec_render_say "the record store $1 is gone: $_gx"; return 2
     fi
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 is not a record store: zb_rec_check $3 names why"; _kb=1; }
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 cannot be used: zb_rec_check $3 names why"; _kb=1; }
     if [[ "$_res" == "MISSING "* ]]; then
         _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message): make the message with zb_rec_message from this store"; return 2
     fi
@@ -273,20 +228,14 @@ zb_rec_render_people() {
     [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_render_say "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
     [[ -n "$2" ]] || { _zb_rec_render_say "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
     _zb_rec_render_unreadable "$1" "$2" && return 2
-    if [[ ! -e "$1" && -n "${2:-}" && -e "$2" && ! -d "$2" && ! -r "$2" ]]; then
+    # Gone beside a persisted copy this draw cannot read: the copy may hold
+    # records, so this is not a new store.
+    if [[ ! -e "$1" && -n "${2:-}" && -e "$2" && ( ! -f "$2" || ! -r "$2" || ! -s "$2" ) ]]; then
         local _gu; _zb_rec_render_fix_v _gu "$1" "$2"
-        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 cannot be read: $_gu"; return 2
-    fi
-    # Gone beside a copy that is empty or a folder: nothing to carry on from, but
-    # a new store would mint again the ids that copy should have held.
-    if [[ ! -e "$1" && -n "${2:-}" && ( -d "$2" || ( -e "$2" && ! -s "$2" ) ) ]]; then
-        local _gk="empty"; [[ -d "$2" ]] && _gk="a folder"
-        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 is $_gk: find the last good copy of the store before going on; a new store would mint its ids again"; return 2
+        _zb_rec_render_say "the record store $1 is gone: $_gu"; return 2
     fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    if [[ -d "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is a folder: move it aside; no id is shown"; _kb=1
-    elif [[ -e "$2" && ! -r "$2" ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: make $2 readable; no id is shown"; _kb=1
-    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: zb_rec_check $2 names why; no id is shown"; _kb=1
+    if [[ -e "$2" && ( ! -f "$2" || ! -r "$2" || ! -s "$2" ) ]]; then _zb_rec_render_say "the persisted copy $2 cannot be used: zb_rec_check $2 names why; no id is shown"; _kb=1
     elif [[ -e "$2" ]]; then _praw="$2"; fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
         --arg where "$3" --arg ids "${4:-}" "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
@@ -294,8 +243,7 @@ zb_rec_render_people() {
         | ($p // {records: []} | .records | map({key: .id, value: true}) | from_entries) as $kept
         | ($ids | split(" ") | map(select(. != ""))) as $want
         | if $s == null then "BROKEN"
-          elif $absent and ($kept | length) > 0 then "GONE"
-          elif $absent and $p == null then "GONEBAD"
+          elif $absent and ($p == null or ($kept | length) > 0) then "GONE"
           else ($s.records | map({key: .id, value: true}) | from_entries) as $have
           | ([$s.records[] | select($kept[.id] | not) | {key: .id, value: .kind}] | from_entries) as $unk
           | [$want[] | select($have[.] | not)] as $gone
@@ -315,13 +263,11 @@ zb_rec_render_people() {
         BROKEN) local _fx; _zb_rec_render_fix_v _fx "$1" "$2"
             _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
         GONE) local _gh; _zb_rec_render_fix_v _gh "$1" "$2"
-            _zb_rec_render_say "the record store $1 is gone, though its persisted copy $2 holds records: $_gh"; return 2 ;;
-        GONEBAD) local _gb; _zb_rec_render_fix_v _gb "$1" "$2"
-            _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 is not a record store: zb_rec_check $2 names why; $_gb"; return 2 ;;
+            _zb_rec_render_say "the record store $1 is gone: $_gh"; return 2 ;;
         "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw): ask only for ids this store holds"; return 2 ;;
     esac
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 is not a record store: zb_rec_check $2 names why; no id is shown"; _kb=1; }
+    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 cannot be used: zb_rec_check $2 names why; no id is shown"; _kb=1; }
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
 }
@@ -405,26 +351,24 @@ zb_rec_status_line() {
     # the persisted copy's, never the store's own "start a new store".
     # The store's own sentence is matched with its path, never the phrase
     # anywhere: a refusal may quote words a model wrote.
-    if [[ "$1" == 1 && -n "${5:-}" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"$2 is not a record store ("* ) ]]; then
-        local _own=""; _zb_rec_render_fix_v _fix "$2" "$5"; zb_rec_kept_hint_v _own "$2"
-        if [[ "$_fix" != "$_own" ]]; then
-            # The store's reason stays; only its "start a new store" goes.
-            local _nre='^(.*)(: |\()move [^;)]*to start a new store\)?(.*)$'
-            while [[ "$_m" =~ $_nre ]]; do
-                _m="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
-            done
-            printf '%s: the record store did not carry out the call: %s; %s\n' "$3" "$_m" "$_fix"
-            (( _nc )) && shopt -s nocasematch
-            return 0
-        fi
+    if [[ "$1" == 1 && -n "${5:-}" && -e "$5" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"$2 is not a record store ("* ) ]]; then
+        _zb_rec_render_fix_v _fix "$2" "$5"
+        # The store's reason stays; only its "start a new store" goes.
+        local _nre='^(.*)(: |\()move [^;)]*to start a new store\)?(.*)$'
+        while [[ "$_m" =~ $_nre ]]; do
+            _m="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
+        done
+        printf '%s: the record store did not carry out the call: %s; %s\n' "$3" "$_m" "$_fix"
+        (( _nc )) && shopt -s nocasematch
+        return 0
     fi
     case "$1" in
         0) ;;
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not carry out the call: %s\n' "$3" "$_m"
            else printf '%s: the record store did not carry out the call (record-store rc 1)\n' "$3"; fi ;;
         2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
-           printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
-               "$3" "$2" "${_m:+: $_m}" "$2" "$_fix" ;;
+           [[ "$_fix" == zb_rec_check* || "$_fix" == *"is a folder"* ]] || _fix="zb_rec_check $2 names why; $_fix"
+           printf '%s: the record store %s is broken (record-store rc 2)%s: %s\n' "$3" "$2" "${_m:+: $_m}" "$_fix" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;
     esac
     (( _nc )) && shopt -s nocasematch
