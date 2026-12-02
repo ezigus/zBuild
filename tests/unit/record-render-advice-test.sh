@@ -290,9 +290,9 @@ assert_eq "[D67] a first write refused: the store's reason, never the repair adv
 # A long message is masked whole before any cut: padding that is removed
 # later must not leave part of a secret at the end of the line.
 _pad=""; while (( ${#_pad} < 2000 )); do _pad+="no move for x; "; done; _pad="${_pad:0:1975}"
-_tok="ghp_AAAAAAAAAAAAAAAAAAAAABCDEFGHIJKLMNOP"
+_tok="ghp_aBcDeFgHiJkLmNoPqRsTuVwXyZ0123456789"
 _lpad="$(zb_rec_status_line 1 "$_D/nopad.json" build "${_pad}text $_tok trailing")"
-assert_eq "[D63] a long message never leaves part of a secret on the line (the token across the cut)" "no" "$([[ "$_lpad" == *ghp_AAAA* ]] && echo yes || echo no)"
+assert_eq "[D63] a long message never leaves part of a secret on the line (the token across the cut)" "no" "$([[ "$_lpad" == *ghp_aBcD* ]] && echo yes || echo no)"
 # The rc 2 line gives its advice before the store's words: a message ending in
 # a keyword must neither spell a credential with the advice nor hide it.
 mkdir "$_D/kwdir.json"
