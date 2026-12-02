@@ -345,7 +345,9 @@ zb_rec_status_line() {
     # header only, and the store's lines are joined here.
     local _nc=0; shopt -q nocasematch && _nc=1; shopt -s nocasematch
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
-    (( _nc )) || shopt -u nocasematch
+    # Ids are matched with case, whatever the caller set; its setting is put
+    # back at each return.
+    shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
     # The words go on one status line: cut to 2,000 characters, never inside
     # an id (a trailing part of one is dropped).
@@ -401,10 +403,19 @@ zb_rec_status_line() {
     fi
     # A write returns rc 1 for a store it could not use too: then the advice is
     # the persisted copy's, never the store's own "start a new store".
-    if [[ "$1" == 1 && -n "${5:-}" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"not a record store"* ) ]]; then
+    # The store's own sentence is matched with its path, never the phrase
+    # anywhere: a refusal may quote words a model wrote.
+    if [[ "$1" == 1 && -n "${5:-}" && ( ! -e "$2" || -d "$2" || ! -r "$2" || ! -s "$2" || "$_m" == *"$2 is not a record store ("* ) ]]; then
         local _own=""; _zb_rec_render_fix_v _fix "$2" "$5"; zb_rec_kept_hint_v _own "$2"
         if [[ "$_fix" != "$_own" ]]; then
-            printf '%s: the record store %s could not take the call: zb_rec_check %s names why; %s\n' "$3" "$2" "$2" "$_fix"; return 0
+            # The store's reason stays; only its "start a new store" goes.
+            local _nre='^(.*)(: |\()move [^;)]*to start a new store\)?(.*)$'
+            while [[ "$_m" =~ $_nre ]]; do
+                _m="${BASH_REMATCH[1]}${BASH_REMATCH[3]}"
+            done
+            printf '%s: the record store did not carry out the call: %s; %s\n' "$3" "$_m" "$_fix"
+            (( _nc )) && shopt -s nocasematch
+            return 0
         fi
     fi
     case "$1" in
@@ -416,4 +427,6 @@ zb_rec_status_line() {
                "$3" "$2" "${_m:+: $_m}" "$2" "$_fix" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;
     esac
+    (( _nc )) && shopt -s nocasematch
+    return 0
 }

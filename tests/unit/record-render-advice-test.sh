@@ -70,6 +70,12 @@
 #             if that is refused the persisted copy is next; a record the message
 #             carries that the store lacks says to make the message from this
 #             store
+# D66 [change] round 16: a refusal that quotes "not a record store" from a
+#             model is a refusal, said in the store's words; a write's rc 1 on a
+#             store it could not use keeps the store's reason, without its "start
+#             a new store"; an id asked for that the store lacks says to ask only
+#             for ids it holds; a caller's nocasematch does not change which ids
+#             are hidden
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -386,5 +392,28 @@ assert_eq "[D65] a backup kept: zb_rec_restore, and if it refuses, the persisted
 _idm=""; cp "$S" "$T/more65.json"; zb_rec_new_v _idm "$T/more65.json" FNMORX lens "only in the copy"
 zb_rec_render_prompt "$S" "$(zb_rec_message "$T/more65.json" engine x "$_idm" "")" > /dev/null 2> "$T/mi65.err"; _rc=$?
 assert_eq "[D65] a carried record the store lacks: rc 2, make the message from this store" "2|yes" "$_rc|$(grep -q "zb_rec_message" "$T/mi65.err" && echo yes || echo no)"
+
+# ── D66 ──────────────────────────────────────────────────────────────────────
+_S66="$T/s66.json"; _K66="$T/k66.keep"
+zb_rec_new_v _id "$_S66" RQFSTG intake "first"; cp "$_S66" "$_K66"
+zb_rec_new_v _id "$_S66" RQFSTG intake "second"
+_w66="$(zb_rec_field "$_S66" RQFSTG-1 "not a record store" '"x"' intake 2>&1)"; _r66=$?
+_l66="$(zb_rec_status_line "$_r66" "$_S66" intake "$_w66" "$_K66")"
+assert_eq "[D66] a refusal quoting 'not a record store': said as a refusal, in the store's words, no restore advice" "1|yes|no" \
+    "$_r66|$([[ "$_l66" == *"did not carry out the call: a requirement has no field"* ]] && echo yes || echo no)|$([[ "$_l66" == *zb_rec_restore* ]] && echo yes || echo no)"
+: > "$T/w66.json.bak"
+_w66b="$(zb_rec_new_v _id "$T/w66.json" RQFSTG intake "x" 2>&1)"; _r66b=$?
+_l66b="$(zb_rec_status_line "$_r66b" "$T/w66.json" build "$_w66b" "$_K66")"
+assert_eq "[D66] a write to a store it could not use: the store's reason kept, its new-store advice dropped, the copy-back given" "yes|no|yes" \
+    "$([[ "$_l66b" == *"its only copy, is empty"* ]] && echo yes || echo no)|$([[ "$_l66b" == *"start a new store"* ]] && echo yes || echo no)|$([[ "$_l66b" == *"copy $_K66 to $T/w66.json once zb_rec_check"* ]] && echo yes || echo no)"
+zb_rec_render_people "$S" "$S" terminal FNZZZZ-9 > /dev/null 2> "$T/d66.err"
+assert_eq "[D66] an id asked for that the store lacks: ask only for ids it holds" "yes" "$(grep -q 'ask only for ids this store holds' "$T/d66.err" && echo yes || echo no)"
+shopt -s nocasematch
+_l66c="$(zb_rec_status_line 1 "$_S66" build "no move for rqfstg-2" "$_K66")"
+_many66="no move for rqfstg-2"; for _i in 1 2 3 4 5 6 7 8 9; do _many66+=" RQFSTG-1"; done
+_l66d="$(zb_rec_status_line 1 "$_S66" build "$_many66" "$_K66")"
+shopt -u nocasematch
+assert_eq "[D66] a caller's nocasematch: a lowercase look-alike is named the same on both lookup paths" "yes|yes" \
+    "$([[ "$_l66c" == *rqfstg-2* ]] && echo yes || echo no)|$([[ "$_l66d" == *rqfstg-2* ]] && echo yes || echo no)"
 
 print_test_results
