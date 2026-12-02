@@ -185,13 +185,19 @@ zb_rec_render_prompt() {
         local _gu; _zb_rec_render_fix_v _gu "$1" "$3"
         _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 cannot be read: $_gu"; return 2
     fi
+    # Gone beside a copy that is empty or a folder: nothing to carry on from, but
+    # a new store would mint again the ids that copy should have held.
+    if [[ ! -e "$1" && -n "${3:-}" && ( -d "$3" || ( -e "$3" && ! -s "$3" ) ) ]]; then
+        local _gk="empty"; [[ -d "$3" ]] && _gk="a folder"
+        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 is $_gk: find the last good copy of the store before going on; a new store would mint its ids again"; return 2
+    fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     # The persisted copy, when given, is read as the people draw reads it, in
     # this one jq: a store gone while it holds records is not a new store.
     if [[ -n "${3:-}" ]]; then
         if [[ -d "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is a folder: move it aside"; _kb=1
         elif [[ -e "$3" && ! -r "$3" ]]; then _zb_rec_render_say "the persisted copy $3 cannot be read: make $3 readable"; _kb=1
-        elif [[ -e "$3" && ! -s "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is empty"; _kb=1
+        elif [[ -e "$3" && ! -s "$3" ]]; then _zb_rec_render_say "the persisted copy $3 is empty: zb_rec_check $3 names why"; _kb=1
         elif [[ -e "$3" ]]; then _praw="$3"; fi
     fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
@@ -258,10 +264,16 @@ zb_rec_render_people() {
         local _gu; _zb_rec_render_fix_v _gu "$1" "$2"
         _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 cannot be read: $_gu"; return 2
     fi
+    # Gone beside a copy that is empty or a folder: nothing to carry on from, but
+    # a new store would mint again the ids that copy should have held.
+    if [[ ! -e "$1" && -n "${2:-}" && ( -d "$2" || ( -e "$2" && ! -s "$2" ) ) ]]; then
+        local _gk="empty"; [[ -d "$2" ]] && _gk="a folder"
+        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 is $_gk: find the last good copy of the store before going on; a new store would mint its ids again"; return 2
+    fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     if [[ -d "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is a folder: move it aside; no id is shown"; _kb=1
     elif [[ -e "$2" && ! -r "$2" ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: make $2 readable; no id is shown"; _kb=1
-    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: no id is shown"; _kb=1
+    elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: zb_rec_check $2 names why; no id is shown"; _kb=1
     elif [[ -e "$2" ]]; then _praw="$2"; fi
     _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
         --arg where "$3" --arg ids "${4:-}" "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'

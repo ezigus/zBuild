@@ -43,6 +43,10 @@
 #             after an id: copy it back once checked, never a new store; a sound
 #             store beside an unusable copy, in both draws: move a folder aside,
 #             make a file readable, zb_rec_check names why (round 13)
+# D60 [change] a store gone beside a persisted copy that is empty or a folder
+#             is rc 2 in both draws, saying the store is gone and that a new store
+#             would mint its ids again; an empty copy beside a sound store names
+#             zb_rec_check (round 13, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -248,5 +252,17 @@ if [[ ! -r "$T/u59.keep" ]]; then
     assert_eq "[D59] the prompt draw beside a copy not readable: make it readable" "yes" "$(grep -q "make $T/u59.keep readable" "$T/mu59.err" && echo yes || echo no)"
 fi
 chmod 600 "$T/u59.keep"
+
+# ── D60 ──────────────────────────────────────────────────────────────────────
+: > "$T/e60.keep"; mkdir "$T/f60.keep"
+_m60="$(zb_rec_message "$S" engine build "" "")"
+for _k in e60 f60; do
+    zb_rec_render_people "$T/gone60.json" "$T/$_k.keep" terminal > "$T/p$_k.out" 2> "$T/p$_k.err"; _r1=$?
+    zb_rec_render_prompt "$T/gone60.json" "$_m60" "$T/$_k.keep" > "$T/m$_k.out" 2> "$T/m$_k.err"; _r2=$?
+    assert_eq "[D60] a gone store beside a $_k copy: rc 2 in both draws, nothing drawn, gone said, new store warned" "2|2|||yes|yes|yes|yes" \
+        "$_r1|$_r2|$(cat "$T/p$_k.out")|$(cat "$T/m$_k.out")|$(grep -q "$T/gone60.json is gone" "$T/p$_k.err" && echo yes || echo no)|$(grep -q "$T/gone60.json is gone" "$T/m$_k.err" && echo yes || echo no)|$(grep -q 'mint its ids again' "$T/p$_k.err" && echo yes || echo no)|$(grep -q 'mint its ids again' "$T/m$_k.err" && echo yes || echo no)"
+done
+zb_rec_render_people "$S" "$T/e60.keep" terminal > /dev/null 2> "$T/se60.err"; _rc=$?
+assert_eq "[D60] a sound store beside an empty copy: rc 3, zb_rec_check named" "3|yes" "$_rc|$(grep -q "zb_rec_check $T/e60.keep" "$T/se60.err" && echo yes || echo no)"
 
 print_test_results
