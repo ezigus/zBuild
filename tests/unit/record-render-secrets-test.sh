@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# tests/unit/record-render-secrets-test.sh — secrets and ids that a record
+# drawn for a prompt or for people must not let through (#2676 R5, R7,
+# ADR-077 §9); split from record-render-test.sh to keep each under 500 lines
+# (ADR-076).
+#
+# Why: a secret split by a character that draws as nothing, or written where
+# the patterns do not look, reaches people whole; an id hidden in one place
+# but not another is shown before the persisted copy holds it.
+#
+# D29 [change] a secret split across a field's strings is masked whole: a key
+#             as a list of lines or as an object's values, a credential in an
+#             object's key (round 3)
+# D30 [change] for people, an id the persisted copy does not hold is not shown
+#             anywhere: not in another record's field, not in a text (round 3)
+# D31 [change] a secret is masked before ids are hidden: a credential that
+#             starts with an unpersisted id is masked whole (round 3, batch 2)
+# D32 [change] the status line masks a private key whole, not only its header
+# D33 [change] a broken store's draw says what to do as the store does; an empty
+#             persisted-copy path is the caller's mistake: rc 2
+# D34 [change] an unpersisted id is hidden whatever touches it: a CJK or
+#             accented letter, "_", brackets (round 4)
+# D35 [change] an invisible character inside a secret does not hide it
+# D36 [change] a run's first draw (no store, no persisted copy) is rc 0,
+#             nothing drawn; a store that is a folder is to be made readable
+# D37 [change] a draw from a store there but not openable says make it
+#             readable; a message that is not a JSON object is rc 2, naming
+#             zb_rec_message (round 4, batch 2)
+# D38 [change] every invisible character (each default-ignorable range) and
+#             every control or direction mark inside a secret does not hide it;
+#             an id split by one is still hidden; a field with an invisible
+#             character and no secret is drawn, not masked (round 5)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+
+print_test_header "record secrets and ids not let through (#2676 R5, R7, ADR-077 §9)"
+setup_test_env "record-render-secrets"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+S="$T/records.json"; _id=""
+zb_rec_new_v _id "$S" FNLOCK review_lenses $'the lock is not released\non error' \
+    '{"severity":"high","about":["RQTIME-1","RQOPEN-1"],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+zb_rec_new_v _id "$S" FNDONE review_lenses "an old finding"
+zb_rec_move "$S" FNDONE-1 closed review_lenses > /dev/null
+zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
+zb_rec_move "$S" RQTIME-1 covered test-author > /dev/null; zb_rec_move "$S" RQTIME-1 met issue-acceptance > /dev/null
+zb_rec_new_v _id "$S" RQOPEN intake "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
+
+# ── D29 ──────────────────────────────────────────────────────────────────────
+_hdr="-----BEGIN RSA PRIVATE"" KEY-----"; _end="-----END RSA PRIVATE KEY-----"
+_SP="$T/split.json"
+zb_rec_new_v _id "$_SP" FNSPLT lens "a key as lines" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{about: [$h, "FAKEBODYLINEONEfake", "FAKEBODYLINETWOfake", $e]}')"
+zb_rec_new_v _id "$_SP" RQSPLT intake "a key as an object" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{source: {l1: $h, l2: "FAKEBODYOBJECTfake", l3: $e}}')"
+zb_rec_new_v _id "$_SP" RQKEYS intake "a credential in a key" '{"source":{"x":{"password=\"hunter2hunter2\"":1}}}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_SP" "$_SP" "$_w")"
+    assert_eq "[D29] a secret split across a field's strings is masked whole ($_w)" "no|no|no|no" \
+        "$([[ "$_o" == *FAKEBODYLINE* ]] && echo yes || echo no)|$([[ "$_o" == *FAKEBODYOBJECT* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$_SP" "$(zb_rec_message "$_SP" engine x "FNSPLT-1 RQSPLT-1 RQKEYS-1" "")")"
+assert_eq "[D29] …in a prompt too" "no|no|no" \
+    "$([[ "$_o" == *FAKEBODY* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+
+# ── D30 ──────────────────────────────────────────────────────────────────────
+_N="$T/n.json"; _NK="$T/n.keep"; _idold=""; _idnew=""
+zb_rec_new_v _idold "$_N" FNOLDD lens "an old finding"
+cp "$_N" "$_NK"
+zb_rec_new_v _idnew "$_N" RQNEWW intake "a new requirement"
+zb_rec_new_v _idf "$_N" FNNEWW lens "about $_idnew and $_idold" "{\"about\":[\"$_idnew\",\"$_idold\"]}"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_N" "$_NK" "$_w")"
+    assert_eq "[D30] an id the persisted copy does not hold is shown nowhere; a persisted one is ($_w)" "no|yes|yes" \
+        "$([[ "$_o" == *RQNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *FNOLDD* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
+done
+
+# ── D31 ──────────────────────────────────────────────────────────────────────
+_I="$T/idsec.json"
+zb_rec_new_v _id "$_I" RQABCD intake "a requirement"
+zb_rec_new_v _id "$_I" FNIDSC lens "password=RQABCD-1/s3cr3tvalue99xyz" '{"quote":"password=RQABCD-1/s3cr3tvalue99xyz"}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_I" "$T/none31.json" "$_w" FNIDSC-1)"
+    assert_eq "[D31] a credential that starts with an unpersisted id is masked whole, in the text and a field ($_w)" "no|yes|yes" \
+        "$([[ "$_o" == *s3cr3t* ]] && echo yes || echo no)|$([[ "${_o%%quote*}" == *secret* ]] && echo yes || echo no)|$([[ "${_o#*quote}" == *secret* ]] && echo yes || echo no)"
+done
+
+# ── D32 ──────────────────────────────────────────────────────────────────────
+_msg32="$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEfakebodybodybody\n-----END RSA PRIVATE KEY-----' BEGIN)" build 2>&1)"; _r32=$?
+_l32="$(zb_rec_status_line "$_r32" "$S" build "$_msg32")"
+assert_eq "[D32] the status line masks a private key whole" "1|no|no|yes" \
+    "$_r32|$([[ "$_l32" == *MIIEfake* ]] && echo yes || echo no)|$([[ "$_l32" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_l32" == *secret* ]] && echo yes || echo no)"
+
+# ── D33 ──────────────────────────────────────────────────────────────────────
+cp "$S" "$T/b33.json.bak"; printf '{"x":' > "$T/b33.json"
+zb_rec_render_people "$T/b33.json" "$S" terminal > /dev/null 2> "$T/b33p.err"; _r1=$?
+zb_rec_render_prompt "$T/b33.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/b33m.err"; _r2=$?
+assert_eq "[D33] a broken store's draw names zb_rec_restore when a copy is kept" "2|2|yes|yes" \
+    "$_r1|$_r2|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33p.err" && echo yes || echo no)|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33m.err" && echo yes || echo no)"
+zb_rec_render_people "$S" "" terminal > /dev/null 2> "$T/e33.err"; _rc=$?
+assert_eq "[D33] an empty persisted-copy path: rc 2, said" "2|yes" "$_rc|$(grep -q 'persisted' "$T/e33.err" && echo yes || echo no)"
+
+# ── D34 ──────────────────────────────────────────────────────────────────────
+_J="$T/touch.json"; _JK="$T/touch.keep"
+zb_rec_new_v _id "$_J" FNABCD lens "placeholder"
+cp "$_J" "$_JK"
+zb_rec_new_v _id "$_J" RQFSTG intake "a new requirement"
+zb_rec_field "$_J" FNABCD-1 quote "$(jq -Rn '"a: RQFSTG-1 | b: 見るRQFSTG-1です | d: RQFSTG-1_ | e: _RQFSTG-1_ | f: RQFSTG-1é | g: (RQFSTG-1)"')" lens; _rc=$?
+assert_eq "[D34] the field is written" "0" "$_rc"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_J" "$_JK" "$_w" FNABCD-1)"
+    assert_eq "[D34] an unpersisted id is hidden whatever touches it ($_w)" "no|yes" \
+        "$([[ "$_o" == *RQFSTG* ]] && echo yes || echo no)|$([[ "$_o" == *FNABCD-1* ]] && echo yes || echo no)"
+done
+
+# ── D35 ──────────────────────────────────────────────────────────────────────
+_V="$T/invis.json"
+zb_rec_new_v _id "$_V" FNINVS lens $'AKIA­IOSFODNN7EXAMPLE and ghp_​'"$(printf 'a%.0s' $(seq 1 40))"$' and -----BEGIN RSA PRIVATE⁠ KEY-----\nMIIEinvisbody'
+zb_rec_new_v _id "$_V" FNINVT lens "ghp_QQQQQQ͏QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ and ghp_RRRRRR️RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR and ghp_SSSSSSㅤSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_V" "$_V" "$_w")"
+    assert_eq "[D35] an invisible character inside a secret does not hide it ($_w)" "no|no|no|no|no|no" \
+        "$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
+done
+_l35="$(zb_rec_status_line 1 "$S" build "$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA Private KEY-----\nMIIEcasebody' BEGIN)" build 2>&1)")"
+assert_eq "[D35] the status line cuts a private key whatever its case" "no" "$([[ "$_l35" == *casebody* ]] && echo yes || echo no)"
+
+# ── D36 ──────────────────────────────────────────────────────────────────────
+zb_rec_render_people "$T/fresh.json" "$T/fresh.keep" terminal > "$T/d36.out" 2> "$T/d36.err"; _rc=$?
+assert_eq "[D36] a run's first draw: rc 0, nothing drawn, nothing said" "0||" "$_rc|$(cat "$T/d36.out")|$(cat "$T/d36.err")"
+mkdir "$T/dirstore.json"
+_l36="$(zb_rec_status_line 2 "$T/dirstore.json" build)"
+assert_eq "[D36] a store that is a folder: make it readable, never move it aside" "yes|no" \
+    "$([[ "$_l36" == *"make $T/dirstore.json readable"* ]] && echo yes || echo no)|$([[ "$_l36" == *aside* ]] && echo yes || echo no)"
+
+# ── D37 ──────────────────────────────────────────────────────────────────────
+mkdir "$T/dir37.json"
+zb_rec_render_people "$T/dir37.json" "$S" terminal > /dev/null 2> "$T/d37p.err"; _r1=$?
+zb_rec_render_prompt "$T/dir37.json" "$(zb_rec_message "$S" engine x FNLOCK-1 "")" > /dev/null 2> "$T/d37m.err"; _r2=$?
+assert_eq "[D37] a draw from a store that cannot be opened: rc 2, make it readable" "2|2|yes|yes" \
+    "$_r1|$_r2|$(grep -q "make $T/dir37.json readable" "$T/d37p.err" && echo yes || echo no)|$(grep -q "make $T/dir37.json readable" "$T/d37m.err" && echo yes || echo no)"
+for _bad in null '[]' '"x"'; do
+    _o="$(zb_rec_render_prompt "$S" "$_bad" 2> "$T/d37b.err")"; _rc=$?
+    assert_eq "[D37] a message that is not a JSON object ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
+        "$_rc|$_o|$(grep -q zb_rec_message "$T/d37b.err" && echo yes || echo no)"
+done
+
+# ── D38 ──────────────────────────────────────────────────────────────────────
+# One record per character, each a token split by it; then the draws.
+_W="$T/allinv.json"; _n=0; _L=ABCDEFGHIJKLMNOPQRSTUVWXYZ
+_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069"
+for _h in $_codes; do
+    printf -v _ch "\\U$(printf %08X "$((16#$_h))")"
+    _code="FNI${_L:_n / 26:1}${_L:_n % 26:1}"
+    zb_rec_new_v _id "$_W" "$_code" lens "U+$_h ghp_QQQQQQ${_ch}QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ"
+    _n=$((_n + 1))
+done
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_W" "$_W" "$_w")"
+    _leak=""; while IFS= read -r _l; do [[ "$_l" == *QQQQQQ* ]] && _leak+="${_l%% ghp*} "; done <<< "$_o"
+    assert_eq "[D38] no invisible or control character inside a secret hides it ($_w)" "" "$_leak"
+done
+_o="$(zb_rec_render_prompt "$_W" "$(zb_rec_message "$_W" engine x "FNIAE-1 FNIAZ-1 FNIBH-1 FNIBO-1" "")")"; _rc=$?
+assert_eq "[D38] …in a prompt too (U+17B4, U+1D17A, U+007F, U+2069)" "0|4|no" "$_rc|$(grep -c '^FNI' <<< "$_o")|$([[ "$_o" == *QQQQQQ* ]] && echo yes || echo no)"
+_Y="$T/idinv.json"; _YK="$T/idinv.keep"
+zb_rec_new_v _id "$_Y" FNOLDY lens "placeholder"; cp "$_Y" "$_YK"
+zb_rec_new_v _id "$_Y" FNNEWY lens "new one"
+zb_rec_field "$_Y" FNOLDY-1 quote "$(jq -n '"see FNNEWY󠄀-1 and FN᠏NEWY-1"')" lens; _rc=$?
+_o="$(zb_rec_render_people "$_Y" "$_YK" terminal FNOLDY-1)"
+assert_eq "[D38] an id split by an invisible character is still hidden" "0|no" "$_rc|$([[ "$_o" == *NEWY* ]] && echo yes || echo no)"
+_E8="$T/emoji.json"
+zb_rec_new_v _id "$_E8" RQEMOJ intake "a requirement" "$(jq -n '{source: {issue_text: "⚠️ the run must stop", part: "Goal­line"}}')"
+_o="$(zb_rec_render_people "$_E8" "$_E8" terminal)"
+assert_eq "[D38] a field with an invisible character and no secret is drawn, not masked" "no|yes" \
+    "$([[ "$_o" == *secret* ]] && echo yes || echo no)|$([[ "$_o" == *"the run must stop"* ]] && echo yes || echo no)"
+
+# ── D37 (a store with no read permission) ────────────────────────────────────
+cp "$S" "$T/shut37.json"; chmod 000 "$T/shut37.json"
+if [[ -r "$T/shut37.json" ]]; then
+    echo "  (D37: running as a user who reads any file; the unreadable store is not tried)"
+else
+    zb_rec_render_people "$T/shut37.json" "$S" terminal > /dev/null 2> "$T/s37.err"; _rc=$?
+    assert_eq "[D37] a store with no read permission: rc 2, make it readable" "2|yes" "$_rc|$(grep -q "make $T/shut37.json readable" "$T/s37.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/shut37.json"
+
+# ── D32 (the caller's shell options) ─────────────────────────────────────────
+shopt -u nocasematch
+zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGIN)" > /dev/null
+assert_eq "[D32] the status line gives back the caller's nocasematch" "off" "$(shopt -q nocasematch && echo on || echo off)"
+
+print_test_results
