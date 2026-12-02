@@ -48,6 +48,12 @@
 #             persisted copy that exists but cannot be read is named
 # D19 [change] a gone or empty store says what to do as the store does
 # D20 [change] a long text is drawn whole in markdown (round 1, batch 2)
+# D21 [change] a broken store with no copy kept: the status line names what to
+#             move aside, never zb_rec_restore (round 2)
+# D22 [change] the edges of every replaced range are replaced: U+0008, U+001F,
+#             DEL, U+009F, U+200E, U+2028, U+202E, U+2066, U+2069 (round 2)
+# D23 [change] GitHub links nothing whatever the case: gh-n, WWW., upper-case
+#             hex (round 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -117,7 +123,7 @@ assert_eq "[D5] with no persisted copy, no id is named" "no|yes" \
 
 # ── D6 ───────────────────────────────────────────────────────────────────────
 assert_eq "[D6] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$S" build)"
-assert_eq "[D6] rc 1: the write was refused" "build: the record store refused its write (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
+assert_eq "[D6] rc 1: the write was refused" "build: the record store did not take its write (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
 assert_eq "[D6] rc 2: the store is broken, naming zb_rec_check and zb_rec_restore" \
     "build: the record store $S is broken (record-store rc 2): zb_rec_check $S names why; zb_rec_restore $S puts its copy back" "$(zb_rec_status_line 2 "$S" build)"
 
@@ -189,6 +195,13 @@ for _w in markdown terminal; do
     assert_eq "[D15] a secret is masked ($_w)" "no|no|no|yes" \
         "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
 done
+_P="$T/p.json"
+zb_rec_new_v _id "$_P" FNPEMK lens "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAzQ1secretbody\n-----END RSA PRIVATE KEY-----\nafter API_KEY=Zx9Qw8Er7Ty6Ui' BEGIN)"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_P" "$_P" "$_w")"
+    assert_eq "[D15] a private key is masked whole, its body and end too; the match ignores case ($_w)" "no|no|no|yes" \
+        "$([[ "$_o" == *MIIEow* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *Zx9Qw8* ]] && echo yes || echo no)|$([[ "$_o" == *after* ]] && echo yes || echo no)"
+done
 _o="$(zb_rec_render_prompt "$_X" "$(zb_rec_message "$_X" engine x FNSECR-1 "")")"
 assert_eq "[D15] …in a prompt too" "no|no" "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
 
@@ -200,17 +213,23 @@ assert_eq "[D16] no run of seven hex digits is left whole; the Arabic letter mar
     "$([[ "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)|$([[ "$_o" == *$'؜'* ]] && echo yes || echo no)|$([[ "$_o" == *$'x�y'* ]] && echo yes || echo no)"
 
 # ── D17 ──────────────────────────────────────────────────────────────────────
+# A write returns rc 1 both for a refused change and for a store it could not
+# use: the line says it did not take the write, in the store's own words.
 : > "$T/e17.json"; _msg17="$(zb_rec_move "$T/e17.json" FNX-1 answered build 2>&1)"; _r17=$?
 _l17="$(zb_rec_status_line "$_r17" "$T/e17.json" build "$_msg17")"
-assert_eq "[D17] a write to a broken store is not called refused; it says what the store said" "1|no|yes|no" \
-    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)|$([[ "$_l17" == *zb_rec_restore* ]] && echo yes || echo no)"
+assert_eq "[D17] a write to a broken store is not called refused; it says what the store said" "1|no|yes|yes" \
+    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == "build: the record store did not take its write: "* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)"
 _msg17b="$(zb_rec_move "$S" FNLOCK-1 met build 2>&1)"; _r17b=$?
-assert_eq "[D17] a refused change is called refused, with its reason" "1|yes|yes" \
-    "$_r17b|$([[ "$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")" == "build: the record store refused its write: "* ]] && echo yes || echo no)|$([[ "$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")" == *"has no state met"* ]] && echo yes || echo no)"
+_l17b="$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")"
+assert_eq "[D17] a refused change is said, with its reason" "1|yes|yes" \
+    "$_r17b|$([[ "$_l17b" == "build: the record store did not take its write: "* ]] && echo yes || echo no)|$([[ "$_l17b" == *"has no state met"* ]] && echo yes || echo no)"
 
 # ── D18 ──────────────────────────────────────────────────────────────────────
-zb_rec_render_prompt "$S" '{"from":"engine","to":"x","carries":["FNLOCK-1","FNZZZZ-9"],"owes":["FNZZZZ-9"],"seen":{"FNLOCK-1":"open"},"seenset":{}}' > "$T/d18.out" 2> "$T/d18.err"; _rc=$?
-assert_eq "[D18] a carried record the store lacks: rc 2, named, nothing drawn" "2|yes|" "$_rc|$(grep -q 'FNZZZZ-9' "$T/d18.err" && echo yes || echo no)|$(cat "$T/d18.out")"
+# The message is made by its writer, against a copy that holds one record more.
+_idm=""; cp "$S" "$T/more.json"; zb_rec_new_v _idm "$T/more.json" FNMORE lens "only in the copy"
+_m18="$(zb_rec_message "$T/more.json" engine x "FNLOCK-1 $_idm" "$_idm")"
+zb_rec_render_prompt "$S" "$_m18" > "$T/d18.out" 2> "$T/d18.err"; _rc=$?
+assert_eq "[D18] a carried record the store lacks: rc 2, named, nothing drawn" "2|yes|" "$_rc|$(grep -q "$_idm" "$T/d18.err" && echo yes || echo no)|$(cat "$T/d18.out")"
 _G="$T/g18.json"; cp "$S" "$T/g18.keep"
 zb_rec_render_people "$_G" "$T/g18.keep" markdown > /dev/null 2> "$T/g18.err"; _rc=$?
 assert_eq "[D18] a store gone with its copy while the persisted copy holds records: rc 2" "2|yes" "$_rc|$(grep -q 'gone' "$T/g18.err" && echo yes || echo no)"
@@ -220,6 +239,15 @@ printf '{broken' > "$T/badkeep.json"
 _o="$(zb_rec_render_people "$S" "$T/badkeep.json" terminal FNLOCK-1 2> "$T/bk.err")"; _rc=$?
 assert_eq "[D18] a persisted copy that cannot be read is named, no id shown" "0|yes|no" \
     "$_rc|$(grep -q 'badkeep.json' "$T/bk.err" && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
+cp "$S" "$T/nokeep.json"; chmod 000 "$T/nokeep.json"
+if [[ -r "$T/nokeep.json" ]]; then
+    echo "  (D18: running as a user who reads any file; the unreadable copy is not tried)"
+else
+    _o="$(zb_rec_render_people "$S" "$T/nokeep.json" terminal FNLOCK-1 2> "$T/nk.err")"; _rc=$?
+    assert_eq "[D18] a persisted copy with no read permission is named; the records are drawn, no id shown" "0|yes|yes|no" \
+        "$_rc|$(grep -q 'nokeep.json' "$T/nk.err" && echo yes || echo no)|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
+fi
+chmod 600 "$T/nokeep.json"
 
 # ── D19 ──────────────────────────────────────────────────────────────────────
 : > "$T/g19.json.bak"
@@ -234,5 +262,22 @@ assert_eq "[D19] an empty store with its copy kept says zb_rec_restore puts it b
 _L="$T/l.json"; zb_rec_new_v _id "$_L" FNLONG lens "$(printf 'a*b_%.0s' $(seq 1 12000))"
 _n0="$(zb_rec_render_people "$_L" "$_L" markdown | wc -c)"
 assert_eq "[D20] a long text is drawn whole in markdown (48,000 characters, every mark escaped)" "yes" "$( (( _n0 > 72000 )) && echo yes || echo no)"
+
+# ── D21 ──────────────────────────────────────────────────────────────────────
+printf '{x' > "$T/nb.json"
+_l21="$(zb_rec_status_line 2 "$T/nb.json" build)"
+assert_eq "[D21] a broken store with no copy kept: what to move aside, never zb_rec_restore" "yes|no" \
+    "$([[ "$_l21" == *"move $T/nb.json aside"* ]] && echo yes || echo no)|$([[ "$_l21" == *zb_rec_restore* ]] && echo yes || echo no)"
+
+# ── D22 ──────────────────────────────────────────────────────────────────────
+_E="$T/edges.json"
+zb_rec_new_v _id "$_E" FNEDGE lens $'a\x08b\x1fc\x7fd\u009fe‎f g‮h⁦i⁩j؀k'
+assert_eq "[D22] the edges of every replaced range are replaced (and a letter just past one is kept)" \
+    $'FNEDGE-1 [open] a�b�c�d�e�f�g�h�i�j؀k' "$(zb_rec_render_people "$_E" "$_E" terminal)"
+
+# ── D23 ──────────────────────────────────────────────────────────────────────
+_U="$T/case.json"; zb_rec_new_v _id "$_U" FNCASE lens 'gh-12 WWW.y.io DEADBEEF12'
+assert_eq "[D23] GitHub links nothing whatever the case" \
+    "- **FNCASE-1** (open): gh"$'​'"-12 WWW"$'​'".y.io DEADBE"$'​'"EF12" "$(zb_rec_render_people "$_U" "$_U" markdown)"
 
 print_test_results

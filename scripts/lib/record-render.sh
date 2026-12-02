@@ -26,9 +26,10 @@ source "${BASH_SOURCE[0]%/*}/secret-patterns.sh"
 
 _ZB_REC_RENDER_JQ='
 # Secrets are masked with the scan patterns themselves, before any escaping
-# (an escape would hide a secret from them). Control characters but tab and
+# (an escape would hide a secret from them); a private key goes whole, from its
+# header to its end line, or to the end of the text. Control characters but tab and
 # newline, and the direction and line-separator marks, become U+FFFD.
-def mask: reduce ($sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
+def mask: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 def clean: mask | explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
     or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
 def val: if type == "string" then . elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end;
@@ -66,7 +67,8 @@ _zb_rec_render_unreadable() {
 # The jq every draw runs: the store, the rules and the secret patterns.
 _zb_rec_render_jq() {
     jq -n -r --slurpfile rules "$_ZB_REC_RULES" --arg sgh "$_ZB_SECRET_GH_RE" --arg saws "$_ZB_SECRET_AWS_RE" \
-        --arg spem "$_ZB_SECRET_PEM_RE" --arg scred "$_ZB_SECRET_CRED_RE" "$@"
+        --arg spem "$_ZB_SECRET_PEM_RE" --arg scred "$_ZB_SECRET_CRED_RE" \
+        --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)" "$@"
 }
 
 # zb_rec_render_prompt <store> <message> — what the message shows, drawn in the
@@ -143,17 +145,15 @@ zb_rec_render_people() {
 
 # zb_rec_status_line <rc> <store> <stage> [store's message] — what the status
 # line says of a stage's record write (R6): nothing for rc 0. A write returns
-# rc 1 whether a change was refused or the store could not be used, so the
-# store's own words decide which it says.
+# rc 1 both for a refused change and for a store it could not use, so rc 1 says
+# only that the write was not taken, in the store's own words.
 zb_rec_status_line() {
-    local _m="${4:-}"; _m="${_m#record-store: }"
+    local _m="${4:-}"
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
     case "$1" in
         0) ;;
-        1) if [[ "$_m" == *"is not a record store"* || "$_m" == *"is gone"* || "$_m" == *"cannot read"* || "$_m" == *"could not"* ]]; then
-               printf '%s: the record store %s could not be used: %s\n' "$3" "$2" "$_m"
-           elif [[ -n "$_m" ]]; then printf '%s: the record store refused its write: %s\n' "$3" "$_m"
-           else printf '%s: the record store refused its write (record-store rc 1)\n' "$3"; fi ;;
+        1) if [[ -n "$_m" ]]; then printf '%s: the record store did not take its write: %s\n' "$3" "$_m"
+           else printf '%s: the record store did not take its write (record-store rc 1)\n' "$3"; fi ;;
         2) printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
                "$3" "$2" "${_m:+: $_m}" "$2" "$(zb_rec_kept_hint "$2")" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;
