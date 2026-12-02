@@ -135,14 +135,22 @@ _zb_rec_render_fix_v() {
         [[ "$_zrc" == *'"id":"'* ]] && _zrk=true
     fi
     local _back="copy $3 to $2 once zb_rec_check $3 finds it sound, to carry on from the persisted copy"
+    # A persisted copy there but not readable may hold records too: it is
+    # made readable first, never passed over for a new store.
+    local _unr="make ${3:-} readable, then run this again: it may hold records a new store would mint again"
+    [[ -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" && ! -s "$2.bak" ]] && _zrk=unreadable
     if [[ -d "$2" ]]; then
         _zrf="$2 is a folder: move it aside"
         [[ "$_zrk" == true ]] && _zrf+=", then $_back"
+        [[ "$_zrk" == unreadable ]] && _zrf+=", then $_unr"
         return 0
     fi
     if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable"; return 0; fi
     zb_rec_kept_hint_v _zrf "$2"
-    [[ "$_zrk" == true && "$_zrf" != zb_rec_restore* ]] && _zrf="$_back"
+    if [[ "$_zrf" != zb_rec_restore* ]]; then
+        [[ "$_zrk" == true ]] && _zrf="$_back"
+        [[ "$_zrk" == unreadable ]] && _zrf="$_unr"
+    fi
     return 0
 }
 
@@ -173,6 +181,10 @@ _zb_rec_render_jq() {
 zb_rec_render_prompt() {
     local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
     _zb_rec_render_unreadable "$1" "${3:-}" && return 2
+    if [[ ! -e "$1" && -n "${3:-}" && -e "$3" && ! -d "$3" && ! -r "$3" ]]; then
+        local _gu; _zb_rec_render_fix_v _gu "$1" "$3"
+        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $3 cannot be read: $_gu"; return 2
+    fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     # The persisted copy, when given, is read as the people draw reads it, in
     # this one jq: a store gone while it holds records is not a new store.
@@ -237,6 +249,10 @@ zb_rec_render_people() {
     [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_render_say "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
     [[ -n "$2" ]] || { _zb_rec_render_say "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
     _zb_rec_render_unreadable "$1" "$2" && return 2
+    if [[ ! -e "$1" && -n "${2:-}" && -e "$2" && ! -d "$2" && ! -r "$2" ]]; then
+        local _gu; _zb_rec_render_fix_v _gu "$1" "$2"
+        _zb_rec_render_say "the record store $1 is gone, and its persisted copy $2 cannot be read: $_gu"; return 2
+    fi
     if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
     if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _zb_rec_render_say "the persisted copy $2 cannot be read: no id is shown"; _kb=1
     elif [[ -e "$2" && ! -s "$2" ]]; then _zb_rec_render_say "the persisted copy $2 is empty: no id is shown"; _kb=1

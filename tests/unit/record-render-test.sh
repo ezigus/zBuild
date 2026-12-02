@@ -86,6 +86,9 @@
 #             given one that cannot be used (a folder, empty, not a store) it is
 #             rc 3 with the records drawn and the copy named, before any missing
 #             record is (round 11)
+# D56 [change] a persisted copy there but not readable: make it readable
+#             first, never start a new store; a gone store beside one says so
+#             (round 11, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -471,5 +474,24 @@ _m55b="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
 zb_rec_render_prompt "$T/gone55.json" "$_m55b" "$T/n55.keep" > /dev/null 2> "$T/g55.err"; _rc=$?
 assert_eq "[D55] a gone store, a persisted copy not a store, a carried record: rc 2, both said" "2|yes|yes" \
     "$_rc|$(grep -q "persisted copy $T/n55.keep is not a record store" "$T/g55.err" && echo yes || echo no)|$(grep -q 'does not hold: FNLOCK-1' "$T/g55.err" && echo yes || echo no)"
+
+# ── D56 ──────────────────────────────────────────────────────────────────────
+cp "$S" "$T/u56.keep"; chmod 000 "$T/u56.keep"; : > "$T/e56.json"
+if [[ -r "$T/u56.keep" ]]; then
+    echo "  (D56: running as a user who reads any file; the unreadable copy is not tried)"
+else
+    _m56="$(zb_rec_message "$S" engine build FNLOCK-1 "")"
+    zb_rec_render_prompt "$T/e56.json" "$_m56" "$T/u56.keep" > /dev/null 2> "$T/p56.err"
+    zb_rec_render_people "$T/e56.json" "$T/u56.keep" terminal > /dev/null 2> "$T/q56.err"
+    _l56="$(zb_rec_status_line 2 "$T/e56.json" build "" "$T/u56.keep")"
+    for _said in "$(cat "$T/p56.err")" "$(cat "$T/q56.err")" "$_l56"; do
+        assert_eq "[D56] a persisted copy not readable: make it readable first, never a new store" "yes|no" \
+            "$([[ "$_said" == *"make $T/u56.keep readable"* ]] && echo yes || echo no)|$([[ "$_said" == *"start a new store"* ]] && echo yes || echo no)"
+    done
+    zb_rec_render_prompt "$T/gone56.json" "$_m56" "$T/u56.keep" > /dev/null 2> "$T/g56.err"; _rc=$?
+    assert_eq "[D56] a gone store beside a persisted copy not readable: rc 2, gone said, make it readable" "2|yes|yes" \
+        "$_rc|$(grep -q "$T/gone56.json is gone" "$T/g56.err" && echo yes || echo no)|$(grep -q "make $T/u56.keep readable" "$T/g56.err" && echo yes || echo no)"
+fi
+chmod 600 "$T/u56.keep"
 
 print_test_results
