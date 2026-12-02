@@ -32,6 +32,9 @@
 # D56 [change] a persisted copy there but not readable: make it readable
 #             first, never start a new store; a gone store beside one says so
 #             (round 11, batch 2)
+# D57 [change] the people draw too: a gone store beside a persisted copy not
+#             readable is rc 2 saying so; a folder store beside one: move it
+#             aside, then make the copy readable (round 12)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -185,6 +188,16 @@ else
     zb_rec_render_prompt "$T/gone56.json" "$_m56" "$T/u56.keep" > /dev/null 2> "$T/g56.err"; _rc=$?
     assert_eq "[D56] a gone store beside a persisted copy not readable: rc 2, gone said, make it readable" "2|yes|yes" \
         "$_rc|$(grep -q "$T/gone56.json is gone" "$T/g56.err" && echo yes || echo no)|$(grep -q "make $T/u56.keep readable" "$T/g56.err" && echo yes || echo no)"
+fi
+zb_rec_render_people "$T/gone57.json" "$T/u56.keep" terminal > /dev/null 2> "$T/g57.err"; _rc=$?
+if [[ ! -r "$T/u56.keep" ]]; then
+    assert_eq "[D57] the people draw: a gone store beside a persisted copy not readable, rc 2, gone said, make it readable" "2|yes|yes" \
+        "$_rc|$(grep -q "$T/gone57.json is gone" "$T/g57.err" && echo yes || echo no)|$(grep -q "make $T/u56.keep readable" "$T/g57.err" && echo yes || echo no)"
+    mkdir "$T/f57.json"
+    zb_rec_render_people "$T/f57.json" "$T/u56.keep" terminal > /dev/null 2> "$T/f57.err"
+    _l57="$(zb_rec_status_line 2 "$T/f57.json" build "" "$T/u56.keep")"
+    assert_eq "[D57] a folder store beside a persisted copy not readable: move it aside, then make the copy readable" "yes|yes" \
+        "$(grep -q "move it aside, then make $T/u56.keep readable" "$T/f57.err" && echo yes || echo no)|$([[ "$_l57" == *"move it aside, then make $T/u56.keep readable"* ]] && echo yes || echo no)"
 fi
 chmod 600 "$T/u56.keep"
 
