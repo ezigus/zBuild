@@ -115,18 +115,18 @@ assert_eq "[P3] a wrapped line carries on the text; blank lines and the stop wor
 # ── P4 ───────────────────────────────────────────────────────────────────────
 _before="$(cat "$S")"
 _bad='Here is my answer.
-RQTIME-1: covered — tested
+FNNEW: open — a new finding
 size: big
 FNNOPE-7: closed — gone
 FNCODE: closed — a new one cannot start closed
-RQTIME-1: met — a second answer'
+RQTIME-1: covered — not a move for this stage'
 zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build "$_bad"; _rc=$?
 assert_eq "[P4] a wrong reply is rc 1" "1" "$_rc"
 assert_contains "[P4] a line outside the form is named" "$_probs" "line 1: not in the form"
 assert_contains "[P4] an unknown id is named" "$_probs" "line 4: no record FNNOPE-7"
 assert_contains "[P4] a new record not in its kind's first state is named" "$_probs" "line 5: a new finding starts open, not closed"
-assert_contains "[P4] a field the record's kind has not is named" "$_probs" "line 3: a requirement has no field size"
-assert_contains "[P4] a second answer to one record is named" "$_probs" "line 6: RQTIME-1 is answered once a reply"
+assert_contains "[P4] a field the record's kind has not is named" "$_probs" "line 3: a finding has no field size"
+assert_contains "[P4] a move the rules refuse is named on its line" "$_probs" "line 6: build may not move RQTIME-1 from open to covered"
 assert_contains "[P4] a missed owed answer is named" "$_probs" "FNLOCK-1 is owed an answer and has none"
 assert_eq "[P4] and nothing is written" "$_before" "$(cat "$S")"
 
@@ -202,8 +202,8 @@ assert_eq "[P9] a wrapped line carries on whatever it is under" \
     "a new record wrapped on|scripts/a.sh | x and on|high higher|because of this" \
     "$(jq -r '"\(.[0].text)|\(.[0].fields.quote)|\(.[0].fields.severity)|\(.[1].note.why)"' <<< "$_ops")"
 assert_contains "[P9] a blank line ends the item: prose after it is not in the form" "$_probs" "line 11: not in the form"
-zb_rec_reply_ops_v _ops _probs "$S" "$_msg" build $'FNLOCK-1: answered — done\nseverity: low'
-assert_eq "[P9] a field under an answer is its own change" '{"op":"field","id":"FNLOCK-1","field":"severity","value":"low","by":"build","fresh":true,"line":2}' "$(jq -c '.[1]' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$S" "$_msg" review_lenses $'FNLOCK-1: answered — done\nseverity: low'
+assert_eq "[P9] a field under an answer is its own change" '{"op":"field","id":"FNLOCK-1","field":"severity","value":"low","by":"review_lenses","fresh":true,"line":2}' "$(jq -c '.[1]' <<< "$_ops")"
 _s9="$T/s9.json"; zb_rec_new_v _id "$_s9" FNLOCK review_lenses "x"; zb_rec_new_v _id "$_s9" RQTIME intake "y"
 _m9="$(zb_rec_message "$_s9" engine build "FNLOCK-1 RQTIME-1" "FNLOCK-1")"
 : > "$T/asks9"

@@ -66,20 +66,33 @@ def recby($st; $id): $st.ix[$id].by;
         $hdr as $h | .skip = false
         | if false then .
           elif $h.n != null then ("\($h.code)-\($h.n)") as $id
-            | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null
-              elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null
-              elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null
-              elif $h.text | hastext | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
+            | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null | .skip = true
+              elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null | .skip = true
+              elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null | .skip = true
+              elif $h.text | hastext | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null | .skip = true
               elif $seen[$id] != null and $seen[$id] != $st.ix[$id].state then
                 .probs += ["line \($k): \($id) is \($st.ix[$id].state) now, not \($seen[$id])"] | .ans[$id] = true | .cur = null | .last = null | .skip = true
-              else ($seen[$id] // $st.ix[$id].state) as $rs
-                | (if $h.state == $rs then {op: "note", id: $id, at: $rs, by: $by, note: {text: $h.text}, line: $k}
-                   else {op: "move", id: $id, at: $rs, to: $h.state, by: $by, note: {text: $h.text}, line: $k} end) as $o
-                | .ops += [$o] | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
+              else ($seen[$id] // $st.ix[$id].state) as $rs | kindrec($st; $id) as $kn | rules.kinds[$kn] as $K
+                # The rules, read here, so each refused line is named (the store names only its first).
+                | (if $h.state == $rs then
+                     (if $by != recby($st; $id)
+                         and ([$K.moves[] | select((.from | index($rs)) != null and may($by; .by; recby($st; $id)))] | length) == 0
+                         and ([$K.fields[] | select(may($by; .by; recby($st; $id)))] | length) == 0
+                      then "\($by) may not note \($id): no move from \($rs) or field of a \($kn) is theirs" else null end)
+                   elif ($K.states | index($h.state)) == null then "a \($kn) has no state \($h.state)"
+                   else [$K.moves[] | select(.to == $h.state and (.from | index($rs)) != null)] as $ms
+                     | if ($ms | length) == 0 then "no move for \($id) from \($rs) to \($h.state); \(movesfrom($K; $rs))"
+                       elif ([$ms[] | select(may($by; .by; recby($st; $id)))] | length) == 0
+                         then "\($by) may not move \($id) from \($rs) to \($h.state); \(movesfrom($K; $rs))"
+                       else null end end) as $why
+                | if $why != null then .probs += ["line \($k): \($why)"] | .ans[$id] = true | .cur = null | .last = null | .skip = true
+                  else (if $h.state == $rs then {op: "note", id: $id, at: $rs, by: $by, note: {text: $h.text}, line: $k}
+                     else {op: "move", id: $id, at: $rs, to: $h.state, by: $by, note: {text: $h.text}, line: $k} end) as $o
+                  | .ops += [$o] | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
           else kindof($h.code) as $kd
-            | if $kd == null then .probs += ["line \($k): no kind has the prefix \($h.code[0:2])"] | .cur = null | .last = null
-              elif $h.state != rules.kinds[$kd].initial then .probs += ["line \($k): a new \($kd) starts \(rules.kinds[$kd].initial), not \($h.state)"] | .cur = null | .last = null
-              elif $h.text | hastext | not then .probs += ["line \($k): a new record needs its text"] | .cur = null | .last = null
+            | if $kd == null then .probs += ["line \($k): no kind has the prefix \($h.code[0:2])"] | .cur = null | .last = null | .skip = true
+              elif $h.state != rules.kinds[$kd].initial then .probs += ["line \($k): a new \($kd) starts \(rules.kinds[$kd].initial), not \($h.state)"] | .cur = null | .last = null | .skip = true
+              elif $h.text | hastext | not then .probs += ["line \($k): a new record needs its text"] | .cur = null | .last = null | .skip = true
               else .ops += [{op: "new", code: $h.code, by: $by, text: $h.text, fields: {}, line: $k}]
                 | .cur = (.ops | length - 1) | .last = {at: "text"} end end
       elif .skip then .
@@ -104,6 +117,7 @@ def recby($st; $id): $st.ix[$id].by;
                       elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
                       elif $tv == null and $spec.type == "object" and ($f.val | test("^\\s*\\{")) then .probs += ["line \($k): \($key) is not JSON, or is nested more than 64 levels"] | .last = null
                       elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
+                      elif (may($by; $spec.by; (if $op.op == "new" then $by else recby($st; $op.id) end)) | not) then .probs += ["line \($k): \($by) may not set \($key) on a \($kd)"] | .last = null
                       elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
                       else .ops += [{op: "field", id: $op.id, field: $key, value: $tv.v, by: $by, fresh: true, line: $k}]
                         | .last = (if $spec.type == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end end

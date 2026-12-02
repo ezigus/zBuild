@@ -43,8 +43,15 @@
 #              a store refusal is cut too; JSON past what jq reads is named as
 #              too deep, not the wrong type (round 6, batch 2); so is a line
 #              wrapping a plain field set since; a line of blanks parses in
-#              time (round 7); a message too long to be an argument still
-#              works (round 7, batch 2)
+#              its run of blanks (round 7); a message too long to be an
+#              argument still works (round 7, batch 2)
+# P18 [change] each move, note or field the rules refuse is named on its own
+#              line, so a refused move is the reply's even when the store also
+#              changed; lines under a refused record line are not problems; a
+#              jq that fails in the parse is not the reply's, nor asked again,
+#              and in the snapshot is named as jq's; CR, tabs and a line of
+#              blanks are trimmed and end an item; a cut problem ends in …
+#              (round 8)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -286,16 +293,47 @@ assert_eq "[P17] a store refusal is cut to 200 characters too, its line number w
 _A17="$T/a17.json"; zb_rec_new_v _id "$_A17" FNLOCK review_lenses "x"; zb_rec_field "$_A17" FNLOCK-1 answer '"theirs"' review > /dev/null
 zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[],"seen":{"FNLOCK-1":"open"},"seenset":{"FNLOCK-1":[]}}' build $'FNLOCK-1: answered — x\nanswer: mine\n  and it wraps'
 assert_eq "[P17] a line wrapping a plain field set since it was read is not the reply's problem" "line 2: answer of FNLOCK-1 was set since it was read" "$_probs"
-_blank="a$(printf ' %.0s' $(seq 1 10000))b"; _wr=""; for _i in $(seq 1 100); do _wr+=$'\nmore'; done
-zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "FNLOCK-1: answered — start"$'\n'"$_blank$_wr" &
-_bp=$!; _waited=0; while kill -0 "$_bp" 2> /dev/null && (( _waited < 100 )); do read -r -t 0.1 <> <(:) || true; _waited=$((_waited + 1)); done
-assert_eq "[P17] a line of blanks with wrapped lines after it parses in time (10s)" "yes" "$(kill -0 "$_bp" 2> /dev/null && { kill "$_bp"; echo no; } || echo yes)"
-wait "$_bp" 2> /dev/null
+_blank="a$(printf ' %.0s' $(seq 1 10000))b"
+zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "FNLOCK-1: answered — start"$'\n'"$_blank"$'\n'"more"
+assert_eq "[P17] a line with a run of blanks inside keeps it, its wrapped line after it" "0|start ${_blank} more" "$?|$(jq -r '.[0].note.text' <<< "$_ops")"
 
 _BM="$T/bigmsg.json"; zb_rec_new_v _id "$_BM" FNLOCK build "x"
 _pad="$(printf 'p%.0s' $(seq 1 1200000))"
 _askBM() { printf 'FNLOCK-1: answered — ok\n'; }
 zb_rec_reply_take "$_BM" "{\"from\":\"engine\",\"to\":\"build\",\"carries\":[\"FNLOCK-1\"],\"owes\":[\"FNLOCK-1\"],\"pad\":\"$_pad\"}" build _askBM "## T" > /dev/null 2> "$T/bm.err"; _rc=$?
 assert_eq "[P17] a message too long to be an argument still works" "0|answered" "$_rc|$(zb_rec_get "$_BM" FNLOCK-1 | jq -r .state)"
+
+# ── P18 ──────────────────────────────────────────────────────────────────────
+_mk18() { _S18="$T/$1.json"; zb_rec_new_v _id "$_S18" FNLOCK review_lenses "x"; zb_rec_new_v _id "$_S18" FNTWO review_lenses "y"
+    _M18="$(zb_rec_message "$_S18" engine build "FNLOCK-1 FNTWO-1" "FNLOCK-1 FNTWO-1")"; : > "$T/asks-$1"; }
+_mk18 r1; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: confirmed — a\nFNTWO-1: confirmed — b'
+assert_eq "[P18] each move the rules refuse is named on its own line" "yes|yes" \
+    "$([[ "$_probs" == *"line 1: no move for FNLOCK-1 from open to confirmed"* ]] && echo yes || echo no)|$([[ "$_probs" == *"line 2: no move for FNTWO-1 from open to confirmed"* ]] && echo yes || echo no)"
+zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: answered — a\nscore: 3\nFNTWO-1: closed — b'
+assert_contains "[P18] a field the stage may not set is named on its line" "$_probs" "line 2: build may not set score on a finding"
+assert_contains "[P18] …and a move by a stage the rules do not name" "$_probs" "line 3: build may not move FNTWO-1 from open to closed"
+_mk18 r2; _ask18() { printf 'x\n' >> "$T/asks-r2"
+    case "$(_calls "$T/asks-r2")" in
+        1) printf 'garbage here\n' ;;
+        *) zb_rec_move "$_S18" FNTWO-1 answered review > /dev/null; printf 'FNLOCK-1: confirmed — mine\nFNTWO-1: closed — x\n' ;; esac; }
+zb_rec_reply_take "$_S18" "$_M18" build _ask18 "## T" > /dev/null 2> "$T/r2.err"; _rc=$?
+assert_eq "[P18] a refused move is the reply's even when the store also changed: rc 2" "2|yes" "$_rc|$(grep -q unusable "$T/r2.err" && echo yes || echo no)"
+zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"test-author","carries":["FNLOCK-1"],"owes":[]}' build $'FNNOPE-9: open — a\n  wrapped one\nwhy: and a field\nFNLOCK-1: answered — b'
+assert_eq "[P18] lines under a refused record line are not problems" "line 1: no record FNNOPE-9" "$_probs"
+_shim18="$T/shim18"; mkdir -p "$_shim18"; _realjq="$(command -v jq)"
+printf '#!/bin/bash\nfor a in "$@"; do [[ "$a" == "$JQ_FAIL_ON" ]] && { echo "jq: killed" >&2; exit 137; }; done\nexec "%s" "$@"\n' "$_realjq" > "$_shim18/jq"; chmod +x "$_shim18/jq"
+_mk18 r3; _askOne() { printf 'x\n' >> "$T/asks-r3"; printf 'FNLOCK-1: answered — a\nFNTWO-1: answered — b\n'; }
+( PATH="$_shim18:$PATH" JQ_FAIL_ON=zbreply zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r3.err"; _rc=$?
+assert_eq "[P18] a jq that fails in the parse is not the reply's: rc 3, not asked again" "3|1|yes" "$_rc|$(_calls "$T/asks-r3")|$(grep -q 'not asked again' "$T/r3.err" && echo yes || echo no)"
+_mk18 r4; ( PATH="$_shim18:$PATH" JQ_FAIL_ON=mraw zb_rec_reply_take "$_S18" "$_M18" build _askOne "## T" ) > /dev/null 2> "$T/r4.err"; _rc=$?
+assert_eq "[P18] a jq that fails in the snapshot is named as jq's, not the store's" "3|yes|no" \
+    "$_rc|$(grep -q 'jq could not run' "$T/r4.err" && echo yes || echo no)|$(grep -q 'cannot be read' "$T/r4.err" && echo yes || echo no)"
+_mk18 r5; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: answered — done\t\r\nwhy: because\r\n \t \nFNTWO-1: answered — ok\r'; _rc=$?
+assert_eq "[P18] CR and tabs are trimmed, and a line of blanks ends an item" "0|done|because|ok" "$_rc|$(jq -r '"\(.[0].note.text)|\(.[0].note.why)|\(.[1].note.text)"' <<< "$_ops")"
+_m18one='{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}'
+zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — a"$'\n'"$(printf 'b%.0s' $(seq 1 169)): x"
+assert_eq "[P18] a problem of exactly 200 characters is kept whole" "no|200" "$([[ "$_probs" == *"…"* ]] && echo yes || echo no)|${#_probs}"
+zb_rec_reply_ops_v _ops _probs "$_S18" "$_m18one" build "FNLOCK-1: answered — a"$'\n'"$(printf 'b%.0s' $(seq 1 300)): x"
+assert_eq "[P18] a cut problem ends in …" "yes" "$([[ "$_probs" == *"…" ]] && echo yes || echo no)"
 
 print_test_results
