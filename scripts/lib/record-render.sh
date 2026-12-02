@@ -29,7 +29,10 @@ _ZB_REC_RENDER_JQ='
 # (an escape would hide a secret from them); a private key goes whole, from its
 # header to its end line, or to the end of the text. Control characters but tab and
 # newline, and the direction and line-separator marks, become U+FFFD.
-def mask: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
+# Invisible characters (soft hyphen, zero-width, word joiner, byte-order mark)
+# go first: one inside a secret would hide it from the patterns.
+def invisible: . == 173 or . == 6158 or (. >= 8203 and . <= 8205) or (. >= 8288 and . <= 8292) or . == 65279;
+def mask: (explode | map(select(invisible | not)) | implode) | reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 def clean: mask | explode | map(if . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
     or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297) then 65533 else . end) | implode;
 # A list of strings is joined, then masked as one text, so a secret split
@@ -42,8 +45,9 @@ def val: if type == "string" then .
     | if ($flat | mask) != $flat then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id the persisted copy does not hold is shown as new, wherever
-# it is written (R7).
-def hideids($unk): if ($unk | length) == 0 then . else gsub("(?<i>\\b[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+\\b)"; if $unk[.i] then "new \($unk[.i])" else .i end) end;
+# it is written (R7); bounded by hand, as a word boundary counts "_" and any
+# letter, a CJK one too, as part of the id.
+def hideids($unk): if ($unk | length) == 0 then . else gsub("(?<![A-Za-z0-9])(?<i>[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+)(?![0-9])"; if $unk[.i] then "new \($unk[.i])" else .i end) end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 def onterm: clean | split("\n") | join(" ⏎ ");
 # One pass over the characters: a regex replace in jq 1.7 miscounts after a
@@ -178,7 +182,9 @@ zb_rec_status_line() {
     _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
     # header only, and the store's lines are joined here.
+    local _nc=0; shopt -q nocasematch && _nc=1; shopt -s nocasematch
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
+    (( _nc )) || shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
     case "$1" in
         0) ;;

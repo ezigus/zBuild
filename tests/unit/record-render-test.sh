@@ -74,6 +74,11 @@
 # D32 [change] the status line masks a private key whole, not only its header
 # D33 [change] a broken store's draw says what to do as the store does; an empty
 #             persisted-copy path is the caller's mistake: rc 2
+# D34 [change] an unpersisted id is hidden whatever touches it: a CJK or
+#             accented letter, "_", brackets (round 4)
+# D35 [change] an invisible character inside a secret does not hide it
+# D36 [change] a run's first draw (no store, no persisted copy) is rc 0,
+#             nothing drawn; a store that is a folder is to be made readable
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -380,10 +385,12 @@ done
 # ── D31 ──────────────────────────────────────────────────────────────────────
 _I="$T/idsec.json"
 zb_rec_new_v _id "$_I" RQABCD intake "a requirement"
-zb_rec_new_v _id "$_I" FNIDSC lens "password=RQABCD-1/s3cr3tvalue99xyz"
-_o="$(zb_rec_render_people "$_I" "$T/none31.json" terminal FNIDSC-1)"
-assert_eq "[D31] a credential that starts with an unpersisted id is masked whole" "no|yes" \
-    "$([[ "$_o" == *s3cr3t* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
+zb_rec_new_v _id "$_I" FNIDSC lens "password=RQABCD-1/s3cr3tvalue99xyz" '{"quote":"password=RQABCD-1/s3cr3tvalue99xyz"}'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_I" "$T/none31.json" "$_w" FNIDSC-1)"
+    assert_eq "[D31] a credential that starts with an unpersisted id is masked whole, in the text and a field ($_w)" "no|yes|yes" \
+        "$([[ "$_o" == *s3cr3t* ]] && echo yes || echo no)|$([[ "${_o%%quote*}" == *secret* ]] && echo yes || echo no)|$([[ "${_o#*quote}" == *secret* ]] && echo yes || echo no)"
+done
 
 # ── D32 ──────────────────────────────────────────────────────────────────────
 _msg32="$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEfakebodybodybody\n-----END RSA PRIVATE KEY-----' BEGIN)" build 2>&1)"; _r32=$?
@@ -399,5 +406,37 @@ assert_eq "[D33] a broken store's draw names zb_rec_restore when a copy is kept"
     "$_r1|$_r2|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33p.err" && echo yes || echo no)|$(grep -q "zb_rec_restore $T/b33.json" "$T/b33m.err" && echo yes || echo no)"
 zb_rec_render_people "$S" "" terminal > /dev/null 2> "$T/e33.err"; _rc=$?
 assert_eq "[D33] an empty persisted-copy path: rc 2, said" "2|yes" "$_rc|$(grep -q 'persisted' "$T/e33.err" && echo yes || echo no)"
+
+# ── D34 ──────────────────────────────────────────────────────────────────────
+_J="$T/touch.json"; _JK="$T/touch.keep"
+zb_rec_new_v _id "$_J" FNABCD lens "placeholder"
+cp "$_J" "$_JK"
+zb_rec_new_v _id "$_J" RQFSTG intake "a new requirement"
+zb_rec_field "$_J" FNABCD-1 quote "$(jq -Rn '"a: RQFSTG-1 | b: 見るRQFSTG-1です | d: RQFSTG-1_ | e: _RQFSTG-1_ | f: RQFSTG-1é | g: (RQFSTG-1)"')" lens; _rc=$?
+assert_eq "[D34] the field is written" "0" "$_rc"
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_J" "$_JK" "$_w" FNABCD-1)"
+    assert_eq "[D34] an unpersisted id is hidden whatever touches it ($_w)" "no|yes" \
+        "$([[ "$_o" == *RQFSTG* ]] && echo yes || echo no)|$([[ "$_o" == *FNABCD-1* ]] && echo yes || echo no)"
+done
+
+# ── D35 ──────────────────────────────────────────────────────────────────────
+_V="$T/invis.json"
+zb_rec_new_v _id "$_V" FNINVS lens $'AKIA­IOSFODNN7EXAMPLE and ghp_​'"$(printf 'a%.0s' $(seq 1 40))"$' and -----BEGIN RSA PRIVATE⁠ KEY-----\nMIIEinvisbody'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_V" "$_V" "$_w")"
+    assert_eq "[D35] an invisible character inside a secret does not hide it ($_w)" "no|no|no" \
+        "$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)"
+done
+_l35="$(zb_rec_status_line 1 "$S" build "$(zb_rec_move "$S" FNLOCK-1 "$(printf -- '-----%s RSA Private KEY-----\nMIIEcasebody' BEGIN)" build 2>&1)")"
+assert_eq "[D35] the status line cuts a private key whatever its case" "no" "$([[ "$_l35" == *casebody* ]] && echo yes || echo no)"
+
+# ── D36 ──────────────────────────────────────────────────────────────────────
+zb_rec_render_people "$T/fresh.json" "$T/fresh.keep" terminal > "$T/d36.out" 2> "$T/d36.err"; _rc=$?
+assert_eq "[D36] a run's first draw: rc 0, nothing drawn, nothing said" "0||" "$_rc|$(cat "$T/d36.out")|$(cat "$T/d36.err")"
+mkdir "$T/dirstore.json"
+_l36="$(zb_rec_status_line 2 "$T/dirstore.json" build)"
+assert_eq "[D36] a store that is a folder: make it readable, never move it aside" "yes|no" \
+    "$([[ "$_l36" == *"make $T/dirstore.json readable"* ]] && echo yes || echo no)|$([[ "$_l36" == *aside* ]] && echo yes || echo no)"
 
 print_test_results
