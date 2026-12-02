@@ -22,7 +22,8 @@
 #              refused before any ask; a carried record gone during an ask is
 #              the store's, rc 3, never the reply's (round 12, batch 2); so is
 #              one gone between the last parse and the write (round 13); a
-#              made-up id on both asks stays the reply's, rc 2 (round 14)
+#              made-up id on both asks stays the reply's, rc 2 (round 14); a
+#              record the message does not carry is never named (round 15)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -169,5 +170,11 @@ _U22="$T/u22.json"; zb_rec_new_v _id "$_U22" FNLOCK build "x"; zb_rec_new_v _id 
 _askU22() { printf 'FNNOPE-9: answered — made up\n'; }
 zb_rec_reply_take "$_U22" "$(_mm "$_U22" build FNLOCK-2)" build _askU22 "## T" > /dev/null 2> "$T/u22.err"; _rc=$?
 assert_eq "[P22] a made-up id on both asks stays the reply's: rc 2, unusable" "2|yes" "$_rc|$(grep -q 'unusable: line 1: no record FNNOPE-9' "$T/u22.err" && echo yes || echo no)"
+
+_X22="$T/x22.json"; zb_rec_new_v _id "$_X22" DSLOCK design "a"; zb_rec_new_v _id "$_X22" DSTWO design "b"
+zb_rec_field "$_X22" DSTWO-1 why '"theirs"' test-author > /dev/null; : > "$T/asksX22"
+_askX22() { printf 'x\n' >> "$T/asksX22"; printf '%s\n' "$1" > "$T/pX22-$(_calls "$T/asksX22").txt"; case "$(_calls "$T/asksX22")" in 1) printf 'junk\n' ;; *) printf 'DSLOCK-1: done — built\n' ;; esac; }
+zb_rec_reply_take "$_X22" "$(_mm "$_X22" build DSLOCK-1 DSLOCK-1)" build _askX22 "## T" > /dev/null 2>&1
+assert_eq "[P22] a record the message does not carry is never named in the re-ask" "no" "$(grep -q DSTWO-1 "$T/pX22-2.txt" && echo yes || echo no)"
 
 print_test_results

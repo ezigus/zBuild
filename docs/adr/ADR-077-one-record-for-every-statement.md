@@ -143,3 +143,4 @@ Decided with the user for #2676: every kind's ids take the form intake and desig
 - §6, §8 (review round 12 on #2676, batch 2) → `tests/unit/record-reply-store-test.sh` P22 (through a take, a message carrying records without seen is refused before any ask; a carried record gone during an ask is the store's, rc 3, named, not unusable)
 - §8 (review round 13 on #2676) → `tests/unit/record-reply-store-test.sh` P22 (two carried records gone during an ask are both named; a carried record gone between the last parse and the write is the store's, rc 3)
 - §8 (review round 14 on #2676) → `tests/unit/record-reply-store-test.sh` P22 (a made-up id on both asks stays the reply's: rc 2, unusable — only a carried record's "no record" is the store's)
+- §8 (review round 15 on #2676) → `tests/unit/record-reply-store-test.sh` P22 (a record the message does not carry is never named in the re-ask, even with a field set)
