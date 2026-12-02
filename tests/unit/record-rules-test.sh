@@ -134,7 +134,7 @@ jq '.kinds.change.initial = "begun"' "$_rules" > "$_fx/config/records.json"
 _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] rules whose first state is not the kind's fail the lint" "1" "$_rc"
 assert_contains "[RL4] naming it" "$_o" "change: first state begun"
-jq '.kinds.finding.closed = ["shut"]' "$_rules" > "$_fx/config/records.json"
+jq '.kinds.finding.closed = ["closed", "shut"]' "$_rules" > "$_fx/config/records.json"
 _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] a closed state the kind does not have fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: closed state shut is not one of its states"* ]] && echo yes || echo no)"
 _inlint=no; [[ "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" == *"bash scripts/lib/lint-records-rules.sh"* ]] && _inlint=yes
