@@ -53,6 +53,10 @@
 #             draw: rc 3 beside an unreadable copy, zb_rec_check for an empty
 #             one; a folder store with a good copy kept: move it aside only; a
 #             gone store names its copy's kind
+# D62 [change] the status line hides only an id the store holds as a record
+#             and the persisted copy does not, as "a new <kind>"; an id in no
+#             store is named; an "id" inside a field of the copy is not a record
+#             (round 14, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -83,8 +87,8 @@ zb_rec_new_v _id "$S" RQOPEN intake "a requirement with a source" '{"source":{"p
 # ── D42 ──────────────────────────────────────────────────────────────────────
 _m42="$(zb_rec_get "$S" FNZZZZ-9 2>&1)"; _r42=$?
 _l42="$(zb_rec_status_line "$_r42" "$S" review "$_m42")"
-assert_eq "[D42] rc 1 from a read is not called a write (the unpersisted id said as a new record, round 14)" "1|no|yes" \
-    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"a new record"* ]] && echo yes || echo no)"
+assert_eq "[D42] rc 1 from a read is not called a write (an id in no store is named as written, round 14)" "1|no|yes" \
+    "$_r42|$([[ "$_l42" == *write* ]] && echo yes || echo no)|$([[ "$_l42" == "review: the record store did not carry out the call: "*"FNZZZZ-9"* ]] && echo yes || echo no)"
 cp "$S" "$T/g42.keep"
 zb_rec_render_people "$T/g42.json" "$T/g42.keep" terminal > /dev/null 2> "$T/g42.err"; _rc=$?
 assert_eq "[D42] a store gone with no copy while the persisted copy holds records: copy it back" "2|yes" \
@@ -281,7 +285,7 @@ _l61="$(zb_rec_status_line "$_r61" "$_S61" test "$_msg61" "$_K61")"
 _l61b="$(zb_rec_status_line 1 "$_S61" test "$_msg61b" "$_K61")"
 _l61c="$(zb_rec_status_line 1 "$_S61" test "$_msg61b")"
 assert_eq "[D61] the status line hides an id the persisted copy does not hold; shows one it holds; hides all with no copy given" "1|no|yes|yes|no" \
-    "$_r61|$([[ "$_l61" == *CHNEWX* ]] && echo yes || echo no)|$([[ "$_l61" == *"a new record"* ]] && echo yes || echo no)|$([[ "$_l61b" == *CHOLDX-1* ]] && echo yes || echo no)|$([[ "$_l61c" == *CHOLDX* ]] && echo yes || echo no)"
+    "$_r61|$([[ "$_l61" == *CHNEWX* ]] && echo yes || echo no)|$([[ "$_l61" == *"a new change"* ]] && echo yes || echo no)|$([[ "$_l61b" == *CHOLDX-1* ]] && echo yes || echo no)|$([[ "$_l61c" == *CHOLDX* ]] && echo yes || echo no)"
 : > "$T/e61.json"; : > "$T/e61.keep"; mkdir "$T/f61.keep"
 for _k in e61 f61; do
     zb_rec_render_people "$T/e61.json" "$T/$_k.keep" terminal > /dev/null 2> "$T/pe$_k.err"
@@ -308,5 +312,14 @@ for _k in e61 f61; do
     _want="empty"; [[ "$_k" == f61 ]] && _want="a folder"
     assert_eq "[D61] a gone store names its persisted copy's kind ($_k)" "yes" "$(grep -q "persisted copy $T/$_k.keep is $_want:" "$T/g$_k.err" && echo yes || echo no)"
 done
+
+# ── D62 ──────────────────────────────────────────────────────────────────────
+_S62="$T/s62.json"; _K62="$T/k62.keep"
+zb_rec_new_v _id "$_S62" RQFSTG intake "first" '{"source":{"id":"RQFSTG-2"}}'; cp "$_S62" "$_K62"
+zb_rec_new_v _id "$_S62" RQFSTG intake "second"
+zb_rec_new_v _id "$_S62" RQFSTG intake "third"
+_l62="$(zb_rec_status_line 1 "$_S62" build "record-store: change 2: no move for RQFSTG-2 from open to met; change 5: no move for RQFSTG-3; no record RQTYPO-9" "$_K62")"
+assert_eq "[D62] only ids the store holds and the copy does not are hidden, by kind; an id in no store is named; a field's id is not a record" "no|no|yes|yes" \
+    "$([[ "$_l62" == *RQFSTG-2* ]] && echo yes || echo no)|$([[ "$_l62" == *RQFSTG-3* ]] && echo yes || echo no)|$([[ "$_l62" == *"no move for a new requirement"* ]] && echo yes || echo no)|$([[ "$_l62" == *RQTYPO-9* ]] && echo yes || echo no)"
 
 print_test_results

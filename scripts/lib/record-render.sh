@@ -342,14 +342,19 @@ zb_rec_status_line() {
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
     (( _nc )) || shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
-    # An id reaches people only once the persisted copy holds it (R7): one it
-    # does not hold, or any when no copy is given, is said as "a new record".
-    local _keep="" _rest="$_m" _out="" _id
+    # An id reaches people only once the persisted copy holds it (R7): a record
+    # the store holds but that copy does not (any, when no copy is given) is
+    # said as "a new <kind>"; an id in no store was never minted, so it is
+    # named. A record starts {"id":..,"kind":..}, which no field may hold.
+    local _keep="" _st="" _rest="$_m" _out="" _id _k
     [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
+    [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
         _id="${BASH_REMATCH[0]}"
         _out+="${_rest%%"$_id"*}"; _rest="${_rest#*"$_id"}"
-        if [[ "$_keep" == *"\"id\":\"$_id\""* ]]; then _out+="$_id"; else _out+="a new record"; fi
+        _k="${_st#*"{\"id\":\"$_id\",\"kind\":\""}"
+        if [[ "$_keep" == *"{\"id\":\"$_id\",\"kind\":\""* || "$_k" == "$_st" ]]; then _out+="$_id"
+        else _out+="a new ${_k%%\"*}"; fi
     done
     _m="$_out$_rest"
     case "$1" in
