@@ -195,6 +195,7 @@ assert_contains "[R5] saying so" "$(cat "$T/r5d.err")" "the value of severity is
 assert_eq "[R9] the refused fields left the store as it was" "$_before" "$(cat "$S")"
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
+zb_rec_field "$S" RQITEM-3 tag '"lint"' test-author > /dev/null  # a set field, for the message to hold
 _m="$(zb_rec_message "$S" test-author design "RQITEM-1 RQITEM-3" "RQITEM-3")"; _rc=$?
 assert_eq "[R6] a message is made" "0" "$_rc"
 assert_eq "[R6] it names who sends it, to whom, what it carries and what its reply owes" \

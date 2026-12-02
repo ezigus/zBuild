@@ -61,7 +61,7 @@ def recby($st; $id): $st.ix[$id].by;
     | if $l == "" then .cur = null | .last = null | .skip = false
       elif $l == "LOOP_COMPLETE" then .
       elif $hdr == null and ($isfield | not) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")) and kindof($l) != null then
-        .probs += ["line \($k): a record line is <id or code>: <state> — <text>"] | .cur = null | .last = null
+        .probs += ["line \($k): a record line is <id or code>: <state> — <text>"] | .cur = null | .last = null | .skip = true
       elif $hdr != null then
         $hdr as $h | .skip = false
         | if false then .
@@ -163,6 +163,12 @@ else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
           ($rs[] | .id as $i | ($nowset[$i] - ($m.seenset[$i] // []))[] | "\(.) of \($i) was set since it was read") end)
     end end'
 
+# What to do about an empty store, as the store itself says it: restore its
+# copy if one is kept, else there is none.
+_zb_rec_reply_kept() {
+    if [[ -s "$1.bak" ]]; then printf 'zb_rec_restore %s puts its copy back' "$1"; else printf 'no earlier store is kept'; fi
+}
+
 # zb_rec_reply_ops_v <ops-var> <problems-var> <store> <message-json> <by> <reply>
 # — the reply's record changes (a JSON list, each with its line) and its
 # problems (one a line); rc 1 when there is one, rc 2 when the store (or jq)
@@ -177,7 +183,7 @@ zb_rec_reply_ops_v() {
         _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
     elif [[ -e "$_store" && ! -s "$_store" ]]; then
         # Empty is broken, as the store itself reads it; only a store not there is new.
-        _zro_probs="the record store $_store is empty: zb_rec_restore $_store puts its copy back"; return 2
+        _zro_probs="the record store $_store is empty: $(_zb_rec_reply_kept "$_store")"; return 2
     fi
     _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
@@ -202,7 +208,7 @@ _zb_rec_reply_seen() {
     if [[ ! -e "$4" && -e "$4.bak" ]]; then
         _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
     elif [[ -e "$4" && ! -s "$4" ]]; then
-        _zb_rec_fail "the record store $4 is empty: zb_rec_restore $4 puts its copy back; $_asked"; return 1
+        _zb_rec_fail "the record store $4 is empty: $(_zb_rec_reply_kept "$4"); $_asked"; return 1
     fi
     [[ -e "$4" ]] && _raw="$4"
     # The message reaches jq on a descriptor: with every carried record's state

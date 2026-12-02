@@ -61,6 +61,9 @@
 #              a new limit may state its own limit; notes are refused alike;
 #              lines under a refused move are not problems (round 9); an
 #              empty store file is broken, not empty (round 9, batch 2)
+# P21 [change] a field set after the message is made, before the take, is
+#              named; lines under every kind of refused record line are not
+#              problems; an empty store with no copy kept says so (round 10)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -407,5 +410,33 @@ assert_eq "[P20] an empty store file is broken, not empty: rc 3, naming zb_rec_r
     "$_rc|$(_calls "$T/asksZ")|$(grep -q zb_rec_restore "$T/z20.err" && echo yes || echo no)"
 zb_rec_reply_ops_v _ops _probs "$_Z" "$_mZ" build 'FNLOCK-1: answered — ok'; _rc=$?
 assert_eq "[P20] …and the parser says so too" "2|yes" "$_rc|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
+
+# ── P21 ──────────────────────────────────────────────────────────────────────
+_F21="$T/f21.json"; zb_rec_new_v _id "$_F21" DSLOCK design "a part"
+_m21="$(zb_rec_message "$_F21" engine build DSLOCK-1 DSLOCK-1)"
+zb_rec_field "$_F21" DSLOCK-1 why '"test-author reason"' test-author > /dev/null; : > "$T/asks21"
+_ask21() { printf 'x\n' >> "$T/asks21"; printf '%s\n' "$1" > "$T/p21-$(_calls "$T/asks21").txt"; printf 'DSLOCK-1: done — built\nwhy: build reason\n'; }
+zb_rec_reply_take "$_F21" "$_m21" build _ask21 "## T" > /dev/null 2>&1
+assert_eq "[P21] a field set after the message is made, before the take, is named and asked again" "2|yes" \
+    "$(_calls "$T/asks21")|$(grep -q 'why of DSLOCK-1 was set since it was read' "$T/p21-2.txt" 2>/dev/null && echo yes || echo no)"
+_mk18 k21; _skipok=yes
+while IFS='|' read -r _reply; do
+    zb_rec_reply_ops_v _ops _probs "$_S18" '{"from":"engine","to":"build","carries":["FNLOCK-1"],"owes":[]}' build "${_reply//\\n/$'\n'}"
+    _np=0; while IFS= read -r _; do _np=$((_np + 1)); done <<< "$_probs"
+    [[ "$_np" == 1 && "$_probs" == "line 1:"* || ( "$_np" == 1 && "$_probs" == "line 2:"* ) ]] || { _skipok=no; printf '    %s => %s\n' "$_reply" "${_probs//$'\n'/ | }"; }
+done <<'CASES'
+FNTWO-1: answered — a\nwhy: w\n  wrap
+FNLOCK-1: answered — a\nFNLOCK-1: answered — b\nwhy: w
+FNLOCK-1: answered —\nwhy: w
+ZZNEW: open — a\nwhy: w
+FNNEW: closed — a\nseverity: high
+FNNEW: open —\nseverity: high
+FNLOCK-1: Answered — a\nwhy: w\n  wrap
+CASES
+assert_eq "[P21] lines under every kind of refused record line are not problems: one problem each" "yes" "$_skipok"
+_E21="$T/e21.json"; : > "$_E21"
+zb_rec_reply_ops_v _ops _probs "$_E21" '{"from":"engine","to":"build","carries":[],"owes":[]}' build 'FNNEW: open — x'; _rc=$?
+assert_eq "[P21] an empty store with no copy kept says no earlier store is kept, not to restore one" "2|yes|no" \
+    "$_rc|$([[ "$_probs" == *"no earlier store is kept"* ]] && echo yes || echo no)|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
 
 print_test_results
