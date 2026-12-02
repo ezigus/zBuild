@@ -59,7 +59,8 @@
 # P20 [change] a move made after the message is made, before the take, is
 #              named, never undone: the message holds what the prompt showed;
 #              a new limit may state its own limit; notes are refused alike;
-#              lines under a refused move are not problems (round 9)
+#              lines under a refused move are not problems (round 9); an
+#              empty store file is broken, not empty (round 9, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -397,5 +398,14 @@ zb_rec_reply_ops_v _ops _probs "$T/l20.json" '{"from":"engine","to":"intake","ca
 assert_eq "[P20] a new limit may state its own limit" "0|" "$_rc|$_probs"
 _mk18 s20; zb_rec_reply_ops_v _ops _probs "$_S18" "$_M18" build $'FNLOCK-1: confirmed — a\n  wrapped\nwhy: because\nFNTWO-1: answered — b'
 assert_eq "[P20] lines under a refused move are not problems" "line 1: no move for FNLOCK-1 from open to confirmed; moves from open: answered (any), assumed (any), closed (raiser)" "$_probs"
+
+_Z="$T/z20.json"; zb_rec_new_v _id "$_Z" FNLOCK build "x"; zb_rec_new_v _id "$_Z" FNLOCK build "y"
+_mZ="$(zb_rec_message "$_Z" engine build FNLOCK-1 FNLOCK-1)"; : > "$_Z"; : > "$T/asksZ"
+_askZ() { printf 'x\n' >> "$T/asksZ"; printf 'FNLOCK-1: answered — ok\n'; }
+zb_rec_reply_take "$_Z" "$_mZ" build _askZ "## T" > /dev/null 2> "$T/z20.err"; _rc=$?
+assert_eq "[P20] an empty store file is broken, not empty: rc 3, naming zb_rec_restore, the model not asked" "3|0|yes" \
+    "$_rc|$(_calls "$T/asksZ")|$(grep -q zb_rec_restore "$T/z20.err" && echo yes || echo no)"
+zb_rec_reply_ops_v _ops _probs "$_Z" "$_mZ" build 'FNLOCK-1: answered — ok'; _rc=$?
+assert_eq "[P20] …and the parser says so too" "2|yes" "$_rc|$([[ "$_probs" == *zb_rec_restore* ]] && echo yes || echo no)"
 
 print_test_results

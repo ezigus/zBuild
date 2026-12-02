@@ -175,6 +175,9 @@ zb_rec_reply_ops_v() {
     # A store it cannot read is not the reply's fault: rc 2, said so.
     if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
         _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
+    elif [[ -e "$_store" && ! -s "$_store" ]]; then
+        # Empty is broken, as the store itself reads it; only a store not there is new.
+        _zro_probs="the record store $_store is empty: zb_rec_restore $_store puts its copy back"; return 2
     fi
     _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
         --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
@@ -194,15 +197,17 @@ zb_rec_reply_ops_v() {
 # message that is not one, or a store that cannot be read, is said and rc 1.
 _zb_rec_reply_seen() {
     local -n _zrs_m="$1" _zrs_c="$2"
-    local _res _raw=/dev/null _asked="the model was not asked"
-    [[ "$5" == 1 ]] || _asked="the model is not asked again"
+    local _res _raw=/dev/null _asked="the model was not asked" _keep=false
+    [[ "$5" == 1 ]] && _keep=true || _asked="the model is not asked again"
     if [[ ! -e "$4" && -e "$4.bak" ]]; then
         _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
+    elif [[ -e "$4" && ! -s "$4" ]]; then
+        _zb_rec_fail "the record store $4 is empty: zb_rec_restore $4 puts its copy back; $_asked"; return 1
     fi
     [[ -e "$4" ]] && _raw="$4"
     # The message reaches jq on a descriptor: with every carried record's state
     # in it, it can be longer than one argument may be.
-    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$([[ "$5" == 1 ]] && echo true || echo false)" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
+    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$_keep" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
         || { [[ "$_res" == *"Could not open"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
     if [[ "$_res" == NOMSG ]]; then
         _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
