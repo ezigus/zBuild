@@ -234,7 +234,7 @@ ADR-077 makes every requirement a record whose state (open, covered, met, untest
 
 ## Amendment 2026-12-01 (#2676) — §10: engine code waiting for its first caller
 
-A script outside the test folders that only tests load is a test helper and is refused — unless it is engine code waiting for its first caller: listed in `config/test-helper-place-waiting.txt` with the issue that brings the caller (the shared record's reply parser, `scripts/lib/record-reply.sh`, waits for #2677, the first stage to move to records). `lint-test-helper-place.sh` lets a listed file pass, and fails once a production file uses it or it is gone, so each entry leaves when its caller lands and the list only shrinks. An entry names its issue, or it fails.
+A script outside the test folders that only tests load is a test helper and is refused — unless it is engine code waiting for its first caller: listed in `config/test-helper-place-waiting.txt` with the issue that brings the caller (the shared record's reply parser, `scripts/lib/record-reply.sh`, waits for #2677, the first stage to move to records). `lint-test-helper-place.sh` lets a listed file pass, and fails once a production file uses it or it is gone, so each entry leaves when its caller lands. An entry names its issue, or it fails. Adding one is a decision for review, as the waiting code is named in the PR that adds it.
 ## Enforced by
 
 - §1 amendment 2026-11-28 (#2647: the WIRING list is a `KEY:` list) → `tests/unit/acceptance-one-reader-test.sh` [#2647/SPEC-1], [#2647/SPEC-6]

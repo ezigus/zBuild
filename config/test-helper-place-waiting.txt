@@ -2,5 +2,5 @@
 # in scripts/, core/ or plugins/ that only tests load yet, and the issue that
 # brings its first production caller. lint-test-helper-place.sh lets a listed
 # file pass, and fails once a production file uses it or it is gone — then its
-# entry goes. This list only shrinks.
+# entry goes. Adding an entry is a decision for review.
 scripts/lib/record-reply.sh #2677

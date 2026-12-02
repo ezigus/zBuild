@@ -129,6 +129,7 @@ printf 'scripts/lib/waiting.sh\n' > "$W/config/test-helper-place-waiting.txt"; g
 git -C "$W" rm -q --cached scripts/main.sh
 _rc=0; _out="$(bash "$LINT" "$W" 2>&1)" || _rc=$?
 assert_contains "[F8] an entry must name the issue that brings the caller" "$_out" "names no issue"
+assert_eq "[F8] …and fails the lint" "1" "$_rc"
 assert_eq "[F8] the real list waits only for issues still open in name: each entry names one" "yes" \
     "$(_ok=yes; while IFS= read -r _wl; do [[ -z "$_wl" || "$_wl" == \#* ]] && continue; [[ "$_wl" =~ \ \#[0-9]+$ ]] || _ok=no; done < "$REPO_ROOT/config/test-helper-place-waiting.txt"; printf '%s' "$_ok")"
 
