@@ -43,7 +43,8 @@
 #              a store refusal is cut too; JSON past what jq reads is named as
 #              too deep, not the wrong type (round 6, batch 2); so is a line
 #              wrapping a plain field set since; a line of blanks parses in
-#              time (round 7)
+#              time (round 7); a message too long to be an argument still
+#              works (round 7, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -290,5 +291,11 @@ zb_rec_reply_ops_v _ops _probs "$_A17" '{"from":"engine","to":"build","carries":
 _bp=$!; _waited=0; while kill -0 "$_bp" 2> /dev/null && (( _waited < 100 )); do read -r -t 0.1 <> <(:) || true; _waited=$((_waited + 1)); done
 assert_eq "[P17] a line of blanks with wrapped lines after it parses in time (10s)" "yes" "$(kill -0 "$_bp" 2> /dev/null && { kill "$_bp"; echo no; } || echo yes)"
 wait "$_bp" 2> /dev/null
+
+_BM="$T/bigmsg.json"; zb_rec_new_v _id "$_BM" FNLOCK build "x"
+_pad="$(printf 'p%.0s' $(seq 1 1200000))"
+_askBM() { printf 'FNLOCK-1: answered — ok\n'; }
+zb_rec_reply_take "$_BM" "{\"from\":\"engine\",\"to\":\"build\",\"carries\":[\"FNLOCK-1\"],\"owes\":[\"FNLOCK-1\"],\"pad\":\"$_pad\"}" build _askBM "## T" > /dev/null 2> "$T/bm.err"; _rc=$?
+assert_eq "[P17] a message too long to be an argument still works" "0|answered" "$_rc|$(zb_rec_get "$_BM" FNLOCK-1 | jq -r .state)"
 
 print_test_results

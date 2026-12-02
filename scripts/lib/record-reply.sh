@@ -43,7 +43,8 @@ def hastext: (. // "") | gsub("[\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}]"; "
 def opkind($st; $op): if $op.op == "new" then kindof($op.code) else kindrec($st; $op.id) end;
 def allfields: [rules.kinds[].fields | keys[]] | unique;
 def recby($st; $id): $st.ix[$id].by;
-(if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
+($mraw | fromjson) as $m
+| (if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
 | if $st0 == null then "BROKEN" else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
@@ -126,7 +127,8 @@ end'
 # store holds them (the first line), then each carried record that moved and
 # each field set since the message's own (one a line); NOMSG or BROKEN alone.
 _ZB_REC_REPLY_SEEN_JQ='
-if ($m | type) != "object" then "NOMSG"
+(try ($mraw | fromjson) catch null) as $m
+| if ($m | type) != "object" then "NOMSG"
 else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
   | if $s == null then "BROKEN"
     else [$s.records[] | select(.id as $i | ($m.carries // []) | index($i))] as $rs
@@ -151,8 +153,8 @@ zb_rec_reply_ops_v() {
     if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
         _zro_probs="the record store $_store is gone: zb_rec_restore $_store puts its copy back"; return 2
     fi
-    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --argjson m "$4" --arg by "$5" \
-        --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 2>&1)" \
+    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" \
+        --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
     if [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
@@ -175,8 +177,10 @@ _zb_rec_reply_seen() {
         _zb_rec_fail "the record store $4 is gone: zb_rec_restore $4 puts its copy back; $_asked"; return 1
     fi
     [[ -e "$4" ]] && _raw="$4"
-    _res="$(jq -n -r --rawfile zbraw "$_raw" --argjson m "$3" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 2>&1)" \
-        || { [[ "$_res" == *--argjson* ]] && _res=NOMSG || _res=BROKEN; }
+    # The message reaches jq on a descriptor: with every carried record's state
+    # in it, it can be longer than one argument may be.
+    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
+        || { [[ "$_res" == *"Could not open"* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
     if [[ "$_res" == NOMSG ]]; then
         _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
     elif [[ "$_res" == BROKEN ]]; then
