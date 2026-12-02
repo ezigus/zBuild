@@ -54,6 +54,11 @@
 #              the state; the ids alone reach stdout; a write the store refuses
 #              for its own reasons is rc 3; the parser names a broken store;
 #              a failed call is asked once (review round 2)
+# P12 [change] an answer is read against the state the model was shown: a
+#              record another stage moved during the call is not moved back,
+#              the model asked again naming its state now; a lost store names
+#              zb_rec_restore and a message that is not one is the caller's,
+#              both before any ask (review round 2, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -87,8 +92,8 @@ assert_eq "[P1] a new record's line is a new change with its code, text and fiel
     "$(jq -c '.[0]' <<< "$_ops")"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
-assert_eq "[P2] an answer's line is a move, its text kept as its note" \
-    '{"op":"move","id":"FNLOCK-1","to":"answered","by":"build","note":{"text":"released in the trap"},"line":4}' \
+assert_eq "[P2] an answer's line is a move, naming the state it was read against, its text kept as its note" \
+    '{"op":"move","id":"FNLOCK-1","at":"open","to":"answered","by":"build","note":{"text":"released in the trap"},"line":4}' \
     "$(jq -c '.[1]' <<< "$_ops")"
 _reply2='FNLOCK-1: answered — released in the trap
 why: the trap runs on every exit
@@ -320,5 +325,27 @@ assert_eq "[P11] a caller's bad <by> (any) is rc 3, the model not asked" "3|0" "
 : > "$T/asksf"; _ask_fail2() { printf 'x\n' >> "$T/asksf"; return 7; }
 zb_rec_reply_take "$S" "$_msg" build _ask_fail2 "## T" > /dev/null 2>&1; _rc=$?
 assert_eq "[P11] a failed model call is asked once: rc 4" "4|1" "$_rc|$(_calls "$T/asksf")"
+
+# ── P12 ──────────────────────────────────────────────────────────────────────
+_R="$T/race.json"; zb_rec_new_v _id "$_R" FNLOCK build "x"
+_mR="$(zb_rec_message "$_R" engine build FNLOCK-1 FNLOCK-1)"
+: > "$T/asksR"
+_askR() { printf 'x\n' >> "$T/asksR"; printf '%s\n' "$1" > "$T/pR-$(_calls "$T/asksR").txt"
+    case "$(_calls "$T/asksR")" in
+        1) zb_rec_move "$_R" FNLOCK-1 answered review > /dev/null; printf 'FNLOCK-1: open — it stays open\n' ;;
+        *) printf 'FNLOCK-1: answered — then it is answered\n' ;; esac; }
+zb_rec_reply_take "$_R" "$_mR" build _askR "## T" > /dev/null 2>&1; _rc=$?
+assert_contains "[P12] a record moved during the call is named, not moved back" "$(cat "$T/pR-2.txt" 2>/dev/null)" "line 1: FNLOCK-1 is answered now, not open"
+assert_eq "[P12] …and the second answer, read against its state now, is a note" "0|answered|true|review" \
+    "$_rc|$(zb_rec_get "$_R" FNLOCK-1 | jq -r '"\(.state)|\(.history[-1].noted)|\([.history[] | select(.state == "answered" and (.noted | not))][0].by)"')"
+zb_rec_apply "$_R" '[{"op":"move","id":"FNLOCK-1","at":"open","to":"closed","by":"build"}]' 2> "$T/r12.err"; _rc=$?
+assert_eq "[P12] a move on a state the record has left is refused" "1|yes" "$_rc|$(grep -q 'FNLOCK-1 is answered now, not open' "$T/r12.err" && echo yes || echo no)"
+_L2="$T/lost2.json"; zb_rec_new_v _id "$_L2" FNLOCK lens "x"; zb_rec_new_v _id "$_L2" FNLOCK lens "y"; mv "$_L2" "$T/lost2.moved"
+: > "$T/asksL"; _askL() { printf 'x\n' >> "$T/asksL"; printf 'FNLOCK-1: answered — y\n'; }
+zb_rec_reply_take "$_L2" "$_msg" build _askL "## T" > /dev/null 2> "$T/l12.err"; _rc=$?
+assert_eq "[P12] a lost store names zb_rec_restore, the model not asked" "3|0|yes" "$_rc|$(_calls "$T/asksL")|$(grep -q "zb_rec_restore" "$T/l12.err" && echo yes || echo no)"
+: > "$T/asksL"
+zb_rec_reply_take "$S" '{carries:' build _askL "## T" > /dev/null 2> "$T/m12.err"; _rc=$?
+assert_eq "[P12] a message that is not one is the caller's: rc 3, the model not asked" "3|0|yes" "$_rc|$(_calls "$T/asksL")|$(grep -q "the caller's message is not a message" "$T/m12.err" && echo yes || echo no)"
 
 print_test_results

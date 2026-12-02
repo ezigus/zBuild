@@ -149,7 +149,10 @@ def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
   elif $o.op == "new" then new($o.code // ""; $o.by // ""; $o.text // ""; $o.fields // {})
-  elif $o.op == "move" then move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {})
+  elif $o.op == "move" then (at($o.id // "") as $i
+    | if ($o | has("at")) and $i != null and .records[$i].state != $o.at
+      then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at | tostring)"}
+      else move($o.id // ""; $o.to // ""; $o.by // ""; $o.note // {}) end)
   elif $o.op == "note" then note($o.id // ""; $o.at; $o.by // ""; $o.note // {})
   elif $o.op == "field" then field($o.id // ""; $o.field // ""; $o.value; $o.by // "")
   else {error: "no change \($o.op)"} end;

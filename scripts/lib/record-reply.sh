@@ -42,8 +42,9 @@ def recby($st; $id): $st.ix[$id].by;
 | if $st0 == null then "BROKEN" else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
+| ($m.seen // {}) as $seen
 | ($zbreply | split("\n") | to_entries) as $lines
-| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null};
+| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $hdr
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
@@ -61,12 +62,12 @@ def recby($st; $id): $st.ix[$id].by;
           elif $h.n != null then ("\($h.code)-\($h.n)") as $id
             | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null
               elif ($carried | index($id)) == null then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null
-              elif ([.ops[] | select(.op != "new" and .id == $id)] | length) > 0 then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null
+              elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null
               elif ($h.text // "") | test("[\\p{L}\\p{N}]") | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null
-              elif $h.state == $st.ix[$id].state then .ops += [{op: "note", id: $id, at: $h.state, by: $by, note: {text: $h.text}, line: $k}]
-                | .cur = (.ops | length - 1) | .last = {at: "text"}
-              else .ops += [{op: "move", id: $id, to: $h.state, by: $by, note: {text: $h.text}, line: $k}]
-                | .cur = (.ops | length - 1) | .last = {at: "text"} end
+              else ($seen[$id] // $st.ix[$id].state) as $rs
+                | (if $h.state == $rs then {op: "note", id: $id, at: $rs, by: $by, note: {text: $h.text}, line: $k}
+                   else {op: "move", id: $id, at: $rs, to: $h.state, by: $by, note: {text: $h.text}, line: $k} end) as $o
+                | .ops += [$o] | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
           else kindof($h.code) as $kd
             | if $kd == null then .probs += ["line \($k): no kind has the prefix \($h.code[0:2])"] | .cur = null | .last = null
               elif $h.state != rules.kinds[$kd].initial then .probs += ["line \($k): a new \($kd) starts \(rules.kinds[$kd].initial), not \($h.state)"] | .cur = null | .last = null
@@ -133,19 +134,33 @@ zb_rec_reply_ops_v() {
 # a model call that fails is the call's: rc 4 (ADR-060 §8), not asked again.
 # Prints the changes' ids.
 zb_rec_reply_take() {
-    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln
+    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _raw=/dev/null
     _p="$_prompt"
     # What the model cannot fix is said before it is asked: rc 3.
     if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
         _zb_rec_fail "the caller named no stage as who writes (${_by@Q}): the model was not asked"; return 3
     fi
-    if [[ -e "$_store" || -e "$_store.bak" ]] && ! jq -n -e --rawfile zbraw "$_store" "$_ZB_REC_JQ_BASE store(\$zbraw) != null" > /dev/null 2>&1; then
-        _zb_rec_fail "the record store $_store cannot be read: zb_rec_check $_store names why; the model was not asked"; return 3
+    if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
+        _zb_rec_fail "the record store $_store is gone: zb_rec_restore $_store puts its copy back; the model was not asked"; return 3
     fi
+    [[ -e "$_store" ]] && _raw="$_store"
     for _try in 1 2; do
+        # The states the model is shown are the ones its answers are read
+        # against: a record moved during the call is refused, never moved back.
+        _seen="$(jq -n -c --rawfile zbraw "$_raw" --argjson m "$_msg" "$_ZB_REC_JQ_BASE"'
+            if ($m | type) != "object" then "NOMSG"
+            else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
+              | if $s == null then "BROKEN"
+                else $m + {seen: ([$s.records[] | select(.id as $i | ($m.carries // []) | index($i)) | {key: .id, value: .state}] | from_entries)} end end' 2> /dev/null)" \
+            || _seen='"NOMSG"'
+        if [[ "$_seen" == '"NOMSG"' ]]; then
+            _zb_rec_fail "the caller's message is not a message (a JSON object): the model was not asked"; return 3
+        elif [[ "$_seen" == '"BROKEN"' ]]; then
+            _zb_rec_fail "the record store $_store cannot be read: zb_rec_check $_store names why; the model was not asked"; return 3
+        fi
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _n=$?; _zb_rec_fail "the model call failed (rc $_n): the router's disposition, not the reply's form"; return 4; }
-        zb_rec_reply_ops_v _ops _probs "$_store" "$_msg" "$_by" "$_reply"; _n=$?
+        zb_rec_reply_ops_v _ops _probs "$_store" "$_seen" "$_by" "$_reply"; _n=$?
         (( _n == 2 )) && { _zb_rec_fail "$_probs"; return 3; }
         if (( _n == 0 )); then
             # The ids go out as they come; the store's messages are kept apart.
