@@ -18,6 +18,9 @@
 #              rules file it cannot open is not the store's (round 11); a
 #              carried record the store does not hold is rc 3 before any ask
 #              (round 11, batch 2)
+# P22 [change] through a take, a message carrying records without seen is
+#              refused before any ask; a carried record gone during an ask is
+#              the store's, rc 3, never the reply's (round 12, batch 2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -135,5 +138,20 @@ assert_eq "[P21] a message carrying records with no seen (not made by zb_rec_mes
 mkdir -p "$T/cfg"; zb_rec_new_v _id "$T/cfg/rec" FNLOCK build "x"
 _ZB_REC_RULES="$T/cfg/rec-rules.json" zb_rec_reply_ops_v _ops _probs "$T/cfg/rec" "$(_mm ""$T/cfg/rec"" build)" build 'FNNEW: open — x'
 assert_eq "[P21] a rules file whose path starts with the store's is still not the store's" "no" "$([[ "$_probs" == *"cannot be read"* ]] && echo yes || echo no)"
+
+# ── P22 ──────────────────────────────────────────────────────────────────────
+_N22="$T/n22.json"; zb_rec_new_v _id "$_N22" FNLOCK build "x"; : > "$T/asks22"
+_ask22() { printf 'x\n' >> "$T/asks22"; printf 'FNLOCK-1: answered — ok\n'; }
+_m22="$(_mm "$_N22" build FNLOCK-1 FNLOCK-1 | jq -c 'del(.seen, .seenset)')"
+zb_rec_reply_take "$_N22" "$_m22" build _ask22 "## T" > /dev/null 2> "$T/n22.err"; _rc=$?
+assert_eq "[P22] through a take, a message carrying records without seen is refused before any ask" "3|0|yes" \
+    "$_rc|$(_calls "$T/asks22")|$(grep -q zb_rec_message "$T/n22.err" && echo yes || echo no)"
+_V22="$T/v22.json"; zb_rec_new_v _id "$_V22" RQTIME intake "y"; cp "$_V22" "$T/v22.old"; zb_rec_new_v _id "$_V22" FNLOCK build "x"
+_mV="$(_mm "$_V22" build FNLOCK-1 FNLOCK-1)"; : > "$T/asksV22"
+_askV22() { printf 'x\n' >> "$T/asksV22"
+    case "$(_calls "$T/asksV22")" in 1) printf 'garbage line\n' ;; *) cp "$T/v22.old" "$_V22"; printf 'FNLOCK-1: answered — done\n' ;; esac; }
+zb_rec_reply_take "$_V22" "$_mV" build _askV22 "## T" > /dev/null 2> "$T/v22.err"; _rc=$?
+assert_eq "[P22] a carried record gone during an ask is the store's: rc 3, named, not unusable" "3|yes|no" \
+    "$_rc|$(grep -q 'does not hold: FNLOCK-1' "$T/v22.err" && echo yes || echo no)|$(grep -q unusable "$T/v22.err" && echo yes || echo no)"
 
 print_test_results

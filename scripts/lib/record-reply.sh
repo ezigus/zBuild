@@ -48,7 +48,10 @@ def recby($st; $id): $st.ix[$id].by;
 # A message carrying records says what it showed; without it, an answer could not
 # be told from a move another stage made.
 | if (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
-  elif $st0 == null then "BROKEN" else
+  elif $st0 == null then "BROKEN"
+  elif ([($m.carries // [])[] | select(. as $i | $st0.records | any(.id == $i) | not)] | length) > 0
+    then "MISSING " + ([($m.carries // [])[] | select(. as $i | $st0.records | any(.id == $i) | not)] | join(" "))
+  else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
 | ($m.seen // {}) as $seen
@@ -156,8 +159,10 @@ _ZB_REC_REPLY_SEEN_JQ='
 else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
   | if $s == null then "BROKEN"
     else [$s.records[] | select(.id as $i | ($m.carries // []) | index($i))] as $rs
-      | [($m.carries // [])[] | select(. as $i | $rs | map(.id) | index($i) | not)] as $gone
-      | if ($gone | length) > 0 then "MISSING \($gone | join(" "))" else
+      | ($rs | map({key: .id, value: true}) | from_entries) as $have
+      | [($m.carries // [])[] | select($have[.] | not)] as $gone
+      | if $keep and (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
+        elif ($gone | length) > 0 then "MISSING \($gone | join(" "))" else
         ($rs | map({key: .id, value: .state}) | from_entries) as $now
       | ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries) as $nowset
       # The first reading keeps what the message showed, if it says.
@@ -202,6 +207,8 @@ zb_rec_reply_ops_v() {
         _zro_probs="the message carries records but not what it showed of them (seen): make it with zb_rec_message"; return 2
     elif [[ "$_res" == BROKEN ]]; then
         _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
+    elif [[ "$_res" == "MISSING "* ]]; then
+        _zro_probs="the record store $_store does not hold: ${_res#MISSING } (carried by the message; zb_rec_check $_store names what it holds)"; return 2
     fi
     # The first line by read and the rest by its length: a pattern cut costs the
     # square of the text, which is long for a long reply.
@@ -227,7 +234,9 @@ _zb_rec_reply_seen() {
     # in it, it can be longer than one argument may be.
     _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$_keep" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
         || { [[ "$_res" == *"Could not open $4: "* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
-    if [[ "$_res" == "MISSING "* ]]; then
+    if [[ "$_res" == NOSEEN ]]; then
+        _zb_rec_fail "the message carries records but not what it showed of them (seen): make it with zb_rec_message; $_asked"; return 1
+    elif [[ "$_res" == "MISSING "* ]]; then
         # The message was made from another store, or this one lost them: not the model's.
         _zb_rec_fail "the record store $4 does not hold: ${_res#MISSING } (carried by the message; zb_rec_check $4 names what it holds); $_asked"; return 1
     elif [[ "$_res" == NOMSG ]]; then

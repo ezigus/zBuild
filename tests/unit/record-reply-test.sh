@@ -227,7 +227,7 @@ _ask_fail() { return 7; }
 zb_rec_reply_take "$S" "$(_mm "$S" build)" build _ask_fail "## T" > /dev/null 2> "$T/p9f.err"; _rc=$?
 assert_eq "[P9] a model call that fails is the call's disposition (rc 4), not an unusable reply" "4" "$_rc"
 assert_contains "[P9] …saying so" "$(cat "$T/p9f.err")" "the model call failed (rc 7)"
-zb_rec_reply_ops_v _ops _probs "$T/no-store-yet.json" "$_msg" build 'FNLOCK-1: answered — x'
+zb_rec_reply_ops_v _ops _probs "$T/no-store-yet.json" "$(_mm "$T/no-store-yet.json" build)" build 'FNLOCK-1: answered — x'
 assert_contains "[P9] a store not made yet is empty: an id in it is unknown, named" "$_probs" "line 1: no record FNLOCK-1"
 for _b in $'ZZABC: open — x' $'FNABC: open' $'severity: high' $'FNABC:' $'FNLOCK-1: answered – en dash' $'FNLOCK-1: answered -- two dashes'; do
     zb_rec_reply_ops_v _ops _probs "$S" "$(_mm "$S" lens "FNLOCK-1")" lens "$_b"; _rc=$?
