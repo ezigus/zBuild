@@ -35,6 +35,11 @@
 #             passes (round 5, batch 2)
 # D40 [change] a JSON object that is not a message (no carries list, or a
 #             field of the wrong type) is rc 2, naming zb_rec_message
+# D41 [change] a control character inside a secret in an object field does not
+#             hide it; a text holding a secret is drawn with its marks taken out;
+#             an id with a 3-character code is hidden; the status line gives
+#             back nocasematch when the caller had it on, and does not fork
+#             (round 6)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -162,7 +167,7 @@ done
 # ── D38 ──────────────────────────────────────────────────────────────────────
 # One record per character, each a token split by it; then the draws.
 _W="$T/allinv.json"; _n=0; _L=ABCDEFGHIJKLMNOPQRSTUVWXYZ
-_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069"
+_codes="00AD 034F 115F 1160 17B4 17B5 180B 180F 200B 200C 200D 2060 2064 2065 206A 206F 3164 FE00 FE0F FEFF FFA0 FFF0 FFF8 1BCA0 1BCA3 1D173 1D17A E0000 E0041 E0100 E01EF E0FFF 0001 001F 007F 009F 061C 200E 2028 202E 2066 2069 0600 0605 06DD 070F 0890 0891 08E2 FFF9 FFFB 110BD 110CD 13430 13438"
 for _h in $_codes; do
     printf -v _ch "\\U$(printf %08X "$((16#$_h))")"
     _code="FNI${_L:_n / 26:1}${_L:_n % 26:1}"
@@ -221,5 +226,38 @@ for _bad in '{}' '{"carry":["FNLOCK-1"]}' '{"carries":"FNLOCK-1"}' '{"carries":[
 done
 _o="$(zb_rec_render_prompt "$S" "$(zb_rec_message "$S" engine x "" "")" 2>&1)"; _rc=$?
 assert_eq "[D40] a message carrying nothing, made by its writer: rc 0, nothing drawn" "0|" "$_rc|$_o"
+
+# ── D41 ──────────────────────────────────────────────────────────────────────
+_F="$T/objctl.json"
+zb_rec_new_v _id "$_F" RQOBCT intake "a requirement" "$(jq -n '{source: {issue_text: ("token ghp_QQQQQQ\u0001" + ("Q" * 30) + " here")}}')"
+_F2="$T/marks.json"
+zb_rec_new_v _id "$_F2" FNMARK lens $'a\x01b ‮rt ghp_QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ'
+for _w in markdown terminal; do
+    _o="$(zb_rec_render_people "$_F" "$_F" "$_w")"
+    assert_eq "[D41] a control character inside a secret in an object field does not hide it ($_w)" "no" "$([[ "$_o" == *QQQQQQ* ]] && echo yes || echo no)"
+    _o="$(zb_rec_render_people "$_F2" "$_F2" "$_w")"
+    assert_eq "[D41] a text holding a secret is drawn with its marks taken out ($_w)" "no|no|yes" \
+        "$([[ "$_o" == *QQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *$'\x01'* || "$_o" == *$'‮'* || "$_o" == *$'�'* ]] && echo yes || echo no)|$([[ "$_o" == *"ab rt"* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$_F" "$(zb_rec_message "$_F" engine x RQOBCT-1 "")")"
+assert_eq "[D41] …in a prompt too" "no" "$([[ "$_o" == *QQQQQQ* ]] && echo yes || echo no)"
+_G3="$T/short.json"; _G3K="$T/short.keep"
+zb_rec_new_v _id "$_G3" FNOLD lens "placeholder"; cp "$_G3" "$_G3K"
+zb_rec_new_v _id "$_G3" RQNEW intake "new"
+zb_rec_field "$_G3" FNOLD-1 quote '"see RQNEW-1"' lens; _rc=$?
+_o="$(zb_rec_render_people "$_G3" "$_G3K" terminal FNOLD-1)"
+assert_eq "[D41] an unpersisted id with a 3-character code is hidden" "0|no|yes" "$_rc|$([[ "$_o" == *RQNEW* ]] && echo yes || echo no)|$([[ "$_o" == *FNOLD-1* ]] && echo yes || echo no)"
+shopt -s nocasematch
+zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGIN)" > /dev/null
+assert_eq "[D41] the status line gives back nocasematch when the caller had it on" "on" "$(shopt -q nocasematch && echo on || echo off)"
+shopt -u nocasematch
+printf '{x' > "$T/fork.json"
+(
+    _main=$BASHPID
+    zb_rec_kept_hint_v() { echo "$BASHPID" > "$T/fork.pid"; printf -v "$1" '%s' "hint"; }
+    zb_rec_status_line 2 "$T/fork.json" build > "$T/fork.out"
+    [[ "$(< "$T/fork.pid")" == "$_main" ]] && echo same > "$T/fork.res" || echo forked > "$T/fork.res"
+)
+assert_eq "[D41] the status line's rc 2 does not fork for its hint" "same|yes" "$(cat "$T/fork.res" 2>/dev/null)|$(grep -q hint "$T/fork.out" && echo yes || echo no)"
 
 print_test_results

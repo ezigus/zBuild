@@ -39,9 +39,13 @@ def invisible: . == 173 or . == 847 or . == 4447 or . == 4448 or . == 6068 or . 
   or . == 65440 or (. >= 65520 and . <= 65528) or (. >= 113824 and . <= 113827)
   or (. >= 119155 and . <= 119162) or (. >= 917504 and . <= 921599);
 # What cleanc replaces: controls but tab and newline, direction and
-# line-separator marks.
+# line-separator marks, and the format characters that are not default-
+# ignorable (Arabic number signs, Syriac and Kaithi marks, interlinear
+# annotation, Egyptian hieroglyph joiners), which a terminal may draw as nothing.
 def ctl: . < 9 or (. > 10 and . < 32) or (. >= 127 and . < 160) or . == 1564
-  or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297);
+  or . == 8206 or . == 8207 or (. >= 8232 and . <= 8238) or (. >= 8294 and . <= 8297)
+  or (. >= 1536 and . <= 1541) or . == 1757 or . == 1807 or . == 2192 or . == 2193 or . == 2274
+  or (. >= 65529 and . <= 65531) or . == 69821 or . == 69837 or (. >= 78896 and . <= 78911);
 def pats: reduce ($spemblk, $sgh, $saws, $spem, $scred) as $re (.; gsub($re; "<secret>"; "i"));
 # Secrets are looked for with every invisible and control character taken out,
 # so none can split one. With none found the text keeps its marks (cleanc
@@ -221,7 +225,7 @@ zb_rec_status_line() {
         1) if [[ -n "$_m" ]]; then printf '%s: the record store did not take its write: %s\n' "$3" "$_m"
            else printf '%s: the record store did not take its write (record-store rc 1)\n' "$3"; fi ;;
         2) if [[ -d "$2" || ( -e "$2" && ! -r "$2" ) ]]; then _fix="make $2 readable"
-           else _fix="$(zb_rec_kept_hint "$2")"; fi
+           else zb_rec_kept_hint_v _fix "$2"; fi
            printf '%s: the record store %s is broken (record-store rc 2)%s: zb_rec_check %s names why; %s\n' \
                "$3" "$2" "${_m:+: $_m}" "$2" "$_fix" ;;
         *) printf '%s: the record store answered rc %s\n' "$3" "$1" ;;

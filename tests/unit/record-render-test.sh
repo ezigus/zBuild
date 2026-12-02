@@ -288,9 +288,9 @@ assert_eq "[D21] a broken store with no copy kept: what to move aside, never zb_
 
 # ── D22 ──────────────────────────────────────────────────────────────────────
 _E="$T/edges.json"
-zb_rec_new_v _id "$_E" FNEDGE lens $'a\x08b\x1fc\x7fd\u009fe‎f g‮h⁦i⁩j؀k'
+zb_rec_new_v _id "$_E" FNEDGE lens $'a\x08b\x1fc\x7fd\u009fe‎f g‮h⁦i⁩j k'
 assert_eq "[D22] the edges of every replaced range are replaced (and a letter just past one is kept)" \
-    $'FNEDGE-1 [open] a�b�c�d�e�f�g�h�i�j؀k' "$(zb_rec_render_people "$_E" "$_E" terminal)"
+    $'FNEDGE-1 [open] a�b�c�d�e�f�g�h�i�j k' "$(zb_rec_render_people "$_E" "$_E" terminal)"
 
 # ── D23 ──────────────────────────────────────────────────────────────────────
 _U="$T/case.json"; zb_rec_new_v _id "$_U" FNCASE lens 'gh-12 WWW.y.io DEADBEEF12'
