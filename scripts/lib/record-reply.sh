@@ -47,10 +47,11 @@ def recby($st; $id): $st.ix[$id].by;
 | (if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
 # A message carrying records says what it showed; without it, an answer could not
 # be told from a move another stage made.
+| ([$st0.records[]?.id] | map({key: ., value: true}) | from_entries) as $have
+| [($m.carries // [])[] | select($have[.] | not)] as $gone
 | if (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
   elif $st0 == null then "BROKEN"
-  elif ([($m.carries // [])[] | select(. as $i | $st0.records | any(.id == $i) | not)] | length) > 0
-    then "MISSING " + ([($m.carries // [])[] | select(. as $i | $st0.records | any(.id == $i) | not)] | join(" "))
+  elif ($gone | length) > 0 then "MISSING \($gone | join(" "))"
   else
 ($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
 | ($m.carries // []) as $carried
