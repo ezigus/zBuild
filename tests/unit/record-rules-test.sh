@@ -9,7 +9,8 @@
 # such a change fails until it is decided again and this file changes with it.
 #
 # RL1 [change] each kind's prefixes, who may create it, its first state and its
-#              states are as decided
+#              states are as decided, and which states are closed (left out of
+#              a prompt, #2676 R2)
 # RL2 [change] each kind's moves, and who may make each, are as decided
 # RL3 [change] each kind's fields, their types and who may set each, are as
 #              decided
@@ -30,12 +31,14 @@ setup_test_env "record-rules"
 _rules="${ZBUILD_RECORD_RULES:-$REPO_ROOT/config/records.json}"
 _have="$(jq -r '.kinds | to_entries[] | .key as $k | .value as $K
   | "kind \($k) prefixes=\($K.prefixes | join(",")) create=\($K.create | join(",")) initial=\($K.initial) states=\($K.states | join(","))",
+    "closed \($k) \(($K.closed // []) | join(","))",
     ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to) by \(.by | join(","))"),
     (($K.prefix_fields // {}) | to_entries[] | "prefixfield \($k) \(.key) \(.value | tojson)"),
     ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type) by \(.value.by | if length == 0 then "no stage" else join(",") end)")' "$_rules" 2>&1)"
 
 _want="$(cat <<'RULES'
 kind requirement prefixes=RQ,LM create=intake initial=open states=open,covered,met,untestable,removed,rejudge
+closed requirement met,removed
 prefixfield requirement RQ {"limit":false}
 prefixfield requirement LM {"limit":true}
 move requirement open,rejudge > covered by test-author
@@ -52,6 +55,7 @@ field requirement tag string by raiser,test-author
 field requirement source object by raiser
 field requirement evidence string by issue-acceptance
 kind design-part prefixes=DS create=design initial=proposed states=proposed,done,wrong,not-mine,removed
+closed design-part done,removed
 move design-part proposed > done by build
 move design-part proposed > wrong by build,test-author
 move design-part done > wrong by build,test-author
@@ -63,6 +67,7 @@ field design-part requirements array by raiser
 field design-part breaks array by raiser
 field design-part why string by build,test-author
 kind test prefixes=TS create=test-author initial=written states=written,passing,failing,held-pass,removed
+closed test removed
 move test written,failing,held-pass > passing by test
 move test written,passing,held-pass > failing by test
 move test failing > held-pass by test
@@ -70,6 +75,7 @@ move test written,passing,failing,held-pass > removed by raiser
 field test file string by raiser
 field test requirements array by raiser
 kind change prefixes=CH create=build initial=open states=open,done,wrong,not-mine
+closed change done
 move change open > done by raiser
 move change open > wrong by raiser
 move change open > not-mine by raiser
@@ -77,6 +83,7 @@ move change done,wrong,not-mine > open by raiser
 field change step string by raiser
 field change files array by raiser
 kind finding prefixes=FN create=any initial=open states=open,answered,assumed,confirmed,overturned,closed
+closed finding overturned,closed
 move finding open > answered by any
 move finding open > assumed by any
 move finding assumed > confirmed by raiser
@@ -92,6 +99,7 @@ field finding proven boolean by raiser
 field finding confirm_by string by raiser
 field finding answer string by any
 kind issue-text prefixes=IS create=engine initial=current states=current,superseded
+closed issue-text superseded
 move issue-text current > superseded by engine
 field issue-text form string by engine
 field issue-text parts array by engine
@@ -104,7 +112,7 @@ while IFS= read -r _line; do
     [[ -n "$_line" ]] || continue
     _n=$((_n + 1))
     case "$_line" in
-        kind*) _tag=RL1 ;;
+        kind*|closed*) _tag=RL1 ;;
         move*) _tag=RL2 ;;
         *) _tag=RL3 ;;
     esac
@@ -126,6 +134,9 @@ jq '.kinds.change.initial = "begun"' "$_rules" > "$_fx/config/records.json"
 _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] rules whose first state is not the kind's fail the lint" "1" "$_rc"
 assert_contains "[RL4] naming it" "$_o" "change: first state begun"
+jq '.kinds.finding.closed = ["closed", "shut"]' "$_rules" > "$_fx/config/records.json"
+_o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+assert_eq "[RL4] a closed state the kind does not have fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: closed state shut is not one of its states"* ]] && echo yes || echo no)"
 _inlint=no; [[ "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" == *"bash scripts/lib/lint-records-rules.sh"* ]] && _inlint=yes
 assert_eq "[RL4] npm run lint runs it" "yes" "$_inlint"
 

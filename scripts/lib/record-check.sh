@@ -59,6 +59,7 @@ zb_rec_rules_check() {
           or any(.value.prefixes[]; test("^[A-Z]{2}$") | not)) | "\(.key): its prefixes must be two capital letters each"),
       (.kinds | to_entries[] | .key as $k | .value as $K
         | (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
+          (($K.closed // [])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states"),
           ($K.moves[] | (.from + [.to])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)"),
           ($K.moves[] | select((.by | length) == 0) | "\($k): a move to \(.to) names no one"),
           (if ($K.create | type) != "array" or any($K.create[]?; type != "string") then "\($k): create must be a list of stage names"

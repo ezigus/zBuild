@@ -382,6 +382,10 @@ A run whose claim is refused (`pipeline.refused.claimed`: another run holds the 
 - **A CI run that hands its PR off is shown as **delivering**, not finished.** From the run's end on — known from the hand-off itself (`zb_ci_handed_v`), and recorded in the exit path as `pipeline.claim.held_for_delivery` — the header says **delivering** and keeps the holder line, because the claim is still held while the deliver job runs (ADR-005, ADR-057).
 - **post-run finishes this run's comment, never another run's.** `rsc_finalize_issue` is given the run's URL. Among comments by a trusted author (the CI bot, an owner, a member, a collaborator) it takes the newest that names this run as holder; only when none does, the newest that names no holder (a run with no claim). A comment naming another holder, or a stranger's, is never finished. The finish turns **running** or **delivering** into the result and drops the holder line.
 
+## Amendment 2026-12-02 (#2676) — §4: a record drawn into the comment is escaped by the record renderer
+
+As stages move to the shared record (#2677–#2681), what the comment shows of a record — its id, state, text and fields — is drawn by `zb_rec_render_people … markdown` (ADR-077 §9), not by this renderer's own escaping: a record's text is stored as written, so no part of it is a code span kept as it is; HTML and every markdown mark are escaped, and nothing GitHub would link is left whole. An id is shown only once the persisted copy of the store holds it, and a stage's refused or broken record write is said on its status line (`zb_rec_status_line`). What a stage still writes outside the record keeps §4's rules (`_rsc_text_v`, `_RSC_JQ_ESC`) until that stage moves. Enforced by: `tests/unit/record-render-test.sh` D3, D5, D6, D8, D10.
+
 ## Enforced by
 
 - §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
@@ -437,3 +441,4 @@ A run whose claim is refused (`pipeline.refused.claimed`: another run holds the 
 - Amendment 2026-10-31 (#2439: one row per try) → `tests/unit/run-status-retry-row-test.sh` T4–T7
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
 - Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
+- Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D6, D8, D10

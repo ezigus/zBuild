@@ -8,6 +8,7 @@
       "create": ["intake"],
       "initial": "open",
       "states": ["open", "covered", "met", "untestable", "removed", "rejudge"],
+      "closed": ["met", "removed"],
       "moves": [
         {"from": ["open", "rejudge"], "to": "covered", "by": ["test-author"]},
         {"from": ["untestable"], "to": "covered", "by": ["test-author"]},
@@ -31,6 +32,7 @@
       "create": ["design"],
       "initial": "proposed",
       "states": ["proposed", "done", "wrong", "not-mine", "removed"],
+      "closed": ["done", "removed"],
       "moves": [
         {"from": ["proposed"], "to": "done", "by": ["build"]},
         {"from": ["proposed"], "to": "wrong", "by": ["build", "test-author"]},
@@ -51,6 +53,7 @@
       "create": ["test-author"],
       "initial": "written",
       "states": ["written", "passing", "failing", "held-pass", "removed"],
+      "closed": ["removed"],
       "moves": [
         {"from": ["written", "failing", "held-pass"], "to": "passing", "by": ["test"]},
         {"from": ["written", "passing", "held-pass"], "to": "failing", "by": ["test"]},
@@ -67,6 +70,7 @@
       "create": ["build"],
       "initial": "open",
       "states": ["open", "done", "wrong", "not-mine"],
+      "closed": ["done"],
       "moves": [
         {"from": ["open"], "to": "done", "by": ["raiser"]},
         {"from": ["open"], "to": "wrong", "by": ["raiser"]},
@@ -83,6 +87,7 @@
       "create": ["any"],
       "initial": "open",
       "states": ["open", "answered", "assumed", "confirmed", "overturned", "closed"],
+      "closed": ["overturned", "closed"],
       "moves": [
         {"from": ["open"], "to": "answered", "by": ["any"]},
         {"from": ["open"], "to": "assumed", "by": ["any"]},
@@ -107,6 +112,7 @@
       "create": ["engine"],
       "initial": "current",
       "states": ["current", "superseded"],
+      "closed": ["superseded"],
       "moves": [
         {"from": ["current"], "to": "superseded", "by": ["engine"]}
       ],

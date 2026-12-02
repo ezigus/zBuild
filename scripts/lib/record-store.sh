@@ -23,6 +23,18 @@ declare -F zbuild_has_flock >/dev/null 2>&1 || source "$_ZB_REC_DIR/compat.sh"
 
 _zb_rec_wait() { _ZB_REC_WAIT="${ZBUILD_RECORD_LOCK_WAIT:-30}"; [[ "$_ZB_REC_WAIT" =~ ^[0-9]+$ ]] || _ZB_REC_WAIT=30; }
 _zb_rec_fail() { printf 'record-store: %s\n' "$1" >&2; return 1; }
+# zb_rec_kept_hint_v <var> <store> — what to do about a store gone or empty, as
+# the store itself says it: restore its copy if one is kept, else what to move
+# aside. Set by name, so a caller needs no subshell (zb_rec_kept_hint prints it).
+zb_rec_kept_hint_v() {
+    local -n _zkh="$1"
+    if [[ -s "$2.bak" ]]; then _zkh="zb_rec_restore $2 puts its copy back"
+    elif [[ -e "$2" && -e "$2.bak" ]]; then _zkh="no earlier store is kept: move $2 and $2.bak aside to start a new store"
+    elif [[ -e "$2" ]]; then _zkh="no earlier store is kept: move $2 aside to start a new store"
+    elif [[ -e "$2.bak" ]]; then _zkh="its only copy, $2.bak, is empty: move $2.bak aside to start a new store"
+    else _zkh="no earlier store is kept"; fi
+}
+zb_rec_kept_hint() { local _zkp; zb_rec_kept_hint_v _zkp "$1"; printf '%s' "$_zkp"; }
 
 # The rules, and the changes every write is made of. A change is applied to a
 # store (.) and yields {store, out} or {error}.
