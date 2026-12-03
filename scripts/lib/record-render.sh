@@ -347,7 +347,7 @@ zb_rec_status_line() {
         2) [[ -d "$2" ]] && _first="$2 is a folder: move it aside, then "
            [[ -e "$2" && ! -d "$2" && ! -r "$2" ]] && _first="make $2 readable, then "
            _line="$3: the records file $2 cannot be used (record-file rc 2): ${_first}zb_rec_check $2 names why; $_ZB_REC_FIX${_m:+ (the library said: $_m)}" ;;
-        3) _line="$3: the records file $2 could not be written (record-file rc 3): fix what the library said (the disk, the folder, the rules, jq), then try again${_m:+ (the library said: $_m)}" ;;
+        3) _line="$3: the records file $2 could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again${_m:+ (the library said: $_m)}" ;;
         *) _line="$3: the records file answered rc $1" ;;
     esac
     # The library's masked words always come last: nothing joined after them can

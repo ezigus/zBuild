@@ -161,6 +161,15 @@ zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "and again, a later try"
 assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"
 zb_rec_answer "$F" test "$_m5" TELOCK-2 answered "my own" 2> "$T/f5.err"; _rc=$?
 assert_eq "[F5] an answer to one's own record is refused" "1|yes" "$_rc|$(_yes grep -q "TELOCK-2 is test's own record: move or note it" "$T/f5.err")"
+# A file put back from a copy older than a message: its stage still answers none of its own.
+_pb="$T/putback.json"; zb_rec_new_v _id "$_pb" test finding TEFIND "one"; zb_rec_new_v _id "$_pb" test finding TEFIND "two"
+_mpb="$(zb_rec_message engine test "TEFIND-2" "" "$_pb")"; jq -c 'del(.records[1]) | .next.TEFIND = 2' "$_pb" > "$_pb.x" && mv "$_pb.x" "$_pb"
+zb_rec_answer "$_pb" test "$_mpb" TEFIND-2 answered "mine once" 2> "$T/f5p.err"; _rc=$?
+assert_eq "[F5] an id of the stage's own prefix is never answered, though its file no longer holds it" "1|yes" \
+    "$_rc|$(_yes grep -q "TEFIND-2 is test's own record: move or note it" "$T/f5p.err")"
+_id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 answered "a new file knows no prefix yet" > /dev/null
+zb_rec_new_v _id "$_pn" test finding TEFIND "a"; zb_rec_new_v _id2 "$_pn" test finding TEFIND "b"; _rc=$?
+assert_eq "[F5] a new record never takes an id the file already holds an answer to" "0|TEFIND-3 TEFIND-4" "$_rc|$_id $_id2"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
     "$_rc|$(_yes grep -q 'a finding is answered answered or assumed, not closed' "$T/f5b.err")"
@@ -185,10 +194,12 @@ for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answ
     assert_eq "[F5] an answer change missing what names its record or its seen is refused through apply, the file usable (${_op:62:24})" "1|yes|0" \
         "$_rc|$(_yes test "$(cat "$B")" == "$_before")|$(zb_rec_list "$B" > /dev/null 2>&1; echo $?)"
 done
+# Rules naming a field no file may hold (the rules lint refuses them, RL4): the gate on every write still holds.
+_GR="$T/rules-gate"; mkdir -p "$_GR"; cp "$REPO_ROOT"/config/records/*.json "$_GR/"
+jq '.fields["Bad-Name"] = {"type": "string"}' "$REPO_ROOT/config/records/finding.json" > "$_GR/finding.json"
 _GW="$T/records-gate.json"; zb_rec_new_v _id "$_GW" test finding TEGATE "first"
-zb_rec_apply "$_GW" test '[{"op":"answer","id":"TEGATZ-1","kind":"finding","state":"answered","seen":"open","of":"x","after":"x","text":"an answer to an id this file will give"}]' > /dev/null
 _before="$(cat "$_GW")"
-zb_rec_new_v _id "$_GW" test finding TEGATZ "now the file would answer its own record" 2> "$T/f5gw.err"; _rc=$?
+ZBUILD_RECORD_RULES="$_GR" bash -c 'source "$1"; zb_rec_field "$2" test TEGATE-1 Bad-Name "\"x\""' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_GW" 2> "$T/f5gw.err"; _rc=$?
 assert_eq "[F5] a change that would leave the file unusable is refused, nothing written" "1|yes|yes" \
     "$_rc|$(_yes test "$(cat "$_GW")" == "$_before")|$(_yes grep -q 'the change would leave the file unusable' "$T/f5gw.err")"
 zb_rec_apply "$B" build '[{"op": "answer", "id": "*", "state": "answered", "text": "x"}]' > "$T/f5h.out" 2> "$T/f5h.err"; _rc=$?

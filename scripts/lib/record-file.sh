@@ -91,7 +91,8 @@ def new($k; $code; $text; $fields):
     elif ($fields | type) != "object" then {error: "fields must be an object"}
     else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
       | if $e != null then {error: $e}
-        else (.next[$code] // 1) as $n
+        # Never an id the file holds an answer to (a file put back from an older copy).
+        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $n
           | if $n >= 1e15 then {error: "\($code) ids are used up (15 digits)"} else "\($code)-\($n)" as $id
           | {out: $id, store: (.next[$code] = $n + 1
               | "\($stamp).\(.records | length)" as $b
@@ -126,7 +127,7 @@ def field($id; $f; $v):
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    elif at($id) != null then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
+    elif at($id) != null or $id[0:2] == fprefix then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}

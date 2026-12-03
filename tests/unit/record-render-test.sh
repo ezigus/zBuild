@@ -269,9 +269,14 @@ assert_eq "[D14] the cut comes after ids are hidden: the words stay within 2,000
 D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE $'set token=\n**** the retry loop never ends'
 assert_eq "[D15] markdown masks each line on its own: a short value at a line end does not take the next line" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" markdown "$D47")" '<br> \*\*\*\* the retry loop never ends')"
-assert_eq "[D15] rc 3: the file could not be written, why, the library's words last" \
-    "build: the records file $LN could not be written (record-file rc 3): fix what the library said (the disk, the folder, the rules, jq), then try again (the library said: Permission denied)" \
+assert_eq "[D15] rc 3: the setup failed the call, why, the library's words last" \
+    "build: the records file $LN could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again (the library said: Permission denied)" \
     "$(zb_rec_status_line 3 "$LN" build "Permission denied")"
+_dg="$T/records-dg.json"; _dg2="$T/records-dg2.json"; zb_rec_new_v _id "$_dg" build change BUDISA "a"; zb_rec_new_v _id "$_dg2" build change BUDISB "b"
+_m="$(zb_rec_view "$_dg" "$_dg2" 2>&1 > /dev/null)"; _rc=$?
+_o="$(zb_rec_status_line "$_rc" "$_dg" build "$_m")"
+assert_eq "[D15] files that disagree: the setup's fault, said so; no one told to put back or start again a file that is sound" "3|no|yes" \
+    "$_rc|$([[ "$_o" == *"put back"* || "$_o" == *"start it again"* ]] && echo yes || echo no)|$([[ "$_o" == *"both hold build's records"* ]] && echo yes || echo no)"
 _b2="$T/records-broken.json"
 assert_eq "[D15] rc 2: what to do first, the library's words last" \
     "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again) (the library said: it is broken)" \

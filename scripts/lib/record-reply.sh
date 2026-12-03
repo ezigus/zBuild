@@ -98,7 +98,8 @@ def fieldval($kn; $key; $val):
     | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
     if $l == "" then .cur = null | .last = null | .skip = false
     # The stop word, read as the router reads it (_route_has_done_sentinel).
-    elif ($l | ascii_upcase | gsub("[^A-Z0-9]"; "")) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
+    # One pass over the line: jq'"'"'s gsub costs the square of its matches.
+    elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
     elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)

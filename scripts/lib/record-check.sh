@@ -99,6 +99,7 @@ zb_rec_rules_check() {
                else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
                  (($K.verdicts // []) | if type != "array" then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
                  (($K.settles // []) | if type != "array" then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts // []) | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
+              (($K.fields // {}) | keys[] | select(test("^[a-z][a-z_]*\\z") | not) | "\($k): field \(.) is not a word"),
               (($K.fields // {}) | to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
               (($K.fields // {}) | to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not)
                 | "\($k): field \(.key) needs a JSON type")

@@ -10,8 +10,9 @@
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 # The files, each read whole and checked, then joined. A file that cannot be
-# used, two files of one stage, a prefix two files give and an id two hold are
-# named, "BAD <why>"; else the view, one line.
+# used is named "BAD <why>"; files that disagree (two of one stage, a prefix two
+# give, an id two hold: the caller's or the setup's fault) "SETUP <why>"; else
+# the view, one line.
 _ZB_REC_VIEW_JQ='
 [range(0; $nf) as $i | {path: $ARGS.named["p\($i)"], raw: $ARGS.named["f\($i)"]}
     | if .raw == "" then empty else . + {doc: store(.raw)} end] as $fs
@@ -23,7 +24,7 @@ _ZB_REC_VIEW_JQ='
         | "\(.[0].by) and \(.[1].by) both give ids starting \(.[0].p)"][0]) as $shared
     | ([[$fs[] | .path as $p | .doc.records[] | {id, path: $p}] | group_by(.id)[] | select(length > 1)
         | "\(.[0].id) is held by \(.[0].path) and \(.[1].path)"][0]) as $dup
-    | if $twice != null then "BAD \($twice)" elif $shared != null then "BAD \($shared)" elif $dup != null then "BAD \($dup)"
+    | if $twice != null then "SETUP \($twice)" elif $shared != null then "SETUP \($shared)" elif $dup != null then "SETUP \($dup)"
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
         # An answer joins the record it named: an id given again is another
@@ -43,9 +44,9 @@ _ZB_REC_VIEW_JQ='
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
 # _ZB_REC_VIEW_OUT (no subshell for the caller). The
-# kinds' rules are its inputs ($rules). rc 2 when a file cannot be used or the
-# files disagree, or on a tail's "BAD <why>" (said so); rc 1 on its "ERR <why>";
-# rc 3 when jq fails.
+# kinds' rules are its inputs ($rules). rc 2 when a file cannot be used, or on
+# a tail's "BAD <why>" (said so); rc 1 on its "ERR <why>"; rc 3 when the files
+# disagree or jq fails.
 _zb_rec_view_run() {
     local _defs="$1" _res _i=0 _f
     shift
@@ -67,6 +68,7 @@ _zb_rec_view_run() {
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     case "$_res" in
         "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;
+        "SETUP "*) _zb_rec_fail "${_res#SETUP }"; return 3 ;;
         "ERR "*) _zb_rec_fail "${_res#ERR }"; return 1 ;;
     esac
     _ZB_REC_VIEW_OUT="$_res"
@@ -77,9 +79,9 @@ _zb_rec_view_run() {
 # (each stage's latest answer whose word its kind names a verdict, given since
 # the raiser last moved it, {state, by, run, try}, kept apart) and whether it is settled (every verdict settles it),
 # as a JSON array.
-# A file not there is a stage with no records. rc 2 when a file cannot be used,
-# two files are one stage's, two give one prefix or two hold one id; rc 3 when
-# jq fails.
+# A file not there is a stage with no records. rc 2 when a file cannot be used;
+# rc 3 when two files are one stage's, two give one prefix or two hold one id,
+# or jq fails.
 _ZB_REC_VIEW_OUT=""
 zb_rec_view() {
     _zb_rec_view_run 'def viewtail: .;' -- "$@" || return

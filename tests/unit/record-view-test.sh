@@ -74,10 +74,10 @@ assert_eq "[V1] a file not there yet is a stage with no records" "0|[]" "$_rc|$_
 # ── V2 ───────────────────────────────────────────────────────────────────────
 TE2="$T/records-test-again.json"; zb_rec_new_v _x "$TE2" test finding TEOTHR "a second file of test"
 zb_rec_view "$TE" "$TE2" > /dev/null 2> "$T/v2.err"; _rc=$?
-assert_eq "[V2] two files of one stage are rc 2, named" "2|yes" "$_rc|$(_yes grep -q "$TE and $TE2 both hold test's records" "$T/v2.err")"
+assert_eq "[V2] two files of one stage are the caller's fault: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "$TE and $TE2 both hold test's records" "$T/v2.err")"
 LN="$T/records-lens.json"; zb_rec_new_v _x "$LN" review_lenses finding TEBUGS "a lens using test's prefix"
 zb_rec_view "$TE" "$LN" > /dev/null 2> "$T/v2b.err"; _rc=$?
-assert_eq "[V2] two files whose records share a prefix are rc 2, named" "2|yes" "$_rc|$(_yes grep -q "test and review_lenses both give ids starting TE" "$T/v2b.err")"
+assert_eq "[V2] two files whose records share a prefix: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "test and review_lenses both give ids starting TE" "$T/v2b.err")"
 _bad="$T/records-bad.json"; printf '{not json' > "$_bad"
 zb_rec_view "$TE" "$_bad" > /dev/null 2> "$T/v2c.err"; _rc=$?
 assert_eq "[V2] a file that cannot be used is rc 2, named, with what to do" "2|yes" "$_rc|$(_yes grep -q "$_bad is not a records file.*zb_rec_check" "$T/v2c.err")"
@@ -85,7 +85,7 @@ assert_eq "[V2] a file that cannot be used is rc 2, named, with what to do" "2|y
 # written by hand with a record of another prefix after its own.
 _two="$T/records-two.json"; jq -c '.records += [.records[0] | .id = "BUTRAP-1"]' "$TE" > "$_two"
 zb_rec_view "$_two" "$BU" > /dev/null 2> "$T/v2e.err"; _rc=$?
-assert_eq "[V2] an id two files hold is rc 2, named" "2|yes" "$_rc|$(_yes grep -q "BUTRAP-1 is held by $_two and $BU" "$T/v2e.err")"
+assert_eq "[V2] an id two files hold: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "BUTRAP-1 is held by $_two and $BU" "$T/v2e.err")"
 printf '' > "$T/records-empty.json"
 zb_rec_view "$TE" "$T/records-empty.json" > /dev/null 2> "$T/v2d.err"; _rc=$?
 assert_eq "[V2] an empty file is one that cannot be used" "2" "$_rc"

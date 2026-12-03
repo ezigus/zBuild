@@ -315,12 +315,13 @@ for _s in '{"by": "build", "prefix": "BU", "creates": ["nokind"]}' '{"by": "buil
     assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked, the library's rc 0, named, nothing written" "3|0|0|yes|no" \
         "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q 'the stage given is not' "$T/p6b.err")|$([[ -e "$_nf" ]] && echo yes || echo no)"
 done
-_G="$T/records-gate.json"; zb_rec_new_v _id "$_G" test finding TEGATE "first"
-zb_rec_apply "$_G" test '[{"op":"answer","id":"TEGATZ-1","kind":"finding","state":"answered","seen":"open","of":"x","after":"x","text":"pre"}]' > /dev/null
-_ask_gate() { printf '%s\n' "TEGATZ: open — now its own"; }
-zb_rec_reply_take "$_G" "$(zb_rec_message engine test "" "" "$BU")" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' _ask_gate "p" > /dev/null 2> "$T/p6g.err"; _rc=$?
-assert_eq "[P6] a refusal of the library's own the reply did not cause: rc 3, the library's rc 1 kept for the status line" "3|1|yes" \
-    "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -q 'would leave the file unusable' "$T/p6g.err")"
+# The file put back from a copy older than the message: the record shown is gone from it.
+_G="$T/records-gate.json"; zb_rec_new_v _id "$_G" test finding TEGATE "first"; zb_rec_new_v _id "$_G" test finding TEGATE "second"
+_mg="$(zb_rec_message engine test "TEGATE-2" "" "$_G")"; jq -c 'del(.records[1])' "$_G" > "$_G.x" && mv "$_G.x" "$_G"
+_ask_gate() { printf '%s\n' "TEGATE-2: answered — fine"; }
+zb_rec_reply_take "$_G" "$_mg" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' _ask_gate "p" > /dev/null 2> "$T/p6g.err"; _rc=$?
+assert_eq "[P5] a record shown but gone from the stage's own file is never answered: named to the model, then rc 2, nothing written" "2|yes|0" \
+    "$_rc|$(_yes grep -q "TEGATE-2 is test's own record" "$T/p6g.err")|$(jq '.answers | length' "$_G")"
 zb_rec_reply_take "$BU" "$_msg" '{"by": "build", "prefix": "BX", "creates": ["change"]}' _ask_n "p" > /dev/null 2> "$T/p6p.err"; _rc=$?
 assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not asked, the library's rc 0" "3|0|0|yes" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q "its records start with BU, not BX" "$T/p6p.err")"
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
