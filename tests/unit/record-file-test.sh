@@ -18,13 +18,16 @@
 # F4 [change] the raiser moves, notes and sets fields by its kind's rules; a
 #             refused change is named, lists the moves there are, and leaves
 #             the file as it was
-# F5 [change] an answer to another stage's record: one of its kind's words,
-#             the state seen and the text kept, with run and try; an answer to
-#             one's own record, a word the kind lacks, or no seen is refused
+# F5 [change] an answer to another stage's record, made from the message that
+#             carried it: one of its kind's words, the state seen, the record it
+#             answered (raised when, its text) and the text kept, with run and
+#             try; an answer to one's own record, to a record not carried, a word
+#             the kind lacks, or a message zb_rec_message did not make is refused
 # F6 [change] a batch is all or none, naming the change refused; a write is one
 #             jq and one mv (mkdir once for a new folder); text of any length
 #             and markdown are stored as written
-# F7 [change] a file that cannot be used is rc 2 to read and to write,
+# F7 [change] a file that cannot be used (a link among them) is rc 2 to read
+#             and to write; a write the disk or the setup refuses is rc 3,
 #             naming zb_rec_check and the saved copy, never started again; an
 #             empty file is such a file; zb_rec_check names each fault
 # F8 [change] when the issue changes, the stage's requirements from the
@@ -145,29 +148,31 @@ assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes g
 
 # ── F5 ───────────────────────────────────────────────────────────────────────
 B="$T/records-build.json"
-zb_rec_answer "$B" build TELOCK-2 finding answered open "released in the EXIT trap" '{"quote": "scripts/lib/x.sh | trap release EXIT"}'
-assert_eq "[F5] an answer is kept in the answering stage's own file" \
+_m5="$(zb_rec_message engine build TELOCK-2 TELOCK-2 "$F")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "released in the EXIT trap" '{"quote": "scripts/lib/x.sh | trap release EXIT"}'
+assert_eq "[F5] an answer is kept in the answering stage's own file, its kind and the state seen from the message" \
     "TELOCK-2|finding|answered|open|released in the EXIT trap|build|run-a|1|scripts/lib/x.sh | trap release EXIT" \
     "$(jq -r '.answers[0] | "\(.id)|\(.kind)|\(.state)|\(.seen)|\(.text)|\(.by)|\(.run)|\(.try)|\(.quote)"' "$B")"
+assert_eq "[F5] it names the record it answered: raised in run-a, try 0, and its text" "run-a/0/26/a try that is not a number" "$(jq -r '.answers[0].of' "$B")"
 assert_eq "[F5] the answered record is untouched: only its raiser changes it" "open" "$(_get "$F" TELOCK-2 .state)"
-zb_rec_answer "$B" build TELOCK-2 finding answered open "and again, a later try"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "and again, a later try"
 assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"
-zb_rec_answer "$F" test TELOCK-2 finding answered open "my own" 2> "$T/f5.err"; _rc=$?
+zb_rec_answer "$F" test "$_m5" TELOCK-2 answered "my own" 2> "$T/f5.err"; _rc=$?
 assert_eq "[F5] an answer to one's own record is refused" "1|yes" "$_rc|$(_yes grep -q "TELOCK-2 is test's own record: move or note it" "$T/f5.err")"
-zb_rec_answer "$B" build TELOCK-2 finding closed open "not a word" 2> "$T/f5b.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
     "$_rc|$(_yes grep -q 'a finding is answered answered or assumed, not closed' "$T/f5b.err")"
-zb_rec_answer "$B" build TELOCK-2 finding answered "" "no seen" 2> "$T/f5c.err"; _rc=$?
-assert_eq "[F5] an answer naming no state seen is refused" "1|yes" "$_rc|$(_yes grep -q 'an answer names the state it saw' "$T/f5c.err")"
-zb_rec_answer "$B" build TELOCK-2 finding answered shut "a seen state the kind lacks" 2> "$T/f5d.err"; _rc=$?
-assert_eq "[F5] a seen state the kind lacks is refused" "1|yes" "$_rc|$(_yes grep -q 'a finding has no state shut' "$T/f5d.err")"
-zb_rec_answer "$B" build TELOCK-2 finding answered open "" 2> "$T/f5e.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-1 answered "not carried" 2> "$T/f5c.err"; _rc=$?
+assert_eq "[F5] an answer to a record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not in the message' "$T/f5c.err")"
+zb_rec_answer "$B" build '{"carries": ["TELOCK-2"]}' TELOCK-2 answered "a hand-made message" 2> "$T/f5d.err"; _rc=$?
+assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/f5d.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "" 2> "$T/f5e.err"; _rc=$?
 assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
-zb_rec_answer "$B" build TELOCK-2 thing answered open "unknown kind" 2> "$T/f5f.err"; _rc=$?
-assert_eq "[F5] an unknown kind is refused" "1|yes" "$_rc|$(_yes grep -q 'no kind thing' "$T/f5f.err")"
-zb_rec_answer "$B" build TELOCK-2 finding answered open "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
 assert_eq "[F5] an answer keeps only why, accepted if and quote besides its text" "1|yes" \
     "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if and quote' "$T/f5g.err")"
+zb_rec_apply "$B" build '[{"op": "answer", "id": "*", "state": "answered", "text": "x"}]' > "$T/f5h.out" 2> "$T/f5h.err"; _rc=$?
+assert_eq "[F5] an answer's id that is no id is refused, and nothing is globbed" "1||yes" "$_rc|$(cat "$T/f5h.out")|$(_yes grep -q 'is not an id' "$T/f5h.err")"
 
 # ── F6 ───────────────────────────────────────────────────────────────────────
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
@@ -183,7 +188,8 @@ _execs() { : > "$T/execs.log"; local _r; ( PATH="$_shim"; "$@" ) > /dev/null 2> 
 X="$T/records-x.json"; zb_rec_new_v _id "$X" test finding TEITEM "first"
 assert_eq "[F6] a new record is one jq and one mv" "jq mv " "$(_execs zb_rec_new_v _id "$X" test finding TEITEM "second")"
 assert_eq "[F6] a move is one jq and one mv" "jq mv " "$(_execs zb_rec_move "$X" test TEITEM-1 closed)"
-assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build TEITEM-1 finding answered open "x")"
+_m6="$(zb_rec_message engine build TEITEM-1 "" "$X")"
+assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build "$_m6" TEITEM-1 answered "x")"
 assert_eq "[F6] a file in a folder not made yet adds mkdir, once" "mkdir jq mv |jq mv " \
     "$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM x)|$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM y)"
 _ops="$(jq -cn '[range(25) | {op: "new", kind: "finding", code: "TEITEM", text: "batch \(.)"}]
@@ -244,9 +250,21 @@ ln -s "$T/nothing-there" "$T/records-dangling.json"
 zb_rec_new_v _id "$T/records-dangling.json" test finding TEITEM "through a link to nothing" 2> "$T/f7h.err"; _rc=$?
 assert_eq "[F7] a link to nothing at the file's path is rc 2, never started again" "2|yes|no" \
     "$_rc|$(_yes test -L "$T/records-dangling.json")|$(_yes test -e "$T/nothing-there")"
+mkdir -p "$T/real"; cp "$X" "$T/real/records-linked.json"; ln -s "$T/real/records-linked.json" "$T/records-linked.json"
+zb_rec_new_v _id "$T/records-linked.json" test finding TEITEM "through a working link" 2> "$T/f7i.err"; _rc=$?
+assert_eq "[F7] any link at the file's path is rc 2, left as it is" "2|yes" "$_rc|$(_yes test -L "$T/records-linked.json")"
+mkdir -p "$T/ro"; zb_rec_new_v _id "$T/ro/records.json" test finding TEITEM "first"; chmod 555 "$T/ro"
+if [[ -w "$T/ro" ]]; then echo "  (F7: running as a user who writes any folder; the read-only folder is not tried)"
+else
+    zb_rec_new_v _id "$T/ro/records.json" test finding TEITEM "second" 2> "$T/f7j.err"; _rc=$?
+    assert_eq "[F7] a write the disk refuses is rc 3, saying why, never a refused change" "3|yes" "$_rc|$(_yes grep -qi 'permission denied' "$T/f7j.err")"
+fi
+chmod 755 "$T/ro"
+ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1"; zb_rec_new_v x "$2" test finding TEITEM "y"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$T/records-z.json" 2> "$T/f7k.err"; _rc=$?
+assert_eq "[F7] no rules to read is rc 3, said, never a refused change" "3|yes" "$_rc|$(_yes grep -q "no record rules in $T/no-rules" "$T/f7k.err")"
 ln -s "$T/elsewhere" "$X.tmp"
 zb_rec_new_v _id "$X" test finding TEITEM "through a link" 2> "$T/f7g.err"; _rc=$?
-assert_eq "[F7] a link at <file>.tmp is refused, never written through" "1|no" "$_rc|$(_yes test -e "$T/elsewhere")"
+assert_eq "[F7] a link at <file>.tmp is rc 3, never written through" "3|no" "$_rc|$(_yes test -e "$T/elsewhere")"
 
 # ── F8 ───────────────────────────────────────────────────────────────────────
 I="$T/records-intake.json"

@@ -69,7 +69,7 @@ Corollaries:
 
 ## Amendment 2026-12-01 (#2675) — the record store has no unlocked fallback (withdrawn 2026-12-02, #2677: below)
 
-The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.lock` with flock and has no best-effort fallback: without flock it writes nothing and says flock is required, because an unlocked write could mint one id twice, which ADR-077 §4 forbids. flock is required software; #2688 will enforce the list at start and remove the other fallbacks this ADR's Decision describes, amending it then. 
+The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.lock` with flock and has no best-effort fallback: without flock it writes nothing and says flock is required, because an unlocked write could mint one id twice, which ADR-077 §4 forbids. flock is required software; #2688 will enforce the list at start and remove the other fallbacks this ADR's Decision describes, amending it then.
 
 ## Amendment 2026-12-02 (#2677) — a stage's records file takes no lock
 

@@ -73,7 +73,9 @@ zb_rec_move "$LN" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
 zb_rec_move "$IN" intake RQTIME-1 removed
 zb_rec_new_v _id "$IN" intake requirement RQOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
-zb_rec_answer "$BU" build RLLOCK-1 finding answered open $'released in the trap\nsee a.sh'
+_ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5"; shift 5
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "" "$@")" "$_i" "$_w" "$_t"; }   # <file> <by> <id> <word> <text> <raiser files…>
+_ans "$BU" build RLLOCK-1 answered $'released in the trap\nsee a.sh' "$LN"
 cp "$LN" "$IN" "$BU" "$SV/"
 
 # ── D1 ───────────────────────────────────────────────────────────────────────
@@ -178,15 +180,15 @@ _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
 zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
-zb_rec_answer "$BU" build "$_ida" requirement covered open "covered by $_ida's test"
+_ans "$BU" build "$_ida" covered "covered by $_ida's test" "$IN"
 _ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
 assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
 
 zb_rec_new_v _idb "$BU" build change BUFIXX "build's change, not saved"
 zb_rec_new_v _idt "$LN" review_lenses finding RLCAUS "caused by $_idb, see also TENONE-4, $(printf 'RLLOCK\u20111') and $(printf '%s\u2011%s' "${_idn%-*}" "${_idn##*-}")"
 _mo="$(zb_rec_render_people "$SV" terminal "$LN")"
-assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden" "no|no|no|yes|yes" \
-    "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" $'RLLOCK\u20111')"
+assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden; a saved one is shown, its dash a dash" "no|no|no|yes|yes" \
+    "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" 'and RLLOCK-1')"
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
@@ -216,6 +218,12 @@ _w14="${_l14#build: the records file did not carry out the call: }"
 assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
 
 # ── D15 ──────────────────────────────────────────────────────────────────────
+D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE $'set token=\n**** the retry loop never ends'
+assert_eq "[D15] markdown masks each line on its own: a short value at a line end does not take the next line" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$D47")" '<br> \*\*\*\* the retry loop never ends')"
+assert_eq "[D15] rc 3: the file could not be written, why, the library's words last" \
+    "build: the records file $LN could not be written (record-file rc 3): free the disk or fix the folder, then try again (the library said: Permission denied)" \
+    "$(zb_rec_status_line 3 "$LN" build "Permission denied")"
 _b2="$T/records-broken.json"
 assert_eq "[D15] rc 2: what to do first, the library's words last" \
     "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (the library said: it is broken)" \
@@ -232,8 +240,8 @@ assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a n
 TA="$T/records-ta.json"; TS="$T/records-ts.json"
 zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
 zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
-zb_rec_answer "$TS" test "$_ta1" test passing written "passes"
-zb_rec_answer "$TS" test "$_ta2" test failing written "fails at line 3"
+_ans "$TS" test "$_ta1" passing "passes" "$TA"
+_ans "$TS" test "$_ta2" failing "fails at line 3" "$TA"
 cp "$TA" "$TS" "$SV/"
 _m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
 _p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"

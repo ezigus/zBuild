@@ -76,6 +76,7 @@ move requirement open > rejudge
 move requirement rejudge > open
 field requirement limit boolean
 field requirement source object
+field requirement tag string
 kind test initial=written states=written,removed closed=removed answers=passing,failing,held-pass verdicts=passing,failing,held-pass settles=passing,held-pass
 move test written > removed
 field test file string

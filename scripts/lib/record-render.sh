@@ -56,7 +56,10 @@ def patsmd: if test("api|secret|token|passw|gh[pousr]_|github_pat|akia|private";
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
 def cleanc: explode | map(if ctl then 65533 else . end) | implode;
-def strip: explode | map(select((invisible or ctl) | not)) | implode;
+# Combining marks too: one inside a token breaks the patterns, yet it reads whole.
+def combining: (. >= 768 and . <= 879) or (. >= 6832 and . <= 6911) or (. >= 7616 and . <= 7679)
+  or (. >= 8400 and . <= 8447) or (. >= 65056 and . <= 65071);
+def strip: explode | map(select((invisible or ctl or combining) | not)) | implode;
 def hassecret: strip | pats != .;
 # The text as drawn is looked at too: a control first in a value shows as
 # U+FFFD, which the patterns take as part of it.
@@ -75,14 +78,20 @@ def val: if type == "string" then .
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
 # For people: an id no saved copy holds is shown as new, wherever it is
 # written, whatever touches it, whoever raised it, and whatever dash it
-# is written with (a model writes U+2011 as readily as "-"). A code is the last
+# is written with (a model writes U+2011 as readily as "-": a look-alike in an
+# id is drawn as "-", one pass over the characters). A code is the last
 # 5 or 6 characters before a dash and the number the first digits after it, so
 # the text is split on dashes, with no scan of every token (a scan costs the
 # square of the text in jq 1.7); each unsaved id found is then replaced where it
 # is not followed by another digit, and the text masked again: "new test"
 # before "oken=" would spell a secret.
-def dash: "[-\\x{2010}-\\x{2015}\\x{2212}\\x{FE58}\\x{FE63}\\x{FF0D}]";
-def hideids($kept; $kinds): . as $x | [$x | splits(dash)] as $p
+def dashlike: . == 45 or (. >= 8208 and . <= 8213) or . == 8722 or . == 65112 or . == 65123 or . == 65293;
+# A look-alike dash between a capital or digit and a digit is drawn as "-",
+# so an id written with one is an id; prose dashes are left as they are.
+def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
+    | if dashlike and . != 45 and $i > 0 and (($c[$i - 1] >= 65 and $c[$i - 1] <= 90) or ($c[$i - 1] >= 48 and $c[$i - 1] <= 57))
+         and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
+def hideids($kept; $kinds): iddash as $x | ($x | split("-")) as $p
   | if ($p | length) < 2 then $x else
     # At each dash the code is its last 6 characters or, glued to a letter or
     # digit, its last 5: a token either reading of which is saved is a saved id.
@@ -92,7 +101,7 @@ def hideids($kept; $kinds): . as $x | [$x | splits(dash)] as $p
       | {c: $v[0], d: $d, kind: ([$v[] | $kinds[. + "-" + $d] | select(. != null)][0] // "record")}]
      | unique_by(.c + "-" + .d)) as $hit
   | if ($hit | length) == 0 then $x
-    else reduce $hit[] as $h ($x; gsub($h.c + dash + $h.d + "(?![0-9])"; "new \($h.kind)")) | mask end end;
+    else reduce $hit[] as $h ($x; gsub($h.c + "-" + $h.d + "(?![0-9])"; "new \($h.kind)")) | mask end end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
 def onterm: cleanc | split("\n") | join(" ⏎ ");
@@ -206,8 +215,9 @@ zb_rec_render_people() {
 # what the status line says of a stage's records write or read (the library's
 # rc, not a reply take's), not of a draw:
 # nothing for rc 0. rc 1 says the call was not carried out, in the library's
-# own words (masked); rc 2 that the file cannot be used and what to do, the
-# library's words last. Starts no process.
+# own words (masked); rc 2 that the file cannot be used and what to do; rc 3
+# that it could not be written (the disk or the setup); the library's words
+# last. Starts no process.
 zb_rec_status_line() {
     local _m="${4:-}" _sf
     # A look-alike dash is a dash: an id written with one is still an id.
@@ -289,6 +299,7 @@ zb_rec_status_line() {
         2) [[ -d "$2" ]] && _first="$2 is a folder: move it aside, then "
            [[ -e "$2" && ! -d "$2" && ! -r "$2" ]] && _first="make $2 readable, then "
            _line="$3: the records file $2 cannot be used (record-file rc 2): ${_first}zb_rec_check $2 names why; $_ZB_REC_FIX${_m:+ (the library said: $_m)}" ;;
+        3) _line="$3: the records file $2 could not be written (record-file rc 3): free the disk or fix the folder, then try again${_m:+ (the library said: $_m)}" ;;
         *) _line="$3: the records file answered rc $1" ;;
     esac
     # The library's masked words always come last: nothing joined after them can

@@ -36,6 +36,10 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
+# What names the record an answer answered, beyond its id (which a file put
+# back from its saved copy may give again): when it was raised and its text.
+def birth: "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text[:60])";
+def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"));
 # The prefix of a file: the first it was written with.
 def fprefix: ((.next // {} | keys_unsorted) + [.records[].id]) | map(.[0:2]) | .[0];
 def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-1] end;
@@ -68,10 +72,10 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
   elif any($n | keys[]; IN("text", "why", "accepted_if", "quote") | not) then "\($what) keeps only text, why, accepted_if and quote"
   elif any($n[]; type != "string") then "\($what) keeps text only" else null end;
 def new($k; $code; $text; $fields):
-  kind($k) as $K
+  kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
     elif codeok($code) | not then {error: "a code is two capital letters and 3 or 4 capital letters or digits, a letter first (TELOCK): \($code | tojson) is not one"}
-    elif fprefix != null and $code[0:2] != fprefix then {error: "\($code): this file'"'"'s records start with \(fprefix)"}
+    elif $fp != null and $code[0:2] != $fp then {error: "\($code): this file'"'"'s records start with \($fp)"}
     elif $text == "" then {error: "a record needs its text"}
     elif ($fields | type) != "object" then {error: "fields must be an object"}
     else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
@@ -103,18 +107,26 @@ def field($id; $f; $v):
     else .records[$i] as $r | fielderr(kind($r.kind); $r.kind; $f; $v) as $e
       | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end end;
 # An answer to another stage'"'"'s record, kept here: it never changes the record.
-# It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}).
-def answer($id; $k; $w; $seen; $text; $note):
+# It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}),
+# and names the record it answered ($of, birth above) besides its id.
+def answer($id; $k; $w; $seen; $of; $text; $note):
   kind($k) as $K
-  | if at($id) != null then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
+  | if idok($id) | not then {error: "\($id | tojson) is not an id"}
+    elif at($id) != null then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}
+    elif ($of | type) != "string" or $of == "" then {error: "an answer names the record it answered: make it from zb_rec_message'"'"'s message"}
     elif ($K.answers | index($w)) == null then {error: "a \($k) is answered \($K.answers | words), not \($w)"}
     elif $text == "" then {error: "an answer needs its text"}
     elif noteerr($note; "an answer") != null then {error: noteerr($note; "an answer")}
-    else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
-def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "state", "seen") as $x
+    else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, of: $of, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
+# A message is what zb_rec_message makes: its carried ids, their states, kinds
+# and the records they name.
+def msgok($m): ($m | type) == "object" and ($m.carries | type) == "array" and all($m.carries[]; type == "string")
+  and all(("seen", "kinds", "of") as $f | $m[$f]; type == "object")
+  and all($m.carries[] as $c | ($m.seen[$c], $m.kinds[$c], $m.of[$c]); type == "string");
+def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "state", "seen", "of") as $x
   | select(($o | has($x)) and ($o[$x] | type) != "string") | $x][0];
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
@@ -128,7 +140,7 @@ def change($o):
     # A field from a reply only fills an empty one.
     | if $o.fresh == true and $i != null and (.records[$i].fields | has($o.field // "")) then {error: "\($o.field) of \($o.id) is set already"}
       else field($o.id // ""; $o.field // ""; $o.value) end)
-  elif $o.op == "answer" then answer($o.id // ""; $o.kind // ""; $o.state // ""; $o.seen // ""; $o.text // ""; $o.note // {})
+  elif $o.op == "answer" then answer($o.id // ""; $o.kind // ""; $o.state // ""; $o.seen // ""; $o.of // ""; $o.text // ""; $o.note // {})
   else {error: "no change \($o.op)"} end;
 def changes($ops):
   if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
@@ -141,7 +153,9 @@ def changes($ops):
 # _zb_rec_update <file> <by> <program> [jq args…] — run <program> (a change: it
 # yields {store, out} or {error}) over the file as <by>. One jq reads, checks
 # and changes; the new file is written to <file>.tmp and moved. A refused change
-# writes nothing (rc 1); a file that cannot be used is rc 2. Long values reach
+# writes nothing (rc 1); a file that cannot be used is rc 2; what the disk or
+# the setup refuses (no rules, a folder it cannot make, a write that fails) is
+# rc 3, with its reason. Long values reach
 # jq on descriptors 3 and 4. _ZB_REC_OUT holds `out`.
 _ZB_REC_OUT=""
 _zb_rec_update() {
@@ -151,16 +165,20 @@ _zb_rec_update() {
     [[ "$_file" == */* ]] && _dir="${_file%/*}"
     # A file that cannot be used is rc 2, never a refused change (rc 1).
     if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
-    if [[ -L "$_file" && ! -e "$_file" ]]; then _zb_rec_broken "$_file" "it is a link to nothing"; return 2; fi
+    if [[ -L "$_file" ]]; then _zb_rec_broken "$_file" "it is a link: a records file is a plain file"; return 2; fi
     if [[ -e "$_file" ]]; then
         [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
         _in="$_file"; _absent=false
     fi
+    # What the disk or the setup refuses is rc 3, with its reason: never a
+    # refused change, never a file to put back.
     if [[ -L "$_file.tmp" || ( -e "$_file.tmp" && ! -f "$_file.tmp" ) || "$_file.tmp" -ef "$_file" ]]; then
-        _zb_rec_fail "$_file.tmp is a link, a folder or another name for $_file: move it aside; nothing written"; return 1
+        _zb_rec_fail "$_file.tmp is a link, a folder or another name for $_file: move it aside; nothing written"; return 3
     fi
-    [[ -d "$_dir" ]] || mkdir -p "$_dir" 2>/dev/null || { _zb_rec_fail "could not make $_dir"; return 1; }
+    local -a _rf=("$_ZB_REC_RULES"/*.json)
+    [[ -f "${_rf[0]}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
+    [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
@@ -171,8 +189,8 @@ _zb_rec_update() {
           elif .by != \$by then {error: \"\(\$file) holds \(.by)'s records, not \(\$by)'s: a stage writes only its own\"}
           else (fixnext | $_prog) end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
-          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "$_ZB_REC_RULES"/*.json 2>&1)" \
-        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
+          else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     _head="${_res%%$'\n'*}"
     case "$_head" in
         BROKEN) _zb_rec_broken "$_file" "not one JSON object of its shape"; return 2 ;;
@@ -180,8 +198,9 @@ _zb_rec_update() {
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
-    if ! { printf '%s\n' "${_res#*$'\n'}" > "$_file.tmp"; } 2>/dev/null || ! mv -f "$_file.tmp" "$_file" 2>/dev/null; then
-        _zb_rec_fail "could not write $_file"; return 1
+    local _why
+    if ! _why="$( { printf '%s\n' "${_res#*$'\n'}" > "$_file.tmp"; } 2>&1)" || ! _why="$(mv -f "$_file.tmp" "$_file" 2>&1)"; then
+        _zb_rec_fail "could not write $_file: ${_why//$'\n'/ }"; return 3
     fi
 }
 
@@ -213,12 +232,19 @@ zb_rec_field() {
         --arg id "$3" --arg f "$4" --rawfile vraw /dev/fd/3 3<<< "$5"
 }
 
-# zb_rec_answer <file> <by> <id> <kind> <word> <seen> <text> [note-json] —
-# <by> answers another stage's record, in <by>'s own file.
+# zb_rec_answer <file> <by> <message> <id> <word> <text> [note-json] — <by>
+# answers another stage's record, in <by>'s own file: the message (made by
+# zb_rec_message) carries it and says its kind, the state <by> was shown and
+# the record it names.
 zb_rec_answer() {
-    _zb_rec_update "$1" "$2" '(parsed($nraw[:-1])) as $n
-      | if ($n | length) != 1 then {error: "the answer note is not JSON"} else answer($id; $kind; $w; $seen; $text[:-1]; $n[0]) end' \
-        --arg id "$3" --arg kind "$4" --arg w "$5" --arg seen "$6" --rawfile text /dev/fd/3 --rawfile nraw /dev/fd/4 3<<< "$7" 4<<< "${8:-{\}}"
+    _zb_rec_update "$1" "$2" '(parsed($nraw[:-1])) as $n | (parsed($mraw[:-1])) as $mm
+      | if ($n | length) != 1 then {error: "the answer note is not JSON"}
+        elif ($mm | length) != 1 or (msgok($mm[0]) | not) then {error: "the message is not one zb_rec_message makes: make it with zb_rec_message"}
+        else $mm[0] as $m
+        | if ($m.carries | index($id)) == null then {error: "\($id) is not in the message"}
+          else answer($id; $m.kinds[$id]; $w; $m.seen[$id]; $m.of[$id]; $text[:-1]; $n[0]) end end' \
+        --arg id "$4" --arg w "$5" --rawfile mraw /dev/fd/5 --rawfile text /dev/fd/3 --rawfile nraw /dev/fd/4 \
+        3<<< "$6" 4<<< "${7:-{\}}" 5<<< "$3"
 }
 
 # zb_rec_apply <file> <by> <changes-json> — several changes in one write, all or
@@ -229,7 +255,10 @@ zb_rec_apply() {
     _zb_rec_update "$1" "$2" '(parsed($ops[:-1])) as $o
       | if ($o | length) != 1 then {error: "the changes are not a JSON list"} else changes($o[0]) end' \
         --rawfile ops /dev/fd/3 3<<< "$3" || return
-    [[ -z "$_ZB_REC_OUT" ]] || printf '%s\n' ${_ZB_REC_OUT}
+    local -a _ids=()
+    read -r -a _ids <<< "$_ZB_REC_OUT"
+    (( ${#_ids[@]} )) && printf '%s\n' "${_ids[@]}"
+    return 0
 }
 
 # zb_rec_issue_changed <file> <by> <old> <new> <part…> — the issue's text changed
@@ -263,7 +292,7 @@ _zb_rec_read() {
     local _file="$1" _prog="$2" _res
     shift 2
     if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2
-    elif [[ -L "$_file" && ! -e "$_file" ]]; then _zb_rec_broken "$_file" "it is a link to nothing"; return 2
+    elif [[ -L "$_file" ]]; then _zb_rec_broken "$_file" "it is a link: a records file is a plain file"; return 2
     elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then

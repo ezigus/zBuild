@@ -59,15 +59,16 @@ zb_rec_check() {
 # given twice, its verdicts among its answers and what settles it among its
 # verdicts, each field's type JSON's.
 zb_rec_rules_check() {
-    local _dir="${1:-$_ZB_REC_RULES}" _out _o1 _f _k
-    local -a _files=()
-    for _f in "$_dir"/*.json; do [[ -f "$_f" ]] && _files+=("$_f"); done
-    (( ${#_files[@]} )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
-    _out=""
-    for _f in "${_files[@]}"; do
-        _k="${_f##*/}"; _k="${_k%.json}"
-        _o1="$(jq -n -r --arg k "$_k" --rawfile raw "$_f" "$_ZB_REC_JQ_BASE"'
-          parsed($raw) as $p
+    local _dir="${1:-$_ZB_REC_RULES}" _out _f _k _i=0
+    local -a _args=()
+    for _f in "$_dir"/*.json; do
+        [[ -f "$_f" ]] || continue
+        _k="${_f##*/}"; _args+=(--rawfile "r$_i" "$_f" --arg "k$_i" "${_k%.json}"); _i=$((_i + 1))
+    done
+    (( _i )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
+    # One jq for every kind's file.
+    _out="$(jq -n -r --argjson n "$_i" "${_args[@]}" "$_ZB_REC_JQ_BASE"'
+      range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
             | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
@@ -85,9 +86,7 @@ zb_rec_rules_check() {
               (($K.fields // {}) | to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
               (($K.fields // {}) | to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not)
                 | "\($k): field \(.key) needs a JSON type")
-            end' 2>&1)" || { printf 'record-file: %s: jq could not read it\n' "$_f"; return 1; }
-        [[ -z "$_o1" ]] || _out+="${_out:+$'\n'}$_o1"
-    done
+            end' 2>&1)" || { printf 'record-file: %s: jq could not read the rules\n' "$_dir"; return 1; }
     [[ -z "$_out" ]] && return 0
     printf 'record-file: %s\n' "${_out//$'\n'/$'\n'record-file: }"
     return 1

@@ -62,8 +62,7 @@ def fieldval($kn; $key; $val):
      or ($S.creates | strs | not) or ($S.creates | length) == 0 or any($S.creates[]; $rules[.] == null)
   then "STAGE"
   elif ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
-     or ($m.seen | type) != "object" or ($m.kinds | type) != "object"
-     or any($m.carries[]; ($m.seen[.] | type) != "string" or $rules[$m.kinds[.] // ""] == null)
+     or (msgok($m) | not) or any($m.carries[]; $rules[$m.kinds[.]] == null)
   then "NOMSG"
   else (if $absent then {schema: 2, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
   | if $own == null then "BROKEN"
@@ -101,7 +100,7 @@ def fieldval($kn; $key; $val):
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
           | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
-            else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], text: $hdr.text, note: {}, line: $k}]
+            else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
     elif $hdr != null then
       .skip = false

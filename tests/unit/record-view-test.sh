@@ -20,6 +20,9 @@
 #             file patterns
 # V4 [change] the owed ids a reply leaves unanswered, and those it answers
 #             without owing, are named; a reply it cannot read answers nothing
+# V6 [change] an answer joins the record it answered only: raised in the same
+#             run and try with the same text, so an id given again after a file
+#             is put back never takes the old record's answers or verdict
 # V5 [change] a record's verdict is the latest answer whose word its kind
 #             names a verdict, from every file in the order given: another
 #             stage's check settles where it stands, so a raiser that never runs
@@ -39,15 +42,17 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
 zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
-zb_rec_answer "$BU" build "$_f1" finding answered open "released in the EXIT trap" '{"why": "the trap runs on every exit"}'
-zb_rec_answer "$TA" test-author "$_f1" finding assumed open "the test may be wrong too"
-zb_rec_answer "$TA" test-author "$_c1" change wrong open "the trap is set after the lock"
+_ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
+_ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
+_ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
+_ans "$TA" test-author "$_c1" wrong "the trap is set after the lock" '{}' "$BU"
 
 # ── V1 ───────────────────────────────────────────────────────────────────────
 _v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
@@ -112,14 +117,29 @@ TA2="$T/records-ta2.json"; TS="$T/records-ts.json"; QA="$T/records-qa.json"
 zb_rec_new_v _t1 "$TA2" test-author test TAFILE "the lock test" '{"file": "tests/lock-test.sh"}'
 zb_rec_new_v _r1 "$TA2" test-author requirement TAREQQ "a requirement held here for the case"
 assert_eq "[V5] no answer yet: no verdict" "null" "$(zb_rec_view "$TA2" | jq -c '.[0].verdict')"
-zb_rec_answer "$TS" test "$_t1" test failing written "fails at line 3"
-ZBUILD_STAGE_TRY=2 zb_rec_answer "$TS" test "$_t1" test passing written "passes now"
-zb_rec_answer "$QA" issue-acceptance "$_r1" requirement covered open "an answer that is no verdict"
+_ans "$TS" test "$_t1" failing "fails at line 3" '{}' "$TA2"
+ZBUILD_STAGE_TRY=2 _ans "$TS" test "$_t1" passing "passes now" '{}' "$TA2"
+_ans "$QA" issue-acceptance "$_r1" covered "an answer that is no verdict" '{}' "$TA2"
 _v5="$(zb_rec_view "$TA2" "$TS" "$QA")"
 assert_eq "[V5] the latest verdict, with who gave it, the run and the try" '{"state":"passing","by":"test","run":"run-a","try":2}' "$(jq -c '.[0].verdict' <<< "$_v5")"
 assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[0].state' <<< "$_v5")"
 assert_eq "[V5] an answer whose word is no verdict gives none" "null" "$(jq -c '.[1].verdict' <<< "$_v5")"
-zb_rec_answer "$QA" issue-acceptance "$_r1" requirement met open "the test proves it"
+_ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
 assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].verdict | "\(.state)|\(.by)"')"
+
+# ── V6 ───────────────────────────────────────────────────────────────────────
+# A file put back from its saved copy gives an id again: an answer to the old
+# record must not become the new one's, nor its verdict.
+TA3="$T/records-ta3.json"; TS3="$T/records-ts3.json"
+zb_rec_new_v _x "$TA3" test-author test TATSTA "the first test"; cp "$TA3" "$T/ta3.saved"
+zb_rec_new_v _old "$TA3" test-author test TATSTA "a test the snapshot never saw"
+_ans "$TS3" test "$_old" passing "passes" '{}' "$TA3"
+cp "$T/ta3.saved" "$TA3"
+zb_rec_new_v _new "$TA3" test-author test TATSTA "a new test, never run"
+_v6="$(zb_rec_view "$TA3" "$TS3")"
+assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|null" \
+    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdict' <<< "$_v6")"
+assert_eq "[V6] the message names the record it carries: raised when, and its text" "yes" \
+    "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i] | startswith("run-a/1/")' | sed 's/true/yes/')"
 
 print_test_results

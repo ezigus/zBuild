@@ -27,7 +27,8 @@ _ZB_REC_VIEW_JQ='
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
         # A verdict is the latest answer whose word the kind names one.
-        | [$fs[].doc.records[] | ($ans[.id] // []) as $a | ($rules[.kind].verdicts // []) as $vw
+        # An answer joins the record it named: an id given again is another record.
+        | [$fs[].doc.records[] | birth as $b | [($ans[.id] // [])[] | select(.of == $b)] as $a | ($rules[.kind].verdicts // []) as $vw
             | . + {answers: $a, verdict: ([$a[] | select(.state as $w | $vw | index($w)) | {state, by, run, try}] | last)}] as $view
         | $view | viewtail
       end
@@ -46,7 +47,7 @@ _zb_rec_view_run() {
     shift
     for _f in "$@"; do
         if [[ -d "$_f" ]]; then _zb_rec_fail "$_f is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
-        if [[ -L "$_f" && ! -e "$_f" ]]; then _zb_rec_broken "$_f" "it is a link to nothing"; return 2; fi
+        if [[ -L "$_f" ]]; then _zb_rec_broken "$_f" "it is a link: a records file is a plain file"; return 2; fi
         if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make $_f readable"; return 2; fi
         if [[ -e "$_f" && ! -s "$_f" ]]; then _zb_rec_broken "$_f" "it is empty"; return 2; fi
         if [[ -e "$_f" ]]; then _raws+=(--rawfile "f$_i" "$_f"); else _raws+=(--arg "f$_i" ""); fi
@@ -76,8 +77,8 @@ zb_rec_view() {
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
 # to another (the engine decides where it goes): the records it carries and those
 # its reply owes an answer for (ids split on white space, never globbed; owed
-# ones must be carried), and each carried record's state and kind as the view
-# holds them. An unknown id is refused, rc 1; the view's own refusals are rc 2.
+# ones must be carried), and each carried record's state, kind and birth (when
+# it was raised and its text) as the view holds them. An unknown id is refused, rc 1; the view's own refusals are rc 2.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
@@ -90,7 +91,8 @@ zb_rec_message() {
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
-              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries)} end;' \
+              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
+              of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries)} end;' \
         --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@"
 }
 

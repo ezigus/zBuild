@@ -75,7 +75,7 @@ accepted if: no lock is held after a failed write
 quote: scripts/lib/x.sh | trap release EXIT
 $_c1: done — the trap is in"; _rc=$?
 assert_eq "[P2] a line on another stage's record is an answer, with the state shown" \
-    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"answered","seen":"open","text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
+    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"answered","seen":"open","of":"run-a/1/33/the lock is not released on error","text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
     "$_rc|$(jq -c '.[0] | del(.line)' <<< "$_ops")"
 assert_eq "[P2] a line on the stage's own record moves it" '{"op":"move","id":"BUTRAP-1","at":"open","to":"done","note":{"text":"the trap is in"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _parse "$_f1: answered — x

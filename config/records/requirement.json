@@ -13,6 +13,7 @@
   "settles": ["met"],
   "fields": {
     "limit": {"type": "boolean"},
-    "source": {"type": "object"}
+    "source": {"type": "object"},
+    "tag": {"type": "string"}
   }
 }
