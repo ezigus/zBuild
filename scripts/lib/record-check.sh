@@ -36,10 +36,10 @@ zb_rec_check() {
         | .records | arrays | .[] | . as $r
           | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.kind | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
               then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id and kind"
-            elif ($r.born | type) != "string" then "\($r.id): it carries no stamp (born)"
+            elif ($r.born | type) != "string" or $r.born == "" then "\($r.id): it carries no stamp (born)"
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
-            elif any($r.history[]; (.stamp | type) != "string") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
+            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
               then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
@@ -89,11 +89,14 @@ zb_rec_rules_check() {
       # gives it (letters and _, a letter at each end).
       def isword: type == "string" and test("^[a-z]+(-[a-z]+)*\\z");
       def words: type == "array" and all(.[]; isword);
-      def isfield: test("^[a-z]([a-z_]*[a-z])?\\z");
+      # kind is not a field: a kind line in a reply names the kind of the record.
+      def isfield: test("^[a-z]([a-z_]*[a-z])?\\z") and . != "kind";
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
             | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+              # Every key the code reads is there (a list may be empty): no reader needs a default.
+              (("initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
                else
                 (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),

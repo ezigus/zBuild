@@ -32,8 +32,8 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
   and all((.next // {}) | keys[]; test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}\\z"))
   and all(.records[]; type == "object" and (.id | type) == "string" and (.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) and (.kind | type) == "string"
-    and (.text | type) == "string" and (.born | type) == "string" and (.fields | type) == "object" and all(.fields | keys[]; test("^[a-z][a-z_]*\\z")) and (.history | type) == "array"
-    and all(.history[]; type == "object" and (.stamp | type) == "string")
+    and (.text | type) == "string" and (.born | type) == "string" and .born != "" and (.fields | type) == "object" and all(.fields | keys[]; test("^[a-z][a-z_]*\\z")) and (.history | type) == "array"
+    and all(.history[]; type == "object" and (.stamp | type) == "string" and .stamp != "")
     and ([.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length == 0))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
     | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and ($own[.id] | not)
