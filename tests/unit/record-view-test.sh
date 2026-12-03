@@ -119,6 +119,8 @@ for _bm in '{}' '{"owes": "TELOCK-1"}' '{"owes": [1]}' '[]' '"x"'; do
     assert_eq "[V4] a message that is not one zb_rec_message makes ($_bm) is refused, never read as owing nothing" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/v4b.err")"
 done
 assert_eq "[V4] an id with a trailing newline is no id" "" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TEXTRA-1\n"}]}')"
+zb_rec_unowed "$_m" 'not json' > /dev/null 2> "$T/v4u.err"; _rc=$?
+assert_eq "[V4] zb_rec_unowed refuses a reply it cannot read" "1|yes" "$_rc|$(_yes grep -q 'a reply it cannot read' "$T/v4u.err")"
 for _bm in '{"carries": ["TELOCK-1"]}' '{"owes": "TELOCK-12"}' 'nope' '{"owes": [1]}' '[]' '"x"'; do
     zb_rec_unowed "$_bm" '{"answers": [{"id": "TELOCK-1"}]}' > /dev/null 2> "$T/v4c.err"; _rc=$?
     assert_eq "[V4] zb_rec_unowed refuses a message that is not one zb_rec_message makes ($_bm)" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/v4c.err")"
