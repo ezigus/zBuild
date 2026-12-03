@@ -88,25 +88,28 @@ def val: if type == "string" then .
 # square of the text in jq 1.7); each unsaved id found is then replaced where it
 # is not followed by another digit, and the text masked again: "new test"
 # before "oken=" would spell a secret.
-# Any character not ASCII between a capital or digit and a digit is drawn as
-# "-": a person reads it as a dash, so an id written with one is an id (no list
-# of look-alikes to fall short); ASCII and prose dashes are left as they are.
+# Any character not ASCII before a digit is read as "-" to find ids (hideids
+# checks the code before it): a person reads it as a dash, so an id written with
+# one is an id, and no list of look-alikes falls short. Only the ids found are
+# replaced in the text; the rest is drawn as written.
 def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
-    | if . > 127 and $i > 0 and (($c[$i - 1] >= 65 and $c[$i - 1] <= 90) or ($c[$i - 1] >= 48 and $c[$i - 1] <= 57))
-         and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
+    | if . > 127 and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
 # A word from a file (a stage, state, kind or field name): masked, on one line.
 def word: tostring | mask | gsub("[\\r\\n]+"; " ");
-def hideids($kept; $kinds): iddash as $x | ($x | split("-")) as $p
-  | if ($p | length) < 2 then $x else
+def hideids($kept; $kinds): . as $t | iddash as $x | ($x | split("-")) as $p
+  | if ($p | length) < 2 then $t else
     # At each dash the code is its last 6 characters or, glued to a letter or
     # digit, its last 5: a token either reading of which is saved is a saved id.
     ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
       | $p[$k - 1][-6:] as $s6 | [$s6, $s6[-5:]] | map(select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"))) as $v
-      | select(($v | length) > 0 and (any($v[]; $kept[. + "-" + $d]) | not))
-      | {c: $v[0], d: $d, kind: ([$v[] | $kinds[. + "-" + $d] | select(. != null)][0] // "record")}]
+      | select(($v | length) > 0)
+      | if any($v[]; $kept[. + "-" + $d]) then {c: ([$v[] | select($kept[. + "-" + $d])][0]), d: $d, to: null}
+        else {c: $v[0], d: $d, to: "new \([$v[] | $kinds[. + "-" + $d] | select(. != null)][0] // "record")"} end]
      | unique_by(.c + "-" + .d)) as $hit
-  | if ($hit | length) == 0 then $x
-    else reduce $hit[] as $h ($x; gsub($h.c + "-" + $h.d + "(?![0-9])"; "new \($h.kind)")) | mask end end;
+  # Each id found is replaced in the text as written, whichever dash it has: a
+  # saved one with its dash a dash, an unsaved one by what it is.
+  | if ($hit | length) == 0 then $t
+    else reduce $hit[] as $h ($t; gsub($h.c + "(-|[^\\x{0}-\\x{7F}])" + $h.d + "(?![0-9])"; $h.to // "\($h.c)-\($h.d)")) | mask end end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
 def onterm: cleanc | split("\n") | join(" ⏎ ");
@@ -243,14 +246,19 @@ zb_rec_render_people() {
 # last. Starts no process.
 zb_rec_status_line() {
     [[ "$1" == 0 ]] && return 0
-    local _m="${4:-}" _sf _dl
-    # A look-alike dash is a dash: an id written with one is still an id. Each
-    # is replaced as its own bytes, so the caller's locale does not matter.
-    for _dl in ˗ ‐ ‑ ‒ – — ― ⁃ − ﹘ ﹣ －; do _m="${_m//"$_dl"/-}"; done
+    local _m="${4:-}" _sf _a _t
     # Printable ASCII only: an invisible character drops out, so a secret it
-    # split is whole again for the mask, and no control or escape passes.
+    # split is whole again for the mask, and no control or escape passes. Bytes,
+    # so the caller's locale does not matter.
     local LC_ALL=C
+    _a="${_m//[^ -~$'\n']/}"
+    # A run of characters not ASCII right after an id's code, before a digit, is
+    # read as its dash (as people read it, §9). A dash only splits a token, never
+    # makes one, so this copy is used unless the first holds a secret.
+    local _dre=$'([A-Z]{2}[A-Z][A-Z0-9]{2,3})[\x80-\xff]+([0-9])'
+    while [[ "$_m" =~ $_dre ]]; do _m="${_m/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"}"; done
     _m="${_m//[^ -~$'\n']/}"
+    zbuild_mask_secrets_v _t "$_a"; [[ "$_t" == "$_a" ]] || _m="$_a"
     _m="${_m//$'\n'/; }"; _m="${_m//record-file: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
     # header only, and the library's lines are joined here.

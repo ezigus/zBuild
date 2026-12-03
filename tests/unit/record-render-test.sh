@@ -202,13 +202,20 @@ assert_eq "[D12] a modifier minus and a hyphen bullet in an id count as dashes" 
 zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
 assert_eq "[D12] a look-alike dash in an id counts; a prose dash stays" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")"
-for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00; do
+for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00 00B7; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
     DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" dasher finding DADASH "see ${_idn%-*}${_dch}${_idn##*-} here"
     _odd="$(zb_rec_render_people "$SV" terminal "$DD")"; _rdd=$?
     assert_eq "[D12] U+$_dc in an unsaved id: hidden for people, the record drawn" "0|no|yes" "$_rdd|$(_has "$_odd" "${_idn%-*}")|$(_has "$_odd" "see new record here")"
 done
 
+PR="$T/records-prose.json"; zb_rec_new_v _id "$PR" proser finding PRTEXT "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')"
+for _w in terminal markdown; do
+    assert_eq "[D12] text with no id is drawn as written: a character between digits is no dash ($_w)" "yes" \
+        "$(_has "$(zb_rec_render_people "$SV" "$_w" "$PR")" "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')")"
+done
+assert_eq "[D14] the same on the status line: no dash made between digits" "yes" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'a 3\u00d73 grid')")" "a 33 grid")"
 F5C="$T/records-five.json"; zb_rec_new_v _id "$F5C" fiver finding FVABC "five" ; zb_rec_new_v _id "$F5C" fiver finding FVAB1 "five with a digit"
 zb_rec_new_v _id "$F5C" fiver finding FVTXT "see FVABC-1 and $(printf 'FVAB1\u20111') and API$(printf '\u2014')and that"
 _o5="$(zb_rec_render_people "$T/no-saved-five" terminal "$F5C")"
@@ -249,11 +256,13 @@ assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "199
 
 assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
-for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D; do
+for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
     _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
     assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"
 done
+assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
 assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_abcdefghijklmnopq\u200brstuvwxyzABCDEFGHIJ0123')")" rstuvwxyz)"
 mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
