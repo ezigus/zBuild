@@ -77,6 +77,10 @@ assert_eq "[P4] the stop word ends the item: text after it joins nothing" "1|rel
 _parse "| orphan"$'\n'"$_f1: answered — released"$'\n'"|"$'\n'"| more"; _rc=$?
 assert_eq "[P4] a | line under no item is a problem; a lone bar inside text is a blank line of it" "1|yes|released more" \
     "$_rc|$(_yes grep -qF 'line 1: text that carries on (| ) has nothing above it to join' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+for _ls in $'\u2028' $'\u2029' $'\u0085' $'\f' $'\v'; do
+    _parse "$_f1: answered — a${_ls}$_f2: answered — b"; _rc=$?
+    assert_eq "[P3] every line break ends a line ($(printf '%s' "$_ls" | od -An -tx1 | tr -d ' '))" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
+done
 _m0="$(zb_rec_message engine build "$_f1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" $'  \n'; _rc=$?
 assert_eq "[P4] an empty reply is a problem, said what to write" "1|yes" "$_rc|$(_yes grep -qF 'the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise' <<< "$_probs")"

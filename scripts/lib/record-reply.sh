@@ -74,10 +74,12 @@ def fieldval($kn; $key; $val):
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
-# CRLF is one line break; a bare carriage return ends a line too (one pass,
+# CRLF is one line break; a bare carriage return, a vertical tab, a form feed
+# and the Unicode line breaks end a line too (one pass,
 # then a plain split).
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
-    | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end) else . end] | implode | split("\n") | to_entries) as $lines
+    | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end)
+      elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
