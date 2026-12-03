@@ -114,6 +114,10 @@ assert_eq "[V4] the ids it answers without owing are named" "TEXTRA-1" "$(zb_rec
 _esc="$(printf '\033]52;c;Zm9v\007')"
 assert_eq "[V4] only text in an id's form is printed as an id: control sequences in a reply's ids are not" "TEXTRA-1" \
     "$(zb_rec_unowed "$_m" "$(jq -cn --arg e "$_esc" '{answers: [{id: "TELOCK-1"}, {id: "TEXTRA-1"}, {id: $e}]}')")"
+for _bm in '{}' '{"owes": "TELOCK-1"}'; do
+    zb_rec_unanswered "$_bm" '{"answers": []}' > /dev/null 2> "$T/v4b.err"; _rc=$?
+    assert_eq "[V4] a message that is not one zb_rec_message makes ($_bm) is refused, never read as owing nothing" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/v4b.err")"
+done
 _out="$(zb_rec_unanswered "$_m" 'not json' 2> "$T/v4.err")"; _rc=$?
 assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1" "1|TELOCK-1 TEFAST-1" "$_rc|$_out"
 

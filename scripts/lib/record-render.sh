@@ -59,7 +59,10 @@ def cleanc: explode | map(if ctl then 65533 else . end) | implode;
 # Combining marks too: one inside a token breaks the patterns, yet it reads whole.
 def combining: (. >= 768 and . <= 879) or (. >= 6832 and . <= 6911) or (. >= 7616 and . <= 7679)
   or (. >= 8400 and . <= 8447) or (. >= 65056 and . <= 65071);
-def strip: explode | map(select((invisible or ctl or combining) | not)) | implode | gsub("\\p{M}"; "");
+# Any other mark (the Unicode category), tested one character at a time: a
+# global replace would cost the square of the text.
+def ismark: . >= 768 and ([.] | implode | test("^\\p{M}$"));
+def strip: explode | map(select((invisible or ctl or combining or ismark) | not)) | implode;
 def hassecret: strip | pats != .;
 # The text as drawn is looked at too: a control first in a value shows as
 # U+FFFD, which the patterns take as part of it.

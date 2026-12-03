@@ -51,7 +51,7 @@ zb_rec_check() {
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
             elif any($st.records[]?; .id == $a.id) then "an answer to \($a.id): the file'"'"'s own record"
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
-            else kind($a.kind) as $K
+            else kind($a.kind // "") as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
               elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): a \($a.kind) is answered \($K.answers | words), not \($a.state)"
               else empty end end)' "$_ZB_REC_RULES"/*.json 2>&1)" \

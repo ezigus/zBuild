@@ -96,7 +96,8 @@ zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
     _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
-      | def ids($s): [$s | splits("[ \t\n\r]+") | select(. != "")];
+      # White space made spaces in one pass, then a plain split: linear.
+      | def ids($s): [$s | explode | map(if . == 9 or . == 10 or . == 13 then 32 else . end) | implode | split(" ")[] | select(. != "")];
       ids($cs) as $c | ids($os) as $o
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
@@ -121,11 +122,13 @@ def isid: test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$");'
 zb_rec_unanswered() {
     local _res
     _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
-      ($mr | fromjson) as $m | reply($r) as $p
-      | (($m.owes // []) | if type == "array" then . else [] end) as $ow
+      ($mr | try fromjson catch null) as $m | reply($r) as $p
+      | if ($m | type) != "object" or ($m.owes | type) != "array" or any($m.owes[]; type != "string")
+        then "NOMSG" else $m.owes as $ow
       | if $p == null then "BAD " + ($ow | join(" "))
-        else "OK " + ([$p.answers[].id] as $a | [$ow[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end' 3<<< "$2" 4<<< "$1" 2>&1)" \
-        || { _zb_rec_fail "the message is not one zb_rec_message makes: ${_res//$'\n'/ }"; return 1; }
+        else "OK " + ([$p.answers[].id] as $a | [$ow[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end end' 3<<< "$2" 4<<< "$1" 2>&1)" \
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
+    [[ "$_res" == NOMSG ]] && { _zb_rec_fail "the message is not one zb_rec_message makes (no list of owed ids): make it with zb_rec_message"; return 1; }
     printf '%s\n' "${_res#* }"
     [[ "$_res" == "OK "* ]] && return 0
     _zb_rec_fail "a reply it cannot read answers nothing: every owed record stays unanswered"

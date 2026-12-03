@@ -34,7 +34,7 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
     and (.text | type) == "string" and (.born | type) == "string" and (.fields | type) == "object" and (.history | type) == "array"
     and all(.history[]; type == "object"))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
-    | all(.answers[]; type == "object" and (.id | type) == "string" and .by == $fb and ($own[.id] | not)
+    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and ($own[.id] | not)
       and (.of | type) == "string" and (.after | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -217,10 +217,11 @@ _zb_rec_update() {
     # No subshell on the way: the reason is asked for only when a step fails.
     local _why
     if ! { printf '%s\n' "${_res#*$'\n'}" > "$_file.tmp"; } 2>/dev/null; then
-        _why="$( { : > "$_file.tmp"; } 2>&1)"; _zb_rec_fail "could not write $_file.tmp: ${_why//$'\n'/ }"; return 3
+        _why="$( { : > "$_file.tmp"; } 2>&1)"; _zb_rec_fail "could not write $_file.tmp: ${_why:-the disk may be full}"; return 3
     fi
+    # The move is never run twice: a second try that lands would read as failed.
     if ! mv -f "$_file.tmp" "$_file" 2>/dev/null; then
-        _why="$(mv -f "$_file.tmp" "$_file" 2>&1)"; _zb_rec_fail "could not write $_file: ${_why//$'\n'/ }"; return 3
+        _zb_rec_fail "could not move $_file.tmp over $_file (the folder's permissions, or a full disk): $_file is as it was"; return 3
     fi
 }
 
