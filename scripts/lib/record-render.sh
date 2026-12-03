@@ -59,7 +59,7 @@ def cleanc: explode | map(if ctl then 65533 else . end) | implode;
 # Combining marks too: one inside a token breaks the patterns, yet it reads whole.
 def combining: (. >= 768 and . <= 879) or (. >= 6832 and . <= 6911) or (. >= 7616 and . <= 7679)
   or (. >= 8400 and . <= 8447) or (. >= 65056 and . <= 65071);
-def strip: explode | map(select((invisible or ctl or combining) | not)) | implode;
+def strip: explode | map(select((invisible or ctl or combining) | not)) | implode | gsub("\\p{M}"; "");
 def hassecret: strip | pats != .;
 # The text as drawn is looked at too: a control first in a value shows as
 # U+FFFD, which the patterns take as part of it.
@@ -229,6 +229,7 @@ zb_rec_render_people() {
 # that it could not be written (the disk or the setup); the library's words
 # last. Starts no process.
 zb_rec_status_line() {
+    [[ "$1" == 0 ]] && return 0
     local _m="${4:-}" _sf _dl
     # A look-alike dash is a dash: an id written with one is still an id. Each
     # is replaced as its own bytes, so the caller's locale does not matter.

@@ -1,5 +1,5 @@
 {
-  "_doc": "A change: build's work for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage may answer it wrong.",
+  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage may answer it wrong.",
   "initial": "open",
   "states": ["open", "done", "wrong", "not-mine"],
   "closed": ["done"],

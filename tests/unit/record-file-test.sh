@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # tests/unit/record-file-test.sh — each stage keeps its own records, by the
-# engine's standards (#2675, #2677, ADR-077 §1–§5, §7).
+# engine's standards (#2675, #2677, ADR-077 §1–§5).
 #
 # Why: one store every stage wrote made the engine's rules a list of stages,
 # and one file a monolith (decided with the user, #2677). A stage's records
@@ -30,8 +30,6 @@
 #             and to write; a write the disk or the setup refuses is rc 3,
 #             naming zb_rec_check and the saved copy, never started again; an
 #             empty file is such a file; zb_rec_check names each fault
-# F8 [change] when the issue changes, the stage's requirements from the
-#             changed parts go to rejudge
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,8 +45,6 @@ setup_test_env "record-file"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 F="$T/records-test.json"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
-# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_o1="" _o2="" _o3="" _o4=""
 _get() { zb_rec_get "$1" "$2" | jq -r "$3"; }   # <file> <id> <jq filter>
 _yes() { "$@" && echo yes || echo no; }
 
@@ -166,7 +162,7 @@ zb_rec_answer "$B" build "$_m5" TELOCK-1 answered "not carried" 2> "$T/f5c.err";
 assert_eq "[F5] an answer to a record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not in the message' "$T/f5c.err")"
 _m5b="$(zb_rec_message engine build "TELOCK-2 TELOCK-1" "TELOCK-2" "$F")"
 zb_rec_answer "$B" build "$_m5b" TELOCK-1 answered "carried, not owed" 2> "$T/f5i.err"; _rc=$?
-assert_eq "[F5] an answer to a record the message carries but does not owe is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not owed an answer: it is carried to be seen' "$T/f5i.err")"
+assert_eq "[F5] a record the message shows but does not owe may be answered (decided with the user)" "0|TELOCK-1" "$_rc|$(jq -r '.answers[-1].id' "$B")"
 zb_rec_answer "$B" build '{"carries": ["TELOCK-2"]}' TELOCK-2 answered "a hand-made message" 2> "$T/f5d.err"; _rc=$?
 assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/f5d.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "" 2> "$T/f5e.err"; _rc=$?
@@ -303,25 +299,5 @@ assert_eq "[F7] a jq that fails on a read is rc 3, never \"no such record\" (rc 
 assert_eq "[F7] a write that lands starts one subshell, jq's: none for the write to .tmp or the move" "0|1|TEITEM-2" "$(cat "$T/f7.rc")|$(tr -d ' ' < "$T/f7.forks")|$(_get "$_FX" TEITEM-2 .id)"
 ( PATH="$_shj:$PATH"; zb_rec_new_v _id "$_FX" test finding TEITEM "jq fails" > /dev/null 2>&1; echo "$?" ) > "$T/f7jw.out"
 assert_eq "[F7] a jq that fails on a write is rc 3" "3" "$(cat "$T/f7jw.out")"
-
-# ── F8 ───────────────────────────────────────────────────────────────────────
-I="$T/records-intake.json"
-zb_rec_new_v _v1 "$I" intake issue-text RQBODY "the issue, version 1" '{"parts": ["Problem", "Required"]}'
-zb_rec_new_v _v2 "$I" intake issue-text RQBODY "the issue, version 2" '{"parts": ["Problem", "Required"]}'
-zb_rec_new_v _o1 "$I" intake requirement RQFSTG "from Required, v1" '{"source": {"issue_text": "RQBODY-1", "part": "Required"}}'
-zb_rec_new_v _o2 "$I" intake requirement RQPROB "from Problem, v1" '{"source": {"issue_text": "RQBODY-1", "part": "Problem"}}'
-zb_rec_new_v _o3 "$I" intake requirement RQOTHR "from Required, another text" '{"source": {"issue_text": "RQBODY-2", "part": "Required"}}'
-zb_rec_new_v _o4 "$I" intake requirement RQGONE "removed" '{"source": {"issue_text": "RQBODY-1", "part": "Required"}}'
-zb_rec_move "$I" intake "$_o4" removed
-_out="$(zb_rec_issue_changed "$I" intake RQBODY-1 RQBODY-2 Required)"; _rc=$?
-assert_eq "[F8] a changed part sends the stage's requirements from it to rejudge, printing them" "0|$_o1" "$_rc|$_out"
-assert_eq "[F8] an unchanged part, another text and a removed one keep their state" "rejudge|open|open|removed" \
-    "$(_get "$I" "$_o1" .state)|$(_get "$I" "$_o2" .state)|$(_get "$I" "$_o3" .state)|$(_get "$I" "$_o4" .state)"
-assert_eq "[F8] the move is the raiser's own, in the history" "rejudge|intake" "$(_get "$I" "$_o1" '.history[-1] | "\(.state)|\(.by)"')"
-_before="$(cat "$I")"
-_out="$(zb_rec_issue_changed "$I" intake RQBODY-1 RQBODY-2)"; _rc=$?
-assert_eq "[F8] no changed part moves nothing" "0||yes" "$_rc|$_out|$(_yes test "$(cat "$I")" == "$_before")"
-zb_rec_issue_changed "$I" intake RQBODY-9 RQBODY-2 Required 2> "$T/f8.err"; _rc=$?
-assert_eq "[F8] an unknown issue text is refused" "1|yes" "$_rc|$(_yes grep -q 'no issue text RQBODY-9' "$T/f8.err")"
 
 print_test_results

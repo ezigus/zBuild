@@ -97,7 +97,8 @@ zb_rec_message() {
       | def ids($s): [$s | splits("[ \t\n\r]+") | select(. != "")];
       ids($cs) as $c | ids($os) as $o
       | ([$c[] | select($ix[.] == null)][0]) as $u
-      | ([$o[] | . as $x | select(($c | index($x)) == null)][0]) as $x
+      | ($c | map({key: ., value: true}) | from_entries) as $ctab
+      | ([$o[] | select($ctab[.] | not)][0]) as $x
       | if $u != null then "ERR a message carries no unknown record: \($u)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
@@ -118,8 +119,10 @@ zb_rec_unanswered() {
     local _res
     _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
       reply($r) as $p
-      | if $p == null then "BAD " + ($m.owes | join(" "))
-        else "OK " + ([$p.answers[].id] as $a | [$m.owes[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end')" || return 1
+      | (($m.owes // []) | if type == "array" then . else [] end) as $ow
+      | if $p == null then "BAD " + ($ow | join(" "))
+        else "OK " + ([$p.answers[].id] as $a | [$ow[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end' 2>&1)" \
+        || { _zb_rec_fail "the message is not one zb_rec_message makes: ${_res//$'\n'/ }"; return 1; }
     printf '%s\n' "${_res#* }"
     [[ "$_res" == "OK "* ]] && return 0
     _zb_rec_fail "a reply it cannot read answers nothing: every owed record stays unanswered"

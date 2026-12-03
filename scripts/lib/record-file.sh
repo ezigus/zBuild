@@ -251,7 +251,6 @@ zb_rec_answer() {
         elif ($mm | length) != 1 or (msgok($mm[0]) | not) then {error: "the message is not one zb_rec_message makes: make it with zb_rec_message"}
         else $mm[0] as $m
         | if ($m.carries | index($id)) == null then {error: "\($id) is not in the message"}
-          elif (($m.owes // []) | index($id)) == null then {error: "\($id) is not owed an answer: it is carried to be seen"}
           else answer($id; $m.kinds[$id]; $w; $m.seen[$id]; $m.of[$id]; $m.moves[$id]; $text[:-1]; $n[0]) end end' \
         --arg id "$4" --arg w "$5" --rawfile mraw /dev/fd/5 --rawfile text /dev/fd/3 --rawfile nraw /dev/fd/4 \
         3<<< "$6" 4<<< "${7:-{\}}" 5<<< "$3"
@@ -269,31 +268,6 @@ zb_rec_apply() {
     read -r -a _ids <<< "$_ZB_REC_OUT"
     (( ${#_ids[@]} )) && printf '%s\n' "${_ids[@]}"
     return 0
-}
-
-# zb_rec_issue_changed <file> <by> <old> <new> <part…> — the issue's text changed
-# from <old> to <new> (both <by>'s issue texts) in <part…>: every requirement of
-# <by>'s taken from those parts of <old> goes to rejudge where its state allows;
-# prints their ids. With no part, nothing moves.
-zb_rec_issue_changed() {
-    local _file="$1" _by="$2" _old="$3" _new="$4" _p _parts=""; shift 4
-    (( $# )) || return 0
-    # The parts go one a line: the rules files are jq's inputs, so no --args.
-    for _p in "$@"; do _parts+="$_p"$'\n'; done
-    _zb_rec_update "$_file" "$_by" '
-      ($partsraw | split("\n") | map(select(. != ""))) as $parts
-      | if (at($old) == null or .records[at($old)].kind != "issue-text") then {error: "no issue text \($old)"}
-        elif (at($new) == null or .records[at($new)].kind != "issue-text") then {error: "no issue text \($new)"}
-        else kind("requirement") as $K
-          | [.records | to_entries[]
-              | select(.value.kind == "requirement" and (.value.fields.source.issue_text // null) == $old)
-              | select((.value.fields.source.part // null) as $p | ($parts | index($p)) != null)
-              | select(.value as $r | [$K.moves[] | select(.to == "rejudge" and (.from | index($r.state)) != null)] | length > 0)
-              | .key] as $ix
-          | {out: ([$ix[] as $x | .records[$x].id] | join(" ")),
-             store: (reduce $ix[] as $x (.; .records[$x].state = "rejudge" | .records[$x].history += [hist("rejudge")]))} end' \
-        --arg old "$_old" --arg new "$_new" --arg partsraw "$_parts" || return
-    printf '%s\n' "$_ZB_REC_OUT"
 }
 
 # _zb_rec_read <file> <program> [jq args…] — a read of one stage's own file: rc 2

@@ -148,9 +148,10 @@ _parse "$_f1: answered — $(printf '\u3164\u200b\u115f')
 
 BUFILL: open — $(printf '\u3164\uffa0\u1160')"
 assert_eq "[P4] text of blank fillers and format marks is no text: an answer's, a new record's" "yes|yes" "$(_w 'line 1: an answer needs its text')|$(_w 'line 3: a new record needs its text')"
-assert_eq "[P4] an answer to a record the reply does not owe is a problem" "yes" "$(_w4 "line 7: TEFAST-1 is not owed an answer: it is carried to be seen")"
-_parse "$_f2: answered — not owed"
-assert_eq "[P4] the owed answer missing" "yes" "$(_w 'TELOCK-1 is owed an answer and has none')"
+assert_eq "[P4] a word another stage's record is not answered with, on a record carried but not owed" "yes" "$(_w4 "line 7: a finding is answered answered or assumed, not closed")"
+_parse "$_f2: answered — carried, not owed"; _rc=$?
+assert_eq "[P4] a record shown but not owed may be answered (decided with the user); the owed one missing is a problem" "1|answer|yes" \
+    "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$(_w 'TELOCK-1 is owed an answer and has none')"
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: answered — x
 severity: high"; _rc=$?
@@ -194,6 +195,8 @@ for _s in '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "bui
     zb_rec_reply_take "$BU" "$_msg" "$_s" _ask_n "p" > /dev/null 2> "$T/p6b.err"; _rc=$?
     assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked, the library's rc 0" "3|0|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
 done
+zb_rec_reply_take "$BU" "$_msg" '{"by": "build", "prefix": "BX", "creates": ["change"]}' _ask_n "p" > /dev/null 2> "$T/p6p.err"; _rc=$?
+assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not asked, the library's rc 0" "3|0|0|yes" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q "its records start with BU, not BX" "$T/p6p.err")"
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
 assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it, the library's rc 0" "3|yes|0" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")|$_ZB_REC_LIB_RC"
 ln -s "$BU" "$T/records-link.json"
@@ -212,7 +215,7 @@ else
 fi
 chmod 755 "$T/rodir"
 zb_rec_reply_take "$TE" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6d.err"; _rc=$?
-assert_eq "[P6] another stage's file: rc 3" "3|yes" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/p6d.err")"
+assert_eq "[P6] another stage's file: rc 3, the caller's, the library's rc 0" "3|yes|0" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/p6d.err")|$_ZB_REC_LIB_RC"
 _ask_fail() { printf 'ask\n' >> "$T/asks"; return 7; }
 zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_fail "p" > /dev/null 2> "$T/p6e.err"; _rc=$?
 assert_eq "[P6] a failed call is rc 4, asked once" "4|1" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')"

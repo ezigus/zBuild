@@ -67,10 +67,10 @@ def fieldval($kn; $key; $val):
   else (if $absent then {schema: 2, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
   | if $own == null then "BROKEN"
     elif $own.by != $S.by then "OTHER \($own.by)'"'"'s records, not \($S.by)'"'"'s"
+    elif ($own | fprefix) != null and ($own | fprefix) != $S.prefix then "PREFIX its records start with \($own | fprefix), not \($S.prefix)"
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
-| (($m.owes // []) | map({key: ., value: true}) | from_entries) as $otab
 | ($zbreply | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
@@ -99,9 +99,6 @@ def fieldval($kn; $key; $val):
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
-        # Another stage'"'"'s record is answered only when the reply owes it: one
-        # carried to be seen is not for this stage to judge.
-        elif ($otab[$id] | not) then bad("\($id) is not owed an answer: it is carried to be seen") | .ans[$id] = true
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
           | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], moves: $m.moves[$id], text: $hdr.text, note: {}, line: $k}]
@@ -186,7 +183,8 @@ zb_rec_reply_ops_v() {
         STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
         NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; _ZB_REC_LIB_RC=0; return 2 ;;
         BROKEN) _zro_probs="$_file is not a records file (not one JSON object of its shape): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2 ;;
-        "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own"; return 2 ;;
+        "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own (the caller passed another stage's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the stage given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;
     esac
     # The first line by read and the rest by its length: a pattern cut costs the
     # square of the text, which is long for a long reply.
