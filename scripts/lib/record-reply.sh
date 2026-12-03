@@ -241,8 +241,8 @@ zb_rec_reply_ops_v() {
 # cannot fix (the file, the stage given, the message) is rc 3, said before it
 # is asked; a model call that fails is the call's: rc 4 (ADR-060 §8), not asked
 # again. Prints the changes' ids. _ZB_REC_LIB_RC holds the records library's own
-# rc (1 a refusal of the library's own the reply did not cause, 2 a file that
-# cannot be used, 3 the disk or the setup, else 0), which is what
+# rc for a refusal no line of the reply caused (2 a file that cannot be used,
+# 3 the disk or the setup, else 0), which is what
 # zb_rec_status_line takes; the take's rc is not.
 _ZB_REC_LIB_RC=0
 zb_rec_reply_take() {
