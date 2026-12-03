@@ -229,7 +229,7 @@ The acceptance block's WIRING is written as every list is: `WIRING: <path>`, or 
 
 ## Amendment 2026-12-01 (#2675) — a requirement becomes a record: its tag a field, its life a state
 
-ADR-077 makes every requirement a record whose state (open, covered, met, untestable, removed, rejudge) and fields (its tag, source and evidence) replace the status tags kept in requirements.json. Ids are minted by the store and never reused (ADR-077 §4). Intake and the judges move in #2678–#2679, which amend this ADR. Nothing moves in #2675.
+ADR-077 makes every requirement a record kept by the stage that reads the issue: its own state (open, removed, rejudge) and fields (its source, its limit flag), and the answers other stages give it — covered or untestable (test-author), met or not-met (issue-acceptance, whose verdict settles it) — replace the status tags kept in requirements.json (amended 2026-12-02, #2677: there is no shared store; each stage keeps its own records). Ids are given by the raising stage's own file and never reused (ADR-077 §4). Intake and the judges move in #2678–#2679, which amend this ADR. Nothing moves in #2675.
 
 
 ## Amendment 2026-12-01 (#2676) — §10: engine code waiting for its first caller

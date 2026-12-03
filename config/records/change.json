@@ -10,6 +10,8 @@
     {"from": ["done", "wrong", "not-mine"], "to": "open"}
   ],
   "answers": ["wrong"],
+  "verdicts": [],
+  "settles": [],
   "fields": {
     "step": {"type": "string"},
     "files": {"type": "array"}

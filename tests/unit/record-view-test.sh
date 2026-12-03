@@ -20,6 +20,10 @@
 #             file patterns
 # V4 [change] the owed ids a reply leaves unanswered, and those it answers
 #             without owing, are named; a reply it cannot read answers nothing
+# V5 [change] a record's verdict is the latest answer whose word its kind
+#             names a verdict, from every file in the order given: another
+#             stage's check settles where it stands, so a raiser that never runs
+#             again need not agree (decided with the user, #2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +38,8 @@ setup_test_env "record-view"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_c1="" _f1="" _f2="" _r1="" _t1=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -68,6 +74,11 @@ assert_eq "[V2] two files whose records share a prefix are rc 2, named" "2|yes" 
 _bad="$T/records-bad.json"; printf '{not json' > "$_bad"
 zb_rec_view "$TE" "$_bad" > /dev/null 2> "$T/v2c.err"; _rc=$?
 assert_eq "[V2] a file that cannot be used is rc 2, named, with what to do" "2|yes" "$_rc|$(_yes grep -q "$_bad is not a records file.*zb_rec_check" "$T/v2c.err")"
+# An id two files hold: only a file the library did not write can, so one is
+# written by hand with a record of another prefix after its own.
+_two="$T/records-two.json"; jq -c '.records += [.records[0] | .id = "BUTRAP-1"]' "$TE" > "$_two"
+zb_rec_view "$_two" "$BU" > /dev/null 2> "$T/v2e.err"; _rc=$?
+assert_eq "[V2] an id two files hold is rc 2, named" "2|yes" "$_rc|$(_yes grep -q "BUTRAP-1 is held by $_two and $BU" "$T/v2e.err")"
 printf '' > "$T/records-empty.json"
 zb_rec_view "$TE" "$T/records-empty.json" > /dev/null 2> "$T/v2d.err"; _rc=$?
 assert_eq "[V2] an empty file is one that cannot be used" "2" "$_rc"
@@ -95,5 +106,20 @@ assert_eq "[V4] the owed ids a reply leaves unanswered are named" "TEFAST-1" "$(
 assert_eq "[V4] the ids it answers without owing are named" "TEXTRA-1" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TELOCK-1"}, {"id": "TEXTRA-1"}]}')"
 _out="$(zb_rec_unanswered "$_m" 'not json' 2> "$T/v4.err")"; _rc=$?
 assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1" "1|TELOCK-1 TEFAST-1" "$_rc|$_out"
+
+# ── V5 ───────────────────────────────────────────────────────────────────────
+TA2="$T/records-ta2.json"; TS="$T/records-ts.json"; QA="$T/records-qa.json"
+zb_rec_new_v _t1 "$TA2" test-author test TAFILE "the lock test" '{"file": "tests/lock-test.sh"}'
+zb_rec_new_v _r1 "$TA2" test-author requirement TAREQQ "a requirement held here for the case"
+assert_eq "[V5] no answer yet: no verdict" "null" "$(zb_rec_view "$TA2" | jq -c '.[0].verdict')"
+zb_rec_answer "$TS" test "$_t1" test failing written "fails at line 3"
+ZBUILD_STAGE_TRY=2 zb_rec_answer "$TS" test "$_t1" test passing written "passes now"
+zb_rec_answer "$QA" issue-acceptance "$_r1" requirement covered open "an answer that is no verdict"
+_v5="$(zb_rec_view "$TA2" "$TS" "$QA")"
+assert_eq "[V5] the latest verdict, with who gave it, the run and the try" '{"state":"passing","by":"test","run":"run-a","try":2}' "$(jq -c '.[0].verdict' <<< "$_v5")"
+assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[0].state' <<< "$_v5")"
+assert_eq "[V5] an answer whose word is no verdict gives none" "null" "$(jq -c '.[1].verdict' <<< "$_v5")"
+zb_rec_answer "$QA" issue-acceptance "$_r1" requirement met open "the test proves it"
+assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].verdict | "\(.state)|\(.by)"')"
 
 print_test_results

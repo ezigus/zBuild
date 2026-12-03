@@ -1,5 +1,5 @@
 {
-  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage answers it covered, untestable, met or not-met.",
+  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage answers it covered, untestable, met or not-met; met and not-met are verdicts, and met settles it.",
   "initial": "open",
   "states": ["open", "removed", "rejudge"],
   "closed": ["removed"],
@@ -9,6 +9,8 @@
     {"from": ["rejudge"], "to": "open"}
   ],
   "answers": ["covered", "untestable", "met", "not-met"],
+  "verdicts": ["met", "not-met"],
+  "settles": ["met"],
   "fields": {
     "limit": {"type": "boolean"},
     "source": {"type": "object"}

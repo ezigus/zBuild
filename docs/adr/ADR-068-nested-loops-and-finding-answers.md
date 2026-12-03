@@ -324,7 +324,7 @@ On #2534 run 45997137687 test-author wrote nothing in rounds 1 and 2 of the buil
 
 ## Amendment 2026-12-01 (#2675) — findings and their answers become records
 
-ADR-077 makes every finding a record: the check that raised it, its state (open, answered, closed…) and who may change it (only its raiser closes it), and a message names the findings its reply owes an answer for. When the checks and their answers move (#2677–#2679), §5–§7's numbered items and kept answers are replaced by records; those issues amend this ADR. Nothing moves in #2675.
+ADR-077 makes every finding a record, kept by the stage that raised it (amended 2026-12-02, #2677: each stage keeps its own records): the check that raised it, its state (open, confirmed, overturned, closed) and who may change it (only its raiser; every other stage answers it, answered or assumed, in its own file, and every answer is shared), and a message names the findings its reply owes an answer for. When the checks and their answers move (#2677–#2679), §5–§7's numbered items and kept answers are replaced by records; those issues amend this ADR. Nothing moves in #2675.
 
 ## Enforced by
 

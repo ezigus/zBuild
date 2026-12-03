@@ -26,7 +26,9 @@ _ZB_REC_VIEW_JQ='
     | if $twice != null then "BAD \($twice)" elif $shared != null then "BAD \($shared)" elif $dup != null then "BAD \($dup)"
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
-        | [$fs[].doc.records[] | . + {answers: ($ans[.id] // [])}] as $view
+        # A verdict is the latest answer whose word the kind names one.
+        | [$fs[].doc.records[] | ($ans[.id] // []) as $a | ($rules[.kind].verdicts // []) as $vw
+            | . + {answers: $a, verdict: ([$a[] | select(.state as $w | $vw | index($w)) | {state, by, run, try}] | last)}] as $view
         | $view | viewtail
       end
   end'
@@ -44,6 +46,7 @@ _zb_rec_view_run() {
     shift
     for _f in "$@"; do
         if [[ -d "$_f" ]]; then _zb_rec_fail "$_f is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
+        if [[ -L "$_f" && ! -e "$_f" ]]; then _zb_rec_broken "$_f" "it is a link to nothing"; return 2; fi
         if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make $_f readable"; return 2; fi
         if [[ -e "$_f" && ! -s "$_f" ]]; then _zb_rec_broken "$_f" "it is empty"; return 2; fi
         if [[ -e "$_f" ]]; then _raws+=(--rawfile "f$_i" "$_f"); else _raws+=(--arg "f$_i" ""); fi
@@ -61,7 +64,9 @@ _zb_rec_view_run() {
 }
 
 # zb_rec_view <file…> — every record in the files, in their order, each with
-# every answer to it from every file (each naming its stage), as a JSON array.
+# every answer to it from every file (each naming its stage) and its verdict:
+# the latest answer whose word its kind names a verdict ({state, by, run, try},
+# or null), as a JSON array.
 # A file not there is a stage with no records. rc 2 when a file cannot be used,
 # two files are one stage's, two give one prefix or two hold one id.
 zb_rec_view() {

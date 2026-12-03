@@ -29,15 +29,19 @@
 #              said so, nothing drawn
 # D10 [change] each draw runs one jq
 # D11 [change] a long text is drawn whole in markdown
-# D12 [change] an id reaches people only once the saved copy of its file holds
-#              it; until then it is shown as new, wherever it is written
+# D12 [change] an id reaches people only once a saved copy in the saved folder
+#              holds it, whichever stage's file: every other id, whatever its
+#              dash, is shown as new, wherever it is written
 # D13 [change] no saved copy yet: rc 0, no id; a saved copy that cannot be
 #              used: rc 3, no id, said why; no saved folder named: rc 2
 # D14 [change] the status line: nothing for rc 0; rc 1 in the library's own
-#              words, masked, an unsaved id said as "a new <kind>"
+#              words, masked, an id no saved copy holds said as new
 # D15 [change] the status line for rc 2: the file cannot be used, what to do
 #              first, the library's words last
 # D16 [change] the status line starts no process
+# D17 [change] a verdict another stage gave settles a record: one its kind
+#              says it settles is left out of a prompt unless owed; for people
+#              the verdict is drawn beside the state (#2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,6 +60,8 @@ setup_test_env "record-render"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_ida="" _idb="" _idn="" _ta1="" _ta2=""
 _yes() { "$@" && echo yes || echo no; }
 _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
@@ -155,8 +161,11 @@ assert_eq "[D9] an unknown place: rc 2" "2" "$_rc"
 _sh="$T/shim"; mkdir -p "$_sh"; : > "$T/execs"
 for _b in jq cat sed awk; do _w="$(command -v "$_b")" && printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs" "$_w" > "$_sh/$_b" && chmod +x "$_sh/$_b"; done
 # shellcheck disable=SC2123  # only the counted programs on PATH, on purpose
-( PATH="$_sh"; zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU" > /dev/null; zb_rec_render_people "$SV" markdown "$LN" "$IN" "$BU" > /dev/null ) 2> /dev/null
-assert_eq "[D10] each draw runs one jq" $'jq\njq' "$(cat "$T/execs")"
+( PATH="$_sh"; zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU" > "$T/d10a.out"; echo "$?" > "$T/d10.rc"; zb_rec_render_people "$SV" markdown "$LN" "$IN" "$BU" > "$T/d10b.out"; echo "$?" >> "$T/d10.rc" ) 2> "$T/d10.err"
+# Only the counted programs are on PATH: any other fails the draw, which must
+# draw and say nothing.
+assert_eq "[D10] each draw runs one jq, draws, and says nothing" $'jq\njq|0 0|yes|yes|' \
+    "$(cat "$T/execs")|$(tr '\n' ' ' < "$T/d10.rc" | sed 's/ $//')|$(_yes test -s "$T/d10a.out")|$(_yes test -s "$T/d10b.out")|$(cat "$T/d10.err")"
 
 # ── D11 ──────────────────────────────────────────────────────────────────────
 L="$T/records-l.json"; zb_rec_new_v _id "$L" review_lenses finding RLLONG "$(printf 'a*b_%.0s' $(seq 1 12000))"
@@ -172,6 +181,12 @@ zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
 zb_rec_answer "$BU" build "$_ida" requirement covered open "covered by $_ida's test"
 _ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
 assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
+
+zb_rec_new_v _idb "$BU" build change BUFIXX "build's change, not saved"
+zb_rec_new_v _idt "$LN" review_lenses finding RLCAUS "caused by $_idb, see also TENONE-4, $(printf 'RLLOCK\u20111') and $(printf '%s\u2011%s' "${_idn%-*}" "${_idn##*-}")"
+_mo="$(zb_rec_render_people "$SV" terminal "$LN")"
+assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden" "no|no|no|yes|yes" \
+    "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" $'RLLOCK\u20111')"
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
@@ -192,11 +207,11 @@ _msg="$(zb_rec_move "$LN" review_lenses RLLOCK-1 met 2>&1)"; _r=$?
 assert_eq "[D14] rc 1: the call was not carried out, in the library's words" "1|build: the records file did not carry out the call: a finding has no state met" \
     "$_r|$(zb_rec_status_line "$_r" "$LN" build "$_msg")"
 assert_eq "[D14] a secret in the words is masked" "no" "$(_has "$(zb_rec_status_line 1 "$LN" build "token=Zq9xYw8vUt7s refused")" Zq9x)"
-assert_eq "[D14] an unsaved id is said as a new kind; a saved one is named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
-    "$(zb_rec_status_line 1 "$LN" build "$_idn and RLLOCK-1 refused" "$SV/records-lens.json")"
+assert_eq "[D14] an unsaved id is said as new; a saved one, whichever stage's, is named" "build: the records file did not carry out the call: a new finding, a new record and RLLOCK-1, RQOPEN-1 refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$_idn, $_idb and RLLOCK-1, RQOPEN-1 refused" "$SV")"
 
 _long="$(printf 'x%.0s' $(seq 1 1995)) RLLOCK-1 tail"
-_l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV/records-lens.json")"
+_l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")"
 _w14="${_l14#build: the records file did not carry out the call: }"
 assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
 
@@ -210,7 +225,22 @@ assert_eq "[D15] a folder: move it aside first" "yes" "$(_has "$(zb_rec_status_l
 
 # ── D16 ──────────────────────────────────────────────────────────────────────
 _np="$T/no-programs"; mkdir -p "$_np"
-_o="$(PATH="$_np"; zb_rec_status_line 1 "$LN" build "$_idn refused" "$SV/records-lens.json"; zb_rec_status_line 2 "$_b2" build "x" 2>&1)"
+_o="$(PATH="$_np"; zb_rec_status_line 1 "$LN" build "$_idn refused" "$SV"; zb_rec_status_line 2 "$_b2" build "x" 2>&1)"
 assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a new finding refused")|$(_has "$_o" "(the library said: x)")"
+
+# ── D17 ──────────────────────────────────────────────────────────────────────
+TA="$T/records-ta.json"; TS="$T/records-ts.json"
+zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
+zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
+zb_rec_answer "$TS" test "$_ta1" test passing written "passes"
+zb_rec_answer "$TS" test "$_ta2" test failing written "fails at line 3"
+cp "$TA" "$TS" "$SV/"
+_m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
+_p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"
+assert_eq "[D17] a record a verdict settles is left out of a prompt; one a verdict does not settle is drawn" "no|yes" "$(_has "$_p17" "$_ta1:")|$(_has "$_p17" "$_ta2: written")"
+_m17b="$(zb_rec_message engine test-author "$_ta1" "$_ta1" "$TA" "$TS")"
+assert_eq "[D17] …unless the reply owes an answer for it" "yes" "$(_has "$(zb_rec_render_prompt "$_m17b" "$TA" "$TS")" "$_ta1: written")"
+assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing, by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing, by test]")"
 
 print_test_results

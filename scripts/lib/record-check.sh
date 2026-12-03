@@ -56,7 +56,8 @@ zb_rec_check() {
 # zb_rec_rules_check [folder] — each kind's rules file is consistent: one JSON
 # object holding only the rules' own keys (none names a stage), its first,
 # closed and every move's states its own, its answers a list of words none
-# given twice, each field's type JSON's.
+# given twice, its verdicts among its answers and what settles it among its
+# verdicts, each field's type JSON's.
 zb_rec_rules_check() {
     local _dir="${1:-$_ZB_REC_RULES}" _out _o1 _f _k
     local -a _files=()
@@ -69,7 +70,7 @@ zb_rec_rules_check() {
           parsed($raw) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
               (if ($K.states | type) != "array" or ($K.states | length) == 0 or any($K.states[]; type != "string") then "\($k): its states must be a list of words"
                else
                 (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
@@ -78,7 +79,9 @@ zb_rec_rules_check() {
                end),
               (($K.moves // [])[] | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules"),
               (if ($K.answers | type) != "array" or any($K.answers[]; type != "string" or . == "") then "\($k): its answers must be a list of words"
-               else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice") end),
+               else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
+                 (($K.verdicts // []) | if type != "array" then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
+                 (($K.settles // []) | if type != "array" then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts // []) | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
               (($K.fields // {}) | to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
               (($K.fields // {}) | to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not)
                 | "\($k): field \(.key) needs a JSON type")

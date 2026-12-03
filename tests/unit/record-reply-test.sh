@@ -21,7 +21,8 @@
 #             written in one go; still wrong, rc 2, nothing written
 # P6 [change] what the model cannot fix is rc 3 before it is asked; a failed
 #             call rc 4, not asked again
-# P7 [change] a reply's field fills only an empty one; a take is at most
+# P7 [change] a reply's field fills only an empty one (quote too, when the
+#             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
 set -uo pipefail
 
@@ -37,6 +38,8 @@ setup_test_env "record-reply"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_c1="" _c2="" _f1="" _f2="" _q1=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released on error"
@@ -187,14 +190,24 @@ files: c.sh
 step: S9"; _rc=$?
 assert_eq "[P7] an empty field is filled; one set already is a problem" "1|yes|c.sh" \
     "$_rc|$(_yes grep -qF 'line 3: step of BUSTEP-1 is set already' <<< "$_probs")|$(jq -r '.[] | select(.op == "field") | .value[0]' <<< "$_ops")"
+zb_rec_new_v _q1 "$BU" build finding BUQUOT "a finding of build's own"
+_msg3="$(zb_rec_message engine build "$_q1" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" "$ST" "$_q1: confirmed — seen it
+quote: a.sh | x=1
+why: the trap is missing"; _rc=$?
+assert_eq "[P7] under a move of one's own record, quote fills the kind's empty quote field; why stays with the move" \
+    '0|{"op":"field","id":"BUQUOT-1","field":"quote","value":"a.sh | x=1","fresh":true}|{"text":"seen it","why":"the trap is missing"}' \
+    "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
 for _b in jq mv mkdir; do
     _wb="$(command -v "$_b")"; printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_wb" > "$_shim/$_b"; chmod +x "$_shim/$_b"
 done
 _ask_ok2() { printf '%s\n' "$_f1: answered — again"; }
 : > "$T/execs.log"
+# Only the counted programs are on PATH: any other would fail the take, which
+# must go through and say nothing.
 _out="$(PATH="$_shim"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok2 "p" 2> "$T/p7.err")"; _rc=$?
-assert_eq "[P7] a take is four programs: the check before the ask, the parse, the write's jq and mv" "0|jq jq jq mv " "$_rc|$(tr '\n' ' ' < "$T/execs.log")"
+assert_eq "[P7] a take is four programs: the check before the ask, the parse, the write's jq and mv" "0|jq jq jq mv |" "$_rc|$(tr '\n' ' ' < "$T/execs.log")|$(cat "$T/p7.err")"
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 
 print_test_results

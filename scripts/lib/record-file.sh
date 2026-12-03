@@ -141,17 +141,20 @@ def changes($ops):
 # _zb_rec_update <file> <by> <program> [jq args…] — run <program> (a change: it
 # yields {store, out} or {error}) over the file as <by>. One jq reads, checks
 # and changes; the new file is written to <file>.tmp and moved. A refused change
-# writes nothing. Long values reach jq on descriptors 3 and 4. _ZB_REC_OUT holds `out`.
+# writes nothing (rc 1); a file that cannot be used is rc 2. Long values reach
+# jq on descriptors 3 and 4. _ZB_REC_OUT holds `out`.
 _ZB_REC_OUT=""
 _zb_rec_update() {
     local _file="$1" _by="$2" _prog="$3" _dir="." _in=/dev/null _absent=true _res _head _try="${ZBUILD_STAGE_TRY:-0}"
     shift 3
     [[ "$_try" =~ ^[0-9]+$ ]] || _try=0
     [[ "$_file" == */* ]] && _dir="${_file%/*}"
-    if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 1; fi
+    # A file that cannot be used is rc 2, never a refused change (rc 1).
+    if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
+    if [[ -L "$_file" && ! -e "$_file" ]]; then _zb_rec_broken "$_file" "it is a link to nothing"; return 2; fi
     if [[ -e "$_file" ]]; then
-        [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make $_file readable"; return 1; }
-        [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 1; }
+        [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make $_file readable"; return 2; }
+        [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
         _in="$_file"; _absent=false
     fi
     if [[ -L "$_file.tmp" || ( -e "$_file.tmp" && ! -f "$_file.tmp" ) || "$_file.tmp" -ef "$_file" ]]; then
@@ -172,7 +175,7 @@ _zb_rec_update() {
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
     _head="${_res%%$'\n'*}"
     case "$_head" in
-        BROKEN) _zb_rec_broken "$_file" "not one JSON object of its shape"; return 1 ;;
+        BROKEN) _zb_rec_broken "$_file" "not one JSON object of its shape"; return 2 ;;
         "ERR "*) _zb_rec_fail "${_head#ERR }"; return 1 ;;
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
@@ -190,7 +193,7 @@ zb_rec_new_v() {
     _zrn_out=""
     _zb_rec_update "$2" "$3" '(parsed($fraw[:-1])) as $f
       | if ($f | length) != 1 then {error: "the fields are not JSON"} else new($kind; $code; $text[:-1]; $f[0]) end' \
-        --arg kind "$4" --arg code "$5" --rawfile text /dev/fd/3 --rawfile fraw /dev/fd/4 3<<< "$6" 4<<< "${7:-{\}}" || return 1
+        --arg kind "$4" --arg code "$5" --rawfile text /dev/fd/3 --rawfile fraw /dev/fd/4 3<<< "$6" 4<<< "${7:-{\}}" || return
     _zrn_out="$_ZB_REC_OUT"
 }
 
@@ -225,7 +228,7 @@ zb_rec_answer() {
 zb_rec_apply() {
     _zb_rec_update "$1" "$2" '(parsed($ops[:-1])) as $o
       | if ($o | length) != 1 then {error: "the changes are not a JSON list"} else changes($o[0]) end' \
-        --rawfile ops /dev/fd/3 3<<< "$3" || return 1
+        --rawfile ops /dev/fd/3 3<<< "$3" || return
     [[ -z "$_ZB_REC_OUT" ]] || printf '%s\n' ${_ZB_REC_OUT}
 }
 
@@ -250,7 +253,7 @@ zb_rec_issue_changed() {
               | .key] as $ix
           | {out: ([$ix[] as $x | .records[$x].id] | join(" ")),
              store: (reduce $ix[] as $x (.; .records[$x].state = "rejudge" | .records[$x].history += [hist("rejudge")]))} end' \
-        --arg old "$_old" --arg new "$_new" --arg partsraw "$_parts" || return 1
+        --arg old "$_old" --arg new "$_new" --arg partsraw "$_parts" || return
     printf '%s\n' "$_ZB_REC_OUT"
 }
 
@@ -260,6 +263,7 @@ _zb_rec_read() {
     local _file="$1" _prog="$2" _res
     shift 2
     if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2
+    elif [[ -L "$_file" && ! -e "$_file" ]]; then _zb_rec_broken "$_file" "it is a link to nothing"; return 2
     elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then

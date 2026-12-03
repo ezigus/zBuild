@@ -117,7 +117,10 @@ def fieldval($kn; $key; $val):
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
-          elif (notekeys | index($fkey)) != null then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
+          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
+                  or ($mine[$op.id].set | index($fkey)) != null)
+            then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] | .last = null
           else $mine[$op.id].kind as $kn | fieldval($kn; $fkey; $fc.val) as $fv
             | if $fv.p != null then .probs += ["line \($k): \($fv.p)"] | .last = null
@@ -162,6 +165,7 @@ zb_rec_reply_ops_v() {
     local _file="$3" _raw=/dev/null _absent=true _res _rest
     _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
+    [[ -L "$_file" && ! -e "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link to nothing): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     if [[ -e "$_file" ]]; then
         [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }

@@ -98,9 +98,9 @@ _new "$_SP" finding RLSPLT "a key as lines" "$(jq -cn --arg h "$_hdr" --arg e "$
 _new "$_SP" requirement RLSPLO "a key as an object" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{source: {l1: $h, l2: "FAKEBODYOBJECTfake", l3: $e}}')"
 _new "$_SP" requirement RLKEYS "a credential in a key" '{"source":{"x":{"password=\"hunter2hunter2\"":1}}}'
 for _w in markdown terminal; do
-    _o="$(_ppl "$_SP" "$_SP" "$_w")"
-    assert_eq "[D29] a secret split across a field's strings is masked whole ($_w)" "no|no|no|no" \
-        "$([[ "$_o" == *FAKEBODYLINE* ]] && echo yes || echo no)|$([[ "$_o" == *FAKEBODYOBJECT* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+    _o="$(_ppl "$_SP" "$_SP" "$_w")"; _rc=$?
+    assert_eq "[D29] a secret split across a field's strings is masked whole, the records drawn ($_w)" "0|yes|no|no|no|no" \
+        "$_rc|$([[ "$_o" == *"a key as lines"*"a key as an object"*"a credential in a key"* ]] && echo yes || echo no)|$([[ "$_o" == *FAKEBODYLINE* ]] && echo yes || echo no)|$([[ "$_o" == *FAKEBODYOBJECT* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
 done
 _o="$(_prm "$_SP" RLSPLT-1 RLSPLO-1 RLKEYS-1)"
 assert_eq "[D29] …in a prompt too" "no|no|no" \
@@ -161,9 +161,9 @@ _V="$T/invis.json"
 _new "$_V" finding RLINVS $'AKIA­IOSFODNN7EXAMPLE and ghp_​'"$(printf 'a%.0s' $(seq 1 40))"$' and -----BEGIN RSA PRIVATE⁠ KEY-----\nMIIEinvisbody'
 _new "$_V" finding RLINVT $'ghp_QQQQQQ͏QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ and ghp_RRRRRR️RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR and ghp_SSSSSSㅤSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS'
 for _w in markdown terminal; do
-    _o="$(_ppl "$_V" "$_V" "$_w")"
-    assert_eq "[D35] an invisible character inside a secret does not hide it ($_w)" "no|no|no|no|no|no" \
-        "$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
+    _o="$(_ppl "$_V" "$_V" "$_w")"; _rc=$?
+    assert_eq "[D35] an invisible character inside a secret does not hide it, the records drawn ($_w)" "0|2|no|no|no|no|no|no" \
+        "$_rc|$(grep -c '^- \*\*RLINV\|^RLINV' <<< "$_o")|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
 done
 _l35="$(zb_rec_status_line 1 "$S" build "$(zb_rec_move "$S" review_lenses RLLOCK-1 "$(printf -- '-----%s RSA Private KEY-----\nMIIEcasebody' BEGIN)" 2>&1)")"
 assert_eq "[D35] the status line cuts a private key whatever its case" "no" "$([[ "$_l35" == *casebody* ]] && echo yes || echo no)"
@@ -277,6 +277,7 @@ zb_rec_status_line 1 "$S" build "$(printf -- '-----%s RSA PRIVATE KEY-----' BEGI
 assert_eq "[D41] the status line gives back nocasematch when the caller had it on" "on" "$(shopt -q nocasematch && echo on || echo off)"
 shopt -u nocasematch
 printf '{x' > "$T/fork.json"; mkdir "$T/forkdir.json"; : > "$T/fork.pids"
+_G3S="$T/short-saved"; mkdir -p "$_G3S"; cp "$_G3K" "$_G3S/short.json"
 # Every command run records its process: under set -T a subshell runs the trap
 # too, so a fork shows as a second process; with PATH empty, an outside
 # program called by name fails and says so on stderr.
@@ -287,9 +288,9 @@ printf '{x' > "$T/fork.json"; mkdir "$T/forkdir.json"; : > "$T/fork.pids"
     trap 'printf "%s\n" "$BASHPID" >> "$T/fork.pids"' DEBUG
     zb_rec_status_line 2 "$T/fork.json" build > "$T/fork.out" 2> "$T/fork.err"
     zb_rec_status_line 2 "$T/fork.json" build "the field token" >> "$T/fork.out" 2>> "$T/fork.err"
-    zb_rec_status_line 1 "$_G3" build "change 1: RLNEW-1 and RLOLD-1 refused, token=abcdefghijk" "$_G3K" >> "$T/fork.out" 2>> "$T/fork.err"
-    zb_rec_status_line 1 "$_G3" build "RLNEW-1 RLOLD-1 RLNEW-2 RLOLD-2 RLNEW-3 RLOLD-3 RLNEW-4 RLOLD-4 RLNEW-5" "$_G3K" >> "$T/fork.out" 2>> "$T/fork.err"
-    zb_rec_status_line 2 "$T/forkdir.json" build "could not write" "$_G3K" >> "$T/fork.out" 2>> "$T/fork.err"
+    zb_rec_status_line 1 "$_G3" build "change 1: RLNEW-1 and RLOLD-1 refused, token=abcdefghijk" "$_G3S" >> "$T/fork.out" 2>> "$T/fork.err"
+    zb_rec_status_line 1 "$_G3" build "RLNEW-1 RLOLD-1 RLNEW-2 RLOLD-2 RLNEW-3 RLOLD-3 RLNEW-4 RLOLD-4 RLNEW-5" "$_G3S" >> "$T/fork.out" 2>> "$T/fork.err"
+    zb_rec_status_line 2 "$T/forkdir.json" build "could not write" "$_G3S" >> "$T/fork.out" 2>> "$T/fork.err"
     trap - DEBUG; set +T; PATH="$_sp"
     if grep -qv "^$_main\$" "$T/fork.pids"; then echo forked; else echo same; fi > "$T/fork.res"
 )
@@ -320,7 +321,7 @@ for _c in e45 b45; do
     assert_eq "[D45] a $_c file: put back its saved copy, never start it again" "yes|no" \
         "$(grep -q "put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again" "$T/$_c.err" && echo yes || echo no)|$(grep -q 'start a new' "$T/$_c.err" && echo yes || echo no)"
 done
-_l45="$(zb_rec_status_line 2 "$T/b45.json" build "" "$S")"
+_l45="$(zb_rec_status_line 2 "$T/b45.json" build "" "$T")"
 assert_eq "[D45] the status line says the same" "yes|no" \
     "$([[ "$_l45" == *"put back its saved copy"* ]] && echo yes || echo no)|$([[ "$_l45" == *"start a new"* ]] && echo yes || echo no)"
 

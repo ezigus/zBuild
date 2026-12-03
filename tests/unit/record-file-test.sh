@@ -24,7 +24,7 @@
 # F6 [change] a batch is all or none, naming the change refused; a write is one
 #             jq and one mv (mkdir once for a new folder); text of any length
 #             and markdown are stored as written
-# F7 [change] a file that cannot be used is rc 2 to read and refused to write,
+# F7 [change] a file that cannot be used is rc 2 to read and to write,
 #             naming zb_rec_check and the saved copy, never started again; an
 #             empty file is such a file; zb_rec_check names each fault
 # F8 [change] when the issue changes, the stage's requirements from the
@@ -44,6 +44,8 @@ setup_test_env "record-file"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 F="$T/records-test.json"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_o1="" _o2="" _o3="" _o4=""
 _get() { zb_rec_get "$1" "$2" | jq -r "$3"; }   # <file> <id> <jq filter>
 _yes() { "$@" && echo yes || echo no; }
 
@@ -174,7 +176,10 @@ for _b in jq mv mkdir flock; do
     printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_w" > "$_shim/$_b"
     chmod +x "$_shim/$_b"
 done
-_execs() { : > "$T/execs.log"; ( PATH="$_shim"; "$@" ) > /dev/null 2>&1; tr '\n' ' ' < "$T/execs.log"; }
+# Only the counted programs are on PATH: any other program the call starts
+# fails it, so each count also asserts the call went through and said nothing.
+_execs() { : > "$T/execs.log"; local _r; ( PATH="$_shim"; "$@" ) > /dev/null 2> "$T/execs.err"; _r=$?
+    printf '%s%s' "$(tr '\n' ' ' < "$T/execs.log")" "$( (( _r )) && printf ' rc=%s' "$_r")$( [[ -s "$T/execs.err" ]] && printf ' stderr=%s' "$(head -c 80 "$T/execs.err")")"; }
 X="$T/records-x.json"; zb_rec_new_v _id "$X" test finding TEITEM "first"
 assert_eq "[F6] a new record is one jq and one mv" "jq mv " "$(_execs zb_rec_new_v _id "$X" test finding TEITEM "second")"
 assert_eq "[F6] a move is one jq and one mv" "jq mv " "$(_execs zb_rec_move "$X" test TEITEM-1 closed)"
@@ -206,7 +211,8 @@ _bad() {   # <name> <content> <what zb_rec_check names>
     zb_rec_get "$_p" TEITEM-1 > /dev/null 2> "$T/f7.err"; local _g=$?
     zb_rec_list "$_p" > /dev/null 2>> "$T/f7.err"; local _l=$?
     zb_rec_new_v _id "$_p" test finding TEITEM "x" 2>> "$T/f7.err"; local _w=$?
-    assert_eq "[F7] $1: rc 2 to get and list, refused to write, left as it was" "2|2|1|yes" "$_g|$_l|$_w|$(_yes test "$(cat "$_p")" == "$2")"
+    zb_rec_apply "$_p" test '[{"op": "new", "kind": "finding", "code": "TEITEM", "text": "x"}]' > /dev/null 2>> "$T/f7.err"; local _a=$?
+    assert_eq "[F7] $1: rc 2 to get, list and write, left as it was" "2|2|2|2|yes" "$_g|$_l|$_w|$_a|$(_yes test "$(cat "$_p")" == "$2")"
     assert_contains "[F7] $1: naming zb_rec_check and the saved copy, never a new file" "$(cat "$T/f7.err")" \
         "put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again"
     zb_rec_check "$_p" > "$T/f7c.out" 2>&1; local _c=$?
@@ -234,6 +240,10 @@ assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its c
 jq -c '.records += [.records[0] | .id = "BULOCK-1"]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7f.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names a record of another prefix" "1|yes" "$_rc|$(_yes grep -q 'BULOCK-1: this file.s records start with TE' "$T/f7f.out")"
+ln -s "$T/nothing-there" "$T/records-dangling.json"
+zb_rec_new_v _id "$T/records-dangling.json" test finding TEITEM "through a link to nothing" 2> "$T/f7h.err"; _rc=$?
+assert_eq "[F7] a link to nothing at the file's path is rc 2, never started again" "2|yes|no" \
+    "$_rc|$(_yes test -L "$T/records-dangling.json")|$(_yes test -e "$T/nothing-there")"
 ln -s "$T/elsewhere" "$X.tmp"
 zb_rec_new_v _id "$X" test finding TEITEM "through a link" 2> "$T/f7g.err"; _rc=$?
 assert_eq "[F7] a link at <file>.tmp is refused, never written through" "1|no" "$_rc|$(_yes test -e "$T/elsewhere")"
