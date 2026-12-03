@@ -259,7 +259,7 @@ assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the 
 mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 stage_result_write "$T/saved-results/test-results.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
-assert_eq "[D14] a saved result that names an id is no saved copy: the id stays hidden" "build: the records file did not carry out the call: a new finding refused" \
+assert_eq "[D14] a saved result that names an id is saved output: the id is shown" "build: the records file did not carry out the call: $_idn refused" \
     "$(zb_rec_status_line 1 "$LN" build "$_idn refused" "$T/saved-results")"
 _many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
 _l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#build: the records file did not carry out the call: }"

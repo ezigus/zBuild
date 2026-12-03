@@ -385,4 +385,20 @@ done
 _o="$(zb_rec_render_prompt "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_ea")" "$_ew" "$_ea" 5<<< "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_ea")")"
 assert_eq "[D54] the same in the prompt" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
 
+# ── D55: the status line is printable ASCII to its end; a kind is a kind ─────
+_sx="$T/stage-raw.json"; printf '{"id":"TEFOO-1","kind":"x\033]0;PWNED\007\nFAKE STATUS: y"' > "$_sx"
+_o="$(zb_rec_status_line 1 "$_sx" test "no move for TEFOO-1 from written to x")"
+assert_eq "[D55] a kind read from a broken file brings no control, no forged text: said as a new record" "no|no|yes" \
+    "$([[ "$_o" =~ [^\ -~] ]] && echo yes || echo no)|$([[ "$_o" == *FAKE* || "$_o" == *PWNED* ]] && echo yes || echo no)|$([[ "$_o" == *"a new record"* ]] && echo yes || echo no)"
+
+# ── D56: an id any saved file holds may be shown, records file or not ────────
+_sd="$T/saved-other"; mkdir -p "$_sd"; printf '{"requirements":[{"id":"RQFSTG-1"}]}\n' > "$_sd/requirements.json"
+_rf="$T/records-cites.json"; zb_rec_new_v _id "$_rf" lens finding RLCITE "breaks RQFSTG-1 and RQGONE-2"
+_o="$(zb_rec_render_people "$_sd" terminal "$_rf")"
+assert_eq "[D56] people: an id a saved file of any kind holds is shown; one no saved file holds is not" "yes|no" \
+    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+_o="$(zb_rec_status_line 1 "$_rf" lens "no move for RQFSTG-1 or RQGONE-2" "$_sd")"
+assert_eq "[D56] the status line the same" "yes|no" \
+    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+
 print_test_results

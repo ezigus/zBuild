@@ -27,9 +27,10 @@ _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 
 
 # The shape of a records file, with no rules: a file not of it cannot be used.
 _ZB_REC_JQ_BASE='
-def sound: type == "object" and .schema == 2 and (.by | type) == "string"
+def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.by | test("^[a-z][a-z0-9_-]*\\z"))
   and (.records | type) == "array" and (.answers | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
+  and all((.next // {}) | keys[]; test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}\\z"))
   and all(.records[]; type == "object" and (.id | type) == "string" and (.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) and (.kind | type) == "string"
     and (.text | type) == "string" and (.born | type) == "string" and (.fields | type) == "object" and (.history | type) == "array"
     and all(.history[]; type == "object" and (.stamp | type) == "string")

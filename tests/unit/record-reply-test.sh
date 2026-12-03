@@ -133,7 +133,7 @@ _parse "$_f1: answered — still ok
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
     "$_rc|$(_yes grep -qF 'line 2: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(_yes grep -qF 'line 3: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(_yes grep -qF 'line 4: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
-for _mk in "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: answered — x" "$(printf '\u115f')$_f2: answered — x" "A) $_f2: answered — x" "B. $_f2: answered — x" "IV. $_f2: answered — x" "1.1. $_f2: answered — x" "1a. $_f2: answered — x" "1) [x] $_f2: answered — x" "|$_f2: answered — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: answered — x" "→ $_f2: answered — x" "(1) $_f2: answered — x" "a) $_f2: answered — x" "i. $_f2: answered — x" "$(printf '\u200b')$_f2: answered — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: answered — x" "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
+for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: answered — x" "$(printf '\u115f')$_f2: answered — x" "A) $_f2: answered — x" "B. $_f2: answered — x" "IV. $_f2: answered — x" "1.1. $_f2: answered — x" "1a. $_f2: answered — x" "1) [x] $_f2: answered — x" "|$_f2: answered — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: answered — x" "→ $_f2: answered — x" "(1) $_f2: answered — x" "a) $_f2: answered — x" "i. $_f2: answered — x" "$(printf '\u200b')$_f2: answered — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: answered — x" "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
     _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
         "$_rc|$(_yes grep -qF 'line 2: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
@@ -143,6 +143,14 @@ assert_eq "[P3] CRLF line endings: one line break each, fields stay under their 
     "$_rc|$(jq -r '.[0].note.why' <<< "$_ops")|$(jq -c '.[1].fields' <<< "$_ops")"
 _parse "$_f1: answered — released in the trap, which
 ($_f2: the slower suite) is not touched"; _rc=$?
+for _pr in "this keeps $_f2 re-checked on retry" "the fix for $_f2 (follow-up) is small" "re $_f2: well-tested now" "as $_f2 says — the lock leaks" "$_f2 was - reworded" "the BUILD step - is done" "BUILD passed - all green"; do
+    _parse "$_f1: answered — first"$'\n'"$_pr"; _rc=$?
+    assert_eq "[P3] prose naming a record with no state word of the rules after it carries on (${_pr:0:20})" "0|first $_pr" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+done
+_parse "$_f1: answered — released
+quote: tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\""; _rc=$?
+assert_eq "[P3] a field line is a field, whatever it quotes: the shape rule is for lines that carry on" "0|tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\"" \
+    "$_rc|$(jq -r '.[0].note.quote' <<< "$_ops")"
 _parse "$_f1: answered — first"$'\n'"\"$_f2: still slow\" before"; _rc=$?
 assert_eq "[P3] quoted prose naming a record carries on, whole" "0|first \"$_f2: still slow\" before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 _parse "$_f1: answered — released in the trap, which

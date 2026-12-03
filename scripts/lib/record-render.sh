@@ -200,10 +200,12 @@ zb_rec_render_people() {
         | ($names | split("\n")) as $drawn
         | [range(0; $ns) as $i | ($ARGS.named["s\($i)"] | parsed(.)) as $pp
             | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
-               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records")))}] as $saved
+               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), raw: $ARGS.named["s\($i)"]}] as $saved
+        # Any other saved file is saved output too: an id its text holds may be shown.
+        | ([$saved[] | select(.recs | not) | .raw | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}") | {key: ., value: true}] | from_entries) as $other
         | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
         | [$saved[] | select(.d != null)] as $saved
-        | (if $kb == 1 or $badsaved != null then {} else [$saved[].d.records[] | {key: .id, value: true}] | from_entries end) as $kept
+        | (if $kb == 1 or $badsaved != null then {} else ([$saved[].d.records[] | {key: .id, value: true}] | from_entries) + $other end) as $kept
         | ($view | map({key: .id, value: .kind}) | from_entries) as $kinds
         | (if $badsaved != null then "keptbad \($badsaved)" else "ok" end),
           ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
@@ -260,7 +262,7 @@ zb_rec_status_line() {
     # file; more, by indexing each file once.
     # A first cut bounds the id scan, which copies the rest at each id.
     (( ${#_m} > 4000 )) && _m="${_m:0:4000}"
-    local _keep="" _st="" _rest="$_m" _out="" _id _c _p _n=0
+    local _keep="" _other="" _st="" _rest="$_m" _out="" _id _c _p _n=0 _k
     local -A _said=() _kk=() _sk=()
     local -a _ids=() _parts=()
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
@@ -272,8 +274,9 @@ zb_rec_status_line() {
             for _sf in "$5"/*.json; do
                 [[ -f "$_sf" && -r "$_sf" ]] || continue
                 IFS= read -r -d '' _p < "$_sf" || :
-                # Only a records file is a saved copy: a stage's result beside it is not.
-                [[ "$_p" == '{"schema":2,'* ]] && _keep+="$_p"
+                # A records file holds its records; any other saved file is saved
+                # output too, and an id its text holds may be shown.
+                if [[ "$_p" == '{"schema":2,'* ]]; then _keep+="$_p"; else _other+=" $_p "; fi
             done
         fi
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
@@ -281,7 +284,7 @@ zb_rec_status_line() {
             mapfile -d '{' -t _parts <<< "$_keep"
             for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             mapfile -d '{' -t _parts <<< "$_st"
-            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([a-z][a-z-]{0,30})\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             _n=1
         fi
         for _id in "${_ids[@]}"; do
@@ -289,13 +292,17 @@ zb_rec_status_line() {
             _said[$_id]="a new record"
             for _c in "$_id" "${_id:1}"; do
                 [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
+                local _ore='(^|[^A-Z0-9])'"$_c"'([^0-9]|$)'
+                [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }
                 if (( _n )); then
                     [[ -n "${_kk[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
                     [[ -n "${_sk[$_c]+x}" ]] && { _said[$_id]="${_id%"$_c"}a new ${_sk[$_c]}"; break; }
                 else
+                    # A kind is a kind's word: anything else read here is said as "record".
                     local _re='\{"id":"'"$_c"'","kind":"([^"]*)"'
                     [[ "$_keep" =~ $_re ]] && { _said[$_id]="$_id"; break; }
-                    [[ "$_st" =~ $_re ]] && { _said[$_id]="${_id%"$_c"}a new ${BASH_REMATCH[1]}"; break; }
+                    [[ "$_st" =~ $_re ]] && { _k="${BASH_REMATCH[1]}"; [[ "$_k" =~ ^[a-z][a-z-]{0,30}$ ]] || _k=record
+                        _said[$_id]="${_id%"$_c"}a new $_k"; break; }
                 fi
             done
         done
@@ -325,6 +332,8 @@ zb_rec_status_line() {
     esac
     # The library's masked words always come last: nothing joined after them can
     # complete a credential their last word began, or be hidden by one.
+    # Printable ASCII to its end: what was joined in after the first filter too.
+    _line="${_line//[^ -~]/}"
     [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0
