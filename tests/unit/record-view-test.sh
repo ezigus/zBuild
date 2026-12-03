@@ -107,11 +107,13 @@ assert_eq "[V3] a record whose kind the rules lack is not carried: the rules are
     "$_rc|$(_yes grep -q 'the rules have no kind lens-note (LNKIND-1)' "$T/v3k.err")|$(_yes grep -q 'put back' "$T/v3k.err")"
 zb_rec_move "$_uk" lens LNKIND-1 fixed 2> "$T/v3m.err"; _rc=$?
 assert_eq "[V3] a move on it says the rules have no such kind" "1|yes" "$_rc|$(_yes grep -q 'the rules have no kind lens-note' "$T/v3m.err")"
+zb_rec_field "$_uk" lens LNKIND-1 check '"x"' 2> "$T/v3f.err"; _rc=$?
+assert_eq "[V3] so does a field on it" "1|yes" "$_rc|$(_yes grep -q 'the rules have no kind lens-note' "$T/v3f.err")"
 _us="$T/records-unknownstate.json"; zb_rec_new_v _x "$_us" lens finding LNSTAT "a state hand-edited"
 jq -c '.records[0].state = "weird"' "$_us" > "$_us.x" && mv "$_us.x" "$_us"
 zb_rec_message engine build "LNSTAT-1" "" "$_us" > /dev/null 2> "$T/v3s.err"; _rc=$?
-assert_eq "[V3] nor a record in a state its kind lacks: rc 2, zb_rec_check named" "2|yes" \
-    "$_rc|$(_yes grep -q 'LNSTAT-1: a finding has no state weird.*zb_rec_check' "$T/v3s.err")"
+assert_eq "[V3] nor a record in a state the rules lack: the file and the rules disagree, rc 3, never a file to put back" "3|yes|no" \
+    "$_rc|$(_yes grep -q 'the rules have no state weird for a finding (LNSTAT-1)' "$T/v3s.err")|$(_yes grep -q 'put back' "$T/v3s.err")"
 zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
 assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
