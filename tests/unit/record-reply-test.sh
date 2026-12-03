@@ -131,13 +131,20 @@ _parse "$_f1: answered — still ok
 2. BUSTEP: open — a numbered new record
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
-    "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 3: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 4: a record line starts at the start of its line' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+    "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line, with no mark before it; a line of text does not start with an id' <<< "$_probs")|$(_yes grep -qF 'line 3: a record line starts at the start of its line, with no mark before it; a line of text does not start with an id' <<< "$_probs")|$(_yes grep -qF 'line 4: a record line starts at the start of its line, with no mark before it; a line of text does not start with an id' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
 for _mk in "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
     _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
-        "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+        "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line, with no mark before it; a line of text does not start with an id' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
+_parse "$_f1: answered — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
+assert_eq "[P3] CRLF line endings: one line break each, fields stay under their item" '0|the trap runs|{"step":"S2"}' \
+    "$_rc|$(jq -r '.[0].note.why' <<< "$_ops")|$(jq -c '.[1].fields' <<< "$_ops")"
+_parse "$_f1: answered — released in the trap, which
+($_f2: the slower suite) is not touched
+\"$_f2: still slow\" before"; _rc=$?
+assert_eq "[P3] prose that opens with a bracket or a quote before an id carries on" "0" "$_rc"
 _parse "$_f1: answered — first"$'\r'"$_f2: answered — a second line after a bare carriage return"; _rc=$?
 assert_eq "[P3] a bare carriage return ends a line" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
 _parse "$_f1: answered — see the note
@@ -247,7 +254,7 @@ _bad="$T/records-bad.json"; printf '{not json' > "$_bad"
 zb_rec_reply_take "$_bad" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6.err"; _rc=$?
 assert_eq "[P6] a file that cannot be used: rc 3, the model not asked, the library's rc 2 kept for the status line" "3|0|2" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
 assert_contains "[P6] saying what to do" "$(cat "$T/p6.err")" "zb_rec_check $_bad names why"
-for _s in '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "build", "prefix": "B", "creates": ["change"]}' '{"by": "build", "prefix": "BU", "creates": []}' 'not json'; do
+for _s in '{"by": "build", "prefix": "BU\n", "creates": ["change"]}' '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "build", "prefix": "B", "creates": ["change"]}' '{"by": "build", "prefix": "BU", "creates": []}' 'not json'; do
     zb_rec_reply_take "$BU" "$_msg" "$_s" _ask_n "p" > /dev/null 2> "$T/p6b.err"; _rc=$?
     assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked, the library's rc 0" "3|0|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
 done

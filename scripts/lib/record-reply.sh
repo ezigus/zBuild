@@ -42,7 +42,9 @@ def typed($t; $v):
   else ([$v | fromjson?] | if length == 1 and (.[0] | type) == "object" then {v: .[0]} else null end) end;
 def notekeys: ["why", "accepted_if", "quote"];
 # Text has a letter or digit that shows: format marks and blank fillers are not one.
-def hastext: (. // "") | gsub("[\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}]"; "") | test("[\\p{L}\\p{N}]");
+# One character at a time: a global replace would cost the square of the text.
+def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[\\p{L}\\p{N}]$"))
+  and ([4447, 4448, 12644, 65440] | index($c) | not) and (([$c] | implode | test("^\\p{Cf}$")) | not));
 def allfields: [$rules[].fields | keys[]] | unique;
 def strs: type == "array" and all(.[]; type == "string");
 # A field value checked as its kind types it: a problem, or {v}.
@@ -58,7 +60,7 @@ def fieldval($kn; $key; $val):
 ($st | try fromjson catch null) as $S
 | ($mraw | try fromjson catch null) as $m
 | if ($S | type) != "object" or ($S.by | type) != "string" or notstage($S.by) != null
-     or ($S.prefix | type) != "string" or ($S.prefix | test("^[A-Z]{2}$") | not)
+     or ($S.prefix | type) != "string" or ($S.prefix | test("^[A-Z]{2}\\z") | not)
      or ($S.creates | strs | not) or ($S.creates | length) == 0 or any($S.creates[]; $rules[.] == null)
   then "STAGE"
   elif ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
@@ -71,8 +73,10 @@ def fieldval($kn; $key; $val):
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
-# A bare carriage return ends a line too (one pass, then a plain split).
-| ($zbreply | explode | map(if . == 13 then 10 else . end) | implode | split("\n") | to_entries) as $lines
+# CRLF is one line break; a bare carriage return ends a line too (one pass,
+# then a plain split).
+| ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
+    | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end) else . end] | implode | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
@@ -85,9 +89,10 @@ def fieldval($kn; $key; $val):
     # marks, a check box, a no-break space) or between its id and colon.
     # A line starting "|" is the prompt'"'"'s own mark for text that carries on (§9).
     | (if $hdr != null or $reclike or ($l | startswith("|")) then false else
-        ($l | test("^[^A-Za-z0-9]*(?:[0-9]+[.)][^A-Za-z0-9]*)?(?:\\[[ xX]?\\][^A-Za-z0-9]*)?"
+        # Only list and format marks before it: a bracket or a quote opens prose.
+        ($l | test("^[-*+>#`_~\\s\\x{00A0}\\x{2022}\\x{25E6}\\x{2013}\\x{2014}]*(?:[0-9]+[.)][-*+>#`_~\\s\\x{00A0}]*)?(?:\\[[ xX]?\\][-*+>#`_~\\s]*)?"
                    + "(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}[-\\x{2010}-\\x{2015}\\x{2212}][0-9]+|" + $S.prefix + "[A-Z][A-Z0-9]{2,3})"
-                   + "[^A-Za-z0-9:\\x{FF1A}]{0,4}[:\\x{FF1A}]")) end) as $marked
+                   + "[`*_~\\s]{0,4}[:\\x{FF1A}]")) end) as $marked
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false
@@ -97,7 +102,7 @@ def fieldval($kn; $key; $val):
     if $l == "" then .cur = null | .last = null | .skip = false
     elif $l == "LOOP_COMPLETE" then .
     elif $hdr == null and $reclike then bad("a record line is <id or code>: <state> — <text>")
-    elif $marked then .probs += ["line \($k): a record line starts at the start of its line"]
+    elif $marked then .probs += ["line \($k): a record line starts at the start of its line, with no mark before it; a line of text does not start with an id"]
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
@@ -226,8 +231,9 @@ zb_rec_reply_ops_v() {
 # cannot fix (the file, the stage given, the message) is rc 3, said before it
 # is asked; a model call that fails is the call's: rc 4 (ADR-060 §8), not asked
 # again. Prints the changes' ids. _ZB_REC_LIB_RC holds the records library's own
-# rc (2 a file that cannot be used, 3 the disk or the setup, else 0), which is
-# what zb_rec_status_line takes; the take's rc is not.
+# rc (1 a refusal of the library's own the reply did not cause, 2 a file that
+# cannot be used, 3 the disk or the setup, else 0), which is what
+# zb_rec_status_line takes; the take's rc is not.
 _ZB_REC_LIB_RC=0
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _by
@@ -248,7 +254,7 @@ zb_rec_reply_take() {
             if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
                 [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
-            else _ZB_REC_LIB_RC=$?; (( _ZB_REC_LIB_RC == 1 )) && _ZB_REC_LIB_RC=0; fi
+            else _ZB_REC_LIB_RC=$?; fi
             _out="${_out#record-file: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _ZB_REC_LIB_RC=0

@@ -118,7 +118,7 @@ zb_rec_message() {
 # nothing: every owed id is printed, and rc is 1.
 _ZB_REC_REPLY='def reply($r): parsed($r) | if length == 1 and (.[0] | type == "object" and (.answers | type) == "array"
     and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;
-def isid: test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$");'
+def isid: test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z");'
 zb_rec_unanswered() {
     local _res
     _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
