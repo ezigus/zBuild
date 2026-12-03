@@ -49,7 +49,7 @@ def birth: .born;
 def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
 def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"));
 # The prefix of a file: the first it was written with.
-def fprefix: ((.next // {} | keys_unsorted) + [.records[].id]) | map(.[0:2]) | .[0];
+def fprefix: (.records[0].id // first((.next // {}) | keys_unsorted[]) // null) | if . == null then null else .[0:2] end;
 def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-1] end;
 '
 # The kinds' rules, read as inputs (each file its kind's name), then the changes
@@ -178,6 +178,7 @@ _zb_rec_update() {
     # A file that cannot be used is rc 2, never a refused change (rc 1).
     if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
     if [[ -L "$_file" ]]; then _zb_rec_broken "$_file" "it is a link: a records file is a plain file"; return 2; fi
+    if [[ -e "$_file" && ! -f "$_file" ]]; then _zb_rec_fail "$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; fi
     if [[ -e "$_file" ]]; then
         [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 2; }
@@ -288,6 +289,7 @@ _zb_rec_read() {
     shift 2
     if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2
     elif [[ -L "$_file" ]]; then _zb_rec_broken "$_file" "it is a link: a records file is a plain file"; return 2
+    elif [[ -e "$_file" && ! -f "$_file" ]]; then _zb_rec_fail "$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2
     elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then

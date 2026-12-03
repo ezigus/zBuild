@@ -195,8 +195,9 @@ zb_rec_render_people() {
         # A saved file that is no records file (a stage'"'"'s result beside it) is
         # not a saved copy; one named like a file drawn is, and must be sound.
         | ($names | split("\n")) as $drawn
-        | [range(0; $ns) as $i | {path: $ARGS.named["sp\($i)"], d: ($ARGS.named["s\($i)"] | store(.)),
-            recs: ($ARGS.named["s\($i)"] | parsed(.) | length == 1 and (.[0] | type == "object" and has("records")))}] as $saved
+        | [range(0; $ns) as $i | ($ARGS.named["s\($i)"] | parsed(.)) as $pp
+            | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
+               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records")))}] as $saved
         | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
         | [$saved[] | select(.d != null)] as $saved
         | (if $kb == 1 or $badsaved != null then {} else [$saved[].d.records[] | {key: .id, value: true}] | from_entries end) as $kept

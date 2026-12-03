@@ -55,6 +55,7 @@ _zb_rec_view_run() {
     for _f in "$@"; do
         if [[ -d "$_f" ]]; then _zb_rec_fail "$_f is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
         if [[ -L "$_f" ]]; then _zb_rec_broken "$_f" "it is a link: a records file is a plain file"; return 2; fi
+        if [[ -e "$_f" && ! -f "$_f" ]]; then _zb_rec_fail "$_f is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; fi
         if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make $_f readable"; return 2; fi
         if [[ -e "$_f" && ! -s "$_f" ]]; then _zb_rec_broken "$_f" "it is empty"; return 2; fi
         if [[ -e "$_f" ]]; then _raws+=(--rawfile "f$_i" "$_f"); else _raws+=(--arg "f$_i" ""); fi
@@ -115,7 +116,8 @@ zb_rec_message() {
 # leaves unanswered, in the message's order. A reply it cannot read answers
 # nothing: every owed id is printed, and rc is 1.
 _ZB_REC_REPLY='def reply($r): parsed($r) | if length == 1 and (.[0] | type == "object" and (.answers | type) == "array"
-    and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;'
+    and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;
+def isid: test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$");'
 zb_rec_unanswered() {
     local _res
     _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
@@ -136,7 +138,7 @@ zb_rec_unowed() {
     _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
       ($mr | fromjson) as $m | reply($r) as $p
       | if $p == null then "BAD"
-        else "OK " + ([$p.answers[].id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end' 3<<< "$2" 4<<< "$1")" || return 1
+        else "OK " + ([$p.answers[].id | select(isid) | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end' 3<<< "$2" 4<<< "$1")" || return 1
     [[ "$_res" == "OK "* ]] || { _zb_rec_fail "a reply it cannot read"; return 1; }
     printf '%s\n' "${_res#OK }"
 }

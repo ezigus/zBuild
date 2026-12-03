@@ -174,6 +174,7 @@ zb_rec_reply_ops_v() {
     _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
+    [[ -e "$_file" && ! -f "$_file" ]] && { _zro_probs="$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; }
     if [[ -e "$_file" ]]; then
         [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
@@ -236,7 +237,7 @@ zb_rec_reply_take() {
             if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
                 [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
-            else _ZB_REC_LIB_RC=$?; fi
+            else _ZB_REC_LIB_RC=$?; (( _ZB_REC_LIB_RC == 1 )) && _ZB_REC_LIB_RC=0; fi
             _out="${_out#record-file: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _ZB_REC_LIB_RC=0

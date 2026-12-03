@@ -283,6 +283,9 @@ ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1"; zb_rec_new_v x "$2" test
 assert_eq "[F7] no rules to read is rc 3, said, never a refused change" "3|yes" "$_rc|$(_yes grep -q "no record rules in $T/no-rules" "$T/f7k.err")"
 zb_rec_check "$T/records-linked.json" > "$T/f7l.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names a link at the path" "1|yes" "$_rc|$(_yes grep -q 'is a link: a records file is a plain file' "$T/f7l.out")"
+mkfifo "$T/records-fifo.json"
+zb_rec_new_v _id "$T/records-fifo.json" test finding TEITEM "x" 2> "$T/f7p.err"; _rc=$?
+assert_eq "[F7] a pipe or other non-plain file at the path: rc 2, move it aside" "2|yes" "$_rc|$(_yes grep -q "records-fifo.json is not a plain file: move it aside" "$T/f7p.err")"
 mkdir -p "$T/records-folder.json"
 zb_rec_new_v _id "$T/records-folder.json" test finding TEITEM "x" 2> /dev/null; _w=$?; zb_rec_get "$T/records-folder.json" TEITEM-1 > /dev/null 2>&1; _g=$?
 assert_eq "[F7] a folder at the path: rc 2 to write and read" "2|2" "$_w|$_g"

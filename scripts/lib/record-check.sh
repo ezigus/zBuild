@@ -11,6 +11,7 @@
 zb_rec_check() {
     local _out
     [[ -L "$1" ]] && { printf 'record-file: %s is a link: a records file is a plain file\n' "$1"; return 1; }
+    [[ -e "$1" && ! -f "$1" ]] && { printf 'record-file: %s is not a plain file\n' "$1"; return 1; }
     [[ -r "$1" ]] || { printf 'record-file: cannot read %s\n' "$1"; return 1; }
     [[ -s "$1" ]] || { printf 'record-file: %s is empty\n' "$1"; return 1; }
     # One JSON object, or nothing else can be named; jq -e exits 1 for false.

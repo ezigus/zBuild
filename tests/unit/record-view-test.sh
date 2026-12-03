@@ -111,6 +111,9 @@ assert_eq "[V3] a file that cannot be used is rc 2, as in the view" "2" "$_rc"
 _m="$(zb_rec_message engine build "$_f1 $_f2" "$_f1 $_f2" "$TE")"
 assert_eq "[V4] the owed ids a reply leaves unanswered are named" "TEFAST-1" "$(zb_rec_unanswered "$_m" '{"answers": [{"id": "TELOCK-1"}]}')"
 assert_eq "[V4] the ids it answers without owing are named" "TEXTRA-1" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TELOCK-1"}, {"id": "TEXTRA-1"}]}')"
+_esc="$(printf '\033]52;c;Zm9v\007')"
+assert_eq "[V4] only text in an id's form is printed as an id: control sequences in a reply's ids are not" "TEXTRA-1" \
+    "$(zb_rec_unowed "$_m" "$(jq -cn --arg e "$_esc" '{answers: [{id: "TELOCK-1"}, {id: "TEXTRA-1"}, {id: $e}]}')")"
 _out="$(zb_rec_unanswered "$_m" 'not json' 2> "$T/v4.err")"; _rc=$?
 assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1" "1|TELOCK-1 TEFAST-1" "$_rc|$_out"
 
