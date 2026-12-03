@@ -13,8 +13,7 @@
 # used, two files of one stage, a prefix two files give and an id two hold are
 # named, "BAD <why>"; else the view, one line.
 _ZB_REC_VIEW_JQ='
-($ARGS.positional | length) as $nf
-| [range(0; $nf) as $i | {path: $ARGS.positional[$i], raw: $ARGS.named["f\($i)"]}
+[range(0; $nf) as $i | {path: $ARGS.named["p\($i)"], raw: $ARGS.named["f\($i)"]}
     | if .raw == "" then empty else . + {doc: store(.raw)} end] as $fs
 | ([$fs[] | select(.doc == null)][0]) as $bad
 | if $bad != null then "BAD \($bad.path) is not a records file (not one JSON object of its shape): zb_rec_check \($bad.path) names why; \($fix)"
@@ -28,28 +27,31 @@ _ZB_REC_VIEW_JQ='
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
         | [$fs[].doc.records[] | . + {answers: ($ans[.id] // [])}] as $view
-        | $view | VIEWTAIL
+        | $view | viewtail
       end
   end'
 
-# _zb_rec_view_run <tail> [jq args…] -- <file…> — the view program with <tail>
-# applied to the view; prints its output. rc 2 when a file cannot be used or the
-# files disagree (said so), rc 1 on a tail's "ERR <why>" or a jq failure.
+# _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
+# <defs> defining `viewtail`, applied to the view; prints its output. The
+# kinds' rules are its inputs ($rules). rc 2 when a file cannot be used or the
+# files disagree, or on a tail's "BAD <why>" (said so); rc 1 on its "ERR <why>"
+# or a jq failure.
 _zb_rec_view_run() {
-    local _tail="$1" _res _i=0 _f
+    local _defs="$1" _res _i=0 _f
     shift
-    local -a _jargs=() _files=()
+    local -a _jargs=() _raws=()
     while (( $# )) && [[ "$1" != -- ]]; do _jargs+=("$1"); shift; done
     shift
-    local -a _raws=()
     for _f in "$@"; do
-        if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make it readable"; return 2; fi
+        if [[ -d "$_f" ]]; then _zb_rec_fail "$_f is a folder: move it aside, then $_ZB_REC_FIX"; return 2; fi
+        if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make $_f readable"; return 2; fi
         if [[ -e "$_f" && ! -s "$_f" ]]; then _zb_rec_broken "$_f" "it is empty"; return 2; fi
         if [[ -e "$_f" ]]; then _raws+=(--rawfile "f$_i" "$_f"); else _raws+=(--arg "f$_i" ""); fi
-        _files+=("$_f"); _i=$((_i + 1))
+        _raws+=(--arg "p$_i" "$_f")
+        _i=$((_i + 1))
     done
-    _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
-        "$_ZB_REC_JQ_BASE ${_ZB_REC_VIEW_JQ/VIEWTAIL/$_tail}" --args "${_files[@]+"${_files[@]}"}" 2>&1)" \
+    _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
+        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
     case "$_res" in
         "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;
@@ -63,7 +65,7 @@ _zb_rec_view_run() {
 # A file not there is a stage with no records. rc 2 when a file cannot be used,
 # two files are one stage's, two give one prefix or two hold one id.
 zb_rec_view() {
-    _zb_rec_view_run '.' -- "$@"
+    _zb_rec_view_run 'def viewtail: .;' -- "$@"
 }
 
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
@@ -74,7 +76,7 @@ zb_rec_view() {
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
-    _zb_rec_view_run '(map({key: .id, value: .}) | from_entries) as $ix
+    _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
       | def ids($s): [$s | splits("[ \t\n\r]+") | select(. != "")];
       ids($cs) as $c | ids($os) as $o
       | ([$c[] | select($ix[.] == null)][0]) as $u
@@ -83,7 +85,7 @@ zb_rec_message() {
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
-              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries)} end' \
+              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries)} end;' \
         --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@"
 }
 

@@ -161,8 +161,9 @@ zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
     _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
+    [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     if [[ -e "$_file" ]]; then
-        [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make it readable"; return 2; }
+        [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
         _raw="$_file"; _absent=false
     fi

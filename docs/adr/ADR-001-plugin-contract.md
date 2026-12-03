@@ -319,9 +319,13 @@ On #1805 run 42293991602 a SPEC and a requirement could take the same code, and 
 - **The engine refuses to start** when an installed stage declares no prefix, one that is not two capital letters, or one another stage declares (`zb_id_prefixes_check`, `scripts/lib/item-ids.sh`). It checks this before any stage runs, on a fresh run and a resumed one, but not on `--dry-run`, under the same `ZBUILD_CONTRACT_VALIDATOR=enforce` as the leaf check. Each problem is one line naming the manifest.
 - The prefix is read from the manifest index, so the check starts no process.
 
-## Amendment 2026-12-01 (#2676) — a record's id starts with its kind's prefix
+## Amendment 2026-12-01 (#2676) — a record's id starts with its kind's prefix (reversed 2026-12-02, #2677: below)
 
 The shared record (ADR-077 §4) gives every record an id of the same form — a two-letter prefix, a 3–4 character code, a dash and a number — where the prefix is the record's kind, not the stage that wrote it: requirement RQ (LM a limit), design part DS, test TS, change CH, finding FN, issue text IS. So a finding test-author raises and one a lens raises both start with FN; who wrote a record is its `by`, not its prefix. A stage's own prefix still starts the ids it writes outside the record store, until it moves to records (#2677–#2681). A record kind's prefix is the store's: no stage declares it as its own, except the one stage that creates that kind (intake RQ and LM, design DS, whose ids they already are). `npm run lint` holds it (`scripts/lib/lint-records-rules.sh` reads the manifests under `plugins/` and the rules with jq), naming the kind and the stage that may, rather than the start-of-run prefix check, which would pay a process on every run to read the rules (ADR-065).
+
+## Amendment 2026-12-02 (#2677) — a record's id starts with the raising stage's prefix
+
+The 2026-12-01 amendment is reversed: there is no shared store, and a record kind has no prefix. Each stage keeps its own records (ADR-077 §1, §5), and a record's id starts with the raising stage's own `id_prefix` — the one this ADR already has every stage declare, unique among the manifests (2026-11-06) — then a code and a number: `TELOCK-1` is test's, `RQFSTG-1` intake's. The kind is a field of the record, named when it is made. A stage's file holds one prefix, and the view refuses two files that give the same one (ADR-077 §4, §5), so two stages can never give one id. The rules lint no longer reads the manifests: no manifest declares a kind's prefix, because kinds have none.
 
 ## Consequences
 
@@ -356,7 +360,7 @@ The shared record (ADR-077 §4) gives every record an id of the same form — a 
 
 ## Enforced by
 
-- Amendment 2026-12-01 (#2676: a record's id starts with its kind's prefix) — `tests/unit/record-id-form-test.sh` I8 (the rules lint lets intake declare RQ and LM and design DS; it refuses a stage declaring a record kind's prefix, or the prefix of a kind another stage creates, naming the kind and the stage that may; it reads the rules however the file is laid out, and fails rules it cannot read), I1 (a record's kind comes from its prefix).
+- Amendment 2026-12-02 (#2677: a record's id starts with the raising stage's prefix) — `tests/unit/record-file-test.sh` F2 (an id is the stage's prefix, a code and a number; a code of another prefix than the file's is refused; the kind is named, never read from the id), `tests/unit/record-view-test.sh` V2 (two files whose records share a prefix are refused).
 
 - Amendment 2026-11-06 (#2482: every stage declares its own id prefix) — `tests/unit/template-resolvability-preflight-test.sh` [SPEC-9] (no prefix, a bad form and a shared one are refused, naming the manifest; every shipped stage declares its own; intake's is RQ and design's DS; the runner checks before a run starts).
 

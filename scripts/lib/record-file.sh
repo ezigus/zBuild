@@ -103,6 +103,7 @@ def field($id; $f; $v):
     else .records[$i] as $r | fielderr(kind($r.kind); $r.kind; $f; $v) as $e
       | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v)} end end;
 # An answer to another stage'"'"'s record, kept here: it never changes the record.
+# It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}).
 def answer($id; $k; $w; $seen; $text; $note):
   kind($k) as $K
   | if at($id) != null then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
@@ -112,7 +113,7 @@ def answer($id; $k; $w; $seen; $text; $note):
     elif ($K.answers | index($w)) == null then {error: "a \($k) is answered \($K.answers | words), not \($w)"}
     elif $text == "" then {error: "an answer needs its text"}
     elif noteerr($note; "an answer") != null then {error: noteerr($note; "an answer")}
-    else {out: $id, store: (.answers += [{id: $id, kind: $k, state: $w, seen: $seen, text: $text, by: $by, run: $run, try: $try} + ($note | del(.text))])} end;
+    else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
 def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "state", "seen") as $x
   | select(($o | has($x)) and ($o[$x] | type) != "string") | $x][0];
 def change($o):
@@ -147,8 +148,9 @@ _zb_rec_update() {
     shift 3
     [[ "$_try" =~ ^[0-9]+$ ]] || _try=0
     [[ "$_file" == */* ]] && _dir="${_file%/*}"
+    if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 1; fi
     if [[ -e "$_file" ]]; then
-        [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make it readable"; return 1; }
+        [[ -r "$_file" ]] || { _zb_rec_fail "cannot read $_file: make $_file readable"; return 1; }
         [[ -s "$_file" ]] || { _zb_rec_broken "$_file" "it is empty"; return 1; }
         _in="$_file"; _absent=false
     fi
@@ -257,7 +259,8 @@ zb_rec_issue_changed() {
 _zb_rec_read() {
     local _file="$1" _prog="$2" _res
     shift 2
-    if [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make it readable"; return 2
+    if [[ -d "$_file" ]]; then _zb_rec_fail "$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2
+    elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then
         _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 2, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@")" || return 1
