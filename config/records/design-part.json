@@ -1,0 +1,16 @@
+{
+  "_doc": "A design part: a decision, a SPEC, a step, the wiring, the checks it breaks (ADR-077 §2). Its raiser proposes and removes it; another stage answers it done, wrong or not-mine.",
+  "initial": "proposed",
+  "states": ["proposed", "removed"],
+  "closed": ["removed"],
+  "moves": [
+    {"from": ["proposed"], "to": "removed"},
+    {"from": ["removed"], "to": "proposed"}
+  ],
+  "answers": ["done", "wrong", "not-mine"],
+  "fields": {
+    "part": {"type": "string"},
+    "requirements": {"type": "array"},
+    "breaks": {"type": "array"}
+  }
+}

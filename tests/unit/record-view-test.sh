@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# tests/unit/record-view-test.sh — every stage's records seen together, with
+# every answer to each, and the messages made from them (#2677, ADR-077 §3,
+# §5, §6).
+#
+# Why: each stage keeps its own file and answers others' records in it, so
+# where a record stands is its raiser's file and every answer in every other
+# file. The view joins them; a message carries records from it. Every answer is
+# shared (decided with the user): none is dropped, none wins. Files are made by
+# the library's writers.
+#
+# V1 [change] the view holds every record with every answer to it from every
+#             file, each answer naming its stage, in the order the files are
+#             given
+# V2 [change] two files of one stage, two files sharing a prefix, an id two
+#             files hold, and a file that cannot be used are rc 2, named
+# V3 [change] a message names who it comes from and goes to, what it carries
+#             and owes, and each carried record's state and kind; an unknown
+#             id, or an owed one it does not carry, is refused; ids are never
+#             file patterns
+# V4 [change] the owed ids a reply leaves unanswered, and those it answers
+#             without owing, are named; a reply it cannot read answers nothing
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+
+print_test_header "every stage's records seen together (#2677, ADR-077)"
+setup_test_env "record-view"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+_yes() { "$@" && echo yes || echo no; }
+TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
+zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
+zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
+zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
+zb_rec_answer "$BU" build "$_f1" finding answered open "released in the EXIT trap" '{"why": "the trap runs on every exit"}'
+zb_rec_answer "$TA" test-author "$_f1" finding assumed open "the test may be wrong too"
+zb_rec_answer "$TA" test-author "$_c1" change wrong open "the trap is set after the lock"
+
+# ── V1 ───────────────────────────────────────────────────────────────────────
+_v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
+assert_eq "[V1] every record of every file, in the order the files are given" "0|TELOCK-1 TEFAST-1 BUTRAP-1" "$_rc|$(jq -r '[.[].id] | join(" ")' <<< "$_v")"
+assert_eq "[V1] a record keeps its raiser and its own state: answers never change it" "test|open" "$(jq -r '.[0] | "\(.by)|\(.state)"' <<< "$_v")"
+assert_eq "[V1] every answer to it from every file, each naming its stage" \
+    "build answered open released in the EXIT trap|test-author assumed open the test may be wrong too" \
+    "$(jq -r '.[0].answers | map("\(.by) \(.state) \(.seen) \(.text)") | join("|")' <<< "$_v")"
+assert_eq "[V1] an answer keeps its why" "the trap runs on every exit" "$(jq -r '.[0].answers[0].why' <<< "$_v")"
+assert_eq "[V1] a record no one answered has none" "[]" "$(jq -c '.[1].answers' <<< "$_v")"
+assert_eq "[V1] build's own record carries test-author's answer" "test-author wrong" "$(jq -r '.[2].answers[0] | "\(.by) \(.state)"' <<< "$_v")"
+_v2="$(zb_rec_view "$TA" "$BU" "$TE")"
+assert_eq "[V1] answers follow the order of the files too" "test-author build" "$(jq -r '[.[] | select(.id == "TELOCK-1") | .answers[].by] | join(" ")' <<< "$_v2")"
+_none="$(zb_rec_view "$T/records-none.json")"; _rc=$?
+assert_eq "[V1] a file not there yet is a stage with no records" "0|[]" "$_rc|$_none"
+
+# ── V2 ───────────────────────────────────────────────────────────────────────
+TE2="$T/records-test-again.json"; zb_rec_new_v _x "$TE2" test finding TEOTHR "a second file of test"
+zb_rec_view "$TE" "$TE2" > /dev/null 2> "$T/v2.err"; _rc=$?
+assert_eq "[V2] two files of one stage are rc 2, named" "2|yes" "$_rc|$(_yes grep -q "$TE and $TE2 both hold test's records" "$T/v2.err")"
+LN="$T/records-lens.json"; zb_rec_new_v _x "$LN" review_lenses finding TEBUGS "a lens using test's prefix"
+zb_rec_view "$TE" "$LN" > /dev/null 2> "$T/v2b.err"; _rc=$?
+assert_eq "[V2] two files whose records share a prefix are rc 2, named" "2|yes" "$_rc|$(_yes grep -q "test and review_lenses both give ids starting TE" "$T/v2b.err")"
+_bad="$T/records-bad.json"; printf '{not json' > "$_bad"
+zb_rec_view "$TE" "$_bad" > /dev/null 2> "$T/v2c.err"; _rc=$?
+assert_eq "[V2] a file that cannot be used is rc 2, named, with what to do" "2|yes" "$_rc|$(_yes grep -q "$_bad is not a records file.*zb_rec_check" "$T/v2c.err")"
+printf '' > "$T/records-empty.json"
+zb_rec_view "$TE" "$T/records-empty.json" > /dev/null 2> "$T/v2d.err"; _rc=$?
+assert_eq "[V2] an empty file is one that cannot be used" "2" "$_rc"
+
+# ── V3 ───────────────────────────────────────────────────────────────────────
+_m="$(zb_rec_message engine build "$_f1 $_c1" "$_f1" "$TE" "$BU" "$TA")"; _rc=$?
+assert_eq "[V3] a message names sender, receiver, what it carries and owes" \
+    '0|engine|build|["TELOCK-1","BUTRAP-1"]|["TELOCK-1"]' "$_rc|$(jq -r '"\(.from)|\(.to)|\(.carries | tojson)|\(.owes | tojson)"' <<< "$_m")"
+assert_eq "[V3] and each carried record's state and kind, as the view holds them" \
+    '{"TELOCK-1":"open","BUTRAP-1":"open"}|{"TELOCK-1":"finding","BUTRAP-1":"change"}' "$(jq -c '.seen, .kinds' <<< "$_m" | paste -sd '|' -)"
+zb_rec_message engine build "TENOPE-1" "" "$TE" > /dev/null 2> "$T/v3.err"; _rc=$?
+assert_eq "[V3] an unknown record is refused" "1|yes" "$_rc|$(_yes grep -q 'a message carries no unknown record: TENOPE-1' "$T/v3.err")"
+zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
+assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
+_m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
+assert_eq "[V3] ids split on a newline as on a space" '["TELOCK-1","TEFAST-1"]' "$(jq -c .carries <<< "$_m")"
+( cd "$T" && : > TELOCK-1x && zb_rec_message engine build "TELOCK-*" "" "$TE" > /dev/null 2> "$T/v3c.err" ); _rc=$?
+assert_eq "[V3] an id is never a file pattern" "1|yes" "$_rc|$(_yes grep -q 'unknown record: TELOCK-\*' "$T/v3c.err")"
+zb_rec_message engine build "$_f1" "" "$TE" "$_bad" > /dev/null 2> "$T/v3d.err"; _rc=$?
+assert_eq "[V3] a file that cannot be used is rc 2, as in the view" "2" "$_rc"
+
+# ── V4 ───────────────────────────────────────────────────────────────────────
+_m="$(zb_rec_message engine build "$_f1 $_f2" "$_f1 $_f2" "$TE")"
+assert_eq "[V4] the owed ids a reply leaves unanswered are named" "TEFAST-1" "$(zb_rec_unanswered "$_m" '{"answers": [{"id": "TELOCK-1"}]}')"
+assert_eq "[V4] the ids it answers without owing are named" "TEXTRA-1" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TELOCK-1"}, {"id": "TEXTRA-1"}]}')"
+_out="$(zb_rec_unanswered "$_m" 'not json' 2> "$T/v4.err")"; _rc=$?
+assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1" "1|TELOCK-1 TEFAST-1" "$_rc|$_out"
+
+print_test_results

@@ -1,0 +1,259 @@
+#!/usr/bin/env bash
+# tests/unit/record-file-test.sh — each stage keeps its own records, by the
+# engine's standards (#2675, #2677, ADR-077 §1–§5, §7).
+#
+# Why: one store every stage wrote made the engine's rules a list of stages,
+# and one file a monolith (decided with the user, #2677). A stage's records
+# are its own file, which only it writes; other stages answer in theirs. The
+# files here are made by the library's own writers, never by hand, except
+# where a case is about a file the library did not write.
+#
+# F1 [change] a record holds its id, kind, text, raiser, state, fields and its
+#             history (state, by, run, try)
+# F2 [change] an id is the stage's prefix, a code and a number: each code
+#             counts on its own, a removed id is never given again, a counter
+#             missing or behind is not believed, 15 digits and no more; a code
+#             of another prefix than the file's, or not of the form, is refused
+# F3 [change] a file holds one stage's records: a write by another is refused
+# F4 [change] the raiser moves, notes and sets fields by its kind's rules; a
+#             refused change is named, lists the moves there are, and leaves
+#             the file as it was
+# F5 [change] an answer to another stage's record: one of its kind's words,
+#             the state seen and the text kept, with run and try; an answer to
+#             one's own record, a word the kind lacks, or no seen is refused
+# F6 [change] a batch is all or none, naming the change refused; a write is one
+#             jq and one mv (mkdir once for a new folder); text of any length
+#             and markdown are stored as written
+# F7 [change] a file that cannot be used is rc 2 to read and refused to write,
+#             naming zb_rec_check and the saved copy, never started again; an
+#             empty file is such a file; zb_rec_check names each fault
+# F8 [change] when the issue changes, the stage's requirements from the
+#             changed parts go to rejudge
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+
+print_test_header "each stage keeps its own records (#2677, ADR-077)"
+setup_test_env "record-file"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+F="$T/records-test.json"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+_get() { zb_rec_get "$1" "$2" | jq -r "$3"; }   # <file> <id> <jq filter>
+_yes() { "$@" && echo yes || echo no; }
+
+# ── F1 ───────────────────────────────────────────────────────────────────────
+_id=""; zb_rec_new_v _id "$F" test finding TELOCK "the lock is not released"
+assert_eq "[F1] a new record's id is the code and its first number" "TELOCK-1" "$_id"
+assert_eq "[F1] it holds its kind, text, raiser, first state and fields" \
+    "finding|the lock is not released|test|open|{}" "$(_get "$F" TELOCK-1 '"\(.kind)|\(.text)|\(.by)|\(.state)|\(.fields | tojson)"')"
+assert_eq "[F1] its history starts with its first state, by, run and try" \
+    '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | tojson')"
+assert_eq "[F1] the file names its stage and holds no answers yet" "2|test|[]" "$(jq -r '"\(.schema)|\(.by)|\(.answers | tojson)"' "$F")"
+ZBUILD_STAGE_TRY=x zb_rec_new_v _id "$F" test finding TELOCK "a try that is not a number"
+assert_eq "[F1] a try that is not a number is kept as 0" "0" "$(_get "$F" TELOCK-2 '.history[0].try')"
+zb_rec_new_v _id "$F" test finding TEFAST "slow" '{"severity": "high", "score": 3}'
+assert_eq "[F1] fields given with a new record are kept, typed" "high|3" "$(_get "$F" TEFAST-1 '"\(.fields.severity)|\(.fields.score)"')"
+
+# ── F2 ───────────────────────────────────────────────────────────────────────
+zb_rec_new_v _id "$F" test finding TELOCK "third"
+assert_eq "[F2] the next number of the same code" "TELOCK-3" "$_id"
+assert_eq "[F2] another code counts on its own" "TEFAST-1" "$(_get "$F" TEFAST-1 .id)"
+zb_rec_new_v _id "$F" test test TEFILE "a test record of the same stage" '{"file": "tests/x-test.sh"}'
+assert_eq "[F2] the kind is named, never read from the id" "TEFILE-1|test" "$_id|$(_get "$F" TEFILE-1 .kind)"
+zb_rec_move "$F" test TEFILE-1 removed
+zb_rec_new_v _id "$F" test test TEFILE "after a removal"
+assert_eq "[F2] a removed record's id is never given again" "TEFILE-2" "$_id"
+jq -c '.next = {}' "$F" > "$F.x" && mv "$F.x" "$F"
+zb_rec_new_v _id "$F" test finding TELOCK "counter gone"
+assert_eq "[F2] a missing counter is not believed: the next id is above the file's" "TELOCK-4" "$_id"
+jq -c '.next.TELOCK = 2' "$F" > "$F.x" && mv "$F.x" "$F"
+zb_rec_new_v _id "$F" test finding TELOCK "counter behind"
+assert_eq "[F2] nor one behind the file's ids" "TELOCK-5" "$_id"
+_before="$(cat "$F")"
+zb_rec_new_v _id "$F" test finding BULOCK "another stage's prefix" 2> "$T/f2.err"; _rc=$?
+assert_eq "[F2] a code of another prefix than the file's is refused, the file unchanged" "1|yes" "$_rc|$(_yes test "$(cat "$F")" == "$_before")"
+assert_contains "[F2] saying whose prefix the file holds" "$(cat "$T/f2.err")" "BULOCK: this file's records start with TE"
+for _c in TELK TELOCKED telock "TELOCK"$'\n' 1ELOCK; do
+    zb_rec_new_v _id "$F" test finding "$_c" "bad code" 2> "$T/f2b.err"; _rc=$?
+    assert_eq "[F2] code ${_c@Q} not of the form is refused, saying what a code is" "1|yes" \
+        "$_rc|$(_yes grep -q 'a code is two capital letters and 3 or 4 capital letters or digits, a letter first' "$T/f2b.err")"
+done
+_G="$T/records-big.json"
+zb_rec_new_v _id "$_G" test finding TEBIGG "first"
+jq -c '.next.TEBIGG = 999999999999999' "$_G" > "$_G.x" && mv "$_G.x" "$_G"
+zb_rec_new_v _id "$_G" test finding TEBIGG "the last 15-digit id"
+assert_eq "[F2] the last 15-digit id is given" "TEBIGG-999999999999999" "$_id"
+zb_rec_new_v _id "$_G" test finding TEBIGG "one past" 2> "$T/f2c.err"; _rc=$?
+assert_eq "[F2] and the next refused, saying the code's ids are used up" "1|yes" "$_rc|$(_yes grep -q 'TEBIGG ids are used up (15 digits)' "$T/f2c.err")"
+
+# ── F3 ───────────────────────────────────────────────────────────────────────
+_before="$(cat "$F")"
+zb_rec_new_v _id "$F" build change TECHNG "build writing test's file" 2> "$T/f3.err"; _rc=$?
+assert_eq "[F3] a write by another stage is refused, the file unchanged" "1|yes" "$_rc|$(_yes test "$(cat "$F")" == "$_before")"
+assert_contains "[F3] saying a stage writes only its own records" "$(cat "$T/f3.err")" "$F holds test's records, not build's: a stage writes only its own"
+zb_rec_move "$F" build TELOCK-1 closed 2> "$T/f3b.err"; _rc=$?
+assert_eq "[F3] another stage cannot move a record in it either" "1|yes" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/f3b.err")"
+for _b in "" "Build" "two words" raiser any engine; do
+    zb_rec_new_v _id "$T/f3-${#_b}.json" "$_b" finding TEWHOO "who writes" 2> "$T/f3c.err"; _rc=$?
+    assert_eq "[F3] ${_b@Q} is not a stage name, refused" "1|yes" "$_rc|$(_yes grep -q 'is not a stage name' "$T/f3c.err")"
+done
+
+# ── F4 ───────────────────────────────────────────────────────────────────────
+zb_rec_move "$F" test TELOCK-1 closed '{"text": "fixed in the trap", "why": "the trap releases it"}'
+assert_eq "[F4] the raiser moves its record along its kind's moves" "closed" "$(_get "$F" TELOCK-1 .state)"
+assert_eq "[F4] the move joins the history with what was said" "closed|test|fixed in the trap|the trap releases it" \
+    "$(_get "$F" TELOCK-1 '.history[-1] | "\(.state)|\(.by)|\(.text)|\(.why)"')"
+_before="$(cat "$F")"
+zb_rec_move "$F" test TELOCK-2 superseded 2> "$T/f4.err"; _rc=$?
+assert_eq "[F4] a state the kind lacks is refused, the file unchanged" "1|yes" "$_rc|$(_yes test "$(cat "$F")" == "$_before")"
+assert_contains "[F4] saying so" "$(cat "$T/f4.err")" "a finding has no state superseded"
+zb_rec_move "$F" test TELOCK-1 confirmed 2> "$T/f4b.err"; _rc=$?
+assert_eq "[F4] a move the kind does not have is refused" "1" "$_rc"
+assert_contains "[F4] naming the moves there are from that state" "$(cat "$T/f4b.err")" "no move for TELOCK-1 from closed to confirmed; moves from closed: open"
+zb_rec_move "$F" test TENONE-1 closed 2> "$T/f4c.err"; _rc=$?
+assert_eq "[F4] an unknown record is refused, named" "1|yes" "$_rc|$(_yes grep -q 'no record TENONE-1' "$T/f4c.err")"
+zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "open", "note": {"text": "still open: no trap yet"}}]' > /dev/null
+assert_eq "[F4] a note keeps the state and joins the history, marked" "open|true|still open: no trap yet" \
+    "$(_get "$F" TELOCK-2 '"\(.state)|\(.history[-1].noted)|\(.history[-1].text)"')"
+zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "closed", "note": {"text": "x"}}]' 2> "$T/f4d.err"; _rc=$?
+assert_eq "[F4] a note on a state the record has left is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-2 is open now, not closed' "$T/f4d.err")"
+zb_rec_field "$F" test TELOCK-2 severity '"medium"'
+assert_eq "[F4] the raiser sets a field of its kind" "medium" "$(_get "$F" TELOCK-2 .fields.severity)"
+zb_rec_field "$F" test TELOCK-2 colour '"red"' 2> "$T/f4e.err"; _rc=$?
+assert_eq "[F4] an unknown field is refused, named" "1|yes" "$_rc|$(_yes grep -q 'a finding has no field colour' "$T/f4e.err")"
+zb_rec_field "$F" test TELOCK-2 score '"high"' 2> "$T/f4f.err"; _rc=$?
+assert_eq "[F4] a value of the wrong type is refused, named" "1|yes" "$_rc|$(_yes grep -q 'finding field score takes a number, not a string' "$T/f4f.err")"
+zb_rec_field "$F" test TELOCK-2 score 'not json' 2> "$T/f4g.err"; _rc=$?
+assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc|$(_yes grep -q 'the value of score is not JSON' "$T/f4g.err")"
+zb_rec_field "$F" test TELOCK-2 about '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
+assert_eq "[F4] a field shaped like a record is refused" "1" "$_rc"
+zb_rec_field "$F" test TELOCK-2 score 'NaN' 2> "$T/f4i.err"; _rc=$?
+assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.score')"
+_deep="$(jq -cn 'reduce range(65) as $i ("x"; [.])')"
+zb_rec_field "$F" test TELOCK-2 about "$_deep" 2> "$T/f4j.err"; _rc=$?
+assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes grep -q 'nested more than 64 levels' "$T/f4j.err")"
+
+# ── F5 ───────────────────────────────────────────────────────────────────────
+B="$T/records-build.json"
+zb_rec_answer "$B" build TELOCK-2 finding answered open "released in the EXIT trap" '{"quote": "scripts/lib/x.sh | trap release EXIT"}'
+assert_eq "[F5] an answer is kept in the answering stage's own file" \
+    "TELOCK-2|finding|answered|open|released in the EXIT trap|build|run-a|1|scripts/lib/x.sh | trap release EXIT" \
+    "$(jq -r '.answers[0] | "\(.id)|\(.kind)|\(.state)|\(.seen)|\(.text)|\(.by)|\(.run)|\(.try)|\(.quote)"' "$B")"
+assert_eq "[F5] the answered record is untouched: only its raiser changes it" "open" "$(_get "$F" TELOCK-2 .state)"
+zb_rec_answer "$B" build TELOCK-2 finding answered open "and again, a later try"
+assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"
+zb_rec_answer "$F" test TELOCK-2 finding answered open "my own" 2> "$T/f5.err"; _rc=$?
+assert_eq "[F5] an answer to one's own record is refused" "1|yes" "$_rc|$(_yes grep -q "TELOCK-2 is test's own record: move or note it" "$T/f5.err")"
+zb_rec_answer "$B" build TELOCK-2 finding closed open "not a word" 2> "$T/f5b.err"; _rc=$?
+assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
+    "$_rc|$(_yes grep -q 'a finding is answered answered or assumed, not closed' "$T/f5b.err")"
+zb_rec_answer "$B" build TELOCK-2 finding answered "" "no seen" 2> "$T/f5c.err"; _rc=$?
+assert_eq "[F5] an answer naming no state seen is refused" "1|yes" "$_rc|$(_yes grep -q 'an answer names the state it saw' "$T/f5c.err")"
+zb_rec_answer "$B" build TELOCK-2 finding answered shut "a seen state the kind lacks" 2> "$T/f5d.err"; _rc=$?
+assert_eq "[F5] a seen state the kind lacks is refused" "1|yes" "$_rc|$(_yes grep -q 'a finding has no state shut' "$T/f5d.err")"
+zb_rec_answer "$B" build TELOCK-2 finding answered open "" 2> "$T/f5e.err"; _rc=$?
+assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
+zb_rec_answer "$B" build TELOCK-2 thing answered open "unknown kind" 2> "$T/f5f.err"; _rc=$?
+assert_eq "[F5] an unknown kind is refused" "1|yes" "$_rc|$(_yes grep -q 'no kind thing' "$T/f5f.err")"
+zb_rec_answer "$B" build TELOCK-2 finding answered open "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
+assert_eq "[F5] an answer keeps only why, accepted if and quote besides its text" "1|yes" \
+    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if and quote' "$T/f5g.err")"
+
+# ── F6 ───────────────────────────────────────────────────────────────────────
+_shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
+for _b in jq mv mkdir flock; do
+    _w="$(command -v "$_b")" || continue
+    printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_w" > "$_shim/$_b"
+    chmod +x "$_shim/$_b"
+done
+_execs() { : > "$T/execs.log"; ( PATH="$_shim"; "$@" ) > /dev/null 2>&1; tr '\n' ' ' < "$T/execs.log"; }
+X="$T/records-x.json"; zb_rec_new_v _id "$X" test finding TEITEM "first"
+assert_eq "[F6] a new record is one jq and one mv" "jq mv " "$(_execs zb_rec_new_v _id "$X" test finding TEITEM "second")"
+assert_eq "[F6] a move is one jq and one mv" "jq mv " "$(_execs zb_rec_move "$X" test TEITEM-1 closed)"
+assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build TEITEM-1 finding answered open "x")"
+assert_eq "[F6] a file in a folder not made yet adds mkdir, once" "mkdir jq mv |jq mv " \
+    "$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM x)|$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM y)"
+_ops="$(jq -cn '[range(25) | {op: "new", kind: "finding", code: "TEITEM", text: "batch \(.)"}]
+    + [{op: "move", id: "TEITEM-2", to: "closed"}, {op: "field", id: "TEITEM-2", field: "check", value: "lint"}]')"
+assert_eq "[F6] twenty-seven changes in one batch are one jq and one mv too" "jq mv " "$(_execs zb_rec_apply "$X" test "$_ops")"
+_out="$(zb_rec_apply "$X" test '[{"op":"new","kind":"finding","code":"TEITEM","text":"a"},{"op":"move","id":"TEITEM-3","to":"closed"}]')"; _rc=$?
+assert_eq "[F6] a batch prints the id of each change, one a line, in order" "0|TEITEM-28|TEITEM-3" "$_rc|${_out//$'\n'/|}"
+_before="$(cat "$X")"
+zb_rec_apply "$X" test '[{"op":"new","kind":"finding","code":"TEITEM","text":"ok"},{"op":"move","id":"TEITEM-4","to":"shut"}]' 2> "$T/f6.err"; _rc=$?
+assert_eq "[F6] a batch with a refused change writes none of it" "1|yes" "$_rc|$(_yes test "$(cat "$X")" == "$_before")"
+assert_contains "[F6] naming the change refused, counted from 1" "$(cat "$T/f6.err")" "change 2: a finding has no state shut"
+zb_rec_apply "$X" test 'not json' 2> "$T/f6b.err"; _rc=$?
+assert_eq "[F6] changes that are not a JSON list are refused" "1|yes" "$_rc|$(_yes grep -q 'the changes are not a JSON list' "$T/f6b.err")"
+zb_rec_apply "$X" test '[{"op": "drop", "id": "TEITEM-1"}]' 2> "$T/f6c.err"; _rc=$?
+assert_eq "[F6] an unknown change is refused" "1|yes" "$_rc|$(_yes grep -q 'no change drop' "$T/f6c.err")"
+_long="$(printf 'line %s with `code`, *marks* and <b>html</b>\n' $(seq 1 20000))"
+zb_rec_new_v _id "$X" test finding TEITEM "$_long"
+assert_eq "[F6] text of any length, with markdown, is stored as written" "yes" "$(_yes test "$(_get "$X" "$_id" .text)" == "$_long")"
+assert_eq "[F6] the file is one compact line" "1" "$(wc -l < "$X" | tr -d ' ')"
+
+# ── F7 ───────────────────────────────────────────────────────────────────────
+_bad() {   # <name> <content> <what zb_rec_check names>
+    local _p="$T/bad-$1.json"
+    printf '%s' "$2" > "$_p"
+    zb_rec_get "$_p" TEITEM-1 > /dev/null 2> "$T/f7.err"; local _g=$?
+    zb_rec_list "$_p" > /dev/null 2>> "$T/f7.err"; local _l=$?
+    zb_rec_new_v _id "$_p" test finding TEITEM "x" 2>> "$T/f7.err"; local _w=$?
+    assert_eq "[F7] $1: rc 2 to get and list, refused to write, left as it was" "2|2|1|yes" "$_g|$_l|$_w|$(_yes test "$(cat "$_p")" == "$2")"
+    assert_contains "[F7] $1: naming zb_rec_check and the saved copy, never a new file" "$(cat "$T/f7.err")" \
+        "put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again"
+    zb_rec_check "$_p" > "$T/f7c.out" 2>&1; local _c=$?
+    assert_eq "[F7] $1: zb_rec_check names the fault" "1|yes" "$_c|$(_yes grep -qF "$3" "$T/f7c.out")"
+}
+_good="$(cat "$F")"
+_bad empty "" "is empty"
+_bad notjson "{not json" "is not a records file"
+_bad twovalues "$_good$_good" "is not a records file"
+_bad oldschema "$(jq -c '.schema = 1' <<< "$_good")" "schema is not 2"
+_bad noby "$(jq -c 'del(.by)' <<< "$_good")" "names no stage (by)"
+_bad records "$(jq -c '.records = {}' <<< "$_good")" "its records must be a list"
+_bad answers "$(jq -c '.answers = null' <<< "$_good")" "its answers must be a list"
+_bad noid "$(jq -c '.records[0] |= del(.id)' <<< "$_good")" "a record: its fields must be an object and its history a list, with a text id and kind"
+_bad dupid "$(jq -c '.records += [.records[0]]' <<< "$_good")" "TELOCK-1: a duplicate id"
+_bad counter "$(jq -c '.next.TELOCK = 1.5' <<< "$_good")" "counter TELOCK is not a whole number of at most 10^15"
+zb_rec_check "$F" > "$T/f7d.out" 2>&1; _rc=$?
+assert_eq "[F7] a file its writers made passes zb_rec_check" "0|" "$_rc|$(cat "$T/f7d.out")"
+_k="$T/check.json"
+jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fields.colour = "red" | .records += [.records[3] | .id = "TELOCK-99"]
+    | .answers = [{"id": "BUSTEP-1", "kind": "finding", "state": "closed", "seen": "open", "text": "x", "by": "test"}]' "$F" > "$_k"
+zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
+assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
+    "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered answered or assumed, not closed' "$T/f7e.out")"
+jq -c '.records += [.records[0] | .id = "BULOCK-1"]' "$F" > "$_k"
+zb_rec_check "$_k" > "$T/f7f.out" 2>&1; _rc=$?
+assert_eq "[F7] zb_rec_check names a record of another prefix" "1|yes" "$_rc|$(_yes grep -q 'BULOCK-1: this file.s records start with TE' "$T/f7f.out")"
+ln -s "$T/elsewhere" "$X.tmp"
+zb_rec_new_v _id "$X" test finding TEITEM "through a link" 2> "$T/f7g.err"; _rc=$?
+assert_eq "[F7] a link at <file>.tmp is refused, never written through" "1|no" "$_rc|$(_yes test -e "$T/elsewhere")"
+
+# ── F8 ───────────────────────────────────────────────────────────────────────
+I="$T/records-intake.json"
+zb_rec_new_v _v1 "$I" intake issue-text RQBODY "the issue, version 1" '{"parts": ["Problem", "Required"]}'
+zb_rec_new_v _v2 "$I" intake issue-text RQBODY "the issue, version 2" '{"parts": ["Problem", "Required"]}'
+zb_rec_new_v _o1 "$I" intake requirement RQFSTG "from Required, v1" '{"source": {"issue_text": "RQBODY-1", "part": "Required"}}'
+zb_rec_new_v _o2 "$I" intake requirement RQPROB "from Problem, v1" '{"source": {"issue_text": "RQBODY-1", "part": "Problem"}}'
+zb_rec_new_v _o3 "$I" intake requirement RQOTHR "from Required, another text" '{"source": {"issue_text": "RQBODY-2", "part": "Required"}}'
+zb_rec_new_v _o4 "$I" intake requirement RQGONE "removed" '{"source": {"issue_text": "RQBODY-1", "part": "Required"}}'
+zb_rec_move "$I" intake "$_o4" removed
+_out="$(zb_rec_issue_changed "$I" intake RQBODY-1 RQBODY-2 Required)"; _rc=$?
+assert_eq "[F8] a changed part sends the stage's requirements from it to rejudge, printing them" "0|$_o1" "$_rc|$_out"
+assert_eq "[F8] an unchanged part, another text and a removed one keep their state" "rejudge|open|open|removed" \
+    "$(_get "$I" "$_o1" .state)|$(_get "$I" "$_o2" .state)|$(_get "$I" "$_o3" .state)|$(_get "$I" "$_o4" .state)"
+assert_eq "[F8] the move is the raiser's own, in the history" "rejudge|intake" "$(_get "$I" "$_o1" '.history[-1] | "\(.state)|\(.by)"')"
+_before="$(cat "$I")"
+_out="$(zb_rec_issue_changed "$I" intake RQBODY-1 RQBODY-2)"; _rc=$?
+assert_eq "[F8] no changed part moves nothing" "0||yes" "$_rc|$_out|$(_yes test "$(cat "$I")" == "$_before")"
+zb_rec_issue_changed "$I" intake RQBODY-9 RQBODY-2 Required 2> "$T/f8.err"; _rc=$?
+assert_eq "[F8] an unknown issue text is refused" "1|yes" "$_rc|$(_yes grep -q 'no issue text RQBODY-9' "$T/f8.err")"
+
+print_test_results

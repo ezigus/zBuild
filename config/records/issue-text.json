@@ -1,0 +1,14 @@
+{
+  "_doc": "An issue text: each version of the issue's body, and each comment, kept by the stage that reads the issue (ADR-077 §2, §7). Another stage answers it clear or unclear.",
+  "initial": "current",
+  "states": ["current", "superseded"],
+  "closed": ["superseded"],
+  "moves": [
+    {"from": ["current"], "to": "superseded"}
+  ],
+  "answers": ["clear", "unclear"],
+  "fields": {
+    "form": {"type": "string"},
+    "parts": {"type": "array"}
+  }
+}

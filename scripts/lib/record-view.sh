@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# scripts/lib/record-view.sh — every stage's records seen together, and the
+# messages made from them (#2677, ADR-077 §3, §5, §6). Loaded by
+# record-file.sh, whose shapes and helpers it uses.
+#
+# A record is changed only in its raiser's file; other stages answer it in
+# theirs. The view joins them: every record with every answer to it, from
+# every file it is given. Every answer is shared: none is dropped, none wins.
+#
+# Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
+
+# The files, each read whole and checked, then joined. A file that cannot be
+# used, two files of one stage, a prefix two files give and an id two hold are
+# named, "BAD <why>"; else the view, one line.
+_ZB_REC_VIEW_JQ='
+($ARGS.positional | length) as $nf
+| [range(0; $nf) as $i | {path: $ARGS.positional[$i], raw: $ARGS.named["f\($i)"]}
+    | if .raw == "" then empty else . + {doc: store(.raw)} end] as $fs
+| ([$fs[] | select(.doc == null)][0]) as $bad
+| if $bad != null then "BAD \($bad.path) is not a records file (not one JSON object of its shape): zb_rec_check \($bad.path) names why; \($fix)"
+  else
+    ([$fs | group_by(.doc.by)[] | select(length > 1) | "\(.[0].path) and \(.[1].path) both hold \(.[0].doc.by)'"'"'s records"][0]) as $twice
+    | ([[$fs[] | select(.doc | fprefix != null) | {p: (.doc | fprefix), by: .doc.by}] | group_by(.p)[] | select(length > 1)
+        | "\(.[0].by) and \(.[1].by) both give ids starting \(.[0].p)"][0]) as $shared
+    | ([[$fs[] | .path as $p | .doc.records[] | {id, path: $p}] | group_by(.id)[] | select(length > 1)
+        | "\(.[0].id) is held by \(.[0].path) and \(.[1].path)"][0]) as $dup
+    | if $twice != null then "BAD \($twice)" elif $shared != null then "BAD \($shared)" elif $dup != null then "BAD \($dup)"
+      else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
+        # group_by sorts by id, keeping each group in the files'"'"' order.
+        | [$fs[].doc.records[] | . + {answers: ($ans[.id] // [])}] as $view
+        | $view | VIEWTAIL
+      end
+  end'
+
+# _zb_rec_view_run <tail> [jq args…] -- <file…> — the view program with <tail>
+# applied to the view; prints its output. rc 2 when a file cannot be used or the
+# files disagree (said so), rc 1 on a tail's "ERR <why>" or a jq failure.
+_zb_rec_view_run() {
+    local _tail="$1" _res _i=0 _f
+    shift
+    local -a _jargs=() _files=()
+    while (( $# )) && [[ "$1" != -- ]]; do _jargs+=("$1"); shift; done
+    shift
+    local -a _raws=()
+    for _f in "$@"; do
+        if [[ -e "$_f" && ! -r "$_f" ]]; then _zb_rec_fail "cannot read $_f: make it readable"; return 2; fi
+        if [[ -e "$_f" && ! -s "$_f" ]]; then _zb_rec_broken "$_f" "it is empty"; return 2; fi
+        if [[ -e "$_f" ]]; then _raws+=(--rawfile "f$_i" "$_f"); else _raws+=(--arg "f$_i" ""); fi
+        _files+=("$_f"); _i=$((_i + 1))
+    done
+    _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
+        "$_ZB_REC_JQ_BASE ${_ZB_REC_VIEW_JQ/VIEWTAIL/$_tail}" --args "${_files[@]+"${_files[@]}"}" 2>&1)" \
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
+    case "$_res" in
+        "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;
+        "ERR "*) _zb_rec_fail "${_res#ERR }"; return 1 ;;
+    esac
+    printf '%s\n' "$_res"
+}
+
+# zb_rec_view <file…> — every record in the files, in their order, each with
+# every answer to it from every file (each naming its stage), as a JSON array.
+# A file not there is a stage with no records. rc 2 when a file cannot be used,
+# two files are one stage's, two give one prefix or two hold one id.
+zb_rec_view() {
+    _zb_rec_view_run '.' -- "$@"
+}
+
+# zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
+# to another (the engine decides where it goes): the records it carries and those
+# its reply owes an answer for (ids split on white space, never globbed; owed
+# ones must be carried), and each carried record's state and kind as the view
+# holds them. An unknown id is refused, rc 1; the view's own refusals are rc 2.
+zb_rec_message() {
+    local _from="$1" _to="$2" _cs="$3" _os="$4"
+    shift 4
+    _zb_rec_view_run '(map({key: .id, value: .}) | from_entries) as $ix
+      | def ids($s): [$s | splits("[ \t\n\r]+") | select(. != "")];
+      ids($cs) as $c | ids($os) as $o
+      | ([$c[] | select($ix[.] == null)][0]) as $u
+      | ([$o[] | . as $x | select(($c | index($x)) == null)][0]) as $x
+      | if $u != null then "ERR a message carries no unknown record: \($u)"
+        elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
+        else {from: $from, to: $to, carries: $c, owes: $o,
+              seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
+              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries)} end' \
+        --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@"
+}
+
+# zb_rec_unanswered <message> <reply> — the owed ids the reply ({answers:[{id}]})
+# leaves unanswered, in the message's order. A reply it cannot read answers
+# nothing: every owed id is printed, and rc is 1.
+_ZB_REC_REPLY='def reply($r): parsed($r) | if length == 1 and (.[0] | type == "object" and (.answers | type) == "array"
+    and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;'
+zb_rec_unanswered() {
+    local _res
+    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      reply($r) as $p
+      | if $p == null then "BAD " + ($m.owes | join(" "))
+        else "OK " + ([$p.answers[].id] as $a | [$m.owes[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end')" || return 1
+    printf '%s\n' "${_res#* }"
+    [[ "$_res" == "OK "* ]] && return 0
+    _zb_rec_fail "a reply it cannot read answers nothing: every owed record stays unanswered"
+}
+
+# zb_rec_unowed <message> <reply> — ids the reply answers that the message does
+# not owe; rc 1 on a reply it cannot read.
+zb_rec_unowed() {
+    local _res
+    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      reply($r) as $p
+      | if $p == null then "BAD"
+        else "OK " + ([$p.answers[].id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end')" || return 1
+    [[ "$_res" == "OK "* ]] || { _zb_rec_fail "a reply it cannot read"; return 1; }
+    printf '%s\n' "${_res#OK }"
+}
