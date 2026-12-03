@@ -161,6 +161,7 @@ def change($o):
     # A field from a reply only fills an empty one.
     | if $o.fresh == true and $i != null and (.records[$i].fields | has($o.field // "")) then {error: "\($o.field) of \($o.id) is set already"}
       else field($o.id // ""; $o.field // ""; $o.value) end)
+  # An answer'"'"'s state is its answer word (met, passing…), not the record'"'"'s state.
   elif $o.op == "answer" then answer($o.id // ""; $o.kind // ""; $o.state // ""; $o.seen // ""; $o.of // ""; $o.after // ""; $o.text // ""; $o.note // {})
   else {error: "no change \($o.op)"} end;
 def changes($ops):

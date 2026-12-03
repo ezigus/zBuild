@@ -72,7 +72,6 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 
 print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
 setup_test_env "record-render-secrets"
-
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 S="$T/records.json"; _id=""; _svn=0
