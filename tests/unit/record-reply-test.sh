@@ -50,6 +50,7 @@ _msg="$(zb_rec_message engine build "$_f1 $_f2 $_c1" "$_f1" "$TE" "$BU")"
 ST='{"by": "build", "prefix": "BU", "creates": ["change", "finding"]}'
 _ops=""; _probs=""
 _parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
+_ask_ok2() { printf '%s\n' "$_f1: answered — again"; }
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap
@@ -70,7 +71,7 @@ assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_
 _parse "$_f1: answered — x
 BUQUES: open — a kind line holding a token
 kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"
-assert_eq "[P1] the kind: line's own words are never echoed into a problem" "no|no" "$(_yes grep -q ghp_ <<< "$_probs")|$(_yes grep -q $'\033' <<< "$_probs")"
+assert_eq "[P1] the kind: line's own words are never echoed into a problem" "line 3: build creates change or finding, and this is no kind it creates" "$_probs"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the EXIT trap
@@ -79,7 +80,7 @@ accepted if: no lock is held after a failed write
 quote: scripts/lib/x.sh | trap release EXIT
 $_c1: done — the trap is in"; _rc=$?
 assert_eq "[P2] a line on another stage's record is an answer, with the state shown" \
-    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"answered","seen":"open","of":"run-a/1/33/the lock is not released on error","text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
+    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"answered","seen":"open","of":"run-a/1/33/the lock is not released on error","moves":1,"text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
     "$_rc|$(jq -c '.[0] | del(.line)' <<< "$_ops")"
 assert_eq "[P2] a line on the stage's own record moves it" '{"op":"move","id":"BUTRAP-1","at":"open","to":"done","note":{"text":"the trap is in"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _parse "$_f1: answered — x
@@ -191,13 +192,25 @@ assert_eq "[P6] a file that cannot be used: rc 3, the model not asked, the libra
 assert_contains "[P6] saying what to do" "$(cat "$T/p6.err")" "zb_rec_check $_bad names why"
 for _s in '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "build", "prefix": "B", "creates": ["change"]}' '{"by": "build", "prefix": "BU", "creates": []}' 'not json'; do
     zb_rec_reply_take "$BU" "$_msg" "$_s" _ask_n "p" > /dev/null 2> "$T/p6b.err"; _rc=$?
-    assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked" "3|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')"
+    assert_eq "[P6] a stage spec ${_s@Q} is the caller's: rc 3, not asked, the library's rc 0" "3|0|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
 done
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
-assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it" "3|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")"
+assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it, the library's rc 0" "3|yes|0" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")|$_ZB_REC_LIB_RC"
 ln -s "$BU" "$T/records-link.json"
 zb_rec_reply_take "$T/records-link.json" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6l.err"; _rc=$?
-assert_eq "[P6] a link at the file's path: rc 3, the model not asked" "3|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')"
+assert_eq "[P6] a link at the file's path: rc 3, the model not asked, the library's rc 2" "3|0|2" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
+mkdir -p "$T/records-dir.json"
+zb_rec_reply_take "$T/records-dir.json" "$_msg" "$ST" _ask_n "p" > /dev/null 2>&1; _rc=$?
+assert_eq "[P6] a folder at the file's path: the library's rc 2" "3|2" "$_rc|$_ZB_REC_LIB_RC"
+ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1/scripts/lib/record-reply.sh"; _a() { echo "x"; }; zb_rec_reply_take "$2" "$3" "$4" _a p > /dev/null 2>&1; echo "$?|$_ZB_REC_LIB_RC"' _ "$REPO_ROOT" "$BU" "$_msg" "$ST" > "$T/p6r.out"
+assert_eq "[P6] no rules to read: rc 3, the library's rc 3" "3|3" "$(cat "$T/p6r.out")"
+cp "$BU" "$T/records-ro.json"; mkdir -p "$T/rodir"; cp "$BU" "$T/rodir/records-build.json"; chmod 555 "$T/rodir"
+if [[ -w "$T/rodir" ]]; then echo "  (P6: running as a user who writes any folder; the read-only folder is not tried)"
+else
+    zb_rec_reply_take "$T/rodir/records-build.json" "$_msg" "$ST" _ask_ok2 "p" > /dev/null 2>&1; _rc=$?
+    assert_eq "[P6] a clean reply whose write the disk refuses: rc 3, the library's rc 3" "3|3" "$_rc|$_ZB_REC_LIB_RC"
+fi
+chmod 755 "$T/rodir"
 zb_rec_reply_take "$TE" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6d.err"; _rc=$?
 assert_eq "[P6] another stage's file: rc 3" "3|yes" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/p6d.err")"
 _ask_fail() { printf 'ask\n' >> "$T/asks"; return 7; }
@@ -224,7 +237,7 @@ _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
 for _b in jq mv mkdir; do
     _wb="$(command -v "$_b")"; printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_wb" > "$_shim/$_b"; chmod +x "$_shim/$_b"
 done
-_ask_ok2() { printf '%s\n' "$_f1: answered — again"; }
+
 : > "$T/execs.log"
 # Only the counted programs are on PATH: any other would fail the take, which
 # must go through and say nothing.

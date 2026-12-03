@@ -40,6 +40,9 @@ def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else
 # What names the record an answer answered, beyond its id (which a file put
 # back from its saved copy may give again): when it was raised and its text.
 def birth: "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text[:60])";
+# How many times its raiser has moved it: a verdict given before the last move
+# no longer counts (§3).
+def moves: [.history[] | select(.noted != true)] | length;
 def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"));
 # The prefix of a file: the first it was written with.
 def fprefix: ((.next // {} | keys_unsorted) + [.records[].id]) | map(.[0:2]) | .[0];
@@ -110,23 +113,24 @@ def field($id; $f; $v):
 # An answer to another stage'"'"'s record, kept here: it never changes the record.
 # It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}),
 # and names the record it answered ($of, birth above) besides its id.
-def answer($id; $k; $w; $seen; $of; $text; $note):
+def answer($id; $k; $w; $seen; $of; $mv; $text; $note):
   kind($k) as $K
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
     elif at($id) != null then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}
-    elif ($of | type) != "string" or $of == "" then {error: "an answer names the record it answered: make it from zb_rec_message'"'"'s message"}
+    elif ($of | type) != "string" or $of == "" or ($mv | type) != "number" then {error: "an answer names the record it answered: make it from zb_rec_message'"'"'s message"}
     elif ($K.answers | index($w)) == null then {error: "a \($k) is answered \($K.answers | words), not \($w)"}
     elif $text == "" then {error: "an answer needs its text"}
     elif noteerr($note; "an answer") != null then {error: noteerr($note; "an answer")}
-    else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, of: $of, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
+    else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, of: $of, moves: $mv, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
 # A message is what zb_rec_message makes: its carried ids, their states, kinds
 # and the records they name.
 def msgok($m): ($m | type) == "object" and ($m.carries | type) == "array" and all($m.carries[]; type == "string")
-  and all(("seen", "kinds", "of") as $f | $m[$f]; type == "object")
-  and all($m.carries[] as $c | ($m.seen[$c], $m.kinds[$c], $m.of[$c]); type == "string");
+  and all(("seen", "kinds", "of", "moves") as $f | $m[$f]; type == "object")
+  and all($m.carries[] as $c | ($m.seen[$c], $m.kinds[$c], $m.of[$c]); type == "string")
+  and all($m.carries[] as $c | $m.moves[$c]; type == "number");
 def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "state", "seen", "of") as $x
   | select(($o | has($x)) and ($o[$x] | type) != "string") | $x][0];
 def change($o):
@@ -141,7 +145,7 @@ def change($o):
     # A field from a reply only fills an empty one.
     | if $o.fresh == true and $i != null and (.records[$i].fields | has($o.field // "")) then {error: "\($o.field) of \($o.id) is set already"}
       else field($o.id // ""; $o.field // ""; $o.value) end)
-  elif $o.op == "answer" then answer($o.id // ""; $o.kind // ""; $o.state // ""; $o.seen // ""; $o.of // ""; $o.text // ""; $o.note // {})
+  elif $o.op == "answer" then answer($o.id // ""; $o.kind // ""; $o.state // ""; $o.seen // ""; $o.of // ""; $o.moves; $o.text // ""; $o.note // {})
   else {error: "no change \($o.op)"} end;
 def changes($ops):
   if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
@@ -248,7 +252,7 @@ zb_rec_answer() {
         else $mm[0] as $m
         | if ($m.carries | index($id)) == null then {error: "\($id) is not in the message"}
           elif (($m.owes // []) | index($id)) == null then {error: "\($id) is not owed an answer: it is carried to be seen"}
-          else answer($id; $m.kinds[$id]; $w; $m.seen[$id]; $m.of[$id]; $text[:-1]; $n[0]) end end' \
+          else answer($id; $m.kinds[$id]; $w; $m.seen[$id]; $m.of[$id]; $m.moves[$id]; $text[:-1]; $n[0]) end end' \
         --arg id "$4" --arg w "$5" --rawfile mraw /dev/fd/5 --rawfile text /dev/fd/3 --rawfile nraw /dev/fd/4 \
         3<<< "$6" 4<<< "${7:-{\}}" 5<<< "$3"
 }

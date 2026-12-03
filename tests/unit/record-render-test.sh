@@ -158,6 +158,8 @@ for _bad in '{"carries": ["RLLOCK-1"]}' '[]' 'not json' '{"carries": "RLLOCK-1",
 done
 zb_rec_render_people "$SV" markdwn "$LN" > /dev/null 2>&1; _rc=$?
 assert_eq "[D9] an unknown place: rc 2" "2" "$_rc"
+ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1/scripts/lib/record-render.sh"; zb_rec_render_prompt "$2" "$3" > /dev/null 2>&1; a=$?; zb_rec_render_people "$4" terminal "$3" > /dev/null 2>&1; echo "$a|$?"' _ "$REPO_ROOT" "$_m8" "$LN" "$SV" > "$T/d9r.out"
+assert_eq "[D9] a jq or setup failure under a draw stays rc 3, never a file that cannot be used" "3|3" "$(cat "$T/d9r.out")"
 
 # ── D10 ──────────────────────────────────────────────────────────────────────
 _sh="$T/shim"; mkdir -p "$_sh"; : > "$T/execs"
@@ -208,7 +210,9 @@ assert_eq "[D13] a saved copy that is a folder: rc 3, no id, named" "3|no|yes" "
 mkdir -p "$T/bad2"; printf '{x' > "$T/bad2/records-lens.json"
 _o="$(zb_rec_render_people "$T/bad2" terminal "$LN" 2> "$T/d13c.err")"; _rc=$?
 assert_eq "[D13] a saved copy that is not a records file: rc 3, no id, named" "3|no|yes" "$_rc|$(_has "$_o" RLLOCK-1)|$(_yes grep -q 'bad2/records-lens.json' "$T/d13c.err")"
-mkdir -p "$T/saved-mixed"; cp "$LN" "$T/saved-mixed/"; printf '{"verdict": "pass"}' > "$T/saved-mixed/test-results.json"
+mkdir -p "$T/saved-mixed"; cp "$LN" "$T/saved-mixed/"
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+stage_result_write "$T/saved-mixed/test-results.json" pass "the suite passed"
 _o="$(zb_rec_render_people "$T/saved-mixed" terminal "$LN" 2> "$T/d13e.err")"; _rc=$?
 assert_eq "[D13] a saved file that is no records file (a stage's result) is not a saved copy: skipped, ids shown" "0|yes|" "$_rc|$(_has "$_o" "RLLOCK-1 [open]")|$(cat "$T/d13e.err")"
 zb_rec_render_people "" terminal "$LN" > /dev/null 2> "$T/d13d.err"; _rc=$?
@@ -231,6 +235,18 @@ assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "199
 
 assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
+for _dc in 2010 2012 2014 2015 2212 FE58 FE63 FF0D; do
+    printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
+    _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
+    assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"
+done
+assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_abcdefghijklmnopq\u200brstuvwxyzABCDEFGHIJ0123')")" rstuvwxyz)"
+mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+stage_result_write "$T/saved-results/test-results.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
+assert_eq "[D14] a saved result that names an id is no saved copy: the id stays hidden" "build: the records file did not carry out the call: a new finding refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$_idn refused" "$T/saved-results")"
 _many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
 _l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#build: the records file did not carry out the call: }"
 assert_eq "[D14] the cut comes after ids are hidden: the words stay within 2,000 characters" "yes" "$( (( ${#_w14b} <= 2000 )) && echo yes || echo no)"

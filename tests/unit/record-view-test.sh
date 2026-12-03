@@ -24,7 +24,8 @@
 #             run and try with the same text, so an id given again after a file
 #             is put back never takes the old record's answers or verdict
 # V5 [change] a record's verdicts: each stage's latest answer whose word its
-#             kind names a verdict, kept apart, never merged; the record is
+#             kind names a verdict, given since the raiser last moved it, kept
+#             apart, never merged; the record is
 #             settled only when every one of them settles it, so one stage's
 #             errors stand beside another's done (decided with the user, #2677)
 set -uo pipefail
@@ -127,6 +128,16 @@ assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[
 assert_eq "[V5] an answer whose word is no verdict gives none" "[]|false" "$(jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
 _ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
 assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.verdicts[0].by)|\(.settled)"')"
+# A move by the raiser (re-judging after the issue changed) voids the verdicts
+# given before it: they stay as answers, but no longer settle the record.
+zb_rec_move "$TA2" test-author "$_r1" rejudge
+assert_eq "[V5] after the raiser moves it, an older verdict no longer counts: not settled, the answer kept" "rejudge|[]|false|yes" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.state)|\(.verdicts | tojson)|\(.settled)|\(if any(.answers[]; .state == "met") then "yes" else "no" end)"')"
+zb_rec_move "$TA2" test-author "$_r1" open
+assert_eq "[V5] moved back to open, the old met still does not count: a new verdict must be given" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$QA" issue-acceptance "$_r1" met "proved again" '{}' "$TA2"
+assert_eq "[V5] a verdict given since counts again" "met|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
 # Two stages' verdicts: kept apart, whatever order the files come in.
 BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
 zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"

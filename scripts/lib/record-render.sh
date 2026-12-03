@@ -162,7 +162,7 @@ zb_rec_render_prompt() {
               | "\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | "\n\(.key): \(.value | val | onprompt)"] | join(""))
                 + ([$r.answers[] | "\nanswer from \(.by): \(.state) (seen \(.seen)) — \(.text | onprompt)"] | join(""))]
-            | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --arg mraw "$_msg" -- "$@" || return 2
+            | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --arg mraw "$_msg" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
@@ -211,7 +211,7 @@ zb_rec_render_people() {
               else "\($label) [\(.state)\($vd)] \(.text | mask | hideids($kept; $kinds) | onterm)"
                 + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by) [\(.state), seen \(.seen)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
-          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return 2
+          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
     if [[ "$_head" == "keptbad "* ]]; then
@@ -229,9 +229,10 @@ zb_rec_render_people() {
 # that it could not be written (the disk or the setup); the library's words
 # last. Starts no process.
 zb_rec_status_line() {
-    local _m="${4:-}" _sf
-    # A look-alike dash is a dash: an id written with one is still an id.
-    _m="${_m//[‐‑‒–—―−﹘﹣－]/-}"
+    local _m="${4:-}" _sf _dl
+    # A look-alike dash is a dash: an id written with one is still an id. Each
+    # is replaced as its own bytes, so the caller's locale does not matter.
+    for _dl in ‐ ‑ ‒ – — ― − ﹘ ﹣ －; do _m="${_m//"$_dl"/-}"; done
     # Printable ASCII only: an invisible character drops out, so a secret it
     # split is whole again for the mask, and no control or escape passes.
     local LC_ALL=C
@@ -265,7 +266,9 @@ zb_rec_status_line() {
         if [[ -n "${5:-}" ]]; then
             for _sf in "$5"/*.json; do
                 [[ -f "$_sf" && -r "$_sf" ]] || continue
-                IFS= read -r -d '' _p < "$_sf" || :; _keep+="$_p"
+                IFS= read -r -d '' _p < "$_sf" || :
+                # Only a records file is a saved copy: a stage's result beside it is not.
+                [[ "$_p" == '{"schema":2,'* ]] && _keep+="$_p"
             done
         fi
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }

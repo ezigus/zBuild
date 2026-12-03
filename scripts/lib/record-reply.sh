@@ -104,7 +104,7 @@ def fieldval($kn; $key; $val):
         elif ($otab[$id] | not) then bad("\($id) is not owed an answer: it is carried to be seen") | .ans[$id] = true
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
           | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
-            else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], text: $hdr.text, note: {}, line: $k}]
+            else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], moves: $m.moves[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
     elif $hdr != null then
       .skip = false
@@ -160,14 +160,15 @@ def fieldval($kn; $key; $val):
 # zb_rec_reply_ops_v <ops-var> <problems-var> <file> <message-json> <stage-json>
 # <reply> — the reply's changes to the stage's own file (a JSON list, each with
 # its line) and its problems (one a line); rc 1 when there is one, rc 2 when
-# the file, the stage or the message is not one the model can be blamed for.
-# Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
+# the file, the stage or the message is not one the model can be blamed for:
+# _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or
+# jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
 # _ZB_REC_REPLY_BY the stage writing.
 _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
-    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
+    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     if [[ -e "$_file" ]]; then
@@ -175,18 +176,21 @@ zb_rec_reply_ops_v() {
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
         _raw="$_file"; _absent=false
     fi
+    local -a _rf=("$_ZB_REC_RULES"/*.json)
+    [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
         --arg by "" --arg run "" --argjson try 0 --rawfile zbreply /dev/fd/3 \
-        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "$_ZB_REC_RULES"/*.json 3<<< "$6" 4<<< "$4" 2>&1)" \
-        || { _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
+        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
+        || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
-        STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; return 2 ;;
-        NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; return 2 ;;
+        STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
+        NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; _ZB_REC_LIB_RC=0; return 2 ;;
         BROKEN) _zro_probs="$_file is not a records file (not one JSON object of its shape): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2 ;;
         "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own"; return 2 ;;
     esac
     # The first line by read and the rest by its length: a pattern cut costs the
     # square of the text, which is long for a long reply.
+    _ZB_REC_LIB_RC=0
     IFS= read -r _zro_ops <<< "$_res"
     _rest="${_res:${#_zro_ops}+1}"
     IFS= read -r _ZB_REC_REPLY_BY <<< "$_rest"
@@ -216,10 +220,7 @@ zb_rec_reply_take() {
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line.
     zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
-    if (( $? == 2 )); then
-        [[ "$_probs" == *" names why; "* || "$_probs" == "cannot read "* || "$_probs" == *" is a folder: "* ]] && _ZB_REC_LIB_RC=2
-        _zb_rec_fail "$_probs; the model was not asked"; return 3
-    fi
+    (( $? == 2 )) && { _zb_rec_fail "$_probs; the model was not asked"; return 3; }
     _by="$_ZB_REC_REPLY_BY"
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).

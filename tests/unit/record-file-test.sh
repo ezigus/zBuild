@@ -294,13 +294,15 @@ assert_eq "[F7] a link at <file>.tmp is rc 3, never written through" "3|no" "$_r
 _shj="$T/shim-jq"; mkdir -p "$_shj"; printf '#!/bin/bash\nexit 127\n' > "$_shj/jq"; chmod +x "$_shj/jq"
 ( PATH="$_shj:$PATH"; zb_rec_get "$F" TELOCK-1 > /dev/null 2>&1; echo "$?|$(zb_rec_get "$T/records-absent.json" TELOCK-1 > /dev/null 2>&1; echo $?)|$(zb_rec_view "$F" > /dev/null 2>&1; echo $?)" ) > "$T/f7jq.out"
 assert_eq "[F7] a jq that fails on a read is rc 3, never \"no such record\" (rc 1): get, on a file not there, the view" "3|3|3" "$(cat "$T/f7jq.out")"
-# A write starts no subshell of its own: jq's command substitution runs jq
-# alone (no trap runs there), and the write to .tmp and the move run in place.
-: > "$T/f7.pids"
+# A write starts one subshell, jq's command substitution: the write to .tmp and
+# the move run in place. Counted on a file really written.
+: > "$T/f7.pids"; _FX="$T/records-fresh.json"; zb_rec_new_v _id "$_FX" test finding TEITEM "first"
 ( _main=$BASHPID; set -T; trap 'printf "%s\n" "$BASHPID" >> "$T/f7.pids"' DEBUG
-  zb_rec_new_v _id "$X" test finding TEITEM "counted"; trap - DEBUG; set +T
+  zb_rec_new_v _id "$_FX" test finding TEITEM "counted"; echo "$?" > "$T/f7.rc"; trap - DEBUG; set +T
   sort -u "$T/f7.pids" | grep -cv "^$_main\$" > "$T/f7.forks" )
-assert_eq "[F7] a write starts no subshell for the write to .tmp or the move" "0" "$(tr -d ' ' < "$T/f7.forks")"
+assert_eq "[F7] a write that lands starts one subshell, jq's: none for the write to .tmp or the move" "0|1|TEITEM-2" "$(cat "$T/f7.rc")|$(tr -d ' ' < "$T/f7.forks")|$(_get "$_FX" TEITEM-2 .id)"
+( PATH="$_shj:$PATH"; zb_rec_new_v _id "$_FX" test finding TEITEM "jq fails" > /dev/null 2>&1; echo "$?" ) > "$T/f7jw.out"
+assert_eq "[F7] a jq that fails on a write is rc 3" "3" "$(cat "$T/f7jw.out")"
 
 # ── F8 ───────────────────────────────────────────────────────────────────────
 I="$T/records-intake.json"
