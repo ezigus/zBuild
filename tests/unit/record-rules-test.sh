@@ -148,6 +148,10 @@ for _key in initial states closed moves answers verdicts settles fields; do
     _lintwith test "del(.$_key)"
     assert_eq "[RL4] a kind with no $_key fails the lint, named: every key the code reads is there" "1|yes" "$_rc|$([[ "$_o" == *"test: it has no $_key"* ]] && echo yes || echo no)"
 done
+for _kv in "fields=null" "fields=false" "closed=false" "verdicts=null" "settles=false"; do
+    _lintwith finding ".${_kv%%=*} = ${_kv#*=}"
+    assert_eq "[RL4] ${_kv%%=*} given as ${_kv#*=} fails the lint, named: no default stands in for a key" "1|yes" "$_rc|$([[ "$_o" == *"finding: "*"${_kv%%=*}"* || "$_o" == *"finding: what settles it"* ]] && echo yes || echo no)"
+done
 _lintwith finding '.fields.kind = {"type": "string"}'
 assert_eq "[RL4] a field named kind fails the lint, named: a reply's kind line is the record's kind" "1|yes" "$_rc|$([[ "$_o" == *"finding: field kind is not a word"* ]] && echo yes || echo no)"
 _lintwith test '.moves[0] = "x"'
