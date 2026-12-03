@@ -103,8 +103,10 @@ _old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_
 _uk="$T/records-unknownkind.json"
 ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
 zb_rec_message engine build "LNKIND-1" "" "$_uk" > /dev/null 2> "$T/v3k.err"; _rc=$?
-assert_eq "[V3] a record whose kind the rules lack is not carried: its file cannot be used, rc 2, zb_rec_check named" "2|yes" \
-    "$_rc|$(_yes grep -q 'LNKIND-1: unknown kind lens-note.*zb_rec_check' "$T/v3k.err")"
+assert_eq "[V3] a record whose kind the rules lack is not carried: the rules are short of it, rc 3, never a file to put back" "3|yes|no" \
+    "$_rc|$(_yes grep -q 'the rules have no kind lens-note (LNKIND-1)' "$T/v3k.err")|$(_yes grep -q 'put back' "$T/v3k.err")"
+zb_rec_move "$_uk" lens LNKIND-1 fixed 2> "$T/v3m.err"; _rc=$?
+assert_eq "[V3] a move on it says the rules have no such kind" "1|yes" "$_rc|$(_yes grep -q 'the rules have no kind lens-note' "$T/v3m.err")"
 _us="$T/records-unknownstate.json"; zb_rec_new_v _x "$_us" lens finding LNSTAT "a state hand-edited"
 jq -c '.records[0].state = "weird"' "$_us" > "$_us.x" && mv "$_us.x" "$_us"
 zb_rec_message engine build "LNSTAT-1" "" "$_us" > /dev/null 2> "$T/v3s.err"; _rc=$?

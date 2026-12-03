@@ -94,8 +94,8 @@ zb_rec_view() {
 # ones must be carried), and each carried record's state, kind, stamp (`of`) and
 # the stamp of its raiser's latest move (`after`) as the view holds them. An
 # unknown id is refused, rc 1; a file that cannot be used, or a carried record
-# zb_rec_check would refuse (a kind or state the rules lack), rc 2; files that
-# disagree, rc 3.
+# in a state its kind lacks, rc 2; files that disagree, or a carried record of a
+# kind the rules lack, rc 3.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
@@ -106,11 +106,15 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
-      # A message carries only records zb_rec_check takes: a known kind, in one of its states.
-      | ([$c[] | select($u == null) | $ix[.] as $r | $rules[$r.kind] as $K
-          | if $K == null then "\(.): unknown kind \($r.kind)" elif ($K.states | index($r.state)) == null then "\(.): a \($r.kind) has no state \($r.state)" else empty end][0]) as $uk
+      # A message carries only records zb_rec_check takes: a kind the rules have
+      # (else the rules are short of it: the setup), in one of its states (else
+      # its file cannot be used).
+      | ([$c[] | select($u == null and $rules[$ix[.].kind] == null)][0]) as $nk
+      | ([$c[] | select($u == null and $nk == null) | $ix[.] as $r | select(($rules[$r.kind].states | index($r.state)) == null)
+          | "\(.): a \($r.kind) has no state \($r.state)"][0]) as $ns
       | if $u != null then "ERR a message carries no unknown record: \($u)"
-        elif $uk != null then "BAD \($uk) in its file: zb_rec_check names it; \($fix)"
+        elif $nk != null then "SETUP the rules have no kind \($ix[$nk].kind) (\($nk)): put the kind back in the rules (\($rules | keys | join(", ")) are there)"
+        elif $ns != null then "BAD \($ns) in its file: zb_rec_check names it; \($fix)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),

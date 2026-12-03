@@ -72,7 +72,8 @@ def fixnext: reduce ([.records[].id | split("-") | select(length == 2)] | group_
 def deep($v): ([$v | paths | length] | max // 0) > 64;
 def fielderr($K; $kname; $f; $v):
   $K.fields[$f] as $spec
-  | if $spec == null then "a \($kname) has no field \($f)"
+  | if $K == null then "the rules have no kind \($kname)"
+    elif $spec == null then "a \($kname) has no field \($f)"
     elif deep($v) then "\($kname) field \($f) is nested more than 64 levels"
     elif any($v | ..; type == "object" and has("id") and has("kind")) then "\($kname) field \($f) holds an object with an id and a kind, the shape of a record"
     elif any($v | ..; type == "number" and (isnan or isinfinite)) then "\($kname) field \($f) holds a number JSON cannot keep (NaN or infinite)"
@@ -103,7 +104,8 @@ def move($id; $to; $note):
   | if noteerr($note; "a move note") != null then {error: noteerr($note; "a move note")}
     elif $i == null then {error: "no record \($id)"}
     else .records[$i] as $r | kind($r.kind) as $K
-      | if ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
+      | if $K == null then {error: "the rules have no kind \($r.kind)"}
+        elif ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
         elif ([$K.moves[] | select(.to == $to and (.from | index($r.state)) != null)] | length) == 0
           then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
         else {out: $id, store: (.records[$i].state = $to
