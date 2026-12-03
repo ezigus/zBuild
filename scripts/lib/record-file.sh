@@ -121,7 +121,8 @@ def field($id; $f; $v):
   | if $i == null then {error: "no record \($id)"}
     else .records[$i] as $r | fielderr(kind($r.kind); $r.kind; $f; $v) as $e
       # A field changes what the record says: like a move, it voids the verdicts given before it.
-      | if $e != null then {error: $e} else {out: $id, store: (.records[$i].fields[$f] = $v
+      | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
+        else {out: $id, store: (.records[$i].fields[$f] = $v
           | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
 # An answer to another stage'"'"'s record, kept here: it never changes the record.
 # It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}),

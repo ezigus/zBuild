@@ -91,7 +91,8 @@ zb_rec_rules_check() {
               (if ($K.states | type) != "array" or ($K.states | length) == 0 or any($K.states[]; type != "string") then "\($k): its states must be a list of words"
                else
                 (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
-                (($K.closed // [])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states"),
+                (($K.closed // []) | if type != "array" or any(.[]; type != "string") then "\($k): its closed states must be a list of words"
+                 else .[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states" end),
                 ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] else empty end | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
                end),
               (if ($K.moves | type) != "array" or any($K.moves[]; type != "object" or (.from | type) != "array" or (.to | type) != "string")
