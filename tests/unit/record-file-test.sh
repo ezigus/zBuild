@@ -265,6 +265,10 @@ _bad anskind "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "state": "an
 _bad anskind5 "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": 5, "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind 5"
 _bad ansstate "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": ["answered"], "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
 _bad idnl "$(jq -c '.records[0].id += "\n"' <<< "$_good")" "not an id of the form"
+jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "ghp_x", "of": "x", "after": "x", "text": "t"}]' <<< "$_good" > "$T/seenword.json"
+zb_rec_check "$T/seenword.json" > "$T/seenword.out" 2>&1; _rc=$?
+assert_eq "[F7] zb_rec_check names an answer whose seen is no state of its kind (the gate before a put-back)" "1|yes" \
+    "$_rc|$(_yes grep -qF 'an answer to BUXXXX-1: seen ghp_x is no state of a finding' "$T/seenword.out")"
 _bad ansseen "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": 3, "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
 _bad bynl "$(jq -c '.by = "test\n"' <<< "$_good")" "its by is not a stage name"
 _bad byform "$(jq -c '.by = "te\u001b]8;;x"' <<< "$_good")" "its by is not a stage name"

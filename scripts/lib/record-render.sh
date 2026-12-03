@@ -94,6 +94,8 @@ def dashlike: . == 45 or . == 727 or (. >= 8208 and . <= 8213) or . == 8259 or .
 def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
     | if dashlike and . != 45 and $i > 0 and (($c[$i - 1] >= 65 and $c[$i - 1] <= 90) or ($c[$i - 1] >= 48 and $c[$i - 1] <= 57))
          and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
+# A word from a file (a stage, state, kind or field name): masked, on one line.
+def word: tostring | mask | gsub("[\\r\\n]+"; " ");
 def hideids($kept; $kinds): iddash as $x | ($x | split("-")) as $p
   | if ($p | length) < 2 then $x else
     # At each dash the code is its last 6 characters or, glued to a letter or
@@ -162,9 +164,9 @@ zb_rec_render_prompt() {
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
               | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
                   and ($r.settled | not)))
-              | "\($r.id): \($st | cleanc) — \($r.text | onprompt)"
-                + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
-                + ([$r.answers[] | "\nanswer from \(.by | cleanc): \(.state | cleanc) (seen \(.seen | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
+              | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
+                + ([$r.fields | to_entries[] | "\n\(.key | word | cleanc): \(.value | val | onprompt)"] | join(""))
+                + ([$r.answers[] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
@@ -214,12 +216,12 @@ zb_rec_render_people() {
           ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
             | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
-              then "- **\($label | onmd)** (\("\(.state)\($vd)" | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
-                + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
-                + ([.answers[] | "\n  - answer from \(.by | onmd) (\(.state | onmd), seen \(.seen | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
-              else "\($label | onterm) [\("\(.state)\($vd)" | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
-                + ([.fields | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
-                + ([.answers[] | "\n    answer from \(.by | onterm) [\(.state | onterm), seen \(.seen | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
+              then "- **\($label | word | onmd)** (\("\(.state)\($vd)" | word | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
+                + ([.fields | to_entries[] | "\n  - \(.key | word | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([.answers[] | "\n  - answer from \(.by | word | onmd) (\(.state | word | onmd), seen \(.seen | word | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+              else "\($label | word | onterm) [\("\(.state)\($vd)" | word | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
+                + ([.fields | to_entries[] | "\n    \(.key | word | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+                + ([.answers[] | "\n    answer from \(.by | word | onterm) [\(.state | word | onterm), seen \(.seen | word | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"

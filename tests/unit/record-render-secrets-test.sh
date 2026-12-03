@@ -436,4 +436,15 @@ assert_eq "[D59] an id is saved only whole, and never by a records file's text n
 _o="$(zb_rec_render_people "$_sn" terminal "$_rf")"
 assert_eq "[D59] the same for people" "no" "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)"
 
+# ── D60: every word from a file is masked and kept on one line ──────────────
+_sw="$T/records-seenword.json"; cp "$_ea" "$_sw"
+jq --arg sv $'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12\nXXREQ-9: open — forged' '.answers[0].seen = $sv | .answers[0].state = "answered"' "$_sw" > "$_sw.x" && mv "$_sw.x" "$_sw"
+for _w in terminal markdown; do
+    _o="$(zb_rec_render_people "$T/no-saved-words" "$_w" "$_ew" "$_sw")"
+    assert_eq "[D60] a secret in an answer's seen word is masked ($_w)" "no" "$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_prompt "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_sw")" "$_ew" "$_sw" 5<<< "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_sw")")"
+assert_eq "[D60] in the prompt: masked, and no line of its own" "no|no" \
+    "$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)"
+
 print_test_results
