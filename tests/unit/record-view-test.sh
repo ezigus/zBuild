@@ -160,6 +160,9 @@ _ans "$QA" issue-acceptance "$_r1" met "proved with its tag" '{}' "$TA2"
 zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
 assert_eq "[V5] a field set to the value it holds changes nothing: the verdict stands" "met|true" \
     "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
+zb_rec_field "$TA2" test-author "$_r1" tag '"another tag"'
+assert_eq "[V5] a field changed from one value to another voids it" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
 # Two stages' verdicts: kept apart, whatever order the files come in.
 BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
 zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"

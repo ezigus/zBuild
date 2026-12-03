@@ -144,6 +144,10 @@ _lintwith finding '.fields.a_ = {"type": "string"}'
 assert_eq "[RL4] a field name a reply's field line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field a_ is not a word"* ]] && echo yes || echo no)"
 _lintwith finding '.fields = ["about"]'
 assert_eq "[RL4] fields that are not an object fail the lint, named, not jq's error" "1|yes" "$_rc|$([[ "$_o" == *"finding: its fields must be an object"* ]] && echo yes || echo no)"
+_lintwith test '.moves[0] = "x"'
+assert_eq "[RL4] a move that is not an object fails the lint, named, not jq's error" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
+_lintwith finding '.fields.about = "string"'
+assert_eq "[RL4] a field that is not an object of {type} fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: its fields must be an object of {type}"* ]] && echo yes || echo no)"
 _lintwith test '.moves[0].to = "in_review"'
 assert_eq "[RL4] a move to a state a reply line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
 _lintwith test '.moves[0].from = "written"'
