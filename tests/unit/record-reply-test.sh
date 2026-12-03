@@ -263,6 +263,14 @@ _parse "$_f1: answered — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
 _parse "$(printf 'y%.0s' $(seq 1 300))"
 assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1 } END { print bad ? "no" : "yes" }' <<< "$_probs")"
+_parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 300)): v"; _rc=$?
+assert_eq "[P4] each cut to 200 characters: a long field name's problem ends cut" "1|yes" \
+    "$_rc|$(jq -Rr 'select(startswith("line 2:")) | if length == 200 and endswith("…") then "yes" else "no" end' <<< "$_probs")"
+_parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE is not reached yet"; _rc=$?
+assert_eq "[P3] the stop word inside prose is no stop word: the line is not in the form" "1|yes" "$_rc|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
+_parse "$_f1: answered — x"$'\n'"BUTRAP-1: Shut — y"$'\n'"files: a.sh"; _rc=$?
+assert_eq "[P4] after a wrong record line, a field is not read as under the answer above it" "1|yes|no" \
+    "$_rc|$(_yes grep -qF 'line 2:' <<< "$_probs")|$(_yes grep -qF 'line 3:' <<< "$_probs")"
 
 _parse "$_f1: answered — x
 BUCASE: open — field names in any case

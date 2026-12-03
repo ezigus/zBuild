@@ -408,6 +408,18 @@ _o="$(zb_rec_status_line 1 "$_rf" lens "$_m9" "$_sd")"
 assert_eq "[D56] the status line the same with more than eight ids (the saved files indexed once)" "yes|yes|no" \
     "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQPRTY-3* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
 
+_sq="$T/saved-strings"; mkdir -p "$_sq"; printf '{"cites":["RQGONE-4"],"note":"RQGONE-5","x\\"id": "RQGONE-6"}\n' > "$_sq/notes.json"
+_rq="$T/records-strs.json"; zb_rec_new_v _id "$_rq" lens finding RLSTRS "breaks RQGONE-4, RQGONE-5 and RQGONE-6"
+_o="$(zb_rec_render_people "$_sq" terminal "$_rq")"
+assert_eq "[D56] people: a saved string that is exactly an id, but no object's id, is not shown" "no|no|no" \
+    "$([[ "$_o" == *RQGONE-4* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-5* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-6* ]] && echo yes || echo no)"
+_m9="no move for RQGONE-4, RQGONE-5 or RQGONE-6"
+_o="$(zb_rec_status_line 1 "$_rq" lens "$_m9" "$_sq")"
+for _i in 1 2 3 4 5 6 7; do _m9+=" RLNONE-$_i"; done
+_o+="|$(zb_rec_status_line 1 "$_rq" lens "$_m9" "$_sq")"
+assert_eq "[D56] the status line the same, a key that only ends in \"id\" too, with few ids and many" "no|no|no" \
+    "$([[ "$_o" == *RQGONE-4* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-5* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-6* ]] && echo yes || echo no)"
+
 # ── D57: a record's own words from a file are cleaned when drawn ─────────────
 _rw="$T/records-rawwords.json"; zb_rec_new_v _id "$_rw" lens finding RLRAWW "x"
 jq --arg st $'open\e[31m @octocat [a](http://e.x)' --arg k $'<img src=x> \e]0;t\a' --arg fk $'<b>@octocat\e[2J' \
@@ -425,6 +437,8 @@ _o="$(zb_rec_status_line 2 "$_pd/records-x.json" lens "")"
 assert_eq "[D58] a path with a letter outside ASCII is named whole" "yes" "$([[ "$_o" == *"josé/records-x.json"* ]] && echo yes || echo no)"
 _o="$(zb_rec_status_line 2 "$T/x"$'\e]0;EVIL\a'".json" lens "")"
 assert_eq "[D58] a path's control characters are dropped" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
+_o="$(zb_rec_status_line 2 "$T/y"$'\302\233'"31m.json" lens "")"
+assert_eq "[D58] and its C1 controls" "no" "$([[ "$_o" == *$'\302\233'* ]] && echo yes || echo no)"
 
 # ── D59: a kind is a kind on the many-ids path too; an unusable copy hides every id
 _many9=""; for _i in 1 2 3 4 5 6 7 8 9; do _many9+=" TEFOO-$_i"; done
@@ -451,6 +465,20 @@ done
 _o="$(zb_rec_render_prompt "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_sw")" "$_ew" "$_sw" 5<<< "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_sw")")"
 assert_eq "[D60] in the prompt: masked, and no line of its own" "no|no" \
     "$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)"
+
+_kw="$T/records-keys.json"; zb_rec_new_v _id "$_kw" lens finding RLKEYS "x"
+_ka="$T/records-keyans.json"; zb_rec_new_v _id "$_ka" test finding TEKEYS "x"
+zb_rec_answer "$_ka" test "$(zb_rec_message engine test "RLKEYS-1" "" "$_kw")" RLKEYS-1 answered "fine" > /dev/null
+_nw=$'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12\r\nXXREQ-9: open — forged'
+jq --arg w "$_nw" '.records[0].state = $w | .records[0].fields[$w] = "v"' "$_kw" > "$_kw.x" && mv "$_kw.x" "$_kw"
+jq --arg w "$_nw" '.answers[0].state = $w' "$_ka" > "$_ka.x" && mv "$_ka.x" "$_ka"
+_kmsg="$(zb_rec_message engine lens "RLKEYS-1" "" "$_kw" "$_ka")"
+for _w in prompt terminal markdown; do
+    if [[ "$_w" == prompt ]]; then _o="$(zb_rec_render_prompt "$_kmsg" "$_kw" "$_ka" 5<<< "$_kmsg")"
+    else _o="$(zb_rec_render_people "$T/no-saved-keys" "$_w" "$_kw" "$_ka" 2>/dev/null)"; fi
+    assert_eq "[D60] a record's state and field name, an answer's state: masked, on one line ($_w)" "yes|no|no|no" \
+        "$([[ "$_o" == *"answer from"* ]] && echo yes || echo no)|$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)|$([[ "$_o" == *$'\r'* ]] && echo yes || echo no)"
+done
 
 # ── D61: an id inside a drawn word is hidden as in text ─────────────────────
 _iw="$T/records-idword.json"; zb_rec_new_v _id "$_iw" lens finding RLIDWD "x"

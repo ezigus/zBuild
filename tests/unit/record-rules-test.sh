@@ -133,6 +133,9 @@ _lintwith requirement '.settles = ["covered"]'
 assert_eq "[RL4] a settling word that is not a verdict fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: settles covered, not one of its verdicts"* ]] && echo yes || echo no)"
 _lintwith test '.answers = "passing"'
 assert_eq "[RL4] answers that are not a list of words fail the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its answers must be a list of words"* ]] && echo yes || echo no)"
+_lintwith finding '.initial = "x\u001b]0;T\u0007\u009b31m"'
+assert_eq "[RL4] the lint prints no control character from the rules file it names" "1|no" \
+    "$_rc|$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* || "$_o" == *$'\302\233'* ]] && echo yes || echo no)"
 printf '' > "$_fx/config/records/test.json"; _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 assert_eq "[RL4] a rules file that is not one JSON object fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: the rules file is not one JSON object"* ]] && echo yes || echo no)"
 rm -rf "$_fx/config/records"; mkdir -p "$_fx/config/records"; _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?

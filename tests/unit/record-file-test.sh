@@ -269,6 +269,10 @@ jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": 
 zb_rec_check "$T/seenword.json" > "$T/seenword.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an answer whose seen is no state of its kind (the gate before a put-back)" "1|yes" \
     "$_rc|$(_yes grep -qF 'an answer to BUXXXX-1: seen ghp_x is no state of a finding' "$T/seenword.out")"
+jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "answered", "of": "x", "after": "x", "text": "t"}]' <<< "$_good" > "$T/seenans.json"
+zb_rec_check "$T/seenans.json" > "$T/seenans.out" 2>&1; _rc=$?
+assert_eq "[F7] an answer word is no state either: seen answered is named" "1|yes" \
+    "$_rc|$(_yes grep -qF 'an answer to BUXXXX-1: seen answered is no state of a finding' "$T/seenans.out")"
 _bad ansseen "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": 3, "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
 _bad bynl "$(jq -c '.by = "test\n"' <<< "$_good")" "its by is not a stage name"
 _bad byform "$(jq -c '.by = "te\u001b]8;;x"' <<< "$_good")" "its by is not a stage name"
