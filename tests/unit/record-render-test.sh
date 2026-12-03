@@ -202,7 +202,7 @@ assert_eq "[D12] a modifier minus and a hyphen bullet in an id count as dashes" 
 zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
 assert_eq "[D12] a look-alike dash in an id counts; a prose dash stays" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")"
-for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D; do
+for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
     DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" dasher finding DADASH "see ${_idn%-*}${_dch}${_idn##*-} here"
     _odd="$(zb_rec_render_people "$SV" terminal "$DD")"; _rdd=$?

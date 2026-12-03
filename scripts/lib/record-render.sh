@@ -88,11 +88,11 @@ def val: if type == "string" then .
 # square of the text in jq 1.7); each unsaved id found is then replaced where it
 # is not followed by another digit, and the text masked again: "new test"
 # before "oken=" would spell a secret.
-def dashlike: . == 45 or . == 727 or (. >= 8208 and . <= 8213) or . == 8259 or . == 8722 or . == 65112 or . == 65123 or . == 65293;
-# A look-alike dash between a capital or digit and a digit is drawn as "-",
-# so an id written with one is an id; prose dashes are left as they are.
+# Any character not ASCII between a capital or digit and a digit is drawn as
+# "-": a person reads it as a dash, so an id written with one is an id (no list
+# of look-alikes to fall short); ASCII and prose dashes are left as they are.
 def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
-    | if dashlike and . != 45 and $i > 0 and (($c[$i - 1] >= 65 and $c[$i - 1] <= 90) or ($c[$i - 1] >= 48 and $c[$i - 1] <= 57))
+    | if . > 127 and $i > 0 and (($c[$i - 1] >= 65 and $c[$i - 1] <= 90) or ($c[$i - 1] >= 48 and $c[$i - 1] <= 57))
          and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
 # A word from a file (a stage, state, kind or field name): masked, on one line.
 def word: tostring | mask | gsub("[\\r\\n]+"; " ");
