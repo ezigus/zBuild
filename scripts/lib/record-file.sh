@@ -40,8 +40,9 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
 # What names the record an answer answered, beyond its id (which a file put
-# back from its saved copy may give again): when it was raised and its whole text.
-def birth: "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text)";
+# back from its saved copy may give again): the stamp it was made with, a short
+# mark of the writing process and a random number, so no other record shares it.
+def birth: .born // "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text)";
 # How many times its raiser has moved it: a verdict given before the last move
 # no longer counts (§3).
 def moves: [.history[] | select(.noted != true)] | length;
@@ -89,7 +90,8 @@ def new($k; $code; $text; $fields):
         else (.next[$code] // 1) as $n
           | if $n >= 1e15 then {error: "\($code) ids are used up (15 digits)"} else "\($code)-\($n)" as $id
           | {out: $id, store: (.next[$code] = $n + 1
-              | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial)]}])} end end end;
+              | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial)],
+                              born: "\($stamp).\(.records | length)"}])} end end end;
 def move($id; $to; $note):
   at($id) as $i
   | if noteerr($note; "a move note") != null then {error: noteerr($note; "a move note")}
@@ -189,6 +191,7 @@ _zb_rec_update() {
     # The file is read whole (--rawfile; -R would split a character across its
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
+        --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
         --argjson absent "$_absent" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
         (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
         | if . == null then {broken: true}

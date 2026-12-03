@@ -53,6 +53,7 @@ _id=""; zb_rec_new_v _id "$F" test finding TELOCK "the lock is not released"
 assert_eq "[F1] a new record's id is the code and its first number" "TELOCK-1" "$_id"
 assert_eq "[F1] it holds its kind, text, raiser, first state and fields" \
     "finding|the lock is not released|test|open|{}" "$(_get "$F" TELOCK-1 '"\(.kind)|\(.text)|\(.by)|\(.state)|\(.fields | tojson)"')"
+assert_eq "[F1] it is stamped once, when made: a short mark no other record shares" "string|yes" "$(_get "$F" TELOCK-1 '.born | type')|$(_yes test "$(_get "$F" TELOCK-1 .born)" != "$(_get "$F" TELOCK-2 .born 2>/dev/null)")"
 assert_eq "[F1] its history starts with its first state, by, run and try" \
     '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | tojson')"
 assert_eq "[F1] the file names its stage and holds no answers yet" "2|test|[]" "$(jq -r '"\(.schema)|\(.by)|\(.answers | tojson)"' "$F")"
@@ -149,7 +150,8 @@ zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "released in the EXIT trap" '{
 assert_eq "[F5] an answer is kept in the answering stage's own file, its kind and the state seen from the message" \
     "TELOCK-2|finding|answered|open|released in the EXIT trap|build|run-a|1|scripts/lib/x.sh | trap release EXIT" \
     "$(jq -r '.answers[0] | "\(.id)|\(.kind)|\(.state)|\(.seen)|\(.text)|\(.by)|\(.run)|\(.try)|\(.quote)"' "$B")"
-assert_eq "[F5] it names the record it answered: raised in run-a, try 0, and its text" "run-a/0/26/a try that is not a number" "$(jq -r '.answers[0].of' "$B")"
+assert_eq "[F5] it names the record it answered by the record's stamp, never its text" "yes|no" \
+    "$(_yes test "$(jq -r '.answers[0].of' "$B")" == "$(_get "$F" TELOCK-2 .born)")|$(_yes grep -q 'a try that is not a number' <<< "$(jq -r '.answers[0].of' "$B")")"
 assert_eq "[F5] the answered record is untouched: only its raiser changes it" "open" "$(_get "$F" TELOCK-2 .state)"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "and again, a later try"
 assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"

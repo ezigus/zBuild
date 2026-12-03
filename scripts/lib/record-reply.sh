@@ -182,7 +182,7 @@ zb_rec_reply_ops_v() {
     local -a _rf=("$_ZB_REC_RULES"/*.json)
     [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
-        --arg by "" --arg run "" --argjson try 0 --rawfile zbreply /dev/fd/3 \
+        --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
         "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in

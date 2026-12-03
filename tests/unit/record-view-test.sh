@@ -43,7 +43,7 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -167,6 +167,10 @@ cp "$T/ta4.saved" "$TA4"; zb_rec_new_v _n4 "$TA4" test-author test TATXTA "${_t6
 assert_eq "[V6] an id given again with a text that differs only after character 60 takes no old verdict" "$_o4|[]|false" \
     "$_n4|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .verdicts')|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .settled')"
 
+_big="$T/records-big.json"; zb_rec_new_v _bg "$_big" test finding TEBIGG "$(printf 'y%.0s' $(seq 1 5000))"
+assert_eq "[V6] a message names each carried record by its stamp: it does not grow with the record's text" "yes" \
+    "$( (( $(zb_rec_message engine build "$_bg" "" "$_big" | wc -c) < 600 )) && echo yes || echo no)"
+
 # ── V6 ───────────────────────────────────────────────────────────────────────
 # A file put back from its saved copy gives an id again: an answer to the old
 # record must not become the new one's, nor its verdict.
@@ -179,7 +183,7 @@ zb_rec_new_v _new "$TA3" test-author test TATSTA "a new test, never run"
 _v6="$(zb_rec_view "$TA3" "$TS3")"
 assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|[]|false" \
     "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdicts' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .settled' <<< "$_v6")"
-assert_eq "[V6] the message names the record it carries: raised when, and its text" "yes" \
-    "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i] | startswith("run-a/1/")' | sed 's/true/yes/')"
+assert_eq "[V6] the message names the record it carries by its stamp" "yes" \
+    "$(_yes test "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i]')" == "$(jq -r --arg i "$_new" '.records[] | select(.id == $i) | .born' "$TA3")")"
 
 print_test_results
