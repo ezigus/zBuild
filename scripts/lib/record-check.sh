@@ -84,28 +84,35 @@ zb_rec_rules_check() {
     (( _i )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
     # One jq for every kind's file.
     _out="$(jq -n -r --argjson n "$_i" "${_args[@]}" "$_ZB_REC_JQ_BASE"'
+      # One form for every word of the rules, the one a reply line carries (ADR-077 §8):
+      # a state or answer, lower-case letters joined by -; a field name, as a field line
+      # gives it (letters and _, a letter at each end).
+      def isword: type == "string" and test("^[a-z]+(-[a-z]+)*\\z");
+      def words: type == "array" and all(.[]; isword);
+      def isfield: test("^[a-z]([a-z_]*[a-z])?\\z");
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
             | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
-              (if ($K.states | type) != "array" or ($K.states | length) == 0 or any($K.states[]; type != "string") then "\($k): its states must be a list of words"
+              (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
                else
-                (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
-                (($K.closed // []) | if type != "array" or any(.[]; type != "string") then "\($k): its closed states must be a list of words"
+                (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),
+                (($K.closed // []) | if words | not then "\($k): its closed states must be a list of words"
                  else .[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states" end),
-                ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] else empty end | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
+                ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] | select(isword) else empty end
+                  | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
                end),
-              (if ($K.moves | type) != "array" or any($K.moves[]; type != "object" or (.from | type) != "array" or (.to | type) != "string")
+              (if ($K.moves | type) != "array" or any($K.moves[]; type != "object" or (.from | words | not) or (.to | isword | not))
                then "\($k): its moves must be a list of {from: [states], to: state}" else empty end),
               ($K.moves | if type == "array" then .[] | objects | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules" else empty end),
-              (if ($K.answers | type) != "array" or any($K.answers[]; type != "string" or . == "") then "\($k): its answers must be a list of words"
+              (if $K.answers | words | not then "\($k): its answers must be a list of words (lower-case letters, joined by -)"
                else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
-                 (($K.verdicts // []) | if type != "array" then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
-                 (($K.settles // []) | if type != "array" then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts // []) | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
-              (($K.fields // {}) | keys[] | select(test("^[a-z][a-z_]*\\z") | not) | "\($k): field \(.) is not a word"),
-              (($K.fields // {}) | to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
-              (($K.fields // {}) | to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not)
-                | "\($k): field \(.key) needs a JSON type")
+                 (($K.verdicts // []) | if words | not then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
+                 (($K.settles // []) | if words | not then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts // []) | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
+              (($K.fields // {}) | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
+               else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
+                 (to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 (to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not) | "\($k): field \(.key) needs a JSON type") end)
             end' 2>&1)" || { printf 'record-file: %s: jq could not read the rules\n' "$_dir"; return 1; }
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.

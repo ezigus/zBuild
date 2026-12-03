@@ -133,6 +133,17 @@ _lintwith requirement '.closed = {"x": "removed"}'
 assert_eq "[RL4] closed states that are not a list of words fail the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
 _lintwith requirement '.closed = "removed"'
 assert_eq "[RL4] one given as text, too" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
+# One form for every word of the rules: the one a reply line carries (ADR-077 §8).
+_lintwith requirement '.initial = ["open"]'
+assert_eq "[RL4] a first state that is not a word fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *'requirement: first state ["open"] is not one of its states'* ]] && echo yes || echo no)"
+_lintwith test '.states += ["in_review"]'
+assert_eq "[RL4] a state a reply line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its states must be a list of words"* ]] && echo yes || echo no)"
+_lintwith finding '.answers += ["won_t"]'
+assert_eq "[RL4] an answer word a reply line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: its answers must be a list of words"* ]] && echo yes || echo no)"
+_lintwith finding '.fields.a_ = {"type": "string"}'
+assert_eq "[RL4] a field name a reply's field line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field a_ is not a word"* ]] && echo yes || echo no)"
+_lintwith finding '.fields = ["about"]'
+assert_eq "[RL4] fields that are not an object fail the lint, named, not jq's error" "1|yes" "$_rc|$([[ "$_o" == *"finding: its fields must be an object"* ]] && echo yes || echo no)"
 _lintwith test '.moves[0].from = "written"'
 assert_eq "[RL4] a move whose from is not a list of states fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
 _lintwith test 'del(.moves)'
