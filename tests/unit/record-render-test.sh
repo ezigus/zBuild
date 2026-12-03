@@ -297,10 +297,10 @@ assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
 DS2="$T/records-ds2.json"; RQ2="$T/records-rq2.json"; BD2="$T/records-bd2.json"; QA2="$T/records-qa2.json"; TS2="$T/records-ts2.json"
 zb_rec_new_v _dp "$DS2" design design-part DSPART "a design part"
 zb_rec_new_v _rq "$RQ2" intake requirement RQMEET "a requirement"
-zb_rec_new_v _hp "$TA" test-author test TAHELD "a held test"
-_ans "$BD2" build "$_dp" "done" "built" "$DS2"; _ans "$QA2" issue-acceptance "$_rq" met "proved" "$RQ2"; _ans "$TS2" test "$_hp" held-pass "held" "$TA"
+zb_rec_new_v _hp "$TA" test-author test TAHELD "a passing test"
+_ans "$BD2" build "$_dp" "done" "built" "$DS2"; _ans "$QA2" issue-acceptance "$_rq" met "proved" "$RQ2"; _ans "$TS2" test "$_hp" passing "passes" "$TA"
 _p17c="$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dp $_rq $_hp" "" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")"
-assert_eq "[D17] a design part done, a requirement met and a test held-pass are each left out" "" "$_p17c"
+assert_eq "[D17] a design part done, a requirement met and a test passing are each left out" "" "$_p17c"
 _ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
 assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
     "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
