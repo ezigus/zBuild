@@ -251,8 +251,9 @@ zb_rec_status_line() {
     # split is whole again for the mask, and no control or escape passes. Bytes,
     # so the caller's locale does not matter.
     local LC_ALL=C
-    # Bounded first: the dash loop below rescans the message at each run it reads.
-    (( ${#_m} > 8000 )) && _m="${_m:0:8000}"
+    # Bounded first, as the dash loop below rescans the message at each run it
+    # reads; cut at a space, so never inside an id (with none, nothing is kept).
+    if (( ${#_m} > 8000 )); then _m="${_m:0:8000}"; [[ "$_m" == *' '* ]] && _m="${_m% *}" || _m=""; fi
     _a="${_m//[^ -~$'\n']/}"
     # A run of characters not ASCII right after an id's code, before a digit, is
     # read as its dash (as people read it, §9). A dash only splits a token, never

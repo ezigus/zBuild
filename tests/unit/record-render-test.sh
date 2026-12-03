@@ -261,6 +261,9 @@ for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00
     _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
     assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"
 done
+_long="$(printf 'é%.0s' $(seq 1 3996))RLLOCK-12 refused"
+assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown as a saved one" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")" RLLOCK-1)"
 assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
 assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \
