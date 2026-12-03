@@ -30,7 +30,7 @@ _ZB_REC_JQ_BASE='
 def sound: type == "object" and .schema == 2 and (.by | type) == "string"
   and (.records | type) == "array" and (.answers | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
-  and all(.records[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string"
+  and all(.records[]; type == "object" and (.id | type) == "string" and (.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) and (.kind | type) == "string"
     and (.text | type) == "string" and (.born | type) == "string" and (.fields | type) == "object" and (.history | type) == "array"
     and all(.history[]; type == "object"))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
@@ -47,7 +47,7 @@ def birth: .born;
 # names it, and counts only while it is still the latest (§3). A stamp, not a
 # count, so a move lost when a file is put back is never matched again.
 def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
-def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"));
+def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z"));
 # The prefix of a file: the first it was written with.
 def fprefix: (.records[0].id // first((.next // {}) | keys_unsorted[]) // null) | if . == null then null else .[0:2] end;
 def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-1] end;

@@ -193,6 +193,8 @@ assert_eq "[F5] a change that would leave the file unusable is refused, nothing 
     "$_rc|$(_yes test "$(cat "$_GW")" == "$_before")|$(_yes grep -q 'the change would leave the file unusable' "$T/f5gw.err")"
 zb_rec_apply "$B" build '[{"op": "answer", "id": "*", "state": "answered", "text": "x"}]' > "$T/f5h.out" 2> "$T/f5h.err"; _rc=$?
 assert_eq "[F5] an answer's id that is no id is refused, and nothing is globbed" "1||yes" "$_rc|$(cat "$T/f5h.out")|$(_yes grep -q 'is not an id' "$T/f5h.err")"
+zb_rec_apply "$B" build '[{"op": "answer", "id": "TELOCK-2\n", "state": "answered", "text": "x"}]' > /dev/null 2> "$T/f5n.err"; _rc=$?
+assert_eq "[F5] an answer's id with a trailing newline is no id" "1|yes" "$_rc|$(_yes grep -q 'is not an id' "$T/f5n.err")"
 
 # ── F6 ───────────────────────────────────────────────────────────────────────
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
@@ -262,6 +264,7 @@ _bad ansafter "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "fi
 _bad anskind "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind null"
 _bad anskind5 "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": 5, "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind 5"
 _bad ansstate "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": ["answered"], "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
+_bad idnl "$(jq -c '.records[0].id += "\n"' <<< "$_good")" "not an id of the form"
 _bad noborn "$(jq -c '.records[0] |= del(.born)' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
