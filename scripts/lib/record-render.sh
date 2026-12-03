@@ -165,7 +165,7 @@ zb_rec_render_prompt() {
               | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
                   and ($r.settled | not)))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
-                + ([$r.fields | to_entries[] | "\n\(.key | word | cleanc): \(.value | val | onprompt)"] | join(""))
+                + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
                 + ([$r.answers[] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
@@ -219,10 +219,10 @@ zb_rec_render_people() {
             | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
               then "- **\($label | w | onmd)** (\("\(.state)\($vd)" | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
-                + ([.fields | to_entries[] | "\n  - \(.key | w | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
                 + ([.answers[] | "\n  - answer from \(.by | w | onmd) (\(.state | w | onmd), seen \(.seen | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
               else "\($label | w | onterm) [\("\(.state)\($vd)" | w | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
-                + ([.fields | to_entries[] | "\n    \(.key | w | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+                + ([.fields | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by | w | onterm) [\(.state | w | onterm), seen \(.seen | w | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"

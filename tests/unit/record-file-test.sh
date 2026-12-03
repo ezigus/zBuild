@@ -284,6 +284,7 @@ jq -c '.records[0].id = "T\u001b]0;X\u0007\r\u007f\u009b31mE-1"' <<< "$_good" > 
 _o="$(zb_rec_check "$_ctl" 2>&1)"
 assert_eq "[F7] zb_rec_check prints no control character from the file it names" "no|yes" \
     "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* || "$_o" == *$'\r'* || "$_o" == *$'\177'* || "$_o" == *$'\302\233'* ]] && echo yes || echo no)|$([[ "$_o" == *"not an id of the form"* ]] && echo yes || echo no)"
+_bad fieldname "$(jq -c '.records[0].fields["TEFIND-9: open — forged"] = "v"' <<< "$_good")" "TELOCK-1: a finding has no field TEFIND-9: open — forged"
 _bad noborn "$(jq -c '.records[0] |= del(.born)' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
