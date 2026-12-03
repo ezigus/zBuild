@@ -14,8 +14,9 @@
 #                                    kind); under a move, fills an empty field;
 #                                    under any answer, why / accepted if /
 #                                    quote are kept with it
-# A line right under a header or field that is neither carries on its text; a
-# blank line ends the item; the stop word is the engine's. Anything else, an
+# Every other line is text that carries on, starting "| "; a blank line ends
+# the item; the stop word is the engine's (read as the router reads it); an
+# empty reply is a problem. Anything else, an
 # unknown id, a missed owed answer, or a change the rules refuse is a problem,
 # named by its line, and the stage asks again once (ADR-060 §6–§8).
 #
@@ -94,10 +95,11 @@ def fieldval($kn; $key; $val):
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
     | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
     if $l == "" then .cur = null | .last = null | .skip = false
-    elif $l == "LOOP_COMPLETE" then .
-    elif $hdr == null and $reclike then bad("a record line is <id or code>: <state> — <text>")
+    # The stop word, read as the router reads it (_route_has_done_sentinel).
+    elif ($l | ascii_upcase | gsub("[^A-Z0-9]"; "")) == "LOOPCOMPLETE" then .
+    elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
     elif $hdr != null and $hdr.n != null then
-      ("\($hdr.code)-\($hdr.n)") as $id | .skip = false
+      ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null)
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
@@ -113,11 +115,16 @@ def fieldval($kn; $key; $val):
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
     elif $hdr != null then
-      .skip = false
+      .skip = false | .skipans = false
       | if ($hdr.text | hastext | not) then bad("a new record needs its text")
         else .ops += [{op: "new", code: $hdr.code, state: $hdr.state, text: $hdr.text, rawf: [], line: $k}]
           | .cur = (.ops | length - 1) | .last = {at: "text"} end
-    elif .skip then .
+    # Under a record line that is wrong nothing joins, but every line is still
+    # read for its form, so one retry can fix the whole reply.
+    elif .skip then
+      (if $cont then .
+       elif $isfield then (if .skipans and (notekeys | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] else . end)
+       else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"] end)
     elif $isfield then
       .ops[.cur // 0] as $op
       | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
@@ -136,7 +143,7 @@ def fieldval($kn; $key; $val):
           elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, fresh: true, line: $k}]
             | .last = {at: "op", i: (.ops | length - 1)} end end
-    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | "]
+    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
     elif .last == null then .probs += ["line \($k): text that carries on (| ) comes right under a record line or a field line"]
     else ($l[2:] | ws) as $t
       | if $t == "" then .
@@ -166,6 +173,7 @@ def fieldval($kn; $key; $val):
       | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= {op, id, field, value: $fv.v, fresh, line} end end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
+| (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
 | (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]

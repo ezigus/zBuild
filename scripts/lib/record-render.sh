@@ -202,11 +202,11 @@ zb_rec_render_people() {
         | ($names | split("\n")) as $drawn
         | [range(0; $ns) as $i | ($ARGS.named["s\($i)"] | parsed(.)) as $pp
             | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
-               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), raw: $ARGS.named["s\($i)"]}] as $saved
+               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), pp: $pp}] as $saved
         # Any other saved file is saved output too: an id it holds as an
         # object'"'"'s id (a requirement, a design step) may be shown; an id only
         # named inside a text (the issue'"'"'s own words) is not saved by that.
-        | ([$saved[] | select(.recs | not) | .raw | parsed(.) | .. | objects | .id? | strings
+        | ([$saved[] | select(.recs | not) | .pp[] | .. | objects | .id? | strings
             | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) | {key: ., value: true}] | from_entries) as $other
         | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
         | [$saved[] | select(.d != null)] as $saved
@@ -268,7 +268,8 @@ zb_rec_status_line() {
     # A first cut bounds the id scan, which copies the rest at each id.
     (( ${#_m} > 4000 )) && _m="${_m:0:4000}"
     local _keep="" _other="" _st="" _rest="$_m" _out="" _id _c _p _n=0 _k
-    local -A _said=() _kk=() _sk=()
+    local -A _said=() _kk=() _sk=() _ok=()
+    local _j
     local -a _ids=() _parts=()
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
         _ids+=("${BASH_REMATCH[0]}"); _rest="${_rest#*"${BASH_REMATCH[0]}"}"
@@ -286,6 +287,16 @@ zb_rec_status_line() {
             done
         fi
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
+        # The other saved files' object ids: for many ids, indexed once (each
+        # piece after a "id" key not escaped inside a string, its byte before
+        # no \); for a few, one regex each.
+        if [[ -n "$_other" ]] && (( ${#_ids[@]} > 8 )); then
+            mapfile -d $'\001' -t _parts <<< "${_other//\"id\"/$'\001'}"
+            for (( _j = 1; _j < ${#_parts[@]}; _j++ )); do
+                [[ "${_parts[_j-1]: -1}" == '\' ]] && continue
+                [[ "${_parts[_j]:0:64}" =~ ^[[:space:]]*:[[:space:]]*\"([A-Z0-9-]{1,40})\" ]] && _ok[${BASH_REMATCH[1]}]=1
+            done
+        fi
         if (( ${#_ids[@]} > 8 )); then
             mapfile -d '{' -t _parts <<< "$_keep"
             for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
@@ -298,8 +309,9 @@ zb_rec_status_line() {
             _said[$_id]="a new record"
             for _c in "$_id" "${_id:1}"; do
                 [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
-                local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'
-                [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }
+                if (( ${#_ids[@]} > 8 )); then [[ -n "${_ok[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
+                else local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'
+                    [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }; fi
                 if (( _n )); then
                     [[ -n "${_kk[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
                     [[ -n "${_sk[$_c]+x}" ]] && { _said[$_id]="${_id%"$_c"}a new ${_sk[$_c]}"; break; }

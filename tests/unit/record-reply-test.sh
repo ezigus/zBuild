@@ -14,7 +14,8 @@
 # P2 [change] a line on the stage's own record moves it, or notes it in its
 #             state now; on another stage's record it is an answer, with the
 #             state the message showed, and why, accepted if and quote
-# P3 [change] a wrapped line carries on; a blank line ends an item; the stop
+# P3 [change] a line starting "| " carries on, any other is a problem; a blank
+#             line ends an item; the stop
 #             word, and a word like FIXME:, are not record lines
 # P4 [change] every problem is named by its line, and nothing is written
 # P5 [change] asked again once, naming each wrong line; the corrected reply is
@@ -58,6 +59,19 @@ assert_eq "[P3] text that carries on starts with | : joined to the line above wi
 _parse "$_f1: answered — released"$'\n'"in the EXIT trap"; _rc=$?
 assert_eq "[P3] a line that is no record line, no field line and does not start with | is a problem, never folded" "1|released|yes" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
+
+for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
+    _parse "$_f1: answered — released"$'\n'"$_sw"; _rc=$?
+    assert_eq "[P3] the stop word is read as the router reads it ($_sw)" "0|1" "$_rc|$(jq 'length' <<< "$_ops")"
+done
+_parse "$_f1: fixed — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
+assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
+_m0="$(zb_rec_message engine build "$_f1" "" "$TE" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" $'  \n'; _rc=$?
+assert_eq "[P4] an empty reply is a problem, said what to write" "1|yes" "$_rc|$(_yes grep -qF 'the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise' <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" "LOOP_COMPLETE"; _rc=$?
+assert_eq "[P4] the stop word alone is nothing to raise" "0|0" "$_rc|$(jq 'length' <<< "$_ops")"
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap
@@ -138,12 +152,12 @@ _parse "$_f1: answered — still ok
 2. BUSTEP: open — a numbered new record
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
-    "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+    "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
 for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: answered — x" "$(printf '\u115f')$_f2: answered — x" "A) $_f2: answered — x" "B. $_f2: answered — x" "IV. $_f2: answered — x" "1.1. $_f2: answered — x" "1a. $_f2: answered — x" "1) [x] $_f2: answered — x" "|$_f2: answered — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: answered — x" "→ $_f2: answered — x" "(1) $_f2: answered — x" "a) $_f2: answered — x" "i. $_f2: answered — x" "$(printf '\u200b')$_f2: answered — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: answered — x" "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
     _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
-        "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+        "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
 _parse "$_f1: answered — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
 assert_eq "[P3] CRLF line endings: one line break each, fields stay under their item" '0|the trap runs|{"step":"S2"}' \

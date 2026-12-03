@@ -403,6 +403,11 @@ _o="$(zb_rec_status_line 1 "$_rf" lens "no move for RQFSTG-1, RQPRTY-3 or RQGONE
 assert_eq "[D56] the status line the same" "yes|yes|no" \
     "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQPRTY-3* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
 
+_m9="no move for RQFSTG-1, RQPRTY-3 or RQGONE-2"; for _i in 1 2 3 4 5 6 7; do _m9+=" RLNONE-$_i"; done
+_o="$(zb_rec_status_line 1 "$_rf" lens "$_m9" "$_sd")"
+assert_eq "[D56] the status line the same with more than eight ids (the saved files indexed once)" "yes|yes|no" \
+    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQPRTY-3* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+
 # ── D57: a record's own words from a file are cleaned when drawn ─────────────
 _rw="$T/records-rawwords.json"; zb_rec_new_v _id "$_rw" lens finding RLRAWW "x"
 jq --arg st $'open\e[31m @octocat [a](http://e.x)' --arg k $'<img src=x> \e]0;t\a' --arg fk $'<b>@octocat\e[2J' \
