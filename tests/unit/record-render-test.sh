@@ -204,8 +204,9 @@ assert_eq "[D12] a look-alike dash in an id counts; a prose dash stays" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")"
 for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
-    DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" review_lenses finding RLDASH "see ${_idn%-*}${_dch}${_idn##*-} here"
-    assert_eq "[D12] U+$_dc in an unsaved id: hidden for people" "no" "$(_has "$(zb_rec_render_people "$SV" terminal "$DD" "$LN")" "${_idn%-*}")"
+    DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" dasher finding DADASH "see ${_idn%-*}${_dch}${_idn##*-} here"
+    _odd="$(zb_rec_render_people "$SV" terminal "$DD")"; _rdd=$?
+    assert_eq "[D12] U+$_dc in an unsaved id: hidden for people, the record drawn" "0|no|yes" "$_rdd|$(_has "$_odd" "${_idn%-*}")|$(_has "$_odd" "see new record here")"
 done
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
@@ -242,7 +243,7 @@ assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "199
 
 assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
-for _dc in 2010 2012 2014 2015 2212 FE58 FE63 FF0D; do
+for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D; do
     printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
     _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
     assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"

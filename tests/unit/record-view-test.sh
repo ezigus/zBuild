@@ -21,7 +21,7 @@
 # V4 [change] the owed ids a reply leaves unanswered, and those it answers
 #             without owing, are named; a reply it cannot read answers nothing
 # V6 [change] an answer joins the record it answered only: raised in the same
-#             run and try with the same text, so an id given again after a file
+#             stamp (born), so an id given again after a file
 #             is put back never takes the old record's answers or verdict
 # V5 [change] a record's verdicts: each stage's latest answer whose word its
 #             kind names a verdict, given after the raiser's latest move (named
@@ -44,7 +44,7 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg="" _rr=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg="" _rr="" _rn=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -155,7 +155,8 @@ assert_eq "[V5] one says done and the other has errors: both kept, not settled, 
 _ans "$TB" test-author "$_d1" "done" "fixed now" '{}' "$DS"
 zb_rec_apply "$DS" design "[{\"op\": \"note\", \"id\": \"$_d1\", \"at\": \"proposed\", \"note\": {\"text\": \"still proposed\"}}]" > /dev/null
 assert_eq "[V5] a note by the raiser is no move: the verdicts stand" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
-assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+_ans "$BD" build "$_d1" wrong "the step was wrong after all" '{}' "$DS"
+assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:wrong test-author:done|false" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 
 # An answer keeps the state its stage was shown, whatever it is.
 zb_rec_move "$TE" test "$_f2" confirmed
@@ -174,6 +175,20 @@ assert_eq "[V6] an id given again with a text that differs only after character 
 _big="$T/records-big.json"; zb_rec_new_v _bg "$_big" test finding TEBIGG "$(printf 'y%.0s' $(seq 1 5000))"
 assert_eq "[V6] a message names each carried record by its stamp: it does not grow with the record's text" "yes" \
     "$( (( $(zb_rec_message engine build "$_bg" "" "$_big" | wc -c) < 600 )) && echo yes || echo no)"
+
+# A note after a move: verdicts voided by the move stay voided, and one given
+# after the move stands.
+IN2="$T/records-in2.json"; JD2="$T/records-jd2.json"
+zb_rec_new_v _rn "$IN2" intake requirement RQNOTE "a requirement"
+_ans "$JD2" judge "$_rn" met "proved" '{}' "$IN2"; zb_rec_move "$IN2" intake "$_rn" rejudge
+zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"looking again\"}}]" > /dev/null
+assert_eq "[V5] a note after a move does not bring back the verdicts the move voided" "[]|false" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$JD2" judge "$_rn" met "proved again" '{}' "$IN2"
+zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"seen\"}}]" > /dev/null
+assert_eq "[V5] a verdict given after the move stands through a later note" "met|true" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts[0].state)|\(.settled)"')"
+_pipe="$T/records-pipe.json"; mkfifo "$_pipe"
+zb_rec_view "$TE" "$_pipe" > /dev/null 2> "$T/v2p.err"; _rc=$?
+assert_eq "[V2] a pipe among the files: rc 2, move it aside" "2|yes" "$_rc|$(_yes grep -q 'records-pipe.json is not a plain file: move it aside' "$T/v2p.err")"
 
 # A move lost in a put-back never comes back: an answer names the stamp of the
 # move it judged, not a count of moves.

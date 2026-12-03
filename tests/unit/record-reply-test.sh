@@ -126,6 +126,17 @@ $_c3: open — b"
 assert_eq "[P4] a move of one's own record with no text, and one moved twice, say so as moves" "yes|yes" \
     "$(_yes grep -qF 'line 1: a move needs its text' <<< "$_probs")|$(_yes grep -qF "line 3: $_c3 is moved once a reply" <<< "$_probs")"
 
+_parse "$_f1: answered — still ok
+- $_f2: answered — a bulleted record line
+2. BUSTEP: open — a numbered new record
+> $_c1: done — a quoted move"; _rc=$?
+assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
+    "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 3: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 4: a record line starts at the start of its line' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+_parse "$_f1: answered — the list:
+- a.sh is fine
+- FIXME: b.sh too"; _rc=$?
+assert_eq "[P4] a bulleted line that is no record line still carries on" "0|the list: - a.sh is fine - FIXME: b.sh too" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+
 # ── P4 ───────────────────────────────────────────────────────────────────────
 _parse "TENOPE-9: answered — not in the message
 

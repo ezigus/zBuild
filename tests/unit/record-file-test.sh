@@ -59,8 +59,10 @@ assert_eq "[F1] its history starts with its first state, by, run and try" \
 assert_eq "[F1] the file names its stage and holds no answers yet" "2|test|[]" "$(jq -r '"\(.schema)|\(.by)|\(.answers | tojson)"' "$F")"
 ZBUILD_STAGE_TRY=x zb_rec_new_v _id "$F" test finding TELOCK "a try that is not a number"
 assert_eq "[F1] a try that is not a number is kept as 0" "0" "$(_get "$F" TELOCK-2 '.history[0].try')"
-assert_eq "[F1] no two records share a stamp, nor does a record's move share its stamp" "yes|yes" \
+assert_eq "[F1] no two records share a stamp; its making's history entry carries its stamp" "yes|yes" \
     "$(_yes test "$(_get "$F" TELOCK-1 .born)" != "$(_get "$F" TELOCK-2 .born)")|$(_yes test "$(_get "$F" TELOCK-1 '.history[0].stamp')" == "$(_get "$F" TELOCK-1 .born)")"
+_BS="$T/records-batch.json"; zb_rec_apply "$_BS" test '[{"op":"new","kind":"finding","code":"TEBATC","text":"a"},{"op":"new","kind":"finding","code":"TEBATC","text":"b"}]' > /dev/null
+assert_eq "[F1] two records made in one batch do not share a stamp" "2" "$(jq '[.records[].born] | unique | length' "$_BS")"
 zb_rec_new_v _id "$F" test finding TEFAST "slow" '{"severity": "high", "score": 3}'
 assert_eq "[F1] fields given with a new record are kept, typed" "high|3" "$(_get "$F" TEFAST-1 '"\(.fields.severity)|\(.fields.score)"')"
 
@@ -125,8 +127,8 @@ assert_contains "[F4] naming the moves there are from that state" "$(cat "$T/f4b
 zb_rec_move "$F" test TENONE-1 closed 2> "$T/f4c.err"; _rc=$?
 assert_eq "[F4] an unknown record is refused, named" "1|yes" "$_rc|$(_yes grep -q 'no record TENONE-1' "$T/f4c.err")"
 zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "open", "note": {"text": "still open: no trap yet"}}]' > /dev/null
-assert_eq "[F4] a note keeps the state and joins the history, marked" "open|true|still open: no trap yet" \
-    "$(_get "$F" TELOCK-2 '"\(.state)|\(.history[-1].noted)|\(.history[-1].text)"')"
+assert_eq "[F4] a note keeps the state and joins the history, marked and stamped" "open|true|still open: no trap yet|string" \
+    "$(_get "$F" TELOCK-2 '"\(.state)|\(.history[-1].noted)|\(.history[-1].text)|\(.history[-1].stamp | type)"')"
 zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "closed", "note": {"text": "x"}}]' 2> "$T/f4d.err"; _rc=$?
 assert_eq "[F4] a note on a state the record has left is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-2 is open now, not closed' "$T/f4d.err")"
 zb_rec_field "$F" test TELOCK-2 severity '"medium"'
@@ -175,13 +177,20 @@ zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "a note key it does not keep" 
 assert_eq "[F5] an answer keeps only why, accepted if and quote besides its text" "1|yes" \
     "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if and quote' "$T/f5g.err")"
 _before="$(cat "$B")"
-for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "text": "no of, no after"}' \
+for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "no of"}' \
+           '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "no after"}' \
            '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "of": "x", "after": "x", "text": "no seen"}' \
            '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "shut", "of": "x", "after": "x", "text": "a seen the kind lacks"}'; do
     zb_rec_apply "$B" build "[$_op]" > /dev/null 2>&1; _rc=$?
     assert_eq "[F5] an answer change missing what names its record or its seen is refused through apply, the file usable (${_op:62:24})" "1|yes|0" \
         "$_rc|$(_yes test "$(cat "$B")" == "$_before")|$(zb_rec_list "$B" > /dev/null 2>&1; echo $?)"
 done
+_GW="$T/records-gate.json"; zb_rec_new_v _id "$_GW" test finding TEGATE "first"
+zb_rec_apply "$_GW" test '[{"op":"answer","id":"TEGATZ-1","kind":"finding","state":"answered","seen":"open","of":"x","after":"x","text":"an answer to an id this file will give"}]' > /dev/null
+_before="$(cat "$_GW")"
+zb_rec_new_v _id "$_GW" test finding TEGATZ "now the file would answer its own record" 2> "$T/f5gw.err"; _rc=$?
+assert_eq "[F5] a change that would leave the file unusable is refused, nothing written" "1|yes|yes" \
+    "$_rc|$(_yes test "$(cat "$_GW")" == "$_before")|$(_yes grep -q 'the change would leave the file unusable' "$T/f5gw.err")"
 zb_rec_apply "$B" build '[{"op": "answer", "id": "*", "state": "answered", "text": "x"}]' > "$T/f5h.out" 2> "$T/f5h.err"; _rc=$?
 assert_eq "[F5] an answer's id that is no id is refused, and nothing is globbed" "1||yes" "$_rc|$(cat "$T/f5h.out")|$(_yes grep -q 'is not an id' "$T/f5h.err")"
 

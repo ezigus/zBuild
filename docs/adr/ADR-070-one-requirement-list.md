@@ -242,6 +242,7 @@ On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 
 
 ## Enforced by
 
+- Amendment 2026-12-03 (#2677) §1 (a limit becomes a requirement record under intake's own prefix when intake moves; LM stands until then) → `tests/unit/record-file-test.sh` F2 (a records file holds one prefix: a code of another is refused), `tests/unit/limit-ids-test.sh` (LM limit ids as they stand until intake moves)
 - §1 §3 amendment 2026-11-26 (#2629: an item the issue does not state; both ways) → `tests/unit/trace-rule-test.sh` T5, T4
 
 - §1 amendment 2026-11-26 (#2614: issue-check judges the issue against the system) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC1–IC11

@@ -78,6 +78,11 @@ def fieldval($kn; $key; $val):
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
     | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
+    # A record line behind a list mark (a bullet, a number, >) would be folded
+    # into the item above and lost: it is a problem.
+    | ($l | sub("^([-*+>•]|[0-9]+[.)])\\s+"; "")) as $unmarked
+    | ($unmarked != $l and (($unmarked | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:"))
+        or (($unmarked | startswith($S.prefix)) and ($unmarked | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:"))))) as $marked
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false
@@ -87,6 +92,7 @@ def fieldval($kn; $key; $val):
     if $l == "" then .cur = null | .last = null | .skip = false
     elif $l == "LOOP_COMPLETE" then .
     elif $hdr == null and $reclike then bad("a record line is <id or code>: <state> — <text>")
+    elif $marked then .probs += ["line \($k): a record line starts at the start of its line"]
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")

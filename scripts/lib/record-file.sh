@@ -2,7 +2,7 @@
 # scripts/lib/record-file.sh — each stage's own records, by the engine's
 # standards (#2675, #2677, ADR-077).
 #
-# A record is {id, kind, text, by, state, fields, history}. A stage keeps its
+# A record is {id, kind, text, by, state, fields, history, born}. A stage keeps its
 # records in its own file, {schema: 2, by, next, records, answers}, which no
 # other stage writes; it answers other stages' records in it. A kind's states,
 # moves, answer words and fields come from config/records/<kind>.json, which
@@ -112,7 +112,7 @@ def note($id; $at; $note):
     elif $i == null then {error: "no record \($id)"}
     elif ($note.text // "") == "" then {error: "a note needs its text"}
     elif $at != .records[$i].state then {error: "\($id) is \(.records[$i].state) now, not \($at | tostring)"}
-    else {out: $id, store: (.records[$i].history += [hist(.records[$i].state) + $note + {noted: true}])} end;
+    else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; "\($stamp).\($i).\(.records[$i].history | length)") + $note + {noted: true}])} end;
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
