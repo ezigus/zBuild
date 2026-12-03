@@ -236,6 +236,9 @@ assert_eq "[F6] a batch with a refused change writes none of it" "1|yes" "$_rc|$
 assert_contains "[F6] naming the change refused, counted from 1" "$(cat "$T/f6.err")" "change 2: a finding has no state shut"
 zb_rec_apply "$X" test '[{"op":"move","id":"TEITEM-4","to":"shut"},{"op":"new","kind":"finding","code":"TEITEM","text":"ok"}]' 2> "$T/f6b.err"; _rc=$?
 assert_eq "[F6] a change refused first in a batch is named too, rc 1, nothing written" "1|yes" "$_rc|$(_yes grep -q 'change 1: a finding has no state shut' "$T/f6b.err")"
+_gm="$T/gonemove.json"; zb_rec_new_v _id "$_gm" test finding TEGONE "x"; jq -c '.records[0].state = "gone"' "$_gm" > "$_gm.x" && mv "$_gm.x" "$_gm"
+zb_rec_move "$_gm" test TEGONE-1 closed 2> "$T/f4g.err"; _rc=$?
+assert_eq "[F4] a move on a record in a state the rules lack names the rules, not the move" "1|yes" "$_rc|$(_yes grep -q 'the rules have no state gone for a finding' "$T/f4g.err")"
 # Each refusal of a change, named (F4): one record of test's to refuse changes on.
 _R="$T/refusals.json"; zb_rec_new_v _id "$_R" test finding TEREFS "a record" && zb_rec_field "$_R" test TEREFS-1 severity '"high"'
 while IFS='|' read -r _ops _want; do

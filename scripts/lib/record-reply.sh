@@ -65,12 +65,18 @@ def fieldval($kn; $key; $val):
      or ($S.creates | strs | not) or ($S.creates | length) == 0 or any($S.creates[]; $rules[.] == null)
   then "STAGE"
   elif ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
-     or (msgok($m) | not) or any($m.carries[]; $rules[$m.kinds[.]] == null)
+     or (msgok($m) | not)
   then "NOMSG"
+  # The rules changed since the message was made: the setup, named.
+  elif any($m.carries[]; $rules[$m.kinds[.]] == null)
+  then "SETUP the rules have no kind \([$m.carries[] | $m.kinds[.] | select($rules[.] == null)][0]) (carried by the message): put the kind back in the rules"
   else (if $absent then {schema: 2, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
   | if $own == null then "BROKEN"
     elif $own.by != $S.by then "OTHER \($own.by)'"'"'s records, not \($S.by)'"'"'s"
     elif ($own | fprefix) != null and ($own | fprefix) != $S.prefix then "PREFIX its records start with \($own | fprefix), not \($S.prefix)"
+    elif any($own.records[]; . as $r | $rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
+    then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
+          | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
@@ -216,6 +222,7 @@ zb_rec_reply_ops_v() {
     case "$_res" in
         STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
         NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "SETUP "*) _zro_probs="${_res#SETUP }"; _ZB_REC_LIB_RC=3; return 2 ;;
         BROKEN) _zro_probs="$_file is not a records file (not one JSON object of its shape): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2 ;;
         "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own (the caller passed another stage's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
         "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the stage given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;

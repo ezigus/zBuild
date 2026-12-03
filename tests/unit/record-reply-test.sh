@@ -344,6 +344,18 @@ zb_rec_reply_take "$BU" "$_msg" '{"by": "build", "prefix": "BX", "creates": ["ch
 assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not asked, the library's rc 0" "3|0|0|yes" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q "its records start with BU, not BX" "$T/p6p.err")"
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
 assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it, the library's rc 0" "3|yes|0" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")|$_ZB_REC_LIB_RC"
+# The rules changed after the message was made: the setup's, named, never the message or the model.
+_nr="$T/rules-nofinding"; mkdir -p "$_nr"; cp "$REPO_ROOT"/config/records/*.json "$_nr/"; mv "$_nr/finding.json" "$T/finding.json.aside"
+ZBUILD_RECORD_RULES="$_nr" bash -c 'source "$1"; _ask() { echo asked >> "$5"; printf "%s\n" "x"; }; zb_rec_reply_take "$2" "$3" "$4" _ask p > /dev/null 2> "$6"; echo "$?|$_ZB_REC_LIB_RC"' _ \
+    "$REPO_ROOT/scripts/lib/record-reply.sh" "$BU" "$_msg" '{"by": "build", "prefix": "BU", "creates": ["change"]}' "$T/asks-nr" "$T/p6k.err" > "$T/p6k.out"
+assert_eq "[P6] a carried record of a kind the rules no longer have: rc 3, not asked, the library's rc 3, the rules named" "3|3|no|yes" \
+    "$(cat "$T/p6k.out")|$([[ -s "$T/asks-nr" ]] && echo yes || echo no)|$(_yes grep -q 'the rules have no kind finding' "$T/p6k.err")"
+_ask_g() { printf 'ask\n' >> "$T/asks-g"; printf '%s\n' "x"; }
+_gs="$T/records-gonestate.json"; zb_rec_new_v _id "$_gs" build change BUGONE "x"
+jq -c '.records[0].state = "gone"' "$_gs" > "$_gs.x" && mv "$_gs.x" "$_gs"
+zb_rec_reply_take "$_gs" "$(jq -c '.seen["BUGONE-1"] = "open"' <<< "$(zb_rec_message engine build "" "" "$BU")" | jq -c '.carries = ["BUGONE-1"] | .kinds = {"BUGONE-1": "change"} | .of = {"BUGONE-1": "x"} | .after = {"BUGONE-1": "x"}')" "$ST" _ask_g "p" > /dev/null 2> "$T/p6g2.err"; _rc=$?
+assert_eq "[P6] one's own record in a state the rules lack: rc 3, not asked, the library's rc 3, the rules named" "3|3|yes" \
+    "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -q 'the rules have no state gone for a change' "$T/p6g2.err")"
 ln -s "$BU" "$T/records-link.json"
 zb_rec_reply_take "$T/records-link.json" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6l.err"; _rc=$?
 assert_eq "[P6] a link at the file's path: rc 3, the model not asked, the library's rc 2" "3|0|2" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"

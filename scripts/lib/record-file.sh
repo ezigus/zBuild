@@ -105,6 +105,7 @@ def move($id; $to; $note):
     elif $i == null then {error: "no record \($id)"}
     else .records[$i] as $r | kind($r.kind) as $K
       | if $K == null then {error: "the rules have no kind \($r.kind)"}
+        elif ($K.states | index($r.state)) == null then {error: "the rules have no state \($r.state) for a \($r.kind)"}
         elif ($K.states | index($to)) == null then {error: "a \($r.kind) has no state \($to)"}
         elif ([$K.moves[] | select(.to == $to and (.from | index($r.state)) != null)] | length) == 0
           then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
