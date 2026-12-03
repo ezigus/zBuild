@@ -23,10 +23,10 @@
 # V6 [change] an answer joins the record it answered only: raised in the same
 #             run and try with the same text, so an id given again after a file
 #             is put back never takes the old record's answers or verdict
-# V5 [change] a record's verdict is the latest answer whose word its kind
-#             names a verdict, from every file in the order given: another
-#             stage's check settles where it stands, so a raiser that never runs
-#             again need not agree (decided with the user, #2677)
+# V5 [change] a record's verdict: each stage's latest answer whose word its
+#             kind names a verdict; when every stage that gave one agrees, it
+#             stands for every stage (a raiser that never runs again need not
+#             agree, decided with the user, #2677); when they differ, none does
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,7 +42,7 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -126,6 +126,23 @@ assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[
 assert_eq "[V5] an answer whose word is no verdict gives none" "null" "$(jq -c '.[1].verdict' <<< "$_v5")"
 _ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
 assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].verdict | "\(.state)|\(.by)"')"
+# Two stages' verdicts: each stage's latest counts, whatever order the files come in.
+BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
+zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"
+_ans "$BD" build "$_d1" "done" "built" '{}' "$DS"
+_ans "$TB" test-author "$_d1" "done" "the tests agree" '{}' "$DS"
+assert_eq "[V5] every stage that gave a verdict agrees: it stands, naming them" "done|build, test-author" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0].verdict | "\(.state)|\(.by)"')"
+_ans "$TB" test-author "$_d1" wrong "the step breaks a test" '{}' "$DS"
+assert_eq "[V5] they differ: no verdict stands, in either file order" "null|null" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -c '.[0].verdict')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -c '.[0].verdict')"
+_ans "$BD" build "$_d1" wrong "the step was wrong after all" '{}' "$DS"
+assert_eq "[V5] a stage's later verdict replaces its own earlier one" "wrong" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0].verdict.state')"
+
+# An answer keeps the state its stage was shown, whatever it is.
+zb_rec_move "$TE" test "$_f2" confirmed
+_ans "$BU" build "$_f2" answered "seen confirmed" '{}' "$TE"
+assert_eq "[V6] an answer keeps the state its stage was shown, not the kind's first" "confirmed" "$(jq -r '.answers[-1].seen' "$BU")"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
 # A file put back from its saved copy gives an id again: an answer to the old

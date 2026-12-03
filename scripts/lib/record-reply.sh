@@ -98,6 +98,9 @@ def fieldval($kn; $key; $val):
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
+        # Another stage'"'"'s record is answered only when the reply owes it: one
+        # carried to be seen is not for this stage to judge.
+        elif ((($m.owes // []) | index($id)) == null) then bad("\($id) is not owed an answer: it is carried to be seen") | .ans[$id] = true
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
           | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], text: $hdr.text, note: {}, line: $k}]
@@ -164,7 +167,7 @@ zb_rec_reply_ops_v() {
     local _file="$3" _raw=/dev/null _absent=true _res _rest
     _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
-    [[ -L "$_file" && ! -e "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link to nothing): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
+    [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     if [[ -e "$_file" ]]; then
         [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make $_file readable"; return 2; }
         [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }

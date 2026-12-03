@@ -237,6 +237,7 @@ ADR-077 makes every requirement a record kept by the stage that reads the issue:
 A script outside the test folders that only tests load is a test helper and is refused — unless it is engine code waiting for its first caller: listed in `config/test-helper-place-waiting.txt` with the issue that brings the caller (the shared record's reply parser, `scripts/lib/record-reply.sh`, waits for #2677, the first stage to move to records). `lint-test-helper-place.sh` lets a listed file pass, and fails once a production file uses it or it is gone, so each entry leaves when its caller lands. An entry names its issue, or it fails. Adding one is a decision for review, as the waiting code is named in the PR that adds it.
 ## Enforced by
 
+- Amendment 2026-12-01/2026-12-02 (#2675, #2677: a requirement becomes a record kept by the issue-reading stage) → `tests/unit/record-rules-test.sh` RL1 (a requirement's states, answers and verdicts), `tests/unit/record-view-test.sh` V5 (a met verdict settles it), `tests/unit/record-file-test.sh` F2 (ids given by the raising stage, never reused)
 - §1 amendment 2026-11-28 (#2647: the WIRING list is a `KEY:` list) → `tests/unit/acceptance-one-reader-test.sh` [#2647/SPEC-1], [#2647/SPEC-6]
 - 2026-11-23 amendment (#2590: a setup guard is part of its test) → `tests/unit/change-traces-to-ask-test.sh` AG1
 

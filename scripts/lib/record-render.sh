@@ -169,7 +169,9 @@ zb_rec_render_prompt() {
 
 # zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record
 # in the files, with its verdict, fields and answers, escaped for where it
-# goes; an id no saved copy in <saved-folder> holds is shown as new. rc 2, nothing drawn, for a file that cannot be used, an
+# goes; an id no saved copy in <saved-folder> holds is shown as new. A saved
+# JSON that is no records file (a result) is skipped, unless named like a file
+# drawn. rc 2, nothing drawn, for a file that cannot be used, an
 # unknown place, or no saved folder named. rc 3 when the records are drawn with
 # no id because a saved copy cannot be used, said why; no saved copy yet is rc 0.
 zb_rec_render_people() {
@@ -179,6 +181,8 @@ zb_rec_render_people() {
     [[ -n "$_sv" ]] || { _zb_rec_fail "no saved folder was named: name the saved folder, even one not written yet"; return 2; }
     # Every saved copy in the folder: an id any of them holds may be shown.
     local -a _sargs=()
+    local _names="" _d
+    for _d in "$@"; do _names+="${_d##*/}"$'\n'; done
     for _s in "$_sv"/*.json; do
         [[ -e "$_s" || -L "$_s" ]] || continue
         if [[ ! -f "$_s" || ! -r "$_s" || ! -s "$_s" ]]; then
@@ -188,8 +192,13 @@ zb_rec_render_people() {
     _zb_rec_render_pats
     _res="$(_zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: . as $view
-        | [range(0; $ns) as $i | {path: $ARGS.named["sp\($i)"], d: ($ARGS.named["s\($i)"] | store(.))}] as $saved
-        | ([$saved[] | select(.d == null) | .path][0]) as $badsaved
+        # A saved file that is no records file (a stage'"'"'s result beside it) is
+        # not a saved copy; one named like a file drawn is, and must be sound.
+        | ($names | split("\n")) as $drawn
+        | [range(0; $ns) as $i | {path: $ARGS.named["sp\($i)"], d: ($ARGS.named["s\($i)"] | store(.)),
+            recs: ($ARGS.named["s\($i)"] | parsed(.) | length == 1 and (.[0] | type == "object" and has("records")))}] as $saved
+        | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
+        | [$saved[] | select(.d != null)] as $saved
         | (if $kb == 1 or $badsaved != null then {} else [$saved[].d.records[] | {key: .id, value: true}] | from_entries end) as $kept
         | ($view | map({key: .id, value: .kind}) | from_entries) as $kinds
         | (if $badsaved != null then "keptbad \($badsaved)" else "ok" end),
@@ -202,7 +211,7 @@ zb_rec_render_people() {
               else "\($label) [\(.state)\($vd)] \(.text | mask | hideids($kept; $kinds) | onterm)"
                 + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by) [\(.state), seen \(.seen)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
-          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" "${_sargs[@]+"${_sargs[@]}"}" -- "$@")" || return 2
+          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@")" || return 2
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
     if [[ "$_head" == "keptbad "* ]]; then
         _zb_rec_fail "the saved copy ${_head#keptbad } cannot be used: zb_rec_check ${_head#keptbad } names why; no id is shown"; _kb=1
@@ -235,11 +244,6 @@ zb_rec_status_line() {
     # back at each return.
     shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
-    # One status line: cut to 2,000 characters, never inside an id.
-    if (( ${#_m} > 2000 )); then
-        if [[ "${_m:2000:1}" == [A-Z0-9-] ]]; then _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"
-        else _m="${_m:0:2000}"; fi
-    fi
     # An id reaches people only once a saved copy holds it: any other is said as
     # "a new <kind>" (its kind from the stage's file, else "record"), whichever
     # stage's it is. A record starts
@@ -290,6 +294,12 @@ zb_rec_status_line() {
         done
         # Masked again: "a new test" before "oken=" would spell a secret.
         zbuild_mask_secrets_v _m "$_out$_rest"
+    fi
+    # One status line: cut to 2,000 characters once ids are hidden (a hidden id
+    # is longer), never inside an id.
+    if (( ${#_m} > 2000 )); then
+        if [[ "${_m:2000:1}" == [A-Z0-9-] ]]; then _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"
+        else _m="${_m:0:2000}"; fi
     fi
     local _line="" _first=""
     case "$1" in

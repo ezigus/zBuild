@@ -121,25 +121,32 @@ step: S2
 
 BUX: open — malformed
 
-$_f1: answered —
+$_f1: shut — a word findings are not answered with
 
 TELOCK: open — a code of another stage's prefix is text"; _rc=$?
+_p4="$_probs"
 _w() { _yes grep -qF "$1" <<< "$_probs"; }
+_w4() { _yes grep -qF "$1" <<< "$_p4"; }
 assert_eq "[P4] a reply with problems is rc 1" "1" "$_rc"
 assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not in this message')"
 # P2's take moved BUTRAP-1 to done.
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
 assert_eq "[P4] a record answered twice" "yes" "$(_w 'line 5: BUTRAP-1 is answered once a reply')"
-assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w 'line 7: a finding is answered answered or assumed, not closed')"
+assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered answered or assumed, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
 assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
 assert_eq "[P4] a lower-case word naming no field of the kind" "yes" "$(_w 'line 16: a change has no field colour')"
 assert_eq "[P4] a field given twice" "yes" "$(_w 'line 18: step of BUSTEP is given twice')"
 assert_eq "[P4] a malformed record line" "yes" "$(_w 'line 20: a record line is <id or code>: <state> — <text>')"
-assert_eq "[P4] an answer with no text" "yes" "$(_w 'line 22: an answer needs its text')"
-assert_eq "[P4] the owed answer missing (its line had no text)" "yes" "$(_w 'TELOCK-1 is owed an answer and has none')"
-assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w 'line 24: not in the form')"
+_parse "$_f1: answered — $(printf '\u3164\u200b\u115f')
+
+BUFILL: open — $(printf '\u3164\uffa0\u1160')"
+assert_eq "[P4] text of blank fillers and format marks is no text: an answer's, a new record's" "yes|yes" "$(_w 'line 1: an answer needs its text')|$(_w 'line 3: a new record needs its text')"
+assert_eq "[P4] an answer to a record the reply does not owe is a problem" "yes" "$(_w4 "line 7: TEFAST-1 is not owed an answer: it is carried to be seen")"
+_parse "$_f2: answered — not owed"
+assert_eq "[P4] the owed answer missing" "yes" "$(_w 'TELOCK-1 is owed an answer and has none')"
+assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: answered — x
 severity: high"; _rc=$?
 assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if and quote")"
@@ -148,6 +155,14 @@ _parse "$_f1: answered — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
 _parse "$(printf 'y%.0s' $(seq 1 300))"
 assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1 } END { print bad ? "no" : "yes" }' <<< "$_probs")"
+
+_parse "$_f1: answered — x
+BUCASE: open — field names in any case
+Kind: finding
+Proven: false
+Confirm By: the lens"; _rc=$?
+assert_eq "[P4] a field's name is read whatever its case, _ or spaces; false is set" '0|finding|{"proven":false,"confirm_by":"the lens"}' \
+    "$_rc|$(jq -r '.[] | select(.op == "new") | .kind' <<< "$_ops")|$(jq -c '.[] | select(.op == "new") | .fields' <<< "$_ops")"
 
 # ── P5 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"
@@ -176,6 +191,9 @@ for _s in '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "bui
 done
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?
 assert_eq "[P6] a message zb_rec_message did not make: rc 3, naming it" "3|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/p6c.err")"
+ln -s "$BU" "$T/records-link.json"
+zb_rec_reply_take "$T/records-link.json" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6l.err"; _rc=$?
+assert_eq "[P6] a link at the file's path: rc 3, the model not asked" "3|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')"
 zb_rec_reply_take "$TE" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6d.err"; _rc=$?
 assert_eq "[P6] another stage's file: rc 3" "3|yes" "$_rc|$(_yes grep -q "holds test's records, not build's" "$T/p6d.err")"
 _ask_fail() { printf 'ask\n' >> "$T/asks"; return 7; }

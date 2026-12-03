@@ -61,7 +61,7 @@ setup_test_env "record-render"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_ida="" _idb="" _idn="" _ta1="" _ta2=""
+_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp=""
 _yes() { "$@" && echo yes || echo no; }
 _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
@@ -189,6 +189,9 @@ zb_rec_new_v _idt "$LN" review_lenses finding RLCAUS "caused by $_idb, see also 
 _mo="$(zb_rec_render_people "$SV" terminal "$LN")"
 assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden; a saved one is shown, its dash a dash" "no|no|no|yes|yes" \
     "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" 'and RLLOCK-1')"
+zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
+assert_eq "[D12] every look-alike dash in an id counts; a prose dash stays" "yes|yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")|yes"
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
@@ -199,6 +202,9 @@ assert_eq "[D13] a saved copy that is a folder: rc 3, no id, named" "3|no|yes" "
 mkdir -p "$T/bad2"; printf '{x' > "$T/bad2/records-lens.json"
 _o="$(zb_rec_render_people "$T/bad2" terminal "$LN" 2> "$T/d13c.err")"; _rc=$?
 assert_eq "[D13] a saved copy that is not a records file: rc 3, no id, named" "3|no|yes" "$_rc|$(_has "$_o" RLLOCK-1)|$(_yes grep -q 'bad2/records-lens.json' "$T/d13c.err")"
+mkdir -p "$T/saved-mixed"; cp "$LN" "$T/saved-mixed/"; printf '{"verdict": "pass"}' > "$T/saved-mixed/test-results.json"
+_o="$(zb_rec_render_people "$T/saved-mixed" terminal "$LN" 2> "$T/d13e.err")"; _rc=$?
+assert_eq "[D13] a saved file that is no records file (a stage's result) is not a saved copy: skipped, ids shown" "0|yes|" "$_rc|$(_has "$_o" "RLLOCK-1 [open]")|$(cat "$T/d13e.err")"
 zb_rec_render_people "" terminal "$LN" > /dev/null 2> "$T/d13d.err"; _rc=$?
 assert_eq "[D13] no saved folder named: rc 2" "2|yes" "$_rc|$(_yes grep -q 'name the saved folder' "$T/d13d.err")"
 
@@ -216,6 +222,12 @@ _long="$(printf 'x%.0s' $(seq 1 1995)) RLLOCK-1 tail"
 _l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")"
 _w14="${_l14#build: the records file did not carry out the call: }"
 assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
+
+assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
+_many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
+_l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#build: the records file did not carry out the call: }"
+assert_eq "[D14] the cut comes after ids are hidden: the words stay within 2,000 characters" "yes" "$( (( ${#_w14b} <= 2000 )) && echo yes || echo no)"
 
 # ── D15 ──────────────────────────────────────────────────────────────────────
 D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE $'set token=\n**** the retry loop never ends'
@@ -250,5 +262,17 @@ _m17b="$(zb_rec_message engine test-author "$_ta1" "$_ta1" "$TA" "$TS")"
 assert_eq "[D17] …unless the reply owes an answer for it" "yes" "$(_has "$(zb_rec_render_prompt "$_m17b" "$TA" "$TS")" "$_ta1: written")"
 assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
     "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing, by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing, by test]")"
+
+# Every kind's settling verdict, and a verdict that does not settle.
+DS2="$T/records-ds2.json"; RQ2="$T/records-rq2.json"; BD2="$T/records-bd2.json"; QA2="$T/records-qa2.json"; TS2="$T/records-ts2.json"
+zb_rec_new_v _dp "$DS2" design design-part DSPART "a design part"
+zb_rec_new_v _rq "$RQ2" intake requirement RQMEET "a requirement"
+zb_rec_new_v _hp "$TA" test-author test TAHELD "a held test"
+_ans "$BD2" build "$_dp" "done" "built" "$DS2"; _ans "$QA2" issue-acceptance "$_rq" met "proved" "$RQ2"; _ans "$TS2" test "$_hp" held-pass "held" "$TA"
+_p17c="$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dp $_rq $_hp" "" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")"
+assert_eq "[D17] a design part done, a requirement met and a test held-pass are each left out" "" "$_p17c"
+_ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
+assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
 
 print_test_results

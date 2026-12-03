@@ -159,12 +159,12 @@ done
 # ── D35 ──────────────────────────────────────────────────────────────────────
 _V="$T/invis.json"
 _new "$_V" finding RLINVS $'AKIA­IOSFODNN7EXAMPLE and ghp_​'"$(printf 'a%.0s' $(seq 1 40))"$' and -----BEGIN RSA PRIVATE⁠ KEY-----\nMIIEinvisbody'
-_new "$_V" finding RLINVC $'ghp_TTTTTTTTTTTTTTTTTT\u0301TTTTTTTTTTTTTTTTTTTT and ghp_UUUUUUUUUUUUUUUUUU\u20d7UUUUUUUUUUUUUUUUUUUU'
+_new "$_V" finding RLINVC $'ghp_TTTTTTTTTTTTTTTTTT\u0301TTTTTTTTTTTTTTTTTTTT and ghp_UUUUUUUUUUUUUUUUUU\u20d7UUUUUUUUUUUUUUUUUUUU and ghp_VVVVVVVVVVVVVVVVVV\u1ab0VVVVVVVVVVVVVVVVVVVV and ghp_WWWWWWWWWWWWWWWWWW\u1dc0WWWWWWWWWWWWWWWWWWWW and ghp_XXXXXXXXXXXXXXXXXX\ufe20XXXXXXXXXXXXXXXXXXXX'
 _new "$_V" finding RLINVT $'ghp_QQQQQQ͏QQQQQQQQQQQQQQQQQQQQQQQQQQQQQQ and ghp_RRRRRR️RRRRRRRRRRRRRRRRRRRRRRRRRRRRRR and ghp_SSSSSSㅤSSSSSSSSSSSSSSSSSSSSSSSSSSSSSS'
 for _w in markdown terminal; do
     _o="$(_ppl "$_V" "$_V" "$_w")"; _rc=$?
     assert_eq "[D35] an invisible character or a combining mark inside a secret does not hide it, the records drawn ($_w)" "0|3|no|no|no|no|no|no|no" \
-        "$_rc|$(grep -c '^- \*\*RLINV\|^RLINV' <<< "$_o")|$([[ "$_o" == *TTTTTTTTTTTT* || "$_o" == *UUUUUUUUUUUU* ]] && echo yes || echo no)|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
+        "$_rc|$(grep -c '^- \*\*RLINV\|^RLINV' <<< "$_o")|$([[ "$_o" == *TTTTTTTTTTTT* || "$_o" == *UUUUUUUUUUUU* || "$_o" == *VVVVVVVVVVVV* || "$_o" == *WWWWWWWWWWWW* || "$_o" == *XXXXXXXXXXXX* ]] && echo yes || echo no)|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *aaaaaaaaaaaa* ]] && echo yes || echo no)|$([[ "$_o" == *invisbody* ]] && echo yes || echo no)|$([[ "$_o" == *QQQQQQQQQQQQ* ]] && echo yes || echo no)|$([[ "$_o" == *RRRRRRRRRRRR* ]] && echo yes || echo no)|$([[ "$_o" == *SSSSSSSSSSSS* ]] && echo yes || echo no)"
 done
 _l35="$(zb_rec_status_line 1 "$S" build "$(zb_rec_move "$S" review_lenses RLLOCK-1 "$(printf -- '-----%s RSA Private KEY-----\nMIIEcasebody' BEGIN)" 2>&1)")"
 assert_eq "[D35] the status line cuts a private key whatever its case" "no" "$([[ "$_l35" == *casebody* ]] && echo yes || echo no)"

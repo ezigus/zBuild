@@ -262,6 +262,25 @@ fi
 chmod 755 "$T/ro"
 ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1"; zb_rec_new_v x "$2" test finding TEITEM "y"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$T/records-z.json" 2> "$T/f7k.err"; _rc=$?
 assert_eq "[F7] no rules to read is rc 3, said, never a refused change" "3|yes" "$_rc|$(_yes grep -q "no record rules in $T/no-rules" "$T/f7k.err")"
+zb_rec_check "$T/records-linked.json" > "$T/f7l.out" 2>&1; _rc=$?
+assert_eq "[F7] zb_rec_check names a link at the path" "1|yes" "$_rc|$(_yes grep -q 'is a link: a records file is a plain file' "$T/f7l.out")"
+mkdir -p "$T/records-folder.json"
+zb_rec_new_v _id "$T/records-folder.json" test finding TEITEM "x" 2> /dev/null; _w=$?; zb_rec_get "$T/records-folder.json" TEITEM-1 > /dev/null 2>&1; _g=$?
+assert_eq "[F7] a folder at the path: rc 2 to write and read" "2|2" "$_w|$_g"
+cp "$X" "$T/records-shut.json"; chmod 000 "$T/records-shut.json"
+if [[ -r "$T/records-shut.json" ]]; then echo "  (F7: running as a user who reads any file; the unreadable file is not tried)"
+else zb_rec_new_v _id "$T/records-shut.json" test finding TEITEM "x" 2> /dev/null; _rc=$?
+    assert_eq "[F7] an unreadable file: rc 2 to write" "2" "$_rc"; fi
+chmod 600 "$T/records-shut.json"
+: > "$T/not-a-folder"
+zb_rec_new_v _id "$T/not-a-folder/records.json" test finding TEITEM "x" 2> "$T/f7m.err"; _rc=$?
+assert_eq "[F7] a folder it cannot make: rc 3, saying why" "3|yes" "$_rc|$(_yes grep -q "could not make $T/not-a-folder" "$T/f7m.err")"
+mkdir -p "$T/records-x2.json.tmp"; cp "$X" "$T/records-x2.json"
+zb_rec_new_v _id "$T/records-x2.json" test finding TEITEM "x" 2> /dev/null; _rc=$?
+assert_eq "[F7] a folder at <file>.tmp: rc 3" "3" "$_rc"
+cp "$X" "$T/records-x3.json"; ln "$T/records-x3.json" "$T/records-x3.json.tmp"
+zb_rec_new_v _id "$T/records-x3.json" test finding TEITEM "x" 2> /dev/null; _rc=$?
+assert_eq "[F7] another name of the file at <file>.tmp: rc 3, the file untouched" "3|yes" "$_rc|$(_yes cmp -s "$X" "$T/records-x3.json")"
 ln -s "$T/elsewhere" "$X.tmp"
 zb_rec_new_v _id "$X" test finding TEITEM "through a link" 2> "$T/f7g.err"; _rc=$?
 assert_eq "[F7] a link at <file>.tmp is rc 3, never written through" "3|no" "$_rc|$(_yes test -e "$T/elsewhere")"

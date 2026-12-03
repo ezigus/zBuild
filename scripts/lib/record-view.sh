@@ -26,10 +26,14 @@ _ZB_REC_VIEW_JQ='
     | if $twice != null then "BAD \($twice)" elif $shared != null then "BAD \($shared)" elif $dup != null then "BAD \($dup)"
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
-        # A verdict is the latest answer whose word the kind names one.
-        # An answer joins the record it named: an id given again is another record.
+        # An answer joins the record it named: an id given again is another
+        # record. A verdict is each stage'"'"'s latest answer whose word the kind
+        # names one (a stage'"'"'s own answers are in time order); when every stage
+        # that gave one agrees it stands, and when they differ none does.
         | [$fs[].doc.records[] | birth as $b | [($ans[.id] // [])[] | select(.of == $b)] as $a | ($rules[.kind].verdicts // []) as $vw
-            | . + {answers: $a, verdict: ([$a[] | select(.state as $w | $vw | index($w)) | {state, by, run, try}] | last)}] as $view
+            | ([$a[] | select(.state as $w | $vw | index($w))] | group_by(.by) | map(last)) as $last
+            | . + {answers: $a, verdict: (if ($last | length) == 0 or ([$last[].state] | unique | length) > 1 then null
+                else ($last | max_by([.run, .try])) as $l | {state: $l.state, by: ([$last[].by] | join(", ")), run: $l.run, try: $l.try} end)}] as $view
         | $view | viewtail
       end
   end'
@@ -66,8 +70,8 @@ _zb_rec_view_run() {
 
 # zb_rec_view <file…> — every record in the files, in their order, each with
 # every answer to it from every file (each naming its stage) and its verdict:
-# the latest answer whose word its kind names a verdict ({state, by, run, try},
-# or null), as a JSON array.
+# each stage's latest answer whose word its kind names a verdict, standing when
+# they all agree ({state, by, run, try}, or null), as a JSON array.
 # A file not there is a stage with no records. rc 2 when a file cannot be used,
 # two files are one stage's, two give one prefix or two hold one id.
 zb_rec_view() {
