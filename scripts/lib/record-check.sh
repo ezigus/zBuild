@@ -63,7 +63,7 @@ zb_rec_check() {
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
     local LC_ALL=C
-    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"
+    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"; _out="${_out//$'\302'[$'\200'-$'\237']/?}"
     printf 'record-file: %s\n' "${_out//$'\n'/$'\n'record-file: }"
     return 1
 }
@@ -105,7 +105,7 @@ zb_rec_rules_check() {
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
     local LC_ALL=C
-    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"
+    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"; _out="${_out//$'\302'[$'\200'-$'\237']/?}"
     printf 'record-file: %s\n' "${_out//$'\n'/$'\n'record-file: }"
     return 1
 }

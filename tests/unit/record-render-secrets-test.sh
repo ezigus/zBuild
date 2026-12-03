@@ -393,12 +393,47 @@ assert_eq "[D55] a kind read from a broken file brings no control, no forged tex
 
 # ── D56: an id any saved file holds may be shown, records file or not ────────
 _sd="$T/saved-other"; mkdir -p "$_sd"; printf '{"requirements":[{"id":"RQFSTG-1"}]}\n' > "$_sd/requirements.json"
-_rf="$T/records-cites.json"; zb_rec_new_v _id "$_rf" lens finding RLCITE "breaks RQFSTG-1 and RQGONE-2"
+printf '{\n  "issue_text": "see RQGONE-2 and \\"id\\": \\"RQGONE-2\\""\n}\n' > "$_sd/intake-result.json"
+printf '{\n  "requirements": [\n    {\n      "id": "RQPRTY-3"\n    }\n  ]\n}\n' > "$_sd/pretty.json"
+_rf="$T/records-cites.json"; zb_rec_new_v _id "$_rf" lens finding RLCITE "breaks RQFSTG-1, RQPRTY-3 and RQGONE-2"
 _o="$(zb_rec_render_people "$_sd" terminal "$_rf")"
-assert_eq "[D56] people: an id a saved file of any kind holds is shown; one no saved file holds is not" "yes|no" \
-    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
-_o="$(zb_rec_status_line 1 "$_rf" lens "no move for RQFSTG-1 or RQGONE-2" "$_sd")"
-assert_eq "[D56] the status line the same" "yes|no" \
-    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+assert_eq "[D56] people: an id a saved file holds as an object's id is shown (pretty-printed too); one only named in a saved text is not" "yes|yes|no" \
+    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQPRTY-3* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+_o="$(zb_rec_status_line 1 "$_rf" lens "no move for RQFSTG-1, RQPRTY-3 or RQGONE-2" "$_sd")"
+assert_eq "[D56] the status line the same" "yes|yes|no" \
+    "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)|$([[ "$_o" == *RQPRTY-3* ]] && echo yes || echo no)|$([[ "$_o" == *RQGONE-2* ]] && echo yes || echo no)"
+
+# ── D57: a record's own words from a file are cleaned when drawn ─────────────
+_rw="$T/records-rawwords.json"; zb_rec_new_v _id "$_rw" lens finding RLRAWW "x"
+jq --arg st $'open\e[31m @octocat [a](http://e.x)' --arg k $'<img src=x> \e]0;t\a' --arg fk $'<b>@octocat\e[2J' \
+    '.records[0].state = $st | .records[0].kind = $k | .records[0].fields[$fk] = "v"' "$_rw" > "$_rw.x" && mv "$_rw.x" "$_rw"
+for _w in terminal markdown; do
+    _o="$(zb_rec_render_people "$T/no-saved-raw" "$_w" "$_rw" 2>/dev/null)"
+    assert_eq "[D57] a record's state, kind and field names holding controls are drawn without them ($_w)" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
+done
+_o="$(zb_rec_render_people "$T/no-saved-raw" markdown "$_rw" 2>/dev/null)"
+assert_eq "[D57] and in markdown links nothing, opens no HTML" "no|no" "$([[ "$_o" == *"<img"* || "$_o" == *"<b>"* ]] && echo yes || echo no)|$([[ "$_o" == *"[a](http"* ]] && echo yes || echo no)"
+
+# ── D58: the status line keeps a path's letters, drops its controls ──────────
+_pd="$T/josé"; mkdir -p "$_pd"; zb_rec_new_v _id "$_pd/records-x.json" lens finding RLPATH "x"
+_o="$(zb_rec_status_line 2 "$_pd/records-x.json" lens "")"
+assert_eq "[D58] a path with a letter outside ASCII is named whole" "yes" "$([[ "$_o" == *"josé/records-x.json"* ]] && echo yes || echo no)"
+_o="$(zb_rec_status_line 2 "$T/x"$'\e]0;EVIL\a'".json" lens "")"
+assert_eq "[D58] a path's control characters are dropped" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
+
+# ── D59: a kind is a kind on the many-ids path too; an unusable copy hides every id
+_many9=""; for _i in 1 2 3 4 5 6 7 8 9; do _many9+=" TEFOO-$_i"; done
+_o="$(zb_rec_status_line 1 "$_sx" test "no move for$_many9")"
+assert_eq "[D59] more than eight ids: a kind read from a broken file is said as record" "no|yes" \
+    "$([[ "$_o" == *FAKE* || "$_o" == *PWNED* ]] && echo yes || echo no)|$([[ "$_o" == *"a new record"* ]] && echo yes || echo no)"
+_sb="$T/saved-bad"; mkdir -p "$_sb"; cp "$_sd/requirements.json" "$_sb/"; printf '{not json' > "$_sb/records-cites.json"
+_o="$(zb_rec_render_people "$_sb" terminal "$_rf" 2>/dev/null)"
+assert_eq "[D59] a saved copy that cannot be used hides every id, a saved file's ids too" "no" "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)"
+_sn="$T/saved-near"; mkdir -p "$_sn"; printf '{"requirements":[{"id":"RQFSTG-12"}]}\n' > "$_sn/requirements.json"
+zb_rec_new_v _id "$_sn/records-other.json" lens finding RLOTHR "names RQFSTG-1 in its text"
+_o="$(zb_rec_status_line 1 "$_rf" lens "no move for RQFSTG-1" "$_sn")"
+assert_eq "[D59] an id is saved only whole, and never by a records file's text naming it" "yes" "$([[ "$_o" == *"a new record"* ]] && echo yes || echo no)"
+_o="$(zb_rec_render_people "$_sn" terminal "$_rf")"
+assert_eq "[D59] the same for people" "no" "$([[ "$_o" == *RQFSTG-1* ]] && echo yes || echo no)"
 
 print_test_results

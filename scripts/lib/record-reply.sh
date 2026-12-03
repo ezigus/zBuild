@@ -77,12 +77,6 @@ def fieldval($kn; $key; $val):
 # then a plain split).
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
     | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end) else . end] | implode | split("\n") | to_entries) as $lines
-# A record line'"'"'s shape, built once: an id (any dash) or a code of the
-# stage'"'"'s prefix, then a state or answer word the rules hold, whole, then a
-# dash or a | (a table row).
-| ([$rules[] | (.states // [])[], (.answers // [])[]] | unique | sort_by(-length) | join("|")) as $W
-| ("(?:^|[^A-Z0-9])(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}[\\p{Pd}\\x{2212}\\x{2043}\\x{02D7}][0-9]+|" + $S.prefix + "[A-Z][A-Z0-9]{2,3})"
-   + "[^\\p{L}\\p{N}]{0,4}(?:" + $W + ")(?![a-z-])\\s*(?:[\\p{Pd}\\x{2212}]|\\|)") as $SHAPE
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
@@ -90,15 +84,10 @@ def fieldval($kn; $key; $val):
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
     | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
     # The outcome: no record line is ever folded into the item above and lost.
-    # So a line that carries on is a problem wherever it holds a record line'"'"'s
-    # shape ($SHAPE, a state or answer word the rules hold). What comes before
-    # it does not matter, and a field line is a field: only lines that carry on,
-    # and invisible characters are dropped first. Prose that names a record
-    # with no state and dash after it carries on, and so does a line starting
-    # "| ", the prompt'"'"'s own mark for text that carries on (§9).
-    | (if $hdr != null or $reclike or ($l | startswith("| ")) then false else
-        ($l | gsub("[\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}]"; "") | test($SHAPE)) end) as $marked
-    | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
+    # So a line is a record line, a field line, or text that carries on, which
+    # starts with "| " (as the prompt draws it, §9): any other line is a problem.
+    | ($l == "|" or ($l | startswith("| "))) as $cont
+    | (if $hdr != null or $cont then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false
        elif (notekeys + allfields + ["kind"] | index($fkey)) != null then true
@@ -147,12 +136,14 @@ def fieldval($kn; $key; $val):
           elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, fresh: true, line: $k}]
             | .last = {at: "op", i: (.ops | length - 1)} end end
-    elif $marked then .probs += ["line \($k): this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it"]
-    elif .last == null then .probs += ["line \($k): not in the form"]
-    elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $l else .ops[.cur].note.text += " " + $l end)
-    elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
-    elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $l
-    else .ops[.last.i].raw += " " + $l end)
+    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | "]
+    elif .last == null then .probs += ["line \($k): text that carries on (| ) comes right under a record line or a field line"]
+    else ($l[2:] | ws) as $t
+      | if $t == "" then .
+        elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $t else .ops[.cur].note.text += " " + $t end)
+        elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $t
+        elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $t
+        else .ops[.last.i].raw += " " + $t end end)
 # A new record: its kind (its kind: line, else the stage'"'"'s first), its first
 # state, and its fields typed by that kind.
 | reduce range(0; .ops | length) as $i (.;

@@ -52,6 +52,13 @@ _ops=""; _probs=""
 _parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
 _ask_ok2() { printf '%s\n' "$_f1: answered — again"; }
 
+# ── P3: the one rule for lines ──────────────────────────────────────────────
+_parse "$_f1: answered — released"$'\n'"| in the EXIT trap"; _rc=$?
+assert_eq "[P3] text that carries on starts with | : joined to the line above without its mark" "0|released in the EXIT trap" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+_parse "$_f1: answered — released"$'\n'"in the EXIT trap"; _rc=$?
+assert_eq "[P3] a line that is no record line, no field line and does not start with | is a problem, never folded" "1|released|yes" \
+    "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
+
 # ── P1 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap
 BUSTEP: open — guard the second lock
@@ -100,26 +107,26 @@ assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its ve
 
 # ── P3 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap
-because the trap
-runs on every exit
-FIXME: this line carries on too
+| because the trap
+| runs on every exit
+| FIXME: this line carries on too
 
 BUSTEP: open — a new step
 LOOP_COMPLETE"; _rc=$?
-assert_eq "[P3] wrapped lines, and a FIXME: line, carry on the text above" "0|released in the trap because the trap runs on every exit FIXME: this line carries on too" \
+assert_eq "[P3] lines starting | , and a FIXME: one, carry on the text above" "0|released in the trap because the trap runs on every exit FIXME: this line carries on too" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 assert_eq "[P3] a blank line ends the item; the stop word is no line of the form" "2|a new step" "$(jq -r 'length' <<< "$_ops")|$(jq -r '.[1].text' <<< "$_ops")"
 
 _parse "$_f1: answered — released in the trap
-BUG: the trap was missing
-BUGFIXES: one"; _rc=$?
-assert_eq "[P3] a wrapped line starting with the stage's prefix but no code (BUG:, BUGFIXES:) carries on" "0|released in the trap BUG: the trap was missing BUGFIXES: one" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+| BUG: the trap was missing
+| BUGFIXES: one"; _rc=$?
+assert_eq "[P3] a | line starting with the stage's prefix but no code (BUG:, BUGFIXES:) carries on" "0|released in the trap BUG: the trap was missing BUGFIXES: one" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 zb_rec_new_v _c3 "$BU" build change BUWRAP "a change whose files wrap"
 _msg4="$(zb_rec_message engine build "$_c3" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg4" "$ST" "$_c3: open — noted
 files: a.sh,
-  b.sh"; _rc=$?
-assert_eq "[P3] a list field wrapped under a move of one's own record carries on, as under a new record" '0|["a.sh","b.sh"]' "$_rc|$(jq -c '.[] | select(.op == "field") | .value' <<< "$_ops")"
+| b.sh"; _rc=$?
+assert_eq "[P3] a list field carried on with | under a move of one's own record carries on, as under a new record" '0|["a.sh","b.sh"]' "$_rc|$(jq -c '.[] | select(.op == "field") | .value' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_msg4" "$ST" "$_c3: done
 $_c3: done — a
 $_c3: open — b"
@@ -131,12 +138,12 @@ _parse "$_f1: answered — still ok
 2. BUSTEP: open — a numbered new record
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
-    "$_rc|$(_yes grep -qF 'line 2: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(_yes grep -qF 'line 3: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(_yes grep -qF 'line 4: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+    "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
 for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: answered — x" "$(printf '\u115f')$_f2: answered — x" "A) $_f2: answered — x" "B. $_f2: answered — x" "IV. $_f2: answered — x" "1.1. $_f2: answered — x" "1a. $_f2: answered — x" "1) [x] $_f2: answered — x" "|$_f2: answered — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: answered — x" "→ $_f2: answered — x" "(1) $_f2: answered — x" "a) $_f2: answered — x" "i. $_f2: answered — x" "$(printf '\u200b')$_f2: answered — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: answered — x" "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
     _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
-        "$_rc|$(_yes grep -qF 'line 2: this is a record line: write it at the start of its line as <id or code>: <state> — <text>, with nothing before it' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+        "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>, a field line is <field>: <value>, and text that carries on starts with | ' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
 _parse "$_f1: answered — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
 assert_eq "[P3] CRLF line endings: one line break each, fields stay under their item" '0|the trap runs|{"step":"S2"}' \
@@ -144,32 +151,32 @@ assert_eq "[P3] CRLF line endings: one line break each, fields stay under their 
 _parse "$_f1: answered — released in the trap, which
 ($_f2: the slower suite) is not touched"; _rc=$?
 for _pr in "this keeps $_f2 re-checked on retry" "the fix for $_f2 (follow-up) is small" "re $_f2: well-tested now" "as $_f2 says — the lock leaks" "$_f2 was - reworded" "the BUILD step - is done" "BUILD passed - all green"; do
-    _parse "$_f1: answered — first"$'\n'"$_pr"; _rc=$?
-    assert_eq "[P3] prose naming a record with no state word of the rules after it carries on (${_pr:0:20})" "0|first $_pr" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+    _parse "$_f1: answered — first"$'\n'"| $_pr"; _rc=$?
+    assert_eq "[P3] prose naming a record carries on after | , whatever it says (${_pr:0:20})" "0|first $_pr" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 done
 _parse "$_f1: answered — released
 quote: tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\""; _rc=$?
-assert_eq "[P3] a field line is a field, whatever it quotes: the shape rule is for lines that carry on" "0|tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\"" \
+assert_eq "[P3] a field line is a field, whatever it quotes" "0|tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\"" \
     "$_rc|$(jq -r '.[0].note.quote' <<< "$_ops")"
-_parse "$_f1: answered — first"$'\n'"\"$_f2: still slow\" before"; _rc=$?
-assert_eq "[P3] quoted prose naming a record carries on, whole" "0|first \"$_f2: still slow\" before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+_parse "$_f1: answered — first"$'\n'"| \"$_f2: still slow\" before"; _rc=$?
+assert_eq "[P3] quoted prose naming a record carries on after | , whole" "0|first \"$_f2: still slow\" before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 _parse "$_f1: answered — released in the trap, which
-($_f2: the slower suite) is not touched"; _rc=$?
-assert_eq "[P3] prose naming a record, with no state and dash after it, carries on, whole" "0|released in the trap, which ($_f2: the slower suite) is not touched" \
+| ($_f2: the slower suite) is not touched"; _rc=$?
+assert_eq "[P3] bracketed prose naming a record carries on after | , whole" "0|released in the trap, which ($_f2: the slower suite) is not touched" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 _parse "$_f1: answered — first"$'\r'"$_f2: answered — a second line after a bare carriage return"; _rc=$?
 assert_eq "[P3] a bare carriage return ends a line" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
 _parse "$_f1: answered — see the note
-see $_f2: it failed before"; _rc=$?
-assert_eq "[P3] an id inside prose, not at the start, carries on" "0|see the note see $_f2: it failed before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+| see $_f2: it failed before"; _rc=$?
+assert_eq "[P3] an id inside prose after | carries on" "0|see the note see $_f2: it failed before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 _parse "$_f1: answered — one
 
 $_f1: assumed — two"
 assert_eq "[P4] another stage's record answered twice in one reply" "yes" "$(_yes grep -qF "line 3: $_f1 is answered once a reply" <<< "$_probs")"
 _parse "$_f1: answered — the list:
-- a.sh is fine
-- FIXME: b.sh too"; _rc=$?
-assert_eq "[P4] a bulleted line that is no record line still carries on" "0|the list: - a.sh is fine - FIXME: b.sh too" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+| - a.sh is fine
+| - FIXME: b.sh too"; _rc=$?
+assert_eq "[P4] a bulleted line after | carries on" "0|the list: - a.sh is fine - FIXME: b.sh too" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
 _parse "TENOPE-9: answered — not in the message

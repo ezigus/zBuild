@@ -162,8 +162,8 @@ zb_rec_render_prompt() {
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
               | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
                   and ($r.settled | not)))
-              | "\($r.id): \($st) — \($r.text | onprompt)"
-                + ([$r.fields | to_entries[] | "\n\(.key): \(.value | val | onprompt)"] | join(""))
+              | "\($r.id): \($st | cleanc) — \($r.text | onprompt)"
+                + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
                 + ([$r.answers[] | "\nanswer from \(.by | cleanc): \(.state | cleanc) (seen \(.seen | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
@@ -172,9 +172,9 @@ zb_rec_render_prompt() {
 
 # zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record
 # in the files, with its verdict, fields and answers, escaped for where it
-# goes; an id no saved copy in <saved-folder> holds is shown as new. A saved
-# JSON that is no records file (a result) is skipped, unless named like a file
-# drawn. rc 2, nothing drawn, for a file that cannot be used, an
+# goes; an id no saved file in <saved-folder> holds is shown as new. A saved
+# JSON that is no records file (a result) counts only by the ids it holds as
+# objects' ids, unless named like a file drawn. rc 2, nothing drawn, for a file that cannot be used, an
 # unknown place, or no saved folder named. rc 3 when the records are drawn with
 # no id because a saved copy cannot be used, said why; no saved copy yet is rc 0.
 zb_rec_render_people() {
@@ -196,13 +196,16 @@ zb_rec_render_people() {
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: . as $view
         # A saved file that is no records file (a stage'"'"'s result beside it) is
-        # not a saved copy; one named like a file drawn is, and must be sound.
+        # never read as a copy; one named like a file drawn is, and must be sound.
         | ($names | split("\n")) as $drawn
         | [range(0; $ns) as $i | ($ARGS.named["s\($i)"] | parsed(.)) as $pp
             | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
                recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), raw: $ARGS.named["s\($i)"]}] as $saved
-        # Any other saved file is saved output too: an id its text holds may be shown.
-        | ([$saved[] | select(.recs | not) | .raw | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}") | {key: ., value: true}] | from_entries) as $other
+        # Any other saved file is saved output too: an id it holds as an
+        # object'"'"'s id (a requirement, a design step) may be shown; an id only
+        # named inside a text (the issue'"'"'s own words) is not saved by that.
+        | ([$saved[] | select(.recs | not) | .raw | parsed(.) | .. | objects | .id? | strings
+            | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) | {key: ., value: true}] | from_entries) as $other
         | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
         | [$saved[] | select(.d != null)] as $saved
         | (if $kb == 1 or $badsaved != null then {} else ([$saved[].d.records[] | {key: .id, value: true}] | from_entries) + $other end) as $kept
@@ -211,11 +214,11 @@ zb_rec_render_people() {
           ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
             | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
-              then "- **\($label)** (\(.state)\($vd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
-                + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+              then "- **\($label | onmd)** (\("\(.state)\($vd)" | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
+                + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
                 + ([.answers[] | "\n  - answer from \(.by | onmd) (\(.state | onmd), seen \(.seen | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
-              else "\($label) [\(.state)\($vd)] \(.text | mask | hideids($kept; $kinds) | onterm)"
-                + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+              else "\($label | onterm) [\("\(.state)\($vd)" | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
+                + ([.fields | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by | onterm) [\(.state | onterm), seen \(.seen | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
@@ -275,7 +278,8 @@ zb_rec_status_line() {
                 [[ -f "$_sf" && -r "$_sf" ]] || continue
                 IFS= read -r -d '' _p < "$_sf" || :
                 # A records file holds its records; any other saved file is saved
-                # output too, and an id its text holds may be shown.
+                # output too: an id it holds as an object's id may be shown, never
+                # one only named inside a text (a quote inside a string is escaped).
                 if [[ "$_p" == '{"schema":2,'* ]]; then _keep+="$_p"; else _other+=" $_p "; fi
             done
         fi
@@ -292,7 +296,7 @@ zb_rec_status_line() {
             _said[$_id]="a new record"
             for _c in "$_id" "${_id:1}"; do
                 [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
-                local _ore='(^|[^A-Z0-9])'"$_c"'([^0-9]|$)'
+                local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'
                 [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }
                 if (( _n )); then
                     [[ -n "${_kk[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
@@ -332,8 +336,9 @@ zb_rec_status_line() {
     esac
     # The library's masked words always come last: nothing joined after them can
     # complete a credential their last word began, or be hidden by one.
-    # Printable ASCII to its end: what was joined in after the first filter too.
-    _line="${_line//[^ -~]/}"
+    # No control character to its end (the caller's path and stage were joined
+    # in after the first filter): a letter outside ASCII in a path stays.
+    _line="${_line//[$'\001'-$'\037'$'\177']/}"; _line="${_line//$'\302'[$'\200'-$'\237']/}"
     [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0
