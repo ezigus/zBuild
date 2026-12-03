@@ -268,7 +268,7 @@ _parse "$_f1: answered — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
 _parse "$(printf 'y%.0s' $(seq 1 300))"
 assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1 } END { print bad ? "no" : "yes" }' <<< "$_probs")"
-_parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 180)): v"; _rc=$?
+_parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 171)): v"; _rc=$?
 assert_eq "[P4] each cut to 200 characters: a long field name's problem ends cut" "1|yes" \
     "$_rc|$(jq -Rr 'select(startswith("line 2:")) | if length == 200 and endswith("…") then "yes" else "no" end' <<< "$_probs")"
 _parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE 2"; _rc=$?

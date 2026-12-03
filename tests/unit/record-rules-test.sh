@@ -133,6 +133,8 @@ _lintwith requirement '.closed = {"x": "removed"}'
 assert_eq "[RL4] closed states that are not a list of words fail the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
 _lintwith requirement '.closed = "removed"'
 assert_eq "[RL4] one given as text, too" "1|yes" "$_rc|$([[ "$_o" == *"requirement: its closed states must be a list of words"* ]] && echo yes || echo no)"
+_lintwith test '.moves[0].from = "written"'
+assert_eq "[RL4] a move whose from is not a list of states fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
 _lintwith test 'del(.moves)'
 assert_eq "[RL4] a kind with no list of moves fails the lint, named: the writer and the parser need one" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
 _lintwith finding '.fields["files-touched"] = {"type": "string"}'
