@@ -66,7 +66,11 @@ assert_eq "[P1] its kind: line names another kind the stage creates" "finding|lo
 _parse "$_f1: answered — x
 BUQUES: open — a kind build does not create
 kind: requirement"; _rc=$?
-assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_yes grep -q 'line 3: build creates change or finding, not requirement' <<< "$_probs")"
+assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_yes grep -q 'line 3: build creates change or finding, and this is no kind it creates' <<< "$_probs")"
+_parse "$_f1: answered — x
+BUQUES: open — a kind line holding a token
+kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"
+assert_eq "[P1] the kind: line's own words are never echoed into a problem" "no|no" "$(_yes grep -q ghp_ <<< "$_probs")|$(_yes grep -q $'\033' <<< "$_probs")"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the EXIT trap
@@ -183,7 +187,7 @@ assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: lin
 _ask_n() { printf 'ask\n' >> "$T/asks"; printf '%s\n' "$_f1: answered — x"; }
 _bad="$T/records-bad.json"; printf '{not json' > "$_bad"
 zb_rec_reply_take "$_bad" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6.err"; _rc=$?
-assert_eq "[P6] a file that cannot be used: rc 3, the model not asked" "3|0" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')"
+assert_eq "[P6] a file that cannot be used: rc 3, the model not asked, the library's rc 2 kept for the status line" "3|0|2" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
 assert_contains "[P6] saying what to do" "$(cat "$T/p6.err")" "zb_rec_check $_bad names why"
 for _s in '{"by": "raiser", "prefix": "BU", "creates": ["change"]}' '{"by": "build", "prefix": "B", "creates": ["change"]}' '{"by": "build", "prefix": "BU", "creates": []}' 'not json'; do
     zb_rec_reply_take "$BU" "$_msg" "$_s" _ask_n "p" > /dev/null 2> "$T/p6b.err"; _rc=$?

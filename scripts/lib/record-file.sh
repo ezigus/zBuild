@@ -22,7 +22,7 @@ _ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records}"
 
 _zb_rec_fail() { printf 'record-file: %s\n' "$1" >&2; return 1; }
 # What to do about a file that cannot be used: never start it again.
-_ZB_REC_FIX="put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again"
+_ZB_REC_FIX="put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again)"
 _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 names why; $_ZB_REC_FIX"; }
 
 # The shape of a records file, with no rules: a file not of it cannot be used.
@@ -31,7 +31,8 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
   and (.records | type) == "array" and (.answers | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
   and all(.records[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string"
-    and (.fields | type) == "object" and (.history | type) == "array")
+    and (.text | type) == "string" and (.fields | type) == "object" and (.history | type) == "array"
+    and all(.history[]; type == "object"))
   and all(.answers[]; type == "object" and (.id | type) == "string")
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -198,9 +199,13 @@ _zb_rec_update() {
         "OK "*) _ZB_REC_OUT="${_head#OK }" ;;
         *) _zb_rec_fail "jq: $_res"; return 1 ;;
     esac
+    # No subshell on the way: the reason is asked for only when a step fails.
     local _why
-    if ! _why="$( { printf '%s\n' "${_res#*$'\n'}" > "$_file.tmp"; } 2>&1)" || ! _why="$(mv -f "$_file.tmp" "$_file" 2>&1)"; then
-        _zb_rec_fail "could not write $_file: ${_why//$'\n'/ }"; return 3
+    if ! { printf '%s\n' "${_res#*$'\n'}" > "$_file.tmp"; } 2>/dev/null; then
+        _why="$( { : > "$_file.tmp"; } 2>&1)"; _zb_rec_fail "could not write $_file.tmp: ${_why//$'\n'/ }"; return 3
+    fi
+    if ! mv -f "$_file.tmp" "$_file" 2>/dev/null; then
+        _why="$(mv -f "$_file.tmp" "$_file" 2>&1)"; _zb_rec_fail "could not write $_file: ${_why//$'\n'/ }"; return 3
     fi
 }
 
@@ -242,6 +247,7 @@ zb_rec_answer() {
         elif ($mm | length) != 1 or (msgok($mm[0]) | not) then {error: "the message is not one zb_rec_message makes: make it with zb_rec_message"}
         else $mm[0] as $m
         | if ($m.carries | index($id)) == null then {error: "\($id) is not in the message"}
+          elif (($m.owes // []) | index($id)) == null then {error: "\($id) is not owed an answer: it is carried to be seen"}
           else answer($id; $m.kinds[$id]; $w; $m.seen[$id]; $m.of[$id]; $text[:-1]; $n[0]) end end' \
         --arg id "$4" --arg w "$5" --rawfile mraw /dev/fd/5 --rawfile text /dev/fd/3 --rawfile nraw /dev/fd/4 \
         3<<< "$6" 4<<< "${7:-{\}}" 5<<< "$3"
@@ -287,7 +293,8 @@ zb_rec_issue_changed() {
 }
 
 # _zb_rec_read <file> <program> [jq args…] — a read of one stage's own file: rc 2
-# when it cannot be used, said so, never a missing record or an empty list.
+# when it cannot be used, said so, never a missing record or an empty list; rc 3
+# when jq fails.
 _zb_rec_read() {
     local _file="$1" _prog="$2" _res
     shift 2
@@ -296,10 +303,11 @@ _zb_rec_read() {
     elif [[ -e "$_file" && ! -r "$_file" ]]; then _zb_rec_fail "cannot read $_file: make $_file readable"; return 2
     elif [[ -e "$_file" && ! -s "$_file" ]]; then _zb_rec_broken "$_file" "it is empty"; return 2
     elif [[ ! -e "$_file" ]]; then
-        _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 2, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@")" || return 1
+        _res="$(jq -nrc "$_ZB_REC_JQ_BASE {schema: 2, by: \"\", next: {}, records: [], answers: []} | $_prog" "$@" 2>&1)" \
+            || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     else
         _res="$(jq -n -rc --rawfile zbraw "$_file" "$_ZB_REC_JQ_BASE store(\$zbraw) as \$zbst | if \$zbst == null then \"BROKEN\" else (\$zbst | $_prog) end" "$@" 2>&1)" \
-            || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
+            || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     fi
     case "$_res" in
         BROKEN) _zb_rec_broken "$_file" "not one JSON object of its shape"; return 2 ;;

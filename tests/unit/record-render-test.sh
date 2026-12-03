@@ -61,7 +61,7 @@ setup_test_env "record-render"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp=""
+_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq=""
 _yes() { "$@" && echo yes || echo no; }
 _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
@@ -74,7 +74,7 @@ zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
 zb_rec_move "$IN" intake RQTIME-1 removed
 zb_rec_new_v _id "$IN" intake requirement RQOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
 _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5"; shift 5
-    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "" "$@")" "$_i" "$_w" "$_t"; }   # <file> <by> <id> <word> <text> <raiser files…>
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t"; }   # <file> <by> <id> <word> <text> <raiser files…>
 _ans "$BU" build RLLOCK-1 answered $'released in the trap\nsee a.sh' "$LN"
 cp "$LN" "$IN" "$BU" "$SV/"
 
@@ -169,6 +169,12 @@ for _b in jq cat sed awk; do _w="$(command -v "$_b")" && printf '#!/bin/bash\npr
 assert_eq "[D10] each draw runs one jq, draws, and says nothing" $'jq\njq|0 0|yes|yes|' \
     "$(cat "$T/execs")|$(tr '\n' ' ' < "$T/d10.rc" | sed 's/ $//')|$(_yes test -s "$T/d10a.out")|$(_yes test -s "$T/d10b.out")|$(cat "$T/d10.err")"
 
+: > "$T/d10.pids"
+( _main=$BASHPID; set -T; trap 'printf "%s\n" "$BASHPID" >> "$T/d10.pids"' DEBUG
+  zb_rec_render_people "$SV" markdown "$LN" > /dev/null; trap - DEBUG; set +T
+  sort -u "$T/d10.pids" | grep -cv "^$_main\$" > "$T/d10.forks" )
+assert_eq "[D10] a draw starts one subshell, jq's" "1" "$(tr -d ' ' < "$T/d10.forks")"
+
 # ── D11 ──────────────────────────────────────────────────────────────────────
 L="$T/records-l.json"; zb_rec_new_v _id "$L" review_lenses finding RLLONG "$(printf 'a*b_%.0s' $(seq 1 12000))"
 assert_eq "[D11] a long text is drawn whole in markdown (48,000 characters, every mark escaped)" "yes" "$( (( $(zb_rec_render_people "$SV" markdown "$L" | wc -c) > 72000 )) && echo yes || echo no)"
@@ -234,11 +240,11 @@ D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE 
 assert_eq "[D15] markdown masks each line on its own: a short value at a line end does not take the next line" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" markdown "$D47")" '<br> \*\*\*\* the retry loop never ends')"
 assert_eq "[D15] rc 3: the file could not be written, why, the library's words last" \
-    "build: the records file $LN could not be written (record-file rc 3): free the disk or fix the folder, then try again (the library said: Permission denied)" \
+    "build: the records file $LN could not be written (record-file rc 3): fix what the library said (the disk, the folder, the rules, jq), then try again (the library said: Permission denied)" \
     "$(zb_rec_status_line 3 "$LN" build "Permission denied")"
 _b2="$T/records-broken.json"
 assert_eq "[D15] rc 2: what to do first, the library's words last" \
-    "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (the library said: it is broken)" \
+    "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again) (the library said: it is broken)" \
     "$(zb_rec_status_line 2 "$_b2" build "it is broken")"
 mkdir -p "$T/records-dir.json"
 assert_eq "[D15] a folder: move it aside first" "yes" "$(_has "$(zb_rec_status_line 2 "$T/records-dir.json" build)" "$T/records-dir.json is a folder: move it aside, then")"
@@ -261,7 +267,7 @@ assert_eq "[D17] a record a verdict settles is left out of a prompt; one a verdi
 _m17b="$(zb_rec_message engine test-author "$_ta1" "$_ta1" "$TA" "$TS")"
 assert_eq "[D17] …unless the reply owes an answer for it" "yes" "$(_has "$(zb_rec_render_prompt "$_m17b" "$TA" "$TS")" "$_ta1: written")"
 assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
-    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing, by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing, by test]")"
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing by test]")"
 
 # Every kind's settling verdict, and a verdict that does not settle.
 DS2="$T/records-ds2.json"; RQ2="$T/records-rq2.json"; BD2="$T/records-bd2.json"; QA2="$T/records-qa2.json"; TS2="$T/records-ts2.json"
@@ -274,5 +280,15 @@ assert_eq "[D17] a design part done, a requirement met and a test held-pass are 
 _ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
 assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
     "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
+
+# Two stages' verdicts kept apart: one's errors keep the record in, both drawn.
+BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
+zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages judge"
+_ans "$BD3" build "$_dq" "done" "built" "$DS2"; _ans "$TB3" test-author "$_dq" wrong "breaks a test" "$DS2"
+assert_eq "[D17] one stage done and another wrong: the record stays in a prompt" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dq" "" "$DS2" "$BD3" "$TB3")" "$DS2" "$BD3" "$TB3")" "$_dq: proposed")"
+cp "$DS2" "$SV/"
+assert_eq "[D17] for people, each stage's verdict, never merged" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; verdict done by build, wrong by test-author]")"
 
 print_test_results

@@ -138,14 +138,13 @@ _zb_rec_render_pats() {
 
 # zb_rec_render_prompt <message> <file…> — what the message shows, drawn in the
 # reply form: the records it carries, each once, in the state it holds for
-# them, each with every answer to it: open ones that no verdict settles, and
-# owed ones. rc 2, nothing
+# them, each with every answer to it: open ones not settled, and owed ones. rc 2, nothing
 # drawn, when a file cannot be used, a carried record is in none, or the
 # message is not one zb_rec_message makes.
 zb_rec_render_prompt() {
     local _msg="$1" _res; shift
     _zb_rec_render_pats
-    _res="$(_zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def strs: type == "array" and all(.[]; type == "string");
       def viewtail: ($mraw | try fromjson catch null) as $m
         | if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
@@ -159,11 +158,12 @@ zb_rec_render_prompt() {
           | if ($gone | length) > 0 then "BAD no file given holds \($gone | join(" ")) (carried by the message): make the message with zb_rec_message from these files"
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
               | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
-                  and ($r.verdict == null or (($rules[$r.kind].settles // []) | index($r.verdict.state) | not))))
+                  and ($r.settled | not)))
               | "\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | "\n\(.key): \(.value | val | onprompt)"] | join(""))
                 + ([$r.answers[] | "\nanswer from \(.by): \(.state) (seen \(.seen)) — \(.text | onprompt)"] | join(""))]
-            | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --arg mraw "$_msg" -- "$@")" || return 2
+            | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --arg mraw "$_msg" -- "$@" || return 2
+    _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
 
@@ -190,7 +190,7 @@ zb_rec_render_people() {
         else _sargs+=(--rawfile "s$_i" "$_s" --arg "sp$_i" "$_s"); _i=$((_i + 1)); fi
     done
     _zb_rec_render_pats
-    _res="$(_zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: . as $view
         # A saved file that is no records file (a stage'"'"'s result beside it) is
         # not a saved copy; one named like a file drawn is, and must be sound.
@@ -203,7 +203,7 @@ zb_rec_render_people() {
         | ($view | map({key: .id, value: .kind}) | from_entries) as $kinds
         | (if $badsaved != null then "keptbad \($badsaved)" else "ok" end),
           ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
-            | (if .verdict == null then "" else "; verdict \(.verdict.state), by \(.verdict.by)" end) as $vd
+            | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
               then "- **\($label)** (\(.state)\($vd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
                 + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
@@ -211,7 +211,8 @@ zb_rec_render_people() {
               else "\($label) [\(.state)\($vd)] \(.text | mask | hideids($kept; $kinds) | onterm)"
                 + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
                 + ([.answers[] | "\n    answer from \(.by) [\(.state), seen \(.seen)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
-          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@")" || return 2
+          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return 2
+    _res="$_ZB_REC_VIEW_OUT"
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
     if [[ "$_head" == "keptbad "* ]]; then
         _zb_rec_fail "the saved copy ${_head#keptbad } cannot be used: zb_rec_check ${_head#keptbad } names why; no id is shown"; _kb=1
@@ -251,6 +252,8 @@ zb_rec_status_line() {
     # 5-character code makes a 6-character token: the id is tried whole, then as
     # its last 5 before the dash. A few ids are looked up by one regex match per
     # file; more, by indexing each file once.
+    # A first cut bounds the id scan, which copies the rest at each id.
+    (( ${#_m} > 4000 )) && _m="${_m:0:4000}"
     local _keep="" _st="" _rest="$_m" _out="" _id _c _p _n=0
     local -A _said=() _kk=() _sk=()
     local -a _ids=() _parts=()
@@ -309,7 +312,7 @@ zb_rec_status_line() {
         2) [[ -d "$2" ]] && _first="$2 is a folder: move it aside, then "
            [[ -e "$2" && ! -d "$2" && ! -r "$2" ]] && _first="make $2 readable, then "
            _line="$3: the records file $2 cannot be used (record-file rc 2): ${_first}zb_rec_check $2 names why; $_ZB_REC_FIX${_m:+ (the library said: $_m)}" ;;
-        3) _line="$3: the records file $2 could not be written (record-file rc 3): free the disk or fix the folder, then try again${_m:+ (the library said: $_m)}" ;;
+        3) _line="$3: the records file $2 could not be written (record-file rc 3): fix what the library said (the disk, the folder, the rules, jq), then try again${_m:+ (the library said: $_m)}" ;;
         *) _line="$3: the records file answered rc $1" ;;
     esac
     # The library's masked words always come last: nothing joined after them can

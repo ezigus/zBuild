@@ -164,6 +164,9 @@ assert_eq "[F5] a word the kind does not answer with is refused, naming its word
     "$_rc|$(_yes grep -q 'a finding is answered answered or assumed, not closed' "$T/f5b.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-1 answered "not carried" 2> "$T/f5c.err"; _rc=$?
 assert_eq "[F5] an answer to a record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not in the message' "$T/f5c.err")"
+_m5b="$(zb_rec_message engine build "TELOCK-2 TELOCK-1" "TELOCK-2" "$F")"
+zb_rec_answer "$B" build "$_m5b" TELOCK-1 answered "carried, not owed" 2> "$T/f5i.err"; _rc=$?
+assert_eq "[F5] an answer to a record the message carries but does not owe is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not owed an answer: it is carried to be seen' "$T/f5i.err")"
 zb_rec_answer "$B" build '{"carries": ["TELOCK-2"]}' TELOCK-2 answered "a hand-made message" 2> "$T/f5d.err"; _rc=$?
 assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/f5d.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "" 2> "$T/f5e.err"; _rc=$?
@@ -188,7 +191,7 @@ _execs() { : > "$T/execs.log"; local _r; ( PATH="$_shim"; "$@" ) > /dev/null 2> 
 X="$T/records-x.json"; zb_rec_new_v _id "$X" test finding TEITEM "first"
 assert_eq "[F6] a new record is one jq and one mv" "jq mv " "$(_execs zb_rec_new_v _id "$X" test finding TEITEM "second")"
 assert_eq "[F6] a move is one jq and one mv" "jq mv " "$(_execs zb_rec_move "$X" test TEITEM-1 closed)"
-_m6="$(zb_rec_message engine build TEITEM-1 "" "$X")"
+_m6="$(zb_rec_message engine build TEITEM-1 TEITEM-1 "$X")"
 assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build "$_m6" TEITEM-1 answered "x")"
 assert_eq "[F6] a file in a folder not made yet adds mkdir, once" "mkdir jq mv |jq mv " \
     "$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM x)|$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM y)"
@@ -235,6 +238,9 @@ _bad answers "$(jq -c '.answers = null' <<< "$_good")" "its answers must be a li
 _bad noid "$(jq -c '.records[0] |= del(.id)' <<< "$_good")" "a record: its fields must be an object and its history a list, with a text id and kind"
 _bad dupid "$(jq -c '.records += [.records[0]]' <<< "$_good")" "TELOCK-1: a duplicate id"
 _bad counter "$(jq -c '.next.TELOCK = 1.5' <<< "$_good")" "counter TELOCK is not a whole number of at most 10^15"
+_bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
+_bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
+assert_eq "[F7] the advice says what to do when there is no saved copy yet" "yes" "$(_yes grep -q 'with no saved copy yet, no id of it has reached people: move it aside to start it again' "$T/f7.err")"
 zb_rec_check "$F" > "$T/f7d.out" 2>&1; _rc=$?
 assert_eq "[F7] a file its writers made passes zb_rec_check" "0|" "$_rc|$(cat "$T/f7d.out")"
 _k="$T/check.json"
@@ -284,6 +290,17 @@ assert_eq "[F7] another name of the file at <file>.tmp: rc 3, the file untouched
 ln -s "$T/elsewhere" "$X.tmp"
 zb_rec_new_v _id "$X" test finding TEITEM "through a link" 2> "$T/f7g.err"; _rc=$?
 assert_eq "[F7] a link at <file>.tmp is rc 3, never written through" "3|no" "$_rc|$(_yes test -e "$T/elsewhere")"
+
+_shj="$T/shim-jq"; mkdir -p "$_shj"; printf '#!/bin/bash\nexit 127\n' > "$_shj/jq"; chmod +x "$_shj/jq"
+( PATH="$_shj:$PATH"; zb_rec_get "$F" TELOCK-1 > /dev/null 2>&1; echo "$?|$(zb_rec_get "$T/records-absent.json" TELOCK-1 > /dev/null 2>&1; echo $?)|$(zb_rec_view "$F" > /dev/null 2>&1; echo $?)" ) > "$T/f7jq.out"
+assert_eq "[F7] a jq that fails on a read is rc 3, never \"no such record\" (rc 1): get, on a file not there, the view" "3|3|3" "$(cat "$T/f7jq.out")"
+# A write starts no subshell of its own: jq's command substitution runs jq
+# alone (no trap runs there), and the write to .tmp and the move run in place.
+: > "$T/f7.pids"
+( _main=$BASHPID; set -T; trap 'printf "%s\n" "$BASHPID" >> "$T/f7.pids"' DEBUG
+  zb_rec_new_v _id "$X" test finding TEITEM "counted"; trap - DEBUG; set +T
+  sort -u "$T/f7.pids" | grep -cv "^$_main\$" > "$T/f7.forks" )
+assert_eq "[F7] a write starts no subshell for the write to .tmp or the move" "0" "$(tr -d ' ' < "$T/f7.forks")"
 
 # ── F8 ───────────────────────────────────────────────────────────────────────
 I="$T/records-intake.json"

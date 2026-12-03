@@ -70,6 +70,7 @@ def fieldval($kn; $key; $val):
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
+| (($m.owes // []) | map({key: ., value: true}) | from_entries) as $otab
 | ($zbreply | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
@@ -100,7 +101,7 @@ def fieldval($kn; $key; $val):
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
         # Another stage'"'"'s record is answered only when the reply owes it: one
         # carried to be seen is not for this stage to judge.
-        elif ((($m.owes // []) | index($id)) == null) then bad("\($id) is not owed an answer: it is carried to be seen") | .ans[$id] = true
+        elif ($otab[$id] | not) then bad("\($id) is not owed an answer: it is carried to be seen") | .ans[$id] = true
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
           | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], text: $hdr.text, note: {}, line: $k}]
@@ -140,7 +141,8 @@ def fieldval($kn; $key; $val):
     .ops[$i] as $o
     | if $o.op != "new" then . else
       ($o.kindline.kind // $S.creates[0]) as $kn | ($o.kindline.line // $o.line) as $kl
-      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), not \($kn)"]
+      # The kind line'"'"'s own words are never echoed: a model wrote them.
+      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), and this is no kind it creates"]
         elif $o.state != $rules[$kn].initial then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
@@ -203,14 +205,21 @@ zb_rec_reply_ops_v() {
 # the stage is unusable: rc 2, saying why, nothing written. What the model
 # cannot fix (the file, the stage given, the message) is rc 3, said before it
 # is asked; a model call that fails is the call's: rc 4 (ADR-060 §8), not asked
-# again. Prints the changes' ids.
+# again. Prints the changes' ids. _ZB_REC_LIB_RC holds the records library's own
+# rc (2 a file that cannot be used, 3 the disk or the setup, else 0), which is
+# what zb_rec_status_line takes; the take's rc is not.
+_ZB_REC_LIB_RC=0
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _by
     local -a _lines=()
-    _p="$_prompt"
-    # What the model cannot fix is said before it is asked: rc 3.
+    _p="$_prompt"; _ZB_REC_LIB_RC=0
+    # What the model cannot fix is said before it is asked: rc 3. A file that
+    # cannot be used keeps the library's rc 2 for the status line.
     zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
-    (( $? == 2 )) && { _zb_rec_fail "$_probs; the model was not asked"; return 3; }
+    if (( $? == 2 )); then
+        [[ "$_probs" == *" names why; "* || "$_probs" == "cannot read "* || "$_probs" == *" is a folder: "* ]] && _ZB_REC_LIB_RC=2
+        _zb_rec_fail "$_probs; the model was not asked"; return 3
+    fi
     _by="$_ZB_REC_REPLY_BY"
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
@@ -222,9 +231,10 @@ zb_rec_reply_take() {
             if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
                 [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
-            fi
+            else _ZB_REC_LIB_RC=$?; fi
             _out="${_out#record-file: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
+                _ZB_REC_LIB_RC=0
                 read -r -a _lines <<< "$_ZB_REC_REPLY_LINES"
                 _probs="line ${_lines[${BASH_REMATCH[1]} - 1]:-?}: ${BASH_REMATCH[2]}"
                 (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"

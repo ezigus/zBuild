@@ -34,6 +34,8 @@ zb_rec_check() {
         | .records | arrays | .[] | . as $r
           | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.kind | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
               then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id and kind"
+            elif ($r.text | type) != "string" or any($r.history[]; type != "object")
+              then "\($r.id): its text must be text and each history entry an object"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"

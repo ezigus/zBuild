@@ -23,10 +23,10 @@
 # V6 [change] an answer joins the record it answered only: raised in the same
 #             run and try with the same text, so an id given again after a file
 #             is put back never takes the old record's answers or verdict
-# V5 [change] a record's verdict: each stage's latest answer whose word its
-#             kind names a verdict; when every stage that gave one agrees, it
-#             stands for every stage (a raiser that never runs again need not
-#             agree, decided with the user, #2677); when they differ, none does
+# V5 [change] a record's verdicts: each stage's latest answer whose word its
+#             kind names a verdict, kept apart, never merged; the record is
+#             settled only when every one of them settles it, so one stage's
+#             errors stand beside another's done (decided with the user, #2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,7 +49,7 @@ zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
 zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
 _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
-    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
 _ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
 _ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
 _ans "$TA" test-author "$_c1" wrong "the trap is set after the lock" '{}' "$BU"
@@ -116,28 +116,29 @@ assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1"
 TA2="$T/records-ta2.json"; TS="$T/records-ts.json"; QA="$T/records-qa.json"
 zb_rec_new_v _t1 "$TA2" test-author test TAFILE "the lock test" '{"file": "tests/lock-test.sh"}'
 zb_rec_new_v _r1 "$TA2" test-author requirement TAREQQ "a requirement held here for the case"
-assert_eq "[V5] no answer yet: no verdict" "null" "$(zb_rec_view "$TA2" | jq -c '.[0].verdict')"
+assert_eq "[V5] no answer yet: no verdict, not settled" "[]|false" "$(zb_rec_view "$TA2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
 _ans "$TS" test "$_t1" failing "fails at line 3" '{}' "$TA2"
 ZBUILD_STAGE_TRY=2 _ans "$TS" test "$_t1" passing "passes now" '{}' "$TA2"
 _ans "$QA" issue-acceptance "$_r1" covered "an answer that is no verdict" '{}' "$TA2"
 _v5="$(zb_rec_view "$TA2" "$TS" "$QA")"
-assert_eq "[V5] the latest verdict, with who gave it, the run and the try" '{"state":"passing","by":"test","run":"run-a","try":2}' "$(jq -c '.[0].verdict' <<< "$_v5")"
+assert_eq "[V5] the stage's latest verdict, with who gave it, the run and the try; settled" '[{"state":"passing","by":"test","run":"run-a","try":2}]|true' \
+    "$(jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
 assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[0].state' <<< "$_v5")"
-assert_eq "[V5] an answer whose word is no verdict gives none" "null" "$(jq -c '.[1].verdict' <<< "$_v5")"
+assert_eq "[V5] an answer whose word is no verdict gives none" "[]|false" "$(jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
 _ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
-assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].verdict | "\(.state)|\(.by)"')"
-# Two stages' verdicts: each stage's latest counts, whatever order the files come in.
+assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.verdicts[0].by)|\(.settled)"')"
+# Two stages' verdicts: kept apart, whatever order the files come in.
 BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
 zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"
 _ans "$BD" build "$_d1" "done" "built" '{}' "$DS"
 _ans "$TB" test-author "$_d1" "done" "the tests agree" '{}' "$DS"
-assert_eq "[V5] every stage that gave a verdict agrees: it stands, naming them" "done|build, test-author" \
-    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0].verdict | "\(.state)|\(.by)"')"
+assert_eq "[V5] both stages say done: both kept, settled" "build:done test-author:done|true" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 _ans "$TB" test-author "$_d1" wrong "the step breaks a test" '{}' "$DS"
-assert_eq "[V5] they differ: no verdict stands, in either file order" "null|null" \
-    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -c '.[0].verdict')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -c '.[0].verdict')"
-_ans "$BD" build "$_d1" wrong "the step was wrong after all" '{}' "$DS"
-assert_eq "[V5] a stage's later verdict replaces its own earlier one" "wrong" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0].verdict.state')"
+assert_eq "[V5] one says done and the other has errors: both kept, not settled, in either file order" "build:done test-author:wrong|false|build:done test-author:wrong|false" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+_ans "$TB" test-author "$_d1" "done" "fixed now" '{}' "$DS"
+assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 
 # An answer keeps the state its stage was shown, whatever it is.
 zb_rec_move "$TE" test "$_f2" confirmed
@@ -154,8 +155,8 @@ _ans "$TS3" test "$_old" passing "passes" '{}' "$TA3"
 cp "$T/ta3.saved" "$TA3"
 zb_rec_new_v _new "$TA3" test-author test TATSTA "a new test, never run"
 _v6="$(zb_rec_view "$TA3" "$TS3")"
-assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|null" \
-    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdict' <<< "$_v6")"
+assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|[]|false" \
+    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdicts' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .settled' <<< "$_v6")"
 assert_eq "[V6] the message names the record it carries: raised when, and its text" "yes" \
     "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i] | startswith("run-a/1/")' | sed 's/true/yes/')"
 

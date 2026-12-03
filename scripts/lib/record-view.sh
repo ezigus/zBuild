@@ -27,22 +27,23 @@ _ZB_REC_VIEW_JQ='
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
         # An answer joins the record it named: an id given again is another
-        # record. A verdict is each stage'"'"'s latest answer whose word the kind
-        # names one (a stage'"'"'s own answers are in time order); when every stage
-        # that gave one agrees it stands, and when they differ none does.
-        | [$fs[].doc.records[] | birth as $b | [($ans[.id] // [])[] | select(.of == $b)] as $a | ($rules[.kind].verdicts // []) as $vw
-            | ([$a[] | select(.state as $w | $vw | index($w))] | group_by(.by) | map(last)) as $last
-            | . + {answers: $a, verdict: (if ($last | length) == 0 or ([$last[].state] | unique | length) > 1 then null
-                else ($last | max_by([.run, .try])) as $l | {state: $l.state, by: ([$last[].by] | join(", ")), run: $l.run, try: $l.try} end)}] as $view
+        # record. Its verdicts are each stage'"'"'s latest answer whose word the
+        # kind names one (a stage'"'"'s own answers are in time order), kept apart,
+        # never merged; it is settled only when every one of them settles it.
+        | [$fs[].doc.records[] | birth as $b | [($ans[.id] // [])[] | select(.of == $b)] as $a | $rules[.kind] as $K
+            | ([$a[] | select(.state as $w | ($K.verdicts // []) | index($w))] | group_by(.by) | map(last | {state, by, run, try})) as $vs
+            | . + {answers: $a, verdicts: $vs,
+                   settled: (($vs | length) > 0 and all($vs[]; .state as $w | ($K.settles // []) | index($w)))}] as $view
         | $view | viewtail
       end
   end'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
-# <defs> defining `viewtail`, applied to the view; prints its output. The
+# <defs> defining `viewtail`, applied to the view; its output is left in
+# _ZB_REC_VIEW_OUT (no subshell for the caller). The
 # kinds' rules are its inputs ($rules). rc 2 when a file cannot be used or the
-# files disagree, or on a tail's "BAD <why>" (said so); rc 1 on its "ERR <why>"
-# or a jq failure.
+# files disagree, or on a tail's "BAD <why>" (said so); rc 1 on its "ERR <why>";
+# rc 3 when jq fails.
 _zb_rec_view_run() {
     local _defs="$1" _res _i=0 _f
     shift
@@ -60,22 +61,26 @@ _zb_rec_view_run() {
     done
     _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
         "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
-        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 1; }
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     case "$_res" in
         "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;
         "ERR "*) _zb_rec_fail "${_res#ERR }"; return 1 ;;
     esac
-    printf '%s\n' "$_res"
+    _ZB_REC_VIEW_OUT="$_res"
 }
 
 # zb_rec_view <file…> — every record in the files, in their order, each with
-# every answer to it from every file (each naming its stage) and its verdict:
-# each stage's latest answer whose word its kind names a verdict, standing when
-# they all agree ({state, by, run, try}, or null), as a JSON array.
+# every answer to it from every file (each naming its stage), its verdicts
+# (each stage's latest answer whose word its kind names a verdict, {state, by,
+# run, try}, kept apart) and whether it is settled (every verdict settles it),
+# as a JSON array.
 # A file not there is a stage with no records. rc 2 when a file cannot be used,
-# two files are one stage's, two give one prefix or two hold one id.
+# two files are one stage's, two give one prefix or two hold one id; rc 3 when
+# jq fails.
+_ZB_REC_VIEW_OUT=""
 zb_rec_view() {
-    _zb_rec_view_run 'def viewtail: .;' -- "$@"
+    _zb_rec_view_run 'def viewtail: .;' -- "$@" || return
+    printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
@@ -97,7 +102,8 @@ zb_rec_message() {
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
               kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
               of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries)} end;' \
-        --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@"
+        --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@" || return
+    printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
 # zb_rec_unanswered <message> <reply> — the owed ids the reply ({answers:[{id}]})
