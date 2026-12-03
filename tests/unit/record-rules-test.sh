@@ -129,6 +129,8 @@ _lintwith change '.fields.step.type = "text"'
 assert_eq "[RL4] a field type not JSON's fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field step needs a JSON type"* ]] && echo yes || echo no)"
 _lintwith finding '.fields["Bad-Name"] = {"type": "string"}'
 assert_eq "[RL4] a field name that is no word (lower-case letters and _) fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field Bad-Name is not a word"* ]] && echo yes || echo no)"
+_lintwith finding '.fields["files-touched"] = {"type": "string"}'
+assert_eq "[RL4] one that starts as a word and then is not fails it too" "1|yes" "$_rc|$([[ "$_o" == *"finding: field files-touched is not a word"* ]] && echo yes || echo no)"
 _lintwith test '.verdicts += ["shut"]'
 assert_eq "[RL4] a verdict that is not one of the kind's answer words fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: verdict shut is not one of its answers"* ]] && echo yes || echo no)"
 _lintwith requirement '.settles = ["covered"]'
