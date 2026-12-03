@@ -75,6 +75,8 @@ assert_eq "[F2] a missing counter is not believed: the next id is above the file
 jq -c '.next.TELOCK = 2' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter behind"
 assert_eq "[F2] nor one behind the file's ids" "TELOCK-5" "$_id"
+ZBUILD_RUN_ID="run-b" zb_rec_new_v _id "$F" test finding TELOCK "a later run"
+assert_eq "[F2] a later run continuing the file goes on from the highest, its history naming that run" "TELOCK-6|run-b" "$_id|$(_get "$F" "$_id" '.history[0].run')"
 _before="$(cat "$F")"
 zb_rec_new_v _id "$F" test finding BULOCK "another stage's prefix" 2> "$T/f2.err"; _rc=$?
 assert_eq "[F2] a code of another prefix than the file's is refused, the file unchanged" "1|yes" "$_rc|$(_yes test "$(cat "$F")" == "$_before")"

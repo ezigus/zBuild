@@ -195,6 +195,11 @@ assert_eq "[D14] a secret in the words is masked" "no" "$(_has "$(zb_rec_status_
 assert_eq "[D14] an unsaved id is said as a new kind; a saved one is named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
     "$(zb_rec_status_line 1 "$LN" build "$_idn and RLLOCK-1 refused" "$SV/records-lens.json")"
 
+_long="$(printf 'x%.0s' $(seq 1 1995)) RLLOCK-1 tail"
+_l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV/records-lens.json")"
+_w14="${_l14#build: the records file did not carry out the call: }"
+assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
+
 # ── D15 ──────────────────────────────────────────────────────────────────────
 _b2="$T/records-broken.json"
 assert_eq "[D15] rc 2: what to do first, the library's words last" \
