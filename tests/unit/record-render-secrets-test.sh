@@ -452,4 +452,13 @@ _o="$(zb_rec_render_prompt "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$
 assert_eq "[D60] in the prompt: masked, and no line of its own" "no|no" \
     "$([[ "$_o" == *ABCDEFGHIJKLMNOP* ]] && echo yes || echo no)|$([[ $'\n'"$_o" == *$'\n'"XXREQ-9:"* ]] && echo yes || echo no)"
 
+# ── D61: an id inside a drawn word is hidden as in text ─────────────────────
+_iw="$T/records-idword.json"; zb_rec_new_v _id "$_iw" lens finding RLIDWD "x"
+jq '.records[0].state = "TEQQQQ-3" | .records[0].fields["XXREQ-9"] = "v"' "$_iw" > "$_iw.x" && mv "$_iw.x" "$_iw"
+for _w in terminal markdown; do
+    _o="$(zb_rec_render_people "$T/no-saved-idw" "$_w" "$_iw" 2>/dev/null)"
+    assert_eq "[D61] an unsaved id in a state or a field name is hidden ($_w)" "no|no" \
+        "$([[ "$_o" == *TEQQQQ-3* ]] && echo yes || echo no)|$([[ "$_o" == *XXREQ-9* ]] && echo yes || echo no)"
+done
+
 print_test_results

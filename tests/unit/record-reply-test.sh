@@ -67,6 +67,16 @@ done
 _parse "$_f1: fixed — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
     "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
+_parse "$_c1: bogus — x"$'\n'"stepz: 3"; _rc=$?
+assert_eq "[P4] under a wrong move of one's own record, a field no kind has is named on the first try" "1|yes" "$_rc|$(_yes grep -qF 'line 2:' <<< "$_probs")"
+_parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
+assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
+_parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
+assert_eq "[P4] the stop word ends the item: text after it joins nothing" "1|released|yes" \
+    "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 3: text that carries on (| ) has nothing above it to join' <<< "$_probs")"
+_parse "| orphan"$'\n'"$_f1: answered — released"$'\n'"|"$'\n'"| more"; _rc=$?
+assert_eq "[P4] a | line under no item is a problem; a lone bar inside text is a blank line of it" "1|yes|released more" \
+    "$_rc|$(_yes grep -qF 'line 1: text that carries on (| ) has nothing above it to join' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _m0="$(zb_rec_message engine build "$_f1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" $'  \n'; _rc=$?
 assert_eq "[P4] an empty reply is a problem, said what to write" "1|yes" "$_rc|$(_yes grep -qF 'the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise' <<< "$_probs")"
