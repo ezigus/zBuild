@@ -33,13 +33,15 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
   and all(.records[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string"
     and (.text | type) == "string" and (.fields | type) == "object" and (.history | type) == "array"
     and all(.history[]; type == "object"))
-  and all(.answers[]; type == "object" and (.id | type) == "string")
+  and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
+    | all(.answers[]; type == "object" and (.id | type) == "string" and .by == $fb and ($own[.id] | not)
+      and (.of | type) == "string" and (.moves | type) == "number"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
 # What names the record an answer answered, beyond its id (which a file put
-# back from its saved copy may give again): when it was raised and its text.
-def birth: "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text[:60])";
+# back from its saved copy may give again): when it was raised and its whole text.
+def birth: "\(.history[0].run // "")/\(.history[0].try // 0)/\(.text | length)/\(.text)";
 # How many times its raiser has moved it: a verdict given before the last move
 # no longer counts (§3).
 def moves: [.history[] | select(.noted != true)] | length;

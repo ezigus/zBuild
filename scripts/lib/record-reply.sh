@@ -77,7 +77,7 @@ def fieldval($kn; $key; $val):
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
-    | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z0-9]*(-[0-9]+)?:")))) as $reclike
+    | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false
@@ -90,8 +90,8 @@ def fieldval($kn; $key; $val):
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
-        elif .ans[$id] then bad("\($id) is answered once a reply")
-        elif ($hdr.text | hastext | not) then bad("an answer needs its text")
+        elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
+        elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
           | if $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
@@ -122,16 +122,16 @@ def fieldval($kn; $key; $val):
                   or ($mine[$op.id].set | index($fkey)) != null)
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] | .last = null
-          else $mine[$op.id].kind as $kn | fieldval($kn; $fkey; $fc.val) as $fv
-            | if $fv.p != null then .probs += ["line \($k): \($fv.p)"] | .last = null
-              elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
-              else .ops += [{op: "field", id: $op.id, field: $fkey, value: $fv.v, fresh: true, line: $k}]
-                | .last = (if ($fv.v | type) == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end
+          # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
+          # wrapped list or object joins first.
+          elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
+          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, fresh: true, line: $k}]
+            | .last = {at: "op", i: (.ops | length - 1)} end end
     elif .last == null then .probs += ["line \($k): not in the form"]
     elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $l else .ops[.cur].note.text += " " + $l end)
     elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
     elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $l
-    else .ops[.last.i].value += " " + $l end)
+    else .ops[.last.i].raw += " " + $l end)
 # A new record: its kind (its kind: line, else the stage'"'"'s first), its first
 # state, and its fields typed by that kind.
 | reduce range(0; .ops | length) as $i (.;
@@ -146,6 +146,12 @@ def fieldval($kn; $key; $val):
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"] else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn end
       | .ops[$i] |= {op, kind, code, text, fields, line} end)
+# A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
+| reduce range(0; .ops | length) as $i (.;
+    .ops[$i] as $o
+    | if $o.op != "field" then . else
+      fieldval($mine[$o.id].kind; $o.field; $o.raw) as $fv
+      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= {op, id, field, value: $fv.v, fresh, line} end end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p

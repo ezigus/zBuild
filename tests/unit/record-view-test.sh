@@ -43,7 +43,7 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -149,12 +149,23 @@ _ans "$TB" test-author "$_d1" wrong "the step breaks a test" '{}' "$DS"
 assert_eq "[V5] one says done and the other has errors: both kept, not settled, in either file order" "build:done test-author:wrong|false|build:done test-author:wrong|false" \
     "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 _ans "$TB" test-author "$_d1" "done" "fixed now" '{}' "$DS"
+zb_rec_apply "$DS" design "[{\"op\": \"note\", \"id\": \"$_d1\", \"at\": \"proposed\", \"note\": {\"text\": \"still proposed\"}}]" > /dev/null
+assert_eq "[V5] a note by the raiser is no move: the verdicts stand" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
 
 # An answer keeps the state its stage was shown, whatever it is.
 zb_rec_move "$TE" test "$_f2" confirmed
 _ans "$BU" build "$_f2" answered "seen confirmed" '{}' "$TE"
 assert_eq "[V6] an answer keeps the state its stage was shown, not the kind's first" "confirmed" "$(jq -r '.answers[-1].seen' "$BU")"
+
+TA4="$T/records-ta4.json"; TS4="$T/records-ts4.json"
+zb_rec_new_v _x "$TA4" test-author test TATXTA "first"; cp "$TA4" "$T/ta4.saved"
+_t60="$(printf 'x%.0s' $(seq 1 70))"
+zb_rec_new_v _o4 "$TA4" test-author test TATXTA "${_t60}A"
+_ans "$TS4" test "$_o4" passing "passes" '{}' "$TA4"
+cp "$T/ta4.saved" "$TA4"; zb_rec_new_v _n4 "$TA4" test-author test TATXTA "${_t60}B"
+assert_eq "[V6] an id given again with a text that differs only after character 60 takes no old verdict" "$_o4|[]|false" \
+    "$_n4|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .verdicts')|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .settled')"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
 # A file put back from its saved copy gives an id again: an answer to the old

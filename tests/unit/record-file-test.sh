@@ -234,6 +234,9 @@ _bad answers "$(jq -c '.answers = null' <<< "$_good")" "its answers must be a li
 _bad noid "$(jq -c '.records[0] |= del(.id)' <<< "$_good")" "a record: its fields must be an object and its history a list, with a text id and kind"
 _bad dupid "$(jq -c '.records += [.records[0]]' <<< "$_good")" "TELOCK-1: a duplicate id"
 _bad counter "$(jq -c '.next.TELOCK = 1.5' <<< "$_good")" "counter TELOCK is not a whole number of at most 10^15"
+_bad ansby "$(jq -c '.answers = [{"by": "build", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "moves": 1, "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: by build, not this file's test"
+_bad ansown "$(jq -c '.answers = [{"by": "test", "id": "TELOCK-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "moves": 1, "text": "t"}]' <<< "$_good")" "an answer to TELOCK-1: the file's own record"
+_bad ansof "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, moves)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 assert_eq "[F7] the advice says what to do when there is no saved copy yet" "yes" "$(_yes grep -q 'with no saved copy yet, no id of it has reached people: move it aside to start it again' "$T/f7.err")"
@@ -241,7 +244,7 @@ zb_rec_check "$F" > "$T/f7d.out" 2>&1; _rc=$?
 assert_eq "[F7] a file its writers made passes zb_rec_check" "0|" "$_rc|$(cat "$T/f7d.out")"
 _k="$T/check.json"
 jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fields.colour = "red" | .records += [.records[3] | .id = "TELOCK-99"]
-    | .answers = [{"id": "BUSTEP-1", "kind": "finding", "state": "closed", "seen": "open", "text": "x", "by": "test"}]' "$F" > "$_k"
+    | .answers = [{"id": "BUSTEP-1", "kind": "finding", "state": "closed", "seen": "open", "of": "x", "moves": 1, "text": "x", "by": "test"}]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
     "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered answered or assumed, not closed' "$T/f7e.out")"

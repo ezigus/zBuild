@@ -46,6 +46,9 @@ zb_rec_check() {
             else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]) end end),
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
+            elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
+            elif any($st.records[]?; .id == $a.id) then "an answer to \($a.id): the file'"'"'s own record"
+            elif ($a.of | type) != "string" or ($a.moves | type) != "number" then "an answer to \($a.id): it names no record it answered (of, moves)"
             else kind($a.kind) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
               elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): a \($a.kind) is answered \($K.answers | words), not \($a.state)"

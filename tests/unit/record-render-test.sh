@@ -197,6 +197,8 @@ zb_rec_new_v _idt "$LN" review_lenses finding RLCAUS "caused by $_idb, see also 
 _mo="$(zb_rec_render_people "$SV" terminal "$LN")"
 assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden; a saved one is shown, its dash a dash" "no|no|no|yes|yes" \
     "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" 'and RLLOCK-1')"
+zb_rec_new_v _id "$LN" review_lenses finding RLDSH2 "$(printf 'see %s\u02d7%s and %s\u2043%s' "${_idn%-*}" "${_idn##*-}" "${_idn%-*}" "${_idn##*-}")"
+assert_eq "[D12] a modifier minus and a hyphen bullet in an id count as dashes" "no" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "${_idn%-*}")"
 zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
 assert_eq "[D12] every look-alike dash in an id counts; a prose dash stays" "yes|yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")|yes"

@@ -39,7 +39,7 @@ setup_test_env "record-reply"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _c2="" _f1="" _f2="" _q1=""
+_c1="" _c2="" _f1="" _f2="" _q1="" _c3="" _rq1=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released on error"
@@ -91,6 +91,12 @@ _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok "the prompt")"; _rc=$?
 assert_eq "[P2] a take writes the answer in the stage's own file and moves its own record" "0|answered|open|done" \
     "$_rc|$(jq -r '.answers[-1].state' "$BU")|$(jq -r '.answers[-1].seen' "$BU")|$(jq -r '.records[0].state' "$BU")"
 assert_eq "[P2] the answered record is untouched in its raiser's file" "open" "$(jq -r '.records[0].state' "$TE")"
+IQ="$T/records-intake.json"; QA="$T/records-qa.json"
+zb_rec_new_v _rq1 "$IQ" intake requirement RQLOCK "a requirement"; zb_rec_move "$IQ" intake "$_rq1" rejudge
+_ask_met() { printf '%s\n' "$_rq1: met — the test proves it"; }
+zb_rec_reply_take "$QA" "$(zb_rec_message engine issue-acceptance "$_rq1" "$_rq1" "$IQ")" '{"by": "issue-acceptance", "prefix": "QA", "creates": ["finding"]}' _ask_met "p" > /dev/null 2>&1; _rc=$?
+assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its verdict counts" "0|met|true" \
+    "$_rc|$(zb_rec_view "$IQ" "$QA" | jq -r '.[0] | "\(.verdicts[0].state)|\(.settled)"')"
 
 # ── P3 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap
@@ -103,6 +109,22 @@ LOOP_COMPLETE"; _rc=$?
 assert_eq "[P3] wrapped lines, and a FIXME: line, carry on the text above" "0|released in the trap because the trap runs on every exit FIXME: this line carries on too" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 assert_eq "[P3] a blank line ends the item; the stop word is no line of the form" "2|a new step" "$(jq -r 'length' <<< "$_ops")|$(jq -r '.[1].text' <<< "$_ops")"
+
+_parse "$_f1: answered — released in the trap
+BUG: the trap was missing
+BUGFIXES: one"; _rc=$?
+assert_eq "[P3] a wrapped line starting with the stage's prefix but no code (BUG:, BUGFIXES:) carries on" "0|released in the trap BUG: the trap was missing BUGFIXES: one" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+zb_rec_new_v _c3 "$BU" build change BUWRAP "a change whose files wrap"
+_msg4="$(zb_rec_message engine build "$_c3" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg4" "$ST" "$_c3: open — noted
+files: a.sh,
+  b.sh"; _rc=$?
+assert_eq "[P3] a list field wrapped under a move of one's own record carries on, as under a new record" '0|["a.sh","b.sh"]' "$_rc|$(jq -c '.[] | select(.op == "field") | .value' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg4" "$ST" "$_c3: done
+$_c3: done — a
+$_c3: open — b"
+assert_eq "[P4] a move of one's own record with no text, and one moved twice, say so as moves" "yes|yes" \
+    "$(_yes grep -qF 'line 1: a move needs its text' <<< "$_probs")|$(_yes grep -qF "line 3: $_c3 is moved once a reply" <<< "$_probs")"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
 _parse "TENOPE-9: answered — not in the message
@@ -124,7 +146,7 @@ colour: red
 step: S1
 step: S2
 
-BUX: open — malformed
+BUXYZ: open the lock, no dash
 
 $_f1: shut — a word findings are not answered with
 
@@ -136,7 +158,7 @@ assert_eq "[P4] a reply with problems is rc 1" "1" "$_rc"
 assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not in this message')"
 # P2's take moved BUTRAP-1 to done.
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
-assert_eq "[P4] a record answered twice" "yes" "$(_w 'line 5: BUTRAP-1 is answered once a reply')"
+assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
 assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered answered or assumed, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
@@ -183,6 +205,14 @@ _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" 2> "$T/p5b.e
 assert_eq "[P5] still wrong: rc 2, nothing written, asked twice" "2|yes|2" "$_rc|$(_yes test "$(cat "$BU")" == "$_before")|$(wc -l < "$T/asks" | tr -d ' ')"
 assert_contains "[P5] the second ask names each wrong line" "$(cat "$T/last-prompt")" "line 1: a finding is answered answered or assumed, not nope"
 assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: line 1: a finding is answered answered or assumed, not nope"
+zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" > /dev/null 2>&1
+_lb="$_ZB_REC_LIB_RC"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_fix "the prompt" > /dev/null 2>&1
+assert_eq "[P5] a reply wrong twice, and one that lands, leave the library's rc 0" "0|0" "$_lb|$_ZB_REC_LIB_RC"
+_BF="$T/records-full.json"; zb_rec_new_v _id "$_BF" build change BUFULL "first"
+jq -c '.next.BUFULL = 1000000000000000' "$_BF" > "$_BF.x" && mv "$_BF.x" "$_BF"
+_ask_full() { printf '%s\n' "$_f1: answered — x" "BUFULL: open — one too many"; }
+zb_rec_reply_take "$_BF" "$_msg" "$ST" _ask_full "p" > /dev/null 2> "$T/p5f.err"; _rc=$?
+assert_eq "[P5] a write the file refuses is the reply's line's problem, the library's rc 0" "2|0|yes" "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -qF 'line 2: BUFULL ids are used up (15 digits)' "$T/p5f.err")"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"

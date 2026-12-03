@@ -85,7 +85,7 @@ def val: if type == "string" then .
 # square of the text in jq 1.7); each unsaved id found is then replaced where it
 # is not followed by another digit, and the text masked again: "new test"
 # before "oken=" would spell a secret.
-def dashlike: . == 45 or (. >= 8208 and . <= 8213) or . == 8722 or . == 65112 or . == 65123 or . == 65293;
+def dashlike: . == 45 or . == 727 or (. >= 8208 and . <= 8213) or . == 8259 or . == 8722 or . == 65112 or . == 65123 or . == 65293;
 # A look-alike dash between a capital or digit and a digit is drawn as "-",
 # so an id written with one is an id; prose dashes are left as they are.
 def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
@@ -233,7 +233,7 @@ zb_rec_status_line() {
     local _m="${4:-}" _sf _dl
     # A look-alike dash is a dash: an id written with one is still an id. Each
     # is replaced as its own bytes, so the caller's locale does not matter.
-    for _dl in ‐ ‑ ‒ – — ― − ﹘ ﹣ －; do _m="${_m//"$_dl"/-}"; done
+    for _dl in ˗ ‐ ‑ ‒ – — ― ⁃ − ﹘ ﹣ －; do _m="${_m//"$_dl"/-}"; done
     # Printable ASCII only: an invisible character drops out, so a secret it
     # split is whole again for the mask, and no control or escape passes.
     local LC_ALL=C
