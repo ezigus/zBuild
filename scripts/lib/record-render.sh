@@ -98,10 +98,11 @@ def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
 def word: tostring | mask | gsub("[\\r\\n]+"; " ");
 def hideids($kept; $kinds): . as $t | iddash as $x | ($x | split("-")) as $p
   | if ($p | length) < 2 then $t else
-    # At each dash the code is its last 6 characters or, glued to a letter or
-    # digit, its last 5: a token either reading of which is saved is a saved id.
+    # At each dash the code is the longest an id may be, its last 6 characters
+    # when they are a code, else its last 5: the id a person reads, so a token is
+    # never shown because a shorter reading of it is another, saved id.
     ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
-      | $p[$k - 1][-6:] as $s6 | [$s6, $s6[-5:]] | map(select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"))) as $v
+      | $p[$k - 1][-6:] as $s6 | [[$s6, $s6[-5:]][] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"))][0:1] as $v
       | select(($v | length) > 0)
       | if any($v[]; $kept[. + "-" + $d]) then {c: ([$v[] | select($kept[. + "-" + $d])][0]), d: $d, to: null}
         else {c: $v[0], d: $d, to: "new \([$v[] | $kinds[. + "-" + $d] | select(. != null)][0] // "record")"} end]
@@ -275,10 +276,10 @@ zb_rec_status_line() {
     # An id reaches people only once a saved copy holds it: any other is said as
     # "a new <kind>" (its kind from the stage's file, else "record"), whichever
     # stage's it is. A record starts
-    # {"id":..,"kind":..}, which no answer or field may. A capital before a
-    # 5-character code makes a 6-character token: the id is tried whole, then as
-    # its last 5 before the dash. A few ids are looked up by one regex match per
-    # file; more, by indexing each file once.
+    # {"id":..,"kind":..}, which no answer or field may. A token is read as the
+    # longest id in it, as a person reads it: never as a shorter one that another
+    # stage saved. A few ids are looked up by one regex match per file; more, by
+    # indexing each file once.
     local _keep="" _other="" _st="" _rest="$_m" _out="" _id _c _p _n=0 _k
     local -A _said=() _kk=() _sk=() _ok=()
     local _j
@@ -319,7 +320,7 @@ zb_rec_status_line() {
         for _id in "${_ids[@]}"; do
             [[ -n "${_said[$_id]+x}" ]] && continue
             _said[$_id]="a new record"
-            for _c in "$_id" "${_id:1}"; do
+            for _c in "$_id"; do
                 [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
                 if (( ${#_ids[@]} > 8 )); then [[ -n "${_ok[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
                 else local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'

@@ -219,6 +219,13 @@ for _w in terminal markdown; do
 done
 assert_eq "[D14] the same on the status line: no dash made between digits" "yes" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'a 3\u00d73 grid')")" "a 33 grid")"
+# A token is read as the longest id in it: an unsaved HCLOCK-1 is never shown
+# because another stage's CLOCK-1, its last five characters, is saved.
+_cl="$T/hc/records-cl.json"; _hc="$T/hc/records-hc.json"; _hsv="$T/hc-saved"; mkdir -p "$T/hc" "$_hsv"
+zb_rec_new_v _id "$_cl" clocker finding CLOCK "the clock"; cp "$_cl" "$_hsv/records-cl.json"
+zb_rec_new_v _id "$_hc" hcer finding HCLOCK "never saved"; zb_rec_new_v _id "$_cl" clocker finding CLMORE "see HCLOCK-1 here"
+assert_eq "[D12] an unsaved id is never shown because its last five characters are a saved id: for people, on the status line" "no|no" \
+    "$(_has "$(zb_rec_render_people "$_hsv" markdown "$_cl" "$_hc")" HCLOCK-1)|$(_has "$(zb_rec_status_line 1 "$_cl" clocker "no record HCLOCK-1" "$_hsv")" HCLOCK-1)"
 F5C="$T/records-five.json"; zb_rec_new_v _id "$F5C" fiver finding FVABC "five" ; zb_rec_new_v _id "$F5C" fiver finding FVAB1 "five with a digit"
 zb_rec_new_v _id "$F5C" fiver finding FVTXT "see FVABC-1 and $(printf 'FVAB1\u20111') and API$(printf '\u2014')and that"
 _o5="$(zb_rec_render_people "$T/no-saved-five" terminal "$F5C")"
