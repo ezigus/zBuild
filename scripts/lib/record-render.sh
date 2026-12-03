@@ -213,7 +213,7 @@ zb_rec_render_people() {
         # named inside a text (the issue'"'"'s own words) is not saved by that.
         | ([$saved[] | select(.recs | not) | .pp[] | .. | objects | .id? | strings
             | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) | {key: ., value: true}] | from_entries) as $other
-        | ([$saved[] | select(.d == null and (.recs or (.path | split("/") | last) as $n | $drawn | index($n))) | .path][0]) as $badsaved
+        | ([$saved[] | select(.d == null and (.recs or ((.path | split("/") | last) as $n | any($drawn[]; . == $n)))) | .path][0]) as $badsaved
         | [$saved[] | select(.d != null)] as $saved
         | (if $kb == 1 or $badsaved != null then {} else ([$saved[].d.records[] | {key: .id, value: true}] | from_entries) + $other end) as $kept
         | ($view | map({key: .id, value: .kind}) | from_entries) as $kinds
