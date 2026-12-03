@@ -377,10 +377,10 @@ done
 _ew="$T/records-words.json"; zb_rec_new_v _id "$_ew" lens finding RLWORD "words"
 _ea="$T/records-wordans.json"; zb_rec_new_v _id "$_ea" test finding TEWORD "x"
 zb_rec_answer "$_ea" test "$(zb_rec_message engine test "RLWORD-1" "" "$_ew")" RLWORD-1 answered "fine" > /dev/null
-jq --arg e $'open\e]52;c;Zm9v\a' '.answers[0].seen = $e | .answers[0].by = ("te" + "st")' "$_ea" > "$_ea.x" && mv "$_ea.x" "$_ea"
+jq --arg e $'open\e]52;c;Zm9v\a' --arg f $'answered\e[2J\a' '.answers[0].seen = $e | .answers[0].state = $f' "$_ea" > "$_ea.x" && mv "$_ea.x" "$_ea"
 for _w in terminal markdown; do
     _o="$(zb_rec_render_people "$T/no-saved-words" "$_w" "$_ew" "$_ea")"
-    assert_eq "[D54] an answer's seen word holding a control sequence is drawn without it ($_w)" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
+    assert_eq "[D54] an answer's state and seen words holding control sequences are drawn without them ($_w)" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"
 done
 _o="$(zb_rec_render_prompt "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_ea")" "$_ew" "$_ea" 5<<< "$(zb_rec_message engine lens "RLWORD-1" "" "$_ew" "$_ea")")"
 assert_eq "[D54] the same in the prompt" "no" "$([[ "$_o" == *$'\e'* || "$_o" == *$'\a'* ]] && echo yes || echo no)"

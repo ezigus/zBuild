@@ -38,6 +38,8 @@ zb_rec_check() {
             elif ($r.born | type) != "string" then "\($r.id): it carries no stamp (born)"
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
+            elif any($r.history[]; (.stamp | type) != "string") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
+              then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
