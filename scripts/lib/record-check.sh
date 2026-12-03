@@ -92,9 +92,11 @@ zb_rec_rules_check() {
                else
                 (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
                 (($K.closed // [])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states"),
-                (($K.moves // [])[] | ((.from // []) + [.to])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
+                ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] else empty end | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
                end),
-              (($K.moves // [])[] | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules"),
+              (if ($K.moves | type) != "array" or any($K.moves[]; type != "object" or (.from | type) != "array" or (.to | type) != "string")
+               then "\($k): its moves must be a list of {from: [states], to: state}" else empty end),
+              ($K.moves | if type == "array" then .[] | objects | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules" else empty end),
               (if ($K.answers | type) != "array" or any($K.answers[]; type != "string" or . == "") then "\($k): its answers must be a list of words"
                else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
                  (($K.verdicts // []) | if type != "array" then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
