@@ -266,6 +266,9 @@ assert_eq "[P4] a field other than why, accepted if or quote under another stage
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: answered — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
+_many=""; for _i in $(seq 1 20); do _many+="nonsense $_i"$'\n'; done
+_parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
+assert_eq "[P4] 20 problems: all named, none counted" "1|no|yes" "$_rc|$(_w 'more')|$(_w 'line 22:')"
 _many=""; for _i in $(seq 1 21); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
 assert_eq "[P4] 21 problems: 20 named, one counted" "1|yes|no" "$_rc|$(_w '… and 1 more')|$(_w 'line 23:')"

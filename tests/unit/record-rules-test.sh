@@ -152,7 +152,7 @@ for _kv in "fields=null" "fields=false" "closed=false" "verdicts=null" "settles=
     _lintwith finding ".${_kv%%=*} = ${_kv#*=}"
     assert_eq "[RL4] ${_kv%%=*} given as ${_kv#*=} fails the lint, named: no default stands in for a key" "1|yes" "$_rc|$([[ "$_o" == *"finding: "*"${_kv%%=*}"* || "$_o" == *"finding: what settles it"* ]] && echo yes || echo no)"
 done
-for _ty in str ring '""' '["string"]'; do
+for _ty in str ring null '""' '["string"]'; do
     _lintwith finding ".fields.check.type = $( [[ "$_ty" == \"* || "$_ty" == \[* ]] && printf '%s' "$_ty" || printf '"%s"' "$_ty")"
     assert_eq "[RL4] a field type that is only part of a JSON type ($_ty) fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field check needs a JSON type"* ]] && echo yes || echo no)"
 done

@@ -210,6 +210,9 @@ for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE
 done
 
 PR="$T/records-prose.json"; zb_rec_new_v _id "$PR" proser finding PRTEXT "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')"
+zb_rec_new_v _id "$PR" proser finding PRMIXD "$(printf 'PRNEW-9 and a 3\u00d73 grid of 10\u00a0000 rows')"
+assert_eq "[D12] with an id in it, the rest of the text is still drawn as written" "yes|no" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$PR")" "$(printf 'new record and a 3\u00d73 grid of 10\u00a0000 rows')")|$(_has "$(zb_rec_render_people "$SV" terminal "$PR")" PRNEW-9)"
 for _w in terminal markdown; do
     assert_eq "[D12] text with no id is drawn as written: a character between digits is no dash ($_w)" "yes" \
         "$(_has "$(zb_rec_render_people "$SV" "$_w" "$PR")" "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')")"
@@ -264,6 +267,9 @@ done
 _long="$(printf 'é%.0s' $(seq 1 3996))RLLOCK-12 refused"
 assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown as a saved one" "no" \
     "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")" RLLOCK-1)"
+_long="$(printf 'é%.0s' $(seq 1 3900))$(printf 'x%.0s' $(seq 1 175)) ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=Hunter2SecretValue"
+assert_eq "[D14] a long message is never cut before its secrets are found: no front of a token shown" "no|no" \
+    "$(_o="$(zb_rec_status_line 1 "$LN" build "$_long")"; _has "$_o" ghp_ABCDEFGHIJ)|$(_has "$(zb_rec_status_line 1 "$LN" build "$_long")" Hunter2)"
 assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
 assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \
