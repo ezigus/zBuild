@@ -216,7 +216,7 @@ On #2533 run 45387034249 intake stopped. The prompt called a limit "not a requir
   - something the change must keep doing, which a test can show, is a requirement ("the old rules stay" → `RQRULE-1 The old rules keep working`);
   - a note that another issue covers something is left out;
   - something the change must not build, which no test can show was not built, is a limit, keeping its "Do not".
-- **§1: a limit's id starts with `LM`, not `RQ`** (`LMSCOP-1`). The check takes `RQ…` ids on requirement lines and `LM…` ids on limit lines, each against the last list's ids of its kind. Readers tell a limit by `limit: true`, so nothing else changes. The kind is this answer's own: a limit from an earlier list under an old RQ id may come back as an LM limit, or as the requirement it now is. One not kept under its old id is recorded as removed, so its id stays taken. `LM` is intake's `limit_id_prefix:`, and `zb_id_prefixes_check` counts it as taken, so no stage can declare it. A rerun shows the last list's LM limits with their ids, and the LM numbers.
+- **§1: a limit's id starts with `LM`, not `RQ`** (`LMSCOP-1`). (Amended 2026-12-03, #2677: when intake moves to records (#2678), a limit is a requirement record with `limit: true` under intake's own prefix, since a records file holds one prefix (ADR-077 §4), and LM ids end; until intake moves, this stands.) The check takes `RQ…` ids on requirement lines and `LM…` ids on limit lines, each against the last list's ids of its kind. Readers tell a limit by `limit: true`, so nothing else changes. The kind is this answer's own: a limit from an earlier list under an old RQ id may come back as an LM limit, or as the requirement it now is. One not kept under its old id is recorded as removed, so its id stays taken. `LM` is intake's `limit_id_prefix:`, and `zb_id_prefixes_check` counts it as taken, so no stage can declare it. A rerun shows the last list's LM limits with their ids, and the LM numbers.
 - **§1: a wrong id is answered with what is wrong and a corrected id** (`zb_id_plain`, shared with design):
   - "CONC-1 does not start with LM — write it as LMCONC-1";
   - "RQCLAIM-1's code CLAIM has 5 letters; it needs 3 or 4 — for example RQCLM-1";
@@ -242,6 +242,7 @@ On #1608 run 46297173695 intake stopped: both tries answered `REMOVED: LMSCOP-1 
 
 ## Enforced by
 
+- Amendment 2026-12-03 (#2677) §1 (a limit becomes a requirement record under intake's own prefix when intake moves; LM stands until then) → `tests/unit/record-file-test.sh` F2 (a records file holds one prefix: a code of another is refused), `tests/unit/limit-ids-test.sh` (LM limit ids as they stand until intake moves)
 - §1 §3 amendment 2026-11-26 (#2629: an item the issue does not state; both ways) → `tests/unit/trace-rule-test.sh` T5, T4
 
 - §1 amendment 2026-11-26 (#2614: issue-check judges the issue against the system) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC1–IC11

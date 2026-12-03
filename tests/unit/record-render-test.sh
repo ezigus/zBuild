@@ -1,69 +1,47 @@
 #!/usr/bin/env bash
 # tests/unit/record-render-test.sh — records drawn for a prompt and for people
-# (#2676 R2, R3, R5–R7, ADR-077 §9).
+# (#2676, #2677, ADR-077 §9).
 #
 # Why: each stage drew its prompt and its part of the status comment with code
 # of its own. A record's text and fields are stored as written — newlines,
 # markdown and control characters included — so every place they go needs
-# them escaped for it, and an id must not reach people before the persisted
-# copy of the store holds it.
+# them escaped for it, and an id must not reach people before the saved copy
+# of its stage's file holds it. Each stage keeps its own file (#2677): a draw
+# reads the files it is given, each record with every answer to it.
 #
-# D1 [change] a prompt shows the records a message carries, open ones only, in
-#             the reply form: id, state and text, then one line per field
-#             (lists by commas, objects as JSON, code quotes plain), in the
-#             message's order
-# D2 [change] in a prompt, text that runs to more lines carries on with "| ",
-#             so no line of it reads as a record or a field; control
-#             characters are replaced
-# D3 [change] for a comment or PR body, records are markdown with their text
-#             escaped: HTML, markdown marks, @mentions and #links are made
-#             inert, newlines become " <br> "
-# D4 [change] for a terminal, control characters (escape sequences too) are
-#             replaced and newlines shown as ⏎
-# D5 [change] an id reaches people only once the persisted copy of the store
-#             holds it; until then the record is shown as new, without its id
-# D6 [change] the status line says when a stage's write was not taken (rc 1) or
-#             its store is broken (rc 2, naming zb_rec_check and zb_rec_restore)
-# D7 [change] a store that cannot be read is said so, rc 2, nothing drawn
-# D8 [change] a record's fields are escaped in every place, as its text is
-# D9 [change] every control character but tab and newline is replaced (C0,
-#             DEL, C1, direction and line-separator controls); a tab stays
-# D10 [change] in markdown every mark is escaped, and GitHub links nothing: no
-#             GH-n, no URL, no www., no commit hash
-# D11 [change] for people, only the records named are drawn
-# D12 [change] a store empty or gone beside its copy cannot be read: rc 2
-# D13 [change] a prompt draws what the message shows: each record's state and
-#             set fields as the message holds them, an owed record even if
-#             closed, a record carried twice once
-# D14 [change] each draw runs one jq (round 1 on #2676 C)
-# D15 [change] a secret in a record is masked in every place, before escaping
-# D16 [change] no run of seven hex digits is left whole; the Arabic letter mark
-#             is replaced too
-# D17 [change] the status line says what the store said: a broken store's
-#             write (rc 1 from a write) is not called refused, and zb_rec_restore
-#             is named only when a copy is kept
-# D18 [change] what cannot be drawn is said, never drawn short: a carried
-#             record the store lacks (rc 2), a store gone with its copy while the
-#             persisted copy holds records (rc 2), an unknown place (rc 2); a
-#             persisted copy that exists but cannot be read is named
-# D19 [change] a gone or empty store says what to do as the store does
-# D20 [change] a long text is drawn whole in markdown (round 1, batch 2)
-# D21 [change] a broken store with no copy kept: the status line names what to
-#             move aside, never zb_rec_restore (round 2)
-# D22 [change] the edges of every replaced range are replaced: U+0008, U+001F,
-#             DEL, U+009F, U+200E, U+2028, U+202E, U+2066, U+2069 (round 2)
-# D23 [change] GitHub links nothing whatever the case: gh-n, WWW., upper-case
-#             hex (round 2)
-# D24 [change] a secret inside an object field is masked before the object is
-#             written out (round 2, batch 2)
-# D25 [change] the status line masks the store's message
-# D26 [change] a store that cannot be opened: the status line says make it
-#             readable, never move it aside or restore it
-# D27 [change] for people, an id asked for that the store does not hold: rc 2,
-#             named
-# D28 [change] a persisted copy that cannot be used (unreadable, not a store,
-#             a folder, empty): rc 3, the records drawn without ids, said why;
-#             no persisted copy yet: rc 0
+# D1  [change] a prompt shows the open records a message carries, in its order
+#              and state, in the reply form: id, state and text, one line per
+#              field (lists by commas, objects as JSON, quotes plain), then
+#              each answer to it
+# D2  [change] in a prompt, text that runs on carries on with "| ", so the
+#              parser reads the drawn lines as no new record and no field
+# D3  [change] markdown: HTML, marks, @ and # made inert, newlines " <br> ",
+#              fields and answers below
+# D4  [change] terminal: control characters replaced, newlines shown as ⏎
+# D5  [change] a field is escaped in every place, as a text is
+# D6  [change] every control but tab and newline is replaced, the edges of each
+#              range too
+# D7  [change] GitHub links nothing: no GH-n, URL, www. or commit, any case
+# D8  [change] a prompt draws an owed closed record, and a record carried twice
+#              once; one the message does not carry is not drawn
+# D9  [change] a file that cannot be used, a carried record no file holds, a
+#              message zb_rec_message did not make, or an unknown place: rc 2,
+#              said so, nothing drawn
+# D10 [change] each draw runs one jq
+# D11 [change] a long text is drawn whole in markdown
+# D12 [change] an id reaches people only once a saved copy in the saved folder
+#              holds it, whichever stage's file: every other id, whatever its
+#              dash, is shown as new, wherever it is written
+# D13 [change] no saved copy yet: rc 0, no id; a saved copy that cannot be
+#              used: rc 3, no id, said why; no saved folder named: rc 3
+# D14 [change] the status line: nothing for rc 0; rc 1 in the library's own
+#              words, masked, an id no saved copy holds said as new
+# D15 [change] the status line for rc 2: the file cannot be used, what to do
+#              first, the library's words last
+# D16 [change] the status line starts no process
+# D17 [change] a verdict another stage gave settles a record: one its kind
+#              says it settles is left out of a prompt unless owed; for people
+#              the verdict is drawn beside the state (#2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,267 +55,315 @@ source "$REPO_ROOT/scripts/lib/record-render.sh"
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
 
-print_test_header "records drawn for a prompt and for people (#2676 R2, R3, R5–R7, ADR-077 §9)"
+print_test_header "records drawn for a prompt and for people (#2676, #2677, ADR-077 §9)"
 setup_test_env "record-render"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
-S="$T/records.json"; _id=""
-zb_rec_new_v _id "$S" FNLOCK review_lenses $'the lock is not released\non error' \
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_ct="" _ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq="" _r3=""
+_yes() { "$@" && echo yes || echo no; }
+_has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
+SV="$T/saved"; mkdir -p "$SV"
+LN="$T/records-lens.json"; IN="$T/records-intake.json"; BU="$T/records-build.json"
+zb_rec_new_v _id "$LN" review_lenses finding RLLOCK $'the lock is not released\non error' \
     '{"severity":"high","about":["RQTIME-1","RQOPEN-1"],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
-zb_rec_new_v _id "$S" FNDONE review_lenses "an old finding"
-zb_rec_move "$S" FNDONE-1 closed review_lenses > /dev/null
-zb_rec_new_v _id "$S" RQTIME intake "the run stops at 345 minutes"
-zb_rec_move "$S" RQTIME-1 covered test-author > /dev/null; zb_rec_move "$S" RQTIME-1 met issue-acceptance > /dev/null
-zb_rec_new_v _id "$S" RQOPEN intake "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
+zb_rec_new_v _id "$LN" review_lenses finding RLDONE "an old finding"
+zb_rec_move "$LN" review_lenses RLDONE-1 closed
+zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
+zb_rec_move "$IN" intake RQTIME-1 removed
+zb_rec_new_v _id "$IN" intake requirement RQOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
+_ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5"; shift 5
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t"; }   # <file> <by> <id> <word> <text> <raiser files…>
+_ans "$BU" build RLLOCK-1 answered $'released in the trap\nsee a.sh' "$LN"
+cp "$LN" "$IN" "$BU" "$SV/"
 
 # ── D1 ───────────────────────────────────────────────────────────────────────
-_m="$(zb_rec_message "$S" engine build "RQOPEN-1 FNLOCK-1 FNDONE-1 RQTIME-1" "FNLOCK-1")"
-_p="$(zb_rec_render_prompt "$S" "$_m")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\nlimit: false\n\nFNLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1, RQOPEN-1\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true'
-assert_eq "[D1] the open records it carries, in the reply form, in the message's order" "0|$_want" "$_rc|$_p"
-assert_eq "[D1] closed records are not shown (a closed finding, a met requirement)" "no|no" \
-    "$([[ "$_p" == *FNDONE-1* ]] && echo yes || echo no)|$([[ "$_p" == *RQTIME-1:* ]] && echo yes || echo no)"
-_m2="$(zb_rec_message "$S" engine build "FNLOCK-1" "")"
-assert_eq "[D1] a record the message does not carry is not shown" "no" "$([[ "$(zb_rec_render_prompt "$S" "$_m2")" == *"RQOPEN-1: "* ]] && echo yes || echo no)"
+_m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
+_p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1, RQOPEN-1\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: answered (seen open) — released in the trap\n| see a.sh'
+assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
+assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
 # ── D2 ───────────────────────────────────────────────────────────────────────
-_E="$T/esc.json"
-zb_rec_new_v _id "$_E" FNESCP lens $'first line\nFNFAKE: open — not a record\nseverity: low\nbell\x07 and \x1b[31mred\x1b[0m'
-_pe="$(zb_rec_render_prompt "$_E" "$(zb_rec_message "$_E" engine x FNESCP-1 "")")"
+E="$T/records-esc.json"
+zb_rec_new_v _id "$E" review_lenses finding RLESCP $'first line\nRLFAKE: open — not a record\nseverity: low\nbell\x07 and \x1b[31mred\x1b[0m'
+_me="$(zb_rec_message engine review_lenses RLESCP-1 "" "$E")"
+_pe="$(zb_rec_render_prompt "$_me" "$E")"
 assert_eq "[D2] text that runs on carries on with | , so no line reads as a record or a field" \
-    $'FNESCP-1: open — first line\n| FNFAKE: open — not a record\n| severity: low\n| bell� and �[31mred�[0m' "$_pe"
-zb_rec_reply_ops_v _ops _probs "$_E" "$(zb_rec_message "$_E" engine lens FNESCP-1 "")" lens "$_pe"
+    $'RLESCP-1: open — first line\n| RLFAKE: open — not a record\n| severity: low\n| bell� and �[31mred�[0m' "$_pe"
+zb_rec_reply_ops_v _ops _probs "$E" "$_me" '{"by": "review_lenses", "prefix": "RL", "creates": ["finding"]}' "$_pe"
 assert_eq "[D2] read back by the parser, the drawn lines make no new record and no field" "0|note" "$?|$(jq -r '[.[].op] | join(",")' <<< "$_ops")"
 
 # ── D3 ───────────────────────────────────────────────────────────────────────
-_M="$T/md.json"
-zb_rec_new_v _id "$_M" FNMARK lens $'<b>x</b> & *bold* `code` [l](u) @alice #12\nsecond line' '{"severity":"high"}'
-_md="$(zb_rec_render_people "$_M" "$_M" markdown)"; _rc=$?
+M="$T/records-md.json"
+zb_rec_new_v _id "$M" review_lenses finding RLMARK $'<b>x</b> & *bold* `code` [l](u) @alice #12\nsecond line' '{"severity":"high"}'
+cp "$M" "$SV/"
+_md="$(zb_rec_render_people "$SV" markdown "$M")"; _rc=$?
 assert_eq "[D3] markdown: id, state and escaped text, fields below" \
-    $'0|- **FNMARK-1** (open): &lt;b&gt;x&lt;/b&gt; &amp; \\*bold\\* \\`code\\` \\[l\\](u) @​alice #​12 <br> second line\n  - severity: high' "$_rc|$_md"
+    $'0|- **RLMARK-1** (open): &lt;b&gt;x&lt;/b&gt; &amp; \\*bold\\* \\`code\\` \\[l\\](u) @​alice #​12 <br> second line\n  - severity: high' "$_rc|$_md"
+_mb="$(zb_rec_render_people "$SV" markdown "$LN" "$BU")"
+assert_eq "[D3] an answer is drawn below its record, naming its stage" "yes" "$(_has "$_mb" $'\n  - answer from build (answered, seen open): released in the trap <br> see a.sh')"
 
 # ── D4 ───────────────────────────────────────────────────────────────────────
-_tm="$(zb_rec_render_people "$_E" "$_E" terminal)"
+cp "$E" "$SV/"
 assert_eq "[D4] terminal: control characters replaced, newlines shown as ⏎" \
-    $'FNESCP-1 [open] first line ⏎ FNFAKE: open — not a record ⏎ severity: low ⏎ bell� and �[31mred�[0m' "$_tm"
+    $'RLESCP-1 [open] first line ⏎ RLFAKE: open — not a record ⏎ severity: low ⏎ bell� and �[31mred�[0m' "$(zb_rec_render_people "$SV" terminal "$E")"
+assert_eq "[D4] an answer in a terminal" "yes" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN" "$BU")" $'\n    answer from build [answered, seen open]: released in the trap ⏎ see a.sh')"
 
 # ── D5 ───────────────────────────────────────────────────────────────────────
-_P="$T/persisted.json"; cp "$S" "$_P"; zb_rec_new_v _id "$S" FNNEWW lens "not persisted yet"
-_mp="$(zb_rec_render_people "$S" "$_P" markdown "FNLOCK-1 FNNEWW-1")"
-assert_eq "[D5] an id the persisted copy holds is named; one it does not is shown as new" "yes|no|yes" \
-    "$([[ "$_mp" == *'**FNLOCK-1**'* ]] && echo yes || echo no)|$([[ "$_mp" == *FNNEWW-1* ]] && echo yes || echo no)|$([[ "$_mp" == *'**new finding** (open): not persisted yet'* ]] && echo yes || echo no)"
-_mn="$(zb_rec_render_people "$S" "$T/no-persisted-copy.json" terminal "FNLOCK-1")"
-assert_eq "[D5] with no persisted copy, no id is named" "no|yes" \
-    "$([[ "$_mn" == *FNLOCK-1* ]] && echo yes || echo no)|$([[ "$_mn" == "new finding [open]"* ]] && echo yes || echo no)"
+Q="$T/records-q.json"
+zb_rec_new_v _id "$Q" review_lenses finding RLQUOT "x" '{"quote":"a.sh | <b>@bob</b>\nRLFAKE: open — injected\u001b[1m"}'
+cp "$Q" "$SV/"
+assert_eq "[D5] a field runs on with | in a prompt" $'RLQUOT-1: open — x\nquote: a.sh | <b>@bob</b>\n| RLFAKE: open — injected�[1m' \
+    "$(zb_rec_render_prompt "$(zb_rec_message engine x RLQUOT-1 "" "$Q")" "$Q")"
+_qm="$(zb_rec_render_people "$SV" markdown "$Q")"; _z=$'​'
+assert_eq "[D5] a field is escaped in markdown" "yes|no|no" "$(_has "$_qm" "  - quote: a.sh \\| &lt;b&gt;@${_z}bob&lt;/b&gt; <br> RLFAKE:${_z} open")|$(_has "$_qm" "<b>")|$(_has "$_qm" $'\x1b')"
+assert_eq "[D5] a field is escaped for a terminal" $'RLQUOT-1 [open] x\n    quote: a.sh | <b>@bob</b> ⏎ RLFAKE: open — injected�[1m' "$(zb_rec_render_people "$SV" terminal "$Q")"
 
 # ── D6 ───────────────────────────────────────────────────────────────────────
-assert_eq "[D6] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$S" build)"
-assert_eq "[D6] rc 1: the call was not carried out" "build: the record store did not carry out the call (record-store rc 1)" "$(zb_rec_status_line 1 "$S" build)"
-assert_eq "[D6] rc 2: the store is broken, naming zb_rec_check and zb_rec_restore" \
-    "build: the record store $S is broken (record-store rc 2): zb_rec_check $S names why; zb_rec_restore $S puts its copy back" "$(zb_rec_status_line 2 "$S" build)"
+C="$T/records-c.json"
+zb_rec_new_v _id "$C" review_lenses finding RLCTRL $'a\x7fb\u009bc\x0bd\x1ce\x1ff\rg\th\u202ei\u2066j\u2028k\u2029l\u200fm'
+zb_rec_new_v _id "$C" review_lenses finding RLEDGE $'a\x08b\x1fc\x7fd\u009fe\u200ef\u2028g\u202eh\u2066i\u2069j k'
+cp "$C" "$SV/"
+assert_eq "[D6] every control but tab and newline is replaced, the edges of each range too; a tab stays" \
+    $'RLCTRL-1 [open] a�b�c�d�e�f�g\th�i�j�k�l�m\nRLEDGE-1 [open] a�b�c�d�e�f�g�h�i�j k' "$(zb_rec_render_people "$SV" terminal "$C")"
+assert_eq "[D6] …in markdown too" "no|yes" "$(_has "$(zb_rec_render_people "$SV" markdown "$C")" $'\u009b')|$(_has "$(zb_rec_render_people "$SV" markdown "$C")" '�')"
 
 # ── D7 ───────────────────────────────────────────────────────────────────────
-printf '{"broken":' > "$T/broken.json"
-_o="$(zb_rec_render_prompt "$T/broken.json" "$_m2" 2> "$T/d7.err")"; _rc=$?
-assert_eq "[D7] a store that cannot be read: rc 2, said so, nothing drawn" "2||yes" "$_rc|$_o|$(grep -q 'zb_rec_check' "$T/d7.err" && echo yes || echo no)"
-_o="$(zb_rec_render_people "$T/broken.json" "$T/broken.json" markdown 2> /dev/null)"; _rc=$?
-assert_eq "[D7] …for people too" "2|" "$_rc|$_o"
+K="$T/records-k.json"
+zb_rec_new_v _id "$K" review_lenses finding RLMRKS 'a\b _c_ |d| ~e~ !f $g$ GH-12 https://x.io/a www.y.io 7498141a9e1b gh-12 WWW.y.io DEADBEEF12'
+cp "$K" "$SV/"
+assert_eq "[D7] every mark escaped; no GH-n, URL, www. or hash links, whatever the case" \
+    '- **RLMRKS-1** (open): a\\b \_c\_ \|d\| \~e\~ \!f \$g\$ GH'$'​''-12 https:'$'​''//x.io/a www'$'​''.y.io 749814'$'​''1a9e1b gh'$'​''-12 WWW'$'​''.y.io DEADBE'$'​''EF12' \
+    "$(zb_rec_render_people "$SV" markdown "$K")"
 
 # ── D8 ───────────────────────────────────────────────────────────────────────
-_Q="$T/q.json"
-zb_rec_new_v _id "$_Q" FNQUOT lens "x" '{"quote":"a.sh | <b>@bob</b>\nFNFAKE: open — injected\u001b[1m"}'
-_qp="$(zb_rec_render_prompt "$_Q" "$(zb_rec_message "$_Q" engine x FNQUOT-1 "")")"
-assert_eq "[D8] a field runs on with | in a prompt" $'FNQUOT-1: open — x\nquote: a.sh | <b>@bob</b>\n| FNFAKE: open — injected�[1m' "$_qp"
-_qm="$(zb_rec_render_people "$_Q" "$_Q" markdown)"
-_z=$'\u200b'; _want8="  - quote: a.sh \\| &lt;b&gt;@${_z}bob&lt;/b&gt; <br> FNFAKE:${_z} open"
-assert_eq "[D8] a field is escaped in markdown" "yes|no|no" "$([[ "$_qm" == *"$_want8"* ]] && echo yes || echo no)|$([[ "$_qm" == *"<b>"* ]] && echo yes || echo no)|$([[ "$_qm" == *$'\x1b'* ]] && echo yes || echo no)"
-_qt="$(zb_rec_render_people "$_Q" "$_Q" terminal)"
-assert_eq "[D8] a field is escaped for a terminal" $'FNQUOT-1 [open] x\n    quote: a.sh | <b>@bob</b> ⏎ FNFAKE: open — injected�[1m' "$_qt"
+_m8="$(zb_rec_message engine build "RLLOCK-1 RLDONE-1 RLLOCK-1" "RLDONE-1" "$LN")"
+_p8="$(zb_rec_render_prompt "$_m8" "$LN")"
+assert_eq "[D8] an owed closed record is drawn; a record carried twice, once" "1|yes" "$(grep -c '^RLLOCK-1:' <<< "$_p8")|$(_has "$_p8" 'RLDONE-1: closed — an old finding')"
+assert_eq "[D8] a record the message does not carry is not drawn" "no" "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine build RLLOCK-1 "" "$LN" "$IN")" "$LN" "$IN")" "RQOPEN-1:")"
 
 # ── D9 ───────────────────────────────────────────────────────────────────────
-_C="$T/c.json"
-zb_rec_new_v _id "$_C" FNCTRL lens $'a\x7fb\u009bc\x0bd\x1ce\x1ff\rg\th‮i⁦j k l‏m'
-assert_eq "[D9] every control but tab and newline is replaced; a tab stays" \
-    $'FNCTRL-1 [open] a�b�c�d�e�f�g\th�i�j�k�l�m' "$(zb_rec_render_people "$_C" "$_C" terminal)"
-assert_eq "[D9] …in markdown too" "no|yes" \
-    "$([[ "$(zb_rec_render_people "$_C" "$_C" markdown)" == *$'\u009b'* ]] && echo yes || echo no)|$([[ "$(zb_rec_render_people "$_C" "$_C" markdown)" == *$'�'* ]] && echo yes || echo no)"
+printf '{"broken":' > "$T/records-broken.json"
+_o="$(zb_rec_render_prompt "$_m8" "$LN" "$T/records-broken.json" 2> "$T/d9.err")"; _rc=$?
+assert_eq "[D9] a file that cannot be used: rc 2, said so, nothing drawn" "2||yes" "$_rc|$_o|$(_yes grep -q 'zb_rec_check' "$T/d9.err")"
+_o="$(zb_rec_render_people "$SV" markdown "$T/records-broken.json" 2> /dev/null)"; _rc=$?
+assert_eq "[D9] …for people too" "2|" "$_rc|$_o"
+zb_rec_render_prompt "$_m" "$LN" > "$T/d9b.out" 2> "$T/d9b.err"; _rc=$?
+assert_eq "[D9] a carried record no file given holds: the caller's setup, rc 3, named, nothing drawn" "3|yes|" "$_rc|$(_yes grep -q 'RQOPEN-1' "$T/d9b.err")|$(cat "$T/d9b.out")"
+for _bad in '{"carries": ["RLLOCK-1"]}' '[]' 'not json' '{"carries": "RLLOCK-1", "seen": {}, "kinds": {}}'; do
+    _o="$(zb_rec_render_prompt "$_bad" "$LN" 2> "$T/d9c.err")"; _rc=$?
+    assert_eq "[D9] a message zb_rec_message did not make (${_bad:0:20}): the caller's, rc 3, naming it" "3||yes" "$_rc|$_o|$(_yes grep -q zb_rec_message "$T/d9c.err")"
+done
+zb_rec_render_people "$SV" markdwn "$LN" > /dev/null 2>&1; _rc=$?
+assert_eq "[D9] an unknown place: the caller's, rc 3" "3" "$_rc"
+ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1/scripts/lib/record-render.sh"; zb_rec_render_prompt "$2" "$3" > /dev/null 2>&1; a=$?; zb_rec_render_people "$4" terminal "$3" > /dev/null 2>&1; echo "$a|$?"' _ "$REPO_ROOT" "$_m8" "$LN" "$SV" > "$T/d9r.out"
+assert_eq "[D9] a jq or setup failure under a draw stays rc 3, never a file that cannot be used" "3|3" "$(cat "$T/d9r.out")"
 
 # ── D10 ──────────────────────────────────────────────────────────────────────
-_K="$T/k.json"
-zb_rec_new_v _id "$_K" FNMRKS lens 'a\b _c_ |d| ~e~ !f $g$ GH-12 https://x.io/a www.y.io 7498141a9e1b'
-assert_eq "[D10] every mark escaped; no GH-n, URL, www. or hash links" \
-    '- **FNMRKS-1** (open): a\\b \_c\_ \|d\| \~e\~ \!f \$g\$ GH'$'​''-12 https:'$'​''//x.io/a www'$'​''.y.io 749814'$'​''1a9e1b' \
-    "$(zb_rec_render_people "$_K" "$_K" markdown)"
-
-# ── D11 ──────────────────────────────────────────────────────────────────────
-assert_eq "[D11] for people, only the records named are drawn" "FNLOCK-1 RQOPEN-1" \
-    "$(zb_rec_render_people "$S" "$S" terminal "RQOPEN-1 FNLOCK-1" | grep -oE '^[A-Z]{2}[A-Z0-9]{3,4}-[0-9]+' | tr '\n' ' ' | sed 's/ $//')"
-
-# ── D12 ──────────────────────────────────────────────────────────────────────
-: > "$T/empty.json"; cp "$S" "$T/gone.json.bak"
-for _bad in "$T/empty.json" "$T/gone.json"; do
-    zb_rec_render_prompt "$_bad" "$_m2" > /dev/null 2> "$T/d12.err"; _r1=$?
-    zb_rec_render_people "$_bad" "$S" terminal > /dev/null 2>&1; _r2=$?
-    assert_eq "[D12] a store empty or gone beside its copy cannot be read: rc 2 ($_bad)" "2|2|yes" "$_r1|$_r2|$(grep -q 'the record store .* is \(empty\|gone\)' "$T/d12.err" && echo yes || echo no)"
-done
-
-# ── D13 ──────────────────────────────────────────────────────────────────────
-_W="$T/w.json"; zb_rec_new_v _id "$_W" FNWASO review_lenses "was open"; zb_rec_new_v _id "$_W" FNSHUT review_lenses "shut, still owed"
-zb_rec_move "$_W" FNSHUT-1 closed review_lenses > /dev/null
-_mw="$(zb_rec_message "$_W" engine build "FNWASO-1 FNSHUT-1 FNWASO-1" "FNSHUT-1")"
-zb_rec_move "$_W" FNWASO-1 answered build > /dev/null; zb_rec_field "$_W" FNWASO-1 severity '"high"' review_lenses > /dev/null
-assert_eq "[D13] a prompt draws what the message shows: its state, its set fields, an owed closed record, each record once" \
-    $'FNWASO-1: open — was open\n\nFNSHUT-1: closed — shut, still owed' "$(zb_rec_render_prompt "$_W" "$_mw")"
-
-# ── D14 ──────────────────────────────────────────────────────────────────────
 _sh="$T/shim"; mkdir -p "$_sh"; : > "$T/execs"
 for _b in jq cat sed awk; do _w="$(command -v "$_b")" && printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs" "$_w" > "$_sh/$_b" && chmod +x "$_sh/$_b"; done
 # shellcheck disable=SC2123  # only the counted programs on PATH, on purpose
-( PATH="$_sh"; zb_rec_render_prompt "$S" "$_m" > /dev/null; zb_rec_render_people "$S" "$S" markdown > /dev/null ) 2> /dev/null
-assert_eq "[D14] each draw runs one jq" $'jq\njq' "$(cat "$T/execs")"
+( PATH="$_sh"; zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU" > "$T/d10a.out"; echo "$?" > "$T/d10.rc"; zb_rec_render_people "$SV" markdown "$LN" "$IN" "$BU" > "$T/d10b.out"; echo "$?" >> "$T/d10.rc" ) 2> "$T/d10.err"
+# Only the counted programs are on PATH: any other fails the draw, which must
+# draw and say nothing.
+assert_eq "[D10] each draw runs one jq, draws, and says nothing" $'jq\njq|0 0|yes|yes|' \
+    "$(cat "$T/execs")|$(tr '\n' ' ' < "$T/d10.rc" | sed 's/ $//')|$(_yes test -s "$T/d10a.out")|$(_yes test -s "$T/d10b.out")|$(cat "$T/d10.err")"
+
+: > "$T/d10.pids"
+( _main=$BASHPID; set -T; trap 'printf "%s\n" "$BASHPID" >> "$T/d10.pids"' DEBUG
+  zb_rec_render_people "$SV" markdown "$LN" > /dev/null; trap - DEBUG; set +T
+  sort -u "$T/d10.pids" | grep -cv "^$_main\$" > "$T/d10.forks" )
+assert_eq "[D10] a draw starts one subshell, jq's" "1" "$(tr -d ' ' < "$T/d10.forks")"
+
+# ── D11 ──────────────────────────────────────────────────────────────────────
+L="$T/records-l.json"; zb_rec_new_v _id "$L" review_lenses finding RLLONG "$(printf 'a*b_%.0s' $(seq 1 12000))"
+assert_eq "[D11] a long text is drawn whole in markdown (48,000 characters, every mark escaped)" "yes" "$( (( $(zb_rec_render_people "$SV" markdown "$L" | wc -c) > 72000 )) && echo yes || echo no)"
+
+# ── D12 ──────────────────────────────────────────────────────────────────────
+zb_rec_new_v _idn "$LN" review_lenses finding RLNEWW "not saved yet, about RQOPEN-1 and RLLOCK-1"
+zb_rec_new_v _idq "$LN" review_lenses finding RLQUOT "points at $_idn" "{\"about\":[\"$_idn\"]}"
+_mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
+assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
+    "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
+zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
+_ans "$BU" build "$_ida" covered "covered by $_ida's test" "$IN"
+_ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
+assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
+
+zb_rec_new_v _idb "$BU" build change BUFIXX "build's change, not saved"
+zb_rec_new_v _idt "$LN" review_lenses finding RLCAUS "caused by $_idb, see also TENONE-4, $(printf 'RLLOCK\u20111') and $(printf '%s\u2011%s' "${_idn%-*}" "${_idn##*-}")"
+_mo="$(zb_rec_render_people "$SV" terminal "$LN")"
+assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved id, an id no file holds and one written with a look-alike dash are hidden; a saved one is shown, its dash a dash" "no|no|no|yes|yes" \
+    "$(_has "$_mo" "$_idb")|$(_has "$_mo" TENONE-4)|$(_has "$_mo" "${_idn%-*}")|$(_has "$_mo" "caused by new record, see also new record")|$(_has "$_mo" 'and RLLOCK-1')"
+zb_rec_new_v _id "$LN" review_lenses finding RLDSH2 "$(printf 'see %s\u02d7%s and %s\u2043%s' "${_idn%-*}" "${_idn##*-}" "${_idn%-*}" "${_idn##*-}")"
+assert_eq "[D12] a modifier minus and a hyphen bullet in an id count as dashes" "no" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "${_idn%-*}")"
+zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
+assert_eq "[D12] a look-alike dash in an id counts; a prose dash stays" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")"
+for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00 00B7; do
+    printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
+    DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" dasher finding DADASH "see ${_idn%-*}${_dch}${_idn##*-} here"
+    _odd="$(zb_rec_render_people "$SV" terminal "$DD")"; _rdd=$?
+    assert_eq "[D12] U+$_dc in an unsaved id: hidden for people, the record drawn" "0|no|yes" "$_rdd|$(_has "$_odd" "${_idn%-*}")|$(_has "$_odd" "see new record here")"
+done
+
+PR="$T/records-prose.json"; zb_rec_new_v _id "$PR" proser finding PRTEXT "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')"
+zb_rec_new_v _id "$PR" proser finding PRMIXD "$(printf 'PRNEW-9 and a 3\u00d73 grid of 10\u00a0000 rows')"
+assert_eq "[D12] with an id in it, the rest of the text is still drawn as written" "yes|no" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$PR")" "$(printf 'new record and a 3\u00d73 grid of 10\u00a0000 rows')")|$(_has "$(zb_rec_render_people "$SV" terminal "$PR")" PRNEW-9)"
+for _w in terminal markdown; do
+    assert_eq "[D12] text with no id is drawn as written: a character between digits is no dash ($_w)" "yes" \
+        "$(_has "$(zb_rec_render_people "$SV" "$_w" "$PR")" "$(printf 'a 3\u00d73 grid of 10\u00a0000 rows, 2\u21923 and 5\u00b74, step a\u20141')")"
+done
+assert_eq "[D14] the same on the status line: no dash made between digits" "yes" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'a 3\u00d73 grid')")" "a 33 grid")"
+# A token is read as the longest id in it: an unsaved HCLOCK-1 is never shown
+# because another stage's CLOCK-1, its last five characters, is saved.
+_cl="$T/hc/records-cl.json"; _hc="$T/hc/records-hc.json"; _hsv="$T/hc-saved"; mkdir -p "$T/hc" "$_hsv"
+zb_rec_new_v _id "$_cl" clocker finding CLOCK "the clock"; cp "$_cl" "$_hsv/records-cl.json"
+zb_rec_new_v _id "$_hc" hcer finding HCLOCK "never saved"; zb_rec_new_v _id "$_cl" clocker finding CLMORE "see HCLOCK-1 here"
+assert_eq "[D12] an unsaved id is never shown because its last five characters are a saved id: for people, on the status line" "no|no" \
+    "$(_has "$(zb_rec_render_people "$_hsv" markdown "$_cl" "$_hc")" HCLOCK-1)|$(_has "$(zb_rec_status_line 1 "$_cl" clocker "no record HCLOCK-1" "$_hsv")" HCLOCK-1)"
+F5C="$T/records-five.json"; zb_rec_new_v _id "$F5C" fiver finding FVABC "five" ; zb_rec_new_v _id "$F5C" fiver finding FVAB1 "five with a digit"
+zb_rec_new_v _id "$F5C" fiver finding FVTXT "see FVABC-1 and $(printf 'FVAB1\u20111') and API$(printf '\u2014')and that"
+_o5="$(zb_rec_render_people "$T/no-saved-five" terminal "$F5C")"
+assert_eq "[D12] a five-character code is hidden, a look-alike dash after a digit too; a prose dash glued to a capital stays" "no|no|yes" \
+    "$(_has "$_o5" "FVABC-1")|$(_has "$_o5" "FVAB1")|$(_has "$_o5" "API$(printf '\u2014')and")"
+
+# ── D13 ──────────────────────────────────────────────────────────────────────
+_o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
+assert_eq "[D13] no saved copy yet: rc 0, drawn without ids, nothing said" "0|yes|no|" "$_rc|$(_has "$_o" "new finding [open]")|$(_has "$_o" RLLOCK-1)|$(cat "$T/d13.err")"
+mkdir -p "$T/bad-saved/records-lens.json"
+_o="$(zb_rec_render_people "$T/bad-saved" terminal "$LN" 2> "$T/d13b.err")"; _rc=$?
+assert_eq "[D13] a saved copy that is a folder: rc 3, no id, named" "3|no|yes" "$_rc|$(_has "$_o" RLLOCK-1)|$(_yes grep -q 'bad-saved/records-lens.json' "$T/d13b.err")"
+mkdir -p "$T/bad2"; printf '{x' > "$T/bad2/records-lens.json"
+_o="$(zb_rec_render_people "$T/bad2" terminal "$LN" 2> "$T/d13c.err")"; _rc=$?
+assert_eq "[D13] a saved copy that is not a records file: rc 3, no id, named" "3|no|yes" "$_rc|$(_has "$_o" RLLOCK-1)|$(_yes grep -q 'bad2/records-lens.json' "$T/d13c.err")"
+mkdir -p "$T/saved-mixed"; cp "$LN" "$T/saved-mixed/"
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+stage_result_write "$T/saved-mixed/test-results.json" pass "the suite passed"
+_o="$(zb_rec_render_people "$T/saved-mixed" terminal "$LN" 2> "$T/d13e.err")"; _rc=$?
+assert_eq "[D13] a saved file that is no records file (a stage's result) is not a saved copy: skipped, ids shown" "0|yes|" "$_rc|$(_has "$_o" "RLLOCK-1 [open]")|$(cat "$T/d13e.err")"
+zb_rec_render_people "" terminal "$LN" > /dev/null 2> "$T/d13d.err"; _rc=$?
+assert_eq "[D13] no saved folder named: the caller's, rc 3" "3|yes" "$_rc|$(_yes grep -q 'name the saved folder' "$T/d13d.err")"
+
+# ── D14 ──────────────────────────────────────────────────────────────────────
+assert_eq "[D14] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$LN" build)"
+assert_eq "[D14] rc 1 with no words" "build: the records file did not carry out the call (record-file rc 1)" "$(zb_rec_status_line 1 "$LN" build)"
+_msg="$(zb_rec_move "$LN" review_lenses RLLOCK-1 met 2>&1)"; _r=$?
+assert_eq "[D14] rc 1: the call was not carried out, in the library's words" "1|build: the records file did not carry out the call: a finding has no state met" \
+    "$_r|$(zb_rec_status_line "$_r" "$LN" build "$_msg")"
+assert_eq "[D14] a secret in the words is masked" "no" "$(_has "$(zb_rec_status_line 1 "$LN" build "token=Zq9xYw8vUt7s refused")" Zq9x)"
+assert_eq "[D14] an unsaved id is said as new; a saved one, whichever stage's, is named" "build: the records file did not carry out the call: a new finding, a new record and RLLOCK-1, RQOPEN-1 refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$_idn, $_idb and RLLOCK-1, RQOPEN-1 refused" "$SV")"
+
+_long="$(printf 'x%.0s' $(seq 1 1995)) RLLOCK-1 tail"
+_l14="$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")"
+_w14="${_l14#build: the records file did not carry out the call: }"
+assert_eq "[D14] the words are cut to 2,000 characters, never inside an id" "1996|no" "${#_w14}|$(_has "$_l14" RLLOC)"
+
+assert_eq "[D14] a look-alike dash is a dash on the status line: an unsaved id hidden, a saved one named" "build: the records file did not carry out the call: a new finding and RLLOCK-1 refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$(printf '%s\u2011%s and RLLOCK\u20131 refused' "${_idn%-*}" "${_idn##*-}")" "$SV")"
+for _dc in 02D7 2010 2012 2014 2015 2043 2212 FE58 FE63 FF0D 2500 05BE 3161 4E00; do
+    printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
+    _o14="$(LC_ALL=C zb_rec_status_line 1 "$LN" build "${_idn%-*}${_dch}${_idn##*-} refused" "$SV")"
+    assert_eq "[D14] U+$_dc in an id on the status line, in a C locale: a dash, the id hidden" "build: the records file did not carry out the call: a new finding refused" "$_o14"
+done
+_long="$(printf 'é%.0s' $(seq 1 3996))RLLOCK-12 refused"
+assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown as a saved one" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")" RLLOCK-1)"
+_long="$(printf 'é%.0s' $(seq 1 3900))$(printf 'x%.0s' $(seq 1 175)) ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=Hunter2SecretValue"
+assert_eq "[D14] a long message is never cut before its secrets are found: no front of a token shown" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long")" ghp_ABCDEFGHIJ)"
+assert_eq "[D14] the cut at a space keeps the words before it" "yes" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "keep these words $(printf 'x%.0s' $(seq 1 8100))")" "keep these words")"
+_tf="$T/records-cutkind.json"; zb_rec_new_v _ct "$_tf" test-author test TACUTS "an unsaved test"
+_long="${_ct}oken=$(printf 'A%.0s' $(seq 1 3978)) RLLOCK-12 tail"
+assert_eq "[D14] no cut lands inside an id, though a mask after ids are hidden shortens the line" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$_tf" build "$_long" "$SV")" RLLOCK-1)"
+assert_eq "[D14] words an unsaved id is said in, with the text after it, are masked again: no secret spelt" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$_tf" build "see ${_ct}oken=abcdefgh12 now" "$SV")" abcdefgh12)"
+assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
+assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \
+    "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_abcdefghijklmnopq\u200brstuvwxyzABCDEFGHIJ0123')")" rstuvwxyz)"
+mkdir -p "$T/saved-results"; cp "$SV/records-lens.json" "$T/saved-results/"
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+stage_result_write "$T/saved-results/test-results.json" pass "the suite passed" "{\"records\": [{\"id\": \"$_idn\", \"kind\": \"finding\"}]}"
+assert_eq "[D14] a saved result that names an id is saved output: the id is shown" "build: the records file did not carry out the call: $_idn refused" \
+    "$(zb_rec_status_line 1 "$LN" build "$_idn refused" "$T/saved-results")"
+_many=""; for _i in $(seq 1 250); do _many+="RLNOPE-$_i "; done
+_l14b="$(zb_rec_status_line 1 "$LN" build "$_many" "$SV")"; _w14b="${_l14b#build: the records file did not carry out the call: }"
+assert_eq "[D14] the cut comes after ids are hidden: the words stay within 2,000 characters" "yes" "$( (( ${#_w14b} <= 2000 )) && echo yes || echo no)"
 
 # ── D15 ──────────────────────────────────────────────────────────────────────
-_X="$T/x.json"; _gh="ghs_ABCDEFabcdef0123456789abcdefABCDEF1234"
-zb_rec_new_v _id "$_X" FNSECR lens "the summary printed $_gh and AKIAIOSFODNN7EXAMPLE" '{"quote":"config has password: hunter2hunter2_x"}'
-for _w in markdown terminal; do
-    _o="$(zb_rec_render_people "$_X" "$_X" "$_w")"
-    assert_eq "[D15] a secret is masked ($_w)" "no|no|no|yes" \
-        "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *IOSFODNN7* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
-done
-_P="$T/p.json"
-zb_rec_new_v _id "$_P" FNPEMK lens "$(printf -- '-----%s RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAzQ1secretbody\n-----END RSA PRIVATE KEY-----\nafter API_KEY=Zx9Qw8Er7Ty6Ui' BEGIN)"
-_PC="$T/pc.json"
-zb_rec_new_v _id "$_PC" FNPEMC lens "$(printf -- 'the log ends: -----%s RSA PRIVATE KEY-----\nMIIEowIBAAKCAQEAzQ1cutbody\nMIIcut' BEGIN)"
-for _w in markdown terminal; do
-    _o="$(zb_rec_render_people "$_PC" "$_PC" "$_w")"
-    assert_eq "[D15] a private key cut before its end line is masked to the end of the text ($_w)" "no|no|yes" \
-        "$([[ "$_o" == *cutbody* ]] && echo yes || echo no)|$([[ "$_o" == *MIIcut* ]] && echo yes || echo no)|$([[ "$_o" == *"the log ends"* ]] && echo yes || echo no)"
-done
-for _w in markdown terminal; do
-    _o="$(zb_rec_render_people "$_P" "$_P" "$_w")"
-    assert_eq "[D15] a private key is masked whole, its body and end too; the match ignores case ($_w)" "no|no|no|yes" \
-        "$([[ "$_o" == *MIIEow* ]] && echo yes || echo no)|$([[ "$_o" == *"END RSA"* ]] && echo yes || echo no)|$([[ "$_o" == *Zx9Qw8* ]] && echo yes || echo no)|$([[ "$_o" == *after* ]] && echo yes || echo no)"
-done
-_o="$(zb_rec_render_prompt "$_X" "$(zb_rec_message "$_X" engine x FNSECR-1 "")")"
-assert_eq "[D15] …in a prompt too" "no|no" "$([[ "$_o" == *ABCDEFabcdef* ]] && echo yes || echo no)|$([[ "$_o" == *hunter2* ]] && echo yes || echo no)"
+D47="$T/records-d47.json"; zb_rec_new_v _id "$D47" review_lenses finding RLLINE $'set token=\n**** the retry loop never ends'
+assert_eq "[D15] markdown masks each line on its own: a short value at a line end does not take the next line" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$D47")" '<br> \*\*\*\* the retry loop never ends')"
+assert_eq "[D15] rc 3: the setup failed the call, why, the library's words last" \
+    "build: the records file $LN could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again (the library said: Permission denied)" \
+    "$(zb_rec_status_line 3 "$LN" build "Permission denied")"
+_dg="$T/records-dg.json"; _dg2="$T/records-dg2.json"; zb_rec_new_v _id "$_dg" build change BUDISA "a"; zb_rec_new_v _id "$_dg2" build change BUDISB "b"
+_m="$(zb_rec_view "$_dg" "$_dg2" 2>&1 > /dev/null)"; _rc=$?
+_o="$(zb_rec_status_line "$_rc" "$_dg" build "$_m")"
+assert_eq "[D15] files that disagree: the setup's fault, said so; no one told to put back or start again a file that is sound" "3|no|yes" \
+    "$_rc|$([[ "$_o" == *"put back"* || "$_o" == *"start it again"* ]] && echo yes || echo no)|$([[ "$_o" == *"both hold build's records"* ]] && echo yes || echo no)"
+_b2="$T/records-broken.json"
+assert_eq "[D15] rc 2: what to do first, the library's words last" \
+    "build: the records file $_b2 cannot be used (record-file rc 2): zb_rec_check $_b2 names why; put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again) (the library said: it is broken)" \
+    "$(zb_rec_status_line 2 "$_b2" build "it is broken")"
+mkdir -p "$T/records-dir.json"
+assert_eq "[D15] a folder: move it aside first" "yes" "$(_has "$(zb_rec_status_line 2 "$T/records-dir.json" build)" "$T/records-dir.json is a folder: move it aside, then")"
 
 # ── D16 ──────────────────────────────────────────────────────────────────────
-_H="$T/h.json"; zb_rec_new_v _id "$_H" FNHEXS lens $'a5bbcc13fb 0123456789abcdef0123 x؜y'
-_o="$(zb_rec_render_people "$_H" "$_H" markdown)"; _z=$'​'
-_plain="${_o//$_z/ }"
-assert_eq "[D16] no run of seven hex digits is left whole; the Arabic letter mark is replaced" "no|no|yes" \
-    "$([[ "$_plain" =~ [0-9a-fA-F]{7} ]] && echo yes || echo no)|$([[ "$_o" == *$'؜'* ]] && echo yes || echo no)|$([[ "$_o" == *$'x�y'* ]] && echo yes || echo no)"
+_np="$T/no-programs"; mkdir -p "$_np"
+_o="$(PATH="$_np"; zb_rec_status_line 1 "$LN" build "$_idn refused" "$SV"; zb_rec_status_line 2 "$_b2" build "x" 2>&1)"
+assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a new finding refused")|$(_has "$_o" "(the library said: x)")"
 
 # ── D17 ──────────────────────────────────────────────────────────────────────
-# A write returns rc 1 both for a refused change and for a store it could not
-# use: the line says it did not take the write, in the store's own words.
-: > "$T/e17.json"; _msg17="$(zb_rec_move "$T/e17.json" FNX-1 answered build 2>&1)"; _r17=$?
-_l17="$(zb_rec_status_line "$_r17" "$T/e17.json" build "$_msg17")"
-assert_eq "[D17] a write to a broken store is not called refused; it says what the store said" "1|no|yes|yes" \
-    "$_r17|$([[ "$_l17" == *refused* ]] && echo yes || echo no)|$([[ "$_l17" == "build: the record store did not carry out the call: "* ]] && echo yes || echo no)|$([[ "$_l17" == *"not a record store"* ]] && echo yes || echo no)"
-_msg17b="$(zb_rec_move "$S" FNLOCK-1 met build 2>&1)"; _r17b=$?
-_l17b="$(zb_rec_status_line "$_r17b" "$S" build "$_msg17b")"
-assert_eq "[D17] a refused change is said, with its reason" "1|yes|yes" \
-    "$_r17b|$([[ "$_l17b" == "build: the record store did not carry out the call: "* ]] && echo yes || echo no)|$([[ "$_l17b" == *"has no state met"* ]] && echo yes || echo no)"
+TA="$T/records-ta.json"; TS="$T/records-ts.json"
+zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
+zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
+_ans "$TS" test "$_ta1" passing "passes" "$TA"
+_ans "$TS" test "$_ta2" failing "fails at line 3" "$TA"
+cp "$TA" "$TS" "$SV/"
+_m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
+_p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"
+assert_eq "[D17] a record a verdict settles is left out of a prompt; one a verdict does not settle is drawn" "no|yes" "$(_has "$_p17" "$_ta1:")|$(_has "$_p17" "$_ta2: written")"
+_m17b="$(zb_rec_message engine test-author "$_ta1" "$_ta1" "$TA" "$TS")"
+assert_eq "[D17] …unless the reply owes an answer for it" "yes" "$(_has "$(zb_rec_render_prompt "$_m17b" "$TA" "$TS")" "$_ta1: written")"
+assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing by test]")"
 
-# ── D18 ──────────────────────────────────────────────────────────────────────
-# The message is made by its writer, against a copy that holds one record more.
-_idm=""; cp "$S" "$T/more.json"; zb_rec_new_v _idm "$T/more.json" FNMORE lens "only in the copy"
-_m18="$(zb_rec_message "$T/more.json" engine x "FNLOCK-1 $_idm" "$_idm")"
-zb_rec_render_prompt "$S" "$_m18" > "$T/d18.out" 2> "$T/d18.err"; _rc=$?
-assert_eq "[D18] a carried record the store lacks: rc 2, named, nothing drawn" "2|yes|" "$_rc|$(grep -q "$_idm" "$T/d18.err" && echo yes || echo no)|$(cat "$T/d18.out")"
-_G="$T/g18.json"; cp "$S" "$T/g18.keep"
-zb_rec_render_people "$_G" "$T/g18.keep" markdown > /dev/null 2> "$T/g18.err"; _rc=$?
-assert_eq "[D18] a store gone with its copy while the persisted copy holds records: rc 2" "2|yes" "$_rc|$(grep -q 'gone' "$T/g18.err" && echo yes || echo no)"
-zb_rec_render_people "$S" "$S" markdwn > /dev/null 2>&1; _rc=$?
-assert_eq "[D18] an unknown place: rc 2" "2" "$_rc"
-printf '{broken' > "$T/badkeep.json"
-_o="$(zb_rec_render_people "$S" "$T/badkeep.json" terminal FNLOCK-1 2> "$T/bk.err")"; _rc=$?
-assert_eq "[D18] a persisted copy that cannot be read is named, no id shown" "3|yes|no" \
-    "$_rc|$(grep -q 'badkeep.json' "$T/bk.err" && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
-cp "$S" "$T/nokeep.json"; chmod 000 "$T/nokeep.json"
-if [[ -r "$T/nokeep.json" ]]; then
-    echo "  (D18: running as a user who reads any file; the unreadable copy is not tried)"
-else
-    _o="$(zb_rec_render_people "$S" "$T/nokeep.json" terminal FNLOCK-1 2> "$T/nk.err")"; _rc=$?
-    assert_eq "[D18] a persisted copy with no read permission is named; the records are drawn, no id shown" "3|yes|yes|no" \
-        "$_rc|$(grep -q 'nokeep.json' "$T/nk.err" && echo yes || echo no)|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)"
-fi
-chmod 600 "$T/nokeep.json"
+# Every kind's settling verdict, and a verdict that does not settle.
+DS2="$T/records-ds2.json"; RQ2="$T/records-rq2.json"; BD2="$T/records-bd2.json"; QA2="$T/records-qa2.json"; TS2="$T/records-ts2.json"
+zb_rec_new_v _dp "$DS2" design design-part DSPART "a design part"
+zb_rec_new_v _rq "$RQ2" intake requirement RQMEET "a requirement"
+zb_rec_new_v _hp "$TA" test-author test TAHELD "a passing test"
+_ans "$BD2" build "$_dp" "done" "built" "$DS2"; _ans "$QA2" issue-acceptance "$_rq" met "proved" "$RQ2"; _ans "$TS2" test "$_hp" passing "passes" "$TA"
+_p17c="$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dp $_rq $_hp" "" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")"
+assert_eq "[D17] a design part done, a requirement met and a test passing are each left out" "" "$_p17c"
+_ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
+assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
 
-# ── D19 ──────────────────────────────────────────────────────────────────────
-: > "$T/g19.json.bak"
-zb_rec_render_people "$T/g19.json" "$T/none19.json" terminal > /dev/null 2> "$T/g19.err"
-assert_eq "[D19] a store gone beside an empty copy says to move the copy aside, not to restore" "yes|no" \
-    "$(grep -q 'move .*g19.json.bak aside' "$T/g19.err" && echo yes || echo no)|$(grep -q zb_rec_restore "$T/g19.err" && echo yes || echo no)"
-: > "$T/e19.json"; cp "$S" "$T/e19.json.bak"
-zb_rec_render_people "$T/e19.json" "$S" terminal > /dev/null 2> "$T/e19.err"
-assert_eq "[D19] an empty store with its copy kept says zb_rec_restore puts it back" "yes" "$(grep -q 'zb_rec_restore .*e19.json' "$T/e19.err" && echo yes || echo no)"
+# An answer given before the raiser's latest move is marked so in a prompt.
+RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
+zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
+_ans "$QA3" issue-acceptance "$_r3" met "proved" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
+assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: met (seen open, before its latest move) — proved")"
 
-# ── D20 ──────────────────────────────────────────────────────────────────────
-_L="$T/l.json"; zb_rec_new_v _id "$_L" FNLONG lens "$(printf 'a*b_%.0s' $(seq 1 12000))"
-_n0="$(zb_rec_render_people "$_L" "$_L" markdown | wc -c)"
-assert_eq "[D20] a long text is drawn whole in markdown (48,000 characters, every mark escaped)" "yes" "$( (( _n0 > 72000 )) && echo yes || echo no)"
-
-# ── D21 ──────────────────────────────────────────────────────────────────────
-printf '{x' > "$T/nb.json"
-_l21="$(zb_rec_status_line 2 "$T/nb.json" build)"
-assert_eq "[D21] a broken store with no copy kept: what to move aside, never zb_rec_restore" "yes|no" \
-    "$([[ "$_l21" == *"move $T/nb.json aside"* ]] && echo yes || echo no)|$([[ "$_l21" == *zb_rec_restore* ]] && echo yes || echo no)"
-
-# ── D22 ──────────────────────────────────────────────────────────────────────
-_E="$T/edges.json"
-zb_rec_new_v _id "$_E" FNEDGE lens $'a\x08b\x1fc\x7fd\u009fe‎f g‮h⁦i⁩j k'
-assert_eq "[D22] the edges of every replaced range are replaced (and a letter just past one is kept)" \
-    $'FNEDGE-1 [open] a�b�c�d�e�f�g�h�i�j k' "$(zb_rec_render_people "$_E" "$_E" terminal)"
-
-# ── D23 ──────────────────────────────────────────────────────────────────────
-_U="$T/case.json"; zb_rec_new_v _id "$_U" FNCASE lens 'gh-12 WWW.y.io DEADBEEF12'
-assert_eq "[D23] GitHub links nothing whatever the case" \
-    "- **FNCASE-1** (open): gh"$'​'"-12 WWW"$'​'".y.io DEADBE"$'​'"EF12" "$(zb_rec_render_people "$_U" "$_U" markdown)"
-
-# ── D24 ──────────────────────────────────────────────────────────────────────
-_O="$T/obj.json"
-zb_rec_new_v _id "$_O" RQOBJS intake "a requirement" '{"source":{"issue_text":"set password = \"Zq9xYw8vUt7s\" in the env","other":["api_key:\n  Yq9xYw8vUt7s"]}}'
-for _w in markdown terminal; do
-    _o="$(zb_rec_render_people "$_O" "$_O" "$_w")"
-    assert_eq "[D24] a secret inside an object field is masked ($_w)" "no|no|yes" \
-        "$([[ "$_o" == *Zq9x* ]] && echo yes || echo no)|$([[ "$_o" == *Yq9x* ]] && echo yes || echo no)|$([[ "$_o" == *secret* ]] && echo yes || echo no)"
-done
-_o="$(zb_rec_render_prompt "$_O" "$(zb_rec_message "$_O" engine x RQOBJS-1 "")")"
-assert_eq "[D24] …in a prompt too" "no|no" "$([[ "$_o" == *Zq9x* ]] && echo yes || echo no)|$([[ "$_o" == *Yq9x* ]] && echo yes || echo no)"
-
-# ── D25 ──────────────────────────────────────────────────────────────────────
-_msg25="$(zb_rec_move "$S" FNLOCK-1 "token=Zq9xYw8vUt7s" build 2>&1)"; _r25=$?
-assert_eq "[D25] the status line masks the store's message" "1|no" \
-    "$_r25|$([[ "$(zb_rec_status_line "$_r25" "$S" build "$_msg25")" == *Zq9x* ]] && echo yes || echo no)"
-
-# ── D26 ──────────────────────────────────────────────────────────────────────
-cp "$S" "$T/shut.json"; cp "$S" "$T/shut.json.bak"; chmod 000 "$T/shut.json"
-if [[ -r "$T/shut.json" ]]; then
-    echo "  (D26: running as a user who reads any file; the unreadable store is not tried)"
-else
-    _msg26="$(zb_rec_list "$T/shut.json" 2>&1 >/dev/null)"; _r26=$?
-    _l26="$(zb_rec_status_line "$_r26" "$T/shut.json" build "$_msg26")"
-    assert_eq "[D26] a store that cannot be opened: make it readable, never restore or move it aside" "2|yes|no|no" \
-        "$_r26|$([[ "$_l26" == *"make $T/shut.json readable"* ]] && echo yes || echo no)|$([[ "$_l26" == *zb_rec_restore* ]] && echo yes || echo no)|$([[ "$_l26" == *aside* ]] && echo yes || echo no)"
-fi
-chmod 600 "$T/shut.json"
-
-# ── D27 ──────────────────────────────────────────────────────────────────────
-_o="$(zb_rec_render_people "$S" "$S" terminal "FNLOCK-1 FNZZZZ-9" 2> "$T/d27.err")"; _rc=$?
-assert_eq "[D27] an id asked for that the store does not hold: rc 2, named, nothing drawn" "2|yes|" \
-    "$_rc|$(grep -q 'FNZZZZ-9' "$T/d27.err" && echo yes || echo no)|$_o"
-
-# ── D28 ──────────────────────────────────────────────────────────────────────
-mkdir "$T/keepdir"; : > "$T/keep0.json"
-for _k in "$T/keepdir" "$T/keep0.json" "$T/badkeep.json"; do
-    _o="$(zb_rec_render_people "$S" "$_k" terminal FNLOCK-1 2> "$T/d28.err")"; _rc=$?
-    assert_eq "[D28] a persisted copy that cannot be used: rc 3, drawn without ids, said why (${_k##*/})" "3|yes|no|yes" \
-        "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$([[ "$_o" == *FNLOCK-1* ]] && echo yes || echo no)|$(grep -q "${_k##*/}" "$T/d28.err" && echo yes || echo no)"
-done
-_o="$(zb_rec_render_people "$S" "$T/none-yet.json" terminal FNLOCK-1 2> "$T/d28n.err")"; _rc=$?
-assert_eq "[D28] no persisted copy yet: rc 0, drawn without ids, nothing said" "0|yes|" "$_rc|$([[ "$_o" == "new finding"* ]] && echo yes || echo no)|$(cat "$T/d28n.err")"
+# Two stages' verdicts kept apart: one's errors keep the record in, both drawn.
+BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
+zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages judge"
+_ans "$BD3" build "$_dq" "done" "built" "$DS2"; _ans "$TB3" test-author "$_dq" wrong "breaks a test" "$DS2"
+assert_eq "[D17] one stage done and another wrong: the record stays in a prompt" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dq" "" "$DS2" "$BD3" "$TB3")" "$DS2" "$BD3" "$TB3")" "$_dq: proposed")"
+cp "$DS2" "$SV/"
+assert_eq "[D17] for people, each stage's verdict, never merged" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; verdict done by build, wrong by test-author]")"
 
 print_test_results

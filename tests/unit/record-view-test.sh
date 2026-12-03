@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# tests/unit/record-view-test.sh — every stage's records seen together, with
+# every answer to each, and the messages made from them (#2677, ADR-077 §3,
+# §5, §6).
+#
+# Why: each stage keeps its own file and answers others' records in it, so
+# where a record stands is its raiser's file and every answer in every other
+# file. The view joins them; a message carries records from it. Every answer is
+# shared (decided with the user): none is dropped, none wins. Files are made by
+# the library's writers.
+#
+# V1 [change] the view holds every record with every answer to it from every
+#             file, each answer naming its stage, in the order the files are
+#             given
+# V2 [change] two files of one stage, two files sharing a prefix, an id two
+#             files hold, and a file that cannot be used are rc 2, named
+# V3 [change] a message names who it comes from and goes to, what it carries
+#             and owes, and each carried record's state and kind; an unknown
+#             id, or an owed one it does not carry, is refused; ids are never
+#             file patterns
+# V4 [change] the owed ids a reply leaves unanswered, and those it answers
+#             without owing, are named; a reply it cannot read answers nothing
+# V6 [change] an answer joins the record it answered only: raised in the same
+#             stamp (born), so an id given again after a file
+#             is put back never takes the old record's answers or verdict
+# V5 [change] a record's verdicts: each stage's latest answer whose word its
+#             kind names a verdict, given after the raiser's latest move (named
+#             by that move's stamp, so one lost in a put-back never matches), kept
+#             apart, never merged; the record is
+#             settled only when every one of them settles it, so one stage's
+#             errors stand beside another's done (decided with the user, #2677)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+
+print_test_header "every stage's records seen together (#2677, ADR-077)"
+setup_test_env "record-view"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg="" _rr="" _rn=""
+_yes() { "$@" && echo yes || echo no; }
+TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
+zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
+zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
+zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
+_ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
+    zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
+_ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
+_ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
+_ans "$TA" test-author "$_c1" wrong "the trap is set after the lock" '{}' "$BU"
+
+# ── V1 ───────────────────────────────────────────────────────────────────────
+_v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
+assert_eq "[V1] every record of every file, in the order the files are given" "0|TELOCK-1 TEFAST-1 BUTRAP-1" "$_rc|$(jq -r '[.[].id] | join(" ")' <<< "$_v")"
+assert_eq "[V1] a record keeps its raiser and its own state: answers never change it" "test|open" "$(jq -r '.[0] | "\(.by)|\(.state)"' <<< "$_v")"
+assert_eq "[V1] every answer to it from every file, each naming its stage" \
+    "build answered open released in the EXIT trap|test-author assumed open the test may be wrong too" \
+    "$(jq -r '.[0].answers | map("\(.by) \(.state) \(.seen) \(.text)") | join("|")' <<< "$_v")"
+assert_eq "[V1] an answer keeps its why" "the trap runs on every exit" "$(jq -r '.[0].answers[0].why' <<< "$_v")"
+assert_eq "[V1] a record no one answered has none" "[]" "$(jq -c '.[1].answers' <<< "$_v")"
+assert_eq "[V1] build's own record carries test-author's answer" "test-author wrong" "$(jq -r '.[2].answers[0] | "\(.by) \(.state)"' <<< "$_v")"
+_v2="$(zb_rec_view "$TA" "$BU" "$TE")"
+assert_eq "[V1] answers follow the order of the files too" "test-author build" "$(jq -r '[.[] | select(.id == "TELOCK-1") | .answers[].by] | join(" ")' <<< "$_v2")"
+_none="$(zb_rec_view "$T/records-none.json")"; _rc=$?
+assert_eq "[V1] a file not there yet is a stage with no records" "0|[]" "$_rc|$_none"
+
+# ── V2 ───────────────────────────────────────────────────────────────────────
+TE2="$T/records-test-again.json"; zb_rec_new_v _x "$TE2" test finding TEOTHR "a second file of test"
+zb_rec_view "$TE" "$TE2" > /dev/null 2> "$T/v2.err"; _rc=$?
+assert_eq "[V2] two files of one stage are the caller's fault: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "$TE and $TE2 both hold test's records" "$T/v2.err")"
+LN="$T/records-lens.json"; zb_rec_new_v _x "$LN" review_lenses finding TEBUGS "a lens using test's prefix"
+zb_rec_view "$TE" "$LN" > /dev/null 2> "$T/v2b.err"; _rc=$?
+assert_eq "[V2] two files whose records share a prefix: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "test and review_lenses both give ids starting TE" "$T/v2b.err")"
+_bad="$T/records-bad.json"; printf '{not json' > "$_bad"
+zb_rec_view "$TE" "$_bad" > /dev/null 2> "$T/v2c.err"; _rc=$?
+assert_eq "[V2] a file that cannot be used is rc 2, named, with what to do" "2|yes" "$_rc|$(_yes grep -q "$_bad is not a records file.*zb_rec_check" "$T/v2c.err")"
+# An id two files hold: only a file the library did not write can, so one is
+# written by hand with a record of another prefix after its own.
+_two="$T/records-two.json"; jq -c '.records += [.records[0] | .id = "BUTRAP-1"]' "$TE" > "$_two"
+zb_rec_view "$_two" "$BU" > /dev/null 2> "$T/v2e.err"; _rc=$?
+assert_eq "[V2] an id two files hold: rc 3, named" "3|yes" "$_rc|$(_yes grep -q "BUTRAP-1 is held by $_two and $BU" "$T/v2e.err")"
+printf '' > "$T/records-empty.json"
+zb_rec_view "$TE" "$T/records-empty.json" > /dev/null 2> "$T/v2d.err"; _rc=$?
+assert_eq "[V2] an empty file is one that cannot be used" "2" "$_rc"
+
+# ── V3 ───────────────────────────────────────────────────────────────────────
+_m="$(zb_rec_message engine build "$_f1 $_c1" "$_f1" "$TE" "$BU" "$TA")"; _rc=$?
+assert_eq "[V3] a message names sender, receiver, what it carries and owes" \
+    '0|engine|build|["TELOCK-1","BUTRAP-1"]|["TELOCK-1"]' "$_rc|$(jq -r '"\(.from)|\(.to)|\(.carries | tojson)|\(.owes | tojson)"' <<< "$_m")"
+assert_eq "[V3] and each carried record's state and kind, as the view holds them" \
+    '{"TELOCK-1":"open","BUTRAP-1":"open"}|{"TELOCK-1":"finding","BUTRAP-1":"change"}' "$(jq -c '.seen, .kinds' <<< "$_m" | paste -sd '|' -)"
+zb_rec_message engine build "TENOPE-1" "" "$TE" > /dev/null 2> "$T/v3.err"; _rc=$?
+assert_eq "[V3] an unknown record is refused" "1|yes" "$_rc|$(_yes grep -q 'a message carries no unknown record: TENOPE-1' "$T/v3.err")"
+# A kind retired since: the record written by the library under rules that still had it.
+_old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_old/"; cp "$_old/finding.json" "$_old/lens-note.json"
+_uk="$T/records-unknownkind.json"
+ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
+zb_rec_message engine build "LNKIND-1" "" "$_uk" > /dev/null 2> "$T/v3k.err"; _rc=$?
+assert_eq "[V3] a record whose kind the rules lack is not carried: the rules are short of it, rc 3, never a file to put back" "3|yes|no" \
+    "$_rc|$(_yes grep -q 'the rules have no kind lens-note (LNKIND-1)' "$T/v3k.err")|$(_yes grep -q 'put back' "$T/v3k.err")"
+zb_rec_move "$_uk" lens LNKIND-1 fixed 2> "$T/v3m.err"; _rc=$?
+assert_eq "[V3] a move on it says the rules have no such kind" "1|yes" "$_rc|$(_yes grep -q 'the rules have no kind lens-note' "$T/v3m.err")"
+zb_rec_field "$_uk" lens LNKIND-1 check '"x"' 2> "$T/v3f.err"; _rc=$?
+assert_eq "[V3] so does a field on it" "1|yes" "$_rc|$(_yes grep -q 'the rules have no kind lens-note' "$T/v3f.err")"
+_us="$T/records-unknownstate.json"; zb_rec_new_v _x "$_us" lens finding LNSTAT "a state hand-edited"
+jq -c '.records[0].state = "weird"' "$_us" > "$_us.x" && mv "$_us.x" "$_us"
+zb_rec_message engine build "LNSTAT-1" "" "$_us" > /dev/null 2> "$T/v3s.err"; _rc=$?
+assert_eq "[V3] nor a record in a state the rules lack: the file and the rules disagree, rc 3, never a file to put back" "3|yes|no" \
+    "$_rc|$(_yes grep -q 'the rules have no state weird for a finding (LNSTAT-1)' "$T/v3s.err")|$(_yes grep -q 'put back' "$T/v3s.err")"
+zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
+assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
+_m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
+assert_eq "[V3] ids split on a newline as on a space" '["TELOCK-1","TEFAST-1"]' "$(jq -c .carries <<< "$_m")"
+( cd "$T" && : > TELOCK-1x && zb_rec_message engine build "TELOCK-*" "" "$TE" > /dev/null 2> "$T/v3c.err" ); _rc=$?
+assert_eq "[V3] an id is never a file pattern" "1|yes" "$_rc|$(_yes grep -q 'unknown record: TELOCK-\*' "$T/v3c.err")"
+zb_rec_message engine build "$_f1" "" "$TE" "$_bad" > /dev/null 2> "$T/v3d.err"; _rc=$?
+assert_eq "[V3] a file that cannot be used is rc 2, as in the view" "2" "$_rc"
+
+# ── V4 ───────────────────────────────────────────────────────────────────────
+_m="$(zb_rec_message engine build "$_f1 $_f2" "$_f1 $_f2" "$TE")"
+assert_eq "[V4] the owed ids a reply leaves unanswered are named" "TEFAST-1" "$(zb_rec_unanswered "$_m" '{"answers": [{"id": "TELOCK-1"}]}')"
+assert_eq "[V4] the ids it answers without owing are named" "TEXTRA-1" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TELOCK-1"}, {"id": "TEXTRA-1"}]}')"
+_esc="$(printf '\033]52;c;Zm9v\007')"
+assert_eq "[V4] only text in an id's form is printed as an id: control sequences in a reply's ids are not" "TEXTRA-1" \
+    "$(zb_rec_unowed "$_m" "$(jq -cn --arg e "$_esc" '{answers: [{id: "TELOCK-1"}, {id: "TEXTRA-1"}, {id: $e}]}')")"
+for _bm in '{}' '{"owes": "TELOCK-1"}' '{"owes": [1]}' '[]' '"x"'; do
+    zb_rec_unanswered "$_bm" '{"answers": []}' > /dev/null 2> "$T/v4b.err"; _rc=$?
+    assert_eq "[V4] a message that is not one zb_rec_message makes ($_bm) is refused, never read as owing nothing" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/v4b.err")"
+done
+assert_eq "[V4] an id with a trailing newline is no id" "" "$(zb_rec_unowed "$_m" '{"answers": [{"id": "TEXTRA-1\n"}]}')"
+zb_rec_unowed "$_m" 'not json' > /dev/null 2> "$T/v4u.err"; _rc=$?
+assert_eq "[V4] zb_rec_unowed refuses a reply it cannot read" "1|yes" "$_rc|$(_yes grep -q 'a reply it cannot read' "$T/v4u.err")"
+for _bm in '{"carries": ["TELOCK-1"]}' '{"owes": "TELOCK-12"}' 'nope' '{"owes": [1]}' '[]' '"x"'; do
+    zb_rec_unowed "$_bm" '{"answers": [{"id": "TELOCK-1"}]}' > /dev/null 2> "$T/v4c.err"; _rc=$?
+    assert_eq "[V4] zb_rec_unowed refuses a message that is not one zb_rec_message makes ($_bm)" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/v4c.err")"
+done
+_out="$(zb_rec_unanswered "$_m" 'not json' 2> "$T/v4.err")"; _rc=$?
+assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1" "1|TELOCK-1 TEFAST-1" "$_rc|$_out"
+
+# ── V5 ───────────────────────────────────────────────────────────────────────
+TA2="$T/records-ta2.json"; TS="$T/records-ts.json"; QA="$T/records-qa.json"
+zb_rec_new_v _t1 "$TA2" test-author test TAFILE "the lock test" '{"file": "tests/lock-test.sh"}'
+zb_rec_new_v _r1 "$TA2" test-author requirement TAREQQ "a requirement held here for the case"
+assert_eq "[V5] no answer yet: no verdict, not settled" "[]|false" "$(zb_rec_view "$TA2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$TS" test "$_t1" failing "fails at line 3" '{}' "$TA2"
+ZBUILD_STAGE_TRY=2 _ans "$TS" test "$_t1" passing "passes now" '{}' "$TA2"
+_ans "$QA" issue-acceptance "$_r1" covered "an answer that is no verdict" '{}' "$TA2"
+_v5="$(zb_rec_view "$TA2" "$TS" "$QA")"
+assert_eq "[V5] the stage's latest verdict, with who gave it, the run and the try; settled" '[{"state":"passing","by":"test","run":"run-a","try":2}]|true' \
+    "$(jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
+assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[0].state' <<< "$_v5")"
+assert_eq "[V5] an answer whose word is no verdict gives none" "[]|false" "$(jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
+_ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
+assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.verdicts[0].by)|\(.settled)"')"
+# A move by the raiser (re-judging after the issue changed) voids the verdicts
+# given before it: they stay as answers, but no longer settle the record.
+zb_rec_move "$TA2" test-author "$_r1" rejudge
+assert_eq "[V5] after the raiser moves it, an older verdict no longer counts: not settled, the answer kept" "rejudge|[]|false|yes" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.state)|\(.verdicts | tojson)|\(.settled)|\(if any(.answers[]; .state == "met") then "yes" else "no" end)"')"
+zb_rec_move "$TA2" test-author "$_r1" open
+assert_eq "[V5] moved back to open, the old met still does not count: a new verdict must be given" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$QA" issue-acceptance "$_r1" met "proved again" '{}' "$TA2"
+assert_eq "[V5] a verdict given since counts again" "met|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
+zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
+assert_eq "[V5] a field the raiser fills after a verdict voids it too: the verdict judged the record as it was" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$QA" issue-acceptance "$_r1" met "proved with its tag" '{}' "$TA2"
+zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
+assert_eq "[V5] a field set to the value it holds changes nothing: the verdict stands" "met|true" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
+zb_rec_field "$TA2" test-author "$_r1" tag '"another tag"'
+assert_eq "[V5] a field changed from one value to another voids it" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
+# Two stages' verdicts: kept apart, whatever order the files come in.
+BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
+zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"
+_ans "$BD" build "$_d1" "done" "built" '{}' "$DS"
+_ans "$TB" test-author "$_d1" "done" "the tests agree" '{}' "$DS"
+assert_eq "[V5] both stages say done: both kept, settled" "build:done test-author:done|true" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+_ans "$TB" test-author "$_d1" wrong "the step breaks a test" '{}' "$DS"
+assert_eq "[V5] one says done and the other has errors: both kept, not settled, in either file order" "build:done test-author:wrong|false|build:done test-author:wrong|false" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+_ans "$TB" test-author "$_d1" "done" "fixed now" '{}' "$DS"
+zb_rec_apply "$DS" design "[{\"op\": \"note\", \"id\": \"$_d1\", \"at\": \"proposed\", \"note\": {\"text\": \"still proposed\"}}]" > /dev/null
+assert_eq "[V5] a note by the raiser is no move: the verdicts stand" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+_ans "$BD" build "$_d1" wrong "the step was wrong after all" '{}' "$DS"
+assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:wrong test-author:done|false" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+
+# An answer keeps the state its stage was shown, whatever it is.
+zb_rec_move "$TE" test "$_f2" confirmed
+_ans "$BU" build "$_f2" answered "seen confirmed" '{}' "$TE"
+assert_eq "[V6] an answer keeps the state its stage was shown, not the kind's first" "confirmed" "$(jq -r '.answers[-1].seen' "$BU")"
+
+TA4="$T/records-ta4.json"; TS4="$T/records-ts4.json"
+zb_rec_new_v _x "$TA4" test-author test TATXTA "first"; cp "$TA4" "$T/ta4.saved"
+_t60="$(printf 'x%.0s' $(seq 1 70))"
+zb_rec_new_v _o4 "$TA4" test-author test TATXTA "${_t60}A"
+_ans "$TS4" test "$_o4" passing "passes" '{}' "$TA4"
+cp "$T/ta4.saved" "$TA4"; zb_rec_new_v _n4 "$TA4" test-author test TATXTA "${_t60}B"
+assert_eq "[V6] an id given again with a text that differs only after character 60 takes no old verdict" "$_o4|[]|false" \
+    "$_n4|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .verdicts')|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .settled')"
+
+_big="$T/records-big.json"; zb_rec_new_v _bg "$_big" test finding TEBIGG "$(printf 'y%.0s' $(seq 1 5000))"
+assert_eq "[V6] a message names each carried record by its stamp: it does not grow with the record's text" "yes" \
+    "$( (( $(zb_rec_message engine build "$_bg" "" "$_big" | wc -c) < 600 )) && echo yes || echo no)"
+
+# A note after a move: verdicts voided by the move stay voided, and one given
+# after the move stands.
+IN2="$T/records-in2.json"; JD2="$T/records-jd2.json"
+zb_rec_new_v _rn "$IN2" intake requirement RQNOTE "a requirement"
+_ans "$JD2" judge "$_rn" met "proved" '{}' "$IN2"; zb_rec_move "$IN2" intake "$_rn" rejudge
+zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"looking again\"}}]" > /dev/null
+assert_eq "[V5] a note after a move does not bring back the verdicts the move voided" "[]|false" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
+_ans "$JD2" judge "$_rn" met "proved again" '{}' "$IN2"
+zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"seen\"}}]" > /dev/null
+assert_eq "[V5] a verdict given after the move stands through a later note" "met|true" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts[0].state)|\(.settled)"')"
+_pipe="$T/records-pipe.json"; mkfifo "$_pipe"
+zb_rec_view "$TE" "$_pipe" > /dev/null 2> "$T/v2p.err"; _rc=$?
+assert_eq "[V2] a pipe among the files: rc 2, move it aside" "2|yes" "$_rc|$(_yes grep -q 'records-pipe.json is not a plain file: move it aside' "$T/v2p.err")"
+
+# A move lost in a put-back never comes back: an answer names the stamp of the
+# move it judged, not a count of moves.
+IR="$T/records-ir.json"; JD="$T/records-jd.json"
+zb_rec_new_v _rr "$IR" intake requirement RQBACK "a requirement"; zb_rec_move "$IR" intake "$_rr" rejudge; cp "$IR" "$T/ir.saved"
+zb_rec_move "$IR" intake "$_rr" open; _ans "$JD" judge "$_rr" met "proved" '{}' "$IR"
+zb_rec_move "$IR" intake "$_rr" rejudge; cp "$T/ir.saved" "$IR"; zb_rec_move "$IR" intake "$_rr" open
+assert_eq "[V5] after a put-back and the same number of moves again, the old verdict still does not count" "[]|false" \
+    "$(zb_rec_view "$IR" "$JD" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
+
+# ── V6 ───────────────────────────────────────────────────────────────────────
+# A file put back from its saved copy gives an id again: an answer to the old
+# record must not become the new one's, nor its verdict.
+TA3="$T/records-ta3.json"; TS3="$T/records-ts3.json"
+zb_rec_new_v _x "$TA3" test-author test TATSTA "the first test"; cp "$TA3" "$T/ta3.saved"
+zb_rec_new_v _old "$TA3" test-author test TATSTA "a test the snapshot never saw"
+_ans "$TS3" test "$_old" passing "passes" '{}' "$TA3"
+cp "$T/ta3.saved" "$TA3"
+zb_rec_new_v _new "$TA3" test-author test TATSTA "a new test, never run"
+_v6="$(zb_rec_view "$TA3" "$TS3")"
+assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|[]|false" \
+    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdicts' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .settled' <<< "$_v6")"
+assert_eq "[V6] the message names the record it carries by its stamp" "yes" \
+    "$(_yes test "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i]')" == "$(jq -r --arg i "$_new" '.records[] | select(.id == $i) | .born' "$TA3")")"
+
+print_test_results

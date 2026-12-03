@@ -1,0 +1,16 @@
+{
+  "_doc": "A test (ADR-077 §2). Its raiser writes and removes it; another stage answers it passing or failing, each a verdict; passing settles it.",
+  "initial": "written",
+  "states": ["written", "removed"],
+  "closed": ["removed"],
+  "moves": [
+    {"from": ["written"], "to": "removed"}
+  ],
+  "answers": ["passing", "failing"],
+  "verdicts": ["passing", "failing"],
+  "settles": ["passing"],
+  "fields": {
+    "file": {"type": "string"},
+    "requirements": {"type": "array"}
+  }
+}

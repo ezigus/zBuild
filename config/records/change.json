@@ -1,0 +1,19 @@
+{
+  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage may answer it wrong.",
+  "initial": "open",
+  "states": ["open", "done", "wrong", "not-mine"],
+  "closed": ["done"],
+  "moves": [
+    {"from": ["open"], "to": "done"},
+    {"from": ["open"], "to": "wrong"},
+    {"from": ["open"], "to": "not-mine"},
+    {"from": ["done", "wrong", "not-mine"], "to": "open"}
+  ],
+  "answers": ["wrong"],
+  "verdicts": [],
+  "settles": [],
+  "fields": {
+    "step": {"type": "string"},
+    "files": {"type": "array"}
+  }
+}

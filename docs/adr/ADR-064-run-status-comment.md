@@ -384,7 +384,7 @@ A run whose claim is refused (`pipeline.refused.claimed`: another run holds the 
 
 ## Amendment 2026-12-02 (#2676) — §4: a record drawn into the comment is escaped by the record renderer
 
-As stages move to the shared record (#2677–#2681), what the comment shows of a record — its id, state, text and fields — is drawn by `zb_rec_render_people … markdown` (ADR-077 §9), not by this renderer's own escaping: a record's text is stored as written, so no part of it is a code span kept as it is; HTML and every markdown mark are escaped, and nothing GitHub would link is left whole. An id is shown only once the persisted copy of the store holds it, and a stage's refused or broken record write is said on its status line (`zb_rec_status_line`). What a stage still writes outside the record keeps §4's rules (`_rsc_text_v`, `_RSC_JQ_ESC`) until that stage moves. Enforced by: `tests/unit/record-render-test.sh` D3, D5, D6, D8, D10.
+As stages move to the shared record (#2677–#2681), what the comment shows of a record — its id, state, text and fields — is drawn by `zb_rec_render_people … markdown` (ADR-077 §9), not by this renderer's own escaping: a record's text is stored as written, so no part of it is a code span kept as it is; HTML and every markdown mark are escaped, and nothing GitHub would link is left whole. An id is shown only once saved output holds it — a saved copy of a stage's records file, or another saved file holding it as an object's id, never one only named in a text (#2677: each stage keeps its own file; ADR-077 §9), and a stage's refused write, or a records file that cannot be used, is said on its status line (`zb_rec_status_line`). What a stage still writes outside the record keeps §4's rules (`_rsc_text_v`, `_RSC_JQ_ESC`) until that stage moves. Enforced by: `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16; `tests/unit/record-render-secrets-test.sh` D56, D59.
 
 ## Enforced by
 
@@ -441,4 +441,4 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 - Amendment 2026-10-31 (#2439: one row per try) → `tests/unit/run-status-retry-row-test.sh` T4–T7
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
 - Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
-- Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D6, D8, D10
+- Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16

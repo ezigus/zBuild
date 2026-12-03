@@ -67,9 +67,13 @@ Corollaries:
   unsynchronized appends/writes to a shared file or DB; depending on
   `sqlite3 busy_timeout` for write serialization where a `flock` is available.
 
-## Amendment 2026-12-01 (#2675) — the record store has no unlocked fallback
+## Amendment 2026-12-01 (#2675) — the record store has no unlocked fallback (withdrawn 2026-12-02, #2677: below)
 
-The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.lock` with flock and has no best-effort fallback: without flock it writes nothing and says flock is required, because an unlocked write could mint one id twice, which ADR-077 §4 forbids. flock is required software; #2688 will enforce the list at start and remove the other fallbacks this ADR's Decision describes, amending it then. Enforced by `tests/unit/record-store-test.sh` R10 (with no flock nothing is written).
+The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.lock` with flock and has no best-effort fallback: without flock it writes nothing and says flock is required, because an unlocked write could mint one id twice, which ADR-077 §4 forbids. flock is required software; #2688 will enforce the list at start and remove the other fallbacks this ADR's Decision describes, amending it then.
+
+## Amendment 2026-12-02 (#2677) — a stage's records file takes no lock
+
+The 2026-12-01 amendment is withdrawn with the shared store. Each stage keeps its own records file, which only that stage writes (ADR-077 §5), so no two writers share it: a write is one jq and one mv, `<file>.tmp` beside the file moved over it, with no lock. A plugin run as several stages at once writes one file per stage. #2688 still makes flock required software for the locks that remain. Enforced by `tests/unit/record-file-test.sh` F6 (a write is one jq and one mv, no flock).
 
 ## References
 

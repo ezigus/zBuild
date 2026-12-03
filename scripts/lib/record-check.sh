@@ -1,85 +1,127 @@
 #!/usr/bin/env bash
-# scripts/lib/record-check.sh — the shared record's checks (ADR-077 §5):
-# zb_rec_check checks a store against the rules, zb_rec_rules_check checks the
-# rules themselves. Loaded by record-store.sh, whose rules and jq helpers they
-# use; split from it to keep each file under 500 lines (ADR-076).
+# scripts/lib/record-check.sh — the records checks (ADR-077 §2, §5):
+# zb_rec_check checks a stage's file against the rules, zb_rec_rules_check the
+# rules themselves. Loaded by record-file.sh, whose shapes and helpers it uses.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
-# zb_rec_check <store> — the store against the rules: JSON, known kinds and
-# states, ids unique, each id of its kind's form and below its code's counter, known
-# fields. Prints each problem; rc 1 when there is one.
+# zb_rec_check <file> — a stage's file against the rules: its shape, known
+# kinds, states and fields, one prefix, ids unique and below their counters,
+# answers in their kinds' words. Prints each problem; rc 1 when there is one.
 zb_rec_check() {
     local _out
-    [[ -r "$1" ]] || { printf 'record-store: cannot read %s\n' "$1"; return 1; }
-    # Only the shape is required here; what is wrong inside is named below.
-    # jq -e exits 1 for "false"; any other failure is jq's own.
-    _out="$(jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\" and (.records | type) == \"array\")" 2>&1)"
+    [[ -L "$1" ]] && { printf 'record-file: %s is a link: a records file is a plain file\n' "$1"; return 1; }
+    [[ -e "$1" && ! -f "$1" ]] && { printf 'record-file: %s is not a plain file\n' "$1"; return 1; }
+    [[ -r "$1" ]] || { printf 'record-file: cannot read %s\n' "$1"; return 1; }
+    [[ -s "$1" ]] || { printf 'record-file: %s is empty\n' "$1"; return 1; }
+    # One JSON object, or nothing else can be named; jq -e exits 1 for false.
+    _out="$(jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\")" 2>&1)"
     case $? in
         0) ;;
-        1) printf 'record-store: %s is not a record store\n' "$1"; return 1 ;;
-        *) printf 'record-store: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
+        1) printf 'record-file: %s is not a records file (not one JSON object)\n' "$1"; return 1 ;;
+        *) printf 'record-file: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
     esac
-    _out="$(jq -r --slurpfile rules "$_ZB_REC_RULES" "$_ZB_REC_JQ_DEFS"'
-      . as $st
-      | ([.records[] | objects | .id | strings] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
+    _out="$(jq -n -r --rawfile zbraw "$1" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE"'
+      ($zbraw | fromjson) as $st | $st
+      | (if .schema != 2 then "its schema is not 2" else empty end),
+        (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
+        (if (.records | type) != "array" then "its records must be a list" else empty end),
+        (if (.answers | type) != "array" then "its answers must be a list" else empty end),
         (if ((.next // {}) | type) != "object" then "the counters (next) must be an object" else empty end),
         ((.next // {}) | objects | to_entries[] | select(.value | (type == "number" and . == floor and . >= 0 and . <= 1e15) | not)
           | "counter \(.key) is not a whole number of at most 10^15"),
-        (.records[] | . as $r
+        ((.next // {}) | objects | keys[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}\\z") | not) | "a counter'"'"'s name is not a code"),
+        ([.records | arrays | .[] | objects | .id | strings] | group_by(.) | map(select(length > 1) | "\(.[0]): a duplicate id")[]),
+        (([.records | arrays | .[] | objects | .id | strings | .[0:2]] | .[0]) as $p
+        | .records | arrays | .[] | . as $r
           | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.kind | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
               then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id and kind"
+            elif ($r.born | type) != "string" or $r.born == "" then "\($r.id): it carries no stamp (born)"
+            elif ($r.text | type) != "string" or any($r.history[]; type != "object")
+              then "\($r.id): its text must be text and each history entry an object"
+            elif ($r.state | type) != "string" or any($r.history[]; (.state | type) != "string") then "\($r.id): its state must be text, in its history too"
+            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
+              then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
-            elif ($r.id | test("^(" + ($K.prefixes | join("|")) + ")[A-Z][A-Z0-9]{2,3}-[0-9]+$") | not) then "\($r.id): not a \($r.kind) id"
+            elif ($r.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z") | not) then "\($r.id): not an id of the form (TELOCK-1)"
+            elif $r.id[0:2] != $p then "\($r.id): this file'"'"'s records start with \($p)"
             elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
-              then "\($r.id): at or above its counter, so it could be minted again"
-            elif ([ pfields($K; $r.id) | to_entries[] | . as $e | select($r.fields[$e.key] != $e.value) ] | length) > 0
-              then "\($r.id): \([pfields($K; $r.id) | to_entries[] | . as $e | select($r.fields[$e.key] != $e.value) | .key] | join(", ")) follows the prefix \($r.id[0:2])"
-            else ([ $r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)" ][]) end end)' "$1" 2>&1)" \
-        || { printf 'record-store: %s: %s\n' "$1" "$_out"; return 1; }
+              then "\($r.id): at or above its counter, so it could be given again"
+            else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]) end end),
+        (.answers | arrays | .[] | . as $a
+          | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
+            elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
+            elif any($st.records[]?; .id == $a.id) then "an answer to \($a.id): the file'"'"'s own record"
+            elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
+            else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
+            | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
+              elif ($a.state | type) != "string" or ($a.seen | type) != "string" then "an answer to \($a.id): its state and seen must be text"
+              elif ($K.states | index($a.seen)) == null then "an answer to \($a.id): seen \($a.seen) is no state of a \($a.kind)"
+              elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): a \($a.kind) is answered \($K.answers | words), not \($a.state)"
+              else empty end end)' "$_ZB_REC_RULES"/*.json 2>&1)" \
+        || { printf 'record-file: %s: %s\n' "$1" "${_out//$'\n'/ }"; return 1; }
     [[ -z "$_out" ]] && return 0
-    printf 'record-store: %s\n' "${_out//$'\n'/$'\n'record-store: }"
+    # What it names comes from the file: no control character of it is printed.
+    local LC_ALL=C
+    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"; _out="${_out//$'\302'[$'\200'-$'\237']/?}"
+    printf 'record-file: %s\n' "${_out//$'\n'/$'\n'record-file: }"
     return 1
 }
 
-# zb_rec_rules_check — the rules are consistent: each kind's prefixes are two
-# capital letters, none shared,
-# its first state and every move's states are its own, every move and field
-# names who may make it, and field types are JSON's.
+# zb_rec_rules_check [folder] — each kind's rules file is consistent: one JSON
+# object holding only the rules' own keys (none names a stage), its first,
+# closed and every move's states its own, its answers a list of words none
+# given twice, its verdicts among its answers and what settles it among its
+# verdicts, each field's type JSON's.
 zb_rec_rules_check() {
-    local _out
-    # One JSON object with kinds, or it is no rules file: an empty file passes no check.
-    _out="$(jq -n -r --slurpfile zbr "$_ZB_REC_RULES" '
-      if ($zbr | length) != 1 or (($zbr[0].kinds | type) != "object") or (($zbr[0].kinds | length) == 0)
-      then "the rules file is not one JSON object with its kinds" else $zbr[0] |
-      (.kinds | [.[].prefixes // [] | .[]] | group_by(.) | map(select(length > 1) | "prefix \(.[0]) used twice")[]),
-      (.kinds | to_entries[] | select((.value.prefixes | type) != "array" or (.value.prefixes | length) == 0
-          or any(.value.prefixes[]; test("^[A-Z]{2}$") | not)) | "\(.key): its prefixes must be two capital letters each"),
-      (.kinds | to_entries[] | .key as $k | .value as $K
-        | (if ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial) is not one of its states" else empty end),
-          (($K.closed // [])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states"),
-          ($K.moves[] | (.from + [.to])[] | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)"),
-          ($K.moves[] | select((.by | length) == 0) | "\($k): a move to \(.to) names no one"),
-          (if ($K.create | type) != "array" or any($K.create[]?; type != "string") then "\($k): create must be a list of stage names"
-           elif ($K.create | length) == 0 then "\($k): names no one who may create it" else empty end),
-          ([($K.prefix_fields // {})[] | keys[]] | unique) as $fixed
-          | ($K.fields | to_entries[] | . as $fd
-            | select(((.value.by | length) == 0 and ($fixed | index($fd.key) | not)) or ([.value.type] | inside(["string","number","boolean","array","object"]) | not))
-            | "\($k): field \(.key) needs a JSON type and who may set it"),
-          ($K.fields | to_entries[] | select((.value.by | length) == 0) | .key as $fk
-            | ([$K.prefixes // [] | .[] | select((($K.prefix_fields // {})[.] // {}) | has($fk) | not)][0]) as $miss
-            | select($miss != null and ($fixed | index($fk)) != null)
-            | "\($k): field \($fk) is set by no stage, so every prefix must fix it; \($miss) does not"),
-          (($K.prefix_fields // {}) | to_entries[] | . as $pe
-            | if ($K.prefixes // [] | index($pe.key)) == null then "\($k): prefix_fields names \($pe.key), not one of its prefixes"
-              else ($pe.value | to_entries[]
-                | if $K.fields[.key] == null then "\($k): prefix_fields for \($pe.key) sets \(.key), not one of its fields"
-                  elif (.value | type) != $K.fields[.key].type then "\($k): prefix_fields for \($pe.key) sets \(.key) to a \(.value | type), not a \($K.fields[.key].type)"
-                  else empty end) end)) end' 2>&1)" \
-        || { printf 'record-store: %s: %s\n' "$_ZB_REC_RULES" "$_out"; return 1; }
+    local _dir="${1:-$_ZB_REC_RULES}" _out _f _k _i=0
+    local -a _args=()
+    for _f in "$_dir"/*.json; do
+        [[ -f "$_f" ]] || continue
+        _k="${_f##*/}"; _args+=(--rawfile "r$_i" "$_f" --arg "k$_i" "${_k%.json}"); _i=$((_i + 1))
+    done
+    (( _i )) || { printf 'record-file: no record rules in %s\n' "$_dir"; return 1; }
+    # One jq for every kind's file.
+    _out="$(jq -n -r --argjson n "$_i" "${_args[@]}" "$_ZB_REC_JQ_BASE"'
+      # One form for every word of the rules, the one a reply line carries (ADR-077 §8):
+      # a state or answer, lower-case letters joined by -; a field name, as a field line
+      # gives it (letters and _, a letter at each end).
+      def isword: type == "string" and test("^[a-z]+(-[a-z]+)*\\z");
+      def words: type == "array" and all(.[]; isword);
+      # kind is not a field: a kind line in a reply names the kind of the record.
+      def isfield: test("^[a-z]([a-z_]*[a-z])?\\z") and . != "kind";
+      range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
+          | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
+            else $p[0] as $K
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+              # Every key the code reads is there (a list may be empty): no reader needs a default.
+              (("initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
+              (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
+               else
+                (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),
+                ($K.closed | if words | not then "\($k): its closed states must be a list of words"
+                 else .[] | . as $s | select(($K.states | index($s)) == null) | "\($k): closed state \($s) is not one of its states" end),
+                ($K.moves | if type == "array" then .[] | objects | ((.from | arrays) // []) + [.to] | .[] | select(isword) else empty end
+                  | . as $s | select(($K.states | index($s)) == null) | "\($k): a move names unknown state \($s)")
+               end),
+              (if ($K.moves | type) != "array" or any($K.moves[]; type != "object" or (.from | words | not) or (.to | isword | not))
+               then "\($k): its moves must be a list of {from: [states], to: state}" else empty end),
+              ($K.moves | if type == "array" then .[] | objects | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules" else empty end),
+              (if $K.answers | words | not then "\($k): its answers must be a list of words (lower-case letters, joined by -)"
+               else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
+                 ($K.verdicts | if words | not then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
+                 ($K.settles | if words | not then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts | arrays) // [] | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
+              ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
+               else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
+                 (to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 (to_entries[] | select(.value.type | IN("string", "number", "boolean", "array", "object") | not) | "\($k): field \(.key) needs a JSON type") end)
+            end' 2>&1)" || { printf 'record-file: %s: jq could not read the rules\n' "$_dir"; return 1; }
     [[ -z "$_out" ]] && return 0
-    printf 'record-store: %s\n' "${_out//$'\n'/$'\n'record-store: }"
+    # What it names comes from the file: no control character of it is printed.
+    local LC_ALL=C
+    _out="${_out//[$'\001'-$'\011'$'\013'-$'\037'$'\177']/?}"; _out="${_out//$'\302'[$'\200'-$'\237']/?}"
+    printf 'record-file: %s\n' "${_out//$'\n'/$'\n'record-file: }"
     return 1
 }

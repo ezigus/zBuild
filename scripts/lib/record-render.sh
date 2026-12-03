@@ -1,26 +1,27 @@
 #!/usr/bin/env bash
 # scripts/lib/record-render.sh — records drawn for a prompt and for people
-# (#2676 R2, R3, R5–R7, ADR-077 §9).
+# (#2676, #2677, ADR-077 §9).
 #
 # A record's text and fields are stored as written (ADR-077 §5), so each place
 # they go masks secrets and escapes them for it:
 #   a prompt   the reply form itself (§8): id, state and text, then one line per
-#              field; a text that runs on carries on with "| ", which the parser
-#              reads as more text, never as a record or a field
+#              field and per answer; a text that runs on carries on with "| ",
+#              which the parser reads as more text, never as a record or a field
 #   markdown   a comment or PR body: HTML and markdown marks escaped, nothing
 #              GitHub would link left whole, newlines as " <br> "
 #   terminal   a log: control characters replaced, newlines shown as ⏎
-# An id reaches people only once the persisted copy of the store holds it
-# (R7): a run killed before its snapshot could mint that id again. Wiring these
-# into the comment, the PR body and the logs is #2677 and #2680.
+# Each draw reads the stages' files it is given, each record with every answer
+# to it (record-view.sh). An id reaches people only once the saved copy of its
+# stage's file holds it: a run killed before its snapshot could give that id
+# again.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
 [[ -n "${_ZB_RECORD_RENDER_LOADED:-}" ]] && return 0
 _ZB_RECORD_RENDER_LOADED=1
 
-# shellcheck source=./record-store.sh
-source "${BASH_SOURCE[0]%/*}/record-store.sh"
+# shellcheck source=./record-file.sh
+source "${BASH_SOURCE[0]%/*}/record-file.sh"
 # shellcheck source=./secret-patterns.sh
 source "${BASH_SOURCE[0]%/*}/secret-patterns.sh"
 
@@ -55,7 +56,13 @@ def patsmd: if test("api|secret|token|passw|gh[pousr]_|github_pat|akia|private";
 # so none can split one. With none found the text keeps its marks (cleanc
 # shows them); with one found, the stripped text is drawn, masked.
 def cleanc: explode | map(if ctl then 65533 else . end) | implode;
-def strip: explode | map(select((invisible or ctl) | not)) | implode;
+# Combining marks too: one inside a token breaks the patterns, yet it reads whole.
+def combining: (. >= 768 and . <= 879) or (. >= 6832 and . <= 6911) or (. >= 7616 and . <= 7679)
+  or (. >= 8400 and . <= 8447) or (. >= 65056 and . <= 65071);
+# Any other mark (the Unicode category), tested one character at a time: a
+# global replace would cost the square of the text.
+def ismark: . >= 768 and ([.] | implode | test("^\\p{M}$"));
+def strip: explode | map(select((invisible or ctl or combining or ismark) | not)) | implode;
 def hassecret: strip | pats != .;
 # The text as drawn is looked at too: a control first in a value shows as
 # U+FFFD, which the patterns take as part of it.
@@ -72,19 +79,38 @@ def val: if type == "string" then .
   else (([.. | objects | keys_unsorted[]] + [.. | strings]) | join("\n")) as $flat
     | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
-# For people: an id the persisted copy does not hold is shown as new, wherever
-# it is written (R7), whatever touches it. A code is the last 5 or 6
-# characters before a dash and the number the first digits after it, so the
-# text is split on dashes, with no scan of every token (a scan costs the square
-# of the text in jq 1.7); each unpersisted id found is then replaced where it
+# For people: an id no saved copy holds is shown as new, wherever it is
+# written, whatever touches it, whoever raised it, and whatever dash it
+# is written with (a model writes U+2011 as readily as "-": a look-alike in an
+# id is drawn as "-", one pass over the characters). A code is the last
+# 5 or 6 characters before a dash and the number the first digits after it, so
+# the text is split on dashes, with no scan of every token (a scan costs the
+# square of the text in jq 1.7); each unsaved id found is then replaced where it
 # is not followed by another digit, and the text masked again: "new test"
 # before "oken=" would spell a secret.
-def hideids($unk): if ($unk | length) == 0 then . else . as $x | ($x | split("-")) as $p
-  | ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
-      | $p[$k - 1][-6:] | (., .[-5:]) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$")) | . + "-" + $d]
-     | unique | map(select($unk[.]))) as $hit
-  | if ($hit | length) == 0 then $x
-    else reduce $hit[] as $id ($x; gsub($id + "(?![0-9])"; "new \($unk[$id])")) | mask end end;
+# Any character not ASCII before a digit is read as "-" to find ids (hideids
+# checks the code before it): a person reads it as a dash, so an id written with
+# one is an id, and no list of look-alikes falls short. Only the ids found are
+# replaced in the text; the rest is drawn as written.
+def iddash: explode as $c | [range(0; $c | length) as $i | $c[$i]
+    | if . > 127 and (($c[$i + 1] // 0) >= 48 and ($c[$i + 1] // 0) <= 57) then 45 else . end] | implode;
+# A word from a file (a stage, state, kind or field name): masked, on one line.
+def word: tostring | mask | gsub("[\\r\\n]+"; " ");
+def hideids($kept; $kinds): . as $t | iddash as $x | ($x | split("-")) as $p
+  | if ($p | length) < 2 then $t else
+    # At each dash the code is the longest an id may be, its last 6 characters
+    # when they are a code, else its last 5: the id a person reads, so a token is
+    # never shown because a shorter reading of it is another, saved id.
+    ([range(1; $p | length) as $k | ($p[$k][0:24] | capture("^(?<d>[0-9]+)").d) as $d
+      | $p[$k - 1][-6:] as $s6 | [[$s6, $s6[-5:]][] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}$"))][0:1] as $v
+      | select(($v | length) > 0)
+      | if any($v[]; $kept[. + "-" + $d]) then {c: ([$v[] | select($kept[. + "-" + $d])][0]), d: $d, to: null}
+        else {c: $v[0], d: $d, to: "new \([$v[] | $kinds[. + "-" + $d] | select(. != null)][0] // "record")"} end]
+     | unique_by(.c + "-" + .d)) as $hit
+  # Each id found is replaced in the text as written, whichever dash it has: a
+  # saved one with its dash a dash, an unsaved one by what it is.
+  | if ($hit | length) == 0 then $t
+    else reduce $hit[] as $h ($t; gsub($h.c + "(-|[^\\x{0}-\\x{7F}])" + $h.d + "(?![0-9])"; $h.to // "\($h.c)-\($h.d)")) | mask end end;
 def onprompt: clean | split("\n") | .[0] + (.[1:] | map("\n| " + .) | join(""));
 # The people path masks before it hides ids, so these only clean.
 def onterm: cleanc | split("\n") | join(" ⏎ ");
@@ -111,233 +137,205 @@ def onmdline: explode | reduce .[] as $u ({o: [], run: [], prev: ""};
 # Each line on its own, so the mask never runs across the break between two;
 # the break has a space each side, so no value on either side runs into it.
 def onmd: cleanc | split("\n") | map(onmdline) | join(" <br> ");
-def readstore($raw): if $raw == "" then {records: []} else store($raw) end;
 '
 
-# Says why on stderr and returns 0, so a caller under set -e gets the rc the
-# draw returns next, not the 1 of the store's own _zb_rec_fail.
-_zb_rec_render_say() { printf 'record-store: %s\n' "$1" >&2; }
-
-# _zb_rec_render_fix_v <var> <store> [persisted] — what to do about a store
-# that cannot be used. A folder is moved aside and an unreadable file made
-# readable. Then, when a persisted copy is there, one rule: zb_rec_check the
-# store first (once readable it may be sound); if not, restore its kept copy;
-# if that refuses, copy the persisted copy over once zb_rec_check finds it
-# sound — never a new store, which would mint its ids again. With none, the store's own advice. No subshell.
-_zb_rec_render_fix_v() {
-    local -n _zrf="$1"; local _adv=""
-    [[ -n "${3:-}" && -e "$3" ]] && _adv="zb_rec_check $2 first: if it is sound, carry on; if not, zb_rec_restore $2, and if that refuses, copy $3 to $2 once zb_rec_check $3 finds it sound, never starting a new store while $3 may hold records"
-    if [[ -d "$2" ]]; then _zrf="$2 is a folder: move it aside${_adv:+, then $_adv}"; return 0; fi
-    if [[ -e "$2" && ! -r "$2" ]]; then _zrf="make $2 readable${_adv:+, then $_adv}"; return 0; fi
-    if [[ -n "$_adv" ]]; then _zrf="$_adv"; else zb_rec_kept_hint_v _zrf "$2"; fi
-    return 0
+# The secret patterns every draw masks with.
+_zb_rec_render_pats() {
+    _ZB_REC_PATS=(--arg sgh "$_ZB_SECRET_GH_RE" --arg saws "$_ZB_SECRET_AWS_RE" --arg spem "$_ZB_SECRET_PEM_RE"
+        --arg scred "$_ZB_SECRET_CRED_RE" --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)")
 }
 
-# A store a folder, unreadable, empty, or gone beside its copy cannot be read
-# (ADR-077 §5, §8); the message says what to do.
-_zb_rec_render_unreadable() {
-    local _fx
-    if [[ -d "$1" || ( -e "$1" && ! -r "$1" ) ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 cannot be opened: $_fx"; return 0; fi
-    if [[ ! -e "$1" && -e "$1.bak" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 is gone: $_fx"; return 0; fi
-    if [[ -e "$1" && ! -s "$1" ]]; then _zb_rec_render_fix_v _fx "$1" "${2:-}"; _zb_rec_render_say "the record store $1 is empty: $_fx"; return 0; fi
-    return 1
-}
-
-# The jq every draw runs: the store, the rules and the secret patterns.
-_zb_rec_render_jq() {
-    jq -n -r --slurpfile rules "$_ZB_REC_RULES" --arg sgh "$_ZB_SECRET_GH_RE" --arg saws "$_ZB_SECRET_AWS_RE" \
-        --arg spem "$_ZB_SECRET_PEM_RE" --arg scred "$_ZB_SECRET_CRED_RE" \
-        --arg spemblk "${_ZB_SECRET_PEM_RE}[\\s\\S]*?(-----END [A-Z0-9 ]*PRIVATE KEY-----|\\z)" "$@"
-}
-
-# zb_rec_render_prompt <store> <message> [persisted copy] — what the message
-# shows, drawn in the reply form: the records it carries, each once, with the
-# state and set fields it holds for them, open ones and owed ones. rc 2 when
-# the store cannot be read or lacks a record the message carries, nothing
-# drawn; given the persisted copy, it is read as the people draw reads it (a
-# store gone while it holds records is rc 2, not a new store), and rc 3 when
-# the records are drawn but that copy cannot be used.
+# zb_rec_render_prompt <message> <file…> — what the message shows, drawn in the
+# reply form: the records it carries, each once, in the state it holds for
+# them, each with every answer to it: open ones not settled, and owed ones. rc 2, nothing
+# drawn, when a file cannot be used; rc 3 (the caller's) when a carried record
+# is in none, or the message is not one zb_rec_message makes.
 zb_rec_render_prompt() {
-    local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
-    _zb_rec_render_unreadable "$1" "${3:-}" && return 2
-    # Gone beside a persisted copy this draw cannot read: the copy may hold
-    # records, so this is not a new store.
-    if [[ ! -e "$1" && -n "${3:-}" && -e "$3" && ( ! -f "$3" || ! -r "$3" || ! -s "$3" ) ]]; then
-        local _gu; _zb_rec_render_fix_v _gu "$1" "$3"
-        _zb_rec_render_say "the record store $1 is gone: $_gu"; return 2
-    fi
-    if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    # The persisted copy, when given, is read as the people draw reads it, in
-    # this one jq: a store gone while it holds records is not a new store.
-    if [[ -n "${3:-}" ]]; then
-        if [[ -e "$3" && ( ! -f "$3" || ! -r "$3" || ! -s "$3" ) ]]; then _zb_rec_render_say "the persisted copy $3 cannot be used: zb_rec_check $3 names why"; _kb=1
-        elif [[ -e "$3" ]]; then _praw="$3"; fi
-    fi
-    _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
-        --rawfile mraw /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
-        readstore($zbraw) as $s | readstore($praw) as $p | ($mraw | try fromjson catch null) as $m
-        # A message is what zb_rec_message makes: a list of carried ids, and if
-        # there, a list of owed ids and objects of states and set fields.
-        | def strs: type == "array" and all(.[]; type == "string");
-          if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
-             or (($m.seen // {}) | type != "object" or any(.[]; type != "string"))
-             or (($m.seenset // {}) | type != "object" or any(.[]; strs | not)) then "NOTMSG"
-          elif $s == null then "BROKEN"
-          elif $absent and ($p == null or ($p.records | length) > 0) then "GONE" else
-          (if $p == null then "keptbad" else "ok" end),
-          (($s.records | map({key: .id, value: .}) | from_entries) as $ix
+    local _msg="$1" _res; shift
+    _zb_rec_render_pats
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def strs: type == "array" and all(.[]; type == "string");
+      def viewtail: ($mraw | try fromjson catch null) as $m
+        | if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
+             or ($m.seen | type) != "object" or any($m.seen[]; type != "string")
+             or ($m.kinds | type) != "object" or any($m.kinds[]; type != "string")
+          then "SETUP the message is not a message (its carried ids, their states and kinds): make it with zb_rec_message"
+          else (map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
-          | reduce ($m.carries // [])[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids
-          | [.[] | select($ix[.] == null)] as $gone
-          | if ($gone | length) > 0 then "MISSING \($gone | join(" "))" else
-            [.[] | $ix[.] | . as $r
-             | ($m.seen[$r.id] // $r.state) as $st
-             | select($owed[$r.id] or (($rules[0].kinds[$r.kind].closed // []) | index($st) | not))
-             | ($m.seenset[$r.id] // ($r.fields | keys)) as $shown
-             | ("\($r.id): \($st) — \($r.text | onprompt)"
-                + ([$r.fields | to_entries[] | select(.key as $k | $shown | index($k)) | "\n\(.key): \(.value | val | onprompt)"] | join("")))]
-            | join("\n\n") end) end' 3<<< "$2" 2>&1)" \
-        || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
-    if [[ "$_res" == BROKEN ]]; then
-        local _fx; _zb_rec_render_fix_v _fx "$1" "${3:-}"
-        _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2
-    elif [[ "$_res" == NOTMSG ]]; then
-        _zb_rec_render_say "the message is not a message (an object with a list of carried ids): make it with zb_rec_message"; return 2
-    elif [[ "$_res" == GONE ]]; then
-        local _gx; _zb_rec_render_fix_v _gx "$1" "$3"
-        _zb_rec_render_say "the record store $1 is gone: $_gx"; return 2
-    fi
-    IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $3 cannot be used: zb_rec_check $3 names why"; _kb=1; }
-    if [[ "$_res" == "MISSING "* ]]; then
-        _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (carried by the message): make the message with zb_rec_message from this store"; return 2
-    fi
+          | (reduce $m.carries[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids) as $ids
+          | [$ids[] | select($ix[.] == null)] as $gone
+          | if ($gone | length) > 0 then "SETUP no file given holds \($gone | join(" ")) (carried by the message): make the message with zb_rec_message from these files"
+            else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
+              | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
+                  and ($r.settled | not)))
+              | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
+                + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
+                + ([$r.answers[] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
+            | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
+    _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
-    return $(( _kb ? 3 : 0 ))
 }
 
-# zb_rec_render_people <store> <persisted-store> <markdown|terminal> [ids] —
-# the records named (all, when none are), escaped for where they go; an id the
-# persisted copy does not hold yet is shown as new. rc 2, nothing drawn, when
-# the store cannot be read, lacks an id asked for, or is gone while the
-# persisted copy holds records, and for an unknown place. rc 3 when the records
-# are drawn but no id is shown because the persisted copy cannot be used (not
-# readable, not a store, a folder, empty), said why; no persisted copy yet is
-# rc 0.
+# zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record
+# in the files, with its verdict, fields and answers, escaped for where it
+# goes; an id no saved file in <saved-folder> holds is shown as new. A saved
+# JSON that is no records file (a result) counts only by the ids it holds as
+# objects' ids, unless named like a file drawn. rc 2, nothing drawn, for a file
+# that cannot be used; rc 3 (the caller's) for an unknown place or no saved folder
+# named, and when the records are drawn with no id because a saved copy cannot
+# be used, said why; no saved copy yet is rc 0.
 zb_rec_render_people() {
-    local _raw=/dev/null _praw=/dev/null _res _absent=false _head _kb=0
-    [[ "$3" == markdown || "$3" == terminal ]] || { _zb_rec_render_say "records are drawn for markdown or terminal, not ${3@Q}"; return 2; }
-    [[ -n "$2" ]] || { _zb_rec_render_say "no persisted copy was named: name the snapshot's store, even one not written yet"; return 2; }
-    _zb_rec_render_unreadable "$1" "$2" && return 2
-    # Gone beside a persisted copy this draw cannot read: the copy may hold
-    # records, so this is not a new store.
-    if [[ ! -e "$1" && -n "${2:-}" && -e "$2" && ( ! -f "$2" || ! -r "$2" || ! -s "$2" ) ]]; then
-        local _gu; _zb_rec_render_fix_v _gu "$1" "$2"
-        _zb_rec_render_say "the record store $1 is gone: $_gu"; return 2
-    fi
-    if [[ -e "$1" ]]; then _raw="$1"; else _absent=true; fi
-    if [[ -e "$2" && ( ! -f "$2" || ! -r "$2" || ! -s "$2" ) ]]; then _zb_rec_render_say "the persisted copy $2 cannot be used: zb_rec_check $2 names why; no id is shown"; _kb=1
-    elif [[ -e "$2" ]]; then _praw="$2"; fi
-    _res="$(_zb_rec_render_jq --rawfile zbraw "$_raw" --rawfile praw "$_praw" --argjson absent "$_absent" \
-        --arg where "$3" --arg ids "${4:-}" "$_ZB_REC_JQ_BASE $_ZB_REC_RENDER_JQ"'
-        readstore($zbraw) as $s | readstore($praw) as $p
-        | ($p // {records: []} | .records | map({key: .id, value: true}) | from_entries) as $kept
-        | ($ids | split(" ") | map(select(. != ""))) as $want
-        | if $s == null then "BROKEN"
-          elif $absent and ($p == null or ($kept | length) > 0) then "GONE"
-          else ($s.records | map({key: .id, value: true}) | from_entries) as $have
-          | ([$s.records[] | select($kept[.id] | not) | {key: .id, value: .kind}] | from_entries) as $unk
-          | [$want[] | select($have[.] | not)] as $gone
-          | if ($gone | length) > 0 then "MISSING \($gone | join(" "))"
-            else (if $p == null then "keptbad" else "ok" end),
-            (($want | map({key: ., value: true}) | from_entries) as $wanted
-            | [$s.records[] | select(($want | length) == 0 or $wanted[.id])
-               | (if $kept[.id] then .id else "new \(.kind)" end) as $label
-               | if $where == "markdown"
-                 then "- **\($label)** (\(.state)): \(.text | mask | hideids($unk) | onmd)"
-                      + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | mask | hideids($unk) | onmd)"] | join(""))
-                 else "\($label) [\(.state)] \(.text | mask | hideids($unk) | onterm)"
-                      + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($unk) | onterm)"] | join("")) end]
-            | join("\n")) end end' 2>&1)" \
-        || { _zb_rec_render_say "the records could not be drawn: ${_res//$'\n'/ }"; return 2; }
-    case "$_res" in
-        BROKEN) local _fx; _zb_rec_render_fix_v _fx "$1" "$2"
-            _zb_rec_render_say "the record store $1 cannot be read: zb_rec_check $1 names why; $_fx"; return 2 ;;
-        GONE) local _gh; _zb_rec_render_fix_v _gh "$1" "$2"
-            _zb_rec_render_say "the record store $1 is gone: $_gh"; return 2 ;;
-        "MISSING "*) _zb_rec_render_say "the record store $1 does not hold: ${_res#MISSING } (asked to draw): ask only for ids this store holds"; return 2 ;;
-    esac
+    local _sv="$1" _where="$2" _res _s _i=0 _kb=0 _head
+    shift 2
+    [[ "$_where" == markdown || "$_where" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${_where@Q}"; return 3; }
+    [[ -n "$_sv" ]] || { _zb_rec_fail "no saved folder was named: name the saved folder, even one not written yet"; return 3; }
+    # Every saved copy in the folder: an id any of them holds may be shown.
+    local -a _sargs=()
+    local _names="" _d
+    for _d in "$@"; do _names+="${_d##*/}"$'\n'; done
+    for _s in "$_sv"/*.json; do
+        [[ -e "$_s" || -L "$_s" ]] || continue
+        if [[ ! -f "$_s" || ! -r "$_s" || ! -s "$_s" ]]; then
+            _zb_rec_fail "the saved copy $_s cannot be used: zb_rec_check $_s names why; no id is shown"; _kb=1
+        else _sargs+=(--rawfile "s$_i" "$_s" --arg "sp$_i" "$_s"); _i=$((_i + 1)); fi
+    done
+    _zb_rec_render_pats
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def viewtail: . as $view
+        # A saved file that is no records file (a stage'"'"'s result beside it) is
+        # never read as a copy; one named like a file drawn is, and must be sound.
+        | ($names | split("\n")) as $drawn
+        | [range(0; $ns) as $i | ($ARGS.named["s\($i)"] | parsed(.)) as $pp
+            | {path: $ARGS.named["sp\($i)"], d: (if ($pp | length) == 1 and ($pp[0] | sound) then $pp[0] else null end),
+               recs: (($pp | length) == 1 and ($pp[0] | type == "object" and has("records"))), pp: $pp}] as $saved
+        # Any other saved file is saved output too: an id it holds as an
+        # object'"'"'s id (a requirement, a design step) may be shown; an id only
+        # named inside a text (the issue'"'"'s own words) is not saved by that.
+        | ([$saved[] | select(.recs | not) | .pp[] | .. | objects | .id? | strings
+            | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) | {key: ., value: true}] | from_entries) as $other
+        | ([$saved[] | select(.d == null and (.recs or ((.path | split("/") | last) as $n | any($drawn[]; . == $n)))) | .path][0]) as $badsaved
+        | [$saved[] | select(.d != null)] as $saved
+        | (if $kb == 1 or $badsaved != null then {} else ([$saved[].d.records[] | {key: .id, value: true}] | from_entries) + $other end) as $kept
+        | ($view | map({key: .id, value: .kind}) | from_entries) as $kinds
+        # A word from a file is drawn as text is: masked, on one line, ids hidden.
+        | def w: word | hideids($kept; $kinds); .
+        | (if $badsaved != null then "keptbad \($badsaved)" else "ok" end),
+          ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
+            | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
+            | if $where == "markdown"
+              then "- **\($label | w | onmd)** (\("\(.state)\($vd)" | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
+                + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([.answers[] | "\n  - answer from \(.by | w | onmd) (\(.state | w | onmd), seen \(.seen | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+              else "\($label | w | onterm) [\("\(.state)\($vd)" | w | onterm)] \(.text | mask | hideids($kept; $kinds) | onterm)"
+                + ([.fields | to_entries[] | "\n    \(.key | onterm): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
+                + ([.answers[] | "\n    answer from \(.by | w | onterm) [\(.state | w | onterm), seen \(.seen | w | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
+          | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
+    _res="$_ZB_REC_VIEW_OUT"
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
-    [[ "$_head" == keptbad ]] && { _zb_rec_render_say "the persisted copy $2 cannot be used: zb_rec_check $2 names why; no id is shown"; _kb=1; }
+    if [[ "$_head" == "keptbad "* ]]; then
+        _zb_rec_fail "the saved copy ${_head#keptbad } cannot be used: zb_rec_check ${_head#keptbad } names why; no id is shown"; _kb=1
+    fi
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
     return $(( _kb ? 3 : 0 ))
 }
 
-# zb_rec_status_line <rc> <store> <stage> [store's message] [persisted copy] —
-# what the status
-# line says of a stage's record write or read (R6), not of a draw: nothing for
-# rc 0. rc 1 means a refused change, a store a write could not use, or no such
-# record for a read, so it says only that the call was not carried out, in the
-# store's own words (masked). For rc 2, and for rc 1 on a store it could not
-# use beside a persisted copy, what to do is _zb_rec_render_fix_v's one rule.
+# zb_rec_status_line <rc> <file> <stage> [library's message] [saved folder] —
+# what the status line says of a stage's records write or read (the library's
+# rc, not a reply take's), not of a draw:
+# nothing for rc 0. rc 1 says the call was not carried out, in the library's
+# own words (masked); rc 2 that the file cannot be used and what to do; rc 3
+# that it could not be written (the disk or the setup); the library's words
+# last. Starts no process.
 zb_rec_status_line() {
-    local _m="${4:-}" _fix
+    [[ "$1" == 0 ]] && return 0
+    local _m="${4:-}" _sf _a _t
     # Printable ASCII only: an invisible character drops out, so a secret it
-    # split is whole again for the mask, and no control or escape passes.
+    # split is whole again for the mask, and no control or escape passes. Bytes,
+    # so the caller's locale does not matter.
     local LC_ALL=C
+    # Bounded first, as the dash loop below rescans the message at each run it
+    # reads; cut at a space, so never inside an id (with none, nothing is kept).
+    if (( ${#_m} > 8000 )); then _m="${_m:0:8000}"; [[ "$_m" == *' '* ]] && _m="${_m% *}" || _m=""; fi
+    _a="${_m//[^ -~$'\n']/}"
+    # A run of characters not ASCII right after an id's code, before a digit, is
+    # read as its dash (as people read it, §9). A dash only splits a token, never
+    # makes one, so this copy is used unless the first holds a secret.
+    local _dre=$'([A-Z]{2}[A-Z][A-Z0-9]{2,3})[\x80-\xff]+([0-9])'
+    while [[ "$_m" =~ $_dre ]]; do _m="${_m/"${BASH_REMATCH[0]}"/"${BASH_REMATCH[1]}-${BASH_REMATCH[2]}"}"; done
     _m="${_m//[^ -~$'\n']/}"
-    _m="${_m//$'\n'/; }"; _m="${_m//record-store: /}"
+    zbuild_mask_secrets_v _t "$_a"; [[ "$_t" == "$_a" ]] || _m="$_a"
+    _m="${_m//$'\n'/; }"; _m="${_m//record-file: /}"
     # A private key goes whole, from its header on: the scan's pattern is its
-    # header only, and the store's lines are joined here.
+    # header only, and the library's lines are joined here.
     local _nc=0; shopt -q nocasematch && _nc=1; shopt -s nocasematch
     [[ "$_m" =~ $_ZB_SECRET_PEM_RE ]] && _m="${_m%%"${BASH_REMATCH[0]}"*}<secret>"
     # Ids are matched with case, whatever the caller set; its setting is put
     # back at each return.
     shopt -u nocasematch
     zbuild_mask_secrets_v _m "$_m"
-    # The words go on one status line: cut to 2,000 characters, never inside
-    # an id (a trailing part of one is dropped).
-    if (( ${#_m} > 2000 )); then
-        if [[ "${_m:2000:1}" == [A-Z0-9-] ]]; then _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"
-        else _m="${_m:0:2000}"; fi
-    fi
-    # An id reaches people only once the persisted copy holds it (R7): a record
-    # the store holds but that copy does not (any, when no copy is given) is
-    # said as "a new <kind>"; an id in no store was never minted, so it is
-    # named. A record starts {"id":..,"kind":..}, which no field may hold. A
-    # capital before a 5-character code makes a 6-character token: the id is
-    # tried whole, then as its last 5 before the dash. A few ids are looked up
-    # by one regex match per file; more, by indexing each file once (a match
-    # per id over a large file, or a glob, would cost ids times its size).
-    local _keep="" _st="" _rest="$_m" _out="" _id _c _p _n=0
-    local -A _said=() _kk=() _sk=()
+    # An id reaches people only once a saved copy holds it: any other is said as
+    # "a new <kind>" (its kind from the stage's file, else "record"), whichever
+    # stage's it is. A record starts
+    # {"id":..,"kind":..}, which no answer or field may. A token is read as the
+    # longest id in it, as a person reads it: never as a shorter one that another
+    # stage saved. A few ids are looked up by one regex match per file; more, by
+    # indexing each file once.
+    local _keep="" _other="" _st="" _rest="$_m" _out="" _id _c _p _n=0 _k
+    local -A _said=() _kk=() _sk=() _ok=()
+    local _j
     local -a _ids=() _parts=()
     while [[ "$_rest" =~ [A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+ ]]; do
         _ids+=("${BASH_REMATCH[0]}"); _rest="${_rest#*"${BASH_REMATCH[0]}"}"
     done
     if (( ${#_ids[@]} > 0 )); then
-        [[ -n "${5:-}" && -f "$5" && -r "$5" ]] && { IFS= read -r -d '' _keep < "$5" || :; }
+        # Every saved copy in the folder: an id any of them holds may be shown.
+        if [[ -n "${5:-}" ]]; then
+            for _sf in "$5"/*.json; do
+                [[ -f "$_sf" && -r "$_sf" ]] || continue
+                IFS= read -r -d '' _p < "$_sf" || :
+                # A records file holds its records; any other saved file is saved
+                # output too: an id it holds as an object's id may be shown, never
+                # one only named inside a text (a quote inside a string is escaped).
+                if [[ "$_p" == '{"schema":2,'* ]]; then _keep+="$_p"; else _other+=" $_p "; fi
+            done
+        fi
         [[ -f "$2" && -r "$2" ]] && { IFS= read -r -d '' _st < "$2" || :; }
+        # The other saved files' object ids: for many ids, indexed once (each
+        # piece after a "id" key not escaped inside a string, its byte before
+        # no \); for a few, one regex each.
+        if [[ -n "$_other" ]] && (( ${#_ids[@]} > 8 )); then
+            mapfile -d $'\001' -t _parts <<< "${_other//\"id\"/$'\001'}"
+            for (( _j = 1; _j < ${#_parts[@]}; _j++ )); do
+                [[ "${_parts[_j-1]: -1}" == '\' ]] && continue
+                [[ "${_parts[_j]:0:64}" =~ ^[[:space:]]*:[[:space:]]*\"([A-Z0-9-]{1,40})\" ]] && _ok[${BASH_REMATCH[1]}]=1
+            done
+        fi
         if (( ${#_ids[@]} > 8 )); then
             mapfile -d '{' -t _parts <<< "$_keep"
             for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _kk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             mapfile -d '{' -t _parts <<< "$_st"
-            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([^\"]*)\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
+            for _p in "${_parts[@]}"; do [[ "$_p" == '"id":"'* && "$_p" =~ ^\"id\":\"([^\"]*)\",\"kind\":\"([a-z][a-z-]{0,30})\" ]] && _sk[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"; done
             _n=1
         fi
         for _id in "${_ids[@]}"; do
             [[ -n "${_said[$_id]+x}" ]] && continue
-            _said[$_id]="$_id"
-            for _c in "$_id" "${_id:1}"; do
-                [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
+            _said[$_id]="a new record"
+            _c="$_id"
+            while [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]]; do
+                if (( ${#_ids[@]} > 8 )); then [[ -n "${_ok[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
+                else local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'
+                    [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }; fi
                 if (( _n )); then
-                    [[ -n "${_kk[$_c]+x}" ]] && break
+                    [[ -n "${_kk[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
                     [[ -n "${_sk[$_c]+x}" ]] && { _said[$_id]="${_id%"$_c"}a new ${_sk[$_c]}"; break; }
                 else
+                    # A kind is a kind's word: anything else read here is said as "record".
                     local _re='\{"id":"'"$_c"'","kind":"([^"]*)"'
-                    [[ "$_keep" =~ $_re ]] && break
-                    [[ "$_st" =~ $_re ]] && { _said[$_id]="${_id%"$_c"}a new ${BASH_REMATCH[1]}"; break; }
+                    [[ "$_keep" =~ $_re ]] && { _said[$_id]="$_id"; break; }
+                    [[ "$_st" =~ $_re ]] && { _k="${BASH_REMATCH[1]}"; [[ "$_k" =~ ^[a-z][a-z-]{0,30}$ ]] || _k=record
+                        _said[$_id]="${_id%"$_c"}a new $_k"; break; }
                 fi
+                break
             done
         done
         _rest="$_m"
@@ -347,29 +345,28 @@ zb_rec_status_line() {
         # Masked again: "a new test" before "oken=" would spell a secret.
         zbuild_mask_secrets_v _m "$_out$_rest"
     fi
-    # A write returns rc 1 for a store it could not use too (by the file tests —
-    # a store not there with no copy kept is new, not broken —
-    # or the store's own sentence with its path — never a phrase a refusal may
-    # quote): beside a persisted copy that line says so and gives the advice,
-    # without the store's words, whose "start a new store" is the wrong fix.
-    local _line=""
-    if [[ "$1" == 1 && -n "${5:-}" && -e "$5" && ( ( ! -e "$2" && -e "$2.bak" ) || -d "$2" || ( -e "$2" && ! -r "$2" ) || ( -e "$2" && ! -s "$2" ) || "$_m" == *"$2 is not a record store ("* ) ]]; then
-        _zb_rec_render_fix_v _fix "$2" "$5"
-        _line="$3: the record store $2 could not be used: zb_rec_check $2 names why; $_fix"
+    # One status line: cut to 2,000 characters once ids are hidden (a hidden id
+    # is longer), never inside an id.
+    if (( ${#_m} > 2000 )); then
+        if [[ "${_m:2000:1}" == [A-Z0-9-] ]]; then _m="${_m:0:2000}"; _m="${_m%"${_m##*[!A-Z0-9-]}"}"
+        else _m="${_m:0:2000}"; fi
     fi
-    if [[ -z "$_line" ]]; then
-        case "$1" in
-            0) ;;
-            1) _line="$3: the record store did not carry out the call${_m:+: $_m}"
-               [[ -n "$_m" ]] || _line+=" (record-store rc 1)" ;;
-            2) _zb_rec_render_fix_v _fix "$2" "${5:-}"
-               [[ "$_fix" == *"is a folder"* ]] || _fix="zb_rec_check $2 names why; $_fix"
-               _line="$3: the record store $2 is broken (record-store rc 2): $_fix${_m:+ (the store said: $_m)}" ;;
-            *) _line="$3: the record store answered rc $1" ;;
-        esac
-    fi
-    # The store's masked words always come last: nothing joined after them can
+    local _line="" _first=""
+    case "$1" in
+        0) ;;
+        1) _line="$3: the records file did not carry out the call${_m:+: $_m}"
+           [[ -n "$_m" ]] || _line+=" (record-file rc 1)" ;;
+        2) [[ -d "$2" ]] && _first="$2 is a folder: move it aside, then "
+           [[ -e "$2" && ! -d "$2" && ! -r "$2" ]] && _first="make $2 readable, then "
+           _line="$3: the records file $2 cannot be used (record-file rc 2): ${_first}zb_rec_check $2 names why; $_ZB_REC_FIX${_m:+ (the library said: $_m)}" ;;
+        3) _line="$3: the records file $2 could not be used as set up (record-file rc 3): fix what the library said (the disk, the folder, the rules, the files given, jq), then try again${_m:+ (the library said: $_m)}" ;;
+        *) _line="$3: the records file answered rc $1" ;;
+    esac
+    # The library's masked words always come last: nothing joined after them can
     # complete a credential their last word began, or be hidden by one.
+    # No control character to its end (the caller's path and stage were joined
+    # in after the first filter): a letter outside ASCII in a path stays.
+    _line="${_line//[$'\001'-$'\037'$'\177']/}"; _line="${_line//$'\302'[$'\200'-$'\237']/}"
     [[ -z "$_line" ]] || printf '%s\n' "$_line"
     (( _nc )) && shopt -s nocasematch
     return 0

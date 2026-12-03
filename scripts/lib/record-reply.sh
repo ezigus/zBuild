@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 # scripts/lib/record-reply.sh — one plain-line reply form for every stage, and
-# one parser that turns it into record changes (#2676 R1, ADR-077 §8).
+# one parser that turns it into changes to the stage's own records (#2676,
+# #2677, ADR-077 §8).
 #
 # A model never writes JSON (ADR-060): it writes these lines, and the engine
-# makes the records.
-#   <CODE>: <first state> — <text>   a new record (FNLOCK: open — …); the
-#                                    store gives the number (ADR-077 §4)
-#   <ID>: <state> — <text>           an answer: the record moves to <state>
-#   <field>: <value>                 a field of the record's kind; under an
-#                                    answer, why / accepted if / quote are kept
-#                                    with the move
-# A line right under a header or field that is neither carries on its text; a
-# blank line ends the item; the stop word is the engine's. Anything else, an
+# writes the records.
+#   <CODE>: <first state> — <text>   a new record of the stage's own (TELOCK:
+#                                    open — …); the file gives the number
+#   <ID>: <state> — <text>           on the stage's own record: a move, or a
+#                                    note in its state now; on another stage's:
+#                                    an answer, kept in the stage's own file
+#   <field>: <value>                 a field of a new record (kind: names its
+#                                    kind); under a move, fills an empty field;
+#                                    under any answer, why / accepted if /
+#                                    quote are kept with it
+# Every other line is text that carries on, starting "| "; a blank line ends
+# the item; the stop word is the engine's (read as the router reads it); an
+# empty reply is a problem. Anything else, an
 # unknown id, a missed owed answer, or a change the rules refuse is a problem,
 # named by its line, and the stage asks again once (ADR-060 §6–§8).
 #
@@ -20,8 +25,8 @@
 [[ -n "${_ZB_RECORD_REPLY_LOADED:-}" ]] && return 0
 _ZB_RECORD_REPLY_LOADED=1
 
-# shellcheck source=./record-store.sh
-source "${BASH_SOURCE[0]%/*}/record-store.sh"
+# shellcheck source=./record-file.sh
+source "${BASH_SOURCE[0]%/*}/record-file.sh"
 # shellcheck source=./stage-prompt.sh
 declare -F stage_prompt_reask >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-prompt.sh"
 
@@ -30,7 +35,6 @@ _ZB_REC_REPLY_JQ='
 # the text, which costs the square of a long run of blanks.
 def ws: explode as $c | [$c | to_entries[] | select(.value != 32 and .value != 9 and .value != 13) | .key] as $k
   | if ($k | length) == 0 then "" else $c[$k[0]:$k[-1] + 1] | implode end;
-def kindrec($st; $id): $st.ix[$id].kind;
 def typed($t; $v):
   if $t == "string" then {v: $v}
   elif $t == "boolean" then (if $v == "true" then {v: true} elif $v == "false" then {v: false} else null end)
@@ -39,275 +43,247 @@ def typed($t; $v):
   else ([$v | fromjson?] | if length == 1 and (.[0] | type) == "object" then {v: .[0]} else null end) end;
 def notekeys: ["why", "accepted_if", "quote"];
 # Text has a letter or digit that shows: format marks and blank fillers are not one.
-def hastext: (. // "") | gsub("[\\p{Cf}\\x{115F}\\x{1160}\\x{3164}\\x{FFA0}]"; "") | test("[\\p{L}\\p{N}]");
-def opkind($st; $op): if $op.op == "new" then kindof($op.code) else kindrec($st; $op.id) end;
-def allfields: [rules.kinds[].fields | keys[]] | unique;
-def recby($st; $id): $st.ix[$id].by;
-($mraw | fromjson) as $m
-| (if $zbraw == "" then {records: []} else store($zbraw) end) as $st0
-# A message carrying records says what it showed; without it, an answer could not
-# be told from a move another stage made.
-| ([$st0.records[]?.id] | map({key: ., value: true}) | from_entries) as $have
-| [($m.carries // [])[] | select($have[.] | not)] as $gone
-| if (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
-  elif $st0 == null then "BROKEN"
-  elif ($gone | length) > 0 then "MISSING \($gone | join(" "))"
-  else
-($st0 | {ix: (.records | map({key: .id, value: {kind, by, state, set: (.fields | keys)}}) | from_entries)}) as $st
-| ($m.carries // []) as $carried
-| ($carried | map({key: ., value: true}) | from_entries) as $ctab
-| ($m.seen // {}) as $seen
-| ($zbreply | split("\n") | to_entries) as $lines
+# One character at a time: a global replace would cost the square of the text.
+def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[\\p{L}\\p{N}]$"))
+  and ([4447, 4448, 12644, 65440] | index($c) | not) and (([$c] | implode | test("^\\p{Cf}$")) | not));
+def allfields: [$rules[].fields | keys[]] | unique;
+def strs: type == "array" and all(.[]; type == "string");
+# A field value checked as its kind types it: a problem, or {v}.
+def fieldval($kn; $key; $val):
+  $rules[$kn].fields[$key] as $spec
+  | if $spec == null then {p: "a \($kn) has no field \($key)"}
+    else typed($spec.type; $val) as $tv
+    | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
+      elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
+      elif $tv == null then {p: "\($key) takes a \($spec.type)"}
+      elif fielderr($rules[$kn]; $kn; $key; $tv.v) != null then {p: fielderr($rules[$kn]; $kn; $key; $tv.v)}
+      else $tv end end;
+($st | try fromjson catch null) as $S
+| ($mraw | try fromjson catch null) as $m
+| if ($S | type) != "object" or ($S.by | type) != "string" or notstage($S.by) != null
+     or ($S.prefix | type) != "string" or ($S.prefix | test("^[A-Z]{2}\\z") | not)
+     or ($S.creates | strs | not) or ($S.creates | length) == 0 or any($S.creates[]; $rules[.] == null)
+  then "STAGE"
+  elif ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
+     or (msgok($m) | not)
+  then "NOMSG"
+  # The rules changed since the message was made: the setup, named.
+  elif any($m.carries[]; $rules[$m.kinds[.]] == null)
+  then "SETUP the rules have no kind \([$m.carries[] | $m.kinds[.] | select($rules[.] == null)][0]) (carried by the message): put the kind back in the rules"
+  else (if $absent then {schema: 2, by: $S.by, next: {}, records: [], answers: []} else store($zbraw) end) as $own
+  | if $own == null then "BROKEN"
+    elif $own.by != $S.by then "OTHER \($own.by)'"'"'s records, not \($S.by)'"'"'s"
+    elif ($own | fprefix) != null and ($own | fprefix) != $S.prefix then "PREFIX its records start with \($own | fprefix), not \($S.prefix)"
+    elif any($own.records[]; . as $r | $rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
+    then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
+          | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
+    else
+($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
+| ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
+# CRLF is one line break; a bare carriage return, a vertical tab, a form feed
+# and the Unicode line breaks end a line too (one pass,
+# then a plain split).
+| ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
+    | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end)
+      elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
-    | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $hdr
-    | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
+    | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
+    # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
+    | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
+    | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
+    # The outcome: no record line is ever folded into the item above and lost.
+    # So a line is a record line, a field line, or text that carries on, which
+    # starts with "| " (as the prompt draws it, §9): any other line is a problem.
+    | ($l == "|" or ($l | startswith("| "))) as $cont
+    | (if $hdr != null or $cont then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
-    | (if $fc == null then false
-       elif (notekeys + allfields | index($fkey)) != null then true
+    | (if $fc == null or $reclike then false
+       elif (notekeys + allfields + ["kind"] | index($fkey)) != null then true
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
-    | if $l == "" then .cur = null | .last = null | .skip = false
-      elif $l == "LOOP_COMPLETE" then .
-      elif $hdr == null and ($isfield | not) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")) and kindof($l) != null then
-        .probs += ["line \($k): a record line is <id or code>: <state> — <text>"] | .cur = null | .last = null | .skip = true
-      elif $hdr != null then
-        $hdr as $h | .skip = false
-        | if false then .
-          elif $h.n != null then ("\($h.code)-\($h.n)") as $id
-            | if kindrec($st; $id) == null then .probs += ["line \($k): no record \($id)"] | .cur = null | .last = null | .skip = true
-              elif ($ctab[$id] | not) then .probs += ["line \($k): \($id) is not in this message"] | .cur = null | .last = null | .skip = true
-              elif .ans[$id] then .probs += ["line \($k): \($id) is answered once a reply"] | .cur = null | .last = null | .skip = true
-              elif $h.text | hastext | not then .probs += ["line \($k): an answer needs its text"] | .cur = null | .last = null | .skip = true
-              elif $seen[$id] != null and $seen[$id] != $st.ix[$id].state then
-                .probs += ["line \($k): \($id) is \($st.ix[$id].state) now, not \($seen[$id])"] | .ans[$id] = true | .cur = null | .last = null | .skip = true
-              else ($seen[$id] // $st.ix[$id].state) as $rs | kindrec($st; $id) as $kn | rules.kinds[$kn] as $K
-                # The rules, read here, so each refused line is named (the store names only its first).
-                | (if $h.state == $rs then
-                     (if $by != recby($st; $id)
-                         and ([$K.moves[] | select((.from | index($rs)) != null and may($by; .by; recby($st; $id)))] | length) == 0
-                         and ([$K.fields[] | select(may($by; .by; recby($st; $id)))] | length) == 0
-                      then "\($by) may not note \($id): no move from \($rs) or field of a \($kn) is theirs" else null end)
-                   elif ($K.states | index($h.state)) == null then "a \($kn) has no state \($h.state)"
-                   else [$K.moves[] | select(.to == $h.state and (.from | index($rs)) != null)] as $ms
-                     | if ($ms | length) == 0 then "no move for \($id) from \($rs) to \($h.state); \(movesfrom($K; $rs))"
-                       elif ([$ms[] | select(may($by; .by; recby($st; $id)))] | length) == 0
-                         then "\($by) may not move \($id) from \($rs) to \($h.state); \(movesfrom($K; $rs))"
-                       else null end end) as $why
-                | if $why != null then .probs += ["line \($k): \($why)"] | .ans[$id] = true | .cur = null | .last = null | .skip = true
-                  else (if $h.state == $rs then {op: "note", id: $id, at: $rs, by: $by, note: {text: $h.text}, line: $k}
-                     else {op: "move", id: $id, at: $rs, to: $h.state, by: $by, note: {text: $h.text}, line: $k} end) as $o
-                  | .ops += [$o] | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
-          else kindof($h.code) as $kd
-            | if $kd == null then .probs += ["line \($k): no kind has the prefix \($h.code[0:2])"] | .cur = null | .last = null | .skip = true
-              elif $h.state != rules.kinds[$kd].initial then .probs += ["line \($k): a new \($kd) starts \(rules.kinds[$kd].initial), not \($h.state)"] | .cur = null | .last = null | .skip = true
-              elif $h.text | hastext | not then .probs += ["line \($k): a new record needs its text"] | .cur = null | .last = null | .skip = true
-              else .ops += [{op: "new", code: $h.code, by: $by, text: $h.text, fields: {}, line: $k}]
-                | .cur = (.ops | length - 1) | .last = {at: "text"} end end
-      elif .skip then .
-      elif $isfield then
-        {val: $fc.val} as $f | $fkey as $key
-        | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
-          elif .given["\(.cur)|\($key)"] then .probs += ["line \($k): \($key) of \(.ops[.cur] | .id // .code) is given twice"] | .last = null
-          else .given["\(.cur)|\($key)"] = true | .ops[.cur] as $op | opkind($st; $op) as $kd0
-            | rules.kinds[$kd0].fields[$key] as $own
-            | (($op.op == "move" or $op.op == "note") and ($key | IN("why", "accepted_if", "quote"))) as $notekey
-            | ($notekey and $own != null and (may($by; $own.by; recby($st; $op.id)))) as $mine
-            | if $notekey and $mine and ($st.ix[$op.id].set | index($key)) != null
-                 and $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null
-              then .probs += ["line \($k): \($key) of \($op.id) was set since it was read"] | .last = {at: "skip"}
-              elif $notekey and (($mine | not) or ($st.ix[$op.id].set | index($key)) != null)
-              then .ops[.cur].note[$key] = $f.val | .last = {at: "note", key: $key}
-              else $kd0 as $kd
-                | rules.kinds[$kd].fields[$key] as $spec
-                | if $spec == null then .probs += ["line \($k): a \($kd) has no field \($key)"] | .last = null
-                  else typed($spec.type; $f.val) as $tv
-                    | if $op.op != "new" and (pfields(rules.kinds[$kd]; $op.id) | has($key)) then .probs += ["line \($k): \($key) follows the prefix of \($op.id): it is never set"] | .last = null
-                      elif $op.op != "new" and ($st.ix[$op.id].set | index($key)) != null then .probs += ["line \($k): \($key) of \($op.id) " + (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then "was set since it was read" else "is set already" end)] | .last = (if $m.seenset != null and (($m.seenset[$op.id] // []) | index($key)) == null then {at: "skip"} else null end)
-                      elif $tv != null and deep($tv.v) then .probs += ["line \($k): \($key) is nested more than 64 levels"] | .last = null
-                      elif $tv == null and $spec.type == "object" and ($f.val | test("^\\s*\\{")) then .probs += ["line \($k): \($key) is not JSON, or is nested more than 64 levels"] | .last = null
-                      elif $tv == null then .probs += ["line \($k): \($key) takes a \($spec.type)"] | .last = null
-                      elif $op.op == "new" and (pfields(rules.kinds[$kd]; $op.code) | has($key)) then .ops[.cur].fields[$key] = $tv.v | .last = null
-                      elif fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)) != null
-                        then .probs += ["line \($k): \(fielderr(rules.kinds[$kd]; $kd; $key; $tv.v; $by; (if $op.op == "new" then $by else recby($st; $op.id) end)))"] | .last = null
-                      elif $op.op == "new" then .ops[.cur].fields[$key] = $tv.v | .last = (if $spec.type == "string" then {at: "field", key: $key} else null end)
-                      else .ops += [{op: "field", id: $op.id, field: $key, value: $tv.v, by: $by, fresh: true, line: $k}]
-                        | .last = (if $spec.type == "string" then {at: "op", i: (.ops | length - 1)} else null end) end end end end
-      elif .last == null then .probs += ["line \($k): not in the form"]
-      elif .last.at == "skip" then .
-      elif .last.at == "text" then (if .ops[.cur].op == "new" then .ops[.cur].text += " " + $l else .ops[.cur].note.text += " " + $l end)
-      elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $l
-      elif .last.at == "field" then .ops[.cur].fields[.last.key] += " " + $l
-      else .ops[.last.i].value += " " + $l end)
-# A new record is checked by new() of the store itself, on an empty store: who may
-# create it, and the fields its prefix fixes, in the words of the store.
-| . as $r | .probs += [$r.ops[] | select(.op == "new") | . as $o
-    | ({records: [], next: {}} | new($o.code; $o.by; $o.text; $o.fields)) | select(.error) | "line \($o.line): \(.error)"]
+    | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
+    if $l == "" then .cur = null | .last = null | .skip = false
+    # The stop word, read as the router reads it (_route_has_done_sentinel).
+    # One pass over the line: jq'"'"'s gsub costs the square of its matches.
+    elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
+    elif $hdr == null and $reclike then .skipans = false | bad("a record line is <id or code>: <state> — <text>")
+    elif $hdr != null and $hdr.n != null then
+      ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)
+      | if ($ctab[$id] | not) then bad("\($id) is not in this message")
+        elif $mine[$id] == null and $hdr.code[0:2] == $S.prefix then bad("\($id) is \($S.by)'"'"'s own record and its file no longer holds it: leave it out")
+        elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
+        elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
+        elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
+          | if $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
+              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
+            elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
+              then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
+            else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
+              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
+        else $m.kinds[$id] as $kn | $rules[$kn] as $K
+          | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
+            else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
+              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
+    elif $hdr != null then
+      .skip = false | .skipans = false
+      | if ($hdr.text | hastext | not) then bad("a new record needs its text")
+        else .ops += [{op: "new", code: $hdr.code, state: $hdr.state, text: $hdr.text, rawf: [], line: $k}]
+          | .cur = (.ops | length - 1) | .last = {at: "text"} end
+    # Under a record line that is wrong nothing joins, but every line is still
+    # read for its form, so one retry can fix the whole reply.
+    elif .skip then
+      (if $cont then .
+       elif $isfield then
+         (if .skipans and (notekeys | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"]
+          elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
+          else . end)
+       else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"] end)
+    elif $isfield then
+      .ops[.cur // 0] as $op
+      | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
+        elif .given["\(.cur)|\($fkey)"] then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
+        else .given["\(.cur)|\($fkey)"] = true
+        | if $op.op == "new" then
+            if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
+            else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
+          # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
+          elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
+                  or ($mine[$op.id].set | index($fkey)) != null)
+            then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
+          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] | .last = null
+          # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
+          # wrapped list or object joins first.
+          elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
+          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, fresh: true, line: $k}]
+            | .last = {at: "op", i: (.ops | length - 1)} end end
+    elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
+    elif .last == null then .probs += ["line \($k): text that carries on (| ) has nothing above it to join"]
+    else ($l[2:] | ws) as $t
+      | if $t == "" then .
+        elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $t else .ops[.cur].note.text += " " + $t end)
+        elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $t
+        elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $t
+        else .ops[.last.i].raw += " " + $t end end)
+# A new record: its kind (its kind: line, else the stage'"'"'s first), its first
+# state, and its fields typed by that kind.
+| reduce range(0; .ops | length) as $i (.;
+    .ops[$i] as $o
+    | if $o.op != "new" then . else
+      ($o.kindline.kind // $S.creates[0]) as $kn | ($o.kindline.line // $o.line) as $kl
+      # The kind line'"'"'s own words are never echoed: a model wrote them.
+      | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), and this is no kind it creates"]
+        elif $o.state != $rules[$kn].initial then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
+        else reduce $o.rawf[] as $f (.ops[$i].fields = {};
+            fieldval($kn; $f.key; $f.val) as $fv
+            | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"] else .ops[$i].fields[$f.key] = $fv.v end)
+          | .ops[$i].kind = $kn end
+      | .ops[$i] |= {op, kind, code, text, fields, line} end)
+# A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
+| reduce range(0; .ops | length) as $i (.;
+    .ops[$i] as $o
+    | if $o.op != "field" then . else
+      fieldval($mine[$o.id].kind; $o.field; $o.raw) as $fv
+      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= {op, id, field, value: $fv.v, fresh, line} end end)
 | .ans as $answered
-| .probs += [$m.owes[]? | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
-# What changed in the store is never cut: only the problems of the reply itself are capped.
-| ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)"))]) as $moved
-| ([.probs[] | select(test("^line [0-9]+: ([A-Z0-9-]+ is [a-z-]+ now, not |[a-z_]+ of [A-Z0-9-]+ was set since it was read$)") | not)]) as $own
-| ($own | map(if length > 200 then .[:199] + "…" else . end)) as $own
-| ($own | length) as $np
-| (.ops | tojson), ($moved + (if $np > 20 then $own[:20] + ["… and \($np - 20) more"] else $own end))[]
-end'
+| .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
+| (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
+| (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
+| ($p | length) as $np
+| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
+    end
+  end'
 
-# The message with the states and set fields of the records it carries, as the
-# store holds them (the first line), then each carried record that moved and
-# each field set since the message's own (one a line); NOMSG or BROKEN alone.
-_ZB_REC_REPLY_SEEN_JQ='
-(try ($mraw | fromjson) catch null) as $m
-| if ($m | type) != "object" then "NOMSG"
-else (if $zbraw == "" then {records: []} else store($zbraw) end) as $s
-  | if $s == null then "BROKEN"
-    else (($m.carries // []) | map({key: ., value: true}) | from_entries) as $want
-      | [$s.records[] | select($want[.id])] as $rs
-      | ($rs | map({key: .id, value: true}) | from_entries) as $have
-      | [($m.carries // [])[] | select($have[.] | not)] as $gone
-      | if $keep and (($m.carries // []) | length) > 0 and $m.seen == null then "NOSEEN"
-        elif ($gone | length) > 0 then "MISSING \($gone | join(" "))" else
-        ($rs | map({key: .id, value: .state}) | from_entries) as $now
-      | ($rs | map({key: .id, value: [.fields | to_entries[] | select(.value != null) | .key]}) | from_entries) as $nowset
-      # The first reading keeps what the message showed, if it says.
-      | (if $keep and $m.seen != null then {seen: $m.seen, seenset: ($m.seenset // {})} else {seen: $now, seenset: $nowset} end) as $base
-      | ($m + $base | tojson),
-        (if $m.seen == null then empty else
-          ($rs[] | select($m.seen[.id] != null and $m.seen[.id] != .state) | "\(.id) is \(.state) now, not \($m.seen[.id])"),
-          ($rs[] | .id as $i | ($nowset[$i] - ($m.seenset[$i] // []))[] | "\(.) of \($i) was set since it was read") end)
-      end
-    end end'
-
-# zb_rec_reply_ops_v <ops-var> <problems-var> <store> <message-json> <by> <reply>
-# — the reply's record changes (a JSON list, each with its line) and its
-# problems (one a line); rc 1 when there is one, rc 2 when the store (or jq)
-# fails, which is not the reply's fault. Writes nothing.
+# zb_rec_reply_ops_v <ops-var> <problems-var> <file> <message-json> <stage-json>
+# <reply> — the reply's changes to the stage's own file (a JSON list, each with
+# its line) and its problems (one a line); rc 1 when there is one, rc 2 when
+# the file, the stage or the message is not one the model can be blamed for:
+# _ZB_REC_LIB_RC then says which (2 a file that cannot be used, 3 the setup or
+# jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
+# _ZB_REC_REPLY_BY the stage writing.
+_ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
-    local _store="$3" _raw="/dev/null" _res
-    _zro_ops="[]"; _zro_probs=""
-    [[ -e "$_store" ]] && _raw="$_store"
-    # A store it cannot read is not the reply's fault: rc 2, said so.
-    if [[ ! -e "$_store" && -e "$_store.bak" ]]; then
-        _zro_probs="the record store $_store is gone: $(zb_rec_kept_hint "$_store")"; return 2
-    elif [[ -e "$_store" && ! -s "$_store" ]]; then
-        # Empty is broken, as the store itself reads it; only a store not there is new.
-        _zro_probs="the record store $_store is empty: $(zb_rec_kept_hint "$_store")"; return 2
+    local _file="$3" _raw=/dev/null _absent=true _res _rest
+    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
+    [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
+    [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
+    [[ -e "$_file" && ! -f "$_file" ]] && { _zro_probs="$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; }
+    if [[ -e "$_file" ]]; then
+        [[ -r "$_file" ]] || { _zro_probs="cannot read $_file: make $_file readable"; return 2; }
+        [[ -s "$_file" ]] || { _zro_probs="$_file is not a records file (it is empty): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
+        _raw="$_file"; _absent=false
     fi
-    _res="$(jq -n -r -c --slurpfile rules "$_ZB_REC_RULES" --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --arg by "$5" --arg run "" --argjson try 0 \
-        --rawfile zbreply /dev/fd/3 "$_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" 3<<< "$6" 4<<< "$4" 2>&1)" \
-        || { [[ "$_res" == *"Could not open $_store: "* ]] && _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why" \
-                 || _zro_probs="jq: ${_res//$'\n'/ }"; return 2; }
-    if [[ "$_res" == NOSEEN ]]; then
-        _zro_probs="the message carries records but not what it showed of them (seen): make it with zb_rec_message"; return 2
-    elif [[ "$_res" == BROKEN ]]; then
-        _zro_probs="the record store $_store cannot be read: zb_rec_check $_store names why"; return 2
-    elif [[ "$_res" == "MISSING "* ]]; then
-        _zro_probs="the record store $_store does not hold: ${_res#MISSING } (carried by the message; zb_rec_check $_store names what it holds)"; return 2
-    fi
+    local -a _rf=("$_ZB_REC_RULES"/*.json)
+    [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
+    _res="$(jq -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
+        --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
+        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
+        || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
+    case "$_res" in
+        STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
+        NOMSG) _zro_probs="the message is not one zb_rec_message makes: make it with zb_rec_message"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "SETUP "*) _zro_probs="${_res#SETUP }"; _ZB_REC_LIB_RC=3; return 2 ;;
+        BROKEN) _zro_probs="$_file is not a records file (not one JSON object of its shape): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2 ;;
+        "OTHER "*) _zro_probs="$_file holds ${_res#OTHER }: a stage writes only its own (the caller passed another stage's file)"; _ZB_REC_LIB_RC=0; return 2 ;;
+        "PREFIX "*) _zro_probs="$_file: ${_res#PREFIX }: the stage given is not this file's (the caller's)"; _ZB_REC_LIB_RC=0; return 2 ;;
+    esac
     # The first line by read and the rest by its length: a pattern cut costs the
     # square of the text, which is long for a long reply.
+    _ZB_REC_LIB_RC=0
     IFS= read -r _zro_ops <<< "$_res"
-    _zro_probs="${_res:${#_zro_ops}+1}"
+    _rest="${_res:${#_zro_ops}+1}"
+    IFS= read -r _ZB_REC_REPLY_BY <<< "$_rest"
+    _rest="${_rest:${#_ZB_REC_REPLY_BY}+1}"
+    _ZB_REC_REPLY_BY="${_ZB_REC_REPLY_BY#BY }"
+    IFS= read -r _ZB_REC_REPLY_LINES <<< "$_rest"
+    _zro_probs="${_rest:${#_ZB_REC_REPLY_LINES}+1}"
+    _ZB_REC_REPLY_LINES="${_ZB_REC_REPLY_LINES#LINES }"
     [[ -z "$_zro_probs" ]]
 }
 
-# _zb_rec_reply_seen <msg-var> <changed-var> <message-json> <store> <first> — the
-# message with what its records are now, and what changed since (one jq); a
-# message that is not one, or a store that cannot be read, is said and rc 1.
-_zb_rec_reply_seen() {
-    local -n _zrs_m="$1" _zrs_c="$2"
-    local _res _raw=/dev/null _asked="the model was not asked" _keep=false
-    [[ "$5" == 1 ]] && _keep=true || _asked="the model is not asked again"
-    if [[ ! -e "$4" && -e "$4.bak" ]]; then
-        _zb_rec_fail "the record store $4 is gone: $(zb_rec_kept_hint "$4"); $_asked"; return 1
-    elif [[ -e "$4" && ! -s "$4" ]]; then
-        _zb_rec_fail "the record store $4 is empty: $(zb_rec_kept_hint "$4"); $_asked"; return 1
-    fi
-    [[ -e "$4" ]] && _raw="$4"
-    # The message reaches jq on a descriptor: with every carried record's state
-    # in it, it can be longer than one argument may be.
-    _res="$(jq -n -r --rawfile zbraw "$_raw" --rawfile mraw /dev/fd/4 --argjson keep "$_keep" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY_SEEN_JQ" 4<<< "$3" 2>&1)" \
-        || { [[ "$_res" == *"Could not open $4: "* ]] && _res=BROKEN || { _zb_rec_fail "jq could not run: ${_res//$'\n'/ }; $_asked"; return 1; }; }
-    if [[ "$_res" == NOSEEN ]]; then
-        _zb_rec_fail "the message carries records but not what it showed of them (seen): make it with zb_rec_message; $_asked"; return 1
-    elif [[ "$_res" == "MISSING "* ]]; then
-        # The message was made from another store, or this one lost them: not the model's.
-        _zb_rec_fail "the record store $4 does not hold: ${_res#MISSING } (carried by the message; zb_rec_check $4 names what it holds); $_asked"; return 1
-    elif [[ "$_res" == NOMSG ]]; then
-        _zb_rec_fail "the caller's message is not a message (a JSON object): $_asked"; return 1
-    elif [[ "$_res" == BROKEN ]]; then
-        _zb_rec_fail "the record store $4 cannot be read: zb_rec_check $4 names why; $_asked"; return 1
-    fi
-    IFS= read -r _zrs_m <<< "$_res"
-    _zrs_c="${_res:${#_zrs_m}+1}"
-    return 0
-}
-
-# zb_rec_reply_take <store> <message-json> <by> <ask-fn> <prompt> — ask the
-# model (<ask-fn> <prompt> prints its reply), turn the reply into record
-# changes and apply them in one write. A reply with problems is asked again
-# once, naming each wrong line (stage_prompt_reask); still wrong, the stage is
-# unusable: rc 2, saying why, nothing written. A store that cannot be read or
-# written is not the model's fault: rc 3, saying so, the model not asked again;
-# a model call that fails is the call's: rc 4 (ADR-060 §8), not asked again.
-# Prints the changes' ids.
+# zb_rec_reply_take <file> <message-json> <stage-json> <ask-fn> <prompt> — ask
+# the model (<ask-fn> <prompt> prints its reply), turn the reply into changes to
+# the stage's own file and apply them in one write. A reply with problems is
+# asked again once, naming each wrong line (stage_prompt_reask); still wrong,
+# the stage is unusable: rc 2, saying why, nothing written. What the model
+# cannot fix (the file, the stage given, the message) is rc 3, said before it
+# is asked; a model call that fails is the call's: rc 4 (ADR-060 §8), not asked
+# again. Prints the changes' ids. _ZB_REC_LIB_RC holds the records library's own
+# rc for a refusal no line of the reply caused (2 a file that cannot be used,
+# 3 the disk or the setup, else 0), which is what
+# zb_rec_status_line takes; the take's rc is not.
+_ZB_REC_LIB_RC=0
 zb_rec_reply_take() {
-    local _store="$1" _msg="$2" _by="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _ln _seen _changed _other _pl _first
-    local -A _have=()
-    _p="$_prompt"
-    # What the model cannot fix is said before it is asked: rc 3.
-    if [[ ! "$_by" =~ ^[a-z][a-z0-9_-]*$ || "$_by" == raiser || "$_by" == any ]]; then
-        _zb_rec_fail "the caller named no stage as who writes (${_by@Q}): the model was not asked"; return 3
-    fi
-    # The states the model is shown are the ones its answers are read against:
-    # a record moved during the call is refused, never moved back unseen.
-    _zb_rec_reply_seen _seen _changed "$_msg" "$_store" 1 || return 3
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _by
+    local -a _lines=()
+    _p="$_prompt"; _ZB_REC_LIB_RC=0
+    # What the model cannot fix is said before it is asked: rc 3. A file that
+    # cannot be used keeps the library's rc 2 for the status line.
+    zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
+    (( $? == 2 )) && { _zb_rec_fail "$_probs; the model was not asked"; return 3; }
+    _by="$_ZB_REC_REPLY_BY"
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _n=$?; _zb_rec_fail "the model call failed (rc $_n): the router's disposition, not the reply's form"; return 4; }
-        zb_rec_reply_ops_v _ops _probs "$_store" "$_seen" "$_by" "$_reply"; _n=$?
+        zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
         (( _n == 2 )) && { _zb_rec_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )); then
-            # The ids go out as they come; the store's messages are kept apart.
-            if { _out="$(zb_rec_apply "$_store" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
+            # The ids go out as they come; the file's messages are kept apart.
+            if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
                 [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
-            fi
-            _out="${_out#record-store: }"
+            else _ZB_REC_LIB_RC=$?; fi
+            _out="${_out#record-file: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
-                _n="${BASH_REMATCH[1]}"; _ln="$(jq -r --argjson n "$_n" '.[$n - 1].line' <<< "$_ops")"
-                _probs="line $_ln: ${BASH_REMATCH[2]}"
+                _ZB_REC_LIB_RC=0
+                read -r -a _lines <<< "$_ZB_REC_REPLY_LINES"
+                _probs="line ${_lines[${BASH_REMATCH[1]} - 1]:-?}: ${BASH_REMATCH[2]}"
                 (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
             else
-                _zb_rec_fail "the record store refused the write for its own reasons: $_out"; return 3
+                _zb_rec_fail "the records file refused the write for its own reasons: $_out"; return 3
             fi
         fi
-        if (( _try == 2 )); then
-            # On the last ask, a store that changed under the stage, and nothing
-            # else, is not the reply's fault.
-            # A carried record the store no longer holds is the store's too: carried
-            # ids are the keys of seen, written "ID":"state" (no cut of the message,
-            # which costs the square of its length).
-            _other=0
-            while IFS= read -r _pl; do
-                [[ "$_pl" =~ ^line\ [0-9]+:\ ([A-Z0-9-]+\ is\ [a-z-]+\ now,\ not\ |[a-z_]+\ of\ [A-Z0-9-]+\ was\ set\ since\ it\ was\ read$) ]] && continue
-                [[ "$_pl" =~ ^line\ [0-9]+:\ no\ record\ ([A-Z0-9-]+)$ && "$_seen" == *"\"${BASH_REMATCH[1]}\":\""* ]] && continue
-                _other=1
-            done <<< "$_probs"
-            (( _other )) || { _zb_rec_fail "the record store changed under the stage while it was asked: ${_probs//$'\n'/; }"; return 3; }
-            break
-        fi
-        # Every carried record that moved, and every field set, since the model
-        # was shown them is named, then read against the store as it is now.
-        _zb_rec_reply_seen _seen _changed "$_seen" "$_store" 0 || return 3
-        _have=(); _first=""
-        while IFS= read -r _pl; do
-            [[ "$_pl" =~ ^line\ [0-9]+:\ (.+)$ ]] && _have["${BASH_REMATCH[1]}"]=1
-        done <<< "$_probs"
-        while IFS= read -r _pl; do
-            [[ -n "$_pl" && -z "${_have[$_pl]:-}" ]] && _first+="$_pl"$'\n'
-        done <<< "$_changed"
-        _probs="$_first$_probs"
+        (( _try == 2 )) && break
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
     _zb_rec_fail "unusable: ${_probs//$'\n'/; }"
