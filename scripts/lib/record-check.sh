@@ -39,6 +39,7 @@ zb_rec_check() {
             elif ($r.born | type) != "string" or $r.born == "" then "\($r.id): it carries no stamp (born)"
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
+            elif ($r.state | type) != "string" or any($r.history[]; (.state | type) != "string") then "\($r.id): its state must be text, in its history too"
             elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
               then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
             else kind($r.kind) as $K
@@ -115,7 +116,7 @@ zb_rec_rules_check() {
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
                  (to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
-                 (to_entries[] | select([.value.type] | inside(["string", "number", "boolean", "array", "object"]) | not) | "\($k): field \(.key) needs a JSON type") end)
+                 (to_entries[] | select(.value.type | IN("string", "number", "boolean", "array", "object") | not) | "\($k): field \(.key) needs a JSON type") end)
             end' 2>&1)" || { printf 'record-file: %s: jq could not read the rules\n' "$_dir"; return 1; }
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
