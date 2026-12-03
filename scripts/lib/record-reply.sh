@@ -71,7 +71,8 @@ def fieldval($kn; $key; $val):
     else
 ($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
-| ($zbreply | split("\n") | to_entries) as $lines
+# A bare carriage return ends a line too (one pass, then a plain split).
+| ($zbreply | explode | map(if . == 13 then 10 else . end) | implode | split("\n") | to_entries) as $lines
 | reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
@@ -80,9 +81,13 @@ def fieldval($kn; $key; $val):
     | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
     # A record line behind a list mark (a bullet, a number, >) would be folded
     # into the item above and lost: it is a problem.
-    | ($l | sub("^([-*+>•]|[0-9]+[.)])\\s+"; "")) as $unmarked
-    | ($unmarked != $l and (($unmarked | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:"))
-        or (($unmarked | startswith($S.prefix)) and ($unmarked | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:"))))) as $marked
+    # Any markup before it (bullets, numbers, quotes, headings, bold, code
+    # marks, a check box, a no-break space) or between its id and colon.
+    # A line starting "|" is the prompt'"'"'s own mark for text that carries on (§9).
+    | (if $hdr != null or $reclike or ($l | startswith("|")) then false else
+        ($l | test("^[^A-Za-z0-9]*(?:[0-9]+[.)][^A-Za-z0-9]*)?(?:\\[[ xX]?\\][^A-Za-z0-9]*)?"
+                   + "(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}[-\\x{2010}-\\x{2015}\\x{2212}][0-9]+|" + $S.prefix + "[A-Z][A-Z0-9]{2,3})"
+                   + "[^A-Za-z0-9:\\x{FF1A}]{0,4}[:\\x{FF1A}]")) end) as $marked
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false

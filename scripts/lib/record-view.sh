@@ -139,9 +139,12 @@ zb_rec_unanswered() {
 zb_rec_unowed() {
     local _res
     _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
-      ($mr | fromjson) as $m | reply($r) as $p
-      | if $p == null then "BAD"
-        else "OK " + ([$p.answers[].id | select(isid) | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end' 3<<< "$2" 4<<< "$1")" || return 1
+      ($mr | try fromjson catch null) as $m | reply($r) as $p
+      | if ($m | type) != "object" or ($m.owes | type) != "array" or any($m.owes[]; type != "string") then "NOMSG"
+        elif $p == null then "BAD"
+        else "OK " + ([$p.answers[].id | select(isid) | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end' 3<<< "$2" 4<<< "$1" 2>&1)" \
+        || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
+    [[ "$_res" == NOMSG ]] && { _zb_rec_fail "the message is not one zb_rec_message makes (no list of owed ids): make it with zb_rec_message"; return 1; }
     [[ "$_res" == "OK "* ]] || { _zb_rec_fail "a reply it cannot read"; return 1; }
     printf '%s\n' "${_res#OK }"
 }

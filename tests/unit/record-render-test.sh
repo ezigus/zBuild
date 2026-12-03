@@ -209,6 +209,12 @@ for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D; do
     assert_eq "[D12] U+$_dc in an unsaved id: hidden for people, the record drawn" "0|no|yes" "$_rdd|$(_has "$_odd" "${_idn%-*}")|$(_has "$_odd" "see new record here")"
 done
 
+F5C="$T/records-five.json"; zb_rec_new_v _id "$F5C" fiver finding FVABC "five" ; zb_rec_new_v _id "$F5C" fiver finding FVAB1 "five with a digit"
+zb_rec_new_v _id "$F5C" fiver finding FVTXT "see FVABC-1 and $(printf 'FVAB1\u20111') and API$(printf '\u2014')and that"
+_o5="$(zb_rec_render_people "$T/no-saved-five" terminal "$F5C")"
+assert_eq "[D12] a five-character code is hidden, a look-alike dash after a digit too; a prose dash glued to a capital stays" "no|no|yes" \
+    "$(_has "$_o5" "FVABC-1")|$(_has "$_o5" "FVAB1")|$(_has "$_o5" "API$(printf '\u2014')and")"
+
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
 assert_eq "[D13] no saved copy yet: rc 0, drawn without ids, nothing said" "0|yes|no|" "$_rc|$(_has "$_o" "new finding [open]")|$(_has "$_o" RLLOCK-1)|$(cat "$T/d13.err")"

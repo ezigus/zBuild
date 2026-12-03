@@ -132,6 +132,21 @@ _parse "$_f1: answered — still ok
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
     "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 3: a record line starts at the start of its line' <<< "$_probs")|$(_yes grep -qF 'line 4: a record line starts at the start of its line' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+_nb=$'\u00a0'
+for _mk in "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
+    _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
+    assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
+        "$_rc|$(_yes grep -qF 'line 2: a record line starts at the start of its line' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
+done
+_parse "$_f1: answered — first"$'\r'"$_f2: answered — a second line after a bare carriage return"; _rc=$?
+assert_eq "[P3] a bare carriage return ends a line" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
+_parse "$_f1: answered — see the note
+see $_f2: it failed before"; _rc=$?
+assert_eq "[P3] an id inside prose, not at the start, carries on" "0|see the note see $_f2: it failed before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
+_parse "$_f1: answered — one
+
+$_f1: assumed — two"
+assert_eq "[P4] another stage's record answered twice in one reply" "yes" "$(_yes grep -qF "line 3: $_f1 is answered once a reply" <<< "$_probs")"
 _parse "$_f1: answered — the list:
 - a.sh is fine
 - FIXME: b.sh too"; _rc=$?

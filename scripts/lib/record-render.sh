@@ -164,7 +164,7 @@ zb_rec_render_prompt() {
                   and ($r.settled | not)))
               | "\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | "\n\(.key): \(.value | val | onprompt)"] | join(""))
-                + ([$r.answers[] | "\nanswer from \(.by): \(.state) (seen \(.seen)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
+                + ([$r.answers[] | "\nanswer from \(.by | cleanc): \(.state | cleanc) (seen \(.seen | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
@@ -211,10 +211,10 @@ zb_rec_render_people() {
             | if $where == "markdown"
               then "- **\($label)** (\(.state)\($vd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
                 + ([.fields | to_entries[] | "\n  - \(.key): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))
-                + ([.answers[] | "\n  - answer from \(.by) (\(.state), seen \(.seen)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
+                + ([.answers[] | "\n  - answer from \(.by | onmd) (\(.state | onmd), seen \(.seen | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"] | join(""))
               else "\($label) [\(.state)\($vd)] \(.text | mask | hideids($kept; $kinds) | onterm)"
                 + ([.fields | to_entries[] | "\n    \(.key): \(.value | val | mask | hideids($kept; $kinds) | onterm)"] | join(""))
-                + ([.answers[] | "\n    answer from \(.by) [\(.state), seen \(.seen)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
+                + ([.answers[] | "\n    answer from \(.by | onterm) [\(.state | onterm), seen \(.seen | onterm)]: \(.text | mask | hideids($kept; $kinds) | onterm)"] | join("")) end]
           | join("\n"));' "${_ZB_REC_PATS[@]}" --arg where "$_where" --argjson kb "$_kb" --argjson ns "$_i" --arg names "$_names" "${_sargs[@]+"${_sargs[@]}"}" -- "$@" || return
     _res="$_ZB_REC_VIEW_OUT"
     IFS= read -r _head <<< "$_res"; _res="${_res:${#_head}+1}"
