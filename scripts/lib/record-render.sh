@@ -320,8 +320,8 @@ zb_rec_status_line() {
         for _id in "${_ids[@]}"; do
             [[ -n "${_said[$_id]+x}" ]] && continue
             _said[$_id]="a new record"
-            for _c in "$_id"; do
-                [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]] || continue
+            _c="$_id"
+            while [[ "$_c" =~ ^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+$ ]]; do
                 if (( ${#_ids[@]} > 8 )); then [[ -n "${_ok[$_c]+x}" ]] && { _said[$_id]="$_id"; break; }
                 else local _ore='(^|[^\\])"id"[[:space:]]*:[[:space:]]*"'"$_c"'"'
                     [[ "$_other" =~ $_ore ]] && { _said[$_id]="$_id"; break; }; fi
@@ -335,6 +335,7 @@ zb_rec_status_line() {
                     [[ "$_st" =~ $_re ]] && { _k="${BASH_REMATCH[1]}"; [[ "$_k" =~ ^[a-z][a-z-]{0,30}$ ]] || _k=record
                         _said[$_id]="${_id%"$_c"}a new $_k"; break; }
                 fi
+                break
             done
         done
         _rest="$_m"
