@@ -98,11 +98,18 @@ assert_eq "[V3] and each carried record's state and kind, as the view holds them
     '{"TELOCK-1":"open","BUTRAP-1":"open"}|{"TELOCK-1":"finding","BUTRAP-1":"change"}' "$(jq -c '.seen, .kinds' <<< "$_m" | paste -sd '|' -)"
 zb_rec_message engine build "TENOPE-1" "" "$TE" > /dev/null 2> "$T/v3.err"; _rc=$?
 assert_eq "[V3] an unknown record is refused" "1|yes" "$_rc|$(_yes grep -q 'a message carries no unknown record: TENOPE-1' "$T/v3.err")"
-_uk="$T/records-unknownkind.json"; zb_rec_new_v _x "$_uk" lens finding LNKIND "a kind retired since"
-jq -c '.records[0].kind = "lens-note"' "$_uk" > "$_uk.x" && mv "$_uk.x" "$_uk"
+# A kind retired since: the record written by the library under rules that still had it.
+_old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_old/"; cp "$_old/finding.json" "$_old/lens-note.json"
+_uk="$T/records-unknownkind.json"
+ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
 zb_rec_message engine build "LNKIND-1" "" "$_uk" > /dev/null 2> "$T/v3k.err"; _rc=$?
 assert_eq "[V3] a record whose kind the rules lack is not carried: its file cannot be used, rc 2, zb_rec_check named" "2|yes" \
     "$_rc|$(_yes grep -q 'LNKIND-1: unknown kind lens-note.*zb_rec_check' "$T/v3k.err")"
+_us="$T/records-unknownstate.json"; zb_rec_new_v _x "$_us" lens finding LNSTAT "a state hand-edited"
+jq -c '.records[0].state = "weird"' "$_us" > "$_us.x" && mv "$_us.x" "$_us"
+zb_rec_message engine build "LNSTAT-1" "" "$_us" > /dev/null 2> "$T/v3s.err"; _rc=$?
+assert_eq "[V3] nor a record in a state its kind lacks: rc 2, zb_rec_check named" "2|yes" \
+    "$_rc|$(_yes grep -q 'LNSTAT-1: a finding has no state weird.*zb_rec_check' "$T/v3s.err")"
 zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
 assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"

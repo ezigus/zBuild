@@ -271,7 +271,7 @@ _parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
 assert_eq "[P4] 20 problems: all named, none counted" "1|no|yes" "$_rc|$(_w 'more')|$(_w 'line 22:')"
 _many=""; for _i in $(seq 1 21); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
-assert_eq "[P4] 21 problems: 20 named, one counted" "1|yes|no" "$_rc|$(_w '… and 1 more')|$(_w 'line 23:')"
+assert_eq "[P4] 21 problems: 20 named, one counted" "1|yes|yes|no" "$_rc|$(_w '… and 1 more')|$(_w 'line 22:')|$(_w 'line 23:')"
 _parse "$(printf 'y%.0s' $(seq 1 300))"
 assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1 } END { print bad ? "no" : "yes" }' <<< "$_probs")"
 _parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 170)): v"; _rc=$?

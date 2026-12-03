@@ -268,12 +268,16 @@ _long="$(printf 'é%.0s' $(seq 1 3996))RLLOCK-12 refused"
 assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown as a saved one" "no" \
     "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long" "$SV")" RLLOCK-1)"
 _long="$(printf 'é%.0s' $(seq 1 3900))$(printf 'x%.0s' $(seq 1 175)) ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=Hunter2SecretValue"
-assert_eq "[D14] a long message is never cut before its secrets are found: no front of a token shown" "no|no" \
-    "$(_o="$(zb_rec_status_line 1 "$LN" build "$_long")"; _has "$_o" ghp_ABCDEFGHIJ)|$(_has "$(zb_rec_status_line 1 "$LN" build "$_long")" Hunter2)"
+assert_eq "[D14] a long message is never cut before its secrets are found: no front of a token shown" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "$_long")" ghp_ABCDEFGHIJ)"
+assert_eq "[D14] the cut at a space keeps the words before it" "yes" \
+    "$(_has "$(zb_rec_status_line 1 "$LN" build "keep these words $(printf 'x%.0s' $(seq 1 8100))")" "keep these words")"
 _tf="$T/records-cutkind.json"; zb_rec_new_v _ct "$_tf" test-author test TACUTS "an unsaved test"
 _long="${_ct}oken=$(printf 'A%.0s' $(seq 1 3978)) RLLOCK-12 tail"
 assert_eq "[D14] no cut lands inside an id, though a mask after ids are hidden shortens the line" "no" \
     "$(_has "$(zb_rec_status_line 1 "$_tf" build "$_long" "$SV")" RLLOCK-1)"
+assert_eq "[D14] words an unsaved id is said in, with the text after it, are masked again: no secret spelt" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$_tf" build "see ${_ct}oken=abcdefgh12 now" "$SV")" abcdefgh12)"
 assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
 assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \

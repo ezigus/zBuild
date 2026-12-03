@@ -147,8 +147,8 @@ _zb_rec_render_pats() {
 # zb_rec_render_prompt <message> <file…> — what the message shows, drawn in the
 # reply form: the records it carries, each once, in the state it holds for
 # them, each with every answer to it: open ones not settled, and owed ones. rc 2, nothing
-# drawn, when a file cannot be used, a carried record is in none, or the
-# message is not one zb_rec_message makes.
+# drawn, when a file cannot be used; rc 3 (the caller's) when a carried record
+# is in none, or the message is not one zb_rec_message makes.
 zb_rec_render_prompt() {
     local _msg="$1" _res; shift
     _zb_rec_render_pats
@@ -179,9 +179,10 @@ zb_rec_render_prompt() {
 # in the files, with its verdict, fields and answers, escaped for where it
 # goes; an id no saved file in <saved-folder> holds is shown as new. A saved
 # JSON that is no records file (a result) counts only by the ids it holds as
-# objects' ids, unless named like a file drawn. rc 2, nothing drawn, for a file that cannot be used, an
-# unknown place, or no saved folder named. rc 3 when the records are drawn with
-# no id because a saved copy cannot be used, said why; no saved copy yet is rc 0.
+# objects' ids, unless named like a file drawn. rc 2, nothing drawn, for a file
+# that cannot be used; rc 3 (the caller's) for an unknown place or no saved folder
+# named, and when the records are drawn with no id because a saved copy cannot
+# be used, said why; no saved copy yet is rc 0.
 zb_rec_render_people() {
     local _sv="$1" _where="$2" _res _s _i=0 _kb=0 _head
     shift 2

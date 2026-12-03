@@ -93,7 +93,9 @@ zb_rec_view() {
 # its reply owes an answer for (ids split on white space, never globbed; owed
 # ones must be carried), and each carried record's state, kind, stamp (`of`) and
 # the stamp of its raiser's latest move (`after`) as the view holds them. An
-# unknown id is refused, rc 1; the view's own refusals are rc 2.
+# unknown id is refused, rc 1; a file that cannot be used, or a carried record
+# zb_rec_check would refuse (a kind or state the rules lack), rc 2; files that
+# disagree, rc 3.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
@@ -104,9 +106,11 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
-      | ([$c[] | select($u == null and $rules[$ix[.].kind] == null)][0]) as $uk
+      # A message carries only records zb_rec_check takes: a known kind, in one of its states.
+      | ([$c[] | select($u == null) | $ix[.] as $r | $rules[$r.kind] as $K
+          | if $K == null then "\(.): unknown kind \($r.kind)" elif ($K.states | index($r.state)) == null then "\(.): a \($r.kind) has no state \($r.state)" else empty end][0]) as $uk
       | if $u != null then "ERR a message carries no unknown record: \($u)"
-        elif $uk != null then "BAD \($uk): unknown kind \($ix[$uk].kind) in its file: zb_rec_check names it; \($fix)"
+        elif $uk != null then "BAD \($uk) in its file: zb_rec_check names it; \($fix)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
