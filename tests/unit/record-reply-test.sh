@@ -69,6 +69,11 @@ assert_eq "[P4] under a record line that is wrong, every other wrong line is nam
     "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
 _parse "$_c1: bogus — x"$'\n'"stepz: 3"; _rc=$?
 assert_eq "[P4] under a wrong move of one's own record, a field no kind has is named on the first try" "1|yes" "$_rc|$(_yes grep -qF 'line 2:' <<< "$_probs")"
+_gone="$T/records-gone.json"; zb_rec_new_v _id "$_gone" build change BUGONE "made, then the file moved aside"
+_mgone="$(zb_rec_message engine build "BUGONE-1" "" "$_gone")"
+zb_rec_reply_ops_v _ops _probs "$T/records-build-new.json" "$_mgone" "$ST" "BUGONE-1: answered — mine once"; _rc=$?
+assert_eq "[P4] an id of the stage's own prefix its file does not hold is never answered, its file empty or not" "1|yes|[]" \
+    "$_rc|$(_yes grep -qF "line 1: BUGONE-1 is build's own record and its file no longer holds it: leave it out" <<< "$_probs")|$_ops"
 _parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
 _parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
@@ -266,6 +271,8 @@ assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1
 _parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 300)): v"; _rc=$?
 assert_eq "[P4] each cut to 200 characters: a long field name's problem ends cut" "1|yes" \
     "$_rc|$(jq -Rr 'select(startswith("line 2:")) | if length == 200 and endswith("…") then "yes" else "no" end' <<< "$_probs")"
+_parse "$_f1: answered — released"$'\n'"| loop complete"; _rc=$?
+assert_eq "[P3] a carried-on line that is the stop word is the stop word, as the router reads it: not joined" "0|released" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 _parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE is not reached yet"; _rc=$?
 assert_eq "[P3] the stop word inside prose is no stop word: the line is not in the form" "1|yes" "$_rc|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
 _parse "$_f1: answered — x"$'\n'"BUTRAP-1: Shut — y"$'\n'"files: a.sh"; _rc=$?
@@ -321,7 +328,7 @@ _mg="$(zb_rec_message engine test "TEGATE-2" "" "$_G")"; jq -c 'del(.records[1])
 _ask_gate() { printf '%s\n' "TEGATE-2: answered — fine"; }
 zb_rec_reply_take "$_G" "$_mg" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' _ask_gate "p" > /dev/null 2> "$T/p6g.err"; _rc=$?
 assert_eq "[P5] a record shown but gone from the stage's own file is never answered: named to the model, then rc 2, nothing written" "2|yes|0" \
-    "$_rc|$(_yes grep -q "TEGATE-2 is test's own record" "$T/p6g.err")|$(jq '.answers | length' "$_G")"
+    "$_rc|$(_yes grep -q "TEGATE-2 is test's own record and its file no longer holds it" "$T/p6g.err")|$(jq '.answers | length' "$_G")"
 zb_rec_reply_take "$BU" "$_msg" '{"by": "build", "prefix": "BX", "creates": ["change"]}' _ask_n "p" > /dev/null 2> "$T/p6p.err"; _rc=$?
 assert_eq "[P6] a stage whose prefix is not its file's: the caller's, rc 3, not asked, the library's rc 0" "3|0|0|yes" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC|$(_yes grep -q "its records start with BU, not BX" "$T/p6p.err")"
 zb_rec_reply_take "$BU" '{"carries": ["TELOCK-1"]}' "$ST" _ask_n "p" > /dev/null 2> "$T/p6c.err"; _rc=$?

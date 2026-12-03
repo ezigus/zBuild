@@ -104,6 +104,7 @@ def fieldval($kn; $key; $val):
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false | .skipans = ($mine[$id] == null and $hdr.code[0:2] != $S.prefix)
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")
+        elif $mine[$id] == null and $hdr.code[0:2] == $S.prefix then bad("\($id) is \($S.by)'"'"'s own record and its file no longer holds it: leave it out")
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K

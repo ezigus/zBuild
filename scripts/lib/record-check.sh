@@ -44,7 +44,7 @@ zb_rec_check() {
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
-            elif ($r.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+\\z") | not) then "\($r.id): not an id of the form (TELOCK-1)"
+            elif ($r.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z") | not) then "\($r.id): not an id of the form (TELOCK-1)"
             elif $r.id[0:2] != $p then "\($r.id): this file'"'"'s records start with \($p)"
             elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
               then "\($r.id): at or above its counter, so it could be given again"

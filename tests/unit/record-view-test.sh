@@ -153,6 +153,9 @@ assert_eq "[V5] moved back to open, the old met still does not count: a new verd
     "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
 _ans "$QA" issue-acceptance "$_r1" met "proved again" '{}' "$TA2"
 assert_eq "[V5] a verdict given since counts again" "met|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
+zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
+assert_eq "[V5] a field the raiser fills after a verdict voids it too: the verdict judged the record as it was" "[]|false" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
 # Two stages' verdicts: kept apart, whatever order the files come in.
 BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
 zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"

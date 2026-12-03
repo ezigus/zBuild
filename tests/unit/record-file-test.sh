@@ -275,6 +275,7 @@ _bad ansafter "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "fi
 _bad anskind "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind null"
 _bad anskind5 "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": 5, "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind 5"
 _bad ansstate "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": ["answered"], "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
+_bad id16 "$(jq -c '.records[0].id = "TELOCK-0000000000000001"' <<< "$_good")" "not an id of the form"
 _bad idnl "$(jq -c '.records[0].id += "\n"' <<< "$_good")" "not an id of the form"
 jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "ghp_x", "of": "x", "after": "x", "text": "t"}]' <<< "$_good" > "$T/seenword.json"
 zb_rec_check "$T/seenword.json" > "$T/seenword.out" 2>&1; _rc=$?
