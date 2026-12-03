@@ -83,16 +83,16 @@ def fieldval($kn; $key; $val):
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
     | (if $h0 != null and ($h0.n != null or $h0.code[0:2] == $S.prefix) then $h0 else null end) as $hdr
     | (($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+:")) or (($l | startswith($S.prefix)) and ($l | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}(-[0-9]+)?:")))) as $reclike
-    # A record line behind a list mark (a bullet, a number, >) would be folded
-    # into the item above and lost: it is a problem.
-    # Any markup before it (bullets, numbers, quotes, headings, bold, code
-    # marks, a check box, a no-break space) or between its id and colon.
-    # A line starting "|" is the prompt'"'"'s own mark for text that carries on (§9).
+    # One plain rule, no list of marks: with invisible characters dropped, a
+    # line whose first letters or digits (after a short list label like 1. or
+    # a)) are an id, or a code of the stage'"'"'s prefix, then a colon, is a
+    # record line written wrong: folded into the item above it would be lost,
+    # so it is a problem. A line starting "|" is the prompt'"'"'s own mark for
+    # text that carries on (§9).
     | (if $hdr != null or $reclike or ($l | startswith("|")) then false else
-        # Only list and format marks before it: a bracket or a quote opens prose.
-        ($l | test("^[-*+>#`_~\\s\\x{00A0}\\x{2022}\\x{25E6}\\x{2013}\\x{2014}]*(?:[0-9]+[.)][-*+>#`_~\\s\\x{00A0}]*)?(?:\\[[ xX]?\\][-*+>#`_~\\s]*)?"
-                   + "(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}[-\\x{2010}-\\x{2015}\\x{2212}][0-9]+|" + $S.prefix + "[A-Z][A-Z0-9]{2,3})"
-                   + "[`*_~\\s]{0,4}[:\\x{FF1A}]")) end) as $marked
+        ($l | gsub("\\p{Cf}"; "") | test("^[^\\p{L}\\p{N}]*(?:(?:[0-9]{1,3}|[a-z]|[ivx]{1,4})[^\\p{L}\\p{N}]+)?"
+                   + "(?:[A-Z]{2}[A-Z][A-Z0-9]{2,3}[\\p{Pd}\\x{2212}\\x{2043}\\x{02D7}][0-9]+|" + $S.prefix + "[A-Z][A-Z0-9]{2,3})"
+                   + "[^\\p{L}\\p{N}:\\x{FF1A}]{0,4}[:\\x{FF1A}]")) end) as $marked
     | (if $hdr != null then null else [$l | capture("^(?<key>[A-Za-z][A-Za-z _]*[A-Za-z]|[A-Za-z]):\\s*(?<val>.*)$")?][0] end) as $fc
     | (($fc.key // "") | ascii_downcase | gsub(" "; "_")) as $fkey
     | (if $fc == null or $reclike then false
@@ -102,7 +102,7 @@ def fieldval($kn; $key; $val):
     if $l == "" then .cur = null | .last = null | .skip = false
     elif $l == "LOOP_COMPLETE" then .
     elif $hdr == null and $reclike then bad("a record line is <id or code>: <state> — <text>")
-    elif $marked then .probs += ["line \($k): a record line starts at the start of its line, with no mark before it; a line of text does not start with an id"]
+    elif $marked then .probs += ["line \($k): a record line starts at the start of its line, written <id or code>: <state> — <text> with nothing before it; a line of text does not start with an id"]
     elif $hdr != null and $hdr.n != null then
       ("\($hdr.code)-\($hdr.n)") as $id | .skip = false
       | if ($ctab[$id] | not) then bad("\($id) is not in this message")

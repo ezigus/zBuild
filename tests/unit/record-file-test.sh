@@ -261,6 +261,7 @@ _bad ansof "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "findi
 _bad ansafter "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, after)"
 _bad anskind "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind null"
 _bad anskind5 "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": 5, "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind 5"
+_bad ansstate "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": ["answered"], "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: its state and seen must be text"
 _bad noborn "$(jq -c '.records[0] |= del(.born)' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"

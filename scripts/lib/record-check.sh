@@ -53,6 +53,7 @@ zb_rec_check() {
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
+              elif ($a.state | type) != "string" or ($a.seen | type) != "string" then "an answer to \($a.id): its state and seen must be text"
               elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): a \($a.kind) is answered \($K.answers | words), not \($a.state)"
               else empty end end)' "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { printf 'record-file: %s: %s\n' "$1" "${_out//$'\n'/ }"; return 1; }

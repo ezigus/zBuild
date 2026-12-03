@@ -35,7 +35,7 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string"
     and all(.history[]; type == "object"))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
     | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and ($own[.id] | not)
-      and (.of | type) == "string" and (.after | type) == "string"))
+      and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
 def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else null end;
