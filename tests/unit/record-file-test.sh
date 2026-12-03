@@ -234,6 +234,26 @@ _before="$(cat "$X")"
 zb_rec_apply "$X" test '[{"op":"new","kind":"finding","code":"TEITEM","text":"ok"},{"op":"move","id":"TEITEM-4","to":"shut"}]' 2> "$T/f6.err"; _rc=$?
 assert_eq "[F6] a batch with a refused change writes none of it" "1|yes" "$_rc|$(_yes test "$(cat "$X")" == "$_before")"
 assert_contains "[F6] naming the change refused, counted from 1" "$(cat "$T/f6.err")" "change 2: a finding has no state shut"
+zb_rec_apply "$X" test '[{"op":"move","id":"TEITEM-4","to":"shut"},{"op":"new","kind":"finding","code":"TEITEM","text":"ok"}]' 2> "$T/f6b.err"; _rc=$?
+assert_eq "[F6] a change refused first in a batch is named too, rc 1, nothing written" "1|yes" "$_rc|$(_yes grep -q 'change 1: a finding has no state shut' "$T/f6b.err")"
+# Each refusal of a change, named (F4): one record of test's to refuse changes on.
+_R="$T/refusals.json"; zb_rec_new_v _id "$_R" test finding TEREFS "a record" && zb_rec_field "$_R" test TEREFS-1 severity '"high"'
+while IFS='|' read -r _ops _want; do
+    _before="$(cat "$_R")"
+    zb_rec_apply "$_R" test "$_ops" > /dev/null 2> "$T/f4r.err"; _rc=$?
+    assert_eq "[F4] refused, named, the file as it was: $_want" "1|yes|yes" "$_rc|$(_yes grep -qF "$_want" "$T/f4r.err")|$(_yes test "$(cat "$_R")" == "$_before")"
+done <<'ROWS'
+[{"op":"new","kind":"finding","code":"TEREFS","text":""}]|a record needs its text
+[{"op":"new","kind":"finding","code":"TEREFS","text":"x","fields":{"nosuch":1}}]|a finding has no field nosuch
+[{"op":"move","id":"TEREFS-1","at":"confirmed","to":"closed"}]|TEREFS-1 is open now, not confirmed
+[{"op":"field","id":"TEREFS-1","field":"severity","value":"low","fresh":true}]|severity of TEREFS-1 is set already
+[{"op":"note","id":"TEGONE-1","at":"open","note":{"text":"x"}}]|no record TEGONE-1
+[{"op":"field","id":"TEGONE-1","field":"severity","value":"low"}]|no record TEGONE-1
+[{"op":"answer","id":"BUOTHR-1","state":"answered","seen":"open","of":"x","after":"x","text":"t"}]|no kind
+[{"op":"answer","id":"BUOTHR-1","kind":"finding","state":"answered","of":"x","after":"x","text":"t"}]|an answer names the state it saw
+["not an object"]|not a change
+[{"op":"move","id":5,"to":"closed"}]|its id must be text
+ROWS
 zb_rec_apply "$X" test 'not json' 2> "$T/f6b.err"; _rc=$?
 assert_eq "[F6] changes that are not a JSON list are refused" "1|yes" "$_rc|$(_yes grep -q 'the changes are not a JSON list' "$T/f6b.err")"
 zb_rec_apply "$X" test '[{"op": "drop", "id": "TEITEM-1"}]' 2> "$T/f6c.err"; _rc=$?
