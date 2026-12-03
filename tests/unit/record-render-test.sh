@@ -61,7 +61,7 @@ setup_test_env "record-render"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq=""
+_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq="" _r3=""
 _yes() { "$@" && echo yes || echo no; }
 _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
@@ -200,8 +200,13 @@ assert_eq "[D12] an id only a saved copy holds is shown: another stage's unsaved
 zb_rec_new_v _id "$LN" review_lenses finding RLDSH2 "$(printf 'see %s\u02d7%s and %s\u2043%s' "${_idn%-*}" "${_idn##*-}" "${_idn%-*}" "${_idn##*-}")"
 assert_eq "[D12] a modifier minus and a hyphen bullet in an id count as dashes" "no" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "${_idn%-*}")"
 zb_rec_new_v _id "$LN" review_lenses finding RLPROS "$(printf 'RLLOCK\u20141 is open \u2014 a prose dash, and RLLOCK\u20121 one too')"
-assert_eq "[D12] every look-alike dash in an id counts; a prose dash stays" "yes|yes" \
-    "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")|yes"
+assert_eq "[D12] a look-alike dash in an id counts; a prose dash stays" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$LN")" "RLLOCK-1 is open $(printf '\u2014') a prose dash, and RLLOCK-1 one too")"
+for _dc in 02D7 2010 2011 2012 2013 2014 2015 2043 2212 FE58 FE63 FF0D; do
+    printf -v _dch "\\u$_dc"; printf -v _dch "$_dch"
+    DD="$T/records-dash-$_dc.json"; zb_rec_new_v _id "$DD" review_lenses finding RLDASH "see ${_idn%-*}${_dch}${_idn##*-} here"
+    assert_eq "[D12] U+$_dc in an unsaved id: hidden for people" "no" "$(_has "$(zb_rec_render_people "$SV" terminal "$DD" "$LN")" "${_idn%-*}")"
+done
 
 # ── D13 ──────────────────────────────────────────────────────────────────────
 _o="$(zb_rec_render_people "$T/no-saved-folder" terminal "$LN" 2> "$T/d13.err")"; _rc=$?
@@ -298,6 +303,13 @@ assert_eq "[D17] a design part done, a requirement met and a test held-pass are 
 _ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
 assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
     "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
+
+# An answer given before the raiser's latest move is marked so in a prompt.
+RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
+zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
+_ans "$QA3" issue-acceptance "$_r3" met "proved" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
+assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: met (seen open, before its latest move) — proved")"
 
 # Two stages' verdicts kept apart: one's errors keep the record in, both drawn.
 BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"

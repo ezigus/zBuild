@@ -34,6 +34,7 @@ zb_rec_check() {
         | .records | arrays | .[] | . as $r
           | if ($r | type) != "object" or ($r.id | type) != "string" or ($r.kind | type) != "string" or ($r.fields | type) != "object" or ($r.history | type) != "array"
               then "\(($r | objects | .id | strings) // "a record"): its fields must be an object and its history a list, with a text id and kind"
+            elif ($r.born | type) != "string" then "\($r.id): it carries no stamp (born)"
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
             else kind($r.kind) as $K
@@ -48,7 +49,7 @@ zb_rec_check() {
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
             elif any($st.records[]?; .id == $a.id) then "an answer to \($a.id): the file'"'"'s own record"
-            elif ($a.of | type) != "string" or ($a.moves | type) != "number" then "an answer to \($a.id): it names no record it answered (of, moves)"
+            elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else kind($a.kind) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
               elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): a \($a.kind) is answered \($K.answers | words), not \($a.state)"

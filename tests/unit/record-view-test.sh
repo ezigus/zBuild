@@ -24,7 +24,8 @@
 #             run and try with the same text, so an id given again after a file
 #             is put back never takes the old record's answers or verdict
 # V5 [change] a record's verdicts: each stage's latest answer whose word its
-#             kind names a verdict, given since the raiser last moved it, kept
+#             kind names a verdict, given after the raiser's latest move (named
+#             by that move's stamp, so one lost in a put-back never matches), kept
 #             apart, never merged; the record is
 #             settled only when every one of them settles it, so one stage's
 #             errors stand beside another's done (decided with the user, #2677)
@@ -43,7 +44,7 @@ setup_test_env "record-view"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg=""
+_c1="" _f1="" _f2="" _r1="" _t1="" _old="" _new="" _d1="" _o4="" _n4="" _bg="" _rr=""
 _yes() { "$@" && echo yes || echo no; }
 TE="$T/records-test.json"; BU="$T/records-build.json"; TA="$T/records-test-author.json"
 zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released"
@@ -170,6 +171,15 @@ assert_eq "[V6] an id given again with a text that differs only after character 
 _big="$T/records-big.json"; zb_rec_new_v _bg "$_big" test finding TEBIGG "$(printf 'y%.0s' $(seq 1 5000))"
 assert_eq "[V6] a message names each carried record by its stamp: it does not grow with the record's text" "yes" \
     "$( (( $(zb_rec_message engine build "$_bg" "" "$_big" | wc -c) < 600 )) && echo yes || echo no)"
+
+# A move lost in a put-back never comes back: an answer names the stamp of the
+# move it judged, not a count of moves.
+IR="$T/records-ir.json"; JD="$T/records-jd.json"
+zb_rec_new_v _rr "$IR" intake requirement RQBACK "a requirement"; zb_rec_move "$IR" intake "$_rr" rejudge; cp "$IR" "$T/ir.saved"
+zb_rec_move "$IR" intake "$_rr" open; _ans "$JD" judge "$_rr" met "proved" '{}' "$IR"
+zb_rec_move "$IR" intake "$_rr" rejudge; cp "$T/ir.saved" "$IR"; zb_rec_move "$IR" intake "$_rr" open
+assert_eq "[V5] after a put-back and the same number of moves again, the old verdict still does not count" "[]|false" \
+    "$(zb_rec_view "$IR" "$JD" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
 # A file put back from its saved copy gives an id again: an answer to the old

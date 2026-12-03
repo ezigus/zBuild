@@ -30,9 +30,10 @@ _ZB_REC_VIEW_JQ='
         # record. Its verdicts are each stage'"'"'s latest answer whose word the
         # kind names one (a stage'"'"'s own answers are in time order), kept apart,
         # never merged; it is settled only when every one of them settles it.
-        # A verdict counts only if given since the raiser last moved the record.
-        | [$fs[].doc.records[] | birth as $b | moves as $mv | [($ans[.id] // [])[] | select(.of == $b)] as $a | $rules[.kind] as $K
-            | ([$a[] | select(.moves == $mv and (.state as $w | ($K.verdicts // []) | index($w)))] | group_by(.by) | map(last | {state, by, run, try})) as $vs
+        # A verdict counts only if given after the latest move of the raiser (named by
+        # the stamp of that move); each answer says whether it was (current).
+        | [$fs[].doc.records[] | birth as $b | lastmove as $lm | [($ans[.id] // [])[] | select(.of == $b) | . + {current: (.after == $lm)}] as $a | $rules[.kind] as $K
+            | ([$a[] | select(.current and (.state as $w | ($K.verdicts // []) | index($w)))] | group_by(.by) | map(last | {state, by, run, try})) as $vs
             | . + {answers: $a, verdicts: $vs,
                    settled: (($vs | length) > 0 and all($vs[]; .state as $w | ($K.settles // []) | index($w)))}] as $view
         | $view | viewtail
@@ -87,9 +88,9 @@ zb_rec_view() {
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
 # to another (the engine decides where it goes): the records it carries and those
 # its reply owes an answer for (ids split on white space, never globbed; owed
-# ones must be carried), and each carried record's state, kind, birth (when it
-# was raised and its text) and moves (how often its raiser moved it) as the
-# view holds them. An unknown id is refused, rc 1; the view's own refusals are rc 2.
+# ones must be carried), and each carried record's state, kind, stamp (`of`) and
+# the stamp of its raiser's latest move (`after`) as the view holds them. An
+# unknown id is refused, rc 1; the view's own refusals are rc 2.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
     shift 4
@@ -105,7 +106,7 @@ zb_rec_message() {
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
               kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
               of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries),
-              moves: ($c | map({key: ., value: ($ix[.] | moves)}) | from_entries)} end;' \
+              after: ($c | map({key: ., value: ($ix[.] | lastmove)}) | from_entries)} end;' \
         --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@" || return
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
@@ -117,11 +118,11 @@ _ZB_REC_REPLY='def reply($r): parsed($r) | if length == 1 and (.[0] | type == "o
     and all(.answers[]; type == "object" and (.id | type) == "string")) then .[0] else null end;'
 zb_rec_unanswered() {
     local _res
-    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
-      reply($r) as $p
+    _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      ($mr | fromjson) as $m | reply($r) as $p
       | (($m.owes // []) | if type == "array" then . else [] end) as $ow
       | if $p == null then "BAD " + ($ow | join(" "))
-        else "OK " + ([$p.answers[].id] as $a | [$ow[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end' 2>&1)" \
+        else "OK " + ([$p.answers[].id] as $a | [$ow[] | . as $o | select(($a | index($o)) == null)] | join(" ")) end' 3<<< "$2" 4<<< "$1" 2>&1)" \
         || { _zb_rec_fail "the message is not one zb_rec_message makes: ${_res//$'\n'/ }"; return 1; }
     printf '%s\n' "${_res#* }"
     [[ "$_res" == "OK "* ]] && return 0
@@ -132,10 +133,10 @@ zb_rec_unanswered() {
 # not owe; rc 1 on a reply it cannot read.
 zb_rec_unowed() {
     local _res
-    _res="$(jq -rn --argjson m "$1" --arg r "$2" "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
-      reply($r) as $p
+    _res="$(jq -rn --rawfile mr /dev/fd/4 --rawfile r /dev/fd/3 "$_ZB_REC_JQ_BASE $_ZB_REC_REPLY"'
+      ($mr | fromjson) as $m | reply($r) as $p
       | if $p == null then "BAD"
-        else "OK " + ([$p.answers[].id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end')" || return 1
+        else "OK " + ([$p.answers[].id | . as $o | select(($m.owes | index($o)) == null)] | unique | join(" ")) end' 3<<< "$2" 4<<< "$1")" || return 1
     [[ "$_res" == "OK "* ]] || { _zb_rec_fail "a reply it cannot read"; return 1; }
     printf '%s\n' "${_res#OK }"
 }

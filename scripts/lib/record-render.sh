@@ -161,7 +161,7 @@ zb_rec_render_prompt() {
                   and ($r.settled | not)))
               | "\($r.id): \($st) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | "\n\(.key): \(.value | val | onprompt)"] | join(""))
-                + ([$r.answers[] | "\nanswer from \(.by): \(.state) (seen \(.seen)) — \(.text | onprompt)"] | join(""))]
+                + ([$r.answers[] | "\nanswer from \(.by): \(.state) (seen \(.seen)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"

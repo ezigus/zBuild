@@ -53,12 +53,14 @@ _id=""; zb_rec_new_v _id "$F" test finding TELOCK "the lock is not released"
 assert_eq "[F1] a new record's id is the code and its first number" "TELOCK-1" "$_id"
 assert_eq "[F1] it holds its kind, text, raiser, first state and fields" \
     "finding|the lock is not released|test|open|{}" "$(_get "$F" TELOCK-1 '"\(.kind)|\(.text)|\(.by)|\(.state)|\(.fields | tojson)"')"
-assert_eq "[F1] it is stamped once, when made: a short mark no other record shares" "string|yes" "$(_get "$F" TELOCK-1 '.born | type')|$(_yes test "$(_get "$F" TELOCK-1 .born)" != "$(_get "$F" TELOCK-2 .born 2>/dev/null)")"
+assert_eq "[F1] it is stamped once, when made" "string" "$(_get "$F" TELOCK-1 '.born | type')"
 assert_eq "[F1] its history starts with its first state, by, run and try" \
-    '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | tojson')"
+    '[{"state":"open","by":"test","run":"run-a","try":1}]' "$(_get "$F" TELOCK-1 '.history | map(del(.stamp)) | tojson')"
 assert_eq "[F1] the file names its stage and holds no answers yet" "2|test|[]" "$(jq -r '"\(.schema)|\(.by)|\(.answers | tojson)"' "$F")"
 ZBUILD_STAGE_TRY=x zb_rec_new_v _id "$F" test finding TELOCK "a try that is not a number"
 assert_eq "[F1] a try that is not a number is kept as 0" "0" "$(_get "$F" TELOCK-2 '.history[0].try')"
+assert_eq "[F1] no two records share a stamp, nor does a record's move share its stamp" "yes|yes" \
+    "$(_yes test "$(_get "$F" TELOCK-1 .born)" != "$(_get "$F" TELOCK-2 .born)")|$(_yes test "$(_get "$F" TELOCK-1 '.history[0].stamp')" == "$(_get "$F" TELOCK-1 .born)")"
 zb_rec_new_v _id "$F" test finding TEFAST "slow" '{"severity": "high", "score": 3}'
 assert_eq "[F1] fields given with a new record are kept, typed" "high|3" "$(_get "$F" TEFAST-1 '"\(.fields.severity)|\(.fields.score)"')"
 
@@ -172,6 +174,14 @@ assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answe
 zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
 assert_eq "[F5] an answer keeps only why, accepted if and quote besides its text" "1|yes" \
     "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if and quote' "$T/f5g.err")"
+_before="$(cat "$B")"
+for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "text": "no of, no after"}' \
+           '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "of": "x", "after": "x", "text": "no seen"}' \
+           '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "shut", "of": "x", "after": "x", "text": "a seen the kind lacks"}'; do
+    zb_rec_apply "$B" build "[$_op]" > /dev/null 2>&1; _rc=$?
+    assert_eq "[F5] an answer change missing what names its record or its seen is refused through apply, the file usable (${_op:62:24})" "1|yes|0" \
+        "$_rc|$(_yes test "$(cat "$B")" == "$_before")|$(zb_rec_list "$B" > /dev/null 2>&1; echo $?)"
+done
 zb_rec_apply "$B" build '[{"op": "answer", "id": "*", "state": "answered", "text": "x"}]' > "$T/f5h.out" 2> "$T/f5h.err"; _rc=$?
 assert_eq "[F5] an answer's id that is no id is refused, and nothing is globbed" "1||yes" "$_rc|$(cat "$T/f5h.out")|$(_yes grep -q 'is not an id' "$T/f5h.err")"
 
@@ -236,9 +246,11 @@ _bad answers "$(jq -c '.answers = null' <<< "$_good")" "its answers must be a li
 _bad noid "$(jq -c '.records[0] |= del(.id)' <<< "$_good")" "a record: its fields must be an object and its history a list, with a text id and kind"
 _bad dupid "$(jq -c '.records += [.records[0]]' <<< "$_good")" "TELOCK-1: a duplicate id"
 _bad counter "$(jq -c '.next.TELOCK = 1.5' <<< "$_good")" "counter TELOCK is not a whole number of at most 10^15"
-_bad ansby "$(jq -c '.answers = [{"by": "build", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "moves": 1, "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: by build, not this file's test"
-_bad ansown "$(jq -c '.answers = [{"by": "test", "id": "TELOCK-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "moves": 1, "text": "t"}]' <<< "$_good")" "an answer to TELOCK-1: the file's own record"
-_bad ansof "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, moves)"
+_bad ansby "$(jq -c '.answers = [{"by": "build", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: by build, not this file's test"
+_bad ansown "$(jq -c '.answers = [{"by": "test", "id": "TELOCK-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to TELOCK-1: the file's own record"
+_bad ansof "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, after)"
+_bad ansafter "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, after)"
+_bad noborn "$(jq -c '.records[0] |= del(.born)' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 assert_eq "[F7] the advice says what to do when there is no saved copy yet" "yes" "$(_yes grep -q 'with no saved copy yet, no id of it has reached people: move it aside to start it again' "$T/f7.err")"
@@ -246,7 +258,7 @@ zb_rec_check "$F" > "$T/f7d.out" 2>&1; _rc=$?
 assert_eq "[F7] a file its writers made passes zb_rec_check" "0|" "$_rc|$(cat "$T/f7d.out")"
 _k="$T/check.json"
 jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fields.colour = "red" | .records += [.records[3] | .id = "TELOCK-99"]
-    | .answers = [{"id": "BUSTEP-1", "kind": "finding", "state": "closed", "seen": "open", "of": "x", "moves": 1, "text": "x", "by": "test"}]' "$F" > "$_k"
+    | .answers = [{"id": "BUSTEP-1", "kind": "finding", "state": "closed", "seen": "open", "of": "x", "after": "x", "text": "x", "by": "test"}]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
     "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered answered or assumed, not closed' "$T/f7e.out")"
