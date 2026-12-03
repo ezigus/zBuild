@@ -141,7 +141,7 @@ zb_rec_render_prompt "$(zb_rec_message engine x RLLOCK-1 "" "$S")" "$S" "$T/b33.
 assert_eq "[D33] a broken file's draw names zb_rec_check and the saved copy" "2|2|yes|yes" \
     "$_r1|$_r2|$(grep -q "zb_rec_check $T/b33.json names why; put back its saved copy" "$T/b33p.err" && echo yes || echo no)|$(grep -q "zb_rec_check $T/b33.json names why; put back its saved copy" "$T/b33m.err" && echo yes || echo no)"
 zb_rec_render_people "" terminal "$S" > /dev/null 2> "$T/e33.err"; _rc=$?
-assert_eq "[D33] an empty saved-folder name: rc 2, said" "2|yes" "$_rc|$(grep -q 'saved folder' "$T/e33.err" && echo yes || echo no)"
+assert_eq "[D33] an empty saved-folder name: the caller's, rc 3, said" "3|yes" "$_rc|$(grep -q 'saved folder' "$T/e33.err" && echo yes || echo no)"
 
 # ── D34 ──────────────────────────────────────────────────────────────────────
 _J="$T/touch.json"; _JK="$T/touch.keep"
@@ -185,7 +185,7 @@ assert_eq "[D37] a draw from a file that is a folder: rc 2, move it aside" "2|2|
     "$_r1|$_r2|$(grep -q "$T/dir37.json is a folder: move it aside" "$T/d37p.err" && echo yes || echo no)|$(grep -q "$T/dir37.json is a folder: move it aside" "$T/d37m.err" && echo yes || echo no)"
 for _bad in null '[]' '"x"'; do
     _o="$(zb_rec_render_prompt "$_bad" "$S" 2> "$T/d37b.err")"; _rc=$?
-    assert_eq "[D37] a message that is not a JSON object ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
+    assert_eq "[D37] a message that is not a JSON object ($_bad): the caller's, rc 3, nothing drawn, zb_rec_message named" "3||yes" \
         "$_rc|$_o|$(grep -q zb_rec_message "$T/d37b.err" && echo yes || echo no)"
 done
 
@@ -247,7 +247,7 @@ assert_eq "[D39] no escape sequence reaches the status line" "1|no|no" \
 # ── D40 ──────────────────────────────────────────────────────────────────────
 for _bad in '{}' '{"carry":["RLLOCK-1"]}' '{"carries":"RLLOCK-1"}' '{"carries":[1]}' '{"carries":["RLLOCK-1"],"seen":"x"}' '{"carries":["RLLOCK-1"],"owes":"RLLOCK-1"}' '{"carries":["RLLOCK-1"],"seen":{"RLLOCK-1":"open"}}'; do
     _o="$(zb_rec_render_prompt "$_bad" "$S" 2> "$T/d40.err")"; _rc=$?
-    assert_eq "[D40] not a message ($_bad): rc 2, nothing drawn, zb_rec_message named" "2||yes" \
+    assert_eq "[D40] not a message ($_bad): the caller's, rc 3, nothing drawn, zb_rec_message named" "3||yes" \
         "$_rc|$_o|$(grep -q zb_rec_message "$T/d40.err" && echo yes || echo no)"
 done
 _o="$(zb_rec_render_prompt "$(zb_rec_message engine x "" "" "$S")" "$S" 2>&1)"; _rc=$?

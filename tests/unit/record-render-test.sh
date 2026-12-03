@@ -33,7 +33,7 @@
 #              holds it, whichever stage's file: every other id, whatever its
 #              dash, is shown as new, wherever it is written
 # D13 [change] no saved copy yet: rc 0, no id; a saved copy that cannot be
-#              used: rc 3, no id, said why; no saved folder named: rc 2
+#              used: rc 3, no id, said why; no saved folder named: rc 3
 # D14 [change] the status line: nothing for rc 0; rc 1 in the library's own
 #              words, masked, an id no saved copy holds said as new
 # D15 [change] the status line for rc 2: the file cannot be used, what to do
@@ -61,7 +61,7 @@ setup_test_env "record-render"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 # Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
-_ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq="" _r3=""
+_ct="" _ida="" _idb="" _idn="" _ta1="" _ta2="" _dp="" _rq="" _hp="" _dq="" _r3=""
 _yes() { "$@" && echo yes || echo no; }
 _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
@@ -151,13 +151,13 @@ assert_eq "[D9] a file that cannot be used: rc 2, said so, nothing drawn" "2||ye
 _o="$(zb_rec_render_people "$SV" markdown "$T/records-broken.json" 2> /dev/null)"; _rc=$?
 assert_eq "[D9] …for people too" "2|" "$_rc|$_o"
 zb_rec_render_prompt "$_m" "$LN" > "$T/d9b.out" 2> "$T/d9b.err"; _rc=$?
-assert_eq "[D9] a carried record no file given holds: rc 2, named, nothing drawn" "2|yes|" "$_rc|$(_yes grep -q 'RQOPEN-1' "$T/d9b.err")|$(cat "$T/d9b.out")"
+assert_eq "[D9] a carried record no file given holds: the caller's setup, rc 3, named, nothing drawn" "3|yes|" "$_rc|$(_yes grep -q 'RQOPEN-1' "$T/d9b.err")|$(cat "$T/d9b.out")"
 for _bad in '{"carries": ["RLLOCK-1"]}' '[]' 'not json' '{"carries": "RLLOCK-1", "seen": {}, "kinds": {}}'; do
     _o="$(zb_rec_render_prompt "$_bad" "$LN" 2> "$T/d9c.err")"; _rc=$?
-    assert_eq "[D9] a message zb_rec_message did not make (${_bad:0:20}): rc 2, naming it" "2||yes" "$_rc|$_o|$(_yes grep -q zb_rec_message "$T/d9c.err")"
+    assert_eq "[D9] a message zb_rec_message did not make (${_bad:0:20}): the caller's, rc 3, naming it" "3||yes" "$_rc|$_o|$(_yes grep -q zb_rec_message "$T/d9c.err")"
 done
 zb_rec_render_people "$SV" markdwn "$LN" > /dev/null 2>&1; _rc=$?
-assert_eq "[D9] an unknown place: rc 2" "2" "$_rc"
+assert_eq "[D9] an unknown place: the caller's, rc 3" "3" "$_rc"
 ZBUILD_RECORD_RULES="$T/no-rules" bash -c 'source "$1/scripts/lib/record-render.sh"; zb_rec_render_prompt "$2" "$3" > /dev/null 2>&1; a=$?; zb_rec_render_people "$4" terminal "$3" > /dev/null 2>&1; echo "$a|$?"' _ "$REPO_ROOT" "$_m8" "$LN" "$SV" > "$T/d9r.out"
 assert_eq "[D9] a jq or setup failure under a draw stays rc 3, never a file that cannot be used" "3|3" "$(cat "$T/d9r.out")"
 
@@ -240,7 +240,7 @@ stage_result_write "$T/saved-mixed/test-results.json" pass "the suite passed"
 _o="$(zb_rec_render_people "$T/saved-mixed" terminal "$LN" 2> "$T/d13e.err")"; _rc=$?
 assert_eq "[D13] a saved file that is no records file (a stage's result) is not a saved copy: skipped, ids shown" "0|yes|" "$_rc|$(_has "$_o" "RLLOCK-1 [open]")|$(cat "$T/d13e.err")"
 zb_rec_render_people "" terminal "$LN" > /dev/null 2> "$T/d13d.err"; _rc=$?
-assert_eq "[D13] no saved folder named: rc 2" "2|yes" "$_rc|$(_yes grep -q 'name the saved folder' "$T/d13d.err")"
+assert_eq "[D13] no saved folder named: the caller's, rc 3" "3|yes" "$_rc|$(_yes grep -q 'name the saved folder' "$T/d13d.err")"
 
 # ── D14 ──────────────────────────────────────────────────────────────────────
 assert_eq "[D14] rc 0 says nothing" "" "$(zb_rec_status_line 0 "$LN" build)"
@@ -270,6 +270,10 @@ assert_eq "[D14] a long message is never cut inside an id: no unsaved id shown a
 _long="$(printf 'é%.0s' $(seq 1 3900))$(printf 'x%.0s' $(seq 1 175)) ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 password=Hunter2SecretValue"
 assert_eq "[D14] a long message is never cut before its secrets are found: no front of a token shown" "no|no" \
     "$(_o="$(zb_rec_status_line 1 "$LN" build "$_long")"; _has "$_o" ghp_ABCDEFGHIJ)|$(_has "$(zb_rec_status_line 1 "$LN" build "$_long")" Hunter2)"
+_tf="$T/records-cutkind.json"; zb_rec_new_v _ct "$_tf" test-author test TACUTS "an unsaved test"
+_long="${_ct}oken=$(printf 'A%.0s' $(seq 1 3978)) RLLOCK-12 tail"
+assert_eq "[D14] no cut lands inside an id, though a mask after ids are hidden shortens the line" "no" \
+    "$(_has "$(zb_rec_status_line 1 "$_tf" build "$_long" "$SV")" RLLOCK-1)"
 assert_eq "[D14] a zero-width space between a capital and a digit inside a token: the token whole for the mask, never a dash" "no" \
     "$(_has "$(LC_ALL=C zb_rec_status_line 1 "$LN" build "$(printf 'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ\u200b1abcdefghi')")" ABCDEFGHIJKLMNOP)"
 assert_eq "[D14] a zero-width space inside a token, in a C locale: dropped, the secret masked" "no" \

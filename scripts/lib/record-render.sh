@@ -158,12 +158,12 @@ zb_rec_render_prompt() {
         | if ($m | type) != "object" or ($m.carries | strs | not) or (($m.owes // []) | strs | not)
              or ($m.seen | type) != "object" or any($m.seen[]; type != "string")
              or ($m.kinds | type) != "object" or any($m.kinds[]; type != "string")
-          then "BAD the message is not a message (its carried ids, their states and kinds): make it with zb_rec_message"
+          then "SETUP the message is not a message (its carried ids, their states and kinds): make it with zb_rec_message"
           else (map({key: .id, value: .}) | from_entries) as $ix
           | (($m.owes // []) | map({key: ., value: true}) | from_entries) as $owed
           | (reduce $m.carries[] as $c ({seen: {}, ids: []}; if .seen[$c] then . else .seen[$c] = true | .ids[.ids | length] = $c end) | .ids) as $ids
           | [$ids[] | select($ix[.] == null)] as $gone
-          | if ($gone | length) > 0 then "BAD no file given holds \($gone | join(" ")) (carried by the message): make the message with zb_rec_message from these files"
+          | if ($gone | length) > 0 then "SETUP no file given holds \($gone | join(" ")) (carried by the message): make the message with zb_rec_message from these files"
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
               | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
                   and ($r.settled | not)))
@@ -185,8 +185,8 @@ zb_rec_render_prompt() {
 zb_rec_render_people() {
     local _sv="$1" _where="$2" _res _s _i=0 _kb=0 _head
     shift 2
-    [[ "$_where" == markdown || "$_where" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${_where@Q}"; return 2; }
-    [[ -n "$_sv" ]] || { _zb_rec_fail "no saved folder was named: name the saved folder, even one not written yet"; return 2; }
+    [[ "$_where" == markdown || "$_where" == terminal ]] || { _zb_rec_fail "records are drawn for markdown or terminal, not ${_where@Q}"; return 3; }
+    [[ -n "$_sv" ]] || { _zb_rec_fail "no saved folder was named: name the saved folder, even one not written yet"; return 3; }
     # Every saved copy in the folder: an id any of them holds may be shown.
     local -a _sargs=()
     local _names="" _d
@@ -278,8 +278,6 @@ zb_rec_status_line() {
     # 5-character code makes a 6-character token: the id is tried whole, then as
     # its last 5 before the dash. A few ids are looked up by one regex match per
     # file; more, by indexing each file once.
-    # A first cut bounds the id scan, which copies the rest at each id.
-    (( ${#_m} > 4000 )) && _m="${_m:0:4000}"
     local _keep="" _other="" _st="" _rest="$_m" _out="" _id _c _p _n=0 _k
     local -A _said=() _kk=() _sk=() _ok=()
     local _j

@@ -104,7 +104,9 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
+      | ([$c[] | select($u == null and $rules[$ix[.].kind] == null)][0]) as $uk
       | if $u != null then "ERR a message carries no unknown record: \($u)"
+        elif $uk != null then "BAD \($uk): unknown kind \($ix[$uk].kind) in its file: zb_rec_check names it; \($fix)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
