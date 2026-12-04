@@ -117,6 +117,8 @@ assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$
 zb_rec_message engine test-author "$_c1" "$_c1" "$BU" > /dev/null 2> "$T/v3o.err"; _rc=$?
 assert_eq "[V3] a record whose kind takes no answers (a change) is never owed: no reply could give one" "1|yes" \
     "$_rc|$(_yes grep -q 'a reply may owe only what it can answer: BUTRAP-1 is a change, which takes no answers' "$T/v3o.err")"
+_mo="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"; _rc=$?
+assert_eq "[V3] its raiser may be owed it: a move of its own record pays it" '0|["BUTRAP-1"]' "$_rc|$(jq -c .owes <<< "$_mo")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
 assert_eq "[V3] ids split on a newline as on a space" '["TELOCK-1","TEFAST-1"]' "$(jq -c .carries <<< "$_m")"
 ( cd "$T" && : > TELOCK-1x && zb_rec_message engine build "TELOCK-*" "" "$TE" > /dev/null 2> "$T/v3c.err" ); _rc=$?
