@@ -149,7 +149,8 @@ assert_eq "[D6] ...one whose quote is not in the old code test-author's" "test" 
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run
-assert_contains "[D7] it is test-author's record naming design" "$FINDINGS|$FIXES" "SPEC-1: the code from before this change already does this"
+assert_contains "[D7] it is test-author's record" "$FINDINGS" "SPEC-1: the code from before this change already does this"
+assert_eq "[D7] ...naming design" "design" "$FIXES"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../core/pipeline/template.sh

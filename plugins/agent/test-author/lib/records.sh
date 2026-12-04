@@ -15,6 +15,8 @@
 
 [[ -n "${_ZBUILD_TA_RECORDS_LOADED:-}" ]] && return 0
 _ZBUILD_TA_RECORDS_LOADED=1
+# The file each before-run finding is about, by its text (before-run.sh).
+declare -gA _TA_REC_FILE=()
 # shellcheck source=../../../../scripts/lib/record-file.sh
 declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-file.sh"
 # shellcheck source=../../../../scripts/lib/record-view.sh
@@ -35,36 +37,40 @@ _ta_is_record() {
 }
 
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
-# (_TA_REC_LINES, each `<who fixes> US <text>`) and its answers (_TA_ANSWERS,
-# each `<id>: <answer>`) set against <artifact_dir>/test-author-records.json in
-# one write. A finding no record holds (by its text) is new; one held keeps
+# (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
+# in _TA_REC_FILE[<text>]) and its answers (_TA_ANSWERS, each `<id>: <answer>`)
+# set against <artifact_dir>/test-author-records.json in one write. Its records
+# take their own code (<prefix>REC), never the one its routed outputs number
+# from. A finding no record holds is new (matched by its text, a before-run
+# one without the log tail it ends with); one held keeps
 # its id, a closed one is reopened. `all`: its checks ran to the end, so each
-# open record it did not find again is closed; `add`: they did not, none is
-# closed; `none`: its own records are left as they are. An answer is written
-# only for a record another stage's records file holds. Rc of the write; a try
-# with nothing to change writes nothing.
+# open record it did not find again is closed — a before-run one only when its
+# file was run this try (_TA_BEFORE_RAN); `add`: none is closed; `none`: its
+# own records are left as they are. An answer is written only when it is one
+# (done, wrong, not mine: zb_answer_kind_v), to a record its prompt showed
+# (_ZB_ANS_FINDING) that another stage's records file holds; a "not mine"
+# naming test-author itself names no one. Rc of the write; a try with nothing
+# to change writes nothing.
 _ta_records_write() {
-    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-records.json" f ids="" a id why t w ans="" l lines=""
+    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-records.json" ids="" a id why t w k ans="" l lines="" ran=""
     local -a files=() cur=(--arg cur '')
-    local code="${_TA_FCODE:-TAFND}"
-    # A records file it cannot read as one is the library's to name: given to
-    # the write as it is, which refuses it.
+    local code="${_TA_FCODE:-TAFND}"; code="${code:0:2}REC"
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" test-author "[]" > /dev/null; return
     fi
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
-    # The records other stages keep, read by the shell: an answer is written
-    # only for an id one of them holds (one written compact by the library).
-    for f in "$art"/*-records.json; do
-        [[ -f "$f" && "$f" != "$rec" ]] || continue
-        files+=("$f")
-    done
+    for a in "$art"/*-records.json; do [[ -f "$a" && "$a" != "$rec" ]] && files+=("$a"); done
     for a in ${_TA_ANSWERS[@]+"${_TA_ANSWERS[@]}"}; do
         id="${a%%:*}"
         [[ -n "$id" && "$id" != "${code:0:2}"* && "$id" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]] || continue
+        [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]] || continue
+        zb_answer_kind_v k "$a"
+        case "$k" in done|wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
         _ta_is_record "$art" "$id" || continue
-        why=""; t=""
-        if zb_answer_not_mine_v why "$a"; then zb_not_mine_target_v t "$why"; w=not-mine; else w=answered; fi
+        t=""
+        if [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a"; then
+            zb_not_mine_target_v t "$why"; [[ "$t" == test ]] && t=""
+        fi
         l="${a#*:}"; l="${l# }"
         ans+="$id"$'\x1f'"$w"$'\x1f'"$t"$'\x1f'"${l//$'\n'/ }"$'\n'
         [[ " $ids " == *" $id "* ]] || ids+="${ids:+ }$id"
@@ -73,22 +79,32 @@ _ta_records_write() {
     if [[ -n "$ids" ]]; then
         msg="$(zb_rec_message engine test-author "$ids" "" "${files[@]}")" || return
     fi
-    for l in ${_TA_REC_LINES[@]+"${_TA_REC_LINES[@]}"}; do lines+="$l"$'\n'; done
+    for l in ${_TA_REC_LINES[@]+"${_TA_REC_LINES[@]}"}; do
+        k="${l#*$'\x1f'}"; lines+="$l"$'\x1f'"${_TA_REC_FILE[$k]:-}"$'\x1e'
+    done
+    for a in ${_TA_BEFORE_RAN[@]+"${_TA_BEFORE_RAN[@]}"}; do ran+="$a"$'\x1f'; done
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ans "$ans" --argjson m "$msg" "${cur[@]}" '
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ans "$ans" --arg ran "$ran" --argjson m "$msg" "${cur[@]}" '
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects] else [] end) as $have
-      | (reduce ($lines | split("\n")[] | select(. != "") | split("\u001f") | select(length >= 2)
-                 | {fix: .[0], text: (.[1:] | join(" "))}) as $w
-          ({k: {}, l: []}; if .k[$w.text] then . else .k[$w.text] = true | .l += [$w] end)) as $want
-      | ($have | map({key: .text, value: .}) | from_entries) as $by
+      | ($ran | split("\u001f") | map(select(. != ""))) as $ranl
+      # A before-run finding is its text without the log tail it may end with
+      # (which changes each run): what it found, in its file, for its SPEC.
+      | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
+      (reduce ($lines | split("\u001e")[] | select(. != "") | split("\u001f") | select(length >= 3)
+                 | {fix: .[0], text: (.[1:-1] | join(" ")), file: .[-1]}
+                 | . + (if .file != "" then {check: "before-run", about: [.file]} else {} end)) as $w
+          ({k: {}, l: []}; ($w | key) as $kk | if .k[$kk] then . else .k[$kk] = true | .l += [$w] end)) as $want
+      | ($have | map({key: key, value: .}) | from_entries) as $by
       | (if $scope == "none" then [] else
-          [ ($want.l[] | . as $w | $by[.text] as $r
-              | if $r == null then {op: "new", kind: "finding", code: $code, text: .text, fields: {fix: [.fix]}}
+          [ ($want.l[] | . as $w | $by[$w | key] as $r
+              | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
+                                    fields: ({fix: [.fix]} + (if .check then {check: .check, about: .about} else {} end))}
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
                      (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end) end),
-            (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[.text] | not)
+            (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
+              | select(((.fields.check // "") != "before-run") or ((.fields.about // [""])[0] as $f | $ranl | index($f)) != null)
               | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
       | [ $ans | split("\n")[] | select(. != "") | split("\u001f")
           | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],
@@ -99,6 +115,16 @@ _ta_records_write() {
     zb_rec_apply "$rec" test-author "$ops" > /dev/null
 }
 
+# _ta_records_open_files_v <var> <artifact_dir> — the files its open before-run
+# records are about, one a line: each is run again though the try left it as
+# it was (an open finding is not closed by silence). Read by one jq.
+_ta_records_open_files_v() {
+    local -n _tof="$1"; _tof=""
+    [[ -s "${2%/}/test-author-records.json" ]] || return 0
+    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.about[0] // empty] | unique | .[]' \
+        "${2%/}/test-author-records.json" 2>/dev/null)"$'\n'
+}
+
 # _ta_records_set <artifact_dir> <all|add|none> [who-fixes] [findings] — the
 # findings (one a line) all named for <who-fixes>, then _ta_records_write. A
 # write that fails sets _TA_REC_FAIL to what the status line says
@@ -106,7 +132,12 @@ _ta_records_write() {
 _ta_records_set() {
     local _l _rc=0 _msg="" _err
     _TA_REC_LINES=(); _TA_REC_FAIL=""
-    while IFS= read -r _l; do [[ -n "$_l" ]] && _TA_REC_LINES+=("${3:-test}"$'\x1f'"$_l"); done <<< "${4:-}"
+    while IFS= read -r _l; do
+        [[ -n "$_l" ]] || continue
+        # A finding written on several lines (joined by RS) is kept on them.
+        _l="${_l//$'\x1e'/$'\n'}"; _l="${_l%$'\n'}"
+        _TA_REC_LINES+=("${3:-test}"$'\x1f'"$_l")
+    done <<< "${4:-}"
     # What the library says goes to the run's runtime folder, not the outputs.
     _err="${1%/}"; _err="${_err%/*}/runtime/test-author-records.err"
     [[ -d "${_err%/*}" ]] || mkdir -p "${_err%/*}" 2>/dev/null || _err=/dev/null

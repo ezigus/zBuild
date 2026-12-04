@@ -57,6 +57,10 @@
 #             whatever the user's diff settings (mnemonicPrefix, an external
 #             diff) — review on #2554
 # B20 [change] at most 10 tag findings, then "and N more"
+# B21 [change] (#2677) its findings are records: a file with an open finding is
+#             run again; a cut-off try closes none; a passing try closes the
+#             ones it fixed
+# B22 [change] (#2677) a records file it cannot write ends the try broken
 # B15 [change] the prompt says each tag names one SPEC, one per line, and an
 #             assertion proving two SPECs is written twice (ADR-036)
 set -uo pipefail
@@ -96,6 +100,8 @@ route_to_model_loop() {
     printf '%s' "$n" > "$TEST_TEMP_DIR/author-calls"
     cp "$2" "$TEST_TEMP_DIR/author-prompt-$n"
     local w="${WRITE[$((n - 1))]:-${WRITE[${#WRITE[@]}-1]}}"
+    # "cut": the call is cut off (#2677: such a try closes none of its records).
+    [[ "$w" == cut ]] && { _ROUTE_LOOP_TERMINATED_REASON=timeout; _ROUTE_LOOP_LAST_RESPONSE=""; return 1; }
     [[ "$w" == same ]] || _body "$w" "$T1" > "$R/tests/a-test.sh"
     _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
@@ -125,11 +131,17 @@ WIRING: none
 ```
 MD
     fi
+    _try
+}
+# _try — one try of test-author on the run _run set up (#2677: a run of tries).
+_try() {
+    local d="$TEST_TEMP_DIR/run"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-author-result.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.data.findings[]?.text // empty' "$A/test-author-result.json" 2>/dev/null || true)"
+    # #2677: test-author's findings are its own records, open ones naming what is still wrong.
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
     CALLS="$(cat "$TEST_TEMP_DIR/author-calls" 2>/dev/null || echo 0)"
 }
 
@@ -164,6 +176,29 @@ assert_eq "[B2] ...unusable, for the engine to run test-author again" "unusable"
 assert_contains "[B2] ...the result names the requirement" "$FINDINGS" "SPEC-1"
 assert_contains "[B2] ...the file, and that it passes on the code from before this change" "$FINDINGS" \
     "tests/a-test.sh passes on the code from before this change"
+
+# ── B21 / B22 ────────────────────────────────────────────────────────────────
+# B21 (#2677): test-author's findings are records, closed only when the check
+# that found one ran again and did not find it. A file with an open finding is
+# run again though the try left it as it was; a cut-off try closes none; a
+# passing try closes the ones it fixed.
+_rstate() { jq -r --arg t "$1" '[.records[]? | select(.text | contains($t))][0].state // "none"' "$A/test-author-records.json" 2>/dev/null; }
+_P="tests/a-test.sh passes on the code from before this change"
+WRITE=(passes same cut fails); export ZBUILD_STAGE_TRY=1; _run
+assert_eq "[B21] a test that passes on the old code is an open record" "open" "$(_rstate "$_P")"
+export ZBUILD_STAGE_TRY=2; _try
+assert_eq "[B21] a try that left the file as it was runs it again: the record stays open" "open|unusable" "$(_rstate "$_P")|$OUTCOME"
+export ZBUILD_STAGE_TRY=3; _try
+assert_eq "[B21] a cut-off try closes none of its records" "open" "$(_rstate "$_P")"
+export ZBUILD_STAGE_TRY=4; _try
+assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
+# B22 (#2677): a records file test-author cannot write ends the try broken,
+# said in the records library's words.
+mv "$A/test-author-records.json" "$A/records.was"; mkdir -p "$A/test-author-records.json/x"
+export ZBUILD_STAGE_TRY=5; _try
+assert_eq "[B22] a records file that cannot be written ends the try broken" "broken" "$OUTCOME"
+assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/test-author-result.json")" "test-author-records.json"
+unset ZBUILD_STAGE_TRY
 
 # ── B4 ───────────────────────────────────────────────────────────────────────
 WRITE=(crash fails); _run

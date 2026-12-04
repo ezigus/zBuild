@@ -69,7 +69,7 @@ _ta_written_list() {
 _TA_BEFORE_OPEN=""
 _ta_before_run() {
     local design="$1" repo="$2" before="$3"
-    _TA_BEFORE_FINDINGS=()
+    _TA_BEFORE_FINDINGS=(); _TA_BEFORE_RAN=(); _TA_REC_FILE=()
     local after tf sum was
     local -a changed=()
     local -A _brf=()
@@ -98,6 +98,8 @@ _ta_before_run() {
         cp "$repo/$tf" "$wt/$tf" 2>/dev/null || continue
         log="$(mktemp "$(zbuild_engine_tmpdir)/zb-ta-run.XXXXXX")" || continue
         _negctl_run "$wt/$tf" "$wt" "$log" || true
+        # #2677: only a file run this try closes its records (records.sh).
+        _TA_BEFORE_RAN+=("$tf")
         while IFS= read -r sid; do
             [[ -n "$sid" ]] || continue
             [[ " ${_brf[$sid]:-} " == *" $tf "* ]] || continue
@@ -113,6 +115,7 @@ _ta_before_run() {
             fi
         done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
         rm -f "$log"
+        local _bi; for (( _bi = _nf; _bi < ${#_TA_BEFORE_FINDINGS[@]}; _bi++ )); do _TA_REC_FILE["${_TA_BEFORE_FINDINGS[$_bi]}"]="$tf"; done
         (( ${#_TA_BEFORE_FINDINGS[@]} > _nf )) && _TA_BEFORE_OPEN+="$tf"$'\n'
     done
     git -C "$repo" worktree remove --force "$wt" >/dev/null 2>&1 || true

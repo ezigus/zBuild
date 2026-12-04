@@ -329,7 +329,8 @@ ${spec_block}${_ta_chg}${sup_section}${terms_section}${issue_section}${base_sect
 EOF
 )"
 
-    _TA_ANSWERS=(); _TA_BEFORE_OPEN=""; _TA_BRANCH_LINES_REPO=""
+    # #2677: a file its open records name is run again (records.sh).
+    _TA_ANSWERS=(); _ta_records_open_files_v _TA_BEFORE_OPEN "$art"; _TA_BRANCH_LINES_REPO=""
 
     local tier="T2" rc=0
     declare -f resolve_tier >/dev/null 2>&1 && tier="$(resolve_tier test-author "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"

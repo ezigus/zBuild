@@ -22,6 +22,10 @@
 #             design, test-author one for a test, build one for the code
 # W5 [change] the line ends with the record's current why (its quote), and
 #             stays one line whatever the why holds
+# W7 [change] a "not mine" answer naming who fixes it shows the finding to
+#             that stage with the answer; a later answer from the same stage
+#             replaces it
+# W8 [change] test-author's own records reach its next try and design
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -150,6 +154,11 @@ _DS7="$(_pw design)"
 assert_contains "[W7] design is shown a test's finding test-author answered not-mine for the design" "$_DS7" "SPEC-2: untagged spec"
 assert_contains "[W7] ...with the answer, naming who gave it" "$_DS7" "test-author answered not-mine: SPEC-2's words name no output a test can see"
 _no "[W7] build, which that answer does not name, is still not shown it" "$(_pw build)" "SPEC-2: untagged spec"
+
+# W7: the stage's latest answer is the one that counts: a later done takes the
+# finding back from the stage an earlier not mine named.
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" answered "done — the test now tags SPEC-2"
+_no "[W7] a later answer from the same stage replaces its not mine: design is no longer shown it" "$(_pw design)" "SPEC-2: untagged spec"
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
 # W8 (#2677): test-author's own findings, its records, reach its next try (it

@@ -193,7 +193,9 @@ zb_rec_render_lines_v() {
             | (($r.fields | objects | .quote | strings) // "") as $q
             # #2677: an answer naming who fixes it (fix) shows the record to that
             # stage too, the answer beside it (decided with the user 2026-12-04).
-            | [($r.answers // [])[] | select(type == "object" and ((.fix // null) | type) == "string")] as $fa
+            # Each stage'"'"'s latest answer counts (a later "done" takes it back).
+            | [($r.answers // []) | map(objects) | group_by(.by)[] | last
+               | select(((.fix // null) | type) == "string")] as $fa
             | ([($r.fields | objects | .fix | arrays | .[] | strings), ($fa[].fix | split(" ")[])
                 | select(test("^[a-z]+(-[a-z]+)*$"))] | unique | join(" ")) as $fx
             | "\($r.by | word | cleanc)\u001f\($fx)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
