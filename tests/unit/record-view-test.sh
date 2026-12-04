@@ -54,7 +54,6 @@ _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
     zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
 _ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
 _ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
-_ans "$TA" test-author "$_c1" wrong "the trap is set after the lock" '{}' "$BU"
 
 # ── V1 ───────────────────────────────────────────────────────────────────────
 _v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
@@ -65,7 +64,6 @@ assert_eq "[V1] every answer to it from every file, each naming its stage" \
     "$(jq -r '.[0].answers | map("\(.by) \(.state) \(.seen) \(.text)") | join("|")' <<< "$_v")"
 assert_eq "[V1] an answer keeps its why" "the trap runs on every exit" "$(jq -r '.[0].answers[0].why' <<< "$_v")"
 assert_eq "[V1] a record no one answered has none" "[]" "$(jq -c '.[1].answers' <<< "$_v")"
-assert_eq "[V1] build's own record carries test-author's answer" "test-author wrong" "$(jq -r '.[2].answers[0] | "\(.by) \(.state)"' <<< "$_v")"
 _v2="$(zb_rec_view "$TA" "$BU" "$TE")"
 assert_eq "[V1] answers follow the order of the files too" "test-author build" "$(jq -r '[.[] | select(.id == "TELOCK-1") | .answers[].by] | join(" ")' <<< "$_v2")"
 _none="$(zb_rec_view "$T/records-none.json")"; _rc=$?

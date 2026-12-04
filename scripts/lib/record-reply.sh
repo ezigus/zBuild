@@ -121,7 +121,7 @@ def fieldval($kn; $key; $val):
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
         else $m.kinds[$id] as $kn | $rules[$kn] as $K
-          | if ($K.answers | index($hdr.state)) == null then bad("a \($kn) is answered \($K.answers | words), not \($hdr.state)") | .ans[$id] = true
+          | if ($K.answers | index($hdr.state)) == null then bad($K.answers | answered($kn; $hdr.state)) | .ans[$id] = true
             else .ops += [{op: "answer", id: $id, kind: $kn, state: $hdr.state, seen: $m.seen[$id], of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end end
     elif $hdr != null then

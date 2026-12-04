@@ -53,6 +53,9 @@ def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3
 # The prefix of a file: the first it was written with.
 def fprefix: (.records[0].id // first((.next // {}) | keys_unsorted[]) // null) | if . == null then null else .[0:2] end;
 def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-1] end;
+# A kind'"'"'s answer words, said when a word is not one; a kind with none (a
+# change) sends whoever disagrees to a finding.
+def answered($k; $w): if length == 0 then "a \($k) takes no answers, not \($w): raise a finding" else "a \($k) is answered \(words), not \($w)" end;
 '
 # The kinds' rules, read as inputs (each file its kind's name), then the changes
 # every write is made of: a change applied to a file (.) yields {store, out} or {error}.
@@ -138,7 +141,7 @@ def answer($id; $k; $w; $seen; $of; $af; $text; $note):
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}
     elif ($of | type) != "string" or $of == "" or ($af | type) != "string" or $af == "" then {error: "an answer names the record it answered: make it from zb_rec_message'"'"'s message"}
-    elif ($K.answers | index($w)) == null then {error: "a \($k) is answered \($K.answers | words), not \($w)"}
+    elif ($K.answers | index($w)) == null then {error: ($K.answers | answered($k; $w))}
     elif $text == "" then {error: "an answer needs its text"}
     elif noteerr($note; "an answer") != null then {error: noteerr($note; "an answer")}
     else {out: $id, store: (.answers += [{by: $by, id: $id, kind: $k, state: $w, seen: $seen, of: $of, after: $af, text: $text, run: $run, try: $try} + ($note | del(.text))])} end;
