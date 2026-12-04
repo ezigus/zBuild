@@ -7,6 +7,13 @@
 #
 # Sourced library: no set -euo pipefail.
 
+# The same lazy load artifact-persist.sh makes: zbuild_engine_tmpdir_v is
+# helpers.sh's, and this file cannot assume it arrived first.
+if ! declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1; then
+    # shellcheck source=../../scripts/lib/helpers.sh
+    source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../../scripts/lib" && pwd)/helpers.sh" 2>/dev/null || true
+fi
+
 [[ -n "${_ZBUILD_ARTIFACT_PERSIST_REMOTE_LOADED:-}" ]] && return 0
 _ZBUILD_ARTIFACT_PERSIST_REMOTE_LOADED=1
 
