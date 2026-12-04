@@ -24,9 +24,21 @@ _ZBUILD_RUN_STATUS_TEXT_LOADED=1
 # and are not read, so each is listed once; a result that does not parse is
 # left out and the rest are read.
 rsc_row_findings_v() {
-    local _rfv_p="${4:-}" _rfv_m="" _rfv_raw="" _rfv_l _rfv_x _rfv_c
+    local _rfv_p="${4:-}" _rfv_m="" _rfv_raw="" _rfv_l _rfv_x _rfv_c _rfv_rec="" _rfv_n=0
     local -a _rfv_fs=() _rfv_out=()
     printf -v "$1" '%s' ""
+    # #2677 R6: a stage that keeps records shows its open ones, drawn from the
+    # saved copy (an id only once saved). A map member's row reads its result.
+    if [[ -z "${4:-}" ]] && declare -F rsc_records_v >/dev/null 2>&1; then
+        rsc_records_v _rfv_rec "$2" "$3" markdown
+        if [[ -n "$_rfv_rec" ]]; then
+            while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
+            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="what failed: ${_rfv_l#- }"
+            else _rfv_l="what failed: $_rfv_n findings"; fi
+            printf -v "$1" '%s\n<details><summary>what failed</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
+            return 0
+        fi
+    fi
     if [[ -z "$_rfv_p" ]] && declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
             && declare -F _verdict_primary_output_path_v >/dev/null 2>&1; then
         _inputs_stage_manifest_v _rfv_m "$3" "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" 2>/dev/null || true
