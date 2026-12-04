@@ -12,7 +12,11 @@ _ZBUILD_SP_RECORDS_LOADED=1
 # shellcheck source=./manifest-records.sh
 source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
-# _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage>
+# _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage> [takes]
+# A record that names who fixes it (fix) is shown only to a stage that takes
+# one of them (<word>-findings, its takes: given space-padded); one that names
+# none, or a stage that takes everything (no takes:), is shown it (decided with
+# the user, 2026-12-04: a stage shown every finding tries to fix them all).
 # — <out-assoc>[stage] = the lines of that stage's records a stage seeing their
 # kind is shown, `- <id> (opened by <stage>): <text>` (the line its answers
 # name, until it moves to the reply form; decided 2026-12-04), or, when the
@@ -20,7 +24,7 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # sees no kind or no earlier stage keeps records. One jq for all the files.
 _sp_records_v() {
     local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
-    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _out="" _err="" _by _l
+    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _tk="${9:-}" _sees="" _s _m _ids _id _p _out="" _err="" _by _l _fx _w _ok
     local -a _files=() _fst=()
     _spr=()
     zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
@@ -47,8 +51,13 @@ _sp_records_v() {
     local _ef="$_sd/runtime/previous-records-${_me:-stage}.err"
     [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
     if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_ef"; then
-        while IFS=$'\t' read -r _by _l; do
-            [[ -n "$_by" ]] && _spr[$_by]+="${_spr[$_by]:+$'\n'}$_l"
+        while IFS=$'\t' read -r _by _fx _l; do
+            [[ -n "$_by" ]] || continue
+            _ok=1
+            if [[ -n "$_fx" && -n "${_tk// /}" ]]; then
+                _ok=0; for _w in $_fx; do [[ "$_tk" == *" $_w-findings "* ]] && { _ok=1; break; }; done
+            fi
+            (( _ok )) && _spr[$_by]+="${_spr[$_by]:+$'\n'}$_l"
         done <<< "$_out"
     else
         IFS= read -r _err < "$_ef" || true

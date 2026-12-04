@@ -9,8 +9,11 @@
 # line they already answer by id.
 #
 # W1 [change] a stage whose manifest sees findings is shown test's open
-#             records, each `- <id> (opened by test): <text>`; a closed one is
-#             not; a stage that sees none is not shown them
+#             records meant for it, each `- <id> (opened by test): <text>`: a
+#             finding names who should act (fix: code, test, design…), and a
+#             stage is shown one whose fix it takes (<word>-findings); a
+#             closed one is not; a stage that sees none is not shown them
+#             (decided with the user, 2026-12-04: findings stay split)
 # W2 [change] build's answers read that line: an answer to the record counts,
 #             one left out is named
 # W3 [change] a secret in a record's text is masked
@@ -71,8 +74,12 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
 assert_contains "[W1] build is shown test's open record, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
-assert_contains "[W1] ...and so is test-author" "$TA" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK"
+_no "[W1] ...and test-author, which fixes tests, is not shown a failing check the code must fix" "$TA" "TEGUAR-2"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
+_TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
+_test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+assert_contains "[W1] a finding the test or the code can fix (a far slower file) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
+assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
 _no "[W1] a stage that sees no findings is not shown them" "$IA" "TEGUAR-2"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────

@@ -291,9 +291,9 @@ A lens finding about a file in the test folders (`.zbuild/test-paths.txt`, else 
 
 ADR-077's records carry a kind and a state, so what a stage is shown can be chosen by kind and state as each stage moves (#2677–#2680). Until then, topics and `takes:` decide as this ADR says. Nothing moves in #2675.
 
-## Amendment 2026-12-04 (#2677) — test's findings are records, not topics
+## Amendment 2026-12-04 (#2677) — test's findings are records, still split by who fixes them
 
-The test stage's findings (each failing check, and its own checks') are records in its own records file (ADR-077, amended 2026-12-04), shown to every stage whose manifest sees findings, not to a stage by the topic it takes; `test_code` (code-findings) and `test_test` (test-findings) are gone. Build and test-author both see findings, so each is shown every one of test's (decided with the user, 2026-12-04). The acceptance check's outputs by topic stay until it moves (the next PR).
+The test stage's findings (each failing check, and its own checks') are records in its own records file (ADR-077, amended 2026-12-04); `test_code` (code-findings) and `test_test` (test-findings) are gone. Each finding names who should fix it (`fix`: `code`, `test`, `design`…), and a stage that sees findings is shown one only when it takes `<word>-findings` for one of them: the split by topic stays, carried by the finding itself (decided with the user, 2026-12-04: a stage shown every finding tries to fix them all). A failing check is the code's (build); a far slower file the test's or the code's (test-author and build). The acceptance check's outputs by topic stay until it moves (the next PR).
 
 ## Enforced by
 
@@ -331,4 +331,4 @@ The test stage's findings (each failing check, and its own checks') are records 
 - §3 → `tests/unit/stage-takes-topics-test.sh` T7 (each shipped stage's `takes:`; every stage that composes a model prompt declares one)
 - §4 → `tests/unit/stage-takes-topics-test.sh` T1 (a stage that takes a topic with nothing in it is not shown the stage that wrote only other topics)
 - §5 → `tests/unit/stage-takes-topics-test.sh` T1 (the findings of a topic not taken are not in the prompt)
-- Amendment 2026-12-04 (#2677: test's findings are records) → `tests/unit/stage-takes-topics-test.sh` T7 (test declares its records, no findings output by topic); `tests/unit/finding-topics-test.sh` F11, F12; `tests/unit/finding-goes-to-fixer-test.sh` F5
+- Amendment 2026-12-04 (#2677: test's findings are records, split by who fixes them) → `tests/unit/stage-takes-topics-test.sh` T7 (test declares its records, no findings output by topic); `tests/unit/finding-topics-test.sh` F11 (test-author not shown a failing check the code must fix), F12; `tests/unit/finding-goes-to-fixer-test.sh` F5; `tests/unit/records-previous-work-test.sh` W1; `plugins/tool/test/tests/records-unit-test.sh` R1, R3 (who fixes each)

@@ -37,10 +37,10 @@
 #                refuses an output that does
 #   F10 [change] (review): an acceptance check that skips (a precondition unmet)
 #                leaves no output by topic from an earlier try
-#   F11 [change] (#2677, decided 2026-12-04): test's findings are its records;
-#                test-author, which sees findings, is shown each, a failing
-#                file the code must fix as well as a test's finding (the
-#                code/test split by topic ends)
+#   F11 [change] (#2677, decided 2026-12-04): test's findings are its records,
+#                each naming who fixes it; test-author is shown a test's
+#                finding, never a failing file the code must fix (findings
+#                stay split)
 #   F12 [change] (review): a stage with no takes: is shown each finding once —
 #                from the output by topic, not again from the untagged result;
 #                test's records only to a stage that sees findings (#2677)
@@ -273,7 +273,7 @@ _pwt() {
 }
 _pta="$(_pwt test-author)"
 assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
-assert_eq "[F11] ...and the failing file the code must fix, once, by its record's id" "1" "$(grep -cE -- '- TEXXX-[0-9]+ \(opened by test\): lib/x.sh fails — OTHER-ONLY-CODE fails' <<< "$_pta")"
+assert_not_contains "[F11] ...and not the failing file the code must fix" "$_pta" "OTHER-ONLY-CODE"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
 assert_eq "[F12] ...the acceptance check's too (review)" "1" "$(grep -cE 'finding [0-9]+ \(opened by test\): AG-REQ-ONCE' <<< "$_ppr")"

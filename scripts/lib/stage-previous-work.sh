@@ -263,7 +263,7 @@ _stage_block_previous_work() {
     fi
 
     # #2677 (ADR-077): the records of the kinds this stage's manifest sees.
-    local -A _pw_rec=(); _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
+    local -A _pw_rec=(); _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage" "$takes"
 
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
     # and its last output were written for.
