@@ -84,8 +84,11 @@ def fielderr($K; $kname; $f; $v):
     else null end;
 def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | .to] | if length == 0 then "none" else join(", ") end);
 def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an object"
-  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote") | not) then "\($what) keeps only text, why, accepted_if and quote"
-  elif any($n[]; type != "string") then "\($what) keeps text only" else null end;
+  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "fix") | not) then "\($what) keeps only text, why, accepted_if, quote and fix"
+  elif any($n[]; type != "string") then "\($what) keeps text only"
+  # #2677: who fixes it, the words a finding'"'"'s fix holds (code, design...).
+  elif ($n.fix // null) != null and ($n.fix | test("^[a-z]+(-[a-z]+)*( [a-z]+(-[a-z]+)*)*$") | not) then "an answer'"'"'s fix names who fixes it in words (code, test, design...)"
+  else null end;
 def new($k; $code; $text; $fields):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}

@@ -9,7 +9,7 @@
     {"from": ["open", "confirmed", "overturned"], "to": "closed"},
     {"from": ["closed"], "to": "open"}
   ],
-  "answers": ["answered", "assumed"],
+  "answers": ["answered", "assumed", "not-mine"],
   "verdicts": [],
   "settles": [],
   "fields": {

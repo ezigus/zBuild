@@ -138,6 +138,19 @@ assert_contains "[W6] build is shown code no requirement covers (the design's an
 _no "[W6] ...not a WIRING file that is the design's alone" "$_BU6" "lib/w.sh: inert wiring"
 _no "[W6] ...nor the test's" "$_BU6" "SPEC-2: untagged spec"
 
+# ── W7 ───────────────────────────────────────────────────────────────────────
+# W7 (#2677, decided with the user 2026-12-04): "not mine" is an answer kept in
+# the answering stage's records file, naming who fixes it; that stage is then
+# shown the finding, with the answer, though its raiser named another fixer.
+_ta_id="$(jq -r '.records[] | select(.text | contains("SPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
+_m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "SPEC-2's words name no output a test can see" '{"fix": "design"}'
+_update_stage_status "$STATE/pipeline-state.json" test-author complete
+_DS7="$(_pw design)"
+assert_contains "[W7] design is shown a test's finding test-author answered not-mine for the design" "$_DS7" "SPEC-2: untagged spec"
+assert_contains "[W7] ...with the answer, naming who gave it" "$_DS7" "test-author answered not-mine: SPEC-2's words name no output a test can see"
+_no "[W7] build, which that answer does not name, is still not shown it" "$(_pw build)" "SPEC-2: untagged spec"
+
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
 BUILD="$(_pw build)"

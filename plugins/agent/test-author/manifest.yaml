@@ -31,9 +31,11 @@ description: |
   own language by a model.
 
 # #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
-# as records (test's failing checks), each answered by id until this stage
-# moves to records itself.
+# as records (test's failing checks), each answered by id. What it raises is
+# its own records, and its answers to another stage's records are kept there
+# too: "done" and "not mine" alike, a "not mine" naming who fixes it.
 records:
+  creates: [finding]
   sees: [finding]
 
 hooks:
@@ -121,6 +123,14 @@ outputs:
     description: "findings test-author answered not mine that are the code's to fix, with its answer"
     path: "${artifact_dir}/test-author-code-result.json"
     type: routed-findings.json@1
+    format: json
+    required: false
+  # #2677 (ADR-077): what it raises (its check's findings, what only design
+  # can fix) and its answers to other stages' records.
+  - id: test_author_records
+    description: "test-author's findings, each naming who fixes it, and its answers to other stages' findings"
+    path: "${artifact_dir}/test-author-records.json"
+    type: records.json@2
     format: json
     required: false
   # ADR-055 §9: this stage's statement of what it DID.

@@ -54,7 +54,7 @@ move design-part removed > proposed
 field design-part part string
 field design-part requirements array
 field design-part breaks array
-kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed verdicts= settles=
+kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed,not-mine verdicts= settles=
 move finding open > confirmed
 move finding open > overturned
 move finding open,confirmed,overturned > closed
