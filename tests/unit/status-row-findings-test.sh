@@ -31,7 +31,8 @@
 #             finding its try wrote — on #1722 run 45872552515 the test row said
 #             "9 findings" of the 10 it routed, missing the acceptance check's
 #             (ADR-064 §4, amended by #2627); a finding's routed copy (an output
-#             by topic, with no outcome) is not read, so it is listed once
+#             by topic, with no outcome) is not read, so it is listed once;
+#             #2677: the suite's findings are records, drawn in the row with R6
 # W10 [change] a result an earlier run of the stage wrote — the acceptance
 #             check's, from before this try started — is not shown
 #             (stage_result_is_current, ADR-068 §8)
@@ -177,7 +178,7 @@ stage_dispatch_mark "$S9/pipeline-state.json" test
 _suite "$A9" "tests/unit/a-test.sh fails: ✗ A1 the suite failure"
 _gate "$A9" fail "plugins/x.sh is not changed by this change — name a file the change touches, or write WIRING: none"
 w9="$(rsc_render_row "$S9" "$(_row 4.1.1.1.4 test fail)")"
-assert_contains "[W9] the row shows the acceptance check's finding" "$(_line1 "$w9")" "plugins/x.sh is not changed by this change"
+assert_contains "[W9] the row shows the acceptance check's finding" "$w9" "plugins/x.sh is not changed by this change"
 assert_eq "[W9] ...and no suite finding: test's are records, drawn for people with R6 (#2677)" "0" "$(grep -c "A1 the suite failure" <<< "$w9")"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
@@ -189,7 +190,7 @@ touch -t 202001010000 "$A10/acceptance-gate-result.json"
 stage_dispatch_mark "$S10/pipeline-state.json" test
 _suite "$A10" "tests/unit/b-test.sh fails: ✗ B1 this try's failure"
 w10="$(rsc_render_row "$S10" "$(_row 4.1.1.2.4 test fail)")"
-assert_contains "[W10] this try's finding is shown" "$w10" "B1 this try's failure"
+assert_eq "[W10] this try's suite failure is no row finding until R6 (#2677: test's findings are records)" "0" "$(grep -c "B1 this try's failure" <<< "$w10")"
 if grep -qF "OLD-GATE-FINDING" <<< "$w10"; then assert_fail "[W10] the earlier run's result is not shown" "$w10"
 else assert_pass "[W10] the earlier run's result is not shown"; fi
 
@@ -201,9 +202,9 @@ _gate "$A11" fail "GATE-C1 the acceptance check's finding"
 # A third declared output, cut short while it was being written.
 printf '%s' '{"result_contract":3,"outcome":"fail","reason":"x","data":{"findings":[{"n":1,"text":"cut sh' > "$A11/acceptance-gate-test-result.json"
 w11="$(rsc_render_row "$S11" "$(_row 4.1.1.1.4 test fail)")"
-assert_eq "[W11] a result cut short is left out; the other two are read" "what failed: 2 findings" "$(_line1 "$w11")"
-assert_contains "[W11] ...the acceptance check's finding is shown" "$w11" "GATE-C1 the acceptance check's finding"
-assert_contains "[W11] ...and the suite's" "$w11" "C1 the suite failure"
+assert_eq "[W11] a result cut short is left out; the acceptance check's is read (the suite's are records, #2677)" \
+    "what failed: GATE-C1 the acceptance check's finding" "$(sed -n 1p <<< "$w11" | sed 's/.* — what failed/what failed/')"
+if grep -qF "cut sh" <<< "$w11"; then assert_fail "[W11] ...the cut-short one is not shown" "$w11"; else assert_pass "[W11] ...the cut-short one is not shown"; fi
 
 # ── W12 ──────────────────────────────────────────────────────────────────────
 S12="$TEST_TEMP_DIR/state12"; A12="$S12/artifacts"; mkdir -p "$A12"
@@ -211,7 +212,7 @@ stage_dispatch_mark "$S12/pipeline-state.json" test
 _suite "$A12" "tests/unit/d-test.sh fails: ✗ D1 the suite failure"
 _gate "$A12" pass "ADVISORY-NOTE the acceptance check passed with"
 w12="$(rsc_render_row "$S12" "$(_row 4.1.1.1.4 test fail)")"
-assert_contains "[W12] the stage's failing finding is shown" "$w12" "D1 the suite failure"
+assert_eq "[W12] the suite's failure is no row finding until R6 (#2677)" "0" "$(grep -c "D1 the suite failure" <<< "$w12")"
 if grep -qF "ADVISORY-NOTE" <<< "$w12"; then assert_fail "[W12] an extra result that passed is not shown" "$w12"
 else assert_pass "[W12] an extra result that passed is not shown"; fi
 
