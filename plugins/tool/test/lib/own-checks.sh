@@ -45,15 +45,22 @@ _test_assertion_fingerprints() {
     return 0
 }
 
-# _test_last_run_rows_v <var> <timing_log> — the rows after its last `run N <mode>`
-# line: the log keeps every run of the issue, and only the latest says how
-# fast a file is now (#2677: a file made fast again closes its record).
+# _test_last_run_rows_v <var> <timing_log> — the rows of its latest full run
+# (`run N full`): the log keeps every run of the issue, and only the latest says
+# how fast a file is now (#2677: a file made fast again closes its record); a
+# narrowed run times only the files it chose, so it sets no bar. A log with no
+# run line is one full run.
 _test_last_run_rows_v() {
-    local -n _tlr="$1"; local _l
+    local -n _tlr="$1"; local _l _cur="" _full=1
     _tlr=""
     while IFS= read -r _l || [[ -n "$_l" ]]; do
-        if [[ "$_l" == "run "* ]]; then _tlr=""; else _tlr+="$_l"$'\n'; fi
+        if [[ "$_l" == "run "* ]]; then
+            (( _full )) && _tlr="$_cur"
+            _cur=""; [[ "$_l" =~ ^run\ [0-9]+\ full$ ]] && _full=1 || _full=0
+        else _cur+="$_l"$'\n'; fi
     done < "$2"
+    (( _full )) && _tlr="$_cur"
+    return 0
 }
 
 # _test_slow_files <repo_root> <timing_log>

@@ -68,6 +68,9 @@ _TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L2"
 assert_eq "[T1] only the latest run's times count: a file made fast is no longer found (#2677: its record closes)" "0" "${#_TEST_SLOW_FINDINGS[@]}"
 assert_eq "[T1] ...and the changed files that run timed are named, so only their records close" "tests/new-test.sh tests/old-fast-test.sh" \
     "$(printf '%s\n' "${_TEST_SLOW_TIMED[@]-}" | sort | tr '\n' ' ' | sed 's/ $//')"
+_L3="$TEST_TEMP_DIR/targeted-last.log"; { printf 'run 1 full\n'; sed 's/^file [0-9]* \(.*new-test.sh\)$/file 100000 \1/' "$LOG"; printf 'run 2 targeted\n'; printf 'file 100000 %s/tests/new-test.sh\nfile 1000 %s/tests/old-slow-test.sh\n' "$STAGE" "$STAGE"; } > "$_L3"
+_TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L3"
+assert_eq "[T1] a narrowed latest run sets no bar: the latest full run's times count" "0" "${#_TEST_SLOW_FINDINGS[@]}"
 assert_contains "[T1] ...and the slowest file the change did not touch" "$out" "tests/old-slow-test.sh"
 assert_contains "[T1] ...with its time" "$out" "72 s"
 
