@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# scripts/lib/stage-previous-records.sh — the records a stage is shown in
+# Previous work (#2677, ADR-077, ADR-067 §8): those of the kinds its manifest
+# sees (records: sees:), from each earlier stage's records file (an output of
+# type records.json@2), one line each. Split from stage-previous-work.sh, which
+# is near 500 lines.
+#
+# Sourced library: no set -euo pipefail.
+
+[[ -n "${_ZBUILD_SP_RECORDS_LOADED:-}" ]] && return 0
+_ZBUILD_SP_RECORDS_LOADED=1
+# shellcheck source=./manifest-records.sh
+source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
+
+# _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc>
+# — <out-assoc>[stage] = the lines of that stage's records a stage seeing their
+# kind is shown, `- <id> (opened by <stage>): <text>` (the line its answers
+# name, until it moves to the reply form; decided 2026-12-04), or, when the
+# records cannot be read, one line saying so and why. Nothing when the stage
+# sees no kind or no earlier stage keeps records. One jq for all the files.
+_sp_records_v() {
+    local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
+    local _man="$2" _proot="$3" _sd="$4" _sees="" _s _m _ids _id _p _out="" _err="" _by _l
+    local -a _files=() _fst=()
+    _spr=()
+    zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
+    [[ -n "$_sees" ]] || return 0
+    for _s in ${_spo[@]+"${_spo[@]}"}; do
+        [[ -n "${_spout[$_s]:-}" ]] || continue
+        _m=""; _inputs_stage_manifest_v _m "$_s" "$_proot" 2>/dev/null || continue
+        zb_manifest_records_outputs_v _ids "$_m" 2>/dev/null || continue
+        for _id in $_ids; do
+            [[ " ${_spout[$_s]} " == *" $_id "* ]] || continue
+            _p="${_sppath[$_id]:-}"; [[ -n "$_p" && "$_p" != *$'\n'* && -e "$_p" ]] || continue
+            _files+=("$_p"); _fst+=("$_s")
+        done
+    done
+    (( ${#_files[@]} )) || return 0
+    declare -F zb_rec_render_lines_v >/dev/null 2>&1 || {
+        # shellcheck source=./record-file.sh
+        source "${BASH_SOURCE[0]%/*}/record-file.sh"
+        # shellcheck source=./record-render.sh
+        source "${BASH_SOURCE[0]%/*}/record-render.sh"
+    }
+    mkdir -p "$_sd/runtime" 2>/dev/null || true
+    if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_sd/runtime/previous-records.err"; then
+        while IFS=$'\t' read -r _by _l; do
+            [[ -n "$_by" ]] && _spr[$_by]+="${_spr[$_by]:+$'\n'}$_l"
+        done <<< "$_out"
+    else
+        IFS= read -r _err < "$_sd/runtime/previous-records.err" || true
+        for _s in "${_fst[@]}"; do _spr[$_s]="${_s}'s records could not be read: ${_err#record-file: }"; done
+    fi
+    return 0
+}

@@ -9,7 +9,9 @@
 # nowhere to keep them, would fail only at run time.
 #
 # M1 [change] zb_manifest_records_v reads `records: creates: [...]` and
-#             `sees: [...]`, with no process; none is an empty list
+#             `sees: [...]`, with no process; none is an empty list;
+#             zb_manifest_records_outputs_v names the outputs of type
+#             records.json@2
 # M2 [change] npm run lint (lint-records-rules.sh) checks every manifest's
 #             records: each kind is one of config/records; a stage that
 #             creates records has an id_prefix and declares an output of
@@ -40,6 +42,9 @@ zb_manifest_records_v _c "$_m" creates; _rc=$?
 assert_eq "[M1] a manifest with no records: creates none" "0|" "$_rc|$_c"
 _n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; zb_manifest_records_v v "'"$T"'/m1.yaml" sees; printf %s "$v"' 2>&1)"
 assert_eq "[M1] read with no program (PATH empty)" "" "$_n"
+printf '%s\n' 'id: z' 'outputs:' '  - id: z_result' '    type: z.json@1' '  - id: z_records' '    path: x' '    type: records.json@2' '  - id: z_log' > "$_m"
+_o=""; zb_manifest_records_outputs_v _o "$_m"
+assert_eq "[M1] the outputs of type records.json@2, by id" "z_records" "$_o"
 
 # ── M2 ───────────────────────────────────────────────────────────────────────
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"

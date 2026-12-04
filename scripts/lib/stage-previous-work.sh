@@ -18,6 +18,8 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/merge-base.sh"
 # #2575: whether a stage's notes and output were written for what it is asked now.
 # shellcheck source=./stage-notes-version.sh
 source "${BASH_SOURCE[0]%/*}/stage-notes-version.sh"
+# shellcheck source=./stage-previous-records.sh
+source "${BASH_SOURCE[0]%/*}/stage-previous-records.sh"
 
 # _sp_work_changed_line <repo_root> — one line naming the files this
 # issue's work has changed, against where its branch left the default branch,
@@ -260,6 +262,9 @@ _stage_block_previous_work() {
         done
     fi
 
+    # #2677 (ADR-077): the records of the kinds this stage's manifest sees.
+    local -A _pw_rec=(); _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath
+
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
     # and its last output were written for.
     local _pw_sig="" _pw_np=""
@@ -363,6 +368,7 @@ _stage_block_previous_work() {
             [[ -n "$more" ]] && body+="${body:+$'\n'}$more"
         done
 
+        [[ -n "${_pw_rec[$s]:-}" ]] && body+="${body:+$'\n'}${_pw_rec[$s]}"
         [[ -n "$listed" || -n "$summ" || -n "$errp" || -n "$res" || -n "$body" || ( "$s" == "$stage" && -n "$notes$cutoff" ) ]] || continue
         any=1
         verdict="${verdicts[$s]:-}"

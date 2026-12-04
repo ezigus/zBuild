@@ -79,3 +79,19 @@ zb_manifest_records_check() {
     done
     return "$_bad"
 }
+
+# zb_manifest_records_outputs_v <var> <manifest> — the ids of the outputs whose
+# type is records.json@2 (a stage's records file), space-separated; no process.
+zb_manifest_records_outputs_v() {
+    local -n _zmo="$1"; local _l _id="" _in=0
+    _zmo=""
+    [[ -r "$2" ]] || return 1
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "outputs:"* ]]; then _in=1; continue; fi
+        [[ "$_in" == 1 ]] || continue
+        [[ -z "$_l" || "$_l" =~ ^[[:space:]] ]] || { _in=0; continue; }
+        [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _id="${BASH_REMATCH[1]}"; continue; }
+        [[ -n "$_id" && "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]] && _zmo+="${_zmo:+ }$_id"
+    done < "$2"
+    return 0
+}

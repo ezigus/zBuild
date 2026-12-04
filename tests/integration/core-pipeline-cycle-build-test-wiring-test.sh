@@ -212,19 +212,20 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 
 stage_summary_write "$T6_ART_DIR/test-failures-summary.md" "suite" "fail" \
     "FAIL tests/unit/sigpipe-antipattern-guard-test.sh"
-# #2372, #2556: the acceptance check runs inside test; its failures reach later
-# stages as numbered findings in test's outputs by topic, written by test's
-# own writer.
-_t6f="$(printf '%s\n' "tautology:SPEC-1 — its test passes on the code from before the change" \
-    "a test file far slower than the rest" | stage_findings_route "$T6_ART_DIR" test code-findings)"
-_t6r="$(jq -c --argjson f "$_t6f" '.data = ((.data // {}) + {findings: $f})' "$T6_ART_DIR/test-results.json")"
-printf '%s\n' "$_t6r" > "$T6_ART_DIR/test-results.json"
+# #2677 (ADR-077): test's failures reach later stages as its records, written
+# by test's own writer; build sees findings (its manifest's records: sees:).
+jq -c '.data.failures = [{file: "tests/unit/sigpipe-antipattern-guard-test.sh", reason: "x", points_at: [],
+        checks: [{check: "tautology:SPEC-1 — its test passes on the code from before the change", detail: ""}]}]' \
+    "$T6_ART_DIR/test-results.json" > "$T6_ART_DIR/t6.json" && mv "$T6_ART_DIR/t6.json" "$T6_ART_DIR/test-results.json"
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh is a test file far slower than the rest")
+ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-results.json"
+_TEST_SLOW_FINDINGS=()
 
 printf '{"schema_version":1,"stage_statuses":{"test":"failed"},"stage_verdicts":{"test":"fail"}}\n' \
     > "$T6_STATE_DIR/pipeline-state.json"
 _TPL_STAGES=(test)
 T6_BODY="$(zb_test_previous_work "$T6_STATE_DIR/pipeline-state.json" \
-    "$REPO_ROOT/plugins" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins" build 2>/dev/null || true)"
 
 
 assert_gt "T6: build receives a NON-EMPTY gate summary (the #1831 regression)" \
