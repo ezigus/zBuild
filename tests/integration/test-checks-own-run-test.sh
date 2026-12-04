@@ -72,6 +72,12 @@ _run r1 "" "$(_fp 0000000000000000000000000000000000000000)"
 assert_eq "[R1] a changed assertion file fails test" "fail" "$OUTCOME"
 assert_contains "[R1] ...naming the file" "$FINDINGS" "tests/a-test.sh"
 _h="$(git -C "$R" hash-object tests/a-test.sh)"
+# #2677: in R1's folder, its fingerprint now right, R1's record closes.
+_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/author-result.json"
+( cd "$TEST_TEMP_DIR/r1/repo" && ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/r1/repo" ZBUILD_ARTIFACT_DIR="$TEST_TEMP_DIR/r1/state/artifacts" \
+    ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/r1/state/stage-inputs.json" test_run test "$TEST_TEMP_DIR/r1/state/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R2] the file checked again and unchanged closes its record (#2677)" "closed" \
+    "$(jq -r '[.records[] | select(.fields.check == "an assertion file changed after its tests were written")][0].state' "$TEST_TEMP_DIR/r1/state/artifacts/test-records.json")"
 _run r2 "" "$(_fp "$_h")"
 assert_eq "[R2] unchanged since fingerprinted: no finding about it" "0" "$(grep -c 'tests/a-test.sh' <<< "$FINDINGS" || true)"
 assert_eq "[R2] ...and test passes" "pass" "$OUTCOME"
@@ -163,7 +169,6 @@ assert_contains "[R8] the design's test file's failing check is a record" "$FIND
 assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"
 assert_eq "[R8] ...and no output by topic holds either" "no|no" "$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)"
 
-cleanup_test_env
 # ── R9 ───────────────────────────────────────────────────────────────────────
 _run r9 "" ""
 assert_eq "[R9] setup: the run is not terminal before the records file breaks" "none" "$(jq -r '.severity // "none"' "$A/test-results.json")"
@@ -172,7 +177,6 @@ printf '{"schema": 2, "by": "test", "records": "x"}' > "$A/test-records.json"
 assert_eq "[R9] a records file test cannot use fails the run as terminal" "fail|terminal" "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-results.json")"
 assert_contains "[R9] ...saying why" "$(jq -r '.reason' "$A/test-results.json")" "test-records.json"
 _run r10 "" ""
-_o10="$(jq -r '.outcome' "$A/test-results.json")"
 _test_write_result "$A/x.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" '[{"file": "tests/a-test.sh", "reason": "x", "points_at": [], "checks": [], "finished": false}]' >/dev/null 2>&1
 ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/x.json"
 mkdir -p "$TEST_TEMP_DIR/no-rules"
@@ -180,5 +184,6 @@ mkdir -p "$TEST_TEMP_DIR/no-rules"
 assert_eq "[R9] records that cannot be written (rc 3) fail the run, not as terminal, saying why" "fail|none|yes" \
     "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-results.json")|$([[ "$(jq -r .reason "$A/test-results.json")" == *"test-records.json"* ]] && echo yes || echo no)"
 
+cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

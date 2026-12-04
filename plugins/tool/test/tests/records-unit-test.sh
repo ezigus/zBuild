@@ -191,8 +191,9 @@ A9="$TEST_TEMP_DIR/r9"; mkdir -p "$A9"; printf '{"schema": 2, "by": "test", "rec
 _test_write_result "$A9/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 _test_records_write test "$A9" "$A9/test-results.json" 2> "$A9/err"; _rc=$?
 assert_eq "[R9] a records file test cannot use is refused even with nothing to change" "2|yes" "$_rc|$(grep -q 'is not a records file' "$A9/err" && echo yes || echo no)"
+_n9=0
 for _bad in "not json at all" '{"schema": 2, "by": "test", "records": [' FOLDER '{}' '{' '[]'; do
-    _B="$TEST_TEMP_DIR/r9-$RANDOM"; mkdir -p "$_B"; cp "$A9/test-results.json" "$_B/"
+    _n9=$((_n9 + 1)); _B="$TEST_TEMP_DIR/r9-$_n9"; mkdir -p "$_B"; cp "$A9/test-results.json" "$_B/"
     if [[ "$_bad" == FOLDER ]]; then mkdir "$_B/test-records.json"; else printf '%s' "$_bad" > "$_B/test-records.json"; fi
     _test_records_write test "$_B" "$_B/test-results.json" 2>/dev/null; _rc=$?
     assert_eq "[R9] ...refused (rc 2) with nothing to change: ${_bad:0:12}" "2" "$_rc"

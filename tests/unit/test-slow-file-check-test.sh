@@ -89,6 +89,8 @@ assert_eq "[T4] under the floor: no finding" "" "$(_slow)"
 # ── T5 ───────────────────────────────────────────────────────────────────────
 _timing 210229 1000 ""
 assert_eq "[T5] no untouched file measured: no finding" "" "$(_slow)"
+_TEST_SLOW_TIMED=(x); _test_slow_files "$R" "$LOG"
+assert_eq "[T5] ...and no file counts as timed, so no record closes (#2677)" "0" "${#_TEST_SLOW_TIMED[@]}"
 
 # ── T6 ───────────────────────────────────────────────────────────────────────
 A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$A"
