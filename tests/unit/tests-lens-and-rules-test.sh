@@ -254,7 +254,7 @@ assert_contains "[O1] ...a second finding of the same kind restates the fix" "$_
 assert_contains "[O2] the correctness lens reports a fix that leaves the outcome open, naming the input" "$_c" \
     "a fix that closes the case it was made for but leaves the outcome open; the finding names an input of the same kind, within the issue's scope, it still gets wrong"
 assert_contains "[O3] the scope lens: fixing the outcome inside the issue's scope is no finding" "$(_flat "$(cat "$LENSES/scope.md")")" \
-    "a fix that covers every case of a problem the issue asks to fix, rather than one, in the files or areas the issue's scope names; an edit beyond them is still a finding;"
+    "a fix that covers every case of a finding or bug, rather than one, within the issue's scope: its breadth is not scope growth, and an edit beyond the issue's scope is still a finding;"
 
 print_test_results
 exit $((FAIL > 0))
