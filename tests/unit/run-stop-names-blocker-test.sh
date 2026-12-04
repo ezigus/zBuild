@@ -12,9 +12,9 @@
 #
 # B1 [change] build's result (build-summary.json) that did not pass is an open
 #             item: its finding, by its id
-# B2 [change] the test stage's result (test-results.json) that failed is one too:
-#             named by its reason until its records are drawn for people
-#             (#2677: its findings are records, R6 next)
+# B2 [change] the test stage's open findings are items, each by its record's
+#             id once a saved copy holds it, else as a new finding (#2677 R6);
+#             its result adds no item of its own beside them
 # B3 [guard]  a stage whose findings travel in its own `<name>-*-result.json`
 #             files is read through those: its own `<name>.json` adds nothing
 # B4 [guard]  a passing result named otherwise is no open item
@@ -48,7 +48,13 @@ stage_result_write "$A/build-summary.json" unusable "design_steps_not_done" \
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _test_write_result "$A/test-results.json" fail exited 1 950 1 "out" true "cmd" "" full "" "" "" "" "" "" \
-    '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"[C7] the claim is released","points_at":[],"checks":[]}]' >/dev/null 2>&1
+    '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"[C7] the claim is released","detail":"expected 0, got 1"}]}]' >/dev/null 2>&1
+# test's records, by test's writer; the run then saves its state (the saved copy).
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/test-results.json"
+# shellcheck source=../../core/state/artifact-persist.sh
+source "$REPO_ROOT/core/state/artifact-persist.sh"
+_artifact_persist_keep_saved "$S"
 stage_result_write "$A/lens-red-team.json" fail "2 findings" \
     '{"findings":[{"n":1,"text":"LENS PRIMARY TEXT"}]}' >/dev/null
 stage_result_write "$A/lens-red-team-code-result.json" fail "2 findings" \
@@ -59,13 +65,14 @@ stage_result_write "$A/design-verdict.json" pass "the design holds" \
 _md="$(open_items_markdown "$S")"
 print_test_section "B1-B4: every stage's failed checks"
 assert_contains "[B1] build's unfinished step is an open item, by its id" "$_md" "**BUFND-35** (opened by build)"
-assert_contains "[B2] the failing test is one, by its reason (#2677: no findings list; R6 draws its records)" "$_md" \
-    "**test**: the test check did not pass: $(jq -r '.reason' "$A/test-results.json")"
+assert_contains "[B2] test's open finding is an item, by its record's id once saved" "$_md" \
+    "**TECLAI-1** (opened by test): tests/integration/claim-release-on-exit-test.sh fails:"
+assert_contains "[B2] ...with its why, escaped for GitHub" "$_md" "\\[C7\\] the claim is released — expected 0, got 1"
 assert_contains "[B3] the lens's routed finding is listed" "$_md" "RLREDTEAM-4"
 assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRIMARY TEXT' <<< "$_md" || true)"
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"
 assert_eq "[B1-B3] three open items" "3" "$(open_items_count "$S")"
-assert_eq "[B7] test's failing result is one item (#2677: nothing routed to a second file)" "1" "$(grep -c '\*\*test\*\*' <<< "$_md" || true)"
+assert_eq "[B7] test's result adds no item beside its findings" "0" "$(grep -c '\*\*test\*\*' <<< "$_md" || true)"
 
 print_test_section "B5-B6: the header says why, and names the blocker"
 export ZBUILD_EVENTS_JSONL="$S/events.jsonl" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -79,7 +86,30 @@ eb_emit_event "pipeline.end" "status=failed" "cycle=delivery_loop" "reason=out_o
 _b="$(ZBUILD_STATUS_NOW=2026-11-22T13:00:00Z rsc_render_body "$ZBUILD_EVENTS_JSONL" "$S")"
 _meta="$(grep -m1 '^engine ' <<< "$_b")"
 assert_contains "[B5] the header line says why the run stopped" "$_meta" "stopped: build_test_cycle found no way forward in its tries"
-assert_contains "[B5] ...and names each blocker by its id; test, whose findings are records, by its stage until R6 (#2677)" "$_meta" "blocked by BUFND-35 (build), RLREDTEAM-4 (lens-red-team-code), test"
+assert_contains "[B5] ...and names each blocker by its id, test's by its record's id (#2677 R6)" "$_meta" "blocked by BUFND-35 (build), RLREDTEAM-4 (lens-red-team-code), TECLAI-1 (test)"
+
+# ── B10 ──────────────────────────────────────────────────────────────────────
+# B10 (#2677 R6): a record's text is shown whole whatever it holds: brackets
+# never split it, a state word in it never hides it, and it is escaped for
+# GitHub (no mention, no link).
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10a "$A/test-records.json" test finding TECLAI "alpha [wip] beta"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10b "$A/test-records.json" test finding TECLAI "still open [closed] here @octocat [x](http://evil.example)"
+_artifact_persist_keep_saved "$S"
+_j="$(open_items_json "$S")"; _md="$(open_items_markdown "$S")"
+assert_eq "[B10] brackets in a record's text never split it: its id is its ref" "yes" \
+    "$(jq -r --arg id "$_b10a" '[.[] | select(.ref == $id and (.text | test("alpha.*wip.*beta")))] | if length == 1 then "yes" else "no" end' <<< "$_j")"
+assert_eq "[B10] a closed state's word in an open record's text never hides it" "yes" \
+    "$(jq -r --arg id "$_b10b" '[.[] | select(.ref == $id)] | if length == 1 then "yes" else "no" end' <<< "$_j")"
+if [[ "$_md" == *"@octocat"* || "$_md" == *"[x](http"* ]]; then assert_fail "[B10] a record's text is escaped for GitHub: no mention, no link" "$_md"; else assert_pass "[B10] a record's text is escaped for GitHub: no mention, no link"; fi
+
+# ── B9 ───────────────────────────────────────────────────────────────────────
+# B9 (#2677 R6): a finding the saved copy does not hold yet (it holds others)
+# is shown as a new finding, never by an id the next run might give again.
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=3 zb_rec_new_v _id "$A/test-records.json" test finding TECLAI "UNSAVED-ONE"
+_md="$(open_items_markdown "$S")"
+assert_contains "[B9] a finding the saved copy does not hold is a new finding" "$_md" "**new finding** (opened by test): UNSAVED-ONE"
+assert_eq "[B9] ...its id not shown" "0" "$(grep -c -- "$_id" <<< "$_md" || true)"
+assert_contains "[B9] ...while the saved ones keep theirs" "$_md" "**TECLAI-1**"
 
 cleanup_test_env
 print_test_results

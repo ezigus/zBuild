@@ -15,8 +15,9 @@
 # M2 [change] npm run lint (lint-records-rules.sh) checks every manifest's
 #             records: each kind is one of config/records; a stage that
 #             creates records has an id_prefix and declares an output of
-#             type records.json@2, and one that declares such an output
-#             creates records; any other key or list form is named
+#             type records.json@2, named <name>-records.json, and one that
+#             declares such an output creates records; any other key or list
+#             form is named
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,8 +56,8 @@ _lintm() {   # <manifest lines…> — the lint over one stage's manifest
     printf '%s\n' "$@" > "$_fx/plugins/tool/s/manifest.yaml"
     _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 }
-_out='  - id: s_records' ;_typ='    type: records.json@2'
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' 'outputs:' "$_out" "$_typ"
+_out='  - id: s_records' ;_typ='    type: records.json@2'; _pth='    path: "${artifact_dir}/s-records.json"'
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  sees: [finding]' 'outputs:' '  - id: s_result'
 assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
@@ -68,6 +69,12 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' '  -
 assert_eq "[M2] creating with no records output fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but declares no output of type records.json@2")"
 _lintm 'id: s' 'id_prefix: SS' 'outputs:' "$_out" "$_typ"
 assert_eq "[M2] a records output with nothing created fails, named" "1|yes" "$_rc|$(_has "$_o" "declares a records output but creates no kind")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/s-recs.json"' "$_typ"
+assert_eq "[M2] a records output not named <name>-records.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/sub/s-records.json"' "$_typ"
+assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: ${artifact_dir}/s-records.json   # its records' "$_typ"
+assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
 assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates or sees")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'

@@ -33,13 +33,18 @@ _OPEN_ITEMS_JQ_PASSED='def passed: (.outcome // "" | ascii_downcase)
 # stage's words into the comment or the PR body uses it.
 # The last piece after an unpaired backtick is text too (review on #2481).
 # shellcheck disable=SC2016  # $n is jq's, not the shell's
+# shellcheck source=./run-status-records.sh
+source "${BASH_SOURCE[0]%/*}/run-status-records.sh"
 _RSC_JQ_ESC='def esc: split("`") | length as $n | to_entries
     | map(if .key % 2 == 0 or .key == $n - 1 then .value | gsub("<"; "&lt;") | gsub(">"; "&gt;") else .value end) | join("`");'
 
-# open_items_json <state_dir> — [{ref, opener, text}].
+# open_items_json <state_dir> — [{ref, opener, text}]. #2677 R6: a stage that
+# keeps records gives each open record (run-status-records.sh), and its result
+# adds no item of its own beside them.
 open_items_json() {
-    local sd="$1" f
+    local sd="$1" f _oij_rec="[]" _oij_rst=" "
     local -a files=()
+    rsc_records_items_v _oij_rec _oij_rst "$sd"
     # #2378: only results this run wrote. Hydrate restores an earlier run's
     # results with their saved times, so one older than this run's start is not
     # this run's — its stage did not run this time.
@@ -60,10 +65,10 @@ open_items_json() {
         fi
         files+=("$f")
     done
-    [[ ${#files[@]} -gt 0 ]] || { printf '[]'; return 0; }
+    [[ ${#files[@]} -gt 0 ]] || { printf '%s' "$_oij_rec"; return 0; }
     # A result is a check's when it carries a verdict; it is open when that
     # verdict is not a pass. input_filename names the check: <check>-result.json.
-    jq -n -c "$_OPEN_ITEMS_JQ_PASSED"'
+    jq -n -c --argjson rec "$_oij_rec" --arg rst "$_oij_rst" "$_OPEN_ITEMS_JQ_PASSED"'
         [ inputs as $r | (input_filename | split("/") | last | sub("\\.json$"; "") | sub("-(result|results|summary|verdict)$"; "")) as $c
           | $r | select(type == "object" and ((.outcome) | type) == "string")
           # #2591 (ADR-054 §6a): a test already failing before this change is
@@ -73,6 +78,7 @@ open_items_json() {
             (select(passed | not)
           | if ((.data.findings // []) | length) > 0 then
                 (.data.findings[] | {ref: (if (.id // "" | tostring) != "" then .id else "\($c) finding \(.n)" end), opener: $c, text: (.text // "")})
+            elif ($rst | contains(" \($c) ")) then empty
             else
                 {ref: $c, opener: $c, text: ("the " + $c + " check did not pass: "
                                               + ((.reason // "") | if . == "" then "it gave no reason" else . end))}
@@ -82,7 +88,7 @@ open_items_json() {
         | reduce .[] as $i ([]; (map(.ref) | index($i.ref)) as $k
             | if $k == null then . + [$i]
               elif ($i.opener | length) < (.[$k].opener | length) then .[$k] = $i
-              else . end)' "${files[@]}" 2>/dev/null || printf '[]'
+              else . end) + $rec' "${files[@]}" 2>/dev/null || printf '%s' "$_oij_rec"
 }
 
 # open_items_count <state_dir>

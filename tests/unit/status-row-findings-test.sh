@@ -216,5 +216,47 @@ w12="$(rsc_render_row "$S12" "$(_row 4.1.1.1.4 test fail)")"
 if grep -qF "ADVISORY-NOTE" <<< "$w12"; then assert_fail "[W12] an extra result that passed is not shown" "$w12"
 else assert_pass "[W12] an extra result that passed is not shown"; fi
 
+# ── W13 ──────────────────────────────────────────────────────────────────────
+# W13 (#2677 R6): test's row shows its open findings, drawn from its records:
+# each by its id once the saved copy holds it, a new one as a new finding; a
+# closed one is not in it.
+S13="$TEST_TEMP_DIR/state13"; A13="$S13/artifacts"; mkdir -p "$A13"
+stage_dispatch_mark "$S13/pipeline-state.json" test
+_test_write_result "$A13/test-results.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-OPEN","detail":"found 1"},{"check":"ROW-GONE","detail":""}]}]' >/dev/null 2>&1
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 _test_records_write test "$A13" "$A13/test-results.json"
+# shellcheck source=../../core/state/artifact-persist.sh
+source "$REPO_ROOT/core/state/artifact-persist.sh"
+_artifact_persist_keep_saved "$S13"
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_move "$A13/test-records.json" test TEGXX-2 closed
+ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 zb_rec_new_v _id "$A13/test-records.json" test finding TEGXX "ROW-NEW"
+w13="$(rsc_render_row "$S13" "$(_row 4.1.1.1.4 test fail)")"
+assert_contains "[W13] the row names test's open finding, by its id once saved" "$w13" "TEGXX-1"
+assert_contains "[W13] ...with what it is" "$w13" "ROW-OPEN"
+assert_contains "[W13] ...a finding no saved copy holds as a new finding" "$w13" "new finding"
+if [[ "$w13" == *"ROW-GONE"* ]]; then assert_fail "[W13] a closed finding is not in the row" "$w13"; else assert_pass "[W13] a closed finding is not in the row"; fi
+if [[ "$w13" == *"TEGXX-3"* ]]; then assert_fail "[W13] an unsaved id is never shown" "$w13"; else assert_pass "[W13] an unsaved id is never shown"; fi
+
+# ── W14 ──────────────────────────────────────────────────────────────────────
+# W14 (#2677 R6): a row is frozen once its try ends, so it never freezes a
+# finding the saved copy does not hold yet: drawn before the save it says
+# "new finding", and once the save lands it names the id.
+S14="$TEST_TEMP_DIR/state14"; A14="$S14/artifacts"; mkdir -p "$A14"
+stage_dispatch_mark "$S14/pipeline-state.json" test
+_test_write_result "$A14/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-LATE","detail":"found 1"}]}]' >/dev/null 2>&1
+ZBUILD_RUN_ID=r14 ZBUILD_STAGE_TRY=1 _test_records_write test "$A14" "$A14/test-results.json"
+_rsc_snapshot_load "$S14" r14
+# Drawn in this shell (no subshell), as the comment draws each tick, so the
+# first draw's freeze is what the second one sees.
+r14="$(_row 4.1.1.1.4 test fail)"
+rsc_render_row "$S14" "$r14" > "$S14/w14a"
+_artifact_persist_keep_saved "$S14"
+rsc_render_row "$S14" "$r14" > "$S14/w14b"
+w14a="$(<"$S14/w14a")"; w14b="$(<"$S14/w14b")"
+assert_contains "[W14] before the save the row says new finding" "$w14a" "new finding"
+assert_contains "[W14] ...and once the save lands it names the id: it never froze the unsaved form" "$w14b" "TEGXX-1"
+
 print_test_results
 exit $((FAIL > 0))

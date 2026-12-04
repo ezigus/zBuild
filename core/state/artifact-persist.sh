@@ -389,6 +389,7 @@ _artifact_persist_snapshot() {
         if [[ "$tip_tree" == "$tree" ]]; then
             _ARTIFACT_PERSIST_LAST_STATUS="unchanged"
             _ARTIFACT_PERSIST_LAST_REASON="tree identical to $branch tip"
+            _artifact_persist_keep_saved "$state_dir"
             return 0
         fi
     fi
@@ -437,6 +438,24 @@ _artifact_persist_snapshot() {
 
     _ARTIFACT_PERSIST_LAST_STATUS="saved"
     _ARTIFACT_PERSIST_LAST_REASON="staged $added file(s), skipped $skipped"
+    _artifact_persist_keep_saved "$state_dir"
+    return 0
+}
+
+# _artifact_persist_keep_saved <state_dir> — #2677 (ADR-077 §9, decided with
+# the user 2026-12-04): once the branch holds the outputs, each records file
+# (<name>-records.json) is kept as it was saved in <state_dir>/saved, outside
+# the outputs (so it never changes what the next save holds). The status
+# comment shows an id only once this copy holds it. Read by the shell; one mv
+# a records file, so a reader never sees half a copy.
+_artifact_persist_keep_saved() {
+    local _sd="$1" _f _c
+    for _f in "$_sd"/artifacts/*-records.json; do
+        [[ -f "$_f" ]] || continue
+        [[ -d "$_sd/saved" ]] || mkdir -p "$_sd/saved" 2>/dev/null || return 0
+        _c=""; IFS= read -r -d '' _c < "$_f" || true
+        printf '%s' "$_c" > "$_sd/saved/${_f##*/}.tmp" && mv -f "$_sd/saved/${_f##*/}.tmp" "$_sd/saved/${_f##*/}" 2>/dev/null || true
+    done
     return 0
 }
 
