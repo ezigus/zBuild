@@ -114,6 +114,9 @@ assert_eq "[V3] nor a record in a state the rules lack: the file and the rules d
     "$_rc|$(_yes grep -q 'the rules have no state weird for a finding (LNSTAT-1)' "$T/v3s.err")|$(_yes grep -q 'put back' "$T/v3s.err")"
 zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
 assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
+zb_rec_message engine test-author "$_c1" "$_c1" "$BU" > /dev/null 2> "$T/v3o.err"; _rc=$?
+assert_eq "[V3] a record whose kind takes no answers (a change) is never owed: no reply could give one" "1|yes" \
+    "$_rc|$(_yes grep -q 'a reply may owe only what it can answer: BUTRAP-1 is a change, which takes no answers' "$T/v3o.err")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
 assert_eq "[V3] ids split on a newline as on a space" '["TELOCK-1","TEFAST-1"]' "$(jq -c .carries <<< "$_m")"
 ( cd "$T" && : > TELOCK-1x && zb_rec_message engine build "TELOCK-*" "" "$TE" > /dev/null 2> "$T/v3c.err" ); _rc=$?

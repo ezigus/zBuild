@@ -174,7 +174,7 @@ zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _r
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
     "$_rc|$(_yes grep -q 'a finding is answered answered or assumed, not closed' "$T/f5b.err")"
 _ch="$T/records-build-change.json"; zb_rec_new_v _id "$_ch" build change BUTRAP "release the lock in the trap"
-zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "$_id" "$_ch")" "$_id" wrong "the trap is set late" 2> "$T/f5w.err"; _rc=$?
+zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" wrong "the trap is set late" 2> "$T/f5w.err"; _rc=$?
 assert_eq "[F5] a change takes no answers: one is refused, sending its writer to a finding (decided with the user)" "1|yes" \
     "$_rc|$(_yes grep -q 'a change takes no answers, not wrong: raise a finding' "$T/f5w.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-1 answered "not carried" 2> "$T/f5c.err"; _rc=$?

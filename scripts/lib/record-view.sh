@@ -105,6 +105,8 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
+      # Nothing is owed that no word answers (a change): no reply could give it.
+      | ([$o[] | select($ctab[.] and $ix[.] != null and ($rules[$ix[.].kind].answers | length) == 0)][0]) as $na
       # A message carries only records zb_rec_check takes: a kind the rules have,
       # in one of its states. Else the file and the rules disagree (the rules
       # changed, or the file by hand): the setup, never a file to put back.
@@ -115,6 +117,7 @@ zb_rec_message() {
         elif $nk != null then "SETUP the rules have no kind \($ix[$nk].kind) (\($nk)): put the kind back in the rules (\($rules | keys | join(", ")) are there)"
         elif $ns != null then "SETUP \($ns)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
+        elif $na != null then "ERR a reply may owe only what it can answer: \($na) is a \($ix[$na].kind), which takes no answers"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
               kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
