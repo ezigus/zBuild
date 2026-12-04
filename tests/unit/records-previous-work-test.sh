@@ -80,8 +80,18 @@ _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tes
 _test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
 assert_contains "[W1] a finding the test or the code can fix (a far slower file) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
 assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
+# A record from before fix, which the writer of then made: that writer is gone,
+# so the one field it never wrote is taken out of a record today's writer made.
 jq '(.records[] | select(.id == "TEGUAR-2") | .fields) |= del(.fix)' "$ART/test-records.json" > "$ART/r.tmp" && mv "$ART/r.tmp" "$ART/test-records.json"
 assert_contains "[W1] a finding that names no fixer (written before fix) is shown to every stage that sees findings" "$(_pw test-author)" "- TEGUAR-2 (opened by test)"
+export ZBUILD_STAGE_TRY=21
+_res '[{"check": "OPEN-CHECK", "detail": "found 1"}]'
+_test_records_write test "$ART" "$ART/test-results.json"
+_no "[W1] ...and test writes who fixes it on its next try, so the split holds again" "$(_pw test-author)" "TEGUAR-2"
+_nt="$TEST_TEMP_DIR/no-takes.yaml"; printf '%s\n' 'id: build' 'records:' '  sees: [finding]' > "$_nt"
+_idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
+assert_contains "[W1] a stage that sees findings and takes everything (no takes:) is shown each" \
+    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$_nt")" "- TEGUAR-2 (opened by test)"
 _no "[W1] a stage that sees no findings is not shown them" "$IA" "TEGUAR-2"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
