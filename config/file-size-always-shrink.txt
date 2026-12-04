@@ -14,7 +14,6 @@
 809|core/plugin-registry/lifecycle.sh
 651|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
-674|core/state/artifact-persist.sh
 1129|plugins/agent/build/tests/build-test.sh
 521|plugins/agent/intake/lib/requirements.sh
 517|plugins/agent/validate/tests/validate-test.sh
