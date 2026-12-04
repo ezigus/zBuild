@@ -28,7 +28,7 @@
 #             --repo-root, no ZBUILD_REPO_ROOT); one with the file says nothing
 # O1 [change] (#2694) the rules say: fix for the outcome, not the instance,
 #             within the issue's scope; a second finding of the same kind
-#             means restate the fix, not add a case
+#             means restate the fix, not patch one more case into it
 # O2 [change] (#2694) the correctness lens reports a fix that leaves a
 #             same-kind input failing, naming that input
 # O3 [change] (#2694) the scope lens: fixing the outcome inside the issue's
