@@ -58,6 +58,8 @@ out="$(_slow)"
 assert_eq "[T1] one finding" "1" "$(grep -c . <<< "$out" || true)"
 assert_contains "[T1] ...naming the slow file" "$out" "tests/new-test.sh"
 assert_contains "[T1] ...and its time" "$out" "210 s"
+_TEST_SLOW_FILES=(); _test_slow_files "$R" "$LOG"
+assert_eq "[T1] ...and the file it is about, whole, for its record (#2677)" "tests/new-test.sh" "${_TEST_SLOW_FILES[*]-}"
 assert_contains "[T1] ...and the slowest file the change did not touch" "$out" "tests/old-slow-test.sh"
 assert_contains "[T1] ...with its time" "$out" "72 s"
 

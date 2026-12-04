@@ -328,7 +328,7 @@ ADR-077 makes every finding a record, kept by the stage that raised it (amended 
 
 ## Amendment 2026-12-04 (#2677) — §5: test's findings carry record ids
 
-Test's findings are records (ADR-077, amended 2026-12-04): each has a record's id (test's prefix, a code from its file and a number, `TEGUAR-1`), never given again, in place of a numbered finding of `TEFND`. A stage answers it by that id, as any finding (§6).
+The suite's findings and those of test's own checks are records (ADR-077, amended 2026-12-04; the acceptance check's keep `TEFND` until it moves): each has a record's id (test's prefix, a code from its file and a number, `TEGUAR-1`), never given again, in place of a numbered finding of `TEFND`. A stage answers it by that id, as any finding (§6).
 
 ## Enforced by
 

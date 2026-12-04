@@ -179,7 +179,7 @@ zb_rec_render_prompt() {
 # zb_rec_render_lines_v <var> <kinds> <file…> — each record of the kinds
 # (space-separated) not in one of its kind's closed states, as the line a stage
 # answers by id until it moves to the reply form (#2677, decided 2026-12-04):
-# `<raiser>` TAB `- <id> (opened by <raiser>): <text>`, its text masked and on
+# `<raiser>` TAB `- <id> (opened by <raiser>): <text> — <quote>`, masked and on
 # one line, in the files' order; left in <var>, no subshell. rc 2 or 3, nothing
 # drawn, as the view's.
 zb_rec_render_lines_v() {
@@ -189,7 +189,9 @@ zb_rec_render_lines_v() {
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
-            | "\($r.by | word | cleanc)\t- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"] | join("\n");' \
+            | (($r.fields | objects | .quote | strings) // "") as $q
+            | "\($r.by | word | cleanc)\t- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
+              + (if $q != "" then " — \($q | word | cleanc)" else "" end)] | join("\n");' \
         "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
 }

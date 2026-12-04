@@ -255,8 +255,8 @@ TS="$TEST_TEMP_DIR/ts"; mkdir -p "$TS/artifacts"
 init_state "$TS/pipeline-state.json" run-3 7 >/dev/null 2>&1
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-stage_result_write "$TS/artifacts/test-results.json" fail "2 failed" \
-    '{"failures":[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]}' >/dev/null
+_test_write_result "$TS/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/a-test.sh A-SLOW")
 ZBUILD_RUN_ID=run-3 ZBUILD_STAGE_TRY=1 _test_records_write test "$TS/artifacts" "$TS/artifacts/test-results.json"
 _TEST_SLOW_FINDINGS=()
@@ -273,7 +273,7 @@ _pwt() {
 }
 _pta="$(_pwt test-author)"
 assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
-assert_eq "[F11] ...and the failing file the code must fix, once, by its record's id" "1" "$(grep -cE -- '- TEXXX-[0-9]+ \(opened by test\): lib/x.sh fails: OTHER-ONLY-CODE fails' <<< "$_pta")"
+assert_eq "[F11] ...and the failing file the code must fix, once, by its record's id" "1" "$(grep -cE -- '- TEXXX-[0-9]+ \(opened by test\): lib/x.sh fails — OTHER-ONLY-CODE fails' <<< "$_pta")"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
 assert_eq "[F12] ...the acceptance check's too (review)" "1" "$(grep -cE 'finding [0-9]+ \(opened by test\): AG-REQ-ONCE' <<< "$_ppr")"

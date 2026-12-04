@@ -40,8 +40,9 @@ assert_eq "[M1] the kinds a stage creates and sees, space-separated" "finding te
 printf '%s\n' 'id: y' 'outputs:' '  - id: a' > "$_m"
 zb_manifest_records_v _c "$_m" creates; _rc=$?
 assert_eq "[M1] a manifest with no records: creates none" "0|" "$_rc|$_c"
-_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; zb_manifest_records_v v "'"$T"'/m1.yaml" sees; printf %s "$v"' 2>&1)"
-assert_eq "[M1] read with no program (PATH empty)" "" "$_n"
+printf '%s\n' 'id: x' 'records:' '  creates: [finding]' '  sees: [finding, test]' > "$T/m1b.yaml"
+_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; zb_manifest_records_v v "'"$T"'/m1b.yaml" sees; zb_manifest_records_outputs_v o "'"$T"'/m1b.yaml"; printf "%s|%s" "$v" "$o"' 2>&1)"
+assert_eq "[M1] read with no program (nothing on PATH)" "finding test|" "$_n"
 printf '%s\n' 'id: z' 'outputs:' '  - id: z_result' '    type: z.json@1' '  - id: z_records' '    path: x' '    type: records.json@2' '  - id: z_log' > "$_m"
 _o=""; zb_manifest_records_outputs_v _o "$_m"
 assert_eq "[M1] the outputs of type records.json@2, by id" "z_records" "$_o"

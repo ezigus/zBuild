@@ -188,19 +188,15 @@ BUDGET_MARGIN_STARTUP=1
 # for its call or its check), and a dispatch's limits are resolved once, not by
 # the prompt and the router each. Measured on macOS, two runs: 2325 processes
 # and 1833 execs in all, 437 processes and 289 execs a dispatch; start-up as before.
-# #2590: build's prompt lists the steps from those already loaded, not through
-# the plan renderer. Measured on macOS: 2286 processes and 1816 execs in all.
-# #2591: a passing test run no longer reads its failing files. Measured on
-# macOS: 2280 processes in all.
+# #2590: build's prompt lists the steps from those already loaded: 2286 processes, 1816 execs.
+# #2591: a passing test run no longer reads its failing files: 2280 processes.
 # #2598: a lens reads its answer from plain lines with one jq, not the JSON
 # envelope parser. Measured on macOS: 2273 processes in all, 430 a dispatch.
 # #2629: build reads its changed files by the shell, and its trace check makes
 # one git call. Measured on macOS: 2265 processes and 1815 execs in all.
 # json-text (ADR-065 §5, 2026-11-27): build reads each changed file's name and lines from
 # one git diff --numstat -z, not four grep pipelines. Measured on macOS: 2258 processes, 1813 execs.
-# #2649: COMMIT_SUMMARY is read by one shell reader, not a pipe in each: 2242 processes, 1802 execs.
-# #2677: test's findings are its records, drawn in one jq for the stages that see
-# them, in place of its findings outputs by topic: 2237 processes, 1799 execs.
+# #2649: one COMMIT_SUMMARY reader: 2242, 1802. #2677: test's findings are records: 2237, 1799.
 FORK_BUDGET=$(( 1799 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
@@ -261,14 +257,9 @@ FORK_BUDGET=$(( 1799 + BUDGET_MARGIN_TOTAL ))
 # extractor in the shell (design_decisions_prose_v), not awk and sed. Measured
 # on macOS: 2399 processes and 1865 execs in all, 465 processes and 305 execs a
 # dispatch.
-# #2573: see FORK_BUDGET — 2394 processes, plus the margin.
-# #2575: see FORK_BUDGET — 2391.
-# #2574: see FORK_BUDGET — 2387 processes, plus the margin.
-# #1764: see FORK_BUDGET — 2381 processes, plus the margin.
-# #2584: see FORK_BUDGET — 2325 processes, plus the margin.
+# #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
-# json-text: 2258 processes; #2649 (one COMMIT_SUMMARY reader): 2242 — see FORK_BUDGET, plus the margin.
-# #2677 (test's findings are records): 2237 — see FORK_BUDGET, plus the margin.
+# json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237 — see FORK_BUDGET, plus the margin.
 PROCESS_BUDGET=$(( 2237 + BUDGET_MARGIN_TOTAL ))
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when

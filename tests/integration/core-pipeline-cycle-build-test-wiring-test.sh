@@ -214,9 +214,9 @@ stage_summary_write "$T6_ART_DIR/test-failures-summary.md" "suite" "fail" \
     "FAIL tests/unit/sigpipe-antipattern-guard-test.sh"
 # #2677 (ADR-077): test's failures reach later stages as its records, written
 # by test's own writer; build sees findings (its manifest's records: sees:).
-jq -c '.data.failures = [{file: "tests/unit/sigpipe-antipattern-guard-test.sh", reason: "x", points_at: [],
-        checks: [{check: "tautology:SPEC-1 — its test passes on the code from before the change", detail: ""}]}]' \
-    "$T6_ART_DIR/test-results.json" > "$T6_ART_DIR/t6.json" && mv "$T6_ART_DIR/t6.json" "$T6_ART_DIR/test-results.json"
+_test_write_result "$T6_ART_DIR/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/sigpipe-antipattern-guard-test.sh", "reason": "x", "points_at": [],
+       "checks": [{"check": "all tiers free of the forbidden-pipe antipattern", "detail": "found 1 occurrence(s)"}]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh is a test file far slower than the rest")
 ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-results.json"
 _TEST_SLOW_FINDINGS=()
@@ -232,8 +232,8 @@ assert_gt "T6: build receives a NON-EMPTY gate summary (the #1831 regression)" \
     "${#T6_BODY}" "0"
 assert_contains "T6: body carries the failing suite" \
     "$T6_BODY" "sigpipe-antipattern-guard-test.sh"
-assert_contains "T6: body carries the tautology build must re-author" \
-    "$T6_BODY" "tautology:SPEC-1"
+assert_contains "T6: body carries the failing check build must fix" \
+    "$T6_BODY" "all tiers free of the forbidden-pipe antipattern — found 1 occurrence(s)"
 assert_contains "T6: the second finding is present too" \
     "$T6_BODY" "a test file far slower than the rest"
 

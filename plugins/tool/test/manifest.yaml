@@ -122,8 +122,8 @@ outputs:
     format: text
     required: false
     errors: true
-  # #2556 (ADR-071 §1): the suite's outcome names no topic; its findings reach
-  # stages from test_code and test_test below, one output per topic.
+  # #2556 (ADR-071 §1): the suite's outcome names no topic; #2677 (ADR-077): its
+  # findings are test's records (test_records below).
   - id: test_results
     description: "the suite's outcome: each failing test file and why (failures), its reason naming any of test's checks that failed; its findings are its records"
     path: "${artifact_dir}/test-results.json"
@@ -140,7 +140,7 @@ outputs:
   # machinery enforces it with no new engine code. This REPLACES the older
   # #511 F2 "missing == empty" semantics, under which a passing run left no file.
   # #2556 (ADR-071 §1): it lists every failing file, whoever's it is, so it
-  # names no topic; the findings reach stages from test_code and test_test.
+  # names no topic; #2677: the findings are test's records.
   - id: test_failures_summary
     description: "the suite's failing assertions, and which of test's checks failed"
     path: "${artifact_dir}/test-failures-summary.md"

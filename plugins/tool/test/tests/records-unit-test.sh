@@ -8,13 +8,19 @@
 # own records file, which it alone changes: a check that passes again is
 # closed, one that fails again is reopened, never given a second id.
 #
-# R1 [change] one finding per failing check: its text names the file, the
-#             check and why; its fields the check, the file (and what the
-#             failure points at) and the log; ids are TE, a code from the file
-#             and a number
+# R1 [change] one finding per failing check: its text names the file and the
+#             check; its fields the check, the file (and what the failure
+#             points at), why (quote) and the log; ids are TE, a code from the
+#             file and a number
 # R2 [change] next try: a check that passes is closed, a new failure is new,
-#             one still failing keeps its record; one that fails again is
-#             reopened under its id
+#             one still failing keeps its record, its why the current one; one
+#             that fails again is reopened under its id
+# R6 [change] a record closes only when its check is seen to pass: a file
+#             that timed out keeps its checks' records open, and a file a
+#             narrowed run did not run keeps its; a file failing with no
+#             failing check is one record whatever its reason says
+# R7 [change] two failures are never one record: the same check text twice in
+#             a file, a | in a name, a path with a space
 # R3 [change] test's own checks (an assertion file changed after its tests
 #             were written, a test file far slower than the rest) are records
 # R4 [change] one try's records are one write (one jq and one mv); a passing
@@ -38,7 +44,10 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$ART"
 OUT="$ART/test-results.json"; REC="$ART/test-records.json"
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
-_failures() { jq -cn --argjson f "$1" '{outcome: "fail", data: {failures: $f}}' > "$OUT"; }
+_failures() {   # <failures-json> — test's result, written by test's writer
+    if [[ "$1" == "[]" ]]; then _test_write_result "$OUT" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
+    else _test_write_result "$OUT" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" "$1" >/dev/null 2>&1; fi
+}
 _open() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)"] | join("|")' "$REC"; }
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 
@@ -49,12 +58,12 @@ _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["p
 _test_records_write test "$ART" "$OUT"; _rc=$?
 assert_eq "[R1] one record per failing check, and one for a file that failed with none" "0|3" "$_rc|$(jq '.records | length' "$REC")"
 assert_eq "[R1] ids: test's prefix, a code from the file, a number" "TEGUAR-1 TEGUAR-2 TESTAT-1" "$(jq -r '[.records[].id] | join(" ")' "$REC")"
-assert_eq "[R1] its text names the file, the check and why" "tests/unit/guard-test.sh fails: no forbidden pipe — found 1" "$(jq -r '.records[0].text' "$REC")"
-assert_eq "[R1] its fields: the check, the file and what it points at, the log" \
-    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|$ART/test-output.log" \
-    "$(jq -r '.records[0].fields | "\(.check)|\(.about | join(","))|\(.log)"' "$REC")"
-assert_eq "[R1] a file with no failing check: its reason is the check" "tests/unit/state-test.sh fails: timed out before finishing|timed out before finishing" \
-    "$(jq -r '.records[2] | "\(.text)|\(.fields.check)"' "$REC")"
+assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh fails: no forbidden pipe" "$(jq -r '.records[0].text' "$REC")"
+assert_eq "[R1] its fields: the check, the file and what it points at, why, the log" \
+    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|found 1|$ART/test-output.log" \
+    "$(jq -r '.records[0].fields | "\(.check)|\(.about | join(","))|\(.quote)|\(.log)"' "$REC")"
+assert_eq "[R1] a file with no failing check: one record for the file, its reason why" "tests/unit/state-test.sh fails|the file|timed out before finishing" \
+    "$(jq -r '.records[2] | "\(.text)|\(.fields.check)|\(.fields.quote)"' "$REC")"
 assert_eq "[R1] the file is sound by the rules" "0" "$(zb_rec_check "$REC" >/dev/null 2>&1; echo $?)"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
@@ -70,6 +79,12 @@ _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [],
              "checks": [{"check": "no forbidden pipe", "detail": "found 2"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe" "$(_open)"
+assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-1") | .fields.quote' "$REC")"
+export ZBUILD_STAGE_TRY=31
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
+_test_records_write test "$ART" "$OUT"
+assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3" \
+    "$(jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)|\(.fields.quote)"] | join(" ")' "$REC")"
 assert_eq "[R2] ...never given a second id" "4" "$(jq '.records | length' "$REC")"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
@@ -80,8 +95,49 @@ _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — more than 5 times th
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] test's own checks are records, each naming its file" \
     "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest" "$(_open)"
-assert_eq "[R3] ...their text as the check says it" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .text' "$REC" | cut -c1-33)"
+assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.quote' "$REC" | cut -c1-33)"
+_TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
+_TEST_FP_FINDINGS=()
+export ZBUILD_STAGE_TRY=41
+_test_records_write test "$ART" "$OUT"
+assert_eq "[R3] a record is matched by its file and its check: two slow files are two records" \
+    "TESLOW-1 a test file far slower than the rest|TEALSO-1 a test file far slower than the rest" "$(_open)"
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+
+# ── R6 ───────────────────────────────────────────────────────────────────────
+A6="$TEST_TEMP_DIR/r6a"; mkdir -p "$A6"; O6="$A6/test-results.json"; R6F="$A6/test-records.json"
+_w6() {   # <run_mode> <failures-json>
+    _test_write_result "$O6" fail exited 1 0 1 "out" true "cmd" "" "$1" "" "" "" "" "" "" "$2" >/dev/null 2>&1
+    _test_records_write test "$A6" "$O6"; }
+_o6() { jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R6F"; }
+export ZBUILD_STAGE_TRY=61
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]},
+           {"file": "tests/unit/b-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "b1", "detail": ""}]}]'
+export ZBUILD_STAGE_TRY=62
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "timed out before finishing (last check that passed: c0)", "timed_out": true, "points_at": [], "checks": []},
+           {"file": "tests/unit/b-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "b1", "detail": ""}]}]'
+assert_eq "[R6] a file that timed out keeps its checks' records open, and is one record itself" "c1|b1|the file" "$(_o6)"
+export ZBUILD_STAGE_TRY=63
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "timed out before finishing (last check that passed: c00)", "timed_out": true, "points_at": [], "checks": []},
+           {"file": "tests/unit/b-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "b1", "detail": ""}]}]'
+assert_eq "[R6] ...the same record whatever its reason says, its why the current one" "1|timed out before finishing (last check that passed: c00)" \
+    "$(jq -r '[.records[] | select(.fields.check == "the file")] | "\(length)|\(.[0].fields.quote)"' "$R6F")"
+export ZBUILD_STAGE_TRY=64
+_w6 targeted '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]'
+assert_eq "[R6] a narrowed run closes nothing of a file it did not run; a file it ran that finished closes what passed" "c1|b1" "$(_o6)"
+
+# ── R7 ───────────────────────────────────────────────────────────────────────
+A7="$TEST_TEMP_DIR/r7"; mkdir -p "$A7"; O7="$A7/test-results.json"
+export ZBUILD_STAGE_TRY=71
+_test_write_result "$O7" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "returns 0", "detail": "got 1"}, {"check": "returns 0", "detail": "got 2"}]},
+      {"file": "tests/p|q-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c", "detail": ""}]},
+      {"file": "tests/p", "reason": "x", "points_at": [], "checks": [{"check": "q-test.sh|c", "detail": ""}]}]' >/dev/null 2>&1
+_TEST_SLOW_FINDINGS=("tests/x 1-test.sh took 9 s" "tests/x 2-test.sh took 8 s"); _TEST_SLOW_FILES=("tests/x 1-test.sh" "tests/x 2-test.sh")
+_test_records_write test "$A7" "$O7"
+_TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+assert_eq "[R7] six failures, six records: a check failing twice, a | in a name, a path with a space" "6" "$(jq '.records | length' "$A7/test-records.json")"
+assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest") | .fields.about[0]] | join("|")' "$A7/test-records.json")"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5
@@ -102,10 +158,20 @@ _A5="$TEST_TEMP_DIR/r5"; mkdir -p "$_A5"; printf '{"schema": 2, "by": "test", "r
 _failures '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]'; cp "$OUT" "$_A5/test-results.json"
 _test_records_write test "$_A5" "$_A5/test-results.json" 2> "$_A5/err"; _rc=$?
 assert_eq "[R5] a records file that cannot be used: rc 2, the library naming it" "2|yes" "$_rc|$(grep -q 'is not a records file' "$_A5/err" && echo yes || echo no)"
-stage_result_write "$_A5/test-results.json" fail "1 file failed" '{"failures": [{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]}' >/dev/null 2>&1
-_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$_A5/test-results.json" "$TEST_TEMP_DIR" >/dev/null 2>&1
-assert_eq "[R5] the run does not pass, with something to write" "no" "$([[ "$(jq -r '.outcome' "$_A5/test-results.json")" == pass ]] && echo yes || echo no)"
-_sl="$(zb_rec_status_line 2 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
+# A passing try that must close an open record, in a folder that cannot be written.
+_A6="$TEST_TEMP_DIR/r6"; mkdir -p "$_A6"; cp "$OUT" "$_A6/o.json"
+_test_write_result "$_A6/o.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]' >/dev/null 2>&1
+_test_records_write test "$_A6" "$_A6/o.json"
+_test_write_result "$_A6/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
+# Rules the library cannot read (ZBUILD_RECORD_RULES, its folder for a test):
+# the write fails (rc 3), the result itself is still written.
+mkdir -p "$TEST_TEMP_DIR/no-rules"
+ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/plugins/tool/test/plugin.sh"
+    _test_own_checks test "$2/state/pipeline-state.json" "$3/test-results.json" "$2"' _ "$REPO_ROOT" "$TEST_TEMP_DIR" "$_A6" >/dev/null 2>&1
+assert_eq "[R5] a passing try whose records cannot be written does not pass" "no" "$([[ "$(jq -r '.outcome' "$_A6/test-results.json")" == pass ]] && echo yes || echo no)"
+_A5="$_A6"
+_sl="$(zb_rec_status_line 3 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
 assert_eq "[R5] ...its reason in zb_rec_status_line's words" "yes|yes" \
     "$([[ -n "$_sl" ]] && echo yes || echo no)|$([[ "$(jq -r '.reason' "$_A5/test-results.json")" == *"$_sl"* ]] && echo yes || echo no)"
 

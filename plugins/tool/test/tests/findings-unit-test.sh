@@ -30,7 +30,9 @@
 #     the reason (#1845 run 36332698182 reported "exited non-zero without a
 #     failing check" for a file with two ✗ lines)
 # F12 (#2677) each failing check of a file is listed with its own detail
-#     (checks), so each can be its own record
+#     (checks), so each can be its own record; a tab never cuts a check short
+# F13 (#2677) a file that timed out says so (timed_out), so its checks that
+#     did not run are not taken as passing
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -178,6 +180,10 @@ else
 fi
 assert_eq "[F12] each failing check of the file, with its own detail" \
     '[{"check":"check A","detail":""},{"check":"check B","detail":"expected: 0, got: 1"}]' "$(jq -c '.[0].checks' <<< "$_f9" 2>/dev/null)"
+_f12t="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ value is\t1\n  ✗ value is\t2\nunit: 0/2 passed\n' "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F12] a tab in a check does not cut it short: two checks, not one" "2" "$(jq '[.[0].checks[].check] | unique | length' <<< "$_f12t" 2>/dev/null)"
+assert_eq "[F13] a file that timed out says so; one that failed does not" "true|false" \
+    "$(jq -r '[(.[] | select(.file == "tests/unit/slow-test.sh") | .timed_out), (.[] | select(.file == "plugins/x/tests/authored-test.sh") | .timed_out)] | map(tostring) | join("|")' <<< "$_fj" 2>/dev/null)"
 
 SP="$TEST_TEMP_DIR/staging with space"
 mkdir -p "$SP/tests/unit"

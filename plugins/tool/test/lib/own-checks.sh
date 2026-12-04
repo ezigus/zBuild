@@ -22,11 +22,12 @@ declare -F stage_findings_route_each >/dev/null 2>&1 \
 # The assertion files' fingerprints are found by what they are, never by which
 # stage wrote them: any earlier output whose result carries data.testfiles (a
 # path → content hash map) is one. Each file whose content no longer matches is
-# a finding. Sets _TEST_FP_FINDINGS, and _TEST_FP_FOUND=1 when any fingerprint
+# a finding. Sets _TEST_FP_FINDINGS (and the file each is about, _TEST_FP_FILES),
+# and _TEST_FP_FOUND=1 when any fingerprint
 # was given. rc 0.
 _test_assertion_fingerprints() {
     local repo="$1" f p want got
-    _TEST_FP_FINDINGS=(); _TEST_FP_FOUND=0
+    _TEST_FP_FINDINGS=(); _TEST_FP_FILES=(); _TEST_FP_FOUND=0
     [[ -s "${ZBUILD_STAGE_INPUTS:-}" ]] || return 0
     while IFS= read -r f; do
         [[ "$f" == *.json && -s "$f" ]] || continue
@@ -34,8 +35,9 @@ _test_assertion_fingerprints() {
             [[ -n "$p" ]] || continue
             _TEST_FP_FOUND=1
             got="$(git -C "$repo" hash-object -- "$p" 2>/dev/null || printf 'ABSENT')"
-            [[ "$got" == "$want" ]] \
-                || _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
+            [[ "$got" == "$want" ]] && continue
+            _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
+            _TEST_FP_FILES+=("$p")
         done < <(jq -r '(.data.testfiles // {}) | to_entries[]? | select(.value | type == "string") | "\(.key)\t\(.value)"' "$f" 2>/dev/null || true)
     done < <(jq -r '.inputs // {} | .[] | if type == "array" then .[] else . end | select(type == "string")' "$ZBUILD_STAGE_INPUTS" 2>/dev/null || true)
     return 0
@@ -49,10 +51,10 @@ _test_assertion_fingerprints() {
 # so a slow runner slows both. The timing log (`file <ms> <path>`) names files
 # under the run's staging copy, so files match on their repo-relative suffix.
 # No untouched file measured (a targeted re-run): nothing to compare. Sets
-# _TEST_SLOW_FINDINGS. rc 0.
+# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES. rc 0.
 _test_slow_files() {
     local repo="$1" log="$2" base kind ms path f
-    _TEST_SLOW_FINDINGS=()
+    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
     [[ -s "$log" ]] || return 0
     local factor="${ZBUILD_TEST_SLOW_FACTOR:-2}" floor_s="${ZBUILD_TEST_SLOW_FLOOR_S:-60}"
     [[ "$factor" =~ ^[1-9][0-9]*$ ]] || factor=2
@@ -83,6 +85,7 @@ _test_slow_files() {
         (( ms > top_ms * factor && ms > floor_s * 1000 )) || continue
         m_s=$(( (ms + 500) / 1000 ))
         _TEST_SLOW_FINDINGS+=("$path took ${m_s} s — more than ${factor} times the slowest test file this change did not touch ($top_rel, ${top_s} s): make it, or the code it runs, faster")
+        _TEST_SLOW_FILES+=("$path")
     done
     return 0
 }

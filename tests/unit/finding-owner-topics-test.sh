@@ -77,7 +77,7 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 O5D="$TEST_TEMP_DIR/o5"; mkdir -p "$O5D"
 cp "$DESIGN" "$O5D/design.md"
 _test_write_result "$O5D/test-results.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
-    '[{"file":"tests/a-test.sh","reason":"A-FAILS","points_at":[]},{"file":"tests/other-test.sh","reason":"OTHER-FAILS","points_at":[]}]' >/dev/null 2>&1
+    '[{"file":"tests/a-test.sh","reason":"A-FAILS","points_at":[],"checks":[]},{"file":"tests/other-test.sh","reason":"OTHER-FAILS","points_at":[],"checks":[]}]' >/dev/null 2>&1
 assert_eq "[O5] the design's own test file and any other are the result's failures, with no findings list" \
     "tests/a-test.sh tests/other-test.sh|null" \
     "$(jq -r '"\([.data.failures[].file] | join(" "))|\(.data.findings)"' "$O5D/test-results.json" 2>/dev/null)"

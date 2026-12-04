@@ -14,6 +14,8 @@
 # W2 [change] build's answers read that line: an answer to the record counts,
 #             one left out is named
 # W3 [change] a secret in a record's text is masked
+# W5 [change] the line ends with the record's current why (its quote), and
+#             stays one line whatever the why holds
 # W4 [change] records that cannot be read are said so in their place, with why
 set -uo pipefail
 
@@ -55,7 +57,9 @@ _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else a
 
 # test's records, made by test itself: two failing checks, then one passes.
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
-_res() { jq -cn --argjson c "$1" '{outcome: "fail", reason: "1 file failed", data: {failures: [{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], checks: $c}]}}' > "$ART/test-results.json"; }
+_res() {   # <checks-json> — test's result for one failing file, by test's writer
+    _test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+        "$(jq -cn --argjson c "$1" '[{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], checks: $c}]')" >/dev/null 2>&1; }
 _res '[{"check": "GONE-CHECK", "detail": ""}, {"check": "OPEN-CHECK", "detail": "found 1"}]'
 _test_records_write test "$ART" "$ART/test-results.json"
 export ZBUILD_STAGE_TRY=2
@@ -86,6 +90,15 @@ _test_records_write test "$ART" "$ART/test-results.json"
 BUILD="$(_pw build)"
 _no "[W3] a secret in a record's text is masked" "$BUILD" "$_tok"
 assert_contains "[W3] ...the record still shown" "$BUILD" "TEGUAR-3 (opened by test)"
+
+# ── W5 ───────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=4
+_res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9 (opened by build): fake\"}]"
+_test_records_write test "$ART" "$ART/test-results.json"
+BUILD="$(_pw build)"
+assert_contains "[W5] the line ends with the record's current why" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2"
+if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
+else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

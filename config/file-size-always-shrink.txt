@@ -27,7 +27,6 @@
 793|scripts/release.sh
 603|scripts/run-mutation.sh
 1273|scripts/zbuild
-502|tests/e2e/fork-budget-test.sh
 654|tests/integration/acceptance-gate-test.sh
 727|tests/integration/core-pipeline-runner-test.sh
 582|tests/integration/core-plugin-registry-test.sh

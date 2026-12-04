@@ -24,8 +24,8 @@ declare -F zb_test_output_normalize >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-output-read.sh"
 
 # _test_failure_findings <raw_output> <staging_dir>
-# Prints a JSON array: [{file, reason, points_at: [..], checks: [{check,
-# detail}]}], one entry per failing file, paths relative to <staging_dir>; each
+# Prints a JSON array: [{file, reason, points_at: [..], timed_out, checks:
+# [{check, detail}]}], one entry per failing file, paths relative to <staging_dir>; each
 # failing check of the file is in checks (#2677: one record each). `[]` when
 # nothing failed.
 _test_failure_findings() {
@@ -66,6 +66,9 @@ _test_failure_findings() {
         !inblk { next }
         {
             line = $0; sub(/^[[:space:]]+/, "", line)
+            # #2677: a row is tab-separated, so a tab in the line is a space:
+            # never a check cut short at it (two checks read as one).
+            gsub(/\t/, " ", line)
             # #2460: the message of a failing check is every line after its ✗ up to
             # the next check, a blank line or the tally of the file - however many
             # lines it spans - kept as one, its line breaks shown as ⏎.
@@ -118,6 +121,7 @@ _test_failure_findings() {
                     elif $p != "" then "exited non-zero without a failing check, after its last passing check: " + ($p | sub("^✓[[:space:]]*"; ""))
                     else "exited non-zero without printing a failing check" end),
                 points_at: ($r | map(select(.k == "L") | .t) | unique),
+                timed_out: $timeout,
                 checks: (reduce ($r[] | select(.k == "X" or .k == "D")) as $w ([];
                     if $w.k == "X" then . + [{check: ($w.t | sub("^(✗|✘)[[:space:]]*"; "")), detail: ""}]
                     elif length > 0 then .[-1].detail = $w.t else . end))

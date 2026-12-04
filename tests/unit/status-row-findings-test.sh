@@ -164,9 +164,8 @@ source "$REPO_ROOT/scripts/lib/stage-handoff.sh"
 # shellcheck source=../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
-_suite() {   # <artifacts> <text> — the suite's failing result, as test writes it
-    local _f; _f="$(printf 'code-findings\t%s\n' "$2" | stage_findings_route_each "$1" test code-findings TEFND)"
-    stage_result_write "$1/test-results.json" fail "1 file fails" "{\"findings\":$_f}"
+_suite() {   # <artifacts> <text> — the suite's failing result, as test writes it (#2677: its failures, no findings list)
+    stage_result_write "$1/test-results.json" fail "1 file fails" "$(jq -cn --arg t "$2" '{failures: [{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]}')"
 }
 _gate() {   # <artifacts> <outcome> <text> — the acceptance check's result, as it writes it
     local _f; _f="$(printf 'design-findings\t%s\n' "$3" | stage_findings_route_each "$1" acceptance-gate design-findings TEFND)"
@@ -178,9 +177,8 @@ stage_dispatch_mark "$S9/pipeline-state.json" test
 _suite "$A9" "tests/unit/a-test.sh fails: ✗ A1 the suite failure"
 _gate "$A9" fail "plugins/x.sh is not changed by this change — name a file the change touches, or write WIRING: none"
 w9="$(rsc_render_row "$S9" "$(_row 4.1.1.1.4 test fail)")"
-assert_eq "[W9] the row counts the suite's and the acceptance check's findings" "what failed: 2 findings" "$(_line1 "$w9")"
-assert_contains "[W9] ...lists the acceptance check's" "$w9" "plugins/x.sh is not changed by this change"
-assert_eq "[W9] ...and the suite's once (its routed copy is not read)" "1" "$(grep -c "A1 the suite failure" <<< "$w9")"
+assert_contains "[W9] the row shows the acceptance check's finding" "$(_line1 "$w9")" "plugins/x.sh is not changed by this change"
+assert_eq "[W9] ...and no suite finding: test's are records, drawn for people with R6 (#2677)" "0" "$(grep -c "A1 the suite failure" <<< "$w9")"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # The acceptance check failed on an earlier run of the stage; this try only

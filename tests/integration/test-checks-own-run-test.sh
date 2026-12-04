@@ -58,7 +58,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.quote // "") != "" then " — \(.fields.quote)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
 }
 _fp() {   # _fp <hash> — an earlier output carrying a fingerprint of tests/a-test.sh
     jq -nc --arg h "$1" '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":$h}}}'
