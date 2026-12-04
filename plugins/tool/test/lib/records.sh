@@ -38,7 +38,8 @@ _test_records_write() {
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" "$stage" "[]" > /dev/null; return
     fi
-    [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
+    local read=0
+    [[ -s "$rec" ]] && { cur=(--rawfile cur "$rec"); read=1; }
     # The files each own check measured this try: only those close its records.
     for _f in ${_TEST_FP_CHECKED[@]+"${_TEST_FP_CHECKED[@]}"}; do fpchk+="$_f"$'\x1f'; done
     for _f in ${_TEST_SLOW_TIMED[@]+"${_TEST_SLOW_TIMED[@]}"}; do slowtimed+="$_f"$'\x1f'; done
@@ -50,7 +51,7 @@ _test_records_write() {
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
     ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" "${cur[@]}" '
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -76,7 +77,7 @@ _test_records_write() {
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
-      | (($cur | length) > 2 and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
+      | ($read == "1" and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: (.fields | objects | .about | arrays | .[0]) // "";
         def checkof: (.fields | objects | .check) // "";
