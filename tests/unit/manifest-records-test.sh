@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# tests/unit/manifest-records-test.sh — a stage says in its own manifest which
+# record kinds it raises and which it is shown (#2677, ADR-077, ADR-001).
+#
+# Why: the engine's rules name no stage (config/records/<kind>.json), so what a
+# stage does with records is said where the stage is: its manifest's
+# `records:` block, `creates:` (the kinds it raises) and `sees:` (the kinds it
+# is shown). A kind no rules file has, or a stage that raises records with
+# nowhere to keep them, would fail only at run time.
+#
+# M1 [change] zb_manifest_records_v reads `records: creates: [...]` and
+#             `sees: [...]`, with no process; none is an empty list
+# M2 [change] npm run lint (lint-records-rules.sh) checks every manifest's
+#             records: each kind is one of config/records; a stage that
+#             creates records has an id_prefix and declares an output of
+#             type records.json@2, and one that declares such an output
+#             creates records; any other key or list form is named
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+
+print_test_header "a stage's records in its manifest (#2677, ADR-077)"
+setup_test_env "manifest-records"
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+_has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
+
+# ── M1 ───────────────────────────────────────────────────────────────────────
+_m="$T/m1.yaml"
+printf '%s\n' 'id: x' 'id_prefix: XX' 'records:' '  creates: [finding, test]' '  sees: [finding]' 'outputs:' '  - id: a' > "$_m"
+_c=""; _s=""
+zb_manifest_records_v _c "$_m" creates; zb_manifest_records_v _s "$_m" sees
+assert_eq "[M1] the kinds a stage creates and sees, space-separated" "finding test|finding" "$_c|$_s"
+printf '%s\n' 'id: y' 'outputs:' '  - id: a' > "$_m"
+zb_manifest_records_v _c "$_m" creates; _rc=$?
+assert_eq "[M1] a manifest with no records: creates none" "0|" "$_rc|$_c"
+_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; zb_manifest_records_v v "'"$T"'/m1.yaml" sees; printf %s "$v"' 2>&1)"
+assert_eq "[M1] read with no program (PATH empty)" "" "$_n"
+
+# ── M2 ───────────────────────────────────────────────────────────────────────
+_lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
+_fx="$T/fixture"; mkdir -p "$_fx/config" "$_fx/plugins/tool/s"
+cp -R "$REPO_ROOT/config/records" "$_fx/config/records"
+_lintm() {   # <manifest lines…> — the lint over one stage's manifest
+    printf '%s\n' "$@" > "$_fx/plugins/tool/s/manifest.yaml"
+    _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+}
+_out='  - id: s_records' ;_typ='    type: records.json@2'
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' 'outputs:' "$_out" "$_typ"
+assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
+_lintm 'id: s' 'records:' '  sees: [finding]' 'outputs:' '  - id: s_result'
+assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
+assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "plugins/tool/s/manifest.yaml: records: findng is not a kind of config/records")"
+_lintm 'id: s' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_typ"
+assert_eq "[M2] creating with no id_prefix fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but has no id_prefix")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' '  - id: s_result'
+assert_eq "[M2] creating with no records output fails, named" "1|yes" "$_rc|$(_has "$_o" "creates records but declares no output of type records.json@2")"
+_lintm 'id: s' 'id_prefix: SS' 'outputs:' "$_out" "$_typ"
+assert_eq "[M2] a records output with nothing created fails, named" "1|yes" "$_rc|$(_has "$_o" "declares a records output but creates no kind")"
+_lintm 'id: s' 'records:' '  makes: [finding]'
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates or sees")"
+_lintm 'id: s' 'records:' '  sees:' '    - finding'
+assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
+_o="$(bash "$_lint" 2>&1)"; _rc=$?
+assert_eq "[M2] the repository's own manifests pass" "0|" "$_rc|$_o"
+
+print_test_results
+exit $((FAIL > 0))

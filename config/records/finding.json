@@ -19,6 +19,7 @@
     "severity": {"type": "string"},
     "score": {"type": "number"},
     "proven": {"type": "boolean"},
-    "confirm_by": {"type": "string"}
+    "confirm_by": {"type": "string"},
+    "log": {"type": "string"}
   }
 }
