@@ -17,7 +17,9 @@
 #             that fails again is reopened under its id
 # R6 [change] a record closes only when its check is seen to pass: a file
 #             that did not run to its end (timed out, or stopped before its
-#             own tally) keeps its checks' records open, and a file a
+#             own tally) keeps its checks' records open; a run where a
+#             group of tests aborted (total: ABORTED) closes nothing of a
+#             file that did not fail; and a file a
 #             narrowed run did not run keeps its; a file failing with no
 #             failing check is one record whatever its reason says
 # R7 [change] two failures are never one record: the same check text twice in
@@ -135,6 +137,11 @@ assert_eq "[R6] ...the same record whatever its reason says, its why the current
 export ZBUILD_STAGE_TRY=64
 _w6 targeted '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c1", "detail": ""}]}]'
 assert_eq "[R6] a narrowed run closes nothing of a file it did not run; a file it ran that finished closes what passed" "c1|b1" "$(_o6)"
+export ZBUILD_STAGE_TRY=641
+printf 'unit: 3/4 passed\ntotal: ABORTED — tier integration produced no result\n' > "$A6/test-output.log"
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c1", "detail": ""}]}]'
+: > "$A6/test-output.log"
+assert_eq "[R6] a run where a group of tests aborted closes nothing of a file that did not fail" "c1|b1" "$(_o6)"
 export ZBUILD_STAGE_TRY=65
 _w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}, {"check": "c2", "detail": ""}], "finished": true}]'
 export ZBUILD_STAGE_TRY=66

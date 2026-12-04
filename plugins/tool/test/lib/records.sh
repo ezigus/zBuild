@@ -25,7 +25,7 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # and its why (quote) is the current one; a closed one is reopened. A record
 # closes only when its check is seen to pass: its file ran to its end (printed
 # its own tally) without it, or its file did not
-# fail in a run of the whole suite; only a suite that ran to its end (pass or
+# fail in a run of the whole suite with no group aborted; only a suite that ran to its end (pass or
 # fail) closes any, and an own check's record only when that check measured its
 # file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Rc of the write; a
@@ -38,6 +38,11 @@ _test_records_write() {
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" "$stage" "[]" > /dev/null; return
     fi
+    # A group of tests that aborted (the runner says total: ABORTED, at the
+    # end of the output, which the log keeps): its files never ran.
+    local aborted=0 _ol="" _ab=$'\ntotal: ABORTED'
+    [[ -r "$art/test-output.log" ]] && IFS= read -r -d '' _ol < "$art/test-output.log"
+    [[ $'\n'"$_ol" == *"$_ab"* ]] && aborted=1
     local read=0
     [[ -s "$rec" ]] && { cur=(--rawfile cur "$rec"); read=1; }
     # The files each own check measured this try: only those close its records.
@@ -51,14 +56,14 @@ _test_records_write() {
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
     ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" "${cur[@]}" '
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
       | ($res[0].data // {}) as $d
       # Only a suite that ran to its end shows a check passing.
       | (($res[0].outcome // "") | IN("pass", "fail")) as $done
-      | (($d.run_mode // "full") | IN("full", "targeted+full")) as $whole
+      | ((($d.run_mode // "full") | IN("full", "targeted+full")) and $aborted != "1") as $whole
       | ($d.failures // []) as $fails
       | ($fails | map({key: .file, value: .}) | from_entries) as $failing
       # Each failure: {file, check, about, quote}; a check text printed again in
