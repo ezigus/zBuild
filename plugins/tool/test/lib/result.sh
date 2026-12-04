@@ -159,18 +159,9 @@ _test_write_result() {
     dir="$(dirname "$path")"
     mkdir -p "$dir"
 
-    # #2271: each failing file is a numbered finding. #2569 (ADR-071 §1): a
-    # failing file is the code's to make pass, whoever's test it is, so each goes
-    # to test's code output; a test that is wrong reaches test-author as build's
-    # answer (build-tests-result.json, test-findings).
-    local _numbered="[]"
-    if [[ "$findings_json" != "[]" ]]; then
-        _numbered="$(jq -r '.[]? | "\(.file) fails: \(.reason)"' <<< "$findings_json" 2>/dev/null \
-            | stage_findings_route "$dir" test code-findings)"
-        [[ -n "$_numbered" ]] || _numbered="[]"
-    else
-        stage_findings_route "$dir" test code-findings < /dev/null >/dev/null
-    fi
+    # #2677 (ADR-077): each failing check is a record in test's own records
+    # file (lib/records.sh, written once the run's own checks are in); the
+    # result keeps the raw failures (data.failures) and no findings list.
 
     # #2366 (ADR-054 §6): one outcome — pass/fail when the suite ran to the end,
     # otherwise how the stage stopped (the disposition word).
@@ -219,7 +210,6 @@ _test_write_result() {
         --arg mutation "$mutation_json" \
         --arg targeted "$targeted_json" \
         --arg findings "$findings_json" \
-        --argjson numbered "$_numbered" \
         --arg already "$already_json" \
         '($findings | try fromjson catch []) as $fnd
         | {
@@ -246,8 +236,6 @@ _test_write_result() {
                 + (if $targeted != "" then (try {targeted: ($targeted | fromjson)} catch {}) else {} end)
                 + (if ($fnd | length) > 0 then {failures: $fnd} else {} end)
                 + (($already | try fromjson catch []) as $af | if ($af | length) > 0 then {already_failing: $af} else {} end)
-                # #2271 (ADR-068): each failing test file is a numbered finding.
-                + {findings: $numbered}
             )
         }' \
         2>/dev/null \

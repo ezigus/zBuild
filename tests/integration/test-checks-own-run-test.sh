@@ -6,7 +6,7 @@
 # the suite, then the checks that were the shape-floor and acceptance-gate
 # stages, and checks that the assertion files are the ones their author wrote
 # (was assertion-integrity). test has no model to go back to: it fails with
-# every failure as a numbered finding, and the build loop goes round.
+# every failure as one of its records (#2677), and the build loop goes round.
 #
 # R1 [change] an assertion file changed since it was fingerprinted: test fails,
 #             naming the file
@@ -18,8 +18,8 @@
 # R6 [change] test-author's Previous work shows the acceptance check's finding
 #             that a requirement has no tagged assertion, once; design's and
 #             build's do not (#2428, ADR-071 §2; #2569: a test must fix it)
-# R8 [change] a failing test file, one of the design's or not, goes to test's
-#             code output, so it reaches build only (#2569, ADR-071 §1)
+# R8 [change] a failing check, in one of the design's test files or not, is
+#             one of test's records, and no output by topic holds it (#2677)
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -58,7 +58,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.data.findings[]?.text // empty' "$A/test-results.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-records.json" 2>/dev/null || true)"
 }
 _fp() {   # _fp <hash> — an earlier output carrying a fingerprint of tests/a-test.sh
     jq -nc --arg h "$1" '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":$h}}}'
@@ -155,11 +155,10 @@ WIRING: none
 ```
 ' ""
 export ZBUILD_TEST_CMD="$_r8_saved"; unset A_TEST_BODY EXTRA_TEST_FILE
-# #2556: each goes to test's output of its topic.
-_r8() { jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-$1-result.json" 2>/dev/null; }
-assert_contains "[R8] the design's test file goes to test's code output" "$(_r8 code)" "tests/a-test.sh fails"
-assert_contains "[R8] another test file goes there too (#2569)" "$(_r8 code)" "tests/other-test.sh fails"
-assert_eq "[R8] ...and no failing file goes to a test output" "" "$(_r8 test)"
+# #2677: each failing check is one of test's records.
+assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
+assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"
+assert_eq "[R8] ...and no output by topic holds either" "no|no" "$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

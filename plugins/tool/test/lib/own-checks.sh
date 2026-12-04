@@ -99,11 +99,8 @@ _test_own_checks() {
     ( cd "$repo" 2>/dev/null && acceptance_gate_run "$stage" "$state_file" ) >/dev/null 2>&1 || true
     _test_assertion_fingerprints "$repo"
 
-    local -a texts=() why=()
-    local outcome="$own" r o t
-    # #2556: read back from the outputs by topic, so folding keeps each topic.
-    while IFS= read -r t; do [[ -n "$t" ]] && texts+=("$t"); done \
-        < <(stage_findings_routed_lines "$art" test code-findings)
+    local -a why=()
+    local outcome="$own" r o
     # One check since #2556 removed the shape floor; the loop keeps its shape.
     # shellcheck disable=SC2066
     for r in "$art/acceptance-gate-result.json:the acceptance check"; do
@@ -135,15 +132,11 @@ _test_own_checks() {
     if [[ ${#_TEST_FP_FINDINGS[@]} -gt 0 ]]; then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         why+=("assertion files were changed after their tests were written")
-        texts+=("${_TEST_FP_FINDINGS[@]}")
     fi
     _test_slow_files "$repo" "$art/test-timing.log"
     if [[ ${#_TEST_SLOW_FINDINGS[@]} -gt 0 ]]; then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         why+=("a test file this change added or changed is far slower than the rest of the suite")
-        # #2569 (ADR-071 §1): the test, or the code it runs, can make it faster.
-        local _sl
-        for _sl in "${_TEST_SLOW_FINDINGS[@]}"; do texts+=("code-findings,test-findings"$'\t'"$_sl"); done
     fi
 
     # No fingerprints given: nothing to compare — a warning, never a failure.
@@ -153,10 +146,14 @@ _test_own_checks() {
         emit_event "test.assertions.unchecked" "stage=$stage" 2>/dev/null || true
     fi
 
-    local fj tmp reason
-    fj="$( { [[ ${#texts[@]} -gt 0 ]] && printf '%s\n' "${texts[@]}"; } | stage_findings_route_each "$art" test code-findings "$_TEST_FCODE")"
-    tmp="$(jq --argjson f "${fj:-[]}" '.data = ((.data // {}) + {findings: $f})' "$out" 2>/dev/null)" \
-        && printf '%s\n' "$tmp" | atomic_write "$out" || true
+    local tmp reason
+    # #2677 (ADR-077): the suite's failing checks and these checks' findings are
+    # records in test's own records file, which every stage that sees findings
+    # is shown. One that cannot be written says so in the result's reason.
+    if ! _test_records_write "$stage" "$art" "$out"; then
+        [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
+        why+=("its records could not be written ($art/test-records.json)")
+    fi
     # A check's failure the loop cannot fix (a malformed contract) still ends
     # the run: the engine reads `severity: terminal` on a member's result, so
     # test carries it from the acceptance check.

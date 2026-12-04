@@ -12,8 +12,8 @@
 #
 # F1  a guard failure: the failing file, its ✗ line as the reason, and the
 #     offending file it names (path:line:) under points_at
-# F2  the result carries data.failures, and each failing file is a numbered
-#     finding (#2271: no top-level `about` — ownership is not the engine's)
+# F2  the result carries data.failures and no findings list: each failing
+#     check is one of test's records (#2677; #2271: no top-level `about`)
 # F3  the stage summary opens with a "Failing files" section: file — reason
 # F4  a ✗ followed by its expected/got detail line: both are the reason
 # F5  a file that exits non-zero after its last passing check with no ✗ says
@@ -29,6 +29,8 @@
 # F11 the suite's REAL output is coloured: a ✗ wrapped in ANSI codes is still
 #     the reason (#1845 run 36332698182 reported "exited non-zero without a
 #     failing check" for a file with two ✗ lines)
+# F12 (#2677) each failing check of a file is listed with its own detail
+#     (checks), so each can be its own record
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -101,10 +103,11 @@ _f_points="$(jq -r '.data.failures[0].points_at // [] | join(",")' "$OUT_JSON" 2
 assert_eq "[F1] the failing file, repo-relative" "tests/unit/guard-test.sh" "$_f_file"
 assert_contains "[F1] the reason is the failing check" "$_f_reason" "all tiers free of the forbidden-pipe antipattern"
 assert_eq "[F1] points_at is the offending file the guard named" "plugins/x/tests/authored-test.sh" "$_f_points"
-# #2271: no top-level `about` — ownership is not the engine's to resolve. The
-# failing file is a numbered finding; the pointed-at file stays in failures[].
-assert_contains "[F2] the failing file is a numbered finding" \
-    "$(jq -r '.data.findings[]?.text' "$OUT_JSON" 2>/dev/null || true)" "tests/unit/guard-test.sh fails"
+# #2271: no top-level `about` — ownership is not the engine's to resolve.
+# #2677: the failing check is one of test's records (lib/records.sh, written by
+# the run's own checks); the result keeps failures[] and no findings list.
+assert_eq "[F2] the failing file is in failures, and the result holds no findings list" "tests/unit/guard-test.sh|null" \
+    "$(jq -r '"\(.data.failures[0].file)|\(.data.findings)"' "$OUT_JSON" 2>/dev/null || true)"
 
 print_test_section "F3: the summary opens with what to fix"
 _sum="$(cat "$ARTIFACT_DIR/test-failures-summary.md" 2>/dev/null || true)"
@@ -173,6 +176,8 @@ if grep -qF "check B" <<< "$_f9_reason"; then
 else
     assert_contains "[F9] the next ✗ is not taken as the first one's detail" "$_f9_reason" "✗ check A"
 fi
+assert_eq "[F12] each failing check of the file, with its own detail" \
+    '[{"check":"check A","detail":""},{"check":"check B","detail":"expected: 0, got: 1"}]' "$(jq -c '.[0].checks' <<< "$_f9" 2>/dev/null)"
 
 SP="$TEST_TEMP_DIR/staging with space"
 mkdir -p "$SP/tests/unit"

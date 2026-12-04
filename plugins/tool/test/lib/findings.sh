@@ -24,8 +24,10 @@ declare -F zb_test_output_normalize >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-output-read.sh"
 
 # _test_failure_findings <raw_output> <staging_dir>
-# Prints a JSON array: [{file, reason, points_at: [..]}], one entry per failing
-# file, paths relative to <staging_dir>. `[]` when nothing failed.
+# Prints a JSON array: [{file, reason, points_at: [..], checks: [{check,
+# detail}]}], one entry per failing file, paths relative to <staging_dir>; each
+# failing check of the file is in checks (#2677: one record each). `[]` when
+# nothing failed.
 _test_failure_findings() {
     local raw="${1:-}" tmp="${2:-}"
     [[ -n "$tmp" ]] || { printf '[]'; return 0; }
@@ -115,7 +117,10 @@ _test_failure_findings() {
                     elif $e != "" then $e
                     elif $p != "" then "exited non-zero without a failing check, after its last passing check: " + ($p | sub("^✓[[:space:]]*"; ""))
                     else "exited non-zero without printing a failing check" end),
-                points_at: ($r | map(select(.k == "L") | .t) | unique)
+                points_at: ($r | map(select(.k == "L") | .t) | unique),
+                checks: (reduce ($r[] | select(.k == "X" or .k == "D")) as $w ([];
+                    if $w.k == "X" then . + [{check: ($w.t | sub("^(✗|✘)[[:space:]]*"; "")), detail: ""}]
+                    elif length > 0 then .[-1].detail = $w.t else . end))
               })' <<< "$out" 2>/dev/null || printf '[]'
 }
 

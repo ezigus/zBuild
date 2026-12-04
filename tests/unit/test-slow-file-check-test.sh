@@ -14,10 +14,10 @@
 # T3 [guard]  a slow file the change did not touch: no finding
 # T4 [guard]  under the floor (a fast suite): no finding
 # T5 [guard]  no untouched file was measured (a targeted re-run): no finding
-# T6 [change] test's own checks fail the run on it, the finding in test's result
-# T7 [change] (#2569, ADR-071 §1) the test or the code it runs can fix it: it
-#             goes to test's test output (test-findings) and its code output
-#             (code-findings), and is in test's own result once
+# T6 [change] test's own checks fail the run on it, the finding one of test's
+#             records (#2677, ADR-077)
+# T7 [change] (#2677) one record, shown to every stage that sees findings: no
+#             output by topic and no findings list in test's result
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,15 +86,11 @@ stage_result_write "$A/test-results.json" pass "all passed" '{}' >/dev/null 2>&1
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
 _test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
 assert_eq "[T6] test fails" "fail" "$(jq -r '.outcome // "MISSING"' "$A/test-results.json")"
-assert_contains "[T6] ...with the finding in its result" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-results.json")" "tests/new-test.sh"
+assert_contains "[T6] ...with the finding one of test's records" \
+    "$(jq -r '.records[] | select(.state == "open") | .text' "$A/test-records.json" 2>/dev/null)" "tests/new-test.sh"
 assert_contains "[T6] ...and its reason says why" "$(jq -r '.reason // ""' "$A/test-results.json")" "slower"
-assert_contains "[T7] the finding goes to test's test output" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-test-result.json" 2>/dev/null)" "tests/new-test.sh"
-assert_contains "[T7] ...and to its code output" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-code-result.json" 2>/dev/null)" "tests/new-test.sh"
-assert_eq "[T7] ...and is in test's own result once" "1" \
-    "$(jq -r '[.data.findings[]?.text | select(contains("tests/new-test.sh"))] | length' "$A/test-results.json" 2>/dev/null)"
+assert_eq "[T7] one record, no output by topic, no findings list in the result" "1|no|no|null" \
+    "$(jq -r '[.records[] | select(.text | contains("tests/new-test.sh"))] | length' "$A/test-records.json" 2>/dev/null)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$(jq -c '.data.findings' "$A/test-results.json")"
 
 cleanup_test_env
 print_test_results
