@@ -26,14 +26,22 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # closes only when its check is seen to pass: its file ran to its end (printed
 # its own tally) without it, or its file did not
 # fail in a run of the whole suite; only a suite that ran to its end (pass or
-# fail) closes any, and an own check's record only when that check measured
-# something (_TEST_FP_FOUND, _TEST_SLOW_MEASURED). A file failing with no failing check is one
+# fail) closes any, and an own check's record only when that check measured its
+# file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
     local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
-    local own=""; local -a cur=(--arg cur '{}')
+    local own="" fpchk="" slowtimed="" _f; local -a cur=(--arg cur '{}')
+    # A records file test cannot read as one (a folder, unreadable, empty) is
+    # the library's to name: given to the write as it is, which refuses it.
+    if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
+        zb_rec_apply "$rec" "$stage" "[]" > /dev/null; return
+    fi
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
+    # The files each own check measured this try: only those close its records.
+    for _f in ${_TEST_FP_CHECKED[@]+"${_TEST_FP_CHECKED[@]}"}; do fpchk+="$_f"$'\x1f'; done
+    for _f in ${_TEST_SLOW_TIMED[@]+"${_TEST_SLOW_TIMED[@]}"}; do slowtimed+="$_f"$'\x1f'; done
     # The own checks' findings, one per line: <check-number> US <file> US <text>.
     for _i in "${!_TEST_FP_FINDINGS[@]}"; do
         own+="1"$'\x1f'"${_TEST_FP_FILES[$_i]:-${_TEST_FP_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_FP_FINDINGS[$_i]}"$'\n'
@@ -42,7 +50,7 @@ _test_records_write() {
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
     ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpran "${_TEST_FP_FOUND:-0}" --arg slowran "${_TEST_SLOW_MEASURED:-0}" "${cur[@]}" '
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -68,7 +76,7 @@ _test_records_write() {
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
-      | ($doc != null and ($cur | length) > 2 and (($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
+      | (($cur | length) > 2 and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: (.fields | objects | .about | arrays | .[0]) // "";
         def checkof: (.fields | objects | .check) // "";
@@ -76,8 +84,8 @@ _test_records_write() {
       ($have | map({key: key, value: .}) | from_entries) as $by
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
           | if ($done | not) then false
-            elif $c == $owncheck[0] then $fpran == "1"
-            elif $c == $owncheck[1] then $slowran == "1"
+            elif $c == $owncheck[0] then ($fpchk | split("\u001f") | index($f)) != null
+            elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
             elif $x == null then $whole
             else ($x.finished == true) end;
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r

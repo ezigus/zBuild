@@ -66,6 +66,8 @@ assert_eq "[T1] ...and the file each is about, whole, a space and all, for its r
 _L2="$TEST_TEMP_DIR/two-runs.log"; { printf 'run 1 full\n'; cat "$LOG"; printf 'run 2 full\n'; sed 's/^file [0-9]* \(.*new-test.sh\)$/file 1000 \1/' "$LOG"; } > "$_L2"
 _TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L2"
 assert_eq "[T1] only the latest run's times count: a file made fast is no longer found (#2677: its record closes)" "0" "${#_TEST_SLOW_FINDINGS[@]}"
+assert_eq "[T1] ...and the changed files that run timed are named, so only their records close" "tests/new-test.sh tests/old-fast-test.sh" \
+    "$(printf '%s\n' "${_TEST_SLOW_TIMED[@]-}" | sort | tr '\n' ' ' | sed 's/ $//')"
 assert_contains "[T1] ...and the slowest file the change did not touch" "$out" "tests/old-slow-test.sh"
 assert_contains "[T1] ...with its time" "$out" "72 s"
 

@@ -23,10 +23,11 @@
 # R7 [change] two failures are never one record: the same check text twice in
 #             a file, a | in a name, a path with a space
 # R8 [change] a suite that did not run to its end closes nothing; an own
-#             check's record closes only when that check measured something
+#             check's record closes only when that check measured its file
 # R9 [change] a records file test cannot use stops the run (severity
 #             terminal), never a round sent back to build; it is refused
-#             even on a try with nothing to change
+#             even on a try with nothing to change, whatever is wrong with it
+#             (not JSON, cut short, a folder)
 # R3 [change] test's own checks (an assertion file changed after its tests
 #             were written, a test file far slower than the rest) are records
 # R4 [change] one try's records are one write (one jq and one mv); a passing
@@ -57,7 +58,7 @@ _failures() {   # <failures-json> — test's result, written by test's writer
 _open() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)"] | join("|")' "$REC"; }
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 # Both own checks measured something unless a test says otherwise.
-_TEST_FP_FOUND=1; _TEST_SLOW_MEASURED=1
+_TEST_FP_CHECKED=(); _TEST_SLOW_TIMED=()
 
 # ── R1 ───────────────────────────────────────────────────────────────────────
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"],
@@ -105,11 +106,12 @@ assert_eq "[R3] test's own checks are records, each naming its file" \
     "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest" "$(_open)"
 assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.quote' "$REC" | cut -c1-33)"
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
-_TEST_FP_FINDINGS=()
+_TEST_FP_FINDINGS=(); _TEST_FP_CHECKED=("tests/unit/fp-test.sh")
 export ZBUILD_STAGE_TRY=41
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] a record is matched by its file and its check: two slow files are two records" \
     "TESLOW-1 a test file far slower than the rest|TEALSO-1 a test file far slower than the rest" "$(_open)"
+_TEST_FP_CHECKED=()
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
@@ -167,25 +169,34 @@ assert_eq "[R8] a suite that did not run to its end closes nothing" "c1|a test f
 export ZBUILD_STAGE_TRY=83
 _test_write_result "$O8" fail exited 1 0 1 "out" true "cmd" "" targeted "" "" "" "" "" "" \
     '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]' >/dev/null 2>&1
-_TEST_SLOW_MEASURED=0; _test_records_write test "$A8" "$O8"; _TEST_SLOW_MEASURED=1
-assert_eq "[R8] an own check that measured nothing closes none of its records" "c1|a test file far slower than the rest" \
+_TEST_SLOW_TIMED=("tests/unit/other-test.sh"); _test_records_write test "$A8" "$O8"
+assert_eq "[R8] an own check that did not measure the file closes none of its records" "c1|a test file far slower than the rest" \
     "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
 export ZBUILD_STAGE_TRY=84
-_test_records_write test "$A8" "$O8"
-assert_eq "[R8] ...one that measured and found nothing closes them" "c1" "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+_TEST_SLOW_TIMED=("tests/unit/s-test.sh"); _test_records_write test "$A8" "$O8"; _TEST_SLOW_TIMED=()
+assert_eq "[R8] ...one that measured it and found nothing closes it" "c1" "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
 export ZBUILD_STAGE_TRY=85
 _TEST_FP_FINDINGS=("tests/unit/fp-test.sh was changed after its tests were written"); _TEST_FP_FILES=("tests/unit/fp-test.sh")
 _test_records_write test "$A8" "$O8"; _TEST_FP_FINDINGS=(); _TEST_FP_FILES=()
 export ZBUILD_STAGE_TRY=86
-_TEST_FP_FOUND=0; _test_records_write test "$A8" "$O8"; _TEST_FP_FOUND=1
-assert_eq "[R8] the fingerprint check given no fingerprints closes none of its records" "c1|an assertion file changed after its tests were written" \
+_TEST_FP_CHECKED=("tests/unit/other-test.sh"); _test_records_write test "$A8" "$O8"
+assert_eq "[R8] the fingerprint check that did not check the file closes none of its records" "c1|an assertion file changed after its tests were written" \
     "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+export ZBUILD_STAGE_TRY=87
+_TEST_FP_CHECKED=("tests/unit/fp-test.sh"); _test_records_write test "$A8" "$O8"; _TEST_FP_CHECKED=()
+assert_eq "[R8] ...one that checked it and found it unchanged closes it" "c1" "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
 
 # ── R9 ───────────────────────────────────────────────────────────────────────
 A9="$TEST_TEMP_DIR/r9"; mkdir -p "$A9"; printf '{"schema": 2, "by": "test", "records": "x"}' > "$A9/test-records.json"
 _test_write_result "$A9/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 _test_records_write test "$A9" "$A9/test-results.json" 2> "$A9/err"; _rc=$?
 assert_eq "[R9] a records file test cannot use is refused even with nothing to change" "2|yes" "$_rc|$(grep -q 'is not a records file' "$A9/err" && echo yes || echo no)"
+for _bad in "not json at all" '{"schema": 2, "by": "test", "records": [' FOLDER; do
+    _B="$TEST_TEMP_DIR/r9-$RANDOM"; mkdir -p "$_B"; cp "$A9/test-results.json" "$_B/"
+    if [[ "$_bad" == FOLDER ]]; then mkdir "$_B/test-records.json"; else printf '%s' "$_bad" > "$_B/test-records.json"; fi
+    _test_records_write test "$_B" "$_B/test-results.json" 2>/dev/null; _rc=$?
+    assert_eq "[R9] ...refused (rc 2) with nothing to change: ${_bad:0:12}" "2" "$_rc"
+done
 # That run stopping as terminal is pinned where the acceptance check runs for
 # real: tests/integration/test-checks-own-run-test.sh R9.
 

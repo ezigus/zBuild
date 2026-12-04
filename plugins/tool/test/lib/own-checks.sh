@@ -22,12 +22,13 @@ declare -F stage_findings_route_each >/dev/null 2>&1 \
 # The assertion files' fingerprints are found by what they are, never by which
 # stage wrote them: any earlier output whose result carries data.testfiles (a
 # path → content hash map) is one. Each file whose content no longer matches is
-# a finding. Sets _TEST_FP_FINDINGS (and the file each is about, _TEST_FP_FILES),
+# a finding. Sets _TEST_FP_FINDINGS (and the file each is about, _TEST_FP_FILES;
+# every file whose fingerprint was checked, _TEST_FP_CHECKED),
 # and _TEST_FP_FOUND=1 when any fingerprint
 # was given. rc 0.
 _test_assertion_fingerprints() {
     local repo="$1" f p want got
-    _TEST_FP_FINDINGS=(); _TEST_FP_FILES=(); _TEST_FP_FOUND=0
+    _TEST_FP_FINDINGS=(); _TEST_FP_FILES=(); _TEST_FP_CHECKED=(); _TEST_FP_FOUND=0
     [[ -s "${ZBUILD_STAGE_INPUTS:-}" ]] || return 0
     while IFS= read -r f; do
         [[ "$f" == *.json && -s "$f" ]] || continue
@@ -35,6 +36,7 @@ _test_assertion_fingerprints() {
             [[ -n "$p" ]] || continue
             _TEST_FP_FOUND=1
             got="$(git -C "$repo" hash-object -- "$p" 2>/dev/null || printf 'ABSENT')"
+            _TEST_FP_CHECKED+=("$p")
             [[ "$got" == "$want" ]] && continue
             _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
             _TEST_FP_FILES+=("$p")
@@ -62,11 +64,12 @@ _test_last_run_rows_v() {
 # so a slow runner slows both. The timing log (`file <ms> <path>`) names files
 # under the run's staging copy, so files match on their repo-relative suffix.
 # No untouched file measured (a targeted re-run): nothing to compare. Sets
-# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES;
-# _TEST_SLOW_MEASURED=1 once an untouched file was measured. rc 0.
+# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES; the
+# changed files the latest run timed against an untouched one in
+# _TEST_SLOW_TIMED. rc 0.
 _test_slow_files() {
     local repo="$1" log="$2" base kind ms path f
-    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=(); _TEST_SLOW_MEASURED=0
+    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=(); _TEST_SLOW_TIMED=()
     [[ -s "$log" ]] || return 0
     local factor="${ZBUILD_TEST_SLOW_FACTOR:-2}" floor_s="${ZBUILD_TEST_SLOW_FLOOR_S:-60}"
     [[ "$factor" =~ ^[1-9][0-9]*$ ]] || factor=2
@@ -77,7 +80,7 @@ _test_slow_files() {
     while IFS= read -r f; do [[ -n "$f" ]] && changed[$f]=1; done \
         < <(git -C "$repo" diff --name-only "$base" -- 2>/dev/null; git -C "$repo" ls-files --others --exclude-standard 2>/dev/null)
     local -a mine=()
-    local top_ms=0 top_path="" _rows=""
+    local top_ms=0 top_path="" _rows="" entry
     _test_last_run_rows_v _rows "$log"   # in this shell: no subshell (ADR-065)
     while read -r kind ms path; do
         [[ "$kind" == file && "$ms" =~ ^[0-9]+$ && -n "$path" ]] || continue
@@ -90,10 +93,11 @@ _test_slow_files() {
         fi
     done <<< "$_rows"
     (( top_ms > 0 )) || return 0
-    _TEST_SLOW_MEASURED=1
+    # The changed files this latest run timed, against an untouched one: only
+    # their records can close (#2677).
+    for entry in ${mine[@]+"${mine[@]}"}; do _TEST_SLOW_TIMED+=("${entry#* }"); done
     local top_rel="$top_path" top_s=$(( (top_ms + 500) / 1000 )) m_s
     [[ "$top_path" =~ ^/.*/((tests|plugins|scripts|core)/.*)$ ]] && top_rel="${BASH_REMATCH[1]}"
-    local entry
     for entry in ${mine[@]+"${mine[@]}"}; do
         ms="${entry%% *}"; path="${entry#* }"
         (( ms > top_ms * factor && ms > floor_s * 1000 )) || continue
