@@ -335,7 +335,7 @@ assert_eq "[SPEC-1] R6b: iter=2 → severity=recoverable" "recoverable" \
 assert_eq "[#2271] R6b: iter=2 → no fault class" "" \
     "$(jq -r '.fault // empty' <<<"$RESULT")"
 assert_contains "[#2271] R6b: iter=2 → the finding is listed, numbered" \
-    "$(jq -r '.data.findings[]?.text' <<<"$RESULT")" "was put back to its old version"
+    "$(jq -r '.problems[]?.why' <<<"$RESULT")" "was put back to its old version"
 
 cleanup_test_env
 print_test_results

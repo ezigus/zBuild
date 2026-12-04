@@ -328,7 +328,7 @@ ADR-077 makes every finding a record, kept by the stage that raised it (amended 
 
 ## Amendment 2026-12-04 (#2677) — §5: test's findings carry record ids
 
-The suite's findings and those of test's own checks are records (ADR-077, amended 2026-12-04; the acceptance check's keep `TEFND` until it moves): each has a record's id (test's prefix, a code from its file and a number, `TEGUAR-1`), never given again, in place of a numbered finding of `TEFND`. A stage answers it by that id, as any finding (§6).
+Test's findings (the suite's, its own checks' and the acceptance check's) are records (ADR-077, amended 2026-12-04): each has a record's id (test's prefix, a code from its file and a number, `TEGUAR-1`), never given again, in place of a numbered finding of `TEFND`. A stage answers it by that id, as any finding (§6).
 
 ## Enforced by
 
@@ -408,4 +408,4 @@ The suite's findings and those of test's own checks are records (ADR-077, amende
 - §10 → `tests/unit/design-one-call-keeps-last-good-test.sh` D1 (one call), D2 (a failed check is `unusable`, with its findings), D3, D4 (a failed try or a timeout leaves the last good design.md), D5 (the model writes the working copy, which starts as the last good design), D6 (a passing design replaces design.md), D7 (a rejected try comes back as rejected, with its result), D8 (only findings a design change would fix), D10 (each shipped template: `retry: 2` and `stop_run_on_fail: [design]`); `tests/unit/design-call-timeout-test.sh` SPEC-1, SPEC-2 (a call out of time keeps the last good design and is `timed_out`)
 - Amendment 2026-11-05 §3 (a stage ends its loop's round, #2474) → `tests/integration/cycle-member-ends-round-test.sh` E1–E5; `tests/unit/gwt-judges-test.sh` T8 (test-author's untestable SPEC ends the round)
 - Amendment 2026-11-12 §6 (#2527: build's test answers read by the one reader) → `tests/unit/build-test-is-wrong-test.sh` W9
-- Amendment 2026-12-04 §5 (#2677: test's findings carry record ids) → `plugins/tool/test/tests/records-unit-test.sh` R1, R2; `tests/unit/records-previous-work-test.sh` W2
+- Amendment 2026-12-04 §5 (#2677: test's findings carry record ids) → `plugins/tool/test/tests/records-unit-test.sh` R1, R2, R10; `tests/unit/records-previous-work-test.sh` W2

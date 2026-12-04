@@ -179,8 +179,8 @@ outputs:
     format: json
     required: false
   # #2372: the checks test runs over its own run (were stages of their own).
-  # #2556: the acceptance check's outcome names no topic; its findings reach
-  # stages from acceptance_design, acceptance_test and acceptance_code below.
+  # #2677 (ADR-077): the acceptance check's outcome names no topic; each problem
+  # it reports is one of test's records (test_records), naming who fixes it.
   - id: acceptance_result
     description: "whether each requirement's test proves it; findings, for the reports: a requirement with no tagged assertion, a test that passes without the change or fails with it, a WIRING file the change does not run through or that is not what runs it, a changed file no test needs"
     path: "${artifact_dir}/acceptance-gate-result.json"
@@ -189,27 +189,6 @@ outputs:
     required: false
   # #2569: one output per thing that must change; a finding more than one
   # stage can fix is in each (ADR-071 §1), a problem in the pipeline in none.
-  - id: acceptance_design
-    topic: design-findings
-    description: "the acceptance check's findings the design can fix: code no requirement covers, a test that passes on the old code (the code may already do it), a WIRING file that is not what runs the change or that the change does not touch, an acceptance block that cannot be read"
-    path: "${artifact_dir}/acceptance-gate-design-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  - id: acceptance_test
-    topic: test-findings
-    description: "the acceptance check's findings a test can fix: a requirement with no tagged assertion, a test that passes on the old code or fails on the new, a changed file no test checks, a test that never reached its assertion, a test file that died or ran too long"
-    path: "${artifact_dir}/acceptance-gate-test-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  - id: acceptance_code
-    topic: code-findings
-    description: "the acceptance check's findings the code can fix: a test that does not pass on the new code, code no requirement covers, a changed file no test checks, a changed file nothing in the design asks for, a test that never reached its assertion on the new code, a test file that ran too long"
-    path: "${artifact_dir}/acceptance-gate-code-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
   - id: acceptance_detail
     topic: tests
     description: "the acceptance check's detail, per requirement and per file put back"

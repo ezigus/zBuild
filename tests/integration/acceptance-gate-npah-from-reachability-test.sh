@@ -91,7 +91,7 @@ assert_contains "[#2109] iter=1: the reason says the test does not pass on the n
 export ZBUILD_CYCLE_ITER=2
 set +e; _run_gate "$REPO" >/dev/null 2>&1; set -e
 assert_eq "[#2271] iter=2: still not_passing_at_head, never a fault class" "" "$(jq -r '.fault // empty' <<<"$RESULT")"
-assert_contains "[#2271] iter=2: the same finding, numbered" "$(jq -r '.data.findings[]?.text' <<<"$RESULT")" "does not pass on the new code"
+assert_contains "[#2271] iter=2: the same finding, numbered" "$(jq -r '.problems[]?.why' <<<"$RESULT")" "does not pass on the new code"
 unset ZBUILD_CYCLE_ITER
 
 cleanup_test_env

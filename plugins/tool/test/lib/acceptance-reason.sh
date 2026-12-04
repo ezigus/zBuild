@@ -2,12 +2,6 @@
 # plugins/agent/spec-acceptance/lib/reason.sh — the acceptance gate's reason,
 # operator summary and small helpers, sourced by plugin.sh. No set -euo pipefail.
 
-# shellcheck source=../../../../scripts/lib/stage-handoff.sh
-declare -F stage_findings_route_each >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-handoff.sh"
-# #2574 (ADR-068 §5): the code test's findings' ids take (TEFND).
-[[ -n "${_TEST_FCODE:-}" ]] || { _TEST_FCODE=""; zb_finding_code_v _TEST_FCODE "${BASH_SOURCE[0]%/*}/../manifest.yaml"; }
-
 # _ag_resolve_negctl_timeout <stage_id> — per-test negctl/reachability timeout (s).
 # Precedence (ADR-036 #1188): explicit ZBUILD_NEGCTL_TIMEOUT env > per-stage
 # template `negctl_timeout_s:` > 60s default. Env wins so CI/operators (and the
@@ -133,9 +127,9 @@ _ag_slow_testfiles() {
     printf '%s' "${out:-its test files}"
 }
 
-# A clause starts with the topics of what must change (#2569, ADR-071 §1), and
-# goes to every stage that can fix it (stage_findings_route_each); one with none
-# is the design's (the default topic). A problem in the pipeline is no stage's
+# A clause starts with the topics of what must change (#2569, ADR-071 §1): who
+# fixes it, as its record says (#2677, own-checks.sh); one with none is the
+# design's. A problem in the pipeline is no stage's
 # to fix: `report`, in the check's own result only. The joined reason drops it.
 _AG_TEST=$'test-findings\t'
 _AG_CODE=$'code-findings\t'
@@ -239,18 +233,22 @@ _ag_build_reason() {
     printf 'the acceptance check failed — %s' "$out"
 }
 
-# _ag_route_findings <result_file> <failure...> — the gate's numbered findings,
-# one per kind of problem (#2271), printed for its own result. #2556 (ADR-071
-# §1): each goes to an output of each topic beside <result_file> — what the
-# code must fix to <name>-code-result.json, what a test must fix to
-# <name>-test-result.json, what the design must fix to
-# <name>-design-result.json; #2569 (review): one more than one stage can fix
-# goes to each, and a problem in the pipeline to none — so it reaches only the
-# stages that can fix it.
-_ag_route_findings() {
-    local _agr_f="$1" _agr_n; shift
-    _agr_n="${_agr_f##*/}"; _agr_n="${_agr_n%-result.json}"
-    _AG_REASON_LINES=1 _ag_build_reason "$@" | stage_findings_route_each "${_agr_f%/*}" "$_agr_n" design-findings "$_TEST_FCODE"
+# _ag_problems_json <failure...> — each problem as the check knows it when it
+# ran (#2677): [{failure, fix, why}], fix the words before -findings of the
+# topics its clause names (the design's when it names none), null for a
+# problem in the pipeline (no stage's). Built here, where the check's details
+# are known (its test files' times, the step a file stopped after); test makes
+# each one of its records. One subshell for the words, one jq.
+_ag_problems_json() {
+    (( $# )) || { printf '[]'; return 0; }
+    local _all
+    _all="$(for _f in "$@"; do printf '%s\x1f' "$_f"; _AG_REASON_LINES=1 _ag_build_reason "$_f"; printf '\x1e'; done)"
+    jq -Rsc 'split("\u001e") | map(ltrimstr("\n") | select(. != "") | split("\u001f") | (((.[1] // "") | split("\n")[0]) // "") as $c
+        | {failure: .[0],
+           fix: (if ($c | contains("\t")) then ($c | split("\t")[0]) as $t
+                   | (if $t == "report" then null else ($t | split(",") | map(sub("-findings$"; ""))) end)
+                 elif $c == "" then null else ["design"] end),
+           why: (if ($c | contains("\t")) then ($c | split("\t")[1:] | join("\t")) else $c end)})' <<< "$_all"
 }
 
 # The lib functions acceptance_gate_run calls. One undefined after loading means
@@ -283,16 +281,13 @@ _ag_load_problems() {
 # the gate could not do its work, whatever the change is.
 _ag_fail_load() {
     local result_file="$1" problems="$2"
-    local failures_json reason fnd
+    local failures_json reason
     failures_json="$(printf 'gate_load_failed:%s\n' $problems | jq -R . | jq -sc .)"
     reason="$(_ag_build_reason "gate_load_failed:${problems// /, }")"
-    local _agl_n="${result_file##*/}"; _agl_n="${_agl_n%-result.json}"
     # #2569 (review): no stage can fix the check's own code — it stops the run
-    # (broken, terminal), its finding in its own result only.
-    fnd="$(printf 'report\t%s\n' "${reason#the acceptance check failed — }" | stage_findings_route_each "$(dirname "$result_file")" "$_agl_n" design-findings "$_TEST_FCODE")"
+    # (broken, terminal), said in its reason; #2677: no finding of any stage.
     _ag_write_result "$result_file" broken "$reason" \
-        "$(jq -cn --argjson f "$failures_json" --argjson fnd "${fnd:-[]}" \
-            '{severity:"terminal",failures:$f,data:{findings:$fnd}}')"
+        "$(jq -cn --argjson f "$failures_json" '{severity:"terminal",failures:$f}')"
     printf 'verdict=fail\nreason=%s\n' "$reason" \
         | atomic_write "$(dirname "$result_file")/acceptance-summary.txt" || true
     eb_emit_event "acceptance.gate.load_failed" "stage=acceptance-gate" "missing=$problems"
@@ -316,10 +311,7 @@ _ag_write_result() {
 # the gate no-ops instead of hard-failing — this is what makes it safe to
 # compose into repos that do not use SPEC.
 _ag_noop_precondition_unmet() {
-    local result_file="$1" pc="$2" _agp_n
-    # #2556: a check that did not run leaves no findings by topic of an earlier try.
-    _agp_n="${result_file##*/}"; _agp_n="${_agp_n%-result.json}"
-    stage_findings_route "$(dirname "$result_file")" "$_agp_n" design-findings < /dev/null >/dev/null
+    local result_file="$1" pc="$2"
     _ag_write_result "$result_file" pass "precondition_unmet" \
         "$(jq -cn --arg pc "$pc" '{precondition:$pc,severity:"none",failures:[]}')"
     local _summary_dir; _summary_dir="$(dirname "$result_file")"

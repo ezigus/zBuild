@@ -30,13 +30,13 @@
 #   F7 [change]: with issue-acceptance's real manifest, design's Previous work
 #                holds no [fix-code] finding and no issue-acceptance path; build's
 #                holds the finding
-#   F8 [change]: the acceptance check writes what the code must fix to
-#                acceptance-gate-code-result.json, what a test must fix to
-#                acceptance-gate-test-result.json (#2569)
+#   F8 [change]: (#2677) each acceptance problem is one of test's records,
+#                naming who fixes it: what the code must fix the code, what a
+#                test must fix the test (#2569)
 #   F9 [change]: no shipped manifest has finding_topics:, and validate_manifest
 #                refuses an output that does
-#   F10 [change] (review): an acceptance check that skips (a precondition unmet)
-#                leaves no output by topic from an earlier try
+#   F10 [guard] (review): an acceptance check that skips (a precondition unmet)
+#                writes no output by topic (#2677: none exist)
 #   F11 [change] (#2677, decided 2026-12-04): test's findings are its records,
 #                each naming who fixes it; test-author is shown a test's
 #                finding, never a failing file the code must fix (findings
@@ -226,11 +226,12 @@ print_test_section "F8: the acceptance check writes one output per tag"
 # shellcheck source=../../plugins/tool/test/lib/acceptance-reason.sh
 source "$REPO_ROOT/plugins/tool/test/lib/acceptance-reason.sh"
 R8="$TEST_TEMP_DIR/ag"; mkdir -p "$R8"
-_ag_route_findings "$R8/acceptance-gate-result.json" not_passing_at_head:SPEC-2 tautology:SPEC-1 >/dev/null
-assert_contains "[F8] a test failing on the new code → acceptance-gate-code-result.json" \
-    "$(jq -r '[.data.findings[].text] | join(" ")' "$R8/acceptance-gate-code-result.json" 2>/dev/null)" "does not pass on the new code"
-assert_contains "[F8] a test passing on the old code → acceptance-gate-test-result.json (#2569)" \
-    "$(jq -r '[.data.findings[].text] | join(" ")' "$R8/acceptance-gate-test-result.json" 2>/dev/null)" "already passes on the code from before"
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+_TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json not_passing_at_head:SPEC-2 tautology:SPEC-1)" not_passing_at_head:SPEC-2 tautology:SPEC-1
+assert_contains "[F8] a test failing on the new code is the code's (and the test's) to fix" "${_TEST_AG[0]%%$'\x1f'*}" "code"
+assert_contains "[F8] a test passing on the old code is the test's (and the design's) to fix" "${_TEST_AG[1]%%$'\x1f'*}" "test"
+_TEST_AG=()
 
 # ── F9 ───────────────────────────────────────────────────────────────────────
 print_test_section "F9: no finding_topics"
@@ -245,9 +246,8 @@ assert_contains "[F9] ...naming it" "$(cat "$TEST_TEMP_DIR/m9.out" 2>/dev/null)"
 # ── F10 ──────────────────────────────────────────────────────────────────────
 print_test_section "F10: a skipped acceptance check leaves no old findings"
 R10="$TEST_TEMP_DIR/ag10"; mkdir -p "$R10"
-printf '{"data":{"findings":[{"n":1,"text":"STALE"}]}}\n' > "$R10/acceptance-gate-code-result.json"
 ( _ag_noop_precondition_unmet "$R10/acceptance-gate-result.json" design_acceptance_block ) >/dev/null 2>&1
-assert_file_not_exists "[F10] the earlier try's code findings are gone" "$R10/acceptance-gate-code-result.json"
+assert_eq "[F10] a skipped check writes its result and no output by topic" "acceptance-gate-result.json acceptance-summary.txt" "$(ls "$R10" | tr '\n' ' ' | sed 's/ $//')"
 
 # ── F11 / F12 ────────────────────────────────────────────────────────────────
 print_test_section "F11/F12: test's summary, and a stage with no takes:"
@@ -263,9 +263,6 @@ _TEST_SLOW_FINDINGS=()
 printf '## test — fail\n\n## Failing files\n- lib/x.sh: OTHER-ONLY-CODE fails\n' > "$TS/artifacts/test-failures-summary.md"
 _update_stage_status "$TS/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$TS/pipeline-state.json" test fail
-# The acceptance check's findings too: a result with no topic beside its outputs by topic.
-stage_result_write "$TS/artifacts/acceptance-gate-result.json" fail "x" '{"findings":[{"n":1,"text":"AG-REQ-ONCE"}]}' >/dev/null
-printf 'AG-REQ-ONCE\n' | stage_findings_route "$TS/artifacts" acceptance-gate design-findings >/dev/null
 _TPL_STAGES=(test test-author pr-delivery)
 _pwt() {
     local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$TS")"
@@ -276,7 +273,6 @@ assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
 assert_not_contains "[F11] ...and not the failing file the code must fix" "$_pta" "OTHER-ONLY-CODE"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
-assert_eq "[F12] ...the acceptance check's too (review)" "1" "$(grep -cE 'finding [0-9]+ \(opened by test\): AG-REQ-ONCE' <<< "$_ppr")"
 R13="$TEST_TEMP_DIR/r13"; mkdir -p "$R13"; chmod 500 "$R13"
 printf 'code-findings\tNEW\n' | stage_findings_route "$R13" t design-findings >/dev/null 2>&1
 chmod 700 "$R13"

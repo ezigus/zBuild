@@ -474,24 +474,16 @@ acceptance_gate_run() {
     fi
 
     # ── Write result artifact ────────────────────────────────────────────────
-    # #2271 (ADR-068): each clause of the plain reason — one kind of problem and
-    # the SPECs it concerns — is a numbered finding, with its topic (#2452).
-    local _ag_fnd="[]"
-    if [[ "$verdict" == "fail" && -n "${reason_msg:-}" ]]; then
-        _ag_fnd="$(_ag_route_findings "$result_file" "${failures[@]}")"
-    else
-        # #2556: no findings — an earlier try's outputs by topic are removed.
-        local _ag_rn="${result_file##*/}"; _ag_rn="${_ag_rn%-result.json}"
-        stage_findings_route "$(dirname "$result_file")" "$_ag_rn" design-findings < /dev/null >/dev/null
-    fi
+    # #2677 (ADR-077): each problem is one of test's records, written by test's
+    # own checks from failures; the result holds no findings list.
     # #2366 (contract 3): one outcome — pass or fail, or `broken` when the gate
     # could not check anything. severity and failures stay top-level, where
     # the cycle and the aggregator read them.
     local _ag_outcome="$verdict" _ag_reason="${reason_msg:-$_pass_reason}"
     [[ "$disposition" != complete ]] && _ag_outcome="$disposition"
     _ag_write_result "$result_file" "$_ag_outcome" "$_ag_reason" \
-        "$(jq -cn --arg sv "$severity" --argjson f "$failures_json" --argjson fnd "${_ag_fnd:-[]}" \
-            '{severity:$sv,failures:$f,data:{findings:$fnd}}')"
+        "$(jq -cn --arg sv "$severity" --argjson f "$failures_json" --argjson p "$(_ag_problems_json ${failures[@]+"${failures[@]}"})" \
+            '{severity:$sv,failures:$f,problems:$p}')"
 
     eb_emit_event "acceptance.gate.complete" "stage=acceptance-gate" "outcome=$_ag_outcome" "reason=$_ag_reason"
 

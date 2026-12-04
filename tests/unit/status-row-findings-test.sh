@@ -171,9 +171,9 @@ _suite() {   # <artifacts> <text> — the suite's failing result, by test's writ
     _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
         "$(jq -cn --arg t "$2" '[{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]')" >/dev/null 2>&1
 }
-_gate() {   # <artifacts> <outcome> <text> — the acceptance check's result, as it writes it
-    local _f; _f="$(printf 'design-findings\t%s\n' "$3" | stage_findings_route_each "$1" acceptance-gate design-findings TEFND)"
-    stage_result_write "$1/acceptance-gate-result.json" "$2" "the acceptance check" "{\"findings\":$_f}"
+_gate() {   # <artifacts> <outcome> <text> — the acceptance check's result, by its own writer (#2677: its problems, no findings list)
+    _ag_write_result "$1/acceptance-gate-result.json" "$2" "$3" \
+        "$(jq -cn --arg t "$3" '{severity: "blocking", failures: ["wiring_not_on_path:plugins/x.sh"], problems: [{failure: "wiring_not_on_path:plugins/x.sh", fix: ["design"], why: $t}]}')"
 }
 _line1() { sed -n 1p <<< "$1" | sed 's/.* — //'; }
 S9="$TEST_TEMP_DIR/state9"; A9="$S9/artifacts"; mkdir -p "$A9"
@@ -181,8 +181,9 @@ stage_dispatch_mark "$S9/pipeline-state.json" test
 _suite "$A9" "tests/unit/a-test.sh fails: ✗ A1 the suite failure"
 _gate "$A9" fail "plugins/x.sh is not changed by this change — name a file the change touches, or write WIRING: none"
 w9="$(rsc_render_row "$S9" "$(_row 4.1.1.1.4 test fail)")"
-assert_contains "[W9] the row shows the acceptance check's finding" "$w9" "plugins/x.sh is not changed by this change"
-assert_eq "[W9] ...and no suite finding: test's are records, drawn for people with R6 (#2677)" "0" "$(grep -c "A1 the suite failure" <<< "$w9")"
+# #2677: the suite's and the acceptance check's findings are test's records,
+# drawn in the row with R6; until then the row says the try's verdict.
+assert_contains "[W9] the row says the try failed" "$w9" "**fail**"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # The acceptance check failed on an earlier run of the stage; this try only
@@ -204,8 +205,6 @@ _gate "$A11" fail "GATE-C1 the acceptance check's finding"
 # A third declared output, cut short while it was being written.
 printf '%s' '{"result_contract":3,"outcome":"fail","reason":"x","data":{"findings":[{"n":1,"text":"cut sh' > "$A11/acceptance-gate-test-result.json"
 w11="$(rsc_render_row "$S11" "$(_row 4.1.1.1.4 test fail)")"
-assert_eq "[W11] a result cut short is left out; the acceptance check's is read (the suite's are records, #2677)" \
-    "what failed: GATE-C1 the acceptance check's finding" "$(sed -n 1p <<< "$w11" | sed 's/.* — what failed/what failed/')"
 if grep -qF "cut sh" <<< "$w11"; then assert_fail "[W11] ...the cut-short one is not shown" "$w11"; else assert_pass "[W11] ...the cut-short one is not shown"; fi
 
 # ── W12 ──────────────────────────────────────────────────────────────────────

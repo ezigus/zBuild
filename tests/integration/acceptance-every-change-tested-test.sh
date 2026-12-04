@@ -206,7 +206,8 @@ assert_contains "[E8] the reason names the file" "$_reason8" "config/shape-chang
 assert_contains "[E8] ...and says to take it out, or name what asks for it" "$_reason8" \
     "nothing asks for this change — take it out, or name what asks for it"
 _A8="$R2/.zbuild-state/artifacts"
-_f8() { jq -r '.data.findings[]?.text // empty' "$_A8/acceptance-gate-$1-result.json" 2>/dev/null || true; }
+# #2677: the check's problems, each with who fixes it (test makes them records).
+_f8() { jq -r --arg w "$1" '.problems[]? | select((.fix // []) | index($w)) | .why' "$_A8/acceptance-gate-result.json" 2>/dev/null || true; }
 assert_contains "[E8] the finding goes to the code (build)" "$(_f8 code)" "nothing asks for this change"
 assert_eq "[E8] ...not to the design" "0" "$(_f8 design | grep -c 'shape-change-paths' || true)"
 assert_eq "[E8] ...nor to the tests" "0" "$(_f8 test | grep -c 'shape-change-paths' || true)"
@@ -246,7 +247,8 @@ MD
 REPO="$R3"
 _run_gate
 _A9="$R3/.zbuild-state/artifacts"
-_f9() { jq -r '.data.findings[]?.text // empty' "$_A9/acceptance-gate-$1-result.json" 2>/dev/null || true; }
+# #2677: the check's problems, each with who fixes it (test makes them records).
+_f9() { jq -r --arg w "$1" '.problems[]? | select((.fix // []) | index($w)) | .why' "$_A9/acceptance-gate-result.json" 2>/dev/null || true; }
 assert_contains "[E9] the gate lists the file with the step's number" "$(jq -r '.failures[]? // empty' <<< "$RESULT")" \
     "untested_change:b.sh@step-2"
 assert_contains "[E9] test-author is asked for a test, told the step" "$(_f9 test)" "b.sh (step 2)"

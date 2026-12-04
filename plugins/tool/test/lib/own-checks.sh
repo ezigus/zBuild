@@ -12,11 +12,6 @@
 
 [[ -n "${_ZBUILD_TEST_OWN_CHECKS_LOADED:-}" ]] && return 0
 _ZBUILD_TEST_OWN_CHECKS_LOADED=1
-# shellcheck source=../../../../scripts/lib/stage-handoff.sh
-declare -F stage_findings_route_each >/dev/null 2>&1 \
-    || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-handoff.sh"
-# #2574 (ADR-068 §5): the code test's findings' ids take (TEFND).
-[[ -n "${_TEST_FCODE:-}" ]] || { _TEST_FCODE=""; zb_finding_code_v _TEST_FCODE "${BASH_SOURCE[0]%/*}/../manifest.yaml"; }
 
 # _test_assertion_fingerprints <repo_root>
 # The assertion files' fingerprints are found by what they are, never by which
@@ -115,6 +110,31 @@ _test_slow_files() {
     return 0
 }
 
+# _test_acceptance_records <name> <reason> <problems-json> <failure...> —
+# _TEST_AG from the problems the acceptance check wrote ([{failure, fix, why}],
+# _ag_problems_json): each its id (the failure's last part, a step left off
+# its file), its kind, why in the check's words and who fixes it; a problem in
+# the pipeline (no fix) is none. A failure that names no problem a stage can
+# fix gives one for every stage that can change something.
+# _TEST_AG_UNMEASURED: the ids it could not measure (an error naming one), or
+# * when an error names none: their records stay open.
+_test_acceptance_records() {
+    local name="$1" reason="$2" probs="${3:-[]}" f fx fl why id
+    shift 3
+    for f in "$@"; do
+        [[ "$f" == negctl_error:* || "$f" == reachability_error:* ]] || continue
+        if [[ "${f#*:}" == *:* ]]; then _TEST_AG_UNMEASURED+=("${f##*:}"); else _TEST_AG_UNMEASURED+=("*"); fi
+    done
+    while IFS=$'\x1f' read -r fx fl why; do
+        [[ -n "$fx" && -n "$fl" ]] || continue
+        id="${fl##*:}"; [[ "$fl" == *:* ]] || id="the acceptance block"
+        id="${id%@step-*}"
+        _TEST_AG+=("$fx"$'\x1f'"$id"$'\x1f'"${fl%%:*}"$'\x1f'"$why")
+    done < <(jq -r '.[]? | select(.fix != null) | "\(.fix | join(" "))\u001f\(.failure)\u001f\(.why | gsub("[\r\n\u001f]+"; " "))"' <<< "$probs" 2>/dev/null)
+    (( ${#_TEST_AG[@]} )) || _TEST_AG+=("design test code"$'\x1f'"$name"$'\x1f'"failed"$'\x1f'"$name failed: $reason")
+    return 0
+}
+
 # _test_own_checks <stage> <state_file> <output_json> <repo_root>
 # Runs the checks and folds them into test's one result (<output_json>). A run
 # that did not finish keeps its own word; a check that could not run says how.
@@ -133,28 +153,30 @@ _test_own_checks() {
     # shellcheck disable=SC2066
     for r in "$art/acceptance-gate-result.json:the acceptance check"; do
         local f="${r%%:*}" name="${r#*:}"
-        o="$(jq -r '.outcome // empty' "$f" 2>/dev/null || true)"
+        # One read: the outcome, its reason, then each problem it reports.
+        local -a _agl=(); local _agr=""
+        mapfile -t _agl < <(jq -r '(.outcome // ""), ((.reason // "") | gsub("[\r\n]+"; " ")), ((.problems // []) | tojson), ((.failures // [])[] | strings)' "$f" 2>/dev/null)
+        o="${_agl[0]:-}"; _agr="${_agl[1]:-}"
+        _TEST_AG=(); _TEST_AG_RAN=0; _TEST_AG_UNMEASURED=()
         case "$o" in
-            pass) ;;
+            # A check that skipped (no acceptance block) checked nothing.
+            pass) if [[ "$_agr" != precondition_unmet ]]; then
+                      _TEST_AG_RAN=1; _test_acceptance_records "$name" "$_agr" "${_agl[2]:-[]}" "${_agl[@]:3}"
+                      _TEST_AG=()   # a pass reports nothing a stage must fix
+                  fi ;;
             fail)
                 [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
-                why+=("$name failed: $(jq -r '.reason // ""' "$f" 2>/dev/null)")
-                # #2428 (ADR-071 §2): a finding lives in one output — the
-                # check's own result, whose topic decides who reads it. A
-                # check that failed with no findings gets its reason as one;
-                # #2569 (review): it does not say what must change, so it goes
-                # to every stage that can change something.
-                if [[ "$(jq -r '(.data.findings // []) | length' "$f" 2>/dev/null)" == 0 ]]; then
-                    local fj1 tmp1
-                    local _fn1="${f##*/}"; _fn1="${_fn1%-result.json}"
-                    fj1="$(printf 'design-findings,test-findings,code-findings\t%s failed: %s\n' "$name" "$(jq -r '(.reason // "") | gsub("[\r\n]+"; " ")' "$f" 2>/dev/null)" | stage_findings_route_each "$art" "$_fn1" design-findings "$_TEST_FCODE")"
-                    tmp1="$(jq --argjson f "${fj1:-[]}" '.data = ((.data // {}) + {findings: $f})' "$f" 2>/dev/null)" \
-                        && printf '%s\n' "$tmp1" | atomic_write "$f" || true
-                fi ;;
+                why+=("$name failed: $_agr")
+                # #2677 (ADR-077): each problem it reports is one of test's
+                # records, naming who fixes it as the check says; one that
+                # names none of them (a check that failed with no problem a
+                # stage can fix) goes to every stage that can change something.
+                _TEST_AG_RAN=1
+                _test_acceptance_records "$name" "$_agr" "${_agl[2]:-[]}" "${_agl[@]:3}" ;;
             "") outcome=broken; why+=("$name wrote no result") ;;
             *)  # A check that could not run says how; it is never a pass.
                 [[ "$outcome" == pass || "$outcome" == fail ]] && outcome="$o"
-                why+=("$name could not run ($o): $(jq -r '.reason // ""' "$f" 2>/dev/null)") ;;
+                why+=("$name could not run ($o): $_agr") ;;
         esac
     done
     if [[ ${#_TEST_FP_FINDINGS[@]} -gt 0 ]]; then
