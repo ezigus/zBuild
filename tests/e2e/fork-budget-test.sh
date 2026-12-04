@@ -199,7 +199,9 @@ BUDGET_MARGIN_STARTUP=1
 # json-text (ADR-065 §5, 2026-11-27): build reads each changed file's name and lines from
 # one git diff --numstat -z, not four grep pipelines. Measured on macOS: 2258 processes, 1813 execs.
 # #2649: COMMIT_SUMMARY is read by one shell reader, not a pipe in each: 2242 processes, 1802 execs.
-FORK_BUDGET=$(( 1802 + BUDGET_MARGIN_TOTAL ))
+# #2677: test's findings are its records, drawn in one jq for the stages that see
+# them, in place of its findings outputs by topic: 2237 processes, 1799 execs.
+FORK_BUDGET=$(( 1799 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
@@ -266,7 +268,8 @@ FORK_BUDGET=$(( 1802 + BUDGET_MARGIN_TOTAL ))
 # #2584: see FORK_BUDGET — 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258 processes; #2649 (one COMMIT_SUMMARY reader): 2242 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 2242 + BUDGET_MARGIN_TOTAL ))
+# #2677 (test's findings are records): 2237 — see FORK_BUDGET, plus the margin.
+PROCESS_BUDGET=$(( 2237 + BUDGET_MARGIN_TOTAL ))
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —
