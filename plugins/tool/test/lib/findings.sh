@@ -59,7 +59,7 @@ _test_failure_findings() {
         $0 ~ mre {
             flushd()
             f = ($0 ~ fre) ? zb_marker_file($0) : ""; kind = ($2 == "TIMEOUT") ? "T" : "F"
-            inblk = (f != ""); after_x = 0; summ = 0
+            inblk = (f != ""); after_x = 0; summ = 0; split("", seenx)
             if (inblk) printf "%s\t%s\t\n", kind, f
             next
         }
@@ -70,10 +70,11 @@ _test_failure_findings() {
             # #2677: a row is tab-separated, so a tab in the line is a space:
             # never a check cut short at it (two checks read as one).
             gsub(/\t/, " ", line)
-            # #2677: the tally of the file ends its checks: it ran to its end
-            # (Z), and the failures it lists again after it are no new checks.
+            # #2677: the tally of the file says it ran to its end (Z). The
+            # failures it lists after the tally are new checks only when not
+            # already read above it (the only place some suites print one).
             if (line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/) { flushd(); printf "Z\t%s\t\n", f; summ = 1; next }
-            if (summ) next
+            if (summ) { if (line ~ /^(✗|✘)/ && !(line in seenx)) { seenx[line] = 1; printf "X\t%s\t%s\n", f, line }; next }
             # #2460: the message of a failing check is every line after its ✗ up to
             # the next check, a blank line or the tally of the file - however many
             # lines it spans - kept as one, its line breaks shown as ⏎.
@@ -81,7 +82,7 @@ _test_failure_findings() {
                 if (line == "" || $0 ~ nre || line ~ /^(✗|✘|✓)/ || line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/) flushd()
                 else det = (det == "" ? line : det " ⏎ " line)
             }
-            if (line ~ /^(✗|✘)/) { printf "X\t%s\t%s\n", f, line; after_x = 1; det = ""; next }
+            if (line ~ /^(✗|✘)/) { seenx[line] = 1; printf "X\t%s\t%s\n", f, line; after_x = 1; det = ""; next }
             if (line ~ /^✓/) { printf "P\t%s\t%s\n", f, line; next }
             if (line ~ /line [0-9]+: |command not found|syntax error|unbound variable/) printf "E\t%s\t%s\n", f, line
             if (match(line, /^[^[:space:]:]+:[0-9]+:/)) {

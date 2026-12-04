@@ -179,10 +179,13 @@ _test_own_checks() {
     # records in test's own records file, which every stage that sees findings
     # is shown. One that cannot be written says so in the result's reason.
     local _rrc=0 _rmsg="" _rterm=0
-    _test_records_write "$stage" "$art" "$out" 2> "$art/test-records.err" || _rrc=$?
+    # What the library says goes to the run's runtime folder, not the outputs.
+    local _rerr="${art%/*}/runtime/test-records.err"
+    [[ -d "${art%/*}/runtime" ]] || mkdir -p "${art%/*}/runtime" 2>/dev/null || _rerr=/dev/null
+    _test_records_write "$stage" "$art" "$out" 2> "$_rerr" || _rrc=$?
     if (( _rrc )); then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
-        IFS= read -r -d '' _rmsg < "$art/test-records.err" || true
+        [[ -r "$_rerr" ]] && { IFS= read -r -d '' _rmsg < "$_rerr" || true; }
         why+=("$(zb_rec_status_line "$_rrc" "$art/test-records.json" "$stage" "$_rmsg")")
         # A file it cannot use is not build's to fix: the run stops, said why.
         (( _rrc == 2 )) && _rterm=1
