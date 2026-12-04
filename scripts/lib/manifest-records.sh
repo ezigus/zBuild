@@ -38,18 +38,26 @@ zb_manifest_records_v() {
 
 # zb_manifest_records_check <root> — every manifest's records: block against the
 # kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
-# creates records has an id_prefix and an output of type records.json@2, and
+# creates records has an id_prefix and an output of type records.json@2 named
+# <name>-records.json (its saved copy is found by that name), and
 # one with such an output creates records; no key but creates and sees, each
 # written [kind, kind]. Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath
     for _m in "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
-        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0
+        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
-            [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]] && _rout=1
+            [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
+            [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"]*)\"? ]] && _opath="${BASH_REMATCH[1]}"
+            if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]]; then
+                _rout=1
+                # Its saved copy is found by its name (artifact-persist.sh).
+                [[ "$_opath" == *-records.json ]] \
+                    || { printf '%s: %s is a records file: name it <name>-records.json\n' "$_rel" "${_oid:-an output}"; _bad=1; }
+            fi
             if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
             [[ "$_in" == 1 ]] || continue
             if [[ -n "$_l" && ! "$_l" =~ ^[[:space:]] ]]; then _in=0; continue; fi
