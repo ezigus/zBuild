@@ -767,7 +767,7 @@ Enforced by: `tests/unit/tests-lens-and-rules-test.sh` [#2639/SPEC-4] (the chart
 
 The repository's rules say to fix for the outcome, not the instance (ADR-067 §8, amended 2026-12-04). The rules lens judges it as it judges every rule; two lenses judge it besides:
 
-- **The correctness lens** (`lenses/correctness.md`) reports a fix that closes the case it was made for but leaves the outcome open, naming an input of the same kind it still gets wrong.
-- **The scope lens** (`lenses/scope.md`) does not report a fix that closes the whole kind of a reported problem inside the issue's scope, rather than the one case reported, so the two lenses do not pull against each other. Work beyond the issue's scope stays its finding.
+- **The correctness lens** (`lenses/correctness.md`) reports a fix that closes the case it was made for but leaves the outcome open, naming an input of the same kind, within the issue's scope, it still gets wrong.
+- **The scope lens** (`lenses/scope.md`) does not report a fix that covers every case of a problem the change sets out to fix, rather than one, in the files or areas the issue's scope names; an edit beyond them is still its finding. Both lenses are bound by the issue's scope, so they do not pull against each other.
 
 Enforced by: `tests/unit/tests-lens-and-rules-test.sh` O2 (the correctness charter names the finding and the input), O3 (the scope charter's no-finding line).
