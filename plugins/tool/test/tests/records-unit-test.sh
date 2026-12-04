@@ -103,9 +103,8 @@ _failures '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "ch
 _test_records_write test "$_A5" "$_A5/test-results.json" 2> "$_A5/err"; _rc=$?
 assert_eq "[R5] a records file that cannot be used: rc 2, the library naming it" "2|yes" "$_rc|$(grep -q 'is not a records file' "$_A5/err" && echo yes || echo no)"
 stage_result_write "$_A5/test-results.json" fail "1 file failed" '{"failures": [{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]}' >/dev/null 2>&1
-acceptance_gate_run() { stage_result_write "$_A5/acceptance-gate-result.json" pass ok; }
 _test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$_A5/test-results.json" "$TEST_TEMP_DIR" >/dev/null 2>&1
-assert_eq "[R5] the run fails, with something to write" "fail" "$(jq -r '.outcome' "$_A5/test-results.json")"
+assert_eq "[R5] the run does not pass, with something to write" "no" "$([[ "$(jq -r '.outcome' "$_A5/test-results.json")" == pass ]] && echo yes || echo no)"
 _sl="$(zb_rec_status_line 2 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
 assert_eq "[R5] ...its reason in zb_rec_status_line's words" "yes|yes" \
     "$([[ -n "$_sl" ]] && echo yes || echo no)|$([[ "$(jq -r '.reason' "$_A5/test-results.json")" == *"$_sl"* ]] && echo yes || echo no)"

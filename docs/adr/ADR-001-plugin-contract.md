@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted
+**Status:** Accepted; Amended 2026-12-04 (#2677: a manifest's records: block)
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -358,6 +358,10 @@ The 2026-12-01 amendment is reversed: there is no shared store, and a record kin
 - **Fail-closed artifact-presence scanner** referenced in this ADR is not yet implemented; tracked by **#288**. Plugins declaring `provides.artifact_type` whose `outputs[].path` is missing after a 0-exit run currently emit no synthetic blocking finding.
 - **Test coverage:** `tests/unit/core-plugin-registry-test.sh` and `tests/integration/core-plugin-registry-test.sh` cover the current 4-field validator. Coverage for the deferred items lives in the tracking issues above.
 
+## Amendment 2026-12-04 (#2677) — a manifest's `records:` block
+
+A stage's manifest may say which record kinds it raises and is shown: `records:` with `creates: [kind, …]` and `sees: [kind, …]`. A stage that creates records declares its records file as an output of type `records.json@2` and has an `id_prefix`. `npm run lint` checks every manifest's block against the kinds in `config/records` (ADR-077, amended 2026-12-04).
+
 ## Enforced by
 
 - Amendment 2026-12-02 (#2677: a record's id starts with the raising stage's prefix) — `tests/unit/record-file-test.sh` F2 (an id is the stage's prefix, a code and a number; a code of another prefix than the file's is refused; the kind is named, never read from the id), `tests/unit/record-view-test.sh` V2 (two files whose records share a prefix are refused).
@@ -373,3 +377,4 @@ The 2026-12-01 amendment is reversed: there is no shared store, and a record kin
 - [KEEPERS.md](../KEEPERS.md) §A (stage dispatch), §F (personas as agent plugins).
 - [ARCHITECTURE.md](../ARCHITECTURE.md) §2 (plugin contract), §3 (data flow).
 - `legacy-DoNotUse/scripts/lib/skill-registry.sh` — the only plugin-shaped surface in the upstream today; informs the manifest design but is narrower (prompt fragments only).
+- Amendment 2026-12-04 (#2677: a manifest's records: block) → `tests/unit/manifest-records-test.sh` M1, M2

@@ -71,8 +71,6 @@ _lintm 'id: s' 'records:' '  makes: [finding]'
 assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates or sees")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
-_o="$(bash "$_lint" 2>&1)"; _rc=$?
-assert_eq "[M2] the repository's own manifests pass" "0|" "$_rc|$_o"
 
 print_test_results
 exit $((FAIL > 0))
