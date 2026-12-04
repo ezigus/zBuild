@@ -65,8 +65,9 @@ stage_result_write "$A/design-verdict.json" pass "the design holds" \
 _md="$(open_items_markdown "$S")"
 print_test_section "B1-B4: every stage's failed checks"
 assert_contains "[B1] build's unfinished step is an open item, by its id" "$_md" "**BUFND-35** (opened by build)"
-assert_contains "[B2] test's open finding is an item, by its record's id once saved, with why" "$_md" \
-    "**TECLAI-1** (opened by test): tests/integration/claim-release-on-exit-test.sh fails: [C7] the claim is released — expected 0, got 1"
+assert_contains "[B2] test's open finding is an item, by its record's id once saved" "$_md" \
+    "**TECLAI-1** (opened by test): tests/integration/claim-release-on-exit-test.sh fails:"
+assert_contains "[B2] ...with its why, escaped for GitHub" "$_md" "\\[C7\\] the claim is released — expected 0, got 1"
 assert_contains "[B3] the lens's routed finding is listed" "$_md" "RLREDTEAM-4"
 assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRIMARY TEXT' <<< "$_md" || true)"
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"
@@ -87,13 +88,29 @@ _meta="$(grep -m1 '^engine ' <<< "$_b")"
 assert_contains "[B5] the header line says why the run stopped" "$_meta" "stopped: build_test_cycle found no way forward in its tries"
 assert_contains "[B5] ...and names each blocker by its id, test's by its record's id (#2677 R6)" "$_meta" "blocked by BUFND-35 (build), RLREDTEAM-4 (lens-red-team-code), TECLAI-1 (test)"
 
-cleanup_test_env
-# ── B9 ───────────────────────────────────────────────────────────────────────
-# B9 (#2677 R6): a finding no saved copy holds yet is shown as a new finding,
-# never by an id the next run might give again.
-ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _id "$A/test-records.json" test finding TECLAI "UNSAVED-ONE"
-assert_contains "[B9] a finding no saved copy holds is a new finding, never by its id" "$(open_items_markdown "$S")" "**new finding** (opened by test): UNSAVED-ONE"
-assert_eq "[B9] ...its id not shown" "0" "$(grep -c 'TECLAI-2' <<< "$(open_items_markdown "$S")" || true)"
+# ── B10 ──────────────────────────────────────────────────────────────────────
+# B10 (#2677 R6): a record's text is shown whole whatever it holds: brackets
+# never split it, a state word in it never hides it, and it is escaped for
+# GitHub (no mention, no link).
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10a "$A/test-records.json" test finding TECLAI "alpha [wip] beta"
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=2 zb_rec_new_v _b10b "$A/test-records.json" test finding TECLAI "still open [closed] here @octocat [x](http://evil.example)"
+_artifact_persist_keep_saved "$S"
+_j="$(open_items_json "$S")"; _md="$(open_items_markdown "$S")"
+assert_eq "[B10] brackets in a record's text never split it: its id is its ref" "yes" \
+    "$(jq -r --arg id "$_b10a" '[.[] | select(.ref == $id and (.text | test("alpha.*wip.*beta")))] | if length == 1 then "yes" else "no" end' <<< "$_j")"
+assert_eq "[B10] a closed state's word in an open record's text never hides it" "yes" \
+    "$(jq -r --arg id "$_b10b" '[.[] | select(.ref == $id)] | if length == 1 then "yes" else "no" end' <<< "$_j")"
+if [[ "$_md" == *"@octocat"* || "$_md" == *"[x](http"* ]]; then assert_fail "[B10] a record's text is escaped for GitHub: no mention, no link" "$_md"; else assert_pass "[B10] a record's text is escaped for GitHub: no mention, no link"; fi
 
+# ── B9 ───────────────────────────────────────────────────────────────────────
+# B9 (#2677 R6): a finding the saved copy does not hold yet (it holds others)
+# is shown as a new finding, never by an id the next run might give again.
+ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=3 zb_rec_new_v _id "$A/test-records.json" test finding TECLAI "UNSAVED-ONE"
+_md="$(open_items_markdown "$S")"
+assert_contains "[B9] a finding the saved copy does not hold is a new finding" "$_md" "**new finding** (opened by test): UNSAVED-ONE"
+assert_eq "[B9] ...its id not shown" "0" "$(grep -c -- "$_id" <<< "$_md" || true)"
+assert_contains "[B9] ...while the saved ones keep theirs" "$_md" "**TECLAI-1**"
+
+cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

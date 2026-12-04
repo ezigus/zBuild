@@ -42,9 +42,11 @@ assert_eq "[S1] a save that lands keeps each records file as a saved copy" "0|sa
     "$_rc|$_ARTIFACT_PERSIST_LAST_STATUS|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)|$([[ -e "$SD/saved/plan.json" ]] && echo yes || echo no)"
 zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "second"
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"
+# A resumed run's first save is unchanged and it has no saved copy yet.
+mv "$SD/saved" "$SD/saved.earlier"
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"
-assert_eq "[S1] ...and so does one the branch already holds (unchanged)" "unchanged|2" \
-    "$_ARTIFACT_PERSIST_LAST_STATUS|$(jq '.records | length' "$SD/saved/test-records.json")"
+assert_eq "[S1] ...and so does one the branch already holds (unchanged), with no copy before it" "unchanged|2" \
+    "$_ARTIFACT_PERSIST_LAST_STATUS|$(jq '.records | length' "$SD/saved/test-records.json" 2>/dev/null)"
 
 # ── S2 ───────────────────────────────────────────────────────────────────────
 zb_rec_new_v _id "$SD/artifacts/test-records.json" test finding TEGUAR "third"

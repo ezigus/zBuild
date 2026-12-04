@@ -51,11 +51,12 @@ zb_manifest_records_check() {
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
             [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
-            [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"]*)\"? ]] && _opath="${BASH_REMATCH[1]}"
+            [[ "$_l" =~ ^[[:space:]]+path:[[:space:]]*\"?([^\"[:space:]]*) ]] && _opath="${BASH_REMATCH[1]}"
             if [[ "$_l" =~ ^[[:space:]]+type:[[:space:]]*records\.json@2[[:space:]]*$ ]]; then
                 _rout=1
-                # Its saved copy is found by its name (artifact-persist.sh).
-                [[ "$_opath" == *-records.json ]] \
+                # Its saved copy takes the artifact folder's own files by
+                # their name (artifact-persist.sh).
+                [[ "$_opath" =~ ^\$\{artifact_dir\}/[^/]+-records\.json$ ]] \
                     || { printf '%s: %s is a records file: name it <name>-records.json\n' "$_rel" "${_oid:-an output}"; _bad=1; }
             fi
             if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi

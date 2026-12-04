@@ -30,7 +30,7 @@ rsc_row_findings_v() {
     # #2677 R6: a stage that keeps records shows its open ones, drawn from the
     # saved copy (an id only once saved). A map member's row reads its result.
     if [[ -z "${4:-}" ]] && declare -F rsc_records_v >/dev/null 2>&1; then
-        rsc_records_v _rfv_rec "$2" "$3" markdown
+        rsc_records_v _rfv_rec "$2" "$3"
         if [[ -n "$_rfv_rec" ]]; then
             while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
             if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="what failed: ${_rfv_l#- }"

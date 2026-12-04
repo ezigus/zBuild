@@ -25,11 +25,22 @@ _rsc_closed_words_v() {
     done
 }
 
-# rsc_records_v <var> <state_dir> <stage> <markdown|terminal> — the stage's
-# open records, each with its fields, drawn for <where>; empty when it keeps
-# none or none is open. One draw (one jq) a records file of the stage's.
+# _rsc_record_head <line> — a drawn record's header, "- **<ref>** (<state>[;
+# verdicts]): <text>", split from the left: a ref holds no "*", a state word
+# no ";" or ")", so nothing in the text can move either. Sets _RSC_REF,
+# _RSC_STATE, _RSC_TEXT; returns 1 for any other line.
+_rsc_record_head() {
+    local l="$1" rest
+    [[ "$l" =~ ^-\ \*\*([^*]+)\*\*\ \(([a-z][a-z-]*)[\;\)] ]] || return 1
+    _RSC_REF="${BASH_REMATCH[1]}"; _RSC_STATE="${BASH_REMATCH[2]}"
+    rest="${l#*\*\* (}"; _RSC_TEXT="${rest#*): }"
+}
+
+# rsc_records_v <var> <state_dir> <stage> — the stage's open records, each with
+# its fields, drawn for GitHub (escaped, masked); empty when it keeps none or
+# none is open. One draw (one jq) a records file of the stage's.
 rsc_records_v() {
-    local -n _rrv="$1"; local sd="$2" st="$3" where="$4" f c out="" l keep=0 w hdr closed
+    local -n _rrv="$1"; local sd="$2" st="$3" f c out="" l keep=0 closed
     _rrv=""
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
@@ -42,21 +53,13 @@ rsc_records_v() {
             # shellcheck source=./record-render.sh
             source "$_RSC_RECORDS_DIR/record-render.sh"
         }
-        out+="$(zb_rec_render_people "$sd/saved" "$where" "$f" 2>/dev/null)"$'\n'
+        out+="$(zb_rec_render_people "$sd/saved" markdown "$f" 2>/dev/null)"$'\n'
     done
     [[ -n "${out//$'\n'/}" ]] || return 0
     _rsc_closed_words_v closed
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
-        hdr=0
-        if [[ "$where" == markdown ]]; then [[ "$l" == "- **"* ]] && hdr=1
-        else [[ "$l" != " "* ]] && hdr=1; fi
-        if (( hdr )); then
-            keep=1
-            for w in $closed; do
-                [[ "$l" == *"** ($w):"* || "$l" == *" [$w] "* ]] && { keep=0; break; }
-            done
-        fi
+        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* ]] && keep=0; }
         (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
     done <<< "$out"
     return 0
@@ -65,29 +68,34 @@ rsc_records_v() {
 # rsc_records_items_v <var> <stages-var> <state_dir> — every open record of
 # the run's own records files as open items, a JSON list [{ref, opener,
 # text}]: its id once saved, else what it is ("new finding"); its text and why
-# (its quote). <stages-var>: the stages that gave any, space-padded.
+# (its quote), as drawn for GitHub. <stages-var>: the stages that gave any,
+# space-padded.
 rsc_records_items_v() {
-    local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref txt q items="" j1 j2 j3
+    local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" items="" j1 j2 j3
     _rri="[]"; _rrs=" "
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
         c=""; IFS= read -r -d '' c < "$f" || true
         [[ "$c" =~ \"by\"[[:space:]]*:[[:space:]]*\"([a-z][a-z0-9_-]*)\" ]] || continue
         st="${BASH_REMATCH[1]}"
-        rsc_records_v lines "$sd" "$st" terminal
-        ref=""; txt=""; q=""
-        while IFS= read -r l || [[ -n "$ref" ]]; do
-            if [[ -z "$l" || "$l" != " "* ]]; then
-                if [[ -n "$ref" ]]; then
-                    zb_json_str_v j1 "$ref"; zb_json_str_v j2 "$st"; zb_json_str_v j3 "$txt${q:+ — $q}"
-                    items+="${items:+,}{\"ref\":$j1,\"opener\":$j2,\"text\":$j3}"
-                    [[ "$_rrs" == *" $st "* ]] || _rrs+="$st "
-                fi
-                ref=""; txt=""; q=""
-                [[ -n "$l" && "$l" =~ ^(.+)\ \[[a-z-]+\]\ (.*)$ ]] && { ref="${BASH_REMATCH[1]}"; txt="${BASH_REMATCH[2]}"; }
-                [[ -n "$l" ]] || break
-            elif [[ "$l" == "    quote: "* ]]; then q="${l#    quote: }"; fi
+        [[ "$_rrs" == *" $st "* ]] && continue
+        rsc_records_v lines "$sd" "$st"
+        [[ -n "$lines" ]] || continue
+        _rrs+="$st "
+        while IFS= read -r l; do
+            if _rsc_record_head "$l"; then
+                _rsc_item_add; ref="$_RSC_REF"; txt="$_RSC_TEXT"; q=""
+            elif [[ "$l" == "  - quote: "* ]]; then q="${l#  - quote: }"; fi
         done <<< "$lines"
+        _rsc_item_add
     done
     _rri="[$items]"
+}
+
+# _rsc_item_add — adds the record read so far (ref, txt, q, st) to items.
+_rsc_item_add() {
+    [[ -n "$ref" ]] || return 0
+    zb_json_str_v j1 "$ref"; zb_json_str_v j2 "$st"; zb_json_str_v j3 "$txt${q:+ — $q}"
+    items+="${items:+,}{\"ref\":$j1,\"opener\":$j2,\"text\":$j3}"
+    ref=""
 }
