@@ -55,6 +55,7 @@ _test_records_write() {
     # The acceptance check's problems, one a line: <who fixes> US <id> US <kind> US <why>.
     local ag="" _a
     for _a in ${_TEST_AG[@]+"${_TEST_AG[@]}"}; do ag+="$_a"$'\n'; done
+    local agskip=""; for _a in ${_TEST_AG_UNMEASURED[@]+"${_TEST_AG_UNMEASURED[@]}"}; do agskip+="$_a"$'\x1f'; done
     # The own checks' findings, one per line: <check-number> US <file> US <text>.
     for _i in "${!_TEST_FP_FINDINGS[@]}"; do
         own+="1"$'\x1f'"${_TEST_FP_FILES[$_i]:-${_TEST_FP_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_FP_FINDINGS[$_i]}"$'\n'
@@ -63,7 +64,7 @@ _test_records_write() {
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
     ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" "${cur[@]}" '
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -86,7 +87,7 @@ _test_records_write() {
               fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}),
           ($ag | split("\n")[] | select(. != "") | split("\u001f")
            | {file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", about: [.[1]], quote: (.[3] // ""),
-              fix: (.[0] | split(" ") | map(select(. != "")))}) ] as $want0
+              fix: (.[0] | split(" ") | map(select(. != ""))), source: "acceptance"}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
       | ($want | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
@@ -100,7 +101,8 @@ _test_records_write() {
         def key: [fileof, checkof] | tojson;
       ($have | map({key: key, value: .}) | from_entries) as $by
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
-          | if $c | startswith("acceptance: ") then $agran == "1"
+          | if ((.fields | objects | .source) // "") == "acceptance"
+            then $agran == "1" and (($agskip | split("\u001f")) as $sk | ($sk | index("*")) == null and ($sk | index($f)) == null)
             elif ($done | not) then false
             elif $c == $owncheck[0] then ($fpchk | split("\u001f") | index($f)) != null
             elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
@@ -109,7 +111,8 @@ _test_records_write() {
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
                                  text: (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)"),
-                                 fields: ({check: .check, about: .about, log: $log, fix: .fix} + (if .quote != "" then {quote: .quote} else {} end))}
+                                 fields: ({check: .check, about: .about, log: $log, fix: .fix} + (if .quote != "" then {quote: .quote} else {} end)
+                                          + (if .source then {source: .source} else {} end))}
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
                  (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end),
                  (if $r.fields.fix != $w.fix then {op: "field", id: $r.id, field: "fix", value: $w.fix} else empty end) end),

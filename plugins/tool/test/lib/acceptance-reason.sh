@@ -233,6 +233,24 @@ _ag_build_reason() {
     printf 'the acceptance check failed — %s' "$out"
 }
 
+# _ag_problems_json <failure...> — each problem as the check knows it when it
+# ran (#2677): [{failure, fix, why}], fix the words before -findings of the
+# topics its clause names (the design's when it names none), null for a
+# problem in the pipeline (no stage's). Built here, where the check's details
+# are known (its test files' times, the step a file stopped after); test makes
+# each one of its records. One subshell for the words, one jq.
+_ag_problems_json() {
+    (( $# )) || { printf '[]'; return 0; }
+    local _all
+    _all="$(for _f in "$@"; do printf '%s\x1f' "$_f"; _AG_REASON_LINES=1 _ag_build_reason "$_f"; printf '\x1e'; done)"
+    jq -Rsc 'split("\u001e") | map(ltrimstr("\n") | select(. != "") | split("\u001f") | (((.[1] // "") | split("\n")[0]) // "") as $c
+        | {failure: .[0],
+           fix: (if ($c | contains("\t")) then ($c | split("\t")[0]) as $t
+                   | (if $t == "report" then null else ($t | split(",") | map(sub("-findings$"; ""))) end)
+                 elif $c == "" then null else ["design"] end),
+           why: (if ($c | contains("\t")) then ($c | split("\t")[1:] | join("\t")) else $c end)})' <<< "$_all"
+}
+
 # The lib functions acceptance_gate_run calls. One undefined after loading means
 # a lib did not load whole; the gate must not grade with what is left (#1752).
 _AG_REQUIRED_FNS=(

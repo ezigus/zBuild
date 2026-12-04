@@ -110,32 +110,27 @@ _test_slow_files() {
     return 0
 }
 
-# _test_acceptance_records <name> <reason> <failure...> — _TEST_AG from the
-# acceptance check's problems (class:id): each its id, its kind, the check's
-# own words for it and who fixes it (the topics the check gives it, design when
-# it gives none); a problem in the pipeline (report) is none of them. Their
-# words are built in one subshell for all.
+# _test_acceptance_records <name> <reason> <problems-json> <failure...> —
+# _TEST_AG from the problems the acceptance check wrote ([{failure, fix, why}],
+# _ag_problems_json): each its id (the failure's last part, a step left off
+# its file), its kind, why in the check's words and who fixes it; a problem in
+# the pipeline (no fix) is none. A failure that names no problem a stage can
+# fix gives one for every stage that can change something.
+# _TEST_AG_UNMEASURED: the ids it could not measure (an error naming one), or
+# * when an error names none: their records stay open.
 _test_acceptance_records() {
-    local name="$1" reason="$2" f id cl topics _all
-    shift 2
-    declare -F _ag_build_reason >/dev/null 2>&1 || return 0
-    (( $# )) && _all="$(for f in "$@"; do _AG_REASON_LINES=1 _ag_build_reason "$f"; printf '\x1e\n'; done)"
-    local -a _cls=()
-    [[ -n "${_all:-}" ]] && IFS=$'\x1e' read -r -d '' -a _cls <<< "$_all"
-    local i=0
+    local name="$1" reason="$2" probs="${3:-[]}" f fx fl why id
+    shift 3
     for f in "$@"; do
-        cl="${_cls[$i]:-}"; i=$((i + 1))
-        cl="${cl#$'\n'}"; cl="${cl%$'\n'}"; cl="${cl%%$'\n'*}"
-        [[ -n "$cl" ]] || continue
-        topics="design"
-        if [[ "$cl" == *$'\t'* ]]; then
-            topics="${cl%%$'\t'*}"; cl="${cl#*$'\t'}"
-            [[ "$topics" == report ]] && continue
-            topics="${topics//-findings/}"; topics="${topics//,/ }"
-        fi
-        id="${f#*:}"; [[ "$f" == *:* ]] || id="the acceptance block"
-        _TEST_AG+=("$topics"$'\x1f'"$id"$'\x1f'"${f%%:*}"$'\x1f'"$cl")
+        [[ "$f" == negctl_error:* || "$f" == reachability_error:* ]] || continue
+        if [[ "${f#*:}" == *:* ]]; then _TEST_AG_UNMEASURED+=("${f##*:}"); else _TEST_AG_UNMEASURED+=("*"); fi
     done
+    while IFS=$'\x1f' read -r fx fl why; do
+        [[ -n "$fx" && -n "$fl" ]] || continue
+        id="${fl##*:}"; [[ "$fl" == *:* ]] || id="the acceptance block"
+        id="${id%@step-*}"
+        _TEST_AG+=("$fx"$'\x1f'"$id"$'\x1f'"${fl%%:*}"$'\x1f'"$why")
+    done < <(jq -r '.[]? | select(.fix != null) | "\(.fix | join(" "))\u001f\(.failure)\u001f\(.why | gsub("[\r\n\u001f]+"; " "))"' <<< "$probs" 2>/dev/null)
     (( ${#_TEST_AG[@]} )) || _TEST_AG+=("design test code"$'\x1f'"$name"$'\x1f'"failed"$'\x1f'"$name failed: $reason")
     return 0
 }
@@ -160,12 +155,15 @@ _test_own_checks() {
         local f="${r%%:*}" name="${r#*:}"
         # One read: the outcome, its reason, then each problem it reports.
         local -a _agl=(); local _agr=""
-        mapfile -t _agl < <(jq -r '(.outcome // ""), ((.reason // "") | gsub("[\r\n]+"; " ")), ((.failures // [])[] | strings)' "$f" 2>/dev/null)
+        mapfile -t _agl < <(jq -r '(.outcome // ""), ((.reason // "") | gsub("[\r\n]+"; " ")), ((.problems // []) | tojson), ((.failures // [])[] | strings)' "$f" 2>/dev/null)
         o="${_agl[0]:-}"; _agr="${_agl[1]:-}"
-        _TEST_AG=(); _TEST_AG_RAN=0
+        _TEST_AG=(); _TEST_AG_RAN=0; _TEST_AG_UNMEASURED=()
         case "$o" in
             # A check that skipped (no acceptance block) checked nothing.
-            pass) [[ "$_agr" == precondition_unmet ]] || _TEST_AG_RAN=1 ;;
+            pass) if [[ "$_agr" != precondition_unmet ]]; then
+                      _TEST_AG_RAN=1; _test_acceptance_records "$name" "$_agr" "${_agl[2]:-[]}" "${_agl[@]:3}"
+                      _TEST_AG=()   # a pass reports nothing a stage must fix
+                  fi ;;
             fail)
                 [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
                 why+=("$name failed: $_agr")
@@ -174,7 +172,7 @@ _test_own_checks() {
                 # names none of them (a check that failed with no problem a
                 # stage can fix) goes to every stage that can change something.
                 _TEST_AG_RAN=1
-                _test_acceptance_records "$name" "$_agr" "${_agl[@]:2}" ;;
+                _test_acceptance_records "$name" "$_agr" "${_agl[2]:-[]}" "${_agl[@]:3}" ;;
             "") outcome=broken; why+=("$name wrote no result") ;;
             *)  # A check that could not run says how; it is never a pass.
                 [[ "$outcome" == pass || "$outcome" == fail ]] && outcome="$o"

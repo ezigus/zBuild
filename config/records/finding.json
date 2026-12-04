@@ -21,6 +21,7 @@
     "proven": {"type": "boolean"},
     "confirm_by": {"type": "string"},
     "log": {"type": "string"},
-    "fix": {"type": "array"}
+    "fix": {"type": "array"},
+    "source": {"type": "string"}
   }
 }

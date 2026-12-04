@@ -190,10 +190,15 @@ assert_eq "[V5] its own result holds each finding once" "1" "$(grep -o 'R3 PLAIN
 print_test_section "V6: each acceptance problem names who fixes it"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-_TEST_AG=()
-_test_acceptance_records "the acceptance check" "" not_passing_at_head:SPEC-1 tautology:SPEC-2 \
+# The check writes its problems, each with who fixes it and its words, in its
+# own result (_ag_problems_json, run where its details are known); test makes
+# them records.
+_TEST_AG=(); _TEST_AG_UNMEASURED=()
+_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json not_passing_at_head:SPEC-1 tautology:SPEC-2 \
     untagged_spec:SPEC-3 unreached_at_head:SPEC-4 inert_wiring:lib/w.sh unclaimed_code:lib/u.sh \
-    negctl_error:timeout:SPEC-7 negctl_error:x:SPEC-9
+    negctl_error:timeout:SPEC-7 negctl_error:x:SPEC-9 untested_change:app.sh@step-2)" \
+    not_passing_at_head:SPEC-1 tautology:SPEC-2 untagged_spec:SPEC-3 unreached_at_head:SPEC-4 inert_wiring:lib/w.sh \
+    unclaimed_code:lib/u.sh negctl_error:timeout:SPEC-7 negctl_error:x:SPEC-9 untested_change:app.sh@step-2
 _fix6() { local _e; for _e in "${_TEST_AG[@]}"; do IFS=$'\x1f' read -r _f _i _k _w <<< "$_e"; [[ "$_i" == "$1" ]] && { printf '%s' "$_f"; return; }; done; }
 assert_eq "[V6] a test failing on the new code → the code, and the test: the test may be wrong" "code test" "$(_fix6 SPEC-1)"
 assert_eq "[V6] a test passing on the old code → design, which marks it [done] when the code already does it, and the test" "design test" "$(_fix6 SPEC-2)"
@@ -201,13 +206,21 @@ assert_eq "[V6] no assertion carries a requirement's tag → the test only" "tes
 assert_eq "[V6] a test that never reached its assertion on the new code → the code and the test" "code test" "$(_fix6 SPEC-4)"
 assert_eq "[V6] a WIRING file that is not what runs the change → design only" "design" "$(_fix6 lib/w.sh)"
 assert_eq "[V6] code no requirement covers → design and the code" "design code" "$(_fix6 lib/u.sh)"
-assert_eq "[V6] a test file past its time limit → the code and the test" "code test" "$(_fix6 timeout:SPEC-7)"
+assert_eq "[V6] a test file past its time limit → the code and the test" "code test" "$(_fix6 SPEC-7)"
+assert_eq "[V6] ...and a problem the check could not measure keeps its id open" "SPEC-7 SPEC-9" "${_TEST_AG_UNMEASURED[*]-}"
+assert_eq "[V6] a file named with its step is the file, so a renumbered step keeps its record" "code test" "$(_fix6 app.sh)"
 assert_eq "[V6] a problem in the pipeline → no stage's: no record" "" "$(_fix6 x:SPEC-9)"
+_ag_unreached_after=" SPEC-2=SPEC-1"
+assert_contains "[V6] a problem's words keep what the check knew when it ran (the step it stopped after)" \
+    "$(_ag_problems_json unreached_at_base:SPEC-2)" "the file stopped after"
+unset _ag_unreached_after
 assert_contains "[V6] ...each its why in the check's own words" "${_TEST_AG[1]}" "SPEC-2: its test already passes"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 print_test_section "V8: the check's pipeline problems go to no stage"
-_TEST_AG=(); _test_acceptance_records "the acceptance check" "" untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8 reachability_error:worktree:lib/r.sh
+_TEST_AG=(); _TEST_AG_UNMEASURED=()
+_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8 reachability_error:worktree:lib/r.sh)" \
+    untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8 reachability_error:worktree:lib/r.sh
 assert_eq "[V8] a problem in the pipeline is no stage's: no record of it (#2677)" "1|SPEC-1" "${#_TEST_AG[@]}|$(cut -d$'\x1f' -f2 <<< "${_TEST_AG[0]}")"
 assert_contains "[V8] ...it is in the check's own reason, for the report" \
     "$(_ag_build_reason untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8)" "SPEC-8's test on the code from before this change could not be done"

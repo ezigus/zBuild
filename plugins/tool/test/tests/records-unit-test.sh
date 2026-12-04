@@ -29,7 +29,9 @@
 # R10 [change] each problem the acceptance check reports is a record (its
 #             id and kind of problem; why, the check's own words), naming who
 #             fixes it as the check says (the design, a test, the code); one
-#             closes only on a try the check ran on and no longer reports it
+#             closes only on a try the check ran on, measured it and no
+#             longer reports it; a suite check that happens to be named like
+#             one is still the suite's
 # R9 [change] a records file test cannot use stops the run (severity
 #             terminal), never a round sent back to build; it is refused
 #             even on a try with nothing to change, whatever is wrong with it
@@ -232,6 +234,22 @@ export ZBUILD_STAGE_TRY=103
 _TEST_AG=("test"$'\x1f'"SPEC-2"$'\x1f'"untagged_spec"$'\x1f'"SPEC-2: no assertion in the test files carries its tag")
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"; _TEST_AG=(); _TEST_AG_RAN=0
 assert_eq "[R10] ...one it ran on and no longer reports closes" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+export ZBUILD_STAGE_TRY=104
+_TEST_AG=(); _TEST_AG_RAN=1; _TEST_AG_UNMEASURED=("SPEC-2"); _test_records_write test "$A10" "$O10"
+assert_eq "[R10] a problem the check reported but could not measure keeps its record open" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+export ZBUILD_STAGE_TRY=105
+_TEST_AG_UNMEASURED=("*"); _test_records_write test "$A10" "$O10"
+assert_eq "[R10] ...and when it measured nothing it names, every record stays open" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+_TEST_AG_UNMEASURED=(); _TEST_AG_RAN=0
+A11="$TEST_TEMP_DIR/r10b"; mkdir -p "$A11"
+_test_write_result "$A11/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/x-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "acceptance: gate writes result", "detail": ""}]}]' >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=106; _test_records_write test "$A11" "$A11/test-results.json"
+_test_write_result "$A11/test-results.json" fail exited 1 0 1 "out" true "cmd" "" targeted "" "" "" "" "" "" \
+    '[{"file": "tests/unit/y-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c", "detail": ""}]}]' >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=107; _TEST_AG_RAN=1; _test_records_write test "$A11" "$A11/test-results.json"; _TEST_AG_RAN=0
+assert_eq "[R10] a suite check named like an acceptance one is the suite's: a narrowed run that did not run it keeps it open" "open" \
+    "$(jq -r '.records[] | select(.fields.check == "acceptance: gate writes result") | .state' "$A11/test-records.json")"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5

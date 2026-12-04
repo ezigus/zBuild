@@ -229,7 +229,7 @@ source "$REPO_ROOT/plugins/tool/test/lib/acceptance-reason.sh"
 R8="$TEST_TEMP_DIR/ag"; mkdir -p "$R8"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-_TEST_AG=(); _test_acceptance_records "the acceptance check" "" not_passing_at_head:SPEC-2 tautology:SPEC-1
+_TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json not_passing_at_head:SPEC-2 tautology:SPEC-1)" not_passing_at_head:SPEC-2 tautology:SPEC-1
 assert_contains "[F8] a test failing on the new code is the code's (and the test's) to fix" "${_TEST_AG[0]%%$'\x1f'*}" "code"
 assert_contains "[F8] a test passing on the old code is the test's (and the design's) to fix" "${_TEST_AG[1]%%$'\x1f'*}" "test"
 _TEST_AG=()
