@@ -35,7 +35,7 @@
 #                test must fix the test (#2569)
 #   F9 [change]: no shipped manifest has finding_topics:, and validate_manifest
 #                refuses an output that does
-#   F10 [change] (review): an acceptance check that skips (a precondition unmet)
+#   F10 [guard] (review): an acceptance check that skips (a precondition unmet)
 #                writes no output by topic (#2677: none exist)
 #   F11 [change] (#2677, decided 2026-12-04): test's findings are its records,
 #                each naming who fixes it; test-author is shown a test's
@@ -43,8 +43,7 @@
 #                stay split)
 #   F12 [change] (review): a stage with no takes: is shown each finding once —
 #                from the output by topic, not again from the untagged result;
-#                test's records, the acceptance check's included, only to a
-#                stage that sees findings (#2677)
+#                test's records only to a stage that sees findings (#2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

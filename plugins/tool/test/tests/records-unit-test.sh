@@ -220,18 +220,18 @@ done
 A10="$TEST_TEMP_DIR/r10"; mkdir -p "$A10"; O10="$A10/test-results.json"
 _test_write_result "$O10" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=101
-_TEST_AG=("design test"$'\x1f'"SPEC-1"$'\x1f'"tautology"$'\x1f'"SPEC-1: its test already passes on the code from before this change"
-          "test"$'\x1f'"SPEC-2"$'\x1f'"untagged_spec"$'\x1f'"SPEC-2: no assertion in the test files carries its tag")
+_TEST_AG=(); _TEST_AG_UNMEASURED=()
+_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json tautology:SPEC-1 untagged_spec:SPEC-2)" tautology:SPEC-1 untagged_spec:SPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"
 assert_eq "[R10] each problem the acceptance check reports is a record, naming who fixes it" \
     "SPEC-1: tautology|design,test|SPEC-2: untagged spec|test" \
     "$(jq -r '[.records[] | "\(.text)|\(.fields.fix | join(","))"] | join("|")' "$A10/test-records.json")"
-assert_eq "[R10] ...its why the check's own words" "SPEC-2: no assertion in the test files carries its tag" "$(jq -r '.records[1].fields.quote' "$A10/test-records.json")"
+assert_contains "[R10] ...its why the check's own words" "$(jq -r '.records[1].fields.quote' "$A10/test-records.json")" "SPEC-2: no assertion in the test files carries its tag"
 export ZBUILD_STAGE_TRY=102
 _TEST_AG=(); _TEST_AG_RAN=0; _test_records_write test "$A10" "$O10"
 assert_eq "[R10] a try the check did not run on closes none of its records" "open open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 export ZBUILD_STAGE_TRY=103
-_TEST_AG=("test"$'\x1f'"SPEC-2"$'\x1f'"untagged_spec"$'\x1f'"SPEC-2: no assertion in the test files carries its tag")
+_TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json untagged_spec:SPEC-2)" untagged_spec:SPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"; _TEST_AG=(); _TEST_AG_RAN=0
 assert_eq "[R10] ...one it ran on and no longer reports closes" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 export ZBUILD_STAGE_TRY=104

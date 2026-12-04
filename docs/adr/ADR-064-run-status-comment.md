@@ -388,7 +388,7 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 
 ## Amendment 2026-12-04 (#2677) — a records write that fails is said in the status line's words
 
-When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. Drawing a stage's records in the comment and the logs (`zb_rec_render_people`) comes with the next PR (R6): until then test's result holds no findings list, so §4's header names test's blocker by its stage and its open item by its reason, and test's row shows its verdict and the acceptance check's findings only (the #2627 count).
+When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. Drawing a stage's records in the comment and the logs (`zb_rec_render_people`) comes with the next PR (R6): until then test's result holds no findings list, so §4's header names test's blocker by its stage and its open item by its reason, and test's row shows its verdict only: the suite's and the acceptance check's findings are test's records, drawn in the row with R6.
 
 ## Enforced by
 
@@ -446,4 +446,4 @@ When the test stage's records cannot be written, the run fails and its reason, w
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
 - Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
 - Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16
-- Amendment 2026-12-04 (#2677: a records write that fails; test's blocker named by its stage until R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (the open item by its reason), B5 (the blocker by its stage), B7; `tests/unit/status-row-findings-test.sh` W9 (the row shows the acceptance check's finding, not the suite's)
+- Amendment 2026-12-04 (#2677: a records write that fails; test's blocker named by its stage until R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (the open item by its reason), B5 (the blocker by its stage), B7; `tests/unit/status-row-findings-test.sh` W9 (the row says the try failed; neither the suite's nor the acceptance check's findings are in it until R6)
