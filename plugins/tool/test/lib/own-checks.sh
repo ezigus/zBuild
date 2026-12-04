@@ -150,9 +150,12 @@ _test_own_checks() {
     # #2677 (ADR-077): the suite's failing checks and these checks' findings are
     # records in test's own records file, which every stage that sees findings
     # is shown. One that cannot be written says so in the result's reason.
-    if ! _test_records_write "$stage" "$art" "$out"; then
+    local _rrc=0 _rmsg=""
+    _test_records_write "$stage" "$art" "$out" 2> "$art/test-records.err" || _rrc=$?
+    if (( _rrc )); then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
-        why+=("its records could not be written ($art/test-records.json)")
+        IFS= read -r -d '' _rmsg < "$art/test-records.err" || true
+        why+=("$(zb_rec_status_line "$_rrc" "$art/test-records.json" "$stage" "$_rmsg")")
     fi
     # A check's failure the loop cannot fix (a malformed contract) still ends
     # the run: the engine reads `severity: terminal` on a member's result, so

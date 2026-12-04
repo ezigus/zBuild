@@ -19,6 +19,9 @@
 #             were written, a test file far slower than the rest) are records
 # R4 [change] one try's records are one write (one jq and one mv); a passing
 #             try with no records file writes none
+# R5 [change] records that cannot be written fail the run, the reason in
+#             zb_rec_status_line's words; a file that cannot be used is the
+#             library's to name (rc 2), never a jq error
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,6 +96,19 @@ assert_eq "[R4] a try's records are one write: two jq (the changes, the write) a
 _A2="$TEST_TEMP_DIR/pass"; mkdir -p "$_A2"; jq -cn '{outcome: "pass", data: {}}' > "$_A2/test-results.json"
 _test_records_write test "$_A2" "$_A2/test-results.json"
 assert_eq "[R4] a passing try with no records yet writes none" "no" "$([[ -e "$_A2/test-records.json" ]] && echo yes || echo no)"
+
+# ── R5 ───────────────────────────────────────────────────────────────────────
+_A5="$TEST_TEMP_DIR/r5"; mkdir -p "$_A5"; printf '{"schema": 2, "by": "test", "records": "x"}' > "$_A5/test-records.json"
+_failures '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]'; cp "$OUT" "$_A5/test-results.json"
+_test_records_write test "$_A5" "$_A5/test-results.json" 2> "$_A5/err"; _rc=$?
+assert_eq "[R5] a records file that cannot be used: rc 2, the library naming it" "2|yes" "$_rc|$(grep -q 'is not a records file' "$_A5/err" && echo yes || echo no)"
+stage_result_write "$_A5/test-results.json" fail "1 file failed" '{"failures": [{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": []}]}' >/dev/null 2>&1
+acceptance_gate_run() { stage_result_write "$_A5/acceptance-gate-result.json" pass ok; }
+_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$_A5/test-results.json" "$TEST_TEMP_DIR" >/dev/null 2>&1
+assert_eq "[R5] the run fails, with something to write" "fail" "$(jq -r '.outcome' "$_A5/test-results.json")"
+_sl="$(zb_rec_status_line 2 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
+assert_eq "[R5] ...its reason in zb_rec_status_line's words" "yes|yes" \
+    "$([[ -n "$_sl" ]] && echo yes || echo no)|$([[ "$(jq -r '.reason' "$_A5/test-results.json")" == *"$_sl"* ]] && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

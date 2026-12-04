@@ -10,6 +10,8 @@
 _ZBUILD_TEST_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-file.sh
 declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-file.sh"
+# shellcheck source=../../../../scripts/lib/record-render.sh
+declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/item-ids.sh
 declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
 [[ -n "${_TEST_ID_PREFIX:-}" ]] || { _TEST_ID_PREFIX=""; zb_id_prefix_v _TEST_ID_PREFIX "${BASH_SOURCE[0]%/*}/../manifest.yaml"; }
@@ -42,8 +44,11 @@ _test_records_write() {
        [own($slow; "a test file far slower than the rest")]] as [$suite, $fps, $slows]
       | (reduce ($suite + $fps + $slows)[] as $w ({k: {}, l: []};
           "\($w.file)|\($w.check)" as $k | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
-      | (($cur | fromjson? // {}) .records // []) as $have
-      | ($have | map({key: "\(.fields.about[0] // "")|\(.fields.check // "")", value: .}) | from_entries) as $by
+      # A file that is not a records file is the library'"'"'s to name: read
+      # as none here, the write then refuses it, saying why.
+      | (($cur | fromjson? // {}) | if type == "object" and (.records | type) == "array" then [.records[] | objects] else [] end) as $have
+      | def key: "\((.fields | objects | .about | arrays | .[0]) // "")|\((.fields | objects | .check) // "")";
+      ($have | map({key: key, value: .}) | from_entries) as $by
       | ($want | map("\(.file)|\(.check)") ) as $keys
       | [ ($want[] | "\(.file)|\(.check)" as $k | $by[$k] as $r
             | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)), text: .text,
@@ -51,7 +56,7 @@ _test_records_write() {
               elif $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"}
               else empty end),
           ($have[] | select(.state != "closed" and .state != "overturned")
-            | select(("\(.fields.about[0] // "")|\(.fields.check // "")") as $k | $keys | index($k) | not)
+            | select(key as $k | $keys | index($k) | not)
             | {op: "move", id: .id, to: "closed", at: .state}) ]')" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" "$stage" "$ops" > /dev/null

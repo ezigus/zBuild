@@ -4,4 +4,3 @@
 # file pass, and fails once a production file uses it or it is gone — then its
 # entry goes. Adding an entry is a decision for review.
 scripts/lib/record-reply.sh #2677
-scripts/lib/record-render.sh #2677
