@@ -252,7 +252,7 @@ assert_contains "[O1] the rules: fix for the outcome, not the instance" "$_zr" \
 assert_contains "[O1] ...a second finding of the same kind restates the fix" "$_zr" \
     "A second finding of the same kind means the fix was shaped like the case, not the outcome: restate it, don't add a case."
 assert_contains "[O2] the correctness lens reports a fix that leaves the outcome open, naming the input" "$(_flat "$(cat "$LENSES/correctness.md")")" \
-    "a fix that closes the case it was made for but leaves the outcome open: an input of the same kind it still gets wrong, named"
+    "a fix that closes the case it was made for but leaves the outcome open; the finding names an input of the same kind it still gets wrong"
 assert_contains "[O3] the scope lens: fixing the outcome inside the issue's scope is no finding" "$(_flat "$(cat "$LENSES/scope.md")")" \
     "a fix that closes the whole kind of a reported problem, inside the issue's scope, rather than the one case reported;"
 
