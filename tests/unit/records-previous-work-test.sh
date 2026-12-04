@@ -151,6 +151,18 @@ assert_contains "[W7] design is shown a test's finding test-author answered not-
 assert_contains "[W7] ...with the answer, naming who gave it" "$_DS7" "test-author answered not-mine: SPEC-2's words name no output a test can see"
 _no "[W7] build, which that answer does not name, is still not shown it" "$(_pw build)" "SPEC-2: untagged spec"
 
+# ── W8 ───────────────────────────────────────────────────────────────────────
+# W8 (#2677): test-author's own findings, its records, reach its next try (it
+# fixes tests) and design for one naming design; build is shown neither.
+# shellcheck source=../../plugins/agent/test-author/plugin.sh
+source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+_TA_ANSWERS=()
+_ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
+_ta_records_set "$ART" add design "SPEC-2 cannot be proven by any test: no output names the lock"
+assert_contains "[W8] test-author's next try is shown its own finding about a test" "$(_pw test-author)" "(opened by test-author): SPEC-1: the assertion checks the exit code"
+assert_contains "[W8] design is shown the one naming design" "$(_pw design)" "(opened by test-author): SPEC-2 cannot be proven by any test"
+_no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
+
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
 BUILD="$(_pw build)"

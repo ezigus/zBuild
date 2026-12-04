@@ -246,8 +246,8 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     # shellcheck source=../../core/pipeline/verdict.sh
     source "$REPO_ROOT/core/pipeline/verdict.sh"
     echo "T8c|$(_verdict_report_from_file "$A/test-author-result.json" | jq -r '.ends_round // false')"
-    # #2569: the finding reaches design — test-author's design-findings output.
-    echo "T8d|$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)"
+    # #2677: the finding reaches design — test-author's own record naming design.
+    echo "T8d|$(jq -r '[.records[]? | select(.fields.fix == ["design"]) | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
     # Review on #2569: the same try answered one of its own findings not mine
     # and changed nothing, so the engine's handoff writes to the same output —
     # both reach design, neither overwrites the other.
@@ -258,13 +258,14 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     export ZBUILD_ARTIFACT_DIR="$A"
     stage_handoff_unchanged "$REPO_ROOT/plugins/agent/test-author" test-author "$d/state/pipeline-state.json"
     echo "T8e|$(jq -r '[.data.findings[]? | "\(.n)=\(.text | .[0:22])"] | join(";")' "$A/test-author-design-result.json" 2>/dev/null)"
+    echo "T8f|$(jq -r '[.records[]? | select(.fields.fix == ["design"] and .state == "open") | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/t8.out" 2>/dev/null
 assert_contains "[T8] ...the try ends fail, not misconfigured: it does not stop the run" "$(_l "$TEST_TEMP_DIR/t8.out" T8b)" "fail|"
 assert_eq "[T8] ...and the engine reads it as ending the round" "true" "$(_l "$TEST_TEMP_DIR/t8.out" T8c)"
 assert_contains "[T8] ...naming the SPEC as design's to rewrite" "$(_l "$TEST_TEMP_DIR/t8.out" T8b)" "LOOP-1 cannot be proven by any test"
-assert_contains "[T8] ...and the SPEC no test can prove reaches design, in its design-findings output (#2569)" "$(_l "$TEST_TEMP_DIR/t8.out" T8d)" "LOOP-1"
-assert_contains "[T8] the SPEC no test can prove stays in that output when the try's handoff writes there too" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" "1=LOOP-1"
-assert_contains "[T8] ...beside what the handoff wrote, numbered after it" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" ";2=test-author changed no"
+assert_contains "[T8] ...and the SPEC no test can prove reaches design, as test-author's record naming design (#2677)" "$(_l "$TEST_TEMP_DIR/t8.out" T8d)" "LOOP-1"
+assert_contains "[T8] the engine's handoff still writes what the try changed nothing for to design's output" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" "1=test-author changed no"
+assert_contains "[T8] ...and the SPEC no test can prove stays open in test-author's records beside it" "$(_l "$TEST_TEMP_DIR/t8.out" T8f)" "LOOP-1"
 
 print_test_section "T10: test-author's prompt"
 _tp="$(tr -s '[:space:]' ' ' < "$REPO_ROOT/plugins/agent/test-author/plugin.sh")"

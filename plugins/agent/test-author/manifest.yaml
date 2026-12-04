@@ -96,7 +96,7 @@ outputs:
   # can fix reaches it through test_author_handoff below.
   - id: test_author_result
     topic: test-findings
-    description: "the tests written for each requirement, with each file's fingerprint; findings: an assertion that does not test what its requirement says"
+    description: "the tests written for each requirement, with each file's fingerprint, and its answers to the findings it was shown (its own findings are its records)"
     path: "${artifact_dir}/test-author-result.json"
     type: test-author-result.json@1
     format: json
@@ -105,19 +105,21 @@ outputs:
   # #2565 (ADR-054 §6a, ADR-071 §1): a try that changed nothing and answered a
   # finding wrong or not mine hands it on here — a test that cannot meet its
   # SPEC is the design's to change, so design is shown it (#2569: design-findings).
-  # #2569 (review): test-author writes here itself too, whenever a SPEC no test
-  # can prove or a requirement the old code already meets ends its round; the
-  # handoff adds to that, never in its place.
+  # #2677: what test-author raises for design (a SPEC no test can prove, a
+  # requirement the old code already meets) is its records, and a "not mine"
+  # to a record an answer there; this holds what the engine's handoff writes
+  # and "not mine" to findings of stages not yet moved to records.
   - id: test_author_handoff
     topic: design-findings
-    description: "what only design can fix: a SPEC no test can prove, a requirement the code from before this change already meets, and findings test-author's last try changed nothing for and answered wrong or not mine, with its answer"
+    description: "findings test-author's last try changed nothing for and answered wrong or not mine, and its not mine to a design finding of a stage not yet moved to records, with its answer"
     path: "${artifact_dir}/test-author-design-result.json"
     type: routed-findings.json@1
     format: json
     required: false
     handoff: true
   # #2599 (ADR-068 §6, ADR-071 §1): a finding test-author answers "not mine"
-  # that is the code's to fix is handed to build, every try.
+  # that is the code's to fix is handed to build, every try — #2677: one of a
+  # stage not yet moved to records (a record's is an answer in its records).
   - id: test_author_code
     topic: code-findings
     description: "findings test-author answered not mine that are the code's to fix, with its answer"

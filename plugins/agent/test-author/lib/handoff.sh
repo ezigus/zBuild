@@ -33,6 +33,9 @@ _ta_write_code_findings() {
         zb_answer_not_mine_v why "$a" || continue
         # Its own check's findings are the old path's (stage_handoff_unchanged).
         [[ -n "${_TA_FCODE:-}" && "${a%%:*}" == "$_TA_FCODE"-* ]] && continue
+        # #2677: a record's "not mine" is an answer in test-author's records,
+        # which shows the finding to who it names (records.sh).
+        declare -F _ta_is_record >/dev/null 2>&1 && _ta_is_record "$art" "${a%%:*}" && continue
         ft="${_ZB_ANS_FINDING[${a%%:*}]:-}"; ft="${ft:+ — the finding: ${ft//$'\n'/ }}"
         zb_not_mine_target_v t "$why"
         if [[ "$t" == design || ( -n "$bcode" && "${a%%:*}" == "$bcode"-* ) ]]; then
