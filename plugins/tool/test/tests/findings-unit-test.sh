@@ -31,8 +31,11 @@
 #     failing check" for a file with two ✗ lines)
 # F12 (#2677) each failing check of a file is listed with its own detail
 #     (checks), so each can be its own record; a tab never cuts a check short
-# F13 (#2677) a file that timed out says so (timed_out), so its checks that
-#     did not run are not taken as passing
+# F13 (#2677) a file that timed out says so (timed_out), and a file says
+#     whether it ran to its end (finished: it printed its own tally), so its
+#     checks that did not run are not taken as passing
+# F14 (#2677) the failures a file lists again after its own tally (the test
+#     helpers print them) are no new checks
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -184,6 +187,12 @@ _f12t="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.s
 assert_eq "[F12] a tab in a check does not cut it short: two checks, not one" "2" "$(jq '[.[0].checks[].check] | unique | length' <<< "$_f12t" 2>/dev/null)"
 assert_eq "[F13] a file that timed out says so; one that failed does not" "true|false" \
     "$(jq -r '[(.[] | select(.file == "tests/unit/slow-test.sh") | .timed_out), (.[] | select(.file == "plugins/x/tests/authored-test.sh") | .timed_out)] | map(tostring) | join("|")' <<< "$_fj" 2>/dev/null)"
+_f13="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ check A\n  4 of 9 tests failed\nunit: FAIL %s/tests/unit/slow-test.sh\n  ✗ check A\n%s/tests/unit/slow-test.sh: line 20: foo: command not found\nunit: 0/2 passed\n' "$T" "$T" "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F13] a file that printed its tally finished; one that stopped early did not" "true|false" \
+    "$(jq -r '[(.[] | select(.file == "tests/unit/state-test.sh") | .finished), (.[] | select(.file == "tests/unit/slow-test.sh") | .finished)] | map(tostring) | join("|")' <<< "$_f13" 2>/dev/null)"
+_f14="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ alpha works\n    expected: 1, got: 2\n  ✗ beta works\n    expected: a, got: b\n  2 of 2 tests failed\n  ✗ alpha works\n  ✗ beta works\nunit: 0/1 passed\n' "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F14] the failures listed again after the tally are no new checks" '[{"check":"alpha works","detail":"expected: 1, got: 2"},{"check":"beta works","detail":"expected: a, got: b"}]' \
+    "$(jq -c '.[0].checks' <<< "$_f14" 2>/dev/null)"
 
 SP="$TEST_TEMP_DIR/staging with space"
 mkdir -p "$SP/tests/unit"

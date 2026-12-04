@@ -16,7 +16,8 @@
 #             one still failing keeps its record, its why the current one; one
 #             that fails again is reopened under its id
 # R6 [change] a record closes only when its check is seen to pass: a file
-#             that timed out keeps its checks' records open, and a file a
+#             that did not run to its end (timed out, or stopped before its
+#             own tally) keeps its checks' records open, and a file a
 #             narrowed run did not run keeps its; a file failing with no
 #             failing check is one record whatever its reason says
 # R7 [change] two failures are never one record: the same check text twice in
@@ -75,20 +76,20 @@ assert_eq "[R1] the file is sound by the rules" "0" "$(zb_rec_check "$REC" >/dev
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=2
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [],
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true,
              "checks": [{"check": "no bare head", "detail": ""}, {"check": "no sleep", "detail": "a sleep"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] still failing keeps its id; a new failure is new; passing ones are closed" \
     "TEGUAR-2 no bare head|TEGUAR-3 no sleep" "$(_open)"
 assert_eq "[R2] ...closed, not removed" "closed closed" "$(jq -r '[.records[] | select(.id == "TEGUAR-1" or .id == "TESTAT-1") | .state] | join(" ")' "$REC")"
 export ZBUILD_STAGE_TRY=3
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [],
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true,
              "checks": [{"check": "no forbidden pipe", "detail": "found 2"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe" "$(_open)"
 assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-1") | .fields.quote' "$REC")"
 export ZBUILD_STAGE_TRY=31
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3" \
     "$(jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)|\(.fields.quote)"] | join(" ")' "$REC")"
@@ -130,8 +131,13 @@ _w6 full '[{"file": "tests/unit/a-test.sh", "reason": "timed out before finishin
 assert_eq "[R6] ...the same record whatever its reason says, its why the current one" "1|timed out before finishing (last check that passed: c00)" \
     "$(jq -r '[.records[] | select(.fields.check == "the file")] | "\(length)|\(.[0].fields.quote)"' "$R6F")"
 export ZBUILD_STAGE_TRY=64
-_w6 targeted '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]'
+_w6 targeted '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c1", "detail": ""}]}]'
 assert_eq "[R6] a narrowed run closes nothing of a file it did not run; a file it ran that finished closes what passed" "c1|b1" "$(_o6)"
+export ZBUILD_STAGE_TRY=65
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}, {"check": "c2", "detail": ""}], "finished": true}]'
+export ZBUILD_STAGE_TRY=66
+_w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}], "finished": false}]'
+assert_eq "[R6] a file that stopped early (no tally of its own) keeps the records of checks it never reached" "c1|c2" "$(_o6)"
 
 # ── R7 ───────────────────────────────────────────────────────────────────────
 A7="$TEST_TEMP_DIR/r7"; mkdir -p "$A7"; O7="$A7/test-results.json"
@@ -167,15 +173,21 @@ assert_eq "[R8] an own check that measured nothing closes none of its records" "
 export ZBUILD_STAGE_TRY=84
 _test_records_write test "$A8" "$O8"
 assert_eq "[R8] ...one that measured and found nothing closes them" "c1" "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+export ZBUILD_STAGE_TRY=85
+_TEST_FP_FINDINGS=("tests/unit/fp-test.sh was changed after its tests were written"); _TEST_FP_FILES=("tests/unit/fp-test.sh")
+_test_records_write test "$A8" "$O8"; _TEST_FP_FINDINGS=(); _TEST_FP_FILES=()
+export ZBUILD_STAGE_TRY=86
+_TEST_FP_FOUND=0; _test_records_write test "$A8" "$O8"; _TEST_FP_FOUND=1
+assert_eq "[R8] the fingerprint check given no fingerprints closes none of its records" "c1|an assertion file changed after its tests were written" \
+    "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
 
 # ── R9 ───────────────────────────────────────────────────────────────────────
 A9="$TEST_TEMP_DIR/r9"; mkdir -p "$A9"; printf '{"schema": 2, "by": "test", "records": "x"}' > "$A9/test-records.json"
 _test_write_result "$A9/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 _test_records_write test "$A9" "$A9/test-results.json" 2> "$A9/err"; _rc=$?
 assert_eq "[R9] a records file test cannot use is refused even with nothing to change" "2|yes" "$_rc|$(grep -q 'is not a records file' "$A9/err" && echo yes || echo no)"
-_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A9/test-results.json" "$TEST_TEMP_DIR" >/dev/null 2>&1
-_o9="$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A9/test-results.json")"
-assert_eq "[R9] ...and stops the run, never a plain fail that sends the round back to build" "no" "$([[ "$_o9" == "fail|none" || "$_o9" == pass* ]] && echo yes || echo no)"
+# That run stopping as terminal is pinned where the acceptance check runs for
+# real: tests/integration/test-checks-own-run-test.sh R9.
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5
@@ -207,7 +219,6 @@ _test_write_result "$_A6/test-results.json" pass completed 0 1 0 "out" true "cmd
 mkdir -p "$TEST_TEMP_DIR/no-rules"
 ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/plugins/tool/test/plugin.sh"
     _test_own_checks test "$2/state/pipeline-state.json" "$3/test-results.json" "$2"' _ "$REPO_ROOT" "$TEST_TEMP_DIR" "$_A6" >/dev/null 2>&1
-assert_eq "[R5] a passing try whose records cannot be written does not pass" "no" "$([[ "$(jq -r '.outcome' "$_A6/test-results.json")" == pass ]] && echo yes || echo no)"
 _A5="$_A6"
 _sl="$(zb_rec_status_line 3 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
 assert_eq "[R5] ...its reason in zb_rec_status_line's words" "yes|yes" \

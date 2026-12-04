@@ -24,8 +24,9 @@ declare -F zb_test_output_normalize >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-output-read.sh"
 
 # _test_failure_findings <raw_output> <staging_dir>
-# Prints a JSON array: [{file, reason, points_at: [..], timed_out, checks:
-# [{check, detail}]}], one entry per failing file, paths relative to <staging_dir>; each
+# Prints a JSON array: [{file, reason, points_at: [..], timed_out, finished,
+# checks: [{check, detail}]}], one entry per failing file (finished: it printed
+# its own tally; the failures listed after it are not read again), paths relative to <staging_dir>; each
 # failing check of the file is in checks (#2677: one record each). `[]` when
 # nothing failed.
 _test_failure_findings() {
@@ -58,7 +59,7 @@ _test_failure_findings() {
         $0 ~ mre {
             flushd()
             f = ($0 ~ fre) ? zb_marker_file($0) : ""; kind = ($2 == "TIMEOUT") ? "T" : "F"
-            inblk = (f != ""); after_x = 0
+            inblk = (f != ""); after_x = 0; summ = 0
             if (inblk) printf "%s\t%s\t\n", kind, f
             next
         }
@@ -69,6 +70,10 @@ _test_failure_findings() {
             # #2677: a row is tab-separated, so a tab in the line is a space:
             # never a check cut short at it (two checks read as one).
             gsub(/\t/, " ", line)
+            # #2677: the tally of the file ends its checks: it ran to its end
+            # (Z), and the failures it lists again after it are no new checks.
+            if (line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/) { flushd(); printf "Z\t%s\t\n", f; summ = 1; next }
+            if (summ) next
             # #2460: the message of a failing check is every line after its ✗ up to
             # the next check, a blank line or the tally of the file - however many
             # lines it spans - kept as one, its line breaks shown as ⏎.
@@ -122,6 +127,7 @@ _test_failure_findings() {
                     else "exited non-zero without printing a failing check" end),
                 points_at: ($r | map(select(.k == "L") | .t) | unique),
                 timed_out: $timeout,
+                finished: ($r | any(.k == "Z")),
                 checks: (reduce ($r[] | select(.k == "X" or .k == "D")) as $w ([];
                     if $w.k == "X" then . + [{check: ($w.t | sub("^(✗|✘)[[:space:]]*"; "")), detail: ""}]
                     elif length > 0 then .[-1].detail = $w.t else . end))

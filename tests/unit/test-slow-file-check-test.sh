@@ -58,8 +58,14 @@ out="$(_slow)"
 assert_eq "[T1] one finding" "1" "$(grep -c . <<< "$out" || true)"
 assert_contains "[T1] ...naming the slow file" "$out" "tests/new-test.sh"
 assert_contains "[T1] ...and its time" "$out" "210 s"
-_TEST_SLOW_FILES=(); _test_slow_files "$R" "$LOG"
-assert_eq "[T1] ...and the file it is about, whole, for its record (#2677)" "tests/new-test.sh" "${_TEST_SLOW_FILES[*]-}"
+( cd "$R" && printf 'true\n' > "tests/new two-test.sh" && git add -A && git commit -q -m spaced ) >/dev/null 2>&1
+_LS="$TEST_TEMP_DIR/spaced.log"; { cat "$LOG"; printf 'file 210229 %s/tests/new two-test.sh\n' "$STAGE"; } > "$_LS"
+_TEST_SLOW_FILES=(); _test_slow_files "$R" "$_LS"
+assert_eq "[T1] ...and the file each is about, whole, a space and all, for its record (#2677)" "tests/new-test.sh|tests/new two-test.sh" \
+    "$(IFS='|'; printf '%s' "${_TEST_SLOW_FILES[*]-}")"
+_L2="$TEST_TEMP_DIR/two-runs.log"; { printf 'run 1 full\n'; cat "$LOG"; printf 'run 2 full\n'; sed 's/^file [0-9]* \(.*new-test.sh\)$/file 1000 \1/' "$LOG"; } > "$_L2"
+_TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L2"
+assert_eq "[T1] only the latest run's times count: a file made fast is no longer found (#2677: its record closes)" "0" "${#_TEST_SLOW_FINDINGS[@]}"
 assert_contains "[T1] ...and the slowest file the change did not touch" "$out" "tests/old-slow-test.sh"
 assert_contains "[T1] ...with its time" "$out" "72 s"
 

@@ -59,7 +59,8 @@ stage_result_write "$A/design-verdict.json" pass "the design holds" \
 _md="$(open_items_markdown "$S")"
 print_test_section "B1-B4: every stage's failed checks"
 assert_contains "[B1] build's unfinished step is an open item, by its id" "$_md" "**BUFND-35** (opened by build)"
-assert_contains "[B2] the failing test is one, by its reason (#2677: no findings list; R6 draws its records)" "$_md" "**test**: the test check did not pass"
+assert_contains "[B2] the failing test is one, by its reason (#2677: no findings list; R6 draws its records)" "$_md" \
+    "**test**: the test check did not pass: $(jq -r '.reason' "$A/test-results.json")"
 assert_contains "[B3] the lens's routed finding is listed" "$_md" "RLREDTEAM-4"
 assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRIMARY TEXT' <<< "$_md" || true)"
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"

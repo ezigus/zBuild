@@ -165,8 +165,11 @@ source "$REPO_ROOT/scripts/lib/stage-handoff.sh"
 # shellcheck source=../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
-_suite() {   # <artifacts> <text> — the suite's failing result, as test writes it (#2677: its failures, no findings list)
-    stage_result_write "$1/test-results.json" fail "1 file fails" "$(jq -cn --arg t "$2" '{failures: [{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]}')"
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+_suite() {   # <artifacts> <text> — the suite's failing result, by test's writer (#2677: its failures, no findings list)
+    _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+        "$(jq -cn --arg t "$2" '[{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]')" >/dev/null 2>&1
 }
 _gate() {   # <artifacts> <outcome> <text> — the acceptance check's result, as it writes it
     local _f; _f="$(printf 'design-findings\t%s\n' "$3" | stage_findings_route_each "$1" acceptance-gate design-findings TEFND)"
@@ -190,7 +193,6 @@ touch -t 202001010000 "$A10/acceptance-gate-result.json"
 stage_dispatch_mark "$S10/pipeline-state.json" test
 _suite "$A10" "tests/unit/b-test.sh fails: ✗ B1 this try's failure"
 w10="$(rsc_render_row "$S10" "$(_row 4.1.1.2.4 test fail)")"
-assert_eq "[W10] this try's suite failure is no row finding until R6 (#2677: test's findings are records)" "0" "$(grep -c "B1 this try's failure" <<< "$w10")"
 if grep -qF "OLD-GATE-FINDING" <<< "$w10"; then assert_fail "[W10] the earlier run's result is not shown" "$w10"
 else assert_pass "[W10] the earlier run's result is not shown"; fi
 
@@ -212,7 +214,6 @@ stage_dispatch_mark "$S12/pipeline-state.json" test
 _suite "$A12" "tests/unit/d-test.sh fails: ✗ D1 the suite failure"
 _gate "$A12" pass "ADVISORY-NOTE the acceptance check passed with"
 w12="$(rsc_render_row "$S12" "$(_row 4.1.1.1.4 test fail)")"
-assert_eq "[W12] the suite's failure is no row finding until R6 (#2677)" "0" "$(grep -c "D1 the suite failure" <<< "$w12")"
 if grep -qF "ADVISORY-NOTE" <<< "$w12"; then assert_fail "[W12] an extra result that passed is not shown" "$w12"
 else assert_pass "[W12] an extra result that passed is not shown"; fi
 

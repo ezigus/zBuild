@@ -12,7 +12,7 @@ _ZBUILD_SP_RECORDS_LOADED=1
 # shellcheck source=./manifest-records.sh
 source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
-# _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc>
+# _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage>
 # — <out-assoc>[stage] = the lines of that stage's records a stage seeing their
 # kind is shown, `- <id> (opened by <stage>): <text>` (the line its answers
 # name, until it moves to the reply form; decided 2026-12-04), or, when the
@@ -20,7 +20,7 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # sees no kind or no earlier stage keeps records. One jq for all the files.
 _sp_records_v() {
     local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
-    local _man="$2" _proot="$3" _sd="$4" _sees="" _s _m _ids _id _p _out="" _err="" _by _l
+    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _out="" _err="" _by _l
     local -a _files=() _fst=()
     _spr=()
     zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
@@ -54,7 +54,7 @@ _sp_records_v() {
         for _s in "${_fst[@]}"; do _spr[$_s]="${_s}'s records could not be read: ${_err#record-file: }"; done
         # Said where people look too, not only in the prompt.
         declare -F emit_event >/dev/null 2>&1 \
-            && emit_event "stage.records.unreadable" "stage=${ZBUILD_CURRENT_STAGE:-}" "why=${_err#record-file: }" 2>/dev/null || true
+            && emit_event "stage.records.unreadable" "stage=$_me" "why=${_err#record-file: }" 2>/dev/null || true
     fi
     return 0
 }

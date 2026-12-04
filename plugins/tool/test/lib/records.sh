@@ -23,8 +23,8 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # matched by its file, its check and, for a check text a file prints more than
 # once, which of them it is: one no record holds is new; one held keeps its id
 # and its why (quote) is the current one; a closed one is reopened. A record
-# closes only when its check is seen to pass: its file ran to its end without
-# it (a file that timed out keeps its checks' records), or its file did not
+# closes only when its check is seen to pass: its file ran to its end (printed
+# its own tally) without it, or its file did not
 # fail in a run of the whole suite; only a suite that ran to its end (pass or
 # fail) closes any, and an own check's record only when that check measured
 # something (_TEST_FP_FOUND, _TEST_SLOW_MEASURED). A file failing with no failing check is one
@@ -79,8 +79,7 @@ _test_records_write() {
             elif $c == $owncheck[0] then $fpran == "1"
             elif $c == $owncheck[1] then $slowran == "1"
             elif $x == null then $whole
-            elif $c == "the file" then ((($x.checks // []) | length) > 0)
-            else ($x.timed_out != true) end;
+            else ($x.finished == true) end;
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
                                  text: "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)",

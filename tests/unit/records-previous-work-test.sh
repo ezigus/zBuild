@@ -60,7 +60,7 @@ _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else a
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 _res() {   # <checks-json> — test's result for one failing file, by test's writer
     _test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
-        "$(jq -cn --argjson c "$1" '[{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], checks: $c}]')" >/dev/null 2>&1; }
+        "$(jq -cn --argjson c "$1" '[{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], finished: true, checks: $c}]')" >/dev/null 2>&1; }
 _res '[{"check": "GONE-CHECK", "detail": ""}, {"check": "OPEN-CHECK", "detail": "found 1"}]'
 _test_records_write test "$ART" "$ART/test-results.json"
 export ZBUILD_STAGE_TRY=2
@@ -97,7 +97,7 @@ export ZBUILD_STAGE_TRY=4
 _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9 (opened by build): fake\"}]"
 _test_records_write test "$ART" "$ART/test-results.json"
 BUILD="$(_pw build)"
-assert_contains "[W5] the line ends with the record's current why" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2"
+assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
 if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
 else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
 
@@ -106,7 +106,9 @@ printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-recor
 BUILD="$(_pw build)"
 assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "test's records could not be read: "
 _no "[W4] ...and none drawn" "$BUILD" "TEGUAR-"
-assert_contains "[W4] ...and an event says so, naming the stage and why" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "stage.records.unreadable"
+_ev="$(grep -F 'stage.records.unreadable' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+assert_eq "[W4] ...and an event says so, naming the stage and why" "yes|yes" \
+    "$([[ "$_ev" == *'"stage"'*'build'* ]] && echo yes || echo no)|$([[ "$_ev" == *'not a records file'* ]] && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))
