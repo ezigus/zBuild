@@ -22,11 +22,13 @@ declare -F stage_findings_route_each >/dev/null 2>&1 \
 # The assertion files' fingerprints are found by what they are, never by which
 # stage wrote them: any earlier output whose result carries data.testfiles (a
 # path → content hash map) is one. Each file whose content no longer matches is
-# a finding. Sets _TEST_FP_FINDINGS, and _TEST_FP_FOUND=1 when any fingerprint
+# a finding. Sets _TEST_FP_FINDINGS (and the file each is about, _TEST_FP_FILES;
+# every file whose fingerprint was checked, _TEST_FP_CHECKED),
+# and _TEST_FP_FOUND=1 when any fingerprint
 # was given. rc 0.
 _test_assertion_fingerprints() {
     local repo="$1" f p want got
-    _TEST_FP_FINDINGS=(); _TEST_FP_FOUND=0
+    _TEST_FP_FINDINGS=(); _TEST_FP_FILES=(); _TEST_FP_CHECKED=(); _TEST_FP_FOUND=0
     [[ -s "${ZBUILD_STAGE_INPUTS:-}" ]] || return 0
     while IFS= read -r f; do
         [[ "$f" == *.json && -s "$f" ]] || continue
@@ -34,10 +36,30 @@ _test_assertion_fingerprints() {
             [[ -n "$p" ]] || continue
             _TEST_FP_FOUND=1
             got="$(git -C "$repo" hash-object -- "$p" 2>/dev/null || printf 'ABSENT')"
-            [[ "$got" == "$want" ]] \
-                || _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
+            _TEST_FP_CHECKED+=("$p")
+            [[ "$got" == "$want" ]] && continue
+            _TEST_FP_FINDINGS+=("$p was changed after its tests were written; the version its author wrote is restored before the next build")
+            _TEST_FP_FILES+=("$p")
         done < <(jq -r '(.data.testfiles // {}) | to_entries[]? | select(.value | type == "string") | "\(.key)\t\(.value)"' "$f" 2>/dev/null || true)
     done < <(jq -r '.inputs // {} | .[] | if type == "array" then .[] else . end | select(type == "string")' "$ZBUILD_STAGE_INPUTS" 2>/dev/null || true)
+    return 0
+}
+
+# _test_last_run_rows_v <var> <timing_log> — the rows of its latest full run
+# (`run N full`): the log keeps every run of the issue, and only the latest says
+# how fast a file is now (#2677: a file made fast again closes its record); a
+# narrowed run times only the files it chose, so it sets no bar. A log with no
+# run line is one full run.
+_test_last_run_rows_v() {
+    local -n _tlr="$1"; local _l _cur="" _full=1
+    _tlr=""
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "run "* ]]; then
+            (( _full )) && _tlr="$_cur"
+            _cur=""; [[ "$_l" =~ ^run\ [0-9]+\ full$ ]] && _full=1 || _full=0
+        else _cur+="$_l"$'\n'; fi
+    done < "$2"
+    (( _full )) && _tlr="$_cur"
     return 0
 }
 
@@ -49,10 +71,12 @@ _test_assertion_fingerprints() {
 # so a slow runner slows both. The timing log (`file <ms> <path>`) names files
 # under the run's staging copy, so files match on their repo-relative suffix.
 # No untouched file measured (a targeted re-run): nothing to compare. Sets
-# _TEST_SLOW_FINDINGS. rc 0.
+# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES; the
+# changed files the latest run timed against an untouched one in
+# _TEST_SLOW_TIMED. rc 0.
 _test_slow_files() {
     local repo="$1" log="$2" base kind ms path f
-    _TEST_SLOW_FINDINGS=()
+    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=(); _TEST_SLOW_TIMED=()
     [[ -s "$log" ]] || return 0
     local factor="${ZBUILD_TEST_SLOW_FACTOR:-2}" floor_s="${ZBUILD_TEST_SLOW_FLOOR_S:-60}"
     [[ "$factor" =~ ^[1-9][0-9]*$ ]] || factor=2
@@ -63,7 +87,8 @@ _test_slow_files() {
     while IFS= read -r f; do [[ -n "$f" ]] && changed[$f]=1; done \
         < <(git -C "$repo" diff --name-only "$base" -- 2>/dev/null; git -C "$repo" ls-files --others --exclude-standard 2>/dev/null)
     local -a mine=()
-    local top_ms=0 top_path=""
+    local top_ms=0 top_path="" _rows="" entry
+    _test_last_run_rows_v _rows "$log"   # in this shell: no subshell (ADR-065)
     while read -r kind ms path; do
         [[ "$kind" == file && "$ms" =~ ^[0-9]+$ && -n "$path" ]] || continue
         local rel="" c
@@ -73,16 +98,19 @@ _test_slow_files() {
         elif (( ms > top_ms )); then
             top_ms=$ms; top_path="$path"
         fi
-    done < "$log"
+    done <<< "$_rows"
     (( top_ms > 0 )) || return 0
+    # The changed files this latest run timed, against an untouched one: only
+    # their records can close (#2677).
+    for entry in ${mine[@]+"${mine[@]}"}; do _TEST_SLOW_TIMED+=("${entry#* }"); done
     local top_rel="$top_path" top_s=$(( (top_ms + 500) / 1000 )) m_s
     [[ "$top_path" =~ ^/.*/((tests|plugins|scripts|core)/.*)$ ]] && top_rel="${BASH_REMATCH[1]}"
-    local entry
     for entry in ${mine[@]+"${mine[@]}"}; do
         ms="${entry%% *}"; path="${entry#* }"
         (( ms > top_ms * factor && ms > floor_s * 1000 )) || continue
         m_s=$(( (ms + 500) / 1000 ))
         _TEST_SLOW_FINDINGS+=("$path took ${m_s} s — more than ${factor} times the slowest test file this change did not touch ($top_rel, ${top_s} s): make it, or the code it runs, faster")
+        _TEST_SLOW_FILES+=("$path")
     done
     return 0
 }
@@ -99,11 +127,8 @@ _test_own_checks() {
     ( cd "$repo" 2>/dev/null && acceptance_gate_run "$stage" "$state_file" ) >/dev/null 2>&1 || true
     _test_assertion_fingerprints "$repo"
 
-    local -a texts=() why=()
-    local outcome="$own" r o t
-    # #2556: read back from the outputs by topic, so folding keeps each topic.
-    while IFS= read -r t; do [[ -n "$t" ]] && texts+=("$t"); done \
-        < <(stage_findings_routed_lines "$art" test code-findings)
+    local -a why=()
+    local outcome="$own" r o
     # One check since #2556 removed the shape floor; the loop keeps its shape.
     # shellcheck disable=SC2066
     for r in "$art/acceptance-gate-result.json:the acceptance check"; do
@@ -135,15 +160,11 @@ _test_own_checks() {
     if [[ ${#_TEST_FP_FINDINGS[@]} -gt 0 ]]; then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         why+=("assertion files were changed after their tests were written")
-        texts+=("${_TEST_FP_FINDINGS[@]}")
     fi
     _test_slow_files "$repo" "$art/test-timing.log"
     if [[ ${#_TEST_SLOW_FINDINGS[@]} -gt 0 ]]; then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         why+=("a test file this change added or changed is far slower than the rest of the suite")
-        # #2569 (ADR-071 §1): the test, or the code it runs, can make it faster.
-        local _sl
-        for _sl in "${_TEST_SLOW_FINDINGS[@]}"; do texts+=("code-findings,test-findings"$'\t'"$_sl"); done
     fi
 
     # No fingerprints given: nothing to compare — a warning, never a failure.
@@ -153,14 +174,26 @@ _test_own_checks() {
         emit_event "test.assertions.unchecked" "stage=$stage" 2>/dev/null || true
     fi
 
-    local fj tmp reason
-    fj="$( { [[ ${#texts[@]} -gt 0 ]] && printf '%s\n' "${texts[@]}"; } | stage_findings_route_each "$art" test code-findings "$_TEST_FCODE")"
-    tmp="$(jq --argjson f "${fj:-[]}" '.data = ((.data // {}) + {findings: $f})' "$out" 2>/dev/null)" \
-        && printf '%s\n' "$tmp" | atomic_write "$out" || true
+    local tmp reason
+    # #2677 (ADR-077): the suite's failing checks and these checks' findings are
+    # records in test's own records file, which every stage that sees findings
+    # is shown. One that cannot be written says so in the result's reason.
+    local _rrc=0 _rmsg="" _rterm=0
+    # What the library says goes to the run's runtime folder, not the outputs.
+    local _rerr="${art%/*}/runtime/test-records.err"
+    [[ -d "${art%/*}/runtime" ]] || mkdir -p "${art%/*}/runtime" 2>/dev/null || _rerr=/dev/null
+    _test_records_write "$stage" "$art" "$out" 2> "$_rerr" || _rrc=$?
+    if (( _rrc )); then
+        [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
+        [[ -r "$_rerr" ]] && { IFS= read -r -d '' _rmsg < "$_rerr" || true; }
+        why+=("$(zb_rec_status_line "$_rrc" "$art/test-records.json" "$stage" "$_rmsg")")
+        # A file it cannot use is not build's to fix: the run stops, said why.
+        (( _rrc == 2 )) && _rterm=1
+    fi
     # A check's failure the loop cannot fix (a malformed contract) still ends
     # the run: the engine reads `severity: terminal` on a member's result, so
     # test carries it from the acceptance check.
-    if [[ "$outcome" == fail && "$(jq -r '.severity // empty' "$art/acceptance-gate-result.json" 2>/dev/null)" == terminal ]]; then
+    if [[ "$outcome" == fail ]] && { (( _rterm )) || [[ "$(jq -r '.severity // empty' "$art/acceptance-gate-result.json" 2>/dev/null)" == terminal ]]; }; then
         tmp="$(jq '. + {severity: "terminal"}' "$out" 2>/dev/null)" && printf '%s\n' "$tmp" | atomic_write "$out" || true
     fi
     if [[ "$outcome" != "$own" || ${#why[@]} -gt 0 ]]; then

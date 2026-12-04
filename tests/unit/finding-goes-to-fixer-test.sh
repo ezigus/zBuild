@@ -28,7 +28,8 @@
 #   check found wrong in a test: build was shown "DSFRSH-2's test never asserts no
 #   stage.skip", a test only test-author may edit.
 # F5 [change] a finding the code must fix (lens, or a failing file) reaches
-#             build only: not issue-acceptance
+#             build only: not issue-acceptance (#2677: a failing file is one of
+#             test's records, shown to the stages that see findings)
 # F6 [change] test-author's check finding is not shown to build; [guard] it still
 #             reaches test-author
 #
@@ -125,9 +126,9 @@ assert_not_contains "[F5] issue-acceptance is not shown the lens finding the cod
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
-    '[{"file":"lib/other.sh","reason":"OTHER-FILE fails: not one of the design test files","points_at":[]}]' >/dev/null 2>&1
-_tf="$(jq -c '.data.findings' "$ART/test-results.json")"
-stage_result_write "$ART/test-results.json" fail "1 file failed" "{\"findings\":$_tf}" >/dev/null
+    '[{"file":"lib/other.sh","reason":"OTHER-FILE fails: not one of the design test files","points_at":[],"checks":[]}]' >/dev/null 2>&1
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 _test_records_write test "$ART" "$ART/test-results.json"
 _update_stage_status "$STATE/pipeline-state.json" test complete
 assert_contains "[F5] build is shown a failing file" "$(_pw build)" "OTHER-FILE fails"
 assert_not_contains "[F5] ...and issue-acceptance is not" "$(_pw issue-acceptance)" "OTHER-FILE fails"

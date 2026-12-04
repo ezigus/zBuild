@@ -10,6 +10,9 @@
 #
 # Usage: bash scripts/lib/lint-records-rules.sh [root]
 #        (the rules are <root>/config/records/*.json; default: this repository)
+# Every manifest's records: block names kinds of those rules
+# (zb_manifest_records_check, #2677).
+#
 # Exit:  0 consistent; 1 a problem, each named.
 set -euo pipefail
 
@@ -17,5 +20,8 @@ _LRR_HERE="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 _LRR_ROOT="${1:-$(cd "$_LRR_HERE/../.." && pwd)}"
 # shellcheck source=./record-file.sh
 source "$_LRR_HERE/record-file.sh"
+# shellcheck source=./manifest-records.sh
+source "$_LRR_HERE/manifest-records.sh"
 
 zb_rec_rules_check "$_LRR_ROOT/config/records" || { printf 'lint-records-rules: fix the rules above (ADR-077 §2)\n' >&2; exit 1; }
+zb_manifest_records_check "$_LRR_ROOT" || { printf 'lint-records-rules: fix the manifests above (ADR-077)\n' >&2; exit 1; }

@@ -1,6 +1,6 @@
 # ADR-064 — One live run-status comment per run
 
-**Status:** Proposed (2026-09-18)
+**Status:** Proposed (2026-09-18); amended 2026-12-04 (#2677: a stage's records that cannot be written are said in zb_rec_status_line's words)
 **Amended:** 2026-11-29 (#2663) — a run that hands its PR off shows **delivering** and keeps its holder line until post-run finishes it; post-run finishes this run's comment, never another run's (§4; see the amendment below). 2026-11-28 (#2534) — a run refused for a claim ends "did not start" (§4; see the amendment below). 2026-11-27 (#2640) — a member a requirement held back has its own row; a try the engine did not run again says why (§4; see the amendment below). 2026-11-26 (#2627) — a row shows every finding its try wrote, from each of the stage's results (§4). 2026-11-24 (#2607) — a reason the stop line has no words for is shown as written; the end-of-run steps take no stage's row (§4). 2026-11-22 (#2586) — the header of a run that ended says why and names each blocker; the open items are read from every stage's result (§4; see the amendment below).
 **Amended:** 2026-11-06 (#2480) — a row shows what a stage said as text, names the round of every loop it is in, and says each finding once (§4; see the amendment below).
 **Amended:** 2026-10-14 (#2378) — the open items list only results this run wrote. Hydrate restores an earlier run's results with their saved times; one older than this run's start belongs to a stage that did not run this time, and is left out.
@@ -386,6 +386,10 @@ A run whose claim is refused (`pipeline.refused.claimed`: another run holds the 
 
 As stages move to the shared record (#2677–#2681), what the comment shows of a record — its id, state, text and fields — is drawn by `zb_rec_render_people … markdown` (ADR-077 §9), not by this renderer's own escaping: a record's text is stored as written, so no part of it is a code span kept as it is; HTML and every markdown mark are escaped, and nothing GitHub would link is left whole. An id is shown only once saved output holds it — a saved copy of a stage's records file, or another saved file holding it as an object's id, never one only named in a text (#2677: each stage keeps its own file; ADR-077 §9), and a stage's refused write, or a records file that cannot be used, is said on its status line (`zb_rec_status_line`). What a stage still writes outside the record keeps §4's rules (`_rsc_text_v`, `_RSC_JQ_ESC`) until that stage moves. Enforced by: `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16; `tests/unit/record-render-secrets-test.sh` D56, D59.
 
+## Amendment 2026-12-04 (#2677) — a records write that fails is said in the status line's words
+
+When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. Drawing a stage's records in the comment and the logs (`zb_rec_render_people`) comes with the next PR (R6): until then test's result holds no findings list, so §4's header names test's blocker by its stage and its open item by its reason, and test's row shows its verdict and the acceptance check's findings only (the #2627 count).
+
 ## Enforced by
 
 - §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
@@ -395,7 +399,7 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 - §4 amendment 2026-11-27 (#2640: a member held back, a try not run again) → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] (the not-run row, from the engine's own events); `tests/unit/run-status-retry-row-test.sh` [#2640/SPEC-2] (the try's row)
 
 
-- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the suite's and the acceptance check's; a routed copy is not read), W10 (an earlier run's result is not shown), W11 (one that does not parse is left out), W12 (an extra result that passed is not shown)
+- §4 amendment 2026-11-26 (#2627: every finding a try wrote) → `tests/unit/status-row-findings-test.sh` W9 (the acceptance check's; the suite's are test's records until R6, #2677), W10 (an earlier run's result is not shown), W11 (one that does not parse is left out), W12 (an extra result that passed is not shown)
 
 - §4 amendment 2026-11-25 (#2611: each finding once; a member's own reason) → `tests/unit/stage-summary-says-what-test.sh` S6, S7; `tests/integration/cycle-map-member-test.sh` M5, M6
 
@@ -442,3 +446,4 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 - Amendment 2026-10-29 (a map member has its own row) → `tests/integration/map-members-reported-test.sh` MR1–MR4, MR6
 - Amendment 2026-11-06 (#2482: every row is its own paragraph) → `tests/unit/run-status-comment-pages-test.sh` P8; `tests/unit/status-row-findings-test.sh` W1, W8 (a failed row names what it is about)
 - Amendment 2026-12-02 (#2676) §4 (a record drawn into the comment is escaped by the record renderer) → `tests/unit/record-render-test.sh` D3, D5, D7, D12, D14–D16
+- Amendment 2026-12-04 (#2677: a records write that fails; test's blocker named by its stage until R6) → `plugins/tool/test/tests/records-unit-test.sh` R5; `tests/unit/run-stop-names-blocker-test.sh` B2 (the open item by its reason), B5 (the blocker by its stage), B7; `tests/unit/status-row-findings-test.sh` W9 (the row shows the acceptance check's finding, not the suite's)

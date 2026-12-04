@@ -14,10 +14,10 @@
 # T3 [guard]  a slow file the change did not touch: no finding
 # T4 [guard]  under the floor (a fast suite): no finding
 # T5 [guard]  no untouched file was measured (a targeted re-run): no finding
-# T6 [change] test's own checks fail the run on it, the finding in test's result
-# T7 [change] (#2569, ADR-071 §1) the test or the code it runs can fix it: it
-#             goes to test's test output (test-findings) and its code output
-#             (code-findings), and is in test's own result once
+# T6 [change] test's own checks fail the run on it, the finding one of test's
+#             records (#2677, ADR-077)
+# T7 [change] (#2677) one record, shown to every stage that sees findings: no
+#             output by topic and no findings list in test's result
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,6 +58,19 @@ out="$(_slow)"
 assert_eq "[T1] one finding" "1" "$(grep -c . <<< "$out" || true)"
 assert_contains "[T1] ...naming the slow file" "$out" "tests/new-test.sh"
 assert_contains "[T1] ...and its time" "$out" "210 s"
+( cd "$R" && printf 'true\n' > "tests/new two-test.sh" && git add -A && git commit -q -m spaced ) >/dev/null 2>&1
+_LS="$TEST_TEMP_DIR/spaced.log"; { cat "$LOG"; printf 'file 210229 %s/tests/new two-test.sh\n' "$STAGE"; } > "$_LS"
+_TEST_SLOW_FILES=(); _test_slow_files "$R" "$_LS"
+assert_eq "[T1] ...and the file each is about, whole, a space and all, for its record (#2677)" "tests/new-test.sh|tests/new two-test.sh" \
+    "$(IFS='|'; printf '%s' "${_TEST_SLOW_FILES[*]-}")"
+_L2="$TEST_TEMP_DIR/two-runs.log"; { printf 'run 1 full\n'; cat "$LOG"; printf 'run 2 full\n'; sed 's/^file [0-9]* \(.*new-test.sh\)$/file 1000 \1/' "$LOG"; } > "$_L2"
+_TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L2"
+assert_eq "[T1] only the latest run's times count: a file made fast is no longer found (#2677: its record closes)" "0" "${#_TEST_SLOW_FINDINGS[@]}"
+assert_eq "[T1] ...and the changed files that run timed are named, so only their records close" "tests/new-test.sh tests/old-fast-test.sh" \
+    "$(printf '%s\n' "${_TEST_SLOW_TIMED[@]-}" | sort | tr '\n' ' ' | sed 's/ $//')"
+_L3="$TEST_TEMP_DIR/targeted-last.log"; { printf 'run 1 full\n'; sed 's/^file [0-9]* \(.*new-test.sh\)$/file 100000 \1/' "$LOG"; printf 'run 2 targeted\n'; printf 'file 100000 %s/tests/new-test.sh\nfile 1000 %s/tests/old-slow-test.sh\n' "$STAGE" "$STAGE"; } > "$_L3"
+_TEST_SLOW_FINDINGS=(); _test_slow_files "$R" "$_L3"
+assert_eq "[T1] a narrowed latest run sets no bar: the latest full run's times count" "0" "${#_TEST_SLOW_FINDINGS[@]}"
 assert_contains "[T1] ...and the slowest file the change did not touch" "$out" "tests/old-slow-test.sh"
 assert_contains "[T1] ...with its time" "$out" "72 s"
 
@@ -76,6 +89,8 @@ assert_eq "[T4] under the floor: no finding" "" "$(_slow)"
 # ── T5 ───────────────────────────────────────────────────────────────────────
 _timing 210229 1000 ""
 assert_eq "[T5] no untouched file measured: no finding" "" "$(_slow)"
+_TEST_SLOW_TIMED=(x); _test_slow_files "$R" "$LOG"
+assert_eq "[T5] ...and no file counts as timed, so no record closes (#2677)" "0" "${#_TEST_SLOW_TIMED[@]}"
 
 # ── T6 ───────────────────────────────────────────────────────────────────────
 A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$A"
@@ -86,15 +101,11 @@ stage_result_write "$A/test-results.json" pass "all passed" '{}' >/dev/null 2>&1
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
 _test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
 assert_eq "[T6] test fails" "fail" "$(jq -r '.outcome // "MISSING"' "$A/test-results.json")"
-assert_contains "[T6] ...with the finding in its result" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-results.json")" "tests/new-test.sh"
+assert_contains "[T6] ...with the finding one of test's records" \
+    "$(jq -r '.records[] | select(.state == "open") | .text' "$A/test-records.json" 2>/dev/null)" "tests/new-test.sh"
 assert_contains "[T6] ...and its reason says why" "$(jq -r '.reason // ""' "$A/test-results.json")" "slower"
-assert_contains "[T7] the finding goes to test's test output" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-test-result.json" 2>/dev/null)" "tests/new-test.sh"
-assert_contains "[T7] ...and to its code output" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/test-code-result.json" 2>/dev/null)" "tests/new-test.sh"
-assert_eq "[T7] ...and is in test's own result once" "1" \
-    "$(jq -r '[.data.findings[]?.text | select(contains("tests/new-test.sh"))] | length' "$A/test-results.json" 2>/dev/null)"
+assert_eq "[T7] one record, no output by topic, no findings list in the result" "1|no|no|null" \
+    "$(jq -r '[.records[] | select(.text | contains("tests/new-test.sh"))] | length' "$A/test-records.json" 2>/dev/null)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$(jq -c '.data.findings' "$A/test-results.json")"
 
 cleanup_test_env
 print_test_results

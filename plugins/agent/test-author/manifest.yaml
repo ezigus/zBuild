@@ -30,6 +30,12 @@ description: |
   nonsense in a pytest or Rust repo. Assertions are authored in the target's
   own language by a model.
 
+# #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
+# as records (test's failing checks), each answered by id until this stage
+# moves to records itself.
+records:
+  sees: [finding]
+
 hooks:
   run: test_author_run
 

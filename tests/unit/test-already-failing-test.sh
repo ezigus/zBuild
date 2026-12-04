@@ -90,15 +90,15 @@ assert_eq "[AF1] setup: the suite ran: one file passed" "1" "$(_j '.data.passed'
 assert_eq "[AF1] the failed count is what still fails" "0" "$(_j '.data.failed')"
 assert_eq "[AF1] the stage passes: the failure is not this change's" "pass" "$(_j '.outcome')"
 assert_eq "[AF1] ...the file is listed as already failing" "tests/unit/old-test.sh" "$(_j '.data.already_failing // [] | join(",")')"
-assert_eq "[AF1] ...it is no finding" "0" "$(_j '.data.findings | length')"
+assert_eq "[AF1] ...it is no failure (#2677: test's findings are its records, from its failures)" "0" "$(_j '.data.failures // [] | length')"
 assert_eq "[AF1] ...and not in the red set" "no" "$(jq -e 'index("tests/unit/old-test.sh")' "$A/test-red-set.json" >/dev/null 2>&1 && echo yes || echo no)"
 
 print_test_section "AF2: a failure the change made stands"
 _repo r2; printf 'ok=0\n' > "$R/lib.sh"; _g add -A; _g commit -q -m break
 _run 2
 assert_eq "[AF2] the stage fails" "fail" "$(_j '.outcome')"
-assert_contains "[AF2] ...on the file the change broke" "$(_j '[.data.findings[].text] | join("\n")')" "tests/unit/ok-test.sh"
-_f2="$(_j '[.data.findings[].text] | join("\n")')"
+assert_contains "[AF2] ...on the file the change broke" "$(_j '[.data.failures[]?.file] | join("\n")')" "tests/unit/ok-test.sh"
+_f2="$(_j '[.data.failures[]?.file] | join("\n")')"
 if [[ "$_f2" == *old-test.sh* ]]; then assert_fail "[AF2] ...not on the one already failing" "$_f2"; else assert_pass "[AF2] ...not on the one already failing"; fi
 assert_eq "[AF2] ...which is listed as already failing" "tests/unit/old-test.sh" "$(_j '.data.already_failing // [] | join(",")')"
 
@@ -121,7 +121,7 @@ RED="$TEST_TEMP_DIR/red5.json"; printf '["tests/unit/old-test.sh"]\n' > "$RED"
 _run 5; RED=""
 assert_eq "[AF5] the stage fails: the full suite found the broken file" "fail" "$(_j '.outcome')"
 assert_eq "[AF5] ...after the narrowed run" "targeted+full" "$(_j '.data.run_mode')"
-assert_contains "[AF5] ...on the file the change broke" "$(_j '[.data.findings[].text] | join("\n")')" "tests/unit/ok-test.sh"
+assert_contains "[AF5] ...on the file the change broke" "$(_j '[.data.failures[]?.file] | join("\n")')" "tests/unit/ok-test.sh"
 
 print_test_section "AF6: a new failing check in an already-failing file stands"
 _repo r6

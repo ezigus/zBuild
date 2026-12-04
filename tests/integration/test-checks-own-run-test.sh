@@ -6,7 +6,7 @@
 # the suite, then the checks that were the shape-floor and acceptance-gate
 # stages, and checks that the assertion files are the ones their author wrote
 # (was assertion-integrity). test has no model to go back to: it fails with
-# every failure as a numbered finding, and the build loop goes round.
+# every failure as one of its records (#2677), and the build loop goes round.
 #
 # R1 [change] an assertion file changed since it was fingerprinted: test fails,
 #             naming the file
@@ -18,8 +18,11 @@
 # R6 [change] test-author's Previous work shows the acceptance check's finding
 #             that a requirement has no tagged assertion, once; design's and
 #             build's do not (#2428, ADR-071 §2; #2569: a test must fix it)
-# R8 [change] a failing test file, one of the design's or not, goes to test's
-#             code output, so it reaches build only (#2569, ADR-071 §1)
+# R8 [change] a failing check, in one of the design's test files or not, is
+#             one of test's records, and no output by topic holds it (#2677)
+# R9 [change] (#2677) a records file test cannot use fails the run as
+#             terminal: the setup's to fix, never a round for build; records
+#             that cannot be written (rc 3) fail it, saying why
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -58,7 +61,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.data.findings[]?.text // empty' "$A/test-results.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.quote // "") != "" then " — \(.fields.quote)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
 }
 _fp() {   # _fp <hash> — an earlier output carrying a fingerprint of tests/a-test.sh
     jq -nc --arg h "$1" '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":$h}}}'
@@ -69,6 +72,12 @@ _run r1 "" "$(_fp 0000000000000000000000000000000000000000)"
 assert_eq "[R1] a changed assertion file fails test" "fail" "$OUTCOME"
 assert_contains "[R1] ...naming the file" "$FINDINGS" "tests/a-test.sh"
 _h="$(git -C "$R" hash-object tests/a-test.sh)"
+# #2677: in R1's folder, its fingerprint now right, R1's record closes.
+_fp "$_h" > "$TEST_TEMP_DIR/r1/state/artifacts/author-result.json"
+( cd "$TEST_TEMP_DIR/r1/repo" && ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/r1/repo" ZBUILD_ARTIFACT_DIR="$TEST_TEMP_DIR/r1/state/artifacts" \
+    ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/r1/state/stage-inputs.json" test_run test "$TEST_TEMP_DIR/r1/state/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R2] the file checked again and unchanged closes its record (#2677)" "closed" \
+    "$(jq -r '[.records[] | select(.fields.check == "an assertion file changed after its tests were written")][0].state' "$TEST_TEMP_DIR/r1/state/artifacts/test-records.json")"
 _run r2 "" "$(_fp "$_h")"
 assert_eq "[R2] unchanged since fingerprinted: no finding about it" "0" "$(grep -c 'tests/a-test.sh' <<< "$FINDINGS" || true)"
 assert_eq "[R2] ...and test passes" "pass" "$OUTCOME"
@@ -155,11 +164,25 @@ WIRING: none
 ```
 ' ""
 export ZBUILD_TEST_CMD="$_r8_saved"; unset A_TEST_BODY EXTRA_TEST_FILE
-# #2556: each goes to test's output of its topic.
-_r8() { jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-$1-result.json" 2>/dev/null; }
-assert_contains "[R8] the design's test file goes to test's code output" "$(_r8 code)" "tests/a-test.sh fails"
-assert_contains "[R8] another test file goes there too (#2569)" "$(_r8 code)" "tests/other-test.sh fails"
-assert_eq "[R8] ...and no failing file goes to a test output" "" "$(_r8 test)"
+# #2677: each failing check is one of test's records.
+assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
+assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh fails: OTHER-CHECK — expected: 1, got: 3"
+assert_eq "[R8] ...and no output by topic holds either" "no|no" "$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)"
+
+# ── R9 ───────────────────────────────────────────────────────────────────────
+_run r9 "" ""
+assert_eq "[R9] setup: the run is not terminal before the records file breaks" "none" "$(jq -r '.severity // "none"' "$A/test-results.json")"
+printf '{"schema": 2, "by": "test", "records": "x"}' > "$A/test-records.json"
+( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R9] a records file test cannot use fails the run as terminal" "fail|terminal" "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-results.json")"
+assert_contains "[R9] ...saying why" "$(jq -r '.reason' "$A/test-results.json")" "test-records.json"
+_run r10 "" ""
+_test_write_result "$A/x.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" '[{"file": "tests/a-test.sh", "reason": "x", "points_at": [], "checks": [], "finished": false}]' >/dev/null 2>&1
+ZBUILD_RUN_ID=r ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/x.json"
+mkdir -p "$TEST_TEMP_DIR/no-rules"
+( cd "$R" && ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/no-rules" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/plugins/tool/test/plugin.sh"; test_run test "$2"' _ "$REPO_ROOT" "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R9] records that cannot be written (rc 3) fail the run, not as terminal, saying why" "fail|none|yes" \
+    "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-results.json")|$([[ "$(jq -r .reason "$A/test-results.json")" == *"test-records.json"* ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

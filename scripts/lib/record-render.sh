@@ -176,6 +176,26 @@ zb_rec_render_prompt() {
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
 
+# zb_rec_render_lines_v <var> <kinds> <file…> — each record of the kinds
+# (space-separated) not in one of its kind's closed states, as the line a stage
+# answers by id until it moves to the reply form (#2677, decided 2026-12-04):
+# `<raiser>` TAB `- <id> (opened by <raiser>): <text> — <quote>`, masked and on
+# one line, in the files' order; left in <var>, no subshell. rc 2 or 3, nothing
+# drawn, as the view's.
+zb_rec_render_lines_v() {
+    local -n _zrl="$1"; local _kinds="$2"; shift 2
+    _zrl=""
+    _zb_rec_render_pats
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
+        | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
+            | (($r.fields | objects | .quote | strings) // "") as $q
+            | "\($r.by | word | cleanc)\t- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
+              + (if $q != "" then " — \($q | word | cleanc)" else "" end)] | join("\n");' \
+        "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" -- "$@" || return
+    _zrl="$_ZB_REC_VIEW_OUT"
+}
+
 # zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record
 # in the files, with its verdict, fields and answers, escaped for where it
 # goes; an id no saved file in <saved-folder> holds is shown as new. A saved

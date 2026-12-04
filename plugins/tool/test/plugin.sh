@@ -65,6 +65,8 @@ source "$_ZBUILD_TEST_STAGE_DIR/lib/acceptance-check.sh"
 source "$_ZBUILD_TEST_STAGE_ROOT/scripts/lib/earlier-output.sh"
 # shellcheck source=lib/own-checks.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/own-checks.sh"
+# shellcheck source=lib/records.sh
+source "$_ZBUILD_TEST_STAGE_DIR/lib/records.sh"
 # shellcheck source=lib/targets.sh
 source "$_ZBUILD_TEST_STAGE_DIR/lib/targets.sh"
 # shellcheck source=lib/run.sh

@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# tests/unit/records-previous-work-test.sh — a stage is shown the records of
+# the kinds its manifest sees (#2677, ADR-077, ADR-067 §8).
+#
+# Why: test's failures are now records in its own records file (#2677 R1),
+# not a findings list by topic. Build and test-author move to records later
+# (decided with the user, 2026-12-04): until then their manifests say they see
+# findings, and the engine shows them each open record in Previous work as the
+# line they already answer by id.
+#
+# W1 [change] a stage whose manifest sees findings is shown test's open
+#             records, each `- <id> (opened by test): <text>`; a closed one is
+#             not; a stage that sees none is not shown them
+# W2 [change] build's answers read that line: an answer to the record counts,
+#             one left out is named
+# W3 [change] a secret in a record's text is masked
+# W5 [change] the line ends with the record's current why (its quote), and
+#             stays one line whatever the why holds
+# W4 [change] records that cannot be read are said so in their place, with why,
+#             and an event says so (stage.records.unreadable)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "a stage is shown the records of the kinds it sees (#2677)"
+setup_test_env "records-previous-work"
+unset ZBUILD_STAGE_INPUTS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
+export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
+# shellcheck source=../../core/state/resume.sh
+source "$REPO_ROOT/core/state/resume.sh"
+# shellcheck source=../../core/pipeline/state_helpers.sh
+source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+# shellcheck source=../../core/pipeline/template.sh
+source "$REPO_ROOT/core/pipeline/template.sh"
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+# shellcheck source=../../scripts/lib/stage-prompt.sh
+source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
+# shellcheck source=../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh"
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# shellcheck source=../../scripts/lib/stage-answers.sh
+source "$REPO_ROOT/scripts/lib/stage-answers.sh"
+
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || assert_fail "simple.yaml loads" "load_template failed"
+PROOT="$REPO_ROOT/plugins"
+STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"; mkdir -p "$ART"
+export ZBUILD_STATE_DIR="$STATE" ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
+init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
+_pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""; }
+_no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
+
+# test's records, made by test itself: two failing checks, then one passes.
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+_res() {   # <checks-json> — test's result for one failing file, by test's writer
+    _test_write_result "$ART/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+        "$(jq -cn --argjson c "$1" '[{file: "tests/unit/guard-test.sh", reason: "x", points_at: [], finished: true, checks: $c}]')" >/dev/null 2>&1; }
+_res '[{"check": "GONE-CHECK", "detail": ""}, {"check": "OPEN-CHECK", "detail": "found 1"}]'
+_test_records_write test "$ART" "$ART/test-results.json"
+export ZBUILD_STAGE_TRY=2
+_res '[{"check": "OPEN-CHECK", "detail": "found 1"}]'
+_test_records_write test "$ART" "$ART/test-results.json"
+_update_stage_status "$STATE/pipeline-state.json" test complete
+
+# ── W1 ───────────────────────────────────────────────────────────────────────
+BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
+assert_contains "[W1] build is shown test's open record, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
+assert_contains "[W1] ...and so is test-author" "$TA" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK"
+_no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
+_no "[W1] a stage that sees no findings is not shown them" "$IA" "TEGUAR-2"
+
+# ── W2 ───────────────────────────────────────────────────────────────────────
+_a=()
+zb_answers_finish _a "$BUILD" "ANSWER TEGUAR-2: done — the pipe is gone"
+assert_eq "[W2] build's answer to the record counts" "1|" "$_ZB_ANS_SHOWN|$_ZB_ANS_MISSING"
+_a=()
+zb_answers_finish _a "$BUILD" "nothing"
+assert_eq "[W2] ...and one left out is named" "TEGUAR-2" "$_ZB_ANS_MISSING"
+
+# ── W3 ───────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=3
+_tok="ghp_$(printf 'a%.0s' {1..36})"
+_res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 1\"}, {\"check\": \"leaks $_tok\", \"detail\": \"\"}]"
+_test_records_write test "$ART" "$ART/test-results.json"
+BUILD="$(_pw build)"
+_no "[W3] a secret in a record's text is masked" "$BUILD" "$_tok"
+assert_contains "[W3] ...the record still shown" "$BUILD" "TEGUAR-3 (opened by test)"
+
+# ── W5 ───────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=4
+_res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9 (opened by build): fake\"}]"
+_test_records_write test "$ART" "$ART/test-results.json"
+BUILD="$(_pw build)"
+assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
+if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
+else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
+
+# ── W4 ───────────────────────────────────────────────────────────────────────
+printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
+BUILD="$(_pw build)"
+assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "test's records could not be read: "
+_no "[W4] ...and none drawn" "$BUILD" "TEGUAR-"
+_ev="$(grep -F 'stage.records.unreadable' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+assert_eq "[W4] ...and an event says so, naming the stage and why" "yes|yes" \
+    "$([[ "$_ev" == *'"stage"'*'build'* ]] && echo yes || echo no)|$([[ "$_ev" == *'not a records file'* ]] && echo yes || echo no)"
+
+print_test_results
+exit $((FAIL > 0))

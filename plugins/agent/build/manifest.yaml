@@ -21,6 +21,12 @@ description: |
   The diff.patch is NEVER applied inside this plugin — it is written as an
   artifact for the downstream test stage to validate and apply.
 
+# #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
+# as records (test's failing checks), each answered by id until this stage
+# moves to records itself.
+records:
+  sees: [finding]
+
 hooks:
   run: build_stage_run
 requires:

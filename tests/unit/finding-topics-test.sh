@@ -37,11 +37,13 @@
 #                refuses an output that does
 #   F10 [change] (review): an acceptance check that skips (a precondition unmet)
 #                leaves no output by topic from an earlier try
-#   F11 [change] (review): test's failures summary names no topic — a stage that
-#                takes test-findings is not shown a failing file the code must
-#                fix (#2569), but is shown a test's finding
+#   F11 [change] (#2677, decided 2026-12-04): test's findings are its records;
+#                test-author, which sees findings, is shown each, a failing
+#                file the code must fix as well as a test's finding (the
+#                code/test split by topic ends)
 #   F12 [change] (review): a stage with no takes: is shown each finding once —
-#                from the output by topic, not again from the untagged result
+#                from the output by topic, not again from the untagged result;
+#                test's records only to a stage that sees findings (#2677)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -251,9 +253,13 @@ assert_file_not_exists "[F10] the earlier try's code findings are gone" "$R10/ac
 print_test_section "F11/F12: test's summary, and a stage with no takes:"
 TS="$TEST_TEMP_DIR/ts"; mkdir -p "$TS/artifacts"
 init_state "$TS/pipeline-state.json" run-3 7 >/dev/null 2>&1
-printf 'test-findings\ttests/a-test.sh A-SLOW\nlib/x.sh OTHER-ONLY-CODE fails\n' \
-    | stage_findings_route "$TS/artifacts" test code-findings > "$TEST_TEMP_DIR/ts.all"
-stage_result_write "$TS/artifacts/test-results.json" fail "2 failed" "{\"findings\":$(cat "$TEST_TEMP_DIR/ts.all")}" >/dev/null
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+_test_write_result "$TS/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1
+_TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/a-test.sh A-SLOW")
+ZBUILD_RUN_ID=run-3 ZBUILD_STAGE_TRY=1 _test_records_write test "$TS/artifacts" "$TS/artifacts/test-results.json"
+_TEST_SLOW_FINDINGS=()
 printf '## test — fail\n\n## Failing files\n- lib/x.sh: OTHER-ONLY-CODE fails\n' > "$TS/artifacts/test-failures-summary.md"
 _update_stage_status "$TS/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$TS/pipeline-state.json" test fail
@@ -267,9 +273,9 @@ _pwt() {
 }
 _pta="$(_pwt test-author)"
 assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
-assert_not_contains "[F11] ...and not the failing file the code must fix, from the summary or anywhere" "$_pta" "OTHER-ONLY-CODE"
+assert_eq "[F11] ...and the failing file the code must fix, once, by its record's id" "1" "$(grep -cE -- '- TEXXX-[0-9]+ \(opened by test\): lib/x.sh fails — OTHER-ONLY-CODE fails' <<< "$_pta")"
 _ppr="$(_pwt pr-delivery)"
-assert_eq "[F12] a stage with no takes: is shown each finding once" "1" "$(grep -cE 'finding [0-9]+ \(opened by test\): lib/x.sh OTHER-ONLY-CODE fails' <<< "$_ppr")"
+assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
 assert_eq "[F12] ...the acceptance check's too (review)" "1" "$(grep -cE 'finding [0-9]+ \(opened by test\): AG-REQ-ONCE' <<< "$_ppr")"
 R13="$TEST_TEMP_DIR/r13"; mkdir -p "$R13"; chmod 500 "$R13"
 printf 'code-findings\tNEW\n' | stage_findings_route "$R13" t design-findings >/dev/null 2>&1

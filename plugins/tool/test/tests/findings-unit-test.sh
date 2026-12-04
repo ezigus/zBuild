@@ -12,8 +12,8 @@
 #
 # F1  a guard failure: the failing file, its ✗ line as the reason, and the
 #     offending file it names (path:line:) under points_at
-# F2  the result carries data.failures, and each failing file is a numbered
-#     finding (#2271: no top-level `about` — ownership is not the engine's)
+# F2  the result carries data.failures and no findings list: each failing
+#     check is one of test's records (#2677; #2271: no top-level `about`)
 # F3  the stage summary opens with a "Failing files" section: file — reason
 # F4  a ✗ followed by its expected/got detail line: both are the reason
 # F5  a file that exits non-zero after its last passing check with no ✗ says
@@ -29,6 +29,13 @@
 # F11 the suite's REAL output is coloured: a ✗ wrapped in ANSI codes is still
 #     the reason (#1845 run 36332698182 reported "exited non-zero without a
 #     failing check" for a file with two ✗ lines)
+# F12 (#2677) each failing check of a file is listed with its own detail
+#     (checks), so each can be its own record; a tab never cuts a check short
+# F13 (#2677) a file that timed out says so (timed_out), and a file says
+#     whether it ran to its end (finished: it printed its own tally), so its
+#     checks that did not run are not taken as passing
+# F14 (#2677) the failures a file lists again after its own tally (the test
+#     helpers print them) are no new checks
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -101,10 +108,11 @@ _f_points="$(jq -r '.data.failures[0].points_at // [] | join(",")' "$OUT_JSON" 2
 assert_eq "[F1] the failing file, repo-relative" "tests/unit/guard-test.sh" "$_f_file"
 assert_contains "[F1] the reason is the failing check" "$_f_reason" "all tiers free of the forbidden-pipe antipattern"
 assert_eq "[F1] points_at is the offending file the guard named" "plugins/x/tests/authored-test.sh" "$_f_points"
-# #2271: no top-level `about` — ownership is not the engine's to resolve. The
-# failing file is a numbered finding; the pointed-at file stays in failures[].
-assert_contains "[F2] the failing file is a numbered finding" \
-    "$(jq -r '.data.findings[]?.text' "$OUT_JSON" 2>/dev/null || true)" "tests/unit/guard-test.sh fails"
+# #2271: no top-level `about` — ownership is not the engine's to resolve.
+# #2677: the failing check is one of test's records (lib/records.sh, written by
+# the run's own checks); the result keeps failures[] and no findings list.
+assert_eq "[F2] the failing file is in failures, and the result holds no findings list" "tests/unit/guard-test.sh|null" \
+    "$(jq -r '"\(.data.failures[0].file)|\(.data.findings)"' "$OUT_JSON" 2>/dev/null || true)"
 
 print_test_section "F3: the summary opens with what to fix"
 _sum="$(cat "$ARTIFACT_DIR/test-failures-summary.md" 2>/dev/null || true)"
@@ -173,6 +181,18 @@ if grep -qF "check B" <<< "$_f9_reason"; then
 else
     assert_contains "[F9] the next ✗ is not taken as the first one's detail" "$_f9_reason" "✗ check A"
 fi
+assert_eq "[F12] each failing check of the file, with its own detail" \
+    '[{"check":"check A","detail":""},{"check":"check B","detail":"expected: 0, got: 1"}]' "$(jq -c '.[0].checks' <<< "$_f9" 2>/dev/null)"
+_f12t="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ value is\t1\n  ✗ value is\t2\nunit: 0/2 passed\n' "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F12] a tab in a check does not cut it short: two checks, not one" "2" "$(jq '[.[0].checks[].check] | unique | length' <<< "$_f12t" 2>/dev/null)"
+assert_eq "[F13] a file that timed out says so; one that failed does not" "true|false" \
+    "$(jq -r '[(.[] | select(.file == "tests/unit/slow-test.sh") | .timed_out), (.[] | select(.file == "plugins/x/tests/authored-test.sh") | .timed_out)] | map(tostring) | join("|")' <<< "$_fj" 2>/dev/null)"
+_f13="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ check A\n  4 of 9 tests failed\nunit: FAIL %s/tests/unit/slow-test.sh\n  ✗ check A\n%s/tests/unit/slow-test.sh: line 20: foo: command not found\nunit: 0/2 passed\n' "$T" "$T" "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F13] a file that printed its tally finished; one that stopped early did not" "true|false" \
+    "$(jq -r '[(.[] | select(.file == "tests/unit/state-test.sh") | .finished), (.[] | select(.file == "tests/unit/slow-test.sh") | .finished)] | map(tostring) | join("|")' <<< "$_f13" 2>/dev/null)"
+_f14="$(_test_failure_findings "$(printf 'unit: FAIL %s/tests/unit/state-test.sh\n  ✗ alpha works\n    expected: 1, got: 2\n  ✗ beta works\n    expected: a, got: b\n  2 of 2 tests failed\n  ✗ alpha works\n  ✗ beta works\nunit: 0/1 passed\n' "$T")" "$T" 2>/dev/null || true)"
+assert_eq "[F14] the failures listed again after the tally are no new checks" '[{"check":"alpha works","detail":"expected: 1, got: 2"},{"check":"beta works","detail":"expected: a, got: b"}]' \
+    "$(jq -c '.[0].checks' <<< "$_f14" 2>/dev/null)"
 
 SP="$TEST_TEMP_DIR/staging with space"
 mkdir -p "$SP/tests/unit"

@@ -24,8 +24,11 @@ declare -F zb_test_output_normalize >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-output-read.sh"
 
 # _test_failure_findings <raw_output> <staging_dir>
-# Prints a JSON array: [{file, reason, points_at: [..]}], one entry per failing
-# file, paths relative to <staging_dir>. `[]` when nothing failed.
+# Prints a JSON array: [{file, reason, points_at: [..], timed_out, finished,
+# checks: [{check, detail}]}], one entry per failing file (finished: it printed
+# its own tally; the failures listed after it are not read again), paths relative to <staging_dir>; each
+# failing check of the file is in checks (#2677: one record each). `[]` when
+# nothing failed.
 _test_failure_findings() {
     local raw="${1:-}" tmp="${2:-}"
     [[ -n "$tmp" ]] || { printf '[]'; return 0; }
@@ -56,7 +59,7 @@ _test_failure_findings() {
         $0 ~ mre {
             flushd()
             f = ($0 ~ fre) ? zb_marker_file($0) : ""; kind = ($2 == "TIMEOUT") ? "T" : "F"
-            inblk = (f != ""); after_x = 0
+            inblk = (f != ""); after_x = 0; summ = 0; split("", seenx)
             if (inblk) printf "%s\t%s\t\n", kind, f
             next
         }
@@ -64,6 +67,14 @@ _test_failure_findings() {
         !inblk { next }
         {
             line = $0; sub(/^[[:space:]]+/, "", line)
+            # #2677: a row is tab-separated, so a tab in the line is a space:
+            # never a check cut short at it (two checks read as one).
+            gsub(/\t/, " ", line)
+            # #2677: the tally of the file says it ran to its end (Z). The
+            # failures it lists after the tally are new checks only when not
+            # already read above it (the only place some suites print one).
+            if (line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/) { flushd(); printf "Z\t%s\t\n", f; summ = 1; next }
+            if (summ) { if (line ~ /^(✗|✘)/ && !(line in seenx)) { seenx[line] = 1; printf "X\t%s\t%s\n", f, line }; next }
             # #2460: the message of a failing check is every line after its ✗ up to
             # the next check, a blank line or the tally of the file - however many
             # lines it spans - kept as one, its line breaks shown as ⏎.
@@ -71,7 +82,7 @@ _test_failure_findings() {
                 if (line == "" || $0 ~ nre || line ~ /^(✗|✘|✓)/ || line ~ /^[0-9]+ of [0-9]+ tests failed/ || line ~ /^All [0-9]+ tests passed/) flushd()
                 else det = (det == "" ? line : det " ⏎ " line)
             }
-            if (line ~ /^(✗|✘)/) { printf "X\t%s\t%s\n", f, line; after_x = 1; det = ""; next }
+            if (line ~ /^(✗|✘)/) { seenx[line] = 1; printf "X\t%s\t%s\n", f, line; after_x = 1; det = ""; next }
             if (line ~ /^✓/) { printf "P\t%s\t%s\n", f, line; next }
             if (line ~ /line [0-9]+: |command not found|syntax error|unbound variable/) printf "E\t%s\t%s\n", f, line
             if (match(line, /^[^[:space:]:]+:[0-9]+:/)) {
@@ -115,7 +126,12 @@ _test_failure_findings() {
                     elif $e != "" then $e
                     elif $p != "" then "exited non-zero without a failing check, after its last passing check: " + ($p | sub("^✓[[:space:]]*"; ""))
                     else "exited non-zero without printing a failing check" end),
-                points_at: ($r | map(select(.k == "L") | .t) | unique)
+                points_at: ($r | map(select(.k == "L") | .t) | unique),
+                timed_out: $timeout,
+                finished: ($r | any(.k == "Z")),
+                checks: (reduce ($r[] | select(.k == "X" or .k == "D")) as $w ([];
+                    if $w.k == "X" then . + [{check: ($w.t | sub("^(✗|✘)[[:space:]]*"; "")), detail: ""}]
+                    elif length > 0 then .[-1].detail = $w.t else . end))
               })' <<< "$out" 2>/dev/null || printf '[]'
 }
 
