@@ -240,8 +240,8 @@ assert_eq "[T7] build: change; its answers that a test is wrong are test-finding
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
 # #2677 (ADR-077): the suite's findings are test's records, which have no topic.
-assert_eq "[T7] test: the suite's findings are its records; the acceptance check's by topic" \
-    "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_design=design-findings acceptance_test=test-findings acceptance_code=code-findings acceptance_detail=tests acceptance_errors=tests " \
+assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
+    "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
     "$(_topics_of "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
 assert_eq "[T7] issue-acceptance: one output per topic; its result and summary name none" \
     "issue_acceptance_result= issue_acceptance_summary= issue_acceptance_design=design-findings issue_acceptance_test=test-findings issue_acceptance_code=code-findings " \

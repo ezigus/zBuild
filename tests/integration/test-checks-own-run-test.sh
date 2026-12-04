@@ -13,11 +13,11 @@
 # R2 [guard]  unchanged since fingerprinted: no finding from that check
 # R3 [change] no earlier output carries fingerprints: a warning, never a failure
 # R4 [change] the acceptance check runs inside test: an untagged requirement
-#             fails test; the finding lives only in the check's own result
-#             (#2428), and test's reason names the check
+#             fails test; the finding is one of test's records (#2677), not a
+#             list in the check's result, and test's reason names the check
 # R6 [change] test-author's Previous work shows the acceptance check's finding
 #             that a requirement has no tagged assertion, once; design's and
-#             build's do not (#2428, ADR-071 §2; #2569: a test must fix it)
+#             build's do not (#2569: a test must fix it; #2677: it says so)
 # R8 [change] a failing check, in one of the design's test files or not, is
 #             one of test's records, and no output by topic holds it (#2677)
 # R9 [change] (#2677) a records file test cannot use fails the run as
@@ -97,10 +97,14 @@ WIRING: none
 ```
 ' ""
 assert_eq "[R4] an untagged requirement fails test" "fail" "$OUTCOME"
-assert_contains "[R4] ...with the finding in the acceptance check's own result" \
-    "$(jq -r '.data.findings[]?.text // empty' "$A/acceptance-gate-result.json" 2>/dev/null)" "SPEC-1"
-assert_eq "[R4] ...and not copied into test's result (#2428)" "" "$(grep 'SPEC-1' <<< "$FINDINGS" || true)"
+assert_contains "[R4] ...the finding one of test's records" "$FINDINGS" "SPEC-1: untagged spec"
+assert_eq "[R4] ...and no findings list in the check's result" "null" "$(jq -c '.data.findings' "$A/acceptance-gate-result.json" 2>/dev/null)"
 assert_contains "[R4] ...whose reason names the check" "$(jq -r '.reason // ""' "$A/test-results.json")" "the acceptance check failed"
+# #2677: a try the check skips on (no acceptance block) checked nothing: its record stays open.
+jq -n '{schema_version:2, stage:"test", inputs:{}}' > "$S/no-design-inputs.json"
+( cd "$R" && ZBUILD_STAGE_INPUTS="$S/no-design-inputs.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R4] a try the check skips on leaves its record open" "open" \
+    "$(jq -r '[.records[] | select(.text == "SPEC-1: untagged spec")][0].state' "$A/test-records.json")"
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
 # shellcheck source=../../core/pipeline/input-resolve.sh
@@ -114,11 +118,11 @@ init_state "$S/pipeline-state.json" run-1 1 >/dev/null 2>&1
 _update_stage_status "$S/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$S/pipeline-state.json" test fail
 _TPL_STAGES=(test design test-author build)
-_ap="$(jq -r '.data.findings[0].text // empty' "$A/acceptance-gate-result.json" 2>/dev/null)"
+_ap="SPEC-1: untagged spec"
 _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 2>/dev/null)"
          _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/plugins/agent/$1/manifest.yaml" 2>/dev/null; }
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
-assert_contains "[R6] test-author is shown the acceptance check's finding, from its test output (#2569)" "$_pwt" "TEFND-1 (opened by test): ${_ap:0:40}"
+assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" "(opened by test): ${_ap:0:40}"
 assert_eq "[R6] ...once" "1" \
     "$(grep -E '^- [A-Z]+-[0-9]+ \(opened by test\): ' <<< "$_pwt" | grep -cF -- "${_ap:0:40}")"
 assert_eq "[R6] design is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_pwd" || true)"
@@ -129,14 +133,10 @@ assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_p
 # finding: the reason is one item, not one per line (#2428 review).
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" fail $'line one\nline two'; }
 _test_own_checks test "$S/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
-assert_eq "[R7] a two-line reason is one finding" "1" \
-    "$(jq '(.data.findings // []) | length' "$A/acceptance-gate-result.json" 2>/dev/null)"
-assert_contains "[R7] ...holding both lines" "$(jq -r '.data.findings[0].text // ""' "$A/acceptance-gate-result.json")" "line one line two"
-# #2569 (review): nothing says what must change, so every stage that can is shown it.
-for _o in design test code; do
-    assert_contains "[R7] ...and in the check's $_o output" \
-        "$(jq -r '.data.findings[0].text // ""' "$A/acceptance-gate-$_o-result.json" 2>/dev/null)" "line one line two"
-done
+_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.quote)|\(.[0].fields.fix | join(","))"' "$A/test-records.json" 2>/dev/null)"
+# #2569 (review), #2677: nothing says what must change, so every stage that can is shown it.
+assert_eq "[R7] a two-line reason is one finding, holding both lines, for every stage that can fix" \
+    "1|the acceptance check failed: line one line two|design,test,code" "$_r7"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 for _p in tool/shape-floor agent/spec-acceptance tool/assertion-integrity; do

@@ -17,6 +17,9 @@
 # W2 [change] build's answers read that line: an answer to the record counts,
 #             one left out is named
 # W3 [change] a secret in a record's text is masked
+# W6 [change] the acceptance check's findings reach the stages that fix
+#             them: design is shown one for the design, test-author one for a
+#             test, build neither
 # W5 [change] the line ends with the record's current why (its quote), and
 #             stays one line whatever the why holds
 # W4 [change] records that cannot be read are said so in their place, with why,
@@ -119,6 +122,17 @@ BUILD="$(_pw build)"
 assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
 if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
 else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
+
+# ── W6 ───────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=6
+_TEST_AG=("design"$'\x1f'"lib/x.sh"$'\x1f'"unclaimed_code"$'\x1f'"this change edits code (lib/x.sh) but no requirement says what that code must now do"
+          "test"$'\x1f'"SPEC-2"$'\x1f'"untagged_spec"$'\x1f'"SPEC-2: no assertion in the test files carries its tag")
+_TEST_AG_RAN=1; _test_records_write test "$ART" "$ART/test-results.json"; _TEST_AG=(); _TEST_AG_RAN=0
+_DS="$(_pw design)"; _TA6="$(_pw test-author)"; _BU6="$(_pw build)"
+assert_contains "[W6] design is shown the acceptance check's finding for the design" "$_DS" "lib/x.sh: unclaimed code"
+_no "[W6] ...not the one for a test" "$_DS" "SPEC-2: untagged spec"
+assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "SPEC-2: untagged spec"
+_no "[W6] build is shown neither" "$_BU6" "unclaimed code"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

@@ -191,7 +191,7 @@ _r12="$(_gate_run "$REPO12" 2)"
 assert_eq "[U12] the only failure is unreached_at_base" "unreached_at_base:SPEC-2" \
     "$(jq -r '.failures | join(",")' "$_r12" 2>/dev/null)"
 assert_eq "[U12] not a specification fault, even on round 2" "" "$(jq -r '.fault // empty' "$_r12" 2>/dev/null)"
-assert_contains "[U12] the numbered finding says the test never ran on the old code" "$(jq -r '.data.findings[]?.text' "$_r12" 2>/dev/null)" "never ran on the code from before this change"
+assert_contains "[U12] its reason says the test never ran on the old code (#2677: its findings are test's records)" "$(jq -r '.reason' "$_r12" 2>/dev/null)" "never ran on the code from before this change"
 
 cleanup_test_env
 print_test_results

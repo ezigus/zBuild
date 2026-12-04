@@ -187,46 +187,30 @@ _own5="$(_texts "$D5/issue-acceptance-result.json")"
 assert_eq "[V5] its own result holds each finding once" "1" "$(grep -o 'R3 PLAIN-UNMET' <<< "$_own5" | grep -c .)"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
-print_test_section "V6: the acceptance check's outputs by what must change"
-# shellcheck source=../../plugins/tool/test/lib/acceptance-reason.sh
-source "$REPO_ROOT/plugins/tool/test/lib/acceptance-reason.sh"
-D6="$TEST_TEMP_DIR/ag"; mkdir -p "$D6"
-_ag_route_findings "$D6/acceptance-gate-result.json" not_passing_at_head:SPEC-1 tautology:SPEC-2 \
+print_test_section "V6: each acceptance problem names who fixes it"
+# shellcheck source=../../plugins/tool/test/plugin.sh
+source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+_TEST_AG=()
+_test_acceptance_records "the acceptance check" "" not_passing_at_head:SPEC-1 tautology:SPEC-2 \
     untagged_spec:SPEC-3 unreached_at_head:SPEC-4 inert_wiring:lib/w.sh unclaimed_code:lib/u.sh \
-    negctl_error:timeout:SPEC-7 > "$TEST_TEMP_DIR/ag6.own"
-_c6="$(_texts "$D6/acceptance-gate-code-result.json")"
-_t6="$(_texts "$D6/acceptance-gate-test-result.json")"
-_d6="$(_texts "$D6/acceptance-gate-design-result.json")"
-assert_contains "[V6] a test failing on the new code → code" "$_c6" "SPEC-1: its test does not pass on the new code"
-assert_contains "[V6] ...and test: the test may be wrong" "$_t6" "SPEC-1: its test does not pass on the new code"
-assert_contains "[V6] a test passing on the old code → test" "$_t6" "SPEC-2: its test already passes"
-assert_contains "[V6] ...and design, which marks it [done] when the code already does it" "$_d6" "SPEC-2: its test already passes"
-assert_contains "[V6] no assertion carries a requirement's tag → test" "$_t6" "SPEC-3: no assertion"
-assert_not_contains "[V6] ...and not design" "$_d6" "SPEC-3"
-assert_contains "[V6] a test that never reached its assertion on the new code → test" "$_t6" "SPEC-4"
-assert_contains "[V6] ...and code" "$_c6" "SPEC-4"
-assert_contains "[V6] a WIRING file that is not what runs the change → design" "$_d6" "lib/w.sh was put back"
-assert_not_contains "[V6] ...and not code" "$_c6" "lib/w.sh"
-assert_contains "[V6] code no requirement covers → design" "$_d6" "lib/u.sh"
-assert_contains "[V6] ...and code" "$_c6" "lib/u.sh"
-assert_not_contains "[V6] ...and not test" "$_t6" "lib/u.sh"
-assert_contains "[V6] a test file past its time limit → code" "$_c6" "SPEC-7: its test file ran past its time limit"
-assert_contains "[V6] ...and test" "$_t6" "SPEC-7: its test file ran past its time limit"
-assert_not_contains "[V6] ...and not design" "$_d6" "SPEC-7"
-assert_eq "[V6] the check's own result holds each finding once" "1" \
-    "$(jq -r '[.[].text | select(contains("SPEC-2: its test already passes"))] | length' "$TEST_TEMP_DIR/ag6.own" 2>/dev/null)"
+    negctl_error:timeout:SPEC-7 negctl_error:x:SPEC-9
+_fix6() { local _e; for _e in "${_TEST_AG[@]}"; do IFS=$'\x1f' read -r _f _i _k _w <<< "$_e"; [[ "$_i" == "$1" ]] && { printf '%s' "$_f"; return; }; done; }
+assert_eq "[V6] a test failing on the new code → the code, and the test: the test may be wrong" "code test" "$(_fix6 SPEC-1)"
+assert_eq "[V6] a test passing on the old code → design, which marks it [done] when the code already does it, and the test" "design test" "$(_fix6 SPEC-2)"
+assert_eq "[V6] no assertion carries a requirement's tag → the test only" "test" "$(_fix6 SPEC-3)"
+assert_eq "[V6] a test that never reached its assertion on the new code → the code and the test" "code test" "$(_fix6 SPEC-4)"
+assert_eq "[V6] a WIRING file that is not what runs the change → design only" "design" "$(_fix6 lib/w.sh)"
+assert_eq "[V6] code no requirement covers → design and the code" "design code" "$(_fix6 lib/u.sh)"
+assert_eq "[V6] a test file past its time limit → the code and the test" "code test" "$(_fix6 timeout:SPEC-7)"
+assert_eq "[V6] a problem in the pipeline → no stage's: no record" "" "$(_fix6 x:SPEC-9)"
+assert_contains "[V6] ...each its why in the check's own words" "${_TEST_AG[1]}" "SPEC-2: its test already passes"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 print_test_section "V8: the check's pipeline problems go to no stage"
-D8="$TEST_TEMP_DIR/ag8"; mkdir -p "$D8"
-_ag_route_findings "$D8/acceptance-gate-result.json" untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8 \
-    reachability_error:worktree:lib/r.sh > "$TEST_TEMP_DIR/ag8.own"
-for _o in design test code; do
-    assert_not_contains "[V8] a problem in the pipeline is not in the $_o output" \
-        "$(_texts "$D8/acceptance-gate-$_o-result.json")" "not in your change"
-done
-assert_contains "[V8] ...it is in the check's own result, for the report" \
-    "$(jq -r '[.[].text] | join(" ")' "$TEST_TEMP_DIR/ag8.own" 2>/dev/null)" "SPEC-8's test on the code from before this change could not be done"
+_TEST_AG=(); _test_acceptance_records "the acceptance check" "" untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8 reachability_error:worktree:lib/r.sh
+assert_eq "[V8] a problem in the pipeline is no stage's: no record of it (#2677)" "1|SPEC-1" "${#_TEST_AG[@]}|$(cut -d$'\x1f' -f2 <<< "${_TEST_AG[0]}")"
+assert_contains "[V8] ...it is in the check's own reason, for the report" \
+    "$(_ag_build_reason untagged_spec:SPEC-1 negctl_error:worktree:SPEC-8)" "SPEC-8's test on the code from before this change could not be done"
 D8b="$TEST_TEMP_DIR/ag8b"; mkdir -p "$D8b"
 ( _ag_fail_load "$D8b/acceptance-gate-result.json" "acceptance_spec_tag" ) >/dev/null 2>&1
 for _o in design test code; do
@@ -234,7 +218,7 @@ for _o in design test code; do
 done
 assert_eq "[V8] ...it stops the run: broken, terminal" "broken terminal" \
     "$(jq -r '"\(.outcome) \(.severity)"' "$D8b/acceptance-gate-result.json" 2>/dev/null)"
-assert_contains "[V8] ...and its result says so" "$(_texts "$D8b/acceptance-gate-result.json")" "its own code did not load"
+assert_contains "[V8] ...and its result says so" "$(jq -r '.reason' "$D8b/acceptance-gate-result.json" 2>/dev/null)" "its own code did not load"
 
 # ── V7 ───────────────────────────────────────────────────────────────────────
 print_test_section "V7: an old topic's file restored from an earlier run reaches no stage"

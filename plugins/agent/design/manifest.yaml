@@ -19,6 +19,11 @@ description: |
   UNCLEAR line, with the assumption it went on with.
   # legacy-citation: pipeline-stages-intake.sh:1004 (stage_design)
 
+# #2677 (ADR-077): shown the findings other stages keep as records that are
+# the design's to fix (fix: design; its takes: design-findings).
+records:
+  sees: [finding]
+
 hooks:
   run: design_stage_run
 requires:

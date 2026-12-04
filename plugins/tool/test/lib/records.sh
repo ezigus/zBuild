@@ -30,7 +30,9 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Each names who
 # fixes it (fix: a failing check the code; a far slower file the test or the
-# code), so a stage is shown only what it can fix. Rc of the write; a
+# code), so a stage is shown only what it can fix. Each problem the acceptance
+# check reports (_TEST_AG: who fixes it, its id, its kind, why) is one record,
+# closed only on a try the check ran on (_TEST_AG_RAN=1). Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
     local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
@@ -50,6 +52,9 @@ _test_records_write() {
     # The files each own check measured this try: only those close its records.
     for _f in ${_TEST_FP_CHECKED[@]+"${_TEST_FP_CHECKED[@]}"}; do fpchk+="$_f"$'\x1f'; done
     for _f in ${_TEST_SLOW_TIMED[@]+"${_TEST_SLOW_TIMED[@]}"}; do slowtimed+="$_f"$'\x1f'; done
+    # The acceptance check's problems, one a line: <who fixes> US <id> US <kind> US <why>.
+    local ag="" _a
+    for _a in ${_TEST_AG[@]+"${_TEST_AG[@]}"}; do ag+="$_a"$'\n'; done
     # The own checks' findings, one per line: <check-number> US <file> US <text>.
     for _i in "${!_TEST_FP_FINDINGS[@]}"; do
         own+="1"$'\x1f'"${_TEST_FP_FILES[$_i]:-${_TEST_FP_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_FP_FINDINGS[$_i]}"$'\n'
@@ -58,7 +63,7 @@ _test_records_write() {
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
     ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" "${cur[@]}" '
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -78,7 +83,10 @@ _test_records_write() {
              else {file: .file, check: "the file", about: ([.file] + (.points_at // [])), quote: (.reason // ""), fix: ["code"]} end),
           ($own | split("\n")[] | select(. != "") | split("\u001f")
            | {file: .[1], check: $owncheck[(.[0] | tonumber) - 1], about: [.[1]], quote: .[2],
-              fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}) ] as $want0
+              fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}),
+          ($ag | split("\n")[] | select(. != "") | split("\u001f")
+           | {file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", about: [.[1]], quote: (.[3] // ""),
+              fix: (.[0] | split(" ") | map(select(. != "")))}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
       | ($want | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
@@ -92,14 +100,15 @@ _test_records_write() {
         def key: [fileof, checkof] | tojson;
       ($have | map({key: key, value: .}) | from_entries) as $by
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
-          | if ($done | not) then false
+          | if $c | startswith("acceptance: ") then $agran == "1"
+            elif ($done | not) then false
             elif $c == $owncheck[0] then ($fpchk | split("\u001f") | index($f)) != null
             elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
             elif $x == null then $whole
             else ($x.finished == true) end;
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
-                                 text: "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)",
+                                 text: (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)"),
                                  fields: ({check: .check, about: .about, log: $log, fix: .fix} + (if .quote != "" then {quote: .quote} else {} end))}
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
                  (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end),
