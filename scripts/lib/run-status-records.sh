@@ -38,15 +38,19 @@ _rsc_record_head() {
 
 # rsc_records_v <var> <state_dir> <stage> — the stage's open records, each with
 # its fields, drawn for GitHub (escaped, masked); empty when it keeps none or
-# none is open. One draw (one jq) a records file of the stage's.
+# none is open. One draw (one jq) a records file of the stage's. Sets
+# _RSC_RECORDS_UNSAVED=1 when the saved copy does not hold a file as it is,
+# so what is drawn may change once the save lands: the row is not frozen.
 rsc_records_v() {
-    local -n _rrv="$1"; local sd="$2" st="$3" f c out="" l keep=0 closed
-    _rrv=""
+    local -n _rrv="$1"; local sd="$2" st="$3" f c sc out="" l keep=0 closed
+    _rrv=""; _RSC_RECORDS_UNSAVED=0
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
         [[ -e "$sd/runtime/run-start" && "$sd/runtime/run-start" -nt "$f" ]] && continue
         c=""; IFS= read -r -d '' c < "$f" || true
         [[ "$c" =~ \"by\"[[:space:]]*:[[:space:]]*\"${st}\" ]] || continue
+        sc=""; [[ -f "$sd/saved/${f##*/}" ]] && { IFS= read -r -d '' sc < "$sd/saved/${f##*/}" || true; }
+        [[ "$sc" == "$c" ]] || _RSC_RECORDS_UNSAVED=1
         declare -F zb_rec_render_people >/dev/null 2>&1 || {
             # shellcheck source=./record-file.sh
             source "$_RSC_RECORDS_DIR/record-file.sh"

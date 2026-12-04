@@ -258,13 +258,13 @@ rsc_render_row() {
         else
             # #2476: a try that did not pass says what failed — its findings,
             # from its result — in place of what its summary says.
-            summary=""
+            summary=""; _RSC_RECORDS_UNSAVED=0
             [[ "$verdict" != pass ]] && rsc_row_findings_v summary "$state_dir" "$stage" "$rpath"
             # A map member names its own summary file; any other row's is its stage's.
             if [[ -n "$summary" ]]; then :
             elif [[ -n "$spath" && -s "$spath" ]]; then _rsc_first_line_v summary "$spath"
             else rsc_row_summary_line_v summary "$state_dir" "$stage"; fi
-            if [[ -n "$summary" && -n "$_RSC_SNAP_RUN" ]]; then
+            if [[ -n "$summary" && -n "$_RSC_SNAP_RUN" && "$_RSC_RECORDS_UNSAVED" == 0 ]]; then
                 _RSC_SNAP["$key"]="$summary"; _RSC_SNAP_END["$key"]="$ended"; _RSC_SNAP_DIRTY=1
             fi
         fi
