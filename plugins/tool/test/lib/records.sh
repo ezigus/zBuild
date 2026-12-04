@@ -28,7 +28,9 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # fail in a run of the whole suite with no group aborted; only a suite that ran to its end (pass or
 # fail) closes any, and an own check's record only when that check measured its
 # file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
-# record (the check "the file"), whatever its reason says. Rc of the write; a
+# record (the check "the file"), whatever its reason says. Each names who
+# fixes it (fix: a failing check the code; a far slower file the test or the
+# code), so a stage is shown only what it can fix. Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
     local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
@@ -71,11 +73,12 @@ _test_records_write() {
       | [ ($fails[] | . as $x
            | if ((.checks // []) | length) > 0
              then reduce .checks[] as $c ({n: {}, l: []};
-                    .n[$c.check] += 1 | .l += [{file: $x.file, about: ([$x.file] + ($x.points_at // [])), quote: ($c.detail // ""),
+                    .n[$c.check] += 1 | .l += [{file: $x.file, about: ([$x.file] + ($x.points_at // [])), quote: ($c.detail // ""), fix: ["code"],
                       check: (if .n[$c.check] > 1 then "\($c.check) [\(.n[$c.check])]" else $c.check end)}]) | .l[]
-             else {file: .file, check: "the file", about: ([.file] + (.points_at // [])), quote: (.reason // "")} end),
+             else {file: .file, check: "the file", about: ([.file] + (.points_at // [])), quote: (.reason // ""), fix: ["code"]} end),
           ($own | split("\n")[] | select(. != "") | split("\u001f")
-           | {file: .[1], check: $owncheck[(.[0] | tonumber) - 1], about: [.[1]], quote: .[2]}) ] as $want0
+           | {file: .[1], check: $owncheck[(.[0] | tonumber) - 1], about: [.[1]], quote: .[2],
+              fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
       | ($want | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
@@ -97,9 +100,10 @@ _test_records_write() {
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
                                  text: "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)",
-                                 fields: ({check: .check, about: .about, log: $log} + (if .quote != "" then {quote: .quote} else {} end))}
+                                 fields: ({check: .check, about: .about, log: $log, fix: .fix} + (if .quote != "" then {quote: .quote} else {} end))}
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
-                 (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end) end),
+                 (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end),
+                 (if $r.fields.fix != $w.fix then {op: "field", id: $r.id, field: "fix", value: $w.fix} else empty end) end),
         ($have[] | select(.state != "closed" and .state != "overturned") | select($wanted[key] | not) | select(seenpass)
           | {op: "move", id: .id, to: "closed", at: .state}) ]
       # A file that is no records file is still given to the write, which

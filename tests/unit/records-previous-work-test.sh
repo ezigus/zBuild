@@ -9,8 +9,11 @@
 # line they already answer by id.
 #
 # W1 [change] a stage whose manifest sees findings is shown test's open
-#             records, each `- <id> (opened by test): <text>`; a closed one is
-#             not; a stage that sees none is not shown them
+#             records meant for it, each `- <id> (opened by test): <text>`: a
+#             finding names who should act (fix: code, test, design…), and a
+#             stage is shown one whose fix it takes (<word>-findings); a
+#             closed one is not; a stage that sees none is not shown them
+#             (decided with the user, 2026-12-04: findings stay split)
 # W2 [change] build's answers read that line: an answer to the record counts,
 #             one left out is named
 # W3 [change] a secret in a record's text is masked
@@ -71,8 +74,24 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
 assert_contains "[W1] build is shown test's open record, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
-assert_contains "[W1] ...and so is test-author" "$TA" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK"
+_no "[W1] ...and test-author, which fixes tests, is not shown a failing check the code must fix" "$TA" "TEGUAR-2"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
+_TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
+_test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+assert_contains "[W1] a finding the test or the code can fix (a far slower file) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
+assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
+# A record from before fix, which the writer of then made: that writer is gone,
+# so the one field it never wrote is taken out of a record today's writer made.
+jq '(.records[] | select(.id == "TEGUAR-2") | .fields) |= del(.fix)' "$ART/test-records.json" > "$ART/r.tmp" && mv "$ART/r.tmp" "$ART/test-records.json"
+assert_contains "[W1] a finding that names no fixer (written before fix) is shown to every stage that sees findings" "$(_pw test-author)" "- TEGUAR-2 (opened by test)"
+export ZBUILD_STAGE_TRY=21
+_res '[{"check": "OPEN-CHECK", "detail": "found 1"}]'
+_test_records_write test "$ART" "$ART/test-results.json"
+_no "[W1] ...and test writes who fixes it on its next try, so the split holds again" "$(_pw test-author)" "TEGUAR-2"
+_nt="$TEST_TEMP_DIR/no-takes.yaml"; printf '%s\n' 'id: build' 'records:' '  sees: [finding]' > "$_nt"
+_idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
+assert_contains "[W1] a stage that sees findings and takes everything (no takes:) is shown each" \
+    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$_nt")" "- TEGUAR-2 (opened by test)"
 _no "[W1] a stage that sees no findings is not shown them" "$IA" "TEGUAR-2"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────

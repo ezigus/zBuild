@@ -20,6 +20,7 @@
     "score": {"type": "number"},
     "proven": {"type": "boolean"},
     "confirm_by": {"type": "string"},
-    "log": {"type": "string"}
+    "log": {"type": "string"},
+    "fix": {"type": "array"}
   }
 }
