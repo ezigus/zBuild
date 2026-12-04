@@ -172,14 +172,15 @@ outputs:
     type: test-timing.log@1
     format: text
     required: false
-  # #2569: a failing file is the code's to make pass, whoever's test it is; a
-  # test that is wrong reaches test-author as build's answer (build_tests).
   - id: test_records
     description: "test's records (#2677, ADR-077): one finding per failing check of the suite, and one per finding of its own checks (an assertion file changed after its tests were written, a test file far slower than the rest); a check that passes again is closed"
     path: "${artifact_dir}/test-records.json"
     type: records.json@2
     format: json
     required: false
+  # #2372: the checks test runs over its own run (were stages of their own).
+  # #2556: the acceptance check's outcome names no topic; its findings reach
+  # stages from acceptance_design, acceptance_test and acceptance_code below.
   - id: acceptance_result
     description: "whether each requirement's test proves it; findings, for the reports: a requirement with no tagged assertion, a test that passes without the change or fails with it, a WIRING file the change does not run through or that is not what runs it, a changed file no test needs"
     path: "${artifact_dir}/acceptance-gate-result.json"

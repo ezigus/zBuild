@@ -42,14 +42,19 @@ _sp_records_v() {
         # shellcheck source=./record-render.sh
         source "${BASH_SOURCE[0]%/*}/record-render.sh"
     }
-    mkdir -p "$_sd/runtime" 2>/dev/null || true
-    if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_sd/runtime/previous-records.err"; then
+    # Its own error file: two prompts built at once never read each other's.
+    local _ef="$_sd/runtime/previous-records.$BASHPID.err"
+    [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
+    if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_ef"; then
         while IFS=$'\t' read -r _by _l; do
             [[ -n "$_by" ]] && _spr[$_by]+="${_spr[$_by]:+$'\n'}$_l"
         done <<< "$_out"
     else
-        IFS= read -r _err < "$_sd/runtime/previous-records.err" || true
+        IFS= read -r _err < "$_ef" || true
         for _s in "${_fst[@]}"; do _spr[$_s]="${_s}'s records could not be read: ${_err#record-file: }"; done
+        # Said where people look too, not only in the prompt.
+        declare -F emit_event >/dev/null 2>&1 \
+            && emit_event "stage.records.unreadable" "stage=${ZBUILD_CURRENT_STAGE:-}" "why=${_err#record-file: }" 2>/dev/null || true
     fi
     return 0
 }

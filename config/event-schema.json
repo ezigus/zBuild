@@ -53,6 +53,7 @@
     "router.prompt.refused",
     "router.call.refused",
     "stage.previous_work.written",
+    "stage.records.unreadable",
     "redaction.refused",
     "redaction.refused.overridden",
     "redaction.counter_skipped",

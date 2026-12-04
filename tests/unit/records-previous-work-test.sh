@@ -16,7 +16,8 @@
 # W3 [change] a secret in a record's text is masked
 # W5 [change] the line ends with the record's current why (its quote), and
 #             stays one line whatever the why holds
-# W4 [change] records that cannot be read are said so in their place, with why
+# W4 [change] records that cannot be read are said so in their place, with why,
+#             and an event says so (stage.records.unreadable)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -105,6 +106,7 @@ printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-recor
 BUILD="$(_pw build)"
 assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "test's records could not be read: "
 _no "[W4] ...and none drawn" "$BUILD" "TEGUAR-"
+assert_contains "[W4] ...and an event says so, naming the stage and why" "$(cat "$ZBUILD_EVENTS_JSONL" 2>/dev/null)" "stage.records.unreadable"
 
 print_test_results
 exit $((FAIL > 0))

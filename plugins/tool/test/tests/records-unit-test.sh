@@ -21,6 +21,11 @@
 #             failing check is one record whatever its reason says
 # R7 [change] two failures are never one record: the same check text twice in
 #             a file, a | in a name, a path with a space
+# R8 [change] a suite that did not run to its end closes nothing; an own
+#             check's record closes only when that check measured something
+# R9 [change] a records file test cannot use stops the run (severity
+#             terminal), never a round sent back to build; it is refused
+#             even on a try with nothing to change
 # R3 [change] test's own checks (an assertion file changed after its tests
 #             were written, a test file far slower than the rest) are records
 # R4 [change] one try's records are one write (one jq and one mv); a passing
@@ -50,6 +55,8 @@ _failures() {   # <failures-json> — test's result, written by test's writer
 }
 _open() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)"] | join("|")' "$REC"; }
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+# Both own checks measured something unless a test says otherwise.
+_TEST_FP_FOUND=1; _TEST_SLOW_MEASURED=1
 
 # ── R1 ───────────────────────────────────────────────────────────────────────
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"],
@@ -138,6 +145,37 @@ _test_records_write test "$A7" "$O7"
 _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
 assert_eq "[R7] six failures, six records: a check failing twice, a | in a name, a path with a space" "6" "$(jq '.records | length' "$A7/test-records.json")"
 assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest") | .fields.about[0]] | join("|")' "$A7/test-records.json")"
+
+# ── R8 ───────────────────────────────────────────────────────────────────────
+A8="$TEST_TEMP_DIR/r8"; mkdir -p "$A8"; O8="$A8/test-results.json"; R8F="$A8/test-records.json"
+export ZBUILD_STAGE_TRY=81
+_test_write_result "$O8" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]' >/dev/null 2>&1
+_TEST_SLOW_FINDINGS=("tests/unit/s-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/s-test.sh")
+_test_records_write test "$A8" "$O8"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+export ZBUILD_STAGE_TRY=82
+_test_write_result "$O8" error broken 127 "" "" "npm: command not found" true "cmd" "summary_unavailable" full >/dev/null 2>&1
+_test_records_write test "$A8" "$O8"
+assert_eq "[R8] a suite that did not run to its end closes nothing" "c1|a test file far slower than the rest" \
+    "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+export ZBUILD_STAGE_TRY=83
+_test_write_result "$O8" fail exited 1 0 1 "out" true "cmd" "" targeted "" "" "" "" "" "" \
+    '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]' >/dev/null 2>&1
+_TEST_SLOW_MEASURED=0; _test_records_write test "$A8" "$O8"; _TEST_SLOW_MEASURED=1
+assert_eq "[R8] an own check that measured nothing closes none of its records" "c1|a test file far slower than the rest" \
+    "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+export ZBUILD_STAGE_TRY=84
+_test_records_write test "$A8" "$O8"
+assert_eq "[R8] ...one that measured and found nothing closes them" "c1" "$(jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F")"
+
+# ── R9 ───────────────────────────────────────────────────────────────────────
+A9="$TEST_TEMP_DIR/r9"; mkdir -p "$A9"; printf '{"schema": 2, "by": "test", "records": "x"}' > "$A9/test-records.json"
+_test_write_result "$A9/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
+_test_records_write test "$A9" "$A9/test-results.json" 2> "$A9/err"; _rc=$?
+assert_eq "[R9] a records file test cannot use is refused even with nothing to change" "2|yes" "$_rc|$(grep -q 'is not a records file' "$A9/err" && echo yes || echo no)"
+_test_own_checks test "$TEST_TEMP_DIR/state/pipeline-state.json" "$A9/test-results.json" "$TEST_TEMP_DIR" >/dev/null 2>&1
+_o9="$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A9/test-results.json")"
+assert_eq "[R9] ...and stops the run, never a plain fail that sends the round back to build" "no" "$([[ "$_o9" == "fail|none" || "$_o9" == pass* ]] && echo yes || echo no)"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5

@@ -51,10 +51,11 @@ _test_assertion_fingerprints() {
 # so a slow runner slows both. The timing log (`file <ms> <path>`) names files
 # under the run's staging copy, so files match on their repo-relative suffix.
 # No untouched file measured (a targeted re-run): nothing to compare. Sets
-# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES. rc 0.
+# _TEST_SLOW_FINDINGS, and the file each is about in _TEST_SLOW_FILES;
+# _TEST_SLOW_MEASURED=1 once an untouched file was measured. rc 0.
 _test_slow_files() {
     local repo="$1" log="$2" base kind ms path f
-    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
+    _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=(); _TEST_SLOW_MEASURED=0
     [[ -s "$log" ]] || return 0
     local factor="${ZBUILD_TEST_SLOW_FACTOR:-2}" floor_s="${ZBUILD_TEST_SLOW_FLOOR_S:-60}"
     [[ "$factor" =~ ^[1-9][0-9]*$ ]] || factor=2
@@ -77,6 +78,7 @@ _test_slow_files() {
         fi
     done < "$log"
     (( top_ms > 0 )) || return 0
+    _TEST_SLOW_MEASURED=1
     local top_rel="$top_path" top_s=$(( (top_ms + 500) / 1000 )) m_s
     [[ "$top_path" =~ ^/.*/((tests|plugins|scripts|core)/.*)$ ]] && top_rel="${BASH_REMATCH[1]}"
     local entry
@@ -153,17 +155,19 @@ _test_own_checks() {
     # #2677 (ADR-077): the suite's failing checks and these checks' findings are
     # records in test's own records file, which every stage that sees findings
     # is shown. One that cannot be written says so in the result's reason.
-    local _rrc=0 _rmsg=""
+    local _rrc=0 _rmsg="" _rterm=0
     _test_records_write "$stage" "$art" "$out" 2> "$art/test-records.err" || _rrc=$?
     if (( _rrc )); then
         [[ "$outcome" == pass || "$outcome" == fail ]] && outcome=fail
         IFS= read -r -d '' _rmsg < "$art/test-records.err" || true
         why+=("$(zb_rec_status_line "$_rrc" "$art/test-records.json" "$stage" "$_rmsg")")
+        # A file it cannot use is not build's to fix: the run stops, said why.
+        (( _rrc == 2 )) && _rterm=1
     fi
     # A check's failure the loop cannot fix (a malformed contract) still ends
     # the run: the engine reads `severity: terminal` on a member's result, so
     # test carries it from the acceptance check.
-    if [[ "$outcome" == fail && "$(jq -r '.severity // empty' "$art/acceptance-gate-result.json" 2>/dev/null)" == terminal ]]; then
+    if [[ "$outcome" == fail ]] && { (( _rterm )) || [[ "$(jq -r '.severity // empty' "$art/acceptance-gate-result.json" 2>/dev/null)" == terminal ]]; }; then
         tmp="$(jq '. + {severity: "terminal"}' "$out" 2>/dev/null)" && printf '%s\n' "$tmp" | atomic_write "$out" || true
     fi
     if [[ "$outcome" != "$own" || ${#why[@]} -gt 0 ]]; then

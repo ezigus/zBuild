@@ -25,7 +25,9 @@ declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # and its why (quote) is the current one; a closed one is reopened. A record
 # closes only when its check is seen to pass: its file ran to its end without
 # it (a file that timed out keeps its checks' records), or its file did not
-# fail in a run of the whole suite. A file failing with no failing check is one
+# fail in a run of the whole suite; only a suite that ran to its end (pass or
+# fail) closes any, and an own check's record only when that check measured
+# something (_TEST_FP_FOUND, _TEST_SLOW_MEASURED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
@@ -39,12 +41,14 @@ _test_records_write() {
     for _i in "${!_TEST_SLOW_FINDINGS[@]}"; do
         own+="2"$'\x1f'"${_TEST_SLOW_FILES[$_i]:-${_TEST_SLOW_FINDINGS[$_i]%% *}}"$'\x1f'"${_TEST_SLOW_FINDINGS[$_i]}"$'\n'
     done
-    ops="$(jq -nc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" "${cur[@]}" '
+    ops="$(jq -nrc --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
+        --arg own "$own" --arg fpran "${_TEST_FP_FOUND:-0}" --arg slowran "${_TEST_SLOW_MEASURED:-0}" "${cur[@]}" '
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
       | ($res[0].data // {}) as $d
+      # Only a suite that ran to its end shows a check passing.
+      | (($res[0].outcome // "") | IN("pass", "fail")) as $done
       | (($d.run_mode // "full") | IN("full", "targeted+full")) as $whole
       | ($d.failures // []) as $fails
       | ($fails | map({key: .file, value: .}) | from_entries) as $failing
@@ -63,13 +67,17 @@ _test_records_write() {
       | ($want | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
-      | (($cur | fromjson? // {}) | if type == "object" and (.records | type) == "array" then [.records[] | objects] else [] end) as $have
+      | ($cur | fromjson? // null) as $doc
+      | ($doc != null and ($cur | length) > 2 and (($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
+      | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: (.fields | objects | .about | arrays | .[0]) // "";
         def checkof: (.fields | objects | .check) // "";
         def key: [fileof, checkof] | tojson;
       ($have | map({key: key, value: .}) | from_entries) as $by
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
-          | if ($owncheck | index($c)) != null then true
+          | if ($done | not) then false
+            elif $c == $owncheck[0] then $fpran == "1"
+            elif $c == $owncheck[1] then $slowran == "1"
             elif $x == null then $whole
             elif $c == "the file" then ((($x.checks // []) | length) > 0)
             else ($x.timed_out != true) end;
@@ -80,7 +88,11 @@ _test_records_write() {
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
                  (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end) end),
         ($have[] | select(.state != "closed" and .state != "overturned") | select($wanted[key] | not) | select(seenpass)
-          | {op: "move", id: .id, to: "closed", at: .state}) ]')" || return 3
-    [[ "$ops" == "[]" ]] && return 0
+          | {op: "move", id: .id, to: "closed", at: .state}) ]
+      # A file that is no records file is still given to the write, which
+      # refuses it: never taken as nothing to change.
+      | if $bad then "BAD \(tojson)" else tojson end')" || return 3
+    if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
+    elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" "$stage" "$ops" > /dev/null
 }

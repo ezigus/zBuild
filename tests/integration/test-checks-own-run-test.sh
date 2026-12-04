@@ -20,6 +20,8 @@
 #             build's do not (#2428, ADR-071 §2; #2569: a test must fix it)
 # R8 [change] a failing check, in one of the design's test files or not, is
 #             one of test's records, and no output by topic holds it (#2677)
+# R9 [change] (#2677) a records file test cannot use fails the run as
+#             terminal: the setup's to fix, never a round for build
 # R5 [change] shape-floor, acceptance-gate and assertion-integrity are no
 #             longer stages; test declares the checks' outputs
 set -uo pipefail
@@ -161,5 +163,13 @@ assert_contains "[R8] another test file's too" "$FINDINGS" "tests/other-test.sh 
 assert_eq "[R8] ...and no output by topic holds either" "no|no" "$([[ -e "$A/test-code-result.json" ]] && echo yes || echo no)|$([[ -e "$A/test-test-result.json" ]] && echo yes || echo no)"
 
 cleanup_test_env
+# ── R9 ───────────────────────────────────────────────────────────────────────
+_run r9 "" ""
+assert_eq "[R9] setup: the run is not terminal before the records file breaks" "none" "$(jq -r '.severity // "none"' "$A/test-results.json")"
+printf '{"schema": 2, "by": "test", "records": "x"}' > "$A/test-records.json"
+( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
+assert_eq "[R9] a records file test cannot use fails the run as terminal" "fail|terminal" "$(jq -r '"\(.outcome)|\(.severity // "none")"' "$A/test-results.json")"
+assert_contains "[R9] ...saying why" "$(jq -r '.reason' "$A/test-results.json")" "test-records.json"
+
 print_test_results
 exit $((FAIL > 0))
