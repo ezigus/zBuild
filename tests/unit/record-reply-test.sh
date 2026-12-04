@@ -67,6 +67,15 @@ done
 _parse "$_f1: fixed — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
     "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
+_mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
+assert_eq "[P4] a change takes no answers: answering one is a problem sending the stage to a finding (decided with the user)" "1|yes" \
+    "$_rc|$(_yes grep -qF 'line 1: a change takes no answers, not wrong: raise a finding' <<< "$_probs")"
+_mb="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_mb" "$ST" "$_c1: done — released in the trap"; _rc=$?
+assert_eq "[P4] a change owed to its raiser is paid by a move of it" "0|move|" "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$_probs"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_mb" "$ST" "LOOP_COMPLETE"; _rc=$?
+assert_eq "[P4] and stays owed when the reply leaves it" "1|yes" "$_rc|$(_yes grep -qF "$_c1 is owed an answer and has none" <<< "$_probs")"
 _parse "$_c1: bogus — x"$'\n'"stepz: 3"; _rc=$?
 assert_eq "[P4] under a wrong move of one's own record, a field no kind has is named on the first try" "1|yes" "$_rc|$(_yes grep -qF 'line 2:' <<< "$_probs")"
 _gone="$T/records-gone.json"; zb_rec_new_v _id "$_gone" build change BUGONE "made, then the file moved aside"

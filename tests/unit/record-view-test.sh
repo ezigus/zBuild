@@ -54,7 +54,6 @@ _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
     zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
 _ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
 _ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
-_ans "$TA" test-author "$_c1" wrong "the trap is set after the lock" '{}' "$BU"
 
 # ── V1 ───────────────────────────────────────────────────────────────────────
 _v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
@@ -65,7 +64,6 @@ assert_eq "[V1] every answer to it from every file, each naming its stage" \
     "$(jq -r '.[0].answers | map("\(.by) \(.state) \(.seen) \(.text)") | join("|")' <<< "$_v")"
 assert_eq "[V1] an answer keeps its why" "the trap runs on every exit" "$(jq -r '.[0].answers[0].why' <<< "$_v")"
 assert_eq "[V1] a record no one answered has none" "[]" "$(jq -c '.[1].answers' <<< "$_v")"
-assert_eq "[V1] build's own record carries test-author's answer" "test-author wrong" "$(jq -r '.[2].answers[0] | "\(.by) \(.state)"' <<< "$_v")"
 _v2="$(zb_rec_view "$TA" "$BU" "$TE")"
 assert_eq "[V1] answers follow the order of the files too" "test-author build" "$(jq -r '[.[] | select(.id == "TELOCK-1") | .answers[].by] | join(" ")' <<< "$_v2")"
 _none="$(zb_rec_view "$T/records-none.json")"; _rc=$?
@@ -116,6 +114,11 @@ assert_eq "[V3] nor a record in a state the rules lack: the file and the rules d
     "$_rc|$(_yes grep -q 'the rules have no state weird for a finding (LNSTAT-1)' "$T/v3s.err")|$(_yes grep -q 'put back' "$T/v3s.err")"
 zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
 assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
+zb_rec_message engine test-author "$_c1" "$_c1" "$BU" > /dev/null 2> "$T/v3o.err"; _rc=$?
+assert_eq "[V3] a record whose kind takes no answers (a change) is never owed: no reply could give one" "1|yes" \
+    "$_rc|$(_yes grep -q 'a reply may owe only what it can answer: BUTRAP-1 is a change, which takes no answers' "$T/v3o.err")"
+_mo="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"; _rc=$?
+assert_eq "[V3] its raiser may be owed it: a move of its own record pays it" '0|["BUTRAP-1"]' "$_rc|$(jq -c .owes <<< "$_mo")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
 assert_eq "[V3] ids split on a newline as on a space" '["TELOCK-1","TEFAST-1"]' "$(jq -c .carries <<< "$_m")"
 ( cd "$T" && : > TELOCK-1x && zb_rec_message engine build "TELOCK-*" "" "$TE" > /dev/null 2> "$T/v3c.err" ); _rc=$?

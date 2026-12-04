@@ -93,7 +93,8 @@ zb_rec_view() {
 # its reply owes an answer for (ids split on white space, never globbed; owed
 # ones must be carried), and each carried record's state, kind, stamp (`of`) and
 # the stamp of its raiser's latest move (`after`) as the view holds them. An
-# unknown id is refused, rc 1; a file that cannot be used, rc 2; files that
+# unknown id, an owed one not carried, and one owed to a stage that is not its
+# raiser when its kind takes no answers (a change) are refused, rc 1; a file that cannot be used, rc 2; files that
 # disagree, or a carried record of a kind or state the rules lack, rc 3.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
@@ -105,6 +106,9 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
+      # Another stage is never owed what no word answers (a change): no reply of
+      # its could give it. Its raiser pays it with a move.
+      | ([$o[] | select($ctab[.] and $ix[.] != null and $ix[.].by != $to and ($rules[$ix[.].kind].answers | length) == 0)][0]) as $na
       # A message carries only records zb_rec_check takes: a kind the rules have,
       # in one of its states. Else the file and the rules disagree (the rules
       # changed, or the file by hand): the setup, never a file to put back.
@@ -115,6 +119,7 @@ zb_rec_message() {
         elif $nk != null then "SETUP the rules have no kind \($ix[$nk].kind) (\($nk)): put the kind back in the rules (\($rules | keys | join(", ")) are there)"
         elif $ns != null then "SETUP \($ns)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
+        elif $na != null then "ERR a reply may owe only what it can answer: \($na) is a \($ix[$na].kind), which takes no answers: leave it out of what \($to) owes"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
               kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),

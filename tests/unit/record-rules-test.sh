@@ -41,7 +41,7 @@ _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
         ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type)")' "$_f" 2>&1; done)"
 
 _want="$(cat <<'RULES'
-kind change initial=open states=open,done,wrong,not-mine closed=done answers=wrong verdicts= settles=
+kind change initial=open states=open,done,wrong,not-mine closed=done answers= verdicts= settles=
 move change open > done
 move change open > wrong
 move change open > not-mine
