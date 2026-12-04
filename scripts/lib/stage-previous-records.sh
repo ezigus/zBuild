@@ -51,7 +51,8 @@ _sp_records_v() {
     local _ef="$_sd/runtime/previous-records-${_me:-stage}.err"
     [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
     if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_ef"; then
-        while IFS=$'\t' read -r _by _fx _l; do
+        # US between the parts: never two read as one, as two tabs would be.
+        while IFS=$'\x1f' read -r _by _fx _l; do
             [[ -n "$_by" ]] || continue
             _ok=1
             if [[ -n "$_fx" && -n "${_tk// /}" ]]; then
