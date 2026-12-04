@@ -1,4 +1,4 @@
-What this lens looks for: logic the change gets wrong — an off-by-one, an empty or missing value it does not handle, a wrong assumption about the shape of data, and a branch that never runs or always runs. What the change's tests prove is the tests lens's, not this one's.
+What this lens looks for: logic the change gets wrong — an off-by-one, an empty or missing value it does not handle, a wrong assumption about the shape of data, a branch that never runs or always runs, and a fix that closes the case it was made for but leaves the outcome open; the finding names an input of the same kind, within the issue's scope, it still gets wrong. What the change's tests prove is the tests lens's, not this one's.
 
 Not a finding:
 - a case no caller reaches: name the caller that reaches it, or it is not one;

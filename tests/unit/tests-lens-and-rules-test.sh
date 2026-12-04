@@ -26,6 +26,13 @@
 #             an empty file) says so on the
 #             status comment it posts, started as the runner starts it (with
 #             --repo-root, no ZBUILD_REPO_ROOT); one with the file says nothing
+# O1 [change] (#2694) the rules say: fix for the outcome, not the instance,
+#             within the issue's scope; a second finding of the same kind
+#             means restate the fix, not patch one more case into it
+# O2 [change] (#2694) the correctness lens reports a fix that leaves a
+#             same-kind input failing, naming that input
+# O3 [change] (#2694) the scope lens: fixing the outcome inside the issue's
+#             scope is not a finding
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -237,6 +244,17 @@ rm -f "${TEST_TEMP_DIR:?}/shared-zb/rules.md"
 assert_contains "[R5] a linked .zbuild with none: the comment says it has no rules" "$(_r5 "$RR2")" \
     "This repository has no rules in \`.zbuild/rules.md\`: every stage was given zBuild's default rules."
 _lacks "[R5] ...never that it is a link" "$(_r5 "$RR2")" "is a link"
+
+# ── O1–O3 ───────────────────────────────────────────────────────────────────
+print_test_section "O1–O3: fix for the outcome, not the instance (#2694)"
+assert_contains "[O1] the rules: fix for the outcome, not the instance" "$_zr" \
+    "Fix for the outcome, not the instance. Before fixing a finding or a bug, name the outcome it threatens and fix for that, in the simplest form that guarantees it, within the issue's scope."
+assert_contains "[O1] ...a second finding of the same kind restates the fix" "$_zr" \
+    "A second finding of the same kind means the fix was shaped like the case, not the outcome: restate it, don't patch one more case into the fix."
+assert_contains "[O2] the correctness lens reports a fix that leaves the outcome open, naming the input" "$_c" \
+    "a fix that closes the case it was made for but leaves the outcome open; the finding names an input of the same kind, within the issue's scope, it still gets wrong"
+assert_contains "[O3] the scope lens: fixing the outcome inside the issue's scope is no finding" "$(_flat "$(cat "$LENSES/scope.md")")" \
+    "a fix that covers every case of a finding or bug, rather than one: breadth alone is not scope growth; judge it by the issue's scope as any other edit;"
 
 print_test_results
 exit $((FAIL > 0))

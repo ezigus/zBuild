@@ -14,6 +14,7 @@
 - Bash only, and match the file you are in: 4-space indent, LF line endings, a final newline, no trailing whitespace (.editorconfig). Everything must pass `shellcheck` with the repo's .shellcheckrc.
 - Never pipe anything into `grep -q`, and never pipe into a bare `head`, in any `.sh` file, test files included. The reader exits early, the writer takes SIGPIPE, and under `set -euo pipefail` the surrounding function dies for a reason nothing logs. Use a here-string instead: `grep -q PATTERN <<< "$var"`, or run grep on the file directly: `grep -q PATTERN "$file"`, or capture in full and trim in bash. `tests/unit/sigpipe-antipattern-guard-test.sh` fails the suite on any violation; a genuinely safe pipe is annotated `# sigpipe-ok: <reason>`.
 - Never name a model (haiku, sonnet, opus, …) in code: all model selection goes through core/router reading config/models.json. Tier ordinals (T0–T4) are stable; model names change (ADR-003).
+- Fix for the outcome, not the instance. Before fixing a finding or a bug, name the outcome it threatens and fix for that, in the simplest form that guarantees it, within the issue's scope. A second finding of the same kind means the fix was shaped like the case, not the outcome: restate it, don't patch one more case into the fix.
 - A test must be able to fail: assert what is required, never what the code happens to do.
 - Never edit anything under `legacy-DoNotUse/`.
 
