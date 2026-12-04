@@ -115,7 +115,7 @@ assert_contains "[U4] the reason names the file and says what is missing" \
     "$(jq -r '.reason // empty' "$RES4" 2>/dev/null)" \
     "this change edits code (scripts/x.sh) but no requirement says what that code must now do — add a [code] requirement with a test"
 assert_contains "[U4] the finding carries the same sentence" \
-    "$(jq -r '.data.findings[]?.text' "$RES4" 2>/dev/null)" "no requirement says what that code must now do"
+    "$(jq -r '.problems[]?.why' "$RES4" 2>/dev/null)" "no requirement says what that code must now do"
 assert_eq "[U4] the severity is recoverable (design can add the requirement)" "recoverable" \
     "$(jq -r '.severity // empty' "$RES4" 2>/dev/null)"
 assert_contains "[U4] the event acceptance.gate.unclaimed_code is emitted" \
