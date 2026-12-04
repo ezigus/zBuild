@@ -43,15 +43,15 @@ _test_assertion_fingerprints() {
     return 0
 }
 
-# _test_last_run_rows <timing_log> — the rows after its last `run N <mode>`
+# _test_last_run_rows_v <var> <timing_log> — the rows after its last `run N <mode>`
 # line: the log keeps every run of the issue, and only the latest says how
 # fast a file is now (#2677: a file made fast again closes its record).
-_test_last_run_rows() {
-    local _l _rows=""
+_test_last_run_rows_v() {
+    local -n _tlr="$1"; local _l
+    _tlr=""
     while IFS= read -r _l || [[ -n "$_l" ]]; do
-        if [[ "$_l" == "run "* ]]; then _rows=""; else _rows+="$_l"$'\n'; fi
-    done < "$1"
-    printf '%s' "$_rows"
+        if [[ "$_l" == "run "* ]]; then _tlr=""; else _tlr+="$_l"$'\n'; fi
+    done < "$2"
 }
 
 # _test_slow_files <repo_root> <timing_log>
@@ -77,7 +77,8 @@ _test_slow_files() {
     while IFS= read -r f; do [[ -n "$f" ]] && changed[$f]=1; done \
         < <(git -C "$repo" diff --name-only "$base" -- 2>/dev/null; git -C "$repo" ls-files --others --exclude-standard 2>/dev/null)
     local -a mine=()
-    local top_ms=0 top_path=""
+    local top_ms=0 top_path="" _rows=""
+    _test_last_run_rows_v _rows "$log"   # in this shell: no subshell (ADR-065)
     while read -r kind ms path; do
         [[ "$kind" == file && "$ms" =~ ^[0-9]+$ && -n "$path" ]] || continue
         local rel="" c
@@ -87,7 +88,7 @@ _test_slow_files() {
         elif (( ms > top_ms )); then
             top_ms=$ms; top_path="$path"
         fi
-    done < <(_test_last_run_rows "$log")
+    done <<< "$_rows"
     (( top_ms > 0 )) || return 0
     _TEST_SLOW_MEASURED=1
     local top_rel="$top_path" top_s=$(( (top_ms + 500) / 1000 )) m_s

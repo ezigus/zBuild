@@ -42,8 +42,9 @@ _sp_records_v() {
         # shellcheck source=./record-render.sh
         source "${BASH_SOURCE[0]%/*}/record-render.sh"
     }
-    # Its own error file: two prompts built at once never read each other's.
-    local _ef="$_sd/runtime/previous-records.$BASHPID.err"
+    # One error file a stage, written over each time: two stages' prompts built
+    # at once never read each other's, and none piles up.
+    local _ef="$_sd/runtime/previous-records-${_me:-stage}.err"
     [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
     if zb_rec_render_lines_v _out "$_sees" "${_files[@]}" 2> "$_ef"; then
         while IFS=$'\t' read -r _by _l; do
