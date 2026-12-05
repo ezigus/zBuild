@@ -5,6 +5,7 @@
 plugins/agent/design/plugin.sh printf
 plugins/agent/design/lib/run.sh printf
 plugins/agent/intake/lib/requirements.sh
+plugins/agent/intake/lib/prompts.sh
 plugins/agent/test-author/plugin.sh
 plugins/agent/build/lib/prompt.sh printf
 plugins/agent/issue-acceptance/plugin.sh
