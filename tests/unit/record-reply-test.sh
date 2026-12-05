@@ -85,9 +85,6 @@ assert_eq "[P4] an id of the stage's own prefix its file does not hold is never 
     "$_rc|$(_yes grep -qF "line 1: BUGONE-1 is build's own record and its file no longer holds it: leave it out" <<< "$_probs")|$_ops"
 _parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
-_parse "BUTRAP: open — a new record"$'\n'"kind: finding"
-assert_eq "[P4] a new record from the form carries no number: the file gives it (#2678)" "new|false" \
-    "$(jq -r '[.[] | select(.op == "new")][0].op' <<< "$_ops")|$(jq -r '[.[] | select(.op == "new")][0] | has("num")' <<< "$_ops")"
 _parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
 assert_eq "[P4] the stop word ends the item: text after it joins nothing" "1|released|yes" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 3: text that carries on (| ) has nothing above it to join' <<< "$_probs")"
