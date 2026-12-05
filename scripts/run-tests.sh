@@ -366,6 +366,7 @@ case "$tier" in
         ) > "$buf_dir/$t.out" 2> "$buf_dir/$t.err" &
         # Test hook: hold here, right after a tier starts, until the test's file
         # is there (SPEC-4 of run-tests-killed-tier-test.sh signals in between).
+        # Nothing may stand between the start above and this hold.
         if [[ "${_ZBUILD_TEST_HOLD_AFTER_START:-}" == "$t:"?* ]]; then
           _h=0; while [[ ! -e "${_ZBUILD_TEST_HOLD_AFTER_START#*:}" ]] && (( _h++ < 400 )); do sleep 0.05; done
         fi
