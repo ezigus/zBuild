@@ -332,7 +332,7 @@ Test's findings (the suite's, its own checks' and the acceptance check's) are re
 
 ## Amendment 2026-12-04 (#2677) — §6: an answer to a record is kept where records are
 
-Test-author still answers every finding with `ANSWER <id>:` lines (decided with the user, 2026-12-04: one answer form until build and the lenses move). An answer to a record another stage keeps is written as an answer in test-author's records file (ADR-077, amended 2026-12-04): `done` and `wrong` are `answered`, `not mine` is `not-mine` naming who fixes it when the answer says (the code, the design). That stage is then shown the finding with the answer; the raiser alone closes it. An answer to a finding not yet a record stays in the result and goes where it went (§6, #2599).
+Test-author still answers every finding with `ANSWER <id>:` lines (decided with the user, 2026-12-04: one answer form until build and the lenses move). An answer to a record another stage keeps is written as an answer in test-author's records file (ADR-077, amended 2026-12-04): `done` and `wrong` are `answered`, `not mine` is `not-mine` naming who fixes it when the answer says (the code, the design). That stage is then shown the finding with the answer; the raiser alone closes it. An answer to a finding not yet a record stays in the result and goes where it went (§6, #2599). Build does the same since #2677 PR 4a, through the one helper both use (`zb_stage_answer_ops_v`): its "the test is wrong" to a record is a not-mine naming the test.
 
 ## Enforced by
 
@@ -413,4 +413,4 @@ Test-author still answers every finding with `ANSWER <id>:` lines (decided with 
 - Amendment 2026-11-05 §3 (a stage ends its loop's round, #2474) → `tests/integration/cycle-member-ends-round-test.sh` E1–E5; `tests/unit/gwt-judges-test.sh` T8 (test-author's untestable SPEC ends the round)
 - Amendment 2026-11-12 §6 (#2527: build's test answers read by the one reader) → `tests/unit/build-test-is-wrong-test.sh` W9
 - Amendment 2026-12-04 §5 (#2677: test's findings carry record ids) → `plugins/tool/test/tests/records-unit-test.sh` R1, R2, R10; `tests/unit/records-previous-work-test.sh` W2
-- Amendment 2026-12-04 (#2677, §6: an answer to a record is kept where records are) → `tests/unit/test-author-records-test.sh` TR4, TR5; `tests/unit/records-previous-work-test.sh` W7
+- Amendment 2026-12-04 (#2677, §6: an answer to a record is kept where records are) → `tests/unit/test-author-records-test.sh` TR4, TR5; `tests/unit/records-previous-work-test.sh` W7; `tests/unit/stage-record-answers-test.sh` SA1–SA5; `plugins/agent/build/tests/build-records-test.sh` BR1, BR2

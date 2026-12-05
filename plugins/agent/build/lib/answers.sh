@@ -16,6 +16,8 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-handoff.sh" 2>/dev/null || true
 # shellcheck source=../../../../scripts/lib/item-ids.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
+# shellcheck source=../../../../scripts/lib/stage-record-answers.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # #2574 (ADR-068 §5): the code build's findings' ids take (BUFND).
 _BUILD_FCODE=""; zb_finding_code_v _BUILD_FCODE "${BASH_SOURCE[0]%/*}/../manifest.yaml"
 
@@ -29,7 +31,7 @@ _BUILD_FCODE=""; zb_finding_code_v _BUILD_FCODE "${BASH_SOURCE[0]%/*}/../manifes
 # finding named as listed, "(opened by …)" and all, or in the form before ids
 # (#2574), is read. Read by the shell: it runs on every try (ADR-065).
 _build_test_wrong() {
-    local a re had=0
+    local a re had=0 art="${2:-}"
     local -a _btw=()
     zb_answers_collect_v _btw "${1:-}"
     re='^[^:]+:.*the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)[[:space:]]*:[[:space:]]*(.+)$'
@@ -38,6 +40,9 @@ _build_test_wrong() {
     local w t tf why _btw_ta=""; local -a _btw_w=()
     zb_finding_code_v _btw_ta "${BASH_SOURCE[0]%/*}/../../test-author/manifest.yaml"
     for a in ${_btw[@]+"${_btw[@]}"}; do
+        # #2677: one to a record is an answer in build's records file, which
+        # shows the finding to the stage it names (_build_records_answers).
+        [[ -n "$art" ]] && zb_stage_is_record "$art" build "${a%%:*}" && continue
         if [[ "$a" =~ $re ]]; then
             printf '%s: %s\n' "${a%%:*}" "${BASH_REMATCH[2]%"${BASH_REMATCH[2]##*[![:space:]]}"}"
             continue
@@ -80,6 +85,7 @@ _build_write_handoffs() {
     zb_answers_collect_v ans "$reply"
     for a in ${ans[@]+"${ans[@]}"}; do
         zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
+        zb_stage_is_record "$art" build "${a%%:*}" && continue   # #2677: an answer in its records
         # Build's own findings are its to fix — except an untraced file (#2629,
         # ADR-075 §2): design adds the step that asks for it.
         if [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]]; then
@@ -122,7 +128,7 @@ _build_own_finding_text_v() {
 # answer leaves no file, so no earlier try's answers are passed on.
 _build_write_test_findings() {
     local out="${1%/}/build-tests-result.json" lines n=0 l
-    lines="$(_build_test_wrong "${_ROUTE_LOOP_LAST_RESPONSE:-}")"
+    lines="$(_build_test_wrong "${_ROUTE_LOOP_LAST_RESPONSE:-}" "${1%/}")"
     if [[ -z "$lines" ]]; then
         [[ -e "$out" ]] && rm -f "$out"
         return 0
@@ -148,4 +154,32 @@ _build_answers_json_v() {
     [[ ${#_BUILD_ANSWERS[@]} -gt 0 ]] || return 0
     _baj="$(printf '%s\n' "${_BUILD_ANSWERS[@]}" | jq -Rnc '[inputs | select(length > 0)]' 2>/dev/null)" || _baj="[]"
     [[ -n "$_baj" ]] || _baj="[]"
+}
+
+# _build_records_answers <artifact_dir> — build's answers to other stages'
+# records (_BUILD_ANSWERS, as _build_answers_json_v keeps them), written to
+# build-records.json in one write (zb_stage_answer_ops_v): a not mine naming
+# the code (build's own work) names no one. A write that fails sets
+# _BUILD_REC_FAIL to what the status line says, rc 1.
+_build_records_answers() {
+    local art="${1%/}" ops="[]" rc=0 msg="" err
+    _BUILD_REC_FAIL=""
+    [[ -n "$art" ]] || return 0
+    err="${art%/*}/runtime/build-records.err"
+    # The run's runtime folder (the engine makes it); none, no message kept —
+    # no mkdir on every try (ADR-065).
+    [[ -d "${err%/*}" ]] || err=/dev/null
+    zb_stage_answer_ops_v ops "$art" build code _BUILD_ANSWERS 2> "$err" || rc=$?
+    # A records file it cannot use is the library's to name, even with no answer.
+    if (( rc == 0 )) && [[ "$ops" != "[]" || ( -e "$art/build-records.json" && ( ! -f "$art/build-records.json" || ! -s "$art/build-records.json" ) ) ]]; then
+        zb_rec_apply "$art/build-records.json" build "$ops" > /dev/null 2> "$err" || rc=$?
+    fi
+    (( rc == 0 )) && return 0
+    [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
+    declare -F zb_rec_status_line >/dev/null 2>&1 || {
+        # shellcheck source=../../../../scripts/lib/record-render.sh
+        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+    }
+    _BUILD_REC_FAIL="$(zb_rec_status_line "$rc" "$art/build-records.json" build "$msg")"
+    return 1
 }

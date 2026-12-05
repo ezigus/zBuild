@@ -249,6 +249,10 @@ _build_write_build_summary() {
     # once: the summary keeps them and the trace check reads them (#2629).
     local _sum_answers_json="[]" _sum_afj="{}"
     _build_answers_json_v _sum_answers_json _sum_afj
+    # #2677: its answers to records are kept in build-records.json; a records
+    # file it cannot write ends the try broken, in the library's words.
+    local _sum_build_reason=""
+    _build_records_answers "${artifact_dir:-}" || { build_verdict="broken"; build_reason="records_unwritable"; _sum_build_reason="$_BUILD_REC_FAIL"; }
     if [[ "$build_verdict" == pass ]]; then
         # shellcheck disable=SC2154  # repo_root, artifact_dir, tier from caller scope
         _build_steps_check "${_ROUTE_LOOP_LAST_RESPONSE:-}" "${repo_root:-}" "${artifact_dir:-}" "${tier:-T2}"

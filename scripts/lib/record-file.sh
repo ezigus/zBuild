@@ -17,7 +17,10 @@
 [[ -n "${_ZB_RECORD_FILE_LOADED:-}" ]] && return 0
 _ZB_RECORD_FILE_LOADED=1
 
-_ZB_REC_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
+# Its own folder, made absolute by the shell: no subshell each time it loads
+# (ADR-065; every stage that keeps records loads it).
+_ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REC_DIR=.
+[[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
 _ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records}"
 
 _zb_rec_fail() { printf 'record-file: %s\n' "$1" >&2; return 1; }
