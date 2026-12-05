@@ -77,6 +77,8 @@ core/pipeline/strategies/fanout.sh|0
 core/pipeline/strategies/sequential.sh|0
 core/pipeline/strategies/composite.sh|0
 core/plugin-registry/lifecycle.sh|0
+core/plugin-registry/hook-call-once.sh|0
+core/plugin-registry/stage-stop.sh|0
 scripts/lib/abort-propagation.sh|0
 core/pipeline/strategies/common.sh|0
 core/pipeline/stage-scratch.sh|0
@@ -125,16 +127,21 @@ print_test_section "2. The contract boundary itself is clean"
 # The plugin↔engine boundary is where rc is a CONTRACT rather than an engine
 # implementation detail, so it is held to the plain rule with no ratchet. This
 # is what #1823 actually narrows; the ratchet above is the coexistence residue.
-_lifecycle="$REPO_ROOT/core/plugin-registry/lifecycle.sh"
-_hook_legacy="$(_count_legacy "$_lifecycle")"
-_hook_legacy="${_hook_legacy//[$'\n\r ']/}"
+# lifecycle.sh and the files split from it (ADR-076), read as one.
+_lifecycle=("$REPO_ROOT/core/plugin-registry/lifecycle.sh" "$REPO_ROOT/core/plugin-registry/hook-call-once.sh" "$REPO_ROOT/core/plugin-registry/stage-stop.sh")
+_hook_legacy=0
+for _lf in "${_lifecycle[@]}"; do
+    _n="$(_count_legacy "$_lf")"; _n="${_n//[$'\n\r ']/}"
+    [[ "$_n" =~ ^[0-9]+$ ]] || _n=1
+    _hook_legacy=$(( _hook_legacy + _n ))
+done
 assert_eq "[SPEC-2] plugin_hook_call returns nothing outside {0,1}" "0" "$_hook_legacy"
 
 # ADR-056's rc=3 sentinel is gone (#1823). It was a SECOND channel for a fact
 # `plugin.cleanup.absent` already carried, justified in ADR-056 §3 against
 # ADR-001's "0=ok, 1=recoverable, 2=fatal" — the very table ADR-054 §4
 # supersedes. Nothing in the engine ever read it.
-if $SYSGREP -q 'ZBUILD_HOOK_ABSENT' "$_lifecycle" 2>/dev/null; then
+if $SYSGREP -q 'ZBUILD_HOOK_ABSENT' "${_lifecycle[@]}" 2>/dev/null; then
     assert_fail "[SPEC-2] the ZBUILD_HOOK_ABSENT sentinel is gone" \
         "rc=3 came back; an absent optional hook is rc=0 + plugin.cleanup.absent"
 else
@@ -145,7 +152,7 @@ fi
 # be the pre-ADR-056 regression, where an absent hook was indistinguishable
 # from one that ran. #1828's acceptance asked for "distinguishable in the
 # engine's records", and this is that record.
-if $SYSGREP -q 'plugin.\$hook_name.absent\|plugin\.cleanup\.absent' "$_lifecycle" 2>/dev/null; then
+if $SYSGREP -q 'plugin.\$hook_name.absent\|plugin\.cleanup\.absent' "${_lifecycle[@]}" 2>/dev/null; then
     assert_pass "[SPEC-2] an absent optional hook is still recorded on the event stream"
 else
     assert_fail "[SPEC-2] an absent optional hook is still recorded on the event stream" \

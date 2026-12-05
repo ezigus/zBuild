@@ -102,7 +102,7 @@ Resolved by `core/pipeline/stage-scratch.sh`; `mkdir -p` + `chmod 700`, copied f
 
 ### 3. Exported at the dispatch chokepoint, with `TMPDIR`
 
-`plugin_hook_call` (`core/plugin-registry/lifecycle.sh`) exports three variables for exactly the span of one dispatch, all guarded on the state_file argument being an **absolute** path:
+`plugin_hook_call` (`core/plugin-registry/lifecycle.sh`; the exports are in `core/plugin-registry/hook-call-once.sh`, split from it under ADR-076) exports three variables for exactly the span of one dispatch, all guarded on the state_file argument being an **absolute** path:
 
 - `ZBUILD_STAGE_SCRATCH` — the new area.
 - `TMPDIR` — pointed at the same directory.
@@ -198,7 +198,7 @@ silent failure, and the reason ADR-059 requires the six silent call sites be ver
 
 `core/pipeline/stage-scratch.sh` is a sourced library — `stage_scratch_dir` resolves, `stage_scratch_ensure` resolves and creates. Both take `[<state_dir>] [<stage>] [<map_element>]` and fall back to the ambient dispatch identity, so a caller already inside `plugin_hook_call` can call them with no arguments.
 
-The exports deliberately live in `core/plugin-registry/lifecycle.sh` and **not** in `core/pipeline/runner.sh`. Moving them makes the change gate-3 `By-hand` under ADR-057 *and* trips the shape floor: `config/shape-change-paths.txt` demands that any diff touching `runner.sh` also carry every `event-sequence.golden` and every `_TPL_STAGES[N]` order test.
+The exports deliberately live in `core/plugin-registry/` (`hook-call-once.sh`, split from `lifecycle.sh` under ADR-076) and **not** in `core/pipeline/runner.sh`. Moving them makes the change gate-3 `By-hand` under ADR-057 *and* trips the shape floor: `config/shape-change-paths.txt` demands that any diff touching `runner.sh` also carry every `event-sequence.golden` and every `_TPL_STAGES[N]` order test.
 
 Verification:
 
@@ -628,7 +628,7 @@ amendment of 2026-10-14). Enforced by `tests/integration/artifacts-write-ownersh
 - `core/pipeline/stage-scratch.sh` — the resolver (§2)
 - `core/pipeline/write-boundary.sh` — mark and check, the enforcement entry points (C9)
 - `core/pipeline/write-boundary-sweep.sh` — its watch list, allow list, sweep and classifier (C9)
-- `core/plugin-registry/lifecycle.sh` — `plugin_hook_call`, the dispatch chokepoint (§3, C9)
+- `core/plugin-registry/lifecycle.sh` and `hook-call-once.sh` — `plugin_hook_call`, the dispatch chokepoint (§3, C9)
 - `core/plugin-registry/output-paths.sh` — the shared declared-output resolver (C9)
 - `scripts/lib/shape-floor.sh` — `_sf_is_schema_append_only`, the exemption C9's schema append depends on
 - `core/pipeline/verdict.sh` — `runner_read_stage_disposition`, the verdict precedence branch (C9)
