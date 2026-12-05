@@ -98,6 +98,17 @@ _rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","
 assert_eq "[F2b] a number of more than 15 digits is refused" "1" "$_rc"
 assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-12" \
     "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":10,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":12,"text":"b"}]' | tr '\n' ' ' | sed 's/ $//')"
+# The counter itself moves in the write that gives the number, not only on the
+# next write's recount from the file's ids.
+assert_eq "[F2b] in one write, a new record after a given number goes on past it" "TEGIVN-20 TEGIVN-21" \
+    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":20,"text":"given"},{"op":"new","kind":"finding","code":"TEGIVN","text":"after"}]' | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "[F2b] ...and the file's counter is past it" "22" "$(jq -r '.next.TEGIVN' "$_GN")"
+_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":9.5,"text":"a fraction"}]' 2>&1)" || true
+assert_contains "[F2b] a fraction is refused as not a new id, naming the number it could take" "$_err" "from 22"
+_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":30.0,"text":"a whole number with a point"}]' 2>&1)" || true
+assert_contains "[F2b] a whole number written with a point is refused the same way" "$_err" "from 22"
+_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TENEWC","num":0,"text":"zero"}]' 2>&1)" || true
+assert_contains "[F2b] on a code with no id yet, the message says none is given" "$_err" "no TENEWC id given yet"
 jq -c '.next.TELOCK = 2' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter behind"
 assert_eq "[F2] nor one behind the file's ids" "TELOCK-5" "$_id"
