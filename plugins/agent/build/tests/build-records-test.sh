@@ -64,6 +64,8 @@ zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh 
 stage_result_write "$A/lens-red-team-code-result.json" fail "1 finding" \
     '{"findings":[{"n":1,"id":"RLREDTEAM-4","text":"no guard"}]}' >/dev/null
 # Build's Previous work, as the engine writes it for a dispatch of build.
+# shellcheck source=../../../../core/state/resume.sh
+source "$REPO_ROOT/core/state/resume.sh"
 # shellcheck source=../../../../core/pipeline/state_helpers.sh
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 # shellcheck source=../../../../core/pipeline/input-resolve.sh

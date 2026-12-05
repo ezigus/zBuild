@@ -9,7 +9,8 @@
 # answering stage's records file: done and wrong are `answered`; not mine is
 # `not-mine`, naming who fixes it when the answer says (fix: code, design,
 # test), so that stage is shown the finding; "the test is wrong" or "the test
-# must change" names the test whatever word it came with.
+# must change" at the start of the reason names the test whatever word it came
+# with.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -53,7 +54,8 @@ zb_stage_answer_ops_v() {
     # The stage's own prefix, from its records file (its records' ids).
     [[ -s "$art/$st-records.json" ]] && { l=""; IFS= read -r -d '' l < "$art/$st-records.json" || true
         [[ "$l" =~ \"next\":\{\"([A-Z]{2}) ]] && pre="${BASH_REMATCH[1]}"; }
-    local tw='the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)'
+    # The reason starts with it, right after the answer word and its dash.
+    local tw='^[^:]*:[[:space:]*_`]*(done|wrong|not[[:space:]]+mine)[[:space:]*_`]*(—|–|-|:)+[[:space:]]*the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)'
     for a in ${_zsaa[@]+"${_zsaa[@]}"}; do
         id="${a%%:*}"
         [[ "$id" =~ ^[A-Z]{3}[A-Z0-9]{2,3}-[0-9]{1,15}$ && ( -z "$pre" || "$id" != "$pre"* ) ]] || continue
@@ -62,7 +64,7 @@ zb_stage_answer_ops_v() {
         case "$k" in done) w=answered ;; wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
         zb_stage_is_record "$art" "$st" "$id" || continue
         t=""
-        if [[ "$k" != "done" && "${a,,}" =~ $tw ]]; then w="not-mine"; t="test"
+        if [[ "${a,,}" =~ $tw ]]; then w="not-mine"; t="test"
         elif [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a"; then zb_not_mine_target_v t "$why"; fi
         [[ "$t" == "$own" ]] && t=""
         l="${a#*:}"; l="${l# }"; l="${l//$'\n'/ }"; l="${l//    / }"
