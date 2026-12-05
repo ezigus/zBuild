@@ -158,45 +158,19 @@ _ireq_call_parsed() {
         zb_reply_join_v reply "$reply"
         _ireq_parse "$label" "$reply"
         # #2678: requirements and limits are one pool of RQ ids, checked
-        # together. A limit kept under an old LM id (#2603) is the old
-        # numbering: it gets an RQ one, no REMOVED, and its LM id is recorded
-        # as removed so it stays taken. The kind is this answer's (and, on the
-        # check call, the list's).
+        # together. The kind is this answer's (and, on the check call, the
+        # list's). A limit from an old LM id was given an RQ one when the last
+        # list was read (_ireq_prev_load), so it is any limit here.
         local _ik=" ${_IREQ_LIMS_NOW:-} $_IREQ_LIMITS " _x
         local _rp="$3" _rn="" _rr="" _ln="" _lr=""
         local -a _xs=()
-        # An old LM limit goes unasked only when a limit of this answer carries
-        # its words; otherwise it is kept or removed with a why, and never
-        # removed while the issue still states it (#1608). The writer's call
-        # decides; the check call is shown it as removed.
-        if [[ "$label" == REQUIREMENT ]]; then
-            _IREQ_OLD_LIMS_GONE=""
-            local _lw="" _w _wn
-            for i in "${!_IREQ_IDS[@]}"; do
-                [[ "$_IREQ_LIMITS" == *" ${_IREQ_IDS[i]} "* ]] || continue
-                _w="${_IREQ_TEXTS[i],,}"; _w="${_w%.}"; _lw+=$'\n'"${_w//[[:space:]]/}"$'\n'
-            done
-            read -ra _xs <<< "${_IREQ_PREV_LIMS:-}"
-            for _x in ${_xs[@]+"${_xs[@]}"}; do
-                zb_id_new_form "$_x" "$_IREQ_OLD_LX" || continue
-                [[ " ${_IREQ_IDS[*]+${_IREQ_IDS[*]}} " == *" $_x "* ]] && continue
-                _w="${_IREQ_PREV_TEXT[$_x]:-}"; _wn="${_w,,}"; _wn="${_wn%.}"; _wn="${_wn//[[:space:]]/}"
-                if [[ -n "$_wn" && "$_lw" == *$'\n'"$_wn"$'\n'* ]]; then _IREQ_OLD_LIMS_GONE+="$_x "; continue; fi
-                [[ -n "$_ni" ]] || _ireq_issue_norm_v _ni "$5"
-                if [[ -n "$_w" ]] && _ireq_in_norm "$_w" "$_ni"; then
-                    _IREQ_FORM+=("$_x is still in the issue (\"${_w:0:80}\") — keep it: LIMIT: ${_IREQ_PX}<code>-<n> $_w")
-                elif [[ " ${_IREQ_RM_IDS[*]+${_IREQ_RM_IDS[*]}} " != *" $_x "* ]]; then
-                    _IREQ_FORM+=("$_x was a limit in the last list and is gone — keep it as LIMIT: ${_IREQ_PX}<code>-<n> with its words, or say why it goes: REMOVED: $_x — <why>")
-                fi
-            done
-        fi
         read -ra _xs <<< "$6"
         _xs+=(${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"})
         for _x in ${_xs[@]+"${_xs[@]}"}; do
             if [[ "$_ik" == *" $_x "* ]]; then _ln+="$_x "; else _rn+="$_x "; fi
         done
         _ireq_rmlim_route "$label" "$5" "$reply" "$_ik"
-        zb_ids_check_v _iv "$_rp" "$4" "$_rn $_ln" "$_rr $_lr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
+        zb_ids_check_v _iv "$_rp" "$4" "$_rn $_ln" "$_rr $_lr" "$5" "$_IREQ_PX" 0
         plain=""
         for v in "${_IREQ_NR_IDS[@]+"${_IREQ_NR_IDS[@]}"}"; do
             # #2550: a limit is kept — not dropped as a note (lens review).
@@ -334,10 +308,6 @@ _intake_requirements_json_v() {
     _ireq_call_parsed "$prompt" REQUIREMENT "$_IREQ_PREV_IDS" "$_IREQ_PREV_REMOVED" "$issue" "" || return 1
     ids=("${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"}"); texts=("${_IREQ_TEXTS[@]+"${_IREQ_TEXTS[@]}"}")
     rm_ids=("${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}"); rm_why=("${_IREQ_RM_WHY[@]+"${_IREQ_RM_WHY[@]}"}")
-    # #2603: an old RQ-id limit this list does not keep is removed, so its id
-    # stays taken (a limit's id now starts with RQ, #2678).
-    local _og
-    for _og in ${_IREQ_OLD_LIMS_GONE:-}; do rm_ids+=("$_og"); rm_why+=("a limit, now under an RQ id or no longer listed (#2678)"); done
     local _lims="$_IREQ_LIMITS"
 
     listed=""
