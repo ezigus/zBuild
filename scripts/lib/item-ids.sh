@@ -193,19 +193,6 @@ zb_id_prefixes_check() {
         else
             owner[$px]="$m"
         fi
-        # #2603: intake's limit prefix is taken too — read by the shell, as no
-        # program per manifest (ADR-065), and held to the same form.
-        px=""
-        while IFS= read -r _ml || [[ -n "$_ml" ]]; do
-            [[ "$_ml" =~ ^limit_id_prefix:[[:space:]]*([^[:space:]#]+) ]] && { px="${BASH_REMATCH[1]}"; break; }
-        done < "$m"
-        if [[ -n "$px" ]]; then
-            if [[ ! "$px" =~ ^[A-Z][A-Z]$ ]]; then
-                error "$m: limit_id_prefix '$px' is not two capital letters (ADR-001)"; rc=1
-            elif [[ -n "${owner[$px]:-}" ]]; then
-                error "id prefix '$px' is declared by both ${owner[$px]} and $m — each is its own (ADR-001)"; rc=1
-            else owner[$px]="$m"; fi
-        fi
     done
     return "$rc"
 }

@@ -35,13 +35,11 @@ source "${BASH_SOURCE[0]%/*}/unclear.sh"
 # #2482 (ADR-001): intake's id prefix, from its manifest — every requirement
 # id starts with it, so no SPEC's id is ever the same.
 zb_id_prefix_v _IREQ_PX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
-# #2603 (ADR-070 §1): a limit is not a requirement, so its id has a prefix of
-# its own: the manifest's limit_id_prefix, which zb_id_prefixes_check counts as
-# taken, so no stage's id_prefix can be the same.
-zb_id_prefix_v _IREQ_LX "${BASH_SOURCE[0]%/*}/../manifest.yaml" limit_id_prefix
-[[ -n "$_IREQ_LX" ]] || _IREQ_LX="LM"
-# The other kinds' prefixes, so a corrected id leaves them off (item-ids.sh).
-_ZB_ID_OTHER_PX="$_IREQ_PX $_IREQ_LX"
+# #2678 (ADR-070 §1): a limit's id is one of intake's ids, from the one pool;
+# its limit mark says it is a limit. LM, the limits' prefix from #2603 until
+# then, is left off a corrected id (item-ids.sh), so LMSCOP-1 becomes RQSCOP-1.
+_IREQ_OLD_LX="LM"
+_ZB_ID_OTHER_PX="$_IREQ_PX $_IREQ_OLD_LX"
 
 # _ireq_issue_text <issue_json> — the issue as the calls are shown it.
 _ireq_issue_text() {
@@ -109,7 +107,7 @@ _ireq_parse() {
         if [[ "$line" =~ ^[[:space:]]*LIMIT:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]]; then
             rest="${BASH_REMATCH[1]}"
             if [[ ! "$rest" =~ $re_id && ! "$rest" =~ $re_odd ]]; then
-                _IREQ_FORM+=("\"${rest:0:60}\" has no id — write it as LIMIT: ${_IREQ_LX:-LM}<code>-<n> Do not <what the change must not do>")
+                _IREQ_FORM+=("\"${rest:0:60}\" has no id — write it as LIMIT: ${_IREQ_PX}<code>-<n> Do not <what the change must not do>")
                 continue
             fi
             local _lid="${BASH_REMATCH[1]}" _ltx="${BASH_REMATCH[3]}"
@@ -159,18 +157,18 @@ _ireq_call_parsed() {
         _ireq_call_v reply "$ask" || return 1
         zb_reply_join_v reply "$reply"
         _ireq_parse "$label" "$reply"
-        # #2603: requirements are checked with RQ and limits with LM, each
-        # against the last list's ids of its kind. A limit kept under an old RQ
-        # id is not an RQ id that went missing: it gets an LM one, no REMOVED.
-        # The kind is this answer's (and, on the check call, the list's): an
-        # old RQ-id limit this issue now makes a requirement is a requirement.
+        # #2678: requirements and limits are one pool of RQ ids, checked
+        # together. A limit kept under an old LM id (#2603) is the old
+        # numbering: it gets an RQ one, no REMOVED, and its LM id is recorded
+        # as removed so it stays taken. The kind is this answer's (and, on the
+        # check call, the list's).
         local _ik=" ${_IREQ_LIMS_NOW:-} $_IREQ_LIMITS " _x
         local _rp="$3" _rn="" _rr="" _ln="" _lr=""
         local -a _xs=()
         _IREQ_OLD_LIMS_GONE=""
         read -ra _xs <<< "${_IREQ_PREV_LIMS:-}"
         for _x in ${_xs[@]+"${_xs[@]}"}; do
-            zb_id_new_form "$_x" "$_IREQ_PX" || continue
+            zb_id_new_form "$_x" "$_IREQ_OLD_LX" || continue
             [[ " ${_IREQ_IDS[*]+${_IREQ_IDS[*]}} $6 " == *" $_x "* ]] || _IREQ_OLD_LIMS_GONE+="$_x "
         done
         read -ra _xs <<< "$6"
@@ -179,9 +177,7 @@ _ireq_call_parsed() {
             if [[ "$_ik" == *" $_x "* ]]; then _ln+="$_x "; else _rn+="$_x "; fi
         done
         _ireq_rmlim_route "$label" "$5" "$reply" "$_ik"
-        local -a _ivl=()
-        zb_ids_check_v _iv "$_rp" "$4" "$_rn" "$_rr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
-        zb_ids_check_v _ivl "$3" "$4" "$_ln" "$_lr" "$5" "$_IREQ_LX" 0
+        zb_ids_check_v _iv "$_rp" "$4" "$_rn $_ln" "$_rr $_lr $_IREQ_OLD_LIMS_GONE" "$5" "$_IREQ_PX" 0
         plain=""
         for v in "${_IREQ_NR_IDS[@]+"${_IREQ_NR_IDS[@]}"}"; do
             # #2550: a limit is kept — not dropped as a note (lens review).
@@ -217,15 +213,17 @@ _ireq_call_parsed() {
         # #2550: an id keeps its kind — a limit in the last list stays a limit.
         for i in "${!_IREQ_IDS[@]}"; do
             v="${_IREQ_IDS[i]}"
-            if [[ "${_IREQ_PREV_LIMS:-}" == *" $v "* && "$_IREQ_LIMITS" != *" $v "* ]] && zb_id_new_form "$v" "$_IREQ_LX"; then
+            if [[ "${_IREQ_PREV_LIMS:-}" == *" $v "* && "$_IREQ_LIMITS" != *" $v "* ]] && zb_id_new_form "$v" "$_IREQ_PX"; then
                 _IREQ_FORM+=("$v was a limit in the last list — keep it a LIMIT: line starting \"Do not\", or remove it and give the new item a new id")
             elif [[ "${_IREQ_PREV_IDS:-}" == *"$v "* && "${_IREQ_PREV_LIMS:-}" != *" $v "* && "$_IREQ_LIMITS" == *" $v "* ]]; then
                 _IREQ_FORM+=("$v was a requirement in the last list — keep it a REQUIREMENT: line, or remove it and give the limit a new id")
             fi
         done
         for v in "${_IREQ_FORM[@]+"${_IREQ_FORM[@]}"}"; do plain+="${plain:+; }$v"; done
-        for v in "${_iv[@]+"${_iv[@]}"}"; do plain+="${plain:+; }$(zb_id_plain "$v" requirement)"; done
-        for v in "${_ivl[@]+"${_ivl[@]}"}"; do plain+="${plain:+; }$(zb_id_plain "$v" limit)"; done
+        for v in "${_iv[@]+"${_iv[@]}"}"; do
+            _x="${v#* }"; _x="${_x%% *}"
+            if [[ " $_ln " == *" $_x "* ]]; then plain+="${plain:+; }$(zb_id_plain "$v" limit)"; else plain+="${plain:+; }$(zb_id_plain "$v" requirement)"; fi
+        done
         # #2569 review: after the one re-ask, a line still not in the issue's
         # words does not stop the run — it is kept, and intake's result says so.
         if [[ -z "$plain" && ( -z "$_unq$_usoft" || $_try -eq 2 ) ]]; then
@@ -318,9 +316,9 @@ _intake_requirements_json_v() {
     ids=("${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"}"); texts=("${_IREQ_TEXTS[@]+"${_IREQ_TEXTS[@]}"}")
     rm_ids=("${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}"); rm_why=("${_IREQ_RM_WHY[@]+"${_IREQ_RM_WHY[@]}"}")
     # #2603: an old RQ-id limit this list does not keep is removed, so its id
-    # stays taken (a limit's id now starts with LM).
+    # stays taken (a limit's id now starts with RQ, #2678).
     local _og
-    for _og in ${_IREQ_OLD_LIMS_GONE:-}; do rm_ids+=("$_og"); rm_why+=("a limit, now under an LM id or no longer listed (#2603)"); done
+    for _og in ${_IREQ_OLD_LIMS_GONE:-}; do rm_ids+=("$_og"); rm_why+=("a limit, now under an RQ id or no longer listed (#2678)"); done
     local _lims="$_IREQ_LIMITS"
 
     listed=""

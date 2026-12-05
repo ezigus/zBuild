@@ -29,7 +29,7 @@ _ireq_prev_load() {
         case "$kind" in
             A)  _IREQ_PREV_IDS+="$id "; _IREQ_PREV_TEXT[$id]="$text"
                 local _pl=REQUIREMENT; [[ "$why" == L ]] && { _pl=LIMIT; _IREQ_PREV_LIMS+="$id "; }
-                if zb_id_new_form "$id" "$_IREQ_PX" || { [[ "$why" == L ]] && zb_id_new_form "$id" "$_IREQ_LX"; }; then _IREQ_PREV_SHOWN+="$_pl: $id $text"$'\n'
+                if zb_id_new_form "$id" "$_IREQ_PX"; then _IREQ_PREV_SHOWN+="$_pl: $id $text"$'\n'
                 else _IREQ_PREV_SHOWN+="$_pl: $text"$'\n'; fi ;;
             R)  _IREQ_PREV_REMOVED+="$id "; removed+="- $id — $text (removed: $why)"$'\n' ;;
             J)  _IREQ_PREV_REMOVED_JSON="$id" ;;
@@ -44,7 +44,7 @@ _ireq_prev_load() {
 
 # _ireq_rmlim_route <label> <issue> <reply> <this answer's limit ids> — in _ireq_call_parsed: sorts this
 # reply's REMOVED ids into _lr (limits) and _rr (requirements), the caller's. A
-# removed id is a limit's if it is one now, or was one, under an LM id, in the
+# removed id is a limit's if it is one now, or was one, under an RQ id, in the
 # last list: a limit the issue no longer states is gone from this answer. Then
 # the writer's removals are held to the issue, and the check's answers checked.
 _ireq_rmlim_route() {
@@ -57,8 +57,8 @@ _ireq_rmlim_route() {
     return 0
 }
 
-# _ireq_rmlim_was <id> — rc 0 when <id> was a limit, under an LM id, in the last list.
-_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]] && zb_id_new_form "$1" "$_IREQ_LX"; }
+# _ireq_rmlim_was <id> — rc 0 when <id> was a limit, under an RQ id, in the last list.
+_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]] && zb_id_new_form "$1" "$_IREQ_PX"; }
 
 # _ireq_rmlim_refuse <ids removed as limits> <issue text> — for each old limit
 # whose words are still in the issue, a refusal in _IREQ_FORM naming it. The
