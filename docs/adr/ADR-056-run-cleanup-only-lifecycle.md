@@ -89,7 +89,7 @@ See `docs/RESUME-CONTRACT.md` for the updated pattern.
 
 ## Implementation Notes (Phase 0/D1 — issue #1828)
 
-- `core/plugin-registry/lifecycle.sh` — `plugin_hook_call` branches on the hook name
+- `core/plugin-registry/lifecycle.sh` (`hook-call-once.sh`, split from it under ADR-076) — `plugin_hook_call` branches on the hook name
   when `hooks.<name>` is undeclared: `cleanup` emits `plugin.cleanup.absent` and returns
   0, anything else emits `plugin.<hook>.refused` and returns 1. (As accepted this
   returned `ZBUILD_HOOK_ABSENT=3`; the constant was deleted by #1823 — see §3.)

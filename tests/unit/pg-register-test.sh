@@ -79,7 +79,7 @@ fi
 # lifecycle.sh must no longer write `$$`'s group. Leaving it would keep a record
 # on disk that nothing can act on, next to real ones — and the sweep would then
 # report skips for records that were never actionable in the first place.
-if grep -qE 'zbuild_pg_resolve "\$\$"|ps -o pgid= -p "\$\$"' "$REPO_ROOT/core/plugin-registry/lifecycle.sh"; then
+if grep -qE 'zbuild_pg_resolve "\$\$"|ps -o pgid= -p "\$\$"' "$REPO_ROOT/core/plugin-registry/lifecycle.sh" "$REPO_ROOT/core/plugin-registry/hook-call-once.sh" "$REPO_ROOT/core/plugin-registry/stage-stop.sh"; then
     assert_fail "SPEC-4: the dispatch seam no longer records its own group" \
         "lifecycle.sh still derives the pgid from \$\$ — that is the unkillable record"
 else

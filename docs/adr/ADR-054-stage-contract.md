@@ -87,7 +87,7 @@ Run-time context is passed via env vars exported by the runner — never via pos
 
 #### 3.1 Dispatch identity — amended 2026-08-12 (#1862)
 
-**The engine states, for exactly the span of one dispatch, which stage this is and which plugin serves it.** The single export point is `plugin_hook_call` (`core/plugin-registry/lifecycle.sh`).
+**The engine states, for exactly the span of one dispatch, which stage this is and which plugin serves it.** The single export point is `plugin_hook_call` (`core/plugin-registry/lifecycle.sh`; the exports are in `_plugin_hook_call_once`, `core/plugin-registry/hook-call-once.sh`, split from it under ADR-076).
 
 | Variable | Value | Source |
 |---|---|---|
@@ -431,7 +431,7 @@ The distinction that matters: `rc=1` routing and `init`/`finalize` are deleted b
 | 7 | `cleanup(scope)`; teardown stage; `clean.yaml` | #1829, after single-owner traps #1759 |
 
 Relevant code sites as of writing:
-- `core/plugin-registry/lifecycle.sh` — `plugin_hook_call`; the only hook dispatcher.
+- `core/plugin-registry/lifecycle.sh` — `plugin_hook_call`; the only hook dispatcher (one dispatch in `core/plugin-registry/hook-call-once.sh`, stopping a stage in `core/plugin-registry/stage-stop.sh`).
 - `core/pipeline/verdict.sh` — result reading and verdict classification.
 - `core/pipeline/runner.sh` — owns the signal traps; synthesizes the runner-internal rcs listed in §4.
 - `core/router/route.sh` — `_route_resolve_knob` and the per-knob resolvers (§9).

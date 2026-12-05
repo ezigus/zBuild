@@ -11,7 +11,6 @@
 4492|core/pipeline/runner.sh
 2764|core/pipeline/template.sh
 697|core/pipeline/verdict.sh
-809|core/plugin-registry/lifecycle.sh
 651|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
 1129|plugins/agent/build/tests/build-test.sh
