@@ -100,8 +100,10 @@ assert_eq "[F2b] exactly the next number is taken (9 after 8)" "TEGIVN-9" \
     "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":9,"text":"next one"}]')"
 _rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":"99","text":"text number"}]' 2>&1)" || _rc=$?
 assert_eq "[F2b] a number written as text is refused as not a new id" "1|yes" "$_rc|$([[ "$_err" == *"is not a new id"* ]] && echo yes)"
-_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1000000000000000,"text":"too big"}]' >/dev/null 2>&1 || _rc=$?
-assert_eq "[F2b] a number of more than 15 digits is refused" "1" "$_rc"
+_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1000000000000000,"text":"too big"}]' 2>&1)" || _rc=$?
+assert_eq "[F2b] a number of more than 15 digits is refused as not a new id" "1|yes" "$_rc|$([[ "$_err" == *"is not a new id"* ]] && echo yes)"
+assert_eq "[F2b] 15 digits exactly is taken" "TEBIGN-999999999999999" \
+    "$(zb_rec_apply "$T/records-given-15.json" test '[{"op":"new","kind":"finding","code":"TEBIGN","num":999999999999999,"text":"fifteen digits"}]')"
 assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-12" \
     "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":10,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":12,"text":"b"}]' | tr '\n' ' ' | sed 's/ $//')"
 # The counter itself moves in the write that gives the number, not only on the
