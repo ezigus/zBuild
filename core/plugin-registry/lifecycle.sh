@@ -190,8 +190,11 @@ _lc_owned_by_others_deny_v() {
         | unique[]' <<< "$_body" 2>/dev/null)"
 }
 
+# This file's folder without a subshell (ADR-065), "." when it was loaded by a
+# bare name: the files split from it are sourced from there.
+_ZB_LC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_LC_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_LC_DIR=.
 # shellcheck source=./stage-stop.sh
-source "${BASH_SOURCE[0]%/*}/stage-stop.sh"
+source "$_ZB_LC_DIR/stage-stop.sh"
 
 # ─── plugin_hook_call ───────────────────────────────────────────────────────
 # Source the plugin's plugin.sh and call a lifecycle hook by name.
@@ -237,4 +240,4 @@ plugin_hook_call() {
 }
 
 # shellcheck source=./hook-call-once.sh
-source "${BASH_SOURCE[0]%/*}/hook-call-once.sh"
+source "$_ZB_LC_DIR/hook-call-once.sh"

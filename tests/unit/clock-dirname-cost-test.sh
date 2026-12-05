@@ -100,8 +100,9 @@ _t5="$(cd "$REPO_ROOT/core/pipeline" && bash -c 'source verdict.sh >/dev/null 2>
     declare -F contract_version_supported >/dev/null && declare -F eb_emit_event >/dev/null && printf ok' 2>/dev/null)"
 assert_eq "[T5] verdict.sh, loaded as 'verdict.sh', loads its siblings" "ok" "$_t5"
 _t5="$(cd "$REPO_ROOT/core/plugin-registry" && bash -c 'source lifecycle.sh >/dev/null 2>&1
-    declare -F _registry_output_path_rows >/dev/null && printf ok' 2>/dev/null)"
-assert_eq "[T5] lifecycle.sh, loaded as 'lifecycle.sh', loads its siblings" "ok" "$_t5"
+    declare -F _registry_output_path_rows >/dev/null && declare -F plugin_stop_running >/dev/null \
+        && declare -F _plugin_hook_call_once >/dev/null && printf ok' 2>/dev/null)"
+assert_eq "[T5] lifecycle.sh, loaded as 'lifecycle.sh', loads its siblings (the files split from it too)" "ok" "$_t5"
 unset -f date
 
 print_test_section "T6: per-round helpers"

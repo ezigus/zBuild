@@ -134,7 +134,7 @@ else
     assert_fail "SPEC-9: the registered record includes a start time" \
         "zbuild_pg_register writes a bare pgid — nothing the sweep can prove identity from"
 fi
-if grep -qE '\.pgid"' "$REPO_ROOT/core/plugin-registry/lifecycle.sh"; then
+if grep -qE '\.pgid"' "$REPO_ROOT/core/plugin-registry/lifecycle.sh" "$REPO_ROOT/core/plugin-registry/hook-call-once.sh" "$REPO_ROOT/core/plugin-registry/stage-stop.sh"; then
     assert_fail "SPEC-9: the dispatch seam writes no record (#2024)" \
         "lifecycle.sh writes a pgid again — at that seam it can only be the engine's own, and unkillable"
 else
