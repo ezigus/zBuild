@@ -24,10 +24,13 @@
 # BR7 [change] build answers its own finding not mine, naming the test, and does
 #              not make that change again: a record naming the test holds the
 #              finding and build's answer, so test-author is shown it
-# BR8 [change] the hand-over waits for test-author: build's later tries, run to
+# BR8 [change] the hand-over stays until test-author has run: build's later tries, run to
 #              the end, keep it open until test-author has run; then it closes;
 #              handed on again later, it waits again
-# BR9 [guard]  no stage of the run takes who it names: nothing is handed on
+# BR9 [change] no stage of the run takes who it names: it is handed on all the
+#              same and stays open (seen by people, never lost)
+# BR10 [change] on the loop's last round, and any number of times, a hand-over
+#              is made and kept
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -199,8 +202,24 @@ _hand9() {   # <stages…> — build answers its record not mine for the test, i
     _build_records_write "$A9" add '[{"fix":"code","text":"you changed tests/x in the test folders"}]' >/dev/null 2>&1
     jq '[.records[]? | select(.fields.fix == ["test"])] | length' "$A9/build-records.json" 2>/dev/null
 }
-assert_eq "[BR9] no stage of the run takes the test's findings: nothing handed on" "0" "$(_hand9 test build)"
-assert_eq "[BR9] ...with test-author in the run, it is handed on" "1" "$(_hand9 test test-author build)"
+assert_eq "[BR9] no stage of the run takes the test's findings: it is still handed on, and stays open" "1" "$(_hand9 test build)"
+_build_records_write "$A9" all '[]' >/dev/null 2>&1
+assert_eq "[BR9] ...a later try, run to the end, does not close it" "1" \
+    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A9/build-records.json" 2>/dev/null)"
+# BR10: on the loop's last round, and a third time, it is handed on all the same.
+A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"
+_build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in the test folders"}]' >/dev/null 2>&1
+_i10="$(jq -r '.records[0].id' "$A10/build-records.json" 2>/dev/null)"
+_hand10() {   # <answer why> — handed on in round 3 of 3, then a try that does not find it
+    local -a _BUILD_ANSWERS=("$_i10: not mine — the test must change: tests/y: $1")
+    ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in the test folders"}]' >/dev/null 2>&1
+    _BUILD_ANSWERS=(); ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[]' >/dev/null 2>&1
+    jq -r --arg w "$1" '[.records[]? | select(.fields.fix == ["test"] and .state == "open" and (.text | contains($w)))] | length' "$A10/build-records.json" 2>/dev/null
+}
+assert_eq "[BR10] on the loop's last round: handed on, and kept open" "1" "$(_hand10 "first why")"
+stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+_hand10 "second why" >/dev/null; stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+assert_eq "[BR10] a third hand-over is kept too" "1" "$(_hand10 "third why")"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

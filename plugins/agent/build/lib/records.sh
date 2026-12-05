@@ -10,7 +10,7 @@
 # whose check that found it ran to the end and no longer found it. Build
 # answering its own finding "not mine", naming who fixes it, hands it to them:
 # a record naming them holds the finding and the answer, kept until a stage
-# that takes it has run, so that stage is shown both — a design step's finding and an untraced file only through their
+# that takes it has run (never lost), so that stage is shown both — a design step's finding and an untraced file only through their
 # hand-offs (steps-handoff.sh, steps-trace.sh), which wait for that stage and
 # end the round, so build is never left failing on a finding it is no longer
 # shown. Its answers to other stages' records are kept with them, in one write
@@ -77,48 +77,50 @@ _build_records_write() {
 }
 
 # _build_records_hand_v <var> <artifact_dir> — <var> = the hand-over items
-# ([{fix, text}]) this try keeps: each of its own records build answered not
-# mine this try, naming who fixes it, handed to the stages of this run that
-# take that word's findings, and each handed on earlier still waiting for them.
-# A hand-over waits as a handed-on step does (judge-handoff.sh, ADR-072 §5):
-# until one of those stages has run since, at most twice, never on the loop's
-# last round; while it waits it is kept, so build's tries close it only then.
-# A design step's finding and an untraced file are handed on by their own
-# hand-offs, never here; with no stage to take it, nothing is handed on.
+# ([{fix, text}]) this try keeps. Each of its own records build answers not
+# mine, naming who fixes it, is handed on: a record naming them, holding the
+# finding and the answer. Once handed on it is never lost: it is kept, try
+# after try, until a stage of this run that takes that word's findings has
+# started since it was handed on (the engine's runtime/dispatched/<stage>
+# marks, compared by the shell); with no such stage it stays open, for people
+# to see. A later answer hands it on again, in its own words. A design step's
+# finding and an untraced file are handed on by their own hand-offs, never
+# here. Each hand-over is a file of three lines (the stages that take it, who
+# fixes it, its text) in <artifact_dir>/handoffs.
 _build_records_hand_v() {
-    local -n _brh="$1"; local art="${2%/}" a id w t x f k hs rcv lines="" kf="${2%/}/build-records-handed.json"
-    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml"
+    local -n _brh="$1"; local art="${2%/}" a id w t x f r rcv over lines="" sd="${ZBUILD_STATE_DIR:-}"
+    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml" hd="${2%/}/handoffs"
+    local -a hl=()
     _brh="[]"
-    declare -F judge_handoff_put >/dev/null 2>&1 || {
-        # shellcheck source=../../../../scripts/lib/judge-handoff.sh
-        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
-    }
-    # A wait whose stage has run since is over: cleared first, so an answer
-    # this try hands it on again.
-    for f in "$art"/handoffs/build-records-handed-handed-*; do
+    # A hand-over a stage that takes it has started since is over.
+    for f in "$hd"/build-hand-*; do
         [[ -f "$f" ]] || continue
-        k="${f##*-handed-handed-}"
-        judge_handoff_state_v hs "$kf" "$k"
-        [[ "$hs" == back ]] && judge_handoff_clear "$kf" "$k"
+        mapfile -t hl < "$f"; over=0
+        for r in ${hl[0]:-}; do
+            [[ -n "$sd" && -e "$sd/runtime/dispatched/$r" && "$sd/runtime/dispatched/$r" -nt "$f" ]] && { over=1; break; }
+        done
+        (( over )) && rm -f "$f"
     done
     for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
         id="${a%%:*}"
         [[ "$id" == "$_BUILD_RCODE"-* ]] || continue
         zb_stage_answer_word_v w t "$a" || continue
         [[ "$w" == not-mine && -n "$t" && "$t" != code ]] || continue
-        _judge_topic_receivers_v rcv "$mf" "$t-findings"
-        [[ -n "$rcv" ]] || continue
         _build_own_record_text_v x "$id" "$art"
         [[ -n "$x" && ! "$x" =~ ^(the\ check\ of\ )?step\ [0-9] && "$x" != *"${_BUILD_TRACE_OWN:-traces to no design step}"* ]] || continue
-        a="${a#*:}"; a="${a# }"; a="${a//$'\n'/ }"
-        # A clear is not a judgement here: a later try may hand it on again.
-        unset "_JUDGE_HANDOFF_JUDGED[$kf|$id]"
-        judge_handoff_put "$kf" "$id" "$rcv" "$t" "$x — build answered: $a" || true
+        declare -F _judge_topic_receivers_v >/dev/null 2>&1 || {
+            # shellcheck source=../../../../scripts/lib/judge-handoff.sh
+            source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
+        }
+        rcv=""; _judge_topic_receivers_v rcv "$mf" "$t-findings"
+        a="${a#*:}"; a="${a# }"; a="${a//$'\n'/ }"; x="${x//$'\n'/ }"
+        [[ -d "$hd" ]] || mkdir -p "$hd" || return 3
+        printf '%s\n%s\n%s\n' "$rcv" "$t" "$x — build answered: $a" > "$hd/build-hand-${id//[^A-Za-z0-9-]/_}" || return 3
     done
-    for f in "$art"/handoffs/build-records-handed-handed-*; do
+    for f in "$hd"/build-hand-*; do
         [[ -f "$f" ]] || continue
-        judge_handoff_state_v hs "$kf" "${f##*-handed-handed-}"
-        [[ "$hs" == waiting ]] && lines+="$_JUDGE_HANDOFF_ANSWER"$'\x1f'"${_JUDGE_HANDOFF_FINDING//$'\x1e'/$'\n'}"$'\x1e'
+        mapfile -t hl < "$f"
+        [[ -n "${hl[1]:-}" && -n "${hl[2]:-}" ]] && lines+="${hl[1]}"$'\x1f'"${hl[2]}"$'\x1e'
     done
     [[ -n "$lines" ]] || return 0
     _brh="$(jq -nc --arg l "$lines" '[$l | split("\u001e")[] | select(. != "") | split("\u001f") | {fix: .[0], text: (.[1:] | join(" "))}]')" || return 3
