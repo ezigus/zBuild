@@ -84,6 +84,8 @@ assert_eq "[F2] a missing counter is not believed: the next id is above the file
 # the file has given, or one below its counter, is refused; the counter goes on
 # past a given number, so it is never given again.
 _GN="$T/records-given.json"
+assert_eq "[F2b] exactly the next number is taken (1 on a new code)" "TEGIVN-1" \
+    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1,"text":"given one"}]')"
 _r="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"given seven"}]')"
 assert_eq "[F2b] a given number is the record's id" "TEGIVN-7" "$_r"
 assert_eq "[F2b] ...and the counter goes on past it" "TEGIVN-8" "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","text":"next"}]')"
@@ -92,8 +94,12 @@ assert_eq "[F2b] a number the file has given is refused (rc 1)" "1" "$_rc"
 assert_contains "[F2b] ...saying the highest given" "$_err" "TEGIVN-8"
 _rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":3,"text":"below"}]' >/dev/null 2>&1 || _rc=$?
 assert_eq "[F2b] a number below the counter is refused" "1" "$_rc"
-_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":"9","text":"text number"}]' >/dev/null 2>&1 || _rc=$?
-assert_eq "[F2b] a number that is not a whole number is refused" "1" "$_rc"
+_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":8,"text":"the highest given again"}]' 2>&1)" || _rc=$?
+assert_eq "[F2b] the highest number given is refused" "1|yes" "$_rc|$([[ "$_err" == *"not a new id"* ]] && echo yes)"
+assert_eq "[F2b] exactly the next number is taken (9 after 8)" "TEGIVN-9" \
+    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":9,"text":"next one"}]')"
+_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":"99","text":"text number"}]' 2>&1)" || _rc=$?
+assert_eq "[F2b] a number written as text is refused as not a new id" "1|yes" "$_rc|$([[ "$_err" == *"is not a new id"* ]] && echo yes)"
 _rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1000000000000000,"text":"too big"}]' >/dev/null 2>&1 || _rc=$?
 assert_eq "[F2b] a number of more than 15 digits is refused" "1" "$_rc"
 assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-12" \
@@ -103,8 +109,8 @@ assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-
 assert_eq "[F2b] in one write, a new record after a given number goes on past it" "TEGIVN-20 TEGIVN-21" \
     "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":20,"text":"given"},{"op":"new","kind":"finding","code":"TEGIVN","text":"after"}]' | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "[F2b] ...and the file's counter is past it" "22" "$(jq -r '.next.TEGIVN' "$_GN")"
-_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":9.5,"text":"a fraction"}]' 2>&1)" || true
-assert_contains "[F2b] a fraction is refused as not a new id, naming the number it could take" "$_err" "from 22"
+_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":25.5,"text":"a fraction above the counter"}]' 2>&1)" || true
+assert_contains "[F2b] a fraction above the counter is refused as not a new id, naming the number it could take" "$_err" "from 22"
 _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":30.0,"text":"a whole number with a point"}]' 2>&1)" || true
 assert_contains "[F2b] a whole number written with a point is refused the same way" "$_err" "from 22"
 _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TENEWC","num":0,"text":"zero"}]' 2>&1)" || true
