@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# tests/unit/stage-record-answers-test.sh — a stage's answers to other stages'
+# records, as the changes its records file takes (#2677, ADR-077; decided with
+# the user 2026-12-04: "not mine" takes the path "done" takes). One helper,
+# used by every stage that answers records (test-author, build).
+#
+# SA1 [change] done and wrong are answered; not mine is not-mine, naming who
+#              fixes it when the answer says (the code, the design, the test)
+# SA2 [change] "the test is wrong" or "the test must change" names the test:
+#              not-mine for the test, whatever word it was given with
+# SA3 [change] a not mine naming the answering stage's own work names no one
+# SA4 [change] only a real answer to a record its prompt showed, that another
+#              stage's records file holds, is a change: not one with no answer
+#              word, to an id no records file holds, to one not shown, or to
+#              one of its own records
+# SA5 [change] its text is the answer whole, on one line
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "a stage's answers to records (#2677)"
+setup_test_env "stage-record-answers"
+# shellcheck source=../../scripts/lib/stage-record-answers.sh
+source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
+
+ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
+export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
+for c in A B C D E F G; do zb_rec_new_v _id "$ART/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-$c"; done
+# Build's own record, to answer by mistake.
+zb_rec_new_v _own "$ART/build-records.json" build finding BUREC "step 1 is not done"
+_rl=""; zb_rec_render_lines_v _rl finding "$ART/test-records.json" "$ART/build-records.json"
+_prompt="$(cut -d $'\x1f' -f3 <<< "$_rl")"$'\n'"- RLREDTEAM-4 (opened by lens-red-team): no guard"
+_reply="ANSWER TELOCK-1: done — the lock is released in the EXIT trap
+ANSWER TELOCK-2: wrong — it already holds: see lib/lock.sh
+ANSWER TELOCK-3: not mine — the design must change: SPEC-4 names no release
+ANSWER TELOCK-4: not mine — the test must change: tests/lock-test.sh: it waits on the wrong file
+ANSWER TELOCK-5: wrong — the test is wrong: tests/lock-test.sh: it reads a stale pid
+ANSWER TELOCK-6: not mine — the code must change: lib/x.sh
+ANSWER TELOCK-7: I could not tell what this means
+ANSWER RLREDTEAM-4: not mine — the design must change: no guard asked for
+ANSWER $_own: wrong — it is done"
+_ans=(); zb_answers_finish _ans "$_prompt" "$_reply"
+_ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans
+_op() { jq -r --arg i "$1" '[.[] | select(.id == $i)] | if length == 0 then "none" else .[0] | "\(.state)|\(.note.fix // "")" end' <<< "$_ops"; }
+
+assert_eq "[SA1] done is answered" "answered|" "$(_op TELOCK-1)"
+assert_eq "[SA1] wrong is answered" "answered|" "$(_op TELOCK-2)"
+assert_eq "[SA1] not mine naming the design is not-mine for the design" "not-mine|design" "$(_op TELOCK-3)"
+assert_eq "[SA1] not mine naming the test is not-mine for the test" "not-mine|test" "$(_op TELOCK-4)"
+assert_eq "[SA2] \"the test is wrong\" is not-mine for the test, given with wrong" "not-mine|test" "$(_op TELOCK-5)"
+assert_eq "[SA3] build's not mine naming the code (its own work) names no one" "not-mine|" "$(_op TELOCK-6)"
+assert_eq "[SA4] a line with no answer word is no change" "none" "$(_op TELOCK-7)"
+assert_eq "[SA4] ...nor one to an id no records file holds" "none" "$(_op RLREDTEAM-4)"
+assert_eq "[SA4] ...nor one to its own record" "none" "$(_op "$_own")"
+_ans=(); zb_answers_finish _ans "${_prompt//- TELOCK-1 */}" "ANSWER TELOCK-1: done — x"
+zb_stage_answer_ops_v _ops "$ART" build code _ans
+assert_eq "[SA4] ...nor one to a record its prompt did not show" "[]" "$_ops"
+_ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-1: done — line one
+    line two"
+zb_stage_answer_ops_v _ops "$ART" build code _ans
+assert_eq "[SA5] its text is the answer whole, on one line" "done — line one line two" "$(jq -r '.[0].text' <<< "$_ops")"
+zb_rec_apply "$ART/build-records.json" build "$_ops" > /dev/null; _rc=$?
+assert_eq "[SA5] ...and the records file takes the changes" "0|1" "$_rc|$(jq '[.answers[] | select(.id == "TELOCK-1")] | length' "$ART/build-records.json")"
+
+print_test_results
+exit $((FAIL > 0))

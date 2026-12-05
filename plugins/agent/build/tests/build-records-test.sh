@@ -1,0 +1,116 @@
+#!/usr/bin/env bash
+# plugins/agent/build/tests/build-records-test.sh — build keeps its answers to
+# other stages' records in its own records file (#2677 PR 4a, ADR-077; decided
+# with the user 2026-12-04: "not mine" takes the path "done" takes).
+#
+# BR1 [change] build's answers to test's records are kept in build-records.json:
+#              "the test is wrong" is not-mine for the test, a not mine naming
+#              the design not-mine for the design
+# BR2 [change] such an answer is not also handed to build-tests-result.json or
+#              build-design-result.json, which keep only answers to findings of
+#              stages not yet moved to records
+# BR3 [change] a records file build cannot write ends the try broken, said in
+#              the records library's words
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# shellcheck source=../../../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "build keeps its answers to records (#2677)"
+setup_test_env "plugin-build-records"
+
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
+export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
+export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+mkdir -p "$ZBUILD_EVENTS_DIR"
+export ZBUILD_RUN_ID="build-records-$$" ZBUILD_STAGE_TRY=1 ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
+ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
+
+# shellcheck source=../../../../plugins/agent/build/plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# shellcheck source=../../../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
+
+SCOPE_MANIFEST="$TEST_TEMP_DIR/scope-manifest.md"
+printf '+ tests/\n+ plugins/\n' > "$SCOPE_MANIFEST"
+REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO/tests/fixtures"
+( cd "$REPO" && git init -q && git config user.email t@zbuild && git config user.name t \
+  && echo seed > tests/fixtures/seed.txt && git add -A && git commit -q -m seed )
+export ZBUILD_REPO_ROOT="$REPO"
+# The model, replaced at the outside: a fake claude on PATH that answers with
+# the reply in $FAKE_REPLY (ADR-012). Scope redaction runs as itself.
+export HOME="$TEST_TEMP_DIR/home"; mkdir -p "$HOME/.zbuild"
+printf '%s' "bootstrap" > "$HOME/.zbuild/scope-override-token"
+export ZBUILD_SCOPE_OVERRIDE=1
+mkdir -p "$TEST_TEMP_DIR/bin"
+cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
+#!/usr/bin/env bash
+cat > /dev/null
+jq -n --arg r "$(cat "$FAKE_REPLY")" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
+MOCK
+chmod +x "$TEST_TEMP_DIR/bin/claude"
+export PATH="$TEST_TEMP_DIR/bin:$PATH" FAKE_REPLY="$TEST_TEMP_DIR/reply"
+A="$TEST_TEMP_DIR/artifacts"; mkdir -p "$A"
+printf '%s' '{"schema_version":1,"goal":"g","steps":[{"id":"s1","description":"d","files":["tests/fixtures/x.txt"],"estimated_lines":1}]}' > "$A/plan.json"
+# test's records, by the records library; the prompt build is shown holds them
+# as the engine draws them (Previous work), and a lens finding not yet a record.
+_t1=""; _t2=""
+zb_rec_new_v _t1 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1"
+zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2"
+# A lens finding not yet a record, by the result writer.
+stage_result_write "$A/lens-red-team-code-result.json" fail "1 finding" \
+    '{"findings":[{"n":1,"id":"RLREDTEAM-4","text":"no guard"}]}' >/dev/null
+# Build's Previous work, as the engine writes it for a dispatch of build.
+# shellcheck source=../../../../core/pipeline/state_helpers.sh
+source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+# shellcheck source=../../../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+_TPL_STAGES=(test lens-red-team-code build)
+# The engine's setup is not run under set -e; neither is it here.
+set +e
+init_state "$TEST_TEMP_DIR/pipeline-state.json" run-1 7 >/dev/null 2>&1
+_update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" test complete
+_update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" lens-red-team-code complete
+_idx="$(_inputs_resolve_stage build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR")"
+_b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
+set -e
+assert_contains "[BR0] build's Previous work shows test's record (the engine's own drawing)" "$(cat "$_b/previous-work.md" 2>/dev/null)" "$_t1 (opened by test)"
+export ZBUILD_STAGE_BLOCKS="$_b" ZBUILD_STATE_DIR="$TEST_TEMP_DIR" ZBUILD_ARTIFACT_DIR="$A"
+_run() {
+    set +e
+    _build_stage_run_inner "$SCOPE_MANIFEST" "$A/plan.json" "$A/diff.patch" \
+        "$A/build-summary.json" "$A" >/dev/null 2>&1
+    set -e
+}
+
+# ── BR1 / BR2 ────────────────────────────────────────────────────────────────
+cat > "$FAKE_REPLY" <<EOF
+ANSWER $_t1: wrong — the test is wrong: tests/lock-test.sh: it reads a stale pid
+ANSWER $_t2: not mine — the design must change: SPEC-4 names no release
+ANSWER RLREDTEAM-4: not mine — the design must change: no guard asked for
+LOOP_COMPLETE
+EOF
+_run
+_ans() { jq -r --arg i "$1" '[.answers[]? | select(.id == $i)][-1] | "\(.state)|\(.fix // "")"' "$A/build-records.json" 2>/dev/null; }
+assert_eq "[BR1] \"the test is wrong\" to test's record is kept as not-mine for the test" "not-mine|test" "$(_ans "$_t1")"
+assert_eq "[BR1] a not mine naming the design is not-mine for the design" "not-mine|design" "$(_ans "$_t2")"
+assert_eq "[BR2] neither is also in build-tests-result.json" "0" \
+    "$(jq --arg a "$_t1" --arg b "$_t2" '[.data.findings[]?.text | select(startswith($a) or startswith($b))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
+assert_eq "[BR2] ...nor in build-design-result.json" "0" \
+    "$(jq --arg b "$_t2" '[.data.findings[]?.text | select(startswith($b))] | length' "$A/build-design-result.json" 2>/dev/null || echo 0)"
+assert_contains "[BR2] a not mine to a lens finding (not yet a record) still goes to design's file" \
+    "$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/build-design-result.json" 2>/dev/null)" "RLREDTEAM-4"
+
+# ── BR3 ──────────────────────────────────────────────────────────────────────
+[[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"
+mkdir -p "$A/build-records.json/x"
+_run
+assert_eq "[BR3] a records file build cannot write ends the try broken" "broken" "$(jq -r '.outcome' "$A/build-summary.json" 2>/dev/null)"
+assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

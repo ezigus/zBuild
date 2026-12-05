@@ -24,7 +24,10 @@ description: |
 # #2677 (ADR-077, decided 2026-12-04): shown the findings other stages keep
 # as records (test's failing checks), each answered by id until this stage
 # moves to records itself.
+# #2677 (decided with the user 2026-12-04): its answers to other stages'
+# records are kept in its own records file, "not mine" naming who fixes it.
 records:
+  creates: [finding]
   sees: [finding]
 
 hooks:
@@ -138,6 +141,13 @@ outputs:
     description: "findings build answered not mine that design must settle, with its answer and the finding"
     path: "${artifact_dir}/build-design-result.json"
     type: routed-findings.json@1
+    format: json
+    required: false
+  # #2677 (ADR-077): build's answers to other stages' records.
+  - id: build_records
+    description: "build's answers to other stages' findings, a not mine naming who fixes it"
+    path: "${artifact_dir}/build-records.json"
+    type: records.json@2
     format: json
     required: false
   - id: build_stage_summary

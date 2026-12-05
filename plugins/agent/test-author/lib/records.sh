@@ -21,20 +21,12 @@ declare -gA _TA_REC_FILE=()
 declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-file.sh"
 # shellcheck source=../../../../scripts/lib/record-view.sh
 declare -F zb_rec_message >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-view.sh"
-# shellcheck source=../../../../scripts/lib/stage-answers.sh
-declare -F zb_answer_not_mine_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-answers.sh"
+# shellcheck source=../../../../scripts/lib/stage-record-answers.sh
+source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
 # _ta_is_record <artifact_dir> <id> — rc 0 when another stage's records file
-# there holds <id> (read by the shell; the library writes them compact).
-_ta_is_record() {
-    local f c
-    for f in "${1%/}"/*-records.json; do
-        [[ -f "$f" && "${f##*/}" != test-author-records.json ]] || continue
-        c=""; IFS= read -r -d '' c < "$f" || true
-        [[ "$c" == *"\"id\":\"$2\""* ]] && return 0
-    done
-    return 1
-}
+# there holds <id> (zb_stage_is_record).
+_ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
 
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
 # (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
@@ -53,40 +45,24 @@ _ta_is_record() {
 # naming test-author itself names no one. Rc of the write; a try with nothing
 # to change writes nothing.
 _ta_records_write() {
-    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-records.json" ids="" a id why t w k ans="" l lines="" ran=""
-    local -a files=() cur=(--arg cur '')
+    local art="${1%/}" scope="${2:-none}" rec="${1%/}/test-author-records.json" a k l lines="" ran=""
+    local -a cur=(--arg cur '')
     local code="${_TA_FCODE:-TAFND}"; code="${code:0:2}REC"
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" test-author "[]" > /dev/null; return
     fi
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
-    for a in "$art"/*-records.json; do [[ -f "$a" && "$a" != "$rec" ]] && files+=("$a"); done
-    for a in ${_TA_ANSWERS[@]+"${_TA_ANSWERS[@]}"}; do
-        id="${a%%:*}"
-        [[ -n "$id" && "$id" != "${code:0:2}"* && "$id" =~ ^[A-Z][A-Z0-9]+-[0-9]+$ ]] || continue
-        [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]] || continue
-        zb_answer_kind_v k "$a"
-        case "$k" in done|wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
-        _ta_is_record "$art" "$id" || continue
-        t=""
-        if [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a"; then
-            zb_not_mine_target_v t "$why"; [[ "$t" == test ]] && t=""
-        fi
-        l="${a#*:}"; l="${l# }"
-        ans+="$id"$'\x1f'"$w"$'\x1f'"$t"$'\x1f'"${l//$'\n'/ }"$'\n'
-        [[ " $ids " == *" $id "* ]] || ids+="${ids:+ }$id"
-    done
-    local msg='{}'
-    if [[ -n "$ids" ]]; then
-        msg="$(zb_rec_message engine test-author "$ids" "" "${files[@]}")" || return
-    fi
+    # Its answers to other stages' records (zb_stage_answer_ops_v): a not mine
+    # naming test-author itself names no one.
+    local answers="[]"
+    zb_stage_answer_ops_v answers "$art" test-author test _TA_ANSWERS || return
     for l in ${_TA_REC_LINES[@]+"${_TA_REC_LINES[@]}"}; do
         k="${l#*$'\x1f'}"; lines+="$l"$'\x1f'"${_TA_REC_FILE[$k]:-}"$'\x1e'
     done
     for a in ${_TA_BEFORE_RAN[@]+"${_TA_BEFORE_RAN[@]}"}; do ran+="$a"$'\x1f'; done
     local listed=""; for a in ${_TA_BEFORE_LISTED[@]+"${_TA_BEFORE_LISTED[@]}"}; do listed+="$a"$'\x1f'; done
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ans "$ans" --arg ran "$ran" --arg listed "$listed" --argjson m "$msg" "${cur[@]}" '
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --argjson answers "$answers" "${cur[@]}" '
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects] else [] end) as $have
@@ -112,9 +88,6 @@ _ta_records_write() {
               | select(((.fields.check // "") != "before-run")
                   or ((.fields.about // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
               | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
-      | [ $ans | split("\n")[] | select(. != "") | split("\u001f")
-          | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],
-             text: (.[3:] | join(" ")), note: (if .[2] != "" then {fix: .[2]} else {} end)} ] as $answers
       | if ($doc != null and ($ok | not)) then "BAD []" else ($own + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
