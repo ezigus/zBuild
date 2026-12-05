@@ -54,7 +54,7 @@ _ireq_records_write() {
         | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($words[.id] != .text)
               | {op: "move", id, to: (if $held[.id] == "open" then "rejudge" else "open" end), note: {text}}]) as $rw
         | $new + $mv + $rw' <<< "$list" 2>/dev/null)" \
-        || { [[ -e "$file" ]] && { zb_rec_apply "$file" intake "[]" > /dev/null; return; }; return 3; }
+        || { local _r=0; [[ -e "$file" ]] && { zb_rec_apply "$file" intake "[]" > /dev/null || _r=$?; }; (( _r )) && return "$_r"; return 3; }
     # Nothing to change (a kept list): the file is still this run's list.
     [[ "$ops" == "[]" && -f "$file" ]] && { touch "$file"; return 0; }
     zb_rec_apply "$file" intake "$ops" > /dev/null

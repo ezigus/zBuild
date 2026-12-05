@@ -116,6 +116,9 @@ _rc=0; _ireq_records_write "$L7b" '{"requirements":[],"removed":[{"id":"RQXAB-2"
 assert_eq "[IR7] a removed id given twice, or with no words, is written once, removed" "0|RQXAB-2 RQXAB-3|removed removed" \
     "$_rc|$(jq -r '[.records[].id] | join(" ")' "$L7b" 2>/dev/null)|$(jq -r '[.records[].state] | join(" ")' "$L7b" 2>/dev/null)"
 
+_rc=0; _ireq_records_write "$L7b" 'not a list' 2>/dev/null || _rc=$?
+assert_eq "[IR7] a list that cannot be read is no write that worked (rc 3), on a sound file" "3" "$_rc"
+
 print_test_section "IR8: a removed one in its latest words"
 L8="$TEST_TEMP_DIR/rm-words.json"
 _ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two"}]}'
