@@ -134,6 +134,37 @@ case "$_SIG_ERR" in
   *) assert_fail "[SPEC-3b] SIGTERM must report 'total: ABORTED — interrupted'" "stderr: $_SIG_ERR" ;;
 esac
 
+# ─── [SPEC-4] CHANGE: a signal between a tier's start and its record ─────────
+# CI run 47511809643 (ubuntu): SIGTERM landed after the runner started the unit
+# tier but before it recorded the tier's process, so the handler never signalled
+# it and waited out its 30 s test. The hook holds the runner in that moment
+# (after the unit tier starts) until the test has signalled it, so the signal is
+# handled there, every time: the runner must still end at once, as SPEC-3.
+_REL="$TEST_TEMP_DIR/released"; rm -f "$_ZB_SIG_MARKER" "$_REL"
+env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET \
+    -u UPDATE_GOLDEN \
+    ZBUILD_TESTS_DIR="$SLOW" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" \
+    ZBUILD_MUTATION_DIR="$EMPTY_MUT" ZBUILD_LINT_CMD=true \
+    ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" \
+    _ZBUILD_TEST_HOLD_AFTER_START="unit:$_REL" \
+    bash "$RUN_TESTS" --tier all >"$TEST_TEMP_DIR/sig4.out" 2>"$TEST_TEMP_DIR/sig4.err" &
+_sig4_pid=$!
+_waited=0
+while [[ ! -e "$_ZB_SIG_MARKER" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+_sig4_rc=0
+if [[ ! -e "$_ZB_SIG_MARKER" ]]; then
+    : > "$_REL"; zb_test_kill_tree "$_sig4_pid"; wait "$_sig4_pid" 2>/dev/null || true
+    assert_fail "[SPEC-4] the slow tier test started before the signal" "no start marker after 20 s"
+    _sig4_rc="not started"
+else
+    kill -TERM "$_sig4_pid" 2>/dev/null
+    : > "$_REL"
+    wait_for_exit "$_sig4_pid" 200 0.05 || _sig4_rc=$?
+    [[ "$_sig4_rc" == 124 ]] && zb_test_kill_tree "$_sig4_pid"
+fi
+assert_eq "[SPEC-4] a signal as a tier starts: the runner still ends at once, rc 143" "143" "$_sig4_rc"
+assert_contains "[SPEC-4] ...saying it was interrupted" "$(cat "$TEST_TEMP_DIR/sig4.err" 2>/dev/null)" "total: ABORTED — interrupted"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

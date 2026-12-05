@@ -1,6 +1,6 @@
 # ADR-012 — Test Tiering and CI Gating
 
-**Status:** Accepted; amended 2026-11-27 (#2639: a signalled process is waited for with a limit; mock and fake, and data our own code writes is written by it); amended 2026-11-27 (follow-up to #2630: a guard's redirections, a spy's call, a name read as text); amended 2026-11-26 (#2630: a test never fakes our own code); amended 2026-11-26 (#2615: a test never reads the real checkout; a lint test never runs its lint over the real tree); amended 2026-11-08 (tests are deterministic); amended 2026-11-11 (#2525: a test reads no clock to see how long something took); amended 2026-11-09 (#2510: a test signals only the processes it started)  ; amended 2026-11-14 (#2541: the suite sweeps the temp folders its tests left)
+**Status:** Accepted; amended 2026-12-05 (the suite runner, sent TERM, ends at once whenever the signal lands); amended 2026-11-27 (#2639: a signalled process is waited for with a limit; mock and fake, and data our own code writes is written by it); amended 2026-11-27 (follow-up to #2630: a guard's redirections, a spy's call, a name read as text); amended 2026-11-26 (#2630: a test never fakes our own code); amended 2026-11-26 (#2615: a test never reads the real checkout; a lint test never runs its lint over the real tree); amended 2026-11-08 (tests are deterministic); amended 2026-11-11 (#2525: a test reads no clock to see how long something took); amended 2026-11-09 (#2510: a test signals only the processes it started)  ; amended 2026-11-14 (#2541: the suite sweeps the temp folders its tests left)
 **Date:** 2026-05-25  
 **Deciders:** zbuild core team  
 
@@ -212,6 +212,10 @@ On #1722 run 45872552515 a test replaced the project's own `acceptance_negctl_ch
 - **Mock and fake mean different things.** A stand-in for an outside service is a *mock*, which answers with replies written by hand, or a *fake*, a working stand-in that keeps what is written to it. Earlier text here that says "fake" for any stand-in (the 2026-11-08 and #2630 amendments, `config/test-fake-wrappers.txt`) means either; its rules do not change.
 - **Data our own code writes to an outside service is written, in a test, by that code, into a fake.** When code reads back, from GitHub, the network, a model or any external program, something our own code wrote there, the test lets our code write it, never a mock reply that holds what the test's author assumed our code writes. On #2534 every race test handed back the other run's claim note as a hand-written reply, which hid that a finished run's note still wins a later run's claim. `.zbuild/rules.md` says it, and the tests lens reports such a mock (ADR-040, amended 2026-11-27).
 
+## Amendment 2026-12-05 — the suite runner, sent TERM, ends at once whenever the signal lands
+
+- **The suite runner, sent TERM, ends at once, whenever the signal lands.** `scripts/run-tests.sh --tier all`, running its tiers at once (its default), signals every tier subshell it has started — the jobs its shell is running (`jobs -p`), never a list kept after each start — waits for them, says `total: ABORTED — interrupted` and re-raises TERM, so it exits 143. On CI run 47511809643 (ubuntu) SIGTERM was handled after the runner started the unit tier and before it recorded it, so the handler never signalled that tier and waited out its 30 s test. A test hook (`_ZBUILD_TEST_HOLD_AFTER_START=<tier>:<file>`) holds the runner right after a tier starts until the test's file is there, so a test can signal it in that moment every time. (What this does not say: the serial path (`ZBUILD_TIER_CONCURRENCY=0`, or `UPDATE_GOLDEN=1`) runs its tiers where `jobs -p` does not see them, and waits them out; the test files a tier started are not signalled with it, and may run on after the runner has ended; INT runs the same handler, but no test sends it — a test file is run with INT ignored, which cannot be trapped.)
+
 ## Enforced by
 
 - Amendment 2026-11-27 (#2639: a signalled process waited for with a limit; mock and fake) → `tests/unit/test-wait-for-exit-test.sh` [#2639/SPEC-3] (its status, 128 + the signal, and 124 for one that ignores it, its child that ignores it too gone with it); `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3] (waits 10 s with `wait_for_exit`, short of the slow test's 30 s, and fails when the start marker never appears); `tests/unit/tests-lens-and-rules-test.sh` [#2639/SPEC-4] (`.zbuild/rules.md`, the tests lens and this ADR define both words, and neither text uses "fake" as the verb for any stand-in; the rule; the lens looks for the mock)
@@ -234,6 +238,7 @@ On #1722 run 45872552515 a test replaced the project's own `acceptance_negctl_ch
 - Per-tier runner: the `total:` summary line → `tests/unit/run-tests-total-note-test.sh`; only `*-test.sh` files are run (the filename rule) → `tests/unit/run-tests-files-guard-test.sh`.
 - Coverage denominator (#1761) → `tests/unit/coverage-untraced-file-test.sh`.
 - The other statements above (the tier constraints, the golden and mutation conventions, the CI job graph, empty tiers) have no test yet.
+- Amendment 2026-12-05 (the suite runner, sent TERM, ends at once) → `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3] (TERM mid-run: rc 143, `total: ABORTED — interrupted`), [SPEC-4] (TERM right after a tier starts, held there by the hook: the same)
 
 ## Implementation Notes (Phase 0.5 — issue #291)
 
