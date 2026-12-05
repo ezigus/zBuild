@@ -45,8 +45,7 @@
 #          untraced file: it reaches design (#2677: build's record of it names
 #          design, so design is shown it), and the
 #          try fails so the round ends and design runs
-# BS27 [#2677] a not mine to the untraced file naming another stage than
-#          design leaves its record build's (naming the code)
+# BS27 [#2677] a not mine to the untraced file naming not design: still build's
 # BS23 [#2629, ADR-075 §2] a file the try changed that no step's areas hold
 #          and no done answer names: build's try is unusable (untraced_change),
 #          the finding naming the file in the rule's words
@@ -309,12 +308,11 @@ _run bs25 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — design must a
 assert_contains "[BS25] not mine to a file whose name holds a tab and a backslash before n reaches design, named byte for byte" \
     "$(_dsg)" "$_bs25n"
 rm -f "${R:?}/$_bs25n"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
-# BS27 (#2677): a not mine naming any other stage leaves the untraced file
-# build's: its record still names the code, so build is still shown it.
+# BS27 (#2677): a not mine naming another stage leaves the untraced file build's.
 printf 'x\n' > "${R:?}/core/claim/stray.sh"
 _run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 _uid="$(jq -r '[.records[]? | select(.state == "open" and (.text | startswith("core/claim/stray.sh traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
-assert_eq "[BS27] (fixture) the stray file is an untraced file" "1" "$([[ -n "$_uid" ]] && echo 1 || echo 0)"
+[[ -n "$_uid" ]] || assert_fail "[BS27] (fixture) the stray file is an untraced file" "no record"
 _run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — the test must change: tests/claim-test.sh: it pins the old file"$'\nLOOP_COMPLETE' reuse
 assert_eq "[BS27] a not mine naming the test leaves the untraced file's record build's" "open|code" \
     "$(jq -r --arg i "$_uid" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$AD/build-records.json" 2>/dev/null)"

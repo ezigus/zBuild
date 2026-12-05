@@ -14,12 +14,16 @@
 # BR4 [change] build's own findings (here: its change to the test folders, put
 #              back) are records in build-records.json, each naming who fixes
 #              it (the code), never a findings list in build-summary.json
-# BR5 [change] build answers its own finding not mine, naming the test: the
-#              record names the test, so test-author is shown it; it is not
-#              also handed to build-tests-result.json
+# BR5 [change] build answers its own finding not mine, naming the test: a
+#              record naming the test holds the finding and the answer, so
+#              test-author is shown it; it is not also handed to
+#              build-tests-result.json
 # BR6 [change] a try whose checks ran to the end (here its design-step check
 #              refuses a step) and no longer find it closes the record; found
 #              again later, the same record is reopened
+# BR7 [change] build answers its own finding not mine, naming the test, and does
+#              not make that change again: a record naming the test holds the
+#              finding and build's answer, so test-author is shown it
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -104,6 +108,8 @@ cat > "$FAKE_REPLY" <<EOF
 ANSWER $_t1: wrong — the test is wrong: tests/lock-test.sh: it reads a stale pid
 ANSWER $_t2: not mine — the design must change: SPEC-4 names no release
 ANSWER RLREDTEAM-4: not mine — the design must change: no guard asked for
+ANSWER BUFND-9: not mine — the design must change: it is not mine
+ANSWER BUFND-8: not mine — tests/lock-test.sh pins it
 LOOP_COMPLETE
 EOF
 _run
@@ -114,6 +120,8 @@ assert_eq "[BR2] neither is also in build-tests-result.json" "0" \
     "$(jq --arg a "$_t1" --arg b "$_t2" '[.data.findings[]?.text | select(startswith($a) or startswith($b))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
 assert_eq "[BR2] ...nor in build-design-result.json" "0" \
     "$(jq --arg b "$_t2" '[.data.findings[]?.text | select(startswith($b))] | length' "$A/build-design-result.json" 2>/dev/null || echo 0)"
+assert_eq "[BR2] a not mine to a finding in build's own result (BUFND) goes to neither file" "0" \
+    "$(for f in "$A/build-design-result.json" "$A/build-tests-result.json"; do [[ -s "$f" ]] && jq -r '.data.findings[]?.text' "$f"; done | grep -c 'BUFND-[89]' || true)"
 assert_contains "[BR2] a not mine to a lens finding (not yet a record) still goes to design's file" \
     "$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/build-design-result.json" 2>/dev/null)" "RLREDTEAM-4"
 
@@ -137,7 +145,10 @@ export ZBUILD_STAGE_BLOCKS="$_b"
 assert_contains "[BR4] ...which build is shown next try" "$(cat "$_b/previous-work.md" 2>/dev/null)" "$_own_id"
 printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
 FAKE_EDIT=tests/fixtures/seed.txt _run
-assert_eq "[BR5] its own finding answered not mine for the test names the test" "open|test" \
+_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.fix == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
+assert_contains "[BR5] its own finding answered not mine for the test: a record naming the test holds it" "$_tr" "in the test folders"
+assert_contains "[BR5] ...with build's answer" "$_tr" "it pins the old text"
+assert_eq "[BR5] the change put back again this try is still build's own record" "open|code" \
     "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$A/build-records.json" 2>/dev/null)"
 assert_eq "[BR5] ...and is not also in build-tests-result.json" "0" \
     "$(jq --arg a "$_own_id" '[.data.findings[]?.text | select(contains($a))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
@@ -150,8 +161,13 @@ printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
 FAKE_EDIT=tests/fixtures/seed.txt _run
 assert_eq "[BR6] found again later: the same record is reopened" "open" \
     "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | .state' "$A/build-records.json" 2>/dev/null)"
-assert_eq "[BR6] ...and no second record is made for it" "1" \
-    "$(jq '[.records[]? | select(.text | contains("in the test folders"))] | length' "$A/build-records.json" 2>/dev/null)"
+assert_eq "[BR6] ...and no second record of build's own is made for it" "1" \
+    "$(jq '[.records[]? | select((.text | contains("in the test folders")) and .fields.fix == ["code"])] | length' "$A/build-records.json" 2>/dev/null)"
+printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
+FAKE_EDIT=plugins/seed.sh _run
+_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.fix == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
+assert_contains "[BR7] an open record naming the test holds the finding" "$_tr" "in the test folders"
+assert_contains "[BR7] ...and build's answer" "$_tr" "the test must change: tests/fixtures/seed.txt: it pins the old text"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

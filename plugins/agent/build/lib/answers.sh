@@ -60,6 +60,9 @@ _build_test_wrong() {
         # _build_write_handoffs), and build's own check's are the old path's.
         zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
         [[ -n "$_btw_ta" && "${a%%:*}" == "$_btw_ta"-* ]] && continue
+        # Build's own findings in its result (the engine's "changed nothing"
+        # note) are its to fix.
+        [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]] && continue
         zb_not_mine_target_v t "$why"
         [[ "$t" == test ]] || continue
         tf=""; _btw_w=()
@@ -92,6 +95,9 @@ _build_write_handoffs() {
         zb_stage_is_record "$art" build "${a%%:*}" && continue   # #2677: an answer in its records
         # #2677: one to its own record names who fixes it on the record.
         [[ "${a%%:*}" == "${_BUILD_RCODE:-BUREC}"-* ]] && continue
+        # Its own findings in its result (the engine's "changed nothing" note)
+        # are its to fix.
+        [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]] && continue
         zb_not_mine_target_v t "$why"
         if [[ "$t" == design || ( -n "$ta" && "${a%%:*}" == "$ta"-* ) ]]; then
             lines+="${a%%:*}: build answered not mine: $why${_ZB_ANS_FINDING[${a%%:*}]:+ — the finding: ${_ZB_ANS_FINDING[${a%%:*}]//$'\n'/ }}"$'\n'

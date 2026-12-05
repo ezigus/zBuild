@@ -142,8 +142,9 @@ _build_secret_check() {
 # _build_stage_run_checked <same args as _build_stage_run_inner>  (#2371)
 # Build checks its own change: after a pass that finished, it scans the change
 # for secrets. #2460 (ADR-054 §6a): the engine owns every retry — a secret ends
-# the try `unusable`, with where it is (never the value) as its findings, and
-# the engine runs build again, the next try shown them under Previous work.
+# the try `unusable`, with where it is (never the value) as its findings —
+# build's records (#2677) — and the engine runs build again, the next try
+# shown them under Previous work.
 # A pass that did not finish ends the stage as it said.
 _build_stage_run_checked() {
     local summary_json="$4"
@@ -156,12 +157,22 @@ _build_stage_run_checked() {
         stage_result_add "$summary_json" "$_BUILD_SECRET_OUTCOME" "the change could not be scanned for secrets" 2>/dev/null || true
         return 0
     fi
-    [[ ${#_BUILD_SECRET_FINDINGS[@]} -eq 0 ]] && return 0
+    # #2677: each secret is a record of build's, kept apart as the secret
+    # check's: this check alone closes them, once a try's change holds none.
+    local _sart="${5:-${summary_json%/*}}" _sb="" _items="[]"
+    if [[ ${#_BUILD_SECRET_FINDINGS[@]} -eq 0 ]]; then
+        [[ -s "$_sart/build-records.json" ]] && { IFS= read -r -d '' _sb < "$_sart/build-records.json" || true; }
+        [[ "$_sb" == *'"check":"secret"'* ]] || return 0
+        _build_records_set "$_sart" all "[]" secret && return 0
+        stage_result_add "$summary_json" broken "$_BUILD_REC_FAIL" 2>/dev/null || true
+        return 1
+    fi
     emit_event "build.checks.failed" "plugin=build" "findings=${#_BUILD_SECRET_FINDINGS[@]}" 2>/dev/null || true
-    local _fj _tmp
-    _fj="$(printf '%s\n' "${_BUILD_SECRET_FINDINGS[@]}" | stage_findings_json "${summary_json%/*}" "${_BUILD_FCODE:-}")"
-    _tmp="$(jq --argjson f "${_fj:-[]}" '.data = ((.data // {}) + {findings: $f})' "$summary_json" 2>/dev/null)" \
-        && printf '%s\n' "$_tmp" | atomic_write "$summary_json" || true
+    _items="$(printf '%s\n' "${_BUILD_SECRET_FINDINGS[@]}" | jq -Rnc '[inputs | select(length > 0) | {fix: "code", text: .}]')" || _items="[]"
+    if ! _build_records_set "$_sart" all "$_items" secret; then
+        stage_result_add "$summary_json" broken "$_BUILD_REC_FAIL" 2>/dev/null || true
+        return 1
+    fi
     stage_result_add "$summary_json" unusable \
         "the change holds ${#_BUILD_SECRET_FINDINGS[@]} secret(s) — the next try removes them" 2>/dev/null || true
     stage_summary_write "$(dirname "$summary_json")/build-summary.md" "build" "fail" \
