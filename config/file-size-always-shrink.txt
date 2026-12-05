@@ -14,7 +14,6 @@
 651|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
 1129|plugins/agent/build/tests/build-test.sh
-521|plugins/agent/intake/lib/requirements.sh
 517|plugins/agent/validate/tests/validate-test.sh
 836|plugins/tool/test/tests/test-test.sh
 568|scripts/lib/acceptance-negctl.sh
