@@ -8,9 +8,8 @@
 # (zb_answers_finish reads them). An answer to a record is kept in the
 # answering stage's records file: done and wrong are `answered`; not mine is
 # `not-mine`, naming who fixes it when the answer says (fix: code, design,
-# test), so that stage is shown the finding; "the test is wrong" or "the test
-# must change" at the start of the reason names the test whatever word it came
-# with.
+# test), so that stage is shown the finding; "the test is wrong:" or "the test
+# must change:" (with its colon) names the test whatever word it came with.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -54,8 +53,9 @@ zb_stage_answer_ops_v() {
     # The stage's own prefix, from its records file (its records' ids).
     [[ -s "$art/$st-records.json" ]] && { l=""; IFS= read -r -d '' l < "$art/$st-records.json" || true
         [[ "$l" =~ \"next\":\{\"([A-Z]{2}) ]] && pre="${BASH_REMATCH[1]}"; }
-    # The reason starts with it, right after the answer word and its dash.
-    local tw='^[^:]*:[[:space:]*_`]*(done|wrong|not[[:space:]]+mine)[[:space:]*_`]*(—|–|-|:)+[[:space:]]*the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)'
+    # The phrase with its colon, anywhere, in any marks: as build read it before
+    # records (_build_test_wrong); without its colon it is prose.
+    local tw='the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)[[:space:]*_`]*:'
     for a in ${_zsaa[@]+"${_zsaa[@]}"}; do
         id="${a%%:*}"
         [[ "$id" =~ ^[A-Z]{3}[A-Z0-9]{2,3}-[0-9]{1,15}$ && ( -z "$pre" || "$id" != "$pre"* ) ]] || continue

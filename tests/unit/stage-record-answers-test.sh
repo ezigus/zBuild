@@ -6,9 +6,10 @@
 #
 # SA1 [change] done and wrong are answered; not mine is not-mine, naming who
 #              fixes it when the answer says (the code, the design, the test)
-# SA2 [change] a reason that starts "the test is wrong" or "the test must
-#              change" names the test: not-mine for the test, whatever word it
-#              was given with; the phrase anywhere else changes nothing
+# SA2 [change] "the test is wrong:" or "the test must change:" (the phrase
+#              with its colon, as build read it before records, in any marks)
+#              names the test: not-mine for the test, whatever word it came
+#              with; the phrase without its colon changes nothing
 # SA3 [change] a not mine naming the answering stage's own work names no one
 # SA4 [change] only a real answer to a record its prompt showed, that another
 #              stage's records file holds, is a change: not one with no answer
@@ -78,6 +79,19 @@ zb_rec_answer "$ART/test-author-records.json" test-author "$_mo" "$_own" answere
 _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER $_own: wrong — it is done"
 zb_stage_answer_ops_v _ops "$ART" build code _ans; _rc=$?
 assert_eq "[SA4] its own record is never answered, though another stage's file names it" "0|[]" "$_rc|$_ops"
+# The shapes models write it in, as build read them before records (#2649:
+# marks, the reason first, no dash): each names the test.
+for _shape in "**wrong —** the test is wrong: tests/lock-test.sh: stale pid" \
+              "wrong — lib/lock.sh already releases it, so the test is wrong: tests/lock-test.sh asserts the old pid" \
+              "wrong (the test is wrong: tests/lock-test.sh: stale pid)" \
+              "Wrong. The test must change: tests/lock-test.sh waits on the wrong file"; do
+    _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: $_shape"
+    zb_stage_answer_ops_v _ops "$ART" build code _ans
+    assert_eq "[SA2] \"$_shape\" names the test" "not-mine|test" "$(_op TELOCK-3)"
+done
+_ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: wrong — the test is wrongly named, the code is fine"
+zb_stage_answer_ops_v _ops "$ART" build code _ans
+assert_eq "[SA2] ...\"wrongly named\" is no such phrase" "answered|" "$(_op TELOCK-3)"
 _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: done — the test is wrong: tests/lock-test.sh: stale pid"
 zb_stage_answer_ops_v _ops "$ART" build code _ans
 assert_eq "[SA2] \"the test is wrong\" given with done names the test too" "not-mine|test" "$(_op TELOCK-3)"
