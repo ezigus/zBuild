@@ -253,7 +253,7 @@ assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not i
 # P2's take moved BUTRAP-1 to done.
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
 assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
-assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered answered or assumed, not shut")"
+assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered answered, assumed or not-mine, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
 assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
@@ -264,7 +264,7 @@ _parse "$_f1: answered — $(printf '\u3164\u200b\u115f')
 
 BUFILL: open — $(printf '\u3164\uffa0\u1160')"
 assert_eq "[P4] text of blank fillers and format marks is no text: an answer's, a new record's" "yes|yes" "$(_w 'line 1: an answer needs its text')|$(_w 'line 3: a new record needs its text')"
-assert_eq "[P4] a word another stage's record is not answered with, on a record carried but not owed" "yes" "$(_w4 "line 7: a finding is answered answered or assumed, not closed")"
+assert_eq "[P4] a word another stage's record is not answered with, on a record carried but not owed" "yes" "$(_w4 "line 7: a finding is answered answered, assumed or not-mine, not closed")"
 _parse "$_f2: answered — carried, not owed"; _rc=$?
 assert_eq "[P4] a record shown but not owed may be answered (decided with the user); the owed one missing is a problem" "1|answer|yes" \
     "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$(_w 'TELOCK-1 is owed an answer and has none')"
@@ -318,8 +318,8 @@ _ask_bad() { printf 'ask\n' >> "$T/asks"; printf '%s\n' "$1" > "$T/last-prompt";
 _before="$(cat "$BU")"
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" 2> "$T/p5b.err")"; _rc=$?
 assert_eq "[P5] still wrong: rc 2, nothing written, asked twice" "2|yes|2" "$_rc|$(_yes test "$(cat "$BU")" == "$_before")|$(wc -l < "$T/asks" | tr -d ' ')"
-assert_contains "[P5] the second ask names each wrong line" "$(cat "$T/last-prompt")" "line 1: a finding is answered answered or assumed, not nope"
-assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: line 1: a finding is answered answered or assumed, not nope"
+assert_contains "[P5] the second ask names each wrong line" "$(cat "$T/last-prompt")" "line 1: a finding is answered answered, assumed or not-mine, not nope"
+assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: line 1: a finding is answered answered, assumed or not-mine, not nope"
 zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" > /dev/null 2>&1
 _lb="$_ZB_REC_LIB_RC"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_fix "the prompt" > /dev/null 2>&1
 assert_eq "[P5] a reply wrong twice, and one that lands, leave the library's rc 0" "0|0" "$_lb|$_ZB_REC_LIB_RC"

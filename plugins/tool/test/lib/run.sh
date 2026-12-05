@@ -137,9 +137,9 @@ _test_run_inner() {
     # _test_own_git removes it first.
     if command -v rsync >/dev/null 2>&1; then
         rsync -a --exclude=/.git "$repo_root/" "$tmp/" 2>/dev/null || \
-            cp -r "$repo_root/." "$tmp/"
+            cp -R "$repo_root/." "$tmp/"
     else
-        cp -r "$repo_root/." "$tmp/"
+        cp -R "$repo_root/." "$tmp/"
     fi
     _test_own_git "$repo_root" "$tmp" || warn "test: the tested copy has no git of its own; it is tested without git (#2605)"
     git -C "$tmp" reset -q --hard HEAD >/dev/null 2>&1 || true

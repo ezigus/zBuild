@@ -64,6 +64,8 @@ source "$_TA_ROOT/scripts/lib/unclear.sh"
 source "${BASH_SOURCE[0]%/*}/lib/result.sh"
 # shellcheck source=./lib/handoff.sh
 source "${BASH_SOURCE[0]%/*}/lib/handoff.sh"
+# shellcheck source=./lib/records.sh
+source "${BASH_SOURCE[0]%/*}/lib/records.sh"
 
 _ta_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 
@@ -327,7 +329,8 @@ ${spec_block}${_ta_chg}${sup_section}${terms_section}${issue_section}${base_sect
 EOF
 )"
 
-    _TA_ANSWERS=(); _TA_BEFORE_OPEN=""; _TA_BRANCH_LINES_REPO=""
+    # #2677: a file its open records name is run again (records.sh).
+    _TA_ANSWERS=(); _ta_records_open_files_v _TA_BEFORE_OPEN "$art"; _TA_BRANCH_LINES_REPO=""
 
     local tier="T2" rc=0
     declare -f resolve_tier >/dev/null 2>&1 && tier="$(resolve_tier test-author "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
@@ -394,6 +397,7 @@ EOF
         # The note is the summary's, which the row and the next try read; the
         # result's reason stays the same, so a try that wrote nothing leaves the
         # result as the last one left it (SPEC-14, #2186).
+        _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "$_disp" "the author did not finish (${_reason})" "$n" "[]" "" "$_kept"
         return 1
     fi
@@ -405,11 +409,9 @@ EOF
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
-        local _ad_fj; _ad_fj="$(stage_findings_json "$art" "$_TA_FCODE" <<< "$_TA_DONE_VERIFIED")"
+        _ta_records_set "$art" add design "$_TA_DONE_VERIFIED" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
-            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" \
-            "$_ad_fj" ends_round
-        _ta_to_design "$art" "$_ad_fj"
+            "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" "[]" ends_round
         return 1
     fi
 
@@ -431,6 +433,7 @@ EOF
     if [[ -n "$_TA_CORR_OUTCOME" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), unchecked"
+        _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "$_TA_CORR_OUTCOME" \
             "${_TA_CORR_WHAT:-the check that each assertion tests its SPEC} could not be run ($_TA_CORR_OUTCOME)" "$n"
         return 0
@@ -444,11 +447,9 @@ EOF
         local _ut_first="${_TA_CORR_UNTESTABLE%%$'\n'*}"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC cannot be tested"
-        local _ut_fj; _ut_fj="$(stage_findings_json "$art" "$_TA_FCODE" <<< "$_TA_CORR_UNTESTABLE")"
+        _ta_records_set "$art" add design "$_TA_CORR_UNTESTABLE" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
-            "${_ut_first%%[ :]*} cannot be proven by any test — design must rewrite it" "$n" \
-            "$_ut_fj" ends_round
-        _ta_to_design "$art" "$_ut_fj"
+            "${_ut_first%%[ :]*} cannot be proven by any test — design must rewrite it" "$n" "[]" ends_round
         return 1
     fi
     _TA_CORR_FINDINGS+=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"})
@@ -462,9 +463,9 @@ EOF
         _ta_emit "test_author.checks.failed" "findings=${#_TA_CORR_FINDINGS[@]}"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), still failing their check"
+        _ta_records_set "$art" all test "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}")" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "unusable" \
-            "changed $_TA_CHANGED test file(s); ${#_TA_CORR_FINDINGS[@]} finding(s) about its assertions are open — the next try fixes them" "$n" \
-            "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}" | stage_findings_json "$art" "$_TA_FCODE")"
+            "changed $_TA_CHANGED test file(s); ${#_TA_CORR_FINDINGS[@]} finding(s) about its assertions are open — the next try fixes them" "$n"
         return 1
     fi
 
@@ -478,6 +479,7 @@ EOF
 
     _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s)"
     _ta_emit "test_author.authored" "specs=$n"
+    _ta_records_set "$art" all || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
     _ta_write_result "$art" "pass" \
         "changed $_TA_CHANGED test file(s); acceptance assertions for $n SPEC(s) from the design contract" "$n"
     return 0

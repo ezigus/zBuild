@@ -191,9 +191,16 @@ zb_rec_render_lines_v() {
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
             | (($r.fields | objects | .quote | strings) // "") as $q
-            | ([($r.fields | objects | .fix | arrays | .[] | strings | select(test("^[a-z]+(-[a-z]+)*$")))] | join(" ")) as $fx
+            # #2677: an answer naming who fixes it (fix) shows the record to that
+            # stage too, the answer beside it (decided with the user 2026-12-04).
+            # Each stage'"'"'s latest answer counts (a later "done" takes it back).
+            | [($r.answers // []) | map(objects) | group_by(.by)[] | last
+               | select(((.fix // null) | type) == "string")] as $fa
+            | ([($r.fields | objects | .fix | arrays | .[] | strings), ($fa[].fix | split(" ")[])
+                | select(test("^[a-z]+(-[a-z]+)*$"))] | unique | join(" ")) as $fx
             | "\($r.by | word | cleanc)\u001f\($fx)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
-              + (if $q != "" then " — \($q | word | cleanc)" else "" end)] | join("\n");' \
+              + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+              + ([$fa[] | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""))] | join("\n");' \
         "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
 }

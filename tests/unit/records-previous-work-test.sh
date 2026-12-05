@@ -22,6 +22,10 @@
 #             design, test-author one for a test, build one for the code
 # W5 [change] the line ends with the record's current why (its quote), and
 #             stays one line whatever the why holds
+# W7 [change] a "not mine" answer naming who fixes it shows the finding to
+#             that stage with the answer; a later answer from the same stage
+#             replaces it
+# W8 [change] test-author's own records reach its next try and design
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -137,6 +141,36 @@ assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "SPEC-2: 
 assert_contains "[W6] build is shown code no requirement covers (the design's and the code's)" "$_BU6" "lib/x.sh: unclaimed code"
 _no "[W6] ...not a WIRING file that is the design's alone" "$_BU6" "lib/w.sh: inert wiring"
 _no "[W6] ...nor the test's" "$_BU6" "SPEC-2: untagged spec"
+
+# ── W7 ───────────────────────────────────────────────────────────────────────
+# W7 (#2677, decided with the user 2026-12-04): "not mine" is an answer kept in
+# the answering stage's records file, naming who fixes it; that stage is then
+# shown the finding, with the answer, though its raiser named another fixer.
+_ta_id="$(jq -r '.records[] | select(.text | contains("SPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
+_m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "SPEC-2's words name no output a test can see" '{"fix": "design"}'
+_update_stage_status "$STATE/pipeline-state.json" test-author complete
+_DS7="$(_pw design)"
+assert_contains "[W7] design is shown a test's finding test-author answered not-mine for the design" "$_DS7" "SPEC-2: untagged spec"
+assert_contains "[W7] ...with the answer, naming who gave it" "$_DS7" "test-author answered not-mine: SPEC-2's words name no output a test can see"
+_no "[W7] build, which that answer does not name, is still not shown it" "$(_pw build)" "SPEC-2: untagged spec"
+
+# W7: the stage's latest answer is the one that counts: a later done takes the
+# finding back from the stage an earlier not mine named.
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" answered "done — the test now tags SPEC-2"
+_no "[W7] a later answer from the same stage replaces its not mine: design is no longer shown it" "$(_pw design)" "SPEC-2: untagged spec"
+
+# ── W8 ───────────────────────────────────────────────────────────────────────
+# W8 (#2677): test-author's own findings, its records, reach its next try (it
+# fixes tests) and design for one naming design; build is shown neither.
+# shellcheck source=../../plugins/agent/test-author/plugin.sh
+source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+_TA_ANSWERS=()
+_ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
+_ta_records_set "$ART" add design "SPEC-2 cannot be proven by any test: no output names the lock"
+assert_contains "[W8] test-author's next try is shown its own finding about a test" "$(_pw test-author)" "(opened by test-author): SPEC-1: the assertion checks the exit code"
+assert_contains "[W8] design is shown the one naming design" "$(_pw design)" "(opened by test-author): SPEC-2 cannot be proven by any test"
+_no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

@@ -246,8 +246,8 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     # shellcheck source=../../core/pipeline/verdict.sh
     source "$REPO_ROOT/core/pipeline/verdict.sh"
     echo "T8c|$(_verdict_report_from_file "$A/test-author-result.json" | jq -r '.ends_round // false')"
-    # #2569: the finding reaches design — test-author's design-findings output.
-    echo "T8d|$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)"
+    # #2677: the finding reaches design — test-author's own record naming design.
+    echo "T8d|$(jq -r '[.records[]? | select(.fields.fix == ["design"]) | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
     # Review on #2569: the same try answered one of its own findings not mine
     # and changed nothing, so the engine's handoff writes to the same output —
     # both reach design, neither overwrites the other.
@@ -258,13 +258,40 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     export ZBUILD_ARTIFACT_DIR="$A"
     stage_handoff_unchanged "$REPO_ROOT/plugins/agent/test-author" test-author "$d/state/pipeline-state.json"
     echo "T8e|$(jq -r '[.data.findings[]? | "\(.n)=\(.text | .[0:22])"] | join(";")' "$A/test-author-design-result.json" 2>/dev/null)"
+    # #2677: a wrong to one of its own records (by its id) is handed on with
+    # the finding's text, read from its records.
+    _own="$(jq -r '.records[0].id' "$A/test-author-records.json")"
+    _TA_ANSWERS=("$_own: wrong — LOOP-1's Then is what the issue asks")
+    _ta_write_result "$A" fail "LOOP-1 cannot be proven by any test" 1 "[]" ends_round
+    stage_handoff_unchanged "$REPO_ROOT/plugins/agent/test-author" test-author "$d/state/pipeline-state.json"
+    echo "T8g|$(jq -r '[.data.findings[]?.text] | join(" ") | gsub("\n"; " ")' "$A/test-author-design-result.json" 2>/dev/null)"
+    # #2677 (round 2): its answer to another stage's record, kept in its own
+    # records file, is never taken for one of its own findings by the handoff.
+    # shellcheck source=../../scripts/lib/record-render.sh
+    source "$REPO_ROOT/scripts/lib/record-render.sh"
+    _tr="$A/test-records.json"
+    ZBUILD_RUN_ID=r8 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tid "$_tr" test finding TELOCK "tests/lock-test.sh fails: LOCK-1"
+    _rl=""; zb_rec_render_lines_v _rl finding "$_tr"
+    _TA_ANSWERS=(); _ta_collect_answers "ANSWER $_tid: not mine — the code must change: lib/lock.sh: never released" "$(cut -d $'\x1f' -f3 <<< "$_rl")"
+    export ZBUILD_RUN_ID=r8 ZBUILD_STAGE_TRY=2
+    _ta_records_write "$A" none
+    echo "T8i|$(jq -r --arg i "$_tid" '[.answers[] | select(.id == $i)] | length' "$A/test-author-records.json")"
+    _before_h="$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)"
+    _ta_write_result "$A" unusable "one open" 1 "[]"
+    stage_handoff_unchanged "$REPO_ROOT/plugins/agent/test-author" test-author "$d/state/pipeline-state.json"
+    _after_h="$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)"
+    echo "T8h|$([[ "$_after_h" == "$_before_h" ]] && echo same || echo changed)|$(jq -r '.data.ends_round // false' "$A/test-author-result.json")"
+    echo "T8f|$(jq -r '[.records[]? | select(.fields.fix == ["design"] and .state == "open") | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/t8.out" 2>/dev/null
 assert_contains "[T8] ...the try ends fail, not misconfigured: it does not stop the run" "$(_l "$TEST_TEMP_DIR/t8.out" T8b)" "fail|"
 assert_eq "[T8] ...and the engine reads it as ending the round" "true" "$(_l "$TEST_TEMP_DIR/t8.out" T8c)"
 assert_contains "[T8] ...naming the SPEC as design's to rewrite" "$(_l "$TEST_TEMP_DIR/t8.out" T8b)" "LOOP-1 cannot be proven by any test"
-assert_contains "[T8] ...and the SPEC no test can prove reaches design, in its design-findings output (#2569)" "$(_l "$TEST_TEMP_DIR/t8.out" T8d)" "LOOP-1"
-assert_contains "[T8] the SPEC no test can prove stays in that output when the try's handoff writes there too" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" "1=LOOP-1"
-assert_contains "[T8] ...beside what the handoff wrote, numbered after it" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" ";2=test-author changed no"
+assert_contains "[T8] ...and the SPEC no test can prove reaches design, as test-author's record naming design (#2677)" "$(_l "$TEST_TEMP_DIR/t8.out" T8d)" "LOOP-1"
+assert_contains "[T8] the engine's handoff still writes what the try changed nothing for to design's output" "$(_l "$TEST_TEMP_DIR/t8.out" T8e)" "1=test-author changed no"
+assert_contains "[T8] a wrong to its own record, by id, is handed on with the finding's text from its records" "$(_l "$TEST_TEMP_DIR/t8.out" T8g)" "The finding: LOOP-1"
+assert_eq "[T8] (its answer to test's record is in its records file)" "1" "$(_l "$TEST_TEMP_DIR/t8.out" T8i)"
+assert_eq "[T8] its not mine to test's record (an answer in its records file) is not handed to design, nor ends the round" "same|false" "$(_l "$TEST_TEMP_DIR/t8.out" T8h)"
+assert_contains "[T8] ...and the SPEC no test can prove stays open in test-author's records beside it" "$(_l "$TEST_TEMP_DIR/t8.out" T8f)" "LOOP-1"
 
 print_test_section "T10: test-author's prompt"
 _tp="$(tr -s '[:space:]' ' ' < "$REPO_ROOT/plugins/agent/test-author/plugin.sh")"

@@ -21,9 +21,10 @@
 #             test-author: the try ends unusable, and the round goes on
 # D4 [guard]  a report for a requirement not marked [code] changes nothing
 # D5 [change] a reported requirement counts as handled for ending the call
-# D6 [guard]  the finding keeps test-author's own topic (not one build takes)
-# D7 [change] (review on #2569) the finding reaches design: it is in
-#             test-author's design-findings output, and design's Previous work
+# D6 [change] (#2677) the finding names who fixes it: design for a report
+#             that holds, test-author for one whose quote is not in that code
+# D7 [change] (review on #2569) the finding reaches design: it is
+#             test-author's record naming design, and design's Previous work
 #             shows it
 set -uo pipefail
 
@@ -92,8 +93,9 @@ MD
     RES="$A/test-author-result.json"
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$RES" 2>/dev/null || echo MISSING)"
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
-    FINDINGS="$(jq -r '.data.findings[]?.text // empty' "$RES" 2>/dev/null || true)"
-    TOPICS="$(jq -r '[.data.findings[]?.topic // empty] | join(",")' "$RES" 2>/dev/null || true)"
+    # #2677: its findings are its own records, each naming who fixes it.
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
@@ -139,14 +141,16 @@ print_test_section "D4: a report for a requirement not marked [code]"
 REPLY_LINES='SPEC-3: already_done | WHY: the docs list it | QUOTE: scripts/x.sh | mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }' _run
 assert_eq "[D4] it does not end the round" "false" "$ENDS"
 
-print_test_section "D6: the finding's topic"
+print_test_section "D6: who fixes the finding"
 REPLY_LINES="$REPORT_OK" _run
-assert_eq "[D6] the finding names no topic of its own: it goes by test-author's" "" "$TOPICS"
+assert_eq "[D6] a report that holds is design's to fix" "design" "$FIXES"
+REPLY_LINES="$REPORT_NEW" _run
+assert_eq "[D6] ...one whose quote is not in the old code test-author's" "test" "$FIXES"
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run
-assert_contains "[D7] it is in test-author's design-findings output" \
-    "$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)" "SPEC-1: the code from before this change already does this"
+assert_contains "[D7] it is test-author's record" "$FINDINGS" "SPEC-1: the code from before this change already does this"
+assert_eq "[D7] ...naming design" "design" "$FIXES"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../core/pipeline/template.sh

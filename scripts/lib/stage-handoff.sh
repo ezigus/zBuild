@@ -53,6 +53,14 @@ stage_handoff_unchanged() {
     [[ "$body" =~ (^|[^\\])\"outcome\"[[:space:]]*:[[:space:]]*\"([a-z_]+)\" ]] || return 0
     [[ "${BASH_REMATCH[2]}" == fail || "${BASH_REMATCH[2]}" == unusable ]] || return 0
 
+    # #2677 (ADR-077): a stage that keeps records keeps its own findings there.
+    local recf="" recb="" _rp recpre=""
+    zb_id_prefix_v recpre "$plugin_dir/manifest.yaml" 2>/dev/null || recpre=""
+    while IFS=$'\t' read -r k v; do
+        [[ "$k" == P && "$v" == *-records.json ]] || continue
+        _registry_resolve_output_path_v _rp "$v" "$sd" "$ad"
+        [[ -s "$_rp" ]] && { recf="$_rp"; IFS= read -r -d '' recb < "$recf" || true; }; break
+    done <<< "$facts"
     # One row an answer, its fields split by \x1f (a tab is IFS white space, and
     # an empty field would vanish): <kind> <file of the finding's output> <n> <answer>.
     local -a ans=()
@@ -67,6 +75,10 @@ stage_handoff_unchanged() {
         # (#2574) have an id its result holds.
         f=""; [[ "$lbl" == "$stage" ]] && f="$res"
         [[ "$key" == *" finding "* ]] || { n=0; [[ "$body" == *"\"id\":\"$key\""* ]] && f="$res"; }
+        # #2677: or one of the stage's own records (its records file) — its
+        # prefix's: the file also holds its answers to other stages' records.
+        [[ -z "$f" && "$key" != *" finding "* && -n "$recf" && -n "$recpre" && "$key" == "$recpre"* \
+            && "$recb" == *"\"id\":\"$key\""* ]] && f="$recf"
         case "$kind" in
             done) [[ "$earlier" == 1 ]] && continue; back=$((back + 1)) ;;
             wrong|"not mine") [[ -n "$hraw" && -n "$f" ]] || continue; on=$((on + 1)) ;;
@@ -92,8 +104,8 @@ stage_handoff_unchanged() {
             | {kind: .[0], f: .[1], n: (.[2] | tonumber? // 0), a: (.[3:] | join(" "))}
             | . as $r
             | .key = (.a | sub(":.*$"; ""))
-            | .orig = ((($docs[$r.f] // {}).data.findings // [])
-                       | map(select(type == "object" and (if .id != null then .id == $r.key else .n == $r.n end))) | .[0].text // "" | tostring) ] as $l
+            | .orig = ((($docs[$r.f] // {}) | (.data.findings // []) + (.records // []))
+                       | map(select(type == "object" and (if .id != null then .id == ($r.a | sub(":.*$"; "")) else .n == $r.n end))) | .[0].text // "" | tostring) ] as $l
         | def tail($o): if $o == "" then "" else "\nThe finding: \($o)" end;
         ([$l[] | select(.kind != "done")
           | "\($s) changed nothing for \(.key) and answered: \(.a | sub("^[^:]*:[[:space:]]*"; ""))" + tail(.orig)]) as $on
