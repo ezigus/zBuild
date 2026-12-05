@@ -10,10 +10,10 @@
 # whose check that found it ran to the end and no longer found it. Build
 # answering its own finding "not mine", naming who fixes it, hands it to them:
 # a record naming them holds the finding and the answer, kept until a stage
-# that takes it has started since (never lost), so that stage is shown both — a design step's finding and an untraced file only through their
-# hand-offs (steps-handoff.sh, steps-trace.sh), which wait for that stage and
-# end the round, so build is never left failing on a finding it is no longer
-# shown. Its answers to other stages' records are kept with them, in one write
+# that takes it has started since (never lost), so that stage is shown both —
+# a design step's finding and an untraced file only through their hand-offs
+# (steps-handoff.sh, steps-trace.sh), which wait for that stage and end the
+# round, so build is never left failing on a finding it is no longer shown. Its answers to other stages' records are kept with them, in one write
 # (zb_stage_answer_ops_v).
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.
