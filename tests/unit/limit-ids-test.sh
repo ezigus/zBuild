@@ -145,6 +145,11 @@ assert_eq "[LI5] kept under it, a limit, in one call" "true|2" "$(jq -r '.requir
 assert_eq "[LI5] ...and the LM id is recorded as removed, so it stays taken" "LMNCI-1" "$(jq -r '[.removed[]?.id] | join(",")' "$TEST_TEMP_DIR/r5.json" 2>/dev/null)"
 assert_eq "[LI5] the rename is no change to the list: nothing added, nothing removed" '{"added":[],"removed":[]}' "$(jq -c '{added: [.added[]?.id], removed: [.removed[]?.id]}' "$TEST_TEMP_DIR/chg5.json" 2>/dev/null)"
 
+( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+  _ireq_prev_load '{"requirements":[{"id":"RQNCI-1","text":"Report the CI status."},{"id":"LMNCI-1","text":"Do not build a check of a CI job status","limit":true}],"removed":[{"id":"RQNCI-2","text":"old","reason":"gone"}]}'
+  printf '%s|%s' "$_IREQ_PREV_IDS" "$_IREQ_PREV_LIMS" ) > "$TEST_TEMP_DIR/li5n" 2>/dev/null
+assert_eq "[LI5] the new id is its code's next number, past live and removed ids" "RQNCI-1 RQNCI-3 | RQNCI-3 " "$(cat "$TEST_TEMP_DIR/li5n")"
+
 print_test_section "LI5b-LI5c: from then on, any limit"
 _lm5 5b "$_ISSUE_LIMIT" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.' "$_KEPT"
 assert_eq "[LI5b] left out, it is asked again (write, re-ask, check) and kept" "3|RQNCI-1" \
