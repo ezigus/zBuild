@@ -33,6 +33,8 @@ _ireq_records_write() {
     ops="$(jq -c "${cur[@]}" --arg px "${_IREQ_PX:-RQ}" '
         def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
         def words: (([.history[]? | .text // empty] | last) // .text);
+        # A removed id once (the first, with its why), its words never empty.
+        (.removed = ([.removed[]? | .text = (if (.text // "") == "" then (.reason // .id) else .text end)] | unique_by(.id))) |
         ([$cur[0].records[]? | {key: .id, value: .state}] | from_entries) as $held
         | ([$cur[0].records[]? | {key: .id, value: words}] | from_entries) as $words
         | ([.requirements[]? | select($held[.id] == null)

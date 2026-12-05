@@ -61,9 +61,13 @@ _intake_write_result() {
     fi
     # #2571 (ADR-070 §1): a try that ends before its check judged them keeps
     # the questions intake carried, so the next try still has them.
-    if [[ "$outcome" != pass && "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" ]]; then
+    # #2678: and what the last list was written from (its input_fp, terms and
+    # issue ids), so an unchanged issue still keeps it next time.
+    if [[ "$outcome" != pass && ( "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" || -n "${_INTAKE_PREV_REQ_JSON:-}" ) ]]; then
         [[ -n "$data_json" ]] || data_json='{}'
-        data_json="$(jq -c --argjson u "$_IREQ_UQ_CARRIED_JSON" '. + {unclear: $u}' <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
+        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "${_INTAKE_PREV_REQ_JSON:-null}" \
+            '. + (if $u != [] then {unclear: $u} else {} end) + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
+            <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi
     stage_result_write "$art_dir/intake-result.json" "$outcome" "$reason" "$data_json" \
         && _INTAKE_RESULT_VERDICT="$outcome" && return 0
@@ -170,7 +174,8 @@ _intake_run_inner() {
     # #2460, #2462: the last run's list is where the writing call starts. It is
     # intake's records (#2678), which are never started again (ADR-077 §5): a
     # try that fails leaves them for the next; a write that fails ends intake
-    # broken. A goal run has no issue, so no records are hydrated for it.
+    # broken. A pass that writes no list says so in its result, so no later
+    # stage reads these records as its list (earlier_requirements_pair_v).
     # #2678: the list is intake's records, its input_fp, terms and issue ids
     # its last result's; a requirements.json from before is read once.
     _INTAKE_PREV_REQ_JSON=""
@@ -389,7 +394,10 @@ _intake_run_inner() {
     # #2364: the result carries the issue text, so a later stage finds it by
     # what it is (data.issue_text), never by intake's file name.
     local _ir_data=""
-    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_uq_json" "$_INTAKE_UQ_DROPPED" "${_req_written:+${_INTAKE_REQ_META:-{\}}}" || return 1
+    # #2678: a pass that wrote no list says so, so no later stage reads an
+    # earlier run's records as this run's list.
+    local _irm='{"no_requirements":true}'; [[ -n "$_req_written" ]] && _irm="${_INTAKE_REQ_META:-{\}}"
+    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_uq_json" "$_INTAKE_UQ_DROPPED" "$_irm" || return 1
     _intake_write_result "$_art" "pass" \
         "took in the goal for issue #$issue: ${_title_line:0:60}" \
         "$_ir_data" || return 1

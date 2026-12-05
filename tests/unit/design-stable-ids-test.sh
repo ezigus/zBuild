@@ -41,6 +41,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "SPEC ids describe their item; [done] is proven on the code from before (#2462)"
 setup_test_env "design-stable-ids"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
@@ -63,8 +65,7 @@ printf 'run() {\n    echo old guard\n    echo new skip guard\n}\n' > "$ROOT/scri
 printf 'a() {\n    :\n}\nb() {\n    echo moved guard\n}\n' > "$ROOT/scripts/moved.sh"
 git -C "$ROOT" -c user.email=t@t -c user.name=t commit -qam work
 
-REQ="$TEST_TEMP_DIR/requirements.json"
-printf '%s' '{"requirements":[{"id":"RQRSUM-1","text":"resume"}],"removed":[{"id":"RQGONE-1","text":"x","reason":"y"}]}' > "$REQ"
+REQ="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQRSUM-1","text":"resume"}],"removed":[{"id":"RQGONE-1","text":"x","reason":"y"}]}')"
 ISSUE="$TEST_TEMP_DIR/issue.txt"; printf 'Fix resume. See DSLBL-1 in the old notes.\n' > "$ISSUE"
 PREV="$TEST_TEMP_DIR/prev-design.md"; : > "$PREV"
 

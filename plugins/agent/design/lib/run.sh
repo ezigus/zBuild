@@ -267,8 +267,7 @@ DESIGN_PROMPT
     # one is covered by a SPEC, and design's own checks see to that by script.
     # #2364: found by what it contains.
     # #2678: intake's records and its result (the terms, the issue's ids), found in one look.
-    local _req_f="" _ir_f="" _reqs _f _c; while IFS= read -r _f; do [[ -n "$_f" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
-        if [[ "$_c" == *'"records":'* ]]; then [[ -n "$_req_f" ]] || _req_f="$_f"; else [[ -n "$_ir_f" ]] || _ir_f="$_f"; fi; done <<< "$(earlier_requirements_and_issue "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    local _req_f="" _ir_f="" _reqs; earlier_requirements_pair_v _req_f _ir_f "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null
     _reqs="$(acceptance_requirements_list "$_req_f")"
     # #2550 (ADR-070 §1): what the change must not do — no SPEC, no step.
     local _lims; _lims="$(acceptance_limits_list "$_req_f")"

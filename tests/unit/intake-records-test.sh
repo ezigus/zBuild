@@ -27,6 +27,9 @@
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
 #              behind for later stages as if it were this one's
+# IR10 [change] an open item is a record neither closed nor settled (ADR-077
+#              §3, decided with the user 2026-12-05): a requirement is one until
+#              a judge's verdict settles it (met), then it is no open item
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -104,6 +107,11 @@ L7="$TEST_TEMP_DIR/lm.json"
 _rc=0; _IREQ_PX=RQ _ireq_records_write "$L7" '{"requirements":[{"id":"RQSAFE-1","text":"Do not break X","limit":true}],"removed":[{"id":"LMSAFE-1","text":"Do not break X","reason":"renumbered as RQSAFE-1"}]}' 2>/dev/null || _rc=$?
 assert_eq "[IR7] the write succeeds, without the LM id" "0|RQSAFE-1" "$_rc|$(jq -r '[.records[].id] | join(",")' "$L7" 2>/dev/null)"
 
+L7b="$TEST_TEMP_DIR/rm-twice.json"
+_rc=0; _ireq_records_write "$L7b" '{"requirements":[],"removed":[{"id":"RQXAB-2","text":"x","reason":"a"},{"id":"RQXAB-2","text":"x","reason":"b"},{"id":"RQXAB-3","text":"","reason":"c"}]}' 2>/dev/null || _rc=$?
+assert_eq "[IR7] a removed id given twice, or with no words, is written once, removed" "0|RQXAB-2 RQXAB-3|removed removed" \
+    "$_rc|$(jq -r '[.records[].id] | join(" ")' "$L7b" 2>/dev/null)|$(jq -r '[.records[].state] | join(" ")' "$L7b" 2>/dev/null)"
+
 print_test_section "IR8: a removed one in its latest words"
 L8="$TEST_TEMP_DIR/rm-words.json"
 _ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two"}]}'
@@ -124,6 +132,21 @@ A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where th
   printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
 assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"
 assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-records.json"
+
+print_test_section "IR10: open items"
+SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
+_ireq_records_write "$SD/artifacts/intake-records.json" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}'
+cp "$SD/artifacts/intake-records.json" "$SD/saved/"
+# shellcheck source=../../scripts/lib/run-status-records.sh
+source "$REPO_ROOT/scripts/lib/run-status-records.sh"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] a requirement no judge has settled is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+# A judge (another stage, in its own records file) answers RQFLAG-1 met.
+zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
+    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 met "the flag is added" > /dev/null
+cp "$SD/artifacts/judge-records.json" "$SD/saved/"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] settled by a judge's verdict, it is no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 
 cleanup_test_env
 print_test_results

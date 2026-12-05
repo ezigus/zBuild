@@ -88,6 +88,14 @@ zb_rec_view() {
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
+# zb_rec_settled_ids_v <var> <file…> — the ids of the records every verdict
+# settles (§3), space-padded; one jq. Rc as zb_rec_view's.
+zb_rec_settled_ids_v() {
+    local -n _zsi="$1"; shift; _zsi=" "
+    _zb_rec_view_run 'def viewtail: [.[] | select(.settled) | .id] | join(" ");' -- "$@" || return
+    _zsi=" $_ZB_REC_VIEW_OUT "
+}
+
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
 # to another (the engine decides where it goes): the records it carries and those
 # its reply owes an answer for (ids split on white space, never globbed; owed

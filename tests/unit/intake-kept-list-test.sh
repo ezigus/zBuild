@@ -16,6 +16,11 @@
 # K5 [guard]  a list with no record of what it was written from makes the calls
 # K7 [change] a kept list's result still carries the issue's terms and the ids
 #             the issue writes (#2678: they travel in intake's result)
+# K9 [change] an old requirements.json is read only by a run with no records
+#             file yet: once intake keeps records, the records are the list
+# K8 [change] a try that fails (the issue could not be fetched) keeps what the
+#             list was written from, so the next run on the unchanged issue
+#             still keeps the list with no model call
 # K6 [guard]  a comment on the issue (not read for the list) does not
 set -uo pipefail
 
@@ -109,12 +114,28 @@ assert_eq "[K6] a new comment (the list never reads comments) makes no call" "0"
 unset MOCK_GH_COMMENTS
 
 # ── K7 ───────────────────────────────────────────────────────────────────────
-_set_gh_mock "Make the gate quieter" $'1. Print each line once (as RQKEEP-1 of #1 asked).\n2. Keep the exit code.\n\n## Terms\n\n- gate: the check' 0
+_BODY7=$'1. Print each line once (as RQKEEP-1 of #1 asked).\n2. Keep the exit code.\n\n## Terms\n\n- gate: the check'
+_set_gh_mock "Make the gate quieter" "$_BODY7" 0
 _fresh
 assert_eq "[K7] setup: the first run carries the terms and the issue's ids" "yes" "$(jq -r 'if (.data.terms // "") != "" and (.data.issue_ids // []) == ["RQKEEP-1"] then "yes" else "no" end' "$RES" 2>/dev/null)"
 _m1="$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
 _intake
 assert_eq "[K7] a kept run (no model call) still carries both" "0|$_m1" "$(_calls)|$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+
+# ── K8 ───────────────────────────────────────────────────────────────────────
+_set_gh_mock "Make the gate quieter" "$_BODY7" 1
+_intake
+assert_eq "[K8] setup: the try fails" "yes" "$(jq -r 'if .outcome != "pass" then "yes" else "no" end' "$RES" 2>/dev/null)"
+_set_gh_mock "Make the gate quieter" "$_BODY7" 0
+_intake
+assert_eq "[K8] the next run on the unchanged issue keeps the list, no model call" "0|pass" "$(_calls)|$(jq -r '.outcome' "$RES" 2>/dev/null)"
+
+# ── K9 ───────────────────────────────────────────────────────────────────────
+printf '%s\n' '{"requirements":[{"id":"RQSTAL-1","text":"an old list'"'"'s requirement"}]}' > "$_LAST"
+_intake
+assert_eq "[K9] with records, an old requirements.json is not read: the list kept, no model call" "0|no" \
+    "$(_calls)|$(grep -q RQSTAL-1 "$_REQ" 2>/dev/null && echo yes || echo no)"
+rm -f "$_LAST"
 
 cleanup_test_env
 print_test_results

@@ -95,7 +95,7 @@ print_test_section "C5: issue-acceptance"
     ) >/dev/null 2>&1
     printf '%s\n' '# Design' '```acceptance' 'FLAG-1[code]: a flag is accepted covers: FLAG-1' 'WIRING: none' '```' > "$in/design.md"
     zb_test_test_run_output "$in" pass 1 0 >/dev/null
-    jq -n --arg i "$in/intake-result.json" --arg r "$in/requirements.json" --arg d "$in/design.md" \
+    jq -n --arg i "$in/intake-result.json" --arg r "$in/intake-records.json" --arg d "$in/design.md" \
         --arg p "$in/diff.patch" --arg t "$in/test-results.json" \
         '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"

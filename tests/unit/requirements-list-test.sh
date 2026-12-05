@@ -70,11 +70,14 @@ assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
     "$(jq -r '.records[1].text' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] no requirements.json is written" "no" "$([[ -e "$ARTIFACT_DIR/requirements.json" ]] && echo yes || echo no)"
 
-# A goal run has no issue to list (and no records are hydrated for it).
-rm -f "$_REQ"
+# A pass that writes no list (a goal run) leaves later stages no list, though
+# an earlier run's records stay (ADR-077 §5: never started again).
 _clear_gh_mock
 ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-assert_eq "[Q1] a goal run writes no requirement list" "no" "$([[ -e "$_REQ" ]] && echo yes || echo no)"
+# shellcheck source=../../scripts/lib/earlier-output.sh
+source "$REPO_ROOT/scripts/lib/earlier-output.sh"
+assert_eq "[Q1] after a goal run, later stages find no requirement list" "" "$(earlier_requirements "$ARTIFACT_DIR" 2>/dev/null)"
+rm -f "$ARTIFACT_DIR/intake-result.json" "$_REQ"   # the next checks hand their own lists
 
 _out="$(awk '/^outputs:/{o=1;next} o&&/^[a-z_]+:/{exit} o' "$PLUGIN_DIR/manifest.yaml")"
 assert_contains "[Q1] intake declares its records output" "$_out" '- id: intake_records'
