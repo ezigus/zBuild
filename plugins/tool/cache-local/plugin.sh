@@ -29,7 +29,7 @@ cache_pull() {
         return 0
     fi
 
-    if cp -r "${src}/." "${dest_dir}/" 2>/dev/null; then
+    if cp -R "${src}/." "${dest_dir}/" 2>/dev/null; then
         echo "CACHE_HIT"
         return 0
     else
@@ -68,7 +68,7 @@ cache_push() {
         return 1
     }
 
-    if ! cp -r "${src_dir}/." "${dest_tmp}/" 2>/dev/null; then
+    if ! cp -R "${src_dir}/." "${dest_tmp}/" 2>/dev/null; then
         echo "cache_push: copy failed from ${src_dir} to ${dest_tmp}" >&2
         rm -rf "$dest_tmp" 2>/dev/null || true
         return 1

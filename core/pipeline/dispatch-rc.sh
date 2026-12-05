@@ -82,7 +82,7 @@ dispatch_rc_observation_v() {
     local rc="${2-}"
     _droo=""
     [[ "$rc" =~ ^[0-9]+$ ]] || return 0
-    if [[ "$rc" -eq 124 ]]; then _droo=timeout; return 0; fi
+    if [[ "$rc" -eq 124 ]]; then _droo="timeout"; return 0; fi
     if [[ "$rc" -gt 128 && "$rc" -le 192 ]]; then _droo=signal; fi
     return 0
 }
