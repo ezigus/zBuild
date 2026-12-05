@@ -36,6 +36,8 @@
 # BR12 [change] a try that does not pass closes a hand-over whose taker has run
 # BR13 [change] in the issue's next run, a taker that started before build
 #              counts: the hand-over closes
+# BR14 [change] only an answer build gave this try hands it on: one carried
+#              from an earlier try does not start the wait again
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -204,6 +206,7 @@ _build_records_write "$A9" all '[{"fix":"code","text":"you changed tests/x in th
 _i9="$(jq -r '.records[0].id' "$A9/build-records.json" 2>/dev/null)"
 _hand9() {   # <stages…> — build answers its record not mine for the test, in a run of <stages>
     local _TPL_STAGES=("$@"); local -a _BUILD_ANSWERS=("$_i9: not mine — the test must change: tests/x: it pins it")
+    local _ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"
     _build_records_write "$A9" add '[{"fix":"code","text":"you changed tests/x in the test folders"}]' >/dev/null 2>&1
     jq '[.records[]? | select(.fields.fix == ["test"])] | length' "$A9/build-records.json" 2>/dev/null
 }
@@ -217,8 +220,9 @@ _build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in t
 _i10="$(jq -r '.records[0].id' "$A10/build-records.json" 2>/dev/null)"
 _hand10() {   # <answer why> — handed on in round 3 of 3, then a try that does not find it
     local -a _BUILD_ANSWERS=("$_i10: not mine — the test must change: tests/y: $1")
+    local _ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"
     ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in the test folders"}]' >/dev/null 2>&1
-    _BUILD_ANSWERS=(); ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[]' >/dev/null 2>&1
+    _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""; ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[]' >/dev/null 2>&1
     jq -r --arg w "$1" '[.records[]? | select(.fields.fix == ["test"] and .state == "open" and (.text | contains($w)))] | length' "$A10/build-records.json" 2>/dev/null
 }
 assert_eq "[BR10] on the loop's last round: handed on, and kept open" "1" "$(_hand10 "first why")"
@@ -244,8 +248,8 @@ assert_eq "[BR11] ...until test-author has run: then it closes" "0" "$(_open10)"
 A12="$TEST_TEMP_DIR/br12"; mkdir -p "$A12"
 _build_records_write "$A12" all '[{"fix":"code","text":"you changed tests/z in the test folders"}]' >/dev/null 2>&1
 _i12="$(jq -r '.records[0].id' "$A12/build-records.json" 2>/dev/null)"
-_BUILD_ANSWERS=("$_i12: not mine — the test must change: tests/z: it pins it")
-_build_records_write "$A12" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=()
+_ROUTE_LOOP_LAST_RESPONSE="ANSWER $_i12: not mine"; _BUILD_ANSWERS=("$_i12: not mine — the test must change: tests/z: it pins it")
+_ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"; _build_records_write "$A12" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""
 _open12() { jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A12/build-records.json" 2>/dev/null; }
 assert_eq "[BR12] [setup] handed on" "1" "$(_open12)"
 stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
@@ -258,14 +262,29 @@ assert_eq "[BR12] ...and the next try does not open it again" "0" "$(_open12)"
 A13="$TEST_TEMP_DIR/br13"; mkdir -p "$A13"
 _build_records_write "$A13" all '[{"fix":"code","text":"you changed tests/w in the test folders"}]' >/dev/null 2>&1
 _i13="$(jq -r '.records[0].id' "$A13/build-records.json" 2>/dev/null)"
-_BUILD_ANSWERS=("$_i13: not mine — the test must change: tests/w: it pins it")
-_build_records_write "$A13" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=()
+_ROUTE_LOOP_LAST_RESPONSE="ANSWER $_i13: not mine"; _BUILD_ANSWERS=("$_i13: not mine — the test must change: tests/w: it pins it")
+_ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"; _build_records_write "$A13" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""
 _artifact_persist_drop_run_only "$A13"
 S13="$TEST_TEMP_DIR/run2-state"; mkdir -p "$S13"; printf '{}\n' > "$S13/pipeline-state.json"
 stage_dispatch_mark "$S13/pipeline-state.json" test-author
 ZBUILD_STATE_DIR="$S13" _build_records_write "$A13" all '[]' >/dev/null 2>&1
 assert_eq "[BR13] the next run's test-author started before build: the hand-over closes" "0" \
     "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A13/build-records.json" 2>/dev/null)"
+# BR14: an answer carried from an earlier try (build did not give it again)
+# does not hand the finding on again: the wait ends when the taker has run.
+A14="$TEST_TEMP_DIR/br14"; mkdir -p "$A14"
+_f14='[{"fix":"code","text":"you said the work was done but changed no file, and tests/v still fails"}]'
+_build_records_write "$A14" all "$_f14" >/dev/null 2>&1
+_i14="$(jq -r '.records[0].id' "$A14/build-records.json" 2>/dev/null)"
+_BUILD_ANSWERS=("$_i14: not mine — the test must change: tests/v: it pins it")
+_ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"
+_build_records_write "$A14" all "$_f14" >/dev/null 2>&1
+stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+_ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
+_build_records_write "$A14" all "$_f14" >/dev/null 2>&1
+_BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""
+assert_eq "[BR14] an answer only carried from an earlier try: the hand-over closes once test-author has run" "0" \
+    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A14/build-records.json" 2>/dev/null)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

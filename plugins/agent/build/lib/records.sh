@@ -86,7 +86,8 @@ _build_records_write() {
 }
 
 # _build_records_hand_v <items-var> <over-var> <artifact_dir> — the hand-overs.
-# Each of its own records build answers not mine this try, naming who fixes it,
+# Each of its own records build answers not mine in this try's reply, naming
+# who fixes it,
 # is handed on: an item ([{fix, check: "handed", handed_at, text}]) for a record
 # naming them, holding the finding and the answer, with the time it was handed
 # on (EPOCHREALTIME). Once handed on it is never lost: the record is the
@@ -110,18 +111,23 @@ _build_records_hand_v() {
         while IFS=$'\x1f' read -r id t ha; do
             [[ -n "$id" && "$ha" =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
             rcv=""; _judge_topic_receivers_v rcv "$mf" "$t-findings"
+            _build_us_v ha "$ha"
             for r in $rcv; do
                 [[ -e "$sd/runtime/dispatched/$r" ]] || continue
                 _build_mtime_us_v m "$sd/runtime/dispatched/$r" || continue
-                _build_us_v ha "$ha"
                 (( m > ha )) && { _bro+="${_bro:+ }$id"; break; }
             done
         done < <(jq -r '.records[]? | select(.state == "open" and .fields.check == "handed")
             | "\(.id)\u001f\(.fields.fix[0] // "")\u001f\(.fields.handed_at // "")"' "$art/build-records.json" 2>/dev/null)
     fi
+    # Only an answer build gave this try (in its reply) hands it on: one carried
+    # from an earlier try (zb_answers_finish) would start the wait again.
+    local -a said=(); local now=" "
+    zb_answers_collect_v said "${_ROUTE_LOOP_LAST_RESPONSE:-}"
+    for a in ${said[@]+"${said[@]}"}; do now+="${a%%:*} "; done
     for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
         id="${a%%:*}"
-        [[ "$id" == "$_BUILD_RCODE"-* ]] || continue
+        [[ "$id" == "$_BUILD_RCODE"-* && "$now" == *" $id "* ]] || continue
         zb_stage_answer_word_v w t "$a" || continue
         [[ "$w" == not-mine && -n "$t" && "$t" != code ]] || continue
         _build_own_record_text_v x "$id" "$art"
