@@ -20,8 +20,8 @@
 #             change to report
 # P5 [change] a limit from the last list that the issue no longer states can be
 #             removed: its REMOVED line is counted against the limits (#1608 run
-#             46297173695: both tries were refused as dropping RQSCOP-1 though
-#             each said REMOVED: RQSCOP-1 — <why>)
+#             46297173695: both tries were refused as dropping LMSCOP-1 though
+#             each said REMOVED: LMSCOP-1 — <why>)
 # P6 [change] a limit the issue still states cannot be removed: its REMOVED line
 #             is refused while the limit's words are in the issue
 # P7 [change] the check call is shown removed limits apart, each with its words,

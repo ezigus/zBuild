@@ -20,7 +20,10 @@ _ZB_INTAKE_PREVLIST_LOADED=1
 # _IREQ_PREV_SHOWN, the list as the calls are shown it. #2462: an old position
 # id (R-1), or one from before the prefix (#2482), is shown without it, so the
 # requirement gets an id of the new form.
+# #2678: each old LM limit id and the RQ id it was renamed to (_ireq_prev_load).
+declare -gA _IREQ_RENAMED=()
 _ireq_prev_load() {
+    declare -gA _IREQ_RENAMED=()
     _IREQ_PREV_IDS="" _IREQ_PREV_REMOVED="" _IREQ_PREV_SHOWN="" _IREQ_PREV_REMOVED_JSON="[]" _IREQ_PREV_REMOVED_LINES="" _IREQ_PREV_LIMS=" "
     declare -gA _IREQ_PREV_TEXT=()
     [[ -n "${1:-}" ]] || return 0
@@ -50,7 +53,7 @@ _ireq_prev_load() {
             [[ "$_x" =~ ^${_IREQ_PX}${_c}-([0-9]+)$ ]] && (( 10#${BASH_REMATCH[1]} > _n )) && _n=$(( 10#${BASH_REMATCH[1]} ))
         done
         _new="${_IREQ_PX}${_c}-$(( _n + 1 ))"
-        _IREQ_PREV_IDS+="$_new "; _IREQ_PREV_TEXT[$_new]="$text"; _IREQ_PREV_LIMS+="$_new "
+        _IREQ_PREV_IDS+="$_new "; _IREQ_PREV_TEXT[$_new]="$text"; _IREQ_PREV_LIMS+="$_new "; _IREQ_RENAMED[$id]="$_new"
         _IREQ_PREV_SHOWN+="LIMIT: $_new $text"$'\n'
         _IREQ_PREV_REMOVED+="$id "; _IREQ_PREV_TEXT[$id]="$text"
         removed+="- $id — $text (removed: renumbered as $_new)"$'\n'

@@ -157,6 +157,10 @@ _ireq_call_parsed() {
         _ireq_call_v reply "$ask" || return 1
         zb_reply_join_v reply "$reply"
         _ireq_parse "$label" "$reply"
+        # #2678: an old LM id names the limit it was renamed to (_ireq_prev_load).
+        for i in "${!_IREQ_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_IDS[i]}]:-}" ]] && _IREQ_IDS[i]="${_IREQ_RENAMED[${_IREQ_IDS[i]}]}"; done
+        for i in "${!_IREQ_RM_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]:-}" ]] && _IREQ_RM_IDS[i]="${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]}"; done
+        local _rl=" ${_IREQ_LIMITS:-} "; for v in "${!_IREQ_RENAMED[@]}"; do _rl="${_rl// $v / ${_IREQ_RENAMED[$v]} }"; done; _IREQ_LIMITS="$_rl"
         # #2678: requirements and limits are one pool of RQ ids, checked
         # together. The kind is this answer's (and, on the check call, the
         # list's). A limit from an old LM id was given an RQ one when the last

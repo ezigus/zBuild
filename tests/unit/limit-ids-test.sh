@@ -18,7 +18,8 @@
 #              with RQ
 # LI5 [change] a limit from the last list under an old LM id is given an RQ
 #              id when the list is read (its code, the next number) and shown
-#              under it; the LM id is recorded as removed, so it stays taken
+#              under it; the LM id is recorded as removed, so it stays taken;
+#              a reply writing the old LM id names the renamed limit
 # LI5b [change] from then on it is any limit: left out, it is asked again and
 #              kept; made a requirement, it keeps its kind or takes a new id
 # LI5c [change] its removal goes through the limits' checks: refused while the
@@ -158,6 +159,9 @@ _lm5 5e "$_ISSUE_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the 
 assert_contains "[LI5b] made a requirement, it is asked again: a limit keeps its kind" "$(cat "$TEST_TEMP_DIR"/ip5e-2 2>/dev/null | tr -s '[:space:]' ' ')" "RQNCI-1 was a limit in the last list"
 _lm5 5c "$_ISSUE_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nREMOVED: RQNCI-1 — not needed' "$_KEPT"
 assert_contains "[LI5c] removing it while the issue still states it is refused" "$(cat "$TEST_TEMP_DIR"/ip5c-2 2>/dev/null | tr -s '[:space:]' ' ')" "RQNCI-1 is still in the issue"
+_lm5 5f "$_ISSUE_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nLIMIT: LMNCI-1 Do not build a check of a CI job status through the GitHub Actions API' "$_KEPT"
+assert_eq "[LI5] its old LM id in a reply names the renamed limit: kept once, under RQNCI-1, in one call" "RQNCI-1|2" \
+    "$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$TEST_TEMP_DIR/r5f.json" 2>/dev/null)|$(grep -c . "$TEST_TEMP_DIR/ic5f" 2>/dev/null)"
 _ISSUE_NO_LIMIT='{"title":"Claim an issue","body":"1. Add the claimed label before the first stage."}'
 _lm5 5d "$_ISSUE_NO_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nREMOVED: RQNCI-1 — the issue dropped it' "$_KEPT" $'MISSING: none\nGONE: RQNCI-1 — the issue no longer says it'
 assert_contains "[LI5c] the check is asked GONE or STILL for it" "$(cat "$TEST_TEMP_DIR"/ip5d-2 2>/dev/null)" "REMOVED LIMITS"
