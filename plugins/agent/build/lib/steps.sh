@@ -98,7 +98,8 @@ _build_steps_line_v() {
 # _BUILD_STEP_DISP: build's outcome when the judge could not be run — the
 # failed call's disposition, or misconfigured (ADR-072 §3: it fails closed).
 # _BUILD_STEP_WAITING (#2574): a finding for each step handed to another stage
-# that has not run since — not judged, and blocking nothing.
+# that has not run since — not judged, and blocking nothing; each
+# `<who fixes it><US><text>` (#2677: a record naming that stage).
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_WAITING=()
 _build_steps_check() {
     local reply="$1" repo="${2%/}" ad="${3%/}" tier="${4:-T2}"
@@ -151,11 +152,9 @@ _build_steps_check() {
             judge_handoff_put "$kf" "step-${_BSL[$n]:-$n}" "$w" "$a" "${newho[$n]##*$'\x1f'}" || true
             judge_handoff_state_v hs "$kf" "step-${_BSL[$n]:-$n}"
         fi
-        if [[ "$hs" == waiting ]]; then
-            wait[$n]="$_JUDGE_HANDOFF_TO"$'\x1f'"$_JUDGE_HANDOFF_FINDING"
-            # The receiver is given the finding while the step waits.
-            _build_steps_keep_carried "$ad" "$_JUDGE_HANDOFF_ANSWER"
-        fi
+        # #2677: while the step waits, its finding is a record of build's
+        # naming who fixes it, with the answer: that stage is shown it.
+        [[ "$hs" == waiting ]] && wait[$n]="$_JUDGE_HANDOFF_TO"$'\x1f'"$_JUDGE_HANDOFF_FINDING"$'\x1f'"$_JUDGE_HANDOFF_ANSWER"
     done
 
     # #2582 (ADR-068 §6): a step this reply does not answer keeps the answer
@@ -170,8 +169,9 @@ _build_steps_check() {
     for (( n = 1; n <= count; n++ )); do
         d="${_BUILD_STEP_DESC[n-1]}"; a="${_BUILD_STEP_AREAS[n-1]}"
         if [[ -n "${wait[$n]:-}" ]]; then
-            judge_handoff_waiting_v w "${wait[$n]%%$'\x1f'*}"; f="${wait[$n]#*$'\x1f'}"
-            _BUILD_STEP_WAITING+=("step ${_BSL[$n]:-$n}: $w — the finding it answers: ${f//$'\x1e'/ } (the step: $d)")
+            IFS=$'\x1f' read -r w f a <<< "${wait[$n]}"
+            judge_handoff_waiting_v w "$w"; zb_stage_answer_word_v l q "$a" || q=""
+            _BUILD_STEP_WAITING+=("${q:-code}"$'\x1f'"step ${_BSL[$n]:-$n}: $w — build answered: ${a#*: } — the finding it answers: ${f//$'\x1e'/ } (the step: $d)")
             _BUILD_STEP_LINES+=("step ${_BSL[$n]:-$n}: $w"); continue
         fi
         case "${kind[$n]:-}" in

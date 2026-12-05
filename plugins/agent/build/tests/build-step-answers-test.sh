@@ -42,8 +42,10 @@
 # BS24 [#2629, review] a second pass of the round that changed nothing: a file
 #          the first pass committed in no step's areas is still untraced
 # BS25 [#2629, review] build answers not mine — design must add a step — to the
-#          untraced file: it reaches design (build-design-result.json), and the
+#          untraced file: it reaches design (#2677: build's record of it names
+#          design, so design is shown it), and the
 #          try fails so the round ends and design runs
+# BS27 [#2677] a not mine to the untraced file naming not design: still build's
 # BS23 [#2629, ADR-075 §2] a file the try changed that no step's areas hold
 #          and no done answer names: build's try is unusable (untraced_change),
 #          the finding naming the file in the rule's words
@@ -139,7 +141,8 @@ _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the cas
     _build_stage_run_inner "" "$AD/design-steps.json" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >"$AD/log" 2>&1 || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
-_findings() { jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-summary.json" 2>/dev/null; }
+# #2677: build's own findings are its open records.
+_findings() { jq -r '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
@@ -285,10 +288,12 @@ _run bs24 "$DONE1_OK"$'\n'"$DONE2"$'\nLOOP_COMPLETE' reuse
 assert_eq "[BS24] a second pass that changed nothing: the first pass's file is still untraced" "untraced_change" \
     "$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
 assert_contains "[BS24] ...named" "$(_findings)" "core/claim/claim.sh traces to no design step"
-_uid="$(jq -r '[.data.findings[]? | select(.text | contains("core/claim/claim.sh traces to no design step")) | .id][0] // ""' "$AD/build-summary.json" 2>/dev/null)"
+_uid="$(jq -r '[.records[]? | select(.state == "open" and (.text | contains("core/claim/claim.sh traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
 _run bs24 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — design must add a step whose areas hold core/claim/claim.sh"$'\nLOOP_COMPLETE' reuse
-assert_contains "[BS25] not mine to the untraced file reaches design" \
-    "$(jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-design-result.json" 2>/dev/null)" "core/claim/claim.sh"
+_dsg() { jq -r '[.records[]? | select(.state == "open" and (.fields.fix == ["design"])) | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+assert_contains "[BS25] not mine to the untraced file reaches design: build's record names design" "$(_dsg)" "core/claim/claim.sh"
+assert_eq "[BS25] ...and only there: build-design-result.json does not carry it" "0" \
+    "$(jq '[.data.findings[]?.text | select(contains("core/claim/claim.sh"))] | length' "$AD/build-design-result.json" 2>/dev/null || echo 0)"
 assert_eq "[BS25] ...the try fails and the round ends, so design runs" "fail" "$(_outcome)"
 git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 # The finding's text is read back from build's own result as it was written
@@ -297,12 +302,21 @@ git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 _bs25n="core/claim/odd"$'\t'"name\\n.sh"
 printf 'x\n' > "${R:?}/$_bs25n"
 _run bs25 "$DONE1_OK"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
-_uid="$(jq -r --arg n "$_bs25n" '[.data.findings[]? | select(.text | startswith($n + " traces to no design step")) | .id][0] // ""' "$AD/build-summary.json" 2>/dev/null)"
+_uid="$(jq -r --arg n "$_bs25n" '[.records[]? | select(.state == "open" and (.text | startswith($n + " traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
 assert_eq "[BS25] (fixture) the odd name is an untraced file" "1" "$([[ -n "$_uid" ]] && echo 1 || echo 0)"
 _run bs25 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — design must add a step whose areas hold it"$'\nLOOP_COMPLETE' reuse
 assert_contains "[BS25] not mine to a file whose name holds a tab and a backslash before n reaches design, named byte for byte" \
-    "$(jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-design-result.json" 2>/dev/null)" "$_bs25n"
+    "$(_dsg)" "$_bs25n"
 rm -f "${R:?}/$_bs25n"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
+# BS27 (#2677): a not mine naming another stage leaves the untraced file build's.
+printf 'x\n' > "${R:?}/core/claim/stray.sh"
+_run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
+_uid="$(jq -r '[.records[]? | select(.state == "open" and (.text | startswith("core/claim/stray.sh traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
+[[ -n "$_uid" ]] || assert_fail "[BS27] (fixture) the stray file is an untraced file" "no record"
+_run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — the test must change: tests/claim-test.sh: it pins the old file"$'\nLOOP_COMPLETE' reuse
+assert_eq "[BS27] a not mine naming the test leaves the untraced file's record build's" "open|code" \
+    "$(jq -r --arg i "$_uid" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$AD/build-records.json" 2>/dev/null)"
+rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 
 # ── BS8: a judge that cannot be used ─────────────────────────────────────────
 print_test_section "BS8: a judge reply that cannot be used"

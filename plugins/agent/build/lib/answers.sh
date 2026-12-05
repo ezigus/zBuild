@@ -20,6 +20,9 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # #2574 (ADR-068 §5): the code build's findings' ids take (BUFND).
 _BUILD_FCODE=""; zb_finding_code_v _BUILD_FCODE "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+# #2677: build's own findings and its answers to records (_BUILD_RCODE).
+# shellcheck source=records.sh
+source "${BASH_SOURCE[0]%/*}/records.sh"
 
 # _build_test_wrong <response_text> — build's answers that a test is wrong, one
 # per line, each `<the finding's id>: <test file>: <why>` (#2441). Read from
@@ -41,8 +44,10 @@ _build_test_wrong() {
     zb_finding_code_v _btw_ta "${BASH_SOURCE[0]%/*}/../../test-author/manifest.yaml"
     for a in ${_btw[@]+"${_btw[@]}"}; do
         # #2677: one to a record is an answer in build's records file, which
-        # shows the finding to the stage it names (_build_records_answers).
+        # shows the finding to the stage it names (_build_records_write).
         [[ -n "$art" ]] && zb_stage_is_record "$art" build "${a%%:*}" && continue
+        # One to its own record is the record's (_build_records_write).
+        [[ "${a%%:*}" == "${_BUILD_RCODE:-BUREC}"-* ]] && continue
         if [[ "$a" =~ $re ]]; then
             printf '%s: %s\n' "${a%%:*}" "${BASH_REMATCH[2]%"${BASH_REMATCH[2]##*[![:space:]]}"}"
             continue
@@ -55,6 +60,8 @@ _build_test_wrong() {
         # _build_write_handoffs), and build's own check's are the old path's.
         zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
         [[ -n "$_btw_ta" && "${a%%:*}" == "$_btw_ta"-* ]] && continue
+        # Build's own findings in its result (the engine's "changed nothing"
+        # note) are its to fix.
         [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]] && continue
         zb_not_mine_target_v t "$why"
         [[ "$t" == test ]] || continue
@@ -86,13 +93,11 @@ _build_write_handoffs() {
     for a in ${ans[@]+"${ans[@]}"}; do
         zb_answer_not_mine_v why "$a" || continue   # #2649: any marks or case
         zb_stage_is_record "$art" build "${a%%:*}" && continue   # #2677: an answer in its records
-        # Build's own findings are its to fix — except an untraced file (#2629,
-        # ADR-075 §2): design adds the step that asks for it.
-        if [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]]; then
-            _build_own_finding_text_v t "${a%%:*}" "$art"
-            [[ "$t" == *"${_BUILD_TRACE_OWN:-traces to no design step}"* ]] || continue
-            _ZB_ANS_FINDING["${a%%:*}"]="$t"
-        fi
+        # #2677: one to its own record names who fixes it on the record.
+        [[ "${a%%:*}" == "${_BUILD_RCODE:-BUREC}"-* ]] && continue
+        # Its own findings in its result (the engine's "changed nothing" note)
+        # are its to fix.
+        [[ -n "$_BUILD_FCODE" && "${a%%:*}" == "$_BUILD_FCODE"-* ]] && continue
         zb_not_mine_target_v t "$why"
         if [[ "$t" == design || ( -n "$ta" && "${a%%:*}" == "$ta"-* ) ]]; then
             lines+="${a%%:*}: build answered not mine: $why${_ZB_ANS_FINDING[${a%%:*}]:+ — the finding: ${_ZB_ANS_FINDING[${a%%:*}]//$'\n'/ }}"$'\n'
@@ -103,21 +108,6 @@ _build_write_handoffs() {
         stage_findings_add "$art/build-design-result.json" \
             "$(printf '%s' "$lines" | jq -Rnc '[inputs | select(length > 0) | {text: .}]')" "$_BUILD_FCODE" || true
     fi
-    return 0
-}
-
-# _build_own_finding_text_v <var> <id> <artifact_dir> — the text of build's own
-# finding <id>, from its latest result, by the shell: the finding a not mine
-# answers, read only when such an answer names one of build's own ids.
-_build_own_finding_text_v() {
-    local -n _boft="$1"; local _s="" _re
-    _boft=""
-    [[ -s "$3/build-summary.json" ]] || return 0
-    IFS= read -r -d '' _s < "$3/build-summary.json" || true
-    _re='"text":"'"$ZB_JSON_STR_RE"'"[^{}]*"id":"'"$2"'"'
-    [[ "$_s" =~ $_re ]] || { _re='"id":"'"$2"'"[^{}]*"text":"'"$ZB_JSON_STR_RE"'"'; [[ "$_s" =~ $_re ]] || return 0; }
-    # The text as it was written, its JSON escapes read (review on #2629).
-    zb_json_unescape_v _boft "${BASH_REMATCH[1]}"
     return 0
 }
 
@@ -154,32 +144,4 @@ _build_answers_json_v() {
     [[ ${#_BUILD_ANSWERS[@]} -gt 0 ]] || return 0
     _baj="$(printf '%s\n' "${_BUILD_ANSWERS[@]}" | jq -Rnc '[inputs | select(length > 0)]' 2>/dev/null)" || _baj="[]"
     [[ -n "$_baj" ]] || _baj="[]"
-}
-
-# _build_records_answers <artifact_dir> — build's answers to other stages'
-# records (_BUILD_ANSWERS, as _build_answers_json_v keeps them), written to
-# build-records.json in one write (zb_stage_answer_ops_v): a not mine naming
-# the code (build's own work) names no one. A write that fails sets
-# _BUILD_REC_FAIL to what the status line says, rc 1.
-_build_records_answers() {
-    local art="${1%/}" ops="[]" rc=0 msg="" err
-    _BUILD_REC_FAIL=""
-    [[ -n "$art" ]] || return 0
-    err="${art%/*}/runtime/build-records.err"
-    # The run's runtime folder (the engine makes it); none, no message kept —
-    # no mkdir on every try (ADR-065).
-    [[ -d "${err%/*}" ]] || err=/dev/null
-    zb_stage_answer_ops_v ops "$art" build code _BUILD_ANSWERS 2> "$err" || rc=$?
-    # A records file it cannot use is the library's to name, even with no answer.
-    if (( rc == 0 )) && [[ "$ops" != "[]" || ( -e "$art/build-records.json" && ( ! -f "$art/build-records.json" || ! -s "$art/build-records.json" ) ) ]]; then
-        zb_rec_apply "$art/build-records.json" build "$ops" > /dev/null 2> "$err" || rc=$?
-    fi
-    (( rc == 0 )) && return 0
-    [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
-    declare -F zb_rec_status_line >/dev/null 2>&1 || {
-        # shellcheck source=../../../../scripts/lib/record-render.sh
-        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
-    }
-    _BUILD_REC_FAIL="$(zb_rec_status_line "$rc" "$art/build-records.json" build "$msg")"
-    return 1
 }

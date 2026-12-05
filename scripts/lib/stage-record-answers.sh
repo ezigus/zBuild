@@ -36,6 +36,23 @@ zb_stage_is_record() {
     return 1
 }
 
+# zb_stage_answer_word_v <word-var> <fix-var> <answer> — what an answer is, as
+# a record keeps it: answered (done, wrong) or not-mine, and who it names to fix
+# it (code, design, test; "" for none). "The test is wrong:" or "the test must
+# change:", with its colon, anywhere and in any marks (as build read it before
+# records), is not-mine for the test whatever word it came with or none;
+# without its colon it is prose. Rc 1 when it is no answer.
+zb_stage_answer_word_v() {
+    local -n _zsaw="$1" _zsat="$2"; local _k _why
+    local tw='the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)[[:space:]*_`]*:'
+    _zsaw=""; _zsat=""
+    if [[ "${3,,}" =~ $tw ]]; then _zsaw="not-mine"; _zsat="test"; return 0; fi
+    zb_answer_kind_v _k "$3"
+    case "$_k" in done|wrong) _zsaw=answered ;; "not mine") _zsaw=not-mine ;; *) return 1 ;; esac
+    [[ "$_zsaw" == not-mine ]] && zb_answer_not_mine_v _why "$3" && zb_not_mine_target_v _zsat "$_why"
+    return 0
+}
+
 # zb_stage_answer_ops_v <var> <artifact_dir> <stage> <own-word> <answers-array>
 # — <var> = the answer changes (a JSON list for zb_rec_apply) for the answers
 # in <answers-array> (each `<id>: <answer>`, as zb_answers_finish keeps them):
@@ -45,7 +62,7 @@ zb_stage_is_record() {
 # names no one. Its text is the answer whole, on one line. Rc 3 when the
 # records cannot be read for the message.
 zb_stage_answer_ops_v() {
-    local -n _zsao="$1" _zsaa="$5"; local art="${2%/}" st="$3" own="$4" a id k w t why l ans="" ids="" pre=""
+    local -n _zsao="$1" _zsaa="$5"; local art="${2%/}" st="$3" own="$4" a id w t l ans="" ids="" pre=""
     local -a files=()
     _zsao="[]"
     for a in "$art"/*-records.json; do [[ -f "$a" && "${a##*/}" != "$st-records.json" ]] && files+=("$a"); done
@@ -53,22 +70,11 @@ zb_stage_answer_ops_v() {
     # The stage's own prefix, from its records file (its records' ids).
     [[ -s "$art/$st-records.json" ]] && { l=""; IFS= read -r -d '' l < "$art/$st-records.json" || true
         [[ "$l" =~ \"next\":\{\"([A-Z]{2}) ]] && pre="${BASH_REMATCH[1]}"; }
-    # The phrase with its colon, anywhere, in any marks: as build read it before
-    # records (_build_test_wrong); without its colon it is prose.
-    local tw='the[[:space:]]+test[[:space:]]+(is[[:space:]]+wrong|must[[:space:]]+change)[[:space:]*_`]*:'
     for a in ${_zsaa[@]+"${_zsaa[@]}"}; do
         id="${a%%:*}"
         [[ "$id" =~ ^[A-Z]{3}[A-Z0-9]{2,3}-[0-9]{1,15}$ && ( -z "$pre" || "$id" != "$pre"* ) ]] || continue
         [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]] || continue
-        # An answer that says the test must change names the test, whatever
-        # word it comes with or none; any other needs its answer word.
-        t=""
-        if [[ "${a,,}" =~ $tw ]]; then w="not-mine"; t="test"
-        else
-            zb_answer_kind_v k "$a"
-            case "$k" in done) w=answered ;; wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
-            [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a" && zb_not_mine_target_v t "$why"
-        fi
+        zb_stage_answer_word_v w t "$a" || continue
         zb_stage_is_record "$art" "$st" "$id" || continue
         [[ "$t" == "$own" ]] && t=""
         l="${a#*:}"; l="${l# }"; l="${l//$'\n'/ }"; l="${l//    / }"
