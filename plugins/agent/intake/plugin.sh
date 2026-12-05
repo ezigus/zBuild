@@ -349,8 +349,10 @@ _intake_run_inner() {
     # ends intake with that call's outcome, so the engine can run it again.
     if [[ -n "$fetched_ok" && -n "$_art" ]] && ! _intake_write_requirements "$_art" "$_raw_json"; then
         if [[ -n "${_INTAKE_REQ_OUTCOME:-}" ]]; then
-            _intake_write_result "$_art" "$_INTAKE_REQ_OUTCOME" \
-                "the issue's requirements could not be written: a model call ended $_INTAKE_REQ_OUTCOME${_INTAKE_REQ_WHY:+ — $_INTAKE_REQ_WHY}" "{}" || true
+            # #2678: broken is the records write's (its own words); any other a model call's.
+            local _irw="a model call ended $_INTAKE_REQ_OUTCOME${_INTAKE_REQ_WHY:+ — $_INTAKE_REQ_WHY}"
+            [[ "$_INTAKE_REQ_OUTCOME" == broken ]] && _irw="$_INTAKE_REQ_WHY"
+            _intake_write_result "$_art" "$_INTAKE_REQ_OUTCOME" "the issue's requirements could not be written: $_irw" "{}" || true
             stage_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "intake" "error" \
                 "the issue's requirements could not be written ($_INTAKE_REQ_OUTCOME)" ""
             return 1

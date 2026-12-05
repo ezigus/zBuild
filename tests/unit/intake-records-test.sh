@@ -20,6 +20,13 @@
 #              moves it (to rejudge, ADR-077 §7: the verdicts given before stop
 #              counting), and it is read back, and listed to every stage, in its
 #              new words
+# IR7 [change] a removed id not of intake's prefix (an old LM limit's, renamed
+#              when the last list was read) is not written: it can never be
+#              given again, and the file keeps one prefix (ADR-077 §4)
+# IR8 [change] a removed requirement is read back in its latest words
+# IR9 [change] a records write that fails ends intake broken, saying why in
+#              the library's words (zb_rec_status_line); no list is left
+#              behind for later stages as if it were this one's
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -91,6 +98,31 @@ source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 assert_eq "[IR6] ...and listed to every stage in them" "- RQFLAG-1: Add a flag, and print its value." "$(acceptance_requirements_list "$W")"
 _ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}'
 assert_eq "[IR6] new words again: moved again (back to open), in those words" "open|- RQFLAG-1: Add a flag." "$(jq -r '.records[0].state' "$W")|$(acceptance_requirements_list "$W")"
+
+print_test_section "IR7: a removed id of another prefix"
+L7="$TEST_TEMP_DIR/lm.json"
+_rc=0; _IREQ_PX=RQ _ireq_records_write "$L7" '{"requirements":[{"id":"RQSAFE-1","text":"Do not break X","limit":true}],"removed":[{"id":"LMSAFE-1","text":"Do not break X","reason":"renumbered as RQSAFE-1"}]}' 2>/dev/null || _rc=$?
+assert_eq "[IR7] the write succeeds, without the LM id" "0|RQSAFE-1" "$_rc|$(jq -r '[.records[].id] | join(",")' "$L7" 2>/dev/null)"
+
+print_test_section "IR8: a removed one in its latest words"
+L8="$TEST_TEMP_DIR/rm-words.json"
+_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two"}]}'
+_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two reworded"}]}'
+_ireq_records_write "$L8" '{"requirements":[],"removed":[{"id":"RQAUTH-2","text":"two reworded","reason":"gone"}]}'
+_r8=""; _ireq_records_list_v _r8 "$L8"
+assert_eq "[IR8] read back in its latest words" "two reworded|gone" "$(jq -r '.removed[0] | "\(.text)|\(.reason)"' <<< "$_r8")"
+
+print_test_section "IR9: a records write that fails"
+A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where the file goes: the library refuses it
+( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-records-ir9" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+  export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+  _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
+      if [[ "$2" == *"Your job: check a list"* ]]; then _ROUTE_RESPONSE='MISSING: none'; else _ROUTE_RESPONSE='REQUIREMENT: RQFLAG-1 Add a flag.'; fi; return 0; }
+  _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}'
+  printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
+assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"
+assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-records.json"
 
 cleanup_test_env
 print_test_results

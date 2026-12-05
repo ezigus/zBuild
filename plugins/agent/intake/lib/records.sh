@@ -30,7 +30,7 @@ _ireq_records_write() {
     fi
     # One jq reads the file and the list: the news first (the file takes a
     # given number only above its counter), then the moves.
-    ops="$(jq -c "${cur[@]}" '
+    ops="$(jq -c "${cur[@]}" --arg px "${_IREQ_PX:-RQ}" '
         def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
         def words: (([.history[]? | .text // empty] | last) // .text);
         ([$cur[0].records[]? | {key: .id, value: .state}] | from_entries) as $held
@@ -38,13 +38,15 @@ _ireq_records_write() {
         | ([.requirements[]? | select($held[.id] == null)
               | {op: "new", kind: "requirement", code: (.id | code), num: (.id | num), text: .text}
                 + (if .limit == true then {fields: {limit: true}} else {} end)]
-           + [.removed[]? | select($held[.id] == null)
+           # A removed id of another prefix (of an old LM limit, renamed when
+           # the last list was read) is no id of this file: it never comes back.
+           + [.removed[]? | select($held[.id] == null and (.id | startswith($px)))
               | {op: "new", kind: "requirement", code: (.id | code), num: (.id | num), text: .text}]
            # In the order of the list; within one code, numbers rising.
            | to_entries | group_by(.value.code)
            | map((map(.key)) as $k | (map(.value) | sort_by(.num)) as $v | [range(0; $k | length) as $i | {k: $k[$i], v: $v[$i]}])
            | add // [] | sort_by(.k) | map(.v)) as $new
-        | ([.removed[]? | select(($held[.id] // "open") != "removed")
+        | ([.removed[]? | select(.id | startswith($px)) | select(($held[.id] // "open") != "removed")
               | {op: "move", id, to: "removed", note: {why: (.reason // "")}}]) as $mv
         # New words for a held one: intake moves it (ADR-077 §7), the words with the move.
         | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($words[.id] != .text)
@@ -65,5 +67,5 @@ _ireq_records_list_v() {
     _irl="$(jq -c '{requirements: [.records[] | select(.kind == "requirement" and .state != "removed")
                         | {id, text: (([.history[]? | .text // empty] | last) // .text)} + (if .fields.limit == true then {limit: true} else {} end)],
                     removed: [.records[] | select(.kind == "requirement" and .state == "removed")
-                        | {id, text, reason: ([.history[] | select(.state == "removed")] | last | .why // "")}]}' "$2" 2>/dev/null)"
+                        | {id, text: (([.history[]? | .text // empty] | last) // .text), reason: ([.history[] | select(.state == "removed")] | last | .why // "")}]}' "$2" 2>/dev/null)"
 }
