@@ -26,8 +26,8 @@ When the issue says not to do something, decide which it is:
   it is not a requirement. Leave it out.
 - Something the change must not build, which no test can show was not built:
   write it as a limit, on its own line, keeping its "Do not". A limit's id
-  starts with ${_IREQ_LX}, not ${_IREQ_PX}:
-  LIMIT: ${_IREQ_LX}SCOP-1 Do not <what the change must not build, in the issue's words>
+  is one of the list's ids, from the same numbers:
+  LIMIT: ${_IREQ_PX}SCOP-1 Do not <what the change must not build, in the issue's words>
 
 The id names the requirement: ${_IREQ_PX}, then a code of 3 or 4 capital letters
 or digits, starting with a letter, that says what the requirement is about, a
@@ -46,8 +46,7 @@ EOF
     # 44530053809 the call copied its 19 old requirements and missed a new one.
     # #2550 (ADR-069 §1): the numbers, counted by the function intake's id
     # check uses.
-    local _idl="" _idll=""; zb_ids_highest_line_v _idl "${_IREQ_PREV_IDS:-}" "${_IREQ_PREV_REMOVED:-}" "$_IREQ_PX" requirement
-    zb_ids_highest_line_v _idll "${_IREQ_PREV_IDS:-}" "${_IREQ_PREV_REMOVED:-}" "$_IREQ_LX" limit; _idl+=" For limits: $_idll"
+    local _idl=""; zb_ids_highest_line_v _idl "${_IREQ_PREV_IDS:-}" "${_IREQ_PREV_REMOVED:-}" "$_IREQ_PX" requirement
     [[ -n "${_IREQ_PREV_SHOWN:-}" ]] && cat <<EOF
 
 Your list from the last run is shown below the issue, each requirement with its
@@ -64,8 +63,7 @@ EOF
 
 _ireq_check_own() {
     # #2629 (ADR-075 §3): the list traces to the issue, in the rule's words.
-    local _idl="" _idll="" _trace=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue"; zb_ids_highest_line_v _idl "${_IREQ_CHECK_IDS:-}" "${_IREQ_CHECK_RM:-}" "$_IREQ_PX" requirement
-    zb_ids_highest_line_v _idll "${_IREQ_CHECK_IDS:-}" "${_IREQ_CHECK_RM:-}" "$_IREQ_LX" limit; _idl+=" For limits: $_idll"
+    local _idl="" _trace=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue"; zb_ids_highest_line_v _idl "${_IREQ_CHECK_IDS:-}" "${_IREQ_CHECK_RM:-}" "$_IREQ_PX" requirement
     cat <<EOF
 Your job: check a list of requirements against the issue it was taken from.
 Name every requirement the issue states that the list misses, in the issue's
@@ -82,9 +80,9 @@ or item, never a paraphrase and never a part of a sentence.
 
 or the one line "MISSING: none" when it misses nothing. Something the issue
 says the change must not build, which the list misses, is a limit: write it as
-LIMIT: ${_IREQ_LX}<code>-<n> Do not <what the change must not build, in the
-issue's words>, keeping its "Do not" (or "Never"); a limit's id starts with
-${_IREQ_LX}, not ${_IREQ_PX}. Something it says the change must keep doing is a
+LIMIT: ${_IREQ_PX}<code>-<n> Do not <what the change must not build, in the
+issue's words>, keeping its "Do not" (or "Never"); a limit's id is one of the
+list's ids, from the same numbers. Something it says the change must keep doing is a
 requirement, and a note that another issue covers something is neither. The id is ${_IREQ_PX}, then
 a code of 3 or 4 capital letters or digits, starting with a letter, that says
 what the requirement is about, a dash, and a number: ${_IREQ_PX}LOOP-1. A requirement about the same

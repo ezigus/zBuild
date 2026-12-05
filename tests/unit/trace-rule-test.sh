@@ -182,7 +182,7 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 p="$(cat)"
 if [[ "$p" == *"Your job: check a list of requirements"* ]]; then r='MISSING: none'
-else r=$'REQUIREMENT: RQGATE-1 Fail on a missing file.\nLIMIT: LMSHAP-1 Do not emit shape events.'; fi
+else r=$'REQUIREMENT: RQGATE-1 Fail on a missing file.\nLIMIT: RQSHAP-1 Do not emit shape events.'; fi
 jq -n --arg r "$r" '{type:"result",subtype:"success",result:$r,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -194,7 +194,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _j=""; _intake_requirements_json_v _j '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' \
       && printf '%s\n' "$_j" > "$T4_REQ" ) >/dev/null 2>&1
-assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 LMSHAP-1" \
+assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 RQSHAP-1" \
     "$(jq -r '[.requirements[].id] | join(" ")' "$T4_REQ" 2>/dev/null)"
 _t4 none " covers: RQGATE-1" ""
 assert_contains "[T4] a SPEC that covers nothing is refused" "$_VIOL" "SPEC_COVERS_NOTHING DSWORK-2"
@@ -204,9 +204,9 @@ assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_V
 assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
 _t4 listed " covers: RQGATE-1" " covers: RQGATE-1"
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"
-_t4 limit " covers: RQGATE-1" " covers: LMSHAP-1"
+_t4 limit " covers: RQGATE-1" " covers: RQSHAP-1"
 _lacks "[T4] a SPEC covering a limit is not refused as untraced" "$_VIOL" "SPEC_COVERS_"
-assert_contains "[T4] ...it is refused as covering a limit (ADR-069, LIMIT_COVERED)" "$_VIOL" "LIMIT_COVERED DSWORK-2 LMSHAP-1"
+assert_contains "[T4] ...it is refused as covering a limit (ADR-069, LIMIT_COVERED)" "$_VIOL" "LIMIT_COVERED DSWORK-2 RQSHAP-1"
 _t4 prefix " covers: RQGATE-1" " covers: GATE-1"
 assert_contains "[T4] an id without intake's prefix is not one intake listed" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 GATE-1"
 # A file whose name the pattern would match, where the check runs.
@@ -231,7 +231,7 @@ _lacks "[#2647/SPEC-1] ...and its WIRING is read" "$_VIOL" "WIRING_MISSING"
 print_test_section "T5: intake's check names an item the issue does not state"
 # shellcheck source=../../plugins/agent/intake/lib/requirements.sh
 source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
-_IREQ_PX=RQ; _IREQ_LX=LM
+_IREQ_PX=RQ
 _ip="$(_flat "$(_ireq_check_own)")"
 assert_contains "[T5] a listed item the issue does not state gets a NOT-A-REQUIREMENT line" "$_ip" \
     "A listed item the issue does not state — no sentence of the issue asks for it — is not a requirement either: give it that line"

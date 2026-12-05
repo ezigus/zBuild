@@ -20,16 +20,21 @@ _ZB_INTAKE_PREVLIST_LOADED=1
 # _IREQ_PREV_SHOWN, the list as the calls are shown it. #2462: an old position
 # id (R-1), or one from before the prefix (#2482), is shown without it, so the
 # requirement gets an id of the new form.
+# #2678: each old LM limit id and the RQ id it was renamed to (_ireq_prev_load).
+declare -gA _IREQ_RENAMED=()
 _ireq_prev_load() {
+    declare -gA _IREQ_RENAMED=()
     _IREQ_PREV_IDS="" _IREQ_PREV_REMOVED="" _IREQ_PREV_SHOWN="" _IREQ_PREV_REMOVED_JSON="[]" _IREQ_PREV_REMOVED_LINES="" _IREQ_PREV_LIMS=" "
     declare -gA _IREQ_PREV_TEXT=()
     [[ -n "${1:-}" ]] || return 0
-    local kind id text why removed=""
+    local kind id text why removed="" _lmq=""
     while IFS=$'\x1f' read -r kind id text why; do
+        # #2678: a limit under an old LM id (#2603) is renamed below.
+        [[ "$kind" == A && "$why" == L ]] && zb_id_new_form "$id" "${_IREQ_OLD_LX:-LM}" && { _lmq+="$id"$'\x1f'"$text"$'\n'; continue; }
         case "$kind" in
             A)  _IREQ_PREV_IDS+="$id "; _IREQ_PREV_TEXT[$id]="$text"
                 local _pl=REQUIREMENT; [[ "$why" == L ]] && { _pl=LIMIT; _IREQ_PREV_LIMS+="$id "; }
-                if zb_id_new_form "$id" "$_IREQ_PX" || { [[ "$why" == L ]] && zb_id_new_form "$id" "$_IREQ_LX"; }; then _IREQ_PREV_SHOWN+="$_pl: $id $text"$'\n'
+                if zb_id_new_form "$id" "$_IREQ_PX"; then _IREQ_PREV_SHOWN+="$_pl: $id $text"$'\n'
                 else _IREQ_PREV_SHOWN+="$_pl: $text"$'\n'; fi ;;
             R)  _IREQ_PREV_REMOVED+="$id "; removed+="- $id — $text (removed: $why)"$'\n' ;;
             J)  _IREQ_PREV_REMOVED_JSON="$id" ;;
@@ -37,6 +42,24 @@ _ireq_prev_load() {
     done < <(jq -r '(.requirements[]? | "A\u001f\(.id)\u001f\(.text | gsub("[[:cntrl:]]"; " "))\u001f\(if .limit == true then "L" else "" end)"),
                     (.removed[]? | "R\u001f\(.id)\u001f\(.text | gsub("[[:cntrl:]]"; " "))\u001f\(.reason // "" | gsub("[[:cntrl:]]"; " "))"),
                     "J\u001f\([.removed[]?] | tojson)"' <<< "$1" 2>/dev/null)
+    # #2678 (ADR-070 §1): each old LM limit is given an RQ id now — its code,
+    # the next number — so from here on it is any limit; its LM id is
+    # recorded as removed, so it stays taken.
+    local _c _n _x _new _rj=""
+    while IFS=$'\x1f' read -r id text; do
+        [[ -n "$id" ]] || continue
+        _c="${id#"${_IREQ_OLD_LX:-LM}"}"; _c="${_c%-*}"; _n=0
+        for _x in $_IREQ_PREV_IDS $_IREQ_PREV_REMOVED; do
+            [[ "$_x" =~ ^${_IREQ_PX}${_c}-([0-9]+)$ ]] && (( 10#${BASH_REMATCH[1]} > _n )) && _n=$(( 10#${BASH_REMATCH[1]} ))
+        done
+        _new="${_IREQ_PX}${_c}-$(( _n + 1 ))"
+        _IREQ_PREV_IDS+="$_new "; _IREQ_PREV_TEXT[$_new]="$text"; _IREQ_PREV_LIMS+="$_new "; _IREQ_RENAMED[$id]="$_new"
+        _IREQ_PREV_SHOWN+="LIMIT: $_new $text"$'\n'
+        _IREQ_PREV_REMOVED+="$id "; _IREQ_PREV_TEXT[$id]="$text"
+        removed+="- $id — $text (removed: renumbered as $_new)"$'\n'
+        _rj+="$id"$'\x1f'"$text"$'\x1f'"renumbered as $_new"$'\n'
+    done <<< "$_lmq"
+    [[ -n "$_rj" ]] && _IREQ_PREV_REMOVED_JSON="$(jq -c --arg r "$_rj" '. + ($r | split("\n") | map(select(length > 0) | split("\u001f") | {id: .[0], text: .[1], reason: .[2]}))' <<< "$_IREQ_PREV_REMOVED_JSON")"
     _IREQ_PREV_REMOVED_LINES="$removed"
     [[ -n "$removed" ]] && _IREQ_PREV_SHOWN+=$'\n'"IDS ALREADY REMOVED (never use them again):"$'\n'"$removed"
     return 0
@@ -44,7 +67,7 @@ _ireq_prev_load() {
 
 # _ireq_rmlim_route <label> <issue> <reply> <this answer's limit ids> — in _ireq_call_parsed: sorts this
 # reply's REMOVED ids into _lr (limits) and _rr (requirements), the caller's. A
-# removed id is a limit's if it is one now, or was one, under an LM id, in the
+# removed id is a limit's if it is one now, or was one, under an RQ id, in the
 # last list: a limit the issue no longer states is gone from this answer. Then
 # the writer's removals are held to the issue, and the check's answers checked.
 _ireq_rmlim_route() {
@@ -57,8 +80,8 @@ _ireq_rmlim_route() {
     return 0
 }
 
-# _ireq_rmlim_was <id> — rc 0 when <id> was a limit, under an LM id, in the last list.
-_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]] && zb_id_new_form "$1" "$_IREQ_LX"; }
+# _ireq_rmlim_was <id> — rc 0 when <id> was a limit, under an RQ id, in the last list.
+_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]] && zb_id_new_form "$1" "$_IREQ_PX"; }
 
 # _ireq_rmlim_refuse <ids removed as limits> <issue text> — for each old limit
 # whose words are still in the issue, a refusal in _IREQ_FORM naming it. The

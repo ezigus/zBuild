@@ -115,104 +115,104 @@ _lacks "[P4] ...and the summary reports no change" "$SUM" "last run"
 # ── P5 ───────────────────────────────────────────────────────────────────────
 # The last list is intake's own: a run that wrote a requirement and a limit.
 _prev
-WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.'
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: RQSCOP-1 Do not change the exit code.'
 CHECK_REPLY='MISSING: none'
 _intake
-assert_eq "[P5] premise: the last list holds the limit" "LMSCOP-1" \
-    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
+assert_eq "[P5] premise: the last list holds the limit" "RQSCOP-1" \
+    "$(jq -r '[.requirements[]? | select(.id == "RQSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
 # The issue is edited: the limit is gone from its text.
 _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Say how many lines it printed.' 0
-WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nREMOVED: LMSCOP-1 — the issue no longer says it'
-CHECK_REPLY=$'MISSING: none\nGONE: LMSCOP-1 — the issue dropped its second item'
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nREMOVED: RQSCOP-1 — the issue no longer says it'
+CHECK_REPLY=$'MISSING: none\nGONE: RQSCOP-1 — the issue dropped its second item'
 _intake
 assert_eq "[P5] premise: the edited issue was read again (a model call was made)" "yes" \
     "$([[ -s "$TEST_TEMP_DIR/prompt-1" ]] && echo yes || echo no)"
 assert_eq "[P5] a limit the issue no longer states is removed, and intake passes" "pass" \
     "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
 assert_eq "[P5] ...the list holds it no more" "" \
-    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
-assert_contains "[P5] ...and the summary names the removal" "$SUM" "removed: LMSCOP-1"
+    "$(jq -r '[.requirements[]? | select(.id == "RQSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
+assert_contains "[P5] ...and the summary names the removal" "$SUM" "removed: RQSCOP-1"
 _p2="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"
 assert_contains "[P7] the check call is shown the removed limit apart" "$_p2" "REMOVED LIMITS"
 _p2rl="${_p2#*REMOVED LIMITS}"
-assert_contains "[P7] ...with its words, under that heading" "$_p2rl" "- LMSCOP-1 — Do not change the exit code."
+assert_contains "[P7] ...with its words, under that heading" "$_p2rl" "- RQSCOP-1 — Do not change the exit code."
 assert_contains "[P7] ...and must answer it GONE, with how the issue changed" "$_p2rl" "GONE: <id> — <how the issue changed>"
 assert_contains "[P7] ...or STILL, when the issue still states it" "$_p2rl" "STILL: <id>"
-_pl=" RQOLD-1 LMSCOP-1 "; _rl=""
-( _IREQ_PREV_LIMS="$_pl"; declare -A _IREQ_PREV_TEXT=([RQOLD-1]="Do not x." [LMSCOP-1]="Do not y."); _ireq_rmlim_block_v _rl "RQOLD-1"; printf '%s' "$_rl" ) > "$TEST_TEMP_DIR/rl"
-assert_eq "[P7] an old RQ-id limit given an LM id is not shown as removed" "" "$(cat "$TEST_TEMP_DIR/rl")"
+_pl=" LMOLD-1 RQSCOP-1 "; _rl=""
+( _IREQ_PREV_LIMS="$_pl"; declare -A _IREQ_PREV_TEXT=([LMOLD-1]="Do not x." [RQSCOP-1]="Do not y."); _ireq_rmlim_block_v _rl "LMOLD-1"; printf '%s' "$_rl" ) > "$TEST_TEMP_DIR/rl"
+assert_eq "[P7] an old LM-id limit, given an RQ id (#2678), is not shown as removed" "" "$(cat "$TEST_TEMP_DIR/rl")"
 
 # ── P8 / P9 ──────────────────────────────────────────────────────────────────
-_p89() {   # <check reply> — a last list with LMSCOP-1, then an edit that the writer reads as dropping it
+_p89() {   # <check reply> — a last list with RQSCOP-1, then an edit that the writer reads as dropping it
     _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Leave the exit code alone.' 0
     _prev
-    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.'
+    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: RQSCOP-1 Do not change the exit code.'
     CHECK_REPLY='MISSING: none'; _intake
     _set_gh_mock "Make the gate quieter" $'1. Print each line once, please.\n2. Leave the exit code alone.' 0
-    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: LMSCOP-1 — the issue no longer says it'
+    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: RQSCOP-1 — the issue no longer says it'
     CHECK_REPLY="$1"; _intake
 }
 _p89 'MISSING: none'
 assert_eq "[P8] a check reply that does not answer the removed limit is refused" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_contains "[P8] ...saying which limit to answer" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "LMSCOP-1"
-_p89 $'MISSING: none\nGONE: LMSCOP-1'
+assert_contains "[P8] ...saying which limit to answer" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "RQSCOP-1"
+_p89 $'MISSING: none\nGONE: RQSCOP-1'
 assert_eq "[P8] a GONE line that does not say how the issue changed is refused" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_contains "[P8] ...saying the how is missing" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "GONE: line for LMSCOP-1 does not say how the issue changed"
-_p89 $'MISSING: none\nSTILL: LMSCOP-1'
+assert_contains "[P8] ...saying the how is missing" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "GONE: line for RQSCOP-1 does not say how the issue changed"
+_p89 $'MISSING: none\nSTILL: RQSCOP-1'
 assert_eq "[P9] STILL keeps the limit: intake passes" "pass" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
 assert_eq "[P9] ...the limit is in the list, under its own id, as a limit" "true" \
-    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .limit] | first // empty' "$_REQ" 2>/dev/null)"
+    "$(jq -r '[.requirements[]? | select(.id == "RQSCOP-1") | .limit] | first // empty' "$_REQ" 2>/dev/null)"
 assert_eq "[P9] ...and not among the removed" "" \
-    "$(jq -r '[.removed[]? | select(.id == "LMSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
+    "$(jq -r '[.removed[]? | select(.id == "RQSCOP-1") | .id] | first // empty' "$_REQ" 2>/dev/null)"
 assert_eq "[P9] ...with its words" "Do not change the exit code." \
-    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .text] | first // empty' "$_REQ" 2>/dev/null)"
+    "$(jq -r '[.requirements[]? | select(.id == "RQSCOP-1") | .text] | first // empty' "$_REQ" 2>/dev/null)"
 
 # ── P10 – P12 ────────────────────────────────────────────────────────────────
 _two() {   # <writer reply, run 2> <check reply, run 2> — a last list with two limits, neither in the issue's words
     _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Leave the exit code alone.\n3. Stay out of the docs.' 0
     _prev
-    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.\nLIMIT: LMOUT-1 Do not edit the docs.'
+    WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: RQSCOP-1 Do not change the exit code.\nLIMIT: RQOUT-1 Do not edit the docs.'
     CHECK_REPLY='MISSING: none'; _intake
     _set_gh_mock "Make the gate quieter" $'1. Print each line once, please.\n2. Leave the exit code alone.\n3. Stay out of the docs.' 0
     WRITE_REPLY="$1"; CHECK_REPLY="$2"; _intake
 }
-_W2=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: LMSCOP-1 — gone\nREMOVED: LMOUT-1 — gone'
+_W2=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: RQSCOP-1 — gone\nREMOVED: RQOUT-1 — gone'
 _ids() { jq -r '[.requirements[]?.id] | join(" ")' "$_REQ" 2>/dev/null; }
-_two "$_W2" $'MISSING: none\nGONE: LMSCOP-1 — the item went'
+_two "$_W2" $'MISSING: none\nGONE: RQSCOP-1 — the item went'
 assert_eq "[P10] an answer for one removed limit does not answer another" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_contains "[P10] ...the other is named" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "removed limit LMOUT-1 is not answered"
-_two "$_W2" $'MISSING: none\nGONE: LMSCOP-1 — the item went\nSTILL: LMOUT-1\nSTILL: LMNEW-1\nSTILL: RQITEM-9'
+assert_contains "[P10] ...the other is named" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "removed limit RQOUT-1 is not answered"
+_two "$_W2" $'MISSING: none\nGONE: RQSCOP-1 — the item went\nSTILL: RQOUT-1\nSTILL: RQNEW-1\nSTILL: RQITEM-9'
 assert_eq "[P10] GONE for one and STILL for the other: intake passes" "pass" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_eq "[P10] ...only the STILL limit is kept; an id not asked keeps nothing" "RQITEM-1 LMOUT-1" "$(_ids)"
-_two "$_W2" $'MISSING: none\n- GONE: LMSCOP-1 — the item went\n**STILL:** LMOUT-1.'
+assert_eq "[P10] ...only the STILL limit is kept; an id not asked keeps nothing" "RQITEM-1 RQOUT-1" "$(_ids)"
+_two "$_W2" $'MISSING: none\n- GONE: RQSCOP-1 — the item went\n**STILL:** RQOUT-1.'
 assert_eq "[P11] a bulleted GONE and a bold STILL with a full stop are read" "pass" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_eq "[P11] ...and the STILL limit is kept" "RQITEM-1 LMOUT-1" "$(_ids)"
-_two "$_W2" $'MISSING: none\nGONE: LMSCOP-1 — the item went\nSTILL: LMOUT-1x'
+assert_eq "[P11] ...and the STILL limit is kept" "RQITEM-1 RQOUT-1" "$(_ids)"
+_two "$_W2" $'MISSING: none\nGONE: RQSCOP-1 — the item went\nSTILL: RQOUT-1x'
 assert_eq "[P11] an id with more after it is not read as that id" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: LMOUT-1 Do not edit the docs.\nREMOVED: LMSCOP-1 — a\nREMOVED: LMSCOP-1 — b' $'MISSING: none\nSTILL: LMSCOP-1'
-assert_eq "[P12] a limit removed twice and answered STILL is kept once" "RQITEM-1 LMOUT-1 LMSCOP-1" "$(_ids)"
+_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: RQOUT-1 Do not edit the docs.\nREMOVED: RQSCOP-1 — a\nREMOVED: RQSCOP-1 — b' $'MISSING: none\nSTILL: RQSCOP-1'
+assert_eq "[P12] a limit removed twice and answered STILL is kept once" "RQITEM-1 RQOUT-1 RQSCOP-1" "$(_ids)"
 _p12="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"; _p12="${_p12#*REMOVED LIMITS}";
-_p12k="${_p12//- LMSCOP-1 —/@}"; _p12k="${_p12k//[^@]/}"
+_p12k="${_p12//- RQSCOP-1 —/@}"; _p12k="${_p12k//[^@]/}"
 assert_eq "[P12] ...and asked about once" "1" "${#_p12k}"
-_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: LMOUT-1 Do not edit the docs.\nLIMIT: LMSCOP-2 Do not change the exit code.\nREMOVED: LMSCOP-1 — reworded' $'MISSING: none\nSTILL: LMSCOP-1'
+_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: RQOUT-1 Do not edit the docs.\nLIMIT: RQSCOP-2 Do not change the exit code.\nREMOVED: RQSCOP-1 — reworded' $'MISSING: none\nSTILL: RQSCOP-1'
 assert_eq "[P12] a STILL limit whose words the list already has is not kept twice" "1" \
     "$(jq -r '[.requirements[]? | select(.text == "Do not change the exit code.")] | length' "$_REQ" 2>/dev/null)"
-_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nREQUIREMENT: RQITEM-2 Do not change the exit code.\nLIMIT: LMOUT-1 Do not edit the docs.\nREMOVED: LMSCOP-1 — now a requirement' $'MISSING: none\nSTILL: LMSCOP-1'
+_two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nREQUIREMENT: RQITEM-2 Do not change the exit code.\nLIMIT: RQOUT-1 Do not edit the docs.\nREMOVED: RQSCOP-1 — now a requirement' $'MISSING: none\nSTILL: RQSCOP-1'
 assert_eq "[P12] a STILL limit whose words are only a requirement's is kept, as a limit" "true" \
-    "$(jq -r '[.requirements[]? | select(.id == "LMSCOP-1") | .limit] | first // empty' "$_REQ" 2>/dev/null)"
+    "$(jq -r '[.requirements[]? | select(.id == "RQSCOP-1") | .limit] | first // empty' "$_REQ" 2>/dev/null)"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
 _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Do not change the exit code.' 0
 _prev
-WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: LMSCOP-1 Do not change the exit code.'
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once.\nLIMIT: RQSCOP-1 Do not change the exit code.'
 CHECK_REPLY='MISSING: none'
 _intake
 _set_gh_mock "Make the gate quieter" $'1. Print each line once, please.\n2. Do not change the exit code.' 0
-WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: LMSCOP-1 — the issue no longer says it'
+WRITE_REPLY=$'REQUIREMENT: RQITEM-1 Print each line once, please.\nREMOVED: RQSCOP-1 — the issue no longer says it'
 _intake
 assert_eq "[P6] a limit the issue still states is not removed: intake does not pass" "unusable" \
     "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
-assert_contains "[P6] ...saying the limit is still in the issue" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "LMSCOP-1 is still in the issue"
+assert_contains "[P6] ...saying the limit is still in the issue" "$(jq -r '.reason // empty' "$RES" 2>/dev/null)" "RQSCOP-1 is still in the issue"
 
 cleanup_test_env
 print_test_results
