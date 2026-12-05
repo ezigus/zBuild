@@ -184,18 +184,24 @@ assert_contains "[B2] ...the file, and that it passes on the code from before th
 # passing try closes the ones it fixed.
 _rstate() { jq -r --arg t "$1" '[.records[]? | select(.text | contains($t))][0].state // "none"' "$A/test-author-records.json" 2>/dev/null; }
 _P="tests/a-test.sh passes on the code from before this change"
-WRITE=(passes same cut fails); export ZBUILD_STAGE_TRY=1; _run
+WRITE=(passes same same cut fails); export ZBUILD_STAGE_TRY=1; _run
 assert_eq "[B21] a test that passes on the old code is an open record" "open" "$(_rstate "$_P")"
 export ZBUILD_STAGE_TRY=2; _try
 assert_eq "[B21] a try that left the file as it was runs it again: the record stays open" "open|unusable" "$(_rstate "$_P")|$OUTCOME"
+# The code from before the change cannot be found (no merge base): the file is
+# still one of the contract's test files, but nothing ran it this try.
+_main="$(git -C "$R" rev-parse main)"; git -C "$R" branch -q -D main
 export ZBUILD_STAGE_TRY=3; _try
-assert_eq "[B21] a cut-off try closes none of its records" "open" "$(_rstate "$_P")"
+assert_eq "[B21] a file still listed but not run this try keeps its record open" "open" "$(_rstate "$_P")"
+git -C "$R" branch -q main "$_main"
 export ZBUILD_STAGE_TRY=4; _try
+assert_eq "[B21] a cut-off try closes none of its records" "open" "$(_rstate "$_P")"
+export ZBUILD_STAGE_TRY=5; _try
 assert_eq "[B21] a passing try that fixed it closes it" "closed|pass" "$(_rstate "$_P")|$OUTCOME"
 # B22 (#2677): a records file test-author cannot write ends the try broken,
 # said in the records library's words.
 mv "$A/test-author-records.json" "$A/records.was"; mkdir -p "$A/test-author-records.json/x"
-export ZBUILD_STAGE_TRY=5; _try
+export ZBUILD_STAGE_TRY=6; _try
 assert_eq "[B22] a records file that cannot be written ends the try broken" "broken" "$OUTCOME"
 assert_contains "[B22] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/test-author-result.json")" "test-author-records.json"
 unset ZBUILD_STAGE_TRY
