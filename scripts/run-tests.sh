@@ -284,7 +284,6 @@ case "$tier" in
     # Guard the buf_dir cleanup: on the serial path buf_dir is "" and an
     # unguarded `rm -rf ""` errors (and could perturb the trap's exit). The
     # `[[ -z ]] ||` form is a no-op (rc 0) when buf_dir is empty.
-    _tier_pids=()
     # Declared unconditionally: the presence check only populates it on the
     # concurrent path, but the `total:` emission below reads it on both, and
     # this script runs under `set -u`.
@@ -298,19 +297,20 @@ case "$tier" in
       [[ -z "${buf_dir:-}" ]] || rm -rf "$buf_dir"
       _rt_memo_cleanup
       local _ep
-      for _ep in "${_tier_pids[@]+"${_tier_pids[@]}"}"; do
-        kill -TERM "$_ep" 2>/dev/null || true
-      done
+      for _ep in $(jobs -p); do kill -TERM "$_ep" 2>/dev/null || true; done
     }
     trap '_rt_all_cleanup' EXIT
-    # INT/TERM handler: send TERM to all tracked tier PIDs, wait, then re-raise so
+    # INT/TERM handler: send TERM to every tier still running, wait, then re-raise so
     # the caller sees a proper signal-exit status (#1662). Idempotency flag prevents
     # double-print when a signal arrives while we are already inside the handler.
     _rt_abort_fired=0
     _rt_signal_abort() {
       [[ "$_rt_abort_fired" -eq 1 ]] && return
       _rt_abort_fired=1
-      local _p; for _p in "${_tier_pids[@]+"${_tier_pids[@]}"}"; do kill -TERM "$_p" 2>/dev/null || true; done
+      # Every job this shell started (jobs -p), never a list kept after each
+      # start: a signal handled between a tier's start and its record left that
+      # tier running, and the wait below waited it out (CI run 47511809643).
+      local _p; for _p in $(jobs -p); do kill -TERM "$_p" 2>/dev/null || true; done
       wait 2>/dev/null || true
       # No overall_rc here: the re-raise below ends the process, so any exit-code
       # bookkeeping would be dead. The caller's status comes from the signal.
@@ -364,7 +364,11 @@ case "$tier" in
           if run_tier "$t"; then rc=0; else rc=$?; fi
           echo "$t $rc" >> "$rc_file"
         ) > "$buf_dir/$t.out" 2> "$buf_dir/$t.err" &
-        _tier_pids+=($!)
+        # Test hook: hold here, right after a tier starts, until the test's file
+        # is there (SPEC-4 of run-tests-killed-tier-test.sh signals in between).
+        if [[ "${_ZBUILD_TEST_HOLD_AFTER_START:-}" == "$t:"?* ]]; then
+          _h=0; while [[ ! -e "${_ZBUILD_TEST_HOLD_AFTER_START#*:}" ]] && (( _h++ < 400 )); do sleep 0.05; done
+        fi
       done
       (
         [[ "${_ZBUILD_TEST_ABORT_TIER:-}" == "mutation" ]] && exit 137
@@ -373,7 +377,6 @@ case "$tier" in
         if bash "$SCRIPT_DIR/run-mutation.sh"; then rc=0; else rc=$?; fi
         echo "mutation $rc" >> "$rc_file"
       ) > "$buf_dir/mutation.out" 2> "$buf_dir/mutation.err" &
-      _tier_pids+=($!)
       # #1129 Change C: lint as a concurrent suite tier (ADR-012). Cheap (shellcheck)
       # so no job-budget split — runs alongside the file tiers and mutation.
       (
@@ -382,7 +385,6 @@ case "$tier" in
         if run_lint_tier; then rc=0; else rc=$?; fi
         echo "lint $rc" >> "$rc_file"
       ) > "$buf_dir/lint.out" 2> "$buf_dir/lint.err" &
-      _tier_pids+=($!)
       wait
       # Presence check (#1662). A tier subshell killed before writing its rc line
       # contributes 0 to both accumulators, so `total_passed -ne $total_count`
