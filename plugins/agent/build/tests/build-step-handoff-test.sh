@@ -12,11 +12,12 @@
 #              test must change. Step 1 is not judged: the judge is not asked
 #              about it, and it is not refused; its finding stays, shown as
 #              handed to test-author, waiting. It is open, never a pass: build
-#              fails and ends the round, so test-author runs; build-tests
-#              carries the finding to it
+#              fails and ends the round, so test-author runs. #2677: the
+#              finding is a record of build's naming the test, with build's
+#              answer, so test-author is shown it; build-tests does not carry it
 # HO2 [change] a try again in the round, with no new answer, does not judge or
-#              refuse step 1 either; it is still open, and build-tests still
-#              carries the finding
+#              refuse step 1 either; it is still open, and its record still
+#              names the test
 # HO3 [change] round 3, after test-author has run: step 1 is judged again, with
 #              the earlier finding and the not mine answer beside it
 # HO4 [guard]  a not mine answer that hands the finding to no stage (no output
@@ -29,6 +30,8 @@
 # HO7 [change] a run whose template has no stage that takes the topic (no
 #              test-author): nothing waits
 # HO8 [change] on the loop's last round nothing waits: the step is judged
+# HO9 [change] #2677: a try whose judge could not run closes none of build's
+#              records: the step's finding stays open
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -103,7 +106,7 @@ route_to_model() {
     printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$CALLS"
     printf '%s' "$2" > "$JPROMPT"
     printf '%s\n' "$JUDGE_REPLY"
-    return 0
+    return "${JUDGE_RC:-0}"
 }
 _try() {   # <build reply> — one build try, dispatched as the engine does
     stage_dispatch_mark "$STATE/pipeline-state.json" build
@@ -111,7 +114,11 @@ _try() {   # <build reply> — one build try, dispatched as the engine does
     _build_stage_run_inner "" "$AD/design-steps.json" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >"$AD/log" 2>&1 || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
-_findings() { jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-summary.json" 2>/dev/null; }
+# #2677: build's own findings, open, from its records file.
+_findings() { jq -r '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+# _rid <prefix> — the id of build's open record whose text starts with <prefix>.
+_rid() { jq -r --arg p "$1" '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open" and (.text | startswith($p)))][0].id // empty' "$AD/build-records.json" 2>/dev/null; }
+_wfix() { jq -r '[.records[]? | select(.state == "open" and (.text | contains("waiting")))][0].fields.fix // [] | join(",")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _jp() { cat "$JPROMPT" 2>/dev/null; }
@@ -128,8 +135,9 @@ stage_dispatch_mark "$STATE/pipeline-state.json" test-author
 JUDGE_REPLY="1: does not | WHY: $WHY1 | ACCEPTED IF: plugin.sh does not source core/claim/claim.sh"$'\n2: does'
 _try "$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_eq "[setup] round 1: build is unusable" "unusable" "$(_outcome)"
-F1="$(jq -r '.data.findings[0].id // empty' "$AD/build-summary.json")"
-assert_eq "[setup] step 1's finding has an id" "BUFND-1" "$F1"
+F1="$(_rid "step 1")"
+assert_eq "[setup] step 1's finding is build's record" "BUREC-1" "$F1"
+assert_eq "[setup] ...never in a findings list of build-summary.json" "null" "$(jq -c '.data.findings' "$AD/build-summary.json")"
 
 # ── Round 2: test-author runs, then build hands step 1 on ────────────────────
 print_test_section "HO1: round 2, try 1 — build hands step 1 to test-author"
@@ -146,9 +154,9 @@ assert_contains "[HO1] step 1's finding stays, handed to test-author, waiting" "
 assert_contains "[HO1] ...with the check's earlier WHY" "$_f" "$WHY1"
 assert_eq "[HO1] it is open: build fails" "fail" "$(_outcome)"
 assert_eq "[HO1] ...and ends the round, so test-author runs" "true" "$(jq -r '.data.ends_round // false' "$AD/build-summary.json")"
-assert_eq "[HO1] the waiting finding blocks" "null" \
-    "$(jq -r '[.data.findings[] | select(.text | contains("waiting"))][0].blocking' "$AD/build-summary.json")"
-assert_contains "[HO1] build-tests carries the finding to test-author" "$(jq -r '[.data.findings[].text] | join("|")' "$AD/build-tests-result.json" 2>/dev/null)" "tests/claim-test.sh"
+assert_eq "[HO1] the waiting record names the test, so test-author is shown it" "test" "$(_wfix)"
+assert_contains "[HO1] ...with build's answer" "$_f" "the test must change: tests/claim-test.sh"
+_lacks "[HO1] build-tests does not carry it" "$(jq -r '[.data.findings[]?.text] | join("|")' "$AD/build-tests-result.json" 2>/dev/null)" "claim-test.sh"
 
 print_test_section "HO2: a try again in the round does not judge or refuse step 1"
 JUDGE_REPLY='1: does not | WHY: asked again | ACCEPTED IF: x'$'\n2: does'
@@ -157,7 +165,7 @@ assert_eq "[HO2] the judge is not asked" "0" "$(_ncalls)"
 assert_eq "[HO2] step 1 is not refused again" "0" "$(_refusals 1)"
 assert_contains "[HO2] step 1 is still shown waiting" "$(_findings)" "handed to test-author, waiting"
 assert_eq "[HO2] still open: build fails, ending the round" "fail true" "$(_outcome) $(jq -r '.data.ends_round // false' "$AD/build-summary.json")"
-assert_contains "[HO2] build-tests still carries the finding" "$(jq -r '[.data.findings[].text] | join("|")' "$AD/build-tests-result.json" 2>/dev/null)" "tests/claim-test.sh"
+assert_eq "[HO2] its record still names the test" "test" "$(_wfix)"
 
 # ── Round 3: test-author has run since ───────────────────────────────────────
 print_test_section "HO3: round 3 — test-author has run; step 1 is judged again"
@@ -174,10 +182,10 @@ assert_eq "[HO3] accepted: build passes" "pass" "$(_outcome)"
 
 # _fresh — a new step-1 refusal, its hand-off records gone: F1 is its finding.
 _fresh() {
-    rm -f "$AD"/build-steps-judged* "$AD/build-summary.json" "$AD/build-tests-result.json"; rm -rf "$AD/handoffs"
+    rm -f "$AD"/build-steps-judged* "$AD/build-summary.json" "$AD/build-tests-result.json" "$AD/build-records.json"; rm -rf "$AD/handoffs"
     JUDGE_REPLY="1: does not | WHY: $WHY1 | ACCEPTED IF: plugin.sh does not source core/claim/claim.sh"$'\n2: does'
     _try "$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
-    F1="$(jq -r '.data.findings[0].id // empty' "$AD/build-summary.json")"
+    F1="$(_rid "step 1")"
     NOTMINE="ANSWER $F1: not mine — the test must change: tests/claim-test.sh: it pins the old claimed:<machine> label"
 }
 
@@ -197,18 +205,18 @@ _try "$NOTMINE"$'\n'"$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_contains "[HO6] setup: hand-off 1 waits" "$(_findings)" "waiting"
 stage_dispatch_mark "$STATE/pipeline-state.json" test-author
 JUDGE_REPLY="1: does not | WHY: $WHY1 | ACCEPTED IF: x"
-F1="$(jq -r '[.data.findings[] | select(.text | contains("waiting"))][0].id' "$AD/build-summary.json")"
+F1="$(jq -r '[.records[]? | select(.state == "open" and (.text | contains("waiting")))][0].id' "$AD/build-records.json")"
 _try "ANSWER $F1: not mine — the test must change: tests/claim-test.sh: still pins it"$'\n'"$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_eq "[HO6] back: judged, and refused" "1 1" "$(_ncalls) $(_refusals 1)"
 _lacks "[HO6] ...and the reply judged with it hands nothing on" "$(_findings)" "waiting"
-F1="$(jq -r '[.data.findings[] | select(.text | startswith("step 1"))][0].id' "$AD/build-summary.json")"
+F1="$(_rid "step 1")"
 JUDGE_REPLY='2: does'
 _try "ANSWER $F1: not mine — the test must change: tests/claim-test.sh: still pins it"$'\n'"$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_contains "[HO6] the next try may hand it on: hand-off 2 waits" "$(_findings)" "waiting"
 stage_dispatch_mark "$STATE/pipeline-state.json" test-author
 JUDGE_REPLY="1: does not | WHY: $WHY1 | ACCEPTED IF: x"
 _try "$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
-F1="$(jq -r '[.data.findings[] | select(.text | startswith("step 1"))][0].id' "$AD/build-summary.json")"
+F1="$(_rid "step 1")"
 JUDGE_REPLY="1: does not | WHY: $WHY1 | ACCEPTED IF: x"
 _try "ANSWER $F1: not mine — the test must change: tests/claim-test.sh: still pins it"$'\n'"$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_eq "[HO6] a third hand-off is not taken: the step is judged and refused" "1 1" "$(_ncalls) $(_refusals 1)"
@@ -229,6 +237,14 @@ JUDGE_REPLY='1: does'
 ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _try "$NOTMINE"$'\n'"$DONE1"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 assert_contains "[HO8] the step is judged" "$(_jp)" "plugin.sh must not source"
 _lacks "[HO8] ...and nothing waits" "$(_findings)" "waiting"
+
+# ── HO9: a judge that could not run closes nothing ───────────────────────────
+print_test_section "HO9: a try whose judge could not run leaves build's records open"
+_fresh
+# A new answer for step 1, so its kept refusal does not stand: the judge is asked.
+JUDGE_RC=1 _try "step 1: not needed — the label is set by the release helper"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
+assert_eq "[HO9] [setup] the judge was asked, and could not run: no pass" "1 true" "$([[ "$(_ncalls)" -ge 1 ]] && echo 1 || echo 0) $([[ "$(_outcome)" != pass ]] && echo true || echo false)"
+assert_eq "[HO9] step 1's record stays open" "$F1" "$(_rid "step 1")"
 
 # ── HO5: the shared code ─────────────────────────────────────────────────────
 print_test_section "HO5: who a finding is handed to"

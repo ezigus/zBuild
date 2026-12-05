@@ -26,8 +26,8 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # not an answer to a finding it was never shown, nor to its own untraced
 # finding). Each file outside the test folders that traces to neither is a
 # finding in _BUILD_STEP_FINDINGS — unless build answered that finding not
-# mine, naming design: then it waits for design (_BUILD_STEP_WAITING) and the
-# round ends. With no steps there is nothing to trace to.
+# mine, naming design: then it waits for design (_BUILD_STEP_WAITING, a record
+# naming design) and the round ends. With no steps there is nothing to trace to.
 _BUILD_TRACE_OWN="traces to no design step and no finding you answered done"
 _build_trace_check() {
     local files="$1" repo="${2:-}" f n kind a id why slot t t2="" msg
@@ -36,9 +36,9 @@ _build_trace_check() {
     for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
         id="${a%%:*}"; t=""
         if [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]]; then t="${_ZB_ANS_FINDING[$id]}"
-        # Its own finding, from its latest result (the one Previous work shows).
-        elif [[ -n "${_BUILD_FCODE:-}" && "$id" == "$_BUILD_FCODE"-* ]]; then
-            _build_own_finding_text_v t "$id" "${artifact_dir:-}"
+        # #2677: its own record, from its records file (the one Previous work shows).
+        elif [[ "$id" == "${_BUILD_RCODE:-BUREC}"-* ]]; then
+            _build_own_record_text_v t "$id" "${artifact_dir:-}"
             [[ "$t" == *"$_BUILD_TRACE_OWN"* ]] || continue
         else continue; fi
         zb_answer_kind_v kind "$a"
@@ -61,7 +61,7 @@ _build_trace_check() {
         done
         [[ -n "${named[$f]+x}" ]] && continue
         if [[ -n "${waits[$f]+x}" ]]; then
-            _BUILD_STEP_WAITING+=("$f: handed to design, which must add a step whose areas hold it — ${waits[$f]#*:}")
+            _BUILD_STEP_WAITING+=("design"$'\x1f'"$f: handed to design, which must add a step whose areas hold it — ${waits[$f]#*:}")
             continue
         fi
         zb_trace_finding_v msg "$f" "design step and no finding you answered done" "design, with a step whose areas hold it,"

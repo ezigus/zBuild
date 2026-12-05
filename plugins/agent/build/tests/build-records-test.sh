@@ -11,6 +11,15 @@
 #              stages not yet moved to records
 # BR3 [change] a records file build cannot write ends the try broken, said in
 #              the records library's words
+# BR4 [change] build's own findings (here: its change to the test folders, put
+#              back) are records in build-records.json, each naming who fixes
+#              it (the code), never a findings list in build-summary.json
+# BR5 [change] build answers its own finding not mine, naming the test: the
+#              record names the test, so test-author is shown it; it is not
+#              also handed to build-tests-result.json
+# BR6 [change] a try whose checks ran to the end (here its design-step check
+#              refuses a step) and no longer find it closes the record; found
+#              again later, the same record is reopened
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,6 +58,8 @@ mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 cat > /dev/null
+# A change to the repository, when the test asks for one (FAKE_EDIT: a path).
+[[ -n "${FAKE_EDIT:-}" ]] && printf 'edited\n' >> "$PWD/$FAKE_EDIT"
 jq -n --arg r "$(cat "$FAKE_REPLY")" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -105,6 +116,42 @@ assert_eq "[BR2] ...nor in build-design-result.json" "0" \
     "$(jq --arg b "$_t2" '[.data.findings[]?.text | select(startswith($b))] | length' "$A/build-design-result.json" 2>/dev/null || echo 0)"
 assert_contains "[BR2] a not mine to a lens finding (not yet a record) still goes to design's file" \
     "$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/build-design-result.json" 2>/dev/null)" "RLREDTEAM-4"
+
+# ── BR4 / BR5 / BR6 ──────────────────────────────────────────────────────────
+_own() { jq -c '[.records[]? | select(.id | startswith("BUREC-")) | {state, fix: (.fields.fix // [] | join(",")), text}]' "$A/build-records.json" 2>/dev/null; }
+printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
+FAKE_EDIT=tests/fixtures/seed.txt _run
+assert_contains "[BR4] its change to the test folders, put back, is an open record naming the code" \
+    "$(jq -r '.[] | select(.text | contains("in the test folders")) | "\(.state)|\(.fix)"' <<< "$(_own)")" "open|code"
+_own_id="$(jq -r '[.records[]? | select(.id | startswith("BUREC-")) | select(.text | contains("in the test folders"))][0].id // empty' "$A/build-records.json" 2>/dev/null)"
+if [[ "$_own_id" =~ ^BUREC-[0-9]+$ ]]; then assert_pass "[BR4] [setup] the record has its id"; else assert_fail "[BR4] [setup] the record has its id" "got: $_own_id"; fi
+assert_eq "[BR4] build-summary.json keeps no findings list" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
+# Build's Previous work in the next round, drawn by the engine again: it shows
+# build its own record.
+set +e
+_update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" build complete
+_idx="$(_inputs_resolve_stage build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR")"
+_b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
+set -e
+export ZBUILD_STAGE_BLOCKS="$_b"
+assert_contains "[BR4] ...which build is shown next try" "$(cat "$_b/previous-work.md" 2>/dev/null)" "$_own_id"
+printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
+FAKE_EDIT=tests/fixtures/seed.txt _run
+assert_eq "[BR5] its own finding answered not mine for the test names the test" "open|test" \
+    "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$A/build-records.json" 2>/dev/null)"
+assert_eq "[BR5] ...and is not also in build-tests-result.json" "0" \
+    "$(jq --arg a "$_own_id" '[.data.findings[]?.text | select(contains($a))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
+mkdir -p "$REPO/plugins"; printf 'x\n' > "$REPO/plugins/seed.sh"; ( cd "$REPO" && git add -A && git commit -q -m plug )
+printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
+FAKE_EDIT=plugins/seed.sh _run
+assert_eq "[BR6] its checks ran to the end and found it no more: the record is closed" "closed" \
+    "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | .state' "$A/build-records.json" 2>/dev/null)"
+printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
+FAKE_EDIT=tests/fixtures/seed.txt _run
+assert_eq "[BR6] found again later: the same record is reopened" "open" \
+    "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | .state' "$A/build-records.json" 2>/dev/null)"
+assert_eq "[BR6] ...and no second record is made for it" "1" \
+    "$(jq '[.records[]? | select(.text | contains("in the test folders"))] | length' "$A/build-records.json" 2>/dev/null)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

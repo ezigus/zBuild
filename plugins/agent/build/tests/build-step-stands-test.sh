@@ -108,7 +108,8 @@ _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the cas
     _build_stage_run_inner "" "$AD/design-steps.json" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >"$AD/log" 2>&1 || true
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
-_findings() { jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-summary.json" 2>/dev/null; }
+# #2677: build's own findings are its open records.
+_findings() { jq -r '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _jp() { cat "$JPROMPT" 2>/dev/null; }
