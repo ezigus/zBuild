@@ -214,7 +214,7 @@ On #1722 run 45872552515 a test replaced the project's own `acceptance_negctl_ch
 
 ## Amendment 2026-12-05 — the suite runner, signalled, ends every tier it started
 
-- **The suite runner, sent INT or TERM, ends at once, whenever the signal lands.** `scripts/run-tests.sh --tier all` signals every tier it has started — the jobs its shell is running (`jobs -p`), never a list kept after each start — waits for them, says `total: ABORTED — interrupted` and exits 128 + the signal. On CI run 47511809643 (ubuntu) SIGTERM was handled after the runner started the unit tier and before it recorded it, so the handler never signalled that tier and waited out its 30 s test. A test hook (`_ZBUILD_TEST_HOLD_AFTER_START=<tier>:<file>`) holds the runner right after a tier starts until the test's file is there, so a test can signal it in that moment every time.
+- **The suite runner, sent INT or TERM, ends at once, whenever the signal lands.** `scripts/run-tests.sh --tier all` signals every tier it has started — the jobs its shell is running (`jobs -p`), never a list kept after each start — waits for them, says `total: ABORTED — interrupted` and re-raises TERM, whichever of the two it was sent, so it exits 143. On CI run 47511809643 (ubuntu) SIGTERM was handled after the runner started the unit tier and before it recorded it, so the handler never signalled that tier and waited out its 30 s test. A test hook (`_ZBUILD_TEST_HOLD_AFTER_START=<tier>:<file>`) holds the runner right after a tier starts until the test's file is there, so a test can signal it in that moment every time.
 
 ## Enforced by
 
