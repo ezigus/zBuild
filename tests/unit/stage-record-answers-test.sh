@@ -80,11 +80,15 @@ _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER $_own: wrong — it is done"
 zb_stage_answer_ops_v _ops "$ART" build code _ans; _rc=$?
 assert_eq "[SA4] its own record is never answered, though another stage's file names it" "0|[]" "$_rc|$_ops"
 # The shapes models write it in, as build read them before records (#2649:
-# marks, the reason first, no dash): each names the test.
+# marks, the reason first, no dash, no answer word): each names the test.
 for _shape in "**wrong —** the test is wrong: tests/lock-test.sh: stale pid" \
               "wrong — lib/lock.sh already releases it, so the test is wrong: tests/lock-test.sh asserts the old pid" \
               "wrong (the test is wrong: tests/lock-test.sh: stale pid)" \
-              "Wrong. The test must change: tests/lock-test.sh waits on the wrong file"; do
+              "Wrong. The test must change: tests/lock-test.sh waits on the wrong file" \
+              "the test is wrong: tests/lock-test.sh: stale pid" \
+              "not-mine — the test must change: tests/lock-test.sh: stale pid" \
+              "Fixed — the test is wrong: tests/lock-test.sh: stale pid" \
+              "(wrong) the test is wrong: tests/lock-test.sh: stale pid"; do
     _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: $_shape"
     zb_stage_answer_ops_v _ops "$ART" build code _ans
     assert_eq "[SA2] \"$_shape\" names the test" "not-mine|test" "$(_op TELOCK-3)"

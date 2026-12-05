@@ -60,12 +60,16 @@ zb_stage_answer_ops_v() {
         id="${a%%:*}"
         [[ "$id" =~ ^[A-Z]{3}[A-Z0-9]{2,3}-[0-9]{1,15}$ && ( -z "$pre" || "$id" != "$pre"* ) ]] || continue
         [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]] || continue
-        zb_answer_kind_v k "$a"
-        case "$k" in done) w=answered ;; wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
-        zb_stage_is_record "$art" "$st" "$id" || continue
+        # An answer that says the test must change names the test, whatever
+        # word it comes with or none; any other needs its answer word.
         t=""
         if [[ "${a,,}" =~ $tw ]]; then w="not-mine"; t="test"
-        elif [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a"; then zb_not_mine_target_v t "$why"; fi
+        else
+            zb_answer_kind_v k "$a"
+            case "$k" in done) w=answered ;; wrong) w=answered ;; "not mine") w=not-mine ;; *) continue ;; esac
+            [[ "$w" == not-mine ]] && zb_answer_not_mine_v why "$a" && zb_not_mine_target_v t "$why"
+        fi
+        zb_stage_is_record "$art" "$st" "$id" || continue
         [[ "$t" == "$own" ]] && t=""
         l="${a#*:}"; l="${l# }"; l="${l//$'\n'/ }"; l="${l//    / }"
         while [[ "$l" == *"  "* ]]; do l="${l//  / }"; done
