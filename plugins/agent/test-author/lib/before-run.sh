@@ -69,7 +69,7 @@ _ta_written_list() {
 _TA_BEFORE_OPEN=""
 _ta_before_run() {
     local design="$1" repo="$2" before="$3"
-    _TA_BEFORE_FINDINGS=(); _TA_BEFORE_RAN=(); _TA_REC_FILE=()
+    _TA_BEFORE_FINDINGS=(); _TA_BEFORE_RAN=(); _TA_BEFORE_LISTED=(); _TA_REC_FILE=()
     local after tf sum was
     local -a changed=()
     local -A _brf=()
@@ -77,6 +77,7 @@ _ta_before_run() {
     acceptance_spec_files_v _brf "$design" "$repo"
     while IFS=$'\t' read -r tf sum; do
         [[ -n "$tf" && "$sum" != absent ]] || continue
+        _TA_BEFORE_LISTED+=("$tf")
         was=""
         while IFS=$'\t' read -r _bf _bs; do [[ "$_bf" == "$tf" ]] && { was="$_bs"; break; }; done <<< "$before"
         if [[ "$sum" != "$was" || $'\n'"$_TA_BEFORE_OPEN" == *$'\n'"$tf"$'\n'* ]]; then changed+=("$tf"); fi

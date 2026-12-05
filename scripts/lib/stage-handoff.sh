@@ -54,7 +54,8 @@ stage_handoff_unchanged() {
     [[ "${BASH_REMATCH[2]}" == fail || "${BASH_REMATCH[2]}" == unusable ]] || return 0
 
     # #2677 (ADR-077): a stage that keeps records keeps its own findings there.
-    local recf="" recb="" _rp
+    local recf="" recb="" _rp recpre=""
+    zb_id_prefix_v recpre "$plugin_dir/manifest.yaml" 2>/dev/null || recpre=""
     while IFS=$'\t' read -r k v; do
         [[ "$k" == P && "$v" == *-records.json ]] || continue
         _registry_resolve_output_path_v _rp "$v" "$sd" "$ad"
@@ -74,8 +75,10 @@ stage_handoff_unchanged() {
         # (#2574) have an id its result holds.
         f=""; [[ "$lbl" == "$stage" ]] && f="$res"
         [[ "$key" == *" finding "* ]] || { n=0; [[ "$body" == *"\"id\":\"$key\""* ]] && f="$res"; }
-        # #2677: or one of the stage's own records (its records file).
-        [[ -z "$f" && "$key" != *" finding "* && -n "$recf" && "$recb" == *"\"id\":\"$key\""* ]] && f="$recf"
+        # #2677: or one of the stage's own records (its records file) — its
+        # prefix's: the file also holds its answers to other stages' records.
+        [[ -z "$f" && "$key" != *" finding "* && -n "$recf" && -n "$recpre" && "$key" == "$recpre"* \
+            && "$recb" == *"\"id\":\"$key\""* ]] && f="$recf"
         case "$kind" in
             done) [[ "$earlier" == 1 ]] && continue; back=$((back + 1)) ;;
             wrong|"not mine") [[ -n "$hraw" && -n "$f" ]] || continue; on=$((on + 1)) ;;

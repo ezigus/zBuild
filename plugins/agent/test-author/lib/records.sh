@@ -45,7 +45,8 @@ _ta_is_record() {
 # one without the log tail it ends with); one held keeps
 # its id, a closed one is reopened. `all`: its checks ran to the end, so each
 # open record it did not find again is closed — a before-run one only when its
-# file was run this try (_TA_BEFORE_RAN); `add`: none is closed; `none`: its
+# file was run this try (_TA_BEFORE_RAN) or is no longer a test file of the
+# contract (_TA_BEFORE_LISTED); `add`: none is closed; `none`: its
 # own records are left as they are. An answer is written only when it is one
 # (done, wrong, not mine: zb_answer_kind_v), to a record its prompt showed
 # (_ZB_ANS_FINDING) that another stage's records file holds; a "not mine"
@@ -83,12 +84,14 @@ _ta_records_write() {
         k="${l#*$'\x1f'}"; lines+="$l"$'\x1f'"${_TA_REC_FILE[$k]:-}"$'\x1e'
     done
     for a in ${_TA_BEFORE_RAN[@]+"${_TA_BEFORE_RAN[@]}"}; do ran+="$a"$'\x1f'; done
+    local listed=""; for a in ${_TA_BEFORE_LISTED[@]+"${_TA_BEFORE_LISTED[@]}"}; do listed+="$a"$'\x1f'; done
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ans "$ans" --arg ran "$ran" --argjson m "$msg" "${cur[@]}" '
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ans "$ans" --arg ran "$ran" --arg listed "$listed" --argjson m "$msg" "${cur[@]}" '
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects] else [] end) as $have
       | ($ran | split("\u001f") | map(select(. != ""))) as $ranl
+      | ($listed | split("\u001f") | map(select(. != ""))) as $listl
       # A before-run finding is its text without the log tail it may end with
       # (which changes each run): what it found, in its file, for its SPEC.
       | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
@@ -104,7 +107,10 @@ _ta_records_write() {
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
                      (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
-              | select(((.fields.check // "") != "before-run") or ((.fields.about // [""])[0] as $f | $ranl | index($f)) != null)
+              # A before-run one: only when its file ran, or is no longer a
+              # test file of the contract (nothing will run it again).
+              | select(((.fields.check // "") != "before-run")
+                  or ((.fields.about // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
               | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
       | [ $ans | split("\n")[] | select(. != "") | split("\u001f")
           | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],

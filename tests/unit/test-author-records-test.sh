@@ -26,6 +26,8 @@
 # TR6 [change] its records take a code of their own (TAREC), never the one its
 #              routed outputs number from (TAFND): one id, one finding
 # TR7 [change] a finding written on several lines is kept on its lines
+# TR10 [change] a before-run finding closes only when its file ran that try,
+#              or the file is no longer a test file of the contract
 # TR8 [change] a "not mine" to a record is not also handed to build's file
 #              (test-author-code-result.json), which holds only those to a
 #              finding of a stage not yet moved
@@ -149,6 +151,19 @@ assert_eq "[TR9] the same before-run finding with a new log tail keeps its recor
 _pp="SPEC-7: tests/a-test.sh passes on the code from before this change — a requirement that needs code must have a test that fails there"
 _TA_REC_FILE=(["$_pp"]="tests/a-test.sh"); _ta_records_set "$ART" add test "$_pp"
 assert_eq "[TR9] ...another finding for the same file and SPEC is a record of its own" "open" "$(jq -r --arg t "$_pp" '.records[] | select(.text == $t) | .state' "$R")"
+
+# ── TR10 ─────────────────────────────────────────────────────────────────────
+# TR10: a before-run finding closes only when its file was run that try, or
+# its file is no longer one of the contract's test files (nothing will run it
+# again); a file still listed but not run keeps it open.
+_old="SPEC-8: tests/old-test.sh passes on the code from before this change — a requirement that needs code must have a test that fails there"
+_TA_REC_FILE=(["$_old"]="tests/old-test.sh"); _ta_records_set "$ART" add test "$_old"
+_TA_BEFORE_RAN=("tests/new-test.sh"); _TA_BEFORE_LISTED=("tests/old-test.sh" "tests/new-test.sh"); _TA_REC_FILE=()
+_ta_records_set "$ART" all
+assert_eq "[TR10] a file still listed but not run this try keeps its before-run record open" "open" "$(jq -r --arg t "$_old" '.records[] | select(.text == $t) | .state' "$R")"
+_TA_BEFORE_LISTED=("tests/new-test.sh")
+_ta_records_set "$ART" all
+assert_eq "[TR10] ...one no longer a test file of the contract is closed" "closed" "$(jq -r --arg t "$_old" '.records[] | select(.text == $t) | .state' "$R")"
 
 print_test_results
 exit $((FAIL > 0))
