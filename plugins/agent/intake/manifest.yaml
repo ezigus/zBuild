@@ -20,6 +20,11 @@ takes:
   - topic: ask
     for: "its own latest output, when it runs again"
 
+# #2678 (ADR-077): intake raises the issue's requirements and limits.
+records:
+  creates: [requirement]
+  sees: []
+
 hooks:
   run: intake_run
   # ADR-054 §7: intake holds no live resources (no spawned processes, no locks,
@@ -71,14 +76,14 @@ outputs:
     format: markdown
     required: true
   # #2306 (ADR-070 §1): the issue's requirements, each with an id that
-  # describes it and never moves (#2462). Written only for an issue run (a --goal run has no issue), so
-  # required:false; design and issue-acceptance
-  # read it as their `requirements` input.
-  - id: requirements
+  # describes it and never moves (#2462). #2678 (ADR-077): kept as intake's own
+  # records, a limit's limit field true, a removed one moved to removed with
+  # its why. Written only for an issue run (a --goal run has no issue).
+  - id: intake_records
     topic: ask
-    description: "the issue's requirements, each with its id, and the ids removed"
-    path: "${artifact_dir}/requirements.json"
-    type: requirements.json@1
+    description: "the issue's requirements and limits, each a record under its id; the removed ones, with why"
+    path: "${artifact_dir}/intake-records.json"
+    type: records.json@2
     format: json
     primary: false
     required: false

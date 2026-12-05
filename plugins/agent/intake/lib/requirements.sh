@@ -46,6 +46,9 @@ _ireq_issue_text() {
     jq -r '"TITLE: \(.title // "")\n\n\(.body // "")"' <<< "${1:-}" 2>/dev/null
 }
 
+# #2678: the list kept as intake's records.
+# shellcheck source=records.sh
+source "${BASH_SOURCE[0]%/*}/records.sh"
 # The words of the two calls (ADR-076).
 # shellcheck source=prompts.sh
 source "${BASH_SOURCE[0]%/*}/prompts.sh"
@@ -274,7 +277,7 @@ _ireq_terms_v() {
     _itv="$_out"
 }
 
-# _intake_requirements_json_v <var> <issue_json> — requirements.json for an
+# _intake_requirements_json_v <var> <issue_json> — the requirement list for an
 # issue fetched as {title, body}, written and checked by the model, into <var>.
 # The last run's list (_INTAKE_PREV_REQ_JSON) is where it starts. rc 1, with
 # _INTAKE_REQ_OUTCOME set, when a call fails or its answer cannot be used.
@@ -390,12 +393,36 @@ _intake_requirements_json_v() {
     return 0
 }
 
-# _intake_write_requirements <artifact_dir> <issue_json> — writes
-# <artifact_dir>/requirements.json. rc 1 when it cannot be built or written;
+# _intake_req_meta_v <var> <list_json> — what of the list is no requirement:
+# its input_fp, terms and issue ids, as intake's result carries them (#2678).
+_intake_req_meta_v() {
+    local -n _irm="$1"
+    _irm="$(jq -c '{input_fp, terms, issue_ids} | with_entries(select(.value != null))' <<< "$2" 2>/dev/null)" || _irm="{}"
+    [[ -n "$_irm" ]] || _irm="{}"
+}
+
+# _intake_write_requirements <artifact_dir> <issue_json> — writes the list as
+# intake's records (<artifact_dir>/intake-records.json, #2678). Sets
+# _INTAKE_REQ_LIST (the list, for the summary) and _INTAKE_REQ_META (the
+# list's input_fp, terms and issue_ids, which are no requirements: intake's
+# result carries them). rc 1 when it cannot be built or written;
 # _INTAKE_REQ_OUTCOME then says why when a model call failed.
 _intake_write_requirements() {
     local art="${1:-}" json
+    _INTAKE_REQ_LIST="" _INTAKE_REQ_META="{}"
     [[ -n "$art" ]] || return 1
     _intake_requirements_json_v json "${2:-}" || return 1
-    atomic_write "$art/requirements.json" <<< "$json"
+    _INTAKE_REQ_LIST="$json"
+    # #2678: a records write that fails ends intake broken, in the library's
+    # words (as build's does), never a pass that leaves an old list behind.
+    local rc=0 msg="" err="${TMPDIR:-/tmp}"; err="${err%/}/zbuild-intake-rec.$BASHPID"
+    _ireq_records_write "$art/intake-records.json" "$json" 2> "$err" || rc=$?
+    [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; rm -f "$err"; }
+    # This try's own list's meta, once its records hold that list (#2678).
+    (( rc == 0 )) && { _intake_req_meta_v _INTAKE_REQ_META "$json"; return 0; }
+    declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+    _INTAKE_REQ_OUTCOME=broken
+    _INTAKE_REQ_WHY="$(zb_rec_status_line "$rc" "$art/intake-records.json" intake "$msg")"
+    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="intake could not write $art/intake-records.json (rc $rc)"
+    return 1
 }

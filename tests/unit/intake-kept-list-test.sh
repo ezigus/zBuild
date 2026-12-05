@@ -14,6 +14,13 @@
 # K3 [guard]  a change to intake's instructions makes the calls
 # K4 [guard]  another engine makes the calls
 # K5 [guard]  a list with no record of what it was written from makes the calls
+# K7 [change] a kept list's result still carries the issue's terms and the ids
+#             the issue writes (#2678: they travel in intake's result)
+# K9 [change] an old requirements.json is read only by a run with no records
+#             file yet: once intake keeps records, the records are the list
+# K8 [change] a try that fails (the issue could not be fetched) keeps what the
+#             list was written from, so the next run on the unchanged issue
+#             still keeps the list with no model call
 # K6 [guard]  a comment on the issue (not read for the list) does not
 set -uo pipefail
 
@@ -23,12 +30,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake keeps its list while nothing it reads changed (#2477)"
 setup_test_env "intake-kept-list"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
@@ -45,9 +57,10 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
-_fresh() { rm -f "$_REQ"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
+_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
 
 _BODY=$'1. Print each line once.\n2. Keep the exit code.'
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
@@ -88,7 +101,8 @@ assert_eq "[K4] another engine makes both calls" "2" "$(_calls)"
 
 # ── K5 ───────────────────────────────────────────────────────────────────────
 _fresh
-jq -c 'del(.input_fp)' "$_REQ" > "$_REQ.tmp" && mv "$_REQ.tmp" "$_REQ"
+# #2678: what the list was written from is in intake's result.
+jq -c 'del(.data.input_fp)' "$ARTIFACT_DIR/intake-result.json" > "$TEST_TEMP_DIR/r.tmp" && mv "$TEST_TEMP_DIR/r.tmp" "$ARTIFACT_DIR/intake-result.json"
 _intake
 assert_eq "[K5] a list with no record of what it was written from makes both calls" "2" "$(_calls)"
 
@@ -98,6 +112,30 @@ export MOCK_GH_COMMENTS='[{"authorAssociation":"OWNER","author":{"login":"someon
 _intake
 assert_eq "[K6] a new comment (the list never reads comments) makes no call" "0" "$(_calls)"
 unset MOCK_GH_COMMENTS
+
+# ── K7 ───────────────────────────────────────────────────────────────────────
+_BODY7=$'1. Print each line once (as RQKEEP-1 of #1 asked).\n2. Keep the exit code.\n\n## Terms\n\n- gate: the check'
+_set_gh_mock "Make the gate quieter" "$_BODY7" 0
+_fresh
+assert_eq "[K7] setup: the first run carries the terms and the issue's ids" "yes" "$(jq -r 'if (.data.terms // "") != "" and (.data.issue_ids // []) == ["RQKEEP-1"] then "yes" else "no" end' "$RES" 2>/dev/null)"
+_m1="$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+_intake
+assert_eq "[K7] a kept run (no model call) still carries both" "0|$_m1" "$(_calls)|$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+
+# ── K8 ───────────────────────────────────────────────────────────────────────
+_set_gh_mock "Make the gate quieter" "$_BODY7" 1
+_intake
+assert_eq "[K8] setup: the try fails" "yes" "$(jq -r 'if .outcome != "pass" then "yes" else "no" end' "$RES" 2>/dev/null)"
+_set_gh_mock "Make the gate quieter" "$_BODY7" 0
+_intake
+assert_eq "[K8] the next run on the unchanged issue keeps the list, no model call" "0|pass" "$(_calls)|$(jq -r '.outcome' "$RES" 2>/dev/null)"
+
+# ── K9 ───────────────────────────────────────────────────────────────────────
+printf '%s\n' '{"requirements":[{"id":"RQSTAL-1","text":"an old list'"'"'s requirement"}]}' > "$_LAST"
+_intake
+assert_eq "[K9] with records, an old requirements.json is not read: the list kept, no model call" "0|no" \
+    "$(_calls)|$(grep -q RQSTAL-1 "$_REQ" 2>/dev/null && echo yes || echo no)"
+rm -f "$_LAST"
 
 cleanup_test_env
 print_test_results

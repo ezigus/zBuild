@@ -10,7 +10,7 @@
 # are given only the issue, and one turn each, so neither reads the code.
 #
 # I1 [change] a numbered list in the issue becomes one requirement per item,
-#             each with the id its line gives (#2462), source "model"
+#             each with the id its line gives (#2462), kept as intake's records
 # I2 [change] the check's missing items are added to the list
 # I3 [change] the first call is given the issue and asked for every requirement
 #             it states; it is told it is given only the issue and may not read
@@ -34,12 +34,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake writes the requirements with a model, and checks them (#2445)"
 setup_test_env "intake-requirements-model"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 # The model: call 1 lists requirements ($WRITE_REPLY), call 2 checks them
 # ($CHECK_REPLY); FAIL_CALL=n makes call n fail with rc 124.
@@ -53,10 +58,11 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
 
@@ -73,7 +79,7 @@ REQUIREMENT: RQEXIT-1 Keep the exit code.'
 CHECK_REPLY='MISSING: RQCNT-1 Say how many lines it printed.'
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
-assert_eq "[I1] the source is the model" "model" "$(jq -r '.source' "$_REQ" 2>/dev/null || echo MISSING)"
+assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null || echo MISSING)"
 assert_eq "[I1][I2] one requirement per item, with its id, the check's missing one added" "RQPRNT-1 RQEXIT-1 RQCNT-1" \
     "$(jq -r '[.requirements[].id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[I1] RQPRNT-1 is the first item's words" "Print each line once." "$(jq -r '.requirements[0].text' "$_REQ" 2>/dev/null)"
@@ -95,7 +101,7 @@ assert_eq "[I5] each call has one turn" "1" \
 # ── I6 ───────────────────────────────────────────────────────────────────────
 FAIL_CALL=1; _intake; FAIL_CALL=0
 assert_eq "[I6] a call that times out ends intake timed_out" "timed_out" "$OUTCOME"
-assert_file_not_exists "[I6] ...and no list is written" "$_REQ"
+assert_eq "[I6] ...and no list is written" "" "$(cat "$_REQ" 2>/dev/null)"
 
 # ── I7 ───────────────────────────────────────────────────────────────────────
 # Behaviour, not text: an issue made only of checkboxes gets exactly the list

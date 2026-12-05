@@ -238,7 +238,7 @@ ${_ta_issue}
 
     # #2555 (ADR-070): the issue's terms, word for word, as intake copied them.
     local terms_section="" _ta_terms=""
-    acceptance_terms_v _ta_terms "$(earlier_requirements "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    acceptance_terms_v _ta_terms "$(earlier_issue_file "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     [[ -n "$_ta_terms" ]] && terms_section="
 TERMS (what the issue says each of these words means, and only this):
 ${_ta_terms}

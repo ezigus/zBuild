@@ -41,6 +41,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a 'do not' item stays a limit (#2550)"
 setup_test_env "limits"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -84,6 +86,8 @@ assert_eq "[LM1] the check call's limit is added, marked a limit" "true" \
     "$(jq -r '.requirements[] | select(.id == "RQSTG-1") | .limit' "$REQ" 2>/dev/null)"
 assert_eq "[LM1] a requirement is no limit" "null" \
     "$(jq -r '.requirements[] | select(.id == "RQCLM-1") | .limit' "$REQ" 2>/dev/null)"
+# #2678: later stages find the list as intake's records.
+REQR="$(zb_test_requirements "$TEST_TEMP_DIR/lim-records" "$(cat "$REQ")")"
 _p1="$(cat "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"; _pc="$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)"
 assert_contains "[LM3] the write call asks for LIMIT: lines" "$_p1" "LIMIT: RQSCOP-1 Do not"
 assert_contains "[LM3] the check call asks for LIMIT: lines" "$_pc" "LIMIT: RQ<code>-<n> Do not"
@@ -103,7 +107,7 @@ assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI 
 print_test_section "LM4: the lists"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
-_rl="$(acceptance_requirements_list "$REQ")"; _ll="$(acceptance_limits_list "$REQ" 2>/dev/null)"
+_rl="$(acceptance_requirements_list "$REQR")"; _ll="$(acceptance_limits_list "$REQR" 2>/dev/null)"
 assert_contains "[LM4] the requirement list holds the requirement" "$_rl" "- RQCLM-1: Add the claimed label"
 if [[ "$_rl" == *RQNCI-1* || "$_rl" == *RQSTG-1* ]]; then assert_fail "[LM4] ...and no limit" "$_rl"
 else assert_pass "[LM4] ...and no limit"; fi
@@ -116,12 +120,12 @@ print_test_section "LM5: design's script check"
   D="$TEST_TEMP_DIR/d5"; mkdir -p "$D"
   printf '%s\n' '# Design' '```acceptance' \
       'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' 'WIRING: none' '```' > "$D/ok.md"
-  _design_checks "$D/ok.md" "$TEST_TEMP_DIR" "$REQ" >/dev/null 2>&1
+  _design_checks "$D/ok.md" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
   printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}" > "$D/ok.v"
   printf '%s\n' '# Design' '```acceptance' \
       'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' \
       'DSNCI-1[doc]: the CI status is read covers: RQNCI-1' 'WIRING: none' '```' > "$D/bad.md"
-  _design_checks "$D/bad.md" "$TEST_TEMP_DIR" "$REQ" >/dev/null 2>&1
+  _design_checks "$D/bad.md" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
   printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}" > "$D/bad.v" )
 _v5="$(cat "$TEST_TEMP_DIR/d5/ok.v" 2>/dev/null)"
 if [[ "$_v5" == *"REQUIREMENT_NOT_COVERED RQNCI-1"* || "$_v5" == *"REQUIREMENT_NOT_COVERED RQSTG-1"* ]]; then
@@ -133,7 +137,7 @@ assert_contains "[LM5] a SPEC that covers a limit is refused" "$(cat "$TEST_TEMP
 print_test_section "LM6: design's prompt"
 FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/state/artifacts"
 git -C "$FIX" init -q >/dev/null 2>&1
-jq -n --arg r "$REQ" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+jq -n --arg r "$REQR" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() { return 1; }
@@ -150,7 +154,7 @@ print_test_section "LM7: design's coverage check"
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: covered\nDSCLM-1: ok\n'; }
   printf '%s\n' '# Design' '```acceptance' \
       'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' 'WIRING: none' '```' > "$TEST_TEMP_DIR/d7.md"
-  _design_coverage "$TEST_TEMP_DIR/d7.md" "$(acceptance_requirements_list "$REQ")" T2 "" "$(acceptance_limits_list "$REQ")"
+  _design_coverage "$TEST_TEMP_DIR/d7.md" "$(acceptance_requirements_list "$REQR")" T2 "" "$(acceptance_limits_list "$REQR")"
   printf '%s|%s' "$_DESIGN_COV_OUTCOME" "${#_DESIGN_UNCOVERED[@]}" > "$TEST_TEMP_DIR/cov-out" ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
 assert_contains "[LM7] the check is shown each limit" "$_cp" "- RQNCI-1: Do not build a check of a CI job status"
@@ -168,7 +172,7 @@ printf '{}' > "$S/pipeline-state.json"
 zb_test_issue_output "$IN" "Add the claimed label. Do not build a check of a CI job status." >/dev/null
 printf '%s\n' '# Design' '```acceptance' 'DSCLM-1[doc]: the label is added covers: RQCLM-1' 'WIRING: none' '```' > "$IN/design.md"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQ" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
@@ -239,7 +243,7 @@ assert_contains "[LM11] ...and it says the line names no limit" \
 # ── LM12 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM12: intake's summary"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _intake_pass_summary_write "$TEST_TEMP_DIR/intake-summary.md" 1764 "$REQ" "" "t" ) >/dev/null 2>&1
+  _intake_pass_summary_write "$TEST_TEMP_DIR/intake-summary.md" 1764 "$(cat "$REQ")" "" "t" ) >/dev/null 2>&1
 _sm="$(cat "$TEST_TEMP_DIR/intake-summary.md" 2>/dev/null)"
 assert_contains "[LM12] the summary counts only the requirements" "$_sm" "1 requirement(s): RQCLM-1"
 assert_contains "[LM12] ...and the limits apart" "$_sm" "2 limit(s): RQNCI-1, RQSTG-1"

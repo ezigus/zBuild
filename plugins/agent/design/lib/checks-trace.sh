@@ -12,7 +12,7 @@ _ZBUILD_DESIGN_CHECKS_TRACE_LOADED=1
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 
 # _dck_specs_trace <req_rows> <spec-covers lines> — <req_rows> as _design_checks
-# reads requirements.json ("A|L<US>id<US>text"); each other line
+# reads the requirement records ("A|L<US>id<US>text"); each other line
 # "<spec><US><covers ids, space-separated>", in the design's order. Adds to its
 # caller's violations SPEC_COVERS_NOTHING <spec> and SPEC_COVERS_UNKNOWN <spec>
 # <id>. A list with no requirement or limit asks nothing.

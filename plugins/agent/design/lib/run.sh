@@ -266,12 +266,13 @@ DESIGN_PROMPT
     # #2306 (ADR-070 §3): the issue's requirements, numbered by the engine; every
     # one is covered by a SPEC, and design's own checks see to that by script.
     # #2364: found by what it contains.
-    local _req_f _reqs; _req_f="$(earlier_requirements "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    # #2678: intake's records and its result (the terms, the issue's ids), found in one look.
+    local _req_f="" _ir_f="" _reqs; earlier_requirements_pair_v _req_f _ir_f "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null
     _reqs="$(acceptance_requirements_list "$_req_f")"
     # #2550 (ADR-070 §1): what the change must not do — no SPEC, no step.
     local _lims; _lims="$(acceptance_limits_list "$_req_f")"
     # #2555 (ADR-070): the issue's own terms, word for word.
-    local _terms; acceptance_terms_v _terms "$_req_f"
+    local _terms; acceptance_terms_v _terms "$_ir_f"
     # #2482 (ADR-069 §2): the code a [done] claim is checked on, as the judges
     # are shown it (ADR-072 §2). On #1805 run 42293991602 design had only the
     # working copy and took code this branch added for the code from before.
@@ -422,14 +423,14 @@ ${_dp_limits}")"; then
     (( router_rc == 0 )) || _cut="$_DESIGN_CUT_MARK"
     # #2462: held to the ids of the last design that passed (and, through the
     # requirement list, to the ids the issue's words write).
-    _design_checks "$output_draft" "$repo_root" "$_req_f" "$output_design_md"
+    _design_checks "$output_draft" "$repo_root" "$_req_f" "$output_design_md" "" "$_ir_f"
     for _v in "${_DESIGN_VIOLATIONS[@]}"; do _fnd+=("$(_dck_plain "$_v")"); done
     if [[ -n "$_reqs" || -n "$_lims" ]] && extract_acceptance_block "$output_draft" >/dev/null 2>&1; then
         local _dp_ans="" _a
         for _a in ${_DESIGN_ANSWERS[@]+"${_DESIGN_ANSWERS[@]}"}; do
             [[ "$_a" == "design finding "* || "$_a" == "$_DESIGN_FCODE-"* ]] && _dp_ans+="$_a"$'\n'
         done
-        _design_coverage "$output_draft" "$_reqs" "$tier" "$_dp_ans" "$_lims" "$_terms"
+        _design_coverage "$output_draft" "$_reqs" "$tier" "$_dp_ans" "$_lims" "$_terms" "$_ir_f"
         for _u in ${_DESIGN_COV_NOTES[@]+"${_DESIGN_COV_NOTES[@]}"}; do warn "design: $_u"; done
         if [[ -n "$_DESIGN_COV_OUTCOME" && ${#_fnd[@]} -gt 0 ]]; then
             _fnd+=("the check that the design covers the issue could not be run ($_DESIGN_COV_OUTCOME), so coverage was not checked this try")

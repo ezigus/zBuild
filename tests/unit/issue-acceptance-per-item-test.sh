@@ -93,7 +93,7 @@ zb_test_issue_output "$IN" "$ISSUE_TEXT" >/dev/null
 printf '%s\n' '# Design' '```acceptance' 'DSFLAG-1[code]: a flag is accepted' 'DSCNFG-1[code]: a missing config is refused' 'WIRING: none' '```' > "$IN/design.md"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=1' > "$IN/diff.patch"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$IN/requirements.json" --arg d "$IN/design.md" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$IN/intake-records.json" --arg d "$IN/design.md" \
     --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
 export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
@@ -288,8 +288,10 @@ FID="$(jq -r '.data.findings[] | select(.text | contains("RQCNFG-1")) | .id' "$A
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Add a flag.\n'; fi
+        else printf 'REQUIREMENT: RQFLAG-1 Add a flag.\nREMOVED: RQCNFG-1 — the issue reads as one requirement now\n'; fi
     }
+    # As intake runs: from its last list (its records), removing RQCNFG-1.
+    _ireq_records_list_v _INTAKE_PREV_REQ_JSON "$IN/intake-records.json"
     _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Add a flag", body: $b}')"
 ) >/dev/null 2>&1
 stage_dispatch_mark "$S/pipeline-state.json" test-author
@@ -303,12 +305,14 @@ stage_result_write "$A/build-summary.json" pass "built" \
 _ia
 _notes="$(jq -r '(.data.notes // []) | join("|")' "$A/issue-acceptance-result.json" 2>/dev/null)"
 _lacks_w() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
+assert_eq "[PI12] (fixture) RQCNFG-1 is removed: no item holds it" "removed" "$(jq -r '.records[] | select(.id == "RQCNFG-1") | .state' "$IN/intake-records.json" 2>/dev/null)"
 _lacks_w "[PI12] no item waits on it" "$_notes" "waiting"
 _hf="$(find "$A" -name 'issue-acceptance-judged-handed-*' 2>/dev/null)"
 assert_eq "[PI12] ...and no item is handed on" "" "$_hf"
 
 print_test_section "PI13: a requirement whose words changed"
-rm -f "$A/issue-acceptance-judged.json" "$A"/issue-acceptance-judged-hand* "$A/build-summary.json" "$A"/build-tests*.json
+# A fresh list: PI12 removed RQCNFG-1, and a removed id never comes back.
+rm -f "$A/issue-acceptance-judged.json" "$A"/issue-acceptance-judged-hand* "$A/build-summary.json" "$A"/build-tests*.json "$IN/intake-records.json"
 FLAG="MET: RQFLAG-1"; CNFG="$REFUSE"
 _reqs_now() {   # <RQFLAG-1's words> — intake writes the requirements
     (

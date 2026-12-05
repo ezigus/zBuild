@@ -61,9 +61,16 @@ rsc_records_v() {
     done
     [[ -n "${out//$'\n'/}" ]] || return 0
     _rsc_closed_words_v closed
+    # #2678 (ADR-077 §3): a record every verdict settles is no open item;
+    # read once a draw (rsc_records_items_v reads it once for all its stages).
+    if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_SETTLED_SD:-}" != "$sd" ]]; then
+        local -a _rsf=("$sd"/artifacts/*-records.json)
+        _RSC_SETTLED=" "; [[ -f "${_rsf[0]}" ]] && { zb_rec_settled_ids_v _RSC_SETTLED "${_rsf[@]}" 2>/dev/null || _RSC_SETTLED=" "; }
+        _RSC_SETTLED_SD="$sd"
+    fi
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
-        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* ]] && keep=0; }
+        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_SETTLED" == *" ${_RSC_REF//$'\u200b'/} "* ]] && keep=0; }
         (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
     done <<< "$out"
     return 0
@@ -76,7 +83,7 @@ rsc_records_v() {
 # space-padded.
 rsc_records_items_v() {
     local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" items="" j1 j2 j3
-    _rri="[]"; _rrs=" "
+    _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_SETTLED_SD=""
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
         c=""; IFS= read -r -d '' c < "$f" || true

@@ -39,6 +39,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "everything a stage produces traces to the work it was handed (#2629)"
 setup_test_env "trace-rule"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
@@ -168,8 +170,8 @@ _t4() {   # <name> <covers-for-WORK-1> <covers-for-WORK-2> [no-req]
         "DSWORK-1[code]: the gate fails on a missing file$2" "  When: it runs" "  Then: it fails" \
         "DSWORK-2[code]: the gate names the file$3" "  When: it runs" "  Then: it names it" \
         'WIRING: none' '```' > "$_a/design.md"
-    [[ "${4:-}" == no-req ]] || cp "$T4_REQ" "$_a/requirements.json"
-    _design_checks "$_a/design.md" "$_ROOT" "$_a/requirements.json"
+    [[ "${4:-}" == no-req ]] || zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
+    _design_checks "$_a/design.md" "$_ROOT" "$_a/intake-records.json"
     _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
     local _v; _FB="$(for _v in "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}"; do _dck_plain "$_v"; printf '\n'; done)"
 }
@@ -218,11 +220,11 @@ _t4 nolist "" "" no-req
 _lacks "[T4] with no requirements list nothing is asked" "$_VIOL" "SPEC_COVERS_"
 # #1608 run 46149344347: a SPEC followed by a WIRING list on the lines under a
 # bare WIRING:, as design's prompt showed it, traces to what it covers.
-_a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; cp "$T4_REQ" "$_a/requirements.json"
+_a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
 printf '%s\n' '# Design' '```acceptance' \
     'DSWORK-1[doc]: the gate is named in the ADR covers: RQGATE-1' \
     'WIRING:' 'scripts/x.sh' '```' > "$_a/design.md"
-_design_checks "$_a/design.md" "$_ROOT" "$_a/requirements.json"
+_design_checks "$_a/design.md" "$_ROOT" "$_a/intake-records.json"
 _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
 _lacks "[#2647/SPEC-1] a SPEC above a WIRING list covers only what it names (the #1608 refusal)" "$_VIOL" "SPEC_COVERS_UNKNOWN"
 _lacks "[#2647/SPEC-1] ...and its WIRING is read" "$_VIOL" "WIRING_MISSING"

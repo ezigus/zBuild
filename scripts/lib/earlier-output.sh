@@ -139,8 +139,23 @@ earlier_outputs_with_json() {
 earlier_acceptance_contract() { earlier_output_with_text '^```acceptance' "$@"; }
 # The work plan: JSON with a list of work items.
 earlier_work_plan() { earlier_output_with_json '(.steps | type) == "array"' "$@"; }
-# The issue's numbered requirements: JSON with a requirements list.
-earlier_requirements() { earlier_output_with_json '(.requirements | type) == "array"' "$@"; }
+# earlier_requirements_pair_v <records-var> <issue-var> [dir...] — in one look,
+# the requirement records and the result carrying the issue text (#2678). A
+# result that says its pass wrote no list (data.no_requirements, a goal run)
+# leaves no list, though an earlier run's records stay (ADR-077 §5).
+earlier_requirements_pair_v() {
+    local -n _erp_r="$1" _erp_i="$2"; shift 2; local _f _c _rf="" _none=""
+    _erp_r=""; _erp_i=""
+    while IFS= read -r _f; do
+        [[ -n "$_f" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
+        if [[ "$_c" == *'"records":'* ]]; then [[ -n "$_rf" ]] || _rf="$_f"
+        elif [[ -z "$_erp_i" ]]; then _erp_i="$_f"; [[ "$_c" == *'"no_requirements":true'* ]] && _none=1; fi
+    done <<< "$(earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.issue_text | type) == "string" and (.data.issue_text | length) > 0)' "$@")"
+    [[ -n "$_none" ]] || _erp_r="$_rf"
+    return 0
+}
+# The issue's requirements: the records file (intake's), unless this run's pass wrote none.
+earlier_requirements() { local _r="" _i=""; earlier_requirements_pair_v _r _i "$@"; [[ -n "$_r" ]] || return 1; printf '%s\n' "$_r"; }
 # The scope manifest: lines of "+ <dir>/".
 earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
 # The issue text, as written: the result that carries it (data.issue_text). An

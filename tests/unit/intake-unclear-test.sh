@@ -35,12 +35,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake's unclear points, in the one form, judged by its check (#2571)"
 setup_test_env "intake-unclear"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 _RES="$ARTIFACT_DIR/intake-result.json"
 
 # The writing call gets WRITE_REPLY, then WRITE_REPLY_2 on a re-ask; the check
@@ -65,12 +70,13 @@ route_to_model() {
 # _intake [keep] — one intake run; "keep" leaves the last list, so an unchanged
 # issue is kept with no model call.
 _intake() {
-    [[ "${1:-}" == keep ]] || rm -f "$_REQ"
+    [[ "${1:-}" == keep ]] || rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/checks "$TEST_TEMP_DIR"/writes \
         "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/check-* "$TEST_TEMP_DIR"/write-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_RES" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
     WRITES="$(cat "$TEST_TEMP_DIR/writes" 2>/dev/null || echo 0)"

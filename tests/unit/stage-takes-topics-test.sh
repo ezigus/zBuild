@@ -224,7 +224,7 @@ _topics_of() {
          END{ if (id!="") print id "=" t }' "$1" | tr '\n' ' '
 }
 assert_eq "[T7] intake: every output is ask" \
-    "intake_result=ask scope_manifest=ask intake_goal=ask requirements=ask intake_summary=ask " \
+    "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/intake/manifest.yaml")"
 assert_eq "[T7] design: the design is ask, its checks are design-findings" \
     "design=ask work_steps=ask design_draft=ask design_result=design-findings design_summary=design-findings " \

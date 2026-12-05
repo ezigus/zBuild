@@ -82,7 +82,7 @@ main behaviour would have shipped untested. Its evidence was a line number (`run
   removed ones counted, never skipping one (`ID_NOT_AFTER_LAST`); a REMOVED line names an id the last
   design had (`ID_REMOVED_UNKNOWN`). Also refused: a duplicate (`ID_DUPLICATE`), a line shaped like an
   id with a bad code (`ID_BAD`), a code the issue's requirements use (`ID_OTHER_POOL`), an id the issue's own
-  text writes (`ID_IN_ISSUE`, read from the requirement list's `issue_ids`). test-author's stale-tag step reads any id of this issue's.
+  text writes (`ID_IN_ISSUE`, read from the ids the issue writes, `issue_ids` — in intake's result since 2026-12-05, #2678). test-author's stale-tag step reads any id of this issue's.
 - **§2: `[done]` means the code from before the change already does it** (as §3–§4 always measured it). Its
   evidence is a file with an exact piece of its text, `file:"text"`, or a test file named alone — never a line
   number (`DONE_LINE_EVIDENCE`): lines move as the change is made. The text must be in the file on the base
