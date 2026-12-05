@@ -413,13 +413,13 @@ _intake_write_requirements() {
     [[ -n "$art" ]] || return 1
     _intake_requirements_json_v json "${2:-}" || return 1
     _INTAKE_REQ_LIST="$json"
-    _intake_req_meta_v _INTAKE_REQ_META "$json"
     # #2678: a records write that fails ends intake broken, in the library's
     # words (as build's does), never a pass that leaves an old list behind.
     local rc=0 msg="" err="${TMPDIR:-/tmp}"; err="${err%/}/zbuild-intake-rec.$BASHPID"
     _ireq_records_write "$art/intake-records.json" "$json" 2> "$err" || rc=$?
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; rm -f "$err"; }
-    (( rc == 0 )) && return 0
+    # This try's own list's meta, once its records hold that list (#2678).
+    (( rc == 0 )) && { _intake_req_meta_v _INTAKE_REQ_META "$json"; return 0; }
     declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
     _INTAKE_REQ_OUTCOME=broken
     _INTAKE_REQ_WHY="$(zb_rec_status_line "$rc" "$art/intake-records.json" intake "$msg")"

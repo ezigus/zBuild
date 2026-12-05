@@ -70,7 +70,7 @@ rsc_records_v() {
     fi
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
-        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_SETTLED" == *" $_RSC_REF "* ]] && keep=0; }
+        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_SETTLED" == *" ${_RSC_REF//$'\u200b'/} "* ]] && keep=0; }
         (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
     done <<< "$out"
     return 0

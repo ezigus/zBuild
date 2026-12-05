@@ -29,7 +29,11 @@
 #              behind for later stages as if it were this one's
 # IR10 [change] an open item is a record neither closed nor settled (ADR-077
 #              §3, decided with the user 2026-12-05): a requirement is one until
-#              a judge's verdict settles it (met), then it is no open item
+#              a judge's verdict settles it (met), then it is no open item;
+#              a list kept on a rerun (nothing to write) is still this run's;
+#              an id the drawing escapes (…GH-1) is matched as settled
+# IR11 [change] a try that wrote its list and then failed carries its own
+#              list's fingerprint, not the last list's
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -147,6 +151,26 @@ zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
 cp "$SD/artifacts/judge-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] settled by a judge's verdict, it is no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+
+# A rerun: the runner marks the run's start; intake keeps the list unchanged.
+mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-records.json"
+_ireq_records_write "$SD/artifacts/intake-records.json" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}'
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
+_ireq_records_write "$SH/artifacts/intake-records.json" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}'
+zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
+    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 met "fast" > /dev/null
+cp "$SH"/artifacts/*.json "$SH/saved/"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
+assert_eq "[IR10] a settled id the drawing escapes is no open item" "[]" "$_oi"
+
+print_test_section "IR11: a failed try after its list was written"
+A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"
+( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+  _INTAKE_PREV_REQ_JSON='{"requirements":[],"input_fp":"old-fp"}'; _INTAKE_REQ_META='{"input_fp":"new-fp"}'
+  _intake_write_result "$A11" interrupted "signal" ) >/dev/null 2>&1
+assert_eq "[IR11] it carries its own list's fingerprint" "new-fp" "$(jq -r '.data.input_fp' "$A11/intake-result.json" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results
