@@ -165,6 +165,34 @@ fi
 assert_eq "[SPEC-4] a signal as a tier starts: the runner still ends at once, rc 143" "143" "$_sig4_rc"
 assert_contains "[SPEC-4] ...saying it was interrupted" "$(cat "$TEST_TEMP_DIR/sig4.err" 2>/dev/null)" "total: ABORTED — interrupted"
 
+# ─── [SPEC-5] CHANGE: INT ends it the same way (Ctrl-C) ──────────────────────
+# A background child of a shell without job control starts with INT ignored, so
+# the runner is started with job control on (set -m), as a terminal would.
+rm -f "$_ZB_SIG_MARKER"
+set -m
+env -u ZBUILD_TEST_PARALLEL_JOBS -u ZBUILD_TIER_CONCURRENCY -u ZBUILD_TIER_BUDGET \
+    -u UPDATE_GOLDEN \
+    ZBUILD_TESTS_DIR="$SLOW" ZBUILD_PLUGINS_DIR="$EMPTY_DIR" \
+    ZBUILD_MUTATION_DIR="$EMPTY_MUT" ZBUILD_LINT_CMD=true \
+    ZBUILD_PARALLEL_SAFE_TIERS="unit integration e2e golden" \
+    bash "$RUN_TESTS" --tier all >"$TEST_TEMP_DIR/sig5.out" 2>"$TEST_TEMP_DIR/sig5.err" &
+_sig5_pid=$!
+set +m
+_waited=0
+while [[ ! -e "$_ZB_SIG_MARKER" && "$_waited" -lt 200 ]]; do sleep 0.1; _waited=$((_waited + 1)); done
+_sig5_rc=0
+if [[ ! -e "$_ZB_SIG_MARKER" ]]; then
+    zb_test_kill_tree "$_sig5_pid"; wait "$_sig5_pid" 2>/dev/null || true
+    assert_fail "[SPEC-5] the slow tier test started before the signal" "no start marker after 20 s"
+    _sig5_rc="not started"
+else
+    kill -INT "$_sig5_pid" 2>/dev/null
+    wait_for_exit "$_sig5_pid" 200 0.05 || _sig5_rc=$?
+    [[ "$_sig5_rc" == 124 ]] && zb_test_kill_tree "$_sig5_pid"
+fi
+assert_eq "[SPEC-5] INT mid-run: the runner ends at once, re-raising TERM (rc 143)" "143" "$_sig5_rc"
+assert_contains "[SPEC-5] ...saying it was interrupted" "$(cat "$TEST_TEMP_DIR/sig5.err" 2>/dev/null)" "total: ABORTED — interrupted"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

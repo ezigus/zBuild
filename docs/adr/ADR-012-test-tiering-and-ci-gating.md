@@ -238,7 +238,7 @@ On #1722 run 45872552515 a test replaced the project's own `acceptance_negctl_ch
 - Per-tier runner: the `total:` summary line → `tests/unit/run-tests-total-note-test.sh`; only `*-test.sh` files are run (the filename rule) → `tests/unit/run-tests-files-guard-test.sh`.
 - Coverage denominator (#1761) → `tests/unit/coverage-untraced-file-test.sh`.
 - The other statements above (the tier constraints, the golden and mutation conventions, the CI job graph, empty tiers) have no test yet.
-- Amendment 2026-12-05 (the suite runner ends every tier it started) → `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3] (signalled mid-run: rc 143, `total: ABORTED — interrupted`), [SPEC-4] (signalled right after a tier starts, held there by the hook: the same)
+- Amendment 2026-12-05 (the suite runner ends every tier it started) → `tests/unit/run-tests-killed-tier-test.sh` [SPEC-3] (TERM mid-run: rc 143, `total: ABORTED — interrupted`), [SPEC-4] (TERM right after a tier starts, held there by the hook: the same), [SPEC-5] (INT mid-run: the same, 143)
 
 ## Implementation Notes (Phase 0.5 — issue #291)
 
