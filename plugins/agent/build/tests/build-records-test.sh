@@ -32,7 +32,10 @@
 # BR10 [change] on the loop's last round, and any number of times, a hand-over
 #              is made and kept
 # BR11 [change] the issue's next run (its hand-off files dropped) keeps it open
-#              until a stage that takes it has run in that run
+#              until a stage that takes it has run
+# BR12 [change] a try that does not pass closes a hand-over whose taker has run
+# BR13 [change] in the issue's next run, a taker that started before build
+#              counts: the hand-over closes
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -236,6 +239,33 @@ assert_eq "[BR11] ...and kept, try after try" "1" "$(_open10)"
 stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
 _build_records_write "$A10" all '[]' >/dev/null 2>&1
 assert_eq "[BR11] ...until test-author has run: then it closes" "0" "$(_open10)"
+# BR12: a try that does not pass (none of build's checks closes) still closes a
+# hand-over whose taker has run; the next try does not open it again.
+A12="$TEST_TEMP_DIR/br12"; mkdir -p "$A12"
+_build_records_write "$A12" all '[{"fix":"code","text":"you changed tests/z in the test folders"}]' >/dev/null 2>&1
+_i12="$(jq -r '.records[0].id' "$A12/build-records.json" 2>/dev/null)"
+_BUILD_ANSWERS=("$_i12: not mine — the test must change: tests/z: it pins it")
+_build_records_write "$A12" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=()
+_open12() { jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A12/build-records.json" 2>/dev/null; }
+assert_eq "[BR12] [setup] handed on" "1" "$(_open12)"
+stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+_build_records_write "$A12" add '[]' >/dev/null 2>&1
+assert_eq "[BR12] test-author has run: a try that does not pass closes it" "0" "$(_open12)"
+_build_records_write "$A12" all '[]' >/dev/null 2>&1
+assert_eq "[BR12] ...and the next try does not open it again" "0" "$(_open12)"
+# BR13: the issue's next run, whose test-author started before build's first
+# try (it runs before build): the hand-over from the run before closes there.
+A13="$TEST_TEMP_DIR/br13"; mkdir -p "$A13"
+_build_records_write "$A13" all '[{"fix":"code","text":"you changed tests/w in the test folders"}]' >/dev/null 2>&1
+_i13="$(jq -r '.records[0].id' "$A13/build-records.json" 2>/dev/null)"
+_BUILD_ANSWERS=("$_i13: not mine — the test must change: tests/w: it pins it")
+_build_records_write "$A13" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=()
+_artifact_persist_drop_run_only "$A13"
+S13="$TEST_TEMP_DIR/run2-state"; mkdir -p "$S13"; printf '{}\n' > "$S13/pipeline-state.json"
+stage_dispatch_mark "$S13/pipeline-state.json" test-author
+ZBUILD_STATE_DIR="$S13" _build_records_write "$A13" all '[]' >/dev/null 2>&1
+assert_eq "[BR13] the next run's test-author started before build: the hand-over closes" "0" \
+    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A13/build-records.json" 2>/dev/null)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

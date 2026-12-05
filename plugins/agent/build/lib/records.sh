@@ -10,7 +10,7 @@
 # whose check that found it ran to the end and no longer found it. Build
 # answering its own finding "not mine", naming who fixes it, hands it to them:
 # a record naming them holds the finding and the answer, kept until a stage
-# that takes it has run (never lost), so that stage is shown both — a design step's finding and an untraced file only through their
+# that takes it has started since (never lost), so that stage is shown both — a design step's finding and an untraced file only through their
 # hand-offs (steps-handoff.sh, steps-trace.sh), which wait for that stage and
 # end the round, so build is never left failing on a finding it is no longer
 # shown. Its answers to other stages' records are kept with them, in one write
@@ -30,9 +30,10 @@ _BUILD_RCODE="${_BUILD_FCODE:-BUFND}"; _BUILD_RCODE="${_BUILD_RCODE:0:2}REC"
 # own findings this try (<items-json>: [{fix, text}]) and its answers
 # (_BUILD_ANSWERS) set against <artifact_dir>/build-records.json in one write.
 # A finding no record holds is new (matched by its text); one held keeps its id
-# and takes the item's fix; a closed one is reopened. Each of its own records
-# it hands on (_build_records_hand_v) is an item too while it waits: a record
-# naming who fixes it, holding the finding and the answer. `all`: the check ran to the end,
+# and takes the item's fix; a closed one is reopened. Each record it hands on
+# this try (_build_records_hand_v) is an item too; a hand-over whose taker has
+# started since is closed whatever the scope, and no other write closes one.
+# `all`: the check ran to the end,
 # so each open record of it not found again is closed; `add`: none is closed.
 # [check]: the findings of that one check (the secret check), kept apart — its
 # write closes only its own records, and carries no answers; the try's write
@@ -45,17 +46,17 @@ _build_records_write() {
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" build "[]" > /dev/null; return
     fi
-    local answers="[]" hand="[]"
+    local answers="[]" hand="[]" over=""
     if [[ -z "$grp" ]]; then
         zb_stage_answer_ops_v answers "$art" build code _BUILD_ANSWERS || return
-        _build_records_hand_v hand "$art" || return
+        _build_records_hand_v hand over "$art" || return
         [[ "$hand" == "[]" ]] || items="$(jq -nc --argjson a "$items" --argjson b "$hand" '$a + $b')" || return 3
     fi
     [[ "$items" == "[]" && "$answers" == "[]" && ! -s "$rec" ]] && return 0
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
     local ops
     ops="$(jq -nrc --arg code "$_BUILD_RCODE" --arg pre "$pre" --arg scope "$scope" --argjson items "$items" --arg grp "$grp" \
-            --argjson answers "$answers" "${cur[@]}" '
+            --arg over "$over" --argjson answers "$answers" "${cur[@]}" '
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects | select((.id // "") | startswith($pre))] else [] end) as $have
@@ -65,55 +66,58 @@ _build_records_write() {
       | [ ($want.l[] | . as $w | $by[$w.text] as $r
             | ((.check // "") | if . == "" then $grp else . end) as $ck
             | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                  fields: ({fix: [.fix]} + (if $ck != "" then {check: $ck} else {} end))}
+                                  fields: ({fix: [.fix]} + (if $ck != "" then {check: $ck} else {} end)
+                                           + (if .handed_at then {handed_at: .handed_at} else {} end))}
               else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                   (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end) end),
+                   (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end),
+                   # Handed on again: it waits from now.
+                   (if $w.handed_at and ($r.fields.handed_at // null) != $w.handed_at then {op: "field", id: $r.id, field: "handed_at", value: $w.handed_at} else empty end) end),
           (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned")
-            | select((.fields.check // "") as $c | $c == $grp or ($grp == "" and $c == "handed")) | select($want.k[.text] | not)
-            | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] as $mine
+            | select((.fields.check // "") == $grp) | select($want.k[.text] | not)
+            | {op: "move", id: .id, to: "closed", at: .state}) else empty end),
+          # A hand-over a stage that takes it has started since: over, whatever ran.
+          ($over | split(" ") | map(select(. != "")) as $o
+            | $have[] | select(.state == "open" and (.id as $i | $o | index($i)))
+            | select($want.k[.text] | not) | {op: "move", id: .id, to: "closed", at: .state}) ] as $mine
       | if ($doc != null and ($ok | not)) then "BAD []" else ($mine + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" build "$ops" > /dev/null
 }
 
-# _build_records_hand_v <var> <artifact_dir> — <var> = the hand-over items
-# ([{fix, text}]) this try keeps. Each of its own records build answers not
-# mine, naming who fixes it, is handed on: a record naming them, holding the
-# finding and the answer. Once handed on it is never lost: it is kept, try
-# after try, until a stage of this run that takes that word's findings has
-# started since it was handed on (the engine's runtime/dispatched/<stage>
-# marks, compared by the shell); with no such stage it stays open, for people
-# to see. A later answer hands it on again, in its own words. A design step's
-# finding and an untraced file are handed on by their own hand-offs, never
-# here. The record is the hand-over (check: handed); a file of three lines in
-# <artifact_dir>/handoffs (the stages that take it, who fixes it, its text)
-# keeps only when it was handed on, and one still open whose file is gone (the
-# issue's next run drops the run's hand-off files) waits again, from now.
+# _build_records_hand_v <items-var> <over-var> <artifact_dir> — the hand-overs.
+# Each of its own records build answers not mine this try, naming who fixes it,
+# is handed on: an item ([{fix, check: "handed", handed_at, text}]) for a record
+# naming them, holding the finding and the answer, with the time it was handed
+# on (EPOCHREALTIME). Once handed on it is never lost: the record is the
+# hand-over, open until a stage of this run that takes that word's findings
+# has started after that time (its runtime/dispatched/<stage> mark), in this
+# run or the issue's next, whatever build's try did; with no such stage it
+# stays open, for people to see. <over-var> = the ids of those now over. A
+# design step's finding and an untraced file are handed on by their own
+# hand-offs, never here.
 _build_records_hand_v() {
-    local -n _brh="$1"; local art="${2%/}" a id w t x f r rcv over lines="" sd="${ZBUILD_STATE_DIR:-}"
-    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml" hd="${2%/}/handoffs"
-    local -a hl=()
-    _brh="[]"
-    # A hand-over a stage that takes it has started since is over.
-    local done_t=$'\x1e' have_t=$'\x1e' body=""
-    for f in "$hd"/build-hand-*; do
-        [[ -f "$f" ]] || continue
-        mapfile -t hl < "$f"; over=0
-        for r in ${hl[0]:-}; do
-            [[ -n "$sd" && -e "$sd/runtime/dispatched/$r" && "$sd/runtime/dispatched/$r" -nt "$f" ]] && { over=1; break; }
-        done
-        if (( over )); then rm -f "$f"; done_t+="${hl[2]:-}"$'\x1e'; else have_t+="${hl[2]:-}"$'\x1e'; fi
-    done
-    # The record is the hand-over: one still open whose file is gone (the
-    # issue's next run drops the run's hand-off files) waits again, from now.
+    local -n _brh="$1" _bro="$2"; local art="${3%/}" a id w t x r rcv m ha body="" sd="${ZBUILD_STATE_DIR:-}" lines=""
+    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml"
+    _brh="[]"; _bro=""
+    declare -F _judge_topic_receivers_v >/dev/null 2>&1 || {
+        # shellcheck source=../../../../scripts/lib/judge-handoff.sh
+        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
+    }
+    # Each open hand-over whose taker has started since it was handed on.
     [[ -s "$art/build-records.json" ]] && { IFS= read -r -d '' body < "$art/build-records.json" || true; }
-    if [[ "$body" == *'"check":"handed"'* ]]; then
-        while IFS=$'\x1f' read -r id t x; do
-            [[ -n "$id" && "$done_t" != *$'\x1e'"$x"$'\x1e'* && "$have_t" != *$'\x1e'"$x"$'\x1e'* ]] || continue
-            _build_records_hand_put "$hd" "r-$id" "$mf" "$t" "$x" || return 3
+    if [[ -n "$sd" && "$body" == *'"check":"handed"'* ]]; then
+        while IFS=$'\x1f' read -r id t ha; do
+            [[ -n "$id" && "$ha" =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
+            rcv=""; _judge_topic_receivers_v rcv "$mf" "$t-findings"
+            for r in $rcv; do
+                [[ -e "$sd/runtime/dispatched/$r" ]] || continue
+                _build_mtime_us_v m "$sd/runtime/dispatched/$r" || continue
+                _build_us_v ha "$ha"
+                (( m > ha )) && { _bro+="${_bro:+ }$id"; break; }
+            done
         done < <(jq -r '.records[]? | select(.state == "open" and .fields.check == "handed")
-            | "\(.id)\u001f\(.fields.fix[0] // "")\u001f\(.text | gsub("[\r\n]+"; " "))"' "$art/build-records.json" 2>/dev/null)
+            | "\(.id)\u001f\(.fields.fix[0] // "")\u001f\(.fields.handed_at // "")"' "$art/build-records.json" 2>/dev/null)
     fi
     for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
         id="${a%%:*}"
@@ -123,29 +127,29 @@ _build_records_hand_v() {
         _build_own_record_text_v x "$id" "$art"
         [[ -n "$x" && ! "$x" =~ ^(the\ check\ of\ )?step\ [0-9] && "$x" != *"${_BUILD_TRACE_OWN:-traces to no design step}"* ]] || continue
         a="${a#*:}"; a="${a# }"; a="${a//$'\n'/ }"; x="${x//$'\n'/ }"
-        _build_records_hand_put "$hd" "$id" "$mf" "$t" "$x — build answered: $a" || return 3
-    done
-    for f in "$hd"/build-hand-*; do
-        [[ -f "$f" ]] || continue
-        mapfile -t hl < "$f"
-        [[ -n "${hl[1]:-}" && -n "${hl[2]:-}" ]] && lines+="${hl[1]}"$'\x1f'"${hl[2]}"$'\x1e'
+        lines+="$t"$'\x1f'"$x — build answered: $a"$'\x1e'
     done
     [[ -n "$lines" ]] || return 0
-    _brh="$(jq -nc --arg l "$lines" '[$l | split("\u001e")[] | select(. != "") | split("\u001f") | {fix: .[0], check: "handed", text: (.[1:] | join(" "))}]')" || return 3
+    _brh="$(jq -nc --arg l "$lines" --argjson at "${EPOCHREALTIME/,/.}" '[$l | split("\u001e")[] | select(. != "") | split("\u001f")
+        | {fix: .[0], check: "handed", handed_at: $at, text: (.[1:] | join(" "))}]')" || return 3
 }
 
-# _build_records_hand_put <dir> <key> <manifest> <who fixes it> <text> — one
-# hand-over's file, its time the time it was handed on: the stages of this run
-# that take <who fixes it>'s findings, who fixes it, and its text.
-_build_records_hand_put() {
-    local rcv=""
-    declare -F _judge_topic_receivers_v >/dev/null 2>&1 || {
-        # shellcheck source=../../../../scripts/lib/judge-handoff.sh
-        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
-    }
-    _judge_topic_receivers_v rcv "$3" "$4-findings"
-    [[ -d "$1" ]] || mkdir -p "$1" || return 1
-    printf '%s\n%s\n%s\n' "$rcv" "$4" "$5" > "$1/build-hand-${2//[^A-Za-z0-9-]/_}"
+# _build_us_v <var> <seconds[.fraction]> — the time in microseconds, an integer.
+_build_us_v() {
+    local -n _bus="$1"; local s="${2%%.*}" f=""
+    [[ "$2" == *.* ]] && f="${2#*.}"
+    f="${f}000000"; f="${f:0:6}"
+    _bus=$(( 10#$s * 1000000 + 10#$f ))
+}
+
+# _build_mtime_us_v <var> <file> — when <file> was last written, in
+# microseconds (GNU stat first, then BSD); rc 1 when it cannot be read.
+_build_mtime_us_v() {
+    local -n _bmu="$1"; local t
+    t="$(stat -c %.6Y "$2" 2>/dev/null)" || t=""
+    [[ "$t" =~ ^[0-9]+(\.[0-9]+)?$ ]] || t="$(stat -f %Fm "$2" 2>/dev/null)" || t=""
+    [[ "$t" =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1
+    _build_us_v _bmu "$t"
 }
 
 # _build_own_record_text_v <var> <id> <artifact_dir> — the text of build's own
