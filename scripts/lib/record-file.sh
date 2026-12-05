@@ -92,7 +92,9 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
   # #2677: who fixes it, the words a finding'"'"'s fix holds (code, design...).
   elif ($n.fix // null) != null and ($n.fix | test("^[a-z]+(-[a-z]+)*( [a-z]+(-[a-z]+)*)*$") | not) then "an answer'"'"'s fix names who fixes it in words (code, test, design...)"
   else null end;
-def new($k; $code; $text; $fields):
+# $num: the number a raiser that numbers its own ids gives (#2678), above every
+# number the file has given; null takes the next.
+def new($k; $code; $text; $fields; $num):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
     elif codeok($code) | not then {error: "a code is two capital letters and 3 or 4 capital letters or digits, a letter first (TELOCK): \($code | tojson) is not one"}
@@ -102,12 +104,18 @@ def new($k; $code; $text; $fields):
     else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
       | if $e != null then {error: $e}
         # Never an id the file holds an answer to (a file put back from an older copy).
-        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $n
-          | if $n >= 1e15 then {error: "\($code) ids are used up (15 digits)"} else "\($code)-\($n)" as $id
+        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $nx
+          | (if $num == null then $nx else $num end) as $n
+          | if $nx >= 1e15 then {error: "\($code) ids are used up (15 digits)"}
+          # A number jq prints as digits only: 30.0 or 1e1 would make an id that is no id.
+          elif $num != null and (($num | type) != "number" or ($num | tostring | test("^[0-9]{1,15}$") | not) or $num < $nx)
+            then {error: "\($code)-\($num | tostring) is not a new id: give a whole number from \($nx), at most 15 digits (\(if $nx == 1 then "no \($code) id given yet" else "this file has given up to \($code)-\($nx - 1)" end))"}
+          else "\($code)-\($n)" as $id
           | {out: $id, store: (.next[$code] = $n + 1
               | "\($stamp).\(.records | length)" as $b
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial; $b)],
                               born: $b}])} end end end;
+def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null);
 def move($id; $to; $note):
   at($id) as $i
   | if noteerr($note; "a move note") != null then {error: noteerr($note; "a move note")}
@@ -161,7 +169,7 @@ def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "sta
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
-  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {})
+  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num)
   elif $o.op == "move" then (at($o.id // "") as $i
     | if ($o | has("at")) and $i != null and .records[$i].state != $o.at then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at)"}
       else move($o.id // ""; $o.to // ""; $o.note // {}) end)
@@ -288,7 +296,8 @@ zb_rec_answer() {
 }
 
 # zb_rec_apply <file> <by> <changes-json> — several changes in one write, all or
-# none: a list of {op: "new", kind, code, text, fields} | {op: "move", id, to,
+# none: a list of {op: "new", kind, code, text, fields, num (the number, given
+# by a raiser that numbers its own ids)} | {op: "move", id, to,
 # note} | {op: "note", id, at, note} | {op: "field", id, field, value} |
 # {op: "answer", id, kind, state, seen, text, note}. Prints each change's id.
 zb_rec_apply() {
