@@ -9,8 +9,8 @@
 # the code, or the stage a step waits for. Build alone closes it, on a try
 # whose check that found it ran to the end and no longer found it. Build
 # answering its own finding "not mine", naming who fixes it, hands it to them:
-# a record naming them holds the finding and the answer, so that stage is shown
-# both — a design step's finding and an untraced file only through their
+# a record naming them holds the finding and the answer, kept until a stage
+# that takes it has run, so that stage is shown both — a design step's finding and an untraced file only through their
 # hand-offs (steps-handoff.sh, steps-trace.sh), which wait for that stage and
 # end the round, so build is never left failing on a finding it is no longer
 # shown. Its answers to other stages' records are kept with them, in one write
@@ -31,9 +31,8 @@ _BUILD_RCODE="${_BUILD_FCODE:-BUFND}"; _BUILD_RCODE="${_BUILD_RCODE:0:2}REC"
 # (_BUILD_ANSWERS) set against <artifact_dir>/build-records.json in one write.
 # A finding no record holds is new (matched by its text); one held keeps its id
 # and takes the item's fix; a closed one is reopened. Each of its own records
-# it answered not mine, naming who fixes it, is handed to them: a record naming
-# them holds the finding and the answer (not a design step's or an untraced
-# file's: those wait through their hand-offs). `all`: the check ran to the end,
+# it hands on (_build_records_hand_v) is an item too while it waits: a record
+# naming who fixes it, holding the finding and the answer. `all`: the check ran to the end,
 # so each open record of it not found again is closed; `add`: none is closed.
 # [check]: the findings of that one check (the secret check), kept apart — its
 # write closes only its own records, and carries no answers; the try's write
@@ -41,39 +40,26 @@ _BUILD_RCODE="${_BUILD_FCODE:-BUFND}"; _BUILD_RCODE="${_BUILD_RCODE:0:2}REC"
 # nothing, and one with no findings, no answers and no records file runs
 # nothing (ADR-065).
 _build_records_write() {
-    local art="${1%/}" scope="$2" items="${3:-[]}" grp="${4:-}" rec="${1%/}/build-records.json" a w t id handed="" pre="${_BUILD_RCODE:0:2}"
+    local art="${1%/}" scope="$2" items="${3:-[]}" grp="${4:-}" rec="${1%/}/build-records.json" pre="${_BUILD_RCODE:0:2}"
     local -a cur=(--arg cur '')
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
         zb_rec_apply "$rec" build "[]" > /dev/null; return
     fi
-    local answers="[]"
+    local answers="[]" hand="[]"
     if [[ -z "$grp" ]]; then
         zb_stage_answer_ops_v answers "$art" build code _BUILD_ANSWERS || return
-        # Its own findings it answered not mine, naming who fixes them.
-        for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
-            id="${a%%:*}"
-            [[ "$id" == "$_BUILD_RCODE"-* ]] || continue
-            zb_stage_answer_word_v w t "$a" || continue
-            a="${a#*:}"; a="${a# }"; a="${a//$'\n'/ }"
-            [[ "$w" == not-mine && -n "$t" && "$t" != code ]] && handed+="$id"$'\x1f'"$t"$'\x1f'"$a"$'\x1e'
-        done
+        _build_records_hand_v hand "$art" || return
+        [[ "$hand" == "[]" ]] || items="$(jq -nc --argjson a "$items" --argjson b "$hand" '$a + $b')" || return 3
     fi
-    [[ "$items" == "[]" && "$answers" == "[]" && -z "$handed" && ! -s "$rec" ]] && return 0
+    [[ "$items" == "[]" && "$answers" == "[]" && ! -s "$rec" ]] && return 0
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
     local ops
     ops="$(jq -nrc --arg code "$_BUILD_RCODE" --arg pre "$pre" --arg scope "$scope" --argjson items "$items" --arg grp "$grp" \
-            --arg handed "$handed" --arg tro "${_BUILD_TRACE_OWN:-traces to no design step}" --argjson answers "$answers" "${cur[@]}" '
+            --argjson answers "$answers" "${cur[@]}" '
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects | select((.id // "") | startswith($pre))] else [] end) as $have
-      | ($have | map({key: .id, value: .}) | from_entries) as $byid
-      # Each of its own records handed on: the finding and the answer, for who
-      # the answer names.
-      | [ $handed | split("\u001e")[] | select(. != "") | split("\u001f") | {id: .[0], fix: .[1], a: (.[2:] | join(" "))}
-          | $byid[.id] as $r | select($r != null)
-          | select(($r.text | test("^(the check of )?step [0-9]") | not) and ($r.text | contains($tro) | not))
-          | {fix: .fix, text: "\($r.text) — build answered: \(.a)"} ] as $hand
-      | (reduce (($items + $hand)[] | select((.text // "") != "")) as $w ({k: {}, l: []};
+      | (reduce ($items[] | select((.text // "") != "")) as $w ({k: {}, l: []};
             if .k[$w.text] then . else .k[$w.text] = true | .l += [$w] end)) as $want
       | ($have | map({key: .text, value: .}) | from_entries) as $by
       | [ ($want.l[] | . as $w | $by[$w.text] as $r
@@ -88,6 +74,54 @@ _build_records_write() {
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" build "$ops" > /dev/null
+}
+
+# _build_records_hand_v <var> <artifact_dir> — <var> = the hand-over items
+# ([{fix, text}]) this try keeps: each of its own records build answered not
+# mine this try, naming who fixes it, handed to the stages of this run that
+# take that word's findings, and each handed on earlier still waiting for them.
+# A hand-over waits as a handed-on step does (judge-handoff.sh, ADR-072 §5):
+# until one of those stages has run since, at most twice, never on the loop's
+# last round; while it waits it is kept, so build's tries close it only then.
+# A design step's finding and an untraced file are handed on by their own
+# hand-offs, never here; with no stage to take it, nothing is handed on.
+_build_records_hand_v() {
+    local -n _brh="$1"; local art="${2%/}" a id w t x f k hs rcv lines="" kf="${2%/}/build-records-handed.json"
+    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml"
+    _brh="[]"
+    declare -F judge_handoff_put >/dev/null 2>&1 || {
+        # shellcheck source=../../../../scripts/lib/judge-handoff.sh
+        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
+    }
+    # A wait whose stage has run since is over: cleared first, so an answer
+    # this try hands it on again.
+    for f in "$art"/handoffs/build-records-handed-handed-*; do
+        [[ -f "$f" ]] || continue
+        k="${f##*-handed-handed-}"
+        judge_handoff_state_v hs "$kf" "$k"
+        [[ "$hs" == back ]] && judge_handoff_clear "$kf" "$k"
+    done
+    for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
+        id="${a%%:*}"
+        [[ "$id" == "$_BUILD_RCODE"-* ]] || continue
+        zb_stage_answer_word_v w t "$a" || continue
+        [[ "$w" == not-mine && -n "$t" && "$t" != code ]] || continue
+        _judge_topic_receivers_v rcv "$mf" "$t-findings"
+        [[ -n "$rcv" ]] || continue
+        _build_own_record_text_v x "$id" "$art"
+        [[ -n "$x" && ! "$x" =~ ^(the\ check\ of\ )?step\ [0-9] && "$x" != *"${_BUILD_TRACE_OWN:-traces to no design step}"* ]] || continue
+        a="${a#*:}"; a="${a# }"; a="${a//$'\n'/ }"
+        # A clear is not a judgement here: a later try may hand it on again.
+        unset "_JUDGE_HANDOFF_JUDGED[$kf|$id]"
+        judge_handoff_put "$kf" "$id" "$rcv" "$t" "$x — build answered: $a" || true
+    done
+    for f in "$art"/handoffs/build-records-handed-handed-*; do
+        [[ -f "$f" ]] || continue
+        judge_handoff_state_v hs "$kf" "${f##*-handed-handed-}"
+        [[ "$hs" == waiting ]] && lines+="$_JUDGE_HANDOFF_ANSWER"$'\x1f'"${_JUDGE_HANDOFF_FINDING//$'\x1e'/$'\n'}"$'\x1e'
+    done
+    [[ -n "$lines" ]] || return 0
+    _brh="$(jq -nc --arg l "$lines" '[$l | split("\u001e")[] | select(. != "") | split("\u001f") | {fix: .[0], text: (.[1:] | join(" "))}]')" || return 3
 }
 
 # _build_own_record_text_v <var> <id> <artifact_dir> — the text of build's own

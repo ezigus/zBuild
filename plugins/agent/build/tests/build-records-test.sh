@@ -24,6 +24,10 @@
 # BR7 [change] build answers its own finding not mine, naming the test, and does
 #              not make that change again: a record naming the test holds the
 #              finding and build's answer, so test-author is shown it
+# BR8 [change] the hand-over waits for test-author: build's later tries, run to
+#              the end, keep it open until test-author has run; then it closes;
+#              handed on again later, it waits again
+# BR9 [guard]  no stage of the run takes who it names: nothing is handed on
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -85,7 +89,8 @@ source "$REPO_ROOT/core/state/resume.sh"
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 # shellcheck source=../../../../core/pipeline/input-resolve.sh
 source "$REPO_ROOT/core/pipeline/input-resolve.sh"
-_TPL_STAGES=(test lens-red-team-code build)
+# test-author, which takes the test's findings, runs before build.
+_TPL_STAGES=(test test-author lens-red-team-code build)
 # The engine's setup is not run under set -e; neither is it here.
 set +e
 init_state "$TEST_TEMP_DIR/pipeline-state.json" run-1 7 >/dev/null 2>&1
@@ -168,6 +173,34 @@ FAKE_EDIT=plugins/seed.sh _run
 _tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.fix == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR7] an open record naming the test holds the finding" "$_tr" "in the test folders"
 assert_contains "[BR7] ...and build's answer" "$_tr" "the test must change: tests/fixtures/seed.txt: it pins the old text"
+_hid() { jq -r '[.records[]? | select(.fields.fix == ["test"] and (.text | contains("it pins the old text")))][-1] | "\(.id)|\(.state)"' "$A/build-records.json" 2>/dev/null; }
+_h1="$(_hid)"
+printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
+FAKE_EDIT=plugins/seed.sh _run
+assert_eq "[BR8] a later try of build, test-author not run since: the hand-over stays open" "${_h1%%|*}|open" "$(_hid)"
+# shellcheck source=../../../../scripts/lib/stage-dispatch-mark.sh
+source "$REPO_ROOT/scripts/lib/stage-dispatch-mark.sh"
+stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+FAKE_EDIT=plugins/seed.sh _run
+assert_eq "[BR8] after test-author has run: it closes" "${_h1%%|*}|closed" "$(_hid)"
+# Handed on again later (a second wait): it waits again.
+printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
+FAKE_EDIT=tests/fixtures/seed.txt _run
+printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
+FAKE_EDIT=plugins/seed.sh _run
+assert_eq "[BR8] handed on again later: it waits again for test-author" "${_h1%%|*}|open" "$(_hid)"
+# BR9: a run with no stage taking the test's findings: nothing is handed on.
+# A records file of its own, so no earlier wait or count stands in the way.
+A9="$TEST_TEMP_DIR/br9"; mkdir -p "$A9"
+_build_records_write "$A9" all '[{"fix":"code","text":"you changed tests/x in the test folders"}]' >/dev/null 2>&1
+_i9="$(jq -r '.records[0].id' "$A9/build-records.json" 2>/dev/null)"
+_hand9() {   # <stages…> — build answers its record not mine for the test, in a run of <stages>
+    local _TPL_STAGES=("$@"); local -a _BUILD_ANSWERS=("$_i9: not mine — the test must change: tests/x: it pins it")
+    _build_records_write "$A9" add '[{"fix":"code","text":"you changed tests/x in the test folders"}]' >/dev/null 2>&1
+    jq '[.records[]? | select(.fields.fix == ["test"])] | length' "$A9/build-records.json" 2>/dev/null
+}
+assert_eq "[BR9] no stage of the run takes the test's findings: nothing handed on" "0" "$(_hand9 test build)"
+assert_eq "[BR9] ...with test-author in the run, it is handed on" "1" "$(_hand9 test test-author build)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"

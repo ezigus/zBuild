@@ -150,8 +150,11 @@ _build_stage_run_checked() {
     local summary_json="$4"
     local repo_root="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
     local rc=0
+    _BUILD_REC_FAIL=""
     _build_stage_run_inner "$@" || rc=$?
     [[ $rc -eq 0 ]] || return "$rc"
+    # #2677: a try its records write broke stays broken, saying why.
+    [[ -z "${_BUILD_REC_FAIL:-}" ]] || return 0
     _build_secret_check "$repo_root"
     if [[ -n "$_BUILD_SECRET_OUTCOME" ]]; then
         stage_result_add "$summary_json" "$_BUILD_SECRET_OUTCOME" "the change could not be scanned for secrets" 2>/dev/null || true

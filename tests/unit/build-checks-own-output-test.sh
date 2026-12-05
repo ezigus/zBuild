@@ -19,6 +19,9 @@
 #             a findings list in build-summary.json
 # K7 [change] (#2677) build's other checks, run to the end, close no secret's
 #             record; the secret check closes it once a try's change holds it no more
+# K8 [change] (#2677) a try already broken by a records write it could not make
+#             keeps that outcome and its reason: the secret check does not
+#             write over it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,7 +48,9 @@ _build_stage_run_inner() {
     printf '%s\n' "${PASSES[$((n - 1))]:-${PASSES[${#PASSES[@]}-1]}}" > "$R/src/app.sh"
     git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "pass $n" >/dev/null 2>&1
     printf '{"schema_version":4,"files_changed_count":1}' > "$4"
-    stage_result_add "$4" pass "built" >/dev/null 2>&1
+    # A records write that failed (as the summary's would): broken, and why.
+    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_add "$4" broken "$FAKE_REC_FAIL" >/dev/null 2>&1
+    else _BUILD_REC_FAIL=""; stage_result_add "$4" pass "built" >/dev/null 2>&1; fi
     return 0
 }
 
@@ -83,6 +88,12 @@ _build_records_set "$A" all "[]" >/dev/null 2>&1
 assert_eq "[K7] build's other checks, run to the end, do not close it" "open|code" "$(_sec)"
 _build_stage_run_checked "$TEST_TEMP_DIR/run/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
 assert_eq "[K7] the next try's change holds it no more: the secret check closes it" "closed|code" "$(_sec)"
+
+# ── K8 ───────────────────────────────────────────────────────────────────────
+PASSES=("$SECRET")
+FAKE_REC_FAIL="build's records could not be written: test-records.json is not a records file" _run
+assert_eq "[K8] a try broken by its records write stays broken" "broken" "$OUTCOME"
+assert_contains "[K8] ...with its reason" "$(jq -r '.reason // ""' "$A/build-summary.json" 2>/dev/null)" "test-records.json is not a records file"
 
 # ── K2 ───────────────────────────────────────────────────────────────────────
 assert_eq "[K2] build no longer re-asks itself" "0" \
