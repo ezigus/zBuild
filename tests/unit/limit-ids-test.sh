@@ -134,7 +134,8 @@ _lm5() {
           elif [[ "$n" -gt 1 ]]; then _ROUTE_RESPONSE="$_R"; else _ROUTE_RESPONSE="$_W"; fi
           return 0
       }
-      _j=""; _intake_requirements_json_v _j "$2" && printf '%s\n' "$_j" > "$TEST_TEMP_DIR/r$1.json" ) >/dev/null 2>&1
+      _j=""; _intake_requirements_json_v _j "$2" && printf '%s\n' "$_j" > "$TEST_TEMP_DIR/r$1.json"
+      printf '%s' "${_INTAKE_REQ_CHANGES:-}" > "$TEST_TEMP_DIR/chg$1.json" ) >/dev/null 2>&1
 }
 _KEPT=$'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nLIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
 _ISSUE_LIMIT='{"title":"Claim an issue","body":"1. Add the claimed label before the first stage.\n\nDo not build a check of a CI job status through the GitHub Actions API."}'
@@ -142,6 +143,7 @@ _lm5 5 "$_ISSUE_LIMIT" "$_KEPT" "$_KEPT"
 assert_contains "[LI5] the last list shows the LM limit under an RQ id" "$(cat "$TEST_TEMP_DIR/ip5-1" 2>/dev/null)" "LIMIT: RQNCI-1 Do not build a check"
 assert_eq "[LI5] kept under it, a limit, in one call" "true|2" "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .limit' "$TEST_TEMP_DIR/r5.json" 2>/dev/null)|$(grep -c . "$TEST_TEMP_DIR/ic5" 2>/dev/null)"
 assert_eq "[LI5] ...and the LM id is recorded as removed, so it stays taken" "LMNCI-1" "$(jq -r '[.removed[]?.id] | join(",")' "$TEST_TEMP_DIR/r5.json" 2>/dev/null)"
+assert_eq "[LI5] the rename is no change to the list: nothing added, nothing removed" '{"added":[],"removed":[]}' "$(jq -c '{added: [.added[]?.id], removed: [.removed[]?.id]}' "$TEST_TEMP_DIR/chg5.json" 2>/dev/null)"
 
 print_test_section "LI5b-LI5c: from then on, any limit"
 _lm5 5b "$_ISSUE_LIMIT" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.' "$_KEPT"

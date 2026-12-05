@@ -375,10 +375,11 @@ _intake_requirements_json_v() {
         + (if $fp != "" then {input_fp: $fp} else {} end)
         + (if $terms != "" then {terms: $terms} else {} end)')"
     [[ -n "$_irj" ]] || return 1
-    # #2460, #2462: what changed since the last list, by id.
+    # #2460, #2462: what changed since the last list, by id — the last list as
+    # read, so a limit renamed from an old LM id (#2678) is no change.
     if [[ -n "${_INTAKE_PREV_REQ_JSON:-}" ]]; then
-        _INTAKE_REQ_CHANGES="$(jq -c --argjson p "$_INTAKE_PREV_REQ_JSON" --argjson c "$_IREQ_PREV_REMOVED_JSON" '
-            ([$p.requirements[]?.id]) as $old | ([$c[]?.id]) as $was
+        _INTAKE_REQ_CHANGES="$(jq -c --arg p "$_IREQ_PREV_IDS" --argjson c "$_IREQ_PREV_REMOVED_JSON" '
+            ($p | split(" ") | map(select(length > 0))) as $old | ([$c[]?.id]) as $was
             | {added: [.requirements[] | select(.id as $i | $old | index([$i]) | not)],
                removed: [.removed[] | select(.id as $i | $was | index([$i]) | not)]}' <<< "$_irj" 2>/dev/null || true)"
     fi
