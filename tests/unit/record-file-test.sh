@@ -10,6 +10,8 @@
 #
 # F1 [change] a record holds its id, kind, text, raiser, state, fields and its
 #             history (state, by, run, try)
+# F2b [change] a raiser may give the number of a new id, when it is above
+#              every number the file has given (#2678)
 # F2 [change] an id is the stage's prefix, a code and a number: each code
 #             counts on its own, a removed id is never given again, a counter
 #             missing or behind is not believed, 15 digits and no more; a code
@@ -78,6 +80,24 @@ assert_eq "[F2] a removed record's id is never given again" "TEFILE-2" "$_id"
 jq -c '.next = {}' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter gone"
 assert_eq "[F2] a missing counter is not believed: the next id is above the file's" "TELOCK-4" "$_id"
+# F2b: a raiser that numbers its own ids gives the number (#2678); a number
+# the file has given, or one below its counter, is refused; the counter goes on
+# past a given number, so it is never given again.
+_GN="$T/records-given.json"
+_r="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"given seven"}]')"
+assert_eq "[F2b] a given number is the record's id" "TEGIVN-7" "$_r"
+assert_eq "[F2b] ...and the counter goes on past it" "TEGIVN-8" "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","text":"next"}]')"
+_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"seven again"}]' 2>&1)" || _rc=$?
+assert_eq "[F2b] a number the file has given is refused (rc 1)" "1" "$_rc"
+assert_contains "[F2b] ...saying the highest given" "$_err" "TEGIVN-8"
+_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":3,"text":"below"}]' >/dev/null 2>&1 || _rc=$?
+assert_eq "[F2b] a number below the counter is refused" "1" "$_rc"
+_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":"9","text":"text number"}]' >/dev/null 2>&1 || _rc=$?
+assert_eq "[F2b] a number that is not a whole number is refused" "1" "$_rc"
+_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1000000000000000,"text":"too big"}]' >/dev/null 2>&1 || _rc=$?
+assert_eq "[F2b] a number of more than 15 digits is refused" "1" "$_rc"
+assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-12" \
+    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":10,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":12,"text":"b"}]' | tr '\n' ' ' | sed 's/ $//')"
 jq -c '.next.TELOCK = 2' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter behind"
 assert_eq "[F2] nor one behind the file's ids" "TELOCK-5" "$_id"
