@@ -70,7 +70,7 @@ assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
     "$(jq -r '.records[1].text' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] no requirements.json is written" "no" "$([[ -e "$ARTIFACT_DIR/requirements.json" ]] && echo yes || echo no)"
 
-# A goal run has no issue to list.
+# A goal run has no issue to list (and no records are hydrated for it).
 rm -f "$_REQ"
 _clear_gh_mock
 ZBUILD_GOAL="A goal with no issue" ZBUILD_ISSUE=0 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1

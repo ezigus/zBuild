@@ -14,6 +14,8 @@
 # K3 [guard]  a change to intake's instructions makes the calls
 # K4 [guard]  another engine makes the calls
 # K5 [guard]  a list with no record of what it was written from makes the calls
+# K7 [change] a kept list's result still carries the issue's terms and the ids
+#             the issue writes (#2678: they travel in intake's result)
 # K6 [guard]  a comment on the issue (not read for the list) does not
 set -uo pipefail
 
@@ -105,6 +107,14 @@ export MOCK_GH_COMMENTS='[{"authorAssociation":"OWNER","author":{"login":"someon
 _intake
 assert_eq "[K6] a new comment (the list never reads comments) makes no call" "0" "$(_calls)"
 unset MOCK_GH_COMMENTS
+
+# ── K7 ───────────────────────────────────────────────────────────────────────
+_set_gh_mock "Make the gate quieter" $'1. Print each line once (as RQKEEP-1 of #1 asked).\n2. Keep the exit code.\n\n## Terms\n\n- gate: the check' 0
+_fresh
+assert_eq "[K7] setup: the first run carries the terms and the issue's ids" "yes" "$(jq -r 'if (.data.terms // "") != "" and (.data.issue_ids // []) == ["RQKEEP-1"] then "yes" else "no" end' "$RES" 2>/dev/null)"
+_m1="$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
+_intake
+assert_eq "[K7] a kept run (no model call) still carries both" "0|$_m1" "$(_calls)|$(jq -c '.data | {terms, issue_ids}' "$RES" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

@@ -167,10 +167,10 @@ _intake_run_inner() {
     # #2306 (ADR-070 §2): only an issue has a requirement list; a list left by an
     # earlier run must not be read as this run's.
     local _raw_json="" fetched_ok="" _req_written=""
-    # #2460, #2462: the last run's list is where the writing call starts. It
-    # stays on disk until this run's list replaces it — a try that fails leaves
-    # it for the next try — and a pass that writes no list removes it, so it is
-    # never read as this run's.
+    # #2460, #2462: the last run's list is where the writing call starts. It is
+    # intake's records (#2678), which are never started again (ADR-077 §5): a
+    # try that fails leaves them for the next; a write that fails ends intake
+    # broken. A goal run has no issue, so no records are hydrated for it.
     # #2678: the list is intake's records, its input_fp, terms and issue ids
     # its last result's; a requirements.json from before is read once.
     _INTAKE_PREV_REQ_JSON=""

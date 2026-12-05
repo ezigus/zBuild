@@ -111,6 +111,7 @@ _ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two reworde
 _ireq_records_write "$L8" '{"requirements":[],"removed":[{"id":"RQAUTH-2","text":"two reworded","reason":"gone"}]}'
 _r8=""; _ireq_records_list_v _r8 "$L8"
 assert_eq "[IR8] read back in its latest words" "two reworded|gone" "$(jq -r '.removed[0] | "\(.text)|\(.reason)"' <<< "$_r8")"
+assert_eq "[IR8] a removed one is shown to no stage, as a requirement or a limit" "|" "$(acceptance_requirements_list "$L8")|$(acceptance_limits_list "$L8")"
 
 print_test_section "IR9: a records write that fails"
 A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where the file goes: the library refuses it
