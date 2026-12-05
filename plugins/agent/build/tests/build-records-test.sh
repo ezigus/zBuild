@@ -31,6 +31,8 @@
 #              same and stays open (seen by people, never lost)
 # BR10 [change] on the loop's last round, and any number of times, a hand-over
 #              is made and kept
+# BR11 [change] the issue's next run (its hand-off files dropped) keeps it open
+#              until a stage that takes it has run in that run
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -220,6 +222,20 @@ assert_eq "[BR10] on the loop's last round: handed on, and kept open" "1" "$(_ha
 stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
 _hand10 "second why" >/dev/null; stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
 assert_eq "[BR10] a third hand-over is kept too" "1" "$(_hand10 "third why")"
+# BR11: the issue's next run drops the run's hand-off files (the engine's own
+# drop, as hydrate does); the hand-over is still open, and kept, until a stage
+# that takes it has run in that run.
+# shellcheck source=../../../../core/state/artifact-persist-remote.sh
+source "$REPO_ROOT/core/state/artifact-persist-remote.sh"
+_open10() { jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A10/build-records.json" 2>/dev/null; }
+_artifact_persist_drop_run_only "$A10"
+_build_records_write "$A10" all '[]' >/dev/null 2>&1
+assert_eq "[BR11] the next run, its hand-off files gone: the hand-over is still open" "1" "$(_open10)"
+_build_records_write "$A10" all '[]' >/dev/null 2>&1
+assert_eq "[BR11] ...and kept, try after try" "1" "$(_open10)"
+stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
+_build_records_write "$A10" all '[]' >/dev/null 2>&1
+assert_eq "[BR11] ...until test-author has run: then it closes" "0" "$(_open10)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"
