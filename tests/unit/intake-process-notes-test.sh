@@ -27,12 +27,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a note about how or when to run the work is not a requirement (#2476)"
 setup_test_env "intake-process-notes"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
@@ -46,10 +51,11 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ"
+    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ" "$ARTIFACT_DIR/intake-records.json"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
 _ids() { jq -r '[.requirements[]?.id] | join(" ")' "$_REQ" 2>/dev/null; }
@@ -90,6 +96,7 @@ _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrde
 REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage, in order.' [2]=$'MISSING: none')
 rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
 assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Do not run this in parallel with #1714."
 assert_contains "[P5] ...and why it was removed" "$(_prompt 2)" "it says when to run the work; no change can show it"
 assert_contains "[P5] ...and told it needs no line" "$(_prompt 2)" "An item already removed needs no line"

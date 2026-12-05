@@ -37,16 +37,16 @@ source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 # directory: the engine names the artifact dir, and a result that cannot be
 # written is reported, never skipped — a stage with no result reads as a
 # pass-less run.
-# _intake_pass_summary_write <path> <issue> <requirements.json|""> <changes_md> <title>
+# _intake_pass_summary_write <path> <issue> <list json|""> <changes_md> <title>
 # #2476 (ADR-064 §4): the line says what intake listed — the requirements, by
 # id, each with its words under it — not how long the goal was.
 _intake_pass_summary_write() {
     local path="$1" issue="$2" req="$3" chg="$4" title="${5:-}" head="" body=""
-    if [[ -n "$req" && -s "$req" ]]; then
+    if [[ -n "$req" ]]; then
         # #2550 (ADR-070 §1): a limit is counted and listed apart.
         head="$(jq -r '(.requirements // []) | (map(select(.limit != true)) | "\(length) requirement(s): \(map(.id) | join(", "))")
-            + (map(select(.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end)' "$req" 2>/dev/null || true)"
-        body="$(jq -r '(.requirements // [])[] | "- \(.id): \(.text | gsub("[\r\n]+"; " "))\(if .limit == true then " (limit)" else "" end)"' "$req" 2>/dev/null || true)"
+            + (map(select(.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end)' <<< "$req" 2>/dev/null || true)"
+        body="$(jq -r '(.requirements // [])[] | "- \(.id): \(.text | gsub("[\r\n]+"; " "))\(if .limit == true then " (limit)" else "" end)"' <<< "$req" 2>/dev/null || true)"
     fi
     [[ -n "$head" ]] || head="took in the goal for issue #$issue: $title"
     [[ -n "$chg" ]] && body+="${body:+$'\n'}$chg"
@@ -128,9 +128,9 @@ _intake_compose_goal() {
 # past Linux's 128 KiB per argument or macOS's ~1 MiB for all of them.
 _intake_result_data_v() {
     local -n _ird="$1"
-    _ird="$(jq -Rsc --argjson n "$3" --argjson c "${4:-null}" --arg notes "$5" --argjson u "${6:-[]}" --argjson ud "${7:-[]}" \
+    _ird="$(jq -Rsc --argjson n "$3" --argjson c "${4:-null}" --arg notes "$5" --argjson u "${6:-[]}" --argjson ud "${7:-[]}" --argjson m "${8:-{\}}" \
         '.[:-1] as $t
-         | {goal_len: ($t | length), platform_count: $n, issue_text: $t}
+         | {goal_len: ($t | length), platform_count: $n, issue_text: $t} + $m
          + (if ($u | length) > 0 then {unclear: $u} else {} end)
          + (if ($ud | length) > 0 then {unclear_dropped: $ud} else {} end)
          + (if $c != null then {requirements_changed: $c} else {} end)
@@ -171,8 +171,14 @@ _intake_run_inner() {
     # stays on disk until this run's list replaces it — a try that fails leaves
     # it for the next try — and a pass that writes no list removes it, so it is
     # never read as this run's.
+    # #2678: the list is intake's records, its input_fp, terms and issue ids
+    # its last result's; a requirements.json from before is read once.
     _INTAKE_PREV_REQ_JSON=""
-    [[ -n "$_art" && -s "$_art/requirements.json" ]] && _INTAKE_PREV_REQ_JSON="$(<"$_art/requirements.json")"
+    if [[ -n "$_art" && -s "$_art/intake-records.json" ]]; then
+        _ireq_records_list_v _INTAKE_PREV_REQ_JSON "$_art/intake-records.json"
+        [[ -s "$_art/intake-result.json" && -n "$_INTAKE_PREV_REQ_JSON" ]] && _INTAKE_PREV_REQ_JSON="$(jq -c --slurpfile r "$_art/intake-result.json" \
+            '. + ($r[0].data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' <<< "$_INTAKE_PREV_REQ_JSON" 2>/dev/null || printf '%s' "$_INTAKE_PREV_REQ_JSON")"
+    elif [[ -n "$_art" && -s "$_art/requirements.json" ]]; then _INTAKE_PREV_REQ_JSON="$(<"$_art/requirements.json")"; fi
     # #2571 (ADR-070 §1): the questions intake's last result carries, read
     # before this try writes its own: its check judges them.
     _ireq_unclear_carried_load "${_art:+$_art/intake-result.json}"
@@ -349,11 +355,10 @@ _intake_run_inner() {
                 "the issue's requirements could not be written ($_INTAKE_REQ_OUTCOME)" ""
             return 1
         fi
-        warn "intake_run: could not write $_art/requirements.json — later stages judge the issue text alone"
+        warn "intake_run: could not write $_art/intake-records.json — later stages judge the issue text alone"
     elif [[ -n "$fetched_ok" && -n "$_art" ]]; then
         _req_written=1
     fi
-    [[ -n "$_req_written" || -z "$_art" ]] || rm -f "$_art/requirements.json" 2>/dev/null || true
 
     # #2460, #2462 (ADR-070 §2): what changed since the last run's list, by id,
     # with why each removed one went.
@@ -382,12 +387,12 @@ _intake_run_inner() {
     # #2364: the result carries the issue text, so a later stage finds it by
     # what it is (data.issue_text), never by intake's file name.
     local _ir_data=""
-    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_uq_json" "$_INTAKE_UQ_DROPPED" || return 1
+    _intake_result_data_v _ir_data "$sanitized" "${#platforms[@]}" "${_chg:-null}" "$_notes" "$_uq_json" "$_INTAKE_UQ_DROPPED" "${_req_written:+${_INTAKE_REQ_META:-{\}}}" || return 1
     _intake_write_result "$_art" "pass" \
         "took in the goal for issue #$issue: ${_title_line:0:60}" \
         "$_ir_data" || return 1
     _intake_pass_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "$issue" \
-        "${_req_written:+$_art/requirements.json}" "$_chg_md" "${_title_line:0:60}"
+        "${_req_written:+${_INTAKE_REQ_LIST:-}}" "$_chg_md" "${_title_line:0:60}"
     emit_event "plugin.result" "plugin=intake" \
         "goal_len=${#sanitized}" \
         "platform_count=${#platforms[@]}"

@@ -33,6 +33,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "each part to fix is shown where it is, and judges answer per SPEC (#2470)"
 setup_test_env "judge-feedback"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
@@ -251,7 +253,7 @@ ${BT}
     d="$TEST_TEMP_DIR/f1"; mkdir -p "$d/state/artifacts"; git -C "$d" init -q >/dev/null 2>&1
     export ZBUILD_REPO_ROOT="$d" ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     A="$d/state/artifacts"; printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -nc '{requirements: [{id: "RQDOCS-1", text: "the docs say so"}]}' > "$A/requirements.json"
+    zb_test_requirements "$A" '{"requirements":[{"id":"RQDOCS-1","text":"the docs say so"}]}' >/dev/null
     jq -nc '{result_contract: 3, outcome: "pass", reason: "r", data: {issue_text: "Write the docs."}}' > "$A/intake-result.json"
     printf '# Design\n\n%sscope\nfoo.sh\n%s\n\n%sacceptance\nDSLEGC-1[code]: an old one-line requirement covers: RQDOCS-1\nDSDOCW-1[no-code]: the docs say so covers: RQDOCS-1\nWIRING: none\n%s\n' "$BT" "$BT" "$BT" "$BT" > "$A/design.md"
     _design_stage_run_inner "$d/state/scope-manifest.md" "$A/design.md" "$A" >/dev/null 2>&1

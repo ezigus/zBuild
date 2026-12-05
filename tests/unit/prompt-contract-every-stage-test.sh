@@ -158,7 +158,7 @@ _c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
     ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       route_to_model() { if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'; else printf 'REQUIREMENT: RQRSLT-1 the stage writes its result\n'; fi; }
       _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' ) >/dev/null 2>&1
-    jq -n --arg g "$sd/intake-result.json" --arg r "$sd/requirements.json" \
+    jq -n --arg g "$sd/intake-result.json" --arg r "$sd/intake-records.json" \
         '{schema_version:2, stage:"issue-check", inputs:{a:$g, r:$r}}' > "$sd/idx.json"
     source "$REPO_ROOT/plugins/agent/issue-check/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }

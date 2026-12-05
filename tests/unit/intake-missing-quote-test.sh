@@ -51,12 +51,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake's MISSING line is in the issue's words (#2569)"
 setup_test_env "intake-missing-quote"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 # Call 1 writes the list; calls 2 and 3 are the check and its one re-ask.
 WRITE_REPLY=""; CHECK_REPLY=""; CHECK_REPLY_2=""
@@ -72,10 +77,11 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
 }

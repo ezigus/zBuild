@@ -247,7 +247,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
     _mk_inputs "$S/inputs"
-    jq -n --arg i "$S/inputs/intake-result.json" --arg r "$S/inputs/requirements.json" --arg d "$S/inputs/design.md" \
+    jq -n --arg i "$S/inputs/intake-result.json" --arg r "$S/inputs/intake-records.json" --arg d "$S/inputs/design.md" \
         --arg p "$S/inputs/diff.patch" --arg t "$S/inputs/test-results.json" \
         '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"

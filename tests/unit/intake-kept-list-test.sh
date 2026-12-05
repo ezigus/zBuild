@@ -23,12 +23,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake keeps its list while nothing it reads changed (#2477)"
 setup_test_env "intake-kept-list"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
@@ -45,9 +50,10 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
-_fresh() { rm -f "$_REQ"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
+_fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
 
 _BODY=$'1. Print each line once.\n2. Keep the exit code.'
 _set_gh_mock "Make the gate quieter" "$_BODY" 0
@@ -88,7 +94,8 @@ assert_eq "[K4] another engine makes both calls" "2" "$(_calls)"
 
 # ── K5 ───────────────────────────────────────────────────────────────────────
 _fresh
-jq -c 'del(.input_fp)' "$_REQ" > "$_REQ.tmp" && mv "$_REQ.tmp" "$_REQ"
+# #2678: what the list was written from is in intake's result.
+jq -c 'del(.data.input_fp)' "$ARTIFACT_DIR/intake-result.json" > "$TEST_TEMP_DIR/r.tmp" && mv "$TEST_TEMP_DIR/r.tmp" "$ARTIFACT_DIR/intake-result.json"
 _intake
 assert_eq "[K5] a list with no record of what it was written from makes both calls" "2" "$(_calls)"
 

@@ -44,12 +44,17 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "intake starts from its last list and says what changed (#2460)"
 setup_test_env "intake-previous-list"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-_REQ="$ARTIFACT_DIR/requirements.json"
+# #2678: intake keeps its list as records; _REQ is that list read back after
+# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
+# last run's, which intake reads when it has no records file yet.
+_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
 WRITE_REPLY=""; CHECK_REPLY="MISSING: none"
@@ -64,15 +69,16 @@ route_to_model() {
     return 0
 }
 _prev() {   # the list a last run left: one requirement per argument
-    if [[ $# -eq 0 ]]; then rm -f "$_REQ"; return; fi
+    if [[ $# -eq 0 ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; return; fi
     printf '%s\n' "$@" | jq -Rsc 'split("\n") | map(select(length > 0))
-        | {schema_version: 1, source: "model", requirements: [to_entries[] | {id: "RQITEM-\(.key + 1)", text: .value}]}' > "$_REQ"
+        | {schema_version: 1, source: "model", requirements: [to_entries[] | {id: "RQITEM-\(.key + 1)", text: .value}]}' > "$_LAST"; rm -f "$ARTIFACT_DIR/intake-records.json"
 }
 _intake() {
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
+    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
 
@@ -190,7 +196,7 @@ assert_eq "[P11] ...and the STILL limit is kept" "RQITEM-1 RQOUT-1" "$(_ids)"
 _two "$_W2" $'MISSING: none\nGONE: RQSCOP-1 — the item went\nSTILL: RQOUT-1x'
 assert_eq "[P11] an id with more after it is not read as that id" "unusable" "$(jq -r '.outcome // empty' "$RES" 2>/dev/null)"
 _two $'REQUIREMENT: RQITEM-1 Print each line once, please.\nLIMIT: RQOUT-1 Do not edit the docs.\nREMOVED: RQSCOP-1 — a\nREMOVED: RQSCOP-1 — b' $'MISSING: none\nSTILL: RQSCOP-1'
-assert_eq "[P12] a limit removed twice and answered STILL is kept once" "RQITEM-1 RQOUT-1 RQSCOP-1" "$(_ids)"
+assert_eq "[P12] a limit removed twice and answered STILL is kept once" "RQITEM-1 RQOUT-1 RQSCOP-1" "$(_ids | tr ' ' '\n' | sort | tr '\n' ' ' | sed 's/ $//')"
 _p12="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"; _p12="${_p12#*REMOVED LIMITS}";
 _p12k="${_p12//- RQSCOP-1 —/@}"; _p12k="${_p12k//[^@]/}"
 assert_eq "[P12] ...and asked about once" "1" "${#_p12k}"

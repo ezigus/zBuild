@@ -24,6 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "design returns every problem each try (#2550)"
 setup_test_env "design-all-checks"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -41,11 +43,13 @@ REQ="$TEST_TEMP_DIR/requirements.json"
       else printf 'REQUIREMENT: RQCLM-1 Add the claimed label.\nREQUIREMENT: RQHLD-1 Name the holder in the progress comment.\n'; fi
   }
   _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Add the claimed label.\nName the holder in the progress comment."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+# #2678: design finds the list as intake's records.
+rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
 
 FIX="$TEST_TEMP_DIR/fix"; ART="$FIX/state/artifacts"; mkdir -p "$ART"
 git -C "$FIX" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-jq -n --arg r "$REQ" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+jq -n --arg r "$TEST_TEMP_DIR/req/intake-records.json" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
 
 # _design <draft> <coverage reply|FAIL> — one design try: the design call writes
 # <draft>; the coverage call answers <coverage reply>, or fails.
@@ -121,6 +125,8 @@ print_test_section "C4: limits and no requirement"
       else printf 'LIMIT: RQNCI-1 Do not build a CI status check.\n'; fi
   }
   _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Do not build a CI status check."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+# #2678: design finds the list as intake's records.
+rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
 _design "${CLEAN//covers: RQCLM-1/}" 'DSCLM-1: ok
 DSHLD-1: ok'
 assert_eq "[C4] the coverage check was asked" "yes" "$([[ -e "$TEST_TEMP_DIR/cov-called" ]] && echo yes || echo no)"

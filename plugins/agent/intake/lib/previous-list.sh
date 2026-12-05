@@ -14,7 +14,7 @@
 [[ -n "${_ZB_INTAKE_PREVLIST_LOADED:-}" ]] && return 0
 _ZB_INTAKE_PREVLIST_LOADED=1
 
-# _ireq_prev_load <json> — the last run's list, from its requirements.json:
+# _ireq_prev_load <json> — the last run's list (read from its records):
 # _IREQ_PREV_IDS (every id), _IREQ_PREV_REMOVED (ids removed in any run),
 # _IREQ_PREV_TEXT[id], _IREQ_PREV_REMOVED_JSON (to carry on), and
 # _IREQ_PREV_SHOWN, the list as the calls are shown it. #2462: an old position

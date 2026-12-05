@@ -355,29 +355,31 @@ acceptance_spec_covers() {
     return 0
 }
 
-# acceptance_requirements_list <requirements.json>  (#2306, ADR-070 §4)
+# acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)
 # The issue's requirements as every stage is shown them: one `- <id>: <text>`
-# line each, in order. Empty when the file is absent or unreadable (a goal run).
+# line each, in order — intake's requirement records not removed, each in its
+# latest words (a move may carry new ones). Empty when
+# the file is absent or unreadable (a goal run).
 acceptance_requirements_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
     # #2550 (ADR-070 §1): a limit is not a requirement — acceptance_limits_list.
-    jq -r '.requirements[]? | select(.limit != true) | "- \(.id): \(.text)"' "$f" 2>/dev/null || true
+    jq -r '.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \((([.history[]? | .text // empty] | last) // .text))"' "$f" 2>/dev/null || true
 }
 
-# acceptance_limits_list <requirements.json>  (#2550, ADR-070 §1)
+# acceptance_limits_list <intake-records.json>  (#2550, ADR-070 §1; #2678)
 # What the change must not do, as intake listed it: one `- <id>: <Do not …>`
 # line each. Empty when there is none.
 acceptance_limits_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
-    jq -r '.requirements[]? | select(.limit == true) | "- \(.id): \(.text)"' "$f" 2>/dev/null || true
+    jq -r '.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \((([.history[]? | .text // empty] | last) // .text))"' "$f" 2>/dev/null || true
 }
 
-# acceptance_terms_v <var> <requirements.json> — the issue's ## Terms, word for word (#2555, ADR-070); no fork without them.
+# acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-070; #2678: in intake's result, data.terms); no fork without them.
 acceptance_terms_v() {
     local -n _atv="$1"; local _atc=""; _atv=""; [[ -n "${2:-}" && -s "$2" ]] || return 0
-    IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.terms // empty' "$2" 2>/dev/null)"; return 0; }
+    IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.data.terms // empty' "$2" 2>/dev/null)"; return 0; }
 
 # acceptance_spec_text <design_md> <spec_id>  (#1978)
 # Echoes what the SPEC REQUIRES — the prose after `SPEC-n[tag]:` — with no id,

@@ -27,6 +27,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a stage's summary line says what it produced or what failed (#2476)"
 setup_test_env "stage-summary-says-what"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
@@ -54,7 +56,7 @@ MD
 # ── S1 intake ────────────────────────────────────────────────────────────────
 printf '%s\n' '{"schema_version":1,"source":"model","requirements":[{"id":"RQST-1","text":"a fresh run starts at round 1"},{"id":"RQST-2","text":"a resumed run keeps its round"}]}' > "$A/requirements.json"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh"
-  _intake_pass_summary_write "$A/intake-summary.md" 42 "$A/requirements.json" "" ) >/dev/null 2>&1
+  _intake_pass_summary_write "$A/intake-summary.md" 42 "$(cat "$A/requirements.json")" "" ) >/dev/null 2>&1
 assert_eq "[S1] intake names the requirements it listed" "2 requirement(s): RQST-1, RQST-2" "$(_first "$A/intake-summary.md")"
 assert_contains "[S1] …each with its words" "$(cat "$A/intake-summary.md" 2>/dev/null)" "- RQST-2: a resumed run keeps its round"
 ( set -u; source "$REPO_ROOT/plugins/agent/intake/plugin.sh"

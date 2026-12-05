@@ -46,6 +46,9 @@ _ireq_issue_text() {
     jq -r '"TITLE: \(.title // "")\n\n\(.body // "")"' <<< "${1:-}" 2>/dev/null
 }
 
+# #2678: the list kept as intake's records.
+# shellcheck source=records.sh
+source "${BASH_SOURCE[0]%/*}/records.sh"
 # The words of the two calls (ADR-076).
 # shellcheck source=prompts.sh
 source "${BASH_SOURCE[0]%/*}/prompts.sh"
@@ -274,7 +277,7 @@ _ireq_terms_v() {
     _itv="$_out"
 }
 
-# _intake_requirements_json_v <var> <issue_json> — requirements.json for an
+# _intake_requirements_json_v <var> <issue_json> — the requirement list for an
 # issue fetched as {title, body}, written and checked by the model, into <var>.
 # The last run's list (_INTAKE_PREV_REQ_JSON) is where it starts. rc 1, with
 # _INTAKE_REQ_OUTCOME set, when a call fails or its answer cannot be used.
@@ -390,12 +393,18 @@ _intake_requirements_json_v() {
     return 0
 }
 
-# _intake_write_requirements <artifact_dir> <issue_json> — writes
-# <artifact_dir>/requirements.json. rc 1 when it cannot be built or written;
+# _intake_write_requirements <artifact_dir> <issue_json> — writes the list as
+# intake's records (<artifact_dir>/intake-records.json, #2678). Sets
+# _INTAKE_REQ_LIST (the list, for the summary) and _INTAKE_REQ_META (the
+# list's input_fp, terms and issue_ids, which are no requirements: intake's
+# result carries them). rc 1 when it cannot be built or written;
 # _INTAKE_REQ_OUTCOME then says why when a model call failed.
 _intake_write_requirements() {
     local art="${1:-}" json
+    _INTAKE_REQ_LIST="" _INTAKE_REQ_META="{}"
     [[ -n "$art" ]] || return 1
     _intake_requirements_json_v json "${2:-}" || return 1
-    atomic_write "$art/requirements.json" <<< "$json"
+    _INTAKE_REQ_LIST="$json"
+    _INTAKE_REQ_META="$(jq -c '{input_fp, terms, issue_ids} | with_entries(select(.value != null))' <<< "$json" 2>/dev/null)" || _INTAKE_REQ_META="{}"
+    _ireq_records_write "$art/intake-records.json" "$json"
 }

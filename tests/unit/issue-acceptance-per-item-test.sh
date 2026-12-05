@@ -93,7 +93,7 @@ zb_test_issue_output "$IN" "$ISSUE_TEXT" >/dev/null
 printf '%s\n' '# Design' '```acceptance' 'DSFLAG-1[code]: a flag is accepted' 'DSCNFG-1[code]: a missing config is refused' 'WIRING: none' '```' > "$IN/design.md"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=1' > "$IN/diff.patch"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$IN/requirements.json" --arg d "$IN/design.md" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$IN/intake-records.json" --arg d "$IN/design.md" \
     --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
 export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"

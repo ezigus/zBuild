@@ -176,7 +176,7 @@ _dcov_held_v() {
     done <<< "$2"
 }
 
-# _design_coverage <design_md> <requirements_text> [tier] [answers]
+# _design_coverage <design_md> <requirements_text> [tier] [answers] [limits] [terms] [issue file: the issue text read from it, not looked for again]
 # Sets _DESIGN_UNCOVERED, _DESIGN_OUTSIDE, _DESIGN_STATUS_WRONG,
 # _DESIGN_PART_WRONG and _DESIGN_COV_OUTCOME: empty when
 # the call judged the design, otherwise the outcome word for how the call failed
@@ -190,7 +190,7 @@ _dcov_held_v() {
 # call is given the draft by its path and, in full, only the SPECs it judges.
 # rc 0 always.
 _design_coverage() {
-    local design_md="$1" reqs="$2" tier="${3:-T2}" answers="${4:-}" lims="${5:-}" terms="${6:-}"
+    local design_md="$1" reqs="$2" tier="${3:-T2}" answers="${4:-}" lims="${5:-}" terms="${6:-}" issue_f="${7:-}"
     _DESIGN_UNCOVERED=(); _DESIGN_OUTSIDE=(); _DESIGN_STATUS_WRONG=(); _DESIGN_COV_OUTCOME=""
     _DESIGN_PART_WRONG=(); _DESIGN_COV_FINDINGS=(); _DESIGN_NEW_OWNER=(); _DESIGN_REQ_NONE=()
     _DESIGN_STEP_WRONG=(); _DESIGN_DECISION_WRONG=(); _DESIGN_UNCLEAR_DROP=(); _DESIGN_COV_NOTES=()
@@ -266,7 +266,7 @@ _design_coverage() {
     # own words change (review on #2571: an open answer outlived the issue's edit).
     local unclear="" issue=""; _dcov_unclear_v unclear "$design_md"
     if [[ -n "$unclear" ]]; then
-        issue="$(earlier_issue_text "${artifact_dir:-${ZBUILD_ARTIFACT_DIR:-}}" "${state_dir:-}" 2>/dev/null || true)"
+        issue="$(if [[ -n "$issue_f" ]]; then jq -r '.data.issue_text // empty' "$issue_f"; else earlier_issue_text "${artifact_dir:-${ZBUILD_ARTIFACT_DIR:-}}" "${state_dir:-}"; fi 2>/dev/null || true)"
         judge_fp_v _fpv "$eng"$'\n'unclear$'\n'"$unclear"$'\n'"$reqs"$'\n'"$lims"$'\n'"$terms"$'\n'"$issue"
         fps["unclear"]="$_fpv"
     fi
@@ -305,7 +305,7 @@ _design_coverage() {
     # though the requirement lines are asked only with the requirements.
     local reqs_ctx=""
     [[ -z "$reqs_asked" && ( -n "$steps_asked" || -n "$decision_asked" ) ]] && reqs_ctx="$reqs"
-    [[ -z "$issue" && -n "$reqs_asked$steps_asked$decision_asked$unclear_asked" ]] && issue="$(earlier_issue_text "${artifact_dir:-${ZBUILD_ARTIFACT_DIR:-}}" "${state_dir:-}" 2>/dev/null || true)"
+    [[ -z "$issue" && -n "$reqs_asked$steps_asked$decision_asked$unclear_asked" ]] && issue="$(if [[ -n "$issue_f" ]]; then jq -r '.data.issue_text // empty' "$issue_f"; else earlier_issue_text "${artifact_dir:-${ZBUILD_ARTIFACT_DIR:-}}" "${state_dir:-}"; fi 2>/dev/null || true)"
     # #2569 (ADR-072 §5): each item asked that it refused before, with design's
     # answer to its finding, in the order the items are asked.
     _dcov_held_v _disp_shown "$want"

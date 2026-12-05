@@ -320,8 +320,10 @@ issue_acceptance_run() {
 
     # #2364: each piece of earlier work found by what it contains.
     # shellcheck disable=SC2034  # change and test_verdict are read by _ia_judge (lib/items.sh)
-    local design_f diff_f tests_f issue="" acc="" change="" test_verdict=""
-    issue="$(earlier_issue_text "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    local design_f diff_f tests_f issue="" acc="" change="" test_verdict="" _ir_f
+    # #2678: intake's result, found once: the issue text, and its terms below.
+    _ir_f="$(earlier_issue_file "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    [[ -n "$_ir_f" ]] && issue="$(jq -r '.data.issue_text' "$_ir_f" 2>/dev/null || true)"
     design_f="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     diff_f="$(earlier_change_patch "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     tests_f="$(earlier_test_run "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
@@ -363,7 +365,7 @@ issue_acceptance_run() {
     _req_f="$(earlier_requirements "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     declare -F acceptance_requirements_list >/dev/null 2>&1 && _reqs="$(acceptance_requirements_list "$_req_f")"
     # #2550 (ADR-072 §3): what the change must not do; #2555 (ADR-070): the issue's terms, word for word.
-    declare -F acceptance_limits_list >/dev/null 2>&1 && { _lims="$(acceptance_limits_list "$_req_f")"; acceptance_terms_v _terms "$_req_f"; }
+    declare -F acceptance_limits_list >/dev/null 2>&1 && { _lims="$(acceptance_limits_list "$_req_f")"; acceptance_terms_v _terms "$_ir_f"; }
     # #2464, #2569, #2574 (ADR-072 §4 §5): a verdict is kept per item while
     # what it judged is unchanged; only the items whose verdict no longer holds
     # are asked (lib/items.sh).

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# tests/unit/intake-records-test.sh — intake keeps its requirement list as its
+# own records (#2678 R1, ADR-077 §2 §4, ADR-070 §1).
+#
+# Why: requirements.json was one more form of its own that later stages read
+# beside the records; #2678 moves each stage to records, each kept in the
+# stage's own file. Intake keeps its id rules (decided with the user,
+# 2026-12-05): each item is written with the id intake gave it.
+#
+# IR1 [change] each requirement is a record of kind requirement, open, under
+#              intake's own id; a limit is one with its limit field true
+# IR2 [change] a removed item is a record moved to removed, its why kept; one
+#              never listed before is made and removed in the same write
+# IR3 [change] a list written again keeps each record once: an id already held
+#              is not made again, one removed now moves, one new is added
+# IR4 [change] the list read back from the records is the list written: the
+#              open ones in order, the limits marked, the removed with their why
+# IR5 [guard]  a records file that cannot be used is refused, never started again
+# IR6 [change] a requirement written again in new words keeps its id; intake
+#              moves it (to rejudge, ADR-077 §7: the verdicts given before stop
+#              counting), and it is read back, and listed to every stage, in its
+#              new words
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/test-helpers.sh
+source "$SCRIPT_DIR/../lib/test-helpers.sh"
+setup_test_env "intake-records"
+# shellcheck source=../../plugins/agent/intake/lib/records.sh
+source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+
+F="$TEST_TEMP_DIR/intake-records.json"
+_list1='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQFSTG-2","text":"says which stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true}],"removed":[{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"}]}'
+
+print_test_section "IR1: requirements and limits are records under intake's ids"
+_rc=0; _ireq_records_write "$F" "$_list1" || _rc=$?
+assert_eq "[IR1] the write succeeds" "0" "$_rc"
+assert_eq "[IR1] each requirement is an open requirement record under its id" "RQFSTG-1 open requirement|RQFSTG-2 open requirement" \
+    "$(jq -r '[.records[] | select(.id | startswith("RQFSTG")) | "\(.id) \(.state) \(.kind)"] | join("|")' "$F")"
+assert_eq "[IR1] its text is the requirement's words" "runs from a stage" "$(jq -r '.records[] | select(.id == "RQFSTG-1") | .text' "$F")"
+assert_eq "[IR1] a limit is a requirement with its limit field true" "requirement|true" \
+    "$(jq -r '.records[] | select(.id == "RQSCOP-1") | "\(.kind)|\(.fields.limit)"' "$F")"
+assert_eq "[IR1] a requirement is no limit" "null" "$(jq -r '.records[] | select(.id == "RQFSTG-1") | .fields.limit' "$F")"
+assert_eq "[IR1] the file is intake's" "intake" "$(jq -r '.by' "$F")"
+
+print_test_section "IR2: removed items"
+assert_eq "[IR2] a removed item never listed before is made and removed" "removed" "$(jq -r '.records[] | select(.id == "RQOLDX-3") | .state' "$F")"
+assert_contains "[IR2] ...its why kept with the move" "$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history' "$F")" "the issue dropped it"
+
+print_test_section "IR3: written again"
+_list2='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true},{"id":"RQFSTG-3","text":"a new one"}],"removed":[{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"},{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"}]}'
+_rc=0; _ireq_records_write "$F" "$_list2" || _rc=$?
+assert_eq "[IR3] the second write succeeds" "0" "$_rc"
+assert_eq "[IR3] each id is held once" "5" "$(jq '[.records[].id] | unique | length' "$F")"
+assert_eq "[IR3] ...and no record twice" "5" "$(jq '.records | length' "$F")"
+assert_eq "[IR3] one removed now moves to removed" "removed" "$(jq -r '.records[] | select(.id == "RQFSTG-2") | .state' "$F")"
+assert_eq "[IR3] one new is added, open" "open" "$(jq -r '.records[] | select(.id == "RQFSTG-3") | .state' "$F")"
+assert_eq "[IR3] one kept stays open" "open" "$(jq -r '.records[] | select(.id == "RQFSTG-1") | .state' "$F")"
+_h="$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history | length' "$F")"
+_ireq_records_write "$F" "$_list2" >/dev/null 2>&1
+assert_eq "[IR3] the same list again changes nothing" "$_h|5" "$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history | length' "$F")|$(jq '.records | length' "$F")"
+
+print_test_section "IR4: the list read back"
+_back=""; _ireq_records_list_v _back "$F"
+assert_eq "[IR4] the open ones, in the order written, limits marked" \
+    '[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true},{"id":"RQFSTG-3","text":"a new one"}]' \
+    "$(jq -c '.requirements' <<< "$_back")"
+assert_eq "[IR4] the removed, each with its words and why" \
+    '[{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"},{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"}]' \
+    "$(jq -c '.removed | sort_by(.id)' <<< "$_back")"
+_none=""; _ireq_records_list_v _none "$TEST_TEMP_DIR/absent.json"
+assert_eq "[IR4] no records file is no list" "" "$_none"
+
+print_test_section "IR5: a file that cannot be used"
+B="$TEST_TEMP_DIR/broken.json"; printf 'not json' > "$B"
+_rc=0; _ireq_records_write "$B" "$_list1" 2>/dev/null || _rc=$?
+assert_eq "[IR5] a write to a file that cannot be used is refused (rc 2)" "2" "$_rc"
+assert_eq "[IR5] ...and the file is left as it was" "not json" "$(cat "$B")"
+
+print_test_section "IR6: new words"
+W="$TEST_TEMP_DIR/reword.json"
+_ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}'
+_ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag, and print its value."}]}'
+assert_eq "[IR6] one record, its id kept" "1|RQFLAG-1" "$(jq -r '"\(.records | length)|\(.records[0].id)"' "$W")"
+assert_eq "[IR6] ...moved by intake to rejudge" "rejudge" "$(jq -r '.records[0].state' "$W")"
+_rw=""; _ireq_records_list_v _rw "$W"
+assert_eq "[IR6] read back in its new words" "Add a flag, and print its value." "$(jq -r '.requirements[0].text' <<< "$_rw")"
+# shellcheck source=../../scripts/lib/acceptance-block.sh
+source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
+assert_eq "[IR6] ...and listed to every stage in them" "- RQFLAG-1: Add a flag, and print its value." "$(acceptance_requirements_list "$W")"
+_ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}'
+assert_eq "[IR6] new words again: moved again (back to open), in those words" "open|- RQFLAG-1: Add a flag." "$(jq -r '.records[0].state' "$W")|$(acceptance_requirements_list "$W")"
+
+cleanup_test_env
+print_test_results

@@ -30,6 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "the design stage holds ids to the last design and the issue (#2462)"
 setup_test_env "design-stage-ids"
 # shellcheck source=../../plugins/agent/design/plugin.sh
@@ -62,8 +64,8 @@ _run() {   # <last design or ""> <issue text>
     export ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -nc --argjson i "${ISSUE_IDS:-[]}" '{requirements: [{id: "RQDOCS-1", text: "the docs say so"}], issue_ids: $i}' > "$_F_ART/requirements.json"
-    jq -nc --arg t "$2" '{result_contract: 3, outcome: "pass", reason: "r", data: {issue_text: $t}}' > "$_F_ART/intake-result.json"
+    local _l; _l="$(jq -nc --argjson i "${ISSUE_IDS:-[]}" '{requirements: [{id: "RQDOCS-1", text: "the docs say so"}], issue_ids: $i}')"
+    zb_test_requirements "$_F_ART" "$_l" >/dev/null; zb_test_intake_result "$_F_ART" "$2" "$_l" >/dev/null
     [[ -n "$1" ]] && printf '%s' "$1" > "$_F_ART/design.md"
     _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART/design.md" "$_F_ART" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"

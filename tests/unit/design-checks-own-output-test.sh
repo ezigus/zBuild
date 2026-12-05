@@ -27,6 +27,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "design checks its own design.md and goes back to its model (#2369)"
 setup_test_env "design-checks-own-output"
 
@@ -90,7 +92,7 @@ _run() {
     _F_ART="$d/state/artifacts"; _F_DESIGN="$_F_ART/design.md"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
     printf '{"title":"t","goal":"g","steps":[{"id":"s1","description":"d","files":["foo.sh"]}]}\n' > "$_F_ART/plan.json"
-    printf '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}\n' > "$_F_ART/requirements.json"
+    zb_test_requirements "$_F_ART" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}' >/dev/null
     _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_DESIGN" "$_F_ART" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"

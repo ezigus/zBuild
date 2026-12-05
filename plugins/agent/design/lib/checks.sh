@@ -234,14 +234,14 @@ _dck_plain() {
     esac
 }
 
-# _design_checks <design_md> <repo_root> <requirements_json> [last_design] [issue_text]
+# _design_checks <design_md> <repo_root> <requirement records> [last_design] [issue_text] [intake result]
 # Fills _DESIGN_VIOLATIONS with one code per violation (C2, C3, C5, C7, C9,
 # C10, C11, C12, C13); empty
 # when design.md passes. The requirements file is absent on a goal run;
 # [last_design] is the last design that passed, [issue_text] the issue's words
 # (the stage passes none: the requirement list carries the ids they write).
 _design_checks() {
-    local design_md="$1" repo_root="$2" req_json="${3:-}" last="${4:-}" _txt="${5:-}" _iss="${5:-}"
+    local design_md="$1" repo_root="$2" req_json="${3:-}" last="${4:-}" _txt="${5:-}" _iss="${5:-}" _irf="${6:-}"
     _DESIGN_VIOLATIONS=()
     local -a violations=()
     local _spec_covers="" _covered=" " _base="" _base_done="" _evw="" _req_rows="" _rr_k _rr_id _rr_t
@@ -254,9 +254,10 @@ _design_checks() {
     if [[ -s "$req_json" ]]; then
         # Unit separator, not @tsv: @tsv would double every backslash in the
         # text (review #2320). Intake strips control characters, so it never occurs.
-        _req_rows="$(jq -r '(.requirements[]? | (if .limit == true then "L" else "A" end) + "\u001f" + .id + "\u001f" + (.text | gsub("[[:cntrl:]]"; " "))),
-                            (.removed[]? | "R\u001f" + .id + "\u001f"),
-                            (.issue_ids[]? | "I\u001f" + . + "\u001f")' "$req_json" 2>/dev/null || true)"
+        # #2678: intake's records; the ids the issue writes are in its result.
+        _req_rows="$(jq -r 'if has("records") then (.records[] | select(.kind == "requirement") | if .state == "removed" then "R\u001f" + .id + "\u001f"
+                            else (if .fields.limit == true then "L" else "A" end) + "\u001f" + .id + "\u001f" + ((([.history[]? | .text // empty] | last) // .text) | gsub("[[:cntrl:]]"; " ")) end)
+                            else (.data.issue_ids[]? | "I\u001f" + . + "\u001f") end' "$req_json" ${_irf:+"$_irf"} 2>/dev/null || true)"
         while IFS=$'\x1f' read -r _rr_k _rr_id _rr_t; do
             [[ -n "$_rr_id" ]] || continue
             # #2462: the ids the issue's own words write, as intake recorded them.

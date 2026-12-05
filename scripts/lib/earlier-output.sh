@@ -139,8 +139,12 @@ earlier_outputs_with_json() {
 earlier_acceptance_contract() { earlier_output_with_text '^```acceptance' "$@"; }
 # The work plan: JSON with a list of work items.
 earlier_work_plan() { earlier_output_with_json '(.steps | type) == "array"' "$@"; }
-# The issue's numbered requirements: JSON with a requirements list.
-earlier_requirements() { earlier_output_with_json '(.requirements | type) == "array"' "$@"; }
+# The issue's requirements: the records file holding requirement records
+# (intake's, #2678).
+earlier_requirements() { earlier_output_with_json '(.schema == 2) and ((.records // []) | any(.kind == "requirement"))' "$@"; }
+# Both at once (#2678: one look for a stage that needs the two): the
+# requirement records and the result carrying the issue text, one path a line.
+earlier_requirements_and_issue() { earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.issue_text | type) == "string" and (.data.issue_text | length) > 0)' "$@"; }
 # The scope manifest: lines of "+ <dir>/".
 earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
 # The issue text, as written: the result that carries it (data.issue_text). An

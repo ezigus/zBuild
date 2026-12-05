@@ -100,7 +100,7 @@ _setup() {
     printf '%s\n' 'skip_reason="precondition_unmet" written with the skip' > "$_S/lib/check.sh"
     local -a _ins=(--arg i "$_in/intake-result.json")
     local _q='{inputs: {a: $i}}'
-    [[ -f "$_in/requirements.json" ]] && { _ins+=(--arg r "$_in/requirements.json"); _q='{inputs: {a: $i, r: $r}}'; }
+    [[ -f "$_in/intake-records.json" ]] && { _ins+=(--arg r "$_in/intake-records.json"); _q='{inputs: {a: $i, r: $r}}'; }
     jq -n "${_ins[@]}" "$_q" > "$_S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
     : > "$_IC_PROMPT"; : > "$_IC_CALLS"; _IC_ANSWER=""; _IC_ANSWER_2=""
