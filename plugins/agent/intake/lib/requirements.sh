@@ -165,12 +165,31 @@ _ireq_call_parsed() {
         local _ik=" ${_IREQ_LIMS_NOW:-} $_IREQ_LIMITS " _x
         local _rp="$3" _rn="" _rr="" _ln="" _lr=""
         local -a _xs=()
-        _IREQ_OLD_LIMS_GONE=""
-        read -ra _xs <<< "${_IREQ_PREV_LIMS:-}"
-        for _x in ${_xs[@]+"${_xs[@]}"}; do
-            zb_id_new_form "$_x" "$_IREQ_OLD_LX" || continue
-            [[ " ${_IREQ_IDS[*]+${_IREQ_IDS[*]}} $6 " == *" $_x "* ]] || _IREQ_OLD_LIMS_GONE+="$_x "
-        done
+        # An old LM limit goes unasked only when a limit of this answer carries
+        # its words; otherwise it is kept or removed with a why, and never
+        # removed while the issue still states it (#1608). The writer's call
+        # decides; the check call is shown it as removed.
+        if [[ "$label" == REQUIREMENT ]]; then
+            _IREQ_OLD_LIMS_GONE=""
+            local _lw="" _w _wn
+            for i in "${!_IREQ_IDS[@]}"; do
+                [[ "$_IREQ_LIMITS" == *" ${_IREQ_IDS[i]} "* ]] || continue
+                _w="${_IREQ_TEXTS[i],,}"; _w="${_w%.}"; _lw+=$'\n'"${_w//[[:space:]]/}"$'\n'
+            done
+            read -ra _xs <<< "${_IREQ_PREV_LIMS:-}"
+            for _x in ${_xs[@]+"${_xs[@]}"}; do
+                zb_id_new_form "$_x" "$_IREQ_OLD_LX" || continue
+                [[ " ${_IREQ_IDS[*]+${_IREQ_IDS[*]}} " == *" $_x "* ]] && continue
+                _w="${_IREQ_PREV_TEXT[$_x]:-}"; _wn="${_w,,}"; _wn="${_wn%.}"; _wn="${_wn//[[:space:]]/}"
+                if [[ -n "$_wn" && "$_lw" == *$'\n'"$_wn"$'\n'* ]]; then _IREQ_OLD_LIMS_GONE+="$_x "; continue; fi
+                [[ -n "$_ni" ]] || _ireq_issue_norm_v _ni "$5"
+                if [[ -n "$_w" ]] && _ireq_in_norm "$_w" "$_ni"; then
+                    _IREQ_FORM+=("$_x is still in the issue (\"${_w:0:80}\") — keep it: LIMIT: ${_IREQ_PX}<code>-<n> $_w")
+                elif [[ " ${_IREQ_RM_IDS[*]+${_IREQ_RM_IDS[*]}} " != *" $_x "* ]]; then
+                    _IREQ_FORM+=("$_x was a limit in the last list and is gone — keep it as LIMIT: ${_IREQ_PX}<code>-<n> with its words, or say why it goes: REMOVED: $_x — <why>")
+                fi
+            done
+        fi
         read -ra _xs <<< "$6"
         _xs+=(${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"})
         for _x in ${_xs[@]+"${_xs[@]}"}; do

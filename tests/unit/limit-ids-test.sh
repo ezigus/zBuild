@@ -18,6 +18,10 @@
 #              with RQ
 # LI5 [change] a limit kept from the last list under an LM id comes back with
 #              an RQ id, in one call, and the LM id is recorded as removed
+# LI5b [change] an LM limit the answer leaves out, which the issue still
+#              states, is asked again and kept; never removed unasked
+# LI5c [change] REMOVED: <LM id> for a limit the issue still states is refused;
+#              for one the issue no longer states it is removed, with its why
 # LI6 [change] a wrong id is answered with what is wrong and a corrected id: a
 #              code of 5 letters names its length; LIMIT-OUT1 is never "no id";
 #              no message speaks of old numbering or REMOVED lines
@@ -30,7 +34,8 @@
 # LI12 [change] a line with no id whose text starts with a hyphenated word is
 #              told it has no id, not that the word is a bad id
 # LI13 [change] limits and requirements are one pool: one id given to both is
-#              asked again
+#              asked again; a requirement and a limit sharing a code count on
+#              (RQCLM-1, RQCLM-2), in one call
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -129,6 +134,35 @@ assert_eq "[LI5] the old LM limit comes back as RQNCI-1, a limit" "true" "$(jq -
 assert_eq "[LI5] ...in one call: no re-ask for a REMOVED line" "2" "$(grep -c . "$TEST_TEMP_DIR/ic5" 2>/dev/null)"
 assert_eq "[LI5] ...and the LM id is recorded as removed, so it stays taken" "LMNCI-1" "$(jq -r '[.removed[]?.id] | join(",")' "$TEST_TEMP_DIR/r5.json" 2>/dev/null)"
 
+print_test_section "LI5b-LI5c: an LM limit left out or removed"
+PREV5='{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label before the first stage."},{"id":"LMNCI-1","text":"Do not build a check of a CI job status through the GitHub Actions API","limit":true}]}'
+# _lm5 <label> <issue json> <write reply> <reask reply> — intake with PREV5 as its last list.
+_lm5() {
+    ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="limit-ids-$1"
+      source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+      export _INTAKE_PREV_REQ_JSON="$PREV5" _W="$3" _R="$4" _L="$1"
+      : > "$TEST_TEMP_DIR/ic$1"
+      _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
+          local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic$_L") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic$_L"
+          printf '%s' "$2" > "$TEST_TEMP_DIR/ip$_L-$n"
+          if [[ "$2" == *"Your job: check a list"* ]]; then _ROUTE_RESPONSE='MISSING: none'
+          elif [[ "$n" -gt 1 ]]; then _ROUTE_RESPONSE="$_R"; else _ROUTE_RESPONSE="$_W"; fi
+          return 0
+      }
+      _j=""; _intake_requirements_json_v _j "$2" && printf '%s\n' "$_j" > "$TEST_TEMP_DIR/r$1.json" ) >/dev/null 2>&1
+}
+_KEPT=$'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nLIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_lm5 5b "$ISSUE_JSON" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.' "$_KEPT"
+assert_eq "[LI5b] the left-out LM limit is asked again (write, re-ask, check)" "3" "$(grep -c . "$TEST_TEMP_DIR/ic5b" 2>/dev/null)"
+assert_eq "[LI5b] ...and kept as a limit" "RQNCI-1" "$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$TEST_TEMP_DIR/r5b.json" 2>/dev/null)"
+_ISSUE_LIMIT='{"title":"Claim an issue","body":"1. Add the claimed label before the first stage.\n\nDo not build a check of a CI job status through the GitHub Actions API."}'
+_lm5 5c "$_ISSUE_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nREMOVED: LMNCI-1 — not needed' "$_KEPT"
+assert_contains "[LI5c] removing an LM limit the issue still states is refused" "$(cat "$TEST_TEMP_DIR"/ip5c-2 2>/dev/null | tr -s '[:space:]' ' ')" "LMNCI-1 is still in the issue"
+_ISSUE_NO_LIMIT='{"title":"Claim an issue","body":"1. Add the claimed label before the first stage."}'
+_lm5 5d "$_ISSUE_NO_LIMIT" $'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nREMOVED: LMNCI-1 — the issue dropped it' "$_KEPT"
+assert_eq "[LI5c] one the issue no longer states is removed, with its why, in one call" "LMNCI-1|the issue dropped it|2" \
+    "$(jq -r '[.removed[]? | select(.id == "LMNCI-1") | "\(.id)|\(.reason)"] | first // empty' "$TEST_TEMP_DIR/r5d.json" 2>/dev/null)|$(grep -c . "$TEST_TEMP_DIR/ic5d" 2>/dev/null)"
+
 # _rerun <label> <prev json> <write reply> — intake on a changed issue with a
 # last list; each prompt kept as ip<label>-<n>, the result as r<label>.json.
 _rerun() {
@@ -152,6 +186,7 @@ LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Action
 assert_contains "[LI7] the last list shows the limit with its RQ id" "$(cat "$TEST_TEMP_DIR/ip7-1" 2>/dev/null)" "LIMIT: RQNCI-1 Do not build"
 assert_contains "[LI7] ...and the RQ numbers" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/ip7-1" 2>/dev/null)" "RQNCI 1"
 assert_eq "[LI7] kept in one call" "2" "$(_calls 7)"
+_lacks "[LI7] ...and limits have no numbers of their own (one pool)" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/ip7-1" 2>/dev/null)" "For limits:"
 
 print_test_section "LI8: a limit made a requirement"
 _rerun 8 '{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label before the first stage."},{"id":"RQRULE-1","text":"Do not change the old rules","limit":true}]}' \
@@ -184,6 +219,11 @@ LIMIT: RQCLM-1 Do not build a check of a CI job status through the GitHub Action
 LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
 assert_eq "[LI13] one id given to a requirement and a limit is asked again (write, re-ask, check)" "3" "$(grep -c . "$TEST_TEMP_DIR/ic")"
 assert_eq "[LI13] ...and the answer keeps them apart" "RQCLM-1|RQNCI-1" "$(jq -r '[.requirements[] | select(.limit != true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$REQ" 2>/dev/null)"
+REQ="$TEST_TEMP_DIR/r13b.json"; rm -f "$TEST_TEMP_DIR"/ip-*
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
+LIMIT: RQCLM-2 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none'
+assert_eq "[LI13] a requirement and a limit sharing a code count on in one pool, in one call" "RQCLM-1|RQCLM-2|2" \
+    "$(jq -r '[.requirements[] | select(.limit != true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(grep -c . "$TEST_TEMP_DIR/ic")"
 
 cleanup_test_env
 print_test_results
