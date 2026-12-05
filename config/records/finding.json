@@ -22,6 +22,7 @@
     "confirm_by": {"type": "string"},
     "log": {"type": "string"},
     "fix": {"type": "array"},
-    "source": {"type": "string"}
+    "source": {"type": "string"},
+    "handed_at": {"type": "number"}
   }
 }

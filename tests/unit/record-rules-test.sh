@@ -68,6 +68,7 @@ field finding proven boolean
 field finding confirm_by string
 field finding fix array
 field finding source string
+field finding handed_at number
 field finding log string
 kind issue-text initial=current states=current,superseded closed=superseded answers=clear,unclear verdicts=clear,unclear settles=
 move issue-text current > superseded

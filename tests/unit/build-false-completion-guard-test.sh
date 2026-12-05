@@ -143,7 +143,9 @@ issue=0
 router_rc=0
 build_verdict=""
 
-_build_write_build_summary 2>/dev/null
+# #2677: build's own findings are records in its artifact folder.
+artifact_dir="$TEST_TEMP_DIR/spec7-art"; mkdir -p "$artifact_dir"
+ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-spec7-$$}" _build_write_build_summary 2>/dev/null
 
 _s7_verdict="$(jq -r '.outcome // ""' "$_spec7_summary" 2>/dev/null)"
 _s7_kind="$(jq -r '.data.build_kind // ""' "$_spec7_summary" 2>/dev/null)"
@@ -152,7 +154,7 @@ _s7_kind="$(jq -r '.data.build_kind // ""' "$_spec7_summary" 2>/dev/null)"
 # told which test still fails.
 assert_eq "[SPEC-7] inert_build summary: outcome=unusable (#2460)" "unusable" "$_s7_verdict"
 assert_contains "[SPEC-7] ...with a finding naming the test that still fails (#2460)" \
-    "$(jq -r '.data.findings[]?.text // empty' "$_spec7_summary" 2>/dev/null)" "tests/unit/failing-test.sh"
+    "$(jq -r '.records[]? | select(.state == "open") | .text' "$artifact_dir/build-records.json" 2>/dev/null)" "tests/unit/failing-test.sh"
 assert_eq "[SPEC-7] inert_build summary: data.build_kind=inert_build (#1832)" "inert_build" "$_s7_kind"
 assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)" "false" \
     "$(jq 'has("verdict") or has("disposition")' "$_spec7_summary" 2>/dev/null)"

@@ -119,7 +119,8 @@ _run() {
     MOCK_LOOP_RESPONSE="$2"; rm -f "$JPROMPT"
     _build_stage_run_inner "" "$AD/design-steps.json" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >"$AD/log" 2>&1 || true
 }
-_findings() { jq -r '[.data.findings[]?.text] | join("\n")' "$AD/build-summary.json" 2>/dev/null; }
+# #2677: build's own findings are its open records.
+_findings() { jq -r '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 
 print_test_section "SP4-SP5: build answers each part"
 JUDGE_REPLY=$'1.1: does\n1.2: does\n2: does'

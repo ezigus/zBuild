@@ -249,10 +249,8 @@ _build_write_build_summary() {
     # once: the summary keeps them and the trace check reads them (#2629).
     local _sum_answers_json="[]" _sum_afj="{}"
     _build_answers_json_v _sum_answers_json _sum_afj
-    # #2677: its answers to records are kept in build-records.json; a records
-    # file it cannot write ends the try broken, in the library's words.
-    local _sum_build_reason=""
-    _build_records_answers "${artifact_dir:-}" || { build_verdict="broken"; build_reason="records_unwritable"; _sum_build_reason="$_BUILD_REC_FAIL"; }
+    # #2677: its findings close only when its checks ran to the end (all).
+    local _sum_build_reason="" _sum_scope=add
     if [[ "$build_verdict" == pass ]]; then
         # shellcheck disable=SC2154  # repo_root, artifact_dir, tier from caller scope
         _build_steps_check "${_ROUTE_LOOP_LAST_RESPONSE:-}" "${repo_root:-}" "${artifact_dir:-}" "${tier:-T2}"
@@ -262,6 +260,7 @@ _build_write_build_summary() {
         if [[ "$_BUILD_STEP_RC" -ne 130 && -z "$_BUILD_STEP_DISP" ]]; then
             if (( ${#_BUILD_STEP_DESC[@]} > 0 )); then _build_trace_files_v _sum_files "${repo_root:-}" "${_BUILD_ROUND_BASE:-HEAD}"; fi
             _build_trace_check "$_sum_files" "${repo_root:-}"
+            _sum_scope=all
         fi
         if [[ "$_BUILD_STEP_RC" -eq 130 ]]; then build_verdict="interrupted"; build_reason="sigint"
         # ADR-072 §3: a judging call that could not run is no pass.
@@ -286,19 +285,16 @@ _build_write_build_summary() {
     [[ -n "${_BUILD_STEP_FINDINGS[*]:-}" ]] && printf -v _sum_step_f '%s\n' "${_BUILD_STEP_FINDINGS[@]}"
     [[ -n "${_BUILD_STEP_LINES[*]:-}" ]] && printf -v _sum_step_a '%s\n' "${_BUILD_STEP_LINES[@]}"
     # #2574 (R1): a step handed to another stage, waiting for it: its finding
-    # stays, and the round ends (ends_round).
-    local _sum_step_w="" _sum_reg="{}" _sum_code="${_BUILD_FCODE:-}" _sum_out="" _sum_r=""
+    # stays, naming who fixes it (#2677), and the round ends (ends_round).
+    local _sum_step_w="" _sum_out="" _sum_items="[]"
     [[ -n "${_BUILD_STEP_WAITING[*]:-}" ]] && printf -v _sum_step_w '%s\n' "${_BUILD_STEP_WAITING[@]}"
-    # shellcheck disable=SC2154  # output_summary_json from the caller's scope
-    zb_findings_reg_v _sum_reg "${output_summary_json%/*}" "$_sum_code" || _sum_code=""
     local _sum_issue="${issue:-0}"
     [[ "$_sum_issue" =~ ^[0-9]+$ ]] || _sum_issue=0
 
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
-    # -c: the summary is one line, and the id record after it (review on #2574:
-    # without it the record came out as a quoted string and was never kept).
+    # -c: the summary is one line, and its findings after it, one line (#2677).
     _sum_out="$(jq -nc \
-        --arg step_waiting "$_sum_step_w" --arg build_reason "${build_reason:-}" --arg reg "$_sum_reg" --arg code "$_sum_code" --argjson afj "$_sum_afj" \
+        --arg step_waiting "$_sum_step_w" --arg build_reason "${build_reason:-}" --argjson afj "$_sum_afj" \
         --argjson schema_version 4 \
         --argjson issue "$_sum_issue" \
         --argjson files_changed "${files_changed_json:-[]}" \
@@ -322,11 +318,11 @@ _build_write_build_summary() {
         --arg step_findings "$_sum_step_f" \
         --arg step_answers "$_sum_step_a" \
         --argjson round "$(_build_round_json "${iterations:-0}" 2>/dev/null || printf 'null')" \
-        "$_ZB_FINDING_IDS_JQ"'
+        '
         # #2508 (ADR-030 §8): its change to the test folders, or to a file that
         # is off limits, was put back. #2565: one findings list — each step
-        # refused, a still-failing test (#2460), and the changes put back —
-        # numbered together, so none replaces another; #2574: each with its id.
+        # refused, a still-failing test (#2460), and the changes put back;
+        # #2677: each one a record, naming who fixes it.
         ( ($offl | split("\n") | map(select(length > 0))) as $fl
           | ($scope_violations - $fl) as $tv
           | ( (if ($tv | length) > 0 then [
@@ -336,9 +332,8 @@ _build_write_build_summary() {
           | ( ($step_findings | split("\n") | map(select(length > 0)))
             + (if $failing_acceptance_testfile != "" then [
                 "you said the work was done but changed no file, and \($failing_acceptance_testfile) still fails — make it pass by changing the code"] else [] end)
-            + $tx | map({text: .}) )
-            + ($step_waiting | split("\n") | map(select(length > 0) | {text: .})) ) as $items
-        | (if $code != "" and ($items | length) > 0 then ($items | zb_fids($reg; $code)) else {out: $items, r: null} end) as $z
+            + $tx | map({fix: "code", text: .}) )
+            + ($step_waiting | split("\n") | map(select(length > 0) | split("\u001f") | {fix: .[0], text: (.[1:] | join(" "))})) ) as $items
         | ({
             schema_version: $schema_version,
             issue: $issue,
@@ -373,13 +368,18 @@ _build_write_build_summary() {
             + (if $unanswered != "" then {unanswered: ($unanswered | split("\n"))} else {} end)
             # #2574: the text of each finding it answered travels with the answer.
             + (if ($afj | length) > 0 then {answer_findings: $afj} else {} end)
-            + (if ($z.out | length) > 0 then {findings: [$z.out | to_entries[] | {n: (.key + 1)} + .value]} else {} end)
             + (if ($step_waiting | length) > 0 and $build_reason == "design_steps_handed_on" then {ends_round: true} else {} end)
             ) as $d | if ($d | length) > 0 then {data: $d} else {} end )),
-          (if $z.r then $z.r else "-" end)
+          $items
         ')"
-    _sum_r="${_sum_out##*$'\n'}"; _sum_out="${_sum_out%$'\n'*}"
-    [[ "$_sum_r" == "{"* ]] && zb_findings_reg_put "${output_summary_json%/*}" "$_sum_code" "$_sum_r"
+    _sum_items="${_sum_out##*$'\n'}"; _sum_out="${_sum_out%$'\n'*}"
+    [[ "$_sum_items" == "["* ]] || _sum_items="[]"
+    # #2677: its findings and its answers to records, in build-records.json in
+    # one write; a records file it cannot write ends the try broken, in the
+    # library's words.
+    _build_records_set "${artifact_dir:-}" "$_sum_scope" "$_sum_items" \
+        || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
+    # shellcheck disable=SC2154  # output_summary_json from the caller's scope
     [[ "$_sum_out" == "{"* ]] && atomic_write "$output_summary_json" <<< "$_sum_out" \
         && stage_result_add "$output_summary_json" "$build_verdict" "${_sum_build_reason:-${build_reason:-unknown}}"
 }

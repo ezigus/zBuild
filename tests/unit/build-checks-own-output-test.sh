@@ -15,6 +15,13 @@
 # K4 [change] (#2460) build's manifest sets no rounds; its template gives the engine retries
 # K5 [change] secret-scan is no longer a stage, and the build loop requires
 #             build to pass
+# K6 [change] (#2677) each secret is a record of build's naming the code, never
+#             a findings list in build-summary.json
+# K7 [change] (#2677) build's other checks, run to the end, close no secret's
+#             record; the secret check closes it once a try's change holds it no more
+# K8 [change] (#2677) a try already broken by a records write it could not make
+#             keeps that outcome and its reason: the secret check does not
+#             write over it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,6 +35,7 @@ setup_test_env "build-checks-own-output"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+export ZBUILD_RUN_ID="build-own-check-$$"
 
 SECRET='aws_key = "AKIAABCDEFGHIJKLMNOP"'
 # One build pass: pass n commits ${PASSES[n-1]} as src/app.sh, keeps the prompt
@@ -40,7 +48,9 @@ _build_stage_run_inner() {
     printf '%s\n' "${PASSES[$((n - 1))]:-${PASSES[${#PASSES[@]}-1]}}" > "$R/src/app.sh"
     git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "pass $n" >/dev/null 2>&1
     printf '{"schema_version":4,"files_changed_count":1}' > "$4"
-    stage_result_add "$4" pass "built" >/dev/null 2>&1
+    # A records write that failed (as the summary's would): broken, and why.
+    if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_add "$4" broken "$FAKE_REC_FAIL" >/dev/null 2>&1
+    else _BUILD_REC_FAIL=""; stage_result_add "$4" pass "built" >/dev/null 2>&1; fi
     return 0
 }
 
@@ -55,7 +65,8 @@ _run() {
     _build_stage_run_checked "$d/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/build-summary.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.data.findings[]?.text // empty' "$A/build-summary.json" 2>/dev/null || true)"
+    # #2677: build's own findings are its open records.
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/build-records.json" 2>/dev/null || true)"
     N="$(cat "$TEST_TEMP_DIR/passes" 2>/dev/null || echo 0)"
 }
 
@@ -67,6 +78,22 @@ assert_eq "[K1] ...unusable, for the engine to run build again" "unusable" "$OUT
 assert_eq "[K1] ...rc 1" "1" "$RC"
 assert_contains "[K1] the result names where it is" "$FINDINGS" "src/app.sh:1"
 assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-summary.json" || true)"
+assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-records.json" || true)"
+
+# ── K6 / K7 ──────────────────────────────────────────────────────────────────
+_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.fix // [] | join(","))"' "$A/build-records.json" 2>/dev/null; }
+assert_eq "[K6] the secret is an open record of build's naming the code" "open|code" "$(_sec)"
+assert_eq "[K6] ...never a findings list in build-summary.json" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
+_build_records_set "$A" all "[]" >/dev/null 2>&1
+assert_eq "[K7] build's other checks, run to the end, do not close it" "open|code" "$(_sec)"
+_build_stage_run_checked "$TEST_TEMP_DIR/run/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
+assert_eq "[K7] the next try's change holds it no more: the secret check closes it" "closed|code" "$(_sec)"
+
+# ── K8 ───────────────────────────────────────────────────────────────────────
+PASSES=("$SECRET")
+FAKE_REC_FAIL="build's records could not be written: test-records.json is not a records file" _run
+assert_eq "[K8] a try broken by its records write stays broken" "broken" "$OUTCOME"
+assert_contains "[K8] ...with its reason" "$(jq -r '.reason // ""' "$A/build-summary.json" 2>/dev/null)" "test-records.json is not a records file"
 
 # ── K2 ───────────────────────────────────────────────────────────────────────
 assert_eq "[K2] build no longer re-asks itself" "0" \

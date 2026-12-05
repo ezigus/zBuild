@@ -47,25 +47,28 @@ source "$REPO_ROOT/scripts/lib/stage-handoff.sh"
 source "$REPO_ROOT/scripts/lib/judge.sh"
 _ids() { jq -r '[.data.findings[]? | .id] | join(" ")' "$1" 2>/dev/null; }
 
-print_test_section "W1: build's summary keeps its id record"
+print_test_section "W1: build's own findings take its records' ids (#2677)"
+_rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1/build-records.json" 2>/dev/null; }
 (
     # shellcheck source=../../plugins/agent/build/lib/summary.sh
     source "$REPO_ROOT/plugins/agent/build/lib/summary.sh"
-    D="$TEST_TEMP_DIR/w1"; mkdir -p "$D"
+    export ZBUILD_RUN_ID="w1-$$"
+    D="$TEST_TEMP_DIR/w1"; mkdir -p "$D"; artifact_dir="$D"
     output_summary_json="$D/build-summary.json"; build_verdict=fail; build_reason=x; scope_violation=true
     scope_violations=(tests/a-test.sh); _build_write_build_summary >/dev/null 2>&1
-    echo "try1=$(_ids "$D/build-summary.json")"
+    echo "try1=$(_rids "$D")"
     scope_violations=(tests/b-test.sh); _build_write_build_summary >/dev/null 2>&1
-    echo "try2=$(_ids "$D/build-summary.json")"
-    D="$TEST_TEMP_DIR/w1b"; mkdir -p "$D"; output_summary_json="$D/build-summary.json"
+    echo "try2=$(_rids "$D") list=$(_ids "$D/build-summary.json")"
+    D="$TEST_TEMP_DIR/w1b"; mkdir -p "$D"; output_summary_json="$D/build-summary.json"; artifact_dir="$D"
     _ROUTE_LOOP_LAST_RESPONSE='ANSWER TAFND-4: not mine — the test must change: tests/x-test.sh: it pins the old label'
     _build_write_test_findings "$D" >/dev/null 2>&1
     scope_violations=(tests/a-test.sh); _build_write_build_summary >/dev/null 2>&1
-    echo "tests=$(_ids "$D/build-tests-result.json") summary=$(_ids "$D/build-summary.json") highest=$(jq -r .highest "$D/finding-ids-BUFND.json" 2>/dev/null)"
+    echo "tests=$(_ids "$D/build-tests-result.json") records=$(_rids "$D")"
 ) > "$TEST_TEMP_DIR/w1.log" 2>&1
-assert_contains "[W1] try 1's finding is BUFND-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUFND-1"
-assert_contains "[W1] try 2's other finding takes BUFND-2, never BUFND-1 again" "$(cat "$TEST_TEMP_DIR/w1.log")" "try2=BUFND-2"
-assert_contains "[W1] build-tests and the summary share the record" "$(cat "$TEST_TEMP_DIR/w1.log")" "tests=BUFND-1 summary=BUFND-2 highest=2"
+assert_contains "[W1] try 1's finding is build's record BUREC-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUREC-1"
+if grep -qx "try2=BUREC-1 BUREC-2 list=" "$TEST_TEMP_DIR/w1.log"; then assert_pass "[W1] try 2's other finding takes BUREC-2, never BUREC-1 again; no findings list"
+else assert_fail "[W1] try 2's other finding takes BUREC-2, never BUREC-1 again; no findings list" "$(cat "$TEST_TEMP_DIR/w1.log")"; fi
+assert_contains "[W1] build-tests numbers from its own code; build's records from theirs" "$(cat "$TEST_TEMP_DIR/w1.log")" "tests=BUFND-1 records=BUREC-1"
 
 print_test_section "W2: a finding sent to several topics has one id"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

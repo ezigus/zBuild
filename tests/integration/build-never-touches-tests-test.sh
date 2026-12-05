@@ -178,8 +178,10 @@ assert_contains "[B6] build's \"not mine\" about a test is a finding for the sta
 # ── B7 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B7] build's result carries no request for more files" "false" \
     "$(jq 'has("scope_expansion_request") or has("out_of_scope_files")' "$SUMMARY" 2>/dev/null)"
+# #2677: build's own findings are its records, which its next try is shown.
+_own() { jq -r '.records[]? | select(.state == "open") | .text' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null; }
 assert_contains "[B7] its next try is told the test-folder change was put back" \
-    "$(jq -r '.data.findings[]?.text' "$SUMMARY" 2>/dev/null)" "in the test folders, which only the stage that writes the tests may change; it was put back"
+    "$(_own)" "in the test folders, which only the stage that writes the tests may change; it was put back"
 
 # ── B8 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B8] a file on the repository's own list that build created is removed" "no" \
@@ -187,7 +189,7 @@ assert_eq "[B8] a file on the repository's own list that build created is remove
 _v8="$(jq -r '.scope_violations[]?' "$SUMMARY" 2>/dev/null)"
 assert_contains "[B8] it is reported" "$_v8" "config/prod-keys/k.txt"
 assert_contains "[B8] its next try is told it may not be changed" \
-    "$(jq -r '.data.findings[]?.text' "$SUMMARY" 2>/dev/null)" "which no stage may change"
+    "$(_own)" "which no stage may change"
 _c8="$(git -C "$REPO" show --name-only --format= HEAD)"
 if grep -qF config/prod-keys/ <<< "$_c8"; then
     assert_fail "[B8] no off-limits file is in build's commit" "$_c8"
