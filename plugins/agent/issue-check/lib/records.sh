@@ -19,7 +19,7 @@ declare -gA _IC_TYPES=([DONE]=already-true [CONTRADICTS]=contradicts-adr [GONE]=
 # try's judgements (_IC_NEEDED, _IC_PROBLEMS) to <dir>/issue-check-records.json.
 # Rc of the write; 0 with nothing to change.
 _ic_records_write() {
-    local dir="$1" rf="$2" rec="$1/issue-check-records.json" needed="" probs="" p kind id why quote acc msg='{}' ops
+    local rf="$2" rec="$1/issue-check-records.json" needed="" probs="" p kind id why quote acc msg='{}' ops
     local -a cur=(--argjson cur 'null')
     [[ -e "$rec" ]] && cur=(--rawfile cur "$rec")
     for id in ${_IC_NEEDED[@]+"${_IC_NEEDED[@]}"}; do needed+="${needed:+ }$id"; done
