@@ -43,9 +43,8 @@ setup_test_env "intake-unclear"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 _RES="$ARTIFACT_DIR/intake-result.json"
 
 # The writing call gets WRITE_REPLY, then WRITE_REPLY_2 on a re-ask; the check
@@ -70,7 +69,7 @@ route_to_model() {
 # _intake [keep] — one intake run; "keep" leaves the last list, so an unchanged
 # issue is kept with no model call.
 _intake() {
-    [[ "${1:-}" == keep ]] || rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"
+    [[ "${1:-}" == keep ]] || rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json"
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/checks "$TEST_TEMP_DIR"/writes \
         "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/check-* "$TEST_TEMP_DIR"/write-*
     unset ZBUILD_GOAL 2>/dev/null || true

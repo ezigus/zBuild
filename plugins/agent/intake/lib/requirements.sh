@@ -35,11 +35,6 @@ source "${BASH_SOURCE[0]%/*}/unclear.sh"
 # #2482 (ADR-001): intake's id prefix, from its manifest — every requirement
 # id starts with it, so no SPEC's id is ever the same.
 zb_id_prefix_v _IREQ_PX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
-# #2678 (ADR-070 §1): a limit's id is one of intake's ids, from the one pool;
-# its limit mark says it is a limit. LM, the limits' prefix from #2603 until
-# then, is left off a corrected id (item-ids.sh), so LMSCOP-1 becomes RQSCOP-1.
-_IREQ_OLD_LX="LM"
-_ZB_ID_OTHER_PX="$_IREQ_PX $_IREQ_OLD_LX"
 
 # _ireq_issue_text <issue_json> — the issue as the calls are shown it.
 _ireq_issue_text() {
@@ -160,14 +155,9 @@ _ireq_call_parsed() {
         _ireq_call_v reply "$ask" || return 1
         zb_reply_join_v reply "$reply"
         _ireq_parse "$label" "$reply"
-        # #2678: an old LM id names the limit it was renamed to (_ireq_prev_load).
-        for i in "${!_IREQ_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_IDS[i]}]:-}" ]] && _IREQ_IDS[i]="${_IREQ_RENAMED[${_IREQ_IDS[i]}]}"; done
-        for i in "${!_IREQ_RM_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]:-}" ]] && _IREQ_RM_IDS[i]="${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]}"; done
-        local _rl=" ${_IREQ_LIMITS:-} "; for v in "${!_IREQ_RENAMED[@]}"; do _rl="${_rl// $v / ${_IREQ_RENAMED[$v]} }"; done; _IREQ_LIMITS="$_rl"
         # #2678: requirements and limits are one pool of RQ ids, checked
         # together. The kind is this answer's (and, on the check call, the
-        # list's). A limit from an old LM id was given an RQ one when the last
-        # list was read (_ireq_prev_load), so it is any limit here.
+        # list's).
         local _ik=" ${_IREQ_LIMS_NOW:-} $_IREQ_LIMITS " _x
         local _rp="$3" _rn="" _rr="" _ln="" _lr=""
         local -a _xs=()
@@ -213,7 +203,7 @@ _ireq_call_parsed() {
         # #2550: an id keeps its kind — a limit in the last list stays a limit.
         for i in "${!_IREQ_IDS[@]}"; do
             v="${_IREQ_IDS[i]}"
-            if [[ "${_IREQ_PREV_LIMS:-}" == *" $v "* && "$_IREQ_LIMITS" != *" $v "* ]] && zb_id_new_form "$v" "$_IREQ_PX"; then
+            if [[ "${_IREQ_PREV_LIMS:-}" == *" $v "* && "$_IREQ_LIMITS" != *" $v "* ]]; then
                 _IREQ_FORM+=("$v was a limit in the last list — keep it a LIMIT: line starting \"Do not\", or remove it and give the new item a new id")
             elif [[ "${_IREQ_PREV_IDS:-}" == *"$v "* && "${_IREQ_PREV_LIMS:-}" != *" $v "* && "$_IREQ_LIMITS" == *" $v "* ]]; then
                 _IREQ_FORM+=("$v was a requirement in the last list — keep it a REQUIREMENT: line, or remove it and give the limit a new id")
@@ -382,8 +372,7 @@ _intake_requirements_json_v() {
         + (if $fp != "" then {input_fp: $fp} else {} end)
         + (if $terms != "" then {terms: $terms} else {} end)')"
     [[ -n "$_irj" ]] || return 1
-    # #2460, #2462: what changed since the last list, by id — the last list as
-    # read, so a limit renamed from an old LM id (#2678) is no change.
+    # #2460, #2462: what changed since the last list, by id.
     if [[ -n "${_INTAKE_PREV_REQ_JSON:-}" ]]; then
         _INTAKE_REQ_CHANGES="$(jq -c --arg p "$_IREQ_PREV_IDS" --argjson c "$_IREQ_PREV_REMOVED_JSON" '
             ($p | split(" ") | map(select(length > 0))) as $old | ([$c[]?.id]) as $was

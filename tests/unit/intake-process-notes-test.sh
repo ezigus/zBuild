@@ -35,9 +35,8 @@ setup_test_env "intake-process-notes"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }

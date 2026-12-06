@@ -52,9 +52,8 @@ setup_test_env "intake-previous-list"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
 WRITE_REPLY=""; CHECK_REPLY="MISSING: none"
@@ -69,9 +68,9 @@ route_to_model() {
     return 0
 }
 _prev() {   # the list a last run left: one requirement per argument
-    if [[ $# -eq 0 ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; return; fi
+    if [[ $# -eq 0 ]]; then rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json"; return; fi
     printf '%s\n' "$@" | jq -Rsc 'split("\n") | map(select(length > 0))
-        | {schema_version: 1, source: "model", requirements: [to_entries[] | {id: "RQITEM-\(.key + 1)", text: .value}]}' > "$_LAST"; rm -f "$ARTIFACT_DIR/intake-records.json"
+        | {schema_version: 1, source: "model", requirements: [to_entries[] | {id: "RQITEM-\(.key + 1)", text: .value}]}' | zb_test_seed_last "$ARTIFACT_DIR"
 }
 _intake() {
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
@@ -144,9 +143,6 @@ _p2rl="${_p2#*REMOVED LIMITS}"
 assert_contains "[P7] ...with its words, under that heading" "$_p2rl" "- RQSCOP-1 — Do not change the exit code."
 assert_contains "[P7] ...and must answer it GONE, with how the issue changed" "$_p2rl" "GONE: <id> — <how the issue changed>"
 assert_contains "[P7] ...or STILL, when the issue still states it" "$_p2rl" "STILL: <id>"
-_pl=" LMOLD-1 RQSCOP-1 "; _rl=""
-( _IREQ_PREV_LIMS="$_pl"; declare -A _IREQ_PREV_TEXT=([LMOLD-1]="Do not x." [RQSCOP-1]="Do not y."); _ireq_rmlim_block_v _rl "LMOLD-1"; printf '%s' "$_rl" ) > "$TEST_TEMP_DIR/rl"
-assert_eq "[P7] an old LM-id limit, given an RQ id (#2678), is not shown as removed" "" "$(cat "$TEST_TEMP_DIR/rl")"
 
 # ── P8 / P9 ──────────────────────────────────────────────────────────────────
 _p89() {   # <check reply> — a last list with RQSCOP-1, then an edit that the writer reads as dropping it

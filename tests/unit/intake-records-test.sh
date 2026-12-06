@@ -20,9 +20,8 @@
 #              moves it (to rejudge, ADR-077 §7: the verdicts given before stop
 #              counting), and it is read back, and listed to every stage, in its
 #              new words
-# IR7 [change] a removed id not of intake's prefix (an old LM limit's, renamed
-#              when the last list was read) is not written: it can never be
-#              given again, and the file keeps one prefix (ADR-077 §4)
+# IR7 [change] a removed id given twice is written once; an unreadable list is
+#              no write that worked
 # IR8 [change] a removed requirement is read back in its latest words
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
@@ -45,7 +44,7 @@ setup_test_env "intake-records"
 source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
 
 F="$TEST_TEMP_DIR/intake-records.json"
-_list1='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQFSTG-2","text":"says which stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true}],"removed":[{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"}]}'
+_list1='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQFSTG-2","text":"says which stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true}],"removed":[{"id":"RQOLDX-1","text":"an old ask","reason":"the issue dropped it"}]}'
 
 print_test_section "IR1: requirements and limits are records under intake's ids"
 _rc=0; _ireq_records_write "$F" "$_list1" || _rc=$?
@@ -59,11 +58,11 @@ assert_eq "[IR1] a requirement is no limit" "null" "$(jq -r '.records[] | select
 assert_eq "[IR1] the file is intake's" "intake" "$(jq -r '.by' "$F")"
 
 print_test_section "IR2: removed items"
-assert_eq "[IR2] a removed item never listed before is made and removed" "removed" "$(jq -r '.records[] | select(.id == "RQOLDX-3") | .state' "$F")"
-assert_contains "[IR2] ...its why kept with the move" "$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history' "$F")" "the issue dropped it"
+assert_eq "[IR2] a removed item never listed before is made and removed" "removed" "$(jq -r '.records[] | select(.id == "RQOLDX-1") | .state' "$F")"
+assert_contains "[IR2] ...its why kept with the move" "$(jq -c '.records[] | select(.id == "RQOLDX-1") | .history' "$F")" "the issue dropped it"
 
 print_test_section "IR3: written again"
-_list2='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true},{"id":"RQFSTG-3","text":"a new one"}],"removed":[{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"},{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"}]}'
+_list2='{"requirements":[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true},{"id":"RQFSTG-3","text":"a new one"}],"removed":[{"id":"RQOLDX-1","text":"an old ask","reason":"the issue dropped it"},{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"}]}'
 _rc=0; _ireq_records_write "$F" "$_list2" || _rc=$?
 assert_eq "[IR3] the second write succeeds" "0" "$_rc"
 assert_eq "[IR3] each id is held once" "5" "$(jq '[.records[].id] | unique | length' "$F")"
@@ -71,9 +70,9 @@ assert_eq "[IR3] ...and no record twice" "5" "$(jq '.records | length' "$F")"
 assert_eq "[IR3] one removed now moves to removed" "removed" "$(jq -r '.records[] | select(.id == "RQFSTG-2") | .state' "$F")"
 assert_eq "[IR3] one new is added, open" "open" "$(jq -r '.records[] | select(.id == "RQFSTG-3") | .state' "$F")"
 assert_eq "[IR3] one kept stays open" "open" "$(jq -r '.records[] | select(.id == "RQFSTG-1") | .state' "$F")"
-_h="$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history | length' "$F")"
+_h="$(jq -c '.records[] | select(.id == "RQOLDX-1") | .history | length' "$F")"
 _ireq_records_write "$F" "$_list2" >/dev/null 2>&1
-assert_eq "[IR3] the same list again changes nothing" "$_h|5" "$(jq -c '.records[] | select(.id == "RQOLDX-3") | .history | length' "$F")|$(jq '.records | length' "$F")"
+assert_eq "[IR3] the same list again changes nothing" "$_h|5" "$(jq -c '.records[] | select(.id == "RQOLDX-1") | .history | length' "$F")|$(jq '.records | length' "$F")"
 
 print_test_section "IR4: the list read back"
 _back=""; _ireq_records_list_v _back "$F"
@@ -81,7 +80,7 @@ assert_eq "[IR4] the open ones, in the order written, limits marked" \
     '[{"id":"RQFSTG-1","text":"runs from a stage"},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true},{"id":"RQFSTG-3","text":"a new one"}]' \
     "$(jq -c '.requirements' <<< "$_back")"
 assert_eq "[IR4] the removed, each with its words and why" \
-    '[{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"},{"id":"RQOLDX-3","text":"an old ask","reason":"the issue dropped it"}]' \
+    '[{"id":"RQFSTG-2","text":"says which stage","reason":"merged into RQFSTG-1"},{"id":"RQOLDX-1","text":"an old ask","reason":"the issue dropped it"}]' \
     "$(jq -c '.removed | sort_by(.id)' <<< "$_back")"
 _none=""; _ireq_records_list_v _none "$TEST_TEMP_DIR/absent.json"
 assert_eq "[IR4] no records file is no list" "" "$_none"
@@ -106,14 +105,10 @@ assert_eq "[IR6] ...and listed to every stage in them" "- RQFLAG-1: Add a flag, 
 _ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}'
 assert_eq "[IR6] new words again: moved again (back to open), in those words" "open|- RQFLAG-1: Add a flag." "$(jq -r '.records[0].state' "$W")|$(acceptance_requirements_list "$W")"
 
-print_test_section "IR7: a removed id of another prefix"
-L7="$TEST_TEMP_DIR/lm.json"
-_rc=0; _IREQ_PX=RQ _ireq_records_write "$L7" '{"requirements":[{"id":"RQSAFE-1","text":"Do not break X","limit":true}],"removed":[{"id":"LMSAFE-1","text":"Do not break X","reason":"renumbered as RQSAFE-1"}]}' 2>/dev/null || _rc=$?
-assert_eq "[IR7] the write succeeds, without the LM id" "0|RQSAFE-1" "$_rc|$(jq -r '[.records[].id] | join(",")' "$L7" 2>/dev/null)"
-
+print_test_section "IR7: removed ids, and a list that cannot be read"
 L7b="$TEST_TEMP_DIR/rm-twice.json"
-_rc=0; _ireq_records_write "$L7b" '{"requirements":[],"removed":[{"id":"RQXAB-2","text":"x","reason":"a"},{"id":"RQXAB-2","text":"x","reason":"b"},{"id":"RQXAB-3","text":"","reason":"c"}]}' 2>/dev/null || _rc=$?
-assert_eq "[IR7] a removed id given twice, or with no words, is written once, removed" "0|RQXAB-2 RQXAB-3|removed removed" \
+_rc=0; _ireq_records_write "$L7b" '{"requirements":[],"removed":[{"id":"RQXAB-1","text":"x","reason":"a"},{"id":"RQXAB-1","text":"x","reason":"b"},{"id":"RQXAB-2","text":"","reason":"c"}]}' 2>/dev/null || _rc=$?
+assert_eq "[IR7] a removed id given twice, or with no words, is written once, removed" "0|RQXAB-1 RQXAB-2|removed removed" \
     "$_rc|$(jq -r '[.records[].id] | join(" ")' "$L7b" 2>/dev/null)|$(jq -r '[.records[].state] | join(" ")' "$L7b" 2>/dev/null)"
 
 _rc=0; _ireq_records_write "$L7b" 'not a list' 2>/dev/null || _rc=$?
@@ -121,9 +116,9 @@ assert_eq "[IR7] a list that cannot be read is no write that worked (rc 3), on a
 
 print_test_section "IR8: a removed one in its latest words"
 L8="$TEST_TEMP_DIR/rm-words.json"
-_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two"}]}'
-_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-2","text":"two reworded"}]}'
-_ireq_records_write "$L8" '{"requirements":[],"removed":[{"id":"RQAUTH-2","text":"two reworded","reason":"gone"}]}'
+_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-1","text":"two"}]}'
+_ireq_records_write "$L8" '{"requirements":[{"id":"RQAUTH-1","text":"two reworded"}]}'
+_ireq_records_write "$L8" '{"requirements":[],"removed":[{"id":"RQAUTH-1","text":"two reworded","reason":"gone"}]}'
 _r8=""; _ireq_records_list_v _r8 "$L8"
 assert_eq "[IR8] read back in its latest words" "two reworded|gone" "$(jq -r '.removed[0] | "\(.text)|\(.reason)"' <<< "$_r8")"
 assert_eq "[IR8] a removed one is shown to no stage, as a requirement or a limit" "|" "$(acceptance_requirements_list "$L8")|$(acceptance_limits_list "$L8")"

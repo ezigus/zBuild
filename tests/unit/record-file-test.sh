@@ -10,8 +10,8 @@
 #
 # F1 [change] a record holds its id, kind, text, raiser, state, fields and its
 #             history (state, by, run, try)
-# F2b [change] a raiser may give the number of a new id, when it is above
-#              every number the file has given (#2678)
+# F2b [change] a raiser may give the number of a new id: exactly the next one,
+#              one more than the highest its code ever had (#2678)
 # F2 [change] an id is the stage's prefix, a code and a number: each code
 #             counts on its own, a removed id is never given again, a counter
 #             missing or behind is not believed, 15 digits and no more; a code
@@ -80,43 +80,30 @@ assert_eq "[F2] a removed record's id is never given again" "TEFILE-2" "$_id"
 jq -c '.next = {}' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter gone"
 assert_eq "[F2] a missing counter is not believed: the next id is above the file's" "TELOCK-4" "$_id"
-# F2b: a raiser that numbers its own ids gives the number (#2678); a number
-# the file has given, or one below its counter, is refused; the counter goes on
-# past a given number, so it is never given again.
+# F2b: a raiser that numbers its own ids gives the number (#2678): exactly the
+# next one — one more than the highest that code ever had; any other is refused,
+# naming the one to give.
 _GN="$T/records-given.json"
-assert_eq "[F2b] exactly the next number is taken (1 on a new code)" "TEGIVN-1" \
-    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1,"text":"given one"}]')"
-_r="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"given seven"}]')"
-assert_eq "[F2b] a given number is the record's id" "TEGIVN-7" "$_r"
-assert_eq "[F2b] ...and the counter goes on past it" "TEGIVN-8" "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","text":"next"}]')"
-_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"seven again"}]' 2>&1)" || _rc=$?
-assert_eq "[F2b] a number the file has given is refused (rc 1)" "1" "$_rc"
-assert_contains "[F2b] ...saying the highest given" "$_err" "TEGIVN-8"
-_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":3,"text":"below"}]' >/dev/null 2>&1 || _rc=$?
-assert_eq "[F2b] a number below the counter is refused" "1" "$_rc"
-_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":8,"text":"the highest given again"}]' 2>&1)" || _rc=$?
-assert_eq "[F2b] the highest number given is refused" "1|yes" "$_rc|$([[ "$_err" == *"not a new id"* ]] && echo yes)"
-assert_eq "[F2b] exactly the next number is taken (9 after 8)" "TEGIVN-9" \
-    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":9,"text":"next one"}]')"
-_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":"99","text":"text number"}]' 2>&1)" || _rc=$?
-assert_eq "[F2b] a number written as text is refused as not a new id" "1|yes" "$_rc|$([[ "$_err" == *"is not a new id"* ]] && echo yes)"
-_rc=0; _err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":1000000000000000,"text":"too big"}]' 2>&1)" || _rc=$?
-assert_eq "[F2b] a number of more than 15 digits is refused as not a new id" "1|yes" "$_rc|$([[ "$_err" == *"is not a new id"* ]] && echo yes)"
-assert_eq "[F2b] 15 digits exactly is taken" "TEBIGN-999999999999999" \
-    "$(zb_rec_apply "$T/records-given-15.json" test '[{"op":"new","kind":"finding","code":"TEBIGN","num":999999999999999,"text":"fifteen digits"}]')"
-assert_eq "[F2b] two given in one write, in order, both kept" "TEGIVN-10 TEGIVN-12" \
-    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":10,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":12,"text":"b"}]' | tr '\n' ' ' | sed 's/ $//')"
-# The counter itself moves in the write that gives the number, not only on the
-# next write's recount from the file's ids.
-assert_eq "[F2b] in one write, a new record after a given number goes on past it" "TEGIVN-20 TEGIVN-21" \
-    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":20,"text":"given"},{"op":"new","kind":"finding","code":"TEGIVN","text":"after"}]' | tr '\n' ' ' | sed 's/ $//')"
-assert_eq "[F2b] ...and the file's counter is past it" "22" "$(jq -r '.next.TEGIVN' "$_GN")"
-_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":25.5,"text":"a fraction above the counter"}]' 2>&1)" || true
-assert_contains "[F2b] a fraction above the counter is refused as not a new id, naming the number it could take" "$_err" "from 22"
-_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":30.0,"text":"a whole number with a point"}]' 2>&1)" || true
-assert_contains "[F2b] a whole number written with a point is refused the same way" "$_err" "from 22"
-_err="$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TENEWC","num":0,"text":"zero"}]' 2>&1)" || true
-assert_contains "[F2b] on a code with no id yet, the message says none is given" "$_err" "no TENEWC id given yet"
+_new() { zb_rec_apply "$_GN" test "$(jq -nc --argjson n "$1" '[{op: "new", kind: "finding", code: "TEGIVN", num: $n, text: "given"}]')"; }
+assert_eq "[F2b] the next number is taken (1 on a new code)" "TEGIVN-1" "$(_new 1)"
+_rc=0; _err="$(_new 3 2>&1)" || _rc=$?
+assert_eq "[F2b] a number past the next (a gap) is refused, naming the next" "1|yes" "$_rc|$([[ "$_err" == *"give TEGIVN-2"* ]] && echo yes)"
+_rc=0; _new 1 >/dev/null 2>&1 || _rc=$?
+assert_eq "[F2b] a number given before is refused" "1" "$_rc"
+assert_eq "[F2b] then the next is taken" "TEGIVN-2" "$(_new 2)"
+assert_eq "[F2b] two given in one write, each the next" "TEGIVN-3 TEGIVN-4" \
+    "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":3,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":4,"text":"b"}]' | tr '\n' ' ' | sed 's/ $//')"
+_rc=0; zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","num":5,"text":"a"},{"op":"new","kind":"finding","code":"TEGIVN","num":7,"text":"b"}]' >/dev/null 2>&1 || _rc=$?
+assert_eq "[F2b] ...a gap inside one write is refused, nothing written" "1|4" "$_rc|$(jq '.records | length' "$_GN")"
+assert_eq "[F2b] a record the file numbers goes on from a given one" "TEGIVN-5" "$(zb_rec_apply "$_GN" test '[{"op":"new","kind":"finding","code":"TEGIVN","text":"next"}]')"
+for _bad in '"6"' 6.0 6.5 1000000000000000; do
+    _rc=0; _err="$(zb_rec_apply "$_GN" test "[{\"op\":\"new\",\"kind\":\"finding\",\"code\":\"TEGIVN\",\"num\":$_bad,\"text\":\"x\"}]" 2>&1)" || _rc=$?
+    assert_eq "[F2b] a number not written as the next (${_bad}) is refused, naming the next" "1|yes" "$_rc|$([[ "$_err" == *"give TEGIVN-6"* ]] && echo yes)"
+done
+_B15="$T/records-given-15.json"; zb_rec_apply "$_B15" test '[{"op":"new","kind":"finding","code":"TEBIGN","text":"first"}]' >/dev/null
+jq -c '.next.TEBIGN = 999999999999999' "$_B15" > "$_B15.x" && mv "$_B15.x" "$_B15"
+assert_eq "[F2b] 15 digits, when it is the next, is taken" "TEBIGN-999999999999999" \
+    "$(zb_rec_apply "$_B15" test '[{"op":"new","kind":"finding","code":"TEBIGN","num":999999999999999,"text":"fifteen digits"}]')"
 jq -c '.next.TELOCK = 2' "$F" > "$F.x" && mv "$F.x" "$F"
 zb_rec_new_v _id "$F" test finding TELOCK "counter behind"
 assert_eq "[F2] nor one behind the file's ids" "TELOCK-5" "$_id"

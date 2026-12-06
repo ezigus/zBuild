@@ -59,9 +59,8 @@ setup_test_env "intake-missing-quote"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 
 # Call 1 writes the list; calls 2 and 3 are the check and its one re-ask.
 WRITE_REPLY=""; CHECK_REPLY=""; CHECK_REPLY_2=""
@@ -77,7 +76,7 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1

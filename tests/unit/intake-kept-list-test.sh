@@ -16,8 +16,8 @@
 # K5 [guard]  a list with no record of what it was written from makes the calls
 # K7 [change] a kept list's result still carries the issue's terms and the ids
 #             the issue writes (#2678: they travel in intake's result)
-# K9 [change] an old requirements.json is read only by a run with no records
-#             file yet: once intake keeps records, the records are the list
+# K9 [change] an old requirements.json is never read: intake's records are its
+#             only last list
 # K8 [change] a try that fails (the issue could not be fetched) keeps what the
 #             list was written from, so the next run on the unchanged issue
 #             still keeps the list with no model call
@@ -38,8 +38,8 @@ setup_test_env "intake-kept-list"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
+# each run (zb_test_intake_list), _LAST an old requirements.json,
+# which intake never reads (K9).
 _REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
@@ -131,10 +131,11 @@ _intake
 assert_eq "[K8] the next run on the unchanged issue keeps the list, no model call" "0|pass" "$(_calls)|$(jq -r '.outcome' "$RES" 2>/dev/null)"
 
 # ── K9 ───────────────────────────────────────────────────────────────────────
+rm -f "$ARTIFACT_DIR/intake-records.json"
 printf '%s\n' '{"requirements":[{"id":"RQSTAL-1","text":"an old list'"'"'s requirement"}]}' > "$_LAST"
 _intake
-assert_eq "[K9] with records, an old requirements.json is not read: the list kept, no model call" "0|no" \
-    "$(_calls)|$(grep -q RQSTAL-1 "$_REQ" 2>/dev/null && echo yes || echo no)"
+assert_eq "[K9] an old requirements.json is never read: a fresh list, intake passes" "pass|RQLINE-1 RQCODE-1" \
+    "$(jq -r '.outcome' "$RES" 2>/dev/null)|$(jq -r '[.requirements[].id] | join(" ")' "$_REQ" 2>/dev/null)"
 rm -f "$_LAST"
 
 cleanup_test_env
