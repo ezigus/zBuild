@@ -16,7 +16,9 @@
 # RS3 [change] the run's (zb_records_seen_run_v): ZBUILD_RECORDS_SEEN when set;
 #              else from the template the process has loaded (the runner); else
 #              from the template file the runner names (_TPL_SOURCE_FILE), loaded
-#              once (the status comment's own process); none, nothing
+#              once (the status comment's own process); none, or one that
+#              cannot be read, rc 1 and nothing kept
+# RS4 [change] the status comment's process works it out once, before its loop
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,7 +69,16 @@ assert_eq "[RS3] the template's always-run stages count too" "finding:judge requ
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
     bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=""; zb_records_seen_run_v _r; printf "%s|%s" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
 assert_eq "[RS3] else from the template file the runner names, kept for the next read" "finding:design,test-author,build|finding:design,test-author,build" "$_sc"
-_sc="$(env -u ZBUILD_RECORDS_SEEN -u _TPL_SOURCE_FILE bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s" "$?" "$_r"' _ "$REPO_ROOT" 2>/dev/null)"
-assert_eq "[RS3] no template at all: nothing, rc 0" "0|" "$_sc"
+_sc="$(env -u ZBUILD_RECORDS_SEEN -u _TPL_SOURCE_FILE bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
+assert_eq "[RS3] no template at all: rc 1, nothing kept (the reader then takes nothing as done)" "1||unset" "$_sc"
+_sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$TEST_TEMP_DIR/gone.yaml" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
+assert_eq "[RS3] a template file that is gone: the same" "1||unset" "$_sc"
+
+# ── RS4 ──────────────────────────────────────────────────────────────────────
+# The status comment's own process works it out once, before its loop, so each
+# flush (a subshell) inherits it rather than loading the template again.
+_sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" ZBUILD_ISSUE= ZBUILD_RUN_ID= \
+    bash -c 'source "$1/scripts/lib/run-status-comment.sh"; rsc_main --state-dir "$2" --slug "" >/dev/null 2>&1; printf "%s" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" "$TEST_TEMP_DIR/sd4" 2>/dev/null)"
+assert_eq "[RS4] the status comment works it out once, before its loop" "finding:design,test-author,build" "$_sc"
 
 print_test_results

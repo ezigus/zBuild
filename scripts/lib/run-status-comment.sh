@@ -469,6 +469,7 @@ rsc_main() {
     # #2630 (ADR-067 §8): the renderer says when the repository has no rules
     # file; the runner starts this loop before it enters the worktree.
     [[ -n "$repo_root" ]] && export ZBUILD_RSC_REPO_ROOT="$repo_root"
+    local _rsc_seen=""; zb_records_seen_run_v _rsc_seen || true   # #2677: once, not every flush
     if [[ -z "$slug" || ! "$issue" =~ ^[1-9][0-9]*$ || ! "$run_id" =~ ^[A-Za-z0-9_.-]+$ ]]; then
         rsc_log "$state_dir" "cannot post: slug='${slug}' issue='${issue}' run_id='${run_id}'"
         return 0

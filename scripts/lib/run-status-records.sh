@@ -69,9 +69,11 @@ rsc_records_v() {
     # once for all its stages).
     if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_DONE_SD:-}" != "$sd" ]]; then
         local -a _rsf=("$sd"/artifacts/*-records.json)
-        local seen; zb_records_seen_run_v seen
+        # Not worked out (no template to read): nothing is taken as done.
+        local seen
         _RSC_DONE=" "; _RSC_WAITS=""
-        [[ -f "${_rsf[0]}" ]] && { zb_rec_done_v _RSC_DONE _RSC_WAITS "$seen" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; }; }
+        [[ -f "${_rsf[0]}" ]] && zb_records_seen_run_v seen \
+            && { zb_rec_done_v _RSC_DONE _RSC_WAITS "$seen" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; }; }
         _RSC_DONE_SD="$sd"
     fi
     local id w

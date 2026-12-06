@@ -323,7 +323,7 @@ _o="$(PATH="$_np"; zb_rec_status_line 1 "$LN" build "$_idn refused" "$SV"; zb_re
 assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a new finding refused")|$(_has "$_o" "(the library said: x)")"
 
 # ── D17 ──────────────────────────────────────────────────────────────────────
-TA="$T/records-ta.json"; TS="$T/records-ts.json"; TB0="$T/records-tb0.json"
+TA="$T/records-ta.json"; TS="$T/records-ts.json"
 zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
 zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
 _ans "$TS" test "$_ta1" fine "looked at it" "$TA"

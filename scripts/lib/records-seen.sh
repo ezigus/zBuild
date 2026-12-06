@@ -53,19 +53,20 @@ zb_records_seen_v() {
 # from the template this process has loaded (the runner: its flow and always-run
 # stages); else from the template file the runner names (_TPL_SOURCE_FILE),
 # loaded here once (the status comment's own process). Either is kept in
-# ZBUILD_RECORDS_SEEN for the next read. No template: nothing. Always rc 0.
+# ZBUILD_RECORDS_SEEN for the next read. No template, or one that cannot be
+# read: rc 1, nothing kept, so a reader takes nothing as done.
 zb_records_seen_run_v() {
     local -n _zrr="$1"
     _zrr=""
     if [[ -n "${ZBUILD_RECORDS_SEEN+x}" ]]; then _zrr="$ZBUILD_RECORDS_SEEN"; return 0; fi
     if [[ -z "${_TPL_STAGES[0]+x}" ]]; then
-        [[ -r "${_TPL_SOURCE_FILE:-}" ]] || return 0
+        [[ -r "${_TPL_SOURCE_FILE:-}" ]] || return 1
         declare -F load_template >/dev/null 2>&1 \
-            || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/template.sh" 2>/dev/null || return 0
-        load_template "$_TPL_SOURCE_FILE" >/dev/null 2>&1 || return 0
+            || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/template.sh" 2>/dev/null || return 1
+        load_template "$_TPL_SOURCE_FILE" >/dev/null 2>&1 || return 1
     fi
     declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
-        || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null || return 0
+        || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null || return 1
     zb_records_seen_v _zrr "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../plugins}" \
         ${_TPL_STAGES[@]+"${_TPL_STAGES[@]}"} ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"} || true
     export ZBUILD_RECORDS_SEEN="$_zrr"

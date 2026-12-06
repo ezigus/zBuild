@@ -31,7 +31,9 @@
 #              waits on, until every stage of the run that sees its kind has
 #              stated its status on it, and again while an open finding names
 #              it; a list kept on a rerun (nothing to write) is still this
-#              run's; an id the drawing escapes (…GH-1) is matched as done
+#              run's; an id the drawing escapes (…GH-1) is matched as done;
+#              when the stages that see a kind cannot be worked out, nothing is
+#              taken as done
 # IR11 [change] a try that wrote its list and then failed carries its own
 #              list's fingerprint, not the last list's
 set -uo pipefail
@@ -175,6 +177,9 @@ cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
 assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
 unset ZBUILD_RECORDS_SEEN
+# The stages that see each kind cannot be worked out (no template): nothing is taken as done.
+_oi=""; _ost=""; ( unset _TPL_SOURCE_FILE; rsc_records_items_v _oi _ost "$SH"; printf '%s' "$_oi" > "$TEST_TEMP_DIR/ir10u" )
+assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item" "RQHIGH-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"
 
 print_test_section "IR11: a failed try after its list was written"
 A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"
