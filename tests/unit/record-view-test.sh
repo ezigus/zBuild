@@ -41,6 +41,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+# shellcheck source=../../scripts/lib/records-seen.sh
+source "$REPO_ROOT/scripts/lib/records-seen.sh"
 
 print_test_header "every stage's records seen together (#2677, ADR-077)"
 setup_test_env "record-view"
@@ -246,13 +252,20 @@ assert_eq "[V6] the message names the record it carries by its stamp" "yes" \
 
 # ── V7 ───────────────────────────────────────────────────────────────────────
 # The done rule (decided with the user, 2026-12-05). Seen by: each kind and the
-# stages of the run that see it, as the engine gives it (ZBUILD_RECORDS_SEEN).
+# stages of the run that see it, made by its writer (zb_records_seen_v) from
+# the stages' manifests.
+_seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's manifest, seeing those kinds
+    local _d="$1" _s; shift
+    for _s in "$@"; do mkdir -p "$_d/agent/${_s%%:*}"
+        printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
+}
+PLG7="$T/plugins7"; _seen_plg "$PLG7" intake:requirement design:requirement test-author:requirement build:finding
 IN7="$T/r7-intake.json"; DE7="$T/r7-design.json"; TA7="$T/r7-ta.json"; TE7="$T/r7-test.json"
 _q1="" _q2="" _q3="" _fi=""
 zb_rec_new_v _q1 "$IN7" intake requirement RQFLAG "add a flag"
 zb_rec_new_v _q2 "$IN7" intake requirement RQBOTH "print its value"
 zb_rec_new_v _q3 "$IN7" intake requirement RQGONE "a requirement taken back"; zb_rec_move "$IN7" intake "$_q3" removed
-SEEN7="requirement:design,test-author,intake finding:build"
+SEEN7=""; zb_records_seen_v SEEN7 "$PLG7" design test-author intake build
 _done7() { local _d _w; zb_rec_done_v _d _w "$SEEN7" "$IN7" "$DE7" "$TA7" "$TE7" || { echo "rc $?"; return; }; printf '%s|%s' "$(echo $_d)" "$(echo "${_w//$'\n'/;}")"; }
 assert_eq "[V7] no stage has stated its status: nothing done, each waits on the stages that see its kind, its raiser aside; a removed one is neither" \
     "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
@@ -270,9 +283,9 @@ _ans "$DE7" design "$_fi" answered "fixed" '{}' "$TE7"
 assert_eq "[V7] another stage's answer does not close a finding: still not done" "|RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$TE7" test "$_fi" closed
 assert_eq "[V7] its raiser closes the finding: the record is done, and a closed finding is neither" "RQFLAG-1|RQBOTH-1 design test-author" "$(_done7)"
-SEEN7="finding:build"
+zb_records_seen_v SEEN7 "$PLG7" build
 assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
-SEEN7=""
+zb_records_seen_v SEEN7 "$PLG7"
 assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 
 print_test_results

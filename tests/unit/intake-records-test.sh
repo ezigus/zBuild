@@ -144,8 +144,18 @@ _ireq_records_write "$SD/artifacts/intake-records.json" '{"requirements":[{"id":
 cp "$SD/artifacts/intake-records.json" "$SD/saved/"
 # shellcheck source=../../scripts/lib/run-status-records.sh
 source "$REPO_ROOT/scripts/lib/run-status-records.sh"
-# The stages of the run that see each kind, as the engine gives them (ZBUILD_RECORDS_SEEN).
-export ZBUILD_RECORDS_SEEN="requirement:issue-acceptance finding:build"
+# The stages of the run that see each kind, made by their writer from the stages' manifests.
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+_seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's manifest, seeing those kinds
+    local _d="$1" _s; shift
+    for _s in "$@"; do mkdir -p "$_d/agent/${_s%%:*}"
+        printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
+}
+_seen_plg "$TEST_TEMP_DIR/plg10" issue-acceptance:requirement build:finding
+ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$TEST_TEMP_DIR/plg10" issue-acceptance build; export ZBUILD_RECORDS_SEEN
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
