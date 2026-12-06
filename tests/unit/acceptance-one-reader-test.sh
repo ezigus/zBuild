@@ -202,7 +202,7 @@ _ol=""; _design_one_line_specs_v _ol "$(printf '```acceptance\n%s\n%s\n```\n' 'D
 assert_eq "[#2647/SPEC-5] a [code] SPEC with no parts is" "- DSX-1" "${_ol%$'\n'}"
 
 print_test_section "design's prompt"
-_pr="$(sed -n '/^WIRING: Which existing file/,/^- After the build/p' "$REPO_ROOT/plugins/agent/design/lib/run.sh")"
+_pr="$(sed -n '/^WIRING: Which existing file/,/^- After the build/p' "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")"
 _bare=0; grep -qE '^[[:space:]]+(plugins|core|scripts)/[^[:space:]]+$' <<< "$_pr" && _bare=1
 assert_eq "[#2647/SPEC-6] the WIRING example lists its paths as - items, as every KEY: list is written" "0" "$_bare"
 # The prompt's own examples, written into a design, read as the WIRING they show.

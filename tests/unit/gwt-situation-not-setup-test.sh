@@ -39,10 +39,10 @@ _N="$TEST_TEMP_DIR/n"; _P="$TEST_TEMP_DIR/p"
 _l() { grep "^$2|" "$1" | sed -n 1p | cut -d'|' -f2-; }
 
 print_test_section "G1: design's prompt"
-_dp="$(tr -s '[:space:]' ' ' < "$REPO_ROOT/plugins/agent/design/lib/run.sh")"
+_dp="$(tr -s '[:space:]' ' ' < "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")"
 assert_contains "[G1] a Given is the situation the code is in" "$_dp" "Given:\\\` the situation the code is in before the When — never the steps a test takes to get there."
 assert_contains "[G1] a Then is what can be seen, never how a test looks" "$_dp" "never how a test looks for it"
-if grep -q 'Cleanup:' <<< "$(sed -n '/Under its line, each \[code\]/,/The status says what work/p' "$REPO_ROOT/plugins/agent/design/lib/run.sh")"; then
+if grep -q 'Cleanup:' <<< "$(sed -n '/Under its line, each \[code\]/,/The status says what work/p' "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")"; then
     assert_fail "[G1] the parts design writes have no Cleanup:" "the prompt still lists Cleanup:"
 else assert_pass "[G1] the parts design writes have no Cleanup:"; fi
 
