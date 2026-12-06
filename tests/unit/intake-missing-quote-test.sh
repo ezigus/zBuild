@@ -14,7 +14,7 @@
 # the end may be left off). A line the issue writes as a list item starts its
 # sentence after the bullet and the item's own label ("- **R6.** ").
 #
-# M1 [change] a paraphrased MISSING line is refused and asked again once, with
+# M1 [change] a paraphrased missing requirement is refused and asked again once, with
 #             the reason; the whole R6 item on the second answer is kept
 # M2 [change] the whole R6 item (two sentences, backticks dropped) passes on
 #             the first answer: no re-ask
@@ -22,7 +22,7 @@
 #             "Nothing under `core/` calls `gh` for the label" — is refused
 # M4 [change] a paraphrase on both answers does not stop the run: the line is
 #             kept, and intake's result notes it is not in the issue's words
-# M5 [guard]  a MISSING line that writes the list's ids for the issue's own item
+# M5 [guard]  a missing requirement that writes the list's ids for the issue's own item
 #             names (as the check is told to) passes when its other words are
 #             the issue's
 # M7 [change] the check is told what the issue's words are: whole sentences,
@@ -40,7 +40,7 @@
 #             issue: its words between the ids are held to one sentence, in
 #             order ("RQCLM-1 and RQCLM-2 the check with that finding" fails)
 # M12 [change] the issue is made ready for the comparison once a call, not
-#             once a MISSING line (a 195 KB issue took seconds a line)
+#             once a missing requirement (a 195 KB issue took seconds a line)
 # M13 [guard]  the reviewer's cases (#2569 review): whole sentences pass;
 #             parts, paraphrases and ids the issue does not write do not
 set -uo pipefail
@@ -99,12 +99,12 @@ _set_gh_mock "Claim an issue across machines" "$_body" 0
 WRITE_REPLY='REQUIREMENT: RQLBL-1 A local run and a CI run use the same label, `zbuild:claimed`. There is no machine name in the label. (from P1)'
 
 # ── M1 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='MISSING: RQCLM-1 The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'
-CHECK_REPLY_2="MISSING: RQCLM-1 $_R6_1 $_R6_2"
+CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: P4'
+CHECK_REPLY_2="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: P4'
 _intake
 assert_eq "[M1] the paraphrase is asked again once" "3" "$CALLS"
 _p3="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)"
-assert_contains "[M1] ...saying it is not in the issue's words" "$_p3" "RQCLM-1 is not in the issue's words"
+assert_contains "[M1] ...saying it is not in the issue's words" "$_p3" "RQCLM is not in the issue's words"
 assert_eq "[M1] the whole R6 on the second answer: intake passes" "pass" "$OUTCOME"
 assert_contains "[M1] ...and R6's main point is in the list" "$(_texts)" "called through the plugin registry"
 
@@ -113,47 +113,46 @@ assert_contains "[M7] the check is told the issue's words are whole sentences" "
     "The issue's words are its own sentences, copied as written: the whole sentence or item, never a paraphrase and never a part of a sentence."
 
 # ── M2 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY="MISSING: RQCLM-1 ${_R6_1//\`/} ${_R6_2//\`/}"; CHECK_REPLY_2=""
+CHECK_REPLY="RQCLM: open — ${_R6_1//\`/} ${_R6_2//\`/}"$'\nsource: P4'; CHECK_REPLY_2=""
 _intake
 assert_eq "[M2] the whole R6 item passes" "pass" "$OUTCOME"
 assert_eq "[M2] ...on the first answer" "2" "$CALLS"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='MISSING: RQCLM-1 The label calls (`gh issue edit`) are in `plugins/claim-coordinator/github-labels/`'
-CHECK_REPLY_2="MISSING: RQCLM-1 $_R6_1"
+CHECK_REPLY='RQCLM: open — The label calls (`gh issue edit`) are in `plugins/claim-coordinator/github-labels/`'$'\nsource: P4'
+CHECK_REPLY_2="RQCLM: open — $_R6_1"$'\nsource: P4'
 _intake
 assert_eq "[M3] a part of a sentence is asked again" "3" "$CALLS"
-assert_contains "[M3] ...saying so" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)" "RQCLM-1 is not in the issue's words"
+assert_contains "[M3] ...saying so" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)" "RQCLM is not in the issue's words"
 assert_eq "[M3] one whole sentence of the item passes" "pass" "$OUTCOME"
-CHECK_REPLY='MISSING: RQCLM-1 Nothing under `core/` calls `gh` for the label'
+CHECK_REPLY='RQCLM: open — Nothing under `core/` calls `gh` for the label'$'\nsource: P4'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M3] the run's \"Nothing under core/ …\" piece is asked again" "3" "$CALLS"
-assert_contains "[M3] ...and, still a part, is noted as not in the issue's words" "$(_notes)" "RQCLM-1 is not in the issue's words"
+assert_contains "[M3] ...and, still a part, is noted as not in the issue's words" "$(_notes)" "RQCLM is not in the issue's words"
 
 # ── M4 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='MISSING: RQCLM-1 The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'
+CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: P4'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M4] a paraphrase on both answers does not stop the run" "pass" "$OUTCOME"
 assert_contains "[M4] ...the line is kept in the list" "$(_texts)" "The coordinator's claim hook adds the"
 assert_contains "[M4] ...and intake's result names it as not in the issue's words" "$(_notes)" \
-    "RQCLM-1 is not in the issue's words: \"The coordinator's claim hook adds the \`zbuild:claimed\` label\""
-assert_contains "[M4] ...so does intake's summary" "$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)" "RQCLM-1 is not in the issue's words"
-CHECK_REPLY="MISSING: RQCLM-1 $_R6_1"
+    "RQCLM is not in the issue's words: \"The coordinator's claim hook adds the \`zbuild:claimed\` label\""
+assert_contains "[M4] ...so does intake's summary" "$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)" "RQCLM is not in the issue's words"
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: P4'
 _intake
 assert_eq "[M4] a line in the issue's words leaves no note" "" "$(_notes)"
 
 # ── M5 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY="MISSING: RQCLM-1 $_R6_1
-MISSING: RQTST-1 Tests cover RQLBL-1 and RQCLM-1."
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: P4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: P5'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M5] the list's ids in place of the issue's item names pass" "pass" "$OUTCOME"
 assert_eq "[M5] ...on the first answer" "2" "$CALLS"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='LIMIT: RQNMC-1 Do not put a machine name in the label (from P1)'
+CHECK_REPLY=$'RQNMC: open — Do not put a machine name in the label\nsource: P3\nlimit: true'
 _intake
 assert_eq "[M6] a limit's \"Do not\" line is not held to the issue's words" "pass" "$OUTCOME"
 assert_eq "[M6] ...on the first answer" "2" "$CALLS"
@@ -190,7 +189,7 @@ _body="## Required behavior
   stage and its \`release\` hook called on exit.
 - **R7.** Tests cover R5 and R6."
 _set_gh_mock "Claim an issue across machines" "$_body" 0
-CHECK_REPLY="MISSING: RQCLM-1 $_R6_1 $_R6_2"; CHECK_REPLY_2=""
+CHECK_REPLY="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: P4'; CHECK_REPLY_2=""
 _intake
 assert_eq "[M10] #1764's R6, hard-wrapped in its item, passes" "pass" "$OUTCOME"
 assert_eq "[M10] ...on the first answer" "2" "$CALLS"
@@ -208,9 +207,7 @@ _in "[M11] ...as is one id for the two labels" in "Tests cover RQLBL-1." "$_body
 eval "_m12_orig_$(declare -f _ireq_issue_norm_v)"
 _M12_N=0
 _ireq_issue_norm_v() { _M12_N=$(( _M12_N + 1 )); _m12_orig__ireq_issue_norm_v "$@"; }
-CHECK_REPLY="MISSING: RQCLM-1 $_R6_1
-MISSING: RQCLM-2 $_R6_2
-MISSING: RQTST-1 Tests cover RQLBL-1 and RQCLM-1."
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: P4\n\n'"RQCLM: open — $_R6_2"$'\nsource: P4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: P5'
 _intake
 assert_eq "[M12] three MISSING lines: intake passes" "pass" "$OUTCOME"
 assert_eq "[M12] ...and the issue is made ready once, for the one check call" "1" "$_M12_N"

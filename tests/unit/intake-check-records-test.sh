@@ -29,7 +29,8 @@
 # IC8 [change] intake's questions are findings (type question) in its records,
 #              about the issue text that holds their words; one already open
 #              with the same words is not raised again; the check is shown
-#              each open one and closes it, saying answered or not needed, and
+#              each open one and closes it, saying answered (quoting the
+#              issue's words that answer it) or not needed, and
 #              may make no other move on it; the result's questions are the
 #              open ones, and those the check closed this try are its dropped
 set -uo pipefail
@@ -130,11 +131,11 @@ assert_eq "[IC8] the result's questions: the open ones, in the one form, under t
 _r="$(_go "$A8")"
 assert_eq "[IC8] raised again with the same words: no second finding" "1" "$(_rec '[.records[] | select(.kind == "finding")] | length' "$A8")"
 assert_contains "[IC8] the check is shown each open question" "$(_prompt 2)" 'RQASKQ-1: open — "Print its value when set."'
-C=$'RQASKQ-1: closed — answered: the comment says to print it in hex'
+C=$'RQASKQ-1: closed — answered: Also print it in hex.'
 _r="$(_go "$A8")"
 assert_eq "[IC8] the check closes it, saying why" "closed" "$(_rec '.records[] | select(.id == "RQASKQ-1") | .state' "$A8")"
 _uq="" _ud=""; _ireq_questions_result_v _uq _ud "$A8/intake-records.json"
-assert_eq "[IC8] ...no longer in the result's questions; in its dropped, answered, with its why" "[]|RQASKQ-1|answered|the comment says to print it in hex" \
+assert_eq "[IC8] ...no longer in the result's questions; in its dropped, answered, with its why" "[]|RQASKQ-1|answered|Also print it in hex." \
     "$_uq|$(jq -r '.[0] | "\(.id)|\(.verdict)|\(.why)"' <<< "$_ud")"
 A9="$TEST_TEMP_DIR/a9"; C=$'RQASKQ-1: confirmed — still asked'; C2='LOOP_COMPLETE'
 W=$'REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)\nUNCLEAR U1 | "Print its value when set." | in decimal, or in hex | ASSUMED: in decimal'

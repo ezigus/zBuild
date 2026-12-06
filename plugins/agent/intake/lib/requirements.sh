@@ -362,9 +362,14 @@ _intake_requirements_json_v() {
         _new+="${ids[i]}"$'\x1f'"${texts[i]}"$'\x1f'"${_IREQ_FROM[${ids[i]}]:-}"; [[ "$_lims" == *" ${ids[i]} "* ]] && _new+=$'\x1f'L
         _new+=$'\n'
     done
+    local _relisted _rli
     for i in "${!rm_ids[@]}"; do
         _x="${rm_ids[i]}"
-        if _ireq_rmlim_was "$_x"; then
+        [[ " $_pend" == *" $_x "* ]] && continue   # removed twice: pending once
+        # Its words listed again as a limit under another id: an ordinary removal.
+        _relisted=""
+        for _rli in "${!ids[@]}"; do [[ "${texts[_rli]}" == "${_IREQ_PREV_TEXT[$_x]:-}" && "$_lims" == *" ${ids[_rli]} "* ]] && _relisted=1; done
+        if _ireq_rmlim_was "$_x" && [[ -z "$_relisted" ]]; then
             _pend+="$_x "; _new+="$_x"$'\x1f'"${_IREQ_PREV_TEXT[$_x]:-}"$'\x1f\x1f'L$'\n'
         else _rm+="$_x"$'\x1f'"${_IREQ_PREV_TEXT[$_x]:-}"$'\x1f'"${rm_why[i]}"$'\n'; fi
     done

@@ -8,14 +8,16 @@
 #
 # P1 [change] the writing call is told a note about order, scheduling or what
 #             to run alongside is not a requirement
-# P2 [change] the check call is told it may answer NOT-A-REQUIREMENT for one
-# P3 [change] an item the check answers NOT-A-REQUIREMENT for leaves the list,
-#             kept as removed with the check's reason, so it never comes back
-# P4 [guard]  NOT-A-REQUIREMENT for an id the list does not have is asked again
+# P2 [change] the check call is told it may move one to removed, saying why
+#             (#2678: the check answers in the record form)
+# P3 [change] an item the check moves to removed leaves the list, kept as
+#             removed with the check's reason, so it never comes back
+# P4 [guard]  a removal of an id the list does not have is asked again
 # P5 [change] (#2527) the check call is shown each removed item with its words
 #             and why, not only its id, and told such an item needs no line
-# P6 [change] (#2527) ...and NOT-A-REQUIREMENT for an id the list does not have
-#             is asked again with "leave the line out", never "name a listed id".
+# P6 [change] (#2527) ...and a removal of an id the list does not have is
+#             asked again, saying it is not in what it was shown, never "name a
+#             listed id".
 #             #1805 run 43130129438: shown only removed ids, the check named the
 #             removed cycle note again as RQTEST-2; told to name a listed id, it
 #             named RQRESU-4, a real requirement, and that left the list.
@@ -64,11 +66,11 @@ _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage.\n\nOrder: do not 
 
 # ── P1 / P2 / P3 ─────────────────────────────────────────────────────────────
 REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
-       [2]=$'LOOP_COMPLETE\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it (from P1)')
+       [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 assert_contains "[P1] the writing call is told a note about when to run the work is not a requirement" \
     "$(_prompt 1)" "how or when to do the work"
-assert_contains "[P2] the check call may answer NOT-A-REQUIREMENT" "$(_prompt 2)" "NOT-A-REQUIREMENT: <id> — <why>"
+assert_contains "[P2] the check call may move it to removed, saying why (#2678: the record form)" "$(_prompt 2)" "LOOP-2: removed — <why>"
 assert_eq "[P3] the note leaves the list" "RQRHYD-1" "$(_ids)"
 assert_eq "[P3] ...kept as removed, with the check's reason" \
     "RQORDE-1|Do not run this in parallel with #1714.|it says when to run the work; no change can show it" \
@@ -77,19 +79,19 @@ assert_eq "[P3] intake passes" "pass" "$OUTCOME"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
 REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)'
-       [2]=$'NOT-A-REQUIREMENT: RQNOPE-1 — never listed (from P1)'
+       [2]=$'RQNOPE-1: removed — never listed'
        [3]=$'LOOP_COMPLETE')
 _intake
-assert_contains "[P4] NOT-A-REQUIREMENT for an id the list lacks is asked again" "$(_prompt 3)" "RQNOPE-1"
+assert_contains "[P4] a removal of an id the list lacks is asked again" "$(_prompt 3)" "RQNOPE-1"
 assert_eq "[P4] ...and answered right, intake passes with its list" "RQRHYD-1" "$(_ids)"
-assert_contains "[P6] ...told to leave that line out" "$(_prompt 3)" "RQNOPE-1 is not in the list, so leave that line out"
+assert_contains "[P6] ...told the id is not in what it was shown" "$(_prompt 3)" "RQNOPE-1 is not in this message"
 assert_not_contains "[P6] ...never to name a listed id" "$(_prompt 3)" "name only a listed id"
 
 # ── P5 ───────────────────────────────────────────────────────────────────────
 # The last run removed the order note (P3's list); the issue has since changed,
 # so both calls are made again.
 REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
-       [2]=$'LOOP_COMPLETE\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it (from P1)')
+       [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrder: do not run this in parallel with #1714.' 0
 REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage, in order. (from P1)' [2]=$'LOOP_COMPLETE')
@@ -98,7 +100,7 @@ intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
 assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Do not run this in parallel with #1714."
 assert_contains "[P5] ...and why it was removed" "$(_prompt 2)" "it says when to run the work; no change can show it"
-assert_contains "[P5] ...and told it needs no line" "$(_prompt 2)" "An item already removed needs no line"
+assert_contains "[P5] ...and told it needs nothing" "$(_prompt 2)" "An item already removed needs nothing"
 
 cleanup_test_env
 print_test_results

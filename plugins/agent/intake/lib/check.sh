@@ -81,12 +81,20 @@ _ireq_check_records() {
                           | if $o.fields.limit == true then . else .words += [{code: $o.code, text: $o.text}] end end
                     elif $o.op == "move" and $o.to == "closed" and ([$f[0].records[]? | select(.kind == "finding") | .id] | index($o.id)) != null then
                       .ops += [$o]
+                      # An answered question quotes the issue words that answer it (#2571).
+                      | (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
+                      | if $q != null then .answers += [{id: $o.id, q: $q}] else . end
                     elif $o.op == "move" and $o.to == "removed" then
                       if ($lims | index($o.id)) != null and ($pend | index($o.id)) == null then .probs += ["\($o.id) is a limit — something the change must not do — and is kept: write no removed line for it"]
                       else .ops += [$o | .note = {why: ($o.note.text // "")}] end
                     else .probs += ["line \($o.line): the check makes a new requirement, moves one to removed or closes a question, nothing else"] end)' <<< "$ops" 2>/dev/null)" \
                 || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read the check's answer against its records"; return 1; }
             hard="$(jq -r '.probs | join("\n")' <<< "$out")"
+            while IFS=$'\x1f' read -r code text; do
+                [[ -n "$code" ]] || continue
+                _zb_unclear_words_hold "$issue" "$text" \
+                    || hard+="${hard:+$'\n'}$code is answered with words that are not in the issue: \"${text:0:100}\" — quote the issue's own words that answer it"
+            done < <(jq -r '(.answers // [])[] | "\(.id)\u001f\(.q)"' <<< "$out")
             while IFS=$'\x1f' read -r code text; do
                 [[ -n "$code" ]] || continue
                 [[ -n "$_ni" ]] || _ireq_issue_norm_v _ni "$issue"
