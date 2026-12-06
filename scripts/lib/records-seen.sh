@@ -14,26 +14,28 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # _zb_records_map_v <var> <sees|creates> <prefixes 0|1> <plugins_root> <stage…>
 # — "kind:id,id kind:id": each kind some stage sees (or creates), kinds in name
 # order, with the manifest ids of those stages in the order given, each once;
-# with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order.
+# with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order,
+# and each such stage whose manifest says stops_run: true, "!id" (#2677 step 4).
 # A stage no manifest serves (a loop's own name) adds nothing. In this shell.
 _zb_records_map_v() {
-    local -n _zrs="$1"; local _key="$2" _wpx="$3" _proot="$4" _st _m _id _px _k _l _zrs_kinds _zrs_px=""; shift 4
+    local -n _zrs="$1"; local _key="$2" _wpx="$3" _proot="$4" _st _m _id _px _k _l _zrs_kinds _zrs_px="" _zrs_stop="" _sr; shift 4
     local -A _by=() _done=()
     local -a _kinds=()
     _zrs=""
     for _st in "$@"; do
         _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue
         [[ -r "$_m" ]] || continue
-        _id=""; _px=""
+        _id=""; _px=""; _sr=0
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && _id="${BASH_REMATCH[1]}"
             [[ "$_l" =~ ^id_prefix:[[:space:]]*\"?([A-Z]{2})\"? ]] && _px="${BASH_REMATCH[1]}"
-            [[ -n "$_id" && -n "$_px" ]] && break
+            [[ "$_l" =~ ^[[:space:]]{2}stops_run:[[:space:]]*true[[:space:]]*$ ]] && _sr=1
         done < "$_m"
         [[ -n "$_id" && -z "${_done[$_id]:-}" ]] || continue
         _done[$_id]=1
         zb_manifest_records_v _zrs_kinds "$_m" "$_key" 2>/dev/null || continue
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && -n "$_px" ]] && _zrs_px+=" @$_px:$_id"
+        [[ -n "$_zrs_kinds" && "$_wpx" == 1 && "$_sr" == 1 ]] && _zrs_stop+=" !$_id"
         for _k in $_zrs_kinds; do
             [[ -n "${_by[$_k]:-}" ]] || _kinds+=("$_k")
             _by[$_k]+="${_by[$_k]:+,}$_id"
@@ -50,7 +52,7 @@ _zb_records_map_v() {
         _kinds[_j + 1]="$_t"
     done
     for _k in ${_kinds[@]+"${_kinds[@]}"}; do _zrs+="${_zrs:+ }$_k:${_by[$_k]}"; done
-    _zrs+="$_zrs_px"; _zrs="${_zrs# }"
+    _zrs+="$_zrs_px$_zrs_stop"; _zrs="${_zrs# }"
     return 0
 }
 

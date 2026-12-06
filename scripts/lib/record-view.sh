@@ -144,6 +144,25 @@ zb_rec_done_v() {
     return 0
 }
 
+# zb_records_stop_reason_v <var> <own-file> <makers> <file…> — why the try of
+# the stage whose records file is <own-file> stops the run (#2677 step 4): the
+# first of its open findings meant for a stage whose manifest says stops_run
+# ("!<id>" in <makers>), "<id>: <text>"; empty when there is none. With no such
+# stage in the run, nothing is read. Rc as zb_rec_view's.
+zb_records_stop_reason_v() {
+    local -n _zsr="$1"; local _own="$2" _mk="$3" _by="" _c=""; shift 3
+    _zsr=""
+    [[ " $_mk" == *" !"* && -s "$_own" ]] || return 0
+    IFS= read -r -d '' _c < "$_own" || true
+    [[ "$_c" =~ \"by\":\"([a-z][a-z0-9_-]*)\" ]] && _by="${BASH_REMATCH[1]}"
+    _zb_rec_view_run 'def viewtail: makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
+      | ([$makers | split(" ")[] | select(startswith("!")) | ltrimstr("!")]) as $stop
+      | [.[] | select(.by == $owner and $rules[.kind].fields.about != null) | select(.state as $st | ($rules[.kind].closed | index($st)) == null)
+          | select(any(targets($m; $kindof)[]; . as $t | $stop | index($t))) | "\(.id): \(.text)"] | first // "";' \
+        --arg makers "$_mk" --arg owner "$_by" -- "$@" || return
+    _zsr="$_ZB_REC_VIEW_OUT"
+}
+
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
 # to another (the engine decides where it goes): the records it carries and those
 # its reply owes an answer for (ids split on white space, never globbed; owed

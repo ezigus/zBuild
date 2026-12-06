@@ -23,6 +23,15 @@
 #              its stage's latest answer; a later answer takes it back
 # FR4 [change] a record that is not a finding has no targets: every stage that
 #              sees its kind is shown it
+# FR5 [change] a stage whose manifest says stops_run is marked in the makers
+#              ("!<id>"); a stage's open finding meant for such a stage is the
+#              reason its try stops the run (zb_records_stop_reason_v), its id
+#              and text; a closed one, or one meant for no such stage, is
+#              none; with no such stage in the run, nothing is read
+# FR6 [change] the stage's result says so: a try that ended pass or fail with
+#              such a finding open ends misconfigured (a person fixes it),
+#              naming the finding (stage_result_write); with none, its outcome
+#              stands
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,5 +103,37 @@ assert_eq "[FR3] ...or re-points it to a named record: its creator" "test-author
 
 # ── FR4 ──────────────────────────────────────────────────────────────────────
 assert_eq "[FR4] a test record has no targets" "" "$(_targets "$_t")"
+
+# ── FR5 ──────────────────────────────────────────────────────────────────────
+printf 'id: intake\nid_prefix: RQ\nkind: agent\nrecords:\n  creates: [requirement]\n  stops_run: true\n' > "$PLG/agent/intake/manifest.yaml"
+MK5=""; zb_records_makers_v MK5 "$PLG" intake test-author build test
+assert_eq "[FR5] a stage that stops the run on findings about its records is marked" \
+    "change:build finding:test-author,build,test requirement:intake test:test-author @RQ:intake @TA:test-author @BU:build @TE:test !intake" "$MK5"
+IN5="$T/intake-records.json"; TE5="$T/test5-records.json"; _q="" _h="" _k=""
+zb_rec_new_v _q "$IN5" intake requirement RQFLAG "add a flag"
+zb_rec_new_v _h "$TE5" test finding TEREQQ "RQFLAG-1 contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{kinds: ["requirement"], about: [$q]}')"
+zb_rec_new_v _k "$TE5" test finding TETEST "no test proves it" '{"kinds": ["test"]}'
+_why=""; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"; _rc=$?
+assert_eq "[FR5] an open finding meant for that stage stops the run: its id and text" "0|$_h: RQFLAG-1 contradicts the code's exit codes" "$_rc|$_why"
+zb_rec_move "$TE5" test "$_h" closed
+_why="x"; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"
+assert_eq "[FR5] closed, and one meant for a stage that does not stop: none" "" "$_why"
+_why="x"; _sc="$(PATH=/nonexistent; zb_records_stop_reason_v _why "$TE5" "$MK" "$IN5" "$TE5"; printf '%s|%s' "$?" "$_why")"
+assert_eq "[FR5] no stage of the run stops on findings: none, and no program runs" "0|" "$_sc"
+
+# ── FR6 ──────────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+A6="$T/a6"; mkdir -p "$A6"; _h6=""
+zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
+zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "RQFLAG-1 contradicts the code's exit codes" '{"kinds": ["requirement"], "about": ["RQFLAG-1"]}'
+( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
+  stage_result_write "$A6/test-results.json" fail "1 check failed" )
+assert_eq "[FR6] a try with an open finding a person must fix ends misconfigured, naming it" "misconfigured|yes" \
+    "$(jq -r '.outcome' "$A6/test-results.json")|$(jq -r '.reason' "$A6/test-results.json" | grep -qF "$_h6: RQFLAG-1 contradicts" && echo yes || echo no)"
+( export ZBUILD_RECORDS_MAKERS="$MK" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
+  stage_result_write "$A6/test-results.json" fail "1 check failed" )
+assert_eq "[FR6] with no stage of the run stopping on findings, its outcome stands" "fail|1 check failed" \
+    "$(jq -r '"\(.outcome)|\(.reason)"' "$A6/test-results.json")"
 
 print_test_results

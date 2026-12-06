@@ -18,6 +18,9 @@
 #             type records.json@2, named <name>-records.json, and one that
 #             declares such an output creates records; any other key or list
 #             form is named
+# M3 [change] `stops_run: true` (or false) says findings about the records the
+#             stage creates stop the run (#2677 step 4); any other value, or
+#             one on a stage that creates nothing, is named
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,9 +79,19 @@ assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the 
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: ${artifact_dir}/s-records.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates or sees")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees or stops_run")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
+
+# ── M3 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: true' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] stops_run: true on a stage that creates records passes" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: false' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] ...and false" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: yes' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] any other value fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is true or false")"
+_lintm 'id: s' 'records:' '  sees: [finding]' '  stops_run: true'
+assert_eq "[M3] on a stage that creates nothing it fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is for a stage that creates records")"
 
 print_test_results
 exit $((FAIL > 0))

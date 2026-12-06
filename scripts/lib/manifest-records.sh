@@ -41,13 +41,14 @@ zb_manifest_records_v() {
 # creates records has an id_prefix and an output of type records.json@2 named
 # <name>-records.json (its saved copy is found by that name), and
 # one with such an output creates records; no key but creates and sees, each
-# written [kind, kind]. Prints each problem, naming the manifest; rc 1 when
+# written [kind, kind], and stops_run (true or false; true only on a stage that
+# creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop
     for _m in "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
-        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""
+        _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
             [[ "$_l" =~ ^[[:space:]]+-[[:space:]]+id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _oid="${BASH_REMATCH[1]}"; _opath=""; }
@@ -65,8 +66,12 @@ zb_manifest_records_check() {
             [[ "$_l" =~ ^[[:space:]]*(#.*)?$ ]] && continue
             if [[ "$_l" =~ ^[[:space:]]{2}([a-z_]+): ]]; then
                 _k="${BASH_REMATCH[1]}"
-                if [[ "$_k" != creates && "$_k" != sees ]]; then
-                    printf '%s: records: %s is not creates or sees\n' "$_rel" "$_k"; _bad=1
+                if [[ "$_k" == stops_run ]]; then
+                    # #2677 step 4: findings about its records stop the run.
+                    [[ "$_l" =~ ^[[:space:]]{2}stops_run:[[:space:]]*(true|false)[[:space:]]*$ ]] && _stop="${BASH_REMATCH[1]}" \
+                        || { printf '%s: records: stops_run is true or false\n' "$_rel"; _bad=1; }
+                elif [[ "$_k" != creates && "$_k" != sees ]]; then
+                    printf '%s: records: %s is not creates, sees or stops_run\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
@@ -85,6 +90,7 @@ zb_manifest_records_check() {
         elif [[ "$_rout" == 1 ]]; then
             printf '%s: declares a records output but creates no kind\n' "$_rel"; _bad=1
         fi
+        [[ "$_stop" == true && -z "$_cr" ]] && { printf '%s: records: stops_run is for a stage that creates records\n' "$_rel"; _bad=1; }
     done
     return "$_bad"
 }
