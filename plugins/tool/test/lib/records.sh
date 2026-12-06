@@ -146,9 +146,14 @@ _test_records_write() {
         (if $done and $whole and ($bad | not) then
            ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
            | [$want[] | (if .ids then .ids else about(.files // []) end)[]] as $abouted
+           # A kind a failing check needs changed, naming no record of it: the
+           # finding is meant for every one of that kind, so none holds.
+           | ($oth | map({key: .id, value: .kind}) | from_entries) as $kindof
+           | [$want[] | (if .ids then .ids else about(.files // []) end) as $wa
+               | (.fix | fixkinds)[] as $k | select(any($wa[]; $kindof[.] == $k) | not) | $k] as $blanket
            | (($doc // {}).answers // []) as $ans
            | $oth[] | select(.kind == "test" or .kind == "change") | . as $r
-           | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)
+           | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null and ($blanket | index($r.kind)) == null)
            | (([.history[]? | select(.noted != true)] | last | .stamp) // .born) as $lm
            | select(any($ans[]; .id == $r.id and .of == $r.born and .after == $lm and .state == "holds") | not)
            | {op: "answer", id: .id, kind: .kind, state: "holds", seen: .state, of: .born, after: $lm,

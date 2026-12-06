@@ -44,8 +44,9 @@
 #             (#2677 R2, ADR-077 step 7): on a try whose suite ran to its end,
 #             holds on each open one no failing check of its is about, once
 #             for each move of it; none on one a failing check is about (the
-#             finding is its status), on a closed one, or when the suite did
-#             not run to its end; its manifest sees both kinds
+#             finding is its status), on any of a kind a failing check needs
+#             changed without naming one of it, on a closed one, or when the
+#             suite did not run to its end; its manifest sees both kinds
 # R5 [change] records that cannot be written fail the run, the reason in
 #             zb_rec_status_line's words; a file that cannot be used is the
 #             library's to name (rc 2), never a jq error
@@ -318,6 +319,12 @@ assert_eq "[R11] stated once for each move: the next try says nothing again" "$_
 zb_rec_move "$A11/build-records.json" build "$_cb" not-mine
 _test_records_write test "$A11" "$OUT11"
 assert_eq "[R11] ...moved by its creator, it is stated again" "$_cb $_cb ${_ta[1]}" "$(_holds)"
+A13="$TEST_TEMP_DIR/a13"; mkdir -p "$A13"; cp "$A11/test-author-records.json" "$A11/build-records.json" "$A13/"
+_test_write_result "$A13/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/a-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "a works", "detail": "expected 1 got 2"}]}]' >/dev/null 2>&1
+_test_records_write test "$A13" "$A13/test-results.json"
+assert_eq "[R11] a failing check that needs a code change but names no change: holds on no change, only on the tests it is not about" \
+    "${_ta[1]}" "$(jq -r '[(.answers // [])[] | select(.state == "holds") | .id] | sort | join(" ")' "$A13/test-records.json")"
 A12="$TEST_TEMP_DIR/a12"; mkdir -p "$A12"; cp "$A11/test-author-records.json" "$A11/build-records.json" "$A12/"
 _test_write_result "$A12/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 printf 'x\ntotal: ABORTED\n' > "$A12/test-output.log"
