@@ -162,6 +162,8 @@ printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: i
 FAKE_EDIT=tests/fixtures/seed.txt _run
 _tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.kinds == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR5] its own finding answered not mine for the test: a record naming the test holds it" "$_tr" "in the test folders"
+assert_eq "[BR5] the hand-over is of type handed, build's own of type own-check (#2677 step 5)" "handed|own-check" \
+    "$(jq -r '[([.records[]? | select(.fields.check == "handed")][0].fields.type), ([.records[]? | select(.fields.check != "handed")][0].fields.type)] | join("|")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR5] ...with build's answer" "$_tr" "it pins the old text"
 assert_eq "[BR5] the change put back again this try is still build's own record" "open|change" \
     "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.kinds // [] | join(","))"' "$A/build-records.json" 2>/dev/null)"

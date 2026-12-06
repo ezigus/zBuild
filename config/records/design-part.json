@@ -11,6 +11,7 @@
   "fields": {
     "part": {"type": "string"},
     "requirements": {"type": "array"},
-    "breaks": {"type": "array"}
+    "breaks": {"type": "array"},
+    "type": {"type": "string"}
   }
 }

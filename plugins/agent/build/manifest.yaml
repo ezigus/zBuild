@@ -29,6 +29,40 @@ description: |
 records:
   creates: [finding, change]
   sees: [finding]
+  kinds:
+    finding:
+      description: "what build found wrong in its own try: a design step refused, a file no step asks for, a change put back, a test still failing, a secret, a step waiting for another stage"
+      words:
+        open: "build found it"
+        confirmed: "build found it again"
+        overturned: "build found it was not so"
+        closed: "build no longer finds it"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+    change:
+      description: "the work build did for one design step: the step and the files it changed"
+      words:
+        open: "build is working on the step"
+        done: "build finished the step"
+        wrong: "build found the step cannot be done as written"
+        not-mine: "build says the step is another stage's to do"
+        fine: "a stage checked the change and found nothing wrong"
+  types:
+    finding:
+      own-check:
+        description: "one of build's own checks found its try wrong"
+        raise_when: "never: build raises it itself"
+        fields: [kinds, check]
+      handed:
+        description: "a finding of build's own handed to the kind that must change, with build's answer"
+        raise_when: "never: build raises it itself"
+        fields: [kinds, check, handed_at]
+    change:
+      step-work:
+        description: "the files build changed for one design step"
+        raise_when: "when the change does not do what its step asks, or breaks a test"
+        fields: [step, files]
 
 hooks:
   run: build_stage_run

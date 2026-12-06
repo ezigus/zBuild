@@ -26,6 +26,11 @@
 #             to that kind's creators with the answer; a later answer from the
 #             same stage replaces it
 # W8 [change] test-author's own records reach its next try and design
+# W9 [change] a stage that keeps or sees records is shown the run's record
+#             kinds and types (#2677 step 5): each kind with the stage that
+#             creates it and its description, each type with what it is, when
+#             to raise a finding about it, and its fields; a stage with no
+#             records is shown none
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -160,6 +165,14 @@ assert_contains "[W8] test-author's next try is shown its own finding about a te
 assert_contains "[W8] ...and its own finding for a design part, as its raiser" "$(_pw test-author)" "(opened by test-author): SPEC-2 cannot be proven by any test"
 _no "[W8] design is not shown it: it creates no design parts yet" "$(_pw design)" "(opened by test-author): SPEC-2"
 _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
+
+# ── W9 ───────────────────────────────────────────────────────────────────────
+_BU9="$(_pw build)"
+assert_contains "[W9] the run's kinds, each with its creator and its description" "$_BU9" "- requirement, by intake: what the issue asks for"
+assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
+    "  - type test-file: one test file and the requirements it proves. Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements."
+assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
+_no "[W9] a stage with no records is shown none" "$(_pw issue-acceptance)" "Record kinds and types in this run"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

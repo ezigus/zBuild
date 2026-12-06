@@ -12,6 +12,7 @@
   "fields": {
     "limit": {"type": "boolean"},
     "source": {"type": "object"},
-    "tag": {"type": "string"}
+    "tag": {"type": "string"},
+    "type": {"type": "string"}
   }
 }

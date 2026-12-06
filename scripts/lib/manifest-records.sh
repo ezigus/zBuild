@@ -45,7 +45,8 @@ zb_manifest_records_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f
+    local -A _dv=()
     for _m in "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
         _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""
@@ -70,12 +71,14 @@ zb_manifest_records_check() {
                     # #2677 step 4: findings about its records stop the run.
                     [[ "$_l" =~ ^[[:space:]]{2}stops_run:[[:space:]]*(true|false)[[:space:]]*$ ]] && _stop="${BASH_REMATCH[1]}" \
                         || { printf '%s: records: stops_run is true or false\n' "$_rel"; _bad=1; }
+                elif [[ "$_k" == kinds || "$_k" == types ]]; then
+                    :   # #2677 step 5: read below (zb_manifest_records_decl_v)
                 elif [[ "$_k" != creates && "$_k" != sees ]]; then
-                    printf '%s: records: %s is not creates, sees or stops_run\n' "$_rel" "$_k"; _bad=1
+                    printf '%s: records: %s is not creates, sees, stops_run, kinds or types\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
-            elif [[ "$_l" =~ ^[[:space:]]{3,} ]]; then
+            elif [[ "$_l" =~ ^[[:space:]]{3,} && "$_k" != kinds && "$_k" != types ]]; then
                 printf '%s: records: %s is written [kind, kind]\n' "$_rel" "${_k:-a list}"; _bad=1
             fi
         done < "$_m"
@@ -91,8 +94,93 @@ zb_manifest_records_check() {
             printf '%s: declares a records output but creates no kind\n' "$_rel"; _bad=1
         fi
         [[ "$_stop" == true && -z "$_cr" ]] && { printf '%s: records: stops_run is for a stage that creates records\n' "$_rel"; _bad=1; }
+        # #2677 step 5: each kind it creates described, every word of it given
+        # a meaning; each type of a kind it creates, described, with when to
+        # raise a finding about it and fields of its kind.
+        _dv=(); zb_manifest_records_decl_v _dv "$_m"
+        for _w in $_cr; do
+            _kf="$_root/config/records/$_w.json"; [[ -f "$_kf" ]] || continue
+            [[ -n "${_dv[kind.$_w.description]:-}" ]] || { printf '%s: records: %s has no description\n' "$_rel" "$_w"; _bad=1; }
+            _words="$(jq -r '[.states[], .answers[]] | unique | join(" ")' "$_kf" 2>/dev/null)"
+            for _t in $_words; do
+                [[ -n "${_dv[kind.$_w.word.$_t]:-}" ]] || { printf '%s: records: %s: the word %s has no meaning\n' "$_rel" "$_w" "$_t"; _bad=1; }
+            done
+        done
+        for _k in "${!_dv[@]}"; do
+            if [[ "$_k" =~ ^kind\.([a-z-]+)\.word\.([a-z-]+)$ ]]; then
+                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="$_root/config/records/$_w.json"
+                [[ " $_cr " == *" $_w "* && -f "$_kf" ]] || { printf '%s: records: words for %s, which it does not create\n' "$_rel" "$_w"; _bad=1; continue; }
+                jq -e --arg t "$_t" '[.states[], .answers[]] | index($t)' "$_kf" >/dev/null 2>&1 \
+                    || { printf '%s: records: %s: %s is not a word of the kind\n' "$_rel" "$_w" "$_t"; _bad=1; }
+            elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.description$ ]]; then
+                _w="${BASH_REMATCH[1]}"; _t="${BASH_REMATCH[2]}"; _kf="$_root/config/records/$_w.json"
+                [[ " $_cr " == *" $_w "* && -f "$_kf" ]] || { printf '%s: records: type %s is of %s, which it does not create\n' "$_rel" "$_t" "$_w"; _bad=1; continue; }
+                [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
+                [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
+                _fields="$(jq -r '.fields | keys | join(" ")' "$_kf" 2>/dev/null)"
+                for _f in ${_dv[type.$_w.$_t.fields]:-}; do
+                    [[ " $_fields " == *" $_f "* ]] || { printf '%s: records: type %s: %s is not a field of %s\n' "$_rel" "$_t" "$_f" "$_w"; _bad=1; }
+                done
+            elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then
+                printf '%s: records: type %s has no description\n' "$_rel" "${BASH_REMATCH[2]}"; _bad=1
+            fi
+        done
     done
     return "$_bad"
+}
+
+# zb_manifest_records_decl_v <assoc-var> <manifest> — what the stage declares
+# about the kinds and types it creates (#2677 step 5), read in bash with no
+# process: kind.<k>.description, kind.<k>.word.<w> (each word's meaning),
+# type.<k>.<t>.description, type.<k>.<t>.raise_when and type.<k>.<t>.fields
+# (space-separated). Its `records:` block:
+#
+#   kinds:
+#     <kind>:
+#       description: "…"
+#       words:
+#         <word>: "…"
+#   types:
+#     <kind>:
+#       <type>:
+#         description: "…"
+#         raise_when: "…"
+#         fields: [field, field]
+zb_manifest_records_decl_v() {
+    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v
+    [[ -r "$2" ]] || return 1
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
+        [[ "$_in" == 1 ]] || continue
+        [[ -z "$_l" || "$_l" =~ ^[[:space:]]*# ]] && continue
+        [[ "$_l" =~ ^[[:space:]] ]] || break
+        if [[ "$_l" =~ ^\ {2}([a-z_]+):[[:space:]]*$ ]]; then _sec="${BASH_REMATCH[1]}"; _k=""; _t=""; _sub=""; continue; fi
+        [[ "$_l" =~ ^\ {2}[a-z_]+: ]] && { _sec=""; continue; }
+        [[ "$_sec" == kinds || "$_sec" == types ]] || continue
+        if [[ "$_l" =~ ^\ {4}([a-z-]+):[[:space:]]*$ ]]; then _k="${BASH_REMATCH[1]}"; _t=""; _sub=""; continue; fi
+        if [[ "$_l" =~ ^\ {6}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
+            _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
+            if [[ "$_sec" == kinds ]]; then
+                _sub=""
+                [[ "$_key" == words && -z "$_v" ]] && { _sub=words; continue; }
+                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.$_key]="$_v"
+            else
+                _t="$_key"
+            fi
+            continue
+        fi
+        if [[ "$_l" =~ ^\ {8}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
+            _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
+            if [[ "$_sec" == kinds && "$_sub" == words ]]; then
+                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"
+            elif [[ "$_sec" == types && -n "$_t" ]]; then
+                if [[ "$_key" == fields ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
+                else _v="${_v#\"}"; _v="${_v%\"}"; fi
+                _zmd[type.$_k.$_t.$_key]="$_v"
+            fi
+        fi
+    done < "$2"
+    return 0
 }
 
 # zb_manifest_records_outputs_v <var> <manifest> — the ids of the outputs whose

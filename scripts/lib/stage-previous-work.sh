@@ -264,6 +264,9 @@ _stage_block_previous_work() {
 
     # #2677 (ADR-077): the records of the kinds this stage's manifest sees.
     local -A _pw_rec=(); _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
+    # #2677 step 5: a stage that keeps or sees records is shown the run's kinds.
+    local _pw_kt="" _pw_kc="" _pw_ks=""; zb_manifest_records_v _pw_kc "$self_manifest" creates; zb_manifest_records_v _pw_ks "$self_manifest" sees
+    [[ -n "$_pw_kc$_pw_ks" ]] && zb_records_kinds_text_run_v _pw_kt && [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
 
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
     # and its last output were written for.

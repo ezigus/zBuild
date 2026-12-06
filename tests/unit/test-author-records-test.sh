@@ -56,6 +56,7 @@ _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the
                "design"$'\x1f'"SPEC-2 cannot be proven by any test: no output names the lock")
 _ta_records_write "$ART" all
 assert_eq "[TR1] its finding about a test is a record it fixes itself" "TAREC-1|open|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
+assert_eq "[TR1] each is of type own-check, as its manifest declares (#2677 step 5)" "own-check" "$(jq -r '[.records[].fields.type] | unique | join(",")' "$R")"
 assert_eq "[TR1] ...one only design can fix names design" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────

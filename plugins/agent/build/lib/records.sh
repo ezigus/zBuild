@@ -68,7 +68,7 @@ _build_records_write() {
       | [ ($want.l[] | . as $w | $by[$w.text] as $r
             | ((.check // "") | if . == "" then $grp else . end) as $ck
             | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                  fields: ({kinds: ([.fix] | fixkinds)} + (if $ck != "" then {check: $ck} else {} end)
+                                  fields: ({type: (if $ck == "handed" then "handed" else "own-check" end), kinds: ([.fix] | fixkinds)} + (if $ck != "" then {check: $ck} else {} end)
                                            + (if .handed_at then {handed_at: .handed_at} else {} end))}
               else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
                    (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end),

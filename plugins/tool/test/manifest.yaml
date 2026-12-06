@@ -19,6 +19,31 @@ description: |
 records:
   creates: [finding]
   sees: []
+  kinds:
+    finding:
+      description: "what the test stage found wrong when it ran the suite, its own checks and the acceptance check"
+      words:
+        open: "the test stage found it"
+        confirmed: "the test stage found it again"
+        overturned: "the test stage found it was not so"
+        closed: "the test stage no longer finds it"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      failing-check:
+        description: "a check of a test file that failed when the suite ran"
+        raise_when: "when a test fails for a reason the test stage does not name"
+        fields: [check, kinds, about, files, quote, log]
+      own-check:
+        description: "one of the test stage's own checks found a test file wrong: its assertions changed after its tests were written, or it is far slower than the rest"
+        raise_when: "never: the test stage raises it itself"
+        fields: [check, kinds, about, files, quote, log]
+      acceptance:
+        description: "the acceptance check found a requirement or a SPEC its tests do not hold"
+        raise_when: "never: the test stage raises it itself"
+        fields: [check, kinds, about, quote, log, source]
 
 hooks:
   run: test_run

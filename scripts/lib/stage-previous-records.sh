@@ -11,6 +11,8 @@
 _ZBUILD_SP_RECORDS_LOADED=1
 # shellcheck source=./manifest-records.sh
 source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
+# shellcheck source=./records-seen.sh
+source "${BASH_SOURCE[0]%/*}/records-seen.sh"
 
 # _sp_records_v <out-assoc> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage>
 # — <out-assoc>[stage] = the lines of that stage's records this stage is shown,
@@ -34,7 +36,6 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    declare -F zb_records_makers_run_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/records-seen.sh"
     zb_records_makers_run_v _mk || _all=1
     for _s in ${_spo[@]+"${_spo[@]}"}; do
         [[ -n "${_spout[$_s]:-}" ]] || continue

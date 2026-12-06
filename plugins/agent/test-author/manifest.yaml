@@ -37,6 +37,34 @@ description: |
 records:
   creates: [finding, test]
   sees: [finding]
+  kinds:
+    finding:
+      description: "what test-author found wrong in its own tests or in what it was asked to prove"
+      words:
+        open: "test-author found it"
+        confirmed: "test-author found it again"
+        overturned: "test-author found it was not so"
+        closed: "test-author no longer finds it"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+    test:
+      description: "a test file test-author wrote, and the requirements it proves"
+      words:
+        written: "test-author wrote the test"
+        removed: "test-author took the test out"
+        fine: "a stage checked the test and found nothing wrong"
+  types:
+    finding:
+      own-check:
+        description: "a check of test-author's own found a test of its wrong, or a SPEC no test can prove"
+        raise_when: "never: test-author raises it itself"
+        fields: [kinds, check, files]
+    test:
+      test-file:
+        description: "one test file and the requirements it proves"
+        raise_when: "when the test does not prove what it claims, or fails for a reason in the test itself"
+        fields: [file, requirements]
 
 hooks:
   run: test_author_run

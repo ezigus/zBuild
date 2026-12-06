@@ -96,14 +96,14 @@ _test_records_write() {
       | [ ($fails[] | . as $x
            | if ((.checks // []) | length) > 0
              then reduce .checks[] as $c ({n: {}, l: []};
-                    .n[$c.check] += 1 | .l += [{file: $x.file, files: ([$x.file] + ($x.points_at // [])), quote: ($c.detail // ""), fix: ["test", "code"],
+                    .n[$c.check] += 1 | .l += [{type: "failing-check", file: $x.file, files: ([$x.file] + ($x.points_at // [])), quote: ($c.detail // ""), fix: ["test", "code"],
                       check: (if .n[$c.check] > 1 then "\($c.check) [\(.n[$c.check])]" else $c.check end)}]) | .l[]
-             else {file: .file, check: "the file", files: ([.file] + (.points_at // [])), quote: (.reason // ""), fix: ["test", "code"]} end),
+             else {type: "failing-check", file: .file, check: "the file", files: ([.file] + (.points_at // [])), quote: (.reason // ""), fix: ["test", "code"]} end),
           ($own | split("\n")[] | select(. != "") | split("\u001f")
-           | {file: .[1], check: $owncheck[(.[0] | tonumber) - 1], files: [.[1]], quote: .[2],
+           | {type: "own-check", file: .[1], check: $owncheck[(.[0] | tonumber) - 1], files: [.[1]], quote: .[2],
               fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}),
           ($ag | split("\n")[] | select(. != "") | split("\u001f")
-           | {file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", ids: [.[1]], quote: (.[3] // ""),
+           | {type: "acceptance", file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", ids: [.[1]], quote: (.[3] // ""),
               fix: (.[0] | split(" ") | map(select(. != ""))), source: "acceptance"}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
@@ -129,7 +129,7 @@ _test_records_write() {
           | (.fix | fixkinds) as $wk | (if .ids then .ids else about(.files // []) end) as $wa
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
                                  text: (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)"),
-                                 fields: ({check: .check, kinds: $wk, about: $wa, log: $log} + (if .files then {files: .files} else {} end)
+                                 fields: ({type: .type, check: .check, kinds: $wk, about: $wa, log: $log} + (if .files then {files: .files} else {} end)
                                           + (if .quote != "" then {quote: .quote} else {} end) + (if .source then {source: .source} else {} end))}
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
                  (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end),

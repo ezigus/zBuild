@@ -75,6 +75,7 @@ _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["p
 _test_records_write test "$ART" "$OUT"; _rc=$?
 assert_eq "[R1] one record per failing check, and one for a file that failed with none" "0|3" "$_rc|$(jq '.records | length' "$REC")"
 assert_eq "[R1] ids: test's prefix, a code from the file, a number" "TEGUAR-1 TEGUAR-2 TESTAT-1" "$(jq -r '[.records[].id] | join(" ")' "$REC")"
+assert_eq "[R1] its type, as test's manifest declares it (#2677 step 5): a failing check" "failing-check|failing-check|failing-check" "$(jq -r '[.records[].fields.type] | join("|")' "$REC")"
 assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh fails: no forbidden pipe" "$(jq -r '.records[0].text' "$REC")"
 assert_eq "[R1] its fields: the check, the files (the test file and what it points at), why, the log, the kinds that must change (the test and the change: #2677 step 4)" \
     "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|found 1|$ART/test-output.log|test,change" \
@@ -113,6 +114,8 @@ _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] test's own checks are records, each naming its file" \
     "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest" "$(_open)"
 assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.quote' "$REC" | cut -c1-33)"
+assert_eq "[R3] each own check's finding is of type own-check" "own-check|own-check" \
+    "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.type), (.records[] | select(.id == "TEFPX-1") | .fields.type)] | join("|")' "$REC")"
 assert_eq "[R3] a far slower file is the change's or the test's to fix; a changed assertion file the change's" "change,test|change" \
     "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.kinds | join(",")), (.records[] | select(.id == "TEFPX-1") | .fields.kinds | join(","))] | join("|")' "$REC")"
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
@@ -226,6 +229,7 @@ _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"
 assert_eq "[R10] each problem the acceptance check reports is a record about its id, naming the kinds that must change" \
     "SPEC-1: tautology|design-part,test|SPEC-1|SPEC-2: untagged spec|test|SPEC-2" \
     "$(jq -r '[.records[] | "\(.text)|\(.fields.kinds | join(","))|\(.fields.about | join(","))"] | join("|")' "$A10/test-records.json")"
+assert_eq "[R10] ...of type acceptance" "acceptance|acceptance" "$(jq -r '[.records[].fields.type] | join("|")' "$A10/test-records.json")"
 assert_contains "[R10] ...its why the check's own words" "$(jq -r '.records[1].fields.quote' "$A10/test-records.json")" "SPEC-2: no assertion in the test files carries its tag"
 export ZBUILD_STAGE_TRY=102
 _TEST_AG=(); _TEST_AG_RAN=0; _test_records_write test "$A10" "$O10"

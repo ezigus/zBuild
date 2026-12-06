@@ -80,7 +80,7 @@ _ta_records_write() {
       | (if $scope == "none" then [] else
           [ ($want.l[] | . as $w | $by[$w | key] as $r
               | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({kinds: ([.fix] | fixkinds)} + (if .check then {check: .check, files: .files} else {} end))}
+                                    fields: ({type: "own-check", kinds: ([.fix] | fixkinds)} + (if .check then {check: .check, files: .files} else {} end))}
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
                      (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)

@@ -12,6 +12,7 @@
   "answers": ["fine"],
   "fields": {
     "step": {"type": "string"},
-    "files": {"type": "array"}
+    "files": {"type": "array"},
+    "type": {"type": "string"}
   }
 }

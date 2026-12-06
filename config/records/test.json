@@ -9,6 +9,7 @@
   "answers": ["fine"],
   "fields": {
     "file": {"type": "string"},
-    "requirements": {"type": "array"}
+    "requirements": {"type": "array"},
+    "type": {"type": "string"}
   }
 }

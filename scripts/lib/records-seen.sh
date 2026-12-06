@@ -65,6 +65,42 @@ zb_records_seen_v() { _zb_records_map_v "$1" sees 0 "${@:2}"; }
 # "kind:id,id … @PX:id …" (#2677 step 4: where a finding goes).
 zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 
+# zb_records_kinds_text_v <var> <plugins_root> <stage…> — the run's record
+# kinds and types as a stage's prompt lists them (#2677 step 5): each kind each
+# stage creates, with that stage and its description, then each of its types
+# with what it is, when to raise a finding about one, and its fields; empty
+# when no stage creates records. In bash, from the manifests' declarations.
+zb_records_kinds_text_v() {
+    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _t _l _cr _rw _out=""; shift 2
+    local -A _done=() _dv=()
+    _zrk=""
+    for _st in "$@"; do
+        _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue
+        [[ -r "$_m" ]] || continue
+        _id=""
+        while IFS= read -r _l || [[ -n "$_l" ]]; do
+            [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _id="${BASH_REMATCH[1]}"; break; }
+        done < "$_m"
+        [[ -n "$_id" && -z "${_done[$_id]:-}" ]] || continue
+        _done[$_id]=1
+        zb_manifest_records_v _cr "$_m" creates 2>/dev/null || continue
+        [[ -n "$_cr" ]] || continue
+        _dv=(); zb_manifest_records_decl_v _dv "$_m" || continue
+        for _k in $_cr; do
+            _out+="- $_k, by $_id: ${_dv[kind.$_k.description]:-}"$'\n'
+            for _t in "${!_dv[@]}"; do
+                [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
+                _t="${BASH_REMATCH[1]}"; _rw="${_dv[type.$_k.$_t.raise_when]:-}"
+                if [[ "$_rw" == never* ]]; then _rw="Only $_id raises one."; else _rw="Raise a finding about one $_rw."; fi
+                _l="${_dv[type.$_k.$_t.fields]:-}"
+                _out+="  - type $_t: ${_dv[type.$_k.$_t.description]:-}. $_rw Fields: ${_l// /, }."$'\n'
+            done
+        done
+    done
+    [[ -n "$_out" ]] || return 0
+    _zrk="Record kinds and types in this run — what each is, and when to raise a finding about one (a finding names the kinds that must change and the ids of the records it is about):"$'\n'"${_out%$'\n'}"
+}
+
 # _zb_records_run_v <var> <env-name> <fn> — the run's, as zb_records_seen_run_v
 # says.
 _zb_records_run_v() {
@@ -96,3 +132,7 @@ zb_records_seen_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_SEEN zb_records_
 # zb_records_makers_run_v <var> — the run's makers, the same way, kept in
 # ZBUILD_RECORDS_MAKERS.
 zb_records_makers_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_MAKERS zb_records_makers_v; }
+
+# zb_records_kinds_text_run_v <var> — the run's kinds and types text, the same
+# way, kept in ZBUILD_RECORDS_KINDS.
+zb_records_kinds_text_run_v() { _zb_records_run_v "$1" ZBUILD_RECORDS_KINDS zb_records_kinds_text_v; }

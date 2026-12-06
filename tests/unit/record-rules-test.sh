@@ -17,7 +17,9 @@
 # RL2 [change] each kind's moves
 # RL3 [change] each kind's fields and their JSON types; a finding names the
 #              kinds that must change (kinds), the records it is about
-#              (about) and the files (files), never who fixes it (#2677 step 4)
+#              (about) and the files (files), never who fixes it (#2677 step 4);
+#              every kind has a type field: the type its creating stage
+#              declares in its manifest (#2677 step 5)
 # RL4 [change] no rules file names a stage or holds a key outside the rules';
 #              npm run lint checks the rules (scripts/lib/lint-records-rules.sh,
 #              zb_rec_rules_check): a bad rules file fails it, named
@@ -51,12 +53,14 @@ move change open > not-mine
 move change done,wrong,not-mine > open
 field change step string
 field change files array
+field change type string
 kind design-part initial=proposed states=proposed,removed closed=removed answers=fine
 move design-part proposed > removed
 move design-part removed > proposed
 field design-part part string
 field design-part requirements array
 field design-part breaks array
+field design-part type string
 kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
 move finding open > overturned
@@ -74,10 +78,12 @@ field finding confirm_by string
 field finding source string
 field finding handed_at number
 field finding log string
+field finding type string
 kind issue-text initial=current states=current,superseded closed=superseded answers=fine
 move issue-text current > superseded
 field issue-text form string
 field issue-text parts array
+field issue-text type string
 kind requirement initial=open states=open,removed,rejudge closed=removed answers=fine
 move requirement open,rejudge > removed
 move requirement open > rejudge
@@ -85,10 +91,12 @@ move requirement rejudge > open
 field requirement limit boolean
 field requirement source object
 field requirement tag string
+field requirement type string
 kind test initial=written states=written,removed closed=removed answers=fine
 move test written > removed
 field test file string
 field test requirements array
+field test type string
 RULES
 )"
 
