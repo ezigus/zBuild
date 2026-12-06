@@ -121,7 +121,7 @@ _p6="$(cut -d $'\x1f' -f3 <<< "$_rl6")"
 _ans=(); zb_answers_finish _ans "$_p6" "ANSWER $_rq: holds — the change adds the flag to the parser
 ANSWER TELOCK-1: holds — looks good"
 _ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans
-assert_eq "[SA6] fine to a requirement is kept, its status" "holds|" "$(_op "$_rq")"
+assert_eq "[SA6] holds to a requirement is kept, its status" "holds|" "$(_op "$_rq")"
 assert_eq "[SA6] holds to a finding is no change: a finding is answered done, wrong or not mine" "none" "$(_op TELOCK-1)"
 _ans=(); zb_answers_finish _ans "$_p6" "ANSWER $_rq: done — added"
 _ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans

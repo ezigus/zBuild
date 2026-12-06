@@ -231,7 +231,7 @@ assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "" 2> "$T/f5e.err"; _rc=$?
 assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
-assert_eq "[F5] an answer keeps only why, accepted if, quote and who fixes it besides its text" "1|yes" \
+assert_eq "[F5] an answer keeps only why, accepted if, quote, about and kinds besides its text" "1|yes" \
     "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote, about and kinds' "$T/f5g.err")"
 _before="$(cat "$B")"
 for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "no of"}' \

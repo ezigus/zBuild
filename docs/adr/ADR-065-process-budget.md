@@ -178,8 +178,8 @@ per manifest per walk. Each is a later ratchet; this ADR does not schedule them.
 > - The router block, output formats and paths, a stage's time limit, a block's scalar, the
 >   attempt facts and `yaml_get`'s uncached read are read by the shell, with the awk readers'
 >   exact answers; they ran in the stage's own process, where no memo outlives it.
-> - The event lock stays (ADR-041): unlocked appends depend on how each OS and shell writes.
->   An append that cannot open its lock or file no longer ends a `set -e` caller.
+> - An append that cannot open its lock or file no longer ends a `set -e` caller. (Which event
+>   lines take the lock: the 2026-12-06 note below.)
 
 > **Amended 2026-10-25 (round 6): one cache key per path; the per-dispatch checks run in the
 > shell.**
@@ -211,10 +211,10 @@ per manifest per walk. Each is a later ratchet; this ADR does not schedule them.
 > - `atomic_write` opens its temp file with the mode it must end with, so a mode without an
 >   execute bit needs no `chmod`; `atomic_replace` makes its temp name in the shell.
 > - An event whose fields are plain ASCII is written by the shell, byte for byte as `jq` would
->   write it; anything else still goes through `jq`. A line under 4,000 bytes is appended with no
->   lock (amended 2026-12-06, #2677): an append that is one write lands whole, and the shell
->   writes a line that short in one; a longer line takes the lock, as one append of it may not
->   be one write.
+>   write it; anything else still goes through `jq`. A line under 1,000 bytes is appended with no
+>   lock (amended 2026-12-06, #2677; ADR-041): an append that is one write lands whole, and
+>   echo's buffer is at least 1 KiB, so a line that short is one; a longer line can be two
+>   writes, and takes the lock.
 > - A router-knob lookup is one `awk`; a requires.core check strips `plugin.sh` once and parses
 >   the list once.
 >

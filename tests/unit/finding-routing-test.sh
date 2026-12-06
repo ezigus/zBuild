@@ -127,7 +127,9 @@ assert_eq "[FR5] an open finding meant for that stage stops the run: its id and 
 zb_rec_move "$TE5" test "$_h" closed
 _why="x"; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"
 assert_eq "[FR5] closed, and one meant for a stage that does not stop: none" "" "$_why"
-_why="x"; _sc="$(PATH=/nonexistent; zb_records_stop_reason_v _why "$TE5" "$MK" "$IN5" "$TE5"; printf '%s|%s' "$?" "$_why")"
+_why="x"
+# shellcheck disable=SC2123  # PATH emptied on purpose: no program may run
+_sc="$(PATH=/nonexistent; zb_records_stop_reason_v _why "$TE5" "$MK" "$IN5" "$TE5"; printf '%s|%s' "$?" "$_why")"
 assert_eq "[FR5] no stage of the run stops on findings: none, and no program runs" "0|" "$_sc"
 
 # ── FR6 ──────────────────────────────────────────────────────────────────────

@@ -1,6 +1,6 @@
 # ADR-041: flock as the serialization chokepoint
 
-**Status:** Accepted (2026-06-28)
+**Status:** Accepted (2026-06-28); amended 2026-12-06 (#2677: a short event line takes no lock)
 **Issue:** #1154 (EPIC #1129)
 **Related:** ADR-004 (redaction chokepoint — the precedent pattern), ADR-005 (claim-coordinator: flock for label leases, and the required-tool justification), ADR-035 (orchestrator run-state isolation), ADR-039 (parallel stage groups — concurrent emitters)
 
@@ -74,6 +74,10 @@ The shared record store (ADR-077, `scripts/lib/record-store.sh`) takes `<store>.
 ## Amendment 2026-12-02 (#2677) — a stage's records file takes no lock
 
 The 2026-12-01 amendment is withdrawn with the shared store. Each stage keeps its own records file, which only that stage writes (ADR-077 §5), so no two writers share it: a write is one jq and one mv, `<file>.tmp` beside the file moved over it, with no lock. A plugin run as several stages at once writes one file per stage. #2688 still makes flock required software for the locks that remain. Enforced by `tests/unit/record-file-test.sh` F6 (a write is one jq and one mv, no flock).
+
+## Amendment 2026-12-06 (#2677) — a short event line takes no lock
+
+An event line under 1,000 bytes is appended to `events.jsonl` with no lock: an append to a file opened for appending lands whole when it is one write, and bash's `echo` writes through a buffer of at least 1 KiB, so a line that short is one write. A line of 1,000 bytes or more can be two writes, and still takes `events.jsonl.lock` (ADR-065 §5). Enforced by `tests/unit/event-bus-emit-cost-test.sh` E1 (a short line starts nothing; a line of 1,000 bytes takes the lock once) and `tests/unit/event-bus-concurrency-test.sh` (lines just under and well over the limit, from twelve writers at once, none lost or torn).
 
 ## References
 
