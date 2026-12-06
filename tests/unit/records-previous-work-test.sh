@@ -31,6 +31,14 @@
 #             creates it and its description, each type with what it is, when
 #             to raise a finding about it, and its fields; a stage with no
 #             records is shown none
+# W10 [change] the records are laid out by the stage that made them and their
+#             kind, under that stage's description of the kind (#2677 step 6):
+#             in full, a stage's own open records, the findings meant for it
+#             and records it sees that changed since it last stated its status
+#             on them; one line each, those it sees and has stated its status
+#             on since; never a record that is done or closed, except to its
+#             creator, as a short list; each group capped, saying how many
+#             more are not shown
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -174,10 +182,44 @@ assert_contains "[W9] ...each type with what it is, when to raise a finding abou
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
 _no "[W9] a stage with no records is shown none" "$(_pw issue-acceptance)" "Record kinds and types in this run"
 
+# ── W10 ──────────────────────────────────────────────────────────────────────
+# intake's requirements, by intake's own writer; build, by a manifest that sees them.
+_ireq() { source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_records_write "$ART/intake-records.json" "$1"; }
+( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."},{"id":"RQCCCC-1","text":"A removed one."}]}' )
+( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","why":"the issue no longer asks"}]}' )
+_update_stage_status "$STATE/pipeline-state.json" intake complete
+zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 fine "checked" > /dev/null
+_nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/build/manifest.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
+_pwm() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$2"; }
+# The run's stages that see each kind, by their writer: here build sees requirements.
+# Here build and design see requirements, so one build has stated its status on
+# still waits on design: not done, shown in one line.
+for _s10 in build:builder design:designer; do mkdir -p "$TEST_TEMP_DIR/plg10/agent/${_s10%%:*}"
+    printf 'id: %s\nkind: agent\nprovides:\n  role: %s\nrecords:\n  sees: [finding, requirement]\n' "${_s10%%:*}" "${_s10#*:}" > "$TEST_TEMP_DIR/plg10/agent/${_s10%%:*}/manifest.yaml"; done
+_seen10=""; zb_records_seen_v _seen10 "$TEST_TEMP_DIR/plg10" build design
+assert_eq "[W10] [setup] build and design see requirements" "finding:build,design requirement:build,design" "$_seen10"
+_B10="$(ZBUILD_RECORDS_SEEN="$_seen10"; export ZBUILD_RECORDS_SEEN; _pwm build "$_nt")"
+assert_contains "[W10] intake's requirements under intake's description of them" "$_B10" "### intake — requirement: what the issue asks for"
+assert_contains "[W10] test's findings under test's description of them" "$_B10" "### test — finding: what the test stage found wrong"
+assert_contains "[W10] a requirement it has not stated its status on: in full" "$_B10" "- RQBBBB-1 (opened by intake): Keep the exit code."
+assert_contains "[W10] one it stated its status on since its latest change: one line" "$_B10" "  · RQAAAA-1 (requirement): Add a flag."
+_no "[W10] ...not in full" "$_B10" "- RQAAAA-1 (opened by intake)"
+_no "[W10] a removed one is not shown to act on" "$_B10" "RQCCCC-1"
+# The creator: its closed records as a short list, never to act on.
+_TA_ANSWERS=(); _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
+_TA10="$(_pw test-author)"
+assert_contains "[W10] its creator is shown its closed records as a short list" "$_TA10" "Closed, never bring back: "
+_no "[W10] ...never in full" "$_TA10" "(opened by test-author): SPEC-2 cannot be proven"
+# A group capped: 30 findings for build, the first 25 in full.
+for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"kinds": ["change"]}'; done
+_B10b="$(_pw build)"
+assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
+_no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
+
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
 BUILD="$(_pw build)"
-assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "test's records could not be read: "
+assert_contains "[W4] records that cannot be read are said so, with why" "$BUILD" "Records could not be read: "
 _no "[W4] ...and none drawn" "$BUILD" "TEGUAR-"
 _ev="$(grep -F 'stage.records.unreadable' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
 assert_eq "[W4] ...and an event says so, naming the stage and why" "yes|yes" \

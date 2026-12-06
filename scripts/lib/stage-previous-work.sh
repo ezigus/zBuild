@@ -263,10 +263,12 @@ _stage_block_previous_work() {
     fi
 
     # #2677 (ADR-077): the records of the kinds this stage's manifest sees.
-    local -A _pw_rec=(); _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
-    # #2677 step 5: a stage that keeps or sees records is shown the run's kinds.
+    # #2677 steps 5–6: a stage that keeps or sees records is shown the run's
+    # kinds, then its records, grouped by the stage that made them.
+    local _pw_rec=""; _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
     local _pw_kt="" _pw_kc="" _pw_ks=""; zb_manifest_records_v _pw_kc "$self_manifest" creates; zb_manifest_records_v _pw_ks "$self_manifest" sees
     [[ -n "$_pw_kc$_pw_ks" ]] && zb_records_kinds_text_run_v _pw_kt && [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
+    [[ -n "$_pw_rec" ]] && printf 'Records:\n\n%s\n\n' "$_pw_rec"
 
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
     # and its last output were written for.
@@ -371,7 +373,6 @@ _stage_block_previous_work() {
             [[ -n "$more" ]] && body+="${body:+$'\n'}$more"
         done
 
-        [[ -n "${_pw_rec[$s]:-}" ]] && body+="${body:+$'\n'}${_pw_rec[$s]}"
         [[ -n "$listed" || -n "$summ" || -n "$errp" || -n "$res" || -n "$body" || ( "$s" == "$stage" && -n "$notes$cutoff" ) ]] || continue
         any=1
         verdict="${verdicts[$s]:-}"

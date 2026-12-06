@@ -56,7 +56,17 @@ def targets($m; $kindof): . as $r | ($r | notmine) as $nm
   | ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
       ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach) as $ks
   | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
-      | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;'
+      | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
+def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
+def isfinding: $rules[.kind].fields.about != null;
+def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
+# The done rule over the view: id -> {done, waits, nobody} for each open record.
+def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+  | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
+  | [$v[] | select(isopen) | . as $r
+      | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}}
+        else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
+        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
@@ -120,16 +130,8 @@ zb_rec_view() {
 zb_rec_done_v() {
     local -n _zrd="$1" _zrw="$2" _zrn="$3"; local _seen="$4" _mk="$5" _l; shift 5
     _zrd=" "; _zrw=""; _zrn=""
-    _zb_rec_view_run 'def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
-      def isfinding: $rules[.kind].fields.about != null;
-      def viewtail: . as $v
-      | ([$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries) as $sb
-      | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-      | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
-      | [$v[] | select(isopen) | . as $r
-          | if isfinding then {id, done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}
-            else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
-            | {id, done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null} end] as $d
+    _zb_rec_view_run 'def viewtail: . as $v | donemap(seenmap($seen); makermaps($makers)) as $dm
+      | [$v[] | select(isopen) | {id} + $dm[.id]] as $d
       | "OK " + ([$d[] | select(.done) | .id] | join(" "))
         + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""))
         + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""));' \
