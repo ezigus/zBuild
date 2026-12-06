@@ -19,8 +19,8 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../..
 # its why kept; one never held is made and removed; one held in other words
 # is moved (open to rejudge, rejudge to open), its new words with the move —
 # a record's words are its latest. With <texts_json> (_ireq_texts_v, #2678):
-# each text an issue-text record — one unchanged kept, a changed one made anew
-# and the old one moved to superseded, a comment gone superseded — and each
+# each version of the body an issue-text record — one unchanged kept, a changed
+# one made anew and the old one moved to superseded — and each
 # requirement's source the records and parts its "from" names; one whose
 # parts' words changed is moved as for new words. Rc of the write (2: a file
 # that cannot be used).
@@ -54,7 +54,7 @@ _ireq_records_write() {
               else (([$next[$cd] // 1, ([$itx[] | select(.id | code == $cd) | .id | num] | max // 0) + 1] | max) + (.n[$cd] // 0)) as $nx
                 | .n[$cd] = ((.n[$cd] // 0) + 1) | .l += [$t + {id: "\($cd)-\($nx)", code: $cd, num: $nx, old: ($c.id // null)}] end) | .l) as $tx
         | ([$tx[] | select(.kept | not) | {op: "new", kind: "issue-text", code, num,
-              text: (if .form == "body" then "the issue body: \(.parts[0])" else "a comment on the issue (\(.ref))" end),
+              text: "the issue body: \(.parts[0])",
               fields: ({form, parts} + (if .ref != "" then {ref} else {} end))}]
            + [$tx[] | select(.old != null) | {op: "move", id: .old, to: "superseded"}]
            + (if $texts == null then [] else

@@ -9,12 +9,12 @@
 # requirement made, one that is no requirement removed with its why), held to
 # the same rules as before (the issue's words; a limit kept).
 #
-# IC1 [change] the writing call is shown the issue's parts numbered, comments
-#              included, and asked to end each line with the parts it came from
+# IC1 [change] the writing call is shown the issue's parts numbered, never its
+#              comments (no stage reads them), and asked to end each line with
+#              the parts it came from
 # IC2 [change] a line that names no part, or a part the issue does not have,
 #              is asked again, naming it
-# IC3 [change] each requirement record's source is the parts its line named,
-#              a comment's too
+# IC3 [change] each requirement record's source is the parts its line named
 # IC4 [change] the check is shown the list in the record form — each record
 #              with its state, its words and its source as numbered parts — and
 #              the stop word for nothing to change
@@ -56,7 +56,7 @@ _route_call_claude() {
     else _ROUTE_RESPONSE="$W"; fi
     return 0
 }
-ISSUE="$(jq -nc '{title: "Add a flag", body: "Add a --flag option.\n\nPrint its value when set.\n\n- Do not change the exit code", comments: [
+ISSUE="$(jq -nc '{title: "Add a flag", body: "Add a --flag option.\n\nPrint its value when set.\n\n- Do not change the exit code\n\nAlso print it in hex.", comments: [
     {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "Also print it in hex."}]}')"
 _go() {   # <dir> — intake's requirements written for ISSUE; rc and outcome
     : > "$P"; mkdir -p "$1"
@@ -65,6 +65,7 @@ _go() {   # <dir> — intake's requirements written for ISSUE; rc and outcome
 }
 _prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }   # <n>: the n-th prompt
 _rec() { jq -r "$1" "$2/intake-records.json" 2>/dev/null; }
+assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
 
 # ── IC1 / IC3 / IC4 / IC7 ────────────────────────────────────────────────────
 W=$'REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)\nREQUIREMENT: RQHEXP-1 Print it in hex (from P5)\nLIMIT: RQCODE-1 Do not change the exit code (from P4)'
@@ -74,10 +75,11 @@ assert_eq "[IC7] the list is written; the stop word alone changes nothing" "0|" 
 _p1="$(_prompt 1)"
 assert_contains "[IC1] the writing call sees the parts numbered: the title first" "$_p1" "[P1] TITLE: Add a flag"
 assert_contains "[IC1] ...the body's parts" "$_p1" "[P3] Print its value when set."
-assert_contains "[IC1] ...each comment under its heading" "$_p1" $'COMMENT 1:\n[P5] Also print it in hex.'
+assert_contains "[IC1] ...each of them" "$_p1" "[P5] Also print it in hex."
+assert_not_contains "[IC1] ...and no comment: no stage reads the issue's comments (decided 2026-12-06)" "$_p1" "COMMENT 1"
 assert_contains "[IC1] ...asked to end each line with its parts" "$_p1" "(from P<n>)"
-assert_eq "[IC3] each requirement's source is the parts it named, a comment's too" \
-    "RQFLAG-1 RQTEXT-1:2|RQHEXP-1 RQNOTE-1:1|RQCODE-1 RQTEXT-1:4" \
+assert_eq "[IC3] each requirement's source is the parts it named" \
+    "RQFLAG-1 RQTEXT-1:2|RQHEXP-1 RQTEXT-1:5|RQCODE-1 RQTEXT-1:4" \
     "$(_rec '[.records[] | select(.kind == "requirement") | "\(.id) \(.fields.source | join(","))"] | join("|")' "$A1")"
 _p2="$(_prompt 2)"
 assert_contains "[IC4] the check sees each record in the record form" "$_p2" "RQFLAG-1: open — Add a --flag option"

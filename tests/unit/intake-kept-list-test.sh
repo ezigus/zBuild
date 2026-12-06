@@ -21,8 +21,8 @@
 # K8 [change] a try that fails (the issue could not be fetched) keeps what the
 #             list was written from, so the next run on the unchanged issue
 #             still keeps the list with no model call
-# K6 [change] a comment on the issue is read for the list (#2678, decided
-#             with the user 2026-12-06): a new one makes both calls
+# K6 [guard]  a comment on the issue is not read (no stage reads comments,
+#             decided with the user 2026-12-06): a new one makes no call
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -111,7 +111,7 @@ assert_eq "[K5] a list with no record of what it was written from makes both cal
 _fresh
 export MOCK_GH_COMMENTS='[{"authorAssociation":"OWNER","author":{"login":"someone"},"body":"Looks good."}]'
 _intake
-assert_eq "[K6] a new comment makes both calls: the list reads the comments (#2678)" "2" "$(_calls)"
+assert_eq "[K6] a new comment makes no call: no stage reads the issue's comments (decided 2026-12-06)" "0" "$(_calls)"
 unset MOCK_GH_COMMENTS
 
 # ── K7 ───────────────────────────────────────────────────────────────────────

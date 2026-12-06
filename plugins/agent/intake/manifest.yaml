@@ -21,7 +21,8 @@ takes:
     for: "its own latest output, when it runs again"
 
 # #2678 (ADR-077): intake raises the issue's requirements and limits, keeps
-# the issue's texts (each version of the body, each comment) and raises its
+# the issue's text (each version of its title and body; no stage reads its
+# comments) and raises its
 # questions about them as findings. Findings about its records stop the run:
 # what is wrong with them is the issue's words, which a person fixes.
 records:
@@ -30,10 +31,10 @@ records:
   stops_run: true
   kinds:
     issue-text:
-      description: "the issue's own words as intake read them, split into numbered parts: each version of the body, and each comment kept"
+      description: "the issue's own words as intake read them, split into numbered parts: each version of its title and body"
       words:
         current: "the issue says this now"
-        superseded: "the issue was edited, or the comment removed: newer words replace it"
+        superseded: "the issue was edited: newer words replace it"
         holds: "a stage checked it and found it right as it stands"
     finding:
       description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
@@ -58,10 +59,6 @@ records:
         description: "the issue's title and body, one version of them"
         raise_when: "when its words contradict the code or an ADR, or ask for something already done"
         fields: [form, parts]
-      comment:
-        description: "a comment on the issue by its owner, a member or a collaborator"
-        raise_when: "when its words contradict the code or an ADR, or ask for something already done"
-        fields: [form, ref, parts]
     finding:
       question:
         description: "a part of the issue intake could read more than one way, with the readings and the one it took"

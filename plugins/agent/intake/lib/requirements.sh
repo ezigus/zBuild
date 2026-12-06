@@ -270,7 +270,7 @@ _ireq_terms_v() {
 }
 
 # _intake_requirements_json_v <var> <issue_json> [records_file] — the
-# requirement list for an issue fetched as {title, body, comments}, into <var>
+# requirement list for an issue fetched as {title, body}, into <var>
 # (#2678): the issue's texts in numbered parts (texts.sh); the writing call's
 # list, each requirement naming its parts, written to intake's records with the
 # texts; then the check, which changes those records in the record form
@@ -290,15 +290,14 @@ _intake_requirements_json_v() {
         local _sd=""; zbuild_engine_tmpdir_v _sd 2>/dev/null || _sd="${TMPDIR:-/tmp}"
         file="${_sd%/}/zbuild-intake-list.$BASHPID.$RANDOM.json"
     fi
-    # The issue's texts (#2678): the body and the comments the goal keeps, in
-    # numbered parts. The guards read them as one text.
-    _ireq_texts_v _INTAKE_TEXTS "${1:-}" "${ZBUILD_INTAKE_COMMENT_MAX_BYTES:-4000}"
-    [[ -n "$_INTAKE_TEXTS" ]] || _INTAKE_TEXTS='{"texts":[],"left_out":0}'
+    # The issue's text (#2678): its body in numbered parts; no stage reads the
+    # issue's comments (decided with the user 2026-12-06).
+    _ireq_texts_v _INTAKE_TEXTS "${1:-}"
+    [[ -n "$_INTAKE_TEXTS" ]] || _INTAKE_TEXTS='{"texts":[]}'
     _ireq_texts_shown_v shown "$_INTAKE_TEXTS"
-    _o="$(jq -r '([.texts[].parts | length] | add // 0), ([.texts[] | select(.form == "comment") | .parts | join("\n\n")] | join("\n\n"))' <<< "$_INTAKE_TEXTS")"
-    _IREQ_NPARTS="${_o%%$'\n'*}"
+    _o="$(jq -r '[.texts[].parts | length] | add // 0' <<< "$_INTAKE_TEXTS")"
+    _IREQ_NPARTS="${_o:-0}"
     issue="$(_ireq_issue_text "${1:-}")"
-    [[ "$_o" == *$'\n'?* ]] && issue+=$'\n\n'"${_o#*$'\n'}"
     local _terms=""; _ireq_terms_v _terms "$issue"
     # #2477: an unchanged issue under the same engine and instructions gives the
     # same list, so the last one is kept and no model is asked.

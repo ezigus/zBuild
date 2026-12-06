@@ -285,37 +285,11 @@ set -e
 _c_goal="$(cat "$STATE_DIR/intake.md" 2>/dev/null || true)"
 
 assert_eq "[#1729] the fetch still succeeds" "0" "$rc"
-assert_contains "[#1729] an OWNER comment reaches the goal" \
-    "$_c_goal" "CORRECTION_FROM_OWNER"
-assert_contains "[#1729] a COLLABORATOR comment reaches it too" \
-    "$_c_goal" "COLLABORATOR_ADDITION"
-assert_contains "[#1729] under a labelled heading, not silently concatenated" \
-    "$_c_goal" "Additional context from issue comments"
-assert_eq "[#1729] a github-actions comment does NOT — it is the pipeline's own log" \
-    "0" "$(grep -c 'BOTNOISE' <<< "$_c_goal" || true)"
-assert_eq "[#1729] nor any [bot] login" \
-    "0" "$(grep -c 'BRACKETBOTNOISE' <<< "$_c_goal" || true)"
-assert_eq "[#1729] nor a minimized comment — minimizing is an explicit retraction" \
-    "0" "$(grep -c 'RETRACTEDCOMMENT' <<< "$_c_goal" || true)"
-assert_contains "[#1729] and the body itself survives" "$_c_goal" "Steps to reproduce"
-
-# ─── #1729: growth is bounded, and truncation SAYS so ──────────────────────
-# The goal feeds the redaction chokepoint and every downstream prompt, so an
-# unbounded comment thread inflates every stage. Silent truncation would be the
-# worse failure: a shortened goal that still reads as complete.
-_big_body="$(python3 -c 'print("X"*9000)')"
-MOCK_GH_COMMENTS="$(jq -nc --arg b "$_big_body" \
-    '[{author:{login:"ezigus"},authorAssociation:"OWNER",isMinimized:false,body:$b}]')"
-export MOCK_GH_COMMENTS
-rm -f "$STATE_DIR/intake.md"
-set +e
-ZBUILD_INTAKE_COMMENT_MAX_BYTES=500 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-set -e
-_t_goal="$(cat "$STATE_DIR/intake.md" 2>/dev/null || true)"
-assert_eq "[#1729] the comment section is capped" \
-    "1" "$([[ "${#_t_goal}" -lt 9000 ]] && echo 1 || echo 0)"
-assert_contains "[#1729] and the truncation is STATED, not silent" \
-    "$_t_goal" "truncated"
+# Decided with the user 2026-12-06: no stage reads the issue's comments.
+for _cm in CORRECTION_FROM_OWNER COLLABORATOR_ADDITION BOTNOISE BRACKETBOTNOISE RETRACTEDCOMMENT "Additional context from issue comments"; do
+    assert_eq "[#1729] no comment reaches the goal (no stage reads comments): $_cm" "0" "$(grep -c "$_cm" <<< "$_c_goal" || true)"
+done
+assert_contains "[#1729] the body itself is the goal" "$_c_goal" "Steps to reproduce"
 unset MOCK_GH_COMMENTS
 
 _clear_gh_mock
