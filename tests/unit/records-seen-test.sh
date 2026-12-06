@@ -58,8 +58,12 @@ assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge re
 _r=""; ZBUILD_RECORDS_SEEN="test:judge" zb_records_seen_run_v _r
 assert_eq "[RS3] ZBUILD_RECORDS_SEEN when set" "test:judge" "$_r"
 unset ZBUILD_RECORDS_SEEN
-_r=""; ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" zb_records_seen_run_v _r
+# The file named is another template, whose stages see nothing: only the loaded one gives this.
+_r=""; _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/deliver.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" zb_records_seen_run_v _r
 assert_eq "[RS3] else from the template this process has loaded" "finding:design,test-author,build" "$_r"
+unset ZBUILD_RECORDS_SEEN
+_sc="$( _TPL_STAGES=(no-such-stage); _TPL_ALWAYS_RUN=(judge); ZBUILD_PLUGINS_ROOT="$_px" zb_records_seen_run_v _r; printf '%s' "$_r")"
+assert_eq "[RS3] the template's always-run stages count too" "finding:judge requirement:judge" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
     bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=""; zb_records_seen_run_v _r; printf "%s|%s" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
 assert_eq "[RS3] else from the template file the runner names, kept for the next read" "finding:design,test-author,build|finding:design,test-author,build" "$_sc"
