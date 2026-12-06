@@ -64,8 +64,8 @@ _ireq_records_write() {
         | ([$tx[] | . as $t | range(0; $t.parts | length) | {text: $t.id, part: (. + 1), words: $t.parts[.]}]) as $pn
         | ([$itx[] | {key: .id, value: (.fields.parts // [])}] | from_entries) as $oldparts
         | def src: [(.from // [])[] | ltrimstr("P") | tonumber? | $pn[. - 1] // empty];
-          def srcf: {parts: [src[] | {text, part}]};
-          def heldwords($r): [($r.fields.source.parts // [])[] | $oldparts[.text][.part - 1]];
+          def srcf: [src[] | "\(.text):\(.part)"];
+          def heldwords($r): [($r.fields.source // [])[] | strings | capture("^(?<t>.+):(?<p>[0-9]+)$") | $oldparts[.t][(.p | tonumber) - 1]];
         ([$cur[0].records[]? | {key: .id, value: .}] | from_entries) as $byid
         | ([.requirements[]? | select($held[.id] == null)
               | {op: "new", kind: "requirement", code: (.id | code), num: (.id | num), text: .text}

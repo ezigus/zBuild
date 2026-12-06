@@ -90,7 +90,7 @@ move requirement open,rejudge > removed
 move requirement open > rejudge
 move requirement rejudge > open
 field requirement limit boolean
-field requirement source object
+field requirement source array
 field requirement tag string
 field requirement type string
 kind test initial=written states=written,removed closed=removed answers=holds

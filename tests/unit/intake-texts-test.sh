@@ -23,7 +23,8 @@
 #              unchanged keeps its record; a changed one is a new record, the
 #              old one moved to superseded; a comment gone is superseded
 # IT5 [change] a requirement's source names the records and parts it came
-#              from; one whose parts' words changed is moved (judged again),
+#              from, each "<issue-text id>:<part>" (a list a reply line can
+#              write); one whose parts' words changed is moved (judged again),
 #              though its own words did not; one whose part only moved place
 #              is not, its source updated
 # IT6 [change] intake's manifest creates requirements, issue texts and
@@ -83,7 +84,7 @@ assert_eq "[IT4] each text an issue-text record: the body, each comment by its r
     "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state) \(.fields.form) \(.fields.ref // "") \(.fields.parts | length)"] | join("|")' "$F")"
 assert_eq "[IT5] a requirement's source: the record and part it came from" \
     'RQFLAG-1 RQTEXT-1:3|RQHEXP-1 RQNOTE-1:1|RQKEEP-1 RQTEXT-1:5' \
-    "$(jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \([.fields.source.parts[] | "\(.text):\(.part)"] | join(","))"] | join("|")' "$F")"
+    "$(jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \(.fields.source | join(","))"] | join("|")' "$F")"
 
 # The body edited: a paragraph added before the list (every later part moves
 # place), and the list's first item reworded. The comment C1 edited, C7 gone.
@@ -98,7 +99,7 @@ assert_eq "[IT4] the changed body and comment are new records; the old ones and 
 assert_eq "[IT5] its part's words changed (the comment): moved, though its own words did not" "rejudge" \
     "$(jq -r '.records[] | select(.id == "RQHEXP-1") | .state' "$F")"
 assert_eq "[IT5] its part only moved place: not moved, its source the new record and part" "open|RQTEXT-2:3|open|RQTEXT-2:6" \
-    "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\([.fields.source.parts[] | "\(.text):\(.part)"] | join(","))"] | join("|")' "$F")"
+    "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))"] | join("|")' "$F")"
 _rc=0; _ireq_records_write "$F" "$_list2" "$_t3" || _rc=$?
 assert_eq "[IT4] written again unchanged: no new text record, nothing moved" "0|5|rejudge" \
     "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F")|$(jq -r '.records[] | select(.id == "RQHEXP-1") | .state' "$F")"
