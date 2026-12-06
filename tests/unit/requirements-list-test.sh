@@ -51,8 +51,8 @@ _REQ="$ARTIFACT_DIR/intake-records.json"
 # #2445: a model writes the list (tests/unit/intake-requirements-model-test.sh
 # covers how); here, its two requirements are numbered by the engine.
 route_to_model() {
-    if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-    else printf 'REQUIREMENT: RQLIST-1 Test: intake writes the list. Fails on main.\nREQUIREMENT: RQLBL-1 the SPEC-2 label in tests/x-test.sh still passes\n'; fi
+    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+    else printf 'REQUIREMENT: RQLIST-1 Test: intake writes the list. Fails on main. (from P1)\nREQUIREMENT: RQLBL-1 the SPEC-2 label in tests/x-test.sh still passes (from P1)\n'; fi
 }
 _set_gh_mock "One list of requirements" "1. Test: intake writes the list. Fails on main.
 2. the SPEC-2 label in tests/x-test.sh still passes" 0
@@ -67,7 +67,7 @@ assert_eq "[Q1] each requirement a requirement record under the id its line give
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
     "the SPEC-2 label in tests/x-test.sh still passes" \
-    "$(jq -r '.records[1].text' "$_REQ" 2>/dev/null || echo MISSING)"
+    "$(jq -r '[.records[] | select(.kind == "requirement")][1].text' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] no requirements.json is written" "no" "$([[ -e "$ARTIFACT_DIR/requirements.json" ]] && echo yes || echo no)"
 
 # A pass that writes no list (a goal run) leaves later stages no list, though

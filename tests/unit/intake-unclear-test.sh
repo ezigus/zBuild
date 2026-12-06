@@ -54,7 +54,7 @@ route_to_model() {
     local n w c; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    if [[ "$2" == *"check a list of requirements"* ]]; then
+    if [[ "$2" == *"check the list of requirements"* ]]; then
         c=$(( $(cat "$TEST_TEMP_DIR/checks" 2>/dev/null || echo 0) + 1 )); printf '%s' "$c" > "$TEST_TEMP_DIR/checks"
         printf '%s' "$2" > "$TEST_TEMP_DIR/check-$c"
         if (( c == 1 )); then printf '%s\n' "$CHECK_REPLY"; else printf '%s\n' "${CHECK_REPLY_2:-$CHECK_REPLY}"; fi
@@ -90,12 +90,12 @@ BODY='## Required behavior
 - **R1.** The report lists every open item.
 - **R2.** Old items are dropped after a week.'
 _set_gh_mock "Tidy the report" "$BODY" 0
-REQS=$'REQUIREMENT: RQRPT-1 The report lists every open item.\nREQUIREMENT: RQAGE-1 Old items are dropped after a week.'
+REQS=$'REQUIREMENT: RQRPT-1 The report lists every open item. (from P1)\nREQUIREMENT: RQAGE-1 Old items are dropped after a week. (from P1)'
 Q='UNCLEAR RQAGE-1 | "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
 
 # ── IU1 / IU2 ────────────────────────────────────────────────────────────────
 print_test_section "IU1/IU2: raised in the one form, kept in the result"
-WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='MISSING: none'
+WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_contains "[IU1] the writing call is told the one form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
     "UNCLEAR <id> | \"<the issue's unclear words, quoted>\" | <the readings> | ASSUMED: <the reading chosen and acted on>"
@@ -131,7 +131,7 @@ assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────
 print_test_section "IU5/IU6: a carried question the issue now answers"
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; WRITE_REPLY_2=""; CHECK_REPLY='MISSING: none'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; WRITE_REPLY_2=""; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake
 BODY2="$BODY"'
 
@@ -139,7 +139,7 @@ BODY2="$BODY"'
 - **Old item:** an item not updated for a week.'
 _set_gh_mock "Tidy the report" "$BODY2" 0
 WRITE_REPLY="$REQS"
-CHECK_REPLY=$'MISSING: none\nUNCLEAR RQAGE-1: answered | WHY: the Terms say an old item is one not updated for a week | QUOTE: an item not updated for a week'
+CHECK_REPLY=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: answered | WHY: the Terms say an old item is one not updated for a week | QUOTE: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question" "$(_flat "$TEST_TEMP_DIR/check-1")" "$Q"
 assert_contains_lines "[IU5] ...and the answer forms" "$(_flat "$TEST_TEMP_DIR/check-1")" \
@@ -157,17 +157,17 @@ assert_eq "[IU6] ...once: not again in its notes" "" "$(_notes | grep -F 'RQAGE-
 # ── IU7 ──────────────────────────────────────────────────────────────────────
 print_test_section "IU7: open is kept, not needed is dropped"
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='MISSING: none'
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 _set_gh_mock "Tidy the report" "$BODY"$'\n- **R3.** The report is sorted.' 0
-WRITE_REPLY="$REQS"$'\nREQUIREMENT: RQSRT-1 The report is sorted.'
-CHECK_REPLY=$'MISSING: none\nUNCLEAR RQAGE-1: open'
+WRITE_REPLY="$REQS"$'\nREQUIREMENT: RQSRT-1 The report is sorted. (from P1)'
+CHECK_REPLY=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: open'
 _intake
 assert_eq "[IU7] open: the question stays in intake's result" "$Q" "$(_unclear)"
 assert_eq "[IU7] ...asked once" "1" "$CHECKS"
 _set_gh_mock "Tidy the report" '- **R1.** The report lists every open item.' 0
-WRITE_REPLY='REQUIREMENT: RQRPT-1 The report lists every open item.'
-CHECK_REPLY=$'MISSING: none\nUNCLEAR RQAGE-1: not needed | WHY: the requirement about old items is gone from the issue'
+WRITE_REPLY='REQUIREMENT: RQRPT-1 The report lists every open item. (from P1)'
+CHECK_REPLY=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: not needed | WHY: the requirement about old items is gone from the issue'
 _intake
 assert_eq "[IU7] not needed: the question is dropped" "" "$(_unclear)"
 assert_eq "[IU7] ...and recorded so" "not needed" "$(_dres '.data.unclear_dropped[0].verdict')"
@@ -176,24 +176,24 @@ assert_eq "[IU7] ...with its WHY" "the requirement about old items is gone from 
 # ── IU8 / IU9 ────────────────────────────────────────────────────────────────
 print_test_section "IU8/IU9: no answer, or a bad one, is asked again"
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='MISSING: none'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake
 _set_gh_mock "Tidy the report" "$BODY2" 0
-WRITE_REPLY="$REQS"; CHECK_REPLY='MISSING: none'
-CHECK_REPLY_2=$'MISSING: none\nUNCLEAR RQAGE-1: open'
+WRITE_REPLY="$REQS"; CHECK_REPLY='LOOP_COMPLETE'
+CHECK_REPLY_2=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: open'
 _intake
 assert_eq "[IU8] a question with no answer line is asked again" "2" "$CHECKS"
 assert_contains "[IU8] ...naming it" "$(_flat "$TEST_TEMP_DIR/check-2")" "no line for UNCLEAR RQAGE-1"
 assert_eq "[IU8] ...and kept when it is open" "$Q" "$(_unclear)"
 _set_gh_mock "Tidy the report" "$BODY" 0
-CHECK_REPLY='MISSING: none'; CHECK_REPLY_2=""
+CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake
 assert_eq "[IU8] no line on either answer: the run is not stopped" "pass" "$OUTCOME"
 assert_eq "[IU8] ...and the question is kept, never lost" "$Q" "$(_unclear)"
 
 _set_gh_mock "Tidy the report" "$BODY2" 0
-CHECK_REPLY=$'MISSING: none\nUNCLEAR RQAGE-1: answered | WHY: it says so | QUOTE: items expire on Sundays'
-CHECK_REPLY_2=$'MISSING: none\nUNCLEAR RQAGE-1: open'
+CHECK_REPLY=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: answered | WHY: it says so | QUOTE: items expire on Sundays'
+CHECK_REPLY_2=$'LOOP_COMPLETE\nUNCLEAR RQAGE-1: open'
 _intake
 assert_eq "[IU9] an answer whose quote is not in the issue is asked again" "2" "$CHECKS"
 assert_contains "[IU9] ...saying so" "$(_flat "$TEST_TEMP_DIR/check-2")" "UNCLEAR RQAGE-1's quote is not in the issue"
@@ -212,7 +212,7 @@ assert_eq "[IU11] ...and its result keeps the question for the next try" "$Q" "$
 WRITE_RC=0
 
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='MISSING: none'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake
 _set_gh_mock "Tidy the report" "$BODY" 1
 export ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1

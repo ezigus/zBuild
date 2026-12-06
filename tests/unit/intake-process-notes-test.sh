@@ -46,7 +46,7 @@ route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    printf '%s\n' "${REPLY[$n]:-MISSING: none}"
+    printf '%s\n' "${REPLY[$n]:-LOOP_COMPLETE}"
     return 0
 }
 _intake() {
@@ -63,8 +63,8 @@ _prompt() { tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-$1" 2>/dev/null; }
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage.\n\nOrder: do not run this in parallel with #1714.' 0
 
 # ── P1 / P2 / P3 ─────────────────────────────────────────────────────────────
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage.\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714.'
-       [2]=$'MISSING: none\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it')
+REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
+       [2]=$'LOOP_COMPLETE\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it (from P1)')
 _intake
 assert_contains "[P1] the writing call is told a note about when to run the work is not a requirement" \
     "$(_prompt 1)" "how or when to do the work"
@@ -76,9 +76,9 @@ assert_eq "[P3] ...kept as removed, with the check's reason" \
 assert_eq "[P3] intake passes" "pass" "$OUTCOME"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage.'
-       [2]=$'NOT-A-REQUIREMENT: RQNOPE-1 — never listed'
-       [3]=$'MISSING: none')
+REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)'
+       [2]=$'NOT-A-REQUIREMENT: RQNOPE-1 — never listed (from P1)'
+       [3]=$'LOOP_COMPLETE')
 _intake
 assert_contains "[P4] NOT-A-REQUIREMENT for an id the list lacks is asked again" "$(_prompt 3)" "RQNOPE-1"
 assert_eq "[P4] ...and answered right, intake passes with its list" "RQRHYD-1" "$(_ids)"
@@ -88,11 +88,11 @@ assert_not_contains "[P6] ...never to name a listed id" "$(_prompt 3)" "name onl
 # ── P5 ───────────────────────────────────────────────────────────────────────
 # The last run removed the order note (P3's list); the issue has since changed,
 # so both calls are made again.
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage.\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714.'
-       [2]=$'MISSING: none\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it')
+REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
+       [2]=$'LOOP_COMPLETE\nNOT-A-REQUIREMENT: RQORDE-1 — it says when to run the work; no change can show it (from P1)')
 _intake
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrder: do not run this in parallel with #1714.' 0
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage, in order.' [2]=$'MISSING: none')
+REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage, in order. (from P1)' [2]=$'LOOP_COMPLETE')
 rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null

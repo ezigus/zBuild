@@ -108,9 +108,9 @@ EOF
 # #2445: intake's model calls write and check the issue's requirement list.
 _c_intake() { ( ad="$(_fixture intake)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-    route_to_model() { if [[ "$2" == *"Your job: check a list of requirements"* ]]; then printf '%s' "$2" > "$RAW/intake-check.txt"
+    route_to_model() { if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf '%s' "$2" > "$RAW/intake-check.txt"
         else [[ -s "$RAW/intake.txt" ]] || printf '%s' "$2" > "$RAW/intake.txt"; fi
-        printf 'REQUIREMENT: RQTYPO-1 fix the typo\nMISSING: none\n'; }
+        printf 'REQUIREMENT: RQTYPO-1 fix the typo (from P1)\nLOOP_COMPLETE\n'; }
     local _j; _intake_requirements_json_v _j '{"title":"Fix a typo","body":"1. Fix the typo in README.md"}' ) >/dev/null 2>&1; }
 _c_design() { ( ad="$(_fixture design)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
@@ -156,7 +156,7 @@ _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts
 _c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
     zb_test_issue_output "$sd" "ISSUE-TEXT: make the stage write its result" >/dev/null
     ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-      route_to_model() { if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'; else printf 'REQUIREMENT: RQRSLT-1 the stage writes its result\n'; fi; }
+      route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf 'REQUIREMENT: RQRSLT-1 the stage writes its result (from P1)\n'; fi; }
       _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' ) >/dev/null 2>&1
     jq -n --arg g "$sd/intake-result.json" --arg r "$sd/intake-records.json" \
         '{schema_version:2, stage:"issue-check", inputs:{a:$g, r:$r}}' > "$sd/idx.json"

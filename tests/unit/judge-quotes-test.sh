@@ -224,8 +224,8 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
         # shellcheck source=../../plugins/agent/intake/plugin.sh
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-            if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-            else printf 'REQUIREMENT: RQFLAG-1 add a --dry-run flag\nREQUIREMENT: RQCNFG-1 refuse a missing config file\n'; fi
+            if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+            else printf 'REQUIREMENT: RQFLAG-1 add a --dry-run flag (from P1)\nREQUIREMENT: RQCNFG-1 refuse a missing config file (from P1)\n'; fi
         }
         _intake_write_requirements "$in" '{"title":"Add a flag","body":"Add a flag. Refuse a missing config file."}'
     ) >/dev/null 2>&1

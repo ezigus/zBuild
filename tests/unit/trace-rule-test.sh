@@ -183,8 +183,8 @@ mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 p="$(cat)"
-if [[ "$p" == *"Your job: check a list of requirements"* ]]; then r='MISSING: none'
-else r=$'REQUIREMENT: RQGATE-1 Fail on a missing file.\nLIMIT: RQSHAP-1 Do not emit shape events.'; fi
+if [[ "$p" == *"Your job: check the list of requirements"* ]]; then r='LOOP_COMPLETE'
+else r=$'REQUIREMENT: RQGATE-1 Fail on a missing file. (from P1)\nLIMIT: RQSHAP-1 Do not emit shape events. (from P1)'; fi
 jq -n --arg r "$r" '{type:"result",subtype:"success",result:$r,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -235,8 +235,8 @@ print_test_section "T5: intake's check names an item the issue does not state"
 source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
 _IREQ_PX=RQ
 _ip="$(_flat "$(_ireq_check_own)")"
-assert_contains "[T5] a listed item the issue does not state gets a NOT-A-REQUIREMENT line" "$_ip" \
-    "A listed item the issue does not state — no sentence of the issue asks for it — is not a requirement either: give it that line"
+assert_contains "[T5] a listed item the issue does not state is moved to removed (#2678: the record form)" "$_ip" \
+    "or an item no sentence of the issue asks for — is moved to removed, saying why"
 assert_contains "[T5] ...in the rule's words" "$_ip" "Everything here must trace to a sentence of the issue."
 
 # ── T6 ───────────────────────────────────────────────────────────────────────

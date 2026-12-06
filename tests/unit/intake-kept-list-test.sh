@@ -21,7 +21,8 @@
 # K8 [change] a try that fails (the issue could not be fetched) keeps what the
 #             list was written from, so the next run on the unchanged issue
 #             still keeps the list with no model call
-# K6 [guard]  a comment on the issue (not read for the list) does not
+# K6 [change] a comment on the issue is read for the list (#2678, decided
+#             with the user 2026-12-06): a new one makes both calls
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -45,8 +46,8 @@ _REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
-    if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-    else printf 'REQUIREMENT: RQLINE-1 Print each line once.\nREQUIREMENT: RQCODE-1 Keep the exit code.\n'; fi
+    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+    else printf 'REQUIREMENT: RQLINE-1 Print each line once. (from P1)\nREQUIREMENT: RQCODE-1 Keep the exit code. (from P1)\n'; fi
     return 0
 }
 _calls() { cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0; }
@@ -88,10 +89,10 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 
 # ── K3 ───────────────────────────────────────────────────────────────────────
 _fresh
-eval "$(declare -f _ireq_check_own | sed 's/Name every requirement/List every requirement/')"
+eval "$(declare -f _ireq_check_own | sed 's/correct the list yourself/correct the list/')"
 _intake
 assert_eq "[K3] a change to intake's instructions makes both calls" "2" "$(_calls)"
-eval "$(declare -f _ireq_check_own | sed 's/List every requirement/Name every requirement/')"
+eval "$(declare -f _ireq_check_own | sed 's/correct the list\./correct the list yourself./')"
 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 _fresh
@@ -110,7 +111,7 @@ assert_eq "[K5] a list with no record of what it was written from makes both cal
 _fresh
 export MOCK_GH_COMMENTS='[{"authorAssociation":"OWNER","author":{"login":"someone"},"body":"Looks good."}]'
 _intake
-assert_eq "[K6] a new comment (the list never reads comments) makes no call" "0" "$(_calls)"
+assert_eq "[K6] a new comment makes both calls: the list reads the comments (#2678)" "2" "$(_calls)"
 unset MOCK_GH_COMMENTS
 
 # ── K7 ───────────────────────────────────────────────────────────────────────

@@ -25,14 +25,15 @@ setup_test_env "shared-readers"
 print_test_section "R1: intake reads formatted labels"
 # shellcheck source=../../plugins/agent/intake/lib/requirements.sh
 source "$REPO_ROOT/plugins/agent/intake/lib/requirements.sh"
-_ireq_parse REQUIREMENT $'- REQUIREMENT: RQX-1 the reader reads it\n**REQUIREMENT:** RQX-2 bold\n1. REQUIREMENT: RQX-3 numbered\n- LIMIT: LMX-1 Do not touch the router\n- REMOVED: RQX-5 — it moved to #2650'
+_IREQ_NPARTS=9   # #2678: each line names the issue's part it came from
+_ireq_parse REQUIREMENT $'- REQUIREMENT: RQX-1 the reader reads it (from P1)\n**REQUIREMENT:** RQX-2 bold (from P1)\n1. REQUIREMENT: RQX-3 numbered (from P1)\n- LIMIT: LMX-1 Do not touch the router (from P1)\n- REMOVED: RQX-5 — it moved to #2650'
 assert_eq "[#2649/R1] bulleted, bold and numbered REQUIREMENT: lines and a bulleted LIMIT: are read" \
     "RQX-1 RQX-2 RQX-3 LMX-1" "${_IREQ_IDS[*]:-}"
 assert_eq "[#2649/R1] ...with their words" "the reader reads it|bold|numbered|Do not touch the router" \
     "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
 assert_eq "[#2649/R1] ...a bulleted REMOVED: line is read" "RQX-5" "${_IREQ_RM_IDS[*]:-}"
 assert_eq "[#2649/R1] ...and nothing is called malformed" "" "${_IREQ_FORM[*]:-}"
-_ireq_parse MISSING $'**MISSING:** RQX-4 the gap the list left\n- NOT-A-REQUIREMENT: RQX-9 — it is how, not what'
+_ireq_parse MISSING $'**MISSING:** RQX-4 the gap the list left (from P1)\n- NOT-A-REQUIREMENT: RQX-9 — it is how, not what'
 assert_eq "[#2649/R1] a bold MISSING: line is read" "RQX-4" "${_IREQ_IDS[*]:-}"
 assert_eq "[#2649/R1] ...and a bulleted NOT-A-REQUIREMENT: line" "RQX-9" "${_IREQ_NR_IDS[*]:-}"
 
@@ -168,7 +169,7 @@ zb_design_step_split 'Widen the reader | areas: plugins/*/lib/a.sh, **scripts/li
 assert_eq "[#2649/R2] ...a * inside a path is kept; bold around a path is not" "plugins/*/lib/a.sh,scripts/lib/b.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
 zb_design_step_split 'Teach the `|areas:` reader bold | areas: tests/unit/x-test.sh | serves: DSX-1'
 assert_eq "[#2649/R2] a label quoted before the step's own is a label written twice" "areas" "${_ZB_STEP_TWICE:-}"
-_ireq_parse REQUIREMENT $'- REQUIREMENT: **RQX-2** — bold id\n- **LIMIT:** LMX-1 **Do not** touch it\n**REQUIREMENT: RQX-3 — all bold**\n1) `REQUIREMENT`: RQX-4 code-marked label\n> REQUIREMENT: RQX-5 quoted'
+_ireq_parse REQUIREMENT $'- REQUIREMENT: **RQX-2** — bold id (from P1)\n- **LIMIT:** LMX-1 **Do not** touch it (from P1)\n**REQUIREMENT: RQX-3 — all bold (from P1)**\n1) `REQUIREMENT`: RQX-4 code-marked label (from P1)\n> REQUIREMENT: RQX-5 quoted (from P1)'
 assert_eq "[#2649/R1] a bold id, a bold Do not, a bold line, 1), code marks and a quote mark are read" \
     "RQX-2 LMX-1 RQX-3 RQX-4 RQX-5" "${_IREQ_IDS[*]:-}"
 assert_eq "[#2649/R1] ...with their words, bold aside" "bold id|Do not touch it|all bold|code-marked label|quoted" \
@@ -226,7 +227,7 @@ zb_design_step_split 'Add foo | areas: ** | serves: DSX-1'
 assert_eq "[#2649/R2] an area of marks alone is kept as written, never no area" "**" "${_ZB_STEP_AREAS//[[:space:]]/}"
 zb_design_step_split 'Do it | areas: a.sh | serves: *DSX-1*, **DSX-2**'
 assert_eq "[#2649/R2] a serves id in single or double marks is read" "DSX-1 DSX-2" "$_ZB_STEP_SERVES"
-_ireq_parse REQUIREMENT $'REQUIREMENT: RQAB-1 the lint reads every `**/*.sh` file and keeps **every** line\n- LIMIT: LMX-2 Do not touch scripts/**/*.sh'
+_ireq_parse REQUIREMENT $'REQUIREMENT: RQAB-1 the lint reads every `**/*.sh` file and keeps **every** line (from P1)\n- LIMIT: LMX-2 Do not touch scripts/**/*.sh (from P1)'
 assert_eq "[#2649/R1] a requirement's own words keep their globs and inline bold" \
     'the lint reads every `**/*.sh` file and keeps **every** line|Do not touch scripts/**/*.sh' "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
 assert_eq "[#2649/R6] a backticked label leaves the summary's own closing backtick" 'rename `foo` to `bar`' \
@@ -270,9 +271,9 @@ assert_eq "[#2649/R4] short prose with no id that mentions already_done is no re
 assert_eq "[#2649/R4] a numbered <id>[tag]: block report is read" "DSX-1|0" "$(_l G2 g.out)"
 assert_eq "[#2649/R4] a report with why: and quote: lines under a long head is said, never dropped" "|1" "$(_l G3 g.out)"
 _ireq_parse MISSING $'**MISSING:** **none**\n- MISSING: None.'
-assert_eq "[#2649/R1] a bold or full-stopped MISSING: none is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
+assert_eq "[#2649/R1] a bold or full-stopped LOOP_COMPLETE is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
 
-_ireq_parse REQUIREMENT $'`LIMIT:` LMX-3 Do not touch `core/router.sh`\nREQUIREMENT: RQX-6 keeps **every** line'
+_ireq_parse REQUIREMENT $'`LIMIT:` LMX-3 Do not touch `core/router.sh`\nREQUIREMENT: RQX-6 keeps **every** line (from P1)'
 assert_eq "[#2649/R1] a self-closed label leaves the words' last mark; inline bold after the id stays" \
     'Do not touch `core/router.sh`|keeps **every** line' "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
 _nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine** — the fix is in **design**'
@@ -302,9 +303,9 @@ assert_eq "[#2649/R2] a path's own leading underscores are kept" "__init__.py" "
 zb_design_step_split 'Add it | __areas:__ lib/a.sh | serves: DSX-1'
 assert_eq "[#2649/R2] ...an underscore-marked label's own marks are not" "lib/a.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
 _ireq_parse MISSING $'MISSING: _none_\nMISSING: `none`'
-assert_eq "[#2649/R1] an underscore- or code-marked MISSING: none is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
+assert_eq "[#2649/R1] an underscore- or code-marked LOOP_COMPLETE is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
 _ireq_parse REQUIREMENT 'REQUIREMENT: none'
-assert_contains "[#2649/R1] ...only a MISSING: none; a REQUIREMENT: none has no id" "${_IREQ_FORM[*]:-}" "no id"
+assert_contains "[#2649/R1] ...only a LOOP_COMPLETE; a REQUIREMENT: none has no id" "${_IREQ_FORM[*]:-}" "no id"
 (
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     for _r in $'SPEC DSX-1 is already_done\nWHY: x\nQUOTE: a.sh | old line' $'SPEC DSX-1 is already_done\nwhy: x' \

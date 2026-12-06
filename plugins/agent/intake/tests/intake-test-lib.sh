@@ -39,8 +39,8 @@ source "$PLUGIN_DIR/plugin.sh"
 # with a second. The default model here lists the issue's title as its one
 # requirement and finds nothing missing; a test about the list sets its own.
 route_to_model() {
-    if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-    else printf 'REQUIREMENT: RQGOAL-1 %s\n' "${MOCK_GH_ISSUE_TITLE:-the goal}"; fi
+    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+    else printf 'REQUIREMENT: RQGOAL-1 %s (from P1)\n' "${MOCK_GH_ISSUE_TITLE:-the goal}"; fi
 }
 
 # ─── gh mock for --issue tests ───────────────────────────────────────────────

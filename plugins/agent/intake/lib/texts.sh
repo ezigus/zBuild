@@ -56,7 +56,7 @@ _ireq_texts_v() {
         {form: "body", ref: "", parts: ([.title // ""] + ((.body // "") | parts))} as $body
         | (reduce ((.comments // [])[] | select(keptcomment)) as $c ({used: 0, kept: [], out: 0};
             if .out == 0 and .used + ($c.body | utf8bytelength) <= $cap
-            then .used += ($c.body | utf8bytelength) | .kept += [{form: "comment", ref: ($c.id // $c.url // ""), parts: ($c.body | parts)}]
+            then .used += ($c.body | utf8bytelength) | .kept += [{form: "comment", ref: ($c.id // $c.url // "comment-\(.kept | length + 1)"), parts: ($c.body | parts)}]
             else .out += 1 end)) as $r
         | {texts: ([$body] + $r.kept), left_out: $r.out}' <<< "$2" 2>/dev/null)" || _itxv=""
 }

@@ -58,8 +58,8 @@ zb_test_issue_output "$IN" "$ISSUE_TEXT" >/dev/null
     # shellcheck source=../../plugins/agent/intake/plugin.sh
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
-        if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Add a flag.\nREQUIREMENT: RQCNFG-1 Refuse a missing config file.\n'; fi
+        if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+        else printf 'REQUIREMENT: RQFLAG-1 Add a flag. (from P1)\nREQUIREMENT: RQCNFG-1 Refuse a missing config file. (from P1)\n'; fi
     }
     _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Add a flag", body: $b}')"
 ) >/dev/null 2>&1

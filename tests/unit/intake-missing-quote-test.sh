@@ -96,7 +96,7 @@ _body="## Required behavior
 - **R6.** $_R6_1 $_R6_2
 - **R7.** Tests cover R5 and R6."
 _set_gh_mock "Claim an issue across machines" "$_body" 0
-WRITE_REPLY='REQUIREMENT: RQLBL-1 A local run and a CI run use the same label, `zbuild:claimed`. There is no machine name in the label.'
+WRITE_REPLY='REQUIREMENT: RQLBL-1 A local run and a CI run use the same label, `zbuild:claimed`. There is no machine name in the label. (from P1)'
 
 # ── M1 ───────────────────────────────────────────────────────────────────────
 CHECK_REPLY='MISSING: RQCLM-1 The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'
@@ -153,7 +153,7 @@ assert_eq "[M5] the list's ids in place of the issue's item names pass" "pass" "
 assert_eq "[M5] ...on the first answer" "2" "$CALLS"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='LIMIT: RQNMC-1 Do not put a machine name in the label'
+CHECK_REPLY='LIMIT: RQNMC-1 Do not put a machine name in the label (from P1)'
 _intake
 assert_eq "[M6] a limit's \"Do not\" line is not held to the issue's words" "pass" "$OUTCOME"
 assert_eq "[M6] ...on the first answer" "2" "$CALLS"

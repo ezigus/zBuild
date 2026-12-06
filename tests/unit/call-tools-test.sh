@@ -257,8 +257,8 @@ _C7c="$(
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$TEST_TEMP_DIR/c7-intake"
-        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'MISSING: none\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Accept a flag.\n'; fi
+        if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'LOOP_COMPLETE\n'
+        else printf 'REQUIREMENT: RQFLAG-1 Accept a flag. (from P1)\n'; fi
     }
     stage_prompt_compose_text() { printf '%s' "$2"; }
     _intake_requirements_json_v _l '{"title":"Flags","body":"Accept a flag."}' >/dev/null 2>&1
