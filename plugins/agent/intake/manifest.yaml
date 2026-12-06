@@ -20,11 +20,31 @@ takes:
   - topic: ask
     for: "its own latest output, when it runs again"
 
-# #2678 (ADR-077): intake raises the issue's requirements and limits.
+# #2678 (ADR-077): intake raises the issue's requirements and limits, keeps
+# the issue's texts (each version of the body, each comment) and raises its
+# questions about them as findings. Findings about its records stop the run:
+# what is wrong with them is the issue's words, which a person fixes.
 records:
-  creates: [requirement]
+  creates: [requirement, issue-text, finding]
   sees: []
+  stops_run: true
   kinds:
+    issue-text:
+      description: "the issue's own words as intake read them, split into numbered parts: each version of the body, and each comment kept"
+      words:
+        current: "the issue says this now"
+        superseded: "the issue was edited, or the comment removed: newer words replace it"
+        holds: "a stage checked it and found it right as it stands"
+    finding:
+      description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
+      words:
+        open: "intake asks it"
+        confirmed: "intake still asks it"
+        overturned: "intake found it was no question"
+        closed: "intake's check found it answered or not needed"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
     requirement:
       description: "what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break"
       words:
@@ -33,6 +53,20 @@ records:
         rejudge: "the issue's words for it changed: it must be judged again"
         holds: "a stage checked it and found it right as it stands"
   types:
+    issue-text:
+      body:
+        description: "the issue's title and body, one version of them"
+        raise_when: "when its words contradict the code or an ADR, or ask for something already done"
+        fields: [form, parts]
+      comment:
+        description: "a comment on the issue by its owner, a member or a collaborator"
+        raise_when: "when its words contradict the code or an ADR, or ask for something already done"
+        fields: [form, ref, parts]
+    finding:
+      question:
+        description: "a part of the issue intake could read more than one way, with the readings and the one it took"
+        raise_when: "never: intake raises it itself"
+        fields: [about, kinds, quote]
     requirement:
       requirement:
         description: "something the issue asks the change to do"

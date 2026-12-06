@@ -27,7 +27,8 @@
 #              ("!<id>"); a stage's open finding meant for such a stage is the
 #              reason its try stops the run (zb_records_stop_reason_v), its id
 #              and text; a closed one, or one meant for no such stage, is
-#              none; with no such stage in the run, nothing is read
+#              none, nor one meant only for its own raiser (#2678: intake's
+#              questions); with no such stage in the run, nothing is read
 # FR6 [change] the stage's result says so: a try that ended pass or fail with
 #              such a finding open ends misconfigured (a person fixes it),
 #              naming the finding (stage_result_write); with none, its outcome
@@ -127,6 +128,9 @@ assert_eq "[FR5] an open finding meant for that stage stops the run: its id and 
 zb_rec_move "$TE5" test "$_h" closed
 _why="x"; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"
 assert_eq "[FR5] closed, and one meant for a stage that does not stop: none" "" "$_why"
+_s5=""; zb_rec_new_v _s5 "$IN5" intake finding RQASKQ "is the flag on by default?" "$(jq -cn --arg q "$_q" '{kinds: ["requirement"], about: [$q]}')"
+_why="x"; zb_records_stop_reason_v _why "$IN5" "$MK5" "$IN5" "$TE5"
+assert_eq "[FR5] a finding the stopping stage raises about its own records (its question) is no stop: it is meant for no other stage" "" "$_why"
 _why="x"
 # shellcheck disable=SC2123  # PATH emptied on purpose: no program may run
 _sc="$(PATH=/nonexistent; zb_records_stop_reason_v _why "$TE5" "$MK" "$IN5" "$TE5"; printf '%s|%s' "$?" "$_why")"

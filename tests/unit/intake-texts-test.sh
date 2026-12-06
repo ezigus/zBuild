@@ -26,6 +26,10 @@
 #              from; one whose parts' words changed is moved (judged again),
 #              though its own words did not; one whose part only moved place
 #              is not, its source updated
+# IT6 [change] intake's manifest creates requirements, issue texts and
+#              findings (its questions), declares their types, and says that
+#              findings about its records stop the run (a person rewrites the
+#              issue)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -98,6 +102,16 @@ assert_eq "[IT5] its part only moved place: not moved, its source the new record
 _rc=0; _ireq_records_write "$F" "$_list2" "$_t3" || _rc=$?
 assert_eq "[IT4] written again unchanged: no new text record, nothing moved" "0|5|rejudge" \
     "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F")|$(jq -r '.records[] | select(.id == "RQHEXP-1") | .state' "$F")"
+
+# ── IT6 ──────────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_M="$REPO_ROOT/plugins/agent/intake/manifest.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
+declare -A _dv=(); zb_manifest_records_decl_v _dv "$_M"
+assert_eq "[IT6] intake creates requirements, issue texts and findings" "requirement issue-text finding" "$_cr"
+assert_eq "[IT6] ...declares a body and a comment, and a question" "yes|yes|yes" \
+    "$([[ -n "${_dv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.issue-text.comment.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)"
+assert_eq "[IT6] ...and findings about its records stop the run" "yes" "$(grep -qE '^  stops_run: true$' "$_M" && echo yes)"
 
 print_test_results
 exit $((FAIL > 0))
