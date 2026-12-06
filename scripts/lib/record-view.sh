@@ -28,15 +28,12 @@ _ZB_REC_VIEW_JQ='
       else ([$fs[].doc.answers[]] | group_by(.id) | map({key: .[0].id, value: .}) | from_entries) as $ans
         # group_by sorts by id, keeping each group in the files'"'"' order.
         # An answer joins the record it named: an id given again is another
-        # record. Its verdicts are each stage'"'"'s latest answer whose word the
-        # kind names one (a stage'"'"'s own answers are in time order), kept apart,
-        # never merged; it is settled only when every one of them settles it.
-        # A verdict counts only if given after the latest move of the raiser (named by
-        # the stamp of that move); each answer says whether it was (current).
-        | [$fs[].doc.records[] | birth as $b | lastmove as $lm | [($ans[.id] // [])[] | select(.of == $b) | . + {current: (.after == $lm)}] as $a | $rules[.kind] as $K
-            | ([$a[] | select(.current and (.state as $w | ($K.verdicts // []) | index($w)))] | group_by(.by) | map(last | {state, by, run, try})) as $vs
-            | . + {answers: $a, verdicts: $vs,
-                   settled: (($vs | length) > 0 and all($vs[]; .state as $w | ($K.settles // []) | index($w)))}] as $view
+        # record. Its statuses are each stage'"'"'s latest answer (a stage'"'"'s own
+        # answers are in time order) given after the latest move of the raiser
+        # (named by the stamp of that move), kept apart, never merged; each
+        # answer says whether it was (current).
+        | [$fs[].doc.records[] | birth as $b | lastmove as $lm | [($ans[.id] // [])[] | select(.of == $b) | . + {current: (.after == $lm)}] as $a
+            | . + {answers: $a, statuses: ([$a[] | select(.current)] | group_by(.by) | map(last | {state, by, run, try}))}] as $view
         | $view | viewtail
       end
   end'
@@ -75,10 +72,9 @@ _zb_rec_view_run() {
 }
 
 # zb_rec_view <file…> — every record in the files, in their order, each with
-# every answer to it from every file (each naming its stage), its verdicts
-# (each stage's latest answer whose word its kind names a verdict, given since
-# the raiser last moved it, {state, by, run, try}, kept apart) and whether it is settled (every verdict settles it),
-# as a JSON array.
+# every answer to it from every file (each naming its stage) and its statuses
+# (each stage's latest answer given since the raiser last moved it, {state, by,
+# run, try}, kept apart), as a JSON array.
 # A file not there is a stage with no records. rc 2 when a file cannot be used;
 # rc 3 when two files are one stage's, two give one prefix or two hold one id,
 # or jq fails.
@@ -88,12 +84,35 @@ zb_rec_view() {
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
-# zb_rec_settled_ids_v <var> <file…> — the ids of the records every verdict
-# settles (§3), space-padded; one jq. Rc as zb_rec_view's.
-zb_rec_settled_ids_v() {
-    local -n _zsi="$1"; shift; _zsi=" "
-    _zb_rec_view_run 'def viewtail: [.[] | select(.settled) | .id] | join(" ");' -- "$@" || return
-    _zsi=" $_ZB_REC_VIEW_OUT "
+# zb_rec_done_v <done-var> <waits-var> <seen> <file…> — the done rule (decided
+# with the user, 2026-12-05). <seen>: each kind and the stages of the run that
+# see it, "kind:stage,stage kind:stage" (ZBUILD_RECORDS_SEEN). A record of a
+# kind with an `about` field is a finding: open until its raiser closes it, and
+# while open it keeps every record its `about` names from being done. Any other
+# record is done when every stage that sees its kind, its raiser aside, has
+# stated its status on it since its latest change, and no open finding names it.
+# A closed record is neither. <done-var>: the done ids, space-padded;
+# <waits-var>: one line for each record not done that waits on a stage, "<id>
+# <stage> <stage>…". One jq. Rc as zb_rec_view's.
+zb_rec_done_v() {
+    local -n _zrd="$1" _zrw="$2"; local _seen="$3"; shift 3
+    _zrd=" "; _zrw=""
+    _zb_rec_view_run 'def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
+      def isfinding: $rules[.kind].fields.about != null;
+      def viewtail: . as $v
+      | ([$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries) as $sb
+      | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
+      | [$v[] | select(isopen) | . as $r
+          | if isfinding then {id, done: false, waits: []}
+            else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
+            | {id, done: (($w | length) == 0 and ($named[.id] | not)), waits: $w} end] as $d
+      | "OK " + ([$d[] | select(.done) | .id] | join(" "))
+        + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""));' \
+        --arg seen "$_seen" -- "$@" || return
+    local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"
+    _zrd=" ${_first#OK } "; [[ "$_zrd" == "  " ]] && _zrd=" "
+    [[ "$_ZB_REC_VIEW_OUT" == *$'\n'* ]] && _zrw="${_ZB_REC_VIEW_OUT#*$'\n'}"
+    return 0
 }
 
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage
@@ -101,8 +120,7 @@ zb_rec_settled_ids_v() {
 # its reply owes an answer for (ids split on white space, never globbed; owed
 # ones must be carried), and each carried record's state, kind, stamp (`of`) and
 # the stamp of its raiser's latest move (`after`) as the view holds them. An
-# unknown id, an owed one not carried, and one owed to a stage that is not its
-# raiser when its kind takes no answers (a change) are refused, rc 1; a file that cannot be used, rc 2; files that
+# unknown id and an owed one not carried are refused, rc 1; a file that cannot be used, rc 2; files that
 # disagree, or a carried record of a kind or state the rules lack, rc 3.
 zb_rec_message() {
     local _from="$1" _to="$2" _cs="$3" _os="$4"
@@ -114,9 +132,6 @@ zb_rec_message() {
       | ([$c[] | select($ix[.] == null)][0]) as $u
       | ($c | map({key: ., value: true}) | from_entries) as $ctab
       | ([$o[] | select($ctab[.] | not)][0]) as $x
-      # Another stage is never owed what no word answers (a change): no reply of
-      # its could give it. Its raiser pays it with a move.
-      | ([$o[] | select($ctab[.] and $ix[.] != null and $ix[.].by != $to and ($rules[$ix[.].kind].answers | length) == 0)][0]) as $na
       # A message carries only records zb_rec_check takes: a kind the rules have,
       # in one of its states. Else the file and the rules disagree (the rules
       # changed, or the file by hand): the setup, never a file to put back.
@@ -127,7 +142,6 @@ zb_rec_message() {
         elif $nk != null then "SETUP the rules have no kind \($ix[$nk].kind) (\($nk)): put the kind back in the rules (\($rules | keys | join(", ")) are there)"
         elif $ns != null then "SETUP \($ns)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
-        elif $na != null then "ERR a reply may owe only what it can answer: \($na) is a \($ix[$na].kind), which takes no answers: leave it out of what \($to) owes"
         else {from: $from, to: $to, carries: $c, owes: $o,
               seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
               kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),

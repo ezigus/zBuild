@@ -39,9 +39,9 @@
 # D15 [change] the status line for rc 2: the file cannot be used, what to do
 #              first, the library's words last
 # D16 [change] the status line starts no process
-# D17 [change] a verdict another stage gave settles a record: one its kind
-#              says it settles is left out of a prompt unless owed; for people
-#              the verdict is drawn beside the state (#2677)
+# D17 [change] no answer takes a record out of a prompt (there are no
+#              verdicts, decided 2026-12-05); for people each stage's status
+#              since the latest change is drawn beside the state
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -188,7 +188,7 @@ _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
 zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
-_ans "$BU" build "$_ida" covered "covered by $_ida's test" "$IN"
+_ans "$BU" build "$_ida" fine "covered by $_ida's test" "$IN"
 _ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
 assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
 
@@ -323,47 +323,31 @@ _o="$(PATH="$_np"; zb_rec_status_line 1 "$LN" build "$_idn refused" "$SV"; zb_re
 assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a new finding refused")|$(_has "$_o" "(the library said: x)")"
 
 # ── D17 ──────────────────────────────────────────────────────────────────────
-TA="$T/records-ta.json"; TS="$T/records-ts.json"
+TA="$T/records-ta.json"; TS="$T/records-ts.json"; TB0="$T/records-tb0.json"
 zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
 zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
-_ans "$TS" test "$_ta1" passing "passes" "$TA"
-_ans "$TS" test "$_ta2" failing "fails at line 3" "$TA"
+_ans "$TS" test "$_ta1" fine "looked at it" "$TA"
 cp "$TA" "$TS" "$SV/"
 _m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
 _p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"
-assert_eq "[D17] a record a verdict settles is left out of a prompt; one a verdict does not settle is drawn" "no|yes" "$(_has "$_p17" "$_ta1:")|$(_has "$_p17" "$_ta2: written")"
-_m17b="$(zb_rec_message engine test-author "$_ta1" "$_ta1" "$TA" "$TS")"
-assert_eq "[D17] …unless the reply owes an answer for it" "yes" "$(_has "$(zb_rec_render_prompt "$_m17b" "$TA" "$TS")" "$_ta1: written")"
-assert_eq "[D17] for people, the verdict beside the state" "yes|yes" \
-    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; verdict passing by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written; verdict failing by test]")"
-
-# Every kind's settling verdict, and a verdict that does not settle.
-DS2="$T/records-ds2.json"; RQ2="$T/records-rq2.json"; BD2="$T/records-bd2.json"; QA2="$T/records-qa2.json"; TS2="$T/records-ts2.json"
-zb_rec_new_v _dp "$DS2" design design-part DSPART "a design part"
-zb_rec_new_v _rq "$RQ2" intake requirement RQMEET "a requirement"
-zb_rec_new_v _hp "$TA" test-author test TAHELD "a passing test"
-_ans "$BD2" build "$_dp" "done" "built" "$DS2"; _ans "$QA2" issue-acceptance "$_rq" met "proved" "$RQ2"; _ans "$TS2" test "$_hp" passing "passes" "$TA"
-_p17c="$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dp $_rq $_hp" "" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")" "$DS2" "$RQ2" "$TA" "$BD2" "$QA2" "$TS2")"
-assert_eq "[D17] a design part done, a requirement met and a test passing are each left out" "" "$_p17c"
-_ans "$QA2" issue-acceptance "$_rq" not-met "no longer proved" "$RQ2"
-assert_eq "[D17] a verdict that does not settle (not-met) keeps the record in" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_rq" "" "$RQ2" "$QA2")" "$RQ2" "$QA2")" "$_rq: open")"
+assert_eq "[D17] a record another stage stated fine is still drawn in a prompt, as one with no status is: there are no verdicts" "yes|yes" \
+    "$(_has "$_p17" "$_ta1: written")|$(_has "$_p17" "$_ta2: written")"
+assert_eq "[D17] for people, each stage's status beside the state" "yes|yes" \
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; status fine by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written]")"
 
 # An answer given before the raiser's latest move is marked so in a prompt.
 RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
 zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
-_ans "$QA3" issue-acceptance "$_r3" met "proved" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
+_ans "$QA3" issue-acceptance "$_r3" fine "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
 assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: met (seen open, before its latest move) — proved")"
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: fine (seen open, before its latest move) — checked")"
 
-# Two stages' verdicts kept apart: one's errors keep the record in, both drawn.
-BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
-zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages judge"
-_ans "$BD3" build "$_dq" "done" "built" "$DS2"; _ans "$TB3" test-author "$_dq" wrong "breaks a test" "$DS2"
-assert_eq "[D17] one stage done and another wrong: the record stays in a prompt" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_dq" "" "$DS2" "$BD3" "$TB3")" "$DS2" "$BD3" "$TB3")" "$_dq: proposed")"
+# Two stages' statuses kept apart, both drawn.
+DS2="$T/records-ds2.json"; BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
+zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages check"
+_ans "$BD3" build "$_dq" fine "built" "$DS2"; _ans "$TB3" test-author "$_dq" fine "the tests agree" "$DS2"
 cp "$DS2" "$SV/"
-assert_eq "[D17] for people, each stage's verdict, never merged" "yes" \
-    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; verdict done by build, wrong by test-author]")"
+assert_eq "[D17] for people, each stage's status, never merged" "yes" \
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status fine by build, fine by test-author]")"
 
 print_test_results

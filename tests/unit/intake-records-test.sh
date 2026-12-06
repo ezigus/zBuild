@@ -17,7 +17,7 @@
 #              open ones in order, the limits marked, the removed with their why
 # IR5 [guard]  a records file that cannot be used is refused, never started again
 # IR6 [change] a requirement written again in new words keeps its id; intake
-#              moves it (to rejudge, ADR-077 §7: the verdicts given before stop
+#              moves it (to rejudge, ADR-077 §7: the statuses given before stop
 #              counting), and it is read back, and listed to every stage, in its
 #              new words
 # IR7 [change] a removed id given twice is written once; an unreadable list is
@@ -26,11 +26,12 @@
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
 #              behind for later stages as if it were this one's
-# IR10 [change] an open item is a record neither closed nor settled (ADR-077
-#              §3, decided with the user 2026-12-05): a requirement is one until
-#              a judge's verdict settles it (met), then it is no open item;
-#              a list kept on a rerun (nothing to write) is still this run's;
-#              an id the drawing escapes (…GH-1) is matched as settled
+# IR10 [change] an open item is a record not done (ADR-077, decided with the
+#              user 2026-12-05): a requirement is one, saying which stage it
+#              waits on, until every stage of the run that sees its kind has
+#              stated its status on it, and again while an open finding names
+#              it; a list kept on a rerun (nothing to write) is still this
+#              run's; an id the drawing escapes (…GH-1) is matched as done
 # IR11 [change] a try that wrote its list and then failed carries its own
 #              list's fingerprint, not the last list's
 set -uo pipefail
@@ -141,14 +142,25 @@ _ireq_records_write "$SD/artifacts/intake-records.json" '{"requirements":[{"id":
 cp "$SD/artifacts/intake-records.json" "$SD/saved/"
 # shellcheck source=../../scripts/lib/run-status-records.sh
 source "$REPO_ROOT/scripts/lib/run-status-records.sh"
+# The stages of the run that see each kind, as the engine gives them (ZBUILD_RECORDS_SEEN).
+export ZBUILD_RECORDS_SEEN="requirement:issue-acceptance finding:build"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
-assert_eq "[IR10] a requirement no judge has settled is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
-# A judge (another stage, in its own records file) answers RQFLAG-1 met.
+assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
+# The stage that sees it (in its own records file) states RQFLAG-1 fine.
 zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 met "the flag is added" > /dev/null
+    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 fine "the flag is added" > /dev/null
 cp "$SD/artifacts/judge-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
-assert_eq "[IR10] settled by a judge's verdict, it is no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+# A finding another stage raises about RQFLAG-1 keeps it open until its raiser closes it.
+_tf=""; zb_rec_new_v _tf "$SD/artifacts/test-records.json" test finding TEFLAG "the flag's test fails" '{"about": ["RQFLAG-1"]}'
+cp "$SD/artifacts/test-records.json" "$SD/saved/"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] an open finding that names it makes it an open item again, beside the finding" "RQCODE-1 RQFLAG-1 TEFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+zb_rec_move "$SD/artifacts/test-records.json" test "$_tf" closed; cp "$SD/artifacts/test-records.json" "$SD/saved/"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] its raiser closes the finding: neither is an open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 
 # A rerun: the runner marks the run's start; intake keeps the list unchanged.
 mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-records.json"
@@ -158,10 +170,11 @@ assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
 _ireq_records_write "$SH/artifacts/intake-records.json" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}'
 zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 met "fast" > /dev/null
+    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 fine "fast" > /dev/null
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
-assert_eq "[IR10] a settled id the drawing escapes is no open item" "[]" "$_oi"
+assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
+unset ZBUILD_RECORDS_SEEN
 
 print_test_section "IR11: a failed try after its list was written"
 A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"

@@ -10,8 +10,6 @@
     {"from": ["closed"], "to": "open"}
   ],
   "answers": ["answered", "assumed", "not-mine"],
-  "verdicts": [],
-  "settles": [],
   "fields": {
     "check": {"type": "string"},
     "about": {"type": "array"},

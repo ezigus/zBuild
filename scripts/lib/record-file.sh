@@ -48,7 +48,7 @@ def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else
 # back from its saved copy may give again): the stamp it was made with, a short
 # mark of the writing process and a random number, so no other record shares it.
 def birth: .born;
-# The stamp of its raiser'"'"'s latest move (its making counts as one): a verdict
+# The stamp of its raiser'"'"'s latest move (its making counts as one): a status
 # names it, and counts only while it is still the latest (§3). A stamp, not a
 # count, so a move lost when a file is put back is never matched again.
 def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
@@ -56,9 +56,9 @@ def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3
 # The prefix of a file: the first it was written with.
 def fprefix: (.records[0].id // first((.next // {}) | keys_unsorted[]) // null) | if . == null then null else .[0:2] end;
 def words: if length < 2 then join("") else (.[:-1] | join(", ")) + " or " + .[-1] end;
-# A kind'"'"'s answer words, said when a word is not one; a kind with none (a
-# change) sends whoever disagrees to a finding.
-def answered($k; $w): if length == 0 then "a \($k) takes no answers, not \($w): raise a finding" else "a \($k) is answered \(words), not \($w)" end;
+# A kind'"'"'s answer words, said when a word is not one: whoever finds a record
+# wrong raises a finding about it (there are no verdicts).
+def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding to say it is wrong";
 '
 # The kinds' rules, read as inputs (each file its kind's name), then the changes
 # every write is made of: a change applied to a file (.) yields {store, out} or {error}.

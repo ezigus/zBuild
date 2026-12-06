@@ -22,13 +22,17 @@
 #             without owing, are named; a reply it cannot read answers nothing
 # V6 [change] an answer joins the record it answered only: raised in the same
 #             stamp (born), so an id given again after a file
-#             is put back never takes the old record's answers or verdict
-# V5 [change] a record's verdicts: each stage's latest answer whose word its
-#             kind names a verdict, given after the raiser's latest move (named
-#             by that move's stamp, so one lost in a put-back never matches), kept
-#             apart, never merged; the record is
-#             settled only when every one of them settles it, so one stage's
-#             errors stand beside another's done (decided with the user, #2677)
+#             is put back never takes the old record's answers or status
+# V5 [change] a record's statuses: each stage's latest answer given after the
+#             raiser's latest change (named by that change's stamp, so one lost
+#             in a put-back never matches), kept apart, never merged; no record
+#             carries a verdict or a settled mark (decided with the user,
+#             2026-12-05: there are no verdicts)
+# V7 [change] the done rule (zb_rec_done_v): a record is done when every stage
+#             that sees its kind, its raiser aside, has stated its status on it
+#             since its latest change, and no open finding names it; one not
+#             done names the stages it waits on; a finding is open until its
+#             raiser closes it; a closed record is neither
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -114,9 +118,8 @@ assert_eq "[V3] nor a record in a state the rules lack: the file and the rules d
     "$_rc|$(_yes grep -q 'the rules have no state weird for a finding (LNSTAT-1)' "$T/v3s.err")|$(_yes grep -q 'put back' "$T/v3s.err")"
 zb_rec_message engine build "$_f1" "$_f2" "$TE" > /dev/null 2> "$T/v3b.err"; _rc=$?
 assert_eq "[V3] an owed record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'a reply may owe only what the message carries: TEFAST-1' "$T/v3b.err")"
-zb_rec_message engine test-author "$_c1" "$_c1" "$BU" > /dev/null 2> "$T/v3o.err"; _rc=$?
-assert_eq "[V3] a record whose kind takes no answers (a change) is never owed: no reply could give one" "1|yes" \
-    "$_rc|$(_yes grep -q 'a reply may owe only what it can answer: BUTRAP-1 is a change, which takes no answers' "$T/v3o.err")"
+_mo="$(zb_rec_message engine test-author "$_c1" "$_c1" "$BU")"; _rc=$?
+assert_eq "[V3] another stage may be owed a change: its status on it (every kind is answered fine)" '0|["BUTRAP-1"]' "$_rc|$(jq -c .owes <<< "$_mo")"
 _mo="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"; _rc=$?
 assert_eq "[V3] its raiser may be owed it: a move of its own record pays it" '0|["BUTRAP-1"]' "$_rc|$(jq -c .owes <<< "$_mo")"
 _m="$(zb_rec_message engine build "$_f1"$'\n'"$_f2" "" "$TE")"
@@ -151,52 +154,39 @@ assert_eq "[V4] a reply it cannot read answers nothing: every owed id, and rc 1"
 TA2="$T/records-ta2.json"; TS="$T/records-ts.json"; QA="$T/records-qa.json"
 zb_rec_new_v _t1 "$TA2" test-author test TAFILE "the lock test" '{"file": "tests/lock-test.sh"}'
 zb_rec_new_v _r1 "$TA2" test-author requirement TAREQQ "a requirement held here for the case"
-assert_eq "[V5] no answer yet: no verdict, not settled" "[]|false" "$(zb_rec_view "$TA2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
-_ans "$TS" test "$_t1" failing "fails at line 3" '{}' "$TA2"
-ZBUILD_STAGE_TRY=2 _ans "$TS" test "$_t1" passing "passes now" '{}' "$TA2"
-_ans "$QA" issue-acceptance "$_r1" covered "an answer that is no verdict" '{}' "$TA2"
+assert_eq "[V5] no answer yet: no status" "[]" "$(zb_rec_view "$TA2" | jq -c '.[0].statuses')"
+_ans "$TS" test "$_t1" fine "looked at it" '{}' "$TA2"
+ZBUILD_STAGE_TRY=2 _ans "$TS" test "$_t1" fine "looked again" '{}' "$TA2"
 _v5="$(zb_rec_view "$TA2" "$TS" "$QA")"
-assert_eq "[V5] the stage's latest verdict, with who gave it, the run and the try; settled" '[{"state":"passing","by":"test","run":"run-a","try":2}]|true' \
-    "$(jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
+assert_eq "[V5] the stage's latest status, with who gave it, the run and the try" '[{"state":"fine","by":"test","run":"run-a","try":2}]' \
+    "$(jq -c '.[0].statuses' <<< "$_v5")"
 assert_eq "[V5] the raiser's own state is kept beside it" "written" "$(jq -r '.[0].state' <<< "$_v5")"
-assert_eq "[V5] an answer whose word is no verdict gives none" "[]|false" "$(jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"' <<< "$_v5")"
-_ans "$QA" issue-acceptance "$_r1" met "the test proves it" '{}' "$TA2"
-assert_eq "[V5] a verdict from another stage settles it: met" "met|issue-acceptance|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.verdicts[0].by)|\(.settled)"')"
-# A move by the raiser (re-judging after the issue changed) voids the verdicts
-# given before it: they stay as answers, but no longer settle the record.
+assert_eq "[V5] no record carries a verdict or a settled mark any more" "no" "$(jq -r 'if any(.[]; has("verdicts") or has("settled")) then "yes" else "no" end' <<< "$_v5")"
+_ans "$QA" issue-acceptance "$_r1" fine "checked" '{}' "$TA2"
+assert_eq "[V5] another stage's status on it" "fine|issue-acceptance" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.statuses[0].state)|\(.statuses[0].by)"')"
+# A move by the raiser (re-judging after the issue changed) voids the statuses
+# given before it: they stay as answers, but the record must be looked at again.
 zb_rec_move "$TA2" test-author "$_r1" rejudge
-assert_eq "[V5] after the raiser moves it, an older verdict no longer counts: not settled, the answer kept" "rejudge|[]|false|yes" \
-    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.state)|\(.verdicts | tojson)|\(.settled)|\(if any(.answers[]; .state == "met") then "yes" else "no" end)"')"
+assert_eq "[V5] after the raiser moves it, an older status no longer counts; the answer is kept" "rejudge|[]|yes" \
+    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.state)|\(.statuses | tojson)|\(if any(.answers[]; .state == "fine") then "yes" else "no" end)"')"
 zb_rec_move "$TA2" test-author "$_r1" open
-assert_eq "[V5] moved back to open, the old met still does not count: a new verdict must be given" "[]|false" \
-    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
-_ans "$QA" issue-acceptance "$_r1" met "proved again" '{}' "$TA2"
-assert_eq "[V5] a verdict given since counts again" "met|true" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
-zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
-assert_eq "[V5] a field the raiser fills after a verdict voids it too: the verdict judged the record as it was" "[]|false" \
-    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
-_ans "$QA" issue-acceptance "$_r1" met "proved with its tag" '{}' "$TA2"
-zb_rec_field "$TA2" test-author "$_r1" tag '"added after the verdict"'
-assert_eq "[V5] a field set to the value it holds changes nothing: the verdict stands" "met|true" \
-    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts[0].state)|\(.settled)"')"
-zb_rec_field "$TA2" test-author "$_r1" tag '"another tag"'
-assert_eq "[V5] a field changed from one value to another voids it" "[]|false" \
-    "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1] | "\(.verdicts | tojson)|\(.settled)"')"
-# Two stages' verdicts: kept apart, whatever order the files come in.
+assert_eq "[V5] moved back to open, the old status still does not count" "[]" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -c '.[1].statuses')"
+_ans "$QA" issue-acceptance "$_r1" fine "checked again" '{}' "$TA2"
+assert_eq "[V5] a status given since counts again" "fine" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].statuses[0].state')"
+zb_rec_field "$TA2" test-author "$_r1" tag '"added after the status"'
+assert_eq "[V5] a field the raiser fills after a status voids it too" "[]" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -c '.[1].statuses')"
+_ans "$QA" issue-acceptance "$_r1" fine "checked with its tag" '{}' "$TA2"
+zb_rec_field "$TA2" test-author "$_r1" tag '"added after the status"'
+assert_eq "[V5] a field set to the value it holds changes nothing: the status stands" "fine" "$(zb_rec_view "$TA2" "$TS" "$QA" | jq -r '.[1].statuses[0].state')"
+# Two stages' statuses: kept apart, whatever order the files come in.
 BD="$T/records-bd.json"; TB="$T/records-tb.json"; DS="$T/records-ds.json"
 zb_rec_new_v _d1 "$DS" design design-part DSSTEP "step one"
-_ans "$BD" build "$_d1" "done" "built" '{}' "$DS"
-_ans "$TB" test-author "$_d1" "done" "the tests agree" '{}' "$DS"
-assert_eq "[V5] both stages say done: both kept, settled" "build:done test-author:done|true" \
-    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
-_ans "$TB" test-author "$_d1" wrong "the step breaks a test" '{}' "$DS"
-assert_eq "[V5] one says done and the other has errors: both kept, not settled, in either file order" "build:done test-author:wrong|false|build:done test-author:wrong|false" \
-    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
-_ans "$TB" test-author "$_d1" "done" "fixed now" '{}' "$DS"
+_ans "$BD" build "$_d1" fine "built" '{}' "$DS"
+_ans "$TB" test-author "$_d1" fine "the tests agree" '{}' "$DS"
+assert_eq "[V5] both stages' statuses kept apart, in either file order" "build:fine test-author:fine|build:fine test-author:fine" \
+    "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | [.statuses[] | "\(.by):\(.state)"] | join(" ")')|$(zb_rec_view "$DS" "$TB" "$BD" | jq -r '.[0] | [.statuses[] | "\(.by):\(.state)"] | join(" ")')"
 zb_rec_apply "$DS" design "[{\"op\": \"note\", \"id\": \"$_d1\", \"at\": \"proposed\", \"note\": {\"text\": \"still proposed\"}}]" > /dev/null
-assert_eq "[V5] a note by the raiser is no move: the verdicts stand" "build:done test-author:done|true" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
-_ans "$BD" build "$_d1" wrong "the step was wrong after all" '{}' "$DS"
-assert_eq "[V5] a stage's later verdict replaces its own earlier one" "build:wrong test-author:done|false" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | "\([.verdicts[] | "\(.by):\(.state)"] | join(" "))|\(.settled)"')"
+assert_eq "[V5] a note by the raiser is no move: the statuses stand" "build:fine test-author:fine" "$(zb_rec_view "$DS" "$BD" "$TB" | jq -r '.[0] | [.statuses[] | "\(.by):\(.state)"] | join(" ")')"
 
 # An answer keeps the state its stage was shown, whatever it is.
 zb_rec_move "$TE" test "$_f2" confirmed
@@ -207,25 +197,25 @@ TA4="$T/records-ta4.json"; TS4="$T/records-ts4.json"
 zb_rec_new_v _x "$TA4" test-author test TATXTA "first"; cp "$TA4" "$T/ta4.saved"
 _t60="$(printf 'x%.0s' $(seq 1 70))"
 zb_rec_new_v _o4 "$TA4" test-author test TATXTA "${_t60}A"
-_ans "$TS4" test "$_o4" passing "passes" '{}' "$TA4"
+_ans "$TS4" test "$_o4" fine "looked at it" '{}' "$TA4"
 cp "$T/ta4.saved" "$TA4"; zb_rec_new_v _n4 "$TA4" test-author test TATXTA "${_t60}B"
-assert_eq "[V6] an id given again with a text that differs only after character 60 takes no old verdict" "$_o4|[]|false" \
-    "$_n4|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .verdicts')|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .settled')"
+assert_eq "[V6] an id given again with a text that differs only after character 60 takes no old status" "$_o4|[]" \
+    "$_n4|$(zb_rec_view "$TA4" "$TS4" | jq -c --arg i "$_n4" '.[] | select(.id == $i) | .statuses')"
 
 _big="$T/records-big.json"; zb_rec_new_v _bg "$_big" test finding TEBIGG "$(printf 'y%.0s' $(seq 1 5000))"
 assert_eq "[V6] a message names each carried record by its stamp: it does not grow with the record's text" "yes" \
     "$( (( $(zb_rec_message engine build "$_bg" "" "$_big" | wc -c) < 600 )) && echo yes || echo no)"
 
-# A note after a move: verdicts voided by the move stay voided, and one given
+# A note after a move: statuses voided by the move stay voided, and one given
 # after the move stands.
 IN2="$T/records-in2.json"; JD2="$T/records-jd2.json"
 zb_rec_new_v _rn "$IN2" intake requirement RQNOTE "a requirement"
-_ans "$JD2" judge "$_rn" met "proved" '{}' "$IN2"; zb_rec_move "$IN2" intake "$_rn" rejudge
+_ans "$JD2" judge "$_rn" fine "checked" '{}' "$IN2"; zb_rec_move "$IN2" intake "$_rn" rejudge
 zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"looking again\"}}]" > /dev/null
-assert_eq "[V5] a note after a move does not bring back the verdicts the move voided" "[]|false" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
-_ans "$JD2" judge "$_rn" met "proved again" '{}' "$IN2"
+assert_eq "[V5] a note after a move does not bring back the statuses the move voided" "[]" "$(zb_rec_view "$IN2" "$JD2" | jq -c '.[0].statuses')"
+_ans "$JD2" judge "$_rn" fine "checked again" '{}' "$IN2"
 zb_rec_apply "$IN2" intake "[{\"op\": \"note\", \"id\": \"$_rn\", \"at\": \"rejudge\", \"note\": {\"text\": \"seen\"}}]" > /dev/null
-assert_eq "[V5] a verdict given after the move stands through a later note" "met|true" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0] | "\(.verdicts[0].state)|\(.settled)"')"
+assert_eq "[V5] a status given after the move stands through a later note" "fine" "$(zb_rec_view "$IN2" "$JD2" | jq -r '.[0].statuses[0].state')"
 _pipe="$T/records-pipe.json"; mkfifo "$_pipe"
 zb_rec_view "$TE" "$_pipe" > /dev/null 2> "$T/v2p.err"; _rc=$?
 assert_eq "[V2] a pipe among the files: rc 2, move it aside" "2|yes" "$_rc|$(_yes grep -q 'records-pipe.json is not a plain file: move it aside' "$T/v2p.err")"
@@ -234,24 +224,55 @@ assert_eq "[V2] a pipe among the files: rc 2, move it aside" "2|yes" "$_rc|$(_ye
 # move it judged, not a count of moves.
 IR="$T/records-ir.json"; JD="$T/records-jd.json"
 zb_rec_new_v _rr "$IR" intake requirement RQBACK "a requirement"; zb_rec_move "$IR" intake "$_rr" rejudge; cp "$IR" "$T/ir.saved"
-zb_rec_move "$IR" intake "$_rr" open; _ans "$JD" judge "$_rr" met "proved" '{}' "$IR"
+zb_rec_move "$IR" intake "$_rr" open; _ans "$JD" judge "$_rr" fine "checked" '{}' "$IR"
 zb_rec_move "$IR" intake "$_rr" rejudge; cp "$T/ir.saved" "$IR"; zb_rec_move "$IR" intake "$_rr" open
-assert_eq "[V5] after a put-back and the same number of moves again, the old verdict still does not count" "[]|false" \
-    "$(zb_rec_view "$IR" "$JD" | jq -r '.[0] | "\(.verdicts | tojson)|\(.settled)"')"
+assert_eq "[V5] after a put-back and the same number of moves again, the old status still does not count" "[]" \
+    "$(zb_rec_view "$IR" "$JD" | jq -c '.[0].statuses')"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
 # A file put back from its saved copy gives an id again: an answer to the old
-# record must not become the new one's, nor its verdict.
+# record must not become the new one's, nor its status.
 TA3="$T/records-ta3.json"; TS3="$T/records-ts3.json"
 zb_rec_new_v _x "$TA3" test-author test TATSTA "the first test"; cp "$TA3" "$T/ta3.saved"
 zb_rec_new_v _old "$TA3" test-author test TATSTA "a test the snapshot never saw"
-_ans "$TS3" test "$_old" passing "passes" '{}' "$TA3"
+_ans "$TS3" test "$_old" fine "looked at it" '{}' "$TA3"
 cp "$T/ta3.saved" "$TA3"
 zb_rec_new_v _new "$TA3" test-author test TATSTA "a new test, never run"
 _v6="$(zb_rec_view "$TA3" "$TS3")"
-assert_eq "[V6] the id is given again, but the old answer and its verdict stay off the new record" "$_old|[]|[]|false" \
-    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .verdicts' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .settled' <<< "$_v6")"
+assert_eq "[V6] the id is given again, but the old answer and its status stay off the new record" "$_old|[]|[]" \
+    "$_new|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .answers' <<< "$_v6")|$(jq -c --arg i "$_new" '.[] | select(.id == $i) | .statuses' <<< "$_v6")"
 assert_eq "[V6] the message names the record it carries by its stamp" "yes" \
     "$(_yes test "$(zb_rec_message engine test "$_new" "" "$TA3" | jq -r --arg i "$_new" '.of[$i]')" == "$(jq -r --arg i "$_new" '.records[] | select(.id == $i) | .born' "$TA3")")"
+
+# ── V7 ───────────────────────────────────────────────────────────────────────
+# The done rule (decided with the user, 2026-12-05). Seen by: each kind and the
+# stages of the run that see it, as the engine gives it (ZBUILD_RECORDS_SEEN).
+IN7="$T/r7-intake.json"; DE7="$T/r7-design.json"; TA7="$T/r7-ta.json"; TE7="$T/r7-test.json"
+_q1="" _q2="" _q3="" _fi=""
+zb_rec_new_v _q1 "$IN7" intake requirement RQFLAG "add a flag"
+zb_rec_new_v _q2 "$IN7" intake requirement RQBOTH "print its value"
+zb_rec_new_v _q3 "$IN7" intake requirement RQGONE "a requirement taken back"; zb_rec_move "$IN7" intake "$_q3" removed
+SEEN7="requirement:design,test-author,intake finding:build"
+_done7() { local _d _w; zb_rec_done_v _d _w "$SEEN7" "$IN7" "$DE7" "$TA7" "$TE7" || { echo "rc $?"; return; }; printf '%s|%s' "$(echo $_d)" "$(echo "${_w//$'\n'/;}")"; }
+assert_eq "[V7] no stage has stated its status: nothing done, each waits on the stages that see its kind, its raiser aside; a removed one is neither" \
+    "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
+_ans "$DE7" design "$_q1" fine "checked" '{}' "$IN7"
+assert_eq "[V7] one stage has stated it: it waits on the other" "|RQFLAG-1 test-author;RQBOTH-1 design test-author" "$(_done7)"
+_ans "$TA7" test-author "$_q1" fine "checked" '{}' "$IN7"
+assert_eq "[V7] every stage that sees its kind has stated it since its latest change: done" "RQFLAG-1|RQBOTH-1 design test-author" "$(_done7)"
+zb_rec_move "$IN7" intake "$_q1" rejudge
+assert_eq "[V7] a change starts it over" "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
+zb_rec_move "$IN7" intake "$_q1" open
+_ans "$DE7" design "$_q1" fine "checked again" '{}' "$IN7"; _ans "$TA7" test-author "$_q1" fine "checked again" '{}' "$IN7"
+zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{about: [$i, "tests/flag-test.sh"]}')"
+assert_eq "[V7] an open finding that names it keeps it from done, and the finding is open itself" "|RQBOTH-1 design test-author" "$(_done7)"
+_ans "$DE7" design "$_fi" answered "fixed" '{}' "$TE7"
+assert_eq "[V7] another stage's answer does not close a finding: still not done" "|RQBOTH-1 design test-author" "$(_done7)"
+zb_rec_move "$TE7" test "$_fi" closed
+assert_eq "[V7] its raiser closes the finding: the record is done, and a closed finding is neither" "RQFLAG-1|RQBOTH-1 design test-author" "$(_done7)"
+SEEN7="finding:build"
+assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
+SEEN7=""
+assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 
 print_test_results

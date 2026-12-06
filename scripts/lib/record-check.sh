@@ -73,8 +73,7 @@ zb_rec_check() {
 # zb_rec_rules_check [folder] — each kind's rules file is consistent: one JSON
 # object holding only the rules' own keys (none names a stage), its first,
 # closed and every move's states its own, its answers a list of words none
-# given twice, its verdicts among its answers and what settles it among its
-# verdicts, each field's type JSON's.
+# given twice, each field's type JSON's.
 zb_rec_rules_check() {
     local _dir="${1:-$_ZB_REC_RULES}" _out _f _k _i=0
     local -a _args=()
@@ -95,9 +94,9 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields") | not) | "\($k): \(.) is not a key of the rules"),
               # Every key the code reads is there (a list may be empty): no reader needs a default.
-              (("initial", "states", "closed", "moves", "answers", "verdicts", "settles", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
+              (("initial", "states", "closed", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
                else
                 (if ($K.initial | isword | not) or ($K.states | index($K.initial)) == null then "\($k): first state \($K.initial | if type == "string" then . else tojson end) is not one of its states" else empty end),
@@ -110,9 +109,7 @@ zb_rec_rules_check() {
                then "\($k): its moves must be a list of {from: [states], to: state}" else empty end),
               ($K.moves | if type == "array" then .[] | objects | keys[] | select(IN("from", "to") | not) | "\($k): a move holds \(.), not a key of the rules" else empty end),
               (if $K.answers | words | not then "\($k): its answers must be a list of words (lower-case letters, joined by -)"
-               else ($K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice"),
-                 ($K.verdicts | if words | not then "\($k): its verdicts must be a list of words" else .[] | . as $w | select(($K.answers | index($w)) == null) | "\($k): verdict \(.) is not one of its answers" end),
-                 ($K.settles | if words | not then "\($k): what settles it must be a list of words" else .[] | . as $w | select((($K.verdicts | arrays) // [] | index($w)) == null) | "\($k): settles \(.), not one of its verdicts" end) end),
+               else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
                  (to_entries[] | (.value | keys[] | select(. != "type")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),

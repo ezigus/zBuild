@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# tests/unit/records-seen-test.sh — the stages of a run that see each record
+# kind, as the engine gives them to every stage and to the status comment
+# (#2677, ADR-077; decided with the user 2026-12-05).
+#
+# Why: a record is done only when every stage of the run that sees its kind has
+# stated its status on it since its latest change, so a stage that never looked
+# keeps it open, named. Which stages see a kind is the template's stages and
+# their manifests' records: sees:, nothing else.
+#
+# RS1 [change] for a real template and the real manifests: each kind some stage
+#              of the run sees, with those stages (their manifests' ids), in the
+#              template's order, each once; a kind no stage sees is left out
+# RS2 [change] a stage the template names that no manifest serves, a loop's own
+#              name, and a stage that sees nothing add nothing
+# RS3 [change] the run's (zb_records_seen_run_v): ZBUILD_RECORDS_SEEN when set;
+#              else from the template the process has loaded (the runner); else
+#              from the template file the runner names (_TPL_SOURCE_FILE), loaded
+#              once (the status comment's own process); none, nothing
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "the stages of a run that see each record kind (#2677)"
+setup_test_env "records-seen"
+
+# shellcheck source=../../core/pipeline/template.sh
+source "$REPO_ROOT/core/pipeline/template.sh"
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+# shellcheck source=../../scripts/lib/records-seen.sh
+source "$REPO_ROOT/scripts/lib/records-seen.sh"
+
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
+    || assert_fail "simple.yaml loads" "load_template failed"
+
+# ── RS1 ──────────────────────────────────────────────────────────────────────
+_seen=""
+zb_records_seen_v _seen "$REPO_ROOT/plugins" "${_TPL_STAGES[@]}" "${_TPL_ALWAYS_RUN[@]}"; _rc=$?
+assert_eq "[RS1] the run's stages that see each kind, from their manifests, in the template's order" \
+    "0|finding:design,test-author,build" "$_rc|$_seen"
+zb_records_seen_v _seen "$REPO_ROOT/plugins" design build design test-author build
+assert_eq "[RS1] a stage named twice is listed once" "finding:design,build,test-author" "$_seen"
+
+# ── RS2 ──────────────────────────────────────────────────────────────────────
+zb_records_seen_v _seen "$REPO_ROOT/plugins" no-such-stage delivery_loop intake test
+assert_eq "[RS2] no manifest, a loop's name, a stage that sees nothing: nothing" "" "$_seen"
+_px="$TEST_TEMP_DIR/plugins"; mkdir -p "$_px/agent/judge"
+printf 'id: judge\nkind: agent\nrecords:\n  sees: [requirement, finding]\n' > "$_px/agent/judge/manifest.yaml"
+zb_records_seen_v _seen "$_px" judge
+assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge requirement:judge" "$_seen"
+
+# ── RS3 ──────────────────────────────────────────────────────────────────────
+_r=""; ZBUILD_RECORDS_SEEN="test:judge" zb_records_seen_run_v _r
+assert_eq "[RS3] ZBUILD_RECORDS_SEEN when set" "test:judge" "$_r"
+unset ZBUILD_RECORDS_SEEN
+_r=""; ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" zb_records_seen_run_v _r
+assert_eq "[RS3] else from the template this process has loaded" "finding:design,test-author,build" "$_r"
+_sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
+    bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=""; zb_records_seen_run_v _r; printf "%s|%s" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
+assert_eq "[RS3] else from the template file the runner names, kept for the next read" "finding:design,test-author,build|finding:design,test-author,build" "$_sc"
+_sc="$(env -u ZBUILD_RECORDS_SEEN -u _TPL_SOURCE_FILE bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s" "$?" "$_r"' _ "$REPO_ROOT" 2>/dev/null)"
+assert_eq "[RS3] no template at all: nothing, rc 0" "0|" "$_sc"
+
+print_test_results
