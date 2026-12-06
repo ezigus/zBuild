@@ -157,7 +157,8 @@ zb_rec_done_v() {
 # zb_records_stop_reason_v <var> <own-file> <makers> <file…> — why the try of
 # the stage whose records file is <own-file> stops the run (#2677 step 4): the
 # first of its open findings meant for a stage whose manifest says stops_run
-# ("!<id>" in <makers>), "<id>: <text>"; empty when there is none. With no such
+# ("!<id>" in <makers>) other than itself (its own question is no stop, #2678),
+# "<id>: <text>"; empty when there is none. With no such
 # stage in the run, nothing is read. Rc as zb_rec_view's.
 zb_records_stop_reason_v() {
     local -n _zsr="$1"; local _own="$2" _mk="$3" _by="" _c=""; shift 3
@@ -168,7 +169,7 @@ zb_records_stop_reason_v() {
     _zb_rec_view_run 'def viewtail: makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
       | ([$makers | split(" ")[] | select(startswith("!")) | ltrimstr("!")]) as $stop
       | [.[] | select(.by == $owner and $rules[.kind].fields.about != null) | select(.state as $st | ($rules[.kind].closed | index($st)) == null)
-          | select(any(targets($m; $kindof)[]; . as $t | $stop | index($t))) | "\(.id): \(.text)"] | first // "";' \
+          | select(any(targets($m; $kindof)[]; . as $t | $t != $owner and ($stop | index($t)))) | "\(.id): \(.text)"] | first // "";' \
         --arg makers "$_mk" --arg owner "$_by" -- "$@" || return
     _zsr="$_ZB_REC_VIEW_OUT"
 }

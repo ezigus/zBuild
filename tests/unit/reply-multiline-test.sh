@@ -78,8 +78,8 @@ assert_eq "[J6] ...a check's Decision answer is a unit of its own" "2" "$(/usr/b
 (
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
-        if [[ "$2" == *"THE LIST:"* ]]; then printf 'MISSING: RQRTRY-1 retries 3 times; on the last failure it exits 2\n'
-        else printf 'REQUIREMENT: RQGATE-1 the gate must reject a test that\n  passes on the old code\nREQUIREMENT: RQSUMM-1 the summary names the file\n'; fi
+        if [[ "$2" == *"THE LIST:"* ]]; then printf 'RQRTRY: open — retries 3 times; on the last failure it exits 2\nsource: P2\n'
+        else printf 'REQUIREMENT: RQGATE-1 the gate must reject a test that\n  passes on the old code (from P1)\nREQUIREMENT: RQSUMM-1 the summary names the file (from P1)\n'; fi
     }
     # #2569: what the check says is missing is the issue's own sentence.
     _j=""; _intake_requirements_json_v _j '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' >/dev/null 2>&1

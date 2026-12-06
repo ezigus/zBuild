@@ -65,13 +65,14 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+
+print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
+setup_test_env "record-render-secrets"
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"; zb_test_rules_object_source   # a field of every JSON type
 # shellcheck source=../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
-
-print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
-setup_test_env "record-render-secrets"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 S="$T/records.json"; _id=""; _svn=0

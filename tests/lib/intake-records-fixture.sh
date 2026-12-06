@@ -56,3 +56,13 @@ zb_test_seed_last() {
     zb_test_requirements "$art" "$list" >/dev/null || { printf 'zb_test_seed_last: intake could not write the list: %s\n' "$list" >&2; return 1; }
     zb_test_intake_result "$art" "x" "$list" >/dev/null
 }
+
+# zb_test_rules_object_source — the kinds' rules read from a copy whose
+# requirement source is an object (ZBUILD_RECORD_RULES), for the tests that try
+# the draws on a field of every JSON type: since #2678 no kind's field is one.
+# Called before the record library is sourced.
+zb_test_rules_object_source() {
+    mkdir -p "$TEST_TEMP_DIR/rules" && cp "$REPO_ROOT"/config/records/*.json "$TEST_TEMP_DIR/rules/"
+    jq '.fields.source.type = "object"' "$REPO_ROOT/config/records/requirement.json" > "$TEST_TEMP_DIR/rules/requirement.json"
+    export ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/rules"
+}

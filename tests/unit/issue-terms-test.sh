@@ -46,7 +46,7 @@ TERMS='- **Run-status comment:** the comment ADR-064 already posts for every run
 ISSUE_JSON="$(jq -nc --arg t "$TERMS" '{title: "Claim an issue",
     body: ("## Decision\n\nClaim the issue.\n\n## Terms\n\n" + $t + "\n\n## Required behavior\n\n- **R1.** The run-status comment (ADR-064) names the holder.")}')"
 PLAIN_JSON='{"title":"Claim an issue","body":"## Required behavior\n\n- **R1.** The run adds the label."}'
-REPLY='REQUIREMENT: RQCLA-1 The run-status comment (ADR-064) names the holder.'
+REPLY='REQUIREMENT: RQCLA-1 The run-status comment (ADR-064) names the holder. (from P1)'
 
 # _intake_list <out.json> <issue json> [prev list json] — the list intake's own
 # writer builds, with only the model stubbed.
@@ -55,7 +55,7 @@ _intake_list() {
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       route_to_model() {
-          if [[ "$2" == *"Your job: check a list of requirements"* ]]; then printf 'MISSING: none\n'
+          if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
           else printf '%s\n' "$REPLY"; fi
       }
       local _j

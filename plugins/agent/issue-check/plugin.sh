@@ -43,6 +43,10 @@ source "$_IC_ROOT/scripts/lib/persona-resolve.sh" 2>/dev/null || true
 # shellcheck source=../../../core/plugin-registry/persona.sh
 source "$_IC_ROOT/core/plugin-registry/persona.sh" 2>/dev/null || true
 
+# shellcheck source=./lib/records.sh
+source "${BASH_SOURCE[0]%/*}/lib/records.sh"
+zb_id_prefix_v _IC_PREFIX "${BASH_SOURCE[0]%/*}/manifest.yaml" 2>/dev/null || _IC_PREFIX=IC
+
 _ic_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 _IC_FCODE=""; zb_finding_code_v _IC_FCODE "${BASH_SOURCE[0]%/*}/manifest.yaml"
 declare -gA _IC_WORDS=([DONE]="is already true today" [CONTRADICTS]="contradicts an ADR" [GONE]="is about something that no longer exists")
@@ -135,11 +139,11 @@ _ic_plain_v() {
 }
 
 # _ic_parse <reply> <requirements> <repo> — _IC_PROBLEMS ("<KIND>\t<id>\t<why>\t<quote>\t<acc>"), _IC_SUGGEST, _IC_PROBLEM.
-_IC_PROBLEMS=() _IC_SUGGEST=() _IC_PROBLEM=""
+_IC_PROBLEMS=() _IC_SUGGEST=() _IC_PROBLEM="" _IC_NEEDED=()
 _ic_parse() {
     local raw="$1" reqs="$2" repo="$3" l kind rest name why acc quote w qf qt
     local -A rtext=() seen=(); local -a order=() bad=() missing=() qw=()
-    _IC_PROBLEMS=(); _IC_SUGGEST=(); _IC_PROBLEM=""
+    _IC_PROBLEMS=(); _IC_SUGGEST=(); _IC_PROBLEM=""; _IC_NEEDED=()
     while IFS= read -r l; do
         [[ "$l" =~ ^-[[:space:]]+([A-Za-z0-9]+-[0-9]+):[[:space:]]*(.*)$ ]] || continue
         rtext["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"; order+=("${BASH_REMATCH[1]}")
@@ -154,7 +158,7 @@ _ic_parse() {
         [[ -n "${rtext[$name]+x}" ]] || { bad+=("$kind names $name, which is not a requirement listed"); continue; }
         [[ -z "${seen[$name]+x}" ]] || { bad+=("$name has more than one line"); continue; }
         seen["$name"]=1
-        [[ "$kind" == NEEDED ]] && continue
+        [[ "$kind" == NEEDED ]] && { _IC_NEEDED+=("$name"); continue; }
         judge_reply_field_v why "$rest" WHY; judge_reply_field_v acc "$rest" "ACCEPTED IF"; judge_reply_field_v quote "$rest" QUOTE
         [[ -n "$quote" ]] || { bad+=("$kind $name has no quote"); continue; }
         qf="${quote%%|*}"; qf="${qf//[[:space:]]/}"; qt="${quote#*|}"; read -ra qw <<< "$qt"
@@ -228,6 +232,9 @@ issue_check_run() {
     issue="$(earlier_issue_text "$art" 2>/dev/null || true)"
     req_f="$(earlier_requirements "$art" 2>/dev/null || true)"
     declare -F acceptance_requirements_list >/dev/null 2>&1 && reqs="$(acceptance_requirements_list "$req_f")"
+    # #2678 R2: a limit is a requirement record it sees, so it is judged too.
+    local _lims=""; declare -F acceptance_limits_list >/dev/null 2>&1 && _lims="$(acceptance_limits_list "$req_f")"
+    [[ -n "$_lims" ]] && reqs+="${reqs:+$'\n'}$_lims"
     if [[ -z "$reqs" ]]; then
         # A goal run has no issue; an issue run whose list is missing is broken.
         if [[ -n "$issue" && -z "$req_f" ]]; then
@@ -275,6 +282,13 @@ issue_check_run() {
         # ADR-054 §6a: the stage ran but its answer cannot be used — retry.
         _ic_write "$art" unusable "the answer could not be used, even when asked again: $_IC_PROBLEM — the issue was not checked"
         return 0
+    fi
+    # #2678 R2: its judgements as its records; a write that fails ends it broken.
+    # The library's message from its stderr; nothing else is printed.
+    local _rm=""
+    if ! _rm="$(_ic_records_write "$art" "$req_f" 2>&1)"; then
+        _ic_write "$art" broken "issue-check could not write its records: ${_rm:-the records write failed}"
+        return 1
     fi
     _ic_finish "$art" "$reqs"
 }

@@ -7,6 +7,15 @@
 # design took the conflict for an unclear word and reversed the ADR. Nothing
 # checked the issue against the code or the ADRs; the run spent 2h11m.
 #
+#   IC20 [change]: a limit is shown and judged with the requirements: it is a
+#               requirement record issue-check sees, so it waits on its status
+#   IC19 [change]: its judgements are records (#2678 R2, ADR-077): its
+#               manifest sees requirements and creates findings; a requirement
+#               still needed gets its status, holds, once for each move of it;
+#               one not still needed is a finding about it by its id (its type,
+#               its why and accepted-if in its text, its quote), closed on a
+#               later try that judges it still needed or finds it no longer
+#               listed, reopened if it is not
 #   IC1 [code]: the prompt names each requirement by its id, asks for one of the
 #               four judgements in the block form, a quote for each one that is
 #               not still needed, and a better set of requirements
@@ -90,8 +99,8 @@ _setup() {
             # shellcheck source=../../intake/plugin.sh
             source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
             route_to_model() {
-                if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'
-                else printf 'REQUIREMENT: RQEVNT-1 every shape_floor event has a reason.\nREQUIREMENT: RQSKIP-1 a skip says it was a skip.\n'; fi
+                if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
+                else printf 'REQUIREMENT: RQEVNT-1 every shape_floor event has a reason. (from P1)\nREQUIREMENT: RQSKIP-1 a skip says it was a skip. (from P1)\n'; fi
             }
             _intake_write_requirements "$_in" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')"
         ) >/dev/null 2>&1
@@ -286,6 +295,65 @@ _oi="$(open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote" "$_oi" 'lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the acceptance check's closing event carries the result's reason"
+
+print_test_section "IC19: its judgements are records"
+# shellcheck source=../../../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_M="$PLUGIN_DIR/manifest.yaml"; _se=""; _cr=""; zb_manifest_records_v _se "$_M" sees; zb_manifest_records_v _cr "$_M" creates
+assert_eq "[IC19] its manifest sees requirements and creates findings" "requirement|finding" "$_se|$_cr"
+_setup ic19
+_R="$_A/issue-check-records.json"
+_IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it was a skip, with its reason\naccepted if: the requirement is dropped\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$GOOD_SUGGEST"
+_run
+assert_eq "[IC19] a requirement still needed: its status holds, by issue-check" "RQEVNT-1 holds" \
+    "$(jq -r '[.answers[]? | "\(.id) \(.state)"] | join("|")' "$_R" 2>/dev/null)"
+assert_eq "[IC19] one already true: an open finding about it, by its id, of its type, about the requirement kind" \
+    "open|already-true|RQSKIP-1|requirement" \
+    "$(jq -r '.records[]? | select(.kind == "finding") | "\(.state)|\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"' "$_R" 2>/dev/null)"
+assert_contains "[IC19] ...its quote kept" "$(jq -r '.records[]? | select(.kind == "finding") | .fields.quote' "$_R" 2>/dev/null)" "skip_reason="
+assert_contains "[IC19] ...its why and what would settle it in its text" "$(jq -r '.records[]? | select(.kind == "finding") | .text' "$_R" 2>/dev/null)" "ACCEPTED IF: the requirement is dropped"
+assert_eq "[IC19] the file is sound" "0" "$(zb_rec_check "$_R" >/dev/null 2>&1; echo $?)"
+export ZBUILD_STAGE_TRY=2
+_IC_ANSWER=$'NEEDED: RQEVNT-1\nNEEDED: RQSKIP-1'
+_run
+assert_eq "[IC19] a later try that judges it still needed: the finding closed; holds stated once for each move" "closed|RQEVNT-1 RQSKIP-1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")|$(jq -r '[.answers[]? | .id] | sort | join(" ")' "$_R")"
+export ZBUILD_STAGE_TRY=3
+_IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it was a skip, with its reason\naccepted if: the requirement is dropped\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$GOOD_SUGGEST"
+_run
+assert_eq "[IC19] not needed again: the same finding reopened, no second one" "open|1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding")] | length' "$_R")"
+# The person drops RQSKIP-1 from the issue; intake removes it (its own writer):
+# issue-check's finding about it closes, though no try judges it again.
+export ZBUILD_STAGE_TRY=31
+_IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it was a skip, with its reason\naccepted if: the requirement is dropped\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$GOOD_SUGGEST"
+_run
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+  _ireq_records_write "$_S/inputs/intake-records.json" '{"requirements":[{"id":"RQEVNT-1","text":"every shape_floor event has a reason."}],"removed":[{"id":"RQSKIP-1","text":"a skip says it was a skip.","reason":"the issue dropped it"}]}' ) >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=32
+_IC_ANSWER=$'NEEDED: RQEVNT-1'
+_run
+assert_eq "[IC19] a finding whose requirement intake removed is closed" "closed" \
+    "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")"
+# Intake moves RQEVNT-1 (new words, with its own writer): a holds is owed again.
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+  _ireq_records_write "$_S/inputs/intake-records.json" '{"requirements":[{"id":"RQEVNT-1","text":"every shape_floor event carries a reason"}],"removed":[]}' ) >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=4
+_IC_ANSWER=$'NEEDED: RQEVNT-1'
+_run
+assert_eq "[IC19] after intake moves a requirement, issue-check states holds on it again" "2" \
+    "$(jq '[.answers[]? | select(.id == "RQEVNT-1" and .state == "holds")] | length' "$_R")"
+unset ZBUILD_STAGE_TRY
+
+print_test_section "IC20: limits are judged too"
+_setup ic20
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+  _ireq_records_write "$_S/inputs/intake-records.json" '{"requirements":[{"id":"RQEVNT-1","text":"every shape_floor event has a reason."},{"id":"RQSKIP-1","text":"a skip says it was a skip."},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true}],"removed":[]}' ) >/dev/null 2>&1
+_IC_ANSWER=$'NEEDED: RQEVNT-1\nNEEDED: RQSKIP-1\nNEEDED: RQSCOP-1'
+_run
+assert_contains "[IC20] a limit is shown with the requirements, by its id" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "RQSCOP-1: Do not touch the engine"
+assert_eq "[IC20] ...and gets its status like them, so it does not wait on issue-check for ever" "RQEVNT-1 RQSCOP-1 RQSKIP-1" \
+    "$(jq -r '[.answers[]? | select(.state == "holds") | .id] | sort | join(" ")' "$_A/issue-check-records.json" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))

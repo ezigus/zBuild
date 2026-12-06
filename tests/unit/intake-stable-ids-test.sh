@@ -25,7 +25,9 @@
 #            refused
 # S7  [code] a try after a failed try is still shown the last list
 # S8  [code] removed ids are carried on to the next run's list
-# S9  [code] the check call's missing items carry ids, held to the same rules
+# S9  [code] the check call's missing items are new records under the next
+#            number of their code (#2678); one written over a listed id is
+#            asked again
 # S11 [code] the list records the ids the issue's own text writes, so design
 #            can refuse them as SPEC ids without reading the issue again
 # S12 [code] #2482: every requirement id starts with intake's prefix, RQ; one
@@ -52,13 +54,13 @@ set +e
 # each run (zb_test_intake_list).
 _REQ="$TEST_TEMP_DIR/intake-list.json"
 
-# The model: the n-th call answers REPLY[n]; an unset one answers "MISSING: none".
+# The model: the n-th call answers REPLY[n]; an unset one answers "LOOP_COMPLETE".
 declare -a REPLY=()
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
-    printf '%s\n' "${REPLY[$n]:-MISSING: none}"
+    printf '%s\n' "${REPLY[$n]:-LOOP_COMPLETE}"
     return 0
 }
 _last() {   # the list a last run left: <json>
@@ -87,7 +89,7 @@ _L3='{"schema_version":1,"source":"model","requirements":[
 
 # ── S1 ───────────────────────────────────────────────────────────────────────
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQCNT-1 Say how many lines it printed.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQCNT-1 Say how many lines it printed. (from P1)')
 _intake
 assert_eq "[S1] each requirement keeps the id its line gives" "RQPRNT-1 RQEXIT-1 RQCNT-1" "$(_ids)"
 assert_eq "[S1] ...and its words" "Keep the exit code." "$(jq -r '.requirements[1].text' "$_REQ" 2>/dev/null)"
@@ -95,7 +97,7 @@ assert_contains "[S1] the writing call is told what an id is" "$(_prompt 1)" "a 
 
 # ── S2 / S3 ──────────────────────────────────────────────────────────────────
 _last "$_L3"
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREMOVED: RQEXIT-2 — the issue no longer asks for it\nREQUIREMENT: RQCNT-1 Say how many lines it printed.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREMOVED: RQEXIT-2 — the issue no longer asks for it\nREQUIREMENT: RQCNT-1 Say how many lines it printed. (from P1)')
 _intake
 assert_contains "[S2] the last list is shown with its ids, in the REQUIREMENT form" "$(_prompt 1)" "REQUIREMENT: RQEXIT-2 Exit 2 on a bad flag."
 assert_contains "[S2] ...with the ids already removed" "$(_prompt 1)" "RQPRNT-2"
@@ -112,42 +114,42 @@ assert_contains "[S3] ...and the removal, with why" "$SUM" "removed: RQEXIT-2 Ex
 
 # ── S4 ───────────────────────────────────────────────────────────────────────
 _last "$_L3"
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREMOVED: RQEXIT-2 — the issue no longer asks for it')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREMOVED: RQEXIT-2 — the issue no longer asks for it')
 _intake
 assert_contains "[S4] a dropped id with no REMOVED line is asked again, naming it" "$(_prompt 2)" "RQEXIT-2"
 assert_contains "[S4] ...as a re-ask of the same call" "$(_prompt 2)" "could not be used"
 assert_eq "[S4] answered right the second time, intake passes" "pass" "$OUTCOME"
 _last "$_L3"
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)')
 _intake
 assert_eq "[S4] still wrong after one re-ask, intake ends unusable" "unusable" "$OUTCOME"
 
 # ── S5 ───────────────────────────────────────────────────────────────────────
 _last "$_L3"
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag.\nREQUIREMENT: RQPRNT-2 Print a count.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag.\nREQUIREMENT: RQPRNT-3 Print a count.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag. (from P1)\nREQUIREMENT: RQPRNT-2 Print a count. (from P1)'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag. (from P1)\nREQUIREMENT: RQPRNT-3 Print a count. (from P1)')
 _intake
 assert_contains "[S5] a removed id coming back is refused, naming it" "$(_prompt 2)" "RQPRNT-2"
 assert_eq "[S5] the next number after the code's highest is taken" "RQPRNT-1 RQEXIT-1 RQEXIT-2 RQPRNT-3" "$(_ids)"
 _last '{"schema_version":1,"source":"model","requirements":[{"id":"RQPRNT-1","text":"a"}]}'
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b' [2]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a (from P1)\nREQUIREMENT: RQPRNT-3 b (from P1)' [2]=$'REQUIREMENT: RQPRNT-1 a (from P1)\nREQUIREMENT: RQPRNT-3 b (from P1)')
 _intake
 assert_contains "[S5] a new number that skips one is refused (review #2463)" "$(_prompt 2)" "use RQPRNT-2"
 assert_eq "[S5] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
 _last '{"schema_version":1,"source":"model","requirements":[{"id":"RQPRNT-1","text":"a"}]}'
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a\nREMOVED: RQFAKE-1 — made up' [2]=$'REQUIREMENT: RQPRNT-1 a\nREMOVED: RQFAKE-1 — made up')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a (from P1)\nREMOVED: RQFAKE-1 — made up' [2]=$'REQUIREMENT: RQPRNT-1 a (from P1)\nREMOVED: RQFAKE-1 — made up')
 _intake
 assert_contains "[S3] a REMOVED line for an id the last list never had is refused (review #2463)" "$(_prompt 2)" "RQFAKE-1"
 assert_eq "[S3] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
 
 # ── S6 ───────────────────────────────────────────────────────────────────────
 _set_gh_mock "Make the gate quieter" $'RQKEEP-1: keep the exit code.\nPrint each line once.' 0
-for _bad in $'REQUIREMENT: RQKEEP-1 Keep the exit code.' \
-            $'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQPRNT-1 Keep the exit code.' \
-            $'REQUIREMENT: R-1 Print each line once.' \
-            $'REQUIREMENT: PRINTS-1 Print each line once.' \
+for _bad in $'REQUIREMENT: RQKEEP-1 Keep the exit code. (from P1)' \
+            $'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQPRNT-1 Keep the exit code. (from P1)' \
+            $'REQUIREMENT: R-1 Print each line once. (from P1)' \
+            $'REQUIREMENT: PRINTS-1 Print each line once. (from P1)' \
             $'REQUIREMENT: Print each line once.'; do
     _last ""
     REPLY=([1]="$_bad" [2]="$_bad")
@@ -155,7 +157,7 @@ for _bad in $'REQUIREMENT: RQKEEP-1 Keep the exit code.' \
     assert_eq "[S6] refused: ${_bad//$'\n'/ / }" "unusable" "$OUTCOME"
 done
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)')
 _intake
 assert_eq "[S11] the ids the issue writes are recorded" "RQKEEP-1" "$(jq -r '[.data.issue_ids[]?] | join(" ")' "$RES" 2>/dev/null)"
 _set_gh_mock "Make the gate quieter" $'1. Print each line once.\n2. Keep the exit code.\n3. Say how many lines it printed.' 0
@@ -165,7 +167,7 @@ _last "$_L3"
 REPLY=([1]='- Print each line once.' [2]='- Print each line once.')
 _intake
 assert_eq "[S7] a try that cannot be used ends unusable" "unusable" "$OUTCOME"
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQEXIT-2 Exit 2 on a bad flag. (from P1)')
 _intake
 assert_contains "[S7] the next try is still shown the last list" "$(_prompt 1)" "REQUIREMENT: RQEXIT-2 Exit 2 on a bad flag."
 assert_eq "[S7] ...and passes" "pass" "$OUTCOME"
@@ -176,16 +178,16 @@ assert_eq "[S8] an id removed in an earlier run stays removed" "RQPRNT-2" \
 
 # ── S9 ───────────────────────────────────────────────────────────────────────
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.'
-       [2]='MISSING: RQCNT-1 Say how many lines it printed.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
+       [2]=$'RQCNT: open — Say how many lines it printed.\nsource: P4')
 _intake
-assert_eq "[S9] the check's missing item is added with its id" "RQPRNT-1 RQEXIT-1 RQCNT-1" "$(_ids)"
+assert_eq "[S9] the check's missing item is added under the next number of its code (#2678: the record form)" "RQPRNT-1 RQEXIT-1 RQCNT-1" "$(_ids)"
 assert_contains "[S9] the check call is shown the list with its ids" "$(_prompt 2)" "RQEXIT-1"
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.'
-       [2]='MISSING: RQEXIT-1 Say how many lines it printed.' [3]='MISSING: RQEXIT-1 Say how many lines it printed.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
+       [2]=$'RQEXIT-1: open — Say how many lines it printed.\nsource: P4' [3]=$'RQEXIT-1: open — Say how many lines it printed.\nsource: P4')
 _intake
-assert_contains "[S9] a missing item reusing a listed id is asked again" "$(_prompt 3)" "RQEXIT-1"
+assert_contains "[S9] a missing item written over a listed id is asked again, naming it" "$(_prompt 3)" "source of RQEXIT-1 is set already"
 assert_eq "[S9] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
 
 # ── S12 ──────────────────────────────────────────────────────────────────────
@@ -193,8 +195,8 @@ assert_eq "[S9] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
 # and a SPEC never share an id — on #1805 run 42293991602 the rule that kept
 # their codes apart told design two things that could not both hold.
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: DISP-1 Dispatch the stage.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: DISP-1 Dispatch the stage. (from P1)'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQDISP-1 Dispatch the stage. (from P1)')
 _intake
 assert_contains "[S12] a requirement id without RQ is asked again, naming the prefix" "$(_prompt 2)" "DISP-1 does not start with RQ"
 assert_eq "[S12] ...and with it, it passes" "RQPRNT-1 RQDISP-1" "$(_ids)"
@@ -202,7 +204,7 @@ assert_contains "[S12] the writing call is told the prefix" "$(_prompt 1)" "RQLO
 printf '# Design\n```acceptance\nDSDISP-1[code]: the stage is dispatched covers: RQPRNT-1\nWIRING: none\nTESTFILES:\nDSDISP-1: tests/d-test.sh\n```\n' \
     > "$ARTIFACT_DIR/design.md"
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQDISP-1 Dispatch the stage. (from P1)')
 _intake
 assert_eq "[S12] a requirement may share a SPEC's code: the prefixes keep them apart" "pass" "$OUTCOME"
 rm -f "$ARTIFACT_DIR/design.md"
@@ -214,8 +216,8 @@ rm -f "$ARTIFACT_DIR/design.md"
 # RQRES-1..5 and refused a SPEC that covered R3 and R4.
 _set_gh_mock "Make the gate quieter" $'## Required behavior\n- **R1.** Print each line once.\n- **R2:** Keep the exit code.\n- Tests for R1–R2 run twice.\n- Keep the S3 upload as it is.' 0
 _last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQTEST-1 Tests for R1–R2 run twice.\nREQUIREMENT: RQUPLD-1 Keep the S3 upload as it is.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.\nREQUIREMENT: RQTEST-1 Tests for RQPRNT-1 and RQEXIT-1 run twice.\nREQUIREMENT: RQUPLD-1 Keep the S3 upload as it is.')
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQTEST-1 Tests for R1–R2 run twice. (from P1)\nREQUIREMENT: RQUPLD-1 Keep the S3 upload as it is. (from P1)'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once. (from P1)\nREQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)\nREQUIREMENT: RQTEST-1 Tests for RQPRNT-1 and RQEXIT-1 run twice. (from P1)\nREQUIREMENT: RQUPLD-1 Keep the S3 upload as it is. (from P1)')
 _intake
 assert_contains "[S13] the writing call is told to write ids, not the issue's labels" "$(_prompt 1)" "write the ids of the requirements it means"
 assert_contains "[S13] a requirement naming the issue's label R1 is asked again, naming it" "$(_prompt 2)" "RQTEST-1 writes R1, the issue's own name for one of its items"

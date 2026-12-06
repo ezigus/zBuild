@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09)
+**Status:** Accepted (2026-08-09); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -140,7 +140,7 @@ gh_issue_body  gh_issue_view  gh_comments  goal_string  scope_paths  working_tre
 
 CI lint (`scripts/lib/lint-contract.sh`) rejects `source: external` for ids outside this allowlist.
 
-`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable.
+`gh_comments` added 2026-08-12 (#1768). §1.2 makes `external` the declared route for everything a stage takes from outside the pipeline, replacing direct environment reads. #1729 — *intake reads only the issue title and body, so every correction made in comments is invisible to the pipeline* — is the first consumer: the correction channel becomes a declared input rather than a missing environment variable. **Amended 2026-12-06 (#2678, decided with the user):** no stage reads the issue's comments; intake fetches the title and body only, and its goal text carries no comments, so `gh_comments` has no consumer. Enforced by `plugins/agent/intake/tests/intake-test.sh` [#1729] (no comment reaches the goal) and `tests/unit/intake-kept-list-test.sh` K6 (a new comment makes no call).
 
 ### 4. Cycle feedback — retired into the stage-output kind
 

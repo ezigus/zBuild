@@ -132,7 +132,7 @@ A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where th
   export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-      if [[ "$2" == *"Your job: check a list"* ]]; then _ROUTE_RESPONSE='MISSING: none'; else _ROUTE_RESPONSE='REQUIREMENT: RQFLAG-1 Add a flag.'; fi; return 0; }
+      if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE='REQUIREMENT: RQFLAG-1 Add a flag. (from P1)'; fi; return 0; }
   _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}'
   printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
 assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"

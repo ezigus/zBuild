@@ -14,20 +14,25 @@ rationale, links and history are not requirements. Nor is a note about how or
 when to do the work — the order to do it in, what not to run it alongside, when
 to start it: no change to the code can show it is met.
 
-Answer with one line per requirement, in the order the issue gives them:
+The issue is shown in numbered parts — [P1] its title, then each paragraph,
+list item and heading of its body. Answer with one line
+per requirement, in the order the issue gives them, ending with the parts it
+came from:
 
-REQUIREMENT: <id> <the requirement, in the issue's words>
+REQUIREMENT: <id> <the requirement, in the issue's words> (from P<n>)
+
+A requirement taken from more than one part names each: (from P3 P7).
 
 When the issue says not to do something, decide which it is:
 - Something the change must keep doing, which a test can show: write it as a
   requirement. "The old rules stay as they are" is
-  REQUIREMENT: ${_IREQ_PX}RULE-1 The old rules keep working
+  REQUIREMENT: ${_IREQ_PX}RULE-1 The old rules keep working (from P4)
 - A note that another issue covers something ("two runs at once is #2534"):
   it is not a requirement. Leave it out.
 - Something the change must not build, which no test can show was not built:
   write it as a limit, on its own line, keeping its "Do not". A limit's id
   is one of the list's ids, from the same numbers:
-  LIMIT: ${_IREQ_PX}SCOP-1 Do not <what the change must not build, in the issue's words>
+  LIMIT: ${_IREQ_PX}SCOP-1 Do not <what the change must not build, in the issue's words> (from P<n>)
 
 The id names the requirement: ${_IREQ_PX}, then a code of 3 or 4 capital letters
 or digits, starting with a letter, that says what the requirement is about, a
@@ -63,51 +68,56 @@ EOF
 
 _ireq_check_own() {
     # #2629 (ADR-075 §3): the list traces to the issue, in the rule's words.
-    local _idl="" _trace=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue"; zb_ids_highest_line_v _idl "${_IREQ_CHECK_IDS:-}" "${_IREQ_CHECK_RM:-}" "$_IREQ_PX" requirement
+    local _trace=""; zb_trace_list_rule_v _trace "a sentence of the issue" "the issue"
     cat <<EOF
-Your job: check a list of requirements against the issue it was taken from.
-Name every requirement the issue states that the list misses, in the issue's
-words. A requirement may be written as a checkbox, a numbered or bulleted item,
-or a sentence. Context, background, rationale, links and history are not
-requirements.
+Your job: check the list of requirements against the issue it was taken from,
+and correct the list yourself. A requirement may be written in the issue as a
+checkbox, a numbered or bulleted item, or a sentence. Context, background,
+rationale, links and history are not requirements.
 
-Answer with one line for each requirement the list misses, in this form:
+The list is shown as records, one block each: its id, its state and its words,
+then source: the parts of the issue it came from, and limit: true for a limit.
+Correct it with blocks in the same form, a blank line after each:
 
-MISSING: <id> <a requirement the list misses, in the issue's words>
+- A requirement the issue states that the list misses: a new record — its
+  code (${_IREQ_PX}, then 3 or 4 capital letters or digits, starting with a
+  letter, that say what it is about), with no number: it is given the next
+  one — in the issue's own words, then the parts it came from:
+  ${_IREQ_PX}LOOP: open — <the issue's own sentence, copied as written>
+  source: P<n>
+  The issue's words are its own sentences, copied as written: the whole
+  sentence or item, never a paraphrase and never a part of a sentence. A
+  requirement about the same thing as a listed one shares its code.
+- Something the issue says the change must not build, which the list misses,
+  is a limit: a new record as above, keeping its "Do not" (or "Never"), with
+  the line limit: true. Something it says the change must keep doing is a
+  requirement, and a note that another issue covers something is neither.
+- A listed item that is not a requirement — a note about how or when to do
+  the work, such as the order to do it in or what not to run it alongside,
+  which no change to the code can show is met, or an item no sentence of the
+  issue asks for — is moved to removed, saying why (for one the issue does not
+  state, what it adds to the issue):
+  ${_IREQ_PX}LOOP-2: removed — <why>
+  A limit is never removed, unless it is named under LIMITS THE WRITER REMOVED.
+- Each question intake asked about the issue is shown as a record too, its
+  words a part it could read more than one way, the readings and the one it
+  took. When the issue now answers it, or it is not needed, close it, saying
+  which and why:
+  ${_IREQ_PX}ASKQ-1: closed — answered: <the issue's words that answer it>
+  ${_IREQ_PX}ASKQ-1: closed — not needed: <why>
+  Leave it as it is while it stands.
 
-The issue's words are its own sentences, copied as written: the whole sentence
-or item, never a paraphrase and never a part of a sentence.
-
-or the one line "MISSING: none" when it misses nothing. Something the issue
-says the change must not build, which the list misses, is a limit: write it as
-LIMIT: ${_IREQ_PX}<code>-<n> Do not <what the change must not build, in the
-issue's words>, keeping its "Do not" (or "Never"); a limit's id is one of the
-list's ids, from the same numbers. Something it says the change must keep doing is a
-requirement, and a note that another issue covers something is neither. The id is ${_IREQ_PX}, then
-a code of 3 or 4 capital letters or digits, starting with a letter, that says
-what the requirement is about, a dash, and a number: ${_IREQ_PX}LOOP-1. A requirement about the same
-thing as a listed one shares its code. $_idl Never use an id the list or
-the issue already writes, or a removed one.
 When a requirement refers to another of the issue's items by the issue's own
 name for it (R1, R1–R5), write the ids of the requirements it means instead:
 every later stage sees only this list, never the issue's names.
 
 Read the issue literally, not charitably: a listed requirement narrower than the issue's words —
 fewer of its cases, a weaker condition, some of its files — misses the rest. Name what it misses as
-its own requirement.
+its own requirement. $_trace
 
-A listed item that is not a requirement — a note about how or when to do the
-work, such as the order to do it in or what not to run it alongside, which no
-change to the code can show is met — gets its own line:
-
-NOT-A-REQUIREMENT: <id> — <why>
-
-A listed item the issue does not state — no sentence of the issue asks for
-it — is not a requirement either: give it that line, its why saying what it
-adds to the issue. $_trace
-
-An item already removed needs no line: it is shown under ALREADY REMOVED, with
-its words and why, and it is not a requirement.
+An item already removed needs nothing: it is shown under ALREADY REMOVED, with
+its words and why. When the list misses nothing and holds nothing that is not
+a requirement, answer only: LOOP_COMPLETE
 EOF
 }
 

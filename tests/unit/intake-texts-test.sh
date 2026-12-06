@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+# tests/unit/intake-texts-test.sh — intake keeps the issue's texts as records,
+# split into numbered parts, and each requirement names the parts it came from
+# (#2678 R1, ADR-077 §2, ADR-070 §1; decided with the user 2026-12-06).
+#
+# Why: no requirement ever said where in the issue it came from, so an edit to
+# the issue left every requirement standing or none. Each version of the body
+# is now an issue-text record; the calls see it as numbered parts, each
+# requirement names its parts, and one whose part changed is judged again. No
+# stage reads the issue's comments (decided with the user 2026-12-06).
+#
+# IT1 [change] a text is split into parts: a heading, a list item with the
+#              lines that carry it on, a paragraph; a code block whole; blank
+#              lines and carriage returns are no part
+# IT2 [change] the issue's text is its body, its title the first part; never
+#              a comment (no stage reads them)
+# IT3 [change] the calls are shown the body as numbered parts
+# IT4 [change] each version of the body is an issue-text record (form,
+#              parts); unchanged, it keeps its record; changed, it is a new
+#              record, the old one moved to superseded
+# IT5 [change] a requirement's source names the records and parts it came
+#              from, each "<issue-text id>:<part>" (a list a reply line can
+#              write); one whose parts' words changed is moved (judged again),
+#              though its own words did not, taking its new source; one whose
+#              part only moved place is untouched (its statuses still count)
+# IT7 [guard]  a body past the operating system's limit for one argument is
+#              still written (it reaches jq on a descriptor, never as one)
+# IT6 [change] intake's manifest creates requirements, issue texts and
+#              findings (its questions), declares the body and the question
+#              types, and says that
+#              findings about its records stop the run (a person rewrites the
+#              issue)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/test-helpers.sh
+source "$SCRIPT_DIR/../lib/test-helpers.sh"
+setup_test_env "intake-texts"
+# shellcheck source=../../plugins/agent/intake/lib/records.sh
+source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+# shellcheck source=../../plugins/agent/intake/lib/texts.sh
+source "$REPO_ROOT/plugins/agent/intake/lib/texts.sh"
+
+# ── IT1 ──────────────────────────────────────────────────────────────────────
+_body=$'## Goal\r\nAdd a flag.\r\nIt prints its value.\r\n\r\n- run from a stage\n  and say which\n- keep the log\n\n```\ncode line\n\nmore code\n```\nLast words.'
+_p=""; _ireq_parts_v _p "$_body"
+assert_eq "[IT1] parts: a heading, a paragraph, each list item with its carried-on lines, a code block whole, a paragraph" \
+    '["## Goal","Add a flag.\nIt prints its value.","- run from a stage\n  and say which","- keep the log","```\ncode line\n\nmore code\n```","Last words."]' "$_p"
+_p=""; _ireq_parts_v _p ""
+assert_eq "[IT1] an empty text has no parts" "[]" "$_p"
+
+# ── IT2 ──────────────────────────────────────────────────────────────────────
+_issue="$(jq -nc --arg b "$_body" '{title: "Add a flag", body: $b, comments: [
+    {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "Also: print it in hex."}]}')"
+_t=""; _ireq_texts_v _t "$_issue"
+assert_eq "[IT2] the issue's text: its body, its title the first part; never a comment (no stage reads them)" \
+    'body||Add a flag|7' "$(jq -r '[.texts[] | "\(.form)|\(.ref)|\(.parts[0])|\(.parts | length)"] | join(";")' <<< "$_t")"
+
+# ── IT3 ──────────────────────────────────────────────────────────────────────
+_s=""; _ireq_texts_shown_v _s "$_t"
+assert_eq "[IT3] numbered parts, the title first" \
+    $'ISSUE BODY:\n[P1] TITLE: Add a flag\n[P2] ## Goal\n[P3] Add a flag.\nIt prints its value.\n[P4] - run from a stage\n  and say which\n[P5] - keep the log\n[P6] ```\ncode line\n\nmore code\n```\n[P7] Last words.' "$_s"
+
+# ── IT4 / IT5 ────────────────────────────────────────────────────────────────
+F="$TEST_TEMP_DIR/intake-records.json"
+_list='{"requirements":[{"id":"RQFLAG-1","text":"Add a flag","from":["P3"]},{"id":"RQLAST-1","text":"Say the last words","from":["P7"]},{"id":"RQKEEP-1","text":"Do not drop the log","limit":true,"from":["P5"]}],"removed":[]}'
+_rc=0; _ireq_records_write "$F" "$_list" "$_t" || _rc=$?
+assert_eq "[IT4] the write succeeds; the file is sound" "0|0" "$_rc|$(zb_rec_check "$F" >/dev/null 2>&1; echo $?)"
+assert_eq "[IT4] the body an issue-text record, its parts" "RQTEXT-1 current body 7" \
+    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state) \(.fields.form) \(.fields.parts | length)"] | join("|")' "$F")"
+assert_eq "[IT5] a requirement's source: the record and part it came from" \
+    'RQFLAG-1 RQTEXT-1:3|RQLAST-1 RQTEXT-1:7|RQKEEP-1 RQTEXT-1:5' \
+    "$(jq -r '[.records[] | select(.kind == "requirement") | "\(.id) \(.fields.source | join(","))"] | join("|")' "$F")"
+
+# The body edited: a paragraph added before the list (every later part moves
+# place), and its last words changed.
+_body2=$'## Goal\nAdd a flag.\nIt prints its value.\n\nA new paragraph.\n\n- run from a stage, any stage\n- keep the log\n\n```\ncode line\n\nmore code\n```\nOther last words.'
+_issue2="$(jq -nc --arg b "$_body2" '{title: "Add a flag", body: $b}')"
+_t3=""; _ireq_texts_v _t3 "$_issue2"
+_list2='{"requirements":[{"id":"RQFLAG-1","text":"Add a flag","from":["P3"]},{"id":"RQLAST-1","text":"Say the last words","from":["P8"]},{"id":"RQKEEP-1","text":"Do not drop the log","limit":true,"from":["P6"]},{"id":"RQRUNS-1","text":"Runs from any stage","from":["P5"]}],"removed":[]}'
+_rc=0; _ireq_records_write "$F" "$_list2" "$_t3" || _rc=$?
+assert_eq "[IT4] the changed body is a new record; the old one superseded" "RQTEXT-1 superseded|RQTEXT-2 current" \
+    "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$F")"
+assert_eq "[IT5] its part's words changed: moved, though its own words did not" "rejudge" \
+    "$(jq -r '.records[] | select(.id == "RQLAST-1") | .state' "$F")"
+assert_eq "[IT5] its part only moved place: untouched — its state, its source (the same words) and its history, so the statuses given to it still count" "open|RQTEXT-1:3|1|open|RQTEXT-1:5|1" \
+    "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"] | join("|")' "$F")"
+assert_eq "[IT5] ...one judged again takes its new source" "RQTEXT-2:8" "$(jq -r '.records[] | select(.id == "RQLAST-1") | .fields.source | join(",")' "$F")"
+_rc=0; _ireq_records_write "$F" "$_list2" "$_t3" || _rc=$?
+assert_eq "[IT4] written again unchanged: no new text record, nothing moved" "0|2|rejudge" \
+    "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F")|$(jq -r '.records[] | select(.id == "RQLAST-1") | .state' "$F")"
+
+# ── IT6 ──────────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_M="$REPO_ROOT/plugins/agent/intake/manifest.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
+declare -A _dv=(); zb_manifest_records_decl_v _dv "$_M"
+assert_eq "[IT6] intake creates requirements, issue texts and findings" "requirement issue-text finding" "$_cr"
+assert_eq "[IT6] ...declares a body and a question, and no comment type" "yes|yes|no" \
+    "$([[ -n "${_dv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.issue-text.comment.description]:-}" ]] && echo yes || echo no)"
+assert_eq "[IT6] ...and findings about its records stop the run" "yes" "$(grep -qE '^  stops_run: true$' "$_M" && echo yes)"
+
+# ── IT7 ──────────────────────────────────────────────────────────────────────
+# A body past the operating system's limit for one argument (Linux: 128 KiB;
+# this one past macOS's 1 MiB for them all) still reaches jq: never as one.
+_big="$(printf 'A line of the issue, long enough to count. %.0s' $(seq 1 26000))"
+_tb=""; _ireq_texts_v _tb "$(jq -Rsc '{title: "Big", body: .}' <<< "$_big")"
+F7="$TEST_TEMP_DIR/big-records.json"; _rc=0
+_ireq_records_write "$F7" '{"requirements":[{"id":"RQBIGG-1","text":"a requirement","from":["P2"]}],"removed":[]}' "$_tb" || _rc=$?
+assert_eq "[IT7] a body of $(( ${#_big} / 1024 )) KiB is written: rc 0, its text and the requirement's source kept" "0|1|RQTEXT-1:2" \
+    "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F7" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQBIGG-1") | .fields.source | join(",")' "$F7" 2>/dev/null)"
+
+print_test_results
+exit $((FAIL > 0))

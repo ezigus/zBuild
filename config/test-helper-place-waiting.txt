@@ -3,4 +3,3 @@
 # brings its first production caller. lint-test-helper-place.sh lets a listed
 # file pass, and fails once a production file uses it or it is gone — then its
 # entry goes. Adding an entry is a decision for review.
-scripts/lib/record-reply.sh #2677

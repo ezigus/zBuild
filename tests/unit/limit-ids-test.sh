@@ -58,7 +58,7 @@ _intake_list() {
       route_to_model() {
           local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic"
           printf '%s' "$2" > "$TEST_TEMP_DIR/ip-$n"
-          if [[ "$2" == *"Your job: check a list of requirements"* ]]; then printf '%s\n' "$_LC"
+          if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf '%s\n' "$_LC"
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }
@@ -70,10 +70,10 @@ _asks() { cat "$TEST_TEMP_DIR"/ip-* 2>/dev/null | tr -s '[:space:]' ' '; }
 
 print_test_section "LI1: the prompt sorts a do-not"
 REQ="$TEST_TEMP_DIR/r1.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE'
 _p1="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"
-assert_contains "[LI1] keep doing → a requirement" "$_p1" "REQUIREMENT: RQRULE-1 The old rules keep working"
+assert_contains "[LI1] keep doing → a requirement" "$_p1" "REQUIREMENT: RQRULE-1 The old rules keep working (from P4)"
 assert_contains "[LI1] another issue's note → left out" "$_p1" "Leave it out"
 assert_contains "[LI1] must not build → a limit with an RQ id" "$_p1" "LIMIT: RQSCOP-1 Do not"
 
@@ -83,22 +83,22 @@ assert_eq "[LI2] ...and the RQ requirement" "RQCLM-1" "$(jq -r '[.requirements[]
 
 print_test_section "LI3-LI4: a wrong prefix is asked again"
 REQ="$TEST_TEMP_DIR/r3.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: CONC-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: CONC-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_contains "[LI3] a limit's id with no RQ is asked again, with the corrected id" "$(_asks)" "CONC-1 does not start with RQ — write it as RQCONC-1"
 REQ="$TEST_TEMP_DIR/r4.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: LMNCI-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: LMNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_contains "[LI4] a limit's id under LM is asked again" "$(_asks)" "LMNCI-1 does not start with RQ"
 assert_eq "[LI4] ...and the answer under RQ is the list" "RQNCI-1" "$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$REQ" 2>/dev/null)"
 
 print_test_section "LI6: the messages"
 REQ="$TEST_TEMP_DIR/r6.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLAIM-1 Add the claimed label before the first stage.
-LIMIT: LIMIT-OUT1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ" 'REQUIREMENT: RQCLAIM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: LIMIT-OUT1 Do not build a check of a CI job status through the GitHub Actions API' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 _a6="$(_asks)"
 assert_contains "[LI6] a 5-letter code is named, with a corrected id" "$_a6" "RQCLAIM-1's code CLAIM has 5 letters; it needs 3 or 4"
 assert_contains "[LI6] ...the corrected id has one prefix (review on PR #2604)" "$_a6" "for example RQCLM-1"
@@ -106,9 +106,9 @@ assert_contains "[LI6] LIMIT-OUT1 is not in the id form, with an example" "$_a6"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it says: $3"; else assert_pass "$1"; fi; }
 _lacks "[LI6] ...never 'has no id'" "$_a6" "has no id"
 REQ="$TEST_TEMP_DIR/r6b.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: CONC-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: CONC-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 _lacks "[LI6] ...nothing about REMOVED lines or old numbering" "$(_asks)" "REMOVED line"
 
 # _rerun <label> <prev json> <write reply> — intake on a changed issue with a
@@ -121,7 +121,7 @@ _rerun() {
       route_to_model() {
           local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic$_RL") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic$_RL"
           printf '%s' "$2" > "$TEST_TEMP_DIR/ip$_RL-$n"
-          if [[ "$2" == *"Your job: check a list"* ]]; then printf 'MISSING: none\n'; else printf '%s\n' "$_RW"; fi
+          if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_RW"; fi
       }
       _j=""; _intake_requirements_json_v _j "${ISSUE_JSON/first stage./first stage, every run.}" && printf '%s\n' "$_j" > "$TEST_TEMP_DIR/r$1.json" ) >/dev/null 2>&1
 }
@@ -129,8 +129,8 @@ _calls() { grep -c . "$TEST_TEMP_DIR/ic$1" 2>/dev/null; }
 
 print_test_section "LI7: a rerun shows the RQ limit"
 _rerun 7 '{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label before the first stage."},{"id":"RQNCI-1","text":"Do not build a check of a CI job status through the GitHub Actions API","limit":true}]}' \
-'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage, every run.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage, every run. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_contains "[LI7] the last list shows the limit with its RQ id" "$(cat "$TEST_TEMP_DIR/ip7-1" 2>/dev/null)" "LIMIT: RQNCI-1 Do not build"
 assert_contains "[LI7] ...and the RQ numbers" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/ip7-1" 2>/dev/null)" "RQNCI 1"
 assert_eq "[LI7] kept in one call" "2" "$(_calls 7)"
@@ -138,8 +138,8 @@ _lacks "[LI7] ...and limits have no numbers of their own (one pool)" "$(tr -s '[
 
 print_test_section "LI8: a limit made a requirement"
 _rerun 8 '{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label before the first stage."},{"id":"RQRULE-1","text":"Do not change the old rules","limit":true}]}' \
-'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage, every run.
-REQUIREMENT: RQRULE-1 The old rules keep working'
+'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage, every run. (from P1)
+REQUIREMENT: RQRULE-1 The old rules keep working (from P1)'
 assert_contains "[LI8] asked again: a limit keeps its kind or takes a new id" "$(cat "$TEST_TEMP_DIR"/ip8-* 2>/dev/null | tr -s '[:space:]' ' ')" "RQRULE-1 was a limit in the last list"
 
 print_test_section "LI10-LI11: suggestions"
@@ -155,21 +155,21 @@ assert_contains "[LI11] a leading 0 is named" "$(_l10 LI11)" "RQLOOP-01's number
 print_test_section "LI12: a hyphenated first word is no id"
 REQ="$TEST_TEMP_DIR/r12.json"; rm -f "$TEST_TEMP_DIR"/ip-*
 _intake_list "$REQ" 'REQUIREMENT: Read-only files are never written.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_contains "[LI12] told it has no id" "$(_asks)" "Read-only files are never written.\" has no id"
 _lacks "[LI12] ...not that Read-only is a bad id" "$(_asks)" "Read-only is not in the id form"
 
 print_test_section "LI13: one pool"
 REQ="$TEST_TEMP_DIR/r13.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQCLM-1 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQCLM-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_eq "[LI13] one id given to a requirement and a limit is asked again (write, re-ask, check)" "3" "$(grep -c . "$TEST_TEMP_DIR/ic")"
 assert_eq "[LI13] ...and the answer keeps them apart" "RQCLM-1|RQNCI-1" "$(jq -r '[.requirements[] | select(.limit != true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$REQ" 2>/dev/null)"
 REQ="$TEST_TEMP_DIR/r13b.json"; rm -f "$TEST_TEMP_DIR"/ip-*
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQCLM-2 Do not build a check of a CI job status through the GitHub Actions API' 'MISSING: none'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQCLM-2 Do not build a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE'
 assert_eq "[LI13] a requirement and a limit sharing a code count on in one pool, in one call" "RQCLM-1|RQCLM-2|2" \
     "$(jq -r '[.requirements[] | select(.limit != true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(jq -r '[.requirements[] | select(.limit == true) | .id] | join(",")' "$REQ" 2>/dev/null)|$(grep -c . "$TEST_TEMP_DIR/ic")"
 

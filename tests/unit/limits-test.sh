@@ -26,7 +26,7 @@
 # LM8 [change] issue-acceptance is shown the limits and answers KEPT or BROKEN
 #              for each; BROKEN is unmet, fix-code; a limit with no line makes
 #              the answer unusable
-# LM9  [change] intake's check cannot drop a limit as NOT-A-REQUIREMENT: that
+# LM9  [change] intake's check cannot remove a limit (#2678: the record form): that
 #              line is refused and asked again (lens review on #2550)
 # LM10 [change] an id keeps its kind from the last list: a limit that comes
 #              back as a requirement, or a requirement as a limit, is asked again
@@ -64,7 +64,7 @@ _intake_list() {
       route_to_model() {
           local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic"
           printf '%s' "$2" > "$TEST_TEMP_DIR/ip-$n"
-          if [[ "$2" == *"Your job: check a list of requirements"* ]]; then printf '%s\n' "$_LC"
+          if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf '%s\n' "$_LC"
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }
@@ -75,9 +75,9 @@ _intake_list() {
 # ── LM1 / LM3 ────────────────────────────────────────────────────────────────
 print_test_section "LM1/LM3: intake keeps a 'do not' item as a limit"
 REQ="$TEST_TEMP_DIR/requirements.json"
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API' \
-'LIMIT: RQSTG-1 Do not build a do I still hold the claim check before each stage'
+_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' \
+$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: P1\nlimit: true'
 assert_eq "[LM1] the write call's limit is in the list, marked a limit" "true" \
     "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .limit' "$REQ" 2>/dev/null)"
 assert_eq "[LM1] ...with its Do not" "Do not build a check of a CI job status through the GitHub Actions API" \
@@ -90,15 +90,15 @@ assert_eq "[LM1] a requirement is no limit" "null" \
 REQR="$(zb_test_requirements "$TEST_TEMP_DIR/lim-records" "$(cat "$REQ")")"
 _p1="$(cat "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"; _pc="$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)"
 assert_contains "[LM3] the write call asks for LIMIT: lines" "$_p1" "LIMIT: RQSCOP-1 Do not"
-assert_contains "[LM3] the check call asks for LIMIT: lines" "$_pc" "LIMIT: RQ<code>-<n> Do not"
+assert_contains "[LM3] the check call asks for a limit as a record, marked (#2678)" "$_pc" "the line limit: true"
 
 # ── LM2 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM2: a LIMIT line must say what not to do"
 REQ2="$TEST_TEMP_DIR/requirements-2.json"
-_intake_list "$REQ2" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 a check of a CI job status through the GitHub Actions API' 'MISSING: none' \
-'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API'
+_intake_list "$REQ2" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' \
+'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
 assert_contains "[LM2] the re-ask says a limit starts with Do not" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" 'starting with "Do not"'
 assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI job status through the GitHub Actions API" \
     "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .text' "$REQ2" 2>/dev/null)"
@@ -206,10 +206,10 @@ assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(
 # ── LM9 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM9: the check cannot drop a limit"
 REQ9="$TEST_TEMP_DIR/requirements-9.json"
-_intake_list "$REQ9" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API' \
-'NOT-A-REQUIREMENT: RQNCI-1 — it is a limit'
-assert_contains "[LM9] the check is asked again: a limit gets no NOT-A-REQUIREMENT line" "$(cat "$TEST_TEMP_DIR/ip-3" 2>/dev/null)" "RQNCI-1 is a limit"
+_intake_list "$REQ9" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
+LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' \
+'RQNCI-1: removed — it is a limit'
+assert_contains "[LM9] the check is asked again: a limit is never removed" "$(cat "$TEST_TEMP_DIR/ip-3" 2>/dev/null)" "RQNCI-1 is a limit"
 
 # ── LM10 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM10: an id keeps its kind"
@@ -220,8 +220,8 @@ print_test_section "LM10: an id keeps its kind"
   route_to_model() {
       local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic10") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic10"
       printf '%s' "$2" > "$TEST_TEMP_DIR/ip10-$n"
-      if [[ "$2" == *"Your job: check a list"* ]]; then printf 'MISSING: none\n'
-      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage.\nREQUIREMENT: RQNCI-1 a check of a CI job status through the GitHub Actions API\nLIMIT: RQSTG-1 Do not build a do I still hold the claim check before each stage\n'; fi
+      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
+      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)\nREQUIREMENT: RQNCI-1 a check of a CI job status through the GitHub Actions API (from P1)\nLIMIT: RQSTG-1 Do not build a do I still hold the claim check before each stage (from P1)\n'; fi
   }
   # A changed issue: an unchanged one keeps the last list and asks no model.
   _j=""; _intake_requirements_json_v _j "${ISSUE_JSON/first stage./first stage, every run.}" ) >/dev/null 2>&1

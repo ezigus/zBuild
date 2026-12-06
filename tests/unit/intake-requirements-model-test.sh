@@ -47,7 +47,7 @@ _REQ="$TEST_TEMP_DIR/intake-list.json"
 
 # The model: call 1 lists requirements ($WRITE_REPLY), call 2 checks them
 # ($CHECK_REPLY); FAIL_CALL=n makes call n fail with rc 124.
-WRITE_REPLY=""; CHECK_REPLY="MISSING: none"; FAIL_CALL=0
+WRITE_REPLY=""; CHECK_REPLY="LOOP_COMPLETE"; FAIL_CALL=0
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
@@ -73,9 +73,9 @@ _body='The gate prints every line twice.
 _set_gh_mock "Make the gate quieter" "$_body" 0
 
 # ── I1 / I3 / I4 ─────────────────────────────────────────────────────────────
-WRITE_REPLY='REQUIREMENT: RQPRNT-1 Print each line once.
-REQUIREMENT: RQEXIT-1 Keep the exit code.'
-CHECK_REPLY='MISSING: RQCNT-1 Say how many lines it printed.'
+WRITE_REPLY='REQUIREMENT: RQPRNT-1 Print each line once. (from P1)
+REQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
+CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: P5'   # #2678: the record form
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
 assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null || echo MISSING)"
@@ -90,7 +90,7 @@ assert_contains "[I3] ...told it is given only the issue and may read no file" "
 _p2="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-2" 2>/dev/null)"
 assert_contains "[I4] the check is given the issue" "$_p2" "Say how many lines it printed."
 assert_contains "[I4] ...and the list" "$_p2" "Print each line once."
-assert_contains "[I4] ...and asked what the list misses" "$_p2" "MISSING:"
+assert_contains "[I4] ...and asked to correct it in the record form (#2678)" "$_p2" "correct the list yourself"
 
 # ── I5 ───────────────────────────────────────────────────────────────────────
 assert_eq "[I5] each call has one turn" "1" \
@@ -106,14 +106,14 @@ assert_eq "[I6] ...and no list is written" "" "$(cat "$_REQ" 2>/dev/null)"
 # Behaviour, not text: an issue made only of checkboxes gets exactly the list
 # the model wrote — nothing scraped from the body joins it (review on #2446).
 _set_gh_mock "Checkbox issue" $'- [ ] first box\n- [x] second box' 0
-WRITE_REPLY='REQUIREMENT: RQREAD-1 what the model read'; CHECK_REPLY='MISSING: none'
+WRITE_REPLY='REQUIREMENT: RQREAD-1 what the model read (from P1)'; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" \
     "$(jq -r '[.requirements[].text] | join("|")' "$_REQ" 2>/dev/null || echo MISSING)"
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
-WRITE_REPLY='LIMIT: RQNCI-1 a CI status check'
-CHECK_REPLY='MISSING: none'
+WRITE_REPLY='LIMIT: RQNCI-1 a CI status check (from P1)'
+CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"
 # This stub answers the re-ask with the check's reply: what it still breaks is

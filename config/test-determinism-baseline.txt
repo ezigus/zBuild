@@ -485,7 +485,6 @@ own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'RQST-1: cove
 own-code|tests/unit/judge-events-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'MET: the flag\n'; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf '{"score":9,"findings":[]}'; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { if [[ "$2" == *"Your job: check a list of requirements"* ]]; then printf '%s' "$2" > "$RAW/intake-check.txt"
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model_loop() { cp "$2" "$RAW/build.txt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_route_loop_close_final_banner() { :; }
@@ -496,7 +495,6 @@ own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { print
 own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'VERDICT: covered\nREASON: r\n'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { if [[ "$2" == *"check a list of requirements"* ]]; then printf 'MISSING: none\n'; else printf 'REQUIREMENT: RQRSLT-1 the stage writes its result\n'; fi; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$_SC_CAP"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_check() {

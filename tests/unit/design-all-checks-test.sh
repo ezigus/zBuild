@@ -39,8 +39,8 @@ REQ="$TEST_TEMP_DIR/requirements.json"
   # shellcheck source=../../plugins/agent/intake/plugin.sh
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   route_to_model() {
-      if [[ "$2" == *"Your job: check a list"* ]]; then printf 'MISSING: none\n'
-      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label.\nREQUIREMENT: RQHLD-1 Name the holder in the progress comment.\n'; fi
+      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
+      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label. (from P1)\nREQUIREMENT: RQHLD-1 Name the holder in the progress comment. (from P1)\n'; fi
   }
   _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Add the claimed label.\nName the holder in the progress comment."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
 # #2678: design finds the list as intake's records.
@@ -121,8 +121,8 @@ print_test_section "C4: limits and no requirement"
 ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   route_to_model() {
-      if [[ "$2" == *"Your job: check a list"* ]]; then printf 'MISSING: none\n'
-      else printf 'LIMIT: RQNCI-1 Do not build a CI status check.\n'; fi
+      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
+      else printf 'LIMIT: RQNCI-1 Do not build a CI status check. (from P1)\n'; fi
   }
   _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Do not build a CI status check."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
 # #2678: design finds the list as intake's records.
