@@ -21,11 +21,12 @@
 #             test-author: the try ends unusable, and the round goes on
 # D4 [guard]  a report for a requirement not marked [code] changes nothing
 # D5 [change] a reported requirement counts as handled for ending the call
-# D6 [change] (#2677) the finding names who fixes it: design for a report
-#             that holds, test-author for one whose quote is not in that code
-# D7 [change] (review on #2569) the finding reaches design: it is
-#             test-author's record naming design, and design's Previous work
-#             shows it
+# D6 [change] (#2677) the finding names the kind that must change: a design
+#             part for a report that holds, a test for one whose quote is not
+#             in that code
+# D7 [change] (review on #2569; #2677 step 4) it is test-author's record naming
+#             the design part; design, which creates no design parts until
+#             #2678, is not shown it yet
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -95,7 +96,7 @@ MD
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
     # #2677: its findings are its own records, each naming who fixes it.
     FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
-    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.fix | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.kinds | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
@@ -143,14 +144,14 @@ assert_eq "[D4] it does not end the round" "false" "$ENDS"
 
 print_test_section "D6: who fixes the finding"
 REPLY_LINES="$REPORT_OK" _run
-assert_eq "[D6] a report that holds is design's to fix" "design" "$FIXES"
+assert_eq "[D6] a report that holds is a design part's to fix" "design-part" "$FIXES"
 REPLY_LINES="$REPORT_NEW" _run
 assert_eq "[D6] ...one whose quote is not in the old code test-author's" "test" "$FIXES"
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run
 assert_contains "[D7] it is test-author's record" "$FINDINGS" "SPEC-1: the code from before this change already does this"
-assert_eq "[D7] ...naming design" "design" "$FIXES"
+assert_eq "[D7] ...naming the design part" "design-part" "$FIXES"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../core/pipeline/template.sh
@@ -170,7 +171,10 @@ _TPL_STAGES=(design test-author build)
 _update_stage_status "$S7/pipeline-state.json" design complete
 _update_stage_status "$S7/pipeline-state.json" test-author complete
 _idx7="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$S7")"
-assert_contains "[D7] design's Previous work shows it" \
+# #2677 step 4: a finding goes to the creators of the kind it names; no stage
+# creates design parts until design keeps them as records (#2678), so design is
+# not shown it yet (the status line names it: no stage creates design-part).
+assert_not_contains "[D7] design, which creates no design parts yet, is not shown it" \
     "$(_stage_block_previous_work design "$S7" "$REPO_ROOT/plugins" "$_idx7" "" "$REPO_ROOT/plugins/agent/design/manifest.yaml")" \
     "SPEC-1: the code from before this change already does this"
 

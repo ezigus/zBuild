@@ -130,7 +130,7 @@ zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "RQFLAG-1 contradic
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] a try with an open finding a person must fix ends misconfigured, naming it" "misconfigured|yes" \
-    "$(jq -r '.outcome' "$A6/test-results.json")|$(jq -r '.reason' "$A6/test-results.json" | grep -qF "$_h6: RQFLAG-1 contradicts" && echo yes || echo no)"
+    "$(jq -r '.outcome' "$A6/test-results.json")|$(grep -qF "$_h6: RQFLAG-1 contradicts" <<< "$(jq -r '.reason' "$A6/test-results.json")" && echo yes || echo no)"
 ( export ZBUILD_RECORDS_MAKERS="$MK" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] with no stage of the run stopping on findings, its outcome stands" "fail|1 check failed" \

@@ -223,7 +223,7 @@ _TEST_SLOW_FINDINGS=()
 
 printf '{"schema_version":1,"stage_statuses":{"test":"failed"},"stage_verdicts":{"test":"fail"}}\n' \
     > "$T6_STATE_DIR/pipeline-state.json"
-_TPL_STAGES=(test)
+_TPL_STAGES=(test build)   # #2677 step 4: build creates the changes a failing check is about
 T6_BODY="$(zb_test_previous_work "$T6_STATE_DIR/pipeline-state.json" \
     "$REPO_ROOT/plugins" build 2>/dev/null || true)"
 
