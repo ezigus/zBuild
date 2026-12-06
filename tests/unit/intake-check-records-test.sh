@@ -26,6 +26,8 @@
 #              own words — asked again once, naming each; still not the
 #              issue's words, it is kept and intake's result says so
 # IC7 [change] the stop word alone changes nothing
+# IC9 [change] a limit the check adds starts "Do not" or "Never", as the
+#              writer's must; one that does not is asked again
 # IC8 [change] intake's questions are findings (type question) in its records,
 #              about the issue text that holds their words; one already open
 #              with the same words is not raised again; the check is shown
@@ -77,6 +79,7 @@ assert_contains "[IC1] the writing call sees the parts numbered: the title first
 assert_contains "[IC1] ...the body's parts" "$_p1" "[P3] Print its value when set."
 assert_contains "[IC1] ...each of them" "$_p1" "[P5] Also print it in hex."
 assert_not_contains "[IC1] ...and no comment: no stage reads the issue's comments (decided 2026-12-06)" "$_p1" "COMMENT 1"
+assert_not_contains "[IC1] ...nor does it tell the model of any" "$_p1" "each comment"
 assert_contains "[IC1] ...asked to end each line with its parts" "$_p1" "(from P<n>)"
 assert_eq "[IC3] each requirement's source is the parts it named" \
     "RQFLAG-1 RQTEXT-1:2|RQHEXP-1 RQTEXT-1:5|RQCODE-1 RQTEXT-1:4" \
@@ -143,6 +146,13 @@ A9="$TEST_TEMP_DIR/a9"; C=$'RQASKQ-1: confirmed — still asked'; C2='LOOP_COMPL
 W=$'REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)\nUNCLEAR U1 | "Print its value when set." | in decimal, or in hex | ASSUMED: in decimal'
 _r="$(_go "$A9")"
 assert_contains "[IC8] any other move on a question is asked again" "$(_prompt 3)" "the check makes a new requirement, moves one to removed or closes a question"
+
+# ── IC9 ──────────────────────────────────────────────────────────────────────
+W=$'REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)'
+C=$'RQCACH: open — The cache must be rewritten\nsource: P3\nlimit: true'; C2='LOOP_COMPLETE'
+A10="$TEST_TEMP_DIR/a10"; _r="$(_go "$A10")"
+assert_contains "[IC9] a limit the check adds is held to the writer's rule: it says what the change must not do" "$(_prompt 3)" "RQCACH does not say what the change must not do"
+assert_eq "[IC9] ...and is not kept" "" "$(_rec '.records[] | select(.id == "RQCACH-1") | .id' "$A10")"
 
 print_test_results
 exit $((FAIL > 0))

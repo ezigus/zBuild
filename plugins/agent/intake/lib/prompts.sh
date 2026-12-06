@@ -15,7 +15,7 @@ when to do the work — the order to do it in, what not to run it alongside, whe
 to start it: no change to the code can show it is met.
 
 The issue is shown in numbered parts — [P1] its title, then each paragraph,
-list item and heading of its body and of each comment. Answer with one line
+list item and heading of its body. Answer with one line
 per requirement, in the order the issue gives them, ending with the parts it
 came from:
 

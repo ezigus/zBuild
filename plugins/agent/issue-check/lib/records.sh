@@ -28,9 +28,14 @@ _ic_records_write() {
         probs+="${_IC_TYPES[$kind]}"$'\x1f'"$id"$'\x1f'"$id ${_IC_WORDS[$kind]}: $why — ACCEPTED IF: $acc"$'\x1f'"$quote"$'\n'
     done
     if [[ -n "$needed" && -s "$rf" ]]; then msg="$(zb_rec_message engine issue-check "$needed" "" "$rf")" || return 3; fi
-    ops="$(jq -nc "${cur[@]}" --argjson m "$msg" --arg needed "$needed" --arg probs "$probs" --arg pre "${_IC_PREFIX:-IC}" '
+    # The requirements intake lists now: a finding about one no longer listed
+    # (removed, or replaced) closes, as no try judges it again.
+    local -a lst=(--argjson reqs 'null')
+    [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
+    ops="$(jq -nc "${cur[@]}" "${lst[@]}" --argjson m "$msg" --arg needed "$needed" --arg probs "$probs" --arg pre "${_IC_PREFIX:-IC}" '
         ($cur | if . == null then {} else (fromjson? // {}) end) as $doc
         | ($needed | split(" ") | map(select(. != ""))) as $nd
+        | (if $reqs == null then null else [$reqs[0].records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge")) | .id] end) as $listed
         | ($probs | split("\n") | map(select(. != "") | split("\u001f") | {type: .[0], id: .[1], text: .[2], quote: .[3]})) as $want
         | ([($doc.records // [])[] | select(.kind == "finding") | {key: (.fields.about[0] // ""), value: .}] | from_entries) as $have
         | [ ($nd[] | select($m.of[.] != null) | . as $i
@@ -43,7 +48,8 @@ _ic_records_write() {
                 elif $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"}
                 else empty end),
             ($have | to_entries[] | .value | select(.state != "closed" and .state != "overturned")
-              | select((.fields.about[0] // "") as $a | ($nd | index($a)) != null) | {op: "move", id, to: "closed", at: .state}) ]')" || return 3
+              | select((.fields.about[0] // "") as $a | ($nd | index($a)) != null or ($listed != null and ($listed | index($a)) == null))
+              | {op: "move", id, to: "closed", at: .state}) ]')" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" issue-check "$ops" > /dev/null
 }

@@ -77,6 +77,9 @@ _ireq_check_records() {
                       [($o.fields.source // [])[] | {p: ., n: (ltrimstr("P") | tonumber? // 0)}] as $src
                       | if ($src | length) == 0 then .probs += ["\($o.code) does not say which part of the issue it came from — give it a line source: P<n>"]
                         elif any($src[]; .n < 1 or .n > ($pm | length)) then .probs += ["\($o.code) names \([$src[] | select(.n < 1 or .n > ($pm | length)) | .p] | join(", ")), which the issue does not have"]
+                        # A limit says what the change must not do, as the writer'"'"'s must.
+                        elif $o.fields.limit == true and (($o.text | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
+                          .probs += ["\($o.code) does not say what the change must not do — a limit starts \"Do not\" or \"Never\""]
                         else .ops += [$o | .fields.source = [$src[] | $pm[.n - 1]]]
                           | if $o.fields.limit == true then . else .words += [{code: $o.code, text: $o.text}] end end
                     elif $o.op == "move" and $o.to == "closed" and ([$f[0].records[]? | select(.kind == "finding") | .id] | index($o.id)) != null then
