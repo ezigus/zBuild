@@ -21,6 +21,38 @@ takes:
   - topic: ask
     for: "the issue and its requirements, to judge against the system as it is"
 
+# #2678 R2 (ADR-077): it states its status on each requirement (holds), or
+# raises a finding about it by its id; findings about intake's requirements
+# stop the run (intake's manifest).
+records:
+  creates: [finding]
+  sees: [requirement]
+  kinds:
+    finding:
+      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it"
+      words:
+        open: "issue-check finds the requirement does not hold"
+        confirmed: "issue-check finds it again"
+        overturned: "issue-check found it was not so"
+        closed: "issue-check judges the requirement still needed now"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      already-true:
+        description: "the system already does what the requirement asks"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, kinds, quote]
+      contradicts-adr:
+        description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, kinds, quote]
+      gone:
+        description: "the requirement is about code, a check, an event or a file that was removed or replaced"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, kinds, quote]
+
 hooks:
   run: issue_check_run
   # ADR-054 §7: it holds no live resources and declares no cleanup hook.
@@ -58,6 +90,13 @@ outputs:
     format: json
     required: true
     primary: true
+  # #2678 R2: its statuses and findings, as its own records.
+  - id: issue_check_records
+    description: "issue-check's statuses on the requirements, and its findings about those that no longer hold"
+    path: "${artifact_dir}/issue-check-records.json"
+    type: records.json@2
+    format: json
+    required: false
   - id: issue_check_summary
     description: "issue-check's report: what is wrong with the issue, and a better set of requirements"
     path: "${artifact_dir}/issue-check-summary.md"

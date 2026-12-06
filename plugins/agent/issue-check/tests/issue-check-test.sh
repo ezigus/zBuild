@@ -7,6 +7,12 @@
 # design took the conflict for an unclear word and reversed the ADR. Nothing
 # checked the issue against the code or the ADRs; the run spent 2h11m.
 #
+#   IC19 [change]: its judgements are records (#2678 R2, ADR-077): its
+#               manifest sees requirements and creates findings; a requirement
+#               still needed gets its status, holds, once for each move of it;
+#               one not still needed is a finding about it by its id (its type,
+#               its why and accepted-if in its text, its quote), closed on a
+#               later try that judges it still needed, reopened if it is not
 #   IC1 [code]: the prompt names each requirement by its id, asks for one of the
 #               four judgements in the block form, a quote for each one that is
 #               not still needed, and a better set of requirements
@@ -286,6 +292,35 @@ _oi="$(open_items_json "$_S" 2>/dev/null | jq -r '.[].text' 2>/dev/null)"
 assert_contains "[IC18] the open items name the problem" "$_oi" "RQSKIP-1"
 assert_contains "[IC18] ...with its quote" "$_oi" 'lib/check.sh | skip_reason="precondition_unmet" written with the skip'
 assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the acceptance check's closing event carries the result's reason"
+
+print_test_section "IC19: its judgements are records"
+# shellcheck source=../../../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_M="$PLUGIN_DIR/manifest.yaml"; _se=""; _cr=""; zb_manifest_records_v _se "$_M" sees; zb_manifest_records_v _cr "$_M" creates
+assert_eq "[IC19] its manifest sees requirements and creates findings" "requirement|finding" "$_se|$_cr"
+_setup ic19
+_R="$_A/issue-check-records.json"
+_IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it was a skip, with its reason\naccepted if: the requirement is dropped\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$GOOD_SUGGEST"
+_run
+assert_eq "[IC19] a requirement still needed: its status holds, by issue-check" "RQEVNT-1 holds" \
+    "$(jq -r '[.answers[]? | "\(.id) \(.state)"] | join("|")' "$_R" 2>/dev/null)"
+assert_eq "[IC19] one already true: an open finding about it, by its id, of its type, about the requirement kind" \
+    "open|already-true|RQSKIP-1|requirement" \
+    "$(jq -r '.records[]? | select(.kind == "finding") | "\(.state)|\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"' "$_R" 2>/dev/null)"
+assert_contains "[IC19] ...its quote kept" "$(jq -r '.records[]? | select(.kind == "finding") | .fields.quote' "$_R" 2>/dev/null)" "skip_reason="
+assert_contains "[IC19] ...its why and what would settle it in its text" "$(jq -r '.records[]? | select(.kind == "finding") | .text' "$_R" 2>/dev/null)" "ACCEPTED IF: the requirement is dropped"
+assert_eq "[IC19] the file is sound" "0" "$(zb_rec_check "$_R" >/dev/null 2>&1; echo $?)"
+export ZBUILD_STAGE_TRY=2
+_IC_ANSWER=$'NEEDED: RQEVNT-1\nNEEDED: RQSKIP-1'
+_run
+assert_eq "[IC19] a later try that judges it still needed: the finding closed; holds stated once for each move" "closed|RQEVNT-1 RQSKIP-1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")|$(jq -r '[.answers[]? | .id] | sort | join(" ")' "$_R")"
+export ZBUILD_STAGE_TRY=3
+_IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it was a skip, with its reason\naccepted if: the requirement is dropped\nquote: lib/check.sh | skip_reason="precondition_unmet" written with the skip\n\n'"$GOOD_SUGGEST"
+_run
+assert_eq "[IC19] not needed again: the same finding reopened, no second one" "open|1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding")] | length' "$_R")"
+unset ZBUILD_STAGE_TRY
 
 print_test_results
 exit $((FAIL > 0))
