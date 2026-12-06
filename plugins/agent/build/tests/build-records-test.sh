@@ -87,8 +87,8 @@ printf '%s' '{"schema_version":1,"goal":"g","steps":[{"id":"s1","description":"d
 # test's records, by the records library; the prompt build is shown holds them
 # as the engine draws them (Previous work), and a lens finding not yet a record.
 _t1=""; _t2=""
-zb_rec_new_v _t1 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1"
-zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2"
+zb_rec_new_v _t1 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1" '{"kinds": ["test", "change"]}'
+zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2" '{"kinds": ["test", "change"]}'
 # A lens finding not yet a record, by the result writer.
 stage_result_write "$A/lens-red-team-code-result.json" fail "1 finding" \
     '{"findings":[{"n":1,"id":"RLREDTEAM-4","text":"no guard"}]}' >/dev/null
@@ -128,9 +128,9 @@ ANSWER BUFND-8: not mine — tests/lock-test.sh pins it
 LOOP_COMPLETE
 EOF
 _run
-_ans() { jq -r --arg i "$1" '[.answers[]? | select(.id == $i)][-1] | "\(.state)|\(.fix // "")"' "$A/build-records.json" 2>/dev/null; }
+_ans() { jq -r --arg i "$1" '[.answers[]? | select(.id == $i)][-1] | "\(.state)|\((.kinds // []) | join(","))"' "$A/build-records.json" 2>/dev/null; }
 assert_eq "[BR1] \"the test is wrong\" to test's record is kept as not-mine for the test" "not-mine|test" "$(_ans "$_t1")"
-assert_eq "[BR1] a not mine naming the design is not-mine for the design" "not-mine|design" "$(_ans "$_t2")"
+assert_eq "[BR1] a not mine naming the design is not-mine for the design" "not-mine|design-part" "$(_ans "$_t2")"
 assert_eq "[BR2] neither is also in build-tests-result.json" "0" \
     "$(jq --arg a "$_t1" --arg b "$_t2" '[.data.findings[]?.text | select(startswith($a) or startswith($b))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
 assert_eq "[BR2] ...nor in build-design-result.json" "0" \
@@ -141,11 +141,11 @@ assert_contains "[BR2] a not mine to a lens finding (not yet a record) still goe
     "$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/build-design-result.json" 2>/dev/null)" "RLREDTEAM-4"
 
 # ── BR4 / BR5 / BR6 ──────────────────────────────────────────────────────────
-_own() { jq -c '[.records[]? | select(.id | startswith("BUREC-")) | {state, fix: (.fields.fix // [] | join(",")), text}]' "$A/build-records.json" 2>/dev/null; }
+_own() { jq -c '[.records[]? | select(.id | startswith("BUREC-")) | {state, fix: (.fields.kinds // [] | join(",")), text}]' "$A/build-records.json" 2>/dev/null; }
 printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
 FAKE_EDIT=tests/fixtures/seed.txt _run
 assert_contains "[BR4] its change to the test folders, put back, is an open record naming the code" \
-    "$(jq -r '.[] | select(.text | contains("in the test folders")) | "\(.state)|\(.fix)"' <<< "$(_own)")" "open|code"
+    "$(jq -r '.[] | select(.text | contains("in the test folders")) | "\(.state)|\(.fix)"' <<< "$(_own)")" "open|change"
 _own_id="$(jq -r '[.records[]? | select(.id | startswith("BUREC-")) | select(.text | contains("in the test folders"))][0].id // empty' "$A/build-records.json" 2>/dev/null)"
 if [[ "$_own_id" =~ ^BUREC-[0-9]+$ ]]; then assert_pass "[BR4] [setup] the record has its id"; else assert_fail "[BR4] [setup] the record has its id" "got: $_own_id"; fi
 assert_eq "[BR4] build-summary.json keeps no findings list" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
@@ -160,11 +160,13 @@ export ZBUILD_STAGE_BLOCKS="$_b"
 assert_contains "[BR4] ...which build is shown next try" "$(cat "$_b/previous-work.md" 2>/dev/null)" "$_own_id"
 printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
 FAKE_EDIT=tests/fixtures/seed.txt _run
-_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.fix == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
+_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.kinds == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR5] its own finding answered not mine for the test: a record naming the test holds it" "$_tr" "in the test folders"
+assert_eq "[BR5] the hand-over is of type handed, build's own of type own-check (#2677 step 5)" "handed|own-check" \
+    "$(jq -r '[([.records[]? | select(.fields.check == "handed")][0].fields.type), ([.records[]? | select(.fields.check != "handed")][0].fields.type)] | join("|")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR5] ...with build's answer" "$_tr" "it pins the old text"
-assert_eq "[BR5] the change put back again this try is still build's own record" "open|code" \
-    "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$A/build-records.json" 2>/dev/null)"
+assert_eq "[BR5] the change put back again this try is still build's own record" "open|change" \
+    "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.kinds // [] | join(","))"' "$A/build-records.json" 2>/dev/null)"
 assert_eq "[BR5] ...and is not also in build-tests-result.json" "0" \
     "$(jq --arg a "$_own_id" '[.data.findings[]?.text | select(contains($a))] | length' "$A/build-tests-result.json" 2>/dev/null || echo 0)"
 mkdir -p "$REPO/plugins"; printf 'x\n' > "$REPO/plugins/seed.sh"; ( cd "$REPO" && git add -A && git commit -q -m plug )
@@ -177,13 +179,13 @@ FAKE_EDIT=tests/fixtures/seed.txt _run
 assert_eq "[BR6] found again later: the same record is reopened" "open" \
     "$(jq -r --arg i "$_own_id" '.records[]? | select(.id == $i) | .state' "$A/build-records.json" 2>/dev/null)"
 assert_eq "[BR6] ...and no second record of build's own is made for it" "1" \
-    "$(jq '[.records[]? | select((.text | contains("in the test folders")) and .fields.fix == ["code"])] | length' "$A/build-records.json" 2>/dev/null)"
+    "$(jq '[.records[]? | select((.text | contains("in the test folders")) and .fields.kinds == ["change"])] | length' "$A/build-records.json" 2>/dev/null)"
 printf 'ANSWER %s: not mine — the test must change: tests/fixtures/seed.txt: it pins the old text\nLOOP_COMPLETE\n' "$_own_id" > "$FAKE_REPLY"
 FAKE_EDIT=plugins/seed.sh _run
-_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.fix == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
+_tr="$(jq -r '[.records[]? | select(.state == "open" and .fields.kinds == ["test"]) | .text] | join("\n")' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[BR7] an open record naming the test holds the finding" "$_tr" "in the test folders"
 assert_contains "[BR7] ...and build's answer" "$_tr" "the test must change: tests/fixtures/seed.txt: it pins the old text"
-_hid() { jq -r '[.records[]? | select(.fields.fix == ["test"] and (.text | contains("it pins the old text")))][-1] | "\(.id)|\(.state)"' "$A/build-records.json" 2>/dev/null; }
+_hid() { jq -r '[.records[]? | select(.fields.kinds == ["test"] and (.text | contains("it pins the old text")))][-1] | "\(.id)|\(.state)"' "$A/build-records.json" 2>/dev/null; }
 _h1="$(_hid)"
 printf 'LOOP_COMPLETE\n' > "$FAKE_REPLY"
 FAKE_EDIT=plugins/seed.sh _run
@@ -208,12 +210,12 @@ _hand9() {   # <stages…> — build answers its record not mine for the test, i
     local _TPL_STAGES=("$@"); local -a _BUILD_ANSWERS=("$_i9: not mine — the test must change: tests/x: it pins it")
     local _ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"
     _build_records_write "$A9" add '[{"fix":"code","text":"you changed tests/x in the test folders"}]' >/dev/null 2>&1
-    jq '[.records[]? | select(.fields.fix == ["test"])] | length' "$A9/build-records.json" 2>/dev/null
+    jq '[.records[]? | select(.fields.kinds == ["test"])] | length' "$A9/build-records.json" 2>/dev/null
 }
 assert_eq "[BR9] no stage of the run takes the test's findings: it is still handed on, and stays open" "1" "$(_hand9 test build)"
 _build_records_write "$A9" all '[]' >/dev/null 2>&1
 assert_eq "[BR9] ...a later try, run to the end, does not close it" "1" \
-    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A9/build-records.json" 2>/dev/null)"
+    "$(jq '[.records[]? | select(.fields.kinds == ["test"] and .state == "open")] | length' "$A9/build-records.json" 2>/dev/null)"
 # BR10: on the loop's last round, and a third time, it is handed on all the same.
 A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"
 _build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in the test folders"}]' >/dev/null 2>&1
@@ -223,7 +225,7 @@ _hand10() {   # <answer why> — handed on in round 3 of 3, then a try that does
     local _ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"
     ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[{"fix":"code","text":"you changed tests/y in the test folders"}]' >/dev/null 2>&1
     _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""; ZBUILD_CYCLE_ITER=3 ZBUILD_CYCLE_MAX_ITER=3 _build_records_write "$A10" all '[]' >/dev/null 2>&1
-    jq -r --arg w "$1" '[.records[]? | select(.fields.fix == ["test"] and .state == "open" and (.text | contains($w)))] | length' "$A10/build-records.json" 2>/dev/null
+    jq -r --arg w "$1" '[.records[]? | select(.fields.kinds == ["test"] and .state == "open" and (.text | contains($w)))] | length' "$A10/build-records.json" 2>/dev/null
 }
 assert_eq "[BR10] on the loop's last round: handed on, and kept open" "1" "$(_hand10 "first why")"
 stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
@@ -234,7 +236,7 @@ assert_eq "[BR10] a third hand-over is kept too" "1" "$(_hand10 "third why")"
 # that takes it has run in that run.
 # shellcheck source=../../../../core/state/artifact-persist-remote.sh
 source "$REPO_ROOT/core/state/artifact-persist-remote.sh"
-_open10() { jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A10/build-records.json" 2>/dev/null; }
+_open10() { jq '[.records[]? | select(.fields.kinds == ["test"] and .state == "open")] | length' "$A10/build-records.json" 2>/dev/null; }
 _artifact_persist_drop_run_only "$A10"
 _build_records_write "$A10" all '[]' >/dev/null 2>&1
 assert_eq "[BR11] the next run, its hand-off files gone: the hand-over is still open" "1" "$(_open10)"
@@ -250,7 +252,7 @@ _build_records_write "$A12" all '[{"fix":"code","text":"you changed tests/z in t
 _i12="$(jq -r '.records[0].id' "$A12/build-records.json" 2>/dev/null)"
 _ROUTE_LOOP_LAST_RESPONSE="ANSWER $_i12: not mine"; _BUILD_ANSWERS=("$_i12: not mine — the test must change: tests/z: it pins it")
 _ROUTE_LOOP_LAST_RESPONSE="ANSWER ${_BUILD_ANSWERS[0]}"; _build_records_write "$A12" all '[]' >/dev/null 2>&1; _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""
-_open12() { jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A12/build-records.json" 2>/dev/null; }
+_open12() { jq '[.records[]? | select(.fields.kinds == ["test"] and .state == "open")] | length' "$A12/build-records.json" 2>/dev/null; }
 assert_eq "[BR12] [setup] handed on" "1" "$(_open12)"
 stage_dispatch_mark "$TEST_TEMP_DIR/pipeline-state.json" test-author
 _build_records_write "$A12" add '[]' >/dev/null 2>&1
@@ -269,7 +271,7 @@ S13="$TEST_TEMP_DIR/run2-state"; mkdir -p "$S13"; printf '{}\n' > "$S13/pipeline
 stage_dispatch_mark "$S13/pipeline-state.json" test-author
 ZBUILD_STATE_DIR="$S13" _build_records_write "$A13" all '[]' >/dev/null 2>&1
 assert_eq "[BR13] the next run's test-author started before build: the hand-over closes" "0" \
-    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A13/build-records.json" 2>/dev/null)"
+    "$(jq '[.records[]? | select(.fields.kinds == ["test"] and .state == "open")] | length' "$A13/build-records.json" 2>/dev/null)"
 # BR14: an answer carried from an earlier try (build did not give it again)
 # does not hand the finding on again: the wait ends when the taker has run.
 A14="$TEST_TEMP_DIR/br14"; mkdir -p "$A14"
@@ -284,7 +286,7 @@ _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
 _build_records_write "$A14" all "$_f14" >/dev/null 2>&1
 _BUILD_ANSWERS=(); _ROUTE_LOOP_LAST_RESPONSE=""
 assert_eq "[BR14] an answer only carried from an earlier try: the hand-over closes once test-author has run" "0" \
-    "$(jq '[.records[]? | select(.fields.fix == ["test"] and .state == "open")] | length' "$A14/build-records.json" 2>/dev/null)"
+    "$(jq '[.records[]? | select(.fields.kinds == ["test"] and .state == "open")] | length' "$A14/build-records.json" 2>/dev/null)"
 
 # ── BR3 ──────────────────────────────────────────────────────────────────────
 [[ -e "$A/build-records.json" ]] && mv "$A/build-records.json" "$A/records.was"
@@ -294,5 +296,44 @@ assert_eq "[BR3] a records file build cannot write ends the try broken" "broken"
 assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
 
 cleanup_test_env
+# ── BR15 ─────────────────────────────────────────────────────────────────────
+# #2677 step 7: build's work for each design step is a change record of its own,
+# matched by its step: done when the step was accepted done (the file it quoted)
+# or not needed, not-mine when handed to another stage, open while its finding
+# stands; one write with the rest.
+A15="$TEST_TEMP_DIR/a15"; mkdir -p "$A15"
+_BUILD_STEP_DESC=("add the flag to the parser" "print its value" "document it"); _BUILD_STEP_RAN=1
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" "step 3: not needed — the README already says it")
+_BUILD_STEP_FINDINGS=("step 2 is answered done with no \`<file> | <line>\`: answer it (the step: print its value)")
+_BUILD_ANSWERS=()
+_build_records_write "$A15" all '[]' >/dev/null 2>&1; _rc=$?
+_ch() { jq -r '[.records[]? | select(.kind == "change") | "\(.fields.step)|\(.state)|\(.fields.files | join(","))|\(.fields.type)"] | join(";")' "$A15/build-records.json" 2>/dev/null; }
+assert_eq "[BR15] a change record per design step: done with its file, open while its finding stands, done when not needed" \
+    "0|step 1|done|lib/parse.sh|step-work;step 2|open||step-work;step 3|done||step-work" "$_rc|$(_ch)"
+assert_eq "[BR15] ...each its step's words" "add the flag to the parser|print its value|document it" "$(jq -r '[.records[]? | select(.kind == "change") | .text] | join("|")' "$A15/build-records.json")"
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" 'step 2: done — lib/print.sh | echo "$FLAG"' "step 3: not needed — the README already says it")
+_BUILD_STEP_FINDINGS=()
+_build_records_write "$A15" all '[]' >/dev/null 2>&1
+assert_eq "[BR15] the next try: the same records, step 2 now done with its file" \
+    "step 1|done|lib/parse.sh|step-work;step 2|done|lib/print.sh|step-work;step 3|done||step-work" "$(_ch)"
+_BUILD_STEP_DESC=(); _BUILD_STEP_LINES=(); _BUILD_STEP_FINDINGS=()
+
+# ── BR16 ─────────────────────────────────────────────────────────────────────
+# A try whose step check did not run decides nothing: change records stay as
+# they are; a step answered done but not judged is still open; one handed on is
+# not-mine.
+A16="$TEST_TEMP_DIR/a16"; mkdir -p "$A16"; _BUILD_ANSWERS=()
+_BUILD_STEP_DESC=("add the flag" "print it" "document it")
+_BUILD_STEP_RAN=1
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" "step 2: done — lib/print.sh | echo x (not judged)" "step 3: waiting for test-author")
+_BUILD_STEP_FINDINGS=()
+_build_records_write "$A16" all '[]' >/dev/null 2>&1
+_c16() { jq -r '[.records[]? | select(.kind == "change") | "\(.fields.step)|\(.state)"] | join(";")' "$A16/build-records.json" 2>/dev/null; }
+assert_eq "[BR16] done when accepted; a done not judged still open; handed on not-mine" "step 1|done;step 2|open;step 3|not-mine" "$(_c16)"
+_BUILD_STEP_RAN=0; _BUILD_STEP_LINES=(); _BUILD_STEP_FINDINGS=()
+_build_records_write "$A16" add '[]' >/dev/null 2>&1
+assert_eq "[BR16] a try whose step check did not run changes none of them" "step 1|done;step 2|open;step 3|not-mine" "$(_c16)"
+_BUILD_STEP_DESC=(); _BUILD_STEP_RAN=0
+
 print_test_results
 exit $((FAIL > 0))

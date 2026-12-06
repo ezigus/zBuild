@@ -118,7 +118,7 @@ _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || 
 _findings() { jq -r '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open") | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 # _rid <prefix> — the id of build's open record whose text starts with <prefix>.
 _rid() { jq -r --arg p "$1" '[.records[]? | select((.id | startswith("BUREC-")) and .state == "open" and (.text | startswith($p)))][0].id // empty' "$AD/build-records.json" 2>/dev/null; }
-_wfix() { jq -r '[.records[]? | select(.state == "open" and (.text | contains("waiting")))][0].fields.fix // [] | join(",")' "$AD/build-records.json" 2>/dev/null; }
+_wfix() { jq -r '[.records[]? | select(.state == "open" and (.text | contains("waiting")))][0].fields.kinds // [] | join(",")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _jp() { cat "$JPROMPT" 2>/dev/null; }

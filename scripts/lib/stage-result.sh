@@ -42,13 +42,30 @@ _stage_result_json() {
          + (if $d == {} then {} else {data: $d} end)' 2>/dev/null <<< "$data"
 }
 
+# _stage_result_stop_v <outcome-var> <reason-var> — #2677 step 4 (ADR-077): a
+# try that ended pass or fail with one of its stage's open findings meant for a
+# stage whose manifest says stops_run ends misconfigured: a person fixes it,
+# and the run stops naming the finding. Read only when the run's makers
+# (ZBUILD_RECORDS_MAKERS) mark such a stage and the stage keeps records.
+_stage_result_stop_v() {
+    local -n _srs_o="$1" _srs_r="$2"; local _art="${ZBUILD_ARTIFACT_DIR:-}" _why=""
+    [[ "$_srs_o" == pass || "$_srs_o" == fail ]] || return 0
+    [[ " ${ZBUILD_RECORDS_MAKERS:-}" == *" !"* && -n "${ZBUILD_PLUGIN:-}" && -s "$_art/${ZBUILD_PLUGIN}-records.json" ]] || return 0
+    declare -F zb_records_stop_reason_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/record-file.sh" 2>/dev/null || return 0
+    zb_records_stop_reason_v _why "$_art/${ZBUILD_PLUGIN}-records.json" "$ZBUILD_RECORDS_MAKERS" "$_art"/*-records.json 2>/dev/null || return 0
+    [[ -n "$_why" ]] || return 0
+    _srs_o=misconfigured; _srs_r="a finding only a person can fix is open: ${_why//$'\n'/ }"
+}
+
 # stage_result_write <path> <outcome> <reason> [data-json]
 # Writes the stage's result to <path>. rc 1 (nothing written) when the outcome
 # is off the list, the reason is empty, or the data is not a JSON object.
 stage_result_write() {
-    local path="${1-}" json
+    local path="${1-}" json outcome="${2-}" reason="${3-}"
     [[ -n "$path" ]] || { printf 'stage_result_write: no path\n' >&2; return 1; }
-    json="$(_stage_result_json "${2-}" "${3-}" "${4:-}")" || return 1
+    _stage_result_stop_v outcome reason
+    json="$(_stage_result_json "$outcome" "$reason" "${4:-}")" || return 1
     [[ -n "$json" ]] || { printf 'stage_result_write: data is not a JSON object\n' >&2; return 1; }
     if declare -F atomic_write >/dev/null 2>&1; then
         atomic_write "$path" <<< "$json"

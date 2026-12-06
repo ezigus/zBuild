@@ -175,33 +175,90 @@ zb_rec_render_prompt() {
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
 
-# zb_rec_render_lines_v <var> <kinds> <file…> — each record of the kinds
-# (space-separated) not in one of its kind's closed states, as the line a stage
-# answers by id until it moves to the reply form (#2677, decided 2026-12-04):
-# `<raiser>` US `<who fixes it, space-separated>` US `- <id> (opened by
-# <raiser>): <text> — <quote>`, masked and on
-# one line, in the files' order; left in <var>, no subshell. rc 2 or 3, nothing
-# drawn, as the view's.
+# zb_rec_render_lines_v <var> <kinds> <makers> <file…> — each record of the
+# kinds (space-separated) not in one of its kind's closed states, as the line a
+# stage answers by id until it moves to the reply form (#2677, decided
+# 2026-12-04): `<raiser>` US `<targets>` US `- <id> (opened by <raiser>):
+# <text> — <quote>`, masked and on one line, in the files' order; left in
+# <var>, no subshell. rc 2 or 3, nothing drawn, as the view's.
+# <makers> is the run's (zb_records_makers_run_v). A finding's targets (#2677
+# step 4) are the stages to show it: for each kind it names (kinds, and those a
+# not-mine answer re-points to), the creators of the records of that kind it
+# names (about, by their prefix), or with none of that kind named, every
+# creator of the kind; "-" when that is no stage. A not-mine answer counts while
+# it is its stage's latest, and is drawn after the line. A record of any other
+# kind has none: every stage that sees its kind is shown it.
 zb_rec_render_lines_v() {
-    local -n _zrl="$1"; local _kinds="$2"; shift 2
+    local -n _zrl="$1"; local _kinds="$2" _makers="$3"; shift 3
     _zrl=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
+        | makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
             | (($r.fields | objects | .quote | strings) // "") as $q
-            # #2677: an answer naming who fixes it (fix) shows the record to that
-            # stage too, the answer beside it (decided with the user 2026-12-04).
-            # Each stage'"'"'s latest answer counts (a later "done" takes it back).
-            | [($r.answers // []) | map(objects) | group_by(.by)[] | last
-               | select(((.fix // null) | type) == "string")] as $fa
-            | ([($r.fields | objects | .fix | arrays | .[] | strings), ($fa[].fix | split(" ")[])
-                | select(test("^[a-z]+(-[a-z]+)*$"))] | unique | join(" ")) as $fx
-            | "\($r.by | word | cleanc)\u001f\($fx)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
+            | ($r | notmine) as $nm
+            | (if $rules[$r.kind].fields.about == null then ""
+               else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
+            | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
               + (if $q != "" then " — \($q | word | cleanc)" else "" end)
-              + ([$fa[] | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""))] | join("\n");' \
-        "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" -- "$@" || return
+              + ([$nm[] | "; \(.by | word | cleanc) answered not-mine: \(.text | word | cleanc)"] | join(""))] | join("\n");' \
+        "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" --arg makers "$_makers" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
+}
+
+# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <all> <file…>
+# — the records a stage (<self>, its manifest id) is shown in Previous work
+# (#2677 step 6), grouped by the stage that made them and their kind, each group
+# headed by that stage's description of the kind (from <kinds-text>,
+# zb_records_kinds_text_run_v). In full, `- <id> (opened by <stage>): <text>`
+# with its quote, type, kinds, about and each stage's latest answer: its own
+# open records, the findings meant for it (their targets), and records of the
+# kinds it sees (<sees>) it has not stated its status on since their latest
+# change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
+# Never a record that is done or closed, except its own, as a short list. Each
+# group shows 25 in full and 40 lines at most, saying how many more are not
+# shown. <all> 1: the run's makers could not be worked out, so every open
+# finding is shown. Left in <var>, no subshell; rc 2 or 3, nothing drawn, as
+# the view's.
+zb_rec_render_sections_v() {
+    local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _all="$7"; shift 7
+    _zrs=""
+    _zb_rec_render_pats
+    _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
+      def fullline: . as $r | (($r.fields | objects | .quote | strings) // "") as $q
+        | "- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
+          + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+          + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
+          + (if (($r.fields.kinds // []) | length) > 0 then "; kinds: \($r.fields.kinds | map(word | cleanc) | join(", "))" else "" end)
+          + (if (($r.fields.about // []) | length) > 0 then "; about: \($r.fields.about | map(tostring | word | cleanc) | join(", "))" else "" end)
+          + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
+              | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
+      def viewtail: . as $v | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+        | ($v | donemap(seenmap($seen); $m)) as $dm
+        | ($sees | split(" ") | map(select(. != ""))) as $sv
+        | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+), by (?<b>[a-z0-9_-]+): (?<d>.*)$")? | {key: "\(.b)|\(.k)", value: .d}] | from_entries) as $desc
+        | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
+            | (if $f then ($r | targets($m; $kindof)) else [] end) as $tg
+            | (if $r.by == $self then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
+               elif $f then (if $op and ($all == "1" or ($tg | index([$self]))) then "full" else null end)
+               elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
+                   elif any($r.statuses[]; .by == $self) then "index" else "full" end)
+               else null end) as $how
+            | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
+        | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
+            | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
+            | "### \($bk[0] | word | cleanc) — \($bk[1]): \($desc[$g] // "")"
+              + ($fu[:25] | map("\n" + fullline) | join(""))
+              + (if ($fu | length) > 25 then "\n(\(($fu | length) - 25) more not shown)" else "" end)
+              + ($ix[:40] | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
+              + (if ($ix | length) > 40 then "\n(\(($ix | length) - 40) more not shown)" else "" end)
+              + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)
+              + ([$gi[] | select(.how == "closed") | .r.id] | if length > 0 then "\nClosed, never bring back: " + join(", ") else "" end)]
+        | join("\n\n");' \
+        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg all "$_all" -- "$@" || return
+    _zrs="$_ZB_REC_VIEW_OUT"
 }
 
 # zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record

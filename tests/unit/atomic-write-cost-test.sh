@@ -7,8 +7,10 @@
 # own, mktemp for a name the shell can make, mktemp + cp + mv for a .bak that
 # only state recovery ever reads, and two stats (GNU tried first) for the mode.
 #
-# W1 [change] replacing a file starts cat, one stat and mv; a new file, cat and
-#             mv (round 5: the temp is opened with the mode, so no chmod)
+# W1 [change] replacing a file starts one stat and mv; a new file, mv only
+#             (round 5: the temp is opened with the mode, so no chmod; #2677:
+#             the payload is copied by the shell, no cat), the payload kept
+#             byte for byte: its last newline or none, and a NUL byte
 # W2 [change] no .bak unless asked: `atomic_write --bak` keeps the previous
 #             content in <target>.bak, as state recovery needs
 # W3 [guard]  modes: a new file is 0600 (as mktemp made it); an existing file
@@ -45,7 +47,7 @@ unset -f df mktemp cp cat stat chmod mv dirname
 
 # Then
 assert_eq "[W1] the file is replaced" "0|{\"a\":1}" "$_rc1|$(cat "$F1")"
-assert_eq "[W1][DSBUD-1] it starts cat, one stat and mv — the temp is opened with the mode, no chmod" "cat mv stat" \
+assert_eq "[W1][DSBUD-1] it starts one stat and mv — the payload copied by the shell, the temp opened with the mode" "mv stat" \
     "$(sort "$CALLS" | tr '\n' ' ' | sed 's/ $//')"
 
 # Given — a new file path that does not yet exist
@@ -59,7 +61,12 @@ printf '{"b":1}\n' | atomic_write "$F1b"
 unset -f cat stat chmod mv
 
 # Then
-assert_eq "[W1] a new file starts cat and mv only" "cat mv" "$(sort "$CALLS" | tr '\n' ' ' | sed 's/ $//')"
+assert_eq "[W1] a new file starts mv only" "mv" "$(sort "$CALLS" | tr '\n' ' ' | sed 's/ $//')"
+printf 'no newline at the end' | atomic_write "$TEST_TEMP_DIR/nonl.txt"
+printf 'two\n\n' | atomic_write "$TEST_TEMP_DIR/twonl.txt"
+printf 'a\0b\n' | atomic_write "$TEST_TEMP_DIR/nul.bin"
+assert_eq "[W1] the payload is kept byte for byte: no newline added, none taken, a NUL kept" "21|5|4" \
+    "$(wc -c < "$TEST_TEMP_DIR/nonl.txt" | tr -d ' ')|$(wc -c < "$TEST_TEMP_DIR/twonl.txt" | tr -d ' ')|$(wc -c < "$TEST_TEMP_DIR/nul.bin" | tr -d ' ')"
 
 print_test_section "W2: .bak only when asked"
 assert_file_not_exists "[W2] a plain write leaves no .bak" "$F1.bak"

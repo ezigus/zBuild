@@ -247,7 +247,7 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     source "$REPO_ROOT/core/pipeline/verdict.sh"
     echo "T8c|$(_verdict_report_from_file "$A/test-author-result.json" | jq -r '.ends_round // false')"
     # #2677: the finding reaches design — test-author's own record naming design.
-    echo "T8d|$(jq -r '[.records[]? | select(.fields.fix == ["design"]) | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
+    echo "T8d|$(jq -r '[.records[]? | select(.fields.kinds == ["design-part"]) | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
     # Review on #2569: the same try answered one of its own findings not mine
     # and changed nothing, so the engine's handoff writes to the same output —
     # both reach design, neither overwrites the other.
@@ -271,7 +271,7 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     source "$REPO_ROOT/scripts/lib/record-render.sh"
     _tr="$A/test-records.json"
     ZBUILD_RUN_ID=r8 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tid "$_tr" test finding TELOCK "tests/lock-test.sh fails: LOCK-1"
-    _rl=""; zb_rec_render_lines_v _rl finding "$_tr"
+    _rl=""; zb_rec_render_lines_v _rl finding "" "$_tr"
     _TA_ANSWERS=(); _ta_collect_answers "ANSWER $_tid: not mine — the code must change: lib/lock.sh: never released" "$(cut -d $'\x1f' -f3 <<< "$_rl")"
     export ZBUILD_RUN_ID=r8 ZBUILD_STAGE_TRY=2
     _ta_records_write "$A" none
@@ -281,7 +281,7 @@ print_test_section "T8: a SPEC no test can prove ends the round"
     stage_handoff_unchanged "$REPO_ROOT/plugins/agent/test-author" test-author "$d/state/pipeline-state.json"
     _after_h="$(jq -r '[.data.findings[]?.text] | join(" ")' "$A/test-author-design-result.json" 2>/dev/null)"
     echo "T8h|$([[ "$_after_h" == "$_before_h" ]] && echo same || echo changed)|$(jq -r '.data.ends_round // false' "$A/test-author-result.json")"
-    echo "T8f|$(jq -r '[.records[]? | select(.fields.fix == ["design"] and .state == "open") | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
+    echo "T8f|$(jq -r '[.records[]? | select(.fields.kinds == ["design-part"] and .state == "open") | .text] | join(" ")' "$A/test-author-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/t8.out" 2>/dev/null
 assert_contains "[T8] ...the try ends fail, not misconfigured: it does not stop the run" "$(_l "$TEST_TEMP_DIR/t8.out" T8b)" "fail|"
 assert_eq "[T8] ...and the engine reads it as ending the round" "true" "$(_l "$TEST_TEMP_DIR/t8.out" T8c)"

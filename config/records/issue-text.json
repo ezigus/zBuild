@@ -1,14 +1,15 @@
 {
-  "_doc": "An issue text: each version of the issue's body, and each comment, kept by the stage that reads the issue (ADR-077 §2). Another stage states its status on it, fine, or raises a finding about it.",
+  "_doc": "An issue text: each version of the issue's body, and each comment, kept by the stage that reads the issue (ADR-077 §2). Another stage states its status on it, holds, or raises a finding about it.",
   "initial": "current",
   "states": ["current", "superseded"],
   "closed": ["superseded"],
   "moves": [
     {"from": ["current"], "to": "superseded"}
   ],
-  "answers": ["fine"],
+  "answers": ["holds"],
   "fields": {
     "form": {"type": "string"},
-    "parts": {"type": "array"}
+    "parts": {"type": "array"},
+    "type": {"type": "string"}
   }
 }

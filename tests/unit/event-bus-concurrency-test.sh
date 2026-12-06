@@ -33,7 +33,10 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 _eb_init
 
 EMITTERS=12        # concurrent stage members (well above #1131's expected fan-out)
-PER_EMITTER=5      # events each emitter appends
+PER_EMITTER=20     # events each emitter appends
+# Short lines and long ones at once (#2677): echo writes a long line in 1 KiB
+# pieces, so a line written with no lock, short or long, can land between them.
+PAD_SHORT="x"; PAD_LONG="$(printf 'x%.0s' $(seq 1 5000))"
 EXPECTED=$(( EMITTERS * PER_EMITTER ))
 
 # ─── Fire N concurrent emitters ─────────────────────────────────────────────
@@ -44,7 +47,8 @@ pids=()
 for e in $(seq 1 "$EMITTERS"); do
     (
         for i in $(seq 1 "$PER_EMITTER"); do
-            eb_emit_event "plugin.run.start" "emitter=$e" "seq=$i"
+            if (( i % 2 )); then _pad="$PAD_SHORT"; else _pad="$PAD_LONG"; fi
+            eb_emit_event "plugin.run.start" "emitter=$e" "seq=$i" "pad=$_pad"
         done
     ) &
     pids+=("$!")

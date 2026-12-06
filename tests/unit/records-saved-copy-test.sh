@@ -13,6 +13,8 @@
 #             one that landed
 # S3 [change] the saved copy is outside the outputs, so it never changes what
 #             the next save holds (no save of its own each time)
+# S4 [change] a saved copy that already holds the records file as it is is
+#             not written again: no process for it (ADR-065)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -58,6 +60,14 @@ assert_eq "[S2] a save that fails copies nothing: the saved copy is the last tha
 assert_eq "[S3] the saved copy is outside the outputs" "no" "$([[ -e "$SD/artifacts/saved" ]] && echo yes || echo no)"
 _artifact_persist_snapshot "$SD" "$_ID" "$fx"; _artifact_persist_snapshot "$SD" "$_ID" "$fx"
 assert_eq "[S3] ...so a save with nothing new is unchanged, not a save of its own" "unchanged" "$_ARTIFACT_PERSIST_LAST_STATUS"
+
+# ── S4 ───────────────────────────────────────────────────────────────────────
+_artifact_persist_keep_saved "$SD"
+_np="$TEST_TEMP_DIR/logged"; mkdir -p "$_np"; _mvl="$TEST_TEMP_DIR/mv.log"; : > "$_mvl"
+printf '#!/usr/bin/env bash\necho mv >> "%s"\nexec /bin/mv "$@"\n' "$_mvl" > "$_np/mv"; chmod +x "$_np/mv"
+( PATH="$_np:$PATH"; _artifact_persist_keep_saved "$SD" )
+assert_eq "[S4] a saved copy already the same is not written again: no mv runs" "0|yes" \
+    "$(wc -l < "$_mvl" | tr -d ' ')|$(cmp -s "$SD/artifacts/test-records.json" "$SD/saved/test-records.json" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

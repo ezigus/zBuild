@@ -3,11 +3,12 @@
 # answers to other stages' records, kept in its own records file (#2677,
 # ADR-077; decided with the user 2026-12-04).
 #
-# Each finding of its own is a record naming who fixes it (fix: test, or
-# design for what only design can change); test-author alone closes it, on a
-# try whose checks ran to the end and no longer found it. "done" and "not mine"
-# alike are answers on the record they answer, "not mine" naming who fixes it
-# when it says, so that stage is shown the finding (Previous work). Until build
+# Each finding of its own is a record naming the kind that must change (#2677
+# step 4: test, or design-part for what only design can change); test-author
+# alone closes it, on a try whose checks ran to the end and no longer found it.
+# "done" and "not mine" alike are answers on the record they answer, "not mine"
+# re-pointing it to the kind it names when it says, so that kind's creators are
+# shown the finding (Previous work). Until build
 # and the lenses move, the model answers every finding with ANSWER lines: one
 # to a finding no records file holds stays in its result, as before.
 #
@@ -61,11 +62,23 @@ _ta_records_write() {
     done
     for a in ${_TA_BEFORE_RAN[@]+"${_TA_BEFORE_RAN[@]}"}; do ran+="$a"$'\x1f'; done
     local listed=""; for a in ${_TA_BEFORE_LISTED[@]+"${_TA_BEFORE_LISTED[@]}"}; do listed+="$a"$'\x1f'; done
+    # #2677 step 7: a test record for each test file of the contract.
+    local tests=""; [[ "$scope" != none ]] && _ta_test_items_v tests "$art"
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --argjson answers "$answers" "${cur[@]}" '
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
-      | (if $ok then [$doc.records[] | objects] else [] end) as $have
+      | (if $ok then [$doc.records[] | objects | select(.kind != "test")] else [] end) as $have
+      | (if $ok then [$doc.records[] | objects | select(.kind == "test")] else [] end) as $tst
+      # Each test file of the contract: a test record, matched by its file.
+      | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != "")))}] as $tw
+      | ($code[0:2] + "TEST") as $tc
+      | ([$tw[] | . as $w | ([$tst[] | select(.state == "written" and .fields.file == $w.file)][0]) as $r
+          | if $r == null then {op: "new", kind: "test", code: $tc, text: "the test file \($w.file)", fields: {type: "test-file", file: $w.file, requirements: $w.reqs}}
+            elif ($r.fields.requirements // []) != $w.reqs then {op: "field", id: $r.id, field: "requirements", value: $w.reqs}
+            else empty end]
+         + (if $scope == "all" then [$tst[] | select(.state == "written") | . as $r | select(any($tw[]; .file == $r.fields.file) | not)
+            | {op: "move", id: .id, to: "removed", at: "written"}] else [] end)) as $tops
       | ($ran | split("\u001f") | map(select(. != ""))) as $ranl
       | ($listed | split("\u001f") | map(select(. != ""))) as $listl
       # A before-run finding is its text without the log tail it may end with
@@ -73,25 +86,54 @@ _ta_records_write() {
       | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
       (reduce ($lines | split("\u001e")[] | select(. != "") | split("\u001f") | select(length >= 3)
                  | {fix: .[0], text: (.[1:-1] | join(" ")), file: .[-1]}
-                 | . + (if .file != "" then {check: "before-run", about: [.file]} else {} end)) as $w
+                 | . + (if .file != "" then {check: "before-run", files: [.file]} else {} end)) as $w
           ({k: {}, l: []}; ($w | key) as $kk | if .k[$kk] then . else .k[$kk] = true | .l += [$w] end)) as $want
       | ($have | map({key: key, value: .}) | from_entries) as $by
       | (if $scope == "none" then [] else
           [ ($want.l[] | . as $w | $by[$w | key] as $r
               | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({fix: [.fix]} + (if .check then {check: .check, about: .about} else {} end))}
+                                    fields: ({type: "own-check", kinds: ([.fix] | fixkinds)} + (if .check then {check: .check, files: .files} else {} end))}
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                     (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end) end),
+                     (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
               # A before-run one: only when its file ran, or is no longer a
               # test file of the contract (nothing will run it again).
               | select(((.fields.check // "") != "before-run")
-                  or ((.fields.about // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
+                  or ((.fields.files // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
               | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
-      | if ($doc != null and ($ok | not)) then "BAD []" else ($own + $answers | tojson) end')" || return 3
+      | if ($doc != null and ($ok | not)) then "BAD []" else ($own + $tops + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" test-author "$ops" > /dev/null
+}
+
+# _ta_test_items_v <var> <artifact_dir> — each test file of the acceptance
+# contract (acceptance_spec_files_v: the files that carry a SPEC's tag) with
+# the SPECs it proves, "<file>" US "<SPEC> <SPEC>", RS between files; empty with
+# no contract (#2677 step 7).
+_ta_test_items_v() {
+    local -n _tti="$1"; local d id f
+    local -A m=() byf=()
+    _tti=""
+    declare -F earlier_acceptance_contract >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh" 2>/dev/null || return 0
+    declare -F acceptance_spec_files_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/acceptance-block.sh" 2>/dev/null || return 0
+    # Found once a try and kept for the result's own (_ta_write_result).
+    if [[ "${_TA_CONTRACT_DIR:-}" != "$2" ]]; then
+        _TA_CONTRACT="$(earlier_acceptance_contract "$2" 2>/dev/null || true)"; _TA_CONTRACT_DIR="$2"
+    fi
+    d="$_TA_CONTRACT"
+    [[ -s "$d" ]] || return 0
+    _ta_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
+    for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
+    # Files, and each file's SPECs, in name order: the same order each try.
+    local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"
+    for f in $fs; do
+        _acceptance_sort_words_v id "${byf[$f]}"
+        _tti+="$f"$'\x1f'"$id"$'\x1e'
+    done
+    return 0
 }
 
 # _ta_records_open_files_v <var> <artifact_dir> — the files its open before-run
@@ -100,7 +142,7 @@ _ta_records_write() {
 _ta_records_open_files_v() {
     local -n _tof="$1"; _tof=""
     [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.about[0] // empty] | unique | .[]' \
+    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.files[0] // empty] | unique | .[]' \
         "${2%/}/test-author-records.json" 2>/dev/null)"$'\n'
 }
 

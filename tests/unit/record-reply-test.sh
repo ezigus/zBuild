@@ -22,6 +22,10 @@
 #             written in one go; still wrong, rc 2, nothing written
 # P6 [change] what the model cannot fix is rc 3 before it is asked; a failed
 #             call rc 4, not asked again
+# P8 [change] a reply closes none of its stage's own findings unless it is the
+#             stage's validator (its spec's closes: true; #2677 step 8): the
+#             step that raises a finding never closes it; any other move of its
+#             own records stands
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -51,26 +55,26 @@ _msg="$(zb_rec_message engine build "$_f1 $_f2 $_c1" "$_f1" "$TE" "$BU")"
 ST='{"by": "build", "prefix": "BU", "creates": ["change", "finding"]}'
 _ops=""; _probs=""
 _parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
-_ask_ok2() { printf '%s\n' "$_f1: answered — again"; }
+_ask_ok2() { printf '%s\n' "$_f1: fixed — again"; }
 
 # ── P3: the one rule for lines ──────────────────────────────────────────────
-_parse "$_f1: answered — released"$'\n'"| in the EXIT trap"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"| in the EXIT trap"; _rc=$?
 assert_eq "[P3] text that carries on starts with | : joined to the line above without its mark" "0|released in the EXIT trap" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
-_parse "$_f1: answered — released"$'\n'"in the EXIT trap"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"in the EXIT trap"; _rc=$?
 assert_eq "[P3] a line that is no record line, no field line and does not start with | is a problem, never folded" "1|released|yes" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
 
 for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
-    _parse "$_f1: answered — released"$'\n'"$_sw"; _rc=$?
+    _parse "$_f1: fixed — released"$'\n'"$_sw"; _rc=$?
     assert_eq "[P3] the stop word is read as the router reads it ($_sw)" "0|1" "$_rc|$(jq 'length' <<< "$_ops")"
 done
-_parse "$_f1: fixed — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
+_parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
     "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
-assert_eq "[P4] a change is answered fine only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
-    "$_rc|$(_yes grep -qF 'line 1: a change is answered fine, not wrong: raise a finding to say it is wrong' <<< "$_probs")"
+assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
+    "$_rc|$(_yes grep -qF 'line 1: a change is answered holds, not wrong: raise a finding to say it is wrong' <<< "$_probs")"
 _mb="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_mb" "$ST" "$_c1: done — released in the trap"; _rc=$?
 assert_eq "[P4] a change owed to its raiser is paid by a move of it" "0|move|" "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$_probs"
@@ -85,14 +89,14 @@ assert_eq "[P4] an id of the stage's own prefix its file does not hold is never 
     "$_rc|$(_yes grep -qF "line 1: BUGONE-1 is build's own record and its file no longer holds it: leave it out" <<< "$_probs")|$_ops"
 _parse "BUTRAP-9: open — x"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] an unknown id of one's own prefix is not called another stage's record" "1|no" "$_rc|$(_yes grep -qF "another stage's record" <<< "$_probs")"
-_parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"LOOP_COMPLETE"$'\n'"| tail"; _rc=$?
 assert_eq "[P4] the stop word ends the item: text after it joins nothing" "1|released|yes" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")|$(_yes grep -qF 'line 3: text that carries on (| ) has nothing above it to join' <<< "$_probs")"
-_parse "| orphan"$'\n'"$_f1: answered — released"$'\n'"|"$'\n'"| more"; _rc=$?
+_parse "| orphan"$'\n'"$_f1: fixed — released"$'\n'"|"$'\n'"| more"; _rc=$?
 assert_eq "[P4] a | line under no item is a problem; a lone bar inside text is a blank line of it" "1|yes|released more" \
     "$_rc|$(_yes grep -qF 'line 1: text that carries on (| ) has nothing above it to join' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 for _ls in $'\u2028' $'\u2029' $'\u0085' $'\f' $'\v'; do
-    _parse "$_f1: answered — a${_ls}$_f2: answered — b"; _rc=$?
+    _parse "$_f1: fixed — a${_ls}$_f2: fixed — b"; _rc=$?
     assert_eq "[P3] every line break ends a line ($(printf '%s' "$_ls" | od -An -tx1 | tr -d ' '))" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
 done
 _m0="$(zb_rec_message engine build "$_f1" "" "$TE" "$BU")"
@@ -102,53 +106,53 @@ zb_rec_reply_ops_v _ops _probs "$BU" "$_m0" "$ST" "LOOP_COMPLETE"; _rc=$?
 assert_eq "[P4] the stop word alone is nothing to raise" "0|0" "$_rc|$(jq 'length' <<< "$_ops")"
 
 # ── P1 ───────────────────────────────────────────────────────────────────────
-_parse "$_f1: answered — released in the trap
+_parse "$_f1: fixed — released in the trap
 BUSTEP: open — guard the second lock
 step: S2
 files: a.sh, b.sh"; _rc=$?
 assert_eq "[P1] a new record's line, with its fields, is one change" '0|{"op":"new","kind":"change","code":"BUSTEP","text":"guard the second lock","fields":{"step":"S2","files":["a.sh","b.sh"]}}' \
     "$_rc|$(jq -c '.[] | select(.op == "new") | del(.line)' <<< "$_ops")"
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 BUQUES: open — is the lock the test's or the code's?
 kind: finding
 severity: low"
 assert_eq "[P1] its kind: line names another kind the stage creates" "finding|low" "$(jq -r '.[] | select(.op == "new") | "\(.kind)|\(.fields.severity)"' <<< "$_ops")"
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 BUQUES: open — a kind build does not create
 kind: requirement"; _rc=$?
 assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_yes grep -q 'line 3: build creates change or finding, and this is no kind it creates' <<< "$_probs")"
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 BUQUES: open — a kind line holding a token
 kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"
 assert_eq "[P1] the kind: line's own words are never echoed into a problem" "line 3: build creates change or finding, and this is no kind it creates" "$_probs"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
-_parse "$_f1: answered — released in the EXIT trap
+_parse "$_f1: fixed — released in the EXIT trap
 why: the trap runs on every exit
 accepted if: no lock is held after a failed write
 quote: scripts/lib/x.sh | trap release EXIT
 $_c1: done — the trap is in"; _rc=$?
 assert_eq "[P2] a line on another stage's record is an answer, with the state shown" \
-    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"answered","seen":"open","text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
+    '0|{"op":"answer","id":"TELOCK-1","kind":"finding","state":"fixed","seen":"open","text":"released in the EXIT trap","note":{"why":"the trap runs on every exit","accepted_if":"no lock is held after a failed write","quote":"scripts/lib/x.sh | trap release EXIT"}}' \
     "$_rc|$(jq -c '.[0] | del(.line, .of, .after)' <<< "$_ops")"
 assert_eq "[P2] a line on the stage's own record moves it" '{"op":"move","id":"BUTRAP-1","at":"open","to":"done","note":{"text":"the trap is in"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 $_c1: open — still working on it"
 assert_eq "[P2] naming its state now notes it" '{"op":"note","id":"BUTRAP-1","at":"open","note":{"text":"still working on it"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
-_ask_ok() { printf '%s\n' "$_f1: answered — released in the trap" "$_c1: done — the trap is in"; }
+_ask_ok() { printf '%s\n' "$_f1: fixed — released in the trap" "$_c1: done — the trap is in"; }
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok "the prompt")"; _rc=$?
-assert_eq "[P2] a take writes the answer in the stage's own file and moves its own record" "0|answered|open|done" \
+assert_eq "[P2] a take writes the answer in the stage's own file and moves its own record" "0|fixed|open|done" \
     "$_rc|$(jq -r '.answers[-1].state' "$BU")|$(jq -r '.answers[-1].seen' "$BU")|$(jq -r '.records[0].state' "$BU")"
 assert_eq "[P2] the answered record is untouched in its raiser's file" "open" "$(jq -r '.records[0].state' "$TE")"
 IQ="$T/records-intake.json"; QA="$T/records-qa.json"
 zb_rec_new_v _rq1 "$IQ" intake requirement RQLOCK "a requirement"; zb_rec_move "$IQ" intake "$_rq1" rejudge
-_ask_met() { printf '%s\n' "$_rq1: fine — the test proves it"; }
+_ask_met() { printf '%s\n' "$_rq1: holds — the test proves it"; }
 zb_rec_reply_take "$QA" "$(zb_rec_message engine issue-acceptance "$_rq1" "$_rq1" "$IQ")" '{"by": "issue-acceptance", "prefix": "QA", "creates": ["finding"]}' _ask_met "p" > /dev/null 2>&1; _rc=$?
-assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its status counts" "0|fine" \
+assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its status counts" "0|holds" \
     "$_rc|$(zb_rec_view "$IQ" "$QA" | jq -r '.[0].statuses[0].state')"
 
 # ── P3 ───────────────────────────────────────────────────────────────────────
-_parse "$_f1: answered — released in the trap
+_parse "$_f1: fixed — released in the trap
 | because the trap
 | runs on every exit
 | FIXME: this line carries on too
@@ -159,7 +163,7 @@ assert_eq "[P3] lines starting | , and a FIXME: one, carry on the text above" "0
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 assert_eq "[P3] a blank line ends the item; the stop word is no line of the form" "2|a new step" "$(jq -r 'length' <<< "$_ops")|$(jq -r '.[1].text' <<< "$_ops")"
 
-_parse "$_f1: answered — released in the trap
+_parse "$_f1: fixed — released in the trap
 | BUG: the trap was missing
 | BUGFIXES: one"; _rc=$?
 assert_eq "[P3] a | line starting with the stage's prefix but no code (BUG:, BUGFIXES:) carries on" "0|released in the trap BUG: the trap was missing BUGFIXES: one" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
@@ -175,47 +179,47 @@ $_c3: open — b"
 assert_eq "[P4] a move of one's own record with no text, and one moved twice, say so as moves" "yes|yes" \
     "$(_yes grep -qF 'line 1: a move needs its text' <<< "$_probs")|$(_yes grep -qF "line 3: $_c3 is moved once a reply" <<< "$_probs")"
 
-_parse "$_f1: answered — still ok
-- $_f2: answered — a bulleted record line
+_parse "$_f1: fixed — still ok
+- $_f2: fixed — a bulleted record line
 2. BUSTEP: open — a numbered new record
 > $_c1: done — a quoted move"; _rc=$?
 assert_eq "[P4] a record line behind a bullet, a number or > is a problem, never folded into the item above" "1|yes|yes|yes|still ok" \
     "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 3: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(_yes grep -qF 'line 4: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 _nb=$'\u00a0'
-for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: answered — x" "$(printf '\u115f')$_f2: answered — x" "A) $_f2: answered — x" "B. $_f2: answered — x" "IV. $_f2: answered — x" "1.1. $_f2: answered — x" "1a. $_f2: answered — x" "1) [x] $_f2: answered — x" "|$_f2: answered — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: answered — x" "→ $_f2: answered — x" "(1) $_f2: answered — x" "a) $_f2: answered — x" "i. $_f2: answered — x" "$(printf '\u200b')$_f2: answered — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: answered — x" "* $_f2: answered — x" "+ $_f2: answered — x" "• $_f2: answered — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: answered — x" ">$_f2: answered — x" "-$_f2: answered — x" "1)$_f2: answered — x" "- [ ] $_f2: answered — x" "${_nb}$_f2: answered — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
-    _parse "$_f1: answered — first"$'\n'"$_mk"; _rc=$?
+for _mk in "$_f2 not-met — x" "$_f2 passing | x" "${_f2:0:2}$(printf '\u200b')${_f2:2}: answered — x" "${_f2%-*}$(printf '\u2212')${_f2##*-}: answered — x" "$_f2 answered | x |" "$(printf '\u3164')$_f2: fixed — x" "$(printf '\u115f')$_f2: fixed — x" "A) $_f2: fixed — x" "B. $_f2: fixed — x" "IV. $_f2: fixed — x" "1.1. $_f2: fixed — x" "1a. $_f2: fixed — x" "1) [x] $_f2: fixed — x" "|$_f2: fixed — x" "$_f2 — answered — x" "$_f2 answered — x" "● $_f2: fixed — x" "→ $_f2: fixed — x" "(1) $_f2: fixed — x" "a) $_f2: fixed — x" "i. $_f2: fixed — x" "$(printf '\u200b')$_f2: fixed — x" "$_f2$(printf '\u200b'): answered — x" "${_f2%-*}$(printf '\uff0d')${_f2##*-}: answered — x" "${_f2%-*}$(printf '\u2011')${_f2##*-}: answered — x" "◦ $_f2: fixed — x" "* $_f2: fixed — x" "+ $_f2: fixed — x" "• $_f2: fixed — x" "**$_f2**: answered — x" "\`$_f2\`: answered — x" "### $_f2: fixed — x" ">$_f2: fixed — x" "-$_f2: fixed — x" "1)$_f2: fixed — x" "- [ ] $_f2: fixed — x" "${_nb}$_f2: fixed — x" "$_f2 : answered — x" "$_f2：answered — x" "**BUNEWW**: open — a new one" "– BUNEWW: open — a new one"; do
+    _parse "$_f1: fixed — first"$'\n'"$_mk"; _rc=$?
     assert_eq "[P4] a record line in markup is a problem, never folded into the item above (${_mk:0:16})" "1|yes|first" \
         "$_rc|$(_yes grep -qF 'line 2: not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar' <<< "$_probs")|$(jq -r '.[0].text' <<< "$_ops")"
 done
-_parse "$_f1: answered — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
+_parse "$_f1: fixed — released"$'\r\n'"why: the trap runs"$'\r\n'"BUSTEP: open — guard"$'\r\n'"step: S2"$'\r\n'; _rc=$?
 assert_eq "[P3] CRLF line endings: one line break each, fields stay under their item" '0|the trap runs|{"step":"S2"}' \
     "$_rc|$(jq -r '.[0].note.why' <<< "$_ops")|$(jq -c '.[1].fields' <<< "$_ops")"
-_parse "$_f1: answered — released in the trap, which
+_parse "$_f1: fixed — released in the trap, which
 ($_f2: the slower suite) is not touched"; _rc=$?
 for _pr in "this keeps $_f2 re-checked on retry" "the fix for $_f2 (follow-up) is small" "re $_f2: well-tested now" "as $_f2 says — the lock leaks" "$_f2 was - reworded" "the BUILD step - is done" "BUILD passed - all green"; do
-    _parse "$_f1: answered — first"$'\n'"| $_pr"; _rc=$?
+    _parse "$_f1: fixed — first"$'\n'"| $_pr"; _rc=$?
     assert_eq "[P3] prose naming a record carries on after | , whatever it says (${_pr:0:20})" "0|first $_pr" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
 done
-_parse "$_f1: answered — released
+_parse "$_f1: fixed — released
 quote: tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\""; _rc=$?
 assert_eq "[P3] a field line is a field, whatever it quotes" "0|tests/unit/x-test.sh | _parse \"BUSTEP: open — guard the second lock\"" \
     "$_rc|$(jq -r '.[0].note.quote' <<< "$_ops")"
-_parse "$_f1: answered — first"$'\n'"| \"$_f2: still slow\" before"; _rc=$?
+_parse "$_f1: fixed — first"$'\n'"| \"$_f2: still slow\" before"; _rc=$?
 assert_eq "[P3] quoted prose naming a record carries on after | , whole" "0|first \"$_f2: still slow\" before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
-_parse "$_f1: answered — released in the trap, which
+_parse "$_f1: fixed — released in the trap, which
 | ($_f2: the slower suite) is not touched"; _rc=$?
 assert_eq "[P3] bracketed prose naming a record carries on after | , whole" "0|released in the trap, which ($_f2: the slower suite) is not touched" \
     "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
-_parse "$_f1: answered — first"$'\r'"$_f2: answered — a second line after a bare carriage return"; _rc=$?
+_parse "$_f1: fixed — first"$'\r'"$_f2: fixed — a second line after a bare carriage return"; _rc=$?
 assert_eq "[P3] a bare carriage return ends a line" "0|2" "$_rc|$(jq 'length' <<< "$_ops")"
-_parse "$_f1: answered — see the note
+_parse "$_f1: fixed — see the note
 | see $_f2: it failed before"; _rc=$?
 assert_eq "[P3] an id inside prose after | carries on" "0|see the note see $_f2: it failed before" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
-_parse "$_f1: answered — one
+_parse "$_f1: fixed — one
 
-$_f1: assumed — two"
+$_f1: wrong — two"
 assert_eq "[P4] another stage's record answered twice in one reply" "yes" "$(_yes grep -qF "line 3: $_f1 is answered once a reply" <<< "$_probs")"
-_parse "$_f1: answered — the list:
+_parse "$_f1: fixed — the list:
 | - a.sh is fine
 | - FIXME: b.sh too"; _rc=$?
 assert_eq "[P4] a bulleted line after | carries on" "0|the list: - a.sh is fine - FIXME: b.sh too" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
@@ -253,33 +257,33 @@ assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not i
 # P2's take moved BUTRAP-1 to done.
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
 assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
-assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered answered, assumed or not-mine, not shut")"
+assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered fixed, wrong or not-mine, not shut")"
 assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
 assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
 assert_eq "[P4] a lower-case word naming no field of the kind" "yes" "$(_w 'line 16: a change has no field colour')"
 assert_eq "[P4] a field given twice" "yes" "$(_w 'line 18: step of BUSTEP is given twice')"
 assert_eq "[P4] a malformed record line" "yes" "$(_w 'line 20: a record line is <id or code>: <state> — <text>')"
-_parse "$_f1: answered — $(printf '\u3164\u200b\u115f')
+_parse "$_f1: fixed — $(printf '\u3164\u200b\u115f')
 
 BUFILL: open — $(printf '\u3164\uffa0\u1160')"
 assert_eq "[P4] text of blank fillers and format marks is no text: an answer's, a new record's" "yes|yes" "$(_w 'line 1: an answer needs its text')|$(_w 'line 3: a new record needs its text')"
-assert_eq "[P4] a word another stage's record is not answered with, on a record carried but not owed" "yes" "$(_w4 "line 7: a finding is answered answered, assumed or not-mine, not closed")"
-_parse "$_f2: answered — carried, not owed"; _rc=$?
+assert_eq "[P4] a word another stage's record is not answered with, on a record carried but not owed" "yes" "$(_w4 "line 7: a finding is answered fixed, wrong or not-mine, not closed")"
+_parse "$_f2: fixed — carried, not owed"; _rc=$?
 assert_eq "[P4] a record shown but not owed may be answered (decided with the user); the owed one missing is a problem" "1|answer|yes" \
     "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$(_w 'TELOCK-1 is owed an answer and has none')"
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 severity: high"; _rc=$?
 assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if and quote")"
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
-_parse "$_f1: answered — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
+_parse "$_f1: fixed — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
 _many=""; for _i in $(seq 1 20); do _many+="nonsense $_i"$'\n'; done
-_parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
+_parse "$_f1: fixed — x"$'\n\n'"$_many"; _rc=$?
 assert_eq "[P4] 20 problems: all named, none counted" "1|no|yes" "$_rc|$(_w 'more')|$(_w 'line 22:')"
 _many=""; for _i in $(seq 1 21); do _many+="nonsense $_i"$'\n'; done
-_parse "$_f1: answered — x"$'\n\n'"$_many"; _rc=$?
+_parse "$_f1: fixed — x"$'\n\n'"$_many"; _rc=$?
 assert_eq "[P4] 21 problems: 20 named, one counted" "1|yes|yes|no" "$_rc|$(_w '… and 1 more')|$(_w 'line 22:')|$(_w 'line 23:')"
 _parse "$(printf 'y%.0s' $(seq 1 300))"
 assert_eq "[P4] each cut to 200 characters" "yes" "$(awk 'length > 201 { bad = 1 } END { print bad ? "no" : "yes" }' <<< "$_probs")"
@@ -289,17 +293,17 @@ assert_eq "[P4] a problem of exactly 200 characters is left whole" "1|yes" \
 _parse "$_c1: open — x"$'\n'"$(printf 'z%.0s' $(seq 1 171)): v"; _rc=$?
 assert_eq "[P4] each cut to 200 characters: a long field name's problem ends cut" "1|yes" \
     "$_rc|$(jq -Rr 'select(startswith("line 2:")) | if length == 200 and endswith("…") then "yes" else "no" end' <<< "$_probs")"
-_parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE 2"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"LOOP_COMPLETE 2"; _rc=$?
 assert_eq "[P3] the stop word with a digit after it is no stop word, as for the router" "1|yes" "$_rc|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
-_parse "$_f1: answered — released"$'\n'"| loop complete"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"| loop complete"; _rc=$?
 assert_eq "[P3] a carried-on line that is the stop word is the stop word, as the router reads it: not joined" "0|released" "$_rc|$(jq -r '.[0].text' <<< "$_ops")"
-_parse "$_f1: answered — released"$'\n'"LOOP_COMPLETE is not reached yet"; _rc=$?
+_parse "$_f1: fixed — released"$'\n'"LOOP_COMPLETE is not reached yet"; _rc=$?
 assert_eq "[P3] the stop word inside prose is no stop word: the line is not in the form" "1|yes" "$_rc|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")"
-_parse "$_f1: answered — x"$'\n'"BUTRAP-1: Shut — y"$'\n'"files: a.sh"; _rc=$?
+_parse "$_f1: fixed — x"$'\n'"BUTRAP-1: Shut — y"$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] after a wrong record line, a field is not read as under the answer above it" "1|yes|no" \
     "$_rc|$(_yes grep -qF 'line 2:' <<< "$_probs")|$(_yes grep -qF 'line 3:' <<< "$_probs")"
 
-_parse "$_f1: answered — x
+_parse "$_f1: fixed — x
 BUCASE: open — field names in any case
 Kind: finding
 Proven: false
@@ -309,29 +313,29 @@ assert_eq "[P4] a field's name is read whatever its case, _ or spaces; false is 
 
 # ── P5 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"
-_ask_fix() { printf 'ask\n' >> "$T/asks"; if [[ "$(wc -l < "$T/asks")" -eq 1 ]]; then printf '%s\n' "$_f1: nope — wrong word"; else printf '%s\n' "$_f1: assumed — the test may be wrong"; fi; }
+_ask_fix() { printf 'ask\n' >> "$T/asks"; if [[ "$(wc -l < "$T/asks")" -eq 1 ]]; then printf '%s\n' "$_f1: nope — wrong word"; else printf '%s\n' "$_f1: wrong — the test may be wrong"; fi; }
 _before="$(cat "$BU")"
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_fix "the prompt" 2> "$T/p5.err")"; _rc=$?
-assert_eq "[P5] asked again once, the corrected reply written" "0|2|assumed" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$(jq -r '.answers[-1].state' "$BU")"
+assert_eq "[P5] asked again once, the corrected reply written" "0|2|wrong" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$(jq -r '.answers[-1].state' "$BU")"
 : > "$T/asks"; _seen_prompt=""
 _ask_bad() { printf 'ask\n' >> "$T/asks"; printf '%s\n' "$1" > "$T/last-prompt"; printf '%s\n' "$_f1: nope — wrong word"; }
 _before="$(cat "$BU")"
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" 2> "$T/p5b.err")"; _rc=$?
 assert_eq "[P5] still wrong: rc 2, nothing written, asked twice" "2|yes|2" "$_rc|$(_yes test "$(cat "$BU")" == "$_before")|$(wc -l < "$T/asks" | tr -d ' ')"
-assert_contains "[P5] the second ask names each wrong line" "$(cat "$T/last-prompt")" "line 1: a finding is answered answered, assumed or not-mine, not nope"
-assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: line 1: a finding is answered answered, assumed or not-mine, not nope"
+assert_contains "[P5] the second ask names each wrong line" "$(cat "$T/last-prompt")" "line 1: a finding is answered fixed, wrong or not-mine, not nope"
+assert_contains "[P5] unusable, saying why" "$(cat "$T/p5b.err")" "unusable: line 1: a finding is answered fixed, wrong or not-mine, not nope"
 zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_bad "the prompt" > /dev/null 2>&1
 _lb="$_ZB_REC_LIB_RC"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_fix "the prompt" > /dev/null 2>&1
 assert_eq "[P5] a reply wrong twice, and one that lands, leave the library's rc 0" "0|0" "$_lb|$_ZB_REC_LIB_RC"
 _BF="$T/records-full.json"; zb_rec_new_v _id "$_BF" build change BUFULL "first"
 jq -c '.next.BUFULL = 1000000000000000' "$_BF" > "$_BF.x" && mv "$_BF.x" "$_BF"
-_ask_full() { printf '%s\n' "$_f1: answered — x" "BUFULL: open — one too many"; }
+_ask_full() { printf '%s\n' "$_f1: fixed — x" "BUFULL: open — one too many"; }
 zb_rec_reply_take "$_BF" "$_msg" "$ST" _ask_full "p" > /dev/null 2> "$T/p5f.err"; _rc=$?
 assert_eq "[P5] a write the file refuses is the reply's line's problem, the library's rc 0" "2|0|yes" "$_rc|$_ZB_REC_LIB_RC|$(_yes grep -qF 'line 2: BUFULL ids are used up (15 digits)' "$T/p5f.err")"
 
 # ── P6 ───────────────────────────────────────────────────────────────────────
 : > "$T/asks"
-_ask_n() { printf 'ask\n' >> "$T/asks"; printf '%s\n' "$_f1: answered — x"; }
+_ask_n() { printf 'ask\n' >> "$T/asks"; printf '%s\n' "$_f1: fixed — x"; }
 _bad="$T/records-bad.json"; printf '{not json' > "$_bad"
 zb_rec_reply_take "$_bad" "$_msg" "$ST" _ask_n "p" > /dev/null 2> "$T/p6.err"; _rc=$?
 assert_eq "[P6] a file that cannot be used: rc 3, the model not asked, the library's rc 2 kept for the status line" "3|0|2" "$_rc|$(wc -l < "$T/asks" | tr -d ' ')|$_ZB_REC_LIB_RC"
@@ -413,5 +417,15 @@ done
 _out="$(PATH="$_shim"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok2 "p" 2> "$T/p7.err")"; _rc=$?
 assert_eq "[P7] a take is four programs: the check before the ask, the parse, the write's jq and mv" "0|jq jq jq mv |" "$_rc|$(tr '\n' ' ' < "$T/execs.log")|$(cat "$T/p7.err")"
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
+
+# ── P8 ───────────────────────────────────────────────────────────────────────
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": ["change"]}'
+_m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
+assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \
+    "$_rc|$(_yes grep -qF "line 1: $_bf is a finding: only your stage's validator closes it" <<< "$_probs")"
+_V8="$(jq -c '. + {closes: true}' <<< "$ST")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
+assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
 print_test_results

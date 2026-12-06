@@ -449,11 +449,14 @@ _artifact_persist_snapshot() {
 # comment shows an id only once this copy holds it. Read by the shell; one mv
 # a records file, so a reader never sees half a copy.
 _artifact_persist_keep_saved() {
-    local _sd="$1" _f _c
+    local _sd="$1" _f _c _s
     for _f in "$_sd"/artifacts/*-records.json; do
         [[ -f "$_f" ]] || continue
         [[ -d "$_sd/saved" ]] || mkdir -p "$_sd/saved" 2>/dev/null || return 0
         _c=""; IFS= read -r -d '' _c < "$_f" || true
+        # A copy that already holds it as it is is left alone: no process.
+        _s=""; [[ -f "$_sd/saved/${_f##*/}" ]] && { IFS= read -r -d '' _s < "$_sd/saved/${_f##*/}" || true; }
+        [[ -f "$_sd/saved/${_f##*/}" && "$_s" == "$_c" ]] && continue
         printf '%s' "$_c" > "$_sd/saved/${_f##*/}.tmp" && mv -f "$_sd/saved/${_f##*/}.tmp" "$_sd/saved/${_f##*/}" 2>/dev/null || true
     done
     return 0

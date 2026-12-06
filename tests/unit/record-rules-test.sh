@@ -11,11 +11,15 @@
 #
 # RL1 [change] each kind's first state, its states, its closed states (left out
 #              of a prompt) and the words another stage may answer it with: a
-#              finding's answers, and fine for every other kind, a stage's
+#              finding's answers (fixed, wrong, not mine), and holds for every other kind, a stage's
 #              status that it checked the record (one that finds it wrong
 #              raises a finding; there are no verdicts, decided 2026-12-05)
 # RL2 [change] each kind's moves
-# RL3 [change] each kind's fields and their JSON types
+# RL3 [change] each kind's fields and their JSON types; a finding names the
+#              kinds that must change (kinds), the records it is about
+#              (about) and the files (files), never who fixes it (#2677 step 4);
+#              every kind has a type field: the type its creating stage
+#              declares in its manifest (#2677 step 5)
 # RL4 [change] no rules file names a stage or holds a key outside the rules';
 #              npm run lint checks the rules (scripts/lib/lint-records-rules.sh,
 #              zb_rec_rules_check): a bad rules file fails it, named
@@ -42,50 +46,57 @@ _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
         ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type)")' "$_f" 2>&1; done)"
 
 _want="$(cat <<'RULES'
-kind change initial=open states=open,done,wrong,not-mine closed=done answers=fine
+kind change initial=open states=open,done,wrong,not-mine closed=done answers=holds
 move change open > done
 move change open > wrong
 move change open > not-mine
 move change done,wrong,not-mine > open
 field change step string
 field change files array
-kind design-part initial=proposed states=proposed,removed closed=removed answers=fine
+field change type string
+kind design-part initial=proposed states=proposed,removed closed=removed answers=holds
 move design-part proposed > removed
 move design-part removed > proposed
 field design-part part string
 field design-part requirements array
 field design-part breaks array
-kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed,not-mine
+field design-part type string
+kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
 move finding open > overturned
 move finding open,confirmed,overturned > closed
 move finding closed > open
 field finding check string
 field finding about array
+field finding kinds array
+field finding files array
 field finding quote string
 field finding severity string
 field finding score number
 field finding proven boolean
 field finding confirm_by string
-field finding fix array
 field finding source string
 field finding handed_at number
 field finding log string
-kind issue-text initial=current states=current,superseded closed=superseded answers=fine
+field finding type string
+kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
 field issue-text form string
 field issue-text parts array
-kind requirement initial=open states=open,removed,rejudge closed=removed answers=fine
+field issue-text type string
+kind requirement initial=open states=open,removed,rejudge closed=removed answers=holds
 move requirement open,rejudge > removed
 move requirement open > rejudge
 move requirement rejudge > open
 field requirement limit boolean
 field requirement source object
 field requirement tag string
-kind test initial=written states=written,removed closed=removed answers=fine
+field requirement type string
+kind test initial=written states=written,removed closed=removed answers=holds
 move test written > removed
 field test file string
 field test requirements array
+field test type string
 RULES
 )"
 
@@ -176,7 +187,7 @@ assert_eq "[RL4] a kind with no list of moves fails the lint, named: the writer 
 _lintwith finding '.fields["files-touched"] = {"type": "string"}'
 assert_eq "[RL4] one that starts as a word and then is not fails it too" "1|yes" "$_rc|$([[ "$_o" == *"finding: field files-touched is not a word"* ]] && echo yes || echo no)"
 for _vk in verdicts settles; do
-    _lintwith test ".$_vk = [\"fine\"]"
+    _lintwith test ".$_vk = [\"holds\"]"
     assert_eq "[RL4] a kind has no $_vk (there are no verdicts): one fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: $_vk is not a key of the rules"* ]] && echo yes || echo no)"
 done
 _lintwith test '.answers = "passing"'

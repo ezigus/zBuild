@@ -18,6 +18,18 @@
 #             type records.json@2, named <name>-records.json, and one that
 #             declares such an output creates records; any other key or list
 #             form is named
+# M3 [change] `stops_run: true` (or false) says findings about the records the
+#             stage creates stop the run (#2677 step 4); any other value, or
+#             one on a stage that creates nothing, is named
+# M4 [change] for each kind it creates, a stage declares a description and the
+#             meaning of every word of the kind (each state and answer word);
+#             and the types it creates, each with a description, when another
+#             stage should raise a finding about it, and its fields (fields of
+#             its kind) (#2677 step 5). zb_manifest_records_decl_v reads them
+#             with no process; the lint names a created kind with no
+#             description or a word missing, a word the kind lacks, a type of a
+#             kind it does not create, a type with no description, raise_when
+#             or fields, and a field its kind lacks
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -56,8 +68,23 @@ _lintm() {   # <manifest lines…> — the lint over one stage's manifest
     printf '%s\n' "$@" > "$_fx/plugins/tool/s/manifest.yaml"
     _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
 }
+_decl=(
+  '  kinds:'
+  '    finding:'
+  '      description: "what s finds wrong in a change"'
+  '      words:'
+  '        open: "s found it"' '        confirmed: "s found it again"' '        overturned: "s found it was not so"'
+  '        closed: "s no longer finds it"' '        fixed: "the stage answering made the change"'
+  '        wrong: "the stage answering says it is not so, with evidence"' '        not-mine: "another kind must change"'
+  '  types:'
+  '    finding:'
+  '      slow-file:'
+  '        description: "a test file far slower than the rest"'
+  '        raise_when: "never: s raises it itself"'
+  '        fields: [check, files, quote]'
+)
 _out='  - id: s_records' ;_typ='    type: records.json@2'; _pth='    path: "${artifact_dir}/s-records.json"'
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' 'outputs:' "$_out" "$_pth" "$_typ"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  sees: [finding]' 'outputs:' '  - id: s_result'
 assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
@@ -73,12 +100,45 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_o
 assert_eq "[M2] a records output not named <name>-records.json fails, named (its saved copy is found by that name)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: "${artifact_dir}/sub/s-records.json"' "$_typ"
 assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the artifact folder's own files)" "1|yes" "$_rc|$(_has "$_o" "s_records is a records file: name it <name>-records.json")"
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" '    path: ${artifact_dir}/s-records.json   # its records' "$_typ"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-records.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates or sees")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees, stops_run, kinds or types")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
+
+# ── M3 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: true' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] stops_run: true on a stage that creates records passes" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: false' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] ...and false" "0|" "$_rc|$_o"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: yes' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M3] any other value fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is true or false")"
+_lintm 'id: s' 'records:' '  sees: [finding]' '  stops_run: true'
+assert_eq "[M3] on a stage that creates nothing it fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is for a stage that creates records")"
+
+# ── M4 ───────────────────────────────────────────────────────────────────────
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a stage that declares its kind's description, every word and its types passes" "0|" "$_rc|$_o"
+declare -A _dv=(); zb_manifest_records_decl_v _dv "$_fx/plugins/tool/s/manifest.yaml"; _rc=$?
+assert_eq "[M4] zb_manifest_records_decl_v reads each kind's description and words, and each type's" \
+    "0|what s finds wrong in a change|another kind must change|a test file far slower than the rest|never: s raises it itself|check files quote" \
+    "$_rc|${_dv[kind.finding.description]:-}|${_dv[kind.finding.word.not-mine]:-}|${_dv[type.finding.slow-file.description]:-}|${_dv[type.finding.slow-file.raise_when]:-}|${_dv[type.finding.slow-file.fields]:-}"
+_n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; declare -A d=(); zb_manifest_records_decl_v d "'"$_fx"'/plugins/tool/s/manifest.yaml"; printf "%s" "${d[kind.finding.description]:-}"' 2>&1)"
+assert_eq "[M4] read with no program" "what s finds wrong in a change" "$_n"
+assert_eq "[M4] it leaves nothing behind in the caller's shell" "unset" "${_zmd_f+set}${_zmd_f-unset}"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a created kind with no description fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding has no description")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        wrong:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a word of the kind left out fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding: the word wrong has no meaning")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]:0:11}" '        shut: "x"' "${_decl[@]:11}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a word the kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding: shut is not a word of the kind")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" '    test:' '      t1:' '        description: "x"' '        raise_when: "x"' '        fields: [file]' 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a type of a kind it does not create fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type t1 is of test, which it does not create")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        raise_when:*/}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a type with no raise_when fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file has no raise_when")"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] a type field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
 
 print_test_results
 exit $((FAIL > 0))

@@ -103,7 +103,7 @@ _build_steps_line_v() {
 _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_WAITING=()
 _build_steps_check() {
     local reply="$1" repo="${2%/}" ad="${3%/}" tier="${4:-T2}"
-    _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_WAITING=()
+    _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_WAITING=() _BUILD_STEP_RAN=1
     _JUDGE_HANDOFF_JUDGED=()
     local count=${#_BUILD_STEP_DESC[@]}
     (( count > 0 )) || return 0

@@ -75,13 +75,13 @@ zb_rec_move "$IN" intake RQTIME-1 removed
 zb_rec_new_v _id "$IN" intake requirement RQOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
 _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5"; shift 5
     zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t"; }   # <file> <by> <id> <word> <text> <raiser files…>
-_ans "$BU" build RLLOCK-1 answered $'released in the trap\nsee a.sh' "$LN"
+_ans "$BU" build RLLOCK-1 fixed $'released in the trap\nsee a.sh' "$LN"
 cp "$LN" "$IN" "$BU" "$SV/"
 
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
 _p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1, RQOPEN-1\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: answered (seen open) — released in the trap\n| see a.sh'
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1, RQOPEN-1\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
 assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
 assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
@@ -103,13 +103,13 @@ _md="$(zb_rec_render_people "$SV" markdown "$M")"; _rc=$?
 assert_eq "[D3] markdown: id, state and escaped text, fields below" \
     $'0|- **RLMARK-1** (open): &lt;b&gt;x&lt;/b&gt; &amp; \\*bold\\* \\`code\\` \\[l\\](u) @​alice #​12 <br> second line\n  - severity: high' "$_rc|$_md"
 _mb="$(zb_rec_render_people "$SV" markdown "$LN" "$BU")"
-assert_eq "[D3] an answer is drawn below its record, naming its stage" "yes" "$(_has "$_mb" $'\n  - answer from build (answered, seen open): released in the trap <br> see a.sh')"
+assert_eq "[D3] an answer is drawn below its record, naming its stage" "yes" "$(_has "$_mb" $'\n  - answer from build (fixed, seen open): released in the trap <br> see a.sh')"
 
 # ── D4 ───────────────────────────────────────────────────────────────────────
 cp "$E" "$SV/"
 assert_eq "[D4] terminal: control characters replaced, newlines shown as ⏎" \
     $'RLESCP-1 [open] first line ⏎ RLFAKE: open — not a record ⏎ severity: low ⏎ bell� and �[31mred�[0m' "$(zb_rec_render_people "$SV" terminal "$E")"
-assert_eq "[D4] an answer in a terminal" "yes" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN" "$BU")" $'\n    answer from build [answered, seen open]: released in the trap ⏎ see a.sh')"
+assert_eq "[D4] an answer in a terminal" "yes" "$(_has "$(zb_rec_render_people "$SV" terminal "$LN" "$BU")" $'\n    answer from build [fixed, seen open]: released in the trap ⏎ see a.sh')"
 
 # ── D5 ───────────────────────────────────────────────────────────────────────
 Q="$T/records-q.json"
@@ -188,7 +188,7 @@ _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
 zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
-_ans "$BU" build "$_ida" fine "covered by $_ida's test" "$IN"
+_ans "$BU" build "$_ida" holds "covered by $_ida's test" "$IN"
 _ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
 assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
 
@@ -326,28 +326,28 @@ assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a n
 TA="$T/records-ta.json"; TS="$T/records-ts.json"
 zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
 zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
-_ans "$TS" test "$_ta1" fine "looked at it" "$TA"
+_ans "$TS" test "$_ta1" holds "looked at it" "$TA"
 cp "$TA" "$TS" "$SV/"
 _m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
 _p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"
-assert_eq "[D17] a record another stage stated fine is still drawn in a prompt, as one with no status is: there are no verdicts" "yes|yes" \
+assert_eq "[D17] a record another stage stated holds is still drawn in a prompt, as one with no status is: there are no verdicts" "yes|yes" \
     "$(_has "$_p17" "$_ta1: written")|$(_has "$_p17" "$_ta2: written")"
 assert_eq "[D17] for people, each stage's status beside the state" "yes|yes" \
-    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; status fine by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written]")"
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; status holds by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written]")"
 
 # An answer given before the raiser's latest move is marked so in a prompt.
 RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
 zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
-_ans "$QA3" issue-acceptance "$_r3" fine "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
+_ans "$QA3" issue-acceptance "$_r3" holds "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
 assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: fine (seen open, before its latest move) — checked")"
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: holds (seen open, before its latest move) — checked")"
 
 # Two stages' statuses kept apart, both drawn.
 DS2="$T/records-ds2.json"; BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
 zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages check"
-_ans "$BD3" build "$_dq" fine "built" "$DS2"; _ans "$TB3" test-author "$_dq" fine "the tests agree" "$DS2"
+_ans "$BD3" build "$_dq" holds "built" "$DS2"; _ans "$TB3" test-author "$_dq" holds "the tests agree" "$DS2"
 cp "$DS2" "$SV/"
 assert_eq "[D17] for people, each stage's status, never merged" "yes" \
-    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status fine by build, fine by test-author]")"
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status holds by build, holds by test-author]")"
 
 print_test_results

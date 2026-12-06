@@ -1,14 +1,15 @@
 {
-  "_doc": "A test (ADR-077 §2). Its raiser writes and removes it; another stage states its status on it, fine, or raises a finding about it.",
+  "_doc": "A test (ADR-077 §2). Its raiser writes and removes it; another stage states its status on it, holds, or raises a finding about it.",
   "initial": "written",
   "states": ["written", "removed"],
   "closed": ["removed"],
   "moves": [
     {"from": ["written"], "to": "removed"}
   ],
-  "answers": ["fine"],
+  "answers": ["holds"],
   "fields": {
     "file": {"type": "string"},
-    "requirements": {"type": "array"}
+    "requirements": {"type": "array"},
+    "type": {"type": "string"}
   }
 }

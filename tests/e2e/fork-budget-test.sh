@@ -198,7 +198,9 @@ BUDGET_MARGIN_STARTUP=1
 # one git diff --numstat -z, not four grep pipelines. Measured on macOS: 2258 processes, 1813 execs.
 # #2649: one COMMIT_SUMMARY reader: 2242, 1802. #2677: test's findings are records: 2237, 1799; the acceptance check's: 2236, 1798;
 # the records library finds its folder with no subshell: 2234, 1797.
-FORK_BUDGET=$(( 1797 + BUDGET_MARGIN_TOTAL ))
+# #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
+# index, core requires read with no subshell: 2195, 1750.
+FORK_BUDGET=$(( 1750 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
@@ -261,7 +263,7 @@ FORK_BUDGET=$(( 1797 + BUDGET_MARGIN_TOTAL ))
 # #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237, then 2236, then 2234 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 2234 + BUDGET_MARGIN_TOTAL ))
+PROCESS_BUDGET=$(( 2195 + BUDGET_MARGIN_TOTAL ))   # #2677 steps 4–8: see FORK_BUDGET
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —
@@ -324,16 +326,16 @@ PROCESS_BUDGET=$(( 2234 + BUDGET_MARGIN_TOTAL ))
 # #2584: see FORK_BUDGET — 437 and 289 a dispatch.
 # #2611: a map group reads each element's primary output path in the shell,
 # not through awk. Measured on macOS: 427 processes a dispatch.
-DISPATCH_PROCS_BUDGET=$(( 426 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell)
+DISPATCH_PROCS_BUDGET=$(( 425 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425
 DISPATCH_PROCS_FLOOR=20
-DISPATCH_EXECS_BUDGET=$(( 289 + BUDGET_MARGIN_DISPATCH ))
+DISPATCH_EXECS_BUDGET=$(( 281 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281
 DISPATCH_EXECS_FLOOR=50
-STARTUP_PROCS_PER_PLUGIN_BUDGET=11
+STARTUP_PROCS_PER_PLUGIN_BUDGET=10   # #2677 steps 4–8: core requires read with no subshell
 STARTUP_PROCS_PER_PLUGIN_FLOOR=1
 STARTUP_EXECS_PER_PLUGIN_BUDGET=6
 # #1764: see FORK_BUDGET — 421 and 226 at start-up.
-STARTUP_PROCS_BUDGET=$(( 421 + BUDGET_MARGIN_STARTUP ))
-STARTUP_EXECS_BUDGET=$(( 226 + BUDGET_MARGIN_STARTUP ))
+STARTUP_PROCS_BUDGET=$(( 381 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221
+STARTUP_EXECS_BUDGET=$(( 221 + BUDGET_MARGIN_STARTUP ))
 STARTUP_EXECS_PER_PLUGIN_FLOOR=1
 
 # ─── the harness and the counter (tests/lib/fork-census.sh) ────────────────

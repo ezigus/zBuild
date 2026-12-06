@@ -13,15 +13,31 @@ _ZBUILD_TEST_AUTHOR_RESULT_LOADED=1
 # ADR-054 §6 (#2366): one outcome from the engine's list — `pass` when the
 # author finished, otherwise how it stopped. A router timeout is not a poor
 # authoring pass, it is no authoring pass at all.
+# _ta_spec_files_v <assoc-var> <design> <repo> — acceptance_spec_files_v's map
+# (each SPEC's test files), found once a try for that contract and repo and
+# kept: the records write and the result both read it (#2677, performance).
+_ta_spec_files_v() {
+    local -n _tsf="$1"; local _k="$2|$3" _i
+    if [[ "${_TA_SPEC_KEY:-}" != "$_k" ]]; then
+        declare -gA _TA_SPEC_MAP=(); acceptance_spec_files_v _TA_SPEC_MAP "$2" "$3"; _TA_SPEC_KEY="$_k"
+    fi
+    _tsf=(); for _i in "${!_TA_SPEC_MAP[@]}"; do _tsf[$_i]="${_TA_SPEC_MAP[$_i]}"; done
+}
+
 _ta_write_result() {
     local dir="$1" o="$2" r="$3" n="${4:-0}" fnd="${5:-[]}" ends="${6:-}" note="${7:-}"
     mkdir -p "$dir" 2>/dev/null || true
     # #2189: the author REPORTS the testfiles it owns; the engine denies every
     # other stage edits to them from this report (never from design.md by path).
     local _owned="[]" _design _repo="${ZBUILD_REPO_ROOT:-$_TA_ROOT}"
-    _design="$(earlier_acceptance_contract "$dir" 2>/dev/null || true)"
-    if [[ -s "$_design" ]] && declare -F acceptance_list_testfiles >/dev/null 2>&1; then
-        local _ol; _ol="$(acceptance_list_testfiles "$_design" "$_repo" 2>/dev/null || true)"
+    # The contract the records write found this try, else found here.
+    if [[ "${_TA_CONTRACT_DIR:-}" == "$dir" ]]; then _design="$_TA_CONTRACT"
+    else _design="$(earlier_acceptance_contract "$dir" 2>/dev/null || true)"; fi
+    local -A _tf_by=()
+    if [[ -s "$_design" ]] && declare -F acceptance_spec_files_v >/dev/null 2>&1; then
+        local _ol="" _oi _of
+        _ta_spec_files_v _tf_by "$_design" "$_repo"
+        for _oi in "${!_tf_by[@]}"; do for _of in ${_tf_by[$_oi]}; do _ol+="$_of"$'\n'; done; done
         _owned="$(jq -Rnc '[inputs | select(length > 0)] | unique' <<< "$_ol" 2>/dev/null || true)"
         [[ -n "$_owned" ]] || _owned="[]"
     fi
@@ -63,10 +79,9 @@ _ta_write_result() {
     # starts from them instead of running them to find them (#1801 run 40390919951).
     local _tf_lines="" _tf_ids=""
     if [[ -s "$_design" ]] && declare -F acceptance_list_spec_ids >/dev/null 2>&1; then
-        local -A _tf_specs=() _tf_by=()
+        local -A _tf_specs=()
         local -a _tf_order=()
         local _sid _f
-        acceptance_spec_files_v _tf_by "$_design" "$_repo"
         while IFS= read -r _sid; do
             [[ -n "$_sid" ]] || continue
             _tf_ids+="${_tf_ids:+, }$_sid"

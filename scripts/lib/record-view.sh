@@ -38,6 +38,44 @@ _ZB_REC_VIEW_JQ='
       end
   end'
 
+# Where a finding goes (#2677 step 4), shared by the prompt lines and the done
+# rule. makermaps: the run's makers ("kind:id,id … @PX:id"; zb_records_makers_v)
+# as {mk: kind → stages, px: prefix → stage}. targets: a finding's stages, in
+# order, each once: for each kind it names (kinds, and those a not-mine answer
+# re-points to, its stage's latest answer), the creators of the records of that
+# kind it names (about, by their prefix), or with none named, every creator of
+# the kind.
+_ZB_REC_TARGETS_JQ='
+def onceeach: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
+def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
+  | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
+     px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
+def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
+# What a finding points at: the ids and kinds it names, and those its stages'"'"'
+# latest not-mine answers re-point it to (the kinds of the records they name too).
+def pointing($kindof): . as $r | ($r | notmine) as $nm
+  | {ids: [($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)],
+     kinds: ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
+              ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach)};
+def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids | $p.kinds as $ks
+  | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
+      | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
+def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
+def isfinding: $rules[.kind].fields.about != null;
+def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
+# The done rule over the view: id -> {done, waits, nobody} for each open record.
+def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+  # What each open finding points at, as routing reads it (pointing): the
+  # records it names, and each kind it names no record of, whose every record
+  # it names (#2677).
+  | [$v[] | select(isfinding and isopen) | pointing($kindof)] as $pts
+  | ([$pts[].ids[] | {key: ., value: true}] | from_entries) as $named
+  | ([$pts[] | . as $p | $p.kinds[] | . as $k | select(any($p.ids[]; $kindof[.] == $k) | not) | {key: ., value: true}] | from_entries) as $kindneed
+  | [$v[] | select(isopen) | . as $r
+      | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}}
+        else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
+        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not) and ($kindneed[.kind] | not)), waits: $w, nobody: null}} end] | from_entries;'
+
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
 # _ZB_REC_VIEW_OUT (no subshell for the caller). The
@@ -61,7 +99,7 @@ _zb_rec_view_run() {
         _i=$((_i + 1))
     done
     _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
-        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
+        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_TARGETS_JQ $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     case "$_res" in
         "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;
@@ -84,35 +122,55 @@ zb_rec_view() {
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
-# zb_rec_done_v <done-var> <waits-var> <seen> <file…> — the done rule (decided
-# with the user, 2026-12-05). <seen>: each kind and the stages of the run that
-# see it, "kind:stage,stage kind:stage" (ZBUILD_RECORDS_SEEN). A record of a
-# kind with an `about` field is a finding: open until its raiser closes it, and
-# while open it keeps every record its `about` names from being done. Any other
-# record is done when every stage that sees its kind, its raiser aside, has
-# stated its status on it since its latest change, and no open finding names it.
-# A closed record is neither. <done-var>: the done ids, space-padded;
-# <waits-var>: one line for each record not done that waits on a stage, "<id>
-# <stage> <stage>…". One jq. Rc as zb_rec_view's.
+# zb_rec_done_v <done-var> <waits-var> <nobody-var> <seen> <makers> <file…> —
+# the done rule (decided with the user, 2026-12-05). <seen>: each kind and the
+# stages of the run that see it, "kind:stage,stage kind:stage"
+# (zb_records_seen_run_v); <makers>: the run's makers (zb_records_makers_run_v).
+# A record of a kind with an `about` field is a finding: open until its raiser
+# closes it, and while open it keeps every record its `about` names from being
+# done. Any other record is done when every stage that sees its kind, its raiser
+# aside, has stated its status on it since its latest change, and no open
+# finding names it. A closed record is neither. <done-var>: the done ids,
+# space-padded; <waits-var>: one line for each record not done that waits on a
+# stage, "<id> <stage> <stage>…"; <nobody-var>: one line for each open finding
+# no stage of the run can take (#2677 step 4), "<id> <kind,kind>". One jq. Rc as
+# zb_rec_view's.
 zb_rec_done_v() {
-    local -n _zrd="$1" _zrw="$2"; local _seen="$3"; shift 3
-    _zrd=" "; _zrw=""
-    _zb_rec_view_run 'def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
-      def isfinding: $rules[.kind].fields.about != null;
-      def viewtail: . as $v
-      | ([$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries) as $sb
-      | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
-      | [$v[] | select(isopen) | . as $r
-          | if isfinding then {id, done: false, waits: []}
-            else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
-            | {id, done: (($w | length) == 0 and ($named[.id] | not)), waits: $w} end] as $d
+    local -n _zrd="$1" _zrw="$2" _zrn="$3"; local _seen="$4" _mk="$5" _l; shift 5
+    _zrd=" "; _zrw=""; _zrn=""
+    _zb_rec_view_run 'def viewtail: . as $v | donemap(seenmap($seen); makermaps($makers)) as $dm
+      | [$v[] | select(isopen) | {id} + $dm[.id]] as $d
       | "OK " + ([$d[] | select(.done) | .id] | join(" "))
-        + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""));' \
-        --arg seen "$_seen" -- "$@" || return
+        + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""))
+        + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""));' \
+        --arg seen "$_seen" --arg makers "$_mk" -- "$@" || return
     local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"
     _zrd=" ${_first#OK } "; [[ "$_zrd" == "  " ]] && _zrd=" "
-    [[ "$_ZB_REC_VIEW_OUT" == *$'\n'* ]] && _zrw="${_ZB_REC_VIEW_OUT#*$'\n'}"
+    [[ "$_ZB_REC_VIEW_OUT" == *$'\n'* ]] || return 0
+    while IFS= read -r _l; do
+        [[ -n "$_l" ]] || continue
+        if [[ "$_l" == '!'* ]]; then _zrn+="${_zrn:+$'\n'}${_l#!}"; else _zrw+="${_zrw:+$'\n'}$_l"; fi
+    done <<< "${_ZB_REC_VIEW_OUT#*$'\n'}"
     return 0
+}
+
+# zb_records_stop_reason_v <var> <own-file> <makers> <file…> — why the try of
+# the stage whose records file is <own-file> stops the run (#2677 step 4): the
+# first of its open findings meant for a stage whose manifest says stops_run
+# ("!<id>" in <makers>), "<id>: <text>"; empty when there is none. With no such
+# stage in the run, nothing is read. Rc as zb_rec_view's.
+zb_records_stop_reason_v() {
+    local -n _zsr="$1"; local _own="$2" _mk="$3" _by="" _c=""; shift 3
+    _zsr=""
+    [[ " $_mk" == *" !"* && -s "$_own" ]] || return 0
+    IFS= read -r -d '' _c < "$_own" || true
+    [[ "$_c" =~ \"by\":\"([a-z][a-z0-9_-]*)\" ]] && _by="${BASH_REMATCH[1]}"
+    _zb_rec_view_run 'def viewtail: makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
+      | ([$makers | split(" ")[] | select(startswith("!")) | ltrimstr("!")]) as $stop
+      | [.[] | select(.by == $owner and $rules[.kind].fields.about != null) | select(.state as $st | ($rules[.kind].closed | index($st)) == null)
+          | select(any(targets($m; $kindof)[]; . as $t | $stop | index($t))) | "\(.id): \(.text)"] | first // "";' \
+        --arg makers "$_mk" --arg owner "$_by" -- "$@" || return
+    _zsr="$_ZB_REC_VIEW_OUT"
 }
 
 # zb_rec_message <from> <to> <carries> <owes> <file…> — a message from one stage

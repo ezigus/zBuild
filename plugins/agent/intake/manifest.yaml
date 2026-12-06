@@ -24,6 +24,24 @@ takes:
 records:
   creates: [requirement]
   sees: []
+  kinds:
+    requirement:
+      description: "what the issue asks for, in intake's words, each with the part of the issue it came from; a limit is a requirement the change must not break"
+      words:
+        open: "intake holds it as a requirement of the issue"
+        removed: "intake took it out: the issue no longer asks for it"
+        rejudge: "the issue's words for it changed: it must be judged again"
+        holds: "a stage checked it and found it right as it stands"
+  types:
+    requirement:
+      requirement:
+        description: "something the issue asks the change to do"
+        raise_when: "when the change does not do it, or it cannot be tested, or it contradicts the code or an ADR"
+        fields: [source, tag]
+      limit:
+        description: "something the change must not break (its limit field true)"
+        raise_when: "when the change breaks it"
+        fields: [limit, source, tag]
 
 hooks:
   run: intake_run

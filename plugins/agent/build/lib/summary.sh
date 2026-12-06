@@ -244,7 +244,7 @@ _build_write_build_summary() {
 
     # #2565 (ADR-071, ADR-072 §3): a finished try answers every design step; a
     # step refused or unanswered makes it unusable, and build goes round again.
-    _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_DISP=""
+    _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_DISP="" _BUILD_STEP_RAN=0
     # The answers — this try's and those an earlier try's result carries — read
     # once: the summary keeps them and the trace check reads them (#2629).
     local _sum_answers_json="[]" _sum_afj="{}"

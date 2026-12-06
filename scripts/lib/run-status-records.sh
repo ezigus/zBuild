@@ -70,13 +70,14 @@ rsc_records_v() {
     if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_DONE_SD:-}" != "$sd" ]]; then
         local -a _rsf=("$sd"/artifacts/*-records.json)
         # Not worked out (no template to read): nothing is taken as done.
-        local seen
-        _RSC_DONE=" "; _RSC_WAITS=""
+        local seen mk=""
+        _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""
+        zb_records_makers_run_v mk || mk=""
         [[ -f "${_rsf[0]}" ]] && zb_records_seen_run_v seen \
-            && { zb_rec_done_v _RSC_DONE _RSC_WAITS "$seen" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; }; }
+            && { zb_rec_done_v _RSC_DONE _RSC_WAITS _RSC_NOBODY "$seen" "$mk" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; _RSC_NOBODY=""; }; }
         _RSC_DONE_SD="$sd"
     fi
-    local id w
+    local id w mk="${ZBUILD_RECORDS_MAKERS:-}"
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
         if _rsc_record_head "$l"; then
@@ -86,6 +87,12 @@ rsc_records_v() {
             if (( keep )) && [[ "$w" == *$'\n'"$id "* ]]; then
                 w="${w#*$'\n'"$id "}"; w="${w%%$'\n'*}"
                 l+=" (waits on ${w// /, })"
+            fi
+            # #2677 step 4: a finding no stage of the run can take says so.
+            w=$'\n'"${_RSC_NOBODY:-}"
+            if (( keep )) && [[ -n "$mk" && "$w" == *$'\n'"$id "* ]]; then
+                w="${w#*$'\n'"$id "}"; w="${w%%$'\n'*}"
+                l+=" (no stage in this run creates ${w//,/ or })"
             fi
         fi
         (( keep )) && _rrv+="${_rrv:+$'\n'}$l"

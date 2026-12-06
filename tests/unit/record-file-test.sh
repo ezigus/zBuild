@@ -176,55 +176,63 @@ assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes g
 # ── F5 ───────────────────────────────────────────────────────────────────────
 B="$T/records-build.json"
 _m5="$(zb_rec_message engine build TELOCK-2 TELOCK-2 "$F")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "released in the EXIT trap" '{"quote": "scripts/lib/x.sh | trap release EXIT"}'
+zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "released in the EXIT trap" '{"quote": "scripts/lib/x.sh | trap release EXIT"}'
 assert_eq "[F5] an answer is kept in the answering stage's own file, its kind and the state seen from the message" \
-    "TELOCK-2|finding|answered|open|released in the EXIT trap|build|run-a|1|scripts/lib/x.sh | trap release EXIT" \
+    "TELOCK-2|finding|fixed|open|released in the EXIT trap|build|run-a|1|scripts/lib/x.sh | trap release EXIT" \
     "$(jq -r '.answers[0] | "\(.id)|\(.kind)|\(.state)|\(.seen)|\(.text)|\(.by)|\(.run)|\(.try)|\(.quote)"' "$B")"
 assert_eq "[F5] it names the record it answered by the record's stamp, never its text" "yes|no" \
     "$(_yes test "$(jq -r '.answers[0].of' "$B")" == "$(_get "$F" TELOCK-2 .born)")|$(_yes grep -q 'a try that is not a number' <<< "$(jq -r '.answers[0].of' "$B")")"
 assert_eq "[F5] the answered record is untouched: only its raiser changes it" "open" "$(_get "$F" TELOCK-2 .state)"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "and again, a later try"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "and again, a later try"
 assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"
-zb_rec_answer "$F" test "$_m5" TELOCK-2 answered "my own" 2> "$T/f5.err"; _rc=$?
+zb_rec_answer "$F" test "$_m5" TELOCK-2 fixed "my own" 2> "$T/f5.err"; _rc=$?
 assert_eq "[F5] an answer to one's own record is refused" "1|yes" "$_rc|$(_yes grep -q "TELOCK-2 is test's own record: move or note it" "$T/f5.err")"
 # A file put back from a copy older than a message: its stage still answers none of its own.
 _pb="$T/putback.json"; zb_rec_new_v _id "$_pb" test finding TEFIND "one"; zb_rec_new_v _id "$_pb" test finding TEFIND "two"
 _mpb="$(zb_rec_message engine test "TEFIND-2" "" "$_pb")"; jq -c 'del(.records[1]) | .next.TEFIND = 2' "$_pb" > "$_pb.x" && mv "$_pb.x" "$_pb"
-zb_rec_answer "$_pb" test "$_mpb" TEFIND-2 answered "mine once" 2> "$T/f5p.err"; _rc=$?
+zb_rec_answer "$_pb" test "$_mpb" TEFIND-2 fixed "mine once" 2> "$T/f5p.err"; _rc=$?
 assert_eq "[F5] an id of the stage's own prefix is never answered, though its file no longer holds it" "1|yes" \
     "$_rc|$(_yes grep -q "TEFIND-2 is test's own record: move or note it" "$T/f5p.err")"
-_id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 answered "a new file knows no prefix yet" > /dev/null
+_id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 fixed "a new file knows no prefix yet" > /dev/null
 zb_rec_new_v _id "$_pn" test finding TEFIND "a"; zb_rec_new_v _id2 "$_pn" test finding TEFIND "b"; _rc=$?
 assert_eq "[F5] a new record never takes an id the file already holds an answer to" "0|TEFIND-3 TEFIND-4" "$_rc|$_id $_id2"
-# #2677 (decided with the user 2026-12-04): "not mine" takes the path "done"
-# takes, an answer in the answering stage's own file, naming who fixes it.
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "the design must change: no test can see the lock" '{"fix": "design"}'
-assert_eq "[F5] a finding may be answered not-mine, the answer naming who fixes it (fix)" "not-mine|design" \
-    "$(jq -r '.answers[-1] | "\(.state)|\(.fix)"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "the Design!"}' 2> "$T/f5f.err"; _rc=$?
-assert_eq "[F5] an answer's fix is words (who fixes it), or it is refused, said so" "1|yes" \
-    "$_rc|$(_yes grep -q "an answer's fix names who fixes it in words" "$T/f5f.err")"
+# #2677 step 4: "not mine" re-points a finding: to the records it names
+# (about, their ids) or, with none, to the kinds that must change (kinds).
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "the design must change: no test can see the lock" '{"kinds": ["design-part"]}'
+assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (kinds)" "not-mine|design-part" \
+    "$(jq -r '.answers[-1] | "\(.state)|\(.kinds | join(","))"' "$B")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": ["TELOCK-1"]}'
+assert_eq "[F5] ...or to the records it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about | join(","))"' "$B")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["the Design!"]}' 2> "$T/f5f.err"; _rc=$?
+assert_eq "[F5] kinds that are no kind of the rules are refused, said so" "1|yes" \
+    "$_rc|$(_yes grep -q "an answer's kinds name kinds of the rules" "$T/f5f.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["not an id"]}' 2> "$T/f5a.err"; _rc=$?
+assert_eq "[F5] about that names no record id is refused, said so" "1|yes" \
+    "$_rc|$(_yes grep -q "an answer's about names record ids" "$T/f5a.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "design"}' 2> "$T/f5x.err"; _rc=$?
+assert_eq "[F5] who fixes it (fix) is no longer kept: refused as a note key" "1|yes" \
+    "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote, about and kinds" "$T/f5x.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
-    "$_rc|$(_yes grep -q 'a finding is answered answered, assumed or not-mine, not closed' "$T/f5b.err")"
+    "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong or not-mine, not closed' "$T/f5b.err")"
 _ch="$T/records-build-change.json"; zb_rec_new_v _id "$_ch" build change BUTRAP "release the lock in the trap"
 zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" wrong "the trap is set late" 2> "$T/f5w.err"; _rc=$?
-assert_eq "[F5] a change is answered fine only: wrong is refused, sending its writer to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
-    "$_rc|$(_yes grep -q 'a change is answered fine, not wrong: raise a finding to say it is wrong' "$T/f5w.err")"
-zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" fine "checked" 2> "$T/f5w2.err"; _rc=$?
-assert_eq "[F5] a stage's status on a change, fine, is kept" "0|fine" "$_rc|$(jq -r '.answers[-1].state' "$T/records-test-ch.json")"
-zb_rec_answer "$B" build "$_m5" TELOCK-1 answered "not carried" 2> "$T/f5c.err"; _rc=$?
+assert_eq "[F5] a change is answered holds only: wrong is refused, sending its writer to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
+    "$_rc|$(_yes grep -q 'a change is answered holds, not wrong: raise a finding to say it is wrong' "$T/f5w.err")"
+zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" holds "checked" 2> "$T/f5w2.err"; _rc=$?
+assert_eq "[F5] a stage's status on a change, holds, is kept" "0|holds" "$_rc|$(jq -r '.answers[-1].state' "$T/records-test-ch.json")"
+zb_rec_answer "$B" build "$_m5" TELOCK-1 fixed "not carried" 2> "$T/f5c.err"; _rc=$?
 assert_eq "[F5] an answer to a record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not in the message' "$T/f5c.err")"
 _m5b="$(zb_rec_message engine build "TELOCK-2 TELOCK-1" "TELOCK-2" "$F")"
-zb_rec_answer "$B" build "$_m5b" TELOCK-1 answered "carried, not owed" 2> "$T/f5i.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5b" TELOCK-1 fixed "carried, not owed" 2> "$T/f5i.err"; _rc=$?
 assert_eq "[F5] a record the message shows but does not owe may be answered (decided with the user)" "0|TELOCK-1" "$_rc|$(jq -r '.answers[-1].id' "$B")"
-zb_rec_answer "$B" build '{"carries": ["TELOCK-2"]}' TELOCK-2 answered "a hand-made message" 2> "$T/f5d.err"; _rc=$?
+zb_rec_answer "$B" build '{"carries": ["TELOCK-2"]}' TELOCK-2 fixed "a hand-made message" 2> "$T/f5d.err"; _rc=$?
 assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|$(_yes grep -q 'make it with zb_rec_message' "$T/f5d.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "" 2> "$T/f5e.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "" 2> "$T/f5e.err"; _rc=$?
 assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 answered "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
-assert_eq "[F5] an answer keeps only why, accepted if, quote and who fixes it besides its text" "1|yes" \
-    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote and fix' "$T/f5g.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
+assert_eq "[F5] an answer keeps only why, accepted if, quote, about and kinds besides its text" "1|yes" \
+    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote, about and kinds' "$T/f5g.err")"
 _before="$(cat "$B")"
 for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "no of"}' \
            '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "no after"}' \
@@ -262,7 +270,7 @@ X="$T/records-x.json"; zb_rec_new_v _id "$X" test finding TEITEM "first"
 assert_eq "[F6] a new record is one jq and one mv" "jq mv " "$(_execs zb_rec_new_v _id "$X" test finding TEITEM "second")"
 assert_eq "[F6] a move is one jq and one mv" "jq mv " "$(_execs zb_rec_move "$X" test TEITEM-1 closed)"
 _m6="$(zb_rec_message engine build TEITEM-1 TEITEM-1 "$X")"
-assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build "$_m6" TEITEM-1 answered "x")"
+assert_eq "[F6] an answer is one jq and one mv" "jq mv " "$(_execs zb_rec_answer "$T/records-y.json" build "$_m6" TEITEM-1 fixed "x")"
 assert_eq "[F6] a file in a folder not made yet adds mkdir, once" "mkdir jq mv |jq mv " \
     "$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM x)|$(_execs zb_rec_new_v _id "$T/newdir/records.json" test finding TEITEM y)"
 _ops="$(jq -cn '[range(25) | {op: "new", kind: "finding", code: "TEITEM", text: "batch \(.)"}]
@@ -377,8 +385,8 @@ jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fie
         {"id": "BUTRAP-1", "kind": "change", "state": "wrong", "seen": "open", "of": "x", "after": "x", "text": "x", "by": "test"}]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
-    "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered answered, assumed or not-mine, not closed' "$T/f7e.out")"
-assert_eq "[F7] zb_rec_check names an answer to a change that is not fine" "yes" "$(_yes grep -q 'an answer to BUTRAP-1: a change is answered fine, not wrong: raise a finding' "$T/f7e.out")"
+    "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered fixed, wrong or not-mine, not closed' "$T/f7e.out")"
+assert_eq "[F7] zb_rec_check names an answer to a change that is not holds" "yes" "$(_yes grep -q 'an answer to BUTRAP-1: a change is answered holds, not wrong: raise a finding' "$T/f7e.out")"
 jq -c '.records += [.records[0] | .id = "BULOCK-1"]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7f.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names a record of another prefix" "1|yes" "$_rc|$(_yes grep -q 'BULOCK-1: this file.s records start with TE' "$T/f7f.out")"

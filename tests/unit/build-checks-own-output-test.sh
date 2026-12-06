@@ -81,13 +81,13 @@ assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/bu
 assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-records.json" || true)"
 
 # ── K6 / K7 ──────────────────────────────────────────────────────────────────
-_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.fix // [] | join(","))"' "$A/build-records.json" 2>/dev/null; }
-assert_eq "[K6] the secret is an open record of build's naming the code" "open|code" "$(_sec)"
+_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.kinds // [] | join(","))"' "$A/build-records.json" 2>/dev/null; }
+assert_eq "[K6] the secret is an open record of build's naming the code" "open|change" "$(_sec)"
 assert_eq "[K6] ...never a findings list in build-summary.json" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
 _build_records_set "$A" all "[]" >/dev/null 2>&1
-assert_eq "[K7] build's other checks, run to the end, do not close it" "open|code" "$(_sec)"
+assert_eq "[K7] build's other checks, run to the end, do not close it" "open|change" "$(_sec)"
 _build_stage_run_checked "$TEST_TEMP_DIR/run/state/scope.md" "$A/plan.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1
-assert_eq "[K7] the next try's change holds it no more: the secret check closes it" "closed|code" "$(_sec)"
+assert_eq "[K7] the next try's change holds it no more: the secret check closes it" "closed|change" "$(_sec)"
 
 # ── K8 ───────────────────────────────────────────────────────────────────────
 PASSES=("$SECRET")

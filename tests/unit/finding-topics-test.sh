@@ -37,10 +37,10 @@
 #                refuses an output that does
 #   F10 [guard] (review): an acceptance check that skips (a precondition unmet)
 #                writes no output by topic (#2677: none exist)
-#   F11 [change] (#2677, decided 2026-12-04): test's findings are its records,
-#                each naming who fixes it; test-author is shown a test's
-#                finding, never a failing file the code must fix (findings
-#                stay split)
+#   F11 [change] (#2677): test's findings are its records, each naming the
+#                kinds that must change; test-author is shown a test's finding,
+#                and a failing file too: it is about the test and the change
+#                (step 4)
 #   F12 [change] (review): a stage with no takes: is shown each finding once —
 #                from the output by topic, not again from the untagged result;
 #                test's records only to a stage that sees findings (#2677)
@@ -270,7 +270,7 @@ _pwt() {
 }
 _pta="$(_pwt test-author)"
 assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
-assert_not_contains "[F11] ...and not the failing file the code must fix" "$_pta" "OTHER-ONLY-CODE"
+assert_contains "[F11] ...and the failing file: it is about the test and the change (#2677 step 4)" "$_pta" "OTHER-ONLY-CODE"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
 R13="$TEST_TEMP_DIR/r13"; mkdir -p "$R13"; chmod 500 "$R13"

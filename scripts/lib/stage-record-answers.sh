@@ -6,10 +6,11 @@
 #
 # Until every stage moves to the reply form, a model answers with ANSWER lines
 # (zb_answers_finish reads them). An answer to a record is kept in the
-# answering stage's records file: done and wrong are `answered`; not mine is
-# `not-mine`, naming who fixes it when the answer says (fix: code, design,
-# test), so that stage is shown the finding; "the test is wrong:" or "the test
-# must change:" (with its colon) names the test whatever word it came with.
+# answering stage's records file: done is `fixed`, wrong `wrong`; not mine is
+# `not-mine`, re-pointing the finding to the kind that must change when the
+# answer says (code: change, design: design-part, test: test; #2677 step 4), so
+# that kind's creators are shown it; "the test is wrong:" or "the test must
+# change:" (with its colon) names the test whatever word it came with.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -22,6 +23,10 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "$_SRA_DIR/record-file.sh"
 declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 # shellcheck source=./stage-answers.sh
 declare -F zb_answer_kind_v >/dev/null 2>&1 || source "$_SRA_DIR/stage-answers.sh"
+
+# The kind a stage's word for who must act names (#2677 step 4): what a finding
+# or a not-mine answer keeps in its kinds.
+_ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
 # zb_stage_is_record <artifact_dir> <stage> <id> — rc 0 when another stage's
 # records file there holds <id> (read by the shell; the library writes them
@@ -37,7 +42,7 @@ zb_stage_is_record() {
 }
 
 # zb_stage_answer_word_v <word-var> <fix-var> <answer> — what an answer is, as
-# a record keeps it: answered (done, wrong) or not-mine, and who it names to fix
+# a record keeps it: fixed (done), wrong or not-mine, and who it names to fix
 # it (code, design, test; "" for none). "The test is wrong:" or "the test must
 # change:", with its colon, anywhere and in any marks (as build read it before
 # records), is not-mine for the test whatever word it came with or none;
@@ -48,7 +53,7 @@ zb_stage_answer_word_v() {
     _zsaw=""; _zsat=""
     if [[ "${3,,}" =~ $tw ]]; then _zsaw="not-mine"; _zsat="test"; return 0; fi
     zb_answer_kind_v _k "$3"
-    case "$_k" in done|wrong) _zsaw=answered ;; "not mine") _zsaw=not-mine ;; *) return 1 ;; esac
+    case "$_k" in done) _zsaw=fixed ;; wrong) _zsaw=wrong ;; holds) _zsaw=holds ;; "not mine") _zsaw=not-mine ;; *) return 1 ;; esac
     [[ "$_zsaw" == not-mine ]] && zb_answer_not_mine_v _why "$3" && zb_not_mine_target_v _zsat "$_why"
     return 0
 }
@@ -59,7 +64,7 @@ zb_stage_answer_word_v() {
 # only a real answer (done, wrong, not mine) to a record its prompt showed
 # (_ZB_ANS_FINDING) that another stage's records file holds; never one to the
 # stage's own prefix. A not mine naming <own-word> (the stage's own work)
-# names no one. Its text is the answer whole, on one line. Rc 3 when the
+# re-points it nowhere; one naming another word re-points it to that word's kind. Its text is the answer whole, on one line. Rc 3 when the
 # records cannot be read for the message.
 zb_stage_answer_ops_v() {
     local -n _zsao="$1" _zsaa="$5"; local art="${2%/}" st="$3" own="$4" a id w t l ans="" ids="" pre=""
@@ -85,7 +90,10 @@ zb_stage_answer_ops_v() {
     [[ -n "$ids" ]] || return 0
     local msg
     msg="$(zb_rec_message engine "$st" "$ids" "" "${files[@]}")" || return 3
-    _zsao="$(jq -nc --arg ans "$ans" --argjson m "$msg" '[ $ans | split("\n")[] | select(. != "") | split("\u001f")
+    # #2677 step 7: only a word the record's kind takes (holds for a requirement
+    # or a test; done, wrong or not mine for a finding) is an answer.
+    _zsao="$(jq -nc --arg ans "$ans" --argjson m "$msg" "$_ZB_REC_JQ_RULES $_ZB_FIX_KINDS_JQ"'[ $ans | split("\n")[] | select(. != "") | split("\u001f")
+        | select(. as $x | (kind($m.kinds[$x[0]]).answers // []) | index($x[1]))
         | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],
-           text: (.[3:] | join(" ")), note: (if .[2] != "" then {fix: .[2]} else {} end)} ]')" || { _zsao="[]"; return 3; }
+           text: (.[3:] | join(" ")), note: ([.[2]] | fixkinds | if length > 0 then {kinds: .} else {} end)} ]' "$_ZB_REC_RULES"/*.json)" || { _zsao="[]"; return 3; }
 }

@@ -1,5 +1,5 @@
 {
-  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). Only its raiser closes it; any other stage answers it.",
+  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It names the kinds that must change (kinds), the records it is about (about, their ids) and the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
   "initial": "open",
   "states": ["open", "confirmed", "overturned", "closed"],
   "closed": ["overturned", "closed"],
@@ -9,18 +9,20 @@
     {"from": ["open", "confirmed", "overturned"], "to": "closed"},
     {"from": ["closed"], "to": "open"}
   ],
-  "answers": ["answered", "assumed", "not-mine"],
+  "answers": ["fixed", "wrong", "not-mine"],
   "fields": {
     "check": {"type": "string"},
     "about": {"type": "array"},
+    "kinds": {"type": "array"},
+    "files": {"type": "array"},
     "quote": {"type": "string"},
     "severity": {"type": "string"},
     "score": {"type": "number"},
     "proven": {"type": "boolean"},
     "confirm_by": {"type": "string"},
     "log": {"type": "string"},
-    "fix": {"type": "array"},
     "source": {"type": "string"},
-    "handed_at": {"type": "number"}
+    "handed_at": {"type": "number"},
+    "type": {"type": "string"}
   }
 }

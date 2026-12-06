@@ -324,7 +324,7 @@ On #2534 run 45997137687 test-author wrote nothing in rounds 1 and 2 of the buil
 
 ## Amendment 2026-12-01 (#2675) — findings and their answers become records
 
-ADR-077 makes every finding a record, kept by the stage that raised it (amended 2026-12-02, #2677: each stage keeps its own records): the check that raised it, its state (open, confirmed, overturned, closed) and who may change it (only its raiser; every other stage answers it, answered or assumed, in its own file, and every answer is shared), and a message names the findings its reply owes an answer for. When the checks and their answers move (#2677–#2679), §5–§7's numbered items and kept answers are replaced by records; those issues amend this ADR. Nothing moves in #2675.
+ADR-077 makes every finding a record, kept by the stage that raised it (amended 2026-12-02, #2677: each stage keeps its own records): the check that raised it, its state (open, confirmed, overturned, closed) and who may change it (only its raiser; every other stage answers it, fixed, wrong or not-mine, in its own file, and every answer is shared), and a message names the findings its reply owes an answer for. When the checks and their answers move (#2677–#2679), §5–§7's numbered items and kept answers are replaced by records; those issues amend this ADR. Nothing moves in #2675.
 
 ## Amendment 2026-12-04 (#2677) — §5: test's findings carry record ids
 
@@ -332,7 +332,7 @@ Test's findings (the suite's, its own checks' and the acceptance check's) are re
 
 ## Amendment 2026-12-04 (#2677) — §6: an answer to a record is kept where records are
 
-Test-author still answers every finding with `ANSWER <id>:` lines (decided with the user, 2026-12-04: one answer form until build and the lenses move). An answer to a record another stage keeps is written as an answer in test-author's records file (ADR-077, amended 2026-12-04): `done` and `wrong` are `answered`, `not mine` is `not-mine` naming who fixes it when the answer says (the code, the design). That stage is then shown the finding with the answer; the raiser alone closes it. An answer to a finding not yet a record stays in the result and goes where it went (§6, #2599). Build does the same since #2677 PR 4a, through the one helper both use (`zb_stage_answer_ops_v`): its "the test is wrong" to a record is a not-mine naming the test.
+Test-author still answers every finding with `ANSWER <id>:` lines (decided with the user, 2026-12-04: one answer form until build and the lenses move). An answer to a record another stage keeps is written as an answer in test-author's records file (ADR-077, amended 2026-12-04): `done` is `fixed`, `wrong` is `wrong`, `not mine` is `not-mine` re-pointing the finding to the kind its words name (the code's change, the design's design part; ADR-077, amended 2026-12-06). That kind's creators are then shown the finding with the answer; the raiser alone closes it. An answer to a finding not yet a record stays in the result and goes where it went (§6, #2599). Build does the same since #2677 PR 4a, through the one helper both use (`zb_stage_answer_ops_v`): its "the test is wrong" to a record is a not-mine naming the test.
 
 ## Enforced by
 

@@ -57,7 +57,7 @@ zb_answers_collect_v() {
 # stage changed something for it), wrong (it does not hold), not mine (the
 # stage's job cannot fix it); empty when it is none of them, which is no answer.
 zb_answer_kind_v() {
-    local -n _zakv="$1"; local _zakv_re='^[^:]*:[[:space:]*_`]*(done|wrong|not[[:space:]]+mine)([^A-Za-z]|$)'
+    local -n _zakv="$1"; local _zakv_re='^[^:]*:[[:space:]*_`]*(done|wrong|holds|not[[:space:]]+mine)([^A-Za-z]|$)'
     _zakv=""
     [[ "${2,,}" =~ $_zakv_re ]] || return 0
     _zakv="${BASH_REMATCH[1]}"; [[ "$_zakv" == not* ]] && _zakv="not mine"

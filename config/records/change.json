@@ -1,5 +1,5 @@
 {
-  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage states its status on it, fine, or raises a finding about it.",
+  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage states its status on it, holds, or raises a finding about it.",
   "initial": "open",
   "states": ["open", "done", "wrong", "not-mine"],
   "closed": ["done"],
@@ -9,9 +9,10 @@
     {"from": ["open"], "to": "not-mine"},
     {"from": ["done", "wrong", "not-mine"], "to": "open"}
   ],
-  "answers": ["fine"],
+  "answers": ["holds"],
   "fields": {
     "step": {"type": "string"},
-    "files": {"type": "array"}
+    "files": {"type": "array"},
+    "type": {"type": "string"}
   }
 }
