@@ -34,7 +34,9 @@
 #             nor a closed one
 # V7 [change] the done rule (zb_rec_done_v): a record is done when every stage
 #             that sees its kind, its raiser aside, has stated its status on it
-#             since its latest change, and no open finding names it; one not
+#             since its latest change, and no open finding names it (one that
+#             needs its kind changed, naming no record of that kind, names
+#             every one of it); one not
 #             done names the stages it waits on; a finding is open until its
 #             raiser closes it; a closed record is neither
 set -uo pipefail
@@ -291,6 +293,10 @@ zb_records_seen_v SEEN7 "$PLG7" build
 assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 zb_records_seen_v SEEN7 "$PLG7"
 assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
+_fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" '{"kinds": ["requirement"], "about": ["tests/flag-test.sh"]}'
+assert_eq "[V7] an open finding that needs a kind changed, naming no record of it, keeps every record of that kind from done (#2677)" "|" "$(_done7)"
+zb_rec_field "$TE7" test "$_fk" about "$(jq -cn --arg i "$_q2" '[$i]')"
+assert_eq "[V7] ...naming one of it, only that one" "RQFLAG-1|" "$(_done7)"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 PLG8="$T/plugins8"

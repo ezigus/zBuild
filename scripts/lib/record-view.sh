@@ -63,10 +63,14 @@ def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":")
 # The done rule over the view: id -> {done, waits, nobody} for each open record.
 def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
   | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
+  # A kind an open finding needs changed, naming no record of it: the finding
+  # names every record of that kind (#2677).
+  | ([$v[] | select(isfinding and isopen) | ((.fields.about // []) | map(strings)) as $a
+      | (.fields.kinds // [])[] | strings | . as $k | select(any($a[]; $kindof[.] == $k) | not) | {key: ., value: true}] | from_entries) as $kindneed
   | [$v[] | select(isopen) | . as $r
       | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
-        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;'
+        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not) and ($kindneed[.kind] | not)), waits: $w, nobody: null}} end] | from_entries;'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
