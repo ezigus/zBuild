@@ -43,14 +43,14 @@ _ireq_prev_load() {
 # reply's REMOVED ids into _lr (limits) and _rr (requirements), the caller's. A
 # removed id is a limit's if it is one now, or was one, under an RQ id, in the
 # last list: a limit the issue no longer states is gone from this answer. Then
-# the writer's removals are held to the issue, and the check's answers checked.
+# the writer's removals are held to the issue; the check removes a limit or
+# leaves it (check.sh).
 _ireq_rmlim_route() {
     local _x
     for _x in ${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}; do
         if [[ "$4" == *" $_x "* ]] || _ireq_rmlim_was "$_x"; then _lr+="$_x "; else _rr+="$_x "; fi
     done
-    if [[ "$1" == REQUIREMENT ]]; then _ireq_rmlim_refuse "$_lr" "$2"
-    else _ireq_rmlim_answers "$3"; fi
+    [[ "$1" == REQUIREMENT ]] && _ireq_rmlim_refuse "$_lr" "$2"
     return 0
 }
 
@@ -70,60 +70,5 @@ _ireq_rmlim_refuse() {
         _ireq_in_norm "$_w" "$_ni" \
             && _IREQ_FORM+=("$_x is still in the issue (\"${_w:0:80}\") — keep it: LIMIT: $_x $_w")
     done
-    return 0
-}
-
-# _ireq_rmlim_block_v <var> <removed ids> — the check call's section of the
-# limits the writer removed, each with its words and the answer it needs; empty
-# when none was. Sets _IREQ_RMLIM_ASKED, the ids the check must answer.
-_ireq_rmlim_block_v() {
-    local -n _rb="$1"; _rb=""; _IREQ_RMLIM_ASKED=""
-    local _x _l=""
-    for _x in $2; do
-        _ireq_rmlim_was "$_x" || continue
-        [[ " $_IREQ_RMLIM_ASKED" == *" $_x "* ]] && continue   # removed twice, asked once
-        _l+="- $_x — ${_IREQ_PREV_TEXT[$_x]:-}"$'\n'; _IREQ_RMLIM_ASKED+="$_x "
-    done
-    [[ -n "$_l" ]] || return 0
-    _rb=$'\n'"REMOVED LIMITS (the list's writer says the issue no longer states them). Answer each with one line: GONE: <id> — <how the issue changed>, when the issue no longer states it; or STILL: <id>, when it still does, and it is kept:"$'\n'"$_l"
-}
-
-# _ireq_rmlim_answers <check reply> — each limit in _IREQ_RMLIM_ASKED needs a
-# GONE or STILL line, read as the reply's other labels are (bullet, bold and a
-# closing full stop aside); one without is refused in _IREQ_FORM. The STILL ids go in
-# _IREQ_RMLIM_STILL, for _ireq_rmlim_restore.
-_ireq_rmlim_answers() {
-    _IREQ_RMLIM_STILL=""
-    local _x _line _gone=" " _still=" " _re='^(GONE|STILL):[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)\.?([[:space:]]*(—|–|-|:)[[:space:]]*(.*[^[:space:]]))?[[:space:]]*$'
-    while IFS= read -r _line; do
-        zb_reply_label_line_v _line "$_line" 'GONE|STILL'
-        [[ "$_line" =~ $_re ]] || continue
-        if [[ "${BASH_REMATCH[1]}" == STILL ]]; then _still+="${BASH_REMATCH[2]} "
-        elif [[ -n "${BASH_REMATCH[5]}" ]]; then _gone+="${BASH_REMATCH[2]} "
-        else _IREQ_FORM+=("the GONE: line for ${BASH_REMATCH[2]} does not say how the issue changed — GONE: ${BASH_REMATCH[2]} — <how the issue changed>"); fi
-    done <<< "$1"
-    for _x in ${_IREQ_RMLIM_ASKED:-}; do
-        if [[ "$_still" == *" $_x "* ]]; then _IREQ_RMLIM_STILL+="$_x "
-        elif [[ "$_gone" != *" $_x "* ]]; then
-            _IREQ_FORM+=("the removed limit $_x is not answered — GONE: $_x — <how the issue changed>, or STILL: $_x")
-        fi
-    done
-    return 0
-}
-
-# _ireq_rmlim_restore — in the list builder: a limit the check answered STILL
-# goes back in the caller's list (ids, texts, _lims) under its own id, and out
-# of the removed ones (rm_ids, rm_why); once, and not when the list already has
-# its words as a limit under another id.
-_ireq_rmlim_restore() {
-    local _x i _t _have
-    for _x in ${_IREQ_RMLIM_STILL:-}; do
-        _t="${_IREQ_PREV_TEXT[$_x]:-}"; _have=""
-        for i in "${!ids[@]}"; do [[ "${ids[i]}" == "$_x" || ( "${texts[i]}" == "$_t" && "$_lims" == *" ${ids[i]} "* ) ]] && _have=1; done
-        [[ -n "$_have" ]] && continue
-        ids+=("$_x"); texts+=("${_IREQ_PREV_TEXT[$_x]:-}"); _lims+=" $_x "
-        for i in "${!rm_ids[@]}"; do [[ "${rm_ids[i]}" == "$_x" ]] && unset 'rm_ids[i]' 'rm_why[i]'; done
-    done
-    rm_ids=("${rm_ids[@]+"${rm_ids[@]}"}"); rm_why=("${rm_why[@]+"${rm_why[@]}"}")
     return 0
 }

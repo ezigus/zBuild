@@ -65,13 +65,20 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+
+print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
+setup_test_env "record-render-secrets"
+# The draws are tried on a field of every JSON type: since #2678 no kind's
+# field is an object, so these tests read the kinds from a copy of the rules
+# whose requirement source is one (ZBUILD_RECORD_RULES, the library's own way
+# to name another rules folder).
+mkdir -p "$TEST_TEMP_DIR/rules"; cp "$REPO_ROOT"/config/records/*.json "$TEST_TEMP_DIR/rules/"
+jq '.fields.source.type = "object"' "$REPO_ROOT/config/records/requirement.json" > "$TEST_TEMP_DIR/rules/requirement.json"
+export ZBUILD_RECORD_RULES="$TEST_TEMP_DIR/rules"
 # shellcheck source=../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
-
-print_test_header "record secrets and ids not let through (#2676, #2677, ADR-077 §9)"
-setup_test_env "record-render-secrets"
 T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 S="$T/records.json"; _id=""; _svn=0

@@ -1,16 +1,14 @@
 #!/usr/bin/env bash
 # plugins/agent/intake/lib/unclear.sh — what intake finds unclear in the issue
 # (#2571, ADR-070 §1, ADR-069 §12): raised by its writing call in the one form,
-# kept in intake's result (data.unclear), and judged each try by its check.
+# kept as a question finding in intake's records (#2678), and judged each try by
+# its check, which closes it (check.sh).
 #
 # The writing call is told the rule (ZB_UNCLEAR_RULES) and each line it writes
 # is held to the one form against the issue (zb_unclear_check_v); a bad line is
 # asked again with intake's re-ask, and left out — noted — if it is still bad.
-# The check (the missing-requirements call) is shown the questions intake
-# carried from its last result (zb_unclear_judge_block_v) and its answers are
-# read by the shared reader (zb_unclear_answers_v): answered or not needed is
-# dropped, open is kept, and a question it gives no usable answer for is asked
-# again, then kept: only intake's own check retires intake's question.
+# Intake's result carries the open questions (data.unclear) and those its check
+# closed this try (data.unclear_dropped), read from its records.
 #
 # Sourced library (by requirements.sh): no set -euo pipefail.
 
@@ -20,20 +18,13 @@ _ZBUILD_INTAKE_UNCLEAR_LOADED=1
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 
 # _ireq_unclear_reply <label> <reply> <issue> <problem_var> — the UNCLEAR lines
-# of one answer. For the writing call (REQUIREMENT) each line it raised: the good
-# ones into _IREQ_UQ_NEW, what is wrong with the rest into <problem_var>
-# (_IREQ_UQ_BAD keeps the bad lines, for the note). For the check (MISSING) its
-# answers to the carried questions: _IREQ_UQ_DROP (as zb_unclear_answers_v gives
-# them) and <problem_var>.
+# of the writing call's (REQUIREMENT) answer: the good ones into _IREQ_UQ_NEW,
+# what is wrong with the rest into <problem_var> (_IREQ_UQ_BAD keeps the bad
+# lines, for the note).
 _ireq_unclear_reply() {
     local -n _iur_p="$4"; local _iur_l _iur_w; local -a _iur_all=() _iur_k=()
     _iur_p=""
-    if [[ "$1" == MISSING ]]; then
-        _IREQ_UQ_DROP=()
-        [[ -n "${_IREQ_UQ_CARRIED:-}" ]] || return 0
-        zb_unclear_answers_v _iur_k _IREQ_UQ_DROP _iur_p "$2" "$_IREQ_UQ_CARRIED" "$3"
-        return 0
-    fi
+    [[ "$1" == REQUIREMENT ]] || return 0
     _IREQ_UQ_NEW=(); _IREQ_UQ_BAD=()
     zb_unclear_lines_text_v _iur_all "$2"
     for _iur_l in ${_iur_all[@]+"${_iur_all[@]}"}; do

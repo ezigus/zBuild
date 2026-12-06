@@ -19,6 +19,8 @@ _ZBUILD_INTAKE_REQUIREMENTS_LOADED=1
 # sources this file alone.
 declare -F zb_reply_join_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/reply-units.sh" 2>/dev/null || true
+# shellcheck source=../../../../scripts/lib/helpers.sh
+declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/helpers.sh"
 # shellcheck source=../../../../scripts/lib/item-ids.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
 # shellcheck source=../../../../scripts/lib/trace.sh
@@ -26,7 +28,7 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # #2477: the engine and fingerprint a kept list is checked against.
 # shellcheck source=../../../../scripts/lib/judge.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
-# #2569: a MISSING line is held to the issue's words.
+# #2569: a requirement the check adds is held to the issue's words.
 # shellcheck source=missing-quote.sh
 source "${BASH_SOURCE[0]%/*}/missing-quote.sh"
 # #2571 (ADR-070 §1, ADR-069 §12): what intake finds unclear, in the one form.
@@ -101,10 +103,9 @@ _ireq_parse() {
     # (all capitals, or a digit in it — LIMIT-OUT1, LIMSCOPE-1 — never a
     # hyphenated word such as "Read-only")
     local re_rm='^[[:space:]]*REMOVED:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
-    local re_nr='^[[:space:]]*NOT-A-REQUIREMENT:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
-    _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=() _IREQ_NR_IDS=() _IREQ_NR_WHY=()
+    _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=()
     _IREQ_LIMITS=" "; declare -gA _IREQ_FROM=()
-    while IFS= read -r line; do zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
+    while IFS= read -r line; do zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|REMOVED'   # #2649: marks aside
         # #2550 (ADR-070 §1): an item the issue says not to do is a limit, in
         # either call's answer, and keeps its "Do not".
         if [[ "$line" =~ ^[[:space:]]*LIMIT:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]]; then
@@ -122,12 +123,6 @@ _ireq_parse() {
             fi
             continue
         fi
-        # #2476: the check names a listed item that is not a requirement.
-        if [[ "$label" == MISSING && "$line" =~ $re_nr ]]; then
-            if [[ -n "${BASH_REMATCH[3]}" ]]; then _IREQ_NR_IDS+=("${BASH_REMATCH[1]}"); _IREQ_NR_WHY+=("${BASH_REMATCH[3]}")
-            else _IREQ_FORM+=("the NOT-A-REQUIREMENT: line for ${BASH_REMATCH[1]} gives no reason — NOT-A-REQUIREMENT: ${BASH_REMATCH[1]} — <why>"); fi
-            continue
-        fi
         if [[ "$label" == REQUIREMENT && "$line" =~ $re_rm ]]; then
             if [[ -n "${BASH_REMATCH[3]}" ]]; then _IREQ_RM_IDS+=("${BASH_REMATCH[1]}"); _IREQ_RM_WHY+=("${BASH_REMATCH[3]}")
             else _IREQ_FORM+=("the REMOVED: line for ${BASH_REMATCH[1]} gives no reason — say why it goes: REMOVED: ${BASH_REMATCH[1]} — <why>"); fi
@@ -135,7 +130,6 @@ _ireq_parse() {
         fi
         [[ "$line" =~ ^[[:space:]]*$label:[[:space:]]*(.*[^[:space:]])[[:space:]]*$ ]] || continue
         rest="${BASH_REMATCH[1]}"
-        _nn="${rest//[*_\`.]/}"; [[ "$label" == MISSING && "${_nn,,}" == none ]] && continue   # marks aside (#2649)
         if [[ "$rest" =~ $re_id || "$rest" =~ $re_odd ]]; then
             local _rid="${BASH_REMATCH[1]}" _rtx="${BASH_REMATCH[3]}"
             _ireq_from_cut_v _rtx "$_rid" "$_rtx"
@@ -144,7 +138,7 @@ _ireq_parse() {
             _IREQ_FORM+=("\"${rest:0:60}\" has no id — write it as $label: ${_IREQ_PX}<code>-<n> <the requirement>")
         fi
     done <<< "$2"
-    [[ "$label" == MISSING || ${#_IREQ_IDS[@]} -gt 0 || ${#_IREQ_FORM[@]} -gt 0 ]] \
+    [[ ${#_IREQ_IDS[@]} -gt 0 || ${#_IREQ_FORM[@]} -gt 0 ]] \
         || _IREQ_FORM+=("it has no REQUIREMENT: lines — write one line per requirement: REQUIREMENT: <id> <the requirement>")
     return 0
 }
@@ -197,13 +191,6 @@ _ireq_call_parsed() {
         _ireq_rmlim_route "$label" "$5" "$reply" "$_ik"
         zb_ids_check_v _iv "$_rp" "$4" "$_rn $_ln" "$_rr $_lr" "$5" "$_IREQ_PX" 0
         plain=""
-        for v in "${_IREQ_NR_IDS[@]+"${_IREQ_NR_IDS[@]}"}"; do
-            # #2550: a limit is kept — not dropped as a note (lens review).
-            [[ "${_IREQ_LIMS_NOW:-}" == *" $v "* ]] && { _IREQ_FORM+=("$v is a limit — something the change must not do — and is kept: write no NOT-A-REQUIREMENT line for it"); continue; }
-            # #2527: never "name a listed id" — on #1805 run 43130129438 that
-            # turned a note already removed into the removal of a requirement.
-            [[ " $6 " == *" $v "* ]] || _IREQ_FORM+=("NOT-A-REQUIREMENT: $v is not in the list, so leave that line out")
-        done
         # A requirement that names one of the issue's own items by its label
         # (#1805 run 42340358110: "Tests for R1–R5" reached checks that never
         # see the issue, and one took R1–R5 for the ids that looked like it).
@@ -213,20 +200,7 @@ _ireq_call_parsed() {
                     && _IREQ_FORM+=("${_IREQ_IDS[i]} writes $v, the issue's own name for one of its items — write the id of the requirement it means instead")
             done
         done
-        # #2569 (ADR-070 §1): what the check says is missing is the issue's own
-        # sentences, never a paraphrase or a part (#1764 run 44530053809). A
-        # limit's "Do not" may be intake's, so a limit is not held to it. The
-        # issue is made ready once, however many lines are held to it.
-        if [[ "$label" == MISSING ]]; then
-            for i in "${!_IREQ_IDS[@]}"; do
-                [[ "$_IREQ_LIMITS" == *" ${_IREQ_IDS[i]} "* ]] && continue
-                [[ -n "$_ni" ]] || _ireq_issue_norm_v _ni "$5"
-                _ireq_in_norm "${_IREQ_TEXTS[i]}" "$_ni" \
-                    || _unq+="${_IREQ_IDS[i]} is not in the issue's words: \"${_IREQ_TEXTS[i]:0:100}\""$'\n'
-            done
-        fi
-        # #2571 (ADR-070 §1): an UNCLEAR line the writer raised is in the one
-        # form; the check's answers to the carried questions can be used.
+        # #2571 (ADR-070 §1): an UNCLEAR line the writer raised is in the one form.
         local _usoft=""; _ireq_unclear_reply "$label" "$reply" "$5" _usoft
         # #2550: an id keeps its kind — a limit in the last list stays a limit.
         for i in "${!_IREQ_IDS[@]}"; do
@@ -309,7 +283,7 @@ _ireq_terms_v() {
 _intake_requirements_json_v() {
     local -n _irj="$1"; shift
     _irj=""; _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""
-    _IREQ_UQ_NEW=(); _IREQ_UQ_DROP=(); _IREQ_UQ_BAD=()
+    _IREQ_UQ_NEW=(); _IREQ_UQ_BAD=()
     local file="${2:-}" issue shown prompt i _o
     local -a ids=() texts=() rm_ids=() rm_why=()
     if [[ -z "$file" ]]; then

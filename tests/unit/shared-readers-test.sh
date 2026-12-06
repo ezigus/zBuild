@@ -8,7 +8,7 @@
 # the block form; the lens never saw a part step's not-needed reason; and
 # COMMIT_SUMMARY was parsed twice, bare only.
 #
-# R1 [change] intake reads REQUIREMENT:/LIMIT:/MISSING:/REMOVED: lines written
+# R1 [change] intake reads REQUIREMENT:/LIMIT:/REMOVED: lines written
 #             with a bullet, a number or bold
 set -uo pipefail
 
@@ -33,9 +33,6 @@ assert_eq "[#2649/R1] ...with their words" "the reader reads it|bold|numbered|Do
     "$(IFS='|'; printf '%s' "${_IREQ_TEXTS[*]:-}")"
 assert_eq "[#2649/R1] ...a bulleted REMOVED: line is read" "RQX-5" "${_IREQ_RM_IDS[*]:-}"
 assert_eq "[#2649/R1] ...and nothing is called malformed" "" "${_IREQ_FORM[*]:-}"
-_ireq_parse MISSING $'**MISSING:** RQX-4 the gap the list left (from P1)\n- NOT-A-REQUIREMENT: RQX-9 — it is how, not what'
-assert_eq "[#2649/R1] a bold MISSING: line is read" "RQX-4" "${_IREQ_IDS[*]:-}"
-assert_eq "[#2649/R1] ...and a bulleted NOT-A-REQUIREMENT: line" "RQX-9" "${_IREQ_NR_IDS[*]:-}"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 print_test_section "R2: a step's areas and serves, formatting aside"
@@ -270,8 +267,6 @@ done
 assert_eq "[#2649/R4] short prose with no id that mentions already_done is no report" "4" "$(grep -c '^G1||0$' "$TEST_TEMP_DIR/g.out")"
 assert_eq "[#2649/R4] a numbered <id>[tag]: block report is read" "DSX-1|0" "$(_l G2 g.out)"
 assert_eq "[#2649/R4] a report with why: and quote: lines under a long head is said, never dropped" "|1" "$(_l G3 g.out)"
-_ireq_parse MISSING $'**MISSING:** **none**\n- MISSING: None.'
-assert_eq "[#2649/R1] a bold or full-stopped LOOP_COMPLETE is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
 
 _ireq_parse REQUIREMENT $'`LIMIT:` LMX-3 Do not touch `core/router.sh`\nREQUIREMENT: RQX-6 keeps **every** line (from P1)'
 assert_eq "[#2649/R1] a self-closed label leaves the words' last mark; inline bold after the id stays" \
@@ -302,10 +297,8 @@ zb_design_step_split 'Add it | areas:__init__.py | serves: DSX-1'
 assert_eq "[#2649/R2] a path's own leading underscores are kept" "__init__.py" "${_ZB_STEP_AREAS//[[:space:]]/}"
 zb_design_step_split 'Add it | __areas:__ lib/a.sh | serves: DSX-1'
 assert_eq "[#2649/R2] ...an underscore-marked label's own marks are not" "lib/a.sh" "${_ZB_STEP_AREAS//[[:space:]]/}"
-_ireq_parse MISSING $'MISSING: _none_\nMISSING: `none`'
-assert_eq "[#2649/R1] an underscore- or code-marked LOOP_COMPLETE is none" "|" "${_IREQ_IDS[*]:-}|${_IREQ_FORM[*]:-}"
 _ireq_parse REQUIREMENT 'REQUIREMENT: none'
-assert_contains "[#2649/R1] ...only a LOOP_COMPLETE; a REQUIREMENT: none has no id" "${_IREQ_FORM[*]:-}" "no id"
+assert_contains "[#2649/R1] a REQUIREMENT: none has no id" "${_IREQ_FORM[*]:-}" "no id"
 (
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     for _r in $'SPEC DSX-1 is already_done\nWHY: x\nQUOTE: a.sh | old line' $'SPEC DSX-1 is already_done\nwhy: x' \
