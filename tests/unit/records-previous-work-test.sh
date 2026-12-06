@@ -8,23 +8,23 @@
 # findings, and the engine shows them each open record in Previous work as the
 # line they already answer by id.
 #
-# W1 [change] a stage whose manifest sees findings is shown test's open
-#             records meant for it, each `- <id> (opened by test): <text>`: a
-#             finding names who should act (fix: code, test, design…), and a
-#             stage is shown one whose fix it takes (<word>-findings); a
-#             closed one is not; a stage that sees none is not shown them
-#             (decided with the user, 2026-12-04: findings stay split)
+# W1 [change] a stage is shown test's open findings meant for it, each
+#             `- <id> (opened by test): <text>`: a finding names the kinds that
+#             must change, and goes to the stages of the run that create them
+#             (#2677 step 4); a failing check is about the test and the
+#             change; a closed one is not shown; a stage that creates neither
+#             kind is not shown it, whatever it sees
 # W2 [change] build's answers read that line: an answer to the record counts,
 #             one left out is named
 # W3 [change] a secret in a record's text is masked
-# W6 [change] the acceptance check's findings reach the stages that fix
-#             them, as the check writes them: design is shown one for the
-#             design, test-author one for a test, build one for the code
+# W6 [change] the acceptance check's findings reach the creators of the kinds
+#             they name: test-author one for a test, build one for the code;
+#             one for a design part no stage, while none creates design parts
 # W5 [change] the line ends with the record's current why (its quote), and
 #             stays one line whatever the why holds
-# W7 [change] a "not mine" answer naming who fixes it shows the finding to
-#             that stage with the answer; a later answer from the same stage
-#             replaces it
+# W7 [change] a "not mine" answer re-pointing it to a kind shows the finding
+#             to that kind's creators with the answer; a later answer from the
+#             same stage replaces it
 # W8 [change] test-author's own records reach its next try and design
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
@@ -80,26 +80,15 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
-assert_contains "[W1] build is shown test's open record, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
-_no "[W1] ...and test-author, which fixes tests, is not shown a failing check the code must fix" "$TA" "TEGUAR-2"
+assert_contains "[W1] build, which creates changes, is shown test's open failing check, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
+assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "- TEGUAR-2 (opened by test)"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
 _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
 _test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
-assert_contains "[W1] a finding the test or the code can fix (a far slower file) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
+assert_contains "[W1] a far slower file (the change's or the test's) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
 assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
-# A record from before fix, which the writer of then made: that writer is gone,
-# so the one field it never wrote is taken out of a record today's writer made.
-jq '(.records[] | select(.id == "TEGUAR-2") | .fields) |= del(.fix)' "$ART/test-records.json" > "$ART/r.tmp" && mv "$ART/r.tmp" "$ART/test-records.json"
-assert_contains "[W1] a finding that names no fixer (written before fix) is shown to every stage that sees findings" "$(_pw test-author)" "- TEGUAR-2 (opened by test)"
-export ZBUILD_STAGE_TRY=21
-_res '[{"check": "OPEN-CHECK", "detail": "found 1"}]'
-_test_records_write test "$ART" "$ART/test-results.json"
-_no "[W1] ...and test writes who fixes it on its next try, so the split holds again" "$(_pw test-author)" "TEGUAR-2"
-_nt="$TEST_TEMP_DIR/no-takes.yaml"; printf '%s\n' 'id: build' 'records:' '  sees: [finding]' > "$_nt"
-_idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-assert_contains "[W1] a stage that sees findings and takes everything (no takes:) is shown each" \
-    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$_nt")" "- TEGUAR-2 (opened by test)"
-_no "[W1] a stage that sees no findings is not shown them" "$IA" "TEGUAR-2"
+_no "[W1] a stage that creates neither kind is not shown it, though its manifest sees findings (design)" "$(_pw design)" "TEGUAR-2"
+_no "[W1] a stage that sees and creates nothing is not shown it" "$IA" "TEGUAR-2"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
 _a=()
@@ -135,41 +124,41 @@ _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json unclaime
     unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:SPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$ART" "$ART/test-results.json"; _TEST_AG=(); _TEST_AG_RAN=0
 _DS="$(_pw design)"; _TA6="$(_pw test-author)"; _BU6="$(_pw build)"
-assert_contains "[W6] design is shown the acceptance check's finding for the design" "$_DS" "lib/x.sh: unclaimed code"
-_no "[W6] ...not the one for a test" "$_DS" "SPEC-2: untagged spec"
+assert_contains "[W6] build is shown code no requirement covers (a change, and a design part)" "$_BU6" "lib/x.sh: unclaimed code"
 assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "SPEC-2: untagged spec"
-assert_contains "[W6] build is shown code no requirement covers (the design's and the code's)" "$_BU6" "lib/x.sh: unclaimed code"
-_no "[W6] ...not a WIRING file that is the design's alone" "$_BU6" "lib/w.sh: inert wiring"
-_no "[W6] ...nor the test's" "$_BU6" "SPEC-2: untagged spec"
+_no "[W6] build is not shown the test's" "$_BU6" "SPEC-2: untagged spec"
+_no "[W6] ...nor a WIRING file that is a design part's alone: no stage of this run creates design parts" "$_BU6" "lib/w.sh: inert wiring"
+_no "[W6] design, which creates no design parts yet, is shown none of them" "$_DS" "lib/x.sh: unclaimed code"
 
 # ── W7 ───────────────────────────────────────────────────────────────────────
-# W7 (#2677, decided with the user 2026-12-04): "not mine" is an answer kept in
-# the answering stage's records file, naming who fixes it; that stage is then
-# shown the finding, with the answer, though its raiser named another fixer.
+# W7 (#2677 step 4): "not mine" is an answer kept in the answering stage's
+# records file, re-pointing the finding to a kind; that kind's creators are
+# then shown it, with the answer.
 _ta_id="$(jq -r '.records[] | select(.text | contains("SPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
 _m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
-zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "SPEC-2's words name no output a test can see" '{"fix": "design"}'
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"kinds": ["change"]}'
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
-_DS7="$(_pw design)"
-assert_contains "[W7] design is shown a test's finding test-author answered not-mine for the design" "$_DS7" "SPEC-2: untagged spec"
-assert_contains "[W7] ...with the answer, naming who gave it" "$_DS7" "test-author answered not-mine: SPEC-2's words name no output a test can see"
-_no "[W7] build, which that answer does not name, is still not shown it" "$(_pw build)" "SPEC-2: untagged spec"
+_BU7="$(_pw build)"
+assert_contains "[W7] build is shown a test's finding test-author answered not-mine for the change" "$_BU7" "SPEC-2: untagged spec"
+assert_contains "[W7] ...with the answer, naming who gave it" "$_BU7" "test-author answered not-mine: the code must change: SPEC-2's output is never printed"
 
-# W7: the stage's latest answer is the one that counts: a later done takes the
-# finding back from the stage an earlier not mine named.
-zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" answered "done — the test now tags SPEC-2"
-_no "[W7] a later answer from the same stage replaces its not mine: design is no longer shown it" "$(_pw design)" "SPEC-2: untagged spec"
+# W7: the stage's latest answer is the one that counts: a later fixed takes the
+# finding back from the kind an earlier not mine named.
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" fixed "the test now tags SPEC-2"
+_no "[W7] a later answer from the same stage replaces its not mine: build is no longer shown it" "$(_pw build)" "SPEC-2: untagged spec"
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
 # W8 (#2677): test-author's own findings, its records, reach its next try (it
-# fixes tests) and design for one naming design; build is shown neither.
+# creates tests); one naming a design part reaches no stage of this run (none
+# creates design parts yet); build is shown neither.
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
 _TA_ANSWERS=()
 _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
 _ta_records_set "$ART" add design "SPEC-2 cannot be proven by any test: no output names the lock"
 assert_contains "[W8] test-author's next try is shown its own finding about a test" "$(_pw test-author)" "(opened by test-author): SPEC-1: the assertion checks the exit code"
-assert_contains "[W8] design is shown the one naming design" "$(_pw design)" "(opened by test-author): SPEC-2 cannot be proven by any test"
+assert_contains "[W8] ...and its own finding for a design part, as its raiser" "$(_pw test-author)" "(opened by test-author): SPEC-2 cannot be proven by any test"
+_no "[W8] design is not shown it: it creates no design parts yet" "$(_pw design)" "(opened by test-author): SPEC-2"
 _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────

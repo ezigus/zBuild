@@ -76,9 +76,9 @@ _test_records_write test "$ART" "$OUT"; _rc=$?
 assert_eq "[R1] one record per failing check, and one for a file that failed with none" "0|3" "$_rc|$(jq '.records | length' "$REC")"
 assert_eq "[R1] ids: test's prefix, a code from the file, a number" "TEGUAR-1 TEGUAR-2 TESTAT-1" "$(jq -r '[.records[].id] | join(" ")' "$REC")"
 assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh fails: no forbidden pipe" "$(jq -r '.records[0].text' "$REC")"
-assert_eq "[R1] its fields: the check, the file and what it points at, why, the log, who fixes it (the code)" \
-    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|found 1|$ART/test-output.log|code" \
-    "$(jq -r '.records[0].fields | "\(.check)|\(.about | join(","))|\(.quote)|\(.log)|\(.fix | join(","))"' "$REC")"
+assert_eq "[R1] its fields: the check, the files (the test file and what it points at), why, the log, the kinds that must change (the test and the change: #2677 step 4)" \
+    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|found 1|$ART/test-output.log|test,change" \
+    "$(jq -r '.records[0].fields | "\(.check)|\(.files | join(","))|\(.quote)|\(.log)|\(.kinds | join(","))"' "$REC")"
 assert_eq "[R1] a file with no failing check: one record for the file, its reason why" "tests/unit/state-test.sh fails|the file|timed out before finishing" \
     "$(jq -r '.records[2] | "\(.text)|\(.fields.check)|\(.fields.quote)"' "$REC")"
 assert_eq "[R1] the file is sound by the rules" "0" "$(zb_rec_check "$REC" >/dev/null 2>&1; echo $?)"
@@ -113,8 +113,8 @@ _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] test's own checks are records, each naming its file" \
     "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest" "$(_open)"
 assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.quote' "$REC" | cut -c1-33)"
-assert_eq "[R3] a far slower file is the test's or the code's to fix; a changed assertion file the code's" "code,test|code" \
-    "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.fix | join(",")), (.records[] | select(.id == "TEFPX-1") | .fields.fix | join(","))] | join("|")' "$REC")"
+assert_eq "[R3] a far slower file is the change's or the test's to fix; a changed assertion file the change's" "change,test|change" \
+    "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.kinds | join(",")), (.records[] | select(.id == "TEFPX-1") | .fields.kinds | join(","))] | join("|")' "$REC")"
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
 _TEST_FP_FINDINGS=(); _TEST_FP_CHECKED=("tests/unit/fp-test.sh")
 export ZBUILD_STAGE_TRY=41
@@ -167,7 +167,7 @@ _TEST_SLOW_FINDINGS=("tests/x 1-test.sh took 9 s" "tests/x 2-test.sh took 8 s");
 _test_records_write test "$A7" "$O7"
 _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
 assert_eq "[R7] six failures, six records: a check failing twice, a | in a name, a path with a space" "6" "$(jq '.records | length' "$A7/test-records.json")"
-assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest") | .fields.about[0]] | join("|")' "$A7/test-records.json")"
+assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest") | .fields.files[0]] | join("|")' "$A7/test-records.json")"
 
 # ── R8 ───────────────────────────────────────────────────────────────────────
 A8="$TEST_TEMP_DIR/r8"; mkdir -p "$A8"; O8="$A8/test-results.json"; R8F="$A8/test-records.json"
@@ -223,9 +223,9 @@ export ZBUILD_STAGE_TRY=101
 _TEST_AG=(); _TEST_AG_UNMEASURED=()
 _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json tautology:SPEC-1 untagged_spec:SPEC-2)" tautology:SPEC-1 untagged_spec:SPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"
-assert_eq "[R10] each problem the acceptance check reports is a record, naming who fixes it" \
-    "SPEC-1: tautology|design,test|SPEC-2: untagged spec|test" \
-    "$(jq -r '[.records[] | "\(.text)|\(.fields.fix | join(","))"] | join("|")' "$A10/test-records.json")"
+assert_eq "[R10] each problem the acceptance check reports is a record about its id, naming the kinds that must change" \
+    "SPEC-1: tautology|design-part,test|SPEC-1|SPEC-2: untagged spec|test|SPEC-2" \
+    "$(jq -r '[.records[] | "\(.text)|\(.fields.kinds | join(","))|\(.fields.about | join(","))"] | join("|")' "$A10/test-records.json")"
 assert_contains "[R10] ...its why the check's own words" "$(jq -r '.records[1].fields.quote' "$A10/test-records.json")" "SPEC-2: no assertion in the test files carries its tag"
 export ZBUILD_STAGE_TRY=102
 _TEST_AG=(); _TEST_AG_RAN=0; _test_records_write test "$A10" "$O10"

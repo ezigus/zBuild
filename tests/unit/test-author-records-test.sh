@@ -49,36 +49,36 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 R="$ART/test-author-records.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
-_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\(.fields.fix | join(","))"' "$R"; }
+_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\((.fields.kinds // []) | join(","))"' "$R"; }
 
 # ── TR1 ──────────────────────────────────────────────────────────────────────
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message" \
                "design"$'\x1f'"SPEC-2 cannot be proven by any test: no output names the lock")
 _ta_records_write "$ART" all
 assert_eq "[TR1] its finding about a test is a record it fixes itself" "TAREC-1|open|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
-assert_eq "[TR1] ...one only design can fix names design" "TAREC-2|open|design" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR1] ...one only design can fix names design" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=2
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message")
 _ta_records_write "$ART" all
 assert_eq "[TR2] one found again keeps its id" "TAREC-1|open|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
-assert_eq "[TR2] one not found again on a try whose checks ran is closed" "TAREC-2|closed|design" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR2] one not found again on a try whose checks ran is closed" "TAREC-2|closed|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 export ZBUILD_STAGE_TRY=3
 _TA_REC_LINES=("design"$'\x1f'"SPEC-2 cannot be proven by any test: no output names the lock")
 _ta_records_write "$ART" all
-assert_eq "[TR2] a closed one found again is reopened under its id" "TAREC-2|open|design" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR2] a closed one found again is reopened under its id" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 assert_eq "[TR2] ...and the one fixed is closed" "TAREC-1|closed|test" "$(_rec "SPEC-1: the assertion checks the exit code, not the message")"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _TA_REC_LINES=("design"$'\x1f'"SPEC-3 already met by the code from before this change")
 _ta_records_write "$ART" add
-assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-3|open|design" "$(_rec "SPEC-3 already met by the code from before this change")"
-assert_eq "[TR3] ...and closes none" "TAREC-2|open|design" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
+assert_eq "[TR3] a try that ended before its checks ran adds what it found" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] ...and closes none" "TAREC-2|open|design-part" "$(_rec "SPEC-2 cannot be proven by any test: no output names the lock")"
 _TA_REC_LINES=()
 _ta_records_write "$ART" none
-assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-3|open|design" "$(_rec "SPEC-3 already met by the code from before this change")"
+assert_eq "[TR3] a cut-off try changes none of its records" "TAREC-3|open|design-part" "$(_rec "SPEC-3 already met by the code from before this change")"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
 # test's records, by test's own writer: one failing check.
@@ -91,7 +91,7 @@ _id2="$(jq -r '.records[] | select(.fields.check == "LOCK-2") | .id' "$ART/test-
 _id3="$(jq -r '.records[] | select(.fields.check == "LOCK-3") | .id' "$ART/test-records.json")"
 # The prompt as test-author is shown them: test's records (by the engine's
 # drawing) and a lens finding by id; the answers by the stage's own reader.
-_rl=""; zb_rec_render_lines_v _rl finding "$ART/test-records.json"
+_rl=""; zb_rec_render_lines_v _rl finding "" "$ART/test-records.json"
 _prompt="$(cut -d $'\x1f' -f3 <<< "$_rl")"$'\n'"- RLREDTEAM-4 (opened by lens-red-team): no guard"$'\n'"- TAREC-3 (opened by test-author): SPEC-3 already met"
 _shown_only="${_prompt//- $_id3 */}"
 _reply="ANSWER $_id1: done — the assertion now waits for the release
@@ -102,10 +102,10 @@ ANSWER TAREC-3: wrong — the requirement is met only by new code"
 _TA_ANSWERS=(); _ta_collect_answers "$_reply" "$_prompt"
 _TA_REC_LINES=()
 _ta_records_write "$ART" none
-_ans() { jq -r --arg i "$1" '[.answers[] | select(.id == $i)][-1] | "\(.state)|\(.fix // "")|\(.text)"' "$R"; }
-assert_eq "[TR4] done is kept as an answer on test's record, its text whole" "answered||done — the assertion now waits for the release" "$(_ans "$_id1")"
-assert_eq "[TR4] not mine naming the code is not-mine for the code" "not-mine|code|not mine — the code must change: lib/lock.sh: the lock is never released" "$(_ans "$_id2")"
-assert_eq "[TR4] not mine naming the design is not-mine for the design" "not-mine|design|not mine — the design must change: SPEC-4 names no release" "$(_ans "$_id3")"
+_ans() { jq -r --arg i "$1" '[.answers[] | select(.id == $i)][-1] | "\(.state)|\((.kinds // []) | join(","))|\(.text)"' "$R"; }
+assert_eq "[TR4] done is kept as an answer on test's record, its text whole" "fixed||done — the assertion now waits for the release" "$(_ans "$_id1")"
+assert_eq "[TR4] not mine naming the code is not-mine for the code" "not-mine|change|not mine — the code must change: lib/lock.sh: the lock is never released" "$(_ans "$_id2")"
+assert_eq "[TR4] not mine naming the design is not-mine for the design" "not-mine|design-part|not mine — the design must change: SPEC-4 names no release" "$(_ans "$_id3")"
 
 # ── TR5 ──────────────────────────────────────────────────────────────────────
 assert_eq "[TR5] an answer to a finding no records file holds is not written there" "0" "$(jq '[.answers[] | select(.id == "RLREDTEAM-4")] | length' "$R")"

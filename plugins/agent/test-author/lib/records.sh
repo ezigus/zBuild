@@ -3,11 +3,12 @@
 # answers to other stages' records, kept in its own records file (#2677,
 # ADR-077; decided with the user 2026-12-04).
 #
-# Each finding of its own is a record naming who fixes it (fix: test, or
-# design for what only design can change); test-author alone closes it, on a
-# try whose checks ran to the end and no longer found it. "done" and "not mine"
-# alike are answers on the record they answer, "not mine" naming who fixes it
-# when it says, so that stage is shown the finding (Previous work). Until build
+# Each finding of its own is a record naming the kind that must change (#2677
+# step 4: test, or design-part for what only design can change); test-author
+# alone closes it, on a try whose checks ran to the end and no longer found it.
+# "done" and "not mine" alike are answers on the record they answer, "not mine"
+# re-pointing it to the kind it names when it says, so that kind's creators are
+# shown the finding (Previous work). Until build
 # and the lenses move, the model answers every finding with ANSWER lines: one
 # to a finding no records file holds stays in its result, as before.
 #
@@ -62,7 +63,7 @@ _ta_records_write() {
     for a in ${_TA_BEFORE_RAN[@]+"${_TA_BEFORE_RAN[@]}"}; do ran+="$a"$'\x1f'; done
     local listed=""; for a in ${_TA_BEFORE_LISTED[@]+"${_TA_BEFORE_LISTED[@]}"}; do listed+="$a"$'\x1f'; done
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --argjson answers "$answers" "${cur[@]}" '
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects] else [] end) as $have
@@ -73,20 +74,20 @@ _ta_records_write() {
       | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
       (reduce ($lines | split("\u001e")[] | select(. != "") | split("\u001f") | select(length >= 3)
                  | {fix: .[0], text: (.[1:-1] | join(" ")), file: .[-1]}
-                 | . + (if .file != "" then {check: "before-run", about: [.file]} else {} end)) as $w
+                 | . + (if .file != "" then {check: "before-run", files: [.file]} else {} end)) as $w
           ({k: {}, l: []}; ($w | key) as $kk | if .k[$kk] then . else .k[$kk] = true | .l += [$w] end)) as $want
       | ($have | map({key: key, value: .}) | from_entries) as $by
       | (if $scope == "none" then [] else
           [ ($want.l[] | . as $w | $by[$w | key] as $r
               | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({fix: [.fix]} + (if .check then {check: .check, about: .about} else {} end))}
+                                    fields: ({kinds: ([.fix] | fixkinds)} + (if .check then {check: .check, files: .files} else {} end))}
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                     (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end) end),
+                     (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
               # A before-run one: only when its file ran, or is no longer a
               # test file of the contract (nothing will run it again).
               | select(((.fields.check // "") != "before-run")
-                  or ((.fields.about // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
+                  or ((.fields.files // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
               | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
       | if ($doc != null and ($ok | not)) then "BAD []" else ($own + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
@@ -100,7 +101,7 @@ _ta_records_write() {
 _ta_records_open_files_v() {
     local -n _tof="$1"; _tof=""
     [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.about[0] // empty] | unique | .[]' \
+    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.files[0] // empty] | unique | .[]' \
         "${2%/}/test-author-records.json" 2>/dev/null)"$'\n'
 }
 

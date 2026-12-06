@@ -5,12 +5,13 @@
 #
 # Each finding of its own (a design step refused, a changed file no step asks
 # for, a change put back, a test still failing after "done", a secret in the
-# change, a step waiting for another stage) is a record naming who fixes it:
-# the code, or the stage a step waits for. Build alone closes it, on a try
+# change, a step waiting for another stage) is a record naming the kind that
+# must change (#2677 step 4): the code's (change), or the kind a step waits on. Build alone closes it, on a try
 # whose check that found it ran to the end and no longer found it. Build
 # answering its own finding "not mine", naming who fixes it, hands it to them:
-# a record naming them holds the finding and the answer, kept until a stage
-# that takes it has started since (never lost), so that stage is shown both —
+# a record naming that kind holds the finding and the answer, kept until a
+# stage of the run that creates the kind has started since (never lost), so
+# that stage is shown both —
 # a design step's finding and an untraced file only through their hand-offs
 # (steps-handoff.sh, steps-trace.sh), which wait for that stage and end the
 # round, so build is never left failing on a finding it is no longer shown. Its answers to other stages' records are kept with them, in one write
@@ -27,10 +28,11 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 _BUILD_RCODE="${_BUILD_FCODE:-BUFND}"; _BUILD_RCODE="${_BUILD_RCODE:0:2}REC"
 
 # _build_records_write <artifact_dir> <all|add> <items-json> [check] — build's
-# own findings this try (<items-json>: [{fix, text}]) and its answers
-# (_BUILD_ANSWERS) set against <artifact_dir>/build-records.json in one write.
-# A finding no record holds is new (matched by its text); one held keeps its id
-# and takes the item's fix; a closed one is reopened. Each record it hands on
+# own findings this try (<items-json>: [{fix, text}], fix build's word for who
+# must act) and its answers (_BUILD_ANSWERS) set against
+# <artifact_dir>/build-records.json in one write. A finding no record holds is
+# new (matched by its text); one held keeps its id and takes the kind the
+# item's word names (kinds); a closed one is reopened. Each record it hands on
 # this try (_build_records_hand_v) is an item too; a hand-over whose taker has
 # started since is closed whatever the scope, and no other write closes one.
 # `all`: the check ran to the end,
@@ -56,7 +58,7 @@ _build_records_write() {
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
     local ops
     ops="$(jq -nrc --arg code "$_BUILD_RCODE" --arg pre "$pre" --arg scope "$scope" --argjson items "$items" --arg grp "$grp" \
-            --arg over "$over" --argjson answers "$answers" "${cur[@]}" '
+            --arg over "$over" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       | (if $ok then [$doc.records[] | objects | select((.id // "") | startswith($pre))] else [] end) as $have
@@ -66,10 +68,10 @@ _build_records_write() {
       | [ ($want.l[] | . as $w | $by[$w.text] as $r
             | ((.check // "") | if . == "" then $grp else . end) as $ck
             | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                  fields: ({fix: [.fix]} + (if $ck != "" then {check: $ck} else {} end)
+                                  fields: ({kinds: ([.fix] | fixkinds)} + (if $ck != "" then {check: $ck} else {} end)
                                            + (if .handed_at then {handed_at: .handed_at} else {} end))}
               else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                   (if ($r.fields.fix // null) != [$w.fix] then {op: "field", id: $r.id, field: "fix", value: [$w.fix]} else empty end),
+                   (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end),
                    # Handed on again: it waits from now.
                    (if $w.handed_at and ($r.fields.handed_at // null) != $w.handed_at then {op: "field", id: $r.id, field: "handed_at", value: $w.handed_at} else empty end) end),
           (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned")
@@ -91,26 +93,28 @@ _build_records_write() {
 # is handed on: an item ([{fix, check: "handed", handed_at, text}]) for a record
 # naming them, holding the finding and the answer, with the time it was handed
 # on (EPOCHREALTIME). Once handed on it is never lost: the record is the
-# hand-over, open until a stage of this run that takes that word's findings
-# has started after that time (its runtime/dispatched/<stage> mark), in this
+# hand-over, open until a stage of this run that creates that word's kind (the
+# run's makers) has started after that time (its runtime/dispatched/<stage>
+# mark), in this
 # run or the issue's next, whatever build's try did; with no such stage it
 # stays open, for people to see. <over-var> = the ids of those now over. A
 # design step's finding and an untraced file are handed on by their own
 # hand-offs, never here.
 _build_records_hand_v() {
-    local -n _brh="$1" _bro="$2"; local art="${3%/}" a id w t x r rcv m ha body="" sd="${ZBUILD_STATE_DIR:-}" lines=""
-    local mf="${BASH_SOURCE[0]%/lib/*}/manifest.yaml"
+    local -n _brh="$1" _bro="$2"; local art="${3%/}" a id w t x r rcv m ha body="" sd="${ZBUILD_STATE_DIR:-}" lines="" mk="" k
     _brh="[]"; _bro=""
-    declare -F _judge_topic_receivers_v >/dev/null 2>&1 || {
-        # shellcheck source=../../../../scripts/lib/judge-handoff.sh
-        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-handoff.sh"
+    declare -F zb_records_makers_run_v >/dev/null 2>&1 || {
+        # shellcheck source=../../../../scripts/lib/records-seen.sh
+        source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/records-seen.sh"
     }
     # Each open hand-over whose taker has started since it was handed on.
     [[ -s "$art/build-records.json" ]] && { IFS= read -r -d '' body < "$art/build-records.json" || true; }
     if [[ -n "$sd" && "$body" == *'"check":"handed"'* ]]; then
-        while IFS=$'\x1f' read -r id t ha; do
+        zb_records_makers_run_v mk || mk=""
+        while IFS=$'\x1f' read -r id k ha; do
             [[ -n "$id" && "$ha" =~ ^[0-9]+(\.[0-9]+)?$ ]] || continue
-            rcv=""; _judge_topic_receivers_v rcv "$mf" "$t-findings"
+            # The stages of the run that create the kind it was handed to.
+            rcv=" $mk "; rcv="${rcv#* "$k":}"; [[ "$rcv" == " $mk " ]] && rcv="" || { rcv="${rcv%% *}"; rcv="${rcv//,/ }"; }
             _build_us_v ha "$ha"
             for r in $rcv; do
                 [[ -e "$sd/runtime/dispatched/$r" ]] || continue
@@ -118,7 +122,7 @@ _build_records_hand_v() {
                 (( m > ha )) && { _bro+="${_bro:+ }$id"; break; }
             done
         done < <(jq -r '.records[]? | select(.state == "open" and .fields.check == "handed")
-            | "\(.id)\u001f\(.fields.fix[0] // "")\u001f\(.fields.handed_at // "")"' "$art/build-records.json" 2>/dev/null)
+            | "\(.id)\u001f\(.fields.kinds[0] // "")\u001f\(.fields.handed_at // "")"' "$art/build-records.json" 2>/dev/null)
     fi
     # Only an answer build gave this try (in its reply) hands it on: one carried
     # from an earlier try (zb_answers_finish) would start the wait again.

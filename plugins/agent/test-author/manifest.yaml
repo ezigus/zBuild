@@ -35,7 +35,7 @@ description: |
 # its own records, and its answers to another stage's records are kept there
 # too: "done" and "not mine" alike, a "not mine" naming who fixes it.
 records:
-  creates: [finding]
+  creates: [finding, test]
   sees: [finding]
 
 hooks:

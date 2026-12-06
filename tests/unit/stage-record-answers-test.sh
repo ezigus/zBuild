@@ -4,13 +4,14 @@
 # the user 2026-12-04: "not mine" takes the path "done" takes). One helper,
 # used by every stage that answers records (test-author, build).
 #
-# SA1 [change] done and wrong are answered; not mine is not-mine, naming who
-#              fixes it when the answer says (the code, the design, the test)
+# SA1 [change] done is fixed, wrong is wrong; not mine is not-mine, re-pointed
+#              to the kind its words name (the code's change, the design's
+#              design part, the test; #2677 step 4)
 # SA2 [change] "the test is wrong:" or "the test must change:" (the phrase
 #              with its colon, as build read it before records, in any marks)
 #              names the test: not-mine for the test, whatever word it came
 #              with; the phrase without its colon changes nothing
-# SA3 [change] a not mine naming the answering stage's own work names no one
+# SA3 [change] a not mine naming the answering stage's own work re-points it nowhere
 # SA4 [change] only a real answer to a record its prompt showed, that another
 #              stage's records file holds, is a change: not one with no answer
 #              word, to an id no records file holds, to one not shown, or to
@@ -37,7 +38,7 @@ for c in A B C D E F G; do zb_rec_new_v _id "$ART/test-records.json" test findin
 # Build's own record, to answer by mistake.
 _own=""
 zb_rec_new_v _own "$ART/build-records.json" build finding BUREC "step 1 is not done"
-_rl=""; zb_rec_render_lines_v _rl finding "$ART/test-records.json" "$ART/build-records.json"
+_rl=""; zb_rec_render_lines_v _rl finding "" "$ART/test-records.json" "$ART/build-records.json"
 _prompt="$(cut -d $'\x1f' -f3 <<< "$_rl")"$'\n'"- RLREDTEAM-4 (opened by lens-red-team): no guard"
 _reply="ANSWER TELOCK-1: done — the lock is released in the EXIT trap
 ANSWER TELOCK-2: wrong — it already holds: see lib/lock.sh
@@ -50,11 +51,11 @@ ANSWER RLREDTEAM-4: not mine — the design must change: no guard asked for
 ANSWER $_own: wrong — it is done"
 _ans=(); zb_answers_finish _ans "$_prompt" "$_reply"
 _ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans
-_op() { jq -r --arg i "$1" '[.[] | select(.id == $i)] | if length == 0 then "none" else .[0] | "\(.state)|\(.note.fix // "")" end' <<< "$_ops"; }
+_op() { jq -r --arg i "$1" '[.[] | select(.id == $i)] | if length == 0 then "none" else .[0] | "\(.state)|\((.note.kinds // []) | join(","))" end' <<< "$_ops"; }
 
-assert_eq "[SA1] done is answered" "answered|" "$(_op TELOCK-1)"
-assert_eq "[SA1] wrong is answered" "answered|" "$(_op TELOCK-2)"
-assert_eq "[SA1] not mine naming the design is not-mine for the design" "not-mine|design" "$(_op TELOCK-3)"
+assert_eq "[SA1] done is fixed" "fixed|" "$(_op TELOCK-1)"
+assert_eq "[SA1] wrong is wrong" "wrong|" "$(_op TELOCK-2)"
+assert_eq "[SA1] not mine naming the design is not-mine, re-pointed to the design part" "not-mine|design-part" "$(_op TELOCK-3)"
 assert_eq "[SA1] not mine naming the test is not-mine for the test" "not-mine|test" "$(_op TELOCK-4)"
 assert_eq "[SA2] \"the test is wrong\" is not-mine for the test, given with wrong" "not-mine|test" "$(_op TELOCK-5)"
 assert_eq "[SA3] build's not mine naming the code (its own work) names no one" "not-mine|" "$(_op TELOCK-6)"
@@ -66,8 +67,8 @@ assert_eq "[SA4] ...nor one to its own record" "none" "$(_op "$_own")"
 _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-1: not mine — the design must change: SPEC-4 names no release; once it does the test must change too
 ANSWER TELOCK-2: wrong — lib/lock.sh already releases it; nothing here says the test is wrong"
 zb_stage_answer_ops_v _ops "$ART" build code _ans
-assert_eq "[SA2] a not mine naming the design first stays the design's, though it later says the test must change" "not-mine|design" "$(_op TELOCK-1)"
-assert_eq "[SA2] a wrong that only mentions \"the test is wrong\" stays answered" "answered|" "$(_op TELOCK-2)"
+assert_eq "[SA2] a not mine naming the design first stays the design's, though it later says the test must change" "not-mine|design-part" "$(_op TELOCK-1)"
+assert_eq "[SA2] a wrong that only mentions \"the test is wrong\" stays wrong" "wrong|" "$(_op TELOCK-2)"
 # A finding of a stage not yet moved, its id shaped as a record's: no change,
 # and the write is not stopped.
 _ans=(); zb_answers_finish _ans "$_prompt"$'\n'"- DSFND-1 (opened by design): no step for it" "ANSWER DSFND-1: not mine — the design must change: x"
@@ -95,7 +96,7 @@ for _shape in "**wrong —** the test is wrong: tests/lock-test.sh: stale pid" \
 done
 _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: wrong — the test is wrongly named, the code is fine"
 zb_stage_answer_ops_v _ops "$ART" build code _ans
-assert_eq "[SA2] ...\"wrongly named\" is no such phrase" "answered|" "$(_op TELOCK-3)"
+assert_eq "[SA2] ...\"wrongly named\" is no such phrase" "wrong|" "$(_op TELOCK-3)"
 _ans=(); zb_answers_finish _ans "$_prompt" "ANSWER TELOCK-3: done — the test is wrong: tests/lock-test.sh: stale pid"
 zb_stage_answer_ops_v _ops "$ART" build code _ans
 assert_eq "[SA2] \"the test is wrong\" given with done names the test too" "not-mine|test" "$(_op TELOCK-3)"

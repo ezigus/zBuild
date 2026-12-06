@@ -27,7 +27,7 @@ description: |
 # #2677 (decided with the user 2026-12-04): its answers to other stages'
 # records are kept in its own records file, "not mine" naming who fixes it.
 records:
-  creates: [finding]
+  creates: [finding, change]
   sees: [finding]
 
 hooks:

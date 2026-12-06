@@ -290,7 +290,7 @@ assert_eq "[BS24] a second pass that changed nothing: the first pass's file is s
 assert_contains "[BS24] ...named" "$(_findings)" "core/claim/claim.sh traces to no design step"
 _uid="$(jq -r '[.records[]? | select(.state == "open" and (.text | contains("core/claim/claim.sh traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
 _run bs24 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — design must add a step whose areas hold core/claim/claim.sh"$'\nLOOP_COMPLETE' reuse
-_dsg() { jq -r '[.records[]? | select(.state == "open" and (.fields.fix == ["design"])) | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+_dsg() { jq -r '[.records[]? | select(.state == "open" and (.fields.kinds == ["design-part"])) | .text] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 assert_contains "[BS25] not mine to the untraced file reaches design: build's record names design" "$(_dsg)" "core/claim/claim.sh"
 assert_eq "[BS25] ...and only there: build-design-result.json does not carry it" "0" \
     "$(jq '[.data.findings[]?.text | select(contains("core/claim/claim.sh"))] | length' "$AD/build-design-result.json" 2>/dev/null || echo 0)"
@@ -314,8 +314,8 @@ _run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\nLOOP_COMPLETE'
 _uid="$(jq -r '[.records[]? | select(.state == "open" and (.text | startswith("core/claim/stray.sh traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null)"
 [[ -n "$_uid" ]] || assert_fail "[BS27] (fixture) the stray file is an untraced file" "no record"
 _run bs27 "$DONE1_OK"$'\n'"$DONE2"$'\n'"ANSWER $_uid: not mine — the test must change: tests/claim-test.sh: it pins the old file"$'\nLOOP_COMPLETE' reuse
-assert_eq "[BS27] a not mine naming the test leaves the untraced file's record build's" "open|code" \
-    "$(jq -r --arg i "$_uid" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix // [] | join(","))"' "$AD/build-records.json" 2>/dev/null)"
+assert_eq "[BS27] a not mine naming the test leaves the untraced file's record build's" "open|change" \
+    "$(jq -r --arg i "$_uid" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.kinds // [] | join(","))"' "$AD/build-records.json" 2>/dev/null)"
 rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 
 # ── BS8: a judge that cannot be used ─────────────────────────────────────────
