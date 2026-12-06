@@ -19,7 +19,9 @@ _ta_write_result() {
     # #2189: the author REPORTS the testfiles it owns; the engine denies every
     # other stage edits to them from this report (never from design.md by path).
     local _owned="[]" _design _repo="${ZBUILD_REPO_ROOT:-$_TA_ROOT}"
-    _design="$(earlier_acceptance_contract "$dir" 2>/dev/null || true)"
+    # The contract the records write found this try, else found here.
+    if [[ "${_TA_CONTRACT_DIR:-}" == "$dir" ]]; then _design="$_TA_CONTRACT"
+    else _design="$(earlier_acceptance_contract "$dir" 2>/dev/null || true)"; fi
     if [[ -s "$_design" ]] && declare -F acceptance_list_testfiles >/dev/null 2>&1; then
         local _ol; _ol="$(acceptance_list_testfiles "$_design" "$_repo" 2>/dev/null || true)"
         _owned="$(jq -Rnc '[inputs | select(length > 0)] | unique' <<< "$_ol" 2>/dev/null || true)"

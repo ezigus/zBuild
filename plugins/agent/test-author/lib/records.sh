@@ -119,7 +119,11 @@ _ta_test_items_v() {
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh" 2>/dev/null || return 0
     declare -F acceptance_spec_files_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/acceptance-block.sh" 2>/dev/null || return 0
-    d="$(earlier_acceptance_contract "$2" 2>/dev/null || true)"
+    # Found once a try and kept for the result's own (_ta_write_result).
+    if [[ "${_TA_CONTRACT_DIR:-}" != "$2" ]]; then
+        _TA_CONTRACT="$(earlier_acceptance_contract "$2" 2>/dev/null || true)"; _TA_CONTRACT_DIR="$2"
+    fi
+    d="$_TA_CONTRACT"
     [[ -s "$d" ]] || return 0
     acceptance_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done

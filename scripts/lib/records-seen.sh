@@ -115,7 +115,9 @@ _zb_records_run_v() {
     fi
     declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null || return 1
-    "$_fn" _zrr "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../plugins}" \
+    # The engine's own spelling of the plugins folder: the manifest index is
+    # kept by that name, so another spelling of the same folder builds it again.
+    "$_fn" _zrr "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-${BASH_SOURCE[0]%/*}/../..}/plugins}" \
         ${_TPL_STAGES[@]+"${_TPL_STAGES[@]}"} ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"} || true
     export "$_env=$_zrr"
     return 0

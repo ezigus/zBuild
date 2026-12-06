@@ -2,8 +2,10 @@
 # Tests: what one eb_emit_event costs, and what it writes (#1806, ADR-065 §5).
 #
 # Every stage pays for every event, so the external processes one emit starts
-# are counted here with recording shims on PATH: a 6-field event must start the
-# jsonl lock and nothing else — the shell writes a plain-ASCII line itself, and
+# are counted here with recording shims on PATH: a 6-field event must start
+# nothing — the shell writes a plain-ASCII line itself, appended in one write
+# with no lock (#2677: a short line, under 4,000 bytes, lands whole; only a
+# longer one takes the jsonl lock), and
 # only a value with other bytes goes to jq (E6 pins the line against jq's). The timestamp is read
 # from the shell's own clock, so it has milliseconds on every host and does not
 # depend on ZBUILD_PLATFORM, which a map work unit sets to its TARGET platform
@@ -51,14 +53,18 @@ count() { grep -cx "$1" "$EXECS" 2>/dev/null || true; }
 ARGS6=(stage.complete stage=build verdict=pass score=91 reason=ok note=fine extra=x)
 
 # ─── E1: one emit ────────────────────────────────────────────────────────────
-print_test_section "E1: one 6-field emit starts the lock and nothing else"
+print_test_section "E1: one 6-field emit starts nothing"
 emit_in "$TEST_TEMP_DIR/e1" /dev/null linux 1 "${ARGS6[@]}"
 assert_eq "[ADR-065/E1] no jq for a plain-ASCII emit (the shell writes the line)" "0" "$(count jq)"
 assert_eq "[#1806/E1] no date process (the shell's clock)" "0" "$(count date)"
 assert_eq "[#1806/E1] no sed process" "0" "$(count sed)"
 assert_eq "[#1806/E1] no mkdir once the events dir exists" "0" "$(count mkdir)"
-_others="$(grep -vx -e flock "$EXECS" 2>/dev/null | sort | uniq -c | tr -s ' ' | tr '\n' ';' || true)"
-assert_eq "[ADR-065/E1] nothing else is started (only the lock)" "" "$_others"
+_others="$(sort "$EXECS" 2>/dev/null | uniq -c | tr -s ' ' | tr '\n' ';' || true)"
+assert_eq "[ADR-065/E1] nothing is started: a short line is appended with no lock (#2677)" "" "$_others"
+# A line of 4,000 bytes or more takes the jsonl lock, once.
+emit_in "$TEST_TEMP_DIR/e1b" /dev/null linux 1 stage.complete stage=build "reason=$(printf 'x%.0s' $(seq 1 4100))"
+assert_eq "[E1] a long line takes the lock, and nothing else" "1|" "$(count flock)|$(grep -vx -e flock "$EXECS" 2>/dev/null | sort -u | tr '\n' ';')"
+assert_eq "[E1] ...and is written whole" "4100" "$(jq -r '.data.reason | length' "$TEST_TEMP_DIR/e1b/events.jsonl" 2>/dev/null | tail -1)"
 
 # ─── E2: there is no SQLite copy (ADR-065 §5, 2026-10-24) ───────────────────
 # events.jsonl is the only read path; the events.db mirror had no reader and
@@ -67,7 +73,7 @@ assert_eq "[ADR-065/E1] nothing else is started (only the lock)" "" "$_others"
 print_test_section "E2: an emit writes events.jsonl only, whatever ZBUILD_EVENTS_DB says"
 emit_in "$TEST_TEMP_DIR/e2" "$TEST_TEMP_DIR/e2/events.db" linux 1 "${ARGS6[@]}" "quote=it's"
 assert_eq "[E2] no sqlite3" "0" "$(count sqlite3)"
-assert_eq "[E2] one lock (the jsonl's)" "1" "$(count flock)"
+assert_eq "[E2] no lock for a short line" "0" "$(count flock)"
 assert_eq "[E2] no events.db is created" "absent" "$([[ -e "$TEST_TEMP_DIR/e2/events.db" ]] && echo present || echo absent)"
 assert_eq "[E2] the event is in events.jsonl, its quote intact" "it's" \
     "$(jq -r 'select(.data.stage == "build") | .data.quote' "$TEST_TEMP_DIR/e2/events.jsonl" 2>/dev/null | tail -1)"

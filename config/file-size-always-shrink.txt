@@ -19,7 +19,6 @@
 568|scripts/lib/acceptance-negctl.sh
 644|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
-703|scripts/lib/helpers.sh
 502|scripts/lib/llm-agent.sh
 793|scripts/release.sh
 603|scripts/run-mutation.sh
