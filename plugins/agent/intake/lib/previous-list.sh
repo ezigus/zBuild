@@ -55,7 +55,7 @@ _ireq_rmlim_route() {
 }
 
 # _ireq_rmlim_was <id> — rc 0 when <id> was a limit, under an RQ id, in the last list.
-_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]] && zb_id_new_form "$1" "$_IREQ_PX"; }
+_ireq_rmlim_was() { [[ "${_IREQ_PREV_LIMS:-}" == *" $1 "* ]]; }
 
 # _ireq_rmlim_refuse <ids removed as limits> <issue text> — for each old limit
 # whose words are still in the issue, a refusal in _IREQ_FORM naming it. The

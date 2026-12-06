@@ -53,6 +53,6 @@ zb_test_intake_result() {
 zb_test_seed_last() {
     local art="$1" list; list="$(cat)"
     rm -f "$art/intake-records.json"
-    zb_test_requirements "$art" "$list" >/dev/null || return 1
+    zb_test_requirements "$art" "$list" >/dev/null || { printf 'zb_test_seed_last: intake could not write the list: %s\n' "$list" >&2; return 1; }
     zb_test_intake_result "$art" "x" "$list" >/dev/null
 }

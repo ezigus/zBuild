@@ -29,7 +29,7 @@ _ireq_records_write() {
         cur=(--slurpfile cur "$file")
     fi
     # One jq reads the file and the list: the news first (the file takes a
-    # given number only above its counter), then the moves.
+    # given number only when it is exactly the next), then the moves.
     ops="$(jq -c "${cur[@]}" '
         def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
         def words: (([.history[]? | .text // empty] | last) // .text);
