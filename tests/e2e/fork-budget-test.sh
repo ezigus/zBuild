@@ -198,11 +198,8 @@ BUDGET_MARGIN_STARTUP=1
 # one git diff --numstat -z, not four grep pipelines. Measured on macOS: 2258 processes, 1813 execs.
 # #2649: one COMMIT_SUMMARY reader: 2242, 1802. #2677: test's findings are records: 2237, 1799; the acceptance check's: 2236, 1798;
 # the records library finds its folder with no subshell: 2234, 1797.
-# #2677 steps 4–8: a short event line is appended with no lock (115 flocks), an
-# atomic write copies its payload by the shell (no cat), a saved records copy
-# already the same is not written again, the run's makers are read from the
-# engine's plugins folder (no second manifest index), and the stage's core
-# requires are read with no subshell: 2195 processes, 1635 execs.
+# #2677 steps 4–8: short event lines unlocked, atomic_write with no cat, saved copies not
+# rewritten, one manifest index, core requires read with no subshell: 2195, 1635.
 FORK_BUDGET=$(( 1635 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
