@@ -184,10 +184,14 @@ _tr11() { jq -r '[.records[]? | select(.kind == "test") | "\(.fields.file)|\(.st
 ( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
 assert_eq "[TR11] a test record for each test file, naming the SPECs it proves" \
     "tests/unit/flag-test.sh|written|DSFLAG-1,DSFLAG-2|test-file;tests/unit/print-test.sh|written|DSFLAG-2|test-file" "$(_tr11)"
+printf 'assert "%s parses" 1 1\n' "$_t1" > "$R11/tests/unit/flag-test.sh"; git -C "$R11" commit --quiet -am "one spec"
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
+assert_eq "[TR11] a file whose SPECs change: its record names them now" \
+    "tests/unit/flag-test.sh|written|DSFLAG-1|test-file;tests/unit/print-test.sh|written|DSFLAG-2|test-file" "$(_tr11)"
 git -C "$R11" rm --quiet tests/unit/print-test.sh && git -C "$R11" commit --quiet -m gone
 ( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
 assert_eq "[TR11] a file no longer in the contract: its record removed; the other kept" \
-    "tests/unit/flag-test.sh|written|DSFLAG-1,DSFLAG-2|test-file;tests/unit/print-test.sh|removed|DSFLAG-2|test-file" "$(_tr11)"
+    "tests/unit/flag-test.sh|written|DSFLAG-1|test-file;tests/unit/print-test.sh|removed|DSFLAG-2|test-file" "$(_tr11)"
 
 print_test_results
 exit $((FAIL > 0))

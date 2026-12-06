@@ -168,16 +168,20 @@ _build_records_hand_v() {
 # (_BUILD_STEP_DESC), as its change record is made (#2677 step 7): "step <n>"
 # US its words US its state US its file, RS between steps. done: accepted done
 # (the file it quoted) or not needed (_BUILD_STEP_LINES); not-mine: handed to
-# another stage; open: its finding stands (_BUILD_STEP_FINDINGS) or no answer.
+# another stage; open: its finding stands (_BUILD_STEP_FINDINGS), no answer, or
+# a done not judged. Nothing when this try's step check did not run
+# (_BUILD_STEP_RAN): such a try decides nothing about the steps.
 _build_change_steps_v() {
     local -n _bcs="$1"; local i n lab st f l x
     _bcs=""
+    [[ "${_BUILD_STEP_RAN:-0}" == 1 ]] || return 0
     for (( i = 0; i < ${#_BUILD_STEP_DESC[@]}; i++ )); do
         n=$((i + 1)); lab="step ${_BSL[$n]:-$n}"; st=open; f=""
         for l in ${_BUILD_STEP_LINES[@]+"${_BUILD_STEP_LINES[@]}"}; do
             [[ "$l" == "$lab: "* ]] || continue
             x="${l#"$lab: "}"
-            if [[ "$x" == done* ]]; then
+            if [[ "$x" == *"(not judged)" ]]; then st=open
+            elif [[ "$x" == done* ]]; then
                 st="done"; f="${x#done}"; f="${f#*— }"
                 [[ "$f" == *" | "* ]] && f="${f%% | *}" || f=""
             elif [[ "$x" == "not needed"* ]]; then st="done"

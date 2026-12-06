@@ -267,8 +267,11 @@ _stage_block_previous_work() {
     # kinds, then its records, grouped by the stage that made them.
     local _pw_rec=""; _sp_records_v _pw_rec "$self_manifest" "$plugins_root" "$state_dir" order outs outpath "$stage"
     local _pw_kt="" _pw_kc="" _pw_ks=""; zb_manifest_records_v _pw_kc "$self_manifest" creates; zb_manifest_records_v _pw_ks "$self_manifest" sees
+    # The stage's own work: a judging call is shown none of it (#2470).
+    [[ -n "$_pw_kc$_pw_ks" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_BEGIN"
     [[ -n "$_pw_kc$_pw_ks" ]] && zb_records_kinds_text_run_v _pw_kt && [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
     [[ -n "$_pw_rec" ]] && printf 'Records:\nAnswer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with fine (you checked it and it holds), or raise a finding about it.\n\n%s\n\n' "$_pw_rec"
+    [[ -n "$_pw_kc$_pw_ks" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_END"
 
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes
     # and its last output were written for.

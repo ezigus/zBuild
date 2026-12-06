@@ -42,6 +42,8 @@
 # W11 [change] the records are headed by how to answer them: a finding done,
 #             wrong or not mine; any other record fine, or a finding about it
 #             (#2677 step 7)
+# W12 [change] a judging call is shown none of the records: they are its
+#             stage's own work (#2470), taken out with its own section
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -213,6 +215,18 @@ _TA_ANSWERS=(); _ta_records_set "$ART" all test "SPEC-1: the assertion checks th
 _TA10="$(_pw test-author)"
 assert_contains "[W10] its creator is shown its closed records as a short list" "$_TA10" "Closed, never bring back: "
 _no "[W10] ...never in full" "$_TA10" "(opened by test-author): SPEC-2 cannot be proven"
+# The creator's done records: a short list. intake sees its own done requirement
+# (build stated holds on RQAAAA-1 and is the only stage that sees requirements).
+_seen10b=""; zb_records_seen_v _seen10b "$TEST_TEMP_DIR/plg10" build
+_nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/intake/manifest.yaml"; printf '%s\n' 'records:' '  creates: [requirement]' '  sees: []'; } > "$_nti"
+_I10="$(ZBUILD_RECORDS_SEEN="$_seen10b"; export ZBUILD_RECORDS_SEEN; _pwm intake "$_nti")"
+assert_contains "[W10] its creator is shown its done records as a short list" "$_I10" "Done, leave as is: RQAAAA-1"
+_no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
+# The run's makers cannot be worked out (no template): every open finding is shown.
+_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 1 "$ART/test-records.json"
+assert_contains "[W10] with no makers to read, every open finding is shown" "$_F10" "(opened by test)"
+_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 0 "$ART/test-records.json"
+_no "[W10] ...with makers, only the findings meant for it" "$_F10" "(opened by test)"
 # A group capped: 30 findings for build, the first 25 in full.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"kinds": ["change"]}'; done
 _B10b="$(_pw build)"
@@ -222,6 +236,12 @@ _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 # ── W11 ──────────────────────────────────────────────────────────────────────
 assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \
     "Answer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with fine (you checked it and it holds), or raise a finding about it."
+
+# ── W12 ──────────────────────────────────────────────────────────────────────
+_J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""
+_sp_own_notes_split_v _jo _jf "$_J12" 2>/dev/null || true
+_no "[W12] a judging call's text holds no records" "$_jf" "Records:"
+_no "[W12] ...nor the run's kinds" "$_jf" "Record kinds and types in this run"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

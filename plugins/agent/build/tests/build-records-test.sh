@@ -302,7 +302,7 @@ cleanup_test_env
 # or not needed, not-mine when handed to another stage, open while its finding
 # stands; one write with the rest.
 A15="$TEST_TEMP_DIR/a15"; mkdir -p "$A15"
-_BUILD_STEP_DESC=("add the flag to the parser" "print its value" "document it")
+_BUILD_STEP_DESC=("add the flag to the parser" "print its value" "document it"); _BUILD_STEP_RAN=1
 _BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" "step 3: not needed — the README already says it")
 _BUILD_STEP_FINDINGS=("step 2 is answered done with no \`<file> | <line>\`: answer it (the step: print its value)")
 _BUILD_ANSWERS=()
@@ -317,6 +317,23 @@ _build_records_write "$A15" all '[]' >/dev/null 2>&1
 assert_eq "[BR15] the next try: the same records, step 2 now done with its file" \
     "step 1|done|lib/parse.sh|step-work;step 2|done|lib/print.sh|step-work;step 3|done||step-work" "$(_ch)"
 _BUILD_STEP_DESC=(); _BUILD_STEP_LINES=(); _BUILD_STEP_FINDINGS=()
+
+# ── BR16 ─────────────────────────────────────────────────────────────────────
+# A try whose step check did not run decides nothing: change records stay as
+# they are; a step answered done but not judged is still open; one handed on is
+# not-mine.
+A16="$TEST_TEMP_DIR/a16"; mkdir -p "$A16"; _BUILD_ANSWERS=()
+_BUILD_STEP_DESC=("add the flag" "print it" "document it")
+_BUILD_STEP_RAN=1
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" "step 2: done — lib/print.sh | echo x (not judged)" "step 3: waiting for test-author")
+_BUILD_STEP_FINDINGS=()
+_build_records_write "$A16" all '[]' >/dev/null 2>&1
+_c16() { jq -r '[.records[]? | select(.kind == "change") | "\(.fields.step)|\(.state)"] | join(";")' "$A16/build-records.json" 2>/dev/null; }
+assert_eq "[BR16] done when accepted; a done not judged still open; handed on not-mine" "step 1|done;step 2|open;step 3|not-mine" "$(_c16)"
+_BUILD_STEP_RAN=0; _BUILD_STEP_LINES=(); _BUILD_STEP_FINDINGS=()
+_build_records_write "$A16" add '[]' >/dev/null 2>&1
+assert_eq "[BR16] a try whose step check did not run changes none of them" "step 1|done;step 2|open;step 3|not-mine" "$(_c16)"
+_BUILD_STEP_DESC=(); _BUILD_STEP_RAN=0
 
 print_test_results
 exit $((FAIL > 0))

@@ -64,6 +64,7 @@ _stage test-author TA "finding, test"
 _stage build BU "finding, change"
 _stage test TE "finding"
 _stage intake RQ "requirement"
+_stage design DS "finding, test"   # a second creator of tests (FR2)
 
 # ── FR1 ──────────────────────────────────────────────────────────────────────
 MK=""; zb_records_makers_v MK "$PLG" intake test-author build test
@@ -90,6 +91,14 @@ assert_eq "[FR2] a kind with none named: every creator of the kind" "test-author
 assert_eq "[FR2] an id of a kind it does not name routes nowhere; its kind's creators do" "build" "$(_targets "$_f3")"
 assert_eq "[FR2] a kind no stage of the run creates: no target" "-" "$(_targets "$_f4")"
 assert_eq "[FR2] a closed finding is not drawn" "" "$(_targets "$_f5")"
+
+# Two stages create tests: a finding naming one of its records goes to that
+# record's creator only; one naming none goes to both.
+MK2=""; zb_records_makers_v MK2 "$PLG" intake test-author build test design
+_tg2() { local _o=""; zb_rec_render_lines_v _o "finding test change" "$MK2" "$TA" "$BU" "$TE" || { echo "rc $?"; return; }
+    awk -F'\037' -v id="- $1 " 'index($3, id) == 1 { print $2 }' <<< "$_o"; }
+assert_eq "[FR2] a named record of a kind two stages create: its creator only, by its prefix" "test-author" "$(_tg2 "$_f6")"
+assert_eq "[FR2] none named: every creator of the kind" "test-author design" "$(_tg2 "$_f2")"
 
 # ── FR3 ──────────────────────────────────────────────────────────────────────
 _ans() { zb_rec_answer "$TA" test-author "$(zb_rec_message engine test-author "$_f6" "" "$TE")" "$_f6" "$1" "$2" "${3:-{\}}" > /dev/null; }
@@ -131,6 +140,9 @@ zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "RQFLAG-1 contradic
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] a try with an open finding a person must fix ends misconfigured, naming it" "misconfigured|yes" \
     "$(jq -r '.outcome' "$A6/test-results.json")|$(grep -qF "$_h6: RQFLAG-1 contradicts" <<< "$(jq -r '.reason' "$A6/test-results.json")" && echo yes || echo no)"
+( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
+  stage_result_write "$A6/test-results.json" pass "all checks pass" )
+assert_eq "[FR6] ...a try that passed too" "misconfigured" "$(jq -r '.outcome' "$A6/test-results.json")"
 ( export ZBUILD_RECORDS_MAKERS="$MK" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] with no stage of the run stopping on findings, its outcome stands" "fail|1 check failed" \
