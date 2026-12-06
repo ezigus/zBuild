@@ -84,7 +84,7 @@ assert_eq "[IC3] each requirement's source is the parts it named" \
 _p2="$(_prompt 2)"
 assert_contains "[IC4] the check sees each record in the record form" "$_p2" "RQFLAG-1: open — Add a --flag option"
 assert_contains "[IC4] ...its source as numbered parts" "$_p2" "source: P2"
-assert_contains "[IC4] ...a limit marked" "$_p2" "limit: true"
+assert_contains "[IC4] ...a limit marked, in its own block" "$_p2" $'RQCODE-1: open — Do not change the exit code\nsource: P4\nlimit: true'
 assert_contains "[IC4] ...and the stop word for nothing to change" "$_p2" "LOOP_COMPLETE"
 
 # ── IC2 ──────────────────────────────────────────────────────────────────────

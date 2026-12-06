@@ -85,7 +85,10 @@ _ireq_records_write() {
               | select($words[.id] != .text or ($texts != null and ((.from // []) | length) > 0 and heldwords($byid[.id]) != [src[].words]))
               | {op: "move", id, to: (if $held[.id] == "open" then "rejudge" else "open" end)}
                 + (if $words[.id] != .text then {note: {text}} else {} end)]) as $rw
-        | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($texts != null and ((.from // []) | length) > 0)
+        # Its new source only with that move: one whose part only moved place
+        # keeps its source (the same words) and the statuses given to it.
+        | ($rw | map(.id)) as $moved
+        | ([.requirements[]? | select(.id as $i | $moved | index($i)) | select($texts != null and ((.from // []) | length) > 0)
               | select(($byid[.id].fields.source // null) != srcf) | {op: "field", id, field: "source", value: srcf}]) as $sf
         # Its questions (#2678): a finding each, of type question, about the
         # text that holds its words; one already open with the same words

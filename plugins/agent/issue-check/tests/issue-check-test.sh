@@ -320,6 +320,14 @@ _IC_ANSWER=$'NEEDED: RQEVNT-1\n\nDONE: RQSKIP-1\nwhy: the skip already says it w
 _run
 assert_eq "[IC19] not needed again: the same finding reopened, no second one" "open|1" \
     "$(jq -r '[.records[]? | select(.kind == "finding") | .state] | join(",")' "$_R")|$(jq '[.records[]? | select(.kind == "finding")] | length' "$_R")"
+# Intake moves RQEVNT-1 (new words, with its own writer): a holds is owed again.
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+  _ireq_records_write "$_S/inputs/intake-records.json" '{"requirements":[{"id":"RQEVNT-1","text":"every shape_floor event carries a reason"},{"id":"RQSKIP-1","text":"a skip says it was a skip."}],"removed":[]}' ) >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=4
+_IC_ANSWER=$'NEEDED: RQEVNT-1\nNEEDED: RQSKIP-1'
+_run
+assert_eq "[IC19] after intake moves a requirement, issue-check states holds on it again" "2" \
+    "$(jq '[.answers[]? | select(.id == "RQEVNT-1" and .state == "holds")] | length' "$_R")"
 unset ZBUILD_STAGE_TRY
 
 print_test_results

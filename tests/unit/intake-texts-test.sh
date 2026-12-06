@@ -21,8 +21,8 @@
 # IT5 [change] a requirement's source names the records and parts it came
 #              from, each "<issue-text id>:<part>" (a list a reply line can
 #              write); one whose parts' words changed is moved (judged again),
-#              though its own words did not; one whose part only moved place
-#              is not, its source updated
+#              though its own words did not, taking its new source; one whose
+#              part only moved place is untouched (its statuses still count)
 # IT6 [change] intake's manifest creates requirements, issue texts and
 #              findings (its questions), declares the body and the question
 #              types, and says that
@@ -82,8 +82,9 @@ assert_eq "[IT4] the changed body is a new record; the old one superseded" "RQTE
     "$(jq -r '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$F")"
 assert_eq "[IT5] its part's words changed: moved, though its own words did not" "rejudge" \
     "$(jq -r '.records[] | select(.id == "RQLAST-1") | .state' "$F")"
-assert_eq "[IT5] its part only moved place: not moved, its source the new record and part" "open|RQTEXT-2:3|open|RQTEXT-2:6" \
-    "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))"] | join("|")' "$F")"
+assert_eq "[IT5] its part only moved place: untouched — its state, its source (the same words) and its history, so the statuses given to it still count" "open|RQTEXT-1:3|1|open|RQTEXT-1:5|1" \
+    "$(jq -r '[.records[] | select(.id == "RQFLAG-1" or .id == "RQKEEP-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"] | join("|")' "$F")"
+assert_eq "[IT5] ...one judged again takes its new source" "RQTEXT-2:8" "$(jq -r '.records[] | select(.id == "RQLAST-1") | .fields.source | join(",")' "$F")"
 _rc=0; _ireq_records_write "$F" "$_list2" "$_t3" || _rc=$?
 assert_eq "[IT4] written again unchanged: no new text record, nothing moved" "0|2|rejudge" \
     "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F")|$(jq -r '.records[] | select(.id == "RQLAST-1") | .state' "$F")"
