@@ -175,32 +175,44 @@ zb_rec_render_prompt() {
     [[ -z "$_res" ]] || printf '%s\n' "$_res"
 }
 
-# zb_rec_render_lines_v <var> <kinds> <file…> — each record of the kinds
-# (space-separated) not in one of its kind's closed states, as the line a stage
-# answers by id until it moves to the reply form (#2677, decided 2026-12-04):
-# `<raiser>` US `<who fixes it, space-separated>` US `- <id> (opened by
-# <raiser>): <text> — <quote>`, masked and on
-# one line, in the files' order; left in <var>, no subshell. rc 2 or 3, nothing
-# drawn, as the view's.
+# zb_rec_render_lines_v <var> <kinds> <makers> <file…> — each record of the
+# kinds (space-separated) not in one of its kind's closed states, as the line a
+# stage answers by id until it moves to the reply form (#2677, decided
+# 2026-12-04): `<raiser>` US `<targets>` US `- <id> (opened by <raiser>):
+# <text> — <quote>`, masked and on one line, in the files' order; left in
+# <var>, no subshell. rc 2 or 3, nothing drawn, as the view's.
+# <makers> is the run's (zb_records_makers_run_v). A finding's targets (#2677
+# step 4) are the stages to show it: for each kind it names (kinds, and those a
+# not-mine answer re-points to), the creators of the records of that kind it
+# names (about, by their prefix), or with none of that kind named, every
+# creator of the kind; "-" when that is no stage. A not-mine answer counts while
+# it is its stage's latest, and is drawn after the line. A record of any other
+# kind has none: every stage that sees its kind is shown it.
 zb_rec_render_lines_v() {
-    local -n _zrl="$1"; local _kinds="$2"; shift 2
+    local -n _zrl="$1"; local _kinds="$2" _makers="$3"; shift 3
     _zrl=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
+        | ($makers | split(" ") | map(select(. != ""))) as $mt
+        | ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries) as $mk
+        | ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries) as $px
+        | (map({key: .id, value: .kind}) | from_entries) as $kindof
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
             | (($r.fields | objects | .quote | strings) // "") as $q
-            # #2677: an answer naming who fixes it (fix) shows the record to that
-            # stage too, the answer beside it (decided with the user 2026-12-04).
-            # Each stage'"'"'s latest answer counts (a later "done" takes it back).
-            | [($r.answers // []) | map(objects) | group_by(.by)[] | last
-               | select(((.fix // null) | type) == "string")] as $fa
-            | ([($r.fields | objects | .fix | arrays | .[] | strings), ($fa[].fix | split(" ")[])
-                | select(test("^[a-z]+(-[a-z]+)*$"))] | unique | join(" ")) as $fx
-            | "\($r.by | word | cleanc)\u001f\($fx)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
+            | [($r.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")] as $nm
+            | (if $rules[$r.kind].fields.about == null then ""
+               else ([($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)]) as $ids
+               | ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
+                   ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)) as $ks
+               | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
+                   | if ($named | length) > 0 then $named[] | $px[.[0:2]] // empty else ($mk[$kk] // [])[] end]
+               | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)
+               | if length == 0 then "-" else join(" ") end end) as $tg
+            | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
               + (if $q != "" then " — \($q | word | cleanc)" else "" end)
-              + ([$fa[] | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""))] | join("\n");' \
-        "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" -- "$@" || return
+              + ([$nm[] | "; \(.by | word | cleanc) answered not-mine: \(.text | word | cleanc)"] | join(""))] | join("\n");' \
+        "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" --arg makers "$_makers" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
 }
 

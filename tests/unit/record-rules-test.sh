@@ -11,11 +11,13 @@
 #
 # RL1 [change] each kind's first state, its states, its closed states (left out
 #              of a prompt) and the words another stage may answer it with: a
-#              finding's answers, and fine for every other kind, a stage's
+#              finding's answers (fixed, wrong, not mine), and fine for every other kind, a stage's
 #              status that it checked the record (one that finds it wrong
 #              raises a finding; there are no verdicts, decided 2026-12-05)
 # RL2 [change] each kind's moves
-# RL3 [change] each kind's fields and their JSON types
+# RL3 [change] each kind's fields and their JSON types; a finding names the
+#              kinds that must change (kinds), the records it is about
+#              (about) and the files (files), never who fixes it (#2677 step 4)
 # RL4 [change] no rules file names a stage or holds a key outside the rules';
 #              npm run lint checks the rules (scripts/lib/lint-records-rules.sh,
 #              zb_rec_rules_check): a bad rules file fails it, named
@@ -55,19 +57,20 @@ move design-part removed > proposed
 field design-part part string
 field design-part requirements array
 field design-part breaks array
-kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed,not-mine
+kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
 move finding open > overturned
 move finding open,confirmed,overturned > closed
 move finding closed > open
 field finding check string
 field finding about array
+field finding kinds array
+field finding files array
 field finding quote string
 field finding severity string
 field finding score number
 field finding proven boolean
 field finding confirm_by string
-field finding fix array
 field finding source string
 field finding handed_at number
 field finding log string

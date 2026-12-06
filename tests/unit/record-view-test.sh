@@ -62,15 +62,15 @@ zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
 _ans() { local _f="$1" _b="$2" _i="$3" _w="$4" _t="$5" _n="${6:-{\}}"; shift 6
     zb_rec_answer "$_f" "$_b" "$(zb_rec_message engine "$_b" "$_i" "$_i" "$@")" "$_i" "$_w" "$_t" "$_n"; }   # <file> <by> <id> <word> <text> <note> <raiser files…>
-_ans "$BU" build "$_f1" answered "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
-_ans "$TA" test-author "$_f1" assumed "the test may be wrong too" '{}' "$TE"
+_ans "$BU" build "$_f1" fixed "released in the EXIT trap" '{"why": "the trap runs on every exit"}' "$TE"
+_ans "$TA" test-author "$_f1" wrong "the test may be wrong too" '{}' "$TE"
 
 # ── V1 ───────────────────────────────────────────────────────────────────────
 _v="$(zb_rec_view "$TE" "$BU" "$TA")"; _rc=$?
 assert_eq "[V1] every record of every file, in the order the files are given" "0|TELOCK-1 TEFAST-1 BUTRAP-1" "$_rc|$(jq -r '[.[].id] | join(" ")' <<< "$_v")"
 assert_eq "[V1] a record keeps its raiser and its own state: answers never change it" "test|open" "$(jq -r '.[0] | "\(.by)|\(.state)"' <<< "$_v")"
 assert_eq "[V1] every answer to it from every file, each naming its stage" \
-    "build answered open released in the EXIT trap|test-author assumed open the test may be wrong too" \
+    "build fixed open released in the EXIT trap|test-author wrong open the test may be wrong too" \
     "$(jq -r '.[0].answers | map("\(.by) \(.state) \(.seen) \(.text)") | join("|")' <<< "$_v")"
 assert_eq "[V1] an answer keeps its why" "the trap runs on every exit" "$(jq -r '.[0].answers[0].why' <<< "$_v")"
 assert_eq "[V1] a record no one answered has none" "[]" "$(jq -c '.[1].answers' <<< "$_v")"
@@ -196,7 +196,7 @@ assert_eq "[V5] a note by the raiser is no move: the statuses stand" "build:fine
 
 # An answer keeps the state its stage was shown, whatever it is.
 zb_rec_move "$TE" test "$_f2" confirmed
-_ans "$BU" build "$_f2" answered "seen confirmed" '{}' "$TE"
+_ans "$BU" build "$_f2" fixed "seen confirmed" '{}' "$TE"
 assert_eq "[V6] an answer keeps the state its stage was shown, not the kind's first" "confirmed" "$(jq -r '.answers[-1].seen' "$BU")"
 
 TA4="$T/records-ta4.json"; TS4="$T/records-ts4.json"
@@ -279,7 +279,7 @@ zb_rec_move "$IN7" intake "$_q1" open
 _ans "$DE7" design "$_q1" fine "checked again" '{}' "$IN7"; _ans "$TA7" test-author "$_q1" fine "checked again" '{}' "$IN7"
 zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{about: [$i, "tests/flag-test.sh"]}')"
 assert_eq "[V7] an open finding that names it keeps it from done, and the finding is open itself" "|RQBOTH-1 design test-author" "$(_done7)"
-_ans "$DE7" design "$_fi" answered "fixed" '{}' "$TE7"
+_ans "$DE7" design "$_fi" fixed "fixed" '{}' "$TE7"
 assert_eq "[V7] another stage's answer does not close a finding: still not done" "|RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$TE7" test "$_fi" closed
 assert_eq "[V7] its raiser closes the finding: the record is done, and a closed finding is neither" "RQFLAG-1|RQBOTH-1 design test-author" "$(_done7)"

@@ -86,11 +86,13 @@ def fielderr($K; $kname; $f; $v):
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
     else null end;
 def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | .to] | if length == 0 then "none" else join(", ") end);
+# A not-mine answer re-points its finding (#2677 step 4): to the records it
+# names (about, their ids) or, with none, to the kinds that must change (kinds).
 def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an object"
-  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "fix") | not) then "\($what) keeps only text, why, accepted_if, quote and fix"
-  elif any($n[]; type != "string") then "\($what) keeps text only"
-  # #2677: who fixes it, the words a finding'"'"'s fix holds (code, design...).
-  elif ($n.fix // null) != null and ($n.fix | test("^[a-z]+(-[a-z]+)*( [a-z]+(-[a-z]+)*)*$") | not) then "an answer'"'"'s fix names who fixes it in words (code, test, design...)"
+  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "about", "kinds") | not) then "\($what) keeps only text, why, accepted_if, quote, about and kinds"
+  elif any($n | to_entries[] | select(.key | IN("about", "kinds") | not) | .value; type != "string") then "\($what) keeps text only"
+  elif ($n.about // []) as $a | ($a | type) != "array" or any($a[]; idok(.) | not) then "an answer'"'"'s about names record ids"
+  elif ($n.kinds // []) as $k | ($k | type) != "array" or any($k[]; type != "string" or kind(.) == null) then "an answer'"'"'s kinds name kinds of the rules"
   else null end;
 # $num: the number a raiser that numbers its own ids gives (#2678): exactly the
 # next one; null takes the next.
