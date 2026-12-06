@@ -36,7 +36,8 @@
 #             that sees its kind, its raiser aside, has stated its status on it
 #             since its latest change, and no open finding names it (one that
 #             needs its kind changed, naming no record of that kind, names
-#             every one of it); one not
+#             every one of it, and a not-mine answer re-points it, as routing
+#             does); one not
 #             done names the stages it waits on; a finding is open until its
 #             raiser closes it; a closed record is neither
 set -uo pipefail
@@ -297,6 +298,12 @@ _fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" 
 assert_eq "[V7] an open finding that needs a kind changed, naming no record of it, keeps every record of that kind from done (#2677)" "|" "$(_done7)"
 zb_rec_field "$TE7" test "$_fk" about "$(jq -cn --arg i "$_q2" '[$i]')"
 assert_eq "[V7] ...naming one of it, only that one" "RQFLAG-1|" "$(_done7)"
+zb_rec_move "$TE7" test "$_fk" closed
+_fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" '{"kinds": ["test"]}'
+_ans "$DE7" design "$_fn" not-mine "the requirement must change" '{"kinds": ["requirement"]}' "$TE7"
+assert_eq "[V7] a not-mine answer re-pointing it to a kind: every record of that kind kept from done, as it is routed" "|" "$(_done7)"
+_ans "$DE7" design "$_fn" not-mine "this requirement must change" "$(jq -cn --arg i "$_q2" '{about: [$i]}')" "$TE7"
+assert_eq "[V7] ...re-pointing it to a record: that one" "RQFLAG-1|" "$(_done7)"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 PLG8="$T/plugins8"

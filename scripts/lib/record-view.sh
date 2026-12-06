@@ -51,10 +51,13 @@ def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
   | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
      px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
 def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
-def targets($m; $kindof): . as $r | ($r | notmine) as $nm
-  | [($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)] as $ids
-  | ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
-      ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach) as $ks
+# What a finding points at: the ids and kinds it names, and those its stages'"'"'
+# latest not-mine answers re-point it to (the kinds of the records they name too).
+def pointing($kindof): . as $r | ($r | notmine) as $nm
+  | {ids: [($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)],
+     kinds: ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
+              ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach)};
+def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids | $p.kinds as $ks
   | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
       | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
@@ -62,11 +65,12 @@ def isfinding: $rules[.kind].fields.about != null;
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record.
 def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-  | ([$v[] | select(isfinding and isopen) | (.fields.about // [])[] | strings | {key: ., value: true}] | from_entries) as $named
-  # A kind an open finding needs changed, naming no record of it: the finding
-  # names every record of that kind (#2677).
-  | ([$v[] | select(isfinding and isopen) | ((.fields.about // []) | map(strings)) as $a
-      | (.fields.kinds // [])[] | strings | . as $k | select(any($a[]; $kindof[.] == $k) | not) | {key: ., value: true}] | from_entries) as $kindneed
+  # What each open finding points at, as routing reads it (pointing): the
+  # records it names, and each kind it names no record of, whose every record
+  # it names (#2677).
+  | [$v[] | select(isfinding and isopen) | pointing($kindof)] as $pts
+  | ([$pts[].ids[] | {key: ., value: true}] | from_entries) as $named
+  | ([$pts[] | . as $p | $p.kinds[] | . as $k | select(any($p.ids[]; $kindof[.] == $k) | not) | {key: ., value: true}] | from_entries) as $kindneed
   | [$v[] | select(isopen) | . as $r
       | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
