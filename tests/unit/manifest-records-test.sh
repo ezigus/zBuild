@@ -126,6 +126,7 @@ assert_eq "[M4] zb_manifest_records_decl_v reads each kind's description and wor
     "$_rc|${_dv[kind.finding.description]:-}|${_dv[kind.finding.word.not-mine]:-}|${_dv[type.finding.slow-file.description]:-}|${_dv[type.finding.slow-file.raise_when]:-}|${_dv[type.finding.slow-file.fields]:-}"
 _n="$(cd "$REPO_ROOT" && bash -c 'source scripts/lib/manifest-records.sh; PATH=/nonexistent; declare -A d=(); zb_manifest_records_decl_v d "'"$_fx"'/plugins/tool/s/manifest.yaml"; printf "%s" "${d[kind.finding.description]:-}"' 2>&1)"
 assert_eq "[M4] read with no program" "what s finds wrong in a change" "$_n"
+assert_eq "[M4] it leaves nothing behind in the caller's shell" "unset" "${_zmd_f+set}${_zmd_f-unset}"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a created kind with no description fails, named" "1|yes" "$_rc|$(_has "$_o" "records: finding has no description")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        wrong:*/}" 'outputs:' "$_out" "$_pth" "$_typ"

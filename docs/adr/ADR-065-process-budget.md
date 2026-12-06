@@ -1,6 +1,6 @@
 # ADR-065 — Process budget: the engine's fork count is a tested contract
 
-**Status:** Accepted (2026-09-19); amended 2026-12-06 (#2677, §5: a short event line is appended with no lock; an atomic write copies its payload by the shell; budgets lowered); amended 2026-11-27 (#2640, §5: a record is read NUL-separated, never tab-separated); amended 2026-11-27 (§5: one writer of text into markdown, escaped where it enters it); amended 2026-11-27 (§5: one JSON string writer and reader for the shell; git names read as git gives them, -z); amended 2026-11-26 (#2615, §5: the parts digest takes the fast path past the shell limit; §1: the census names a process once); amended 2026-11-20 (#2573, §2 §6: each budget sits a small margin above its measure); amended 2026-11-15 (#2548, §6: the start-up is held in total); amended 2026-11-02 (#2456, §5: an emit from a signal trap does not wait on its own lock); amended 2026-11-05 (#2472, §6: the cost in two parts — one more dispatch, and start-up per plugin — each with a budget and a floor)
+**Status:** Accepted (2026-09-19); amended 2026-12-06 (#2677, §5: an atomic write copies its payload by the shell; budgets lowered); amended 2026-11-27 (#2640, §5: a record is read NUL-separated, never tab-separated); amended 2026-11-27 (§5: one writer of text into markdown, escaped where it enters it); amended 2026-11-27 (§5: one JSON string writer and reader for the shell; git names read as git gives them, -z); amended 2026-11-26 (#2615, §5: the parts digest takes the fast path past the shell limit; §1: the census names a process once); amended 2026-11-20 (#2573, §2 §6: each budget sits a small margin above its measure); amended 2026-11-15 (#2548, §6: the start-up is held in total); amended 2026-11-02 (#2456, §5: an emit from a signal trap does not wait on its own lock); amended 2026-11-05 (#2472, §6: the cost in two parts — one more dispatch, and start-up per plugin — each with a budget and a floor)
 **Issue:** #2151
 **Related:** ADR-001 (Discovery + lockfile), ADR-012 (test tiering), ADR-053 (test flake policy — the serial-pin cap that also needs an amendment to raise), ADR-041 (the fd-9 lock discipline the trace harness must respect)
 
@@ -178,8 +178,8 @@ per manifest per walk. Each is a later ratchet; this ADR does not schedule them.
 > - The router block, output formats and paths, a stage's time limit, a block's scalar, the
 >   attempt facts and `yaml_get`'s uncached read are read by the shell, with the awk readers'
 >   exact answers; they ran in the stage's own process, where no memo outlives it.
-> - An append that cannot open its lock or file no longer ends a `set -e` caller. (Which event
->   lines take the lock: the 2026-12-06 note below.)
+> - The event lock stays (ADR-041): unlocked appends depend on how each OS and shell writes.
+>   An append that cannot open its lock or file no longer ends a `set -e` caller.
 
 > **Amended 2026-10-25 (round 6): one cache key per path; the per-dispatch checks run in the
 > shell.**
@@ -209,12 +209,12 @@ per manifest per walk. Each is a later ratchet; this ADR does not schedule them.
 > - The attempt record sums only outputs that can compare (one that exists now and had a sum
 >   before), reads the manifest once per dispatch, and is written by one `jq`.
 > - `atomic_write` opens its temp file with the mode it must end with, so a mode without an
->   execute bit needs no `chmod`; `atomic_replace` makes its temp name in the shell.
+>   execute bit needs no `chmod`; `atomic_replace` makes its temp name in the shell. It copies
+>   its payload by the shell, not through `cat`; a payload holding a NUL, which a shell string
+>   cannot hold, sends the rest to `cat` as it is (amended 2026-12-06, #2677).
 > - An event whose fields are plain ASCII is written by the shell, byte for byte as `jq` would
->   write it; anything else still goes through `jq`. A line under 1,000 bytes is appended with no
->   lock (amended 2026-12-06, #2677; ADR-041): an append that is one write lands whole, and
->   echo's buffer is at least 1 KiB, so a line that short is one; a longer line can be two
->   writes, and takes the lock.
+>   write it; anything else still goes through `jq`. The lock stays: one append is not one atomic
+>   write for a long line.
 > - A router-knob lookup is one `awk`; a requires.core check strips `plugin.sh` once and parses
 >   the list once.
 >
@@ -473,12 +473,12 @@ The pool's longest-first order (round 2, above) is only as good as `tests/test-d
 - §2 §6 amendment 2026-11-20 (#2573: a small margin above the measure) → `tests/e2e/fork-budget-test.sh` SPEC-9 (the totals' margin is above 0 and at most 5; the per-dispatch margin above the noise of 1 and at most 2; the start-up's is 1; on macOS no budget sits more than twice its margin, at least 2, above the measure, run directly or through `scripts/run-tests.sh`), SPEC-4, SPEC-7, SPEC-8 (each budget is the measure plus its margin)
 - §5 amendment 2026-11-06 (#2476: an include checked only when it fails to load) → `tests/unit/route-missing-include-test.sh` SPEC-1–SPEC-6; `tests/e2e/fork-budget-test.sh` (the budgets above)
 - §6 (2026-11-05, #2472: the cost in two parts, each with a budget and a floor) → `tests/e2e/fork-budget-test.sh` SPEC-8 (three more lenses are three more dispatches; the extra processes and execs a dispatch are within `DISPATCH_PROCS_BUDGET` and `DISPATCH_EXECS_BUDGET`; the start-up before the first dispatch is within `STARTUP_PROCS_BUDGET` and `STARTUP_EXECS_BUDGET` — per plugin until #2548; each floor is below its budget)
-- §5 (amended 2026-11-02, #2456: an emit from a signal trap does not wait on its own lock) → `tests/unit/event-bus-trap-reentry-test.sh` T1, T2 (the trap's emit returns at once and is written), T3 (an emit of a long line still takes the lock); `tests/unit/event-bus-emit-cost-test.sh` E1 (still no subshell or extra process)
+- §5 (amended 2026-11-02, #2456: an emit from a signal trap does not wait on its own lock) → `tests/unit/event-bus-trap-reentry-test.sh` T1, T2 (the trap's emit returns at once and is written), T3 (an ordinary emit still takes the lock); `tests/unit/event-bus-concurrency-test.sh` (short and long lines from twelve writers at once, every one whole: a line written with no lock lands inside a long one, #2677); `tests/unit/event-bus-emit-cost-test.sh` E1 (still no subshell or extra process)
 - §1 → `tests/unit/fork-census-test.sh` SPEC-1, SPEC-2 (the canary counts one exec), SPEC-5 (a quoted value is not a command); `tests/e2e/fork-budget-test.sh` SPEC-2, SPEC-3, SPEC-4 (the total is within `FORK_BUDGET`)
 - §1 (amended #2236, exempt waits) → `tests/unit/fork-census-test.sh` SPEC-6 (marked waits are listed apart and not counted); `tests/e2e/fork-budget-test.sh` SPEC-6 (the pool's poll sleep is listed as exempt)
 - §2 → `tests/e2e/fork-budget-test.sh` SPEC-4 (`FORK_BUDGET` carries its ratchet history in the comment above it)
 - §3, §4 → `tests/unit/manifest-index-test.sh` (fork counts, the parent fill); `tests/unit/yaml-get-cache-test.sh` SPEC-9 (one awk per prewarm)
-- §5 (amended #1806, the event bus) → `tests/unit/event-bus-emit-cost-test.sh` E1 (a short emit starts nothing; a long one the lock only; nothing per field), E2 (no `sed` for the mirror), E3 (UTC with real milliseconds whatever `ZBUILD_PLATFORM` says), E4 (the envelope is unchanged, and option-like values stay data)
+- §5 (amended #1806, the event bus) → `tests/unit/event-bus-emit-cost-test.sh` E1 (one emit starts one `jq` and the lock, nothing per field), E2 (no `sed` for the mirror), E3 (UTC with real milliseconds whatever `ZBUILD_PLATFORM` says), E4 (the envelope is unchanged, and option-like values stay data)
 - §1 (amended 2026-10-24, the census of any command) → `tests/unit/fork-census-test.sh` SPEC-1 (the census of a one-program script says 1 and names its line), SPEC-2 (the functions are callable after sourcing), SPEC-3 (the budget test uses this counter and keeps no copy)
 - §4, §5 (amended 2026-10-24) → `tests/unit/manifest-graph-collect-memo-test.sh` SPEC-5 (a walk is one `awk`), SPEC-6 (a role lookup is one more `awk`, hit or miss); `tests/unit/manifest-validation-doc-fields-test.sh` SPEC-7 (the structural checks are one `awk`); `tests/unit/file-mode-kept-on-replace-test.sh` P6 (`atomic_write` starts no `dirname`, `tail` or `awk`); `tests/unit/run-status-render-time-test.sh` SPEC-6 (a row and the header are one `jq` each; a time starts no program)
 - §3 (amended 2026-10-24, round 2: discovery across processes) → `tests/unit/discover-plugins-memo-test.sh` SPEC-4 (a cold lookup in a new subshell does not walk again), SPEC-5 (nor in a new process), SPEC-6 (an edited manifest re-walks and drops out), SPEC-7 (a changed plugin source re-walks), SPEC-8 (`discovery_cache_flush` and `ZBUILD_PLUGIN_DISCOVERY_CACHE=0` walk)

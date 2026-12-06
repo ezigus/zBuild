@@ -34,9 +34,9 @@ _eb_init
 
 EMITTERS=12        # concurrent stage members (well above #1131's expected fan-out)
 PER_EMITTER=20     # events each emitter appends
-# Lines just under and well over the no-lock limit (#2677): one of 1,500 bytes
-# can be two writes, and lands torn when written with no lock.
-PAD_SHORT="$(printf 'x%.0s' $(seq 1 850))"; PAD_LONG="$(printf 'x%.0s' $(seq 1 1500))"
+# Short lines and long ones at once (#2677): echo writes a long line in 1 KiB
+# pieces, so a line written with no lock, short or long, can land between them.
+PAD_SHORT="x"; PAD_LONG="$(printf 'x%.0s' $(seq 1 5000))"
 EXPECTED=$(( EMITTERS * PER_EMITTER ))
 
 # ─── Fire N concurrent emitters ─────────────────────────────────────────────

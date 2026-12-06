@@ -147,7 +147,7 @@ zb_manifest_records_check() {
 #         raise_when: "…"
 #         fields: [field, field]
 zb_manifest_records_decl_v() {
-    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v
+    local -n _zmd="$1"; local _l _in=0 _sec="" _k="" _t="" _sub="" _key _v; local -a _zmd_f=()
     [[ -r "$2" ]] || return 1
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi

@@ -198,9 +198,9 @@ BUDGET_MARGIN_STARTUP=1
 # one git diff --numstat -z, not four grep pipelines. Measured on macOS: 2258 processes, 1813 execs.
 # #2649: one COMMIT_SUMMARY reader: 2242, 1802. #2677: test's findings are records: 2237, 1799; the acceptance check's: 2236, 1798;
 # the records library finds its folder with no subshell: 2234, 1797.
-# #2677 steps 4–8: short event lines unlocked, atomic_write with no cat, saved copies not
-# rewritten, one manifest index, core requires read with no subshell: 2195, 1635.
-FORK_BUDGET=$(( 1635 + BUDGET_MARGIN_TOTAL ))
+# #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
+# index, core requires read with no subshell: 2195, 1750.
+FORK_BUDGET=$(( 1750 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
@@ -328,14 +328,14 @@ PROCESS_BUDGET=$(( 2195 + BUDGET_MARGIN_TOTAL ))   # #2677 steps 4–8: see FORK
 # not through awk. Measured on macOS: 427 processes a dispatch.
 DISPATCH_PROCS_BUDGET=$(( 425 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425
 DISPATCH_PROCS_FLOOR=20
-DISPATCH_EXECS_BUDGET=$(( 266 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 266
+DISPATCH_EXECS_BUDGET=$(( 281 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281
 DISPATCH_EXECS_FLOOR=50
 STARTUP_PROCS_PER_PLUGIN_BUDGET=10   # #2677 steps 4–8: core requires read with no subshell
 STARTUP_PROCS_PER_PLUGIN_FLOOR=1
 STARTUP_EXECS_PER_PLUGIN_BUDGET=6
 # #1764: see FORK_BUDGET — 421 and 226 at start-up.
-STARTUP_PROCS_BUDGET=$(( 381 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 212
-STARTUP_EXECS_BUDGET=$(( 212 + BUDGET_MARGIN_STARTUP ))
+STARTUP_PROCS_BUDGET=$(( 381 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221
+STARTUP_EXECS_BUDGET=$(( 221 + BUDGET_MARGIN_STARTUP ))
 STARTUP_EXECS_PER_PLUGIN_FLOOR=1
 
 # ─── the harness and the counter (tests/lib/fork-census.sh) ────────────────

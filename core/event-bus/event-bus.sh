@@ -109,10 +109,6 @@ _eb_ascii() {
 #
 # Standard envelope fields are picked up from env vars:
 #   ZBUILD_RUN_ID, ZBUILD_ISSUE, ZBUILD_PLUGIN, ZBUILD_PLUGIN_KIND
-# _eb_bytes_v <var> <text> — its length in bytes; the C locale is this
-# function's own, never the caller's.
-_eb_bytes_v() { local LC_ALL=C; local -n _ebb="$1"; _ebb=${#2}; }
-
 eb_emit_event() {
     local type="$1"; shift
     _eb_init
@@ -247,14 +243,7 @@ eb_emit_event() {
     # still holding the lock; an emit from that trap would wait 5 s on its own
     # shell and drop its event. It writes at once instead: bash runs a trap
     # between commands, so no line of the interrupted emit is half-written.
-    # #2677 (ADR-065, ADR-041): a line under 1,000 bytes is appended with no
-    # lock: an append lands whole when it is one write, and echo's buffer is
-    # 1 KiB at the least (macOS), so a line that short is one. A longer line
-    # can be two writes, and takes the lock.
-    local _eb_len; _eb_bytes_v _eb_len "$event_json"
-    if (( _eb_len < 1000 )); then
-        { echo "$event_json" >> "$ZBUILD_EVENTS_JSONL"; } || true
-    elif zbuild_has_flock && [[ -z "${_EB_IN_EMIT:-}" ]]; then
+    if zbuild_has_flock && [[ -z "${_EB_IN_EMIT:-}" ]]; then
         _EB_IN_EMIT=1
         {
             flock -w 5 9 && echo "$event_json" >> "$ZBUILD_EVENTS_JSONL"

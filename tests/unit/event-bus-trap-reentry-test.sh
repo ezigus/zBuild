@@ -14,8 +14,7 @@
 #
 # T1 [change] the trap's emit returns at once (well under the 5 s wait)
 # T2 [change] ...and its event is in events.jsonl
-# T3 [guard]  an emit of a long line still takes the lock (#2677: a line under
-#             4,000 bytes takes none, so the emits that hold it here are long)
+# T3 [guard]  an ordinary emit still takes the lock
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,13 +58,13 @@ _run() {
     local pidf=""; [[ "$2" == 1 ]] && pidf="$d/pid"
     ZBUILD_EVENTS_DIR="$d" ZBUILD_EVENTS_JSONL="$d/events.jsonl" \
     ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" \
-    PATH="$STUB:$PATH" SEND_TERM_TO="$pidf" LONG="$(printf 'x%.0s' $(seq 1 4100))" \
+    PATH="$STUB:$PATH" SEND_TERM_TO="$pidf" \
     timeout 30 bash -c '
         source "'"$REPO_ROOT"'/scripts/lib/helpers.sh" 2>/dev/null
         source "'"$REPO_ROOT"'/core/event-bus/event-bus.sh"
         [[ -n "$SEND_TERM_TO" ]] && printf "%s" "$$" > "$SEND_TERM_TO"
         trap '\''t0=$EPOCHSECONDS; eb_emit_event pipeline.aborted reason=sigterm; echo "TRAP_SECONDS=$((EPOCHSECONDS - t0))"; exit 1'\'' TERM
-        eb_emit_event pipeline.start "reason=$LONG"
+        eb_emit_event pipeline.start
         echo "NO_TRAP"
     ' 2>/dev/null
 }
@@ -82,7 +81,7 @@ fi
 assert_eq "[T2] pipeline.aborted is in events.jsonl" "1" \
     "$(grep -c '"type":"pipeline.aborted"' "$TEST_TEMP_DIR/t1/events.jsonl" 2>/dev/null || true)"
 
-print_test_section "T3: an emit of a long line takes the lock"
+print_test_section "T3: an ordinary emit takes the lock"
 : > "$CALLS"
 _out3="$(_run "$TEST_TEMP_DIR/t3" 0)"
 assert_contains "[T3] the emit finished" "$_out3" "NO_TRAP"
