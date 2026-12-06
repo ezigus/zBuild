@@ -38,8 +38,8 @@ setup_test_env "intake-kept-list"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
+# each run (zb_test_intake_list), _LAST an old requirements.json,
+# which intake never reads (K9).
 _REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {

@@ -30,7 +30,7 @@ _ireq_records_write() {
     fi
     # One jq reads the file and the list: the news first (the file takes a
     # given number only above its counter), then the moves.
-    ops="$(jq -c "${cur[@]}" --arg px "${_IREQ_PX:-RQ}" '
+    ops="$(jq -c "${cur[@]}" '
         def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
         def words: (([.history[]? | .text // empty] | last) // .text);
         # A removed id once (the first, with its why), its words never empty.
@@ -40,15 +40,13 @@ _ireq_records_write() {
         | ([.requirements[]? | select($held[.id] == null)
               | {op: "new", kind: "requirement", code: (.id | code), num: (.id | num), text: .text}
                 + (if .limit == true then {fields: {limit: true}} else {} end)]
-           # A removed id of another prefix (of an old LM limit, renamed when
-           # the last list was read) is no id of this file: it never comes back.
-           + [.removed[]? | select($held[.id] == null and (.id | startswith($px)))
+           + [.removed[]? | select($held[.id] == null)
               | {op: "new", kind: "requirement", code: (.id | code), num: (.id | num), text: .text}]
            # In the order of the list; within one code, numbers rising.
            | to_entries | group_by(.value.code)
            | map((map(.key)) as $k | (map(.value) | sort_by(.num)) as $v | [range(0; $k | length) as $i | {k: $k[$i], v: $v[$i]}])
            | add // [] | sort_by(.k) | map(.v)) as $new
-        | ([.removed[]? | select(.id | startswith($px)) | select(($held[.id] // "open") != "removed")
+        | ([.removed[]? | select(($held[.id] // "open") != "removed")
               | {op: "move", id, to: "removed", note: {why: (.reason // "")}}]) as $mv
         # New words for a held one: intake moves it (ADR-077 §7), the words with the move.
         | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($words[.id] != .text)

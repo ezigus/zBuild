@@ -107,9 +107,9 @@ def new($k; $code; $text; $fields; $num):
         else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $nx
           | (if $num == null then $nx else $num end) as $n
           | if $nx >= 1e15 then {error: "\($code) ids are used up (15 digits)"}
-          # Exactly the next number, as jq prints it (6.0 or 6e0 is no id).
+          # Exactly the next number, a JSON number that jq prints as digits (6.0 is no id).
           elif $num != null and (($num | type) != "number" or ($num | tostring) != ($nx | tostring))
-            then {error: "\($code)-\($num | tostring) is not the next id: give \($code)-\($nx), one more than the highest this code has had"}
+            then {error: "\($code)-\($num | tostring) is not the next id: give \($code)-\($nx), its number as a JSON number, one more than the highest this code has had"}
           else "\($code)-\($n)" as $id
           | {out: $id, store: (.next[$code] = $n + 1
               | "\($stamp).\(.records | length)" as $b

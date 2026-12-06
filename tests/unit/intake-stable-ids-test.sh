@@ -28,6 +28,8 @@
 # S9  [code] the check call's missing items carry ids, held to the same rules
 # S11 [code] the list records the ids the issue's own text writes, so design
 #            can refuse them as SPEC ids without reading the issue again
+# S12 [code] #2482: every requirement id starts with intake's prefix, RQ; one
+#            without it is asked again; a requirement may share a SPEC's code
 # S13 [code] a requirement that names another of the issue's items by the
 #            issue's own label (R1, R1–R5) is asked again, naming the label; the
 #            list is written with the ids those labels mean
@@ -47,9 +49,8 @@ setup_test_env "intake-stable-ids"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 
 # The model: the n-th call answers REPLY[n]; an unset one answers "MISSING: none".
 declare -a REPLY=()
@@ -61,7 +62,7 @@ route_to_model() {
     return 0
 }
 _last() {   # the list a last run left: <json>
-    if [[ -z "${1:-}" ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; else printf '%s\n' "$1" | zb_test_seed_last "$ARTIFACT_DIR"; fi
+    if [[ -z "${1:-}" ]]; then rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json"; else printf '%s\n' "$1" | zb_test_seed_last "$ARTIFACT_DIR"; fi
 }
 _intake() {
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
@@ -186,6 +187,25 @@ REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 
 _intake
 assert_contains "[S9] a missing item reusing a listed id is asked again" "$(_prompt 3)" "RQEXIT-1"
 assert_eq "[S9] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
+
+# ── S12 ──────────────────────────────────────────────────────────────────────
+# #2482: every requirement id starts with intake's prefix, RQ, so a requirement
+# and a SPEC never share an id — on #1805 run 42293991602 the rule that kept
+# their codes apart told design two things that could not both hold.
+_last ""
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: DISP-1 Dispatch the stage.'
+       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
+_intake
+assert_contains "[S12] a requirement id without RQ is asked again, naming the prefix" "$(_prompt 2)" "DISP-1 does not start with RQ"
+assert_eq "[S12] ...and with it, it passes" "RQPRNT-1 RQDISP-1" "$(_ids)"
+assert_contains "[S12] the writing call is told the prefix" "$(_prompt 1)" "RQLOOP-1"
+printf '# Design\n```acceptance\nDSDISP-1[code]: the stage is dispatched covers: RQPRNT-1\nWIRING: none\nTESTFILES:\nDSDISP-1: tests/d-test.sh\n```\n' \
+    > "$ARTIFACT_DIR/design.md"
+_last ""
+REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
+_intake
+assert_eq "[S12] a requirement may share a SPEC's code: the prefixes keep them apart" "pass" "$OUTCOME"
+rm -f "$ARTIFACT_DIR/design.md"
 
 # ── S13 ──────────────────────────────────────────────────────────────────────
 # An issue's own label for one of its items is a name no later stage can read:

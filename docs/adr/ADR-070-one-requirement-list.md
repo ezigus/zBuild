@@ -86,8 +86,7 @@ of the first try, which then failed. The first try had been shown the list as bu
   engine; a reply that breaks one is asked again once with what was wrong (ADR-060 §6), then is `unusable`.
 - **§1: one pool.** A requirement's code is never a SPEC's (ADR-069 §1, amended 2026-11-03).
 - **§2: the last list is shown with its ids, in the form the reply is written in,** with the ids already
-  removed; an old position id (R-n) is shown without it, so that requirement gets an id that describes it, and
-  needs no REMOVED line.
+  removed.
 - **§2: the last list stays on disk until this run's replaces it.** A try that fails leaves it for the next
   try; a pass that writes no list (a goal run) says so in its result (`data.no_requirements`; amended 2026-12-05, #2678: before, it removed the list), so no stage reads the last list as this run's. A try that fails keeps what the last list was written from (`input_fp`, terms, issue ids) in its result.
 - **§2: intake says what changed by id.** `requirements_changed.added` lists `{id, text}`, `.removed` lists
@@ -133,7 +132,6 @@ On #1805 run 42229975998 no requirement took a SPEC's code, but nothing showed w
 
 - Every requirement id starts with intake's `id_prefix` (`RQ`, ADR-001): `RQLOOP-1`. intake's calls are given the prefix from its manifest. A reply whose id lacks it is asked again with a plain sentence naming the prefix (ADR-060 §6).
 - A requirement and a SPEC can no longer have the same id. So intake no longer reads the last design's SPEC codes, and its `intake.requirements.design_codes` event (#2480) is gone. Amendments #2476 and #2480 above are replaced by this one as far as the one pool goes. Their rule on notes about the work stands.
-- An id in the last list without the prefix is the old numbering, like `R-n`. It is shown to the call without its id, gets a new one, and needs no REMOVED line.
 
 ## Amendment 2026-11-07 — §1: a requirement names the issue's items by their ids; §4: the design check is shown the issue
 
@@ -273,13 +271,13 @@ Each stage keeps what it states as its own records (ADR-077), and `requirements.
 
 - Amendment 2026-11-07 §1 → `tests/unit/intake-stable-ids-test.sh` S13 (a requirement writing the issue's name R1 or R2 is asked again, naming each; a word the issue does not use as a name is not refused; the list is written with the ids); §4 → `tests/unit/design-coverage-test.sh` I1 (the prompt carries the issue's own words, found among the inputs; with no issue it claims none)
 
-- Amendment 2026-11-06 (#2482) §1 → `tests/unit/intake-stable-ids-test.sh` S12 (an id without RQ is asked again, naming the prefix; the call is told it; a requirement may share a SPEC's code; a last-list id from before the prefix is shown without it and needs no REMOVED line)
+- Amendment 2026-11-06 (#2482) §1 → `tests/unit/intake-stable-ids-test.sh` S12 (an id without RQ is asked again, naming the prefix; the call is told it; a requirement may share a SPEC's code)
 
 - §1 amendment 2026-11-06 (#2480: intake says which codes it held the one pool to) → replaced by #2482: the event is gone, enforced by `tests/unit/intake-stable-ids-test.sh` S12
 
 - §1 §2 amendment 2026-11-06 (#2477: the list is kept while nothing it is written from changed) → `tests/unit/intake-kept-list-test.sh` K1–K6
 - §1 amendment 2026-11-06 (#2476: one pool, held by intake too — replaced by #2482's prefixes; a note about the work is not a requirement) → `tests/unit/intake-stable-ids-test.sh` S12; `tests/unit/design-stable-ids-test.sh` D6; `tests/unit/intake-process-notes-test.sh` P1–P4
-- §1 §2 amendment 2026-11-03 (#2462: ids describe their requirement and never move; a removal says why) → `tests/unit/intake-stable-ids-test.sh` S1–S11; `tests/unit/intake-requirements-model-test.sh` I1, I2; `tests/unit/intake-previous-list-test.sh` P2
+- §1 §2 amendment 2026-11-03 (#2462: ids describe their requirement and never move; a removal says why) → `tests/unit/intake-stable-ids-test.sh` S1–S9, S11; `tests/unit/intake-requirements-model-test.sh` I1, I2; `tests/unit/intake-previous-list-test.sh` P2
 - §1 §2 amendment 2026-11-02 (#2460: intake starts from its last list and says what changed; one item per line) → `tests/unit/intake-previous-list-test.sh` P1–P4; `tests/unit/reply-multiline-test.sh` Q1
 - §1 amendment 2026-11-01 (#2448: intake's calls have no tools) → `tests/unit/intake-no-tools-test.sh` T4
 - §1 amendment 2026-11-01 (#2445: a model writes and checks the list) → `tests/unit/intake-requirements-model-test.sh` I1–I7; `tests/unit/requirements-list-test.sh` Q1
@@ -292,4 +290,4 @@ Each stage keeps what it states as its own records (ADR-077), and `requirements.
 - Amendment 2026-11-12 §1 (#2527: removed items shown with their words; no "name a listed id") → `tests/unit/intake-process-notes-test.sh` P5, P6
 - Amendment 2026-11-12 §4 (#2527: an uncovered quote may be the issue's words) → `tests/unit/design-coverage-test.sh` I2
 - Amendment 2026-12-05 (#2678) §2 (a pass with no list says so; a failed try keeps what the list was written from; an old requirements.json never read) → `tests/unit/requirements-list-test.sh` Q1, `tests/unit/intake-kept-list-test.sh` K8, K9
-- Amendment 2026-12-05 (#2678: the list is intake's records) §1 → `tests/unit/intake-records-test.sh` IR1–IR5 (records under intake's ids, limits marked, removed with why, written once, read back), `tests/unit/requirements-list-test.sh` Q1 (intake's records output, no requirements.json, a goal run writes none), `tests/unit/intake-records-test.sh` IR7 (an old LM id not written), IR8 (a removed one shown to no stage), IR9 (a write that fails ends intake broken); §1 result → `tests/unit/intake-kept-list-test.sh` K5 (input_fp), K7 (a kept list's result carries the terms and issue ids), `tests/unit/issue-terms-test.sh` TM3 (terms), `tests/unit/intake-stable-ids-test.sh` S11 (issue ids); §2 → `tests/unit/intake-records-test.sh` IR6, `tests/unit/issue-acceptance-per-item-test.sh` PI13; §3 §4 → `tests/unit/requirements-list-test.sh` Q3–Q6
+- Amendment 2026-12-05 (#2678: the list is intake's records) §1 → `tests/unit/intake-records-test.sh` IR1–IR5 (records under intake's ids, limits marked, removed with why, written once, read back), `tests/unit/requirements-list-test.sh` Q1 (intake's records output, no requirements.json, a goal run writes none), `tests/unit/intake-records-test.sh` IR7 (a removed id written once; an unreadable list no write), IR8 (a removed one shown to no stage), IR9 (a write that fails ends intake broken); §1 result → `tests/unit/intake-kept-list-test.sh` K5 (input_fp), K7 (a kept list's result carries the terms and issue ids), `tests/unit/issue-terms-test.sh` TM3 (terms), `tests/unit/intake-stable-ids-test.sh` S11 (issue ids); §2 → `tests/unit/intake-records-test.sh` IR6, `tests/unit/issue-acceptance-per-item-test.sh` PI13; §3 §4 → `tests/unit/requirements-list-test.sh` Q3–Q6

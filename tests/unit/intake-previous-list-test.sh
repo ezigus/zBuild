@@ -52,9 +52,8 @@ setup_test_env "intake-previous-list"
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
 # #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST the old-form list a test seeds as the
-# last run's, which intake reads when it has no records file yet.
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+# each run (zb_test_intake_list).
+_REQ="$TEST_TEMP_DIR/intake-list.json"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
 WRITE_REPLY=""; CHECK_REPLY="MISSING: none"
@@ -69,7 +68,7 @@ route_to_model() {
     return 0
 }
 _prev() {   # the list a last run left: one requirement per argument
-    if [[ $# -eq 0 ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; return; fi
+    if [[ $# -eq 0 ]]; then rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json"; return; fi
     printf '%s\n' "$@" | jq -Rsc 'split("\n") | map(select(length > 0))
         | {schema_version: 1, source: "model", requirements: [to_entries[] | {id: "RQITEM-\(.key + 1)", text: .value}]}' | zb_test_seed_last "$ARTIFACT_DIR"
 }

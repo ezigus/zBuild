@@ -160,8 +160,7 @@ _ireq_call_parsed() {
         _ireq_parse "$label" "$reply"
         # #2678: requirements and limits are one pool of RQ ids, checked
         # together. The kind is this answer's (and, on the check call, the
-        # list's). A limit from an old LM id was given an RQ one when the last
-        # list was read (_ireq_prev_load), so it is any limit here.
+        # list's).
         local _ik=" ${_IREQ_LIMS_NOW:-} $_IREQ_LIMITS " _x
         local _rp="$3" _rn="" _rr="" _ln="" _lr=""
         local -a _xs=()
@@ -376,8 +375,7 @@ _intake_requirements_json_v() {
         + (if $fp != "" then {input_fp: $fp} else {} end)
         + (if $terms != "" then {terms: $terms} else {} end)')"
     [[ -n "$_irj" ]] || return 1
-    # #2460, #2462: what changed since the last list, by id — the last list as
-    # read, so a limit renamed from an old LM id (#2678) is no change.
+    # #2460, #2462: what changed since the last list, by id.
     if [[ -n "${_INTAKE_PREV_REQ_JSON:-}" ]]; then
         _INTAKE_REQ_CHANGES="$(jq -c --arg p "$_IREQ_PREV_IDS" --argjson c "$_IREQ_PREV_REMOVED_JSON" '
             ($p | split(" ") | map(select(length > 0))) as $old | ([$c[]?.id]) as $was

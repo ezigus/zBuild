@@ -20,9 +20,8 @@
 #              moves it (to rejudge, ADR-077 §7: the verdicts given before stop
 #              counting), and it is read back, and listed to every stage, in its
 #              new words
-# IR7 [change] a removed id not of intake's prefix (an old LM limit's, renamed
-#              when the last list was read) is not written: it can never be
-#              given again, and the file keeps one prefix (ADR-077 §4)
+# IR7 [change] a removed id given twice is written once; an unreadable list is
+#              no write that worked
 # IR8 [change] a removed requirement is read back in its latest words
 # IR9 [change] a records write that fails ends intake broken, saying why in
 #              the library's words (zb_rec_status_line); no list is left
@@ -106,11 +105,7 @@ assert_eq "[IR6] ...and listed to every stage in them" "- RQFLAG-1: Add a flag, 
 _ireq_records_write "$W" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}'
 assert_eq "[IR6] new words again: moved again (back to open), in those words" "open|- RQFLAG-1: Add a flag." "$(jq -r '.records[0].state' "$W")|$(acceptance_requirements_list "$W")"
 
-print_test_section "IR7: a removed id of another prefix"
-L7="$TEST_TEMP_DIR/lm.json"
-_rc=0; _IREQ_PX=RQ _ireq_records_write "$L7" '{"requirements":[{"id":"RQSAFE-1","text":"Do not break X","limit":true}],"removed":[{"id":"LMSAFE-1","text":"Do not break X","reason":"renumbered as RQSAFE-1"}]}' 2>/dev/null || _rc=$?
-assert_eq "[IR7] the write succeeds, without the LM id" "0|RQSAFE-1" "$_rc|$(jq -r '[.records[].id] | join(",")' "$L7" 2>/dev/null)"
-
+print_test_section "IR7: removed ids, and a list that cannot be read"
 L7b="$TEST_TEMP_DIR/rm-twice.json"
 _rc=0; _ireq_records_write "$L7b" '{"requirements":[],"removed":[{"id":"RQXAB-1","text":"x","reason":"a"},{"id":"RQXAB-1","text":"x","reason":"b"},{"id":"RQXAB-2","text":"","reason":"c"}]}' 2>/dev/null || _rc=$?
 assert_eq "[IR7] a removed id given twice, or with no words, is written once, removed" "0|RQXAB-1 RQXAB-2|removed removed" \
