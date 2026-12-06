@@ -469,7 +469,6 @@ rsc_main() {
     # #2630 (ADR-067 §8): the renderer says when the repository has no rules
     # file; the runner starts this loop before it enters the worktree.
     [[ -n "$repo_root" ]] && export ZBUILD_RSC_REPO_ROOT="$repo_root"
-    local _rsc_seen=""; zb_records_seen_run_v _rsc_seen || true   # #2677: once, not every flush
     if [[ -z "$slug" || ! "$issue" =~ ^[1-9][0-9]*$ || ! "$run_id" =~ ^[A-Za-z0-9_.-]+$ ]]; then
         rsc_log "$state_dir" "cannot post: slug='${slug}' issue='${issue}' run_id='${run_id}'"
         return 0
@@ -485,6 +484,7 @@ rsc_main() {
     # redactor reports every pass as an event — into the very file this loop
     # watches, so each render woke the next one (#1806). Nothing here emits.
     _rsc_no_events
+    local _rsc_seen=""; zb_records_seen_run_v _rsc_seen || rsc_log "$state_dir" "cannot work out the stages that see each kind (no template to read): every record is listed"   # #2677: once, not every flush
     rsc_log "$state_dir" "start: repo=${slug} issue=${issue} run_id=${run_id} parent=${parent:-none} events=${events}"
     if [[ $once -eq 1 ]]; then
         rsc_flush "$events" "$state_dir" "$slug" "$issue" "$run_id"

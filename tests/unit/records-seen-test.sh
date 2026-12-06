@@ -19,6 +19,8 @@
 #              once (the status comment's own process); none, or one that
 #              cannot be read, rc 1 and nothing kept
 # RS4 [change] the status comment's process works it out once, before its loop
+# RS5 [change] ...writing no event into the file it watches; with no template
+#              to read, its log says it cannot work them out
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -75,10 +77,25 @@ _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$TEST_TEMP_DIR/gone.yaml" ba
 assert_eq "[RS3] a template file that is gone: the same" "1||unset" "$_sc"
 
 # ── RS4 ──────────────────────────────────────────────────────────────────────
-# The status comment's own process works it out once, before its loop, so each
-# flush (a subshell) inherits it rather than loading the template again.
-_sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" ZBUILD_ISSUE= ZBUILD_RUN_ID= \
-    bash -c 'source "$1/scripts/lib/run-status-comment.sh"; rsc_main --state-dir "$2" --slug "" >/dev/null 2>&1; printf "%s" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" "$TEST_TEMP_DIR/sd4" 2>/dev/null)"
-assert_eq "[RS4] the status comment works it out once, before its loop" "finding:design,test-author,build" "$_sc"
+# The status comment's own process (rsc_main, one flush), GitHub replaced at its
+# wrapper (rsc_gh). It works out the stages once, before its loop, so each flush
+# (a subshell) inherits them rather than loading the template again.
+_rsc() {   # <state_dir> <template or ""> — prints ZBUILD_RECORDS_SEEN after rsc_main
+    env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$2" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" ZBUILD_EVENTS_JSONL="$1/events.jsonl" \
+        bash -c 'source "$1/scripts/lib/run-status-comment.sh"; rsc_gh() { printf "[]\n" > "$2"; return 0; }
+                 rsc_main --once --state-dir "$2" --events "$2/events.jsonl" --slug o/r --issue 90000001 --run-id r1 >/dev/null 2>&1
+                 printf "%s" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" "$1" 2>/dev/null
+}
+mkdir -p "$TEST_TEMP_DIR/sd4" "$TEST_TEMP_DIR/sd5" "$TEST_TEMP_DIR/sd6"
+: > "$TEST_TEMP_DIR/sd4/events.jsonl"; : > "$TEST_TEMP_DIR/sd5/events.jsonl"; : > "$TEST_TEMP_DIR/sd6/events.jsonl"
+assert_eq "[RS4] the status comment works it out once, before its loop" "finding:design,test-author,build" \
+    "$(_rsc "$TEST_TEMP_DIR/sd4" "$REPO_ROOT/config/templates/simple.yaml")"
+
+# ── RS5 ──────────────────────────────────────────────────────────────────────
+_rsc "$TEST_TEMP_DIR/sd5" "$REPO_ROOT/config/templates/clean.yaml" > /dev/null
+assert_eq "[RS5] loading the template writes no event into the file the status comment watches (ADR-064 §2)" "" \
+    "$(grep -o '"type":"[a-z_.]*"' "$TEST_TEMP_DIR/sd5/events.jsonl" 2>/dev/null)"
+assert_eq "[RS5] no template to read: nothing kept, and its log says why" "unset|yes" \
+    "$(_rsc "$TEST_TEMP_DIR/sd6" "")|$(grep -q 'cannot work out the stages that see each kind' "$TEST_TEMP_DIR/sd6/status-comment.log" 2>/dev/null && echo yes || echo no)"
 
 print_test_results
