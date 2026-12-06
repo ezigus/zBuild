@@ -178,9 +178,9 @@ _build_change_steps_v() {
             [[ "$l" == "$lab: "* ]] || continue
             x="${l#"$lab: "}"
             if [[ "$x" == done* ]]; then
-                st=done; f="${x#done}"; f="${f#*— }"
+                st="done"; f="${x#done}"; f="${f#*— }"
                 [[ "$f" == *" | "* ]] && f="${f%% | *}" || f=""
-            elif [[ "$x" == "not needed"* ]]; then st=done
+            elif [[ "$x" == "not needed"* ]]; then st="done"
             else st=not-mine; fi
         done
         for l in ${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}; do
