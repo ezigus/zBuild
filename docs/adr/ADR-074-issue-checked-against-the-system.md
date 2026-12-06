@@ -1,6 +1,6 @@
 # ADR-074 — An issue is checked against the system as it is before work starts
 
-**Status:** Accepted (2026-11-26)
+**Status:** Accepted (2026-11-26); amended 2026-12-06 (#2678 R2: its judgements are records)
 **Issue:** #2614 (#1722 run 45739271221)
 **Amends:** ADR-070 §1 (intake reads only the issue; this stage reads the system)
 **Related:** ADR-054 §6 (`misconfigured` ends the run), ADR-068 §3 (`requires:`), ADR-051 §2 (personas), ADR-072 §3 (the block answer form, quotes checked), ADR-066 (every ADR statement has a test)
@@ -31,6 +31,10 @@ The run spent 2h11m and $20 re-adding what an ADR had removed, and opened no PR.
 - `config/templates/simple.yaml`: `issue-check` after `intake`; `retry: 1` for an unusable answer.
 - `core/pipeline/template.sh`: `requires: all` leaves out a `blocking: false` stage (ADR-068 §3, amended).
 
+## Amendment 2026-12-06 (#2678 R2) — its judgements are records
+
+Each stage states what it finds as its own records (ADR-077). Issue-check's manifest sees requirements and creates findings: a requirement still needed gets its status, `holds`, in `issue-check-records.json`, once for each move of it; one not still needed is a finding about it by its id (type `already-true`, `contradicts-adr` or `gone`; its why and what would settle it in its text; its quote), closed on a later try that judges it still needed, reopened, never made twice, when it is not again (`plugins/agent/issue-check/lib/records.sh`). A records write that fails ends it broken, in the library's words. Its report, its better set of requirements and its stop (§3) stand; intake's manifest says findings about its records stop the run, so the stop is also the engine's rule (ADR-077).
+
 ## Enforced by
 
 - §1 → `tests/unit/template-simple-yaml-test.sh` SPEC-2, SPEC-11 (issue-check after intake, before the loop), and `[#2614] deployed.yaml runs no issue-check`
@@ -39,3 +43,4 @@ The run spent 2h11m and $20 re-adding what an ADR had removed, and opened no PR.
 - §4 → `plugins/agent/issue-check/tests/issue-check-test.sh` IC9
 - §5 → `plugins/agent/issue-check/tests/issue-check-test.sh` IC10 (the call's tools and persona), IC15 (no file of the repository changes)
 - §6 → `tests/e2e/fork-budget-test.sh` (the per-dispatch and full-run budgets, unchanged)
+- Amendment 2026-12-06 (#2678 R2: its judgements are records) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC19 (its manifest; holds once a move; a finding by id, its type, quote and text; closed when needed again; reopened, not made twice)
