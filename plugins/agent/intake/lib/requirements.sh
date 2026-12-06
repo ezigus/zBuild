@@ -36,10 +36,8 @@ source "${BASH_SOURCE[0]%/*}/unclear.sh"
 # id starts with it, so no SPEC's id is ever the same.
 zb_id_prefix_v _IREQ_PX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
 # #2678 (ADR-070 §1): a limit's id is one of intake's ids, from the one pool;
-# its limit mark says it is a limit. LM, the limits' prefix from #2603 until
-# then, is left off a corrected id (item-ids.sh), so LMSCOP-1 becomes RQSCOP-1.
-_IREQ_OLD_LX="LM"
-_ZB_ID_OTHER_PX="$_IREQ_PX $_IREQ_OLD_LX"
+# its limit mark says it is a limit.
+_ZB_ID_OTHER_PX="$_IREQ_PX"
 
 # _ireq_issue_text <issue_json> — the issue as the calls are shown it.
 _ireq_issue_text() {
@@ -160,10 +158,6 @@ _ireq_call_parsed() {
         _ireq_call_v reply "$ask" || return 1
         zb_reply_join_v reply "$reply"
         _ireq_parse "$label" "$reply"
-        # #2678: an old LM id names the limit it was renamed to (_ireq_prev_load).
-        for i in "${!_IREQ_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_IDS[i]}]:-}" ]] && _IREQ_IDS[i]="${_IREQ_RENAMED[${_IREQ_IDS[i]}]}"; done
-        for i in "${!_IREQ_RM_IDS[@]}"; do [[ -n "${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]:-}" ]] && _IREQ_RM_IDS[i]="${_IREQ_RENAMED[${_IREQ_RM_IDS[i]}]}"; done
-        local _rl=" ${_IREQ_LIMITS:-} "; for v in "${!_IREQ_RENAMED[@]}"; do _rl="${_rl// $v / ${_IREQ_RENAMED[$v]} }"; done; _IREQ_LIMITS="$_rl"
         # #2678: requirements and limits are one pool of RQ ids, checked
         # together. The kind is this answer's (and, on the check call, the
         # list's). A limit from an old LM id was given an RQ one when the last

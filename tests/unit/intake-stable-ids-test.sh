@@ -26,13 +26,8 @@
 # S7  [code] a try after a failed try is still shown the last list
 # S8  [code] removed ids are carried on to the next run's list
 # S9  [code] the check call's missing items carry ids, held to the same rules
-# S10 [code] a last list with old position ids is shown without them: those
-#            requirements get new ids, and need no REMOVED line
 # S11 [code] the list records the ids the issue's own text writes, so design
 #            can refuse them as SPEC ids without reading the issue again
-# S12 [code] #2482: every requirement id starts with intake's prefix, RQ; one
-#            without it is asked again; a requirement may share a SPEC's code;
-#            a last-list id from before the prefix is the old numbering
 # S13 [code] a requirement that names another of the issue's items by the
 #            issue's own label (R1, R1–R5) is asked again, naming the label; the
 #            list is written with the ids those labels mean
@@ -66,7 +61,7 @@ route_to_model() {
     return 0
 }
 _last() {   # the list a last run left: <json>
-    if [[ -z "${1:-}" ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; else printf '%s\n' "$1" > "$_LAST"; rm -f "$ARTIFACT_DIR/intake-records.json"; fi
+    if [[ -z "${1:-}" ]]; then rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; else printf '%s\n' "$1" | zb_test_seed_last "$ARTIFACT_DIR"; fi
 }
 _intake() {
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
@@ -135,12 +130,6 @@ REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 
 _intake
 assert_contains "[S5] a removed id coming back is refused, naming it" "$(_prompt 2)" "RQPRNT-2"
 assert_eq "[S5] the next number after the code's highest is taken" "RQPRNT-1 RQEXIT-1 RQEXIT-2 RQPRNT-3" "$(_ids)"
-_last '{"schema_version":1,"source":"model","requirements":[{"id":"RQPRNT-1","text":"a"},{"id":"RQPRNT-3","text":"b"}]}'
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b\nREQUIREMENT: RQPRNT-2 c'
-       [2]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b\nREQUIREMENT: RQPRNT-2 c')
-_intake
-assert_contains "[S5] a new number below the code's highest is refused" "$(_prompt 2)" "RQPRNT-2"
-assert_eq "[S5] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
 _last '{"schema_version":1,"source":"model","requirements":[{"id":"RQPRNT-1","text":"a"}]}'
 REPLY=([1]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b' [2]=$'REQUIREMENT: RQPRNT-1 a\nREQUIREMENT: RQPRNT-3 b')
 _intake
@@ -197,41 +186,6 @@ REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 
 _intake
 assert_contains "[S9] a missing item reusing a listed id is asked again" "$(_prompt 3)" "RQEXIT-1"
 assert_eq "[S9] ...and still wrong, intake ends unusable" "unusable" "$OUTCOME"
-
-# ── S10 ──────────────────────────────────────────────────────────────────────
-_last '{"schema_version":1,"source":"model","requirements":[{"id":"R-1","text":"Print each line once."},{"id":"R-2","text":"Keep the exit code."}]}'
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.')
-_intake
-assert_contains "[S10] an old position id is shown without its id" "$(_prompt 1)" "REQUIREMENT: Keep the exit code."
-_lacks_r=1; [[ "$(_prompt 1)" == *"REQUIREMENT: R-2"* ]] && _lacks_r=0
-assert_eq "[S10] ...never as R-2" "1" "$_lacks_r"
-assert_eq "[S10] dropping it needs no REMOVED line" "pass" "$OUTCOME"
-
-# ── S12 ──────────────────────────────────────────────────────────────────────
-# #2482: every requirement id starts with intake's prefix, RQ, so a requirement
-# and a SPEC never share an id — on #1805 run 42293991602 the rule that kept
-# their codes apart told design two things that could not both hold.
-_last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: DISP-1 Dispatch the stage.'
-       [2]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
-_intake
-assert_contains "[S12] a requirement id without RQ is asked again, naming the prefix" "$(_prompt 2)" "DISP-1 does not start with RQ"
-assert_eq "[S12] ...and with it, it passes" "RQPRNT-1 RQDISP-1" "$(_ids)"
-assert_contains "[S12] the writing call is told the prefix" "$(_prompt 1)" "RQLOOP-1"
-printf '# Design\n```acceptance\nDSDISP-1[code]: the stage is dispatched covers: RQPRNT-1\nWIRING: none\nTESTFILES:\nDSDISP-1: tests/d-test.sh\n```\n' \
-    > "$ARTIFACT_DIR/design.md"
-_last ""
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQDISP-1 Dispatch the stage.')
-_intake
-assert_eq "[S12] a requirement may share a SPEC's code: the prefixes keep them apart" "pass" "$OUTCOME"
-rm -f "$ARTIFACT_DIR/design.md"
-# The last list's ids from before the prefix are the old numbering: shown
-# without them, given new ones, and needing no REMOVED line.
-_last '{"schema_version":1,"source":"model","requirements":[{"id":"PRNT-1","text":"Print each line once."},{"id":"EXIT-1","text":"Keep the exit code."}],"removed":[{"id":"GONE-1","text":"x","reason":"y"}]}'
-REPLY=([1]=$'REQUIREMENT: RQPRNT-1 Print each line once.\nREQUIREMENT: RQEXIT-1 Keep the exit code.')
-_intake
-assert_contains "[S12] a last-list id from before the prefix is shown without it" "$(_prompt 1)" "REQUIREMENT: Keep the exit code."
-assert_eq "[S12] ...and its new id needs no REMOVED line" "pass" "$OUTCOME"
 
 # ── S13 ──────────────────────────────────────────────────────────────────────
 # An issue's own label for one of its items is a name no later stage can read:

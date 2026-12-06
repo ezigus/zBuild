@@ -46,3 +46,13 @@ zb_test_intake_result() {
       _d=""; _intake_result_data_v _d "$text" 1 null "" "[]" "[]" "$_m" && _intake_write_result "$dir" pass "took in the goal" "$_d" ) >/dev/null 2>&1
     printf '%s\n' "$dir/intake-result.json"
 }
+
+# zb_test_seed_last <artifact_dir> — the list on stdin ({requirements,
+# removed, input_fp?, terms?, issue_ids?}) as the last run left it: intake's
+# records (a fresh file) and its result's meta, both by intake's own writers.
+zb_test_seed_last() {
+    local art="$1" list; list="$(cat)"
+    rm -f "$art/intake-records.json"
+    zb_test_requirements "$art" "$list" >/dev/null || return 1
+    zb_test_intake_result "$art" "x" "$list" >/dev/null
+}

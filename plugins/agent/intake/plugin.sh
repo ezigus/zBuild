@@ -177,13 +177,13 @@ _intake_run_inner() {
     # broken. A pass that writes no list says so in its result, so no later
     # stage reads these records as its list (earlier_requirements_pair_v).
     # #2678: the list is intake's records, its input_fp, terms and issue ids
-    # its last result's; a requirements.json from before is read once.
+    # its last result's.
     _INTAKE_PREV_REQ_JSON=""
     if [[ -n "$_art" && -s "$_art/intake-records.json" ]]; then
         _ireq_records_list_v _INTAKE_PREV_REQ_JSON "$_art/intake-records.json"
         [[ -s "$_art/intake-result.json" && -n "$_INTAKE_PREV_REQ_JSON" ]] && _INTAKE_PREV_REQ_JSON="$(jq -c --slurpfile r "$_art/intake-result.json" \
             '. + ($r[0].data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' <<< "$_INTAKE_PREV_REQ_JSON" 2>/dev/null || printf '%s' "$_INTAKE_PREV_REQ_JSON")"
-    elif [[ -n "$_art" && -s "$_art/requirements.json" ]]; then _INTAKE_PREV_REQ_JSON="$(<"$_art/requirements.json")"; fi
+    fi
     # #2571 (ADR-070 §1): the questions intake's last result carries, read
     # before this try writes its own: its check judges them.
     _ireq_unclear_carried_load "${_art:+$_art/intake-result.json}"
