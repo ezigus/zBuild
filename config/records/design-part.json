@@ -1,5 +1,5 @@
 {
-  "_doc": "A design part: a decision, a SPEC, a step, the wiring, the checks it breaks (ADR-077 §2). Its raiser proposes and removes it; another stage answers it done, wrong or not-mine; done and wrong are verdicts, and done settles it.",
+  "_doc": "A design part: a decision, a SPEC, a step, the wiring, the checks it breaks (ADR-077 §2). Its raiser proposes and removes it; another stage states its status on it, fine, or raises a finding about it.",
   "initial": "proposed",
   "states": ["proposed", "removed"],
   "closed": ["removed"],
@@ -7,9 +7,7 @@
     {"from": ["proposed"], "to": "removed"},
     {"from": ["removed"], "to": "proposed"}
   ],
-  "answers": ["done", "wrong", "not-mine"],
-  "verdicts": ["done", "wrong"],
-  "settles": ["done"],
+  "answers": ["fine"],
   "fields": {
     "part": {"type": "string"},
     "requirements": {"type": "array"},

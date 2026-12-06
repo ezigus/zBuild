@@ -147,7 +147,7 @@ _zb_rec_render_pats() {
 
 # zb_rec_render_prompt <message> <file…> — what the message shows, drawn in the
 # reply form: the records it carries, each once, in the state it holds for
-# them, each with every answer to it: open ones not settled, and owed ones. rc 2, nothing
+# them, each with every answer to it: open ones, and owed ones. rc 2, nothing
 # drawn, when a file cannot be used; rc 3 (the caller's) when a carried record
 # is in none, or the message is not one zb_rec_message makes.
 zb_rec_render_prompt() {
@@ -166,8 +166,7 @@ zb_rec_render_prompt() {
           | [$ids[] | select($ix[.] == null)] as $gone
           | if ($gone | length) > 0 then "SETUP no file given holds \($gone | join(" ")) (carried by the message): make the message with zb_rec_message from these files"
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
-              | select($owed[$r.id] or ((($rules[$r.kind].closed // []) | index($st) | not)
-                  and ($r.settled | not)))
+              | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
                 + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
                 + ([$r.answers[] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
@@ -206,7 +205,7 @@ zb_rec_render_lines_v() {
 }
 
 # zb_rec_render_people <saved-folder> <markdown|terminal> <file…> — every record
-# in the files, with its verdict, fields and answers, escaped for where it
+# in the files, with its statuses, fields and answers, escaped for where it
 # goes; an id no saved file in <saved-folder> holds is shown as new. A saved
 # JSON that is no records file (a result) counts only by the ids it holds as
 # objects' ids, unless named like a file drawn. rc 2, nothing drawn, for a file
@@ -250,7 +249,7 @@ zb_rec_render_people() {
         | def w: word | hideids($kept; $kinds); .
         | (if $badsaved != null then "keptbad \($badsaved)" else "ok" end),
           ([$view[] | (if $kept[.id] then .id else "new \(.kind)" end) as $label
-            | (if (.verdicts | length) == 0 then "" else "; verdict " + ([.verdicts[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
+            | (if (.statuses | length) == 0 then "" else "; status " + ([.statuses[] | "\(.state) by \(.by)"] | join(", ")) end) as $vd
             | if $where == "markdown"
               then "- **\($label | w | onmd)** (\("\(.state)\($vd)" | w | onmd)): \(.text | mask | hideids($kept; $kinds) | onmd)"
                 + ([.fields | to_entries[] | "\n  - \(.key | onmd): \(.value | val | mask | hideids($kept; $kinds) | onmd)"] | join(""))

@@ -10,9 +10,10 @@
 # raiser makes every move and sets every field, and any other stage answers.
 #
 # RL1 [change] each kind's first state, its states, its closed states (left out
-#              of a prompt), the words another stage may answer it with, which
-#              of them are verdicts (another stage's check that settles where
-#              the record stands, #2677) and which verdicts settle it
+#              of a prompt) and the words another stage may answer it with: a
+#              finding's answers, and fine for every other kind, a stage's
+#              status that it checked the record (one that finds it wrong
+#              raises a finding; there are no verdicts, decided 2026-12-05)
 # RL2 [change] each kind's moves
 # RL3 [change] each kind's fields and their JSON types
 # RL4 [change] no rules file names a stage or holds a key outside the rules';
@@ -36,25 +37,25 @@ assert_eq "[RL1] one rules file for each of the six kinds" \
 
 _have="$(for _f in "$_rules"/*.json; do _k="${_f##*/}"; _k="${_k%.json}"
     jq -r --arg k "$_k" '. as $K
-      | "kind \($k) initial=\($K.initial) states=\($K.states | join(",")) closed=\($K.closed | join(",")) answers=\($K.answers | join(",")) verdicts=\($K.verdicts | join(",")) settles=\($K.settles | join(","))",
+      | "kind \($k) initial=\($K.initial) states=\($K.states | join(",")) closed=\($K.closed | join(",")) answers=\($K.answers | join(","))",
         ($K.moves[] | "move \($k) \(.from | join(",")) > \(.to)"),
         ($K.fields | to_entries[] | "field \($k) \(.key) \(.value.type)")' "$_f" 2>&1; done)"
 
 _want="$(cat <<'RULES'
-kind change initial=open states=open,done,wrong,not-mine closed=done answers= verdicts= settles=
+kind change initial=open states=open,done,wrong,not-mine closed=done answers=fine
 move change open > done
 move change open > wrong
 move change open > not-mine
 move change done,wrong,not-mine > open
 field change step string
 field change files array
-kind design-part initial=proposed states=proposed,removed closed=removed answers=done,wrong,not-mine verdicts=done,wrong settles=done
+kind design-part initial=proposed states=proposed,removed closed=removed answers=fine
 move design-part proposed > removed
 move design-part removed > proposed
 field design-part part string
 field design-part requirements array
 field design-part breaks array
-kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed,not-mine verdicts= settles=
+kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=answered,assumed,not-mine
 move finding open > confirmed
 move finding open > overturned
 move finding open,confirmed,overturned > closed
@@ -70,18 +71,18 @@ field finding fix array
 field finding source string
 field finding handed_at number
 field finding log string
-kind issue-text initial=current states=current,superseded closed=superseded answers=clear,unclear verdicts=clear,unclear settles=
+kind issue-text initial=current states=current,superseded closed=superseded answers=fine
 move issue-text current > superseded
 field issue-text form string
 field issue-text parts array
-kind requirement initial=open states=open,removed,rejudge closed=removed answers=covered,untestable,met,not-met verdicts=met,not-met settles=met
+kind requirement initial=open states=open,removed,rejudge closed=removed answers=fine
 move requirement open,rejudge > removed
 move requirement open > rejudge
 move requirement rejudge > open
 field requirement limit boolean
 field requirement source object
 field requirement tag string
-kind test initial=written states=written,removed closed=removed answers=passing,failing verdicts=passing,failing settles=passing
+kind test initial=written states=written,removed closed=removed answers=fine
 move test written > removed
 field test file string
 field test requirements array
@@ -104,7 +105,7 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 # ── RL4: no stage named; the lint ────────────────────────────────────────────
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,fields,from,initial,moves,settles,states,to,type,verdicts " "$_keys"
+    "_doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -148,13 +149,13 @@ _lintwith finding '.fields.a_ = {"type": "string"}'
 assert_eq "[RL4] a field name a reply's field line cannot carry fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field a_ is not a word"* ]] && echo yes || echo no)"
 _lintwith finding '.fields = ["about"]'
 assert_eq "[RL4] fields that are not an object fail the lint, named, not jq's error" "1|yes" "$_rc|$([[ "$_o" == *"finding: its fields must be an object"* ]] && echo yes || echo no)"
-for _key in initial states closed moves answers verdicts settles fields; do
+for _key in initial states closed moves answers fields; do
     _lintwith test "del(.$_key)"
     assert_eq "[RL4] a kind with no $_key fails the lint, named: every key the code reads is there" "1|yes" "$_rc|$([[ "$_o" == *"test: it has no $_key"* ]] && echo yes || echo no)"
 done
-for _kv in "fields=null" "fields=false" "closed=false" "verdicts=null" "settles=false"; do
+for _kv in "fields=null" "fields=false" "closed=false" "answers=null"; do
     _lintwith finding ".${_kv%%=*} = ${_kv#*=}"
-    assert_eq "[RL4] ${_kv%%=*} given as ${_kv#*=} fails the lint, named: no default stands in for a key" "1|yes" "$_rc|$([[ "$_o" == *"finding: "*"${_kv%%=*}"* || "$_o" == *"finding: what settles it"* ]] && echo yes || echo no)"
+    assert_eq "[RL4] ${_kv%%=*} given as ${_kv#*=} fails the lint, named: no default stands in for a key" "1|yes" "$_rc|$([[ "$_o" == *"finding: "*"${_kv%%=*}"* ]] && echo yes || echo no)"
 done
 for _ty in str ring null '""' '["string"]'; do
     _lintwith finding ".fields.check.type = $( [[ "$_ty" == \"* || "$_ty" == \[* ]] && printf '%s' "$_ty" || printf '"%s"' "$_ty")"
@@ -174,10 +175,10 @@ _lintwith test 'del(.moves)'
 assert_eq "[RL4] a kind with no list of moves fails the lint, named: the writer and the parser need one" "1|yes" "$_rc|$([[ "$_o" == *"test: its moves must be a list of {from: [states], to: state}"* ]] && echo yes || echo no)"
 _lintwith finding '.fields["files-touched"] = {"type": "string"}'
 assert_eq "[RL4] one that starts as a word and then is not fails it too" "1|yes" "$_rc|$([[ "$_o" == *"finding: field files-touched is not a word"* ]] && echo yes || echo no)"
-_lintwith test '.verdicts += ["shut"]'
-assert_eq "[RL4] a verdict that is not one of the kind's answer words fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: verdict shut is not one of its answers"* ]] && echo yes || echo no)"
-_lintwith requirement '.settles = ["covered"]'
-assert_eq "[RL4] a settling word that is not a verdict fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: settles covered, not one of its verdicts"* ]] && echo yes || echo no)"
+for _vk in verdicts settles; do
+    _lintwith test ".$_vk = [\"fine\"]"
+    assert_eq "[RL4] a kind has no $_vk (there are no verdicts): one fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: $_vk is not a key of the rules"* ]] && echo yes || echo no)"
+done
 _lintwith test '.answers = "passing"'
 assert_eq "[RL4] answers that are not a list of words fail the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: its answers must be a list of words"* ]] && echo yes || echo no)"
 _lintwith finding '.initial = "x\u001b]0;T\u0007\u009b31m"'

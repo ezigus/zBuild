@@ -69,8 +69,8 @@ assert_eq "[P4] under a record line that is wrong, every other wrong line is nam
     "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
-assert_eq "[P4] a change takes no answers: answering one is a problem sending the stage to a finding (decided with the user)" "1|yes" \
-    "$_rc|$(_yes grep -qF 'line 1: a change takes no answers, not wrong: raise a finding' <<< "$_probs")"
+assert_eq "[P4] a change is answered fine only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
+    "$_rc|$(_yes grep -qF 'line 1: a change is answered fine, not wrong: raise a finding to say it is wrong' <<< "$_probs")"
 _mb="$(zb_rec_message engine build "$_c1" "$_c1" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_mb" "$ST" "$_c1: done — released in the trap"; _rc=$?
 assert_eq "[P4] a change owed to its raiser is paid by a move of it" "0|move|" "$_rc|$(jq -r '.[0].op' <<< "$_ops")|$_probs"
@@ -142,10 +142,10 @@ assert_eq "[P2] a take writes the answer in the stage's own file and moves its o
 assert_eq "[P2] the answered record is untouched in its raiser's file" "open" "$(jq -r '.records[0].state' "$TE")"
 IQ="$T/records-intake.json"; QA="$T/records-qa.json"
 zb_rec_new_v _rq1 "$IQ" intake requirement RQLOCK "a requirement"; zb_rec_move "$IQ" intake "$_rq1" rejudge
-_ask_met() { printf '%s\n' "$_rq1: met — the test proves it"; }
+_ask_met() { printf '%s\n' "$_rq1: fine — the test proves it"; }
 zb_rec_reply_take "$QA" "$(zb_rec_message engine issue-acceptance "$_rq1" "$_rq1" "$IQ")" '{"by": "issue-acceptance", "prefix": "QA", "creates": ["finding"]}' _ask_met "p" > /dev/null 2>&1; _rc=$?
-assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its verdict counts" "0|met|true" \
-    "$_rc|$(zb_rec_view "$IQ" "$QA" | jq -r '.[0] | "\(.verdicts[0].state)|\(.settled)"')"
+assert_eq "[P2] an answer from a reply to a moved record keeps its moves: its status counts" "0|fine" \
+    "$_rc|$(zb_rec_view "$IQ" "$QA" | jq -r '.[0].statuses[0].state')"
 
 # ── P3 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: answered — released in the trap

@@ -12,6 +12,8 @@ _ZBUILD_RSC_RECORDS_LOADED=1
 _RSC_RECORDS_DIR="${BASH_SOURCE[0]%/*}"
 # shellcheck source=./json-text.sh
 declare -F zb_json_str_v >/dev/null 2>&1 || source "$_RSC_RECORDS_DIR/json-text.sh"
+# shellcheck source=./records-seen.sh
+source "$_RSC_RECORDS_DIR/records-seen.sh"
 
 # _rsc_closed_words_v <var> — every kind's closed states, space-padded, read
 # from the rules by the shell.
@@ -26,7 +28,7 @@ _rsc_closed_words_v() {
 }
 
 # _rsc_record_head <line> — a drawn record's header, "- **<ref>** (<state>[;
-# verdicts]): <text>", split from the left: a ref holds no "*", a state word
+# statuses]): <text>", split from the left: a ref holds no "*", a state word
 # no ";" or ")", so nothing in the text can move either. Sets _RSC_REF,
 # _RSC_STATE, _RSC_TEXT; returns 1 for any other line.
 _rsc_record_head() {
@@ -36,9 +38,9 @@ _rsc_record_head() {
     rest="${l#*\*\* (}"; _RSC_TEXT="${rest#*): }"
 }
 
-# rsc_records_v <var> <state_dir> <stage> — the stage's open records, each with
-# its fields, drawn for GitHub (escaped, masked); empty when it keeps none or
-# none is open. One draw (one jq) a records file of the stage's. Sets
+# rsc_records_v <var> <state_dir> <stage> — the stage's records not done, each
+# with its fields and the stages it waits on, drawn for GitHub (escaped,
+# masked); empty when it keeps none or all are done. One draw (one jq) a records file of the stage's. Sets
 # _RSC_RECORDS_UNSAVED=1 when the saved copy does not hold a file as it is,
 # so what is drawn may change once the save lands: the row is not frozen.
 rsc_records_v() {
@@ -61,16 +63,31 @@ rsc_records_v() {
     done
     [[ -n "${out//$'\n'/}" ]] || return 0
     _rsc_closed_words_v closed
-    # #2678 (ADR-077 §3): a record every verdict settles is no open item;
-    # read once a draw (rsc_records_items_v reads it once for all its stages).
-    if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_SETTLED_SD:-}" != "$sd" ]]; then
+    # #2677 (ADR-077): a done record is no open item; one not done says which
+    # stages it waits on: the run's stages that see its kind
+    # (zb_records_seen_run_v). Read once a draw (rsc_records_items_v reads it
+    # once for all its stages).
+    if [[ -z "${_RSC_IN_ITEMS:-}" || "${_RSC_DONE_SD:-}" != "$sd" ]]; then
         local -a _rsf=("$sd"/artifacts/*-records.json)
-        _RSC_SETTLED=" "; [[ -f "${_rsf[0]}" ]] && { zb_rec_settled_ids_v _RSC_SETTLED "${_rsf[@]}" 2>/dev/null || _RSC_SETTLED=" "; }
-        _RSC_SETTLED_SD="$sd"
+        # Not worked out (no template to read): nothing is taken as done.
+        local seen
+        _RSC_DONE=" "; _RSC_WAITS=""
+        [[ -f "${_rsf[0]}" ]] && zb_records_seen_run_v seen \
+            && { zb_rec_done_v _RSC_DONE _RSC_WAITS "$seen" "${_rsf[@]}" 2>/dev/null || { _RSC_DONE=" "; _RSC_WAITS=""; }; }
+        _RSC_DONE_SD="$sd"
     fi
+    local id w
     while IFS= read -r l; do
         [[ -n "$l" ]] || continue
-        _rsc_record_head "$l" && { keep=1; [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_SETTLED" == *" ${_RSC_REF//$'\u200b'/} "* ]] && keep=0; }
+        if _rsc_record_head "$l"; then
+            id="${_RSC_REF//$'\u200b'/}"; keep=1
+            [[ "$closed" == *" $_RSC_STATE "* || "$_RSC_DONE" == *" $id "* ]] && keep=0
+            w=$'\n'"$_RSC_WAITS"
+            if (( keep )) && [[ "$w" == *$'\n'"$id "* ]]; then
+                w="${w#*$'\n'"$id "}"; w="${w%%$'\n'*}"
+                l+=" (waits on ${w// /, })"
+            fi
+        fi
         (( keep )) && _rrv+="${_rrv:+$'\n'}$l"
     done <<< "$out"
     return 0
@@ -83,7 +100,7 @@ rsc_records_v() {
 # space-padded.
 rsc_records_items_v() {
     local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" items="" j1 j2 j3
-    _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_SETTLED_SD=""
+    _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_DONE_SD=""
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
         c=""; IFS= read -r -d '' c < "$f" || true

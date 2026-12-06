@@ -244,7 +244,7 @@ Each stage keeps what it states as its own records (ADR-077), and `requirements.
 
 - **§1: intake's list is its records** (`intake-records.json`, ADR-077 §5): each requirement and limit a record of kind `requirement` under the id intake gave it (ADR-077 §4: the number given), a limit's `limit` field true; a removed one moved to `removed`, its why with the move. `requirements.json` is no longer written or read.
 - **§1: what is no requirement travels in intake's result:** the list's `input_fp`, the issue's terms and the ids the issue writes (`data.input_fp`, `data.terms`, `data.issue_ids`).
-- **§2: a requirement in new words keeps its id:** intake moves it (`open` to `rejudge`, `rejudge` to `open`; ADR-077 §7), the new words with the move, so the verdicts given before stop counting; every stage is shown a record in its latest words.
+- **§2: a requirement in new words keeps its id:** intake moves it (`open` to `rejudge`, `rejudge` to `open`; ADR-077 §7), the new words with the move, so the statuses given before stop counting; every stage is shown a record in its latest words.
 - **§3 §4: every reader reads the records:** the requirement and limit lists (`acceptance_requirements_list`, `acceptance_limits_list`), design's checks, the terms (`acceptance_terms_v`, from intake's result); a stage finds intake's records by what they hold (`earlier_requirements`).
 
 ## Enforced by

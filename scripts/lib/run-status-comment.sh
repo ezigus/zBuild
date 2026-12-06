@@ -484,6 +484,7 @@ rsc_main() {
     # redactor reports every pass as an event — into the very file this loop
     # watches, so each render woke the next one (#1806). Nothing here emits.
     _rsc_no_events
+    local _rsc_seen=""; zb_records_seen_run_v _rsc_seen || rsc_log "$state_dir" "cannot work out the stages that see each kind (no template to read): every record is listed"   # #2677: once, not every flush
     rsc_log "$state_dir" "start: repo=${slug} issue=${issue} run_id=${run_id} parent=${parent:-none} events=${events}"
     if [[ $once -eq 1 ]]; then
         rsc_flush "$events" "$state_dir" "$slug" "$issue" "$run_id"
