@@ -194,21 +194,12 @@ zb_rec_render_lines_v() {
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
-        | ($makers | split(" ") | map(select(. != ""))) as $mt
-        | ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries) as $mk
-        | ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries) as $px
-        | (map({key: .id, value: .kind}) | from_entries) as $kindof
+        | makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
             | (($r.fields | objects | .quote | strings) // "") as $q
-            | [($r.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")] as $nm
+            | ($r | notmine) as $nm
             | (if $rules[$r.kind].fields.about == null then ""
-               else ([($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)]) as $ids
-               | ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
-                   ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)) as $ks
-               | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
-                   | if ($named | length) > 0 then $named[] | $px[.[0:2]] // empty else ($mk[$kk] // [])[] end]
-               | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end)
-               | if length == 0 then "-" else join(" ") end end) as $tg
+               else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
             | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
               + (if $q != "" then " — \($q | word | cleanc)" else "" end)
               + ([$nm[] | "; \(.by | word | cleanc) answered not-mine: \(.text | word | cleanc)"] | join(""))] | join("\n");' \

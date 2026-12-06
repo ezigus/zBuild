@@ -155,7 +155,10 @@ _seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's
         printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
 }
 _seen_plg "$TEST_TEMP_DIR/plg10" issue-acceptance:requirement build:finding
+printf 'id_prefix: BU\nrecords:\n  sees: [finding]\n  creates: [finding, change]\n' > "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml.tail"
+{ printf 'id: build\nkind: agent\n'; cat "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml.tail"; } > "$TEST_TEMP_DIR/plg10/agent/build/manifest.yaml"
 ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$TEST_TEMP_DIR/plg10" issue-acceptance build; export ZBUILD_RECORDS_SEEN
+ZBUILD_RECORDS_MAKERS=""; zb_records_makers_v ZBUILD_RECORDS_MAKERS "$TEST_TEMP_DIR/plg10" issue-acceptance build; export ZBUILD_RECORDS_MAKERS
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
@@ -170,6 +173,12 @@ _tf=""; zb_rec_new_v _tf "$SD/artifacts/test-records.json" test finding TEFLAG "
 cp "$SD/artifacts/test-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] an open finding that names it makes it an open item again, beside the finding" "RQCODE-1 RQFLAG-1 TEFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
+_tn=""; zb_rec_new_v _tn "$SD/artifacts/test-records.json" test finding TEDSGN "no design part covers it" '{"kinds": ["design-part"]}'
+cp "$SD/artifacts/test-records.json" "$SD/saved/"
+_oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
+assert_eq "[IR10] a finding no stage of the run can take says so: no stage creates its kind (#2677 step 4)" "yes" \
+    "$(jq -r --arg i "$_tn" '[.[] | select(.ref == $i)][0].text | if contains("no stage in this run creates design-part") then "yes" else . end' <<< "$_oi")"
+zb_rec_move "$SD/artifacts/test-records.json" test "$_tn" closed
 zb_rec_move "$SD/artifacts/test-records.json" test "$_tf" closed; cp "$SD/artifacts/test-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] its raiser closes the finding: neither is an open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
@@ -186,7 +195,7 @@ zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
 assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
-unset ZBUILD_RECORDS_SEEN
+unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 # The stages that see each kind cannot be worked out (no template): nothing is taken as done.
 _oi=""; _ost=""; ( unset _TPL_SOURCE_FILE; rsc_records_items_v _oi _ost "$SH"; printf '%s' "$_oi" > "$TEST_TEMP_DIR/ir10u" )
 assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item" "RQHIGH-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"

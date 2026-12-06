@@ -28,6 +28,10 @@
 #             in a put-back never matches), kept apart, never merged; no record
 #             carries a verdict or a settled mark (decided with the user,
 #             2026-12-05: there are no verdicts)
+# V8 [change] the open findings no stage of the run can take (zb_rec_done_v's
+#             third list): a finding whose kinds no stage of the run creates,
+#             with those kinds (#2677 step 4); one a stage takes is not there,
+#             nor a closed one
 # V7 [change] the done rule (zb_rec_done_v): a record is done when every stage
 #             that sees its kind, its raiser aside, has stated its status on it
 #             since its latest change, and no open finding names it; one not
@@ -266,7 +270,7 @@ zb_rec_new_v _q1 "$IN7" intake requirement RQFLAG "add a flag"
 zb_rec_new_v _q2 "$IN7" intake requirement RQBOTH "print its value"
 zb_rec_new_v _q3 "$IN7" intake requirement RQGONE "a requirement taken back"; zb_rec_move "$IN7" intake "$_q3" removed
 SEEN7=""; zb_records_seen_v SEEN7 "$PLG7" design test-author intake build
-_done7() { local _d _w; zb_rec_done_v _d _w "$SEEN7" "$IN7" "$DE7" "$TA7" "$TE7" || { echo "rc $?"; return; }; printf '%s|%s' "$(echo $_d)" "$(echo "${_w//$'\n'/;}")"; }
+_done7() { local _d _w _n; zb_rec_done_v _d _w _n "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" || { echo "rc $?"; return; }; printf '%s|%s' "$(echo $_d)" "$(echo "${_w//$'\n'/;}")"; }
 assert_eq "[V7] no stage has stated its status: nothing done, each waits on the stages that see its kind, its raiser aside; a removed one is neither" \
     "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
 _ans "$DE7" design "$_q1" fine "checked" '{}' "$IN7"
@@ -287,5 +291,20 @@ zb_records_seen_v SEEN7 "$PLG7" build
 assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 zb_records_seen_v SEEN7 "$PLG7"
 assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
+
+# ── V8 ───────────────────────────────────────────────────────────────────────
+PLG8="$T/plugins8"
+for _s in test-author:TA:test build:BU:change test:TE:finding; do
+    mkdir -p "$PLG8/agent/${_s%%:*}"; _r="${_s#*:}"
+    printf 'id: %s\nid_prefix: %s\nkind: agent\nrecords:\n  creates: [%s]\n' "${_s%%:*}" "${_r%%:*}" "${_r#*:}" > "$PLG8/agent/${_s%%:*}/manifest.yaml"
+done
+MK8=""; zb_records_makers_v MK8 "$PLG8" test-author build test
+TE8="$T/r8-test.json"; _g1="" _g2="" _g3=""
+zb_rec_new_v _g1 "$TE8" test finding TEDSGN "no design part covers it" '{"kinds": ["design-part"]}'
+zb_rec_new_v _g2 "$TE8" test finding TETEST "no test proves it" '{"kinds": ["test"]}'
+zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": ["design-part"]}'; zb_rec_move "$TE8" test "$_g3" closed
+_d8="" _w8="" _n8=""; zb_rec_done_v _d8 _w8 _n8 "" "$MK8" "$TE8"; _rc=$?
+assert_eq "[V8] an open finding whose kinds no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
+    "0|$_g1 design-part" "$_rc|$_n8"
 
 print_test_results
