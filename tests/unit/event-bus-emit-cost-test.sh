@@ -64,6 +64,9 @@ assert_eq "[ADR-065/E1] nothing is started: a short line is appended with no loc
 # A line of 4,000 bytes or more takes the jsonl lock, once.
 emit_in "$TEST_TEMP_DIR/e1b" /dev/null linux 1 stage.complete stage=build "reason=$(printf 'x%.0s' $(seq 1 4100))"
 assert_eq "[E1] a long line takes the lock, and nothing else" "1|" "$(count flock)|$(grep -vx -e flock "$EXECS" 2>/dev/null | sort -u | tr '\n' ';')"
+_loc="$(export LC_ALL=en_US.UTF-8 ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/e1c" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/e1c/events.jsonl"; mkdir -p "$TEST_TEMP_DIR/e1c"
+    bash -c 'source "'"$REPO_ROOT"'/core/event-bus/event-bus.sh"; eb_emit_event stage.complete stage=x; printf "%s" "${LC_ALL:-unset}"')"
+assert_eq "[E1] an emit leaves the caller's locale as it was" "en_US.UTF-8" "$_loc"
 assert_eq "[E1] ...and is written whole" "4100" "$(jq -r '.data.reason | length' "$TEST_TEMP_DIR/e1b/events.jsonl" 2>/dev/null | tail -1)"
 
 # ─── E2: there is no SQLite copy (ADR-065 §5, 2026-10-24) ───────────────────

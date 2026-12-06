@@ -168,7 +168,12 @@ _normalize_for_sha() {
         # clock — normalize it alongside the other ephemeral timestamp fields.
         # duration_ms (a stage-io record's wall-clock timing, #1842) likewise,
         # and design's data.authored_at (#2445: design runs in the fixture).
-        body="$(jq -S 'del(.updated_at, .generated_at, .ts, .created_at, .duration_ms, .data.authored_at?)' "$f" 2>/dev/null)" \
+        # A records file's stamps name the process that wrote each record
+        # (record-file.sh: when, a mark of the writing process, a random
+        # number), so they differ between any two runs (#2677).
+        body="$(jq -S 'del(.updated_at, .generated_at, .ts, .created_at, .duration_ms, .data.authored_at?)
+            | if (.schema == 2 and (.records | type) == "array")
+              then (.records[] |= (del(.born) | .history[]? |= del(.stamp))) | (.answers[]? |= del(.of, .after)) else . end' "$f" 2>/dev/null)" \
             || body="$(cat "$f")"
     else
         # Non-JSON artifacts may embed `created_at:` as a

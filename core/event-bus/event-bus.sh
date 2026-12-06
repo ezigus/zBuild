@@ -109,6 +109,10 @@ _eb_ascii() {
 #
 # Standard envelope fields are picked up from env vars:
 #   ZBUILD_RUN_ID, ZBUILD_ISSUE, ZBUILD_PLUGIN, ZBUILD_PLUGIN_KIND
+# _eb_bytes_v <var> <text> — its length in bytes; the C locale is this
+# function's own, never the caller's.
+_eb_bytes_v() { local LC_ALL=C; local -n _ebb="$1"; _ebb=${#2}; }
+
 eb_emit_event() {
     local type="$1"; shift
     _eb_init
@@ -247,7 +251,7 @@ eb_emit_event() {
     # append to a file opened for appending lands whole when it is one write,
     # and the shell writes a line that short in one (its buffer is the file's
     # block, 4 KiB or more). A longer line takes the lock, as before.
-    local _eb_len; LC_ALL=C _eb_len=${#event_json}
+    local _eb_len; _eb_bytes_v _eb_len "$event_json"
     if (( _eb_len < 4000 )); then
         { echo "$event_json" >> "$ZBUILD_EVENTS_JSONL"; } || true
     elif zbuild_has_flock && [[ -z "${_EB_IN_EMIT:-}" ]]; then
