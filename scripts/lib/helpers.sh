@@ -226,7 +226,15 @@ atomic_write() {
         return 1
     fi
     # A short write here means the target was never updated — report it (#1773).
-    if ! cat >&"$fd"; then
+    # The payload is copied by the shell, no process (ADR-065); a NUL, which a
+    # shell string cannot hold, sends the rest to cat as it is.
+    local _awp="" _awok=0
+    if IFS= read -r -d '' _awp; then
+        { printf '%s\0' "$_awp" && cat; } >&"$fd" && _awok=1
+    else
+        printf '%s' "$_awp" >&"$fd" && _awok=1
+    fi
+    if (( ! _awok )); then
         exec {fd}>&-
         error "atomic_write: failed writing payload to $tmp (target $target left unchanged)"
         rm -f "$tmp"

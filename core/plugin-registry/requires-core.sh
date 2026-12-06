@@ -293,7 +293,9 @@ requires_core_check_v() {
     # reads <dir>/manifest.yaml.
     local declared=""
     if [[ "$kind" == "agent" || -f "$plugin_dir/manifest.yaml" ]]; then
-        declared="$(_yaml_get_requires_core_list "$manifest")"
+        # Read into an array in this shell, joined one a line: no subshell.
+        local -a _rc_dcl=(); _yaml_get_requires_core_list_v _rc_dcl "$manifest"
+        printf -v declared '%s\n' ${_rc_dcl[@]+"${_rc_dcl[@]}"}; declared="${declared%$'\n'}"
     fi
     if [[ "$kind" == "agent" ]]; then
         # A whole line `redaction`, as `grep -Fx` matched it.
