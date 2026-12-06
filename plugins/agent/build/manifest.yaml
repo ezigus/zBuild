@@ -47,7 +47,7 @@ records:
         done: "build finished the step"
         wrong: "build found the step cannot be done as written"
         not-mine: "build says the step is another stage's to do"
-        fine: "a stage checked the change and found nothing wrong"
+        holds: "a stage checked the change and found it right as it stands"
   types:
     finding:
       own-check:

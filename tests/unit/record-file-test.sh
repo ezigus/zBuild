@@ -217,10 +217,10 @@ assert_eq "[F5] a word the kind does not answer with is refused, naming its word
     "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong or not-mine, not closed' "$T/f5b.err")"
 _ch="$T/records-build-change.json"; zb_rec_new_v _id "$_ch" build change BUTRAP "release the lock in the trap"
 zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" wrong "the trap is set late" 2> "$T/f5w.err"; _rc=$?
-assert_eq "[F5] a change is answered fine only: wrong is refused, sending its writer to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
-    "$_rc|$(_yes grep -q 'a change is answered fine, not wrong: raise a finding to say it is wrong' "$T/f5w.err")"
-zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" fine "checked" 2> "$T/f5w2.err"; _rc=$?
-assert_eq "[F5] a stage's status on a change, fine, is kept" "0|fine" "$_rc|$(jq -r '.answers[-1].state' "$T/records-test-ch.json")"
+assert_eq "[F5] a change is answered holds only: wrong is refused, sending its writer to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
+    "$_rc|$(_yes grep -q 'a change is answered holds, not wrong: raise a finding to say it is wrong' "$T/f5w.err")"
+zb_rec_answer "$T/records-test-ch.json" test "$(zb_rec_message engine test "$_id" "" "$_ch")" "$_id" holds "checked" 2> "$T/f5w2.err"; _rc=$?
+assert_eq "[F5] a stage's status on a change, holds, is kept" "0|holds" "$_rc|$(jq -r '.answers[-1].state' "$T/records-test-ch.json")"
 zb_rec_answer "$B" build "$_m5" TELOCK-1 fixed "not carried" 2> "$T/f5c.err"; _rc=$?
 assert_eq "[F5] an answer to a record the message does not carry is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-1 is not in the message' "$T/f5c.err")"
 _m5b="$(zb_rec_message engine build "TELOCK-2 TELOCK-1" "TELOCK-2" "$F")"
@@ -386,7 +386,7 @@ jq -c '.records[0].state = "shut" | .records[1].kind = "thing" | .records[2].fie
 zb_rec_check "$_k" > "$T/f7e.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names an unknown state, kind, field, an id at its counter and an answer word" "1|yes|yes|yes|yes|yes" \
     "$_rc|$(_yes grep -q 'TELOCK-1: a finding has no state shut' "$T/f7e.out")|$(_yes grep -q 'unknown kind thing' "$T/f7e.out")|$(_yes grep -q 'a finding has no field colour' "$T/f7e.out")|$(_yes grep -q 'TELOCK-99: at or above its counter' "$T/f7e.out")|$(_yes grep -q 'an answer to BUSTEP-1: a finding is answered fixed, wrong or not-mine, not closed' "$T/f7e.out")"
-assert_eq "[F7] zb_rec_check names an answer to a change that is not fine" "yes" "$(_yes grep -q 'an answer to BUTRAP-1: a change is answered fine, not wrong: raise a finding' "$T/f7e.out")"
+assert_eq "[F7] zb_rec_check names an answer to a change that is not holds" "yes" "$(_yes grep -q 'an answer to BUTRAP-1: a change is answered holds, not wrong: raise a finding' "$T/f7e.out")"
 jq -c '.records += [.records[0] | .id = "BULOCK-1"]' "$F" > "$_k"
 zb_rec_check "$_k" > "$T/f7f.out" 2>&1; _rc=$?
 assert_eq "[F7] zb_rec_check names a record of another prefix" "1|yes" "$_rc|$(_yes grep -q 'BULOCK-1: this file.s records start with TE' "$T/f7f.out")"

@@ -53,7 +53,7 @@ records:
       words:
         written: "test-author wrote the test"
         removed: "test-author took the test out"
-        fine: "a stage checked the test and found nothing wrong"
+        holds: "a stage checked the test and found it right as it stands"
   types:
     finding:
       own-check:

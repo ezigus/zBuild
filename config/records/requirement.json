@@ -1,5 +1,5 @@
 {
-  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage states its status on it, fine, or raises a finding about it.",
+  "_doc": "A requirement, a limit when its limit field is true (ADR-077 §2, §7). Its raiser removes it and re-judges it when the issue changes; another stage states its status on it, holds, or raises a finding about it.",
   "initial": "open",
   "states": ["open", "removed", "rejudge"],
   "closed": ["removed"],
@@ -8,7 +8,7 @@
     {"from": ["open"], "to": "rejudge"},
     {"from": ["rejudge"], "to": "open"}
   ],
-  "answers": ["fine"],
+  "answers": ["holds"],
   "fields": {
     "limit": {"type": "boolean"},
     "source": {"type": "object"},

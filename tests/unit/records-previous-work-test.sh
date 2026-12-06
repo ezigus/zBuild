@@ -40,7 +40,7 @@
 #             creator, as a short list; each group capped, saying how many
 #             more are not shown
 # W11 [change] the records are headed by how to answer them: a finding done,
-#             wrong or not mine; any other record fine, or a finding about it
+#             wrong or not mine; any other record holds, or a finding about it
 #             (#2677 step 7)
 # W12 [change] a judging call is shown none of the records: they are its
 #             stage's own work (#2470), taken out with its own section
@@ -193,7 +193,7 @@ _ireq() { source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_records
 ( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."},{"id":"RQCCCC-1","text":"A removed one."}]}' )
 ( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","why":"the issue no longer asks"}]}' )
 _update_stage_status "$STATE/pipeline-state.json" intake complete
-zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 fine "checked" > /dev/null
+zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 holds "checked" > /dev/null
 _nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/build/manifest.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
 _pwm() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$2"; }
 # The run's stages that see each kind, by their writer: here build sees requirements.
@@ -235,7 +235,7 @@ _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 
 # ── W11 ──────────────────────────────────────────────────────────────────────
 assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \
-    "Answer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with fine (you checked it and it holds), or raise a finding about it."
+    "Answer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with holds (you checked it and it is right as it stands), or raise a finding about it."
 
 # ── W12 ──────────────────────────────────────────────────────────────────────
 _J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""

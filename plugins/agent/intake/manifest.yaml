@@ -31,7 +31,7 @@ records:
         open: "intake holds it as a requirement of the issue"
         removed: "intake took it out: the issue no longer asks for it"
         rejudge: "the issue's words for it changed: it must be judged again"
-        fine: "a stage checked it and found nothing wrong"
+        holds: "a stage checked it and found it right as it stands"
   types:
     requirement:
       requirement:

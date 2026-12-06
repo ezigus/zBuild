@@ -188,7 +188,7 @@ _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
 zb_rec_new_v _ida "$IN" intake requirement RQANSW "a requirement build answers"
-_ans "$BU" build "$_ida" fine "covered by $_ida's test" "$IN"
+_ans "$BU" build "$_ida" holds "covered by $_ida's test" "$IN"
 _ma="$(zb_rec_render_people "$SV" terminal "$IN" "$BU")"
 assert_eq "[D12] an unsaved id is hidden in an answer too" "no|yes" "$(_has "$_ma" "$_ida")|$(_has "$_ma" "covered by new requirement's test")"
 
@@ -326,28 +326,28 @@ assert_eq "[D16] the status line starts no process" "yes|yes" "$(_has "$_o" "a n
 TA="$T/records-ta.json"; TS="$T/records-ts.json"
 zb_rec_new_v _ta1 "$TA" test-author test TAFILE "the lock test"
 zb_rec_new_v _ta2 "$TA" test-author test TASLOW "the slow test"
-_ans "$TS" test "$_ta1" fine "looked at it" "$TA"
+_ans "$TS" test "$_ta1" holds "looked at it" "$TA"
 cp "$TA" "$TS" "$SV/"
 _m17="$(zb_rec_message engine test-author "$_ta1 $_ta2" "" "$TA" "$TS")"
 _p17="$(zb_rec_render_prompt "$_m17" "$TA" "$TS")"
-assert_eq "[D17] a record another stage stated fine is still drawn in a prompt, as one with no status is: there are no verdicts" "yes|yes" \
+assert_eq "[D17] a record another stage stated holds is still drawn in a prompt, as one with no status is: there are no verdicts" "yes|yes" \
     "$(_has "$_p17" "$_ta1: written")|$(_has "$_p17" "$_ta2: written")"
 assert_eq "[D17] for people, each stage's status beside the state" "yes|yes" \
-    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; status fine by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written]")"
+    "$(_has "$(zb_rec_render_people "$SV" markdown "$TA" "$TS")" "**$_ta1** (written; status holds by test)")|$(_has "$(zb_rec_render_people "$SV" terminal "$TA" "$TS")" "$_ta2 [written]")"
 
 # An answer given before the raiser's latest move is marked so in a prompt.
 RQ3="$T/records-rq3.json"; QA3="$T/records-qa3.json"
 zb_rec_new_v _r3 "$RQ3" intake requirement RQOLDV "a requirement"
-_ans "$QA3" issue-acceptance "$_r3" fine "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
+_ans "$QA3" issue-acceptance "$_r3" holds "checked" "$RQ3"; zb_rec_move "$RQ3" intake "$_r3" rejudge
 assert_eq "[D17] an answer given before the raiser's latest move is marked so in a prompt" "yes" \
-    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: fine (seen open, before its latest move) — checked")"
+    "$(_has "$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r3" "" "$RQ3" "$QA3")" "$RQ3" "$QA3")" "answer from issue-acceptance: holds (seen open, before its latest move) — checked")"
 
 # Two stages' statuses kept apart, both drawn.
 DS2="$T/records-ds2.json"; BD3="$T/records-bd3.json"; TB3="$T/records-tb3.json"
 zb_rec_new_v _dq "$DS2" design design-part DSBOTH "a part two stages check"
-_ans "$BD3" build "$_dq" fine "built" "$DS2"; _ans "$TB3" test-author "$_dq" fine "the tests agree" "$DS2"
+_ans "$BD3" build "$_dq" holds "built" "$DS2"; _ans "$TB3" test-author "$_dq" holds "the tests agree" "$DS2"
 cp "$DS2" "$SV/"
 assert_eq "[D17] for people, each stage's status, never merged" "yes" \
-    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status fine by build, fine by test-author]")"
+    "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status holds by build, holds by test-author]")"
 
 print_test_results

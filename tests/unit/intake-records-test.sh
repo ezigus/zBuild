@@ -162,9 +162,9 @@ ZBUILD_RECORDS_MAKERS=""; zb_records_makers_v ZBUILD_RECORDS_MAKERS "$TEST_TEMP_
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a requirement no stage that sees its kind has stated its status on is an open item" "RQCODE-1 RQFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 assert_eq "[IR10] ...saying which stage it waits on" "yes" "$(jq -r 'if all(.[]; .text | contains("waits on issue-acceptance")) then "yes" else "no" end' <<< "$_oi")"
-# The stage that sees it (in its own records file) states RQFLAG-1 fine.
+# The stage that sees it (in its own records file) states RQFLAG-1 holds.
 zb_rec_answer "$SD/artifacts/judge-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 fine "the flag is added" > /dev/null
+    "$(zb_rec_message engine issue-acceptance RQFLAG-1 RQFLAG-1 "$SD/artifacts/intake-records.json")" RQFLAG-1 holds "the flag is added" > /dev/null
 cp "$SD/artifacts/judge-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
@@ -191,7 +191,7 @@ assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
 _ireq_records_write "$SH/artifacts/intake-records.json" '{"requirements":[{"id":"RQHIGH-1","text":"Run at high speed."}]}'
 zb_rec_answer "$SH/artifacts/judge-records.json" issue-acceptance \
-    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 fine "fast" > /dev/null
+    "$(zb_rec_message engine issue-acceptance RQHIGH-1 RQHIGH-1 "$SH/artifacts/intake-records.json")" RQHIGH-1 holds "fast" > /dev/null
 cp "$SH"/artifacts/*.json "$SH/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SH"
 assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"

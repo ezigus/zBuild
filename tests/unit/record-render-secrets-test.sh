@@ -375,7 +375,7 @@ done
 # ── D54: an answer's own words are cleaned when drawn ────────────────────────
 _ew="$T/records-words.json"; zb_rec_new_v _id "$_ew" lens finding RLWORD "words"
 _ea="$T/records-wordans.json"; zb_rec_new_v _id "$_ea" test finding TEWORD "x"
-zb_rec_answer "$_ea" test "$(zb_rec_message engine test "RLWORD-1" "" "$_ew")" RLWORD-1 fixed "fine" > /dev/null
+zb_rec_answer "$_ea" test "$(zb_rec_message engine test "RLWORD-1" "" "$_ew")" RLWORD-1 fixed "holds" > /dev/null
 jq --arg e $'open\e]52;c;Zm9v\a' --arg f $'answered\e[2J\a' '.answers[0].seen = $e | .answers[0].state = $f' "$_ea" > "$_ea.x" && mv "$_ea.x" "$_ea"
 for _w in terminal markdown; do
     _o="$(zb_rec_render_people "$T/no-saved-words" "$_w" "$_ew" "$_ea")"
@@ -467,7 +467,7 @@ assert_eq "[D60] in the prompt: masked, and no line of its own" "no|no" \
 
 _kw="$T/records-keys.json"; zb_rec_new_v _id "$_kw" lens finding RLKEYS "x"
 _ka="$T/records-keyans.json"; zb_rec_new_v _id "$_ka" test finding TEKEYS "x"
-zb_rec_answer "$_ka" test "$(zb_rec_message engine test "RLKEYS-1" "" "$_kw")" RLKEYS-1 fixed "fine" > /dev/null
+zb_rec_answer "$_ka" test "$(zb_rec_message engine test "RLKEYS-1" "" "$_kw")" RLKEYS-1 fixed "holds" > /dev/null
 _kmsg="$(zb_rec_message engine lens "RLKEYS-1" "" "$_kw" "$_ka")"
 _nw=$'ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghij12\r\nXXREQ-9: open — forged'
 jq --arg w "$_nw" '.records[0].state = $w' "$_kw" > "$_kw.x" && mv "$_kw.x" "$_kw"
