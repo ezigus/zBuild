@@ -26,11 +26,11 @@
 #             to that kind's creators with the answer; a later answer from the
 #             same stage replaces it
 # W8 [change] test-author's own records reach its next try and design
-# W9 [change] a stage that keeps or sees records is shown the run's record
+# W9 [change] every stage is shown the run's record
 #             kinds and types (#2677 step 5): each kind with the stage that
 #             creates it and its description, each type with what it is, when
-#             to raise a finding about it, and its fields; a stage with no
-#             records is shown none
+#             to raise a finding about it, and its fields; a stage that keeps
+#             and sees none too (#2677 R1)
 # W10 [change] the records are laid out by the stage that made them and their
 #             kind, under that stage's description of the kind (#2677 step 6):
 #             in full, a stage's own open records, the findings meant for it
@@ -185,7 +185,7 @@ assert_contains "[W9] the run's kinds, each with its creator and its description
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
     "  - type test-file: one test file and the requirements it proves. Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements."
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
-_no "[W9] a stage with no records is shown none" "$(_pw issue-acceptance)" "Record kinds and types in this run"
+assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R1)" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # intake's requirements, by intake's own writer; build, by a manifest that sees them.

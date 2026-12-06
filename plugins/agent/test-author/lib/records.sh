@@ -125,7 +125,7 @@ _ta_test_items_v() {
     fi
     d="$_TA_CONTRACT"
     [[ -s "$d" ]] || return 0
-    acceptance_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
+    _ta_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
     # Files, and each file's SPECs, in name order: the same order each try.
     local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"

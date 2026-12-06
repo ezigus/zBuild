@@ -40,6 +40,12 @@
 #             were written, a test file far slower than the rest) are records
 # R4 [change] one try's records are one write (one jq and one mv); a passing
 #             try with no records file writes none
+# R11 [change] test states its status on the tests and changes of the run
+#             (#2677 R2, ADR-077 step 7): on a try whose suite ran to its end,
+#             holds on each open one no failing check of its is about, once
+#             for each move of it; none on one a failing check is about (the
+#             finding is its status), on a closed one, or when the suite did
+#             not run to its end; its manifest sees both kinds
 # R5 [change] records that cannot be written fail the run, the reason in
 #             zb_rec_status_line's words; a file that cannot be used is the
 #             library's to name (rc 2), never a jq error
@@ -289,6 +295,37 @@ _A5="$_A6"
 _sl="$(zb_rec_status_line 3 "$_A5/test-records.json" test "" 2>/dev/null | cut -c1-30)"
 assert_eq "[R5] ...its reason in zb_rec_status_line's words" "yes|yes" \
     "$([[ -n "$_sl" ]] && echo yes || echo no)|$([[ "$(jq -r '.reason' "$_A5/test-results.json")" == *"$_sl"* ]] && echo yes || echo no)"
+
+# ── R11 ──────────────────────────────────────────────────────────────────────
+A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"; OUT11="$A11/test-results.json"; REC11="$A11/test-records.json"
+_ta=() ; _x=""
+for _f in tests/a-test.sh tests/b-test.sh; do zb_rec_new_v _x "$A11/test-author-records.json" test-author test TATEST "the test $_f" "{\"file\": \"$_f\"}"; _ta+=("$_x"); done
+_ca="" _cb="" _cd=""
+zb_rec_new_v _ca "$A11/build-records.json" build change BUSTEP "the change to a.sh" '{"files": ["a.sh"]}'
+zb_rec_new_v _cb "$A11/build-records.json" build change BUSTEP "the change to b.sh" '{"files": ["b.sh"]}'
+zb_rec_new_v _cd "$A11/build-records.json" build change BUSTEP "a change done" '{"files": ["c.sh"]}'; zb_rec_move "$A11/build-records.json" build "$_cd" "done"
+_holds() { jq -r '[(.answers // [])[] | select(.state == "holds") | .id] | sort | join(" ")' "$REC11"; }
+_test_write_result "$OUT11" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/a-test.sh", "reason": "x", "points_at": ["a.sh"], "finished": true, "checks": [{"check": "no x", "detail": ""}]}]' >/dev/null 2>&1
+_test_records_write test "$A11" "$OUT11"; _rc=$?
+assert_eq "[R11] holds on the open test and change no failing check is about; none on those one is about, nor on a closed one" \
+    "0|$_cb ${_ta[1]}" "$_rc|$(_holds)"
+assert_eq "[R11] ...each a sound answer, with the state it saw" "0|open written" \
+    "$(zb_rec_check "$REC11" >/dev/null 2>&1; echo $?)|$(jq -r '[(.answers // [])[] | select(.state == "holds") | .seen] | sort | join(" ")' "$REC11")"
+export ZBUILD_STAGE_TRY=12
+_test_records_write test "$A11" "$OUT11"
+assert_eq "[R11] stated once for each move: the next try says nothing again" "$_cb ${_ta[1]}" "$(_holds)"
+zb_rec_move "$A11/build-records.json" build "$_cb" not-mine
+_test_records_write test "$A11" "$OUT11"
+assert_eq "[R11] ...moved by its creator, it is stated again" "$_cb $_cb ${_ta[1]}" "$(_holds)"
+A12="$TEST_TEMP_DIR/a12"; mkdir -p "$A12"; cp "$A11/test-author-records.json" "$A11/build-records.json" "$A12/"
+_test_write_result "$A12/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
+printf 'x\ntotal: ABORTED\n' > "$A12/test-output.log"
+_test_records_write test "$A12" "$A12/test-results.json"
+assert_eq "[R11] a suite that did not run to its end states nothing" "" \
+    "$(jq -r '[(.answers // [])[] | .id] | join(" ")' "$A12/test-records.json" 2>/dev/null)"
+assert_eq "[R11] test's manifest sees tests and changes" "change test" \
+    "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/plugins/tool/test/manifest.yaml" sees; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
 
 print_test_results
 exit $((FAIL > 0))

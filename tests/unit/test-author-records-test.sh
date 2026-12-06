@@ -193,5 +193,18 @@ git -C "$R11" rm --quiet tests/unit/print-test.sh && git -C "$R11" commit --quie
 assert_eq "[TR11] a file no longer in the contract: its record removed; the other kept" \
     "tests/unit/flag-test.sh|written|DSFLAG-1|test-file;tests/unit/print-test.sh|removed|DSFLAG-2|test-file" "$(_tr11)"
 
+# ── TR12 ─────────────────────────────────────────────────────────────────────
+# The test files of the contract are found once a try: the result written
+# after the records reads them from the records write, starting no git of its
+# own for them (performance lens, #2677). git is real, its calls counted.
+SH12="$TEST_TEMP_DIR/sh12"; mkdir -p "$SH12"; _rg="$(command -v git)"
+printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$*" >> "%s/calls"\nexec "%s" "$@"\n' "$SH12" "$_rg" > "$SH12/git"; chmod +x "$SH12/git"
+_scans() { local n=0 l; while IFS= read -r l; do [[ "$l" == *" ls-files "* ]] && n=$((n + 1)); done < "$SH12/calls" 2>/dev/null; : > "$SH12/calls"; printf '%s' "$n"; }
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss" PATH="$SH12:$PATH"; _TA_CONTRACT_DIR=""; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
+_one="$(_scans)"
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss" PATH="$SH12:$PATH"; _TA_CONTRACT_DIR=""; _TA_ANSWERS=(); _TA_REC_LINES=()
+  _ta_records_write "$A11" all; _ta_write_result "$A11" pass "ok" > /dev/null 2>&1 )
+assert_eq "[TR12] after the records write, the result lists the test files no second time" "yes|$_one" "$([[ "$_one" -gt 0 ]] && echo yes)|$(_scans)"
+
 print_test_results
 exit $((FAIL > 0))

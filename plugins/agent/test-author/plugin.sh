@@ -139,7 +139,7 @@ _ta_collect_answers() { zb_answers_finish _TA_ANSWERS "${2:-}" "${1:-}" "${3:-}"
 test_author_run() {
     local stage_id="${1:-test-author}"; : "$stage_id"
     local state_file="${2:-}"
-    _TA_CONTRACT_DIR=""   # each try finds the acceptance contract afresh
+    _TA_CONTRACT_DIR="" _TA_SPEC_KEY=""   # each try finds the contract and its test files afresh
 
     local art
     if [[ -n "$state_file" && -d "$(dirname "$state_file")" ]]; then

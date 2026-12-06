@@ -75,7 +75,10 @@ _test_records_write() {
         [[ -f "$_o" && -r "$_o" && -s "$_o" && "$_o" != "$rec" ]] || continue
         oth+=(--rawfile "o$_n" "$_o"); _n=$((_n + 1))
     done
-    ops="$(jq -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
+    # #2677 R2: the kinds test states its status on (its manifest's sees:), and
+    # their closed states, from the kinds' rules.
+    ops="$(jq -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
+        --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
       # The test records of its file, and the change records of the files it points at.
@@ -136,7 +139,21 @@ _test_records_write() {
                  (if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end),
                  (if ($r.fields.about // null) != $wa then {op: "field", id: $r.id, field: "about", value: $wa} else empty end) end),
         ($have[] | select(.state != "closed" and .state != "overturned") | select($wanted[key] | not) | select(seenpass)
-          | {op: "move", id: .id, to: "closed", at: .state}) ]
+          | {op: "move", id: .id, to: "closed", at: .state}),
+        # Its status on each open test and change once the suite ran to its
+        # end: holds, unless a failing check of this try is about it (that
+        # finding is its status); once for each move of it.
+        (if $done and $whole and ($bad | not) then
+           ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
+           | [$want[] | (if .ids then .ids else about(.files // []) end)[]] as $abouted
+           | (($doc // {}).answers // []) as $ans
+           | $oth[] | select(.kind == "test" or .kind == "change") | . as $r
+           | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)
+           | (([.history[]? | select(.noted != true)] | last | .stamp) // .born) as $lm
+           | select(any($ans[]; .id == $r.id and .of == $r.born and .after == $lm and .state == "holds") | not)
+           | {op: "answer", id: .id, kind: .kind, state: "holds", seen: .state, of: .born, after: $lm,
+              text: "the suite ran to its end and no check about it failed"}
+         else empty end) ]
       # A file that is no records file is still given to the write, which
       # refuses it: never taken as nothing to change.
       | if $bad then "BAD \(tojson)" else tojson end')" || return 3
