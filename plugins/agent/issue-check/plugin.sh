@@ -281,14 +281,12 @@ issue_check_run() {
         return 0
     fi
     # #2678 R2: its judgements as its records; a write that fails ends it broken.
-    local _re="${TMPDIR:-/tmp}"; _re="${_re%/}/zbuild-ic-rec.$BASHPID" _rm=""
-    if ! _ic_records_write "$art" "$req_f" 2> "$_re"; then
-        [[ -r "$_re" ]] && { IFS= read -r -d '' _rm < "$_re" || true; }
-        rm -f "$_re"
+    # The library's message from its stderr; nothing else is printed.
+    local _rm=""
+    if ! _rm="$(_ic_records_write "$art" "$req_f" 2>&1)"; then
         _ic_write "$art" broken "issue-check could not write its records: ${_rm:-the records write failed}"
         return 1
     fi
-    rm -f "$_re"
     _ic_finish "$art" "$reqs"
 }
 

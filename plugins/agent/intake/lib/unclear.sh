@@ -19,21 +19,6 @@ _ZBUILD_INTAKE_UNCLEAR_LOADED=1
 # shellcheck source=../../../../scripts/lib/unclear.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 
-# _ireq_unclear_carried_load <result_json> — the questions intake's last result
-# carries (data.unclear), readable ones only, into _IREQ_UQ_CARRIED (one line
-# each) and _IREQ_UQ_CARRIED_JSON (for a result written before they are judged).
-_ireq_unclear_carried_load() {
-    local -a _iuc=(); local _iuc_l _iuc_p
-    _IREQ_UQ_CARRIED=""; _IREQ_UQ_CARRIED_JSON="[]"
-    local -a _iuc_ok=()
-    zb_unclear_result_lines_v _iuc "${1:-}"
-    for _iuc_l in ${_iuc[@]+"${_iuc[@]}"}; do
-        zb_unclear_parse_v _iuc_p "$_iuc_l" || continue
-        _IREQ_UQ_CARRIED+="$_iuc_l"$'\n'; _iuc_ok+=("$_iuc_l")
-    done
-    zb_unclear_result_json_v _IREQ_UQ_CARRIED_JSON _iuc_ok
-}
-
 # _ireq_unclear_reply <label> <reply> <issue> <problem_var> — the UNCLEAR lines
 # of one answer. For the writing call (REQUIREMENT) each line it raised: the good
 # ones into _IREQ_UQ_NEW, what is wrong with the rest into <problem_var>
@@ -59,35 +44,22 @@ _ireq_unclear_reply() {
     return 0
 }
 
-# _ireq_unclear_result_v <var> — the questions for intake's result, as JSON:
-# each carried one the check did not drop, then each new one whose id is not
-# carried. Sets _INTAKE_UQ_DROPPED: each dropped question with its WHY, QUOTE and
-# the question (JSON, for data.unclear_dropped, as every stage records one:
-# zb_unclear_dropped_json_v), and _INTAKE_UQ_NOTES: a line for each line left
-# out because it was still not in its form after the re-ask, and any over the
-# most a stage carries.
-_ireq_unclear_result_v() {
-    local -n _iurv="$1"; local -A _iurv_drop=() _iurv_have=(); local -a _iurv_out=()
-    local _iurv_l _iurv_p _iurv_id _iurv_n=""
-    _INTAKE_UQ_NOTES=""
-    zb_unclear_dropped_json_v _INTAKE_UQ_DROPPED _IREQ_UQ_DROP "${_IREQ_UQ_CARRIED:-}"
-    for _iurv_l in ${_IREQ_UQ_DROP[@]+"${_IREQ_UQ_DROP[@]}"}; do _iurv_drop["${_iurv_l%%$'\t'*}"]=1; done
-    while IFS= read -r _iurv_l; do
-        [[ -n "$_iurv_l" ]] && zb_unclear_parse_v _iurv_p "$_iurv_l" || continue
-        _iurv_id="${_iurv_p%%$'\t'*}"
-        [[ -n "${_iurv_drop[$_iurv_id]+x}" || -n "${_iurv_have[$_iurv_id]+x}" ]] && continue
-        _iurv_have["$_iurv_id"]=1; _iurv_out+=("$_iurv_l")
-    done <<< "${_IREQ_UQ_CARRIED:-}"
-    for _iurv_l in ${_IREQ_UQ_NEW[@]+"${_IREQ_UQ_NEW[@]}"}; do
-        zb_unclear_parse_v _iurv_p "$_iurv_l" || continue
-        _iurv_id="${_iurv_p%%$'\t'*}"
-        [[ -n "${_iurv_have[$_iurv_id]+x}" ]] && continue
-        _iurv_have["$_iurv_id"]=1; _iurv_out+=("$_iurv_l")
-    done
-    for _iurv_l in ${_IREQ_UQ_BAD[@]+"${_IREQ_UQ_BAD[@]}"}; do
-        _INTAKE_UQ_NOTES+="an UNCLEAR line was left out, still not in its form after it was asked again: ${_iurv_l:0:200}"$'\n'
-    done
-    zb_unclear_result_json_v _iurv _iurv_out _iurv_n
-    [[ -n "$_iurv_n" ]] && _INTAKE_UQ_NOTES+="$_iurv_n"$'\n'
-    return 0
+# _ireq_questions_result_v <uq-var> <dropped-var> <records_file> — intake's
+# questions for its result, from its records (#2678): <uq-var> the open ones,
+# each as an UNCLEAR line under its record's id (data.unclear); <dropped-var>
+# those its check closed this try (data.unclear_dropped: id, verdict — answered
+# or not needed —, why, quote, question).
+_ireq_questions_result_v() {
+    local -n _iqr_u="$1" _iqr_d="$2"; local _o
+    _iqr_u="[]"; _iqr_d="[]"
+    [[ -s "$3" ]] || return 0
+    _o="$(jq -c --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '
+        [.records[]? | select(.kind == "finding" and (.fields.type // "") == "question")] as $q
+        | ([$q[] | select(.state == "open" or .state == "confirmed") | "UNCLEAR \(.id) | \(.text)"]),
+          ([$q[] | select(.state == "closed") | (.history | last) as $h | select(($h.run // "") == $run and ($h.try // 0) == $try)
+            | ($h.text // "") as $w
+            | {id, verdict: (if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end),
+               why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: (.fields.quote // ""), question: "UNCLEAR \(.id) | \(.text)"}])' "$3" 2>/dev/null)" || return 0
+    _iqr_u="${_o%%$'\n'*}"; _iqr_d="${_o#*$'\n'}"
+    [[ "$_o" == *$'\n'* ]] || _iqr_d="[]"
 }

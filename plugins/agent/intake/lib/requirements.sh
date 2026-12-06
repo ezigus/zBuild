@@ -41,9 +41,14 @@ _ireq_issue_text() {
     jq -r '"TITLE: \(.title // "")\n\n\(.body // "")"' <<< "${1:-}" 2>/dev/null
 }
 
-# #2678: the list kept as intake's records.
+# #2678: the list kept as intake's records; the issue's texts in numbered
+# parts; the check in the record form.
 # shellcheck source=records.sh
 source "${BASH_SOURCE[0]%/*}/records.sh"
+# shellcheck source=texts.sh
+source "${BASH_SOURCE[0]%/*}/texts.sh"
+# shellcheck source=check.sh
+source "${BASH_SOURCE[0]%/*}/check.sh"
 # The words of the two calls (ADR-076).
 # shellcheck source=prompts.sh
 source "${BASH_SOURCE[0]%/*}/prompts.sh"
@@ -98,7 +103,7 @@ _ireq_parse() {
     local re_rm='^[[:space:]]*REMOVED:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
     local re_nr='^[[:space:]]*NOT-A-REQUIREMENT:[[:space:]]*([A-Za-z][A-Za-z0-9_]*-[0-9]+)[[:space:]]*(—|–|-|:)?[[:space:]]*(.*[^[:space:]])?[[:space:]]*$'
     _IREQ_IDS=() _IREQ_TEXTS=() _IREQ_RM_IDS=() _IREQ_RM_WHY=() _IREQ_FORM=() _IREQ_NR_IDS=() _IREQ_NR_WHY=()
-    _IREQ_LIMITS=" "
+    _IREQ_LIMITS=" "; declare -gA _IREQ_FROM=()
     while IFS= read -r line; do zb_reply_label_line_v line "$line" 'REQUIREMENT|LIMIT|MISSING|REMOVED|NOT-A-REQUIREMENT'   # #2649: marks aside
         # #2550 (ADR-070 §1): an item the issue says not to do is a limit, in
         # either call's answer, and keeps its "Do not".
@@ -109,6 +114,7 @@ _ireq_parse() {
                 continue
             fi
             local _lid="${BASH_REMATCH[1]}" _ltx="${BASH_REMATCH[3]}"
+            _ireq_from_cut_v _ltx "$_lid" "$_ltx"
             if [[ "${_ltx,,}" =~ ^(do[[:space:]]+not|don\'t|never)[[:space:]] ]]; then
                 _IREQ_IDS+=("$_lid"); _IREQ_TEXTS+=("$_ltx"); _IREQ_LIMITS+="$_lid "
             else
@@ -131,7 +137,9 @@ _ireq_parse() {
         rest="${BASH_REMATCH[1]}"
         _nn="${rest//[*_\`.]/}"; [[ "$label" == MISSING && "${_nn,,}" == none ]] && continue   # marks aside (#2649)
         if [[ "$rest" =~ $re_id || "$rest" =~ $re_odd ]]; then
-            _IREQ_IDS+=("${BASH_REMATCH[1]}"); _IREQ_TEXTS+=("${BASH_REMATCH[3]}")
+            local _rid="${BASH_REMATCH[1]}" _rtx="${BASH_REMATCH[3]}"
+            _ireq_from_cut_v _rtx "$_rid" "$_rtx"
+            _IREQ_IDS+=("$_rid"); _IREQ_TEXTS+=("$_rtx")
         else
             _IREQ_FORM+=("\"${rest:0:60}\" has no id — write it as $label: ${_IREQ_PX}<code>-<n> <the requirement>")
         fi
@@ -139,6 +147,26 @@ _ireq_parse() {
     [[ "$label" == MISSING || ${#_IREQ_IDS[@]} -gt 0 || ${#_IREQ_FORM[@]} -gt 0 ]] \
         || _IREQ_FORM+=("it has no REQUIREMENT: lines — write one line per requirement: REQUIREMENT: <id> <the requirement>")
     return 0
+}
+
+# _ireq_from_cut_v <text-var> <id> <text> — the line's "(from P3 P7)" taken
+# off its words into _IREQ_FROM[<id>] (#2678): each requirement names the
+# parts of the issue it came from, parts the issue has (_IREQ_NPARTS). One that
+# names none, or a part the issue does not have, goes to _IREQ_FORM.
+_ireq_from_cut_v() {
+    local -n _ifc="$1"; local _w="$3" _p _bad="" re='^(.*[^[:space:]])[[:space:]]*\([Ff]rom[[:space:]]+([Pp][0-9]+([[:space:],]+[Pp][0-9]+)*)\)[[:space:]]*\.?[[:space:]]*$'
+    _ifc="$_w"
+    if [[ ! "$_w" =~ $re ]]; then
+        _IREQ_FORM+=("$2 does not say which part of the issue it came from — end the line with (from P<n>)")
+        return 0
+    fi
+    _ifc="${BASH_REMATCH[1]}"; _p="${BASH_REMATCH[2]//,/ }"; _p="${_p^^}"
+    local -a _ps=(); read -ra _ps <<< "$_p"
+    for _p in "${_ps[@]}"; do
+        (( ${_p#P} >= 1 && ${_p#P} <= ${_IREQ_NPARTS:-0} )) || _bad+="${_bad:+, }$_p"
+    done
+    if [[ -n "$_bad" ]]; then _IREQ_FORM+=("$2 names $_bad, which the issue does not have"); return 0; fi
+    _IREQ_FROM["$2"]="${_ps[*]}"
 }
 
 # _ireq_call_parsed <prompt> <LABEL> <prev_active> <prev_removed> <issue> <base_ids>
@@ -267,23 +295,41 @@ _ireq_terms_v() {
     _itv="$_out"
 }
 
-# _intake_requirements_json_v <var> <issue_json> — the requirement list for an
-# issue fetched as {title, body}, written and checked by the model, into <var>.
-# The last run's list (_INTAKE_PREV_REQ_JSON) is where it starts. rc 1, with
-# _INTAKE_REQ_OUTCOME set, when a call fails or its answer cannot be used.
-# Sets _INTAKE_REQ_CHANGES: what was added and removed since the last list.
+# _intake_requirements_json_v <var> <issue_json> [records_file] — the
+# requirement list for an issue fetched as {title, body, comments}, into <var>
+# (#2678): the issue's texts in numbered parts (texts.sh); the writing call's
+# list, each requirement naming its parts, written to intake's records with the
+# texts; then the check, which changes those records in the record form
+# (check.sh). <var> is the list read back from the records, with what of it is
+# no requirement (input_fp, terms, issue_ids). The last run's list
+# (_INTAKE_PREV_REQ_JSON) is where it starts. With no records file, a scratch
+# one. rc 1, with _INTAKE_REQ_OUTCOME set, when a call fails, its answer cannot
+# be used, or a records write is refused (broken). Sets _INTAKE_REQ_CHANGES:
+# what was added and removed since the last list.
 _intake_requirements_json_v() {
     local -n _irj="$1"; shift
-    _irj=""; _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""
+    _irj=""; _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""
     _IREQ_UQ_NEW=(); _IREQ_UQ_DROP=(); _IREQ_UQ_BAD=()
-    local issue prompt i listed
+    local file="${2:-}" issue shown prompt i _o
     local -a ids=() texts=() rm_ids=() rm_why=()
+    if [[ -z "$file" ]]; then
+        local _sd=""; zbuild_engine_tmpdir_v _sd 2>/dev/null || _sd="${TMPDIR:-/tmp}"
+        file="${_sd%/}/zbuild-intake-list.$BASHPID.$RANDOM.json"
+    fi
+    # The issue's texts (#2678): the body and the comments the goal keeps, in
+    # numbered parts. The guards read them as one text.
+    _ireq_texts_v _INTAKE_TEXTS "${1:-}" "${ZBUILD_INTAKE_COMMENT_MAX_BYTES:-4000}"
+    [[ -n "$_INTAKE_TEXTS" ]] || _INTAKE_TEXTS='{"texts":[],"left_out":0}'
+    _ireq_texts_shown_v shown "$_INTAKE_TEXTS"
+    _o="$(jq -r '([.texts[].parts | length] | add // 0), ([.texts[] | select(.form == "comment") | .parts | join("\n\n")] | join("\n\n"))' <<< "$_INTAKE_TEXTS")"
+    _IREQ_NPARTS="${_o%%$'\n'*}"
     issue="$(_ireq_issue_text "${1:-}")"
+    [[ "$_o" == *$'\n'?* ]] && issue+=$'\n\n'"${_o#*$'\n'}"
     local _terms=""; _ireq_terms_v _terms "$issue"
     # #2477: an unchanged issue under the same engine and instructions gives the
     # same list, so the last one is kept and no model is asked.
     local _ifp=""; _INTAKE_REQ_KEPT=""
-    _ireq_input_fp_v _ifp "$issue"
+    _ireq_input_fp_v _ifp "$shown"
     if [[ -n "$_ifp" && "${_INTAKE_PREV_REQ_JSON:-}" =~ \"input_fp\"[[:space:]]*:[[:space:]]*\"([^\"]*)\" \
           && "${BASH_REMATCH[1]}" == "$_ifp" ]]; then
         _irj="$_INTAKE_PREV_REQ_JSON"; _INTAKE_REQ_KEPT=1
@@ -298,7 +344,7 @@ _intake_requirements_json_v() {
     _ireq_prev_load "${_INTAKE_PREV_REQ_JSON:-}"
     # #2458: intake has no tools and its reply is its output, so both its calls
     # compose fresh — no notes, and no rule to confirm earlier work.
-    local _judged="ISSUE:"$'\n'"$issue"
+    local _judged="ISSUE (its parts numbered):"$'\n'"$shown"
     [[ -n "$_IREQ_PREV_SHOWN" ]] && _judged+=$'\n\n'"YOUR LIST FROM THE LAST RUN:"$'\n'"$_IREQ_PREV_SHOWN"
     prompt="$(stage_prompt_compose_text --fresh "$(_ireq_write_own)" "$_judged" "$(_ireq_limits)")" \
         || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
@@ -307,70 +353,56 @@ _intake_requirements_json_v() {
     rm_ids=("${_IREQ_RM_IDS[@]+"${_IREQ_RM_IDS[@]}"}"); rm_why=("${_IREQ_RM_WHY[@]+"${_IREQ_RM_WHY[@]}"}")
     local _lims="$_IREQ_LIMITS"
 
-    listed=""
+    # #1608: a limit of the last list the writer removes stays open in the
+    # records for the check, which removes it, saying how the issue changed,
+    # or leaves it, when the issue still states it (a removed record never
+    # comes back).
+    local _new="" _rm="" _pend="" _x
     for i in "${!ids[@]}"; do
-        if [[ "$_lims" == *" ${ids[i]} "* ]]; then listed+="LIMIT: ${ids[i]} ${texts[i]}"$'\n'
-        else listed+="REQUIREMENT: ${ids[i]} ${texts[i]}"$'\n'; fi
+        _new+="${ids[i]}"$'\x1f'"${texts[i]}"$'\x1f'"${_IREQ_FROM[${ids[i]}]:-}"; [[ "$_lims" == *" ${ids[i]} "* ]] && _new+=$'\x1f'L
+        _new+=$'\n'
     done
-    # shellcheck disable=SC2124  # a space-separated list, not an array
-    local _removed_now="$_IREQ_PREV_REMOVED${rm_ids[*]+${rm_ids[*]}}"
-    # #2527 (ADR-070 §1): each removed item with its words and why, so the check
-    # sees a note is already gone rather than naming it again.
-    local _rm_lines="$_IREQ_PREV_REMOVED_LINES"
     for i in "${!rm_ids[@]}"; do
-        _rm_lines+="- ${rm_ids[i]} — ${_IREQ_PREV_TEXT[${rm_ids[i]}]:-} (removed: ${rm_why[i]})"$'\n'
+        _x="${rm_ids[i]}"
+        if _ireq_rmlim_was "$_x"; then
+            _pend+="$_x "; _new+="$_x"$'\x1f'"${_IREQ_PREV_TEXT[$_x]:-}"$'\x1f\x1f'L$'\n'
+        else _rm+="$_x"$'\x1f'"${_IREQ_PREV_TEXT[$_x]:-}"$'\x1f'"${rm_why[i]}"$'\n'; fi
     done
-    [[ -n "${_removed_now// }" ]] && listed+=$'\n'"ALREADY REMOVED (not requirements; never use their ids again):"$'\n'"$_rm_lines"
-    local _rlb=""; _ireq_rmlim_block_v _rlb "${rm_ids[*]+${rm_ids[*]}}"; listed+="$_rlb"
-    local _IREQ_CHECK_IDS="${ids[*]+${ids[*]}}" _IREQ_CHECK_RM="$_removed_now" _IREQ_LIMS_NOW="$_lims"
-    # #2571: the questions intake carried, judged against the issue as it is now.
-    local _uqb=""; zb_unclear_judge_block_v _uqb "${_IREQ_UQ_CARRIED:-}"; [[ -n "$_uqb" ]] && _uqb=$'\n'"$_uqb"
-    prompt="$(stage_prompt_compose_text --fresh "$(_ireq_check_own)" \
-        "ISSUE:"$'\n'"$issue"$'\n\n'"THE LIST:"$'\n'"$listed$_uqb" "$(_ireq_limits)")" \
-        || { _INTAKE_REQ_OUTCOME=misconfigured; return 1; }
-    # ADR-017 §12 (#2507): the call intake's manifest lists as `check`.
-    local -x ZBUILD_ROUTE_CALL=check
-    _ireq_call_parsed "$prompt" MISSING "${ids[*]}" "$_removed_now" "$issue" "${ids[*]}" || return 1
-    unset ZBUILD_ROUTE_CALL
-    ids+=("${_IREQ_IDS[@]+"${_IREQ_IDS[@]}"}"); texts+=("${_IREQ_TEXTS[@]+"${_IREQ_TEXTS[@]}"}")
-    _lims+="${_IREQ_LIMITS# }"
-    _ireq_rmlim_restore
-    # #2476: what the check says is not a requirement leaves the list, kept as
-    # removed with its words and why, so it never comes back.
-    local -A _txt_of=()
-    for i in "${!ids[@]}"; do _txt_of[${ids[i]}]="${texts[i]}"; done
-    if [[ ${#_IREQ_NR_IDS[@]} -gt 0 ]]; then
-        local -a _ki=() _kt=()
-        for i in "${!ids[@]}"; do
-            [[ " ${_IREQ_NR_IDS[*]} " == *" ${ids[i]} "* ]] || { _ki+=("${ids[i]}"); _kt+=("${texts[i]}"); }
-        done
-        ids=("${_ki[@]+"${_ki[@]}"}"); texts=("${_kt[@]+"${_kt[@]}"}")
-        rm_ids+=("${_IREQ_NR_IDS[@]}"); rm_why+=("${_IREQ_NR_WHY[@]}")
-    fi
+    local _wl
+    _wl="$(jq -nc --arg n "$_new" --arg r "$_rm" --argjson carry "$_IREQ_PREV_REMOVED_JSON" '
+        def rows($s): $s | split("\n") | map(select(length > 0) | split("\u001f")
+            | map(gsub("[[:cntrl:]]"; " ") | gsub("^\\s+|\\s+$"; "")));
+        {requirements: (rows($n) | map({id: .[0], text: .[1]} + (if (.[2] // "") != "" then {from: (.[2] | split(" "))} else {} end)
+                                    + (if .[3] == "L" then {limit: true} else {} end))),
+         removed: ($carry + (rows($r) | map({id: .[0], text: .[1], reason: .[2]})))}')" || return 1
+    # #2678: the questions the writer raised, each with its words, for its
+    # records (a finding each).
+    local _q="" _ql _qp _qi _qq
+    for _ql in ${_IREQ_UQ_NEW[@]+"${_IREQ_UQ_NEW[@]}"}; do
+        zb_unclear_parse_v _qp "$_ql" || continue
+        IFS=$'\t' read -r _qi _qq _ <<< "$_qp"
+        _q+="${_ql#*|}"$'\x1f'"$_qq"$'\n'
+    done
+    [[ -n "$_q" ]] && { _wl="$(jq -c --arg q "$_q" '. + {questions: ($q | split("\n") | map(select(length > 0) | split("\u001f") | {text: (.[0] | gsub("^\\s+|\\s+$"; "")), quote: .[1]}))}' <<< "$_wl")" || return 1; }
+    _ireq_records_set "$file" "$_wl" "$_INTAKE_TEXTS" || return 1
+    _IREQ_CHECK_PENDING="$_pend"
+    _ireq_check_records "$file" "$_INTAKE_TEXTS" "$shown" "$issue" || return 1
 
     # #2462: the ids the issue's own words write — labels of the issue's, never
     # ours. Kept with the list, so design refuses them as SPEC ids without
     # reading the issue again.
-    local _new="" _rm="" _iss="" _s="$issue" _re='[A-Z][A-Z0-9]{2,5}-[0-9]+'
+    local _iss="" _s="$issue" _re='[A-Z][A-Z0-9]{2,5}-[0-9]+' _list=""
     while [[ "$_s" =~ $_re ]]; do
         [[ "$_iss" == *$'\n'"${BASH_REMATCH[0]}"$'\n'* ]] || _iss+=$'\n'"${BASH_REMATCH[0]}"$'\n'
         _s="${_s#*"${BASH_REMATCH[0]}"}"
     done
-    for i in "${!ids[@]}"; do
-        _new+="${ids[i]}"$'\x1f'"${texts[i]}"; [[ "$_lims" == *" ${ids[i]} "* ]] && _new+=$'\x1f'L
-        _new+=$'\n'
-    done
-    for i in "${!rm_ids[@]}"; do _rm+="${rm_ids[i]}"$'\x1f'"${_IREQ_PREV_TEXT[${rm_ids[i]}]:-${_txt_of[${rm_ids[i]}]:-}}"$'\x1f'"${rm_why[i]}"$'\n'; done
-    _irj="$(jq -nc --arg n "$_new" --arg r "$_rm" --arg iss "$_iss" --arg fp "$_ifp" --arg terms "$_terms" --argjson carry "$_IREQ_PREV_REMOVED_JSON" '
-        def rows($s): $s | split("\n") | map(select(length > 0) | split("\u001f")
-            | map(gsub("[[:cntrl:]]"; " ") | gsub("^\\s+|\\s+$"; "")));
-        (rows($r) | map({id: .[0], text: .[1], reason: .[2]})) as $now
-        | {schema_version: 1, source: "model",
-           requirements: (rows($n) | map({id: .[0], text: .[1]} + (if .[2] == "L" then {limit: true} else {} end))),
-           removed: ($carry + $now),
-           issue_ids: ($iss | split("\n") | map(select(length > 0)))}
+    _ireq_records_list_v _list "$file"
+    [[ -n "$_list" ]] || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read back its records ($file)"; return 1; }
+    _irj="$(jq -c --arg iss "$_iss" --arg fp "$_ifp" --arg terms "$_terms" '
+        {schema_version: 1, source: "model"} + .
+        + {issue_ids: ($iss | split("\n") | map(select(length > 0)))}
         + (if $fp != "" then {input_fp: $fp} else {} end)
-        + (if $terms != "" then {terms: $terms} else {} end)')"
+        + (if $terms != "" then {terms: $terms} else {} end)' <<< "$_list")"
     [[ -n "$_irj" ]] || return 1
     # #2460, #2462: what changed since the last list, by id.
     if [[ -n "${_INTAKE_PREV_REQ_JSON:-}" ]]; then
@@ -382,6 +414,20 @@ _intake_requirements_json_v() {
     return 0
 }
 
+# _ireq_records_set <file> <list_json> <texts_json> — the writing call's list
+# and the texts set against intake's records (_ireq_records_write); a write
+# that fails ends intake broken, in the library's words. rc 1 then.
+_ireq_records_set() {
+    local rc=0 msg
+    msg="$(_ireq_records_write "$1" "$2" "$3" 2>&1)" || rc=$?
+    (( rc == 0 )) && return 0
+    declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+    _INTAKE_REQ_OUTCOME=broken
+    _INTAKE_REQ_WHY="$(zb_rec_status_line "$rc" "$1" intake "$msg")"
+    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="intake could not write $1 (rc $rc)"
+    return 1
+}
+
 # _intake_req_meta_v <var> <list_json> — what of the list is no requirement:
 # its input_fp, terms and issue ids, as intake's result carries them (#2678).
 _intake_req_meta_v() {
@@ -390,28 +436,21 @@ _intake_req_meta_v() {
     [[ -n "$_irm" ]] || _irm="{}"
 }
 
-# _intake_write_requirements <artifact_dir> <issue_json> — writes the list as
+# _intake_write_requirements <artifact_dir> <issue_json> — the list, kept as
 # intake's records (<artifact_dir>/intake-records.json, #2678). Sets
 # _INTAKE_REQ_LIST (the list, for the summary) and _INTAKE_REQ_META (the
 # list's input_fp, terms and issue_ids, which are no requirements: intake's
 # result carries them). rc 1 when it cannot be built or written;
-# _INTAKE_REQ_OUTCOME then says why when a model call failed.
+# _INTAKE_REQ_OUTCOME then says why (broken: a records write, in the
+# library's words).
 _intake_write_requirements() {
     local art="${1:-}" json
     _INTAKE_REQ_LIST="" _INTAKE_REQ_META="{}"
     [[ -n "$art" ]] || return 1
-    _intake_requirements_json_v json "${2:-}" || return 1
+    _intake_requirements_json_v json "${2:-}" "$art/intake-records.json" || return 1
     _INTAKE_REQ_LIST="$json"
-    # #2678: a records write that fails ends intake broken, in the library's
-    # words (as build's does), never a pass that leaves an old list behind.
-    local rc=0 msg="" err="${TMPDIR:-/tmp}"; err="${err%/}/zbuild-intake-rec.$BASHPID"
-    _ireq_records_write "$art/intake-records.json" "$json" 2> "$err" || rc=$?
-    [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; rm -f "$err"; }
-    # This try's own list's meta, once its records hold that list (#2678).
-    (( rc == 0 )) && { _intake_req_meta_v _INTAKE_REQ_META "$json"; return 0; }
-    declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
-    _INTAKE_REQ_OUTCOME=broken
-    _INTAKE_REQ_WHY="$(zb_rec_status_line "$rc" "$art/intake-records.json" intake "$msg")"
-    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="intake could not write $art/intake-records.json (rc $rc)"
-    return 1
+    # A list kept on a rerun is still this run's: its records file is touched.
+    [[ -n "${_INTAKE_REQ_KEPT:-}" && -f "$art/intake-records.json" ]] && touch "$art/intake-records.json"
+    _intake_req_meta_v _INTAKE_REQ_META "$json"
+    return 0
 }

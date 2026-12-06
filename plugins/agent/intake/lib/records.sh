@@ -82,12 +82,20 @@ _ireq_records_write() {
         # New words for a held one: intake moves it (ADR-077 §7), the words with the move.
         # Or the words of its source changed (#2678): judged again, as for new words.
         | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge"))
-              | select($words[.id] != .text or ($texts != null and heldwords($byid[.id]) != [src[].words]))
+              | select($words[.id] != .text or ($texts != null and ((.from // []) | length) > 0 and heldwords($byid[.id]) != [src[].words]))
               | {op: "move", id, to: (if $held[.id] == "open" then "rejudge" else "open" end)}
                 + (if $words[.id] != .text then {note: {text}} else {} end)]) as $rw
-        | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($texts != null)
+        | ([.requirements[]? | select(($held[.id] // "") | IN("open", "rejudge")) | select($texts != null and ((.from // []) | length) > 0)
               | select(($byid[.id].fields.source // null) != srcf) | {op: "field", id, field: "source", value: srcf}]) as $sf
-        | $txops + $new + $mv + $rw + $sf' <<< "$list" 2>/dev/null)" \
+        # Its questions (#2678): a finding each, of type question, about the
+        # text that holds its words; one already open with the same words
+        # is not raised again.
+        | ([$cur[0].records[]? | select(.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")) | .fields.quote]) as $asked
+        | ([(.questions // [])[] | select(.quote as $q | $asked | index($q) | not)] | unique_by(.quote)
+            | map(. as $qn | {op: "new", kind: "finding", code: ($px + "ASKQ"), text: $qn.text,
+                  fields: {type: "question", quote: $qn.quote, kinds: ["issue-text"],
+                           about: [([$tx[] | select(.parts | join("\n") | contains($qn.quote)) | .id] | first) // ($tx[0].id // empty)]}})) as $qs
+        | $txops + $new + $mv + $rw + $sf + $qs' <<< "$list" 2>/dev/null)" \
         || { local _r=0; [[ -e "$file" ]] && { zb_rec_apply "$file" intake "[]" > /dev/null || _r=$?; }; (( _r )) && return "$_r"; return 3; }
     # Nothing to change (a kept list): the file is still this run's list.
     [[ "$ops" == "[]" && -f "$file" ]] && { touch "$file"; return 0; }
@@ -105,4 +113,19 @@ _ireq_records_list_v() {
                         | {id, text: (([.history[]? | .text // empty] | last) // .text)} + (if .fields.limit == true then {limit: true} else {} end)],
                     removed: [.records[] | select(.kind == "requirement" and .state == "removed")
                         | {id, text: (([.history[]? | .text // empty] | last) // .text), reason: ([.history[] | select(.state == "removed")] | last | .why // "")}]}' "$2" 2>/dev/null)"
+}
+
+# _ireq_records_apply <file> <ops> — one write of intake's changes; a write
+# that fails ends intake broken, in the library's words (zb_rec_status_line):
+# _INTAKE_REQ_OUTCOME and _INTAKE_REQ_WHY set, rc 1. The library's message is
+# taken from its stderr, its ids on stdout dropped.
+_ireq_records_apply() {
+    local rc=0 msg
+    msg="$(zb_rec_apply "$1" intake "$2" 2>&1 > /dev/null)" || rc=$?
+    (( rc == 0 )) && return 0
+    declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
+    _INTAKE_REQ_OUTCOME=broken
+    _INTAKE_REQ_WHY="$(zb_rec_status_line "$rc" "$1" intake "$msg")"
+    [[ -n "$_INTAKE_REQ_WHY" ]] || _INTAKE_REQ_WHY="intake could not write $1 (rc $rc)"
+    return 1
 }
