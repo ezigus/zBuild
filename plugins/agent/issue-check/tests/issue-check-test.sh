@@ -7,6 +7,8 @@
 # design took the conflict for an unclear word and reversed the ADR. Nothing
 # checked the issue against the code or the ADRs; the run spent 2h11m.
 #
+#   IC20 [change]: a limit is shown and judged with the requirements: it is a
+#               requirement record issue-check sees, so it waits on its status
 #   IC19 [change]: its judgements are records (#2678 R2, ADR-077): its
 #               manifest sees requirements and creates findings; a requirement
 #               still needed gets its status, holds, once for each move of it;
@@ -342,6 +344,16 @@ _run
 assert_eq "[IC19] after intake moves a requirement, issue-check states holds on it again" "2" \
     "$(jq '[.answers[]? | select(.id == "RQEVNT-1" and .state == "holds")] | length' "$_R")"
 unset ZBUILD_STAGE_TRY
+
+print_test_section "IC20: limits are judged too"
+_setup ic20
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"
+  _ireq_records_write "$_S/inputs/intake-records.json" '{"requirements":[{"id":"RQEVNT-1","text":"every shape_floor event has a reason."},{"id":"RQSKIP-1","text":"a skip says it was a skip."},{"id":"RQSCOP-1","text":"Do not touch the engine","limit":true}],"removed":[]}' ) >/dev/null 2>&1
+_IC_ANSWER=$'NEEDED: RQEVNT-1\nNEEDED: RQSKIP-1\nNEEDED: RQSCOP-1'
+_run
+assert_contains "[IC20] a limit is shown with the requirements, by its id" "$(tr -s '[:space:]' ' ' < "$_IC_PROMPT")" "RQSCOP-1: Do not touch the engine"
+assert_eq "[IC20] ...and gets its status like them, so it does not wait on issue-check for ever" "RQEVNT-1 RQSCOP-1 RQSKIP-1" \
+    "$(jq -r '[.answers[]? | select(.state == "holds") | .id] | sort | join(" ")' "$_A/issue-check-records.json" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))

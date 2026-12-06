@@ -33,7 +33,7 @@ The run spent 2h11m and $20 re-adding what an ADR had removed, and opened no PR.
 
 ## Amendment 2026-12-06 (#2678 R2) — its judgements are records
 
-Each stage states what it finds as its own records (ADR-077). Issue-check's manifest sees requirements and creates findings: a requirement still needed gets its status, `holds`, in `issue-check-records.json`, once for each move of it; one not still needed is a finding about it by its id (type `already-true`, `contradicts-adr` or `gone`; its why and what would settle it in its text; its quote), closed on a later try that judges it still needed, reopened, never made twice, when it is not again (`plugins/agent/issue-check/lib/records.sh`). A records write that fails ends it broken, in the library's words. Its report, its better set of requirements and its stop (§3) stand; intake's manifest says findings about its records stop the run, so the stop is also the engine's rule (ADR-077).
+Each stage states what it finds as its own records (ADR-077). Issue-check's manifest sees requirements and creates findings, and it is shown the limits with the requirements (a limit is a requirement record, so it waits on issue-check's status too): a requirement still needed gets its status, `holds`, in `issue-check-records.json`, once for each move of it; one not still needed is a finding about it by its id (type `already-true`, `contradicts-adr` or `gone`; its why and what would settle it in its text; its quote), closed on a later try that judges it still needed, reopened, never made twice, when it is not again (`plugins/agent/issue-check/lib/records.sh`). A records write that fails ends it broken, in the library's words. Its report, its better set of requirements and its stop (§3) stand; intake's manifest says findings about its records stop the run, so the stop is also the engine's rule (ADR-077).
 
 ## Enforced by
 
@@ -43,4 +43,4 @@ Each stage states what it finds as its own records (ADR-077). Issue-check's mani
 - §4 → `plugins/agent/issue-check/tests/issue-check-test.sh` IC9
 - §5 → `plugins/agent/issue-check/tests/issue-check-test.sh` IC10 (the call's tools and persona), IC15 (no file of the repository changes)
 - §6 → `tests/e2e/fork-budget-test.sh` (the per-dispatch and full-run budgets, unchanged)
-- Amendment 2026-12-06 (#2678 R2: its judgements are records) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC19 (its manifest; holds once a move; a finding by id, its type, quote and text; closed when needed again; reopened, not made twice)
+- Amendment 2026-12-06 (#2678 R2: its judgements are records) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC19 (its manifest; holds once a move, again after a move; a finding by id, its type, quote and text; closed when needed again or no longer listed; reopened, not made twice), IC20 (limits shown and judged too)

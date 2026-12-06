@@ -232,6 +232,9 @@ issue_check_run() {
     issue="$(earlier_issue_text "$art" 2>/dev/null || true)"
     req_f="$(earlier_requirements "$art" 2>/dev/null || true)"
     declare -F acceptance_requirements_list >/dev/null 2>&1 && reqs="$(acceptance_requirements_list "$req_f")"
+    # #2678 R2: a limit is a requirement record it sees, so it is judged too.
+    local _lims=""; declare -F acceptance_limits_list >/dev/null 2>&1 && _lims="$(acceptance_limits_list "$req_f")"
+    [[ -n "$_lims" ]] && reqs+="${reqs:+$'\n'}$_lims"
     if [[ -z "$reqs" ]]; then
         # A goal run has no issue; an issue run whose list is missing is broken.
         if [[ -n "$issue" && -z "$req_f" ]]; then
