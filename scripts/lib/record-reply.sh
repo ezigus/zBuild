@@ -118,6 +118,9 @@ def fieldval($kn; $key; $val):
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
+            # #2677 step 8: only the stage'"'"'s validator closes its findings.
+            elif $K.fields.about != null and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
+              then bad("\($id) is a finding: only your stage'"'"'s validator closes it, once it sees the problem gone") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
         else $m.kinds[$id] as $kn | $rules[$kn] as $K

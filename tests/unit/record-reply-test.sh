@@ -22,6 +22,10 @@
 #             written in one go; still wrong, rc 2, nothing written
 # P6 [change] what the model cannot fix is rc 3 before it is asked; a failed
 #             call rc 4, not asked again
+# P8 [change] a reply closes none of its stage's own findings unless it is the
+#             stage's validator (its spec's closes: true; #2677 step 8): the
+#             step that raises a finding never closes it; any other move of its
+#             own records stands
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -413,5 +417,15 @@ done
 _out="$(PATH="$_shim"; zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok2 "p" 2> "$T/p7.err")"; _rc=$?
 assert_eq "[P7] a take is four programs: the check before the ask, the parse, the write's jq and mv" "0|jq jq jq mv |" "$_rc|$(tr '\n' ' ' < "$T/execs.log")|$(cat "$T/p7.err")"
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
+
+# ── P8 ───────────────────────────────────────────────────────────────────────
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": ["change"]}'
+_m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
+assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \
+    "$_rc|$(_yes grep -qF "line 1: $_bf is a finding: only your stage's validator closes it" <<< "$_probs")"
+_V8="$(jq -c '. + {closes: true}' <<< "$ST")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
+assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
 print_test_results
