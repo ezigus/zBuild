@@ -43,7 +43,8 @@
 #             wrong or not mine; any other record holds, or a finding about it
 #             (#2677 step 7)
 # W12 [change] a judging call is shown none of the records: they are its
-#             stage's own work (#2470), taken out with its own section
+#             stage's own work (#2470), taken out with its own section; it is
+#             shown the run's kinds, which are no stage's work (#2677 R1)
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -241,7 +242,10 @@ assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \
 _J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""
 _sp_own_notes_split_v _jo _jf "$_J12" 2>/dev/null || true
 _no "[W12] a judging call's text holds no records" "$_jf" "Records:"
-_no "[W12] ...nor the run's kinds" "$_jf" "Record kinds and types in this run"
+assert_contains "[W12] ...but it is shown the run's kinds: they are no stage's work (#2677 R1)" "$_jf" "Record kinds and types in this run"
+_J12b="$(_ZB_SP_MARK_OWN=1; _pw issue-acceptance)"; _jo=""; _jf=""
+_sp_own_notes_split_v _jo _jf "$_J12b" 2>/dev/null || true
+assert_contains "[W12] ...as is a stage whose every call judges" "$_jf" "- requirement, by intake: what the issue asks for"
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"
