@@ -83,6 +83,7 @@ kind issue-text initial=current states=current,superseded closed=superseded answ
 move issue-text current > superseded
 field issue-text form string
 field issue-text parts array
+field issue-text ref string
 field issue-text type string
 kind requirement initial=open states=open,removed,rejudge closed=removed answers=holds
 move requirement open,rejudge > removed
