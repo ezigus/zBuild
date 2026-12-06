@@ -17,6 +17,10 @@
 #              word, to an id no records file holds, to one not shown, or to
 #              one of its own records
 # SA5 [change] its text is the answer whole, on one line
+# SA6 [change] fine is a stage's status on a record that is not a finding (a
+#              requirement, a test): kept (#2677 step 7); a word a record's
+#              kind does not take (fine to a finding, done to a requirement) is
+#              no change
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,6 +113,19 @@ zb_stage_answer_ops_v _ops "$ART" build code _ans
 assert_eq "[SA5] its text is the answer whole, on one line" "done — line one line two" "$(jq -r '.[0].text' <<< "$_ops")"
 zb_rec_apply "$ART/build-records.json" build "$_ops" > /dev/null; _rc=$?
 assert_eq "[SA5] ...and the records file takes the changes" "0|1" "$_rc|$(jq '[.answers[] | select(.id == "TELOCK-1")] | length' "$ART/build-records.json")"
+
+# ── SA6 ──────────────────────────────────────────────────────────────────────
+_rq=""; zb_rec_new_v _rq "$ART/intake-records.json" intake requirement RQFLAG "add a flag"
+_rl6=""; zb_rec_render_lines_v _rl6 "finding requirement" "" "$ART/test-records.json" "$ART/intake-records.json"
+_p6="$(cut -d $'\x1f' -f3 <<< "$_rl6")"
+_ans=(); zb_answers_finish _ans "$_p6" "ANSWER $_rq: fine — the change adds the flag to the parser
+ANSWER TELOCK-1: fine — looks good"
+_ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans
+assert_eq "[SA6] fine to a requirement is kept, its status" "fine|" "$(_op "$_rq")"
+assert_eq "[SA6] fine to a finding is no change: a finding is answered done, wrong or not mine" "none" "$(_op TELOCK-1)"
+_ans=(); zb_answers_finish _ans "$_p6" "ANSWER $_rq: done — added"
+_ops=""; zb_stage_answer_ops_v _ops "$ART" build code _ans
+assert_eq "[SA6] done to a requirement is no change: its kind takes fine" "none" "$(_op "$_rq")"
 
 print_test_results
 exit $((FAIL > 0))

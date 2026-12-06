@@ -28,7 +28,7 @@ description: |
 # records are kept in its own records file, "not mine" naming who fixes it.
 records:
   creates: [finding, change]
-  sees: [finding]
+  sees: [finding, design-part, test]
   kinds:
     finding:
       description: "what build found wrong in its own try: a design step refused, a file no step asks for, a change put back, a test still failing, a secret, a step waiting for another stage"

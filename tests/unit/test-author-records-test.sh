@@ -166,5 +166,28 @@ _TA_BEFORE_LISTED=("tests/new-test.sh")
 _ta_records_set "$ART" all
 assert_eq "[TR10] ...one no longer a test file of the contract is closed" "closed" "$(jq -r --arg t "$_old" '.records[] | select(.text == $t) | .state' "$R")"
 
+# ── TR11 ─────────────────────────────────────────────────────────────────────
+# #2677 step 7: a test record for each test file of the acceptance contract,
+# naming the SPECs it proves, matched by its file; one no longer in the
+# contract is removed.
+# shellcheck source=../../scripts/lib/acceptance-block.sh
+source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
+R11="$TEST_TEMP_DIR/repo11"; A11="$TEST_TEMP_DIR/a11"; mkdir -p "$R11/tests/unit" "$A11"
+git -C "$R11" init --quiet; git -C "$R11" config user.email t@example.com; git -C "$R11" config user.name t
+_iss="$(zb_test_issue)"
+_t1="$(ZBUILD_ISSUE="$_iss" acceptance_spec_tag DSFLAG-1)"; _t2="$(ZBUILD_ISSUE="$_iss" acceptance_spec_tag DSFLAG-2)"
+printf 'assert "%s parses" 1 1\nassert "%s prints" 1 1\n' "$_t1" "$_t2" > "$R11/tests/unit/flag-test.sh"
+printf 'assert "%s prints" 1 1\n' "$_t2" > "$R11/tests/unit/print-test.sh"
+git -C "$R11" add -A && git -C "$R11" commit --quiet -m base
+printf '# Design\n\n```acceptance\nDSFLAG-1[code]: the flag parses\n  When: it runs\n  Then: it is set\nDSFLAG-2[code]: its value prints\n  When: it runs\n  Then: it prints\n```\n' > "$A11/design.md"
+_tr11() { jq -r '[.records[]? | select(.kind == "test") | "\(.fields.file)|\(.state)|\(.fields.requirements | join(","))|\(.fields.type)"] | join(";")' "$A11/test-author-records.json" 2>/dev/null; }
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
+assert_eq "[TR11] a test record for each test file, naming the SPECs it proves" \
+    "tests/unit/flag-test.sh|written|DSFLAG-1,DSFLAG-2|test-file;tests/unit/print-test.sh|written|DSFLAG-2|test-file" "$(_tr11)"
+git -C "$R11" rm --quiet tests/unit/print-test.sh && git -C "$R11" commit --quiet -m gone
+( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
+assert_eq "[TR11] a file no longer in the contract: its record removed; the other kept" \
+    "tests/unit/flag-test.sh|written|DSFLAG-1,DSFLAG-2|test-file;tests/unit/print-test.sh|removed|DSFLAG-2|test-file" "$(_tr11)"
+
 print_test_results
 exit $((FAIL > 0))

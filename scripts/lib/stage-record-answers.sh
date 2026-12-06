@@ -53,7 +53,7 @@ zb_stage_answer_word_v() {
     _zsaw=""; _zsat=""
     if [[ "${3,,}" =~ $tw ]]; then _zsaw="not-mine"; _zsat="test"; return 0; fi
     zb_answer_kind_v _k "$3"
-    case "$_k" in done) _zsaw=fixed ;; wrong) _zsaw=wrong ;; "not mine") _zsaw=not-mine ;; *) return 1 ;; esac
+    case "$_k" in done) _zsaw=fixed ;; wrong) _zsaw=wrong ;; fine) _zsaw=fine ;; "not mine") _zsaw=not-mine ;; *) return 1 ;; esac
     [[ "$_zsaw" == not-mine ]] && zb_answer_not_mine_v _why "$3" && zb_not_mine_target_v _zsat "$_why"
     return 0
 }
@@ -90,7 +90,10 @@ zb_stage_answer_ops_v() {
     [[ -n "$ids" ]] || return 0
     local msg
     msg="$(zb_rec_message engine "$st" "$ids" "" "${files[@]}")" || return 3
-    _zsao="$(jq -nc --arg ans "$ans" --argjson m "$msg" "$_ZB_FIX_KINDS_JQ"'[ $ans | split("\n")[] | select(. != "") | split("\u001f")
+    # #2677 step 7: only a word the record's kind takes (fine for a requirement
+    # or a test; done, wrong or not mine for a finding) is an answer.
+    _zsao="$(jq -nc --arg ans "$ans" --argjson m "$msg" "$_ZB_REC_JQ_RULES $_ZB_FIX_KINDS_JQ"'[ $ans | split("\n")[] | select(. != "") | split("\u001f")
+        | select(. as $x | (kind($m.kinds[$x[0]]).answers // []) | index($x[1]))
         | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],
-           text: (.[3:] | join(" ")), note: ([.[2]] | fixkinds | if length > 0 then {kinds: .} else {} end)} ]')" || { _zsao="[]"; return 3; }
+           text: (.[3:] | join(" ")), note: ([.[2]] | fixkinds | if length > 0 then {kinds: .} else {} end)} ]' "$_ZB_REC_RULES"/*.json)" || { _zsao="[]"; return 3; }
 }

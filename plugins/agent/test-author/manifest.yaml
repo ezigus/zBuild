@@ -36,7 +36,7 @@ description: |
 # too: "done" and "not mine" alike, a "not mine" naming who fixes it.
 records:
   creates: [finding, test]
-  sees: [finding]
+  sees: [finding, design-part, requirement]
   kinds:
     finding:
       description: "what test-author found wrong in its own tests or in what it was asked to prove"

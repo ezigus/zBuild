@@ -39,6 +39,9 @@
 #             on since; never a record that is done or closed, except to its
 #             creator, as a short list; each group capped, saying how many
 #             more are not shown
+# W11 [change] the records are headed by how to answer them: a finding done,
+#             wrong or not mine; any other record fine, or a finding about it
+#             (#2677 step 7)
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -215,6 +218,10 @@ for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding 
 _B10b="$(_pw build)"
 assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
+
+# ── W11 ──────────────────────────────────────────────────────────────────────
+assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \
+    "Answer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with fine (you checked it and it holds), or raise a finding about it."
 
 # ── W4 ───────────────────────────────────────────────────────────────────────
 printf '{"schema": 2, "by": "test", "records": "not a list"}' > "$ART/test-records.json"

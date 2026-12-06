@@ -54,14 +54,17 @@ _build_records_write() {
         _build_records_hand_v hand over "$art" || return
         [[ "$hand" == "[]" ]] || items="$(jq -nc --argjson a "$items" --argjson b "$hand" '$a + $b')" || return 3
     fi
-    [[ "$items" == "[]" && "$answers" == "[]" && ! -s "$rec" ]] && return 0
+    # #2677 step 7: its work for each design step, a change record of its own.
+    local steps=""; [[ -z "$grp" ]] && _build_change_steps_v steps
+    [[ "$items" == "[]" && "$answers" == "[]" && -z "$steps" && ! -s "$rec" ]] && return 0
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
     local ops
     ops="$(jq -nrc --arg code "$_BUILD_RCODE" --arg pre "$pre" --arg scope "$scope" --argjson items "$items" --arg grp "$grp" \
-            --arg over "$over" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
+            --arg over "$over" --arg steps "$steps" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
-      | (if $ok then [$doc.records[] | objects | select((.id // "") | startswith($pre))] else [] end) as $have
+      | (if $ok then [$doc.records[] | objects | select((.id // "") | startswith($pre)) | select(.kind != "change")] else [] end) as $have
+      | (if $ok then [$doc.records[] | objects | select(.kind == "change")] else [] end) as $chg
       | (reduce ($items[] | select((.text // "") != "")) as $w ({k: {}, l: []};
             if .k[$w.text] then . else .k[$w.text] = true | .l += [$w] end)) as $want
       | ($have | map({key: .text, value: .}) | from_entries) as $by
@@ -80,7 +83,24 @@ _build_records_write() {
           # A hand-over a stage that takes it has started since: over, whatever ran.
           ($over | split(" ") | map(select(. != "")) as $o
             | $have[] | select(.state == "open" and (.id as $i | $o | index($i)))
-            | select($want.k[.text] | not) | {op: "move", id: .id, to: "closed", at: .state}) ] as $mine
+            | select($want.k[.text] | not) | {op: "move", id: .id, to: "closed", at: .state}),
+          # Each design step: a change record, matched by its step. The id of a new one
+          # is the next its code gives (the library gives exactly that), so it
+          # moves in the same write.
+          (($pre + "STEP") as $cc
+            | ([($doc.next // {})[$cc] // 1, (([$chg[].id | select(startswith($cc + "-")) | ltrimstr($cc + "-") | tonumber?] | max) // 0) + 1] | max) as $nx
+            | [$steps | split("\u001e")[] | select(. != "") | split("\u001f") | {step: .[0], text: .[1], state: .[2], files: (.[3:] | map(select(. != "")))}] as $ws
+            | [$ws[] | . as $w | select(any($chg[]; .fields.step == $w.step) | not)] as $fresh
+            | ($ws[] | . as $w | ([$chg[] | select(.fields.step == $w.step)][0]) as $r
+              | if $r == null then ($fresh | map(.step) | index($w.step)) as $k | "\($cc)-\($nx + $k)" as $nid
+                  | {op: "new", kind: "change", code: $cc, text: $w.text, fields: {type: "step-work", step: $w.step, files: $w.files}},
+                    (if $w.state != "open" then {op: "move", id: $nid, to: $w.state, at: "open"} else empty end)
+                else (if $r.state != $w.state then
+                        (if $r.state != "open" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
+                        (if $w.state != "open" then {op: "move", id: $r.id, to: $w.state, at: "open"} else empty end)
+                      else empty end),
+                     (if ($r.fields.files // []) != $w.files then {op: "field", id: $r.id, field: "files", value: $w.files} else empty end) end))
+          ] as $mine
       | if ($doc != null and ($ok | not)) then "BAD []" else ($mine + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
@@ -142,6 +162,33 @@ _build_records_hand_v() {
     [[ -n "$lines" ]] || return 0
     _brh="$(jq -nc --arg l "$lines" --argjson at "${EPOCHREALTIME/,/.}" '[$l | split("\u001e")[] | select(. != "") | split("\u001f")
         | {fix: .[0], check: "handed", handed_at: $at, text: (.[1:] | join(" "))}]')" || return 3
+}
+
+# _build_change_steps_v <var> — each design step build answers
+# (_BUILD_STEP_DESC), as its change record is made (#2677 step 7): "step <n>"
+# US its words US its state US its file, RS between steps. done: accepted done
+# (the file it quoted) or not needed (_BUILD_STEP_LINES); not-mine: handed to
+# another stage; open: its finding stands (_BUILD_STEP_FINDINGS) or no answer.
+_build_change_steps_v() {
+    local -n _bcs="$1"; local i n lab st f l x
+    _bcs=""
+    for (( i = 0; i < ${#_BUILD_STEP_DESC[@]}; i++ )); do
+        n=$((i + 1)); lab="step ${_BSL[$n]:-$n}"; st=open; f=""
+        for l in ${_BUILD_STEP_LINES[@]+"${_BUILD_STEP_LINES[@]}"}; do
+            [[ "$l" == "$lab: "* ]] || continue
+            x="${l#"$lab: "}"
+            if [[ "$x" == done* ]]; then
+                st=done; f="${x#done}"; f="${f#*— }"
+                [[ "$f" == *" | "* ]] && f="${f%% | *}" || f=""
+            elif [[ "$x" == "not needed"* ]]; then st=done
+            else st=not-mine; fi
+        done
+        for l in ${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}; do
+            [[ "$l" == "$lab "* || "$l" == "$lab'"* || "$l" == "$lab:"* ]] && { st=open; f=""; }
+        done
+        x="${_BUILD_STEP_DESC[i]//[$'\x1e\x1f\n']/ }"
+        _bcs+="$lab"$'\x1f'"$x"$'\x1f'"$st"$'\x1f'"$f"$'\x1e'
+    done
 }
 
 # _build_us_v <var> <seconds[.fraction]> — the time in microseconds, an integer.

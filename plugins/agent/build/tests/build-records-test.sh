@@ -296,5 +296,27 @@ assert_eq "[BR3] a records file build cannot write ends the try broken" "broken"
 assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
 
 cleanup_test_env
+# ── BR15 ─────────────────────────────────────────────────────────────────────
+# #2677 step 7: build's work for each design step is a change record of its own,
+# matched by its step: done when the step was accepted done (the file it quoted)
+# or not needed, not-mine when handed to another stage, open while its finding
+# stands; one write with the rest.
+A15="$TEST_TEMP_DIR/a15"; mkdir -p "$A15"
+_BUILD_STEP_DESC=("add the flag to the parser" "print its value" "document it")
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" "step 3: not needed — the README already says it")
+_BUILD_STEP_FINDINGS=("step 2 is answered done with no \`<file> | <line>\`: answer it (the step: print its value)")
+_BUILD_ANSWERS=()
+_build_records_write "$A15" all '[]' >/dev/null 2>&1; _rc=$?
+_ch() { jq -r '[.records[]? | select(.kind == "change") | "\(.fields.step)|\(.state)|\(.fields.files | join(","))|\(.fields.type)"] | join(";")' "$A15/build-records.json" 2>/dev/null; }
+assert_eq "[BR15] a change record per design step: done with its file, open while its finding stands, done when not needed" \
+    "0|step 1|done|lib/parse.sh|step-work;step 2|open||step-work;step 3|done||step-work" "$_rc|$(_ch)"
+assert_eq "[BR15] ...each its step's words" "add the flag to the parser|print its value|document it" "$(jq -r '[.records[]? | select(.kind == "change") | .text] | join("|")' "$A15/build-records.json")"
+_BUILD_STEP_LINES=("step 1: done — lib/parse.sh | --flag) FLAG=1 ;;" 'step 2: done — lib/print.sh | echo "$FLAG"' "step 3: not needed — the README already says it")
+_BUILD_STEP_FINDINGS=()
+_build_records_write "$A15" all '[]' >/dev/null 2>&1
+assert_eq "[BR15] the next try: the same records, step 2 now done with its file" \
+    "step 1|done|lib/parse.sh|step-work;step 2|done|lib/print.sh|step-work;step 3|done||step-work" "$(_ch)"
+_BUILD_STEP_DESC=(); _BUILD_STEP_LINES=(); _BUILD_STEP_FINDINGS=()
+
 print_test_results
 exit $((FAIL > 0))
