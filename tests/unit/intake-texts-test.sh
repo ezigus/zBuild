@@ -23,6 +23,8 @@
 #              write); one whose parts' words changed is moved (judged again),
 #              though its own words did not, taking its new source; one whose
 #              part only moved place is untouched (its statuses still count)
+# IT7 [guard]  a body past the operating system's limit for one argument is
+#              still written (it reaches jq on a descriptor, never as one)
 # IT6 [change] intake's manifest creates requirements, issue texts and
 #              findings (its questions), declares the body and the question
 #              types, and says that
@@ -98,6 +100,16 @@ assert_eq "[IT6] intake creates requirements, issue texts and findings" "require
 assert_eq "[IT6] ...declares a body and a question, and no comment type" "yes|yes|no" \
     "$([[ -n "${_dv[type.issue-text.body.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.finding.question.description]:-}" ]] && echo yes)|$([[ -n "${_dv[type.issue-text.comment.description]:-}" ]] && echo yes || echo no)"
 assert_eq "[IT6] ...and findings about its records stop the run" "yes" "$(grep -qE '^  stops_run: true$' "$_M" && echo yes)"
+
+# ── IT7 ──────────────────────────────────────────────────────────────────────
+# A body past the operating system's limit for one argument (Linux: 128 KiB;
+# this one past macOS's 1 MiB for them all) still reaches jq: never as one.
+_big="$(printf 'A line of the issue, long enough to count. %.0s' $(seq 1 26000))"
+_tb=""; _ireq_texts_v _tb "$(jq -Rsc '{title: "Big", body: .}' <<< "$_big")"
+F7="$TEST_TEMP_DIR/big-records.json"; _rc=0
+_ireq_records_write "$F7" '{"requirements":[{"id":"RQBIGG-1","text":"a requirement","from":["P2"]}],"removed":[]}' "$_tb" || _rc=$?
+assert_eq "[IT7] a body of $(( ${#_big} / 1024 )) KiB is written: rc 0, its text and the requirement's source kept" "0|1|RQTEXT-1:2" \
+    "$_rc|$(jq '[.records[] | select(.kind == "issue-text")] | length' "$F7" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQBIGG-1") | .fields.source | join(",")' "$F7" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))

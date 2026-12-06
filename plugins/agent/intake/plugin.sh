@@ -65,7 +65,10 @@ _intake_write_result() {
     # issue ids), so an unchanged issue still keeps it next time.
     if [[ "$outcome" != pass && ( "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" || -n "${_INTAKE_PREV_REQ_JSON:-}" ) ]]; then
         [[ -n "$data_json" ]] || data_json='{}'
-        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "$( [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && printf '%s' "$_INTAKE_REQ_META" || printf '%s' "${_INTAKE_PREV_REQ_JSON:-null}")" \
+        # Not once this try wrote its own list to the records (#2678): those
+        # records hold a list the last fingerprint never described.
+        local _ipf="${_INTAKE_PREV_REQ_JSON:-null}"; [[ -n "${_INTAKE_REQ_WROTE:-}" ]] && _ipf=null
+        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "$( [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && printf '%s' "$_INTAKE_REQ_META" || printf '%s' "$_ipf")" \
             '. + (if $u != [] then {unclear: $u} else {} end) + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
             <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi

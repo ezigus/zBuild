@@ -282,7 +282,7 @@ _ireq_terms_v() {
 # what was added and removed since the last list.
 _intake_requirements_json_v() {
     local -n _irj="$1"; shift
-    _irj=""; _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""
+    _irj=""; _INTAKE_REQ_OUTCOME=""; _INTAKE_REQ_CHANGES=""; _INTAKE_REQ_NOTES=""; _INTAKE_REQ_WHY=""; _INTAKE_REQ_WROTE=""
     _IREQ_UQ_NEW=(); _IREQ_UQ_BAD=()
     local file="${2:-}" issue shown prompt i _o
     local -a ids=() texts=() rm_ids=() rm_why=()
@@ -363,6 +363,7 @@ _intake_requirements_json_v() {
     done
     [[ -n "$_q" ]] && { _wl="$(jq -c --arg q "$_q" '. + {questions: ($q | split("\n") | map(select(length > 0) | split("\u001f") | {text: (.[0] | gsub("^\\s+|\\s+$"; "")), quote: .[1]}))}' <<< "$_wl")" || return 1; }
     _ireq_records_set "$file" "$_wl" "$_INTAKE_TEXTS" || return 1
+    _INTAKE_REQ_WROTE=1   # the records now hold this try's list (plugin.sh)
     _IREQ_CHECK_PENDING="$_pend"
     _ireq_check_records "$file" "$_INTAKE_TEXTS" "$shown" "$issue" || return 1
 

@@ -29,14 +29,14 @@ def pmap($texts; $recs): ([$recs[] | select(.kind == "issue-text" and .state == 
 _ireq_check_list_v() {
     local -n _icl="$1"; local _o
     _icl=""; _IREQ_CHECK_CARRY=""
-    _o="$(jq -r --argjson texts "$3" "$_IREQ_PMAP_JQ"'
-        (.records // []) as $recs | pmap($texts; $recs) as $pm
+    _o="$(jq -r --slurpfile textsf /dev/fd/3 "$_IREQ_PMAP_JQ"'
+        $textsf[0] as $texts | (.records // []) as $recs | pmap($texts; $recs) as $pm
         | [$recs[] | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                          or (.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")))] as $open
         | ($open | map(.id) | join(" ")),
           ($open[] | "\(.id): \(.state) — \(([.history[]? | .text // empty] | last) // .text)"
             + ([(.fields.source // [])[] as $s | ($pm | index($s)) | select(. != null) | "P\(. + 1)"] | if length > 0 then "\nsource: " + join(", ") else "" end)
-            + (if .fields.limit == true then "\nlimit: true" else "" end) + "\n")' "$2" 2>/dev/null)" || return 1
+            + (if .fields.limit == true then "\nlimit: true" else "" end) + "\n")' "$2" 3<<< "$3" 2>/dev/null)" || return 1
     IFS= read -r _IREQ_CHECK_CARRY <<< "$_o"
     _icl="${_o#*$'\n'}"
     [[ "$_o" == *$'\n'* ]] || _icl=""
@@ -68,8 +68,8 @@ _ireq_check_records() {
         if (( $? == 2 )); then _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="$probs"; return 1; fi
         hard="$probs" soft=""
         if [[ -z "$hard" ]]; then
-            out="$(jq -c --argjson texts "$texts" --slurpfile f "$file" --arg pendw "${_IREQ_CHECK_PENDING:-}" "$_IREQ_PMAP_JQ"'
-                pmap($texts; $f[0].records // []) as $pm
+            out="$(jq -c --slurpfile textsf /dev/fd/3 --slurpfile f "$file" --arg pendw "${_IREQ_CHECK_PENDING:-}" "$_IREQ_PMAP_JQ"'
+                $textsf[0] as $texts | pmap($texts; $f[0].records // []) as $pm
                 | ($pendw | split(" ") | map(select(. != ""))) as $pend
                 | ([$f[0].records[]? | select(.kind == "requirement" and .fields.limit == true) | .id]) as $lims
                 | reduce .[] as $o ({ops: [], probs: [], words: []};
@@ -90,7 +90,7 @@ _ireq_check_records() {
                     elif $o.op == "move" and $o.to == "removed" then
                       if ($lims | index($o.id)) != null and ($pend | index($o.id)) == null then .probs += ["\($o.id) is a limit — something the change must not do — and is kept: write no removed line for it"]
                       else .ops += [$o | .note = {why: ($o.note.text // "")}] end
-                    else .probs += ["line \($o.line): the check makes a new requirement, moves one to removed or closes a question, nothing else"] end)' <<< "$ops" 2>/dev/null)" \
+                    else .probs += ["line \($o.line): the check makes a new requirement, moves one to removed or closes a question, nothing else"] end)' <<< "$ops" 3<<< "$texts" 2>/dev/null)" \
                 || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read the check's answer against its records"; return 1; }
             hard="$(jq -r '.probs | join("\n")' <<< "$out")"
             while IFS=$'\x1f' read -r code text; do

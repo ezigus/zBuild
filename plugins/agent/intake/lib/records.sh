@@ -35,10 +35,13 @@ _ireq_records_write() {
     fi
     # One jq reads the file and the list: the news first (the file takes a
     # given number only when it is exactly the next), then the moves.
-    ops="$(jq -c "${cur[@]}" --argjson texts "$texts" --arg px "${_IREQ_PX:-RQ}" '
+    # The texts reach jq on descriptor 3, never as one argument: an issue can be
+    # past the system's limit for one (#2592).
+    ops="$(jq -c "${cur[@]}" --slurpfile textsf /dev/fd/3 --arg px "${_IREQ_PX:-RQ}" '
         def code: sub("-[0-9]+$"; ""); def num: (capture("-(?<n>[0-9]+)$").n | tonumber);
         def words: (([.history[]? | .text // empty] | last) // .text);
         # A removed id once (the first, with its why), its words never empty.
+        ($textsf[0] // null) as $texts |
         (.removed = ([.removed[]? | .text = (if (.text // "") == "" then (.reason // .id) else .text end)] | unique_by(.id))) |
         ([$cur[0].records[]? | {key: .id, value: .state}] | from_entries) as $held
         | ([$cur[0].records[]? | {key: .id, value: words}] | from_entries) as $words
@@ -98,7 +101,7 @@ _ireq_records_write() {
             | map(. as $qn | {op: "new", kind: "finding", code: ($px + "ASKQ"), text: $qn.text,
                   fields: {type: "question", quote: $qn.quote, kinds: ["issue-text"],
                            about: [([$tx[] | select(.parts | join("\n") | contains($qn.quote)) | .id] | first) // ($tx[0].id // empty)]}})) as $qs
-        | $txops + $new + $mv + $rw + $sf + $qs' <<< "$list" 2>/dev/null)" \
+        | $txops + $new + $mv + $rw + $sf + $qs' <<< "$list" 3<<< "$texts" 2>/dev/null)" \
         || { local _r=0; [[ -e "$file" ]] && { zb_rec_apply "$file" intake "[]" > /dev/null || _r=$?; }; (( _r )) && return "$_r"; return 3; }
     # Nothing to change (a kept list): the file is still this run's list.
     [[ "$ops" == "[]" && -f "$file" ]] && { touch "$file"; return 0; }
