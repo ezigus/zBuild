@@ -137,11 +137,11 @@ assert_eq "[FR5] no stage of the run stops on findings: none, and no program run
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 A6="$T/a6"; mkdir -p "$A6"; _h6=""
 zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
-zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "RQFLAG-1 contradicts the code's exit codes" '{"kinds": ["requirement"], "about": ["RQFLAG-1"]}'
+zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{kinds: ["requirement"], about: [$q]}')"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] a try with an open finding a person must fix ends misconfigured, naming it" "misconfigured|yes" \
-    "$(jq -r '.outcome' "$A6/test-results.json")|$(grep -qF "$_h6: RQFLAG-1 contradicts" <<< "$(jq -r '.reason' "$A6/test-results.json")" && echo yes || echo no)"
+    "$(jq -r '.outcome' "$A6/test-results.json")|$(grep -qF "$_h6: $_q contradicts" <<< "$(jq -r '.reason' "$A6/test-results.json")" && echo yes || echo no)"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" pass "all checks pass" )
 assert_eq "[FR6] ...a try that passed too" "misconfigured" "$(jq -r '.outcome' "$A6/test-results.json")"
