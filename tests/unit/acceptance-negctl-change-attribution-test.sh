@@ -27,6 +27,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
@@ -47,7 +53,7 @@ REPO_A="$(setup_git_temp_repo negctl-attr-a)"
     mkdir -p tests
     printf '# change impl\n' > impl_a.sh
 
-    # [SPEC-1] flips ✗→✓ across the merge-base (a genuine control).
+    # [DSSPEC-1] flips ✗→✓ across the merge-base (a genuine control).
     # The UNTAGGED assertion below always fails — it stands in for the SPEC-9
     # `grep -c … || echo 0` typo, which can never pass at either revision.
     cat > tests/attr-a-test.sh <<'SEOF'
@@ -55,9 +61,9 @@ REPO_A="$(setup_git_temp_repo negctl-attr-a)"
 _failed=0
 _root="$(git rev-parse --show-toplevel)"
 if [[ -f "$_root/impl_a.sh" ]]; then
-    printf '  \xe2\x9c\x93 [SPEC-1] impl_a.sh found\n'
+    printf '  \xe2\x9c\x93 [DSSPEC-1] impl_a.sh found\n'
 else
-    printf '  \xe2\x9c\x97 [SPEC-1] impl_a.sh missing\n'
+    printf '  \xe2\x9c\x97 [DSSPEC-1] impl_a.sh missing\n'
     _failed=1
 fi
 # Untagged, permanently red — the typo's stand-in.
@@ -68,18 +74,12 @@ SEOF
     chmod +x tests/attr-a-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_a + tagged test with a red sibling"
 )
-DM_A="$REPO_A/design.md"
-cat > "$DM_A" <<'EOF'
-```acceptance
-SPEC-1[change]: impl_a.sh present at HEAD
-TESTFILES:
-SPEC-1: tests/attr-a-test.sh
-```
-EOF
+DM_A="$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-records.json"
+_design_at "$DM_A" $'DSSPEC: proposed — impl_a.sh present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl_a.sh present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_A="$(acceptance_negctl_check "$DM_A" "$REPO_A")"; RC_A=$?; set -e
 
 assert_eq "[SPEC-1] a SPEC green at HEAD is a valid control despite a red sibling" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<<"$OUT_A")"
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_A")"
 assert_eq "[SPEC-1] not_passing_at_head is NOT reported" \
     "" "$(grep 'not_passing_at_head' <<<"$OUT_A" || true)"
 assert_eq "[SPEC-1] overall rc=0" "0" "$RC_A"
@@ -95,28 +95,22 @@ REPO_B="$(setup_git_temp_repo negctl-attr-b)"
     "$GIT" checkout -q -b feature
     mkdir -p tests
     printf '# unrelated impl\n' > impl_b.sh
-    # [SPEC-1]'s own assertion is ✗ at BOTH revisions — the implementation
+    # [DSSPEC-1]'s own assertion is ✗ at BOTH revisions — the implementation
     # genuinely does not satisfy it.
     cat > tests/attr-b-test.sh <<'SEOF'
 #!/usr/bin/env bash
-printf '  \xe2\x9c\x97 [SPEC-1] required_file.txt missing\n'
+printf '  \xe2\x9c\x97 [DSSPEC-1] required_file.txt missing\n'
 exit 1
 SEOF
     chmod +x tests/attr-b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_b + a genuinely failing tagged test"
 )
-DM_B="$REPO_B/design.md"
-cat > "$DM_B" <<'EOF'
-```acceptance
-SPEC-1[change]: required_file.txt present at HEAD
-TESTFILES:
-SPEC-1: tests/attr-b-test.sh
-```
-EOF
+DM_B="$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-records.json"
+_design_at "$DM_B" $'DSSPEC: proposed — required_file.txt present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: required_file.txt present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_B="$(acceptance_negctl_check "$DM_B" "$REPO_B")"; RC_B=$?; set -e
 
 assert_contains "[SPEC-2] a SPEC whose own assertion is red at HEAD fails" \
-    "$OUT_B" "NEGCTL FAIL SPEC-1 not_passing_at_head"
+    "$OUT_B" "NEGCTL FAIL DSSPEC-1 not_passing_at_head"
 assert_eq "[SPEC-2] overall rc=1" "1" "$RC_B"
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -143,25 +137,19 @@ _root="$(git rev-parse --show-toplevel)"
 # shellcheck disable=SC1090
 [[ -f "$_root/impl_c.sh" ]] && source "$_root/impl_c.sh"
 _v="$(_attr_c_helper)"
-printf '  \xe2\x9c\x93 [SPEC-1] helper returned %s\n' "$_v"
+printf '  \xe2\x9c\x93 [DSSPEC-1] helper returned %s\n' "$_v"
 SEOF
     chmod +x tests/attr-c-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_c + a test that cannot parse-run at baseline"
 )
-DM_C="$REPO_C/design.md"
-cat > "$DM_C" <<'EOF'
-```acceptance
-SPEC-1[change]: _attr_c_helper exists at HEAD
-TESTFILES:
-SPEC-1: tests/attr-c-test.sh
-```
-EOF
+DM_C="$TEST_TEMP_DIR/designs/${REPO_C##*/}/design-records.json"
+_design_at "$DM_C" $'DSSPEC: proposed — _attr_c_helper exists at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: _attr_c_helper exists at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_C="$(acceptance_negctl_check "$DM_C" "$REPO_C")"; RC_C=$?; set -e
 
 assert_contains "[SPEC-3] a 127 baseline with no tagged evidence → harness error" \
-    "$OUT_C" "NEGCTL ERROR harness:SPEC-1"
+    "$OUT_C" "NEGCTL ERROR harness:DSSPEC-1"
 assert_eq "[SPEC-3] it is NOT reported as a passing control" \
-    "" "$(grep 'NEGCTL PASS SPEC-1' <<<"$OUT_C" || true)"
+    "" "$(grep 'NEGCTL PASS DSSPEC-1' <<<"$OUT_C" || true)"
 assert_eq "[SPEC-3] it is NOT reported as a tautology" \
     "" "$(grep 'tautology' <<<"$OUT_C" || true)"
 
@@ -183,25 +171,19 @@ REPO_D="$(setup_git_temp_repo negctl-attr-d)"
 #!/usr/bin/env bash
 _root="$(git rev-parse --show-toplevel)"
 if [[ -f "$_root/anchor_d.sh" ]]; then
-    printf '  \xe2\x9c\x93 [SPEC-1] anchor_d.sh found\n'; exit 0
+    printf '  \xe2\x9c\x93 [DSSPEC-1] anchor_d.sh found\n'; exit 0
 fi
-printf '  \xe2\x9c\x97 [SPEC-1] anchor_d.sh missing\n'; exit 1
+printf '  \xe2\x9c\x97 [DSSPEC-1] anchor_d.sh missing\n'; exit 1
 SEOF
     chmod +x tests/attr-d-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl_d + a tautological tagged test"
 )
-DM_D="$REPO_D/design.md"
-cat > "$DM_D" <<'EOF'
-```acceptance
-SPEC-1[change]: anchor_d.sh present at HEAD
-TESTFILES:
-SPEC-1: tests/attr-d-test.sh
-```
-EOF
+DM_D="$TEST_TEMP_DIR/designs/${REPO_D##*/}/design-records.json"
+_design_at "$DM_D" $'DSSPEC: proposed — anchor_d.sh present at HEAD\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: anchor_d.sh present at HEAD\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_D="$(acceptance_negctl_check "$DM_D" "$REPO_D")"; RC_D=$?; set -e
 
 assert_contains "[SPEC-4] a SPEC green at the merge-base is a tautology" \
-    "$OUT_D" "NEGCTL FAIL SPEC-1 tautology"
+    "$OUT_D" "NEGCTL FAIL DSSPEC-1 tautology"
 assert_eq "[SPEC-4] overall rc=1" "1" "$RC_D"
 
 cleanup_test_env
