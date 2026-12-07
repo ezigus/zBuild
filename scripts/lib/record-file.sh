@@ -16,6 +16,9 @@
 
 [[ -n "${_ZB_RECORD_FILE_LOADED:-}" ]] && return 0
 _ZB_RECORD_FILE_LOADED=1
+# The shared readings of a record, for every stage's jq (#2678).
+# shellcheck source=record-jq.sh
+source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
 # Its own folder, made absolute by the shell: no subshell each time it loads
 # (ADR-065; every stage that keeps records loads it).

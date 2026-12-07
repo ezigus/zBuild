@@ -18,6 +18,8 @@
 
 [[ -n "${_ACCEPTANCE_BLOCK_LOADED:-}" ]] && return 0
 _ACCEPTANCE_BLOCK_LOADED=1
+# shellcheck source=record-jq.sh
+source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
 # A SPEC's id (#2462, ADR-069 §1): its stage's two-letter prefix and a code of
 # 3 or 4 capital letters or digits that describes it, starting with a letter, a
@@ -258,7 +260,7 @@ acceptance_requirements_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
     # #2550 (ADR-070 §1): a limit is not a requirement — acceptance_limits_list.
-    jq -r '.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \((([.history[]? | .text // empty] | last) // .text))"' "$f" 2>/dev/null || true
+    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_limits_list <intake-records.json>  (#2550, ADR-070 §1; #2678)
@@ -267,7 +269,7 @@ acceptance_requirements_list() {
 acceptance_limits_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
-    jq -r '.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \((([.history[]? | .text // empty] | last) // .text))"' "$f" 2>/dev/null || true
+    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-070; #2678: in intake's result, data.terms); no fork without them.

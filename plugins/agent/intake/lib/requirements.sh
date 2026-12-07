@@ -136,8 +136,8 @@ _intake_requirements_take() {
     _INTAKE_REQ_META="$_meta"
     # #2460, #2462: what changed this run, by id, read from the records.
     if [[ -n "$_had" ]]; then
-        _INTAKE_REQ_CHANGES="$(jq -c --arg run "${ZBUILD_RUN_ID:-}" '
-            def words: (([.history[]? | .text // empty] | last) // .text);
+        _INTAKE_REQ_CHANGES="$(jq -c --arg run "${ZBUILD_RUN_ID:-}" "$ZB_REC_JQ"'
+            def words: rec_words;
             [.records[]? | select(.kind == "requirement")] as $r
             | {added: [$r[] | select((.history[0].run // "") == $run and .state != "removed") | {id, text: words}],
                removed: [$r[] | select(.state == "removed" and (([.history[] | select(.state == "removed")] | last | .run // "") == $run))

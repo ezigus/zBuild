@@ -157,16 +157,18 @@ zb_stage_findings_set() {
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
 
-# zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> — after
-# a validator's take (#2678; the same for every stage): each open finding of the
-# stage whose check starts with <check-prefix> and that the validator did not
+# zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] —
+# after a validator's take (#2678; the same for every stage): each open finding
+# of the stage whose check starts with <check-prefix>, about a record it judged
+# ([judged]: their ids; all when none is given), and that the validator did not
 # raise again (<raised-json>: [{about, check}]) is closed — the validator closes
 # its own (ADR-077 step 8). Rc of the write; 0 with nothing to change.
 zb_stage_validator_close() {
     local ops
     [[ -s "$1" ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
         | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
+        | select($judged == "  " or ($judged | contains(" \($r.fields.about[0] // "") ")))
         | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null

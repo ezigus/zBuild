@@ -68,7 +68,7 @@ XR="$TEST_TEMP_DIR/repo"; mkdir -p "$XR/scripts/lib"
     && git -c user.email=t@t -c user.name=t commit -qm base ) >/dev/null 2>&1
 export ZBUILD_REPO_ROOT="$XR" _DESIGN_BASE_DIR="$XR"
 export artifact_dir="$TEST_TEMP_DIR/art"; mkdir -p "$artifact_dir"
-DM="$(zb_test_design "$TEST_TEMP_DIR/d" 'DSPLAT: proposed — no code branches on ZBUILD_PLATFORM for a host value
+_mk() { zb_test_design "$TEST_TEMP_DIR/$1" 'DSPLAT: proposed — no code branches on ZBUILD_PLATFORM for a host value
 type: spec
 tag: no-code
 requirements: RQTEST-1
@@ -82,10 +82,11 @@ serves: DSPLAT-1
 
 DSWIRE: proposed — none
 type: wiring
-files: none')"
+files: none'; }
+DM="$(_mk d)"
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQTEST-1","text":"a guard test fails when code reads ZBUILD_PLATFORM to make a host decision"}]}')"
 _CP="$TEST_TEMP_DIR/check-prompt"; _CN="$TEST_TEMP_DIR/check-n"
-_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: proposed — ok\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nabout: DSGARD-1\nquote: %s\n' "$1"; }
+_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: proposed — holds\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nabout: DSGARD-1\nquote: %s\n' "$1"; }
 REPLY="$(_reply "Add a guard test that scans core/")"
 route_to_model() {
     local n; n=$(( $(cat "$_CN" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_CN"
@@ -104,7 +105,7 @@ _f="$(jq -r '[.records[] | select(.kind == "finding" and .fields.check == "valid
 assert_contains "[BT4] the answer is a finding of design's about the step" "$_f" "DSGARD-1|the step: it writes a guard test"
 assert_contains "[BT4] ...with the check's ACCEPTED IF" "$_f" "ACCEPTED IF: no step's work is writing a test"
 
-rm -f "$_CN"
+rm -f "$_CN"; DM="$(_mk d2)"
 REPLY="$(_reply "write the whole suite again")"
 _design_validate "$DM" "$RF" "" "" "" T2
 assert_eq "[BT5] a quote in no step's words is not taken: asked again" "2" "$(cat "$_CN" 2>/dev/null)"

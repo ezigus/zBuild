@@ -49,12 +49,12 @@ _ireq_shown_v() {
 _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
     _ivm=""; _ivv=""; _ivo=""
-    _o="$(jq -r '[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
+    _o="$(jq -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                     or (.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")))] as $c
         | [($c | map(.id) | join(" ")),
            ([$c[] | select(.state == "rejudge") | .id] | join(" ")),
            ([.records[]? | select(.kind == "requirement" and .state == "removed")
-             | "- \(.id) — \(([.history[]? | .text // empty] | last) // .text) (removed: \([.history[] | select(.state == "removed")] | last | .why // ""))"] | join("\n"))]
+             | "- \(.id) — \(rec_words) (removed: \([.history[] | select(.state == "removed")] | last | .why // ""))"] | join("\n"))]
         | join("\u001f")' "$3" 2>/dev/null)" || return 1
     IFS=$'\x1f' read -r -d '' _carry _ivo _rm <<< "$_o" || true
     _rm="${_rm%$'\n'}"
@@ -120,14 +120,14 @@ _ireq_take() {
 # intake's own records cannot be read.
 _ireq_hold() {
     local out code text q
-    out="$(jq -c --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" '
+    out="$(jq -c --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$recs[] | select(.kind == "issue-text" and .state == "current")]) as $tx
         | ([$tx[] | . as $t | range(0; $t.fields.parts | length) | "\($t.id):\(. + 1)"]) as $refs
         | ($labels | split(" ") | map(select(. != ""))) as $labs
         | def named($t): [$labs[] as $v | select($t | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];
-          def words($r): (([$r.history[]? | .text // empty] | last) // $r.text);
+          def words($r): ($r | rec_words);
         reduce .[] as $o ({ops: [], hard: [], words: [], qs: [], qsoft: [], answers: []};
           ($by[$o.id // ""] // null) as $r
           | if $o.op == "new" and $o.kind == "requirement" then

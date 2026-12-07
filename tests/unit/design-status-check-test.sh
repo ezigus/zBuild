@@ -88,10 +88,10 @@ files: none'
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQSTAT-1","text":"the mode check works with a wrong platform setting"},{"id":"RQSTAT-2","text":"the fork budget test still passes"}]}')"
 QOLD='scripts/x.sh | mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }'
 _ok() {   # every requirement holds, every SPEC ok, but <SPEC id>
-    local id l out='RQSTAT-1: holds — covered by DSMODE-1
+    local l out='RQSTAT-1: holds — covered by DSMODE-1
 
 RQSTAT-2: holds — covered by DSMODE-2'
-    for l in DSMODE-1 DSMODE-2 DSMODE-3; do [[ "$l" == "$1" ]] || out+=$'\n\n'"$l: proposed — ok"; done
+    for l in DSMODE-1 DSMODE-2 DSMODE-3; do [[ "$l" == "$1" ]] || out+=$'\n\n'"$l: proposed — holds"; done
     printf '%s' "$out"
 }
 _status() {   # <SPEC id> <doc> <before> <work> <why> <quote>
@@ -115,7 +115,7 @@ assert_contains "[S1] the facts are the finding's fields, yes or no" "$_P" "doc:
 if [[ "$_P" == *done_wrong* ]]; then assert_fail "[S1] done_wrong is gone" "the prompt still asks for done_wrong"
 else assert_pass "[S1] done_wrong is gone"; fi
 REC2="$(_spec "$TEST_TEMP_DIR/nodone" no)"
-_REPLY=$'RQSTAT-1: holds — covered by DSMODE-1\n\nRQSTAT-2: holds — covered by DSMODE-2\n\nDSMODE-1: proposed — ok\n\nDSMODE-2: proposed — ok'
+_REPLY=$'RQSTAT-1: holds — covered by DSMODE-1\n\nRQSTAT-2: holds — covered by DSMODE-2\n\nDSMODE-1: proposed — holds\n\nDSMODE-2: proposed — holds'
 ZBUILD_REPO_ROOT="$XR" _design_validate "$REC2" "$RF" "" "" "" T2
 assert_contains "[S2] told where the code from before the change is, with no [done] SPEC" \
     "$(tr -s '[:space:]' ' ' < "$_P_FILE")" "The code from before this change is a copy at $BASE"

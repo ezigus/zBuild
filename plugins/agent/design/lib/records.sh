@@ -112,6 +112,6 @@ _design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS
 _design_open_findings_v() {
     local -n _dof="$1"; _dof=""
     [[ -s "$2" ]] || return 0
-    _dof="$(jq -r '.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "own-check")
-        | "\(.id): \(([.history[]? | .text // empty] | last) // .text)"' "$2" 2>/dev/null)"
+    _dof="$(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "own-check")
+        | "\(.id): \(rec_words)"' "$2" 2>/dev/null)"
 }

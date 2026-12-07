@@ -139,15 +139,15 @@ _ic_write() {
 # runner names the stop with its reason (ADR-054 §6).
 _ic_finish() {
     local dir="$1" rf="$2" o n total body ids sj
-    o="$(jq -c --slurpfile rq "$rf" '
+    o="$(jq -c --slurpfile rq "$rf" "$ZB_REC_JQ"'
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
-        | ([$rq[0].records[]? | select(.kind == "requirement") | {key: .id, value: (([.history[]? | .text // empty] | last) // .text)}] | from_entries) as $words
+        | ([$rq[0].records[]? | select(.kind == "requirement") | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge"))] | length) as $total
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
         | [$open[] | select(.fields.type != "suggest") | (.fields.about[0] // "") as $a
             # Its latest words name the requirement first (_ic_hold): the
             # words of the requirement follow its id.
-            | ((([.history[]? | .text // empty] | last) // .text) | ltrimstr($a + " ")) as $t
+            | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "\($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type] // "does not hold")"}] as $p
         | {total: $total, n: ($p | length), body: ([$p[] | "- \(.line)"] | join("\n")), ids: ([$p[].name] | join(", ")),
            suggested: [$open[] | select(.fields.type == "suggest") | .text]}' "$dir/issue-check-records.json" 2>/dev/null)" \

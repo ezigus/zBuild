@@ -148,10 +148,7 @@ _ta_check() {
     _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.
-    ids="$(jq -r 'def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
-        [.records[]? | select(.kind == "test" and .state == "written") | . as $r
-         | ([$r.history[] | select(.noted == true and ((.text // "") | test("^\\s*holds"; "i")))] | last | .stamp // "") as $h
-         | select($h == "" or $h <= ($r | lastmove)) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    ids="$(jq -r "$ZB_REC_JQ"'. as $d | [.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$ids" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
@@ -177,7 +174,7 @@ _ta_check() {
     zb_rec_reply_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         _tck_ask "$framed" _tck_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" || _TA_CHECK_OUTCOME=broken ;;
+        0) zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-}" || _TA_CHECK_OUTCOME=broken ;;
         4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _TA_CHECK_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unavailable ;;
         2) _TA_CHECK_OUTCOME=unusable ;;

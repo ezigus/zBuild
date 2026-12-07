@@ -89,7 +89,7 @@ check: how
 about: DSCLM-1
 quote: the label is added
 
-DSSTEP-1: proposed — ok'
+DSSTEP-1: proposed — holds'
 
 # ── C1 ───────────────────────────────────────────────────────────────────────
 print_test_section "C1: a failed script check does not hide the coverage check"
@@ -121,9 +121,9 @@ print_test_section "C4: limits and no requirement"
 printf '%s\n' '{"requirements":[{"id":"RQNCI-1","text":"Do not build a CI status check.","limit":true}]}' > "$REQ"
 # #2678: design finds the list as intake's records.
 rm -f "$TEST_TEMP_DIR/req/intake-records.json" "$ART/design-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
-_design "${CLEAN//requirements: RQCLM-1, RQHLD-1/requirements: RQNCI-1}" 'DSCLM-1: proposed — ok
+_design "${CLEAN//requirements: RQCLM-1, RQHLD-1/requirements: RQNCI-1}" 'DSCLM-1: proposed — holds
 
-DSSTEP-1: proposed — ok'
+DSSTEP-1: proposed — holds'
 assert_eq "[C4] the coverage check was asked" "yes" "$([[ -e "$TEST_TEMP_DIR/cov-called" ]] && echo yes || echo no)"
 
 cleanup_test_env

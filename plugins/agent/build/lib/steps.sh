@@ -55,12 +55,11 @@ _build_steps_check() {
                 C) rid[$_a]="$_b"; rst[$_a]="$_c"; rtx[$_a]="$_d"; rq[$_a]="$_e"; rcur[$_a]="$_f" ;;
                 H) handed[$_a]=1 ;;
             esac
-        done < <(jq -r 'def one: gsub("[\u0000-\u001f]"; " ");
-            def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
-            (.records[]? | select(.kind == "change" and (.fields.step // "") != "") | . as $r
-              | ([$r.history[] | select(.noted == true and ((.text // "") | test("^\\s*holds"; "i")))] | last | .stamp // "") as $h
-              | ["C", .fields.step, .id, .state, ((([.history[]? | .text // empty] | last) // .text) | one), (.fields.quote // "" | one),
-                 (if $h != "" and $h > ($r | lastmove) then "1" else "" end)] | join("\u001f")),
+        done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
+            . as $d
+            | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
+              | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
+                 (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
             (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)")' "$rec" 2>/dev/null)
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
@@ -140,7 +139,7 @@ _build_steps_judge() {
     zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_ask "$framed" _bsj_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" || _BUILD_STEP_DISP=broken ;;
+        0) zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" || _BUILD_STEP_DISP=broken ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
            local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _BUILD_STEP_DISP="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_STEP_DISP" ]] || _BUILD_STEP_DISP=unavailable ;;

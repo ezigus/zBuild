@@ -33,6 +33,8 @@
 
 [[ -n "${_ZB_DESIGN_RECORDS_LOADED:-}" ]] && return 0
 _ZB_DESIGN_RECORDS_LOADED=1
+# shellcheck source=record-jq.sh
+source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
@@ -45,7 +47,7 @@ _zbd_clear
 # zb_design_load <file> — rc 1 when the file is no records file of design's
 # (nothing loaded, the arrays empty).
 zb_design_load() {
-    local f="${1:-}" c="" l k a b d e g
+    local f="${1:-}" c="" k a b d e g
     [[ -n "$f" && -f "$f" && -s "$f" ]] || { _zbd_clear; _ZBD_FILE=""; _ZBD_CONTENT=""; return 1; }
     IFS= read -r -d '' c < "$f" || true
     [[ "$f" == "$_ZBD_FILE" && "$c" == "$_ZBD_CONTENT" ]] && return 0
@@ -65,8 +67,8 @@ zb_design_load() {
             T) _ZBD_TITLE="$a" ;;
             D) _ZBD_DECISIONS+=("$a") ;;
         esac
-    done < <(jq -r 'def one: gsub("[\u0000-\u001f\u007f]"; " ");
-        def words: (([.history[]? | .text // empty] | last) // .text) | one;
+    done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f\u007f]"; " ");
+        def words: rec_words | one;
         def list($s): [(. // [])[] | tostring | one] | join($s);
         [.records[]? | objects | select(.kind == "design-part")] as $d
         | ($d[] | select(.state == "proposed") | .fields as $f
