@@ -12,7 +12,8 @@ _ZBUILD_DESIGN_PROMPT_TEXT_LOADED=1
 # _design_prompt_text — the prompt, on stdout.
 # shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
 _design_prompt_text() {
-    local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf=""; zb_record_form_v _rf
+    local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf="" _dans=""; zb_record_form_v _rf
+    zb_record_answer_form_v _dans design-part; _dans="  ${_dans//$'\n'/$'\n'  }"
     zb_question_record_rules_v _q "$_px"
     # Read into a variable and printed: no cat to start (ADR-065).
     local _dpt; IFS= read -r -d '' _dpt <<DESIGN_PROMPT || true
@@ -156,10 +157,7 @@ creates it, or checks it and fails clearly, or why it is safe to assume.
 A finding another stage raised about your records, or about the design, is
 shown under FINDINGS FOR YOU: answer each, with its id, after you change what
 it needs:
-  <its id>: fixed — <what you changed>
-  <its id>: wrong — <why it does not hold>
-  <its id>: not-mine — <why no change to the design can fix it>
-  kinds: <the kind that must change: change for the code, test for a test>
+${_dans}
 A finding of your own checks is shown under YOUR DESIGN: change the design for
 it; your check closes it when it no longer finds it.
 

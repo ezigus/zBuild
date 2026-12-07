@@ -33,6 +33,13 @@
 #                shared wording (zb_record_form_v): text that carries on, the
 #                only lines, and a quote: line that holds only the quote — the
 #                rule the block-form prompts state (#2609), kept for records
+#   E11 [change]: (#2678 review) every stage that answers findings is shown the
+#                answer lines in one wording (zb_record_answer_form_v), its
+#                kinds: line naming the kinds that are not its own
+#   E10 [change]: (#2678 review: one take, not copies) build and test-author,
+#                whose calls write their records to a reply file as they go,
+#                take them through the one loop take (zb_rec_loop_take), with
+#                no ask or take of their own
 #   E9 [change]: (#2678 review) a stage that keeps records is not also shown the
 #                engine's ANSWER line form, which its take refuses
 #   E8 [change]: every stage that answers other stages' findings shows its
@@ -340,6 +347,30 @@ for _s in intake issue-check design build test-author; do
     [[ "$_r9" == *'ANSWER <its id>'* ]] && _bad9+="$_s "
 done
 assert_eq "[E9] a stage that keeps records is shown no ANSWER line form, only its own record form" "" "$_bad9"
+
+# ─── E11: one answer wording ───────────────────────────────────────────────
+_bad11=""
+for _sk in "design:design-part" "build:change" "test-author:test"; do
+    _s="${_sk%%:*}"; _a11=""
+    zb_record_answer_form_v _a11 "${_sk#*:}" 2>/dev/null || { _bad11+="$_s(no shared wording) "; continue; }
+    _t11="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
+    _w11="$(tr -s '[:space:]' ' ' <<< "$_a11" | sed 's/^ //; s/ $//')"
+    while IFS= read -r _l11; do
+        _l11="$(tr -s '[:space:]' ' ' <<< "$_l11" | sed 's/^ //; s/ $//')"
+        [[ -z "$_l11" || "$_t11" == *"$_l11"* ]] || { _bad11+="$_s(${_l11:0:30}) "; break; }
+    done <<< "$_a11"
+done
+assert_eq "[E11] every stage that answers findings shows the answer lines in the one wording" "" "$_bad11"
+_k11=""; zb_record_answer_form_v _k11 design-part 2>/dev/null
+assert_contains "[E11] ...its kinds: line names the kinds that are not its own" "$_k11" "kinds: <the kind that must change: change for the code, test for a test>"
+
+# ─── E10: one loop take ────────────────────────────────────────────────────
+_bad10=""
+for _f in plugins/agent/build/lib/reply.sh plugins/agent/test-author/lib/reply.sh; do
+    grep -q 'zb_rec_loop_take ' "$REPO_ROOT/$_f" || _bad10+="$_f(no shared take) "
+    grep -qE '^_(build|ta)_ask\(\)' "$REPO_ROOT/$_f" && _bad10+="$_f(its own ask) "
+done
+assert_eq "[E10] build and test-author take through the one loop take, with no ask of their own" "" "$_bad10"
 
 cleanup_test_env
 print_test_results

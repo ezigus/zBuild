@@ -68,8 +68,8 @@ print_test_section "N7: the kinds: form each is told"
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     _t=""; _ta_records_instructions_v _t "$TEST_TEMP_DIR/r.txt"; printf 'N7|%s\n' "${_t//$'\n'/ }"
 ) > "$TEST_TEMP_DIR/n7.out" 2>/dev/null
-assert_contains "[N7] build names the kind that must change: the test or design's part" "$(_l N7b n7.out)" "kinds: <the kind that must change: test, design-part>"
-assert_contains "[N7] test-author names the kind: the code or design's part" "$(_l N7 n7.out)" "kinds: <the kind that must change: change for the code, design-part for design>"
+assert_contains "[N7] build names the kind that must change: the test or design's part" "$(_l N7b n7.out)" "kinds: <the kind that must change: test for a test, design-part for the design>"
+assert_contains "[N7] test-author names the kind: the code or design's part" "$(_l N7 n7.out)" "kinds: <the kind that must change: change for the code, design-part for the design>"
 
 print_test_section "N13-N14: the test folders list, and fix: design"
 (

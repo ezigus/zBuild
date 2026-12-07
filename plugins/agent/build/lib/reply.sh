@@ -28,12 +28,15 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+# shellcheck source=../../../../scripts/lib/record-loop-take.sh
+declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-loop-take.sh"
 
 
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
 # about its records.
 _build_records_instructions_v() {
-    local -n _bri="$1"; local px _bri_steps="" _rf=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
+    local -n _bri="$1"; local px _bri_steps="" _rf="" _bri_ans=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
+    zb_record_answer_form_v _bri_ans "change finding" "quote: <file> | <a line you added for it>"
     # #2565: design's steps, when it wrote any, are each answered.
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every design step with a change record of yours, by the step's id:
 
@@ -69,11 +72,7 @@ when your time runs out still counts:
   $2
 
 ${_bri_steps}Answer each finding shown under FINDINGS FOR YOU, by its id:
-<its id>: fixed — <what you changed>
-quote: <file> | <a line you added for it>
-<its id>: wrong — <why it does not hold>
-<its id>: not-mine — <why your job cannot fix it>
-kinds: <the kind that must change: test, design-part>
+${_bri_ans}
 A test that cannot pass on code that already does what its requirement says is
 not yours to change: answer not-mine, kinds: test, saying why. A finding with no
 answer stays open, and is shown to you again.
@@ -130,46 +129,16 @@ _build_hold() {
     return 0
 }
 
-# _build_ask <prompt> — the take's ask. Its first ask is the call that already
-# ran (its reply file, or its last answer); a re-ask runs the call again with the
-# re-ask prompt, then reads the reply file.
-# (The take asks in a subshell: the first ask is told apart by its prompt.)
-_build_ask() {
-    local _r="" _c=0
-    if [[ "$1" != "${_BUILD_FIRST_PROMPT:-}" ]]; then
-        printf '%s\n' "$1" > "$_BUILD_PROMPT_FILE"
-        route_to_model_loop "${_BUILD_TIER:-T2}" "$_BUILD_PROMPT_FILE" "$_BUILD_REPO" >/dev/null 2>&1 || _c=$?
-        (( _c == 0 || _c == 1 )) || return "$_c"
-    fi
-    [[ -s "$_BUILD_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_BUILD_REPLY_FILE" || true; }
-    # Its reply is the file it writes: one left empty is no answer — the
-    # call's last words are prose, never records.
-    [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
-    # Answers to findings of stages that keep no records yet go to build's result (#2679).
-    zb_stage_judge_answers_take "$_r" "${_BUILD_JUDGE_IDS:-}" "$_BUILD_JUDGE_FILE"
-}
-
 # _build_take <repo> <art> <prompt_file> <tier> — build's reply, held to its
 # rules and written to build-records.json. rc 0; rc 1 with _BUILD_TAKE_FAIL its
 # outcome (unusable, broken, or the failed call's) and _BUILD_TAKE_WHY.
 _build_take() {
-    local repo="$1" art="${2%/}" msg rc=0
+    local repo="$1" art="${2%/}" msg
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
     _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records file $art/build-records.json: move it aside if it is not one"; return 1; }
-    local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo" _BUILD_JUDGE_IDS="" _BUILD_JUDGE_FILE="$art/build-judge-answers.txt"
-    zb_stage_judge_ids_v _BUILD_JUDGE_IDS "$art"
-    : > "$_BUILD_JUDGE_FILE" 2>/dev/null || true
-    # Read in place, as $( cat ) would give it: no cat (ADR-065).
-    local _BUILD_FIRST_PROMPT=""; IFS= read -r -d '' _BUILD_FIRST_PROMPT < "$3" || true
-    while [[ "$_BUILD_FIRST_PROMPT" == *$'\n' ]]; do _BUILD_FIRST_PROMPT="${_BUILD_FIRST_PROMPT%$'\n'}"; done
-    zb_rec_reply_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
-        _build_ask "$_BUILD_FIRST_PROMPT" _build_hold > /dev/null 2>&1 || rc=$?
-    case "$rc" in
-        0) return 0 ;;
-        2) _BUILD_TAKE_FAIL=unusable; _BUILD_TAKE_WHY="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _BUILD_TAKE_FAIL="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_TAKE_FAIL" ]] || _BUILD_TAKE_FAIL=unavailable ;;
-        *) _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="$_ZB_REC_TAKE_WHY" ;;
-    esac
+    local -x _BUILD_RECF="$art/build-records.json"
+    zb_rec_loop_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
+        _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" "$art/build-judge-answers.txt" && return 0
+    _BUILD_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _BUILD_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }

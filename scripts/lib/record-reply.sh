@@ -254,6 +254,22 @@ zb_record_form_v() {
     _zrf='Text that carries on starts with "| ". A record line, a field line (<field>: <value>) and a carried-on line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line.'
 }
 
+# zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer
+# lines every stage that answers findings is shown, in one wording (#2678): the
+# three answer words, and the kinds: line under a not mine naming the kinds that
+# must change — those of the stages that fix code, tests and the design, the
+# answering stage's own (space separated) left out.
+zb_record_answer_form_v() {
+    local -n _zraf="$1"; local own=" $2 " k ks=""
+    for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
+        [[ "$own" == *" ${k%%:*} "* ]] || ks+="${ks:+, }${k#*:}"
+    done
+    _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
+<its id>: wrong — <why it does not hold>
+<its id>: not-mine — <why your job cannot fix it>
+kinds: <the kind that must change: $ks>"
+}
+
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest

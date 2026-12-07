@@ -29,23 +29,23 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+# shellcheck source=../../../../scripts/lib/record-loop-take.sh
+declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-loop-take.sh"
 
 _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 
 # _ta_records_instructions_v <var> <reply file> — what test-author's prompt
 # says about its records.
 _ta_records_instructions_v() {
-    local -n _tri="$1"; local px _rf=""; px="$(_ta_px)"; zb_record_form_v _rf
+    local -n _tri="$1"; local px _rf="" _tans=""; px="$(_ta_px)"; zb_record_form_v _rf
+    zb_record_answer_form_v _tans "test finding"
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
 runs out still counts:
   $2
 
 Answer each finding about your tests (under Previous work), by its id:
-<its id>: fixed — <what you changed>
-<its id>: wrong — <why the test is right>
-<its id>: not-mine — <why no test of yours can fix it>
-kinds: <the kind that must change: change for the code, design-part for design>
+${_tans}
 
 When a code SPEC is something the code from before this change already does,
 no test can fail first: say so, as a finding for design, quoting the line of
@@ -99,43 +99,15 @@ _ta_hold() {
     return 0
 }
 
-# _ta_ask <prompt> — the take's ask: its first ask is the call that ran (its
-# reply file, or its last answer); a re-ask runs the call again. (The take asks
-# in a subshell: the first ask is told apart by its prompt.)
-_ta_ask() {
-    local _r="" _c=0
-    if [[ "$1" != "${_TA_FIRST_PROMPT:-}" ]]; then
-        printf '%s\n' "$1" > "$_TA_PROMPT_FILE"
-        route_to_model_loop "${_TA_TIER:-T2}" "$_TA_PROMPT_FILE" "$_TA_REPO" >/dev/null 2>&1 || _c=$?
-        (( _c == 0 || _c == 1 )) || return "$_c"
-    fi
-    [[ -s "$_TA_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_TA_REPLY_FILE" || true; }
-    # Its reply is the file it writes: one left empty is no answer — the
-    # call's last words are prose, never records.
-    [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
-    # Answers to findings of stages that keep no records yet go to its result (#2679).
-    zb_stage_judge_answers_take "$_r" "${_TA_JUDGE_IDS:-}" "$_TA_JUDGE_FILE"
-}
-
 # _ta_take <repo> <art> <prompt_file> <tier> — the call's reply, held to its
 # rules and written. rc 1 with _TA_TAKE_FAIL its outcome and _TA_TAKE_WHY.
 _ta_take() {
-    local repo="$1" art="${2%/}" msg rc=0
+    local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
-    local -x _TA_PROMPT_FILE="$3" _TA_TIER="$4" _TA_REPO="$repo" _TA_JUDGE_IDS="" _TA_JUDGE_FILE="$art/test-author-judge-answers.txt"
-    zb_stage_judge_ids_v _TA_JUDGE_IDS "$art"
-    : > "$_TA_JUDGE_FILE" 2>/dev/null || true
-    local _TA_FIRST_PROMPT; _TA_FIRST_PROMPT="$(cat "$3")"
-    zb_rec_reply_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
-        _ta_ask "$_TA_FIRST_PROMPT" _ta_hold > /dev/null 2>&1 || rc=$?
-    case "$rc" in
-        0) return 0 ;;
-        2) _TA_TAKE_FAIL=unusable; _TA_TAKE_WHY="${_ZB_REC_TAKE_WHY#unusable: }" ;;
-        4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
-           _TA_TAKE_FAIL="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_TAKE_FAIL" ]] || _TA_TAKE_FAIL=unavailable ;;
-        *) _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="$_ZB_REC_TAKE_WHY" ;;
-    esac
+    zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
+        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" "$art/test-author-judge-answers.txt" && return 0
+    _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }
 
