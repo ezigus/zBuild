@@ -3,7 +3,8 @@
 # (Layer 2) — #951. Drives _build_stage_run_inner with a mocked route_to_model_loop
 # that captures the assembled prompt, plus direct helper unit tests.
 #
-# L1a: design acceptance block with SPEC-n ids → prompt enumerates each [SPEC-n].
+# L1a: design's SPEC records → prompt enumerates each [<SPEC id>] (#2678; L1c,
+#      a SPEC with no id, cannot be written in the record form).
 # L1b: prompt carries the change-vs-guard hedge (guards not contorted).
 # L1c: NO acceptance block / bare SPEC: lines → no enumeration block (self-omit).
 # L2a: (#2124) _build_read_prior_acceptance is retired (it returned untagged ids
@@ -51,7 +52,7 @@ apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$o
 _REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$_REPO"
 ( cd "$_REPO" && git init -q && git config user.email t@t && git config user.name t \
     && echo seed > seed.txt && mkdir -p tests/unit \
-    && printf 'assert "[SPEC-1] behaviour A" 1 1\n' > tests/unit/build-acceptance-spec-feedback-test.sh \
+    && printf 'assert "[DSBEHV-1] behaviour A" 1 1\n' > tests/unit/build-acceptance-spec-feedback-test.sh \
     && git add -A && git commit -q -m seed ) >/dev/null
 export ZBUILD_REPO_ROOT="$_REPO"
 
@@ -60,7 +61,8 @@ PLAN_JSON="$ARTIFACT_DIR/plan.json"; SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-man
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"; SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
 printf '{"title":"t","files":["plugins/agent/build/plugin.sh"]}' > "$PLAN_JSON"
 touch "$SCOPE_MANIFEST"
-DESIGN_MD="$ARTIFACT_DIR/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 _drive_build() {
     : > "$_MOCK_ROUTE_CAPTURE"
@@ -72,15 +74,7 @@ _drive_build() {
 }
 
 # ─── L1: design.md with SPEC-n ids → prompt enumerates them + guard hedge ────
-cat > "$DESIGN_MD" <<'DESIGN'
-# Design
-
-```acceptance
-SPEC-1: change behavior A
-SPEC-2: change behavior B
-SPEC-3: guard behavior C stays the same
-```
-DESIGN
+ZBUILD_STAGE_TRY=1 zb_test_design "$ARTIFACT_DIR" $'DSBEHV: proposed — change behavior A\ntype: spec\ntag: code\nrequirements: RQBEHV-1\nparts: When: it runs\nparts: Then: A changes\n\nDSBEHV: proposed — change behavior B\ntype: spec\ntag: code\nrequirements: RQBEHV-1\nparts: When: it runs\nparts: Then: B changes\n\nDSBEHV: proposed — guard behavior C stays the same\ntype: spec\ntag: no-code\nrequirements: RQBEHV-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR
 p="$(_drive_build)"
 if grep -qF "REQUIREMENTS YOUR CODE MUST MEET" <<< "$p"; then
@@ -88,7 +82,7 @@ if grep -qF "REQUIREMENTS YOUR CODE MUST MEET" <<< "$p"; then
 else
     assert_fail "L1a: prompt must enumerate SPEC ids" "(missing)"
 fi
-for sid in SPEC-1 SPEC-2 SPEC-3; do
+for sid in DSBEHV-1 DSBEHV-2 DSBEHV-3; do
     grep -qF "[$sid]" <<< "$p" \
         && assert_pass "L1a: prompt enumerates [$sid]" \
         || assert_fail "L1a: prompt must enumerate [$sid]" "(missing)"
@@ -96,19 +90,6 @@ done
 grep -qiE 'guard|not contorted' <<< "$p" \
     && assert_pass "L1b: prompt carries the change-vs-guard hedge" \
     || assert_fail "L1b: prompt must hedge guard SPECs" "(missing)"
-
-# ─── L1c: bare SPEC: lines (no ids) → enumeration self-omits ────────────────
-cat > "$DESIGN_MD" <<'DESIGN'
-# Design
-
-```acceptance
-SPEC: a bare spec with no id
-```
-DESIGN
-p="$(_drive_build)"
-grep -qF "REQUIREMENTS YOUR CODE MUST MEET" <<< "$p" \
-    && assert_fail "L1c: must NOT enumerate when there are no SPEC-n ids" "(present)" \
-    || assert_pass "L1c: enumeration block self-omits on id-less acceptance block"
 
 # ─── L2a/L2b (#2124): the acceptance-gap reader is retired ─────────────────────
 # It told build to add [SPEC-n] tags to testfiles — the edit #2022 forbids —
@@ -133,13 +114,6 @@ else
     assert_pass "L2c: the tautology reader is retired from build"
 fi
 
-cat > "$DESIGN_MD" <<'DESIGN'
-# Design
-
-```acceptance
-SPEC-1: change behavior A
-```
-DESIGN
 printf '%s' '{"verdict":"fail","failures":["tautology:SPEC-3"]}' \
     > "$FB/prior_acceptance_feedback.txt"
 export ZBUILD_CYCLE_ITER=2 ZBUILD_CYCLE_FEEDBACK_DIR="$FB"
