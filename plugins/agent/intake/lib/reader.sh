@@ -79,8 +79,10 @@ earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
 # empty one is no issue text.
 earlier_issue_text() {
     local f; f="$(earlier_issue_file "$@")" || return 1
-    jq -r '.data.issue_text' "$f" 2>/dev/null
+    earlier_issue_text_in "$f"
 }
+# The issue text in a file earlier_issue_file found.
+earlier_issue_text_in() { jq -r '.data.issue_text' "${1:-}" 2>/dev/null; }
 # The file that holds the issue text (.data.issue_text): a lens is pointed at it
 # when the issue is too long to show whole (#2584).
 earlier_issue_file() { earlier_output_with_json '(.data.issue_text | type) == "string" and (.data.issue_text | length) > 0' "$@"; }

@@ -71,7 +71,7 @@ coverage_gate_run() {
     local result_path="$artifacts_dir/coverage-result.json"
     # #2364: the test run that carries a coverage block, found by what it carries.
     local results_json
-    results_json="$(earlier_output_with_json '(.data.coverage // .coverage) != null' "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    results_json="$(earlier_test_coverage "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     # Read status, pct, floor in one jq pass. Absent file / block → all empty.
     # Try v2 path (.data.coverage) first; fall back to v1 top-level (.coverage)

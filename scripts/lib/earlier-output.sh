@@ -139,7 +139,10 @@ earlier_outputs_with_json() {
 declare -gA _EO_READER_IN=()
 _eo_reader() {
     local _k="$1" _n="$2" _rc=0; shift 2
-    [[ -z "${_EO_READER_IN[$_n]:-}" ]] || return 1
+    if [[ -n "${_EO_READER_IN[$_n]:-}" ]]; then
+        printf 'earlier-output: the reader for %s loaded but defines no %s\n' "$_k" "$_n" >&2
+        return 1
+    fi
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
     zb_reader_load "$_k" || return 1
     _EO_READER_IN[$_n]=1; "$_n" "$@" || _rc=$?; unset '_EO_READER_IN[$_n]'
@@ -158,14 +161,18 @@ earlier_work_plan() { earlier_design_records "$@"; }
 earlier_requirements_pair_v() { _eo_reader requirement earlier_requirements_pair_v "$@"; }
 earlier_requirements() { _eo_reader requirement earlier_requirements "$@"; }
 # A result one stage writes is found by that stage's reader, handed on by its
-# topic (decided with the user 2026-12-07); a shape several stages write (a
+# name (decided with the user 2026-12-07); a shape several stages write (a
 # deploy's result, a pull request's address) is found here.
 earlier_scope_manifest() { _eo_reader scope-manifest earlier_scope_manifest "$@"; }
 earlier_issue_text() { _eo_reader issue earlier_issue_text "$@"; }
 earlier_issue_file() { _eo_reader issue earlier_issue_file "$@"; }
+earlier_issue_text_in() { _eo_reader issue earlier_issue_text_in "$@"; }
 earlier_test_timing() { _eo_reader test-timing earlier_test_timing "$@"; }
 earlier_test_run() { _eo_reader test-run earlier_test_run "$@"; }
 earlier_test_report() { _eo_reader test-report earlier_test_report "$@"; }
+earlier_test_lint() { _eo_reader test-lint earlier_test_lint "$@"; }
+earlier_test_coverage() { _eo_reader test-coverage earlier_test_coverage "$@"; }
+earlier_test_mutation() { _eo_reader test-mutation earlier_test_mutation "$@"; }
 earlier_change_patch() { _eo_reader change-patch earlier_change_patch "$@"; }
 earlier_review_findings() { _eo_reader review-findings earlier_review_findings "$@"; }
 # A deploy's result: JSON saying whether anything was deployed (true or false).
@@ -177,7 +184,7 @@ earlier_pr_url_file() { earlier_output_with_text '^https://[^ ]+/pull/[0-9]+$' "
 # shell: a finder called in $( ) then loads nothing, and a reader that does not
 # load is seen by the dispatch (_ZB_READER_ERRORS), never read as no records.
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
-for _eo_k in design-part requirement scope-manifest issue test-timing test-run test-report change-patch review-findings; do
+for _eo_k in design-part requirement scope-manifest issue test-timing test-run test-report test-lint test-coverage test-mutation change-patch review-findings; do
     zb_reader_load "$_eo_k" || true
 done
 unset _eo_k

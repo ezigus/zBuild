@@ -13,6 +13,10 @@
 #             fail, named
 # RR5 [change] a function a reader defines is defined nowhere outside its
 #             plugin, but as the stand-in that loads the reader (_eo_reader)
+# RR5 also: a results reader's functions, in any spelling (name(), name (),
+#             function name); only the exact stand-in passes, never a comment
+# RR6 [change] kinds and result names are one key space: one declares each
+# RR7 [change] a stand-in names a key whose reader defines its function
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -71,6 +75,22 @@ assert_eq "[RR5] a reader's function defined again outside its plugin fails" "1"
 assert_contains "[RR5] ...named" "$_o" "scripts/lib/again.sh defines maker_find, which plugins/agent/maker's reader defines"
 printf 'maker_find() { _eo_reader thing maker_find "$@"; }\n' > "$R/scripts/lib/stub.sh"; _lint; rm -f "$R/scripts/lib/stub.sh"
 assert_eq "[RR5] ...its one-line stand-in that loads the reader passes" "0" "$_rc"
+
+print_test_section "RR5b–RR7: results readers, spellings, stand-ins, one key space"
+mkdir -p "$R/plugins/tool/runner/lib"; printf 'id: runner\nresults:\n  provides: [run-log]\n  reader: lib/reader.sh\n' > "$R/plugins/tool/runner/manifest.yaml"
+printf 'runner_find() { :; }\n' > "$R/plugins/tool/runner/lib/reader.sh"
+_one "scripts/lib/a.sh" 'runner_find() { echo copy; }'; assert_eq "[RR5] a results reader's function copied fails" "1" "$_rc"
+_one "scripts/lib/a.sh" 'function runner_find { echo copy; }'; assert_eq "[RR5] ...written function name {" "1" "$_rc"
+_one "scripts/lib/a.sh" 'runner_find () { echo copy; }'; assert_eq "[RR5] ...written name ()" "1" "$_rc"
+_one "scripts/lib/a.sh" 'runner_find() { echo copy; } # was _eo_reader run-log runner_find'; assert_eq "[RR5] ...a comment naming _eo_reader is no stand-in" "1" "$_rc"
+_one "scripts/lib/a.sh" 'runner_find() { _eo_reader run-log runner_find "$@"; }'; assert_eq "[RR5] ...its exact stand-in passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'other_find() { _eo_reader run-log other_find "$@"; }'
+assert_eq "[RR7] a stand-in whose reader does not define its function fails" "1" "$_rc"
+assert_contains "[RR7] ...named" "$_o" "other_find stands in for run-log, whose reader defines no other_find"
+printf 'id: runner\nresults:\n  provides: [thing]\n  reader: lib/reader.sh\n' > "$R/plugins/tool/runner/manifest.yaml"; _lint
+assert_eq "[RR6] a result named like a kind fails (one key space)" "1" "$_rc"
+assert_contains "[RR6] ...named" "$_o" "thing is declared by plugins/agent/maker and plugins/tool/runner"
+rm -rf "$R/plugins/tool/runner"
 
 print_test_section "RR3: in npm run lint"
 assert_contains "[RR3] npm run lint runs it" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-record-readers.sh"

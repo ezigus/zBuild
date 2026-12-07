@@ -150,7 +150,7 @@ _inputs_build_producer_index() {
         _inputs_stage_manifest_v manifest "$stage" "$plugins_root" 2>/dev/null || true
         [[ -n "$manifest" ]] || continue
         # Its readers — of its records, keyed by each kind it creates but the
-        # shared finding, and of its results, keyed by each topic it provides —
+        # shared finding, and of its results, keyed by each name it provides —
         # handed on by the dispatch (decided with the user 2026-12-07; ADR-077).
         # The first stage to declare a key keeps it.
         _rrel=""; zb_manifest_readers_v _rrel "$manifest"

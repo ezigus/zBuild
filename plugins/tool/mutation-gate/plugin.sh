@@ -61,7 +61,7 @@ mutation_gate_run() {
     local result_path="$artifacts_dir/mutation-result.json"
     # #2364: the test run that carries a mutation block, found by what it carries.
     local results_json
-    results_json="$(earlier_output_with_json '(.data.mutation // .mutation) != null' "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    results_json="$(earlier_test_mutation "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     # Read status, score, floor in one jq pass. Absent file / block → all empty.
     # Try v2 path (.data.mutation) first; fall back to v1 top-level (.mutation)

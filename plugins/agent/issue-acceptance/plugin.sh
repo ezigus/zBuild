@@ -323,7 +323,7 @@ issue_acceptance_run() {
     local design_f diff_f tests_f issue="" acc="" change="" test_verdict="" _ir_f
     # #2678: intake's result, found once: the issue text, and its terms below.
     _ir_f="$(earlier_issue_file "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
-    [[ -n "$_ir_f" ]] && issue="$(jq -r '.data.issue_text' "$_ir_f" 2>/dev/null || true)"
+    [[ -n "$_ir_f" ]] && issue="$(earlier_issue_text_in "$_ir_f" || true)"
     design_f="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     diff_f="$(earlier_change_patch "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
     tests_f="$(earlier_test_run "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"

@@ -54,19 +54,8 @@ zb_manifest_records_reader_v() {
     return 0
 }
 
-# zb_manifest_records_check <root> — every manifest's records: block against the
-# kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
-# creates records has an id_prefix and an output of type records.json@2 named
-# <name>-records.json (its saved copy is found by that name), and
-# one with such an output creates records; no key but creates and sees, each
-# written [kind, kind], and stops_run (true or false; true only on a stage that
-# creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
-# there is one.
-# zb_manifest_results_v <var> <manifest> <provides|reader> — the topics of
-# results it provides (space separated), or the reader that finds them, as
-# written (results: provides: [topic, topic], reader: <a file in its plugin>);
-# empty when it declares none. Read with no process (decided with the user
-# 2026-12-07: a stage's results are read with its own reader, as its records).
+# The results it provides, by name, or their reader, as written (results:
+# provides: [name, ...], reader: <file>); read with no process (ADR-077).
 zb_manifest_results_v() {
     local -n _zmrs="$1"; local _f="$2" _key="$3" _l _in=0; local -a _zmrs_w=()
     _zmrs=""
@@ -84,11 +73,8 @@ zb_manifest_results_v() {
     return 0
 }
 
-# zb_manifest_readers_v <var> <manifest> — the readers it declares, one a line:
-# "kind <kind> <path>" for each kind it creates but the shared finding, with
-# its records reader, and "topic <topic> <path>" for each result topic it
-# provides, with its results reader; <path> absolute. A reader outside its
-# plugin, or missing, gives none. Read with no process.
+# Every reader it declares, "kind|result <key> <abs path>" a line; none for a
+# reader outside its plugin or missing. The engine, loader and lint read this.
 zb_manifest_readers_v() {
     local -n _zmrd="$1"; local _f="$2" _d _rr="" _cr="" _sr="" _tp="" _k
     _zmrd=""; _d="${_f%/manifest.yaml}"
@@ -100,11 +86,19 @@ zb_manifest_readers_v() {
     zb_manifest_results_v _sr "$_f" reader
     if [[ -n "$_sr" && "$_sr" != /* && "/$_sr/" != *"/../"* && -f "$_d/$_sr" ]]; then
         zb_manifest_results_v _tp "$_f" provides
-        for _k in $_tp; do _zmrd+="topic $_k $_d/$_sr"$'\n'; done
+        for _k in $_tp; do _zmrd+="result $_k $_d/$_sr"$'\n'; done
     fi
     return 0
 }
 
+# zb_manifest_records_check <root> — every manifest's records: block against the
+# kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
+# creates records has an id_prefix and an output of type records.json@2 named
+# <name>-records.json (its saved copy is found by that name), and
+# one with such an output creates records; no key but creates and sees, each
+# written [kind, kind], and stops_run (true or false; true only on a stage that
+# creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
+# there is one.
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f
     local -A _dv=()
@@ -145,7 +139,7 @@ zb_manifest_records_check() {
                 printf '%s: records: %s is written [kind, kind]\n' "$_rel" "${_k:-a list}"; _bad=1
             fi
         done < "$_m"
-        # Its results: provides [topic, ...] and a reader (decided 2026-12-07).
+        # Its results: provides [name, ...] and a reader (decided 2026-12-07).
         local _rsl _rin=0
         while IFS= read -r _rsl || [[ -n "$_rsl" ]]; do
             if [[ "$_rsl" == "results:"* ]]; then _rin=1; continue; fi
@@ -154,14 +148,14 @@ zb_manifest_records_check() {
             [[ "$_rsl" =~ ^[[:space:]] ]] || break
             [[ "$_rsl" =~ ^[[:space:]]{2}provides:[[:space:]]*\[[a-z0-9,[:space:]-]*\][[:space:]]*$ \
                 || "$_rsl" =~ ^[[:space:]]{2}reader:[[:space:]]*[^[:space:]]+[[:space:]]*$ ]] \
-                || { printf '%s: results: is provides: [topic, topic] and reader: <file>\n' "$_rel"; _bad=1; }
+                || { printf '%s: results: is provides: [name, name] and reader: <file>\n' "$_rel"; _bad=1; }
         done < "$_m"
         local _srd="" _stp=""; zb_manifest_results_v _srd "$_m" reader; zb_manifest_results_v _stp "$_m" provides
         if [[ -n "$_srd" ]]; then
             if [[ "$_srd" == /* || "/$_srd/" == *"/../"* ]]; then printf '%s: results: reader %s is outside its plugin\n' "$_rel" "$_srd"; _bad=1
             elif [[ ! -f "${_m%/manifest.yaml}/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
         fi
-        [[ -n "$_stp" && -z "$_srd" ]] && { printf '%s: results: provides topics with no reader\n' "$_rel"; _bad=1; }
+        [[ -n "$_stp" && -z "$_srd" ]] && { printf '%s: results: provides names with no reader\n' "$_rel"; _bad=1; }
         # Its reader is a file of its own plugin, there (decided 2026-12-07).
         local _rd=""; zb_manifest_records_reader_v _rd "$_m"
         if [[ -n "$_rd" ]]; then

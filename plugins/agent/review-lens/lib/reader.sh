@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # plugins/agent/review-lens/lib/reader.sh — review-lens's results, found for other stages: its
 # reader, declared in its manifest (results: provides, reader) and handed on by
-# the engine by topic (zb_reader_load <topic>; decided with the user
+# the engine by name (zb_reader_load <name>; decided with the user
 # 2026-12-07). Every other stage finds these results through it.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
