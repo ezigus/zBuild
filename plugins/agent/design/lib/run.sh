@@ -77,7 +77,7 @@ _design_stage_run_inner() {
     fi
     local _start _framing="" _judged _triage
     if [[ -s "$rec" ]]; then
-        _start="Your design so far is shown under YOUR DESIGN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over."
+        _start="Your design so far is shown under YOUR DESIGN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over. If a finding says a code SPEC's test already passes on the code from before this change, rewrite that SPEC so its test fails on the old code and passes after — or, if the code already does it, make it a done SPEC and name its evidence (evidence: <a file> | <one of its lines>, or an existing test file). The evidence is checked. The tests cannot be changed later in this run, so this is where it is fixed."
     else
         _start="There is no design yet. Write a first version early, saving it to the file above as you go, then improve it."
     fi
