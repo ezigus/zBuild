@@ -52,9 +52,12 @@ elif grep -q "Your job: for each finding below, try to show that it cannot happe
     jq -n --arg r '1: stands' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: for each design step below" <<< "$prompt"; then
-    # the check of build's answers to the design's steps (#2565): the line
-    # build quoted for the one step does it.
-    jq -n --arg r '1: does' \
+    # the check of build's answers to the design's steps (#2565; #2678: each of
+    # build's change records, by its id): the line build quoted does it.
+    r=""; while IFS= read -r l; do
+        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: done — holds"$'\n\n'
+    done <<< "$prompt"
+    jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q 'A report for the ' <<< "$prompt"; then
     # a review lens (#1842): a real lens result for the engine to hand on, as in
@@ -64,21 +67,15 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     # #2598: a lens answers in plain lines.
     jq -n --arg r $'SCORE: 9\nFINDING\nseverity: low\ncategory: logic\nfix: code\nintroduced: no\nquote: fixtures/parity-fixture.txt | parity-fixture\nmessage: the fixture file holds one fixed line\ntrigger: the build writes the fixture file\naccepted if: the change no longer does this' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "whether a DESIGN covers what an ISSUE asked for" <<< "$prompt"; then
-    # design's coverage check (#2445: design is in the fixture now that plan is
-    # gone — it is where build's scope comes from).
-    # #2464 (ADR-072 §3): one line for each requirement and each SPEC.
-    # #2467 (ADR-073 §5): and one line for each part of each SPEC.
-    jq -n --arg r $'RQPRTY-1: covered\nDSFIXT-1: ok\nDSFIXT-1 When: ok\nDSFIXT-1 Then 1: ok' \
+elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
+    # design's validator (#2445: design is in the fixture now that plan is
+    # gone — it is where build's scope comes from; #2678: in the record form):
+    # the requirement is covered, and each part holds.
+    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSADDF-1: proposed — holds' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "EXACT absolute path:" <<< "$prompt"; then
-    # design: the model writes its working copy at the path its prompt names.
-    design_out="$(awk '/EXACT absolute path:/ { getline; sub(/^[[:space:]]+/, ""); gsub(/<\/?out-of-scope-context>/, ""); print; exit }' <<< "$prompt")"
-    if [[ -n "$design_out" ]]; then
-        mkdir -p "$(dirname "$design_out")"
-        printf '# Parity fixture design\n\n## Decision\nAdd the fixture file.\n\n```steps\n- add the parity fixture file | areas: fixtures/parity-fixture.txt | serves: DSFIXT-1\n```\n\n```acceptance\nDSFIXT-1[no-code]: the build adds the parity fixture covers: RQPRTY-1\n  When: the build runs\n  Then: the parity fixture file is in fixtures\nWIRING: none\n```\n' > "$design_out"
-    fi
-    jq -n --arg r 'wrote the design' \
+elif grep -q "Your job: write the design" <<< "$prompt"; then
+    # design (#2678): its records, in the record form, as its reply.
+    jq -n --arg r $'DSADDF: proposed — Add the fixture file.\ntype: decision\n\nDSFIXT: proposed — the build adds the parity fixture\ntype: spec\ntag: no-code\nrequirements: RQPRTY-1\nparts: When: the build runs\nparts: Then: the parity fixture file is in fixtures\n\nDSSTEP: proposed — add the parity fixture file\ntype: step\nareas: fixtures/parity-fixture.txt\nserves: DSFIXT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "check the list of requirements" <<< "$prompt"; then
     # intake's check of its requirement list (#2445): nothing is missing.
@@ -96,8 +93,11 @@ elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # #2508: outside the test folders — build may change no file in them.
     mkdir -p "$PWD/fixtures"
     printf 'parity-fixture\n' > "$PWD/fixtures/parity-fixture.txt"
-    # #2565: and answers the design's one step with the line it added.
-    jq -n --arg r $'Created fixture file.\nstep 1: done — QUOTE: fixtures/parity-fixture.txt | parity-fixture\nLOOP_COMPLETE' \
+    # #2565: and answers the design's one step with the line it added (#2678:
+    # its change record, written to the reply file its prompt names).
+    rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' <<< "$prompt")"
+    [[ -n "$rf" ]] && printf 'BUSTEP: done — adds the parity fixture file\nstep: DSSTEP-1\nquote: fixtures/parity-fixture.txt | parity-fixture\n' > "$rf"
+    jq -n --arg r $'Created fixture file.\nLOOP_COMPLETE' \
        '{result:$r, total_cost_usd:0.001, usage:{input_tokens:5, output_tokens:3}}'
 else
     # any other call: a short answer.

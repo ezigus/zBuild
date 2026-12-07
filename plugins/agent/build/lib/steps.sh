@@ -228,6 +228,10 @@ _build_steps_judge() {
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are
     # records of build's already, kept by the check that raised them.
     _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
+    # The check says it ran, what it judged and what it refused (its manifest's
+    # build.steps.checked).
+    local -a _bsj_n=(); read -ra _bsj_n <<< "$ids"
+    emit_event build.steps.checked "judged=${#_bsj_n[@]}" "refused=${_BUILD_STEP_VAL:-0}" "outcome=${_BUILD_STEP_DISP:-ok}" >/dev/null 2>&1 || true
     return 0
 }
 
