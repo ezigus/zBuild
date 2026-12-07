@@ -131,13 +131,19 @@ EOF2
 # open about the same thing for the same problem is kept, not made twice; a
 # closed one is reopened.
 _dval_hold() {
-    local out k t q a ok ln _rf="$_DESIGN_RECF"
+    local out k t q a ok ln wds _rf="$_DESIGN_RECF" _rqf="${_DVAL_RF:-}"
+    local -a _qw=()
     [[ -s "$_rf" ]] || _rf=/dev/null
+    [[ -n "$_rqf" && -s "$_rqf" ]] || _rqf=/dev/null
     # One jq on the usual path (ADR-065): its ops with the questions it retires
     # and what it leaves unjudged worked out as if every quote holds; a jq more
     # only when a question's words or a quote do not.
     out="$(jq -r --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
-            --slurpfile f "$_rf" "$_ZB_REC_HOLD_JQ"'
+            --slurpfile f "$_rf" --slurpfile rqf "$_rqf" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
+        # The words of a record the validator was shown (a design part: its words,
+        # fields and parts; or a requirement of intake), for its quote checks.
+        def wordsof($i): ([(($f[0] // {}).records[]?, ($rqf[0] // {}).records[]?) | select(.id == $i)
+            | rec_words, (.fields | [.. | strings] | .[])] | join(" "));
         # ADR-072 (#2543): the status three facts give.
         def status($f): if $f.doc == "yes" then "doc" elif $f.before == "no" then "code" elif $f.work == "yes" then "no-code" else "done" end;
         def tagof($i): ([($f[0] // {}).records[]? | select(.id == $i) | .fields.tag][0] // "");
@@ -184,7 +190,7 @@ _dval_hold() {
         | ([$all[] | select(.op == "answer" or .op == "note") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
         | holdout([(.qclose | tojson),
             ([.qclose[] | "\(.id)\u001f\(.note.text // "" | one)"] | join("\n")),
-            ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)"] | join("\n")),
+            ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)\u001f\(wordsof(.about) | one)"] | join("\n")),
             (.raised | tojson), ($all | tojson), ($rn | tojson),
             ([($reqs + " " + $parts) | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
@@ -203,7 +209,7 @@ _dval_hold() {
     # Every quote is checked; a finding whose quote is not there is left out
     # (ADR-072 §3: it costs only its own item).
     local _badl=""
-    while IFS=$'\x1f' read -r k t a ln q; do
+    while IFS=$'\x1f' read -r k t a ln q wds; do
         [[ -n "$k" ]] || continue
         if [[ "$t" == new-owner ]]; then
             judge_quote_check_v ok "$q" "" "${_DVAL_BASE:-$_DVAL_REPO}" "${_DVAL_BASE:-$_DVAL_REPO}" && continue
@@ -213,11 +219,11 @@ _dval_hold() {
             _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok"; _badl+=" $ln"
         else
             # A part's quote is at least three of its words (#2567), so it names that part.
-            if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && "$(wc -w <<< "$q")" -lt 3 ]]; then
+            read -ra _qw <<< "$q"
+            if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && ${#_qw[@]} -lt 3 ]]; then
                 _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; _badl+=" $ln"; continue
             fi
-            _dval_words_v ok "$a"
-            _judge_holds "$ok" "$q" && continue
+            _judge_holds "$wds" "$q" && continue
             # #2527 (ADR-070 §4): a requirement's quote may be the issue's own words.
             [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
             _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"; _badl+=" $ln"
@@ -235,14 +241,6 @@ _dval_hold() {
         '([$ops[] | select(.op == "answer" or .op == "note") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
          | [$ids | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" ")' 2>/dev/null)"
     return 0
-}
-
-# _dval_words_v <var> <id> — the words of a record the validator was shown: a
-# part of design's (its words, fields and parts) or a requirement of intake's.
-_dval_words_v() {
-    local -n _dvw="$1"; local f="$_DESIGN_RECF"
-    [[ "$2" == "${_DCK_ID_PREFIX:-DS}"* ]] || f="$_DVAL_RF"
-    _dvw="$(jq -r --arg i "$2" "$ZB_REC_JQ"'[.records[]? | select(.id == $i) | rec_words, (.fields | [.. | strings] | .[])] | join(" ")' "$f" 2>/dev/null)"
 }
 
 # _dval_close <records> — after the take: each open finding of the validator

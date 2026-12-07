@@ -213,6 +213,16 @@ assert_eq "[DR9] the first stage to read the design runs its one jq" "1|DSONE-1"
 assert_eq "[DR9] ...a later stage reads the same design with none" "0|DSONE-1" "$(_r9 "$_REC9")"
 ZBUILD_RUN_ID=dr9 ZBUILD_STAGE_TRY=2 zb_test_design "$_D9" $'DSTWO: proposed — two\ntype: spec\ntag: doc\nrequirements: RQONE-1' > /dev/null
 assert_eq "[DR9] a design that changed is read afresh" "1|DSONE-1 DSTWO-1" "$(_r9 "$_REC9")"
+# A large design (its file over 16 KB): a later stage still reads it with no
+# program at all — no jq, and no cksum for the cache's key.
+_big=""; for _i in $(seq 1 60); do _big+=$'\n\n'"DSBG$(printf '%02d' "$_i" | tr 0-9 A-J): proposed — $(printf 'a long requirement text %.0s' {1..12})"$'\ntype: spec\ntag: doc\nrequirements: RQONE-1'; done
+_REC9B="$(ZBUILD_RUN_ID=dr9b ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/dr9b" "${_big:2}")"
+_r9b() { : > "$_D9/calls"
+    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/scripts/lib/design-records.sh"
+        jq() { printf "x\n" >> "$C9"; command jq "$@"; }; cksum() { printf "x\n" >> "$C9"; command cksum "$@"; }
+        zb_design_load "$2"; printf "%s|%s" "$(grep -c . "$C9")" "${#_ZBD_SPECS[@]}"' _ "$REPO_ROOT" "$1"; }
+_r9b "$_REC9B" > /dev/null
+assert_eq "[DR9] ...a large design too: no program at all (no cksum for its key)" "$(( $(wc -c < "$_REC9B") > 16384 ))|0|60" "1|$(_r9b "$_REC9B")"
 
 print_test_results
 exit $((FAIL > 0))

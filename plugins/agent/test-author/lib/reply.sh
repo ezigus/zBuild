@@ -77,7 +77,8 @@ _ta_msg_v() {
 # _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and _TA_BASE.
 _ta_hold() {
     local out k q w
-    out="$(jq -c --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" '
+    # One jq (ADR-065): its ops and problems, then each quote, a line each.
+    out="$(jq -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" "$_ZB_REC_HOLD_JQ"'
         reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
             (($o.fields.about // [])[0] // "") as $a
@@ -86,16 +87,15 @@ _ta_hold() {
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", kinds: ["design-part"]})] | .quotes += [{code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
-          else .ops += [$o] end)' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT=""
+          else .ops += [$o] end)
+        | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
     # #2543 (ADR-069): the quote is checked in the code from before this change.
     while IFS=$'\x1f' read -r k q; do
         [[ -n "$k" ]] || continue
         judge_quote_check_v w "$q" "" "${_TA_BASE:-${ZBUILD_REPO_ROOT:-$PWD}}" && continue
         _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $w (in the code from before this change)"
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.q)"' <<< "$out")
+    done <<< "${_ZB_REC_HOLD_X[0]:-}"
     return 0
 }
 
@@ -190,7 +190,9 @@ _tck_ask() { route_to_model "${_TCK_TIER:-T2}" "$1" </dev/null; }
 # _tck_hold <ops> — the check call's rules (the take's hook).
 _tck_hold() {
     local out k q w
-    out="$(jq -c --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" '
+    # One jq (ADR-065): its ops and problems, then what it raised (JSON), each
+    # quote and what it leaves unanswered; a second jq only when a quote is bad.
+    out="$(jq -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" "$_ZB_REC_HOLD_JQ"'
         reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
@@ -205,21 +207,28 @@ _tck_hold() {
                 | .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
                 | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
           else .hard += ["line \($o.line): the check notes a test record it finds right (holds) or raises a finding about one; nothing else"] end)
+        | def left($ops): [$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" ");
+        holdout([([.raised[] | del(.line)] | tojson),
+            ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops), (. | tojson)])
         ' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
+    _zb_rec_hold_split "$out"
+    _TA_CHECK_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _TCK_LEFT="${_ZB_REC_HOLD_X[2]:-}"
     # ADR-072 §3: a finding whose quote is not there is left out; it costs only its own item.
     local _badl="" ln
     while IFS=$'\x1f' read -r k ln q; do
         [[ -n "$k" ]] || continue
         judge_quote_check_v w "$q" "" "$_TCK_REPO" && continue
         _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"; _badl+=" $ln"
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q)"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$out")"
-    _TA_CHECK_RAISED="$(jq -c --arg b " $_badl " '[.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$out")"
-    # What this answer leaves without a verdict: asked again once, then left to the next check.
-    _TCK_LEFT="$(jq -rn --arg ids "$_TCK_IDS" --argjson ops "$_ZB_REC_HOLD_OPS" \
-        '[$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" ")' 2>/dev/null)"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    if [[ -n "$_badl" ]]; then
+        local _f; _f="$(jq -r --arg b " $_badl " --arg ids "$_TCK_IDS" '
+            [.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)] as $ops
+            | ($ops | tojson),
+              ([.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)] | tojson),
+              ([$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" "))' \
+            <<< "${_ZB_REC_HOLD_X[3]}" 2>/dev/null)" || return 2
+        { IFS= read -r _ZB_REC_HOLD_OPS; IFS= read -r _TA_CHECK_RAISED; IFS= read -r _TCK_LEFT; } <<< "$_f"
+    fi
     [[ -z "$_TCK_LEFT" ]] || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$_TCK_LEFT: no answer — holds, or a finding about it"
     return 0
 }

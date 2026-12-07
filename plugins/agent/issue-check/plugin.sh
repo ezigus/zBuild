@@ -138,8 +138,10 @@ _ic_write() {
 # from issue-check's open records. rc 1 when the issue needs rewriting, so the
 # runner names the stop with its reason (ADR-054 §6).
 _ic_finish() {
-    local dir="$1" rf="$2" o n total body ids sj
-    o="$(jq -c --slurpfile rq "$rf" "$ZB_REC_JQ"'
+    local dir="$1" rf="$2" o n=0 total=0 body="" ids="" data=""
+    # One jq (ADR-065): the total, the count, the names, the result's data and
+    # the report, split in the shell.
+    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ"'
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
         | ([$rq[0].records[]? | select(.kind == "requirement") | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge"))] | length) as $total
@@ -149,23 +151,25 @@ _ic_finish() {
             # words of the requirement follow its id.
             | (rec_words | ltrimstr($a + " ")) as $t
             | {line: "\($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type] // "does not hold")"}] as $p
-        | {total: $total, n: ($p | length), body: ([$p[] | "- \(.line)"] | join("\n")), ids: ([$p[].name] | join(", ")),
-           suggested: [$open[] | select(.fields.type == "suggest") | .text]}' "$dir/issue-check-records.json" 2>/dev/null)" \
-        || o='{"total":0,"n":0,"body":"","ids":"","suggested":[]}'
-    [[ -n "$o" ]] || o='{"total":0,"n":0,"body":"","ids":"","suggested":[]}'
-    n="$(jq -r '.n' <<< "$o")"; total="$(jq -r '.total' <<< "$o")"
+        | [$open[] | select(.fields.type == "suggest") | .text] as $s
+        | [$total, ($p | length), ([$p[].name] | join(", ")),
+           ({findings: [], suggested: $s, problems: ($p | length)} | tojson),
+           ([$p[] | "- \(.line)"] | join("\n")) + "\n\nA better set of requirements for the issue:\n" + ([$s[] | "- \(.)"] | join("\n"))]
+        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-check-records.json" 2>/dev/null)" || o=""
+    if [[ -n "$o" ]]; then
+        total="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"
+        ids="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; data="${o%%$'\x1e'*}"; body="${o#*$'\x1e'}"
+    fi
     if (( n == 0 )); then
         _ic_emit "issue_check.judged" "verdict=pass" "problems=0"
         _ic_write "$dir" pass "every requirement still holds against the system as it is ($total checked)" \
             '{"findings":[]}' "- every requirement the issue states is still needed by the system as it is"
         return 0
     fi
-    body="$(jq -r '.body + "\n\nA better set of requirements for the issue:\n" + ([.suggested[] | "- \(.)"] | join("\n"))' <<< "$o")"
-    ids="$(jq -r '.ids' <<< "$o")"; sj="$(jq -c '.suggested' <<< "$o")"
     _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=$n"
     _ic_write "$dir" misconfigured \
         "the issue needs rewriting: $n of $total requirement(s) no longer hold against the system as it is — $ids; issue-check's report suggests a better set" \
-        "$(jq -nc --argjson s "$sj" --argjson n "$n" '{findings: [], suggested: $s, problems: $n}')" "$body"
+        "$data" "$body"
     return 1
 }
 

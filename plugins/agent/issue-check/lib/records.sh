@@ -32,7 +32,10 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 _ic_hold() {
     local out k id q w qf qt
     local -a qw=()
-    out="$(jq -c --arg reqs "$_IC_REQS" --slurpfile f <(if [[ -s "$_IC_REC" ]]; then cat "$_IC_REC"; else printf 'null'; fi) '
+    # One jq (ADR-065), no cat: its ops and problems, then what the reply said
+    # (JSON) and each quote, a line each.
+    local _src=/dev/null; [[ -s "$_IC_REC" ]] && _src="$_IC_REC"
+    out="$(jq -r --arg reqs "$_IC_REQS" --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $say
         | ($f[0] // {records: [], answers: []}) as $doc
@@ -62,12 +65,12 @@ _ic_hold() {
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
-        | (if .problems > 0 and .suggests == 0 then .hard += ["a requirement does not hold, and there is no better set of requirements: suggest them, one record each of type suggest"] else . end)' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT=""
+        | (if .problems > 0 and .suggests == 0 then .hard += ["a requirement does not hold, and there is no better set of requirements: suggest them, one record each of type suggest"] else . end)
+        | holdout([({held: (.held | keys), problems, suggests: .stexts} | tojson),
+            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
     # What this reply said, for the close after it (_ic_records_close).
-    _IC_SAID="$(jq -c '{held: (.held | keys), problems, suggests: .stexts}' <<< "$out")"
+    _IC_SAID="${_ZB_REC_HOLD_X[0]:-}"
     # Every quote is checked: one that is not in its file never stops the run.
     while IFS=$'\x1f' read -r k id q; do
         [[ -n "$k" ]] || continue
@@ -77,7 +80,7 @@ _ic_hold() {
         elif judge_quote_check_v w "$q" "" "$_IC_REPO"; then continue
         else w="$k's quote $w"; fi
         _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$w"
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q)"' <<< "$out")
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
     return 0
 }
 
