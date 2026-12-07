@@ -137,9 +137,17 @@ $_data
         return 1
     fi
 
-    # 3. The validator, when the script check finds nothing.
-    if [[ ${#_DESIGN_VIOLATIONS[@]} -eq 0 ]] && [[ -n "$_req_f" || -n "$_lims" ]]; then
-        if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "$_terms" "$tier"; then
+    # 3. The validator, every try (#2550, ADR-069): a script finding never hides
+    # what it would find. When it cannot judge, the script's findings still
+    # stand, and the try says coverage was not checked.
+    if [[ -n "$_req_f" || -n "$_lims" ]]; then
+        if ! _design_validate "$rec" "$_req_f" "$_issue" "$_lims" "$_terms" "$tier" && [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]]; then
+            _design_write_outcome "$artifact_dir" unusable "the design fails ${#_DESIGN_VIOLATIONS[@]} of its checks; coverage was not checked ($_DESIGN_VAL_OUTCOME)${_cut}"
+            stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
+                "the design fails ${#_DESIGN_VIOLATIONS[@]} check(s); coverage was not checked" "The findings are design's open records; the next try is shown them."
+            emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
+            return 1
+        elif [[ -n "$_DESIGN_VAL_OUTCOME" ]]; then
             error "_design_stage_run_inner: the validator could not judge the design ($_DESIGN_VAL_OUTCOME)"
             _design_write_outcome "$artifact_dir" "$_DESIGN_VAL_OUTCOME" "coverage_check_failed${_cut}${_DESIGN_VAL_WHY:+: $_DESIGN_VAL_WHY}"
             stage_summary_write "$artifact_dir/design-summary.md" "design" "error" \

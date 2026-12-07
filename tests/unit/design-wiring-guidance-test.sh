@@ -9,13 +9,14 @@
 # config/event-schema.json as WIRING in all three of its designs. The prompt's
 # own example listed that very file.
 #
-# G1 [change] the prompt's WIRING example does not name config/event-schema.json
-# G2 [change] the WIRING key comes with the plain question it stands for, and
+# G1 [change] the prompt's wiring example does not name config/event-schema.json
+# G2 [change] the wiring record comes with the plain question it stands for, and
 #             says a list, schema or config entry is never that file (#2269)
-# G3 [change] the acceptance section speaks plainly: no internal check names
+# G3 [change] the SPEC section speaks plainly: no internal check names
 #             (inert, negative control, reachability), no ADR numbers, no
 #             "dispatch table entry" example (a list entry) (#2269)
-# G4 [change] the three statuses are explained in before-and-after words (#2269, #2304)
+# G4 [change] the statuses are explained in before-and-after words (#2269,
+#             #2304; #2678: the prompt asks for design's records)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,16 +39,7 @@ source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 _route_resolve_max_turns() { printf '99'; }
 _route_resolve_timeout()   { printf '777'; }
 
-_MOCK_DESIGN_WRITE_PATH=""
-route_to_model() {
-    local _bt='```' _t; _t="$(zb_test_prompt_write_path "$2")"
-    if [[ -n "${_MOCK_DESIGN_WRITE_PATH:-}" && -n "$_t" ]]; then
-        mkdir -p "$(dirname "$_t")"
-        printf '# Design\n\n## Decision\nMinimal.\n\n%sscope\nfoo.sh\n%s\n\n%sacceptance\nSPEC-1[no-code]: works\nWIRING: none\nTESTFILES:\n%s\n' \
-            "$_bt" "$_bt" "$_bt" "$_bt" > "$_t"
-    fi
-    return 0
-}
+route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf 'LOOP_COMPLETE\n'; return 0; }
 
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
 atomic_write() { local dest="$1"; cat - > "$dest"; }
@@ -59,31 +51,24 @@ git -C "$FIX" config user.email 'test@example.com' >/dev/null 2>&1
 git -C "$FIX" config user.name  'test' >/dev/null 2>&1
 ARTIFACT_DIR="$FIX/state/artifacts"; mkdir -p "$ARTIFACT_DIR"
 SCOPE_MANIFEST="$FIX/state/scope-manifest.md"; printf 'scope: all\n' > "$SCOPE_MANIFEST"
-PLAN_JSON="$ARTIFACT_DIR/plan.json"
-cat > "$PLAN_JSON" <<'EOF'
-{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}
-EOF
-OUTPUT_MD="$ARTIFACT_DIR/design.md"
 export ZBUILD_REPO_ROOT="$FIX"
 export ZBUILD_EVENTS_JSONL="$FIX/state/events.jsonl"
 export ZBUILD_EVENTS_DIR="$FIX/state"
 : > "$ZBUILD_EVENTS_JSONL"
-_MOCK_DESIGN_WRITE_PATH="$OUTPUT_MD"
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
 
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
-
-PROMPT="$ARTIFACT_DIR/design-prompt.txt"
-_wiring="$(awk '/^WIRING:/{f=1} f&&/^Existing checks this change makes wrong/{exit} f' "$PROMPT" 2>/dev/null)"
-assert_contains "fixture: the prompt carries the WIRING guidance" "$_wiring" "WIRING:"
-# The whole acceptance section: from the acceptance item to the supersedes note.
-_acc="$(awk '/fenced block listing behavioral claims|block listing the behaviour|block listing what this change must deliver/{f=1} f&&/^Existing checks this change makes wrong/{exit} f' "$PROMPT" 2>/dev/null)"
+PROMPT="$TEST_TEMP_DIR/design-prompt.txt"
+_wiring="$(awk '/^### The wiring/{f=1} f&&/^### Checks this change makes wrong/{exit} f' "$PROMPT" 2>/dev/null)"
+assert_contains "fixture: the prompt carries the wiring guidance" "$_wiring" "type: wiring"
+# The SPECs, steps and wiring: from the SPEC section to the supersedes one.
+_acc="$(awk '/^### The SPECs/{f=1} f&&/^### Checks this change makes wrong/{exit} f' "$PROMPT" 2>/dev/null)"
 if grep -q 'config/event-schema.json' <<< "$_wiring"; then
     assert_fail "[G1] the WIRING example does not name a registry file" "example lists config/event-schema.json"
 else
     assert_pass "[G1] the WIRING example does not name a registry file"
 fi
-assert_contains "[G2] the WIRING key asks the plain question" "$_wiring" "Which existing file calls the new code?"
-assert_contains "[G2] a list, schema or config entry is never that file" "$_wiring" "A list, schema or config entry is never this file"
+assert_contains "[G2] the wiring record asks the plain question" "$_wiring" "which existing file calls the new code?"
+assert_contains "[G2] a list, schema or config entry is never that file" "$_wiring" "a list, schema or config entry is never it"
 for _w in inert "negative control" reachability "ADR-" "dispatch table entry" "load-bearing" "CHECK THE TREE" "merge-base"; do
     if grep -qiF -- "$_w" <<< "$_acc"; then
         assert_fail "[G3] the acceptance section does not say '$_w'" "found in the rendered prompt"
@@ -91,9 +76,9 @@ for _w in inert "negative control" reachability "ADR-" "dispatch table entry" "l
         assert_pass "[G3] the acceptance section does not say '$_w'"
     fi
 done
-assert_contains "[G4] [code] is explained as fails-before, passes-after" "$_acc" "fail on the code as it is before your change"
+assert_contains "[G4] [code] is explained as fails-before, passes-after" "$(tr -s "[:space:]" " " <<< "$_acc")" "fail on the code as it is before your change"
 assert_contains "[G4] [no-code] is explained as passes after, need not fail before" "$_acc" "it need not fail before"
-assert_contains "[G4] [done] is explained as what the code already does" "$_acc" "the code already does it"
+assert_contains "[G4] [done] is explained as what the code already does" "$_acc" "the code from before your change already does it"
 
 cleanup_test_env
 print_test_results
