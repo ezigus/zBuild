@@ -100,9 +100,9 @@ _rl_context() {
     fi
     # #2567 (ADR-038): the design steps build answered not needed, its check
     # accepting the reason — not undone work, unless a lens shows the reason
-    # wrong. Read from build's own steps lines (.data.steps, summary.sh), every
-    # label _build_steps_said_v writes, a part's `step 1.2:` too (#2649): one jq
-    # over the earlier JSON outputs, and only when one names a not-needed step.
+    # wrong. Read from build's own steps lines (.data.steps, summary.sh: each
+    # `<step id>: not needed: <why>`, #2678), its kept mark aside: one jq over
+    # the earlier JSON outputs, and only when one names a not-needed step.
     local -a _rl_c=() _rl_j=(); local _rl_b
     _eo_candidates_v _rl_c "$_dir" "${state_dir:-}"
     for f in ${_rl_c[@]+"${_rl_c[@]}"}; do
@@ -112,7 +112,7 @@ _rl_context() {
     done
     if [[ ${#_rl_j[@]} -gt 0 ]]; then
         _txt="$(jq -r '(.data.steps // empty) | arrays | .[] | strings
-            | select(test("^step [0-9]+([.][0-9]+)?: not needed — ")) | select(endswith("(not judged)") | not)' \
+            | select(test("^[A-Z][A-Z0-9]*-[0-9]+: not needed: ")) | sub(" [(]holds[)]$"; "")' \
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
         _rl_context_section_v _sec "THE DESIGN STEPS BUILD FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi
