@@ -72,15 +72,17 @@ _ta_msg_v() {
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
 # answers stand; a finding of its is about a SPEC of the contract that the code
-# from before this change already meets, quoting that code (checked there); it
-# makes no other record. Reads _TA_SPEC_IDS (" <ids> ") and _TA_BASE.
+# from before this change already meets — a [code] one: only its test must fail
+# first — quoting that code (checked there); it makes no other record. Reads
+# _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and _TA_BASE.
 _ta_hold() {
     local out k q w
-    out="$(jq -c --arg ids "${_TA_SPEC_IDS:- }" '
+    out="$(jq -c --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" '
         reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
             (($o.fields.about // [])[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract, about: <its id>"]
+              elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", kinds: ["design-part"]})] | .quotes += [{code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]

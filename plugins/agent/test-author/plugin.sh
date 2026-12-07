@@ -36,6 +36,10 @@ source "$_TA_ROOT/scripts/lib/stage-result.sh"
 # #2364: earlier work is found by what it contains, never by which stage made it.
 # shellcheck source=../../../scripts/lib/earlier-output.sh
 source "$_TA_ROOT/scripts/lib/earlier-output.sh"
+# The copy of the code from before this change (judge_base_dir_v), where its
+# tests' existing code is read and an already-met quote is checked.
+# shellcheck source=../../../scripts/lib/judge.sh
+source "$_TA_ROOT/scripts/lib/judge.sh"
 # shellcheck source=./lib/record.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/record.sh"
 # #2370: test-author checks its own assertions against their SPECs; the
@@ -151,7 +155,7 @@ test_author_run() {
     # ── The contract, and ONLY the contract ─────────────────────────────────
     # #1978: naming a SPEC by id while its requirement sits 130 lines away is
     # how an assertion comes to test something else. The text travels with the id.
-    local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need=""
+    local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need="" _ta_code=""
     # #2467: the block read once; each SPEC's status, words and parts from it.
     _ta_blk="$design"; zb_design_load "$design" || true
     # #2508: the test files already holding each SPEC's tag, found once.
@@ -185,6 +189,7 @@ test_author_run() {
         spec_block="${spec_block}    tag: $(acceptance_spec_tag "$sid")"$'\n'
         [[ -n "$_tfs" ]] && spec_block="${spec_block}    already in: ${_tfs}"$'\n'
         _ta_need+="$sid "
+        [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
         n=$(( n + 1 ))
     done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
 
@@ -350,7 +355,7 @@ EOF
     # #2678: its records, from its reply file, through the one take.
     _TA_TAKE_FAIL=""
     if [[ "$_end" == "done_sentinel" ]]; then
-        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} "
+        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
         _ta_take "$repo" "$art" "$prompt_file" "$tier" || true
     fi
     unset ZBUILD_ROUTE_BASE_CODE
