@@ -23,6 +23,9 @@
 #              — or raises a finding about it, which keeps the try from passing
 # BR5 [change] a file no step's areas hold and no quote of build's names is a
 #              finding of build's (the trace check)
+# BR8 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
+#              own item: the good verdicts are kept though the check ends
+#              unusable, and the next check asks only for what is missing
 # BR7 [change] a finding of a stage that keeps no records yet (issue-acceptance,
 #              a lens: #2679) is answered in the same form, by its id; the
 #              answer is not a record of build's — it reaches build's result
@@ -156,6 +159,17 @@ for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
     _ids="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
     assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_ids"
 done
+
+# ── BR8 ──────────────────────────────────────────────────────────────────────
+_br6 p "scripts/zbuild" "scripts/other.sh"
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf '%s\n' "$_JUDGE"; }
+_JUDGE=$'BUSTP1-1: done — holds\n\nBUCHCK: open — it does not read the flag\nabout: BUSTP2-1'
+: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
+assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"
+_JUDGE='BUSTP2-1: done — holds'
+: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
+assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
+    "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q 'BUSTP1-1: done' "$TEST_TEMP_DIR/jp" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

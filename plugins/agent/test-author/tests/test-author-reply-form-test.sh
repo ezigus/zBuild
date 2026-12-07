@@ -20,6 +20,9 @@
 #              again is closed; a test record is judged again when a SPEC it
 #              proves changes, or a file the design wires changes (#2579 R3,
 #              #2477: the code its test exercises, opened or not)
+# TR5 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
+#              own item: the good verdicts are kept though the check ends
+#              unusable, and the next check asks only for what is missing
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -113,6 +116,21 @@ _ta_write_result "$A" pass "done" 1 >/dev/null 2>&1
 source "$REPO_ROOT/scripts/lib/judge-held.sh"
 _ja=""; judge_answers_to_v _ja "$A" RLTST
 assert_eq "[TR4] ...it reaches test-author's result, where the lens's check reads it" "RLTST-1: done — it checks the kept value now" "$_ja"
+
+# ── TR5 ──────────────────────────────────────────────────────────────────────
+printf '#!/usr/bin/env bash\nassert_eq "[DSFLAG-1] the flag is kept twice" 7 "$flag"\n' > "$R/tests/unit/flag2-test.sh"
+printf '# again\n' >> "$R/tests/unit/flag-test.sh"
+( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
+_TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_t2="$(_rec '[.records[] | select(.kind == "test" and .fields.file == "tests/unit/flag2-test.sh")][0].id')"
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+_JUDGE="$_tid: written — holds"$'\n\nTACHCK: open — it checks nothing — ACCEPTED IF: it checks the value\ncheck: corresponds\nabout: '"$_t2"$'\nquote: tests/unit/flag2-test.sh | a line that is not there'
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR5] one bad finding (its quote not in the file): the check ends unusable" "unusable" "$_TA_CHECK_OUTCOME"
+_JUDGE="$_t2: written — holds"
+: > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR5] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
+    "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q "^$_tid: written" "$TEST_TEMP_DIR/tp" && echo yes || echo no)"
 
 print_test_results
 exit $((FAIL > 0))

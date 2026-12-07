@@ -169,13 +169,16 @@ _build_steps_judge() {
     view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
-    _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]"
+    _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_ask "$framed" _bsj_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
-                && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken ;;
+                && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
+           # Its good verdicts are kept; an answer still unjudged makes the check
+           # unusable, and the next check asks for it (ADR-072 §3).
+           [[ -z "${_BSJ_LEFT:-}" || -n "$_BUILD_STEP_DISP" ]] || { _BUILD_STEP_DISP=unusable; _BUILD_STEP_NOTE="not judged: $_BSJ_LEFT"; } ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
            local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _BUILD_STEP_DISP="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_STEP_DISP" ]] || _BUILD_STEP_DISP=unavailable ;;
@@ -197,21 +200,24 @@ _bsj_ask() { route_to_model "${_BSJ_TIER:-T2}" "$1" </dev/null; }
 _bsj_hold() {
     local out
     out="$(jq -c --arg ids "$_BSJ_IDS" '
-        reduce .[] as $o ({ops: [], hard: [], raised: []};
+        reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
-            else .hard += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
+            else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
             (($o.fields.about // [])[0] // "") as $a
-            | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, about: <its id>"]
-              elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .hard += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
+            | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, about: <its id>"]
+              elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step", kinds: ["change"]})] | .raised += [{about: $a, check: "validator:step"}] end
           else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
-        | . as $s | .hard += [$ids | split(" ")[] | select(. != "") | select(. as $i | ($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not) | "\(.) has no answer: holds, or a finding about it"]' <<< "$1" 2>/dev/null)" || return 2
+        # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
+        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | ($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)]
+        | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]' <<< "$1" 2>/dev/null)" || return 2
     _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
     _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT=""
+    _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
     _BSJ_RAISED="$(jq -c '.raised' <<< "$out")"
+    _BSJ_LEFT="$(jq -r '.left | join(" ")' <<< "$out")"
     return 0
 }
 

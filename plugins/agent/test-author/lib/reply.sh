@@ -175,13 +175,16 @@ _ta_check() {
     framed="$(stage_prompt_compose_text --fresh "$(_ta_check_own)" \
         "THE SPECS (design's):"$'\n'"${specs:-(none)}"$'\n'"THE DESIGN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
-    _TCK_IDS=" $ids " _TCK_SPECS=" ${_ZBD_SPECS[*]-} " _TCK_TIER="$tier" _TCK_REPO="$repo"
+    _TCK_IDS=" $ids " _TCK_SPECS=" ${_ZBD_SPECS[*]-} " _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_reply_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         _tck_ask "$framed" _tck_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-}" \
-                && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken ;;
+                && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
+           # Its good verdicts are kept; a test record still unjudged makes the
+           # check unusable, and the next check asks for it (ADR-072 §3).
+           [[ -z "${_TCK_LEFT:-}" || -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unusable ;;
         4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _TA_CHECK_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_TA_CHECK_OUTCOME" ]] || _TA_CHECK_OUTCOME=unavailable ;;
         2) _TA_CHECK_OUTCOME=unusable ;;
@@ -213,30 +216,36 @@ _tck_ask() { route_to_model "${_TCK_TIER:-T2}" "$1" </dev/null; }
 _tck_hold() {
     local out k q w
     out="$(jq -c --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" '
-        reduce .[] as $o ({ops: [], hard: [], raised: [], quotes: []};
+        reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
-            if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .hard += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
+            if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
             ($o.fields.check // "") as $c | (($o.fields.about // [])[0] // "") as $a
-            | if ($c | IN("corresponds", "unasked", "untestable") | not) then .hard += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked or untestable"]
-              elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove, about: <its id>"]
-              elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown, about: <its id>"]
-              elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .hard += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-              elif $c != "untestable" and (($o.fields.quote // "") == "") then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
+            | if ($c | IN("corresponds", "unasked", "untestable") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked or untestable"]
+              elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove, about: <its id>"]
+              elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown, about: <its id>"]
+              elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
+              elif $c != "untestable" and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "untestable" then "design-part" else "test" end]})]
-                | .raised += [{about: $a, check: "validator:\($c)"}]
-                | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote}] else . end end
+                | .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
+                | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
           else .hard += ["line \($o.line): the check notes a test record it finds right (holds) or raises a finding about one; nothing else"] end)
-        | . as $s | .hard += [$ids | split(" ")[] | select(. != "") | select(. as $i | ($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not) | "\(.) has no answer: holds, or a finding about it"]' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
+        ' <<< "$1" 2>/dev/null)" || return 2
     _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT=""
-    _TA_CHECK_RAISED="$(jq -c '.raised' <<< "$out")"
-    while IFS=$'\x1f' read -r k q; do
+    _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
+    # ADR-072 §3: a finding whose quote is not there is left out; it costs only its own item.
+    local _badl="" ln
+    while IFS=$'\x1f' read -r k ln q; do
         [[ -n "$k" ]] || continue
         judge_quote_check_v w "$q" "" "$_TCK_REPO" && continue
-        _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $w"
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.q)"' <<< "$out")
+        _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"; _badl+=" $ln"
+    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q)"' <<< "$out")
+    _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$out")"
+    _TA_CHECK_RAISED="$(jq -c --arg b " $_badl " '[.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$out")"
+    # What this answer leaves without a verdict: asked again once, then left to the next check.
+    _TCK_LEFT="$(jq -rn --arg ids "$_TCK_IDS" --argjson ops "$_ZB_REC_HOLD_OPS" \
+        '[$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" ")' 2>/dev/null)"
+    [[ -z "$_TCK_LEFT" ]] || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$_TCK_LEFT: no answer — holds, or a finding about it"
     return 0
 }
 
