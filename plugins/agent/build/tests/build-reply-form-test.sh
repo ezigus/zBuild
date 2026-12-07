@@ -23,6 +23,10 @@
 #              — or raises a finding about it, which keeps the try from passing
 # BR5 [change] a file no step's areas hold and no quote of build's names is a
 #              finding of build's (the trace check)
+# BR7 [change] a finding of a stage that keeps no records yet (issue-acceptance,
+#              a lens: #2679) is answered in the same form, by its id; the
+#              answer is not a record of build's — it reaches build's result
+#              (data.answers), where that stage's check reads it (ADR-068 §6)
 # BR6 [change] a change record carries the digest of its step's files, so a
 #              kept judgement stands only while they are unchanged: a step said
 #              not needed is judged again when its file changes, however its
@@ -107,6 +111,18 @@ _BUILD_STEP_FINDINGS=(); _BUILD_STEP_ABOUT=()
 artifact_dir="$A" _build_trace_check $'scripts/zbuild\nscripts/other.sh' "$R"
 assert_eq "[BR5] a file no step holds and no quote names is a finding; one a step holds is not" "1|yes" \
     "${#_BUILD_STEP_FINDINGS[@]}|$([[ "${_BUILD_STEP_FINDINGS[0]:-}" == *scripts/other.sh* ]] && echo yes || echo no)"
+
+# ── BR7 ──────────────────────────────────────────────────────────────────────
+# issue-acceptance's finding, in its result (its own writer's form).
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"
+  stage_result_write "$A/issue-acceptance-result.json" fail "a requirement is not met" '{"findings":[{"id":"IAFND-1","text":"the flag is never read"}]}' ) >/dev/null 2>&1
+_r="$(_take $'IAFND-1: wrong — main() reads the flag\n| it is read in the argument loop\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
+assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
+( output_summary_json="$A/build-summary.json" artifact_dir="$A" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/zbuild"]' iterations=1 repo_root="$R"
+  scope_violations=(); scope_violations_created=()   # build sets them before it writes
+  _build_write_build_summary >/dev/null 2>&1 )
+_ja=""; judge_answers_to_v _ja "$A" IAFND
+assert_eq "[BR7] ...it reaches build's result, where issue-acceptance's check reads it" "IAFND-1: wrong — main() reads the flag it is read in the argument loop" "$_ja"
 
 # ── BR6 ──────────────────────────────────────────────────────────────────────
 ( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1

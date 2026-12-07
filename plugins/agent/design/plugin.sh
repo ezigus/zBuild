@@ -79,8 +79,10 @@ _design_write_outcome() {
         _wiring="$(jq -Rnc '[inputs | select(length > 0 and . != "none")] | unique' <<< "$_wl" 2>/dev/null || true)"
         [[ -n "$_wiring" ]] || _wiring="[]"
     fi
+    # #2679: design's answers to the findings of stages that keep no records yet.
+    local _ja="[]"; zb_stage_judge_answers_json_v _ja "$dir/design-judge-answers.txt"
     stage_result_write "$dir/design-verdict.json" "$outcome" "$reason" \
-        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w}')" 2>/dev/null \
+        "$(jq -nc --arg at "$_at" --arg sha "$_sha" --argjson w "${_wiring:-[]}" --argjson ja "$_ja" '{authored_at: $at, authored_at_commit: $sha, wiring_files: $w} + (if ($ja | length) > 0 then {answers: $ja} else {} end)')" 2>/dev/null \
         || warn "_design_write_outcome: failed to write design-verdict.json (outcome=$outcome)"
 }
 

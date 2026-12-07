@@ -109,7 +109,9 @@ _ta_ask() {
         (( _c == 0 || _c == 1 )) || return "$_c"
     fi
     [[ -s "$_TA_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_TA_REPLY_FILE" || true; }
-    if [[ -n "${_r//[[:space:]]/}" ]]; then printf '%s\n' "$_r"; else printf '%s\n' "${_ROUTE_LOOP_LAST_RESPONSE:-}"; fi
+    [[ -n "${_r//[[:space:]]/}" ]] || _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
+    # Answers to findings of stages that keep no records yet go to its result (#2679).
+    zb_stage_judge_answers_take "$_r" "${_TA_JUDGE_IDS:-}" "$_TA_JUDGE_FILE"
 }
 
 # _ta_take <repo> <art> <prompt_file> <tier> — the call's reply, held to its
@@ -118,7 +120,9 @@ _ta_take() {
     local repo="$1" art="${2%/}" msg rc=0
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
-    local -x _TA_PROMPT_FILE="$3" _TA_TIER="$4" _TA_REPO="$repo"
+    local -x _TA_PROMPT_FILE="$3" _TA_TIER="$4" _TA_REPO="$repo" _TA_JUDGE_IDS="" _TA_JUDGE_FILE="$art/test-author-judge-answers.txt"
+    zb_stage_judge_ids_v _TA_JUDGE_IDS "$art"
+    : > "$_TA_JUDGE_FILE" 2>/dev/null || true
     local _TA_FIRST_PROMPT; _TA_FIRST_PROMPT="$(cat "$3")"
     zb_rec_reply_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_ask "$_TA_FIRST_PROMPT" _ta_hold > /dev/null 2>&1 || rc=$?

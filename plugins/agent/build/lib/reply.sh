@@ -139,7 +139,9 @@ _build_ask() {
         (( _c == 0 || _c == 1 )) || return "$_c"
     fi
     [[ -s "$_BUILD_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_BUILD_REPLY_FILE" || true; }
-    if [[ -n "${_r//[[:space:]]/}" ]]; then printf '%s\n' "$_r"; else printf '%s\n' "${_ROUTE_LOOP_LAST_RESPONSE:-}"; fi
+    [[ -n "${_r//[[:space:]]/}" ]] || _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
+    # Answers to findings of stages that keep no records yet go to build's result (#2679).
+    zb_stage_judge_answers_take "$_r" "${_BUILD_JUDGE_IDS:-}" "$_BUILD_JUDGE_FILE"
 }
 
 # _build_take <repo> <art> <prompt_file> <tier> — build's reply, held to its
@@ -149,7 +151,9 @@ _build_take() {
     local repo="$1" art="${2%/}" msg rc=0
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
     _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records"; return 1; }
-    local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo"
+    local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo" _BUILD_JUDGE_IDS="" _BUILD_JUDGE_FILE="$art/build-judge-answers.txt"
+    zb_stage_judge_ids_v _BUILD_JUDGE_IDS "$art"
+    : > "$_BUILD_JUDGE_FILE" 2>/dev/null || true
     local _BUILD_FIRST_PROMPT; _BUILD_FIRST_PROMPT="$(cat "$3")"
     zb_rec_reply_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
         _build_ask "$_BUILD_FIRST_PROMPT" _build_hold > /dev/null 2>&1 || rc=$?

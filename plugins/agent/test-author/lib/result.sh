@@ -57,10 +57,13 @@ _ta_write_result() {
         [[ -n "$_tfh" ]] || _tfh="{}"
     fi
     local _data
-    # #2678: its answers are its records (reply.sh), not its result.
-    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --argjson f "$fnd" --arg e "$ends" \
+    # #2678: its answers are its records (reply.sh), not its result; its answers
+    # to the findings of stages that keep no records yet are here (#2679).
+    local _ja="[]"; zb_stage_judge_answers_json_v _ja "$dir/test-author-judge-answers.txt"
+    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --argjson f "$fnd" --arg e "$ends" --argjson ja "$_ja" \
         '{specs_covered: $n, owned_files: $o, testfiles: $t}
          + (if ($f | length) > 0 then {findings: $f} else {} end)
+         + (if ($ja | length) > 0 then {answers: $ja} else {} end)
          + (if $e == "ends_round" then {ends_round: true} else {} end)')"
     if ! stage_result_write "$dir/test-author-result.json" "$o" "$r" "$_data"; then
         _ta_emit "test_author.result.write_failed" "dir=$dir"

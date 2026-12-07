@@ -203,3 +203,51 @@ zb_stage_validator_judged() {
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
+
+# ─── Answers to the findings of stages that keep no records yet ──────────────
+# Issue-acceptance and the lenses keep their findings in their results until
+# #2679 makes them records. A stage answers one in the one reply form, by its
+# id (<id>: fixed|wrong|not-mine — why); the answer is not a record of the
+# answering stage's: it goes in its result's data.answers, where that stage's
+# check reads it (judge_answers_to, ADR-068 §6). Removed with #2679.
+
+# zb_stage_judge_ids_v <var> <artifact_dir> — the ids of the findings earlier
+# results hold (data.findings[].id), space separated. One jq.
+zb_stage_judge_ids_v() {
+    local -n _zsj="$1"; local -a fs=(); local f
+    _zsj=""
+    for f in "${2%/}"/*.json; do [[ -f "$f" && "$f" != *-records.json ]] && fs+=("$f"); done
+    (( ${#fs[@]} )) || return 0
+    _zsj="$(jq -rn '[inputs | (.data.findings // [])[]? | objects | .id? | strings] | unique | join(" ")' "${fs[@]}" 2>/dev/null)"
+    return 0
+}
+
+# zb_stage_judge_answers_take <reply> <ids> <file> — prints <reply> without its
+# answers to <ids>; each is appended to <file> as "<id>: done|wrong|not mine —
+# <why>" (its "| " lines joined), in the words that check reads. A reply that
+# held only such answers is printed as LOOP_COMPLETE.
+zb_stage_judge_answers_take() {
+    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w
+    local _zja_re='^([A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
+    while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
+        if [[ -n "$_zja_cur" && "$_zja_l" == "| "* ]]; then _zja_cur+=" ${_zja_l#| }"; continue; fi
+        [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""
+        if [[ "$_zja_l" =~ $_zja_re && "$_zja_ids" == *" ${BASH_REMATCH[1]} "* ]]; then
+            _zja_w="${BASH_REMATCH[2]}"; [[ "$_zja_w" == fixed ]] && _zja_w="done"; [[ "$_zja_w" == not-mine ]] && _zja_w="not mine"
+            _zja_cur="${BASH_REMATCH[1]}: $_zja_w — ${BASH_REMATCH[4]}"; continue
+        fi
+        _zja_rest+="$_zja_l"$'\n'
+    done <<< "$1"
+    [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"
+    # A reply that was only such answers raises nothing more.
+    [[ -n "${_zja_rest//[[:space:]]/}" || "$1" == "$_zja_rest" ]] || _zja_rest="LOOP_COMPLETE"
+    printf '%s' "$_zja_rest"
+}
+
+# zb_stage_judge_answers_json_v <var> <file> — the answers <file> holds as a
+# JSON array of strings, the latest for each id.
+zb_stage_judge_answers_json_v() {
+    local -n _zsjj="$1"; _zsjj="[]"
+    [[ -s "$2" ]] || return 0
+    _zsjj="$(jq -Rnc '[inputs | select(length > 0)] | reverse | unique_by(split(":")[0]) | sort' < "$2" 2>/dev/null)" || _zsjj="[]"
+}

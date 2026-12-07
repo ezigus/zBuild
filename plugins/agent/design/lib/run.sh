@@ -33,14 +33,16 @@ _design_ask() {
     _out="$(route_to_model "${_DESIGN_TIER:-T2}" "$1" </dev/null)" || _rc=$?
     [[ -s "$reply_copy" ]] && { IFS= read -r -d '' _copy < "$reply_copy" || true; }
     printf '%s' "$_rc" > "$reply_copy.rc" 2>/dev/null || true
-    if [[ -n "${_copy//[[:space:]]/}" ]]; then printf '%s\n' "$_copy"; return 0; fi
+    # Answers to findings of stages that keep no records yet go to design's result (#2679).
+    if [[ -n "${_copy//[[:space:]]/}" ]]; then zb_stage_judge_answers_take "$_copy" "${_DESIGN_JUDGE_IDS:-}" "$_DESIGN_JUDGE_FILE"; return 0; fi
     (( _rc == 0 )) || return "$_rc"
-    printf '%s\n' "$_out"
+    zb_stage_judge_answers_take "$_out" "${_DESIGN_JUDGE_IDS:-}" "$_DESIGN_JUDGE_FILE"
 }
 
 # _design_stage_run_inner <scope_manifest> <artifact_dir> — one try.
 _design_stage_run_inner() {
     local scope_manifest="$1" artifact_dir="${2:-}"
+    : "$scope_manifest"   # #2508: design names no files; the argument is kept for callers
     if [[ -z "$artifact_dir" ]]; then
         error "_design_stage_run_inner: requires <scope_manifest> <artifact_dir>"
         return 1
@@ -106,7 +108,9 @@ $_data
     printf '%s\n' "$_composed" > "$prompt_input_file"
 
     # 1. The writing call, through the one take.
-    local rc=0
+    local rc=0 _DESIGN_JUDGE_IDS="" _DESIGN_JUDGE_FILE="$artifact_dir/design-judge-answers.txt"
+    zb_stage_judge_ids_v _DESIGN_JUDGE_IDS "$artifact_dir"
+    : > "$_DESIGN_JUDGE_FILE" 2>/dev/null || true
     _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
     zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json)" _design_ask "$_composed" _design_hold > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?

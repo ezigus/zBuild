@@ -26,6 +26,9 @@
 #              finding it does not raise again is closed
 # DR6 [change] a finding another stage raised about a part of design's is
 #              shown to it, and its answer (fixed) is kept in design's records
+# DR8 [change] a finding of a stage that keeps no records yet (a lens: #2679)
+#              is answered in the same form, by its id; the answer reaches
+#              design's result (data.answers), where that check reads it
 # DR7 [change] every reader reads the records by their fields: the contract
 #              (earlier_acceptance_contract finds design's records), its SPEC
 #              ids, statuses, words, covers and parts, the wiring, the steps'
@@ -153,6 +156,18 @@ V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by D
 _o="$(_design)"
 assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "TAFLAG-1: open — DSFLAG-1 cannot be tested as written"
 assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec '[.answers[] | select(.id == "TAFLAG-1")][0].state')"
+
+# ── DR8 ──────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=9
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"
+  stage_result_write "$ART/lens-scope-result.json" fail "a SPEC goes beyond the issue" '{"findings":[{"id":"RLSCP-1","text":"DSPRNT-1 prints more than asked"}]}' ) >/dev/null 2>&1
+W=('RLSCP-1: wrong — the issue asks for the value printed')
+_o="$(_design)"
+assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
+# shellcheck source=../../scripts/lib/judge-held.sh
+source "$REPO_ROOT/scripts/lib/judge-held.sh"
+_ja=""; judge_answers_to_v _ja "$ART" RLSCP
+assert_eq "[DR8] ...it reaches design's result, where the lens's check reads it" "RLSCP-1: wrong — the issue asks for the value printed" "$_ja"
 
 # ── DR7 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/acceptance-block.sh

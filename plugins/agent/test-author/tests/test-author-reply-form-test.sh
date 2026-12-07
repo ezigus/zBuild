@@ -18,6 +18,9 @@
 #              a finding about it (corresponds, unasked), or about a SPEC no
 #              test can prove (untestable, for design); one it does not raise
 #              again is closed
+# TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
+#              is answered in the same form, by its id; the answer reaches
+#              test-author's result (data.answers), where that check reads it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -86,6 +89,17 @@ _JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding not raised again is closed" "DSFLAG-1|closed" \
     "$_TA_CHECK_UNTESTABLE|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].state')"
+
+# ── TR4 ──────────────────────────────────────────────────────────────────────
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"
+  stage_result_write "$A/lens-tests-result.json" fail "a test proves nothing" '{"findings":[{"id":"RLTST-1","text":"flag-test checks nothing"}]}' ) >/dev/null 2>&1
+_r="$(_take $'RLTST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
+assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
+_ta_write_result "$A" pass "done" 1 >/dev/null 2>&1
+# shellcheck source=../../../../scripts/lib/judge-held.sh
+source "$REPO_ROOT/scripts/lib/judge-held.sh"
+_ja=""; judge_answers_to_v _ja "$A" RLTST
+assert_eq "[TR4] ...it reaches test-author's result, where the lens's check reads it" "RLTST-1: done — it checks the kept value now" "$_ja"
 
 print_test_results
 exit $((FAIL > 0))
