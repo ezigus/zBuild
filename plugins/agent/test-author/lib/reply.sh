@@ -252,7 +252,6 @@ _tck_hold() {
 # _ta_check_own — the check call's own part.
 _ta_check_own() {
     cat <<'EOF'
-## What you own
 Your job: judge each of test-author's test records — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
 SPEC demands: its When, and each of its Thens, a check that fails when the code
@@ -260,6 +259,9 @@ does not do it — never one that passes whatever the code does, and never one
 that tests something else. A check with no tag must test what a SPEC or a design
 step asks for (a line changed for what a step changes is asked for by that step;
 a line that only checks a tagged test's own setup happened is part of that test).
+A test aimed at the right thing but narrower than the part — fewer of its
+cases, a weaker check — does not do that part: it does not correspond, and the
+finding says what it leaves out.
 
 Answer each test record, by its id, one block each, a blank line after each:
 <its id>: written — holds

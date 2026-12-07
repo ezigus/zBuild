@@ -8,7 +8,8 @@
 #
 #   E1 [change]: the six sections, each once, in the contract order — From the
 #                repo, What you own, What you judge against, Previous work, What
-#                you must not do, Rules for this stage
+#                you must not do, Rules for this stage (#2678: design's
+#                records are the design every stage reads)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
 #   E3 [change]: every model-calling stage has a composer here: a new stage is
 #                covered or this test fails
@@ -45,6 +46,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="prompt-contract" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/stage-prompt.sh
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 print_test_header "every model-calling stage sends a prompt in the contract order"
@@ -81,24 +87,10 @@ _fixture() {
     printf 'scope: all\n' > "$fix/state/scope-manifest.md"
     printf '{"schema_version":1}\n' > "$fix/state/pipeline-state.json"
     printf '%s\n' '{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"s1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}' > "$ad/plan.json"
-    cat > "$ad/design.md" <<'EOF'
-# Design
-
-## Decision
-Write the result on every exit.
-
-```scope
-foo.sh
-tests/acc-test.sh
-```
-
-```acceptance
-SPEC-1[code]: the stage writes its result on every exit
-TESTFILES:
-SPEC-1: tests/acc-test.sh
-WIRING: none
-```
-EOF
+    zb_test_design "$ad" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it runs\nparts: Then: its result is written\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
+    zb_test_requirements "$fix/req" '{"requirements":[{"id":"RQRSLT-1","text":"make the stage write its result"}]}' >/dev/null
+    jq -n --arg d "$ad/design-records.json" --arg r "$fix/req/intake-records.json" '{inputs: {d: $d, r: $r}}' > "$fix/state/stage-inputs.json"
+    export ZBUILD_STAGE_INPUTS="$fix/state/stage-inputs.json"
     printf '%s' "$ad"
 }
 
@@ -115,7 +107,7 @@ _c_intake() { ( ad="$(_fixture intake)"; export ZBUILD_REPO_ROOT="${ad%/state/ar
 _c_design() { ( ad="$(_fixture design)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/design.txt"; return 1; }
-    _design_stage_run_inner "${ad%/artifacts}/scope-manifest.md" "$ad/design-out.md" "$ad" ) >/dev/null 2>&1; }
+    _design_stage_run_inner "${ad%/artifacts}/scope-manifest.md" "$ad" ) >/dev/null 2>&1; }
 _c_build() { ( ad="$(_fixture build)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     route_to_model_loop() { cp "$2" "$RAW/build.txt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; return 1; }
@@ -139,14 +131,14 @@ _c_review_lens() { ( ad="$(_fixture review-lens)"
     _review_lens_run_inner correctness "${ad%/artifacts}/scope-manifest.md" "$ad/bundle.txt" "$ad/lens.json" "$ad" ) >/dev/null 2>&1; }
 # #2369: design's second model call — does the design cover the issue? Captured
 # beside design's own prompt and checked like a stage.
-_c_design_coverage() { ( ad="$(_fixture design-coverage)"
+_c_design_coverage() { ( ad="$(_fixture design-coverage)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'VERDICT: covered\nREASON: r\n'; }
-    _design_coverage "$ad/design.md" "- R-1: make the stage write its result" T2 ) >/dev/null 2>&1; }
+    route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'RQRSLT-1: holds — covered by DSRSLT-1\n\nDSRSLT-1: proposed — holds\n'; }
+    _design_validate "$ad/design-records.json" "${ad%/state/artifacts}/req/intake-records.json" "" "" "" T2 ) >/dev/null 2>&1; }
 _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts}"
     zb_test_issue_output "$sd" "ISSUE-TEXT: make the stage write its result" >/dev/null
     printf 'diff --git a/foo.sh b/foo.sh\n' > "$ad/d.patch"
-    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design.md" --arg p "$ad/d.patch" \
+    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design-records.json" --arg p "$ad/d.patch" \
         '{schema_version:2, stage:"issue-acceptance", inputs:{a:$g, b:$d, c:$p}}' > "$sd/idx.json"
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
@@ -165,19 +157,15 @@ _c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
     route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
     ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \
         issue_check_run issue-check "$sd/pipeline-state.json" ) >/dev/null 2>&1; }
-# #2370: test-author's check of its own assertions asks about one SPEC, and
-# about every SPEC at once (#2467: the same prompt, with one SPEC or several).
-# Checked beside test-author's own prompt.
-_c_test_author_check() { ( source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$_SC_CAP"; return 1; }
-    # shellcheck disable=SC2034  # read through namerefs
-    { _ids=(SPEC-1); _txts=($'the stage writes its result\n  When: it runs\n  Then 1: its result is written'); _srcs=('assert_eq "[SPEC-1] x" 1 "$got"'); }
-    _SC_CAP="$RAW/test-author-check.txt"
-    _sc_call T2 "$(_sc_batch_prompt _ids _txts _srcs 'the test file')" >/dev/null
-    # shellcheck disable=SC2034  # read through namerefs
-    { _ids+=(SPEC-2); _txts+=("the stage reads its input"); _srcs+=('assert_eq "[SPEC-2] y" 1 "$got"'); }
-    _SC_CAP="$RAW/test-author-check-batch.txt"
-    _sc_call T2 "$(_sc_batch_prompt _ids _txts _srcs)" >/dev/null ) >/dev/null 2>&1; }
+# #2370: test-author's check of its own tests (#2678: one call over its test
+# records). Checked beside test-author's own prompt.
+_c_test_author_check() { ( ad="$(_fixture test-author-check)"; R="${ad%/state/artifacts}"
+    export ZBUILD_REPO_ROOT="$R"
+    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+    printf 'assert_eq "[DSRSLT-1] x" 1 "$got"\n' > "$R/tests/acc-test.sh"
+    _ta_records_set "$ad" add >/dev/null 2>&1
+    route_to_model() { printf '%s' "$2" > "$RAW/test-author-check.txt"; return 1; }
+    _ta_check "$ad/design-records.json" "$R" T2 "$ad" ) >/dev/null 2>&1; }
 
 # ─── E3: every model-calling stage has a composer ───────────────────────────
 STAGES=()
@@ -226,8 +214,7 @@ for _s in "${STAGES[@]}"; do
     _check "$_s" "$RAW/$_s.txt"
 done
 _c_test_author_check
-_check "test-author (check, one pair)" "$RAW/test-author-check.txt"
-_check "test-author (check, batch)" "$RAW/test-author-check-batch.txt"
+_check "test-author (check)" "$RAW/test-author-check.txt"
 _c_design_coverage
 _check "design (coverage call)" "$RAW/design-coverage.txt"
 
@@ -243,7 +230,7 @@ for _pid in $_pinned; do
 done
 assert_eq "[E5] the persona perspectives were read (fixture live)" "1" "$([[ ${#_persp[@]} -ge 4 ]] && echo 1 || echo 0)"
 _framed=""
-for _s in "${STAGES[@]}" test-author-check test-author-check-batch design-coverage; do
+for _s in "${STAGES[@]}" test-author-check design-coverage; do
     [[ -s "$RAW/$_s.txt" ]] || continue
     for _pp in "${_persp[@]}"; do
         grep -qF -- "$_pp" "$RAW/$_s.txt" && { _framed+="$_s "; break; }
@@ -255,7 +242,7 @@ assert_eq "[E5] no plugin frames a persona itself" "" "$_callers"
 
 # ─── E6: What you own opens with the job ─────────────────────────────────────
 _bad=""
-for _s in "${STAGES[@]}" test-author-check test-author-check-batch design-coverage; do
+for _s in "${STAGES[@]}" test-author-check design-coverage; do
     f="$RAW/$_s.txt"; [[ -s "$f" ]] || continue
     _first="$(awk '/^## What you own/{p=1;next} p && NF {print; exit}' "$f")"
     if [[ "$_first" =~ ^# || "$_first" == *"OUTPUT CONTRACT"* || "$_first" =~ ^You\ are\ (an?|the)\  \
@@ -282,12 +269,12 @@ _m "[M3] issue-acceptance: a behaviour runs when the program runs" issue-accepta
 _m "[M3] ...a new file nothing uses" issue-acceptance "a new file nothing uses"
 _m "[M3] ...a test put off is not a test" issue-acceptance "a test the change puts off"
 _m "[M3] ...behaviour made optional does not meet it" issue-acceptance "behaviour the change makes optional"
-_m "[M4] test-author's check: a narrower test does not do the part" test-author-check-batch "narrower than the part"
+_m "[M4] test-author's check: a narrower test does not do the part" test-author-check "narrower than the part"
 _m "[M5] monitor: a failure that says why" monitor "says why"
 _m "[M5] ...and a failed step's way back" monitor "a way back"
 _m "[M7] intake's check: a listed requirement narrower than the issue misses the rest" intake-check "narrower than the issue's words"
 _m "[M6] design: the smallest design" design "the smallest design"
-_m "[M8] design's coverage check: a requirement too loose for any SPEC to settle is said so" design-coverage "a finding against the requirement"
+_m "[M8] design's coverage check: a requirement too loose for any SPEC to settle is said so" design-coverage "the issue must be fixed by its owner"
 _m "[M6] ...the patterns the code already follows" design "patterns the code already follows"
 
 # ─── T1: test-author checks the value itself ────────────────────────────────
