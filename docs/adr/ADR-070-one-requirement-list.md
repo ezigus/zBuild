@@ -282,7 +282,7 @@ Intake's requirements are its records (ADR-077): a model writes a code and never
 
 - §1 amendment 2026-11-16 (#2555: an issue's terms travel word for word) → `tests/unit/issue-terms-test.sh` TM1 (copied word for word, no model), TM2 (none without a section), TM3 (a kept list gets them; the reader), TM4 (design's prompt), TM5 (the coverage check, and contradicts for a term used differently), TM6 (test-author's and issue-acceptance's prompts), TM7 (CRLF, a `#` line in a fence, `## Terms:`, `## TERMS`, a heading inside a fence)
 
-- §1 amendment 2026-11-15 (#2550: a limit keeps its "Do not"; the lists; intake's numbers from its check's count) → `tests/unit/limits-test.sh` LM1–LM4, LM9, LM10, LM12; `tests/unit/ids-one-rule-test.sh` N1, N5; `tests/unit/intake-requirements-model-test.sh` I8
+- §1 amendment 2026-11-15 (#2550: a limit keeps its "Do not"; the lists; intake's numbers from its check's count) → `tests/unit/limits-test.sh` LM1–LM4, LM9, LM10, LM12; `tests/unit/ids-one-rule-test.sh` N1, N5; `tests/unit/intake-requirements-model-test.sh` I8 (#2678: ids-one-rule N1, N5 retired — the records file gives every id: record-file-test.sh F1, F9)
 
 - Amendment 2026-11-09 (#2508) §4 → `tests/unit/design-names-no-files-test.sh` N1, N8 (no scope block is asked for or required), N9–N10 (UNCLEAR lines); `tests/unit/issue-acceptance-unasked-test.sh` U1–U4 (the change is held to the requirements)
 - Amendment 2026-11-08 (#2495) §4 → `tests/unit/design-coverage-test.sh` NS1 (the prompt asks for no scope verdict), NS2 (a reply with no scope lines is complete, in one call), NS3 (a scope line is no finding), X3 (the scope is not shown to judge)
