@@ -79,7 +79,7 @@ _design_stage_run_inner() {
     if [[ -s "$rec" ]]; then
         _start="Your design so far is shown under YOUR DESIGN, with the findings of your own checks. Refine it: check every part against the code as it is now and the issue's requirements as they are now, change what no longer holds, and fix what each finding names. Keep what still holds; do not start over."
     else
-        _start="There is no design yet. Write a first version early, saving it to the working copy as you go, then improve it."
+        _start="There is no design yet. Write a first version early, saving it to the file above as you go, then improve it."
     fi
     _design_judged_rules_v _judged  # #2668 (ADR-073 §5): the check's rules, in its words
     _triage="A finding is yours only if changing the design would fix it. Leave the others — a bug in the code, a test that does not run, a lint failure — and do not investigate them; answer each: not-mine, saying which kind must change."
@@ -96,7 +96,7 @@ _design_stage_run_inner() {
 $_data
 
 ## What you must not do
-- Do not write any file other than the working copy above and your notes file.
+- Do not write any file other than the file above and your notes file.
   Do not change the code: the design says what changes, it does not make the
   change.")"; then
         error "_design_stage_run_inner: the prompt could not be composed — the engine's blocks are missing"

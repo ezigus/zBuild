@@ -9,14 +9,13 @@
 # and told it the ONLY file it may write is design.md — so not even its notes.
 #
 #   D1 [change] What you own opens with design's job: the decisions and the
-#               acceptance contract, saved as it goes; a finding
-#               that a design change would fix is answered in the design;
-#               design does not debug code
+#               acceptance contract, saved as it goes (its records, written to
+#               its reply file: #2678); a finding a design change would fix is
+#               design's, the others it leaves and does not investigate
 #   D2 [change] design is not sent on an exhaustive read; since #2508 it lists
 #               no files at all, so there is no scope to hunt for
-#   D3 [change] design may write its notes file as well as its design (the
-#               working copy, ADR-068 §8)
-#   D4 [guard]  a design the call wrote before it timed out is kept
+#   D3 [change] design may write its notes file as well as its reply file
+#   D4 [guard]  what the call wrote before it timed out is kept: its records
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,13 +29,13 @@ setup_test_env "design-writes-as-it-goes"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# The model writes a design where its prompt says, then returns MOCK_RC
-# (124: its time ran out).
-MOCK_RC=0
+# The model writes its records to the file its prompt names, then returns
+# MOCK_RC (124: its time ran out).
+MOCK_RC=0 MOCK_TEXT="the first decision"
 route_to_model() {
-    local _t; _t="$(zb_test_prompt_write_path "$2")"
-    mkdir -p "$(dirname "$_t")"
-    printf '# Design\n\n```scope\nfoo.sh\n```\n' > "$_t"
+    printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"
+    local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"
+    printf '%s\n' "DSDECI: proposed — $MOCK_TEXT" 'type: decision' > "$_t"
     return "$MOCK_RC"
 }
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
@@ -45,22 +44,19 @@ FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX"
 git -C "$FIX" init -q && git -C "$FIX" config user.email t@t && git -C "$FIX" config user.name t
 ARTIFACT_DIR="$FIX/state/artifacts"; mkdir -p "$ARTIFACT_DIR"
 SCOPE_MANIFEST="$FIX/state/scope-manifest.md"; printf '+ ./\n' > "$SCOPE_MANIFEST"
-PLAN_JSON="$ARTIFACT_DIR/plan.json"
-printf '%s\n' '{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","areas":["foo.sh"]}],"open_questions":[]}' > "$PLAN_JSON"
-OUTPUT_MD="$ARTIFACT_DIR/design.md"
 export ZBUILD_REPO_ROOT="$FIX"
 
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
-P="$(cat "$ARTIFACT_DIR/design-prompt.txt" 2>/dev/null)"
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
+P="$(cat "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
 FLAT="$(tr '\n' ' ' <<< "$P" | tr -s ' ')"
 
 print_test_section "D1: the job, first"
 _own="$(awk '/^## What you own/{f=1;next} f&&/^## /{exit} f' <<< "$P" | sed '/^[[:space:]]*$/d' | sed -n 1p)"
 assert_contains "[D1] What you own opens with the job" "$_own" "Your job: write the design"
-assert_contains "[D1] ...saved as it goes" "$FLAT" "Save it as you go"
-assert_contains "[D1] ...a design on disk counts" "$FLAT" "a design on disk when your time runs out still counts"
-assert_contains "[D1] a finding a design change would fix is answered in the design" "$FLAT" "Answer each of those in the design"
-assert_contains "[D1] design does not debug code" "$FLAT" "You do not debug code or work out why a test fails"
+assert_contains "[D1] ...saved as it goes" "$FLAT" "write it to this EXACT absolute path as you go"
+assert_contains "[D1] ...what the file holds counts" "$FLAT" "What the file holds when your time runs out still counts"
+assert_contains "[D1] a finding a design change would fix is design's" "$FLAT" "A finding is yours only if changing the design would fix it."
+assert_contains "[D1] design does not debug code" "$FLAT" "a bug in the code, a test that does not run, a lint failure — and do not investigate them"
 
 print_test_section "D2: no exhaustive read, and no file list to hunt for"
 if grep -qiE "EXHAUSTIVE" <<< "$P"; then
@@ -80,15 +76,13 @@ if grep -qF "The ONLY file you write is the design.md" <<< "$FLAT"; then
 else
     assert_pass "[D3] no ban on the notes file"
 fi
-assert_contains "[D3] the only files are its design and the notes file" "$FLAT" "Do not write any file other than the working copy above and your notes file"
+assert_contains "[D3] the only files are its reply file and the notes file" "$FLAT" "Do not write any file other than the file above and your notes file"
 
-print_test_section "D4: a design written before a timeout is kept"
-rm -f "$OUTPUT_MD" "$ARTIFACT_DIR/design-draft.md"; MOCK_RC=124
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
-# It has no acceptance block, so it fails its checks: it stays as the working
-# copy for the next run rather than being thrown away.
-assert_contains "[D4] the design written before the timeout is kept" \
-    "$(cat "$ARTIFACT_DIR/design-draft.md" 2>/dev/null)" '```scope'
+print_test_section "D4: what was written before a timeout is kept"
+MOCK_RC=124 MOCK_TEXT="the decision written before the time ran out"; export ZBUILD_STAGE_TRY=2
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
+assert_contains "[D4] the records written before the timeout are kept" \
+    "$(jq -r '[.records[] | .text] | join("|")' "$ARTIFACT_DIR/design-records.json" 2>/dev/null)" "the decision written before the time ran out"
 
 cleanup_test_env
 print_test_results
