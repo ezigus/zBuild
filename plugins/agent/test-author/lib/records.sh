@@ -24,6 +24,9 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../..
 declare -F zb_rec_message >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-view.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+# #2678: its calls' records, through the one take.
+# shellcheck source=reply.sh
+source "${BASH_SOURCE[0]%/*}/reply.sh"
 
 # _ta_is_record <artifact_dir> <id> — rc 0 when another stage's records file
 # there holds <id> (zb_stage_is_record).
@@ -53,10 +56,8 @@ _ta_records_write() {
         zb_rec_apply "$rec" test-author "[]" > /dev/null; return
     fi
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
-    # Its answers to other stages' records (zb_stage_answer_ops_v): a not mine
-    # naming test-author itself names no one.
+    # #2678: its answers are written by its take (reply.sh), not here.
     local answers="[]"
-    zb_stage_answer_ops_v answers "$art" test-author test _TA_ANSWERS || return
     for l in ${_TA_REC_LINES[@]+"${_TA_REC_LINES[@]}"}; do
         k="${l#*$'\x1f'}"; lines+="$l"$'\x1f'"${_TA_REC_FILE[$k]:-}"$'\x1e'
     done
@@ -71,12 +72,13 @@ _ta_records_write() {
       | (if $ok then [$doc.records[] | objects | select(.kind != "test")] else [] end) as $have
       | (if $ok then [$doc.records[] | objects | select(.kind == "test")] else [] end) as $tst
       # Each test file of the contract: a test record, matched by its file.
-      | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != "")))}] as $tw
+      | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != ""))), digest: (.[2] // "")}] as $tw
       | ($code[0:2] + "TEST") as $tc
       | ([$tw[] | . as $w | ([$tst[] | select(.state == "written" and .fields.file == $w.file)][0]) as $r
-          | if $r == null then {op: "new", kind: "test", code: $tc, text: "the test file \($w.file)", fields: {type: "test-file", file: $w.file, requirements: $w.reqs}}
-            elif ($r.fields.requirements // []) != $w.reqs then {op: "field", id: $r.id, field: "requirements", value: $w.reqs}
-            else empty end]
+          | if $r == null then {op: "new", kind: "test", code: $tc, text: "the test file \($w.file)", fields: ({type: "test-file", file: $w.file, requirements: $w.reqs} + (if $w.digest != "" then {digest: $w.digest} else {} end))}
+            else (if ($r.fields.requirements // []) != $w.reqs then {op: "field", id: $r.id, field: "requirements", value: $w.reqs} else empty end),
+                 # Its file changed: its digest moves it, so its status is stated again.
+                 (if $w.digest != "" and ($r.fields.digest // "") != $w.digest then {op: "field", id: $r.id, field: "digest", value: $w.digest} else empty end) end]
          + (if $scope == "all" then [$tst[] | select(.state == "written") | . as $r | select(any($tw[]; .file == $r.fields.file) | not)
             | {op: "move", id: .id, to: "removed", at: "written"}] else [] end)) as $tops
       | ($ran | split("\u001f") | map(select(. != ""))) as $ranl
@@ -129,9 +131,13 @@ _ta_test_items_v() {
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
     # Files, and each file's SPECs, in name order: the same order each try.
     local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"
-    for f in $fs; do
+    # Each file's digest, in one git call for all of them.
+    local -a _tf=() _dg=(); local _i=0
+    read -ra _tf <<< "$fs"
+    (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" 2>/dev/null || true)
+    for f in "${_tf[@]}"; do
         _acceptance_sort_words_v id "${byf[$f]}"
-        _tti+="$f"$'\x1f'"$id"$'\x1e'
+        _tti+="$f"$'\x1f'"$id"$'\x1f'"${_dg[_i]:-}"$'\x1e'; _i=$((_i + 1))
     done
     return 0
 }

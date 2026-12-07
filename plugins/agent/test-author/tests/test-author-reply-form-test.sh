@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# test-author-reply-form-test.sh — test-author answers and reports in the one
+# record reply form through the one take, and its check call is its validator
+# over its test records (#2677, #2678, ADR-077 §8; decided with the user
+# 2026-12-06: every rebuilt stage in the new shape).
+#
+# TR1 [change] its reply file in the record form: an answer to a finding raised
+#              for it (fixed) is kept in its records; an ANSWER line is a form
+#              problem, the call run again
+# TR2 [change] a SPEC the code from before this change already meets is a
+#              finding of its for design (check: already-done), its quote
+#              checked in that code; one whose quote is not there is asked
+#              again, then unusable
+# TR3 [change] its check call notes each test record it finds right (holds) —
+#              not judged again until its file changes (its digest) — or raises
+#              a finding about it (corresponds, unasked), or about a SPEC no
+#              test can prove (untestable, for design); one it does not raise
+#              again is closed
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# shellcheck source=../../../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+setup_test_env "test-author-reply-form"
+export ZBUILD_RUN_ID="ta-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+# shellcheck source=../plugin.sh
+source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+set +e
+
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
+( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
+  printf 'read_flag() { flag="$1"; }\n' > scripts/zbuild && git add -A && git commit -q -m base
+  git checkout -q -b feature
+  printf '#!/usr/bin/env bash\nassert_eq "[DSFLAG-1] the flag is kept" 7 "$flag"\n' > tests/unit/flag-test.sh ) >/dev/null 2>&1
+export ZBUILD_REPO_ROOT="$R"
+D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
+REC="$A/test-author-records.json"; RF="$TEST_TEMP_DIR/ta-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
+_bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUWRNG "the flag test cannot pass" '{"kinds": ["test"]}' >/dev/null )
+_rec() { jq -r "$1" "$REC" 2>/dev/null; }
+_take() {
+    printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
+    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+    _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_TA_TAKE_FAIL:-}"
+}
+
+# ── TR1 ──────────────────────────────────────────────────────────────────────
+_r="$(_take 'ANSWER BUWRNG-1: done — fixed' 'BUWRNG-1: fixed — the test reads the kept value now')"
+assert_eq "[TR1] an ANSWER line: the call run again once; its answer in the record form kept" "0||1|fixed" \
+    "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.answers[] | select(.id == "BUWRNG-1")][0].state')"
+
+# ── TR2 ──────────────────────────────────────────────────────────────────────
+_r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
+assert_eq "[TR2] a SPEC already met: a finding of its for design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
+    "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.kinds[0])|\(.fields.about[0])"')"
+_r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
+assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|unusable" "$_r"
+
+# ── TR3 ──────────────────────────────────────────────────────────────────────
+_TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_tid="$(_rec '[.records[] | select(.kind == "test")][0].id')"
+: > "$TEST_TEMP_DIR/judged"
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s\n' "$_JUDGE"; }
+_JUDGE="$_tid: written — holds"
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] a test record for the test file; the check notes it holds; nothing open" "TATEST-1|1|0|" "$_tid|$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] ...not judged again while its file is the same" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
+printf 'assert_eq "[DSFLAG-1] the flag is printed" 7 "$out"\n' >> "$R/tests/unit/flag-test.sh"
+_TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_JUDGE=$'TACHCK: open — the assertion checks the printed value, not the kept one — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | assert_eq "[DSFLAG-1] the flag is printed" 7 "$out"'
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] its file changed: judged again; a finding about it (corresponds), open" "2|1|validator:corresponds" \
+    "$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].fields.check')"
+printf '# changed\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept — ACCEPTED IF: it says what is printed\ncheck: untestable\nabout: DSFLAG-1\n\n'"$_tid: written — holds"
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding not raised again is closed" "DSFLAG-1|closed" \
+    "$_TA_CHECK_UNTESTABLE|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].state')"
+
+print_test_results
+exit $((FAIL > 0))

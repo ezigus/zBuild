@@ -104,6 +104,7 @@ move test written > removed
 field test file string
 field test requirements array
 field test type string
+field test digest string
 RULES
 )"
 
