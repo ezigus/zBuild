@@ -24,6 +24,8 @@
 # D6 [change] (#2677) the finding names the kind that must change: a design
 #             part for a report that holds, a test for one whose quote is not
 #             in that code
+# U1 [change] (#2474) a SPEC its check finds no test can prove ends the round:
+#             the stage fails, its finding for design
 # D7 [change] (review on #2569; #2677 step 4) it is test-author's record naming
 #             the design part; design, which creates no design parts until
 #             #2678, is not shown it yet
@@ -66,6 +68,12 @@ route_to_model_loop() {
 # test-author's own check: counts its calls, and agrees.
 route_to_model() {
     printf 'x' >> "$TEST_TEMP_DIR/judge-calls"
+    if [[ -n "${UNTESTABLE:-}" && "$2" == *"judge each of test-author's test records"* ]]; then
+        # U1: the check finds a SPEC no test can prove, and holds each test record.
+        printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nabout: %s\n\n' "$UNTESTABLE" "$UNTESTABLE"
+        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: written — holds\n/'
+        return 0
+    fi
     zb_test_check_ok "$2"
 }
 
@@ -134,6 +142,12 @@ REPLY_LINES="$REPORT_OK" _run
 assert_eq "[D6] a report that holds is a design part's to fix" "design-part" "$FIXES"
 REPLY_LINES="$REPORT_NEW" _run
 assert_eq "[D6] ...one whose quote is not in the old code is refused: none is kept" "" "$FIXES"
+
+print_test_section "U1: a SPEC no test can prove ends the round"
+# (#2474, ADR-068 §3, ADR-073 §6; was gwt-judges-test.sh T8.)
+UNTESTABLE=DSSTAT-1 REPLY_LINES="" _run
+assert_eq "[U1] the check finding a SPEC no test can prove: the stage fails" "fail" "$OUTCOME"
+assert_eq "[U1] ...and ends the round, for design" "true|design-part" "$ENDS|$FIXES"
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run

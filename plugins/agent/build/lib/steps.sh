@@ -29,6 +29,8 @@ source "${BASH_SOURCE[0]%/*}/reply.sh"
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # shellcheck source=../../../../scripts/lib/judge.sh
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
+# shellcheck source=../../../../scripts/lib/json-text.sh
+declare -F zb_json_str_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/json-text.sh"
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh" 2>/dev/null || true
 
@@ -175,9 +177,9 @@ _build_change_digests() {
         dg+=" step:${_BUILD_STEP_VER[n-1]:-}"
         [[ "$dg" == "$cur" ]] && continue
         # Built here, not by a jq a record (ADR-065): the id is of the id form,
-        # the value has no control mark, so only \ and " need escaping.
-        dg="${dg//[[:cntrl:]]/ }"; dg="${dg//\\/\\\\}"; dg="${dg//\"/\\\"}"
-        ops+="${ops:+,}{\"op\":\"field\",\"id\":\"$cid\",\"field\":\"digest\",\"value\":\"$dg\"}"
+        # the value one JSON string (zb_json_str_v).
+        local _dgj; zb_json_str_v _dgj "$dg"
+        ops+="${ops:+,}{\"op\":\"field\",\"id\":\"$cid\",\"field\":\"digest\",\"value\":$_dgj}"
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
     [[ -n "$ops" ]] || return 0
     zb_rec_apply "$rec" build "[$ops]" > /dev/null
