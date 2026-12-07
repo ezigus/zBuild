@@ -8,11 +8,11 @@
 # the inherited fd 3, bypassing the sandbox's stdout/stderr capture — and repeat
 # once per baseline/HEAD run. This test pins the fix:
 #
-# [SPEC-1] Nested TESTFILE banners (written to ${ZBUILD_STAGE_IO_FD} or fd 3
+# [DSSPEC-1] Nested TESTFILE banners (written to ${ZBUILD_STAGE_IO_FD} or fd 3
 #          directly) do NOT reach the operator terminal / fd 3 during a check.
-# [SPEC-2] The acceptance-gate emits exactly ONE concise PASS/FAIL line per SPEC
+# [DSSPEC-2] The acceptance-gate emits exactly ONE concise PASS/FAIL line per SPEC
 #          (negctl) and per WIRING target (reachability) to the operator.
-# [SPEC-3] Nested test diagnostics are STILL captured to the per-check logfile
+# [DSSPEC-3] Nested test diagnostics are STILL captured to the per-check logfile
 #          (moved off the terminal, not lost).
 set -euo pipefail
 
@@ -23,6 +23,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate operator-terminal quiet (#1211)"
 setup_test_env "acceptance-gate-quiet"
@@ -36,7 +42,7 @@ GIT="$(command -v git)"
 # routes #1211 closes. It is also a valid negative control: it requires impl.sh
 # (absent at baseline → fails there, present at HEAD → passes).
 NESTED_BANNER_BODY='#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 printf "NESTED-STAGE-IO-MARKER\n" >&"${ZBUILD_STAGE_IO_FD:-2}" 2>/dev/null || true
 printf "NESTED-FD3-DIRECT\n" >&3 2>/dev/null || true
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
@@ -60,11 +66,7 @@ REPO_A="$(setup_git_temp_repo "quiet-negctl")"
     chmod +x tests/feature-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + banner-emitting test"
 ) >/dev/null 2>&1
-cat > "$REPO_A/design.md" <<'EOF'
-```acceptance
-SPEC-1: feature is implemented
-```
-EOF
+_design "$REPO_A" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 TERM_CAP_A="$TEST_TEMP_DIR/terminal-negctl.txt"; : > "$TERM_CAP_A"
 LOGDIR_A="$TEST_TEMP_DIR/negctl-logs"; rm -rf "$LOGDIR_A"
@@ -74,7 +76,7 @@ exec 3>"$TERM_CAP_A"
 export ZBUILD_STAGE_IO_FD=3
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR_A"
 set +e
-acceptance_negctl_check "$REPO_A/design.md" "$REPO_A" >/dev/null 2>&1
+acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO_A##*/}/design-records.json" "$REPO_A" >/dev/null 2>&1
 set -e
 exec 3>&-
 unset ZBUILD_STAGE_IO_FD ZBUILD_NEGCTL_ARTIFACT_DIR
@@ -83,7 +85,7 @@ assert_eq "[SPEC-1] negctl: stage-io banner does NOT reach fd 3 / terminal" \
     "0" "$(grep -c 'NESTED-STAGE-IO-MARKER' "$TERM_CAP_A")"
 assert_eq "[SPEC-1] negctl: direct fd-3 write does NOT reach the terminal" \
     "0" "$(grep -c 'NESTED-FD3-DIRECT' "$TERM_CAP_A")"
-_a_marker_n="$(grep -c 'NESTED-STAGE-IO-MARKER' "$LOGDIR_A"/negctl/negctl-SPEC-1.log 2>/dev/null)" || _a_marker_n=0
+_a_marker_n="$(grep -c 'NESTED-STAGE-IO-MARKER' "$LOGDIR_A"/negctl/negctl-DSSPEC-1.log 2>/dev/null)" || _a_marker_n=0
 assert_gt "[SPEC-3] negctl: nested banner captured to the per-SPEC logfile" \
     "$_a_marker_n" "0"
 
@@ -102,13 +104,7 @@ REPO_B="$(setup_git_temp_repo "quiet-reach")"
     chmod +x tests/feature-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: wiring + banner-emitting test"
 ) >/dev/null 2>&1
-cat > "$REPO_B/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: feature is implemented
-WIRING:
-impl.sh
-```
-EOF
+_design "$REPO_B" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 TERM_CAP_B="$TEST_TEMP_DIR/terminal-reach.txt"; : > "$TERM_CAP_B"
 LOGDIR_B="$TEST_TEMP_DIR/reach-logs"; rm -rf "$LOGDIR_B"
@@ -116,7 +112,7 @@ exec 3>"$TERM_CAP_B"
 export ZBUILD_STAGE_IO_FD=3
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR_B"
 set +e
-acceptance_reachability_check "$REPO_B/design.md" "$REPO_B" >/dev/null 2>&1
+acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO_B##*/}/design-records.json" "$REPO_B" >/dev/null 2>&1
 set -e
 exec 3>&-
 unset ZBUILD_STAGE_IO_FD ZBUILD_NEGCTL_ARTIFACT_DIR
@@ -145,9 +141,9 @@ _run_gate_capture() {  # _run_gate_capture <repo> <fd3_capture_file>
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$_si_json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
@@ -182,16 +178,11 @@ REPO_C="$(setup_git_temp_repo "quiet-summary-negctl")"
     # SPEC-1 load-bearing (needs impl.sh) + emits a nested banner.
     printf '%s\n' "$NESTED_BANNER_BODY" > tests/feature-test.sh
     # SPEC-2 tautological (always passes → NEGCTL FAIL tautology).
-    printf '#!/usr/bin/env bash\n# [SPEC-2] change: always true\nexit 0\n' > tests/taut-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-2] change: always true\nexit 0\n' > tests/taut-test.sh
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat"
 ) >/dev/null 2>&1
-cat > "$REPO_C/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: feature is implemented
-SPEC-2[change]: always true
-```
-EOF
+_design "$REPO_C" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSSPEC: proposed — always true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: always true\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 CAP_C="$TEST_TEMP_DIR/summary-negctl.txt"
 set +e; _run_gate_capture "$REPO_C" "$CAP_C"; set -e
@@ -199,9 +190,9 @@ set +e; _run_gate_capture "$REPO_C" "$CAP_C"; set -e
 assert_eq "[SPEC-2] summary: exactly one NEGCTL line per SPEC (2 SPECs → 2 lines)" \
     "2" "$(grep -c 'NEGCTL' "$CAP_C")"
 assert_contains "[SPEC-2] summary: SPEC-1 load-bearing → NEGCTL PASS on terminal" \
-    "$(cat "$CAP_C")" "NEGCTL PASS SPEC-1"
+    "$(cat "$CAP_C")" "NEGCTL PASS DSSPEC-1"
 assert_contains "[SPEC-2] summary: SPEC-2 tautology → NEGCTL FAIL on terminal" \
-    "$(cat "$CAP_C")" "NEGCTL FAIL SPEC-2 tautology"
+    "$(cat "$CAP_C")" "NEGCTL FAIL DSSPEC-2 tautology"
 assert_eq "[SPEC-1] summary run: no raw nested banner leaked to the terminal" \
     "0" "$(grep -c 'NESTED-STAGE-IO-MARKER' "$CAP_C")"
 assert_eq "[SPEC-4] C1: operator summary behavioral contract preserved — one line per SPEC" \
@@ -223,7 +214,7 @@ REPO_D="$(setup_git_temp_repo "quiet-summary-reach")"
     mkdir -p tests
     cat > tests/feature-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] my_feature is provided by wiring.sh
+# [DSSPEC-1] my_feature is provided by wiring.sh
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/wiring.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -233,13 +224,7 @@ TESTEOF
     chmod +x tests/feature-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: wiring"
 ) >/dev/null 2>&1
-cat > "$REPO_D/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: my_feature is provided by wiring.sh
-WIRING:
-wiring.sh
-```
-EOF
+_design "$REPO_D" $'DSSPEC: proposed — my_feature is provided by wiring.sh\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: my_feature is provided by wiring.sh\n\nDSWIRE: proposed — wiring.sh\ntype: wiring\nfiles: wiring.sh'
 
 CAP_D="$TEST_TEMP_DIR/summary-reach.txt"
 set +e; _run_gate_capture "$REPO_D" "$CAP_D"; set -e
@@ -263,16 +248,12 @@ REPO_S="$(setup_git_temp_repo "quiet-summary-always")"
     mkdir -p tests
     # The test needs impl.sh, so putting impl.sh back fails it (ADR-036: every
     # changed code file must be noticed by some test).
-    printf '#!/usr/bin/env bash\n# [SPEC-1] impl.sh is there\n[[ -f "$(dirname "$0")/../impl.sh" ]]\n' > tests/feature-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] impl.sh is there\n[[ -f "$(dirname "$0")/../impl.sh" ]]\n' > tests/feature-test.sh
     printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
     chmod +x tests/feature-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + testfile, no SPEC ids"
 ) >/dev/null 2>&1
-cat > "$REPO_S/design.md" <<'EOF'
-```acceptance
-SPEC-1[no-code]: impl.sh is there
-```
-EOF
+_design "$REPO_S" $'DSSPEC: proposed — impl.sh is there\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 mkdir -p "$REPO_S/.zbuild-state/artifacts"
 printf 'STALE-PRIOR-ITERATION\n' > "$REPO_S/.zbuild-state/artifacts/acceptance-summary.txt"
 _run_gate_capture "$REPO_S" "$TEST_TEMP_DIR/terminal-always.txt"

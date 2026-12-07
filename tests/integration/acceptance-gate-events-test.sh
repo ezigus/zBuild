@@ -11,6 +11,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate events — outcome and reason (#1722)"
 setup_test_env "acceptance-gate-events"
@@ -45,9 +51,9 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$_si_json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     # shellcheck disable=SC1090
     ( cd "$repo" || exit 99
@@ -107,17 +113,11 @@ _complete_event_reason() {
 # ── E1 [DSEVNT-1]: all SPECs pass → outcome=pass, reason matches result ───────
 # Given
 REPO_E1="$(_build_repo evnt-pass '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 source "$impl"; my_feature')"
-cat > "$REPO_E1/design.md" <<'EOF'
-```acceptance
-SPEC-1: feature is implemented
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_E1" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 # When
 set +e; _run_gate "$REPO_E1"; set -e
 # Then
@@ -132,7 +132,7 @@ assert_eq "[DSEVNT-1] E1: event reason matches result reason" \
     "$(jq -r .reason <<<"$RESULT")" "$(_complete_event_reason "$EVENTS")"
 assert_eq "[DSEVNT-1] E1: the check found no failure" "[]" "$(jq -c .failures <<<"$RESULT")"
 assert_contains "[DSEVNT-1] E1: the check ran SPEC-1 on the old and new code (not a skip)" \
-    "$(cat "$REPO_E1/.zbuild-state/artifacts/acceptance-summary.txt" 2>/dev/null)" "NEGCTL PASS SPEC-1"
+    "$(cat "$REPO_E1/.zbuild-state/artifacts/acceptance-summary.txt" 2>/dev/null)" "NEGCTL PASS DSSPEC-1"
 _assert_one_closing_event "[DSEVNT-1] E1" "$EVENTS"
 
 # ── E7 [DSEVNT-1]: a pass whose only failures could not be measured ──────────
@@ -140,11 +140,11 @@ _assert_one_closing_event "[DSEVNT-1] E1" "$EVENTS"
 # cannot measure SPEC-1 on it, an advisory failure, so it writes a pass whose
 # reason names what it could not measure
 REPO_E7="$(_build_repo evnt-advisory '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 127
 source "$impl"; my_feature')"
-cp "$REPO_E1/design.md" "$REPO_E7/design.md"
+mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E7##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-records.json" "$TEST_TEMP_DIR/designs/${REPO_E7##*/}/"
 # When
 set +e; _run_gate "$REPO_E7"; set -e
 # Then
@@ -159,15 +159,9 @@ _assert_one_closing_event "[DSEVNT-1] E7" "$EVENTS"
 # ── E2 [DSEVNT-2]: a SPEC fails (tautological) → outcome=fail, reason matches ─
 # Given
 REPO_E2="$(_build_repo evnt-fail '#!/usr/bin/env bash
-# [SPEC-1] always true
+# [DSSPEC-1] always true
 exit 0')"
-cat > "$REPO_E2/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: always true
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_E2" $'DSSPEC: proposed — always true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: always true\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 # When
 set +e; _run_gate "$REPO_E2"; set -e
 # Then
@@ -185,9 +179,9 @@ _assert_one_closing_event "[DSEVNT-2] E2" "$EVENTS"
 # ── E3 [DSEVNT-3]: precondition unmet → outcome=pass, reason=precondition_unmet
 # Given: a repo with no acceptance block at all
 REPO_E3="$(_build_repo evnt-noblock '#!/usr/bin/env bash
-# [SPEC-1] x
+# [DSSPEC-1] x
 exit 0')"
-printf '# Design\nNo acceptance block here.\n' > "$REPO_E3/design.md"
+: # $REPO_E3: no design records at all
 # When
 set +e; _run_gate "$REPO_E3"; set -e
 # Then
@@ -207,9 +201,9 @@ _assert_one_closing_event "[DSEVNT-3] E3" "$EVENTS"
 REPO_E3B="$TEST_TEMP_DIR/evnt-notrunk"
 mkdir -p "$REPO_E3B/tests"
 ( cd "$REPO_E3B" && "$GIT" init -q -b feature && "$GIT" config user.email t@t && "$GIT" config user.name t \
-    && printf '#!/usr/bin/env bash\n# [SPEC-1] x\nexit 0\n' > tests/feature-test.sh \
+    && printf '#!/usr/bin/env bash\n# [DSSPEC-1] x\nexit 0\n' > tests/feature-test.sh \
     && "$GIT" add -A && "$GIT" commit -q -m one ) >/dev/null 2>&1
-cp "$REPO_E1/design.md" "$REPO_E3B/design.md"
+mkdir -p "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}" && cp "$TEST_TEMP_DIR/designs/${REPO_E1##*/}/design-records.json" "$TEST_TEMP_DIR/designs/${REPO_E3B##*/}/"
 # When
 set +e; _run_gate "$REPO_E3B"; set -e
 # Then
@@ -219,33 +213,16 @@ assert_eq "[DSEVNT-3] E3b: event reason matches result reason" \
     "$(jq -r .reason <<<"$RESULT")" "$(_complete_event_reason "$EVENTS")"
 _assert_one_closing_event "[DSEVNT-3] E3b" "$EVENTS"
 
-# ── E3c [DSEVNT-3]: skip — a block that declares nothing to check ────────────
-# Given: an acceptance block with no SPEC and no test file
-REPO_E3C="$(_build_repo evnt-emptyblock '#!/usr/bin/env bash
-exit 0')"
-printf '```acceptance\n```\n' > "$REPO_E3C/design.md"
-# When
-set +e; _run_gate "$REPO_E3C"; set -e
-# Then
-assert_eq "[DSEVNT-3] E3c: the check skipped for nothing declared" "tagged_testfiles" "$(jq -r .precondition <<<"$RESULT")"
-assert_eq "[DSEVNT-3] E3c: event outcome=pass" "pass" "$(_complete_event_outcome "$EVENTS")"
-assert_eq "[DSEVNT-3] E3c: event reason matches result reason" \
-    "$(jq -r .reason <<<"$RESULT")" "$(_complete_event_reason "$EVENTS")"
-_assert_one_closing_event "[DSEVNT-3] E3c" "$EVENTS"
+# (E3c, a block declaring nothing: since #2678 a design whose records hold no
+#  SPEC fails closed — E4; no design records at all is skipped — E3.)
 
 # ── E4 [DSEVNT-4]: malformed block → outcome=fail, reason=malformed_acceptance_block
-# Given: a fence line with more after it — the gate finds the fence, the block
-# reader takes only a bare ```acceptance line, so the block cannot be read
+# Given: design's records that hold no SPEC — a contract with nothing in it
+# (#2678), which must not bypass the gate
 REPO_E4="$(_build_repo evnt-malformed '#!/usr/bin/env bash
-# [SPEC-1] x
+# [DSSPEC-1] x
 exit 0')"
-cat > "$REPO_E4/design.md" <<'EOF'
-```acceptance extra
-SPEC-1: x
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_E4" $'DSDECI: proposed — no requirement needs a test\ntype: decision'
 # When
 set +e; _run_gate "$REPO_E4"; set -e
 # Then
@@ -263,7 +240,7 @@ _assert_one_closing_event "[DSEVNT-4] E4" "$EVENTS"
 # ── E5 [DSEVNT-5]: load failure → outcome=broken, reason matches result ───────
 # Given: contract libraries without one part the gate loads itself
 REPO_E5="$(setup_git_temp_repo evnt-loadfail)"
-printf '# Design\nNo acceptance block.\n' > "$REPO_E5/design.md"
+: # $REPO_E5: no design records at all
 # When
 set +e; _run_gate "$REPO_E5" "$(_lib_without "$REPO_E5" acceptance-coverage.sh)"; set -e
 # Then
@@ -284,17 +261,11 @@ _assert_one_closing_event "[DSEVNT-5] E5" "$EVENTS"
 # Given: a block with a SPEC and a tagged test, and contract libraries in the
 # #1752 shape, so the negative control names no SPEC → nothing_checked → broken
 REPO_E6="$(_build_repo evnt-nothing '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 source "$impl"; my_feature')"
-cat > "$REPO_E6/design.md" <<'EOF'
-```acceptance
-SPEC-1[code]: feature is implemented
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_E6" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 # When
 set +e; _run_gate "$REPO_E6" "$(_lib_1752 "$REPO_E6")"; set -e
 # Then
