@@ -534,8 +534,6 @@ own-code|tests/unit/unit-name-test.sh|orch_shutdown() { return 0; }
 own-code|tests/unit/unit-name-test.sh|resolve_plugin_for_role() { printf '%s\n' "$P"; }
 own-code|tests/unit/unit-name-test.sh|orch_dispatch() { printf '%s\n' "$2" >> "$DISPATCHED"; bash "$2" >/dev/null 2>&1 || true; printf 'slot-001\n'; return 0; }
 own-code|tests/unit/write-boundary-sweep-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
-own-code|tests/unit/judge-kept-partial-test.sh|route_to_model() {
-own-code|tests/unit/judge-kept-partial-test.sh|route_to_model_loop() { cp "$2" "$TEST_TEMP_DIR/ta-prompt.txt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; return 0; }
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_redact()     { printf ''; }

@@ -209,7 +209,6 @@
 6	tests/unit/finding-topics-test.sh
 6	tests/unit/intake-missing-quote-test.sh
 6	tests/unit/issue-terms-test.sh
-6	tests/unit/judge-kept-partial-test.sh
 6	tests/unit/persist-push-entrypoint-test.sh
 6	tests/unit/route-loop-unit-test.sh
 6	tests/unit/router-prompt-size-test.sh

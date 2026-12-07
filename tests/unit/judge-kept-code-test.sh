@@ -6,11 +6,8 @@
 # the files its quotes name, and test-author's test files. A judge that never
 # opened the code under test kept its verdict through any change to that code.
 #
-# C1 [change] test-author's check: a change to a file the design wires to its
-#             SPECs (WIRING), never opened by the judge, makes the kept answer
-#             stale and the SPEC is judged again
-# C3 [guard]  nothing changed: the kept answer is used, no call
-# C4 [guard]  a change to a file the design does not name: still kept
+# (C1-C4, test-author's check: its test records carry the digest of the files
+#  the design wires — test-author-reply-form-test.sh TR3, #2678.)
 # C5 [guard]  issue-acceptance: a change to the change's code, never opened,
 #             changes the diff it judged, so it is judged again
 set -uo pipefail
@@ -29,48 +26,6 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export _RUNNER_ENGINE_SHA="engine-a"
 _N="$TEST_TEMP_DIR/n"
 _l() { /usr/bin/grep "^$2|" "$1" | while IFS= read -r _x; do printf '%s\n' "${_x#*|}"; break; done; }
-
-print_test_section "C1-C4: test-author's check"
-(
-    # shellcheck source=../../plugins/agent/test-author/plugin.sh
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-    # The judge answers and opens nothing: ZBUILD_ROUTER_OPENED_FILE stays empty.
-    route_to_model() { printf '%s' "$(( $(cat "$_N") + 1 ))" > "$_N"; printf 'RUNS-1: ok\nDONE-1: ok\n'; }
-    R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests" "$R/src"; git -C "$R" init -q
-    printf 'run() { echo ran; }\n' > "$R/src/run.sh"
-    printf 'refuse() { return 2; }\n' > "$R/src/refuse.sh"
-    printf 'unrelated\n' > "$R/src/other.sh"
-    printf '# Given\nsource src/run.sh\n# When\nout="$(run)"\n# Then\nassert_eq "[RUNS-1] runs" "ran" "$out"\nassert_eq "[DONE-1] refuses" "2" "$rc"\n' > "$R/tests/a-test.sh"
-    D="$TEST_TEMP_DIR/design.md"
-    cat > "$D" <<'MD'
-# Design
-```acceptance
-RUNS-1[code]: the tool runs covers: RQST-1
-  When: it is run
-  Then: it prints ran
-DONE-1[done]: a bad flag is refused evidence: src/refuse.sh:"return 2" covers: RQST-2
-  When: a bad flag is given
-  Then: it exits 2
-WIRING:
-src/run.sh
-```
-MD
-    A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
-    _j() { printf 0 > "$_N"; _ta_correspondence "$D" "$R" T2 "$A" >/dev/null 2>&1; cat "$_N"; }
-    echo "C0|$(_j)"
-    echo "C3|$(_j)"
-    printf 'unrelated, changed\n' > "$R/src/other.sh"
-    echo "C4|$(_j)"
-    printf 'run() { echo ran twice; }\n' > "$R/src/run.sh"
-    echo "C1|$(_j)"
-    echo "C1b|$(_j)"
-) > "$TEST_TEMP_DIR/c.out" 2>/dev/null
-C="$TEST_TEMP_DIR/c.out"
-assert_eq "[C0] setup: the first check judges, in one call" "1" "$(_l "$C" C0)"
-assert_eq "[C3] nothing changed: the kept answer is used, no call" "0" "$(_l "$C" C3)"
-assert_eq "[C4] a file the design does not name changed: still kept" "0" "$(_l "$C" C4)"
-assert_eq "[C1] a WIRING file the judge never opened changed: judged again" "1" "$(_l "$C" C1)"
-assert_eq "[C1] ...and that answer is kept in turn" "0" "$(_l "$C" C1b)"
 
 print_test_section "C5: issue-acceptance"
 (
