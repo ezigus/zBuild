@@ -16,12 +16,13 @@
 #           output and writes no requirements.json; design and issue-acceptance
 #           declare no inputs and find it among the earlier outputs by what it
 #           is (#2364).
-# Q2 [code] the parser splits ` covers: R-1 R-3` from a requirement's text,
-#           before or after the evidence, and acceptance_spec_covers lists the ids.
+# Q2 [code] a SPEC's requirements are its own field (#2678: design's records),
+#           apart from its words and its evidence; acceptance_spec_covers lists them.
 # Q3 [code] design's checks fail a design that leaves an R uncovered, naming it and
 #           its text in plain words; passes when every R is covered (a [done]
 #           SPEC counts); skips the check when there is no requirement list.
-# Q4 [code] the design prompt shows the R list and asks for ` covers: ` on each SPEC.
+# Q4 [code] the design prompt shows the R list and asks each SPEC for the
+#           requirements it covers.
 # Q5 [code] design's coverage call presents the R list to judge (#2369).
 # Q6 [code] the issue-acceptance prompt presents the R list to judge.
 set -uo pipefail
@@ -33,6 +34,9 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="requirements-list" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../tests/lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 
@@ -102,21 +106,11 @@ unset ZBUILD_ISSUE ZBUILD_STAGE_INPUTS
 print_test_section "Q2: covers is split from the requirement's words"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
-_DM="$TEST_TEMP_DIR/q2-design.md"
-printf '%s\n' '# Design' '```acceptance' \
-    'DSWORK-1[code]: the gate fails an uncovered requirement covers: R-1 R-3' '  When: it runs' '  Then: it is done' \
-    'DSWORK-2[done]: the loader reads the file covers: R-2 evidence: scripts/x.sh:3' '  When: it runs' '  Then: it is done' \
-    'DSWORK-3[done]: the loader reads it evidence: scripts/x.sh:4 covers: R-4' '  When: it runs' '  Then: it is done' \
-    'DSWORK-4[no-code]: the docs say so' \
-    'TESTFILES:' 'DSWORK-1: tests/t.sh' 'WIRING: none' '```' > "$_DM"
-assert_eq "[Q2] the text stops before covers" "the gate fails an uncovered requirement" "$(acceptance_spec_text "$_DM" DSWORK-1)"
-assert_eq "[Q2] acceptance_spec_covers lists the ids" $'R-1\nR-3' "$(acceptance_spec_covers "$_DM" DSWORK-1)"
-assert_eq "[Q2] covers before evidence: text" "the loader reads the file" "$(acceptance_spec_text "$_DM" DSWORK-2)"
-assert_eq "[Q2] covers before evidence: ids" "R-2" "$(acceptance_spec_covers "$_DM" DSWORK-2)"
-assert_eq "[Q2] covers before evidence: the evidence is still read" "scripts/x.sh:3" "$(acceptance_spec_evidence "$_DM" DSWORK-2)"
-assert_eq "[Q2] covers after evidence: the evidence stops before covers" "scripts/x.sh:4" "$(acceptance_spec_evidence "$_DM" DSWORK-3)"
-assert_eq "[Q2] covers after evidence: ids" "R-4" "$(acceptance_spec_covers "$_DM" DSWORK-3)"
-assert_eq "[Q2] no covers part: no ids" "" "$(acceptance_spec_covers "$_DM" DSWORK-4)"
+_DM="$(zb_test_design "$TEST_TEMP_DIR/q2" $'DSWORK: proposed — the gate fails an uncovered requirement\ntype: spec\ntag: code\nrequirements: RQITEM-1, RQITEM-3\nparts: When: it runs\nparts: Then: it is done\n\nDSLOAD: proposed — the loader reads the file\ntype: spec\ntag: done\nrequirements: RQITEM-2\nevidence: scripts/x.sh | two\nparts: When: it runs\nparts: Then: it is done\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQITEM-4')"
+assert_eq "[Q2] the words are the SPEC's own" "the gate fails an uncovered requirement" "$(acceptance_spec_text "$_DM" DSWORK-1)"
+assert_eq "[Q2] acceptance_spec_covers lists the ids, one a line" $'RQITEM-1\nRQITEM-3' "$(acceptance_spec_covers "$_DM" DSWORK-1)"
+assert_eq "[Q2] beside evidence: the ids" "RQITEM-2" "$(acceptance_spec_covers "$_DM" DSLOAD-1)"
+assert_eq "[Q2] ...and the evidence apart" "scripts/x.sh | two" "$(acceptance_spec_evidence "$_DM" DSLOAD-1)"
 
 # ─── Q3: design's checks (#2369; were the design-gate stage) ─────────────────
 print_test_section "Q3: design's checks fail a requirement no SPEC covers"
@@ -125,84 +119,85 @@ source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
 _ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$_ROOT/scripts"
 printf 'one\ntwo\nthree\n' > "$_ROOT/scripts/x.sh"
 export ZBUILD_REPO_ROOT="$_ROOT"
-_q3() {   # _q3 <name> <covers-for-WORK-1> <covers-for-WORK-2> [no-req] [R-3 text as JSON]
+_q3() {   # _q3 <name> <requirements of DSWORK-1> <requirements of DSLOAD-1> [no-req] [RQITEM-3 text]
     _S="$TEST_TEMP_DIR/q3-$1"; _A="$_S/artifacts"; mkdir -p "$_A"
-    printf '%s\n' '# Design' '```scope' 'scripts/x.sh' '```' '```acceptance' \
-        "DSWORK-1[code]: the gate fails on a missing file$2" "  When: it runs" "  Then: it is done" \
-        "DSWORK-2[done]: the loader reads the file$3 evidence: scripts/x.sh:\"two\"" "  When: it runs" "  Then: it is done" \
-        'TESTFILES:' 'DSWORK-1: tests/t.sh' 'WIRING: none' '```' > "$_A/design.md"
+    zb_test_design "$_A" "DSWORK: proposed — the gate fails on a missing file
+type: spec
+tag: code
+requirements: $2
+parts: When: it runs
+parts: Then: it is done
+
+DSLOAD: proposed — the loader reads the file
+type: spec
+tag: done
+requirements: $3
+evidence: scripts/x.sh | two
+parts: When: it runs
+parts: Then: it is done
+
+DSWIRE: proposed — none
+type: wiring
+files: none" >/dev/null
     local _v _rf=""
-    [[ "${4:-}" == "no-req" ]] || _rf="$(zb_test_requirements "$_A" "$(jq -nc --arg t "${5:-say which file is missing}" \
+    [[ "${4:-}" == "no-req" ]] || _rf="$(zb_test_requirements "$_A/req" "$(jq -nc --arg t "${5:-say which file is missing}" \
         '{requirements: [{id: "RQITEM-1", text: "fail on a missing file"}, {id: "RQITEM-2", text: "read the file"}, {id: "RQITEM-3", text: $t}]}')")"
-    _design_checks "$_A/design.md" "$_ROOT" "$_rf"
+    _design_checks "$_A/design-records.json" "$_ROOT" "$_rf"
     _V=pass; [[ ${#_DESIGN_VIOLATIONS[@]} -gt 0 ]] && _V=fail
     _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]}")"
     _FB="$(for _v in "${_DESIGN_VIOLATIONS[@]}"; do _dck_plain "$_v"; printf '\n'; done)"
 }
-_q3 uncovered " covers: RQITEM-1" " covers: RQITEM-2"
+_q3 uncovered RQITEM-1 RQITEM-2
 assert_eq "[Q3] a design that leaves RQITEM-3 uncovered fails" "fail" "$_V"
 assert_contains "[Q3] the violation names RQITEM-3 and its text" "$_VIOL" "REQUIREMENT_NOT_COVERED RQITEM-3 (say which file is missing)"
 assert_eq "[Q3] only the uncovered requirement is named" "1" "$(grep -c 'REQUIREMENT_NOT_COVERED' <<< "$_VIOL")"
 assert_contains "[Q3] the feedback says it in plain words" "$_FB" \
     'requirement RQITEM-3 from the issue is not covered by any SPEC: say which file is missing.'
 # review #2320: a requirement whose text has double quotes still reads as one sentence.
-_q3 quoted " covers: RQITEM-1" " covers: RQITEM-2" "" 'say "which" file is missing'
+_q3 quoted RQITEM-1 RQITEM-2 "" 'say "which" file is missing'
 assert_contains "[Q3] (fixture) the quoted requirement is read" "$_VIOL" 'REQUIREMENT_NOT_COVERED RQITEM-3 (say "which" file is missing)'
 assert_contains "[Q3] a requirement with quotes in it is quoted once, unbroken" "$_FB" \
     'requirement RQITEM-3 from the issue is not covered by any SPEC: say "which" file is missing.'
 # review #2320 round 2: a backslash in a requirement reaches design as written, not doubled.
-_q3 backslash " covers: RQITEM-1" " covers: RQITEM-2" "" 'see C:\tmp'
+_q3 backslash RQITEM-1 RQITEM-2 "" 'see C:\tmp'
 assert_contains "[Q3] (fixture) the backslash requirement is read" "$_VIOL" 'REQUIREMENT_NOT_COVERED RQITEM-3 (see C:'
 assert_contains "[Q3] a backslash in a requirement is not doubled" "$_FB" \
     'requirement RQITEM-3 from the issue is not covered by any SPEC: see C:\tmp.'
-_q3 covered " covers: RQITEM-1 RQITEM-3" " covers: RQITEM-2"
+_q3 covered "RQITEM-1, RQITEM-3" RQITEM-2
 assert_eq "[Q3] every requirement covered (one by a [done] SPEC) passes" "pass" "$_V"
-_q3 nolist "" "" no-req
+_q3 nolist RQITEM-1 RQITEM-2 no-req
 assert_eq "[Q3] with no requirement list (a goal run) the check is skipped" "pass" "$_V"
 
 # ─── Q4: the design prompt ───────────────────────────────────────────────────
 print_test_section "Q4: the design prompt shows the list"
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-# The design call writes a design where its prompt says; #2369: design's
-# coverage call is a model call too — stubbed here.
-route_to_model() {
-    local _bt='```' _t; _t="$(zb_test_prompt_write_path "$2")"
-    if [[ -n "$_t" ]]; then
-        printf '# Design\n\n%sscope\nfoo.sh\n%s\n\n%sacceptance\nDSWORK-1[code]: x covers: RQITEM-1 RQITEM-2\n  When: it runs\n  Then: it is done\nTESTFILES:\nDSWORK-1: tests/t.sh\nWIRING: none\n%s\n' \
-            "$_bt" "$_bt" "$_bt" "$_bt" > "$_t"
-        return 0
-    fi
-    printf 'VERDICT: covered\nREASON: ok\n'; return 0
-}
-apply_scope_redaction() { cp "$1" "$2"; return 0; }
+route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/q4-prompt"; return 1; }
 _Q4="$TEST_TEMP_DIR/q4"; _Q4A="$_Q4/state/artifacts"; mkdir -p "$_Q4A"
 /usr/bin/git -C "$_Q4" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$_Q4/state/scope-manifest.md"
-printf '%s\n' '{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"s1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}' > "$_Q4A/plan.json"
-zb_test_requirements "$_Q4A" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}' >/dev/null
-_Q4_OUT="$_Q4A/design.md"
-ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" \
-    _design_stage_run_inner "$_Q4/state/scope-manifest.md" "$_Q4_OUT" "$_Q4A" >/dev/null 2>&1
-_P4="$(cat "$_Q4A/design-prompt.txt" 2>/dev/null || true)"
-assert_contains "[Q4] the design prompt lists RQITEM-1 with its text" "$_P4" "- RQITEM-1: fail on a missing file"
-assert_contains "[Q4] and RQITEM-2" "$_P4" "- RQITEM-2: name the missing file"
-assert_contains "[Q4] and asks each SPEC to say which it covers" "$_P4" "End each SPEC line with \` covers: \` and the ids of the requirements it covers"
-assert_contains "[Q4] covers comes before any evidence" "$_P4" 'before any ` evidence: `'
+_Q4R="$(zb_test_requirements "$_Q4/req" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}')"
+jq -n --arg r "$_Q4R" '{inputs: {r: $r}}' > "$_Q4/state/stage-inputs.json"
+ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" \
+    _design_stage_run_inner "$_Q4/state/scope-manifest.md" "$_Q4A" >/dev/null 2>&1
+_P4="$(cat "$TEST_TEMP_DIR/q4-prompt" 2>/dev/null || true)"
+assert_contains "[Q4] the design prompt lists RQITEM-1 with its text" "$_P4" "RQITEM-1: open — fail on a missing file"
+assert_contains "[Q4] and RQITEM-2" "$_P4" "RQITEM-2: open — name the missing file"
+assert_contains "[Q4] and asks each SPEC to say which it covers" "$_P4" "requirements: <the ids of the requirements it covers"
 
 # ─── Q5: design's coverage call (#2369; was the spec-coverage stage) ─────────
 print_test_section "Q5: design's coverage call judges the list"
 _PROMPT="$TEST_TEMP_DIR/prompt.txt"
-route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: covered\nREASON: ok\n'; return 0; }
+route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0; }
 _S5="$TEST_TEMP_DIR/q5"; mkdir -p "$_S5/artifacts"
-printf '%s\n' '# Design' '```acceptance' 'DSWORK-1[code]: the gate fails covers: RQITEM-1' '  When: it runs' '  Then: it is done' 'TESTFILES:' 'DSWORK-1: tests/t.sh' 'WIRING: none' '```' > "$_S5/artifacts/design.md"
-_S5R="$(zb_test_requirements "$_S5/artifacts" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"
+_S5D="$(zb_test_design "$_S5/artifacts" $'DSWORK: proposed — the gate fails\ntype: spec\ntag: code\nrequirements: RQITEM-1\nparts: When: it runs\nparts: Then: it is done\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
+_S5R="$(zb_test_requirements "$_S5/req" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"
 : > "$_PROMPT"
-_design_coverage "$_S5/artifacts/design.md" "$(acceptance_requirements_list "$_S5R")" T2 >/dev/null 2>&1
+ZBUILD_REPO_ROOT="$_Q4" _design_validate "$_S5D" "$_S5R" "" "" "" T2 >/dev/null 2>&1
 _P5="$(cat "$_PROMPT")"
-assert_contains "[Q5] the coverage prompt lists RQITEM-1 with its text" "$_P5" "- RQITEM-1: the gate fails on a missing file"
-assert_contains "[Q5] and RQITEM-2, whose words mention a SPEC label" "$_P5" "- RQITEM-2: the SPEC-2 label still passes"
-assert_contains "[Q5] and says the list is what to judge" "$_P5" "Judge every requirement in REQUIREMENTS"
+assert_contains "[Q5] the coverage prompt lists RQITEM-1 with its text" "$_P5" "RQITEM-1: open — the gate fails on a missing file"
+assert_contains "[Q5] and RQITEM-2, whose words mention a SPEC label" "$_P5" "RQITEM-2: open — the SPEC-2 label still passes"
+assert_contains "[Q5] and says the list is what to judge" "$_P5" "For every requirement under TO JUDGE"
 
 # ─── Q6: issue-acceptance ────────────────────────────────────────────────────
 print_test_section "Q6: issue-acceptance judges the list"
@@ -212,9 +207,9 @@ route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON:
 resolve_tier() { printf 'T2'; }
 _S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in"; printf '{}' > "$_S6/pipeline-state.json"
 zb_test_issue_output "$_S6/in" "Make the gate fail." >/dev/null
-cp "$_S5/artifacts/design.md" "$_S6/in/design.md"
+cp "$_S5D" "$_S6/in/design-records.json"
 cp "$_S5R" "$_S6/in/intake-records.json"
-jq -n --arg i "$_S6/in/intake-result.json" --arg d "$_S6/in/design.md" --arg r "$_S6/in/intake-records.json" \
+jq -n --arg i "$_S6/in/intake-result.json" --arg d "$_S6/in/design-records.json" --arg r "$_S6/in/intake-records.json" \
     '{inputs: {a: $i, b: $d, c: $r}}' > "$_S6/stage-inputs.json"
 : > "$_PROMPT"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
