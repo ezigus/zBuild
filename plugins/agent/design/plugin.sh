@@ -130,4 +130,15 @@ _design_no_design() {
     emit_event "plugin.result" "outcome=$disp" "plugin=design" "reason=$reason" "rc=$rc"
 }
 
+# _design_show <records> <artifact_dir> — one block of the stage's log holding
+# design's records as a person reads them (#825; #2678): stage-io trims it for
+# the terminal. Best-effort: the log never changes the stage's fate.
+_design_show() {
+    local _st="${ZBUILD_CURRENT_STAGE:-design}" _out=""
+    declare -F stage_io_begin >/dev/null 2>&1 || return 0
+    _out="$(zb_rec_render_people "${ZBUILD_STATE_DIR:-${2%/*}}/saved" terminal "$1" 2>/dev/null)" || return 0
+    stage_io_begin --stage "$_st" --kind computed --input "the records design keeps: $1" >/dev/null 2>&1 || return 0
+    stage_io_end --stage "$_st" --kind computed --seq "${_STAGE_IO_LAST_SEQ:-}" --output "$_out" >/dev/null 2>&1 || true
+}
+
 # ─── cleanup ────────────────────────────────────────────────────────────────

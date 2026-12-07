@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
-# Tests: the run log shows the design design's call wrote, not claude's stdout
-# summary (#825). ADR-018 Pattern 2 single-file-artifact contract amended in
-# #820: the canonical artifact IS the file; the log should reflect that. The
-# model call's own block shows its reply; design then shows the design itself,
-# in a block of its own (ADR-068 §8: one call, so no loop banner to override).
+# Tests: the run log shows the design design's call wrote — its records, as a
+# person reads them — not claude's stdout summary (#825; ADR-018 Pattern 2
+# amended in #820: the canonical artifact is the file; #2678: the file is
+# design's records). The model call's own block shows its reply; design then
+# shows its records, in a block of its own, once a try.
+#
+# T1 the log shows design's records, not the stdout summary, exactly once
+# T3 records that fail design's checks are shown too, then checked
+# T4 the whole rendering reaches the log (stage-io trims it downstream)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -24,6 +28,9 @@ _init_git_fixture() {
     git -C "$dir" config user.name  'test' >/dev/null
 }
 
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+export ZBUILD_RUN_ID="design-stage-banner" ZBUILD_STAGE_TRY=1
 # Source plugin FIRST so its source statements load; then override.
 # shellcheck disable=SC1091
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
@@ -45,26 +52,17 @@ stage_io_end() {
     return 0
 }
 
-# The model call: it writes MOCK_DESIGN_BODY where its prompt says (or, set to
-# a path, to that path — a stray write) and replies with a stdout summary, as
-# claude does.
+# The model call: it writes MOCK_DESIGN_BODY to its reply file and replies
+# with a stdout summary, as claude does; the validator answers that it holds.
 route_to_model() {
-    local _body _to="${MOCK_DESIGN_WRITE_PATH:-PROMPT}"
-    if [[ -n "${MOCK_DESIGN_BODY:-}" ]]; then
-        _body="$MOCK_DESIGN_BODY"
-    else
-        local _bt='```'
-        _body="$(printf '# Design\n\n## Decision\nImplement per plan.\n\n%sscope\nfoo.sh\n%s\n\n%sacceptance\nDSWORK-1[no-code]: it works\nWIRING: none\nTESTFILES:\ntests/unit/foo-test.sh\n%s\n' "$_bt" "$_bt" "$_bt" "$_bt")"
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
     fi
-    [[ "$_to" == PROMPT ]] && _to="$(zb_test_prompt_write_path "$2")"
-    mkdir -p "$(dirname "$_to")"
-    printf '%s' "$_body" > "$_to"
+    local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"
+    printf '%s\n' "$MOCK_DESIGN_BODY" > "$_t"
     printf '%s\n' "${MOCK_LLM_STDOUT_SUMMARY:-Design document written. It covers Decision/Scope/Contracts.}"
     return 0
 }
-
-apply_scope_redaction() { cp "$1" "$2"; return 0; }
-atomic_write() { local dest="$1"; cat - > "$dest"; }
 
 _setup_test_fixture() {
     local test_id="$1"
@@ -74,12 +72,9 @@ _setup_test_fixture() {
     ARTIFACT_DIR="$state_dir/artifacts"
     mkdir -p "$ARTIFACT_DIR"
     SCOPE_MANIFEST="$state_dir/scope-manifest.md"
-    PLAN_JSON="$ARTIFACT_DIR/plan.json"
-    OUTPUT_MD="$ARTIFACT_DIR/design.md"
     printf 'scope: all\n' > "$SCOPE_MANIFEST"
-    cat > "$PLAN_JSON" <<'EOF'
-{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}
-EOF
+    jq -n --arg r "$(zb_test_requirements "$FIXTURE_DIR/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$state_dir/stage-inputs.json"
+    export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     export ZBUILD_REPO_ROOT="$FIXTURE_DIR"
     export ZBUILD_EVENTS_JSONL="$state_dir/events.jsonl"
     export ZBUILD_EVENTS_DIR="$state_dir"
@@ -88,107 +83,37 @@ EOF
     echo 0 > "$_CLOSE_CALL_COUNT_FILE"
 }
 
-# ─── T1: happy path — banner shows design.md content, NOT stdout summary ────
+GOOD=$'DSWORK: proposed — the migration works by pattern X\ntype: spec\ntag: no-code\nrequirements: RQWORK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+
+# ─── T1: the log shows design's records, not the stdout summary ─────────────
 _setup_test_fixture t1
-MOCK_DESIGN_WRITE_PATH=PROMPT
-_bt='```'
-MOCK_DESIGN_BODY="$(printf '# Design Doc T1\n\n## Decision\nUse pattern X for the migration.\n\n%sscope\nfoo.sh\nbar.sh\n%s\n\n%sacceptance\nDSWORK-1[no-code]: migration works\nWIRING: none\nTESTFILES:\ntests/unit/foo-test.sh\n%s\n' "$_bt" "$_bt" "$_bt" "$_bt")"
-unset _bt
-MOCK_LLM_STDOUT_SUMMARY="Design document written to $OUTPUT_MD. It covers Decision/Scope."
-set +e
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1
-rc=$?
-set +e
+MOCK_DESIGN_BODY="$GOOD"
+MOCK_LLM_STDOUT_SUMMARY="Design document written. It covers Decision/Scope."
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1; rc=$?
 assert_eq "T1: happy path rc=0" "0" "$rc"
-banner=$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)
-if grep -q '# Design Doc T1' "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null; then
-    assert_pass "T1: banner OUTPUT contains design.md content (the actual file)"
+assert_contains "T1: the log shows design's records" "$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)" "the migration works by pattern X"
+if grep -q 'Design document written' "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null; then
+    assert_fail "T1: the log does not show the stdout summary" "got: $(head -c 120 "$_CAPTURED_BANNER_OUTPUT")"
 else
-    assert_fail "T1: banner OUTPUT missing design.md content" \
-        "got first 80 chars: $(head -c 80 "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)"
+    assert_pass "T1: the log does not show the stdout summary"
 fi
-if grep -q 'Design document written to' "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null; then
-    assert_fail "T1: banner OUTPUT still shows claude's stdout summary (should be overridden)" \
-        "got: $(head -c 120 "$_CAPTURED_BANNER_OUTPUT")"
-else
-    assert_pass "T1: banner OUTPUT does NOT contain stdout summary"
-fi
-calls=$(cat "$_CLOSE_CALL_COUNT_FILE")
-assert_eq "T1: design shows its design exactly once" "1" "$calls"
-unset MOCK_DESIGN_WRITE_PATH MOCK_DESIGN_BODY MOCK_LLM_STDOUT_SUMMARY
+assert_eq "T1: design shows its records exactly once" "1" "$(cat "$_CLOSE_CALL_COUNT_FILE")"
 
-# ─── T2: post-recovery path — stray mv'd into place; banner shows it ─────────
-_setup_test_fixture t2
-MOCK_DESIGN_WRITE_PATH="$FIXTURE_DIR/design.md"   # LLM writes to repo root
-_bt='```'
-MOCK_DESIGN_BODY="$(printf '# Design Doc T2 (recovered)\n\n## Decision\nrecovered\n\n%sscope\nfoo.sh\n%s\n\n%sacceptance\nDSWORK-1[no-code]: recovery works\nWIRING: none\nTESTFILES:\ntests/unit/foo-test.sh\n%s\n' "$_bt" "$_bt" "$_bt" "$_bt")"
-unset _bt
-MOCK_LLM_STDOUT_SUMMARY="Design document written. LOOP_COMPLETE"
-set +e
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1
-rc=$?
-set +e
-assert_eq "T2: recovery path rc=0" "0" "$rc"
-if grep -q '# Design Doc T2 (recovered)' "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null; then
-    assert_pass "T2: banner shows recovered design.md content"
-else
-    assert_fail "T2: banner missing recovered content"
-fi
-unset MOCK_DESIGN_WRITE_PATH MOCK_DESIGN_BODY MOCK_LLM_STDOUT_SUMMARY
-
-# ─── T3: a design missing its scope block is shown, then checked (#2369) ────
-# A missing scope block is a finding: the design cannot be used, and the engine
-# runs design again (ADR-068 §8). The log still shows the design the call wrote.
+# ─── T3: records that fail design's checks are shown, then checked ──────────
 _setup_test_fixture t3
-MOCK_DESIGN_WRITE_PATH=PROMPT
-MOCK_DESIGN_BODY="$(printf '# No scope block here\n\nJust prose, no fence.\n')"
-MOCK_LLM_STDOUT_SUMMARY="I failed to include the scope block — sorry."
-set +e
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1
-rc=$?
-set +e
-assert_eq "T3: a design that fails its checks returns rc=1" "1" "$rc"
-assert_eq "T3: ...with outcome unusable" "unusable" \
-    "$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/design-verdict.json" 2>/dev/null || echo MISSING)"
-if grep -q '# No scope block here' "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null; then
-    assert_pass "T3: the log shows the design the call wrote"
-else
-    assert_fail "T3: the log shows the design the call wrote" \
-        "got: $(head -c 120 "$_CAPTURED_BANNER_OUTPUT")"
-fi
-unset MOCK_DESIGN_WRITE_PATH MOCK_DESIGN_BODY MOCK_LLM_STDOUT_SUMMARY
+MOCK_DESIGN_BODY=$'DSDECI: proposed — Just prose, no SPEC.\ntype: decision'
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1; rc=$?
+assert_eq "T3: records that fail their checks return rc=1" "1" "$rc"
+assert_eq "T3: ...with outcome unusable" "unusable" "$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/design-verdict.json" 2>/dev/null || echo MISSING)"
+assert_contains "T3: the log shows the records the call wrote" "$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)" "Just prose, no SPEC."
 
-# ─── T4: large file → banner receives full content (truncation is stage-io's job) ─
+# ─── T4: the whole rendering reaches the log ────────────────────────────────
 _setup_test_fixture t4
-# Build a large file via a real heredoc + appended lines (no `\n` escapes).
-_T4_TMP="$TEST_TEMP_DIR/t4-body.md"
-{
-    printf '# Large Design Doc T4\n\n## Decision\nUse the iterative loop pattern.\n\n'
-    for n in $(seq 1 220); do
-        printf 'line-%d: ' "$n"
-        printf 'L%.0s' $(seq 1 60)
-        printf '\n'
-    done
-    printf '\n```scope\nfoo.sh\n```\n\n```acceptance\nDSWORK-1[no-code]: large file works\nWIRING: none\nTESTFILES:\ntests/unit/foo-test.sh\n```\n'
-} > "$_T4_TMP"
-MOCK_DESIGN_WRITE_PATH=PROMPT
-MOCK_DESIGN_BODY="$(cat "$_T4_TMP")"
-MOCK_LLM_STDOUT_SUMMARY="ignore me"
-set +e
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1
-rc=$?
-set +e
-assert_eq "T4: large file rc=0" "0" "$rc"
-banner_size=$(wc -c < "$_CAPTURED_BANNER_OUTPUT" | tr -d ' ')
-file_size=$(wc -c < "$_T4_TMP" | tr -d ' ')
-# We pass the FULL content to the override; truncation is stage-io's
-# responsibility (40-line tail). Assert the banner got the entire file
-# (modulo the trailing newline that command substitution strips).
-if [[ "$banner_size" -ge $((file_size - 5)) ]]; then
-    assert_pass "T4: banner received full file content (size=$banner_size, file=$file_size; stage-io truncates downstream)"
-else
-    assert_fail "T4: banner content truncated by plugin" "size=$banner_size, file=$file_size"
-fi
+MOCK_DESIGN_BODY="$GOOD"
+for n in $(seq 1 60); do MOCK_DESIGN_BODY+=$'\n\n'"DSDECI: proposed — decision $n: use the iterative loop pattern, line $n"$'\ntype: decision'; done
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1; rc=$?
+assert_contains "T4: the first decision reaches the log" "$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)" "decision 1: use the iterative loop pattern"
+assert_contains "T4: ...and the last (stage-io trims downstream)" "$(cat "$_CAPTURED_BANNER_OUTPUT" 2>/dev/null)" "decision 60: use the iterative loop pattern"
 
 cleanup_test_env
 print_test_results

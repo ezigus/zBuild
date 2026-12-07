@@ -126,6 +126,8 @@ $_data
     local _cut="" _crc=0; IFS= read -r _crc < "$reply_copy.rc" 2>/dev/null || _crc=0
     [[ "$_crc" == 0 ]] || _cut=" — its call was cut off before it ended"
 
+    _design_show "$rec" "$artifact_dir"
+
     # 2. The script check, on the records.
     _design_checks "$rec" "$repo_root" "$_req_f" "" "$_ir_f"
     local _items="" _i
