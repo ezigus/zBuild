@@ -40,25 +40,19 @@ export ZBUILD_ARTIFACT_DIR="$A"
 # _first <summary.md> — the line a row shows: the first that is not a heading.
 _first() { awk 'NF && $0 !~ /^#/ { sub(/^- /, ""); print; exit }' "$1" 2>/dev/null; }
 
-D="$A/design.md"
-cat > "$D" <<'MD'
-# Design
-```acceptance
-LOOP-1[code]: a fresh run starts at round 1 covers: RQST-1
-KEEP-1[code]: a resumed run starts at the saved round covers: RQST-1 RQST-2
-WIRING: none
-TESTFILES:
-LOOP-1: tests/loop-test.sh
-KEEP-1: tests/keep-test.sh
-```
-MD
+# Design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="says-what" ZBUILD_STAGE_TRY=1
+D="$(zb_test_design "$A" $'DSLOOP: proposed — a fresh run starts at round 1\ntype: spec\ntag: code\nrequirements: RQRND-1\nparts: When: a fresh run starts\nparts: Then: it is at round 1\n\nDSKEEP: proposed — a resumed run starts at the saved round\ntype: spec\ntag: code\nrequirements: RQRND-1, RQRND-2\nparts: When: a run resumes\nparts: Then: it is at the saved round\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 
 # ── S1 intake ────────────────────────────────────────────────────────────────
-printf '%s\n' '{"schema_version":1,"source":"model","requirements":[{"id":"RQST-1","text":"a fresh run starts at round 1"},{"id":"RQST-2","text":"a resumed run keeps its round"}]}' > "$A/requirements.json"
+# Intake's records (#2678), by intake's own writer.
+_RQ="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQRND-1","text":"a fresh run starts at round 1"},{"id":"RQRND-2","text":"a resumed run keeps its round"}]}')"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh"
-  _intake_pass_summary_write "$A/intake-summary.md" 42 "$(cat "$A/requirements.json")" "" ) >/dev/null 2>&1
-assert_eq "[S1] intake names the requirements it listed" "2 requirement(s): RQST-1, RQST-2" "$(_first "$A/intake-summary.md")"
-assert_contains "[S1] …each with its words" "$(cat "$A/intake-summary.md" 2>/dev/null)" "- RQST-2: a resumed run keeps its round"
+  _intake_pass_summary_write "$A/intake-summary.md" 42 "$_RQ" "" ) >/dev/null 2>&1
+assert_eq "[S1] intake names the requirements it listed" "2 requirement(s): RQRND-1, RQRND-2" "$(_first "$A/intake-summary.md")"
+assert_contains "[S1] …each with its words" "$(cat "$A/intake-summary.md" 2>/dev/null)" "- RQRND-2: a resumed run keeps its round"
 ( set -u; source "$REPO_ROOT/plugins/agent/intake/plugin.sh"
   _intake_pass_summary_write "$A/intake-goal-summary.md" 42 "" "" "Make the gate quieter" ) >/dev/null 2>&1
 assert_eq "[S1] a goal run, with no list, says what it took in" \
@@ -67,18 +61,18 @@ assert_eq "[S1] a goal run, with no list, says what it took in" \
 # ── S2 design ────────────────────────────────────────────────────────────────
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh"
   _design_pass_summary_write "$A" "$D" ) >/dev/null 2>&1
-assert_eq "[S2] design names its SPECs" "2 SPEC(s): LOOP-1, KEEP-1" "$(_first "$A/design-summary.md")"
+assert_eq "[S2] design names its SPECs" "2 SPEC(s): DSLOOP-1, DSKEEP-1" "$(_first "$A/design-summary.md")"
 assert_contains "[S2] …and what each covers" "$(cat "$A/design-summary.md" 2>/dev/null)" \
-    "- KEEP-1 (covers RQST-1 RQST-2): a resumed run starts at the saved round"
+    "- DSKEEP-1 (covers RQRND-1, RQRND-2): a resumed run starts at the saved round"
 
 # ── S3 test-author ───────────────────────────────────────────────────────────
 R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests"
-printf 'assert_eq "[LOOP-1] fresh" 1 1\n' > "$R/tests/loop-test.sh"
-printf 'assert_eq "[KEEP-1] resume" 2 2\n' > "$R/tests/keep-test.sh"
+printf 'assert_eq "[DSLOOP-1] fresh" 1 1\n' > "$R/tests/loop-test.sh"
+printf 'assert_eq "[DSKEEP-1] resume" 2 2\n' > "$R/tests/keep-test.sh"
 ( export ZBUILD_REPO_ROOT="$R"; source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
   _ta_write_result "$A" pass "changed 2 test file(s); acceptance assertions for 2 SPEC(s) from the design contract" 2 ) >/dev/null 2>&1
 assert_eq "[S3] test-author names the SPECs it wrote tests for" \
-    "tests for LOOP-1, KEEP-1" "$(_first "$A/test-author-summary.md")"
+    "tests for DSLOOP-1, DSKEEP-1" "$(_first "$A/test-author-summary.md")"
 if grep -qF "never from the implementation" "$A/test-author-summary.md" 2>/dev/null; then
     assert_fail "[S3] …and does not repeat its rules" "$(cat "$A/test-author-summary.md")"
 else
