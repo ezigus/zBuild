@@ -164,12 +164,14 @@ zb_stage_validator_judged() {
     shift 4
     [[ -s "$rec" && "$raised" != "[]" ]] || return 0
     ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
-        ([.[1:][] | .records[]?] + .[0].records) as $all
+        .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
         | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
           | . as $f | select(any($raised[]; .about == ($f.fields.about[0] // "") and .check == $f.fields.check))
           | ([$all[] | select(.id == ($f.fields.about[0] // "")) | rec_lastmove][0] // "") as $lm
-          | select($lm != "" and ($f.fields.judged // "") != $lm)
-          | {op: "field", id: .id, field: "judged", value: $lm}]' "$rec" "$@" 2>/dev/null)" || return 3
+          # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
+          | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.run).\(.try)" end) as $ak
+          | (if $lm != "" and ($f.fields.judged // "") != $lm then {op: "field", id: .id, field: "judged", value: $lm} else empty end),
+            (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }

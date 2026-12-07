@@ -18,6 +18,10 @@
 # BS28 [#2678] a step the check refused is still refused on a try that changes
 #             nothing: the try is unusable, the step shown refused, the check
 #             not asked again (review on the consistency PR: it passed)
+# BS32 [ADR-072 §5, decided with the user 2026-12-07: as on main] build answers
+#             its check's refusal (wrong, saying why) with the step unchanged:
+#             the check judges the step again, shown its finding and build's
+#             answer; accepting it, it closes the finding and build passes
 # BS2 [R1] a step with no answer is a finding naming it; the check is not
 #          shown it
 # BS3 [R1] a "done" whose quote is not a line this branch added is refused
@@ -192,6 +196,18 @@ _run bs1 "$AGAIN" reuse
 assert_eq "[BS28] a try that changes nothing after a refusal: unusable, the check not asked again" "unusable|0" "$(_outcome)|$(_ncalls)"
 assert_contains "[BS28] ...the refusal still open" "$(_findings)" "BUAMND-1|the line sources core/claim/claim.sh"
 assert_contains "[BS28] ...the step shown refused in build's summary, never held" "$(cat "$AD/build-summary.md" 2>/dev/null)" "DSAMND-1: done — $P/plugin.sh | $SRC_LINE (refused)"
+
+# ── BS32: build answers its check's refusal ─────────────────────────────────
+print_test_section "BS32: build answers its own check's refusal"
+_rid="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step")][0].id' "$TEST_TEMP_DIR/bs1/build-records.json")"
+JUDGE_REPLY=$'BUAMND-1: done — holds'
+_run bs1 "$_rid: wrong — the source line loads claim.sh as the plugin pattern does; the step forbids only the claim logic in plugin.sh" reuse
+assert_eq "[BS32] build's answer to its check's refusal: the step judged again, in one call" "1" "$(_ncalls)"
+_jp32="$(cat "$JPROMPT" 2>/dev/null)"
+assert_contains "[BS32] ...the check shown its finding" "$_jp32" "the line sources core/claim/claim.sh"
+assert_contains "[BS32] ...and build's answer" "$_jp32" "the step forbids only the claim logic in plugin.sh"
+assert_eq "[BS32] accepting it, the check closes the finding; build passes" "pass|closed" \
+    "$(_outcome)|$(jq -r --arg i "$_rid" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
 
 # ── BS2: a step with no answer ───────────────────────────────────────────────
 print_test_section "BS2: a step with no answer is named"

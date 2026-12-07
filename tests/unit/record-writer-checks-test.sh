@@ -22,6 +22,11 @@
 #             the change, the reply's earlier fields too), for the stage's hold
 #             to check as it checks a new record
 # W5 [change] a line holding a control character (a tab aside) is a problem
+# W6 [change] (decided with the user 2026-12-07: as on main, ADR-072 §5) a
+#             writing call answers a finding its own check raised — fixed, wrong
+#             or not mine, saying why — kept as an answer in its own file; the
+#             answer closes nothing; any other record of its own is still moved
+#             or noted, never answered
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,6 +85,17 @@ _rd "$WR" "$_c1: open — step: DSSTEP-1"$'\x1f'"BUTRAP-1"$'\x1f'"done"
 assert_contains "[W5] a line holding a control character is a problem" "$_probs" "line 1: a control character"
 _rd "$WR" $'BUTRAP-1: open — moved\nquote: Makefile | \tgo build'
 assert_eq "[W5] ...a tab is not one" "" "$_probs"
+
+print_test_section "W6: a writing call answers its own check's finding"
+_rd "$WR" "$_f1: wrong — the step is done: core/x.sh releases the lock in its trap"
+assert_eq "[W6] its answer to its own check's finding is an answer, no problem" "|answer|wrong" \
+    "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state // .[0].word // ""' <<< "$_ops")"
+_m6="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
+zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1; _rc6=$?
+assert_eq "[W6] ...kept in its own file, the finding still open" "0|wrong|open" \
+    "$_rc6|$(jq -r --arg i "$_f1" '[.answers[] | select(.id == $i)][-1].state' "$BU")|$(jq -r --arg i "$_f1" '.records[] | select(.id == $i) | .state' "$BU")"
+_rd "$WR" "$_c1: wrong — not my change"
+assert_eq "[W6] ...a record of its own that is no finding of its check is moved, never answered" "move" "$(jq -r '.[0].op' <<< "$_ops")"
 
 cleanup_test_env
 print_test_results

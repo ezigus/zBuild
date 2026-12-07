@@ -303,7 +303,9 @@ _build_steps_judge() {
     ids="${ids# }"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # The check owes a status on each record it judges: owed, a done one is shown too.
-    view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # Its own open findings come too, each with build's answer to it: the check
+    # says whether the answer settles it (ADR-072 §5).
+    view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     # A reason is build's claim: it reaches the check capped (#2567 review).
     while IFS= read -r l; do (( ${#l} > 1000 )) && l="${l:0:1000}…"; capped+="$l"$'\n'; done <<< "$view"
     view="$capped"

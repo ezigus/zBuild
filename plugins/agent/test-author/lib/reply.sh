@@ -132,7 +132,9 @@ _ta_check() {
     [[ -n "$ids" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     # The check owes a status on each record it judges (as build's: owed, shown in any state).
-    view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # Its own open findings come too, each with test-author's answer to it: the
+    # check says whether the answer settles it (ADR-072 §5).
+    view="$(zb_rec_render_prompt "$(zb_rec_message engine test-author "$ids${vids:+ $vids}" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     zb_design_load "$design" || true
     local sid; for sid in ${_ZBD_SPECS[@]+"${_ZBD_SPECS[@]}"}; do
         t=""; acceptance_spec_render_v t "$design" "$sid"

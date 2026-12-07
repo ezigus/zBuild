@@ -158,8 +158,8 @@ A finding another stage raised about your records, or about the design, is
 shown under FINDINGS FOR YOU: answer each, with its id, after you change what
 it needs:
 ${_dans}
-A finding of your own checks is shown under YOUR DESIGN: change the design for
-it; your check closes it when it no longer finds it.
+A finding of your own checks is shown under YOUR DESIGN, with your answer to
+it when you gave one.
 
 ${_judged}
 

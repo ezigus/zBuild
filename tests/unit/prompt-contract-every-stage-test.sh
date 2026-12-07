@@ -36,6 +36,9 @@
 #   E11 [change]: (#2678 review) every stage that answers findings is shown the
 #                answer lines in one wording (zb_record_answer_form_v), its
 #                kinds: line naming the kinds that are not its own
+#   E12 [change]: (ADR-072 §5, decided with the user 2026-12-07) every stage
+#                that answers findings is told it may answer a finding its own
+#                check raised, and that its check decides
 #   E10 [change]: (#2678 review: one take, not copies) build and test-author,
 #                whose calls write their records to a reply file as they go,
 #                take them through the one loop take (zb_rec_loop_take), with
@@ -363,6 +366,14 @@ done
 assert_eq "[E11] every stage that answers findings shows the answer lines in the one wording" "" "$_bad11"
 _k11=""; zb_record_answer_form_v _k11 design-part 2>/dev/null
 assert_contains "[E11] ...its kinds: line names the kinds that are not its own" "$_k11" "kinds: <the kind that must change: change for the code, test for a test>"
+
+# ─── E12: its own check's findings ─────────────────────────────────────────
+_bad12=""
+for _s in design build test-author; do
+    _t12="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
+    [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
+done
+assert_eq "[E12] every stage that answers findings may answer its own check's, which decides" "" "$_bad12"
 
 # ─── E10: one loop take ────────────────────────────────────────────────────
 _bad10=""

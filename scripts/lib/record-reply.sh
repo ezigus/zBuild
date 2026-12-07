@@ -126,6 +126,12 @@ def fieldval($kn; $key; $val):
           # writing call never states it (#2678).
           | if $hdr.state == $r.state and ($S.closes != true) and ($hdr.text | test("^\\s*holds\\b"; "i"))
               then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
+            # A finding its own check raised is answered by its writing call, as
+            # another stage'"'"'s is (ADR-072 §5, decided with the user 2026-12-07):
+            # the check is shown the answer and decides; the answer closes nothing.
+            elif ($S.closes != true) and (($r.fields.type // "") == "own-check") and (($K.answers // []) | index($hdr.state)) != null
+              then .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
+              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
@@ -258,7 +264,8 @@ zb_record_form_v() {
 # lines every stage that answers findings is shown, in one wording (#2678): the
 # three answer words, and the kinds: line under a not mine naming the kinds that
 # must change — those of the stages that fix code, tests and the design, the
-# answering stage's own (space separated) left out.
+# answering stage's own (space separated) left out — and that a finding its own
+# check raised is answered the same way (ADR-072 §5).
 zb_record_answer_form_v() {
     local -n _zraf="$1"; local own=" $2 " k ks=""
     for k in "change:change for the code" "test:test for a test" "design-part:design-part for the design"; do
@@ -267,7 +274,8 @@ zb_record_answer_form_v() {
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
 <its id>: not-mine — <why your job cannot fix it>
-kinds: <the kind that must change: $ks>"
+kinds: <the kind that must change: $ks>
+A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
 }
 
 zb_rec_reply_ops_v() {

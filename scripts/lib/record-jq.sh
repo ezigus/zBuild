@@ -18,7 +18,9 @@ _ZB_RECORD_JQ_LOADED=1
 #                     history, or an open finding of $d (a records file) whose
 #                     check starts with $cp, about it, that judged that change
 #                     (its judged field: the stamp of it). A stamp is no time:
-#                     it is compared for sameness, never for order.
+#                     it is compared for sameness, never for order. A refusal
+#                     the stage answered counts only once its check has seen
+#                     the answer (its answered field: the answer's run.try).
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
 ZB_REC_JQ='def rec_status: .noted == true and ((.text // "") | test("^\\s*holds\\b"; "i"));
 def rec_chg: . as $r | reduce (.history // [] | to_entries[]) as $e ({w: $r.text, i: -1, s: null};
@@ -32,4 +34,7 @@ def rec_words: (([.history[]? | select(rec_status | not) | .text // empty] | las
 def rec_held($d; $cp): . as $r | ($r | rec_chg) as $c | ($c.s // $r.born) as $lm
   | ([.history // [] | to_entries[] | select(.value | rec_status) | .key] | last // -1) as $hi
   | ($hi > $c.i) or any($d.records[]?; .kind == "finding" and (.state == "open" or .state == "confirmed")
-      and ((.fields.check // "") | startswith($cp)) and (.fields.about[0] // "") == $r.id and (.fields.judged // "") == $lm);'
+      and ((.fields.check // "") | startswith($cp)) and (.fields.about[0] // "") == $r.id and (.fields.judged // "") == $lm
+      # ADR-072 §5: the stage answered the refusal and its check has not seen it.
+      and (. as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
+           | $a == null or ("\($a.run).\($a.try)" == ($f.fields.answered // ""))));'

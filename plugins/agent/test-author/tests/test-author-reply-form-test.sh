@@ -32,6 +32,10 @@
 # TR9 [change] (#2678 review) a test record's digest covers every file the
 #             design wires, not only the first; a wired path outside the
 #             repository is never read
+# TR10 [change] (ADR-072 §5, decided with the user 2026-12-07: as on main)
+#             test-author answers its check's finding (wrong, saying why) with
+#             the test unchanged: its check judges the test again, shown the
+#             finding and the answer; accepting it, it closes the finding
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -171,6 +175,22 @@ _w1="$(_dg9)"; printf 'other() { echo changed; }\n' > "$R/scripts/other"; _w2="$
 assert_eq "[TR9] a change to the second wired file moves the digest" "yes" "$([[ -n "$_w1" && "$_w1" != "$_w2" ]] && echo yes || echo no)"
 printf 'changed outside\n' > "$TEST_TEMP_DIR/outside.txt"
 assert_eq "[TR9] ...a wired path outside the repository is never read" "$_w2" "$(_dg9)"
+
+# ── TR10 ─────────────────────────────────────────────────────────────────────
+printf '# TR10\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp10"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
+_JUDGE=$'TACHCK: open — the TR10 assertion checks nothing the SPEC says — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # TR10'
+_ta_check "$D" "$R" T2 "$A"
+_f10="$(_rec '[.records[] | select(.fields.check == "validator:corresponds" and .state == "open" and (.text | contains("TR10")))][0].id')"
+_r="$(_take "$_f10: wrong — that line is a comment marking the case; the assertion above it checks the kept value")"
+assert_eq "[TR10] its answer to its own check's finding is taken" "0|" "$_r"
+: > "$TEST_TEMP_DIR/judged"; _JUDGE="$_tid: written — holds"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR10] the test unchanged, the answer unseen: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
+_tp10="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
+assert_contains "[TR10] ...the check shown its finding" "$_tp10" "the TR10 assertion checks nothing the SPEC says"
+assert_contains "[TR10] ...and test-author's answer" "$_tp10" "that line is a comment marking the case"
+assert_eq "[TR10] accepting it, the check closes the finding" "closed" "$(_rec --arg i "$_f10" '.records[] | select(.id == $i) | .state' 2>/dev/null || jq -r --arg i "$_f10" '.records[] | select(.id == $i) | .state' "$REC")"
 
 print_test_results
 exit $((FAIL > 0))

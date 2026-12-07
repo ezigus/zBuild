@@ -45,7 +45,9 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.
     and all(.history[]; type == "object" and (.stamp | type) == "string" and .stamp != "" and (.state | type) == "string")
     and ([.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length == 0))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
-    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and ($own[.id] | not)
+    # An answer to its own record only to a finding its own check raised (ADR-072 §5).
+    | ([.records[] | select(.fields.type == "own-check") | .id] | map({key: ., value: true}) | from_entries) as $oc
+    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and (($own[.id] | not) or $oc[.id] == true)
       and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -166,7 +168,9 @@ def field($id; $f; $v):
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    elif at($id) != null or $id[0:2] == fprefix then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
+    # Its own record only when it is a finding its own check raised (ADR-072 §5).
+    elif (at($id) != null and ((.records[at($id)].fields.type // "") != "own-check")) or (at($id) == null and $id[0:2] == fprefix)
+      then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}

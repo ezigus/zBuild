@@ -18,6 +18,10 @@
 # DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
 #              to no status, or a part's type to none of the six, is asked
 #              again once, naming it, then unusable, the part as it was
+# DR11 [change] (ADR-072 §5, decided with the user 2026-12-07: as on main)
+#             design answers its validator's finding (wrong, saying why) with
+#             the part unchanged: the validator judges the part again, shown
+#             the finding and the answer; accepting it, it closes the finding
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
 #              (check: design-check), and the try is unusable; the next try is
@@ -198,6 +202,24 @@ _pp=(); acceptance_spec_parts_v _pp "$REC" DSPRNT-1
 assert_eq "[DR7] its parts, as the shared reader labels them" $'When\tthe run starts with --flag 7|Then 1\tflag: 7 is printed, try 7' "$(IFS='|'; printf '%s' "${_pp[*]}")"
 assert_eq "[DR7] the wiring, and the steps' areas" "scripts/zbuild|scripts/zbuild" \
     "$(acceptance_list_wiring "$REC")|$(_sa=(); zb_design_step_areas_v _sa "$REC"; printf '%s' "${_sa[*]}")"
+
+# ── DR11 ─────────────────────────────────────────────────────────────────────
+export ZBUILD_STAGE_TRY=20
+_hold11=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds'
+W=('DSFLAG-1: proposed — the --flag option is read and kept for the run')
+V=("$_hold11"$'\n\nDSVNAK: open — DR11: nothing in the issue asks for the value to be kept — ACCEPTED IF: a requirement asks for it\ncheck: not-asked\nabout: DSFLAG-1\nquote: option is read and kept')
+_o="$(_design)"
+_f11="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("DR11")))][0].id')"
+assert_eq "[DR11] (setup) the validator's finding about DSFLAG-1 is open" "yes" "$([[ -n "$_f11" && "$_f11" != null ]] && echo yes || echo no)"
+export ZBUILD_STAGE_TRY=21
+W=("$_f11: wrong — RQFLAG-1 asks for the flag to be read and kept, in its own words")
+V=("$_hold11"$'\n\nDSFLAG-1: proposed — holds')
+_o="$(_design)"
+_v11="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/' )"
+assert_contains "[DR11] the part unchanged, the answer unseen: the validator is shown its finding" "$_v11" "DR11: nothing in the issue asks for the value to be kept"
+assert_contains "[DR11] ...and design's answer" "$_v11" "RQFLAG-1 asks for the flag to be read and kept, in its own words"
+assert_eq "[DR11] accepting it, the validator closes the finding; design passes" "pass|closed" \
+    "$_o|$(_rec '.records[] | select(.id == "'"$_f11"'") | .state')"
 
 # ── DR9 ──────────────────────────────────────────────────────────────────────
 # Each read in a process of its own, as a run's stages are; jq counted there.
