@@ -33,6 +33,9 @@
 #                shared wording (zb_record_form_v): text that carries on, the
 #                only lines, and a quote: line that holds only the quote — the
 #                rule the block-form prompts state (#2609), kept for records
+#   E8 [change]: every stage that answers other stages' findings shows its
+#                not mine with the kinds: line that names what must change
+#                (ADR-077 §6) — design as build and test-author do
 #   M1-M6 [change] (#2548, ADR-051 §9 amended): each rule a persona held about
 #                one kind of job is in the prompt of the call that does it —
 #                test-author (the false case, boundaries, an empty result,
@@ -316,6 +319,14 @@ for _s in intake design build test-author issue-check test-author-check build-ch
     [[ -n "$_form" && "$_t7" == *"$(tr '\n' ' ' <<< "$_form" | tr -s ' ' | sed 's/ $//')"* ]] || _bad7+="$_s "
 done
 assert_eq "[E7] every call that asks for records states the record form in the shared wording" "" "$_bad7"
+
+# ─── E8: a not mine names the kind that must change ─────────────────────────
+_bad8=""
+for _s in design build test-author; do
+    _t8="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
+    [[ "$_t8" =~ \<its\ id\>:\ not-mine\ —\ [^:]*\ kinds:\ \<the\ kind\ that\ must\ change ]] || _bad8+="$_s "
+done
+assert_eq "[E8] every stage that answers findings shows a not mine with its kinds: line" "" "$_bad8"
 
 cleanup_test_env
 print_test_results

@@ -224,26 +224,65 @@ zb_stage_judge_ids_v() {
 
 # zb_stage_judge_answers_take <reply> <ids> <file> — prints <reply> without its
 # answers to <ids>; each is appended to <file> as "<id>: done|wrong|not mine —
-# <why>" (its "| " lines joined), in the words that check reads. A reply that
-# held only such answers is printed as LOOP_COMPLETE.
+# <why>" (its "| " lines joined), in the words that check reads. A kinds: line
+# under an answer is its own. A reply that held only such answers is printed as
+# LOOP_COMPLETE. A not mine naming a kind is handed to the stages that fix it
+# (_zb_stage_judge_route).
 zb_stage_judge_answers_take() {
-    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0
+    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0 _zja_id="" _zja_route=""
     # A judge's id is <code>-<n>, its code 3 to 24 capitals or digits (zb_finding_code_v).
     local _zja_re='^([A-Z][A-Z0-9]{2,23}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
     while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
         if [[ -n "$_zja_cur" && "$_zja_l" == "| "* ]]; then _zja_cur+=" ${_zja_l#| }"; continue; fi
+        if [[ -n "$_zja_cur" && "$_zja_l" =~ ^kinds:[[:space:]]*(.+)$ ]]; then
+            [[ "$_zja_cur" == *": not mine — "* ]] && _zja_route+="$_zja_id"$'\t'"${BASH_REMATCH[1]}"$'\t'"${_zja_cur#*: not mine — }"$'\n'
+            printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""; continue
+        fi
         [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""
         if [[ "$_zja_l" =~ $_zja_re && "$_zja_ids" == *" ${BASH_REMATCH[1]} "* ]]; then
             _zja_w="${BASH_REMATCH[2]}"; [[ "$_zja_w" == fixed ]] && _zja_w="done"; [[ "$_zja_w" == not-mine ]] && _zja_w="not mine"
-            _zja_cur="${BASH_REMATCH[1]}: $_zja_w — ${BASH_REMATCH[4]}"; _zja_n=$((_zja_n + 1)); continue
+            _zja_id="${BASH_REMATCH[1]}"; _zja_cur="$_zja_id: $_zja_w — ${BASH_REMATCH[4]}"; _zja_n=$((_zja_n + 1)); continue
         fi
         _zja_rest+="$_zja_l"$'\n'
     done <<< "$1"
     [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"
     # A reply that was only such answers raises nothing more; an empty one stays empty.
     (( _zja_n == 0 )) && { printf '%s' "$1"; return 0; }
+    _zb_stage_judge_route "$_zja_file" "$_zja_route"
     [[ -n "${_zja_rest//[[:space:]]/}" ]] || _zja_rest="LOOP_COMPLETE"
     printf '%s' "$_zja_rest"
+}
+
+# _zb_stage_judge_route <answers-file> <routes> — the not mine answers of this
+# reply that name a kind ("<id><TAB><kinds><TAB><why>" a line), handed on as
+# build's build-tests output did before records (ADR-068 §6): each to the
+# answering stage's output on that kind's findings topic (test → test-findings,
+# change → code-findings, design-part → design-findings; stage_findings_route,
+# <dir>/<stage>-<word>-result.json beside <answers-file>), holding the finding,
+# its text read from its stage's result, and the answer. A reply with none
+# removes those of an earlier try. One jq for the texts.
+_zb_stage_judge_route() {
+    local dir="${1%/*}" name="${1##*/}" id k why lines="" t
+    name="${name%-judge-answers.txt}"
+    declare -F stage_findings_route >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-summary.sh" 2>/dev/null || return 0
+    local -A txt=()
+    if [[ -n "$2" ]]; then
+        local -a fs=(); local f
+        for f in "$dir"/*.json; do [[ -f "$f" && "$f" != *-records.json ]] && fs+=("$f"); done
+        while IFS=$'\t' read -r id t; do [[ -n "$id" ]] && txt[$id]="$t"; done < <(jq -rn \
+            '[inputs | (.stage // "") as $s | (.data.findings // [])[]? | objects | select(.id | type == "string")
+              | "\(.id)\t\(.text | tostring | gsub("[\\t\\n]"; " "))"] | .[]' ${fs[@]+"${fs[@]}"} 2>/dev/null)
+    fi
+    while IFS=$'\t' read -r id k why; do
+        [[ -n "$id" ]] || continue
+        for t in ${k//,/ }; do
+            case "$t" in
+                test) t="test-findings" ;; change) t="code-findings" ;; design-part) t="design-findings" ;; *) continue ;;
+            esac
+            lines+="$t"$'\t'"$id: ${txt[$id]:-(its text is not kept)} — $name answered not mine: $why"$'\n'
+        done
+    done <<< "$2"
+    stage_findings_route "$dir" "$name" code-findings <<< "$lines" > /dev/null
 }
 
 # zb_stage_judge_answers_json_v <var> <file> — the answers <file> holds as a

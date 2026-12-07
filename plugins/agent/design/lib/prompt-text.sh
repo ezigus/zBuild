@@ -157,7 +157,8 @@ shown under FINDINGS FOR YOU: answer each, with its id, after you change what
 it needs:
   <its id>: fixed — <what you changed>
   <its id>: wrong — <why it does not hold>
-  <its id>: not-mine — <which kind must change, and why>
+  <its id>: not-mine — <why no change to the design can fix it>
+  kinds: <the kind that must change: change for the code, test for a test>
 A finding of your own checks is shown under YOUR DESIGN: change the design for
 it; your check closes it when it no longer finds it.
 

@@ -15,9 +15,9 @@
 #              reopens a closed one found again
 # TR3 [change] a try that ended before its checks ran (a report that ended the
 #              round, a cut-off call) closes none
-# (TR4, TR5's not-mine to itself, TR8's routed file: test-author's answers are
-#  written by its take — test-author-reply-form-test.sh, stage-record-answers-
-#  test.sh; build's routed files are gone.)
+# (TR4, TR5: test-author's answers are written by its take, which keeps only a
+#  real answer to a record it was shown — test-author-reply-form-test.sh,
+#  stage-record-answers-test.sh.)
 # TR4 [retired] its answer to another stage's record is kept in its own file:
 #              done (or wrong) answered, not mine not-mine naming who fixes it
 #              when it says (code, design); the answer's text is whole
@@ -33,7 +33,8 @@
 #              or the file is no longer a test file of the contract
 # TR8 [change] a "not mine" to a record is not also handed to build's file
 #              (test-author-code-result.json), which holds only those to a
-#              finding of a stage not yet moved
+#              finding of a stage not yet moved (#2678: through the answers
+#              bridge, kinds: change)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,37 +94,6 @@ _test_records_write test "$ART" "$ART/test-results.json"
 _id1="$(jq -r '.records[] | select(.fields.check == "LOCK-1") | .id' "$ART/test-records.json")"
 _id2="$(jq -r '.records[] | select(.fields.check == "LOCK-2") | .id' "$ART/test-records.json")"
 _id3="$(jq -r '.records[] | select(.fields.check == "LOCK-3") | .id' "$ART/test-records.json")"
-# The prompt as test-author is shown them: test's records (by the engine's
-# drawing) and a lens finding by id; the answers by the stage's own reader.
-_rl=""; zb_rec_render_lines_v _rl finding "" "$ART/test-records.json"
-_prompt="$(cut -d $'\x1f' -f3 <<< "$_rl")"$'\n'"- RLREDTEAM-4 (opened by lens-red-team): no guard"$'\n'"- TAREC-3 (opened by test-author): SPEC-3 already met"
-_shown_only="${_prompt//- $_id3 */}"
-_reply="ANSWER $_id1: done — the assertion now waits for the release
-ANSWER $_id2: not mine — the code must change: lib/lock.sh: the lock is never released
-ANSWER $_id3: not mine — the design must change: SPEC-4 names no release
-ANSWER RLREDTEAM-4: not mine — the code must change: lib/x.sh: no guard
-ANSWER TAREC-3: wrong — the requirement is met only by new code"
-_TA_ANSWERS=(); _ta_collect_answers "$_reply" "$_prompt"
-_TA_REC_LINES=()
-_ta_records_write "$ART" none
-_ans() { jq -r --arg i "$1" '[.answers[] | select(.id == $i)][-1] | "\(.state)|\((.kinds // []) | join(","))|\(.text)"' "$R"; }
-
-# ── TR5 ──────────────────────────────────────────────────────────────────────
-assert_eq "[TR5] an answer to a finding no records file holds is not written there" "0" "$(jq '[.answers[] | select(.id == "RLREDTEAM-4")] | length' "$R")"
-assert_eq "[TR5] ...nor one to its own record" "0" "$(jq '[.answers[] | select(.id == "TAREC-3")] | length' "$R")"
-_n0="$(jq '.answers | length' "$R")"
-_TA_ANSWERS=(); _ta_collect_answers "ANSWER $_id3: not mine — the design must change: x" "$_shown_only"
-_ta_records_write "$ART" none
-assert_eq "[TR5] ...nor one to a record its prompt did not show" "$_n0" "$(jq '.answers | length' "$R")"
-_TA_ANSWERS=(); _ta_collect_answers "ANSWER $_id1:
-ANSWER $_id2: I could not tell what this means
-ANSWER $_id3: not mine — the test author must change it" "$_prompt"
-_TA_REC_LINES=("test"$'\x1f'"SPEC-9: kept beside bad answers")
-_ta_records_write "$ART" add; _rc=$?
-assert_eq "[TR5] an empty answer, or one with no answer word, is not written, and never stops the write" "0|TAREC-4|open|test" "$_rc|$(_rec "SPEC-9: kept beside bad answers")"
-assert_eq "[TR5] ...and the empty and wordless ones are not there" "0|0" \
-    "$(jq --arg i "$_id1" '[.answers[] | select(.id == $i and .text == "")] | length' "$R")|$(jq --arg i "$_id2" '[.answers[] | select(.id == $i and (.text | test("could not tell")))] | length' "$R")"
-
 # ── TR6 ──────────────────────────────────────────────────────────────────────
 assert_eq "[TR6] its records take a code of their own, not its routed outputs' TAFND" "0" "$(jq '[.records[] | select(.id | startswith("TAFND-"))] | length' "$R")"
 
@@ -134,9 +104,15 @@ SPEC-5: Given x
   G1: no test sees it" "$(jq -r '.records[] | select(.text | startswith("SPEC-5")) | .text' "$R")"
 
 # ── TR8 ──────────────────────────────────────────────────────────────────────
-_ta_write_code_findings "$ART" "ANSWER $_id2: not mine — the code must change: lib/lock.sh: never released"
+# The ids test-author answers through the bridge are those results hold, never a record's.
+_lf8="$(printf 'no guard on the link\n' | stage_findings_json "$ART" RLREDTEAM)"
+stage_result_write "$ART/lens-red-team-result.json" fail "found" "{\"findings\":$_lf8}" > /dev/null
+_rl8="$(jq -r '.data.findings[0].id' "$ART/lens-red-team-result.json")"
+_j8=""; zb_stage_judge_ids_v _j8 "$ART"
+zb_stage_judge_answers_take "$_id2: not-mine — the code must change: lib/lock.sh: never released"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
 assert_eq "[TR8] a not mine to a record is not handed to build's file too" "no" "$([[ -e "$ART/test-author-code-result.json" ]] && echo yes || echo no)"
-_ta_write_code_findings "$ART" "ANSWER RLREDTEAM-4: not mine — the code must change: lib/x.sh: no guard"
+zb_stage_judge_answers_take "$_rl8: not-mine — the code must change: lib/x.sh: no guard"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
+assert_contains "[TR8] ...one to a finding of a stage not yet moved still is" "$(jq -r '[.data.findings[].text] | join(" ")' "$ART/test-author-code-result.json" 2>/dev/null)" "no guard on the link"
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
 # TR9: a before-run finding is matched by what it found, never by its log tail

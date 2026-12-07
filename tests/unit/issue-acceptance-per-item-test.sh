@@ -32,7 +32,7 @@
 # PI6 [change] (review) a kept MET does not survive a change to a file no line
 #              quoted: the change's content is in each requirement's fingerprint
 # PI7 [change] (review) build answers RQCNFG-1's finding not mine — the test
-#              must change, and its build-tests output carries it to
+#              must change, kinds: test — and its test output carries it to
 #              test-author: RQCNFG-1 is not judged again, its refusal stands,
 #              noted as waiting; once test-author has run it is judged again,
 #              held to the finding and the answer
@@ -198,13 +198,14 @@ assert_eq "[PI7] setup: RQCNFG-1 refused" "fail" "$OUT"
 FID="$(jq -r '.data.findings[] | select(.text | contains("RQCNFG-1")) | .id' "$A/issue-acceptance-result.json" | sed -n 1p)"
 stage_dispatch_mark "$S/pipeline-state.json" test-author
 touch -t 202001010000 "$(stage_dispatch_mark_path "$S" test-author)"
-# Build's answer, by build's own writers: its build-tests output and its summary.
-( # shellcheck source=../../plugins/agent/build/lib/answers.sh
-  source "$REPO_ROOT/plugins/agent/build/lib/answers.sh"
-  _ROUTE_LOOP_LAST_RESPONSE="ANSWER $FID: not mine — the test must change: tests/cfg-test.sh: it expects the old message"
-  _build_write_test_findings "$A" ) >/dev/null 2>&1
-stage_result_write "$A/build-summary.json" pass "built" \
-    "$(jq -nc --arg a "$FID: not mine — the test must change: tests/cfg-test.sh: it expects the old message" '{answers: [$a]}')" >/dev/null
+# Build's answer, by build's own path (#2678): its reply, through the answers
+# bridge its take uses, names the test; its summary keeps the answer.
+( # shellcheck source=../../scripts/lib/stage-record-answers.sh
+  source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+  zb_stage_judge_answers_take "$FID: not-mine — the test must change: tests/cfg-test.sh: it expects the old message"$'\nkinds: test' \
+      "$FID" "$A/build-judge-answers.txt" > /dev/null
+  _ja="[]"; zb_stage_judge_answers_json_v _ja "$A/build-judge-answers.txt"
+  stage_result_write "$A/build-summary.json" pass "built" "$(jq -nc --argjson a "$_ja" '{answers: $a}')" ) >/dev/null 2>&1
 CNFG='MET: RQCNFG-1'
 _ia
 assert_eq "[PI7] RQCNFG-1 is not asked" "0" "$CALLS"
