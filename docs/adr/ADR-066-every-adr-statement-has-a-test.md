@@ -1,6 +1,6 @@
 # ADR-066 — Every ADR statement has a test, and every issue rests on an ADR
 
-**Status:** Accepted (2026-10-03)
+**Status:** Accepted (2026-10-03); amended 2026-12-07 (#2678: a label named after a test must be in it)
 **Issue:** #2268
 **Related:** ADR-054 (stage contract; its §5 was the untested statement that prompted this), ADR-047 (stage-agnostic mechanics)
 
@@ -31,8 +31,14 @@ Before this ADR, ADRs were prose. Some statements had tests, most did not, and n
 - `.github/ISSUE_TEMPLATE/change.yml`: the issue form; "ADR §" is required.
 - The 2026-10-03 audit behind this decision is in `docs/audits/adr-2026-10-03/`: for every ADR, its statements, each one's enforcing test or UNTESTED, its risk, and the conflicts between ADRs.
 
+
+## Amendment 2026-12-07 (#2678) — a label named after a test must be in it
+
+An Enforced by entry names a test and the labels in it that enforce the statement. A label the test no longer holds is a missing test, as a missing file is: `npm run lint` fails on a label named after a test file (`L3`, a range `L1–L4`, `SPEC-4`, a tag `[#99/R1]`) that the file does not hold. Words in brackets after it are prose, not labels; a test's own note on the labels it retired (a `# ( … )` comment block) does not hold them. A retired label is written in brackets with what enforces the statement now (`(was K1 — #2678: … \`<test>\` <label>)`), and that test and label are checked.
+
 ## Enforced by
 
 - §2, §5 → `scripts/lib/lint-adr-enforced-by.sh` (in `npm run lint`), tested by `tests/unit/lint-adr-enforced-by-test.sh` A1–A7
 - §4 → the issue form's required "ADR §" field, `.github/ISSUE_TEMPLATE/change.yml`, tested by `tests/unit/lint-adr-enforced-by-test.sh` A8
 - §1, §3 → applied in review; the per-ADR sections listed under §2 carry each statement's test
+- Amendment 2026-12-07 (#2678) → `tests/unit/lint-adr-enforced-by-test.sh` A12

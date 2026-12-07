@@ -37,8 +37,9 @@
 #             that stage ran: build runs that one test file once, before working
 #             on it, to see whether it still fails. "Red RIGHT NOW" was false at
 #             the start of every rerun and after a test was changed.
-# (W9: a not-mine's "the test is wrong:" read in any marks —
-#  stage-record-answers-test.sh SA2.)
+# (W9, a not-mine's "the test is wrong:" read in any marks, is obsolete: in the
+#  record form a not mine is re-pointed by its kinds: line, not its words —
+#  build-reply-form-test.sh BR2.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

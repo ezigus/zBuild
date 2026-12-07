@@ -798,7 +798,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 
 - §6a amendment 2026-11-18 (#2565: a try that changed nothing hands its findings on) → `tests/unit/no-change-handoff-test.sh` H1 (not run again), H2, H3 (wrong and not mine reach the handoff output; the round ends), H4 (done with nothing changed is a finding back, when no try of the stage's run changed its work), H5 (the budget's last try too), H6 (a try that changed something hands nothing on; the last run's handoff is removed), H10 (a halting outcome hands nothing on and ends no round), H11 (a wrong to another stage's finding is not handed on), H7 (test-author's handoff reaches design), H9 (the event)
 
-- §11 amendment 2026-11-18 (#2563: only the runner's own tree) → `tests/integration/run-timed-out-test.sh` P1–P4 and `tests/integration/resume-after-run-timeout-test.sh` P4, P5 (a process a trap-less stage started is ended), both run under `tests/lib/timeout-child-only-stub.sh` (a `timeout` that dies on TERM and signals only its child)
+- §11 amendment 2026-11-18 (#2563: only the runner's own tree) → `tests/integration/run-timed-out-test.sh` P1–P4 and `tests/integration/resume-after-run-timeout-test.sh` P4, (was P5 — in `tests/integration/run-timed-out-test.sh` P5) (a process a trap-less stage started is ended), both run under `tests/lib/timeout-child-only-stub.sh` (a `timeout` that dies on TERM and signals only its child)
 
 - §6 amendment 2026-11-14 (#2543: a call told its time is up ends router_timeout) → `tests/unit/route-time-up-not-done-test.sh` T1, T3, T5
 

@@ -116,5 +116,5 @@ The `TESTFILES:` sentinel is no longer part of the block, and the block is never
 
 ## Enforced by
 
-- Amendment 2026-11-09 (#2508: no `TESTFILES:`; a test is found by its tag) → `tests/unit/design-names-no-files-test.sh` N1–N7
-- Amendment 2026-11-04 (#2467: Given/When/Then SPECs) → `tests/unit/gwt-format-test.sh` P1–P5, C1–C5
+- Amendment 2026-11-09 (#2508: no `TESTFILES:`; a test is found by its tag) → `tests/unit/design-names-no-files-test.sh` N1, N2, N3, N4, N5, N6 (was N7 — #2678: no TESTFILES list; a question is a record in the form — `tests/unit/design-records-test.sh` DR2, `tests/unit/record-reply-test.sh` P4)
+- Amendment 2026-11-04 (#2467: Given/When/Then SPECs) → `tests/unit/gwt-format-test.sh` P1, P2, P3, P5 (was P4 — #2678: cannot be written in the record form), C1, C2, C3, C5 (was C4 — #2678: cannot be written in the record form)

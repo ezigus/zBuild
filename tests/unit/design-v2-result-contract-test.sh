@@ -15,6 +15,8 @@
 #   SPEC-7  a reply its rules refuse, even when asked again: unusable
 #   SPEC-8  records that fail design's checks (no SPEC): unusable, the finding
 #           kept as design's open record
+# SPEC-9 [guard]: a tracked design.md at the repository's root is left
+#                  untouched (#1834; #2678: design writes no design.md at all)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -85,7 +87,16 @@ _assert_error_path() {   # <spec> <label> <reason> [outcome]
 }
 _setup_fixture t2; _MOCK_REPLY=""
 _design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
-_assert_error_path "SPEC-2][SPEC-6" "no records written" "the reply is empty"
+_assert_error_path "SPEC-2" "no records written" "the reply is empty"
+_assert_error_path "SPEC-6" "nothing written, asked again once" "the reply is empty"
+
+# ─── SPEC-9 [guard]: a tracked repo-root design.md is left untouched ─────────
+_setup_fixture t9; _MOCK_REPLY="$GOOD"
+printf '# the project'"'"'s own design notes\n' > "$_F_DIR/design.md"
+git -C "$_F_DIR" add design.md >/dev/null 2>&1; git -C "$_F_DIR" -c user.email=t@t -c user.name=t commit -q -m notes >/dev/null 2>&1
+_design_stage_run_inner "$_F_SCOPE" "$_F_ARTIFACTS"; _rc=$?
+assert_eq "[SPEC-9] the tracked repo-root design.md is left untouched" "0|# the project's own design notes|" \
+    "$_rc|$(cat "$_F_DIR/design.md")|$(git -C "$_F_DIR" status --porcelain -- design.md)"
 
 # ─── SPEC-3 [guard]: timeout ─────────────────────────────────────────────────
 _setup_fixture t3; _MOCK_REPLY=""; _MOCK_ROUTER_RC=124

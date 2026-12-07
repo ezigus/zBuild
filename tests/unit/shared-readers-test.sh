@@ -8,9 +8,16 @@
 # the block form; the lens never saw a part step's not-needed reason; and
 # COMMIT_SUMMARY was parsed twice, bare only.
 #
-# (R2-R4: design's steps, build's and test-author's answers and test-author's
-#  already-done report are records now, read by the one record reader —
-#  record-reply-test.sh, build-reply-form-test.sh, test-author-reply-form-test.sh.)
+# R1 [change] (#2678) a requirement line written with a bullet, a number, or bold
+#             or code marks round its code is never lost: the one parser every
+#             stage's take uses names it, with the form to write it in (in the
+#             record form a line with anything before its id is a problem,
+#             decided with the user 2026-12-03, ADR-077 §8; #2649 read such
+#             lines as they were)
+# (R2, R3: design's steps and build's answers are records now, read by the one
+#  record reader — record-reply-test.sh, build-reply-form-test.sh.)
+# R4 [change] (#2678) test-author's already-done report, a record of its own, is
+#             never dropped either: a line it cannot read is named for the model
 # R5 the lens is shown each not-needed step answer build's summary carries
 # R6 COMMIT_SUMMARY is read by one reader, its formatting aside
 #
@@ -26,6 +33,33 @@ print_test_header "every stage reads with the shared readers (#2649)"
 setup_test_env "shared-readers"
 _l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
 
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+export ZBUILD_RUN_ID=shared-readers ZBUILD_STAGE_TRY=1
+_rd() {   # <file> <stage-json> <reply> — what the one parser reads: each op's kind:id/code, then its problems
+    local o="" p="" m; m="$(zb_rec_message engine x "" "" "$1")"
+    zb_rec_reply_ops_v o p "$1" "$m" "$2" "$3"
+    printf '%s|%s' "$(jq -r '[.[] | "\(.op):\(.id // .code)"] | join(" ")' <<< "$o" 2>/dev/null)" "$p"
+}
+
+# ── R1 ───────────────────────────────────────────────────────────────────────
+print_test_section "R1: a marked requirement line is named, never lost"
+IQ='{"by": "intake", "prefix": "RQ", "creates": ["requirement"]}'
+for _m in '- RQBLT: open — the bulleted one' '**RQBLD**: open — the bold one' '2. RQNUM: open — the numbered one' '`RQCOD`: open — the code-marked one'; do
+    _r1="$(_rd "$TEST_TEMP_DIR/r1.json" "$IQ" $'RQKEPT: open — the plain one\n\n'"$_m")"
+    assert_contains "[#2649/R1] a requirement line in markup is named, with the form to write it in (${_m:0:12})" \
+        "${_r1#*|}" "line 3: not in the form: a record line is <id or code>: <state> — <text>"
+done
+
+# ── R4 ───────────────────────────────────────────────────────────────────────
+print_test_section "R4: test-author's already-done report is never dropped"
+TQ='{"by": "test-author", "prefix": "TA", "creates": ["test", "finding"]}'
+assert_eq "[#2649/R4] a report record in the form is read, with its fields" "new:TADONE|" \
+    "$(_rd "$TEST_TEMP_DIR/r4.json" "$TQ" $'TADONE: open — DSX-1 is already met by the code\nkind: finding\nquote: scripts/a.sh | x=1')"
+for _m in '- **TADONE**: open — DSX-1 is already met by the code' 'TADONE already met: the code does it'; do
+    _r4="$(_rd "$TEST_TEMP_DIR/r4b.json" "$TQ" "$_m")"
+    assert_contains "[#2649/R4] a report it cannot read is named for the model, never dropped (${_m:0:12})" "${_r4#*|}" "line 1:"
+done
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 print_test_section "R5: the lens reads every not-needed step label build writes"
