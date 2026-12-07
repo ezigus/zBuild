@@ -50,6 +50,20 @@ cp "$OUTPUT" "$TEST_TEMP_DIR/once.txt"
 apply_scope_redaction "$TEST_TEMP_DIR/once.txt" "$TEST_TEMP_DIR/twice.txt" "" "" 0 >/dev/null 2>&1
 assert_eq "applying it twice changes nothing" "$(cat "$TEST_TEMP_DIR/once.txt")" "$(cat "$TEST_TEMP_DIR/twice.txt")"
 
+print_test_section "what it reports: bytes in and out, and the paths it took out"
+# redaction.applied (ADR-004): the input's and output's sizes in bytes and how
+# many private paths were taken out — a "<private>" already in the text is not
+# one it took out; one awk reports all three (ADR-065).
+# shellcheck source=../../core/event-bus/event-bus.sh
+source "$REPO_ROOT/core/event-bus/event-bus.sh"
+export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_RUN_ID=redact
+export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+printf 'keep <private> as it is; take .env and deploy/id_rsa out' > "$TEST_TEMP_DIR/r.txt"
+apply_scope_redaction "$TEST_TEMP_DIR/r.txt" "$TEST_TEMP_DIR/r.out" "" "" 0 >/dev/null 2>&1
+_ev="$(jq -r 'select(.type=="redaction.applied") | .data | "\(.size_before)|\(.size_after)|\(.redactions)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+_sb="$(wc -c < "$TEST_TEMP_DIR/r.txt" | tr -d ' ')"; _sa="$(wc -c < "$TEST_TEMP_DIR/r.out" | tr -d ' ')"
+assert_eq "sizes in bytes (no final newline), and two paths taken out" "$_sb|$_sa|2" "$_ev"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

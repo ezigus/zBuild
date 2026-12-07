@@ -122,6 +122,9 @@ for fn in earlier_test_run earlier_test_timing earlier_test_report earlier_chang
         "$(ZBUILD_STAGE_READERS="$_h" bash -c 'source "$1/scripts/lib/earlier-output.sh" 2>/dev/null; '"$fn"' /nowhere' _ "$REPO_ROOT" 2>/dev/null)"
 done
 
+assert_eq "[RS5] the issue text in no file is none: rc 1, nothing printed" "1|" \
+    "$(bash -c 'source "$1/scripts/lib/earlier-output.sh" 2>/dev/null; o="$(earlier_issue_text_in 2>&1)"; printf "%s|%s" "$?" "$o"' _ "$REPO_ROOT")"
+
 print_test_section "RS6: with nothing handed on, the manifests are read once"
 assert_eq "[RS6] one load with no hand-on maps every declared reader, read once a process" "1|$PR/tool/runner/lib/reader.sh|$PR/tool/runner/lib/reader.sh" \
     "$(ZBUILD_PLUGINS_ROOT="$PR" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load run-log; printf "%s|%s|%s" "${_ZB_READER_MAP_BUILT:-}" "${_ZB_READER_MAP[run-log]:-}" "${_ZB_READER_MAP[run-report]:-}"' _ "$REPO_ROOT")"

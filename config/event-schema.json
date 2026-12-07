@@ -131,6 +131,7 @@
     "plugin.contract.violated",
     "plugin.artifact.missing",
     "plugin.artifact.empty",
+    "plugin.artifact.malformed",
     "plugin.run.artifact_check_failed",
     "plugin.run.artifact_check_skipped",
     "plugin.tamper.detected",

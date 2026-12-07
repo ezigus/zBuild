@@ -32,6 +32,9 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scri
 # shellcheck source=../../scripts/lib/stage-retry.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/scripts/lib/stage-retry.sh"
 
+# shellcheck source=./output-format.sh
+source "${BASH_SOURCE[0]%/*}/output-format.sh"
+
 # ─── scan_plugin_outputs — fail-closed artifact-presence scanner (#288) ─────
 # ADR-001 §Fail-closed scanner contract:
 #   "If a plugin declares an output but no artifact exists at outputs[].path
@@ -129,46 +132,69 @@ scan_plugin_outputs() {
                 "kind=$kind" \
                 "expected_path=$resolved" \
                 "template=$raw_path"
-            # ADR-001 §Fail-closed contract: emit plugin.contract.violated and write
-            # synthetic blocking findings.json so the output stage can surface the violation.
-            local _stage_id="${stage:-${plugin_id}}"
-            emit_event "plugin.contract.violated" \
-                "stage=$_stage_id" \
-                "plugin=$plugin_id" \
-                "expected_path=$resolved" \
-                "reason=artifact_missing_or_empty"
-            if [[ -n "$state_dir" ]]; then
-                mkdir -p "${state_dir}/artifacts"
-                local _findings_file="${state_dir}/artifacts/${_stage_id}-${plugin_id}-contract-violated-findings.json"
-                jq -n \
-                    --arg stage "$_stage_id" \
-                    --arg plugin "$plugin_id" \
-                    --arg path "$resolved" \
-                    --arg violation "$_violation" \
-                    '{
-                        schema_version: 1,
-                        findings: [{
-                            id: "artifact-contract-violated",
-                            title: ("Plugin contract violated: " + $plugin +
-                                    (if $violation == "empty"
-                                     then " wrote an empty (zero-byte) required output"
-                                     else " declared a required output but wrote no artifact" end)),
-                            severity: "blocking",
-                            stage: $stage,
-                            plugin: $plugin,
-                            detail: ("Expected artifact at: " + $path)
-                        }]
-                    }' > "$_findings_file" 2>/dev/null || true
-                # #1809: file-backed marker so runner_read_stage_disposition (a separate
-                # process under map:) can detect the violation and return broken.
-                [[ -d "${state_dir}/runtime" ]] || mkdir -p "${state_dir}/runtime"
-                touch "${state_dir}/runtime/artifact-contract-violated" 2>/dev/null || true
-            fi
+            _lc_contract_violated "${stage:-${plugin_id}}" "$plugin_id" "$resolved" "$_violation" "$state_dir"
             missing=$((missing + 1))
         fi
     done <<< "$paths"
 
+    # Every output of a standard type meets its standard (decided with the user
+    # 2026-12-07; ADR-077): one that does not is a violation like a missing one.
+    if [[ "$probe" != "probe" ]]; then
+        local _ofp_out="" _ofp_l _ofp_path _ofp_type
+        output_format_problems_v _ofp_out "$manifest" "$state_dir" "$artifact_dir"
+        while IFS=$'\t' read -r _ofp_path _ofp_type; do
+            [[ -n "$_ofp_path" ]] || continue
+            error "scan_plugin_outputs: plugin=$plugin_id output ${_ofp_path##*/} is not in the standard format ($_ofp_type): $_ofp_path"
+            emit_event "plugin.artifact.malformed" "plugin=$plugin_id" "kind=$kind" "expected_path=$_ofp_path" "template=$_ofp_type"
+            _lc_contract_violated "${stage:-${plugin_id}}" "$plugin_id" "$_ofp_path" "not_standard_format" "$state_dir"
+            missing=$((missing + 1))
+        done <<< "$_ofp_out"
+    elif [[ $missing -eq 0 ]]; then
+        local _ofp_probe=""; output_format_problems_v _ofp_probe "$manifest" "$state_dir" "$artifact_dir"
+        [[ -z "$_ofp_probe" ]] || return 1
+    fi
+
     return $((missing > 0))
+}
+
+# _lc_contract_violated <stage> <plugin> <path> <absent|empty|not_standard_format> <state_dir>
+# ADR-001 §Fail-closed contract: emit plugin.contract.violated, write a
+# synthetic blocking finding so the output stage can surface the violation, and
+# the file marker runner_read_stage_disposition reads (#1809) to return broken.
+_lc_contract_violated() {
+    local _stage_id="$1" plugin_id="$2" resolved="$3" _violation="$4" state_dir="${5:-}" _why=artifact_missing_or_empty
+    [[ "$_violation" == not_standard_format ]] && _why=not_standard_format
+    emit_event "plugin.contract.violated" \
+        "stage=$_stage_id" \
+        "plugin=$plugin_id" \
+        "expected_path=$resolved" \
+        "reason=$_why"
+    [[ -n "$state_dir" ]] || return 0
+    mkdir -p "${state_dir}/artifacts"
+    local _findings_file="${state_dir}/artifacts/${_stage_id}-${plugin_id}-contract-violated-findings.json"
+    jq -n \
+        --arg stage "$_stage_id" \
+        --arg plugin "$plugin_id" \
+        --arg path "$resolved" \
+        --arg violation "$_violation" \
+        '{
+            schema_version: 1,
+            findings: [{
+                id: "artifact-contract-violated",
+                title: ("Plugin contract violated: " + $plugin +
+                        (if $violation == "empty"
+                         then " wrote an empty (zero-byte) required output"
+                         elif $violation == "not_standard_format"
+                         then " wrote an output not in the standard format"
+                         else " declared a required output but wrote no artifact" end)),
+                severity: "blocking",
+                stage: $stage,
+                plugin: $plugin,
+                detail: ("Expected artifact at: " + $path)
+            }]
+        }' > "$_findings_file" 2>/dev/null || true
+    [[ -d "${state_dir}/runtime" ]] || mkdir -p "${state_dir}/runtime"
+    touch "${state_dir}/runtime/artifact-contract-violated" 2>/dev/null || true
 }
 
 # ─── _lc_owned_by_others_deny <state_dir> <stage> (#2189) ────────────────────

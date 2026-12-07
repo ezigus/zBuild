@@ -12,7 +12,7 @@
 
 [[ -n "${_ZB_STAGE_READERS_LOADED:-}" ]] && return 0
 _ZB_STAGE_READERS_LOADED=1
-declare -gA _ZB_READER_DONE=() _ZB_READER_MAP=()
+declare -gA _ZB_READER_DONE=() _ZB_READER_MAP=()   # key -> 1 loaded, 0 failed (fails every call); key -> reader
 _ZB_READER_MAP_BUILT=""
 
 # Every reader the manifests declare, key -> path, read once a process: the
@@ -29,12 +29,12 @@ _zb_reader_map_build() {
     root="${root:-${BASH_SOURCE[0]%/*}/../../plugins}"
     for m in "$root"/*/*/manifest.yaml; do
         [[ -f "$m" ]] || continue
-        rs=""; zb_manifest_readers_v rs "$m"
+        rs=""; zb_manifest_readers_v rs "$m" || continue
         while read -r _ k p; do
             [[ -n "$k" && -z "${_ZB_READER_MAP[$k]:-}" ]] && _ZB_READER_MAP[$k]="$p"
         done <<< "$rs"
     done
-}   # kind -> 1 loaded, 0 failed (fails every call)
+}
 # The kinds whose reader did not load, space separated: the dispatch runs no
 # hook of a stage with one (core/plugin-registry/hook-call-once.sh), so a
 # reader that did not load never reads as no records.

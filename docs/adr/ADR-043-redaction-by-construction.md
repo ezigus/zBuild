@@ -135,12 +135,17 @@ always calls `apply_scope_redaction` — the passthrough stub for "no manifest
 configured" is gone. A degenerate environment (no `run_id` / no events log)
 still refuses, and the `--skip-precondition` operator override is unchanged.
 
+## Amendment — what redaction.applied reports (2026-12-07, #2678)
+
+`redaction.applied` carries the input's and output's sizes in bytes (`size_before`, `size_after`) and `redactions`, the number of private paths taken out. The count is the redaction's own: a `<private>` already in the text is not one it took out. One awk takes the paths out and counts them, and the shell reads the sizes, with no `wc` or `grep` of their own (ADR-065).
+
 ## Enforced by
 
 - §Decision (the router redacts unless the stage already did) — `tests/integration/router-precondition-test.sh`.
 - Amendment (no manifest needed; the router always redacts) — `tests/integration/router-precondition-test.sh` 2b,
   `tests/unit/private-paths-test.sh` P5.
 - §The real anti-bypass guarantee — `tests/unit/redaction-chokepoint-test.sh`.
+- Amendment 2026-12-07 (what redaction.applied reports) — `tests/unit/core-redaction-test.sh` (sizes in bytes, and two paths taken out).
 
 ## References
 
