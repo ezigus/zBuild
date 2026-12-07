@@ -14,6 +14,8 @@
 _ZBUILD_BUILD_STEPS_TRACE_LOADED=1
 # shellcheck source=../../../../scripts/lib/trace.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
+# shellcheck source=../../../../scripts/lib/judge-quotes.sh
+declare -F _judge_quote_split >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-quotes.sh"
 
 # _build_trace_check <files> <repo> — <files>, one a line, are the files the
 # round changed (_build_trace_files_v). A file traces when a design step's
@@ -24,7 +26,7 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 # _BUILD_STEP_FINDINGS. With no steps there is nothing to trace to.
 _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
 _build_trace_check() {
-    local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json"
+    local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json" _jqs_path _jqs_txt
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) || return 0
     local -A named=() handed=()
     if [[ -s "$rec" ]]; then
@@ -36,8 +38,9 @@ _build_trace_check() {
             | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
             | .text | split(" traces to no design step")[0]' "$rec" 2>/dev/null)
         while IFS= read -r q; do
-            [[ "$q" == *"|"* ]] || continue
-            q="${q%%|*}"; q="${q//[[:space:]]/}"; zb_trace_path_v q "$q"
+            # The one quote reader: <file> | <line>, its marks aside (ADR-072 §3).
+            _judge_quote_split "$q" || continue
+            zb_trace_path_v q "$_jqs_path"
             [[ -n "$q" ]] && named["$q"]=1
         done < <(jq -r '(.records[]? | select(.kind == "change") | .fields.quote // empty),
                         (.answers[]? | select(.state == "fixed") | .quote // empty)' "$rec" 2>/dev/null)
@@ -50,7 +53,9 @@ _build_trace_check() {
         done
         [[ -n "${named[$f]+x}" ]] && continue
         [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on design)"); continue; }
-        zb_trace_finding_v msg "$f" "design step and no finding you answered fixed" "design, with a step whose areas hold it,"
+        # This finding is build's own: it cannot answer it, so it hands it to
+        # design with a finding about it (ADR-077; build-step-answers BS25).
+        msg="$f traces to no design step and no finding you answered fixed — take it out, or, when it must stay, raise a finding for design about this one (about: its id, kinds: design-part) asking for a step whose areas hold it"
         _BUILD_STEP_FINDINGS+=("$msg (an answer fixed to a finding names a file it changed under it: quote: <file> | <a line you added>)"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"
     return 0

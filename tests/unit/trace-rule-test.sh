@@ -14,9 +14,11 @@
 #             kept on a condition about how it is done; the finding says take
 #             it out or answer not mine, naming who adds
 # T2 [change] §2 build: a file its round changed that no step's areas hold and
-#             no done answer names is a finding; one in a step's areas, one a
-#             done answer names, a test file, or a plan with no steps is none;
-#             a wrong answer naming it does not count
+#             no fixed answer quotes is a finding, which says to take it out or
+#             raise a finding for design about it; one in a step's areas, one a
+#             fixed answer quotes, a test file, or a design with no steps is
+#             none; a wrong answer naming it does not count; one handed to
+#             design waits (#2678: build's answers are its records)
 # T3 [change] §2 build's prompt: a done answer to a finding names each file it
 #             changed; every change traces to a step or a finding, in the rule
 # T4 [change] §2 design: a SPEC that covers nothing, or an id intake did not
@@ -74,61 +76,45 @@ source "$REPO_ROOT/scripts/lib/test-paths.sh"
 source "$REPO_ROOT/plugins/agent/build/lib/steps-specs.sh"
 # shellcheck source=../../plugins/agent/build/lib/steps-trace.sh
 source "$REPO_ROOT/plugins/agent/build/lib/steps-trace.sh" 2>/dev/null
-# The steps as design writes them (its own writer, not by hand).
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="trace-rule" ZBUILD_STAGE_TRY=1
 TR="$TEST_TEMP_DIR/t2-repo"; mkdir -p "$TR"
-_t2_steps() {   # <steps block lines> — loads them as build does
-    printf '# D\n\n```steps\n%s\n```\n' "$1" > "$TEST_TEMP_DIR/t2-design.md"
-    ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-      _design_write_steps "$TEST_TEMP_DIR/t2-design.md" "$TEST_TEMP_DIR/t2-steps.json" ) >/dev/null 2>&1
-    _build_steps_load "$(cat "$TEST_TEMP_DIR/t2-steps.json" 2>/dev/null)"
+_t2_steps() {   # <step records> — design's steps, by design's own reply path, loaded as build loads them
+    _build_steps_load "$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/t2d.XXXXXX")" $'DSEVNT: proposed — the event is emitted\ntype: spec\ntag: code\nrequirements: RQEVNT-1\nparts: When: it runs\nparts: Then: it is emitted'"$1")"
 }
-# The findings build is shown, as Previous work lists them, and its reply.
-SHOWN=$'- TEFND-3 (opened by test): tests/unit/design-checks-test.sh fails: ✗ [G1] the violation names it\n- BUFND-7 (opened by build): scripts/lib/old.sh traces to no design step and no finding you answered done — take it out'
-_t2() {   # <files> <reply> — the findings, one a line
-    _BUILD_STEP_FINDINGS=() _BUILD_STEP_WAITING=() _BUILD_ANSWERS=()
-    zb_answers_finish _BUILD_ANSWERS "$SHOWN" "$2"
-    _build_trace_check "$1" "$TR" 2>/dev/null
+# test's finding for build, by its own writer; build's answer to it, by the records library.
+_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"kinds": ["change"]}' >/dev/null
+_t2() {   # <files> [state] [quote] [text] — build's answer, then its trace check's findings, one a line
+    local art; art="$(mktemp -d "$TEST_TEMP_DIR/t2a.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$art/"
+    [[ -n "${2:-}" ]] && zb_rec_answer "$art/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$art/test-records.json")" \
+        "$_tf" "$2" "${4:-fixed it}" "$(jq -nc --arg q "${3:-}" 'if $q == "" then {} else {quote: $q} end')" "$art/test-records.json" >/dev/null
+    _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
+    artifact_dir="$art" _build_trace_check "$1" "$TR" 2>/dev/null
     printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}"
 }
-_t2_steps '- emit outcome and reason | areas: plugins/tool/test/lib/acceptance-check.sh | serves: DSEVNT-1
-- amend the ADR | areas: docs/adr/ | serves: DSADR-4'
+_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1\n\nDSADRA: proposed — amend the ADR\ntype: step\nareas: docs/adr/\nserves: DSEVNT-1'
 F=scripts/lib/acceptance-block.sh
-_r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md' "")"
+_r="$(_t2 $'plugins/tool/test/lib/acceptance-check.sh\nscripts/lib/acceptance-block.sh\ndocs/adr/ADR-040.md')"
 assert_contains "[T2] a file in no step's areas is a finding naming it" "$_r" "$F traces to no design step"
-assert_contains "[T2] ...saying take it out, or not mine to design" "$_r" "take it out, or, when it must stay, answer not mine: design"
+assert_contains "[T2] ...saying take it out, or raise a finding for design about it" "$_r" "take it out, or, when it must stay, raise a finding for design about this one"
 assert_eq "[T2] ...one finding: the files in a step's areas are none" "1" "$(grep -c 'traces to no' <<< "$_r")"
-assert_eq "[T2] a done answer to a finding build was given, naming the file in its slot, traces it" "" \
-    "$(_t2 "$F" "ANSWER TEFND-3: done — $F | [[ \$in_block -eq 1 ]] && return 1 — an unclosed block is malformed")"
-assert_contains "[T2] ...not one to a finding build was never given" \
-    "$(_t2 "$F" "ANSWER TEFND-99: done — $F | x — y")" "$F traces to no design step"
-assert_contains "[T2] ...not one that names the file only in its words" \
-    "$(_t2 "$F" "ANSWER TEFND-3: done — fixed the parser in $F so the block reads")" "$F traces to no design step"
-assert_contains "[T2] ...not one whose slot names another file" \
-    "$(_t2 "$F" "ANSWER TEFND-3: done — scripts/lib/other.sh | x — y")" "$F traces to no design step"
-assert_contains "[T2] ...not one whose slot only contains the path" \
-    "$(_t2 "$F" "ANSWER TEFND-3: done — $F.bak | x — y")" "$F traces to no design step"
-assert_contains "[T2] ...not one to build's own untraced finding" \
-    "$(_t2 "scripts/lib/old.sh" "ANSWER BUFND-7: done — scripts/lib/old.sh | x — kept it")" "scripts/lib/old.sh traces to no design step"
-assert_contains "[T2] ...and a wrong answer does not count" \
-    "$(_t2 "$F" "ANSWER TEFND-3: wrong — $F | x — fine")" "$F traces to no design step"
-_t2 "scripts/lib/old.sh" "ANSWER BUFND-7: not mine — design must add a step whose areas hold scripts/lib/old.sh" > "$TEST_TEMP_DIR/t2w"
-_r="$(cat "$TEST_TEMP_DIR/t2w")"
-assert_eq "[T2] not mine to design on an untraced file: no finding blocks the try" "" "$_r"
-assert_contains "[T2] ...it waits for design, and the round ends" "${_BUILD_STEP_WAITING[*]:-}" "scripts/lib/old.sh"
-_t2 "scripts/lib/old.sh" "ANSWER BUFND-7: not mine — test-author must change the test" > "$TEST_TEMP_DIR/t2w"
-assert_contains "[T2] not mine naming another stage than design: still a finding" "$(cat "$TEST_TEMP_DIR/t2w")" "scripts/lib/old.sh traces to no design step"
-assert_eq "[T2] ...and nothing waits" "" "${_BUILD_STEP_WAITING[*]:-}"
-assert_eq "[T2] a slot written in backticks traces its file" "" \
-    "$(_t2 "$F" "ANSWER TEFND-3: done — \`$F | [[ \$in_block -eq 1 ]] && return 1\` — an unclosed block is malformed")"
-assert_eq "[T2] a file in the test folders is none (build may not change them)" "" "$(_t2 'tests/unit/x-test.sh' "")"
-_t2_steps '- a | areas: ./scripts/lib/ | serves: DSEVNT-1
-- b | areas: `config/x.json` | serves: DSEVNT-1'
-assert_eq "[T2] an area written ./dir/ holds the files under it" "" "$(_t2 "$F" "")"
-assert_eq "[T2] ...one in backticks holds its file" "" "$(_t2 "config/x.json" "")"
-_t2_steps '- a | areas: . | serves: DSEVNT-1'
-assert_eq "[T2] the area . is the whole repository" "" "$(_t2 "scripts/lib/x.sh" "")"
+assert_eq "[T2] a fixed answer to a finding build was given, quoting the file, traces it" "" "$(_t2 "$F" fixed "$F | [[ \$in_block -eq 1 ]] && return 1")"
+assert_contains "[T2] ...not one that names the file only in its words" "$(_t2 "$F" fixed "" "fixed the parser in $F so the block reads")" "$F traces to no design step"
+assert_contains "[T2] ...not one whose quote names another file" "$(_t2 "$F" fixed "scripts/lib/other.sh | x")" "$F traces to no design step"
+assert_contains "[T2] ...not one whose quote only contains the path" "$(_t2 "$F" fixed "$F.bak | x")" "$F traces to no design step"
+assert_contains "[T2] ...and a wrong answer does not count" "$(_t2 "$F" wrong "$F | x" "fine")" "$F traces to no design step"
+assert_eq "[T2] a quote written in backticks traces its file" "" "$(_t2 "$F" fixed "\`$F | [[ \$in_block -eq 1 ]] && return 1\`")"
+assert_eq "[T2] a file in the test folders is none (build may not change them)" "" "$(_t2 'tests/unit/x-test.sh')"
+_t2_steps $'\n\nDSDIRA: proposed — a\ntype: step\nareas: ./scripts/lib/\nserves: DSEVNT-1\n\nDSCONF: proposed — b\ntype: step\nareas: `config/x.json`\nserves: DSEVNT-1'
+assert_eq "[T2] an area written ./dir/ holds the files under it" "" "$(_t2 "$F")"
+assert_eq "[T2] ...one in backticks holds its file" "" "$(_t2 "config/x.json")"
+_t2_steps $'\n\nDSWHOL: proposed — a\ntype: step\nareas: .\nserves: DSEVNT-1'
+assert_eq "[T2] the area . is the whole repository" "" "$(_t2 "scripts/lib/x.sh")"
 _BUILD_STEP_DESC=(); _BUILD_STEP_AREAS=()
-assert_eq "[T2] a plan with no steps is not checked" "" "$(_t2 "$F" "")"
+assert_eq "[T2] a design with no steps is not checked" "" "$(_t2 "$F")"
 
 # ── T2b ──────────────────────────────────────────────────────────────────────
 print_test_section "T2b: the files build's round changed"

@@ -41,7 +41,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 # its check call could not run (ADR-072 §3: it fails closed); _BUILD_STEP_RC 130
 # when that call was interrupted.
 _build_steps_check() {
-    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-records.json" n sid cid st txt q cur base="" qf qt
+    local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-records.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     local count=${#_BUILD_STEP_DESC[@]}
     (( count > 0 )) || return 0
@@ -84,9 +84,9 @@ _build_steps_check() {
                _BUILD_STEP_LINES+=("$sid: $st"); continue ;;
         esac
         if [[ -n "$q" ]]; then
-            qf="${q%%|*}"; qf="${qf//[[:space:]]/}"; qt="${q#*|}"; qt="${qt# }"
-            zb_trace_path_v qf "$qf"
-            if [[ "$q" != *"|"* || -z "$qf" ]]; then _bstep_find "$cid's quote is not <file> | <line>: quote the line this change added that does step $sid" "$cid"; continue
+            qf="" qt=""
+            _judge_quote_split "$q" && { zb_trace_path_v qf "$_jqs_path"; qt="$_jqs_txt"; }
+            if [[ -z "$qf" ]]; then _bstep_find "$cid's quote is not <file> | <line>: quote the line this change added that does step $sid" "$cid"; continue
             elif ! _build_steps_in_area "$qf" "${_BUILD_STEP_AREAS[n-1]}"; then
                 _bstep_find "$cid's quote is in $qf, outside step $sid's areas (${_BUILD_STEP_AREAS[n-1]}): quote the line this change added there that does the step" "$cid"; continue
             fi
