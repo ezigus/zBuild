@@ -11,6 +11,9 @@
 #                you must not do, Rules for this stage (#2678: design's
 #                records are the design every stage reads)
 #   E2 [change]: the engine's three blocks sit in their own sections, unchanged
+#                — for each check call too: design's, test-author's and build's
+#                step check (#2678: an own part that opens with its heading
+#                still shows it once)
 #   E3 [change]: every model-calling stage has a composer here: a new stage is
 #                covered or this test fails
 #   T1 [guard] : test-author is told to check the new value or file itself, not
@@ -167,6 +170,18 @@ _c_test_author_check() { ( ad="$(_fixture test-author-check)"; R="${ad%/state/ar
     route_to_model() { printf '%s' "$2" > "$RAW/test-author-check.txt"; return 1; }
     _ta_check "$ad/design-records.json" "$R" T2 "$ad" ) >/dev/null 2>&1; }
 
+# Build's step check: one call over build's change records.
+_c_build_check() { ( ad="$(_fixture build-check)"; R="${ad%/state/artifacts}"
+    export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse HEAD)"
+    zb_test_design "$ad" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it runs\nparts: Then: its result is written\n\nDSSTEP: proposed — write the result in foo.sh\ntype: step\nareas: foo.sh\nserves: DSRSLT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
+    git -C "$R" checkout -q -b work >/dev/null 2>&1; printf 'write_result\n' > "$R/foo.sh"; git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm step >/dev/null 2>&1
+    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+    _build_steps_load "$ad/design-records.json"
+    printf 'BUSTEP: done — writes it\nstep: DSSTEP-1\nquote: foo.sh | write_result\n' > "$ad/r.txt"; printf 'p\n' > "$ad/p.txt"
+    _BUILD_REPLY_FILE="$ad/r.txt" _build_take "$R" "$ad" "$ad/p.txt" T2
+    route_to_model() { printf '%s' "$2" > "$RAW/build-check.txt"; return 1; }
+    _build_steps_check "$R" "$ad" T2 ) >/dev/null 2>&1; }
+
 # ─── E3: every model-calling stage has a composer ───────────────────────────
 STAGES=()
 for _d in "$REPO_ROOT"/plugins/*/*/; do
@@ -215,6 +230,8 @@ for _s in "${STAGES[@]}"; do
 done
 _c_test_author_check
 _check "test-author (check)" "$RAW/test-author-check.txt"
+_c_build_check
+_check "build (step check)" "$RAW/build-check.txt"
 _c_design_coverage
 _check "design (coverage call)" "$RAW/design-coverage.txt"
 
@@ -230,7 +247,7 @@ for _pid in $_pinned; do
 done
 assert_eq "[E5] the persona perspectives were read (fixture live)" "1" "$([[ ${#_persp[@]} -ge 4 ]] && echo 1 || echo 0)"
 _framed=""
-for _s in "${STAGES[@]}" test-author-check design-coverage; do
+for _s in "${STAGES[@]}" test-author-check build-check design-coverage; do
     [[ -s "$RAW/$_s.txt" ]] || continue
     for _pp in "${_persp[@]}"; do
         grep -qF -- "$_pp" "$RAW/$_s.txt" && { _framed+="$_s "; break; }
@@ -242,7 +259,7 @@ assert_eq "[E5] no plugin frames a persona itself" "" "$_callers"
 
 # ─── E6: What you own opens with the job ─────────────────────────────────────
 _bad=""
-for _s in "${STAGES[@]}" test-author-check design-coverage; do
+for _s in "${STAGES[@]}" test-author-check build-check design-coverage; do
     f="$RAW/$_s.txt"; [[ -s "$f" ]] || continue
     _first="$(awk '/^## What you own/{p=1;next} p && NF {print; exit}' "$f")"
     if [[ "$_first" =~ ^# || "$_first" == *"OUTPUT CONTRACT"* || "$_first" =~ ^You\ are\ (an?|the)\  \
