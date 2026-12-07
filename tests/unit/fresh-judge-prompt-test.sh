@@ -20,8 +20,8 @@
 #             notes file and the confirm rule
 # J3 [change] a stage with no tools is fresh in every call
 # J4 [change] every judging call composes fresh: intake (both calls), design's
-#             coverage check, test-author's assertion check, issue-acceptance,
-#             review-lens, monitor; the building calls (design,
+#             check, test-author's check, build's step check, issue-check,
+#             issue-acceptance, review-lens, monitor; the building calls (design,
 #             test-author's writing call, build) do not
 set -uo pipefail
 
@@ -95,9 +95,11 @@ _site_fresh() {   # <label> <file> <want: fresh|full>
         assert_eq "[J4] $1 keeps its notes" "0" "$n_fresh"
     fi
 }
-_site_fresh "intake (its requirements and their check)" plugins/agent/intake/lib/requirements.sh fresh
-_site_fresh "design's coverage check" plugins/agent/design/lib/coverage.sh fresh
-_site_fresh "test-author's assertion check" plugins/agent/test-author/lib/correspondence.sh fresh
+_site_fresh "intake (its requirements and their check)" plugins/agent/intake/lib/reply.sh fresh
+_site_fresh "design's check" plugins/agent/design/lib/validate.sh fresh
+_site_fresh "test-author's check" plugins/agent/test-author/lib/reply.sh fresh
+_site_fresh "build's step check" plugins/agent/build/lib/steps.sh fresh
+_site_fresh "issue-check" plugins/agent/issue-check/plugin.sh fresh
 _site_fresh "issue-acceptance" plugins/agent/issue-acceptance/plugin.sh fresh
 _site_fresh "review-lens" plugins/agent/review-lens/plugin.sh fresh
 _site_fresh "monitor" plugins/agent/monitor/plugin.sh fresh
