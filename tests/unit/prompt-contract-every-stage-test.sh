@@ -385,6 +385,8 @@ for _f in plugins/agent/design/lib/run.sh plugins/agent/design/lib/validate.sh p
           plugins/agent/issue-check/plugin.sh plugins/agent/test-author/lib/reply.sh plugins/agent/build/lib/steps.sh; do
     grep -qE '^_(design|dval|ireq|ic|tck|bsj)_ask\(\)' "$REPO_ROOT/$_f" && _bad13+="$_f(its own ask) "
     grep -qE '^[[:space:]]*zb_rec_reply_take ' "$REPO_ROOT/$_f" && _bad13+="$_f(the take, not the call take) "
+    grep -qE '^[^#]*zb_rec_call_take ' "$REPO_ROOT/$_f" || _bad13+="$_f(no call take) "
+    grep -qE '^[^#]*route_to_model[[:space:]]' "$REPO_ROOT/$_f" && _bad13+="$_f(a call of its own) "
 done
 assert_eq "[E13] every single model call takes its reply through the one call take" "" "$_bad13"
 

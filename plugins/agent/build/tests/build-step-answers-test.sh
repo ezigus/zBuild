@@ -147,10 +147,11 @@ route_to_model_loop() {
 }
 # The check call: each call's name and prompt are kept; it answers JUDGE_REPLY.
 CALLS="$TEST_TEMP_DIR/calls"; JPROMPT="$TEST_TEMP_DIR/judge-prompt"; JUDGE_REPLY=""
-route_to_model() {
+# Faked at the model's wrapper, under the router and redaction (ADR-012).
+_route_call_claude() {
     printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$CALLS"
     printf '%s' "$2" > "$JPROMPT"
-    printf '%s\n' "$JUDGE_REPLY"
+    _ROUTE_RESPONSE="$JUDGE_REPLY"
     return "${JUDGE_RC:-0}"
 }
 AD=""
