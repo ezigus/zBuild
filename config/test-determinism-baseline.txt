@@ -808,12 +808,8 @@ own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" 
 own-code|tests/unit/design-wiring-guidance-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf 'LOOP_COMPLETE\n'; return 0; }
 own-code|tests/integration/acceptance-gate-summary-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
 own-code|plugins/agent/issue-check/tests/issue-check-test.sh|_IR="$2"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
-own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|_RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/ta-prompt-2"; return 0; }
-own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
 own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: done — holds\n'; }
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|_check() { : > "$TEST_TEMP_DIR/judged"; _build_steps_load "$D"; _build_steps_check "$R" "$A" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
-own-code|plugins/agent/build/tests/build-reply-form-test.sh|_RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/build-prompt-2"; return 0; }
-own-code|plugins/agent/build/tests/build-reply-form-test.sh|route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }; : > "$TEST_TEMP_DIR/reasks"

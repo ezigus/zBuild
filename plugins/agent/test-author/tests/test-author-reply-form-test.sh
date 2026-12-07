@@ -66,7 +66,9 @@ _bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/b
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
-    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/ta-prompt-2"; return 0; }
+    export _RE="${2:-$1}" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
+    MOCK_CLAUDE_PROMPT="$TEST_TEMP_DIR/ta-prompt-2"; export MOCK_CLAUDE_PROMPT TEST_TEMP_DIR
+    install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
     _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_TA_TAKE_FAIL:-}"
 }
 
@@ -161,7 +163,7 @@ assert_eq "[TR5] the next check asks only for what is missing; the good verdict 
 # ── TR7 ──────────────────────────────────────────────────────────────────────
 _ROUTE_LOOP_LAST_RESPONSE=$'The tests are written.\nLOOP_COMPLETE'
 : > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
-route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+printf '%s\n' 'printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"; install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
 _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_TA_TAKE_FAIL:-}"
 assert_eq "[TR7] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 unset _ROUTE_LOOP_LAST_RESPONSE
