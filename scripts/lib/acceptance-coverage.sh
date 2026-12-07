@@ -272,7 +272,7 @@ acceptance_coverage_check() {
     # #2508: every SPEC's test files, found by tag once.
     local -A _acc_files=()
     acceptance_spec_files_v _acc_files "$design_md" "${repo_root:-}"
-    _acc_blk="$(extract_acceptance_block "$design_md" 2>/dev/null || true)"
+    _acc_blk="$design_md"; zb_design_load "$design_md" || true
     while IFS= read -r spec_id; do
         [[ -z "$spec_id" ]] && continue
         _acceptance_spec_line "$_acc_blk" "$spec_id" && [[ "$_ACC_SPEC_STATUS" == "doc" ]] && continue

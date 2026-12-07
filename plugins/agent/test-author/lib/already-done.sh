@@ -56,7 +56,7 @@ _ta_already_done() {
     # #2609 (ADR-072 §3): a report written as a block, or wrapped, is one line.
     zb_reply_join_v reply "${_tr%$'\n'}"
     local blk l sid head why quote w _lr _acc
-    blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
+    blk="$design"; zb_design_load "$design" || true
     # #2649 (ADR-072 §3): each line is read as every judge's is
     # (judge_reply_line_v): its head `<id>[tag]: already_done`, a WHY that may be
     # missing, and its QUOTE. A line that says already_done and cannot be read

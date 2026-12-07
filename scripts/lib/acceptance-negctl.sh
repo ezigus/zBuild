@@ -87,17 +87,11 @@ _acceptance_is_production_path() {
 acceptance_unclaimed_code_check() {
     local design_md="${1:-}" repo_root="${2:-}"
     [[ -n "$design_md" && -n "$repo_root" && -f "$design_md" ]] || return 0
-    local block_output
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    local line any_id=0
-    while IFS= read -r line; do
-        [[ "$line" =~ $_ACCEPTANCE_SPEC_RE ]] || continue
-        any_id=1
-        case "${BASH_REMATCH[3]}" in
-            ""|code|change) return 0 ;;
-        esac
-    done <<< "$block_output"
-    [[ "$any_id" -eq 1 ]] || return 0
+    zb_design_has_contract "$design_md" || return 0
+    local _sid
+    for _sid in "${_ZBD_SPECS[@]}"; do
+        case "${_ZBD_TAG[$_sid]}" in ""|code) return 0 ;; esac
+    done
     local base_sha; base_sha="$(zbuild_resolve_merge_base "$repo_root")"
     [[ -n "$base_sha" ]] || return 0
     local p found=0
@@ -349,7 +343,7 @@ acceptance_negctl_check() {
     local -A _statuses=()
     local -a _sid_order=()
     local _blk _sid _any_code=0
-    _blk="$(extract_acceptance_block "$design_md" 2>/dev/null || true)"
+    _blk="$design_md"; zb_design_load "$design_md" || true
     while IFS= read -r _sid; do
         [[ -n "$_sid" ]] || continue
         _acceptance_spec_line "$_blk" "$_sid" || _ACC_SPEC_STATUS=""

@@ -113,19 +113,19 @@ _ta_unasked_context_v() {
     local -n _tuc="$1"; local design="$2" blk sid s i=0
     local -a steps=()
     _tuc="THE SPECS:"$'\n'
-    blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
+    blk="$design"; zb_design_load "$design" || true
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
         _acceptance_spec_line "$blk" "$sid" && _tuc+="- $sid: $_ACC_SPEC_TEXT"$'\n'
     done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
-    zb_design_step_lines_v steps "$design"
     _tuc+=$'\n'"THE DESIGN'S STEPS:"$'\n'
-    [[ ${#steps[@]} -gt 0 ]] || _tuc+="(none)"$'\n'
-    # #2590: each step by its own number (2.1), as build's check names it; the
-    # numbers are what an answer's STEP must be one of.
+    [[ ${#_ZBD_STEP_ID[@]} -gt 0 ]] || _tuc+="(none)"$'\n'
+    # #2590, #2678: each step by its record's id, as build's check names it; the
+    # ids are what an answer's STEP must be one of.
     _TA_UQ_LABELS=" "
-    for s in ${steps[@]+"${steps[@]}"}; do
-        i=$((i + 1)); _tuc+="${_ZB_STEP_LABELS[i-1]:-$i}. $s"$'\n'; _TA_UQ_LABELS+="${_ZB_STEP_LABELS[i-1]:-$i} "
+    for i in "${!_ZBD_STEP_ID[@]}"; do
+        s="${_ZBD_STEP_ID[i]}"
+        _tuc+="$s. ${_ZBD_STEP_TEXT[i]} (areas: ${_ZBD_STEP_AREAS[i]}; serves: ${_ZBD_STEP_SERVES[i]})"$'\n'; _TA_UQ_LABELS+="$s "
     done
 }
 

@@ -48,7 +48,7 @@ _build_gather_acceptance_specs() {
     local design_md="${1:-}" sid text blk _p
     [[ -n "$design_md" && -f "$design_md" ]] || return 0
     # #2467: the block read once; each SPEC's words and its parts, on its one line.
-    blk="$(extract_acceptance_block "$design_md" 2>/dev/null)" || blk=""
+    blk="$design_md"; zb_design_load "$design_md" || true
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
         text=""

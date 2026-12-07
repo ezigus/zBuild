@@ -254,7 +254,7 @@ _ag_problems_json() {
 # The lib functions acceptance_gate_run calls. One undefined after loading means
 # a lib did not load whole; the gate must not grade with what is left (#1752).
 _AG_REQUIRED_FNS=(
-    extract_acceptance_block acceptance_list_spec_ids acceptance_list_testfiles
+    zb_design_has_contract acceptance_list_spec_ids acceptance_list_testfiles
     acceptance_list_testfiles_for_spec acceptance_spec_files_v acceptance_spec_desc
     acceptance_find_assertion_label acceptance_list_wiring
     acceptance_unclaimed_code_check acceptance_coverage_check

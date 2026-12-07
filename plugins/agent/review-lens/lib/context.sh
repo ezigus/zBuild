@@ -21,10 +21,9 @@ declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*
 _rl_requirements_readable() {
     local design="$1" sid txt st kind tfs ev w blk _p
     # #2467: the block read once; each SPEC's words, status and parts from it.
-    # #2647: the block is read once here, so every reader below, each in a
-    # subshell, finds it read (acceptance_units_v's memo).
-    local _rl_t="" _rl_u=(); acceptance_file_text_v _rl_t "$design" && acceptance_units_v _rl_u "$_rl_t" || true
-    blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
+    # #2678: design's records, loaded once here, so every reader below, each in
+    # a subshell, finds them loaded.
+    blk="$design"; zb_design_load "$design" || true
     # #2508: each SPEC's test files, found by tag, once.
     local -A _rl_files=()
     acceptance_spec_files_v _rl_files "$design"

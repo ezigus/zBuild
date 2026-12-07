@@ -166,7 +166,7 @@ test_author_run() {
     # how an assertion comes to test something else. The text travels with the id.
     local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need=""
     # #2467: the block read once; each SPEC's status, words and parts from it.
-    _ta_blk="$(extract_acceptance_block "$design" 2>/dev/null)" || _ta_blk=""
+    _ta_blk="$design"; zb_design_load "$design" || true
     # #2508: the test files already holding each SPEC's tag, found once.
     local -A _ta_files=()
     acceptance_spec_files_v _ta_files "$design" "$repo"

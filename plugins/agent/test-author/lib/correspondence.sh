@@ -295,7 +295,7 @@ _ta_correspondence() {
     # the batch left unjudged.
     local sid _src _i _blk _x _shown _p _pn _tfs
     local -a _ids=() _txts=() _srcs=() _tfss=() _pnames=() _firsts=()
-    _blk="$(extract_acceptance_block "$design" 2>/dev/null)" || _blk=""
+    _blk="$design"; zb_design_load "$design" || true
     # #2508: each SPEC's test files, found by tag, once.
     local -A _sc_files=()
     acceptance_spec_files_v _sc_files "$design" "$repo"
@@ -318,7 +318,7 @@ _ta_correspondence() {
         [[ -n "$_src" ]] || continue
         # #2467: the SPEC as the check reads it — its words, and each part by
         # the word design wrote (#2470).
-        _firsts+=("$sid${_ACC_SPEC_TAG:+[$_ACC_SPEC_TAG]}: $_ACC_SPEC_REST")
+        _firsts+=("$sid${_ACC_SPEC_TAG:+[$_ACC_SPEC_TAG]}: $_ACC_SPEC_TEXT${_ACC_SPEC_COVERS:+ (covers ${_ACC_SPEC_COVERS})}")
         _pn="_sc_parts_${#_ids[@]}"
         local -a "$_pn=()"
         _sc_spec_parts_v "$_pn" "$_blk" "$sid"
