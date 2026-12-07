@@ -103,7 +103,7 @@ assert_eq "[M2] a records output in a subfolder fails (the saved copy takes the 
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]}" 'outputs:' "$_out" '    path: ${artifact_dir}/s-records.json   # its records' "$_typ"
 assert_eq "[M2] an unquoted path with a comment after it passes" "0|" "$_rc|$_o"
 _lintm 'id: s' 'records:' '  makes: [finding]'
-assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees, stops_run, kinds or types")"
+assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees, stops_run, kinds, types or reader")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
 

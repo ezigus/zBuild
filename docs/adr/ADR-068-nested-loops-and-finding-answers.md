@@ -260,7 +260,7 @@ On #1764 run 44782866204 build was given its own notes from an earlier run, head
 
 A step is a summary of part of the SPECs; on #1764 run 44863026881 the "only" of DSCLA-23 was not in the step that served it, and the step's check, shown only the step, passed a fallback that broke it.
 
-- **§6: each design step names the SPECs it serves**, by their ids, after ` | serves:` on its line (`- <what to do> | areas: <areas> | serves: DSLOOP-1, DSLOOP-2`): a trailing `[tag]` is taken off, a word that is no id is set aside, and an id named twice counts once. One parser reads a step's parts (`zb_design_step_split`, `scripts/lib/design-steps.sh`); its areas stop where ` | serves:` starts.
+- **§6: each design step names the SPECs it serves**, by their ids, after ` | serves:` on its line (`- <what to do> | areas: <areas> | serves: DSLOOP-1, DSLOOP-2`): a trailing `[tag]` is taken off, a word that is no id is set aside, and an id named twice counts once. One parser reads a step's parts (`zb_design_step_split`, `plugins/agent/design/lib/reader-steps.sh`); its areas stop where ` | serves:` starts.
 - **§6: design's check refuses a step that names no SPEC** (`STEP_NO_SPEC`), and one that names an id the acceptance block has no SPEC for (`STEP_UNKNOWN_SPEC`).
 - **§6: design-steps.json carries each step's `serves`, and `specs`: the text of each served SPEC with its parts**, as a model is shown a SPEC (`acceptance_spec_render_v`). Build's step check is shown them (ADR-072 §3, amended 2026-11-21).
 

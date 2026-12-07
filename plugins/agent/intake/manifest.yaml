@@ -27,6 +27,7 @@ takes:
 # what is wrong with them is the issue's words, which a person fixes.
 records:
   creates: [requirement, issue-text, finding]
+  reader: lib/reader.sh
   sees: []
   stops_run: true
   kinds:

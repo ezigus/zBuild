@@ -141,10 +141,10 @@ _ic_finish() {
     local dir="$1" rf="$2" o n=0 total=0 body="" ids="" data=""
     # One jq (ADR-065): the total, the count, the names, the result's data and
     # the report, split in the shell.
-    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ"'
+    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
-        | ([$rq[0].records[]? | select(.kind == "requirement") | {key: .id, value: rec_words}] | from_entries) as $words
-        | ([$rq[0].records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge"))] | length) as $total
+        | ([$rq[0].records[]? | select(rq) | {key: .id, value: rec_words}] | from_entries) as $words
+        | ([$rq[0].records[]? | select(rq_open)] | length) as $total
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
         | [$open[] | select(.fields.type != "suggest") | (.fields.about[0] // "") as $a
             # Its latest words name the requirement first (_ic_hold): the
@@ -186,7 +186,7 @@ issue_check_run() {
     # #2678 R2: every requirement record it sees, a limit too, drawn by the
     # shared renderer; the message carries them.
     if [[ -n "$req_f" && -s "$req_f" ]]; then
-        ids="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge")) | .id] | join(" ")' "$req_f" 2>/dev/null)"
+        ids="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$req_f" 2>/dev/null)"
         if [[ -n "$ids" ]]; then
             msg="$(zb_rec_message engine issue-check "$ids" "" "$req_f" 2>/dev/null)" \
                 && reqs="$(zb_rec_render_prompt "$msg" "$req_f" 2>/dev/null)" \

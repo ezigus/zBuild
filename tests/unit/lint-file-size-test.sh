@@ -19,8 +19,9 @@
 #              file is not a doc, and code under docs/ is not a doc
 # F4  [change] a listed file grown past its recorded count → fail
 # F5  [guard]  a listed file nobody touched passes
-# F6  [change] a listed file the change edits, still over 500 → fail (committed
-#              on the branch, and uncommitted in the working tree)
+# F6  [change] a listed file the change edits must be shorter than its count at
+#              the branch's start, and its count lowered to its new length; it
+#              need not reach 500 (committed on the branch, and uncommitted)
 # F7  [change] a listed file now under 500 whose entry is still there → fail;
 #              with the entry removed → pass
 # F8  [change] a listed file that no longer exists → fail
@@ -161,10 +162,22 @@ assert_eq "[F5] a listed file nobody touched passes" "0" "$rc"
 assert_eq "[F5] and says nothing" "" "$out"
 
 # ── F6 ───────────────────────────────────────────────────────────────────────
-_repo f6; _lines "$R/core/big.sh" 550; _commit; _lint
-assert_eq "[F6] a listed file the branch edits, still over 500, fails" "1" "$rc"
-assert_contains "[F6] the failure says to bring it under 500" "$out" "under 500"
+# Decided with the user 2026-12-07: a listed file shrinks over time — a change
+# that edits one makes it shorter and lowers its count to its new length; it
+# need not reach 500 in that change.
+_repo f6; sed '1s/.*/x/' "$R/core/big.sh" > "$R/b.tmp" && mv "$R/b.tmp" "$R/core/big.sh"; _commit; _lint
+assert_eq "[F6] a listed file the branch edits and leaves no shorter fails" "1" "$rc"
+assert_contains "[F6] the failure says to make it shorter" "$out" "shorter than its 600 lines"
 assert_contains "[F6] the failure names the file" "$out" "core/big.sh"
+
+_repo f6c; _lines "$R/core/big.sh" 550; _commit; _lint
+assert_eq "[F6] shorter, its count left at 600, fails" "1" "$rc"
+assert_contains "[F6] the failure says to lower its count" "$out" "lower its count in config/file-size-always-shrink.txt to 550"
+
+_repo f6d; _lines "$R/core/big.sh" 550
+sed 's/^600|core\/big.sh$/550|core\/big.sh/' "$R/config/file-size-always-shrink.txt" > "$R/l.tmp" && mv "$R/l.tmp" "$R/config/file-size-always-shrink.txt"
+_commit; _lint
+assert_eq "[F6] shorter, its count lowered to its length, passes though over 500" "0" "$rc"
 
 _repo f6b; _lines "$R/core/big.sh" 599; _lint
 assert_eq "[F6] an uncommitted edit counts too" "1" "$rc"

@@ -193,8 +193,8 @@ assert_eq "[DR8] ...it reaches design's result, where the lens's check reads it"
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
-# shellcheck source=../../scripts/lib/design-steps.sh
-source "$REPO_ROOT/scripts/lib/design-steps.sh"
+# shellcheck source=../../plugins/agent/design/lib/reader.sh
+source "$REPO_ROOT/plugins/agent/design/lib/reader.sh"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx.json"
 jq -n --arg d "$REC" --arg r "$REQF" '{inputs: {d: $d, r: $r}}' > "$ZBUILD_STAGE_INPUTS"
 assert_eq "[DR7] the contract is design's records, found by what they hold" "$REC" "$(earlier_acceptance_contract "$ART")"
@@ -244,7 +244,7 @@ assert_eq "[DR12] accepting it, the validator closes the finding" "closed" "$(_r
 _D9="$TEST_TEMP_DIR/dr9"; mkdir -p "$_D9/state/runtime"
 _r9() {   # <records> — "<jq calls>|<the SPECs read>" in a fresh process
     : > "$_D9/calls"
-    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/scripts/lib/design-records.sh"
+    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/plugins/agent/design/lib/reader.sh"
         jq() { printf "x\n" >> "$C9"; command jq "$@"; }
         zb_design_load "$2"; printf "%s|%s" "$(grep -c . "$C9")" "${_ZBD_SPECS[*]}"' _ "$REPO_ROOT" "$1"
 }
@@ -258,7 +258,7 @@ assert_eq "[DR9] a design that changed is read afresh" "1|DSONE-1 DSTWO-1" "$(_r
 _big=""; for _i in $(seq 1 60); do _big+=$'\n\n'"DSBG$(printf '%02d' "$_i" | tr 0-9 A-J): proposed — $(printf 'a long requirement text %.0s' {1..12})"$'\ntype: spec\ntag: doc\nrequirements: RQONE-1'; done
 _REC9B="$(ZBUILD_RUN_ID=dr9b ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/dr9b" "${_big:2}")"
 _r9b() { : > "$_D9/calls"
-    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/scripts/lib/design-records.sh"
+    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/plugins/agent/design/lib/reader.sh"
         jq() { printf "x\n" >> "$C9"; command jq "$@"; }; cksum() { printf "x\n" >> "$C9"; command cksum "$@"; }
         zb_design_load "$2"; printf "%s|%s" "$(grep -c . "$C9")" "${#_ZBD_SPECS[@]}"' _ "$REPO_ROOT" "$1"; }
 _r9b "$_REC9B" > /dev/null

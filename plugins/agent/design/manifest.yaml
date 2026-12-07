@@ -26,6 +26,7 @@ description: |
 records:
   creates: [design-part, finding]
   sees: [finding, requirement]
+  reader: lib/reader.sh
   kinds:
     design-part:
       description: "how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title"

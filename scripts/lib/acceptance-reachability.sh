@@ -39,8 +39,9 @@ fi
 # shellcheck source=./merge-base.sh
 source "$_ACCEPTANCE_REACHABILITY_DIR/merge-base.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" merge-base.sh"
 # #2575: what the design asks the change to touch.
-# shellcheck source=./design-steps.sh
-source "$_ACCEPTANCE_REACHABILITY_DIR/design-steps.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" design-steps.sh"
+# shellcheck source=./stage-readers.sh
+source "$_ACCEPTANCE_REACHABILITY_DIR/stage-readers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" stage-readers.sh"
+zb_reader_load design-part || _ZBUILD_CONTRACT_LOAD_ERRORS+=" design-reader"
 
 # #2010: zbuild_engine_tmpdir names where engine code writes temp files.
 # Lazy-sourced, same pattern lifecycle.sh uses for stage-scratch.sh: this

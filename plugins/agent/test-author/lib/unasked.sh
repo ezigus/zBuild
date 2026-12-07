@@ -10,8 +10,9 @@
 _ZBUILD_TA_UNASKED_LOADED=1
 # shellcheck source=../../../../scripts/lib/digest.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/digest.sh"
-# shellcheck source=../../../../scripts/lib/design-steps.sh
-source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/design-steps.sh"
+# shellcheck source=../../../../scripts/lib/stage-readers.sh
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+zb_reader_load design-part
 # shellcheck source=../../../../scripts/lib/trace.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 

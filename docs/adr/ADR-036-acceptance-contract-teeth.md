@@ -197,7 +197,7 @@ that reverts the *wiring* instead of the implementation:
   activate the behavior in the live path (a `config/templates/*.yaml` flow entry, a
   dispatch/registration file), one repo-relative path per line. `WIRING: none` is an
   explicit pure-utility exemption (recorded via `acceptance.gate.wiring_exempt`, never a
-  silent skip). Parsed by `acceptance_list_wiring` (`scripts/lib/acceptance-block.sh`), which reads the list as any `KEY:` list (`WIRING: <path>`, or `WIRING:` with `- <path>` items or bare path lines; #2647, ADR-069 §1);
+  silent skip). Parsed by `acceptance_list_wiring` (`plugins/agent/design/lib/reader-contract.sh`), which reads the list as any `KEY:` list (`WIRING: <path>`, or `WIRING:` with `- <path>` items or bare path lines; #2647, ADR-069 §1);
   absolute / `..` paths are rejected by the path-traversal guard.
 - **`acceptance-reachability.sh`** creates a detached worktree at the merge-base, overlays
   every changed file from HEAD EXCEPT the WIRING target (leaving the wiring at baseline),
@@ -882,7 +882,7 @@ as stale — stripping #1328's `[SPEC-1..10]` from 26 assertions.
 
 **Decision — add, never overlap.**
 - Under an issue, the tag is `[#<issue>/SPEC-n]` (e.g. `[#1845/SPEC-3]`).
-  `acceptance_spec_tag` (`scripts/lib/acceptance-block.sh`) is the one place that
+  `acceptance_spec_tag` (`plugins/agent/design/lib/reader-contract.sh`) is the one place that
   builds it; every reader — coverage, the negative control, reachability, label
   lookup — matches that exact string. `ZBUILD_ISSUE` (exported by the runner)
   supplies the number; with no issue (a `--goal` run) the tag is the bare legacy
@@ -1051,7 +1051,7 @@ On #1764 run 43772987273 test-author tagged one assertion `[DSCLA-1/5]`, because
 
 On #1764 run 44782866204 a design step that changed `config/shape-change-paths.txt` had been removed, and nothing undid its line. The check said "no test checks what this change does to it — add a test", so test-author added a test that pins a change nothing asks for.
 
-- **Named, generously.** A changed file is named when the design names it anywhere: in design.md — a step's description or areas, a SPEC (whatever its status), WIRING, a markdown link's target, its prose — or in the design-steps.json beside it (`zb_design_names_v`, `scripts/lib/design-steps.sh`). A path names a file when it is the file's path or a suffix of it on `/` boundaries (`build/lib/prompt.sh`; a bare file name names every changed file of that name), a folder holding it, or a pattern matching it whose part before the first wildcard holds a name (`*`, `**` and `*.sh` name nothing). Quotes, backticks, brackets, `:func`, `#func`, `(...)`, `'s` and trailing punctuation are taken off a word first. A function name alone names no file. It is generous on purpose: what is named nowhere is taken out, so a miss would delete real work. The steps are read through design's own step parser (`zb_design_step_lines_v`, which design's writer of design-steps.json also uses).
+- **Named, generously.** A changed file is named when the design names it anywhere: in design.md — a step's description or areas, a SPEC (whatever its status), WIRING, a markdown link's target, its prose — or in the design-steps.json beside it (`zb_design_names_v`, `plugins/agent/design/lib/reader-steps.sh`). A path names a file when it is the file's path or a suffix of it on `/` boundaries (`build/lib/prompt.sh`; a bare file name names every changed file of that name), a folder holding it, or a pattern matching it whose part before the first wildcard holds a name (`*`, `**` and `*.sh` name nothing). Quotes, backticks, brackets, `:func`, `#func`, `(...)`, `'s` and trailing punctuation are taken off a word first. A function name alone names no file. It is generous on purpose: what is named nowhere is taken out, so a miss would delete real work. The steps are read through design's own step parser (`zb_design_step_lines_v`, which design's writer of design-steps.json also uses).
 - **A design with no steps block** keeps the rule before this amendment: every untested file is `untested_change`.
 - **Named:** `REACHABILITY FAIL untested_change <file>`, as before — to the code and the tests ("add a test that fails without the change to it"). When a step names the file the detail is `<file>@step-<n>` and the finding says "(step <n>)".
 - **Named nowhere:** `REACHABILITY FAIL unasked_change <file>`, class `unasked_change` (recoverable), event `acceptance.gate.unasked_change`. The finding says the file was put back with every test still passing, that the design names it nowhere, and "nothing asks for this change — take it out, or name what asks for it". It goes to the code only (`code-findings`): build takes the change out, or answers `not mine` and the finding reaches design through the answer handoff (ADR-068 §6). One stage is told, so no two stages get opposite instructions in one round.

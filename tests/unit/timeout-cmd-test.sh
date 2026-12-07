@@ -113,7 +113,9 @@ assert_contains "[C1] the contract-lib closure lists timeout-cmd.sh" \
 
 SNAP="$TEST_TEMP_DIR/snap"
 _runner_snapshot_contract_libs "$REPO_ROOT/scripts/lib" "$SNAP" >/dev/null 2>&1 || true
-_snap_out="$("$BASH" -c '
+# The snapshot is outside the engine: the readers it loads are found by the
+# engine's plugins, as a dispatch hands them on (ADR-077, 2026-12-07).
+_snap_out="$(ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" "$BASH" -c '
     source "$1/acceptance-block.sh" 2>&1
     _acceptance_timeout_prefix 9 && declare -F _acceptance_timeout_prefix' _ "$SNAP" 2>&1 || true)"
 assert_eq "[C2] acceptance-block.sh loaded from the snapshot defines the helper, with no error" \

@@ -267,17 +267,17 @@ _design_validate() {
     # text changes — its issue field names the texts it was judged against, and
     # a change to it voids its kept verdict.
     if [[ -n "$rf" && -s "$rf" ]]; then
-        itx="$(jq -r '[.records[]? | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$rf" 2>/dev/null)"
+        itx="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current) | .id] | join(" ")' "$rf" 2>/dev/null)"
         local _qops; _qops="$(jq -c --arg t "$itx" '[.records[]? | select(.kind == "finding" and .state == "open" and .fields.type == "question" and (.fields.issue // "") != $t)
             | {op: "field", id, field: "issue", value: $t}]' "$rec" 2>/dev/null)"
         [[ -n "$_qops" && "$_qops" != "[]" ]] && { zb_rec_apply "$rec" design "$_qops" > /dev/null || { _DESIGN_VAL_OUTCOME=broken; return 1; }; }
     fi
-    sel="$(jq -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ"'
+    sel="$(jq -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (.kind == "finding" and .state == "open" and .fields.type == "question");
         . as $d
         | [.records[]? | select(part)] as $ps
         | [$ps[] | select(rec_held($d; "validator:") | not) | .id] as $pj
-        | [($q[0].records // [])[] | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true)] as $rq
+        | [($q[0].records // [])[] | select(rq_listed)] as $rq
         | rec_unseen_about($d; "validator:") as $ua
         | [$rq[] | . as $r | ([$d.answers[]? | select(.id == $r.id)] | last) as $a
             # An answer to the validator'"'"'s finding about it brings it back (ADR-072 §5).
@@ -294,7 +294,7 @@ _design_validate() {
     ids="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed") or (.kind == "finding" and .state == "open" and .fields.type == "question") or (.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     # The requirements are always shown: a part is judged against them.
-    local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true) | .id] | join(" ")' "$rf" 2>/dev/null)"
+    local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"
     if [[ -n "$_allr" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_allr" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
     desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     local _DESIGN_RECF="$rec"

@@ -36,6 +36,24 @@ zb_manifest_records_v() {
     return 0
 }
 
+# zb_manifest_records_reader_v <var> <manifest> — the reader of its records it
+# declares (records: reader: <a file in its plugin>), as written; empty when it
+# declares none. Read with no process (decided with the user 2026-12-07).
+zb_manifest_records_reader_v() {
+    local -n _zmrr="$1"; local _f="$2" _l _in=0
+    _zmrr=""
+    [[ -r "$_f" ]] || return 1
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "records:"* ]]; then _in=1; continue; fi
+        [[ "$_in" == 1 ]] || continue
+        [[ "$_l" =~ ^[[:space:]] || -z "$_l" ]] || break
+        if [[ "$_l" =~ ^[[:space:]]{2}reader:[[:space:]]*\"?([^\"[:space:]]+)\"?[[:space:]]*$ ]]; then
+            _zmrr="${BASH_REMATCH[1]}"; return 0
+        fi
+    done < "$_f"
+    return 0
+}
+
 # zb_manifest_records_check <root> — every manifest's records: block against the
 # kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
 # creates records has an id_prefix and an output of type records.json@2 named
@@ -73,8 +91,10 @@ zb_manifest_records_check() {
                         || { printf '%s: records: stops_run is true or false\n' "$_rel"; _bad=1; }
                 elif [[ "$_k" == kinds || "$_k" == types ]]; then
                     :   # #2677 step 5: read below (zb_manifest_records_decl_v)
+                elif [[ "$_k" == reader ]]; then
+                    :   # read below (zb_manifest_records_reader_v)
                 elif [[ "$_k" != creates && "$_k" != sees ]]; then
-                    printf '%s: records: %s is not creates, sees, stops_run, kinds or types\n' "$_rel" "$_k"; _bad=1
+                    printf '%s: records: %s is not creates, sees, stops_run, kinds, types or reader\n' "$_rel" "$_k"; _bad=1
                 elif [[ ! "$_l" =~ ^[[:space:]]{2}[a-z]+:[[:space:]]*\[[^]]*\][[:space:]]*$ ]]; then
                     printf '%s: records: %s is written [kind, kind]\n' "$_rel" "$_k"; _bad=1
                 fi
@@ -82,6 +102,12 @@ zb_manifest_records_check() {
                 printf '%s: records: %s is written [kind, kind]\n' "$_rel" "${_k:-a list}"; _bad=1
             fi
         done < "$_m"
+        # Its reader is a file of its own plugin, there (decided 2026-12-07).
+        local _rd=""; zb_manifest_records_reader_v _rd "$_m"
+        if [[ -n "$_rd" ]]; then
+            if [[ "$_rd" == /* || "/$_rd/" == *"/../"* ]]; then printf '%s: records: reader %s is outside its plugin\n' "$_rel" "$_rd"; _bad=1
+            elif [[ ! -f "${_m%/manifest.yaml}/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
+        fi
         zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _se "$_m" sees
         for _w in $_cr $_se; do
             [[ -f "$_root/config/records/$_w.json" ]] && continue

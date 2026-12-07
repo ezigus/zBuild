@@ -8,7 +8,7 @@
 924|config/test-determinism-baseline.txt|own-lint
 1458|core/output/stage-io.sh
 3060|core/pipeline/cycle-orchestrator.sh
-4492|core/pipeline/runner.sh
+4336|core/pipeline/runner.sh
 2764|core/pipeline/template.sh
 697|core/pipeline/verdict.sh
 651|core/plugin-registry/manifest-validation.sh

@@ -36,6 +36,7 @@ description: |
 # too: "done" and "not mine" alike, a "not mine" naming who fixes it.
 records:
   creates: [finding, test]
+  reader: lib/reader.sh
   sees: [finding, design-part, requirement]
   kinds:
     finding:
