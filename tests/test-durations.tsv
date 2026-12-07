@@ -38,7 +38,6 @@
 24	tests/unit/claim-takeover-real-test.sh
 23	tests/integration/build-test-cycle-fallthrough-to-review-test.sh
 23	tests/integration/worktree-run-isolation-test.sh
-22	plugins/agent/build/tests/build-step-handoff-test.sh
 22	tests/integration/core-pipeline-cycle-orchestrator-test.sh
 22	tests/unit/core-pipeline-cycle-stall-break-test.sh
 22	tests/unit/stage-retry-test.sh

@@ -828,10 +828,6 @@ own-code|plugins/agent/intake/tests/intake-test-lib.sh|route_to_model() {
 own-code|plugins/agent/intake/tests/intake-result-test.sh|template_stage_router_timeout() { printf '%s\n' "$_s14_tpl_val"; }
 own-code|plugins/agent/intake/tests/intake-result-test.sh|atomic_write() {
 own-code|plugins/agent/intake/tests/intake-result-test.sh|atomic_write() {
-own-code|plugins/agent/build/tests/build-step-handoff-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|plugins/agent/build/tests/build-step-handoff-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|plugins/agent/build/tests/build-step-handoff-test.sh|route_to_model_loop() {
-own-code|plugins/agent/build/tests/build-step-handoff-test.sh|route_to_model() {
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; emit_event "redaction.applied" "input=$1" "output=$2" \
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|route_to_model_loop() {
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
