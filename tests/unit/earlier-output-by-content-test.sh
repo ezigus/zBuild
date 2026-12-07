@@ -120,7 +120,12 @@ E="$TEST_TEMP_DIR/c10"; mkdir -p "$E"
 # TMPDIR is this test's own folder: what is left in it is this test's.
 _C10_TMP="$TEST_TEMP_DIR/c10-tmp"; mkdir -p "$_C10_TMP"; _OLD_TMPDIR="${TMPDIR-}"; export TMPDIR="$_C10_TMP"
 printf '{"x":1}\n' > "$E/a.json"; printf '{"y":2}\n' > "$E/b.json"; printf 'not json {\n' > "$E/c.json"
-printf '{"steps":[1],"n":"first"}\n' > "$E/d.json"; printf '{"steps":[2],"n":"second"}\n' > "$E/e.json"
+# The work plan is design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+for _c10x in d e; do
+    cp "$(ZBUILD_RUN_ID=c10 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/c10-$_c10x" $'DSPLAN: proposed — the plan\ntype: title')" "$E/$_c10x.json"
+done
 printf 'text\n' > "$E/f.md"
 jq -n --arg a "$E/a.json" --arg b "$E/b.json" --arg c "$E/c.json" --arg d "$E/d.json" --arg e "$E/e.json" --arg f "$E/f.md" --arg m "$E/missing.json" \
     '{inputs:{one:$a, two:[$b, $m], three:$c, four:$f, five:$d, six:$e}}' > "$TEST_TEMP_DIR/idx10.json"
@@ -136,13 +141,13 @@ assert_eq "[C10] ...past a broken one" "$E/d.json" "$_c10"
 assert_eq "[C10] three jq in all: the index, the first output, then the rest at once" "3" "$_c10_n"
 assert_eq "[C10] ...and no file left behind in TMPDIR" "" "$(ls -A "$_C10_TMP" 2>/dev/null)"
 assert_eq "[C10] earlier_outputs_with_json: every match, in index order" "$E/d.json $E/e.json" \
-    "$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_outputs_with_json '(.steps | type) == "array"' | tr '\n' ' ' | sed 's/ $//')"
+    "$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_outputs_with_json '(.records // []) | any(.kind == "design-part")' | tr '\n' ' ' | sed 's/ $//')"
 
 # ── C11 (review: a write that fails is not "no match") ───────────────────────
 assert_eq "[C11] TMPDIR is gone: the match is still found" "$E/d.json" \
     "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_work_plan)"
 assert_eq "[C11] ...every match, in index order" "$E/d.json $E/e.json" \
-    "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_outputs_with_json '(.steps | type) == "array"' | tr '\n' ' ' | sed 's/ $//')"
+    "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_outputs_with_json '(.records // []) | any(.kind == "design-part")' | tr '\n' ' ' | sed 's/ $//')"
 _C11_RO="$TEST_TEMP_DIR/c11-ro"; mkdir -p "$_C11_RO"; chmod a-w "$_C11_RO"
 assert_eq "[C11] TMPDIR is not writable: the match is still found" "$E/d.json" \
     "$(TMPDIR="$_C11_RO" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_work_plan)"
