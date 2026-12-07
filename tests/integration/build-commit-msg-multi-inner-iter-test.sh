@@ -79,12 +79,10 @@ apply_scope_redaction() {
 }
 
 # ─── Plan and scope ──────────────────────────────────────────────────────────
-cat > "$ART/plan.json" <<'JSON'
-{
-    "title": "cumulative inner-loop commit message test",
-    "files": ["target-file.txt"]
-}
-JSON
+# Design's records (#2678): its title, a SPEC and a step, by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-cmi}" ZBUILD_STAGE_TRY=1 zb_test_design "$ART" $'DSTITL: proposed — cumulative inner-loop commit message test\ntype: title\n\nDSTGT: proposed — the target file is written\ntype: spec\ntag: code\nrequirements: RQTGT-1\nparts: When: build runs\nparts: Then: the target file is written\n\nDSSTEP: proposed — write the target file\ntype: step\nareas: target-file.txt\nserves: DSTGT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 printf '+ target-file.txt\n' > "$SCOPE_MANIFEST"
@@ -117,7 +115,7 @@ route_to_model_loop() {
 (
     cd "$REPO"
     ZBUILD_CYCLE_ITER=1 _build_stage_run_inner \
-        "$SCOPE_MANIFEST" "$ART/plan.json" \
+        "$SCOPE_MANIFEST" "$ART/design-records.json" \
         "$DIFF_PATCH" "$SUMMARY_JSON" "$ART"
 ) >/dev/null 2>&1 || true
 
