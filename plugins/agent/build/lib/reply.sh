@@ -157,7 +157,7 @@ _build_ask() {
 _build_take() {
     local repo="$1" art="${2%/}" msg rc=0
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
-    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records"; return 1; }
+    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records file $art/build-records.json: move it aside if it is not one"; return 1; }
     local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo" _BUILD_JUDGE_IDS="" _BUILD_JUDGE_FILE="$art/build-judge-answers.txt"
     zb_stage_judge_ids_v _BUILD_JUDGE_IDS "$art"
     : > "$_BUILD_JUDGE_FILE" 2>/dev/null || true

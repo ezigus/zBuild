@@ -176,7 +176,7 @@ _build_write_rate_limited_summary() {
 # (#2678: read from its records), one a line. The engine re-runs the stage
 # that raised the finding to check (ADR-068).
 _build_not_reproduced() {
-    [[ -s "${1%/}/build-records.json" ]] || return 0
+    [[ -f "${1%/}/build-records.json" && -s "${1%/}/build-records.json" ]] || return 0
     jq -r --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '.answers[]? | select(.state == "wrong" and (.run // "") == $run and (.try // 0) == $try)
         | .text | capture("^\\s*not reproduced\\s*:\\s*(?<p>\\S+)"; "i").p // empty' "${1%/}/build-records.json" 2>/dev/null
 }
@@ -237,6 +237,7 @@ _build_write_build_summary() {
     # #2678: a reply that could not be used, even when asked again, is the try's.
     if [[ "$build_verdict" == pass && -n "${_BUILD_TAKE_FAIL:-}" ]]; then
         build_verdict="$_BUILD_TAKE_FAIL"; build_reason="reply_unusable${_BUILD_TAKE_WHY:+: $_BUILD_TAKE_WHY}"
+        [[ "$_BUILD_TAKE_FAIL" == broken ]] && build_reason="${_BUILD_TAKE_WHY:-broken}"
     fi
     if [[ "$build_verdict" == pass ]]; then
         # shellcheck disable=SC2154  # repo_root, artifact_dir, tier from caller scope
@@ -275,6 +276,10 @@ _build_write_build_summary() {
     [[ "$_sum_issue" =~ ^[0-9]+$ ]] || _sum_issue=0
 
     # #2679: build's answers to the findings of stages that keep no records yet.
+    # Each value handed to jq is one JSON text, whatever its reader met: the
+    # summary is written on every exit path (ADR-054 §4b).
+    local _sum_nr; _sum_nr="$(_build_not_reproduced "${artifact_dir:-}" | jq -R . | jq -sc . 2>/dev/null)" || _sum_nr="[]"
+    [[ "$_sum_nr" == "["*"]" ]] || _sum_nr="[]"
     local _sum_ja="[]"; zb_stage_judge_answers_json_v _sum_ja "${artifact_dir:-${output_summary_json%/*}}/build-judge-answers.txt"
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
     # -c: the summary is one line, and its findings after it, one line (#2677).
@@ -293,7 +298,7 @@ _build_write_build_summary() {
         --arg offl "${_BUILD_VSCP_OFF_LIMITS_NL:-}" \
         --argjson loop_input_tokens "${loop_input_tokens:-0}" \
         --argjson loop_output_tokens "${loop_output_tokens:-0}" \
-        --argjson not_reproduced "$(_build_not_reproduced "${artifact_dir:-}" | jq -R . | jq -sc . 2>/dev/null || echo '[]')" \
+        --argjson not_reproduced "$_sum_nr" \
         --arg failing_acceptance_testfile "${_inert_failing_testfile:-}" \
         --arg notes "Build stage completed. Diff written to artifact; not applied." \
         --arg build_data_kind "${build_data_kind:-}" \
