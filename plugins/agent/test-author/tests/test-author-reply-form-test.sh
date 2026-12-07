@@ -7,6 +7,8 @@
 # TR1 [change] its reply file in the record form: an answer to a finding raised
 #              for it (fixed) is kept in its records; an ANSWER line is a form
 #              problem, the call run again
+#              a finding raised for it with no current answer is owed one: left
+#              unanswered, it is asked again, naming it
 # TR2 [change] a SPEC the code from before this change already meets is a
 #              finding of its for design (check: already-done), its quote
 #              checked in that code; one whose quote is not there is asked
@@ -43,7 +45,7 @@ _bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/b
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
-    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/ta-prompt-2"; return 0; }
     _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_TA_TAKE_FAIL:-}"
 }
 
@@ -51,6 +53,10 @@ _take() {
 _r="$(_take 'ANSWER BUWRNG-1: done — fixed' 'BUWRNG-1: fixed — the test reads the kept value now')"
 assert_eq "[TR1] an ANSWER line: the call run again once; its answer in the record form kept" "0||1|fixed" \
     "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.answers[] | select(.id == "BUWRNG-1")][0].state')"
+
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUOWED "the test reads the wrong value" '{"kinds": ["test"]}' >/dev/null )
+_take 'LOOP_COMPLETE' 'BUOWED-1: fixed — it reads the kept value' > /dev/null
+assert_contains "[TR1] a finding raised for it and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" "BUOWED-1 is owed an answer and has none"
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
 _r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"

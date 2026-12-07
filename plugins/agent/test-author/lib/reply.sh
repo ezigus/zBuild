@@ -61,13 +61,14 @@ file holds only records."
 # _ta_msg_v <msg-var> <art> — the message test-author's take reads its reply
 # against: its records and the findings other stages raised for it.
 _ta_msg_v() {
-    local -n _tvm="$1"; local art="${2%/}" rec="${2%/}/test-author-records.json" own="" other=""
+    local -n _tvm="$1"; local art="${2%/}" rec="${2%/}/test-author-records.json" own="" other="" owed=""
     local -a files=()
     _tvm=""
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "test" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    zb_stage_routed_v other files "$art" test-author "test finding" "$(_ta_px)" || other=""
+    zb_stage_routed_v other files "$art" test-author "test finding" "$(_ta_px)" owed || other=""
     (( ${#files[@]} )) || files=("$rec")
-    _tvm="$(zb_rec_message engine test-author "$own${other:+ $other}" "" "${files[@]}" 2>/dev/null)" || return 1
+    # ADR-068 §6: each finding raised for test-author with no current answer is owed one.
+    _tvm="$(zb_rec_message engine test-author "$own${other:+ $other}" "$owed" "${files[@]}" 2>/dev/null)" || return 1
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its

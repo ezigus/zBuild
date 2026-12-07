@@ -99,30 +99,38 @@ zb_stage_answer_ops_v() {
 }
 
 # zb_stage_routed_v <ids-var> <files-array-var> <artifact_dir> <stage> <kinds>
-# <prefix> — the findings other stages raised that are <stage>'s to answer
+# <prefix> [owes-var] — the findings other stages raised that are <stage>'s to answer
 # (ADR-077 §4, decided with the user 2026-12-05): open in another stage's
 # records file there, and about a record of <stage>'s (an id with its <prefix>)
 # or, when about none of its records, naming one of <kinds> (the kinds it
 # creates, space separated) among those that must change. <ids-var> gets their
 # ids, space separated; each file that holds one is added to <files-array-var>.
-# One jq for every file; rc 0 always.
+# [owes-var] gets those <stage> owes an answer (ADR-068 §6): each with no answer
+# of <stage>'s that is current (given after the finding's latest change, in
+# <stage>'s own records file). One jq for every file; rc 0 always.
 zb_stage_routed_v() {
-    local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl
+    local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl lm own="{}"
+    local _zsr_dummy=""; [[ -n "${7:-}" ]] || set -- "$@" _zsr_dummy
+    local -n _zsr_o="$7"
     local -a fs=()
-    _zsr_i=""
+    _zsr_i="" _zsr_o=""
     for f in "$art"/*-records.json; do [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] && fs+=("$f"); done
     (( ${#fs[@]} )) || return 0
-    out="$(jq -r --arg px "$px" --arg kinds "$kinds" '
+    # <stage>'s latest answer to each record, with the change it saw.
+    [[ -s "$art/$st-records.json" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$art/$st-records.json" 2>/dev/null)"
+    [[ -n "$own" ]] || own="{}"
+    out="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             | select(((.fields.about // []) | any(startswith($px)))
                      or (((.fields.about // []) | length) == 0 and ((.fields.kinds // []) | any(. as $x | $k | index($x)))))
-            | "\($fn)\u001f\(.id)"] | .[]' "${fs[@]}" 2>/dev/null)" || return 0
-    while IFS=$'\x1f' read -r fl id; do
+            | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]' "${fs[@]}" 2>/dev/null)" || return 0
+    while IFS=$'\x1f' read -r fl id lm; do
         [[ -n "$id" ]] || continue
         _zsr_i+="${_zsr_i:+ }$id"
         [[ " ${_zsr_f[*]-} " == *" $fl "* ]] || _zsr_f+=("$fl")
+        [[ -n "$lm" ]] && _zsr_o+="${_zsr_o:+ }$id"
     done <<< "$out"
     return 0
 }

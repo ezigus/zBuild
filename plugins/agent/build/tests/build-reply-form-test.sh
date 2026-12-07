@@ -10,6 +10,8 @@
 #              build's for a step (step:, quote:), and answers a finding another
 #              stage raised for it (fixed, with its quote; not-mine with kinds:,
 #              which re-points it); no ANSWER line is read
+#              a finding raised for build with no current answer is owed one: a
+#              reply that leaves it unanswered is asked again, naming it
 # BR3 [change] build's rules: a change record names a design step, one a step;
 #              a done one quotes its line or says not needed — asked again once
 #              (the call run again), then unusable
@@ -54,7 +56,7 @@ _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/t
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>; a re-ask writes the second
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"
-    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+    _RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/build-prompt-2"; return 0; }
     : > "$TEST_TEMP_DIR/reasks"
     _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_BUILD_TAKE_FAIL:-}"
 }
@@ -70,6 +72,9 @@ assert_eq "[BR2] an ANSWER line is a form problem: the call is run again once; t
 assert_eq "[BR2] a change record of build's for the step, its quote" 'BUSTEP-1|done|DSSTEP-1|scripts/zbuild | flag="$1"' \
     "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(.fields.quote)"')"
 assert_eq "[BR2] its answer to the finding raised for it, with its quote" 'fixed|scripts/zbuild | flag="$1"' "$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0] | "\(.state)|\(.quote)"')"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAOWED "the flag test reads the wrong file" '{"kinds": ["change"]}' >/dev/null )
+_take 'BUSTEP-1: done — read the flag' 'TAOWED-1: fixed — it reads scripts/zbuild now' > /dev/null
+assert_contains "[BR2] a finding raised for build and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/build-prompt-2" 2>/dev/null)" "TAOWED-1 is owed an answer and has none"
 _r="$(_take $'BUSTEP: done — again\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"' $'BUNOPE: done — nothing\nstep: DSNONE-1')"
 assert_eq "[BR3] a second record for a step, then one naming no step: unusable" "1|unusable" "$_r"
 _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | flag="$1"' > /dev/null

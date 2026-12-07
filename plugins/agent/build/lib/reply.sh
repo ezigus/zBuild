@@ -82,13 +82,14 @@ Text that carries on starts with \"| \". The file holds only records."
 # findings other stages raised for it (zb_stage_routed_v) — what the engine's
 # Previous work shows it. rc 1 when they cannot be read.
 _build_msg_v() {
-    local -n _bvm="$1"; local art="${2%/}" rec="${2%/}/build-records.json" own="" other=""
+    local -n _bvm="$1"; local art="${2%/}" rec="${2%/}/build-records.json" own="" other="" owed=""
     local -a files=()
     _bvm=""
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "change" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    zb_stage_routed_v other files "$art" build "change finding" "$(_build_px)" || other=""
+    zb_stage_routed_v other files "$art" build "change finding" "$(_build_px)" owed || other=""
     (( ${#files[@]} )) || files=("$rec")
-    _bvm="$(zb_rec_message engine build "$own${other:+ $other}" "" "${files[@]}" 2>/dev/null)" || return 1
+    # ADR-068 §6: each finding raised for build with no current answer is owed one.
+    _bvm="$(zb_rec_message engine build "$own${other:+ $other}" "$owed" "${files[@]}" 2>/dev/null)" || return 1
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change

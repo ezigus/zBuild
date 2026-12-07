@@ -38,7 +38,7 @@ _design_stage_json() {
 # intake's requirements, on which it states holds. rc 1 when the records cannot
 # be read.
 _design_view_v() {
-    local -n _dvm="$1" _dvv="$2"; local rec="$3" art="$4" rf="$5" val="${6:-}" own="" other="" ids
+    local -n _dvm="$1" _dvv="$2"; local rec="$3" art="$4" rf="$5" val="${6:-}" own="" other="" ids owed=""
     local -a files=()
     _dvm=""; _dvv=""
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed")
@@ -46,12 +46,13 @@ _design_view_v() {
     if [[ -n "$val" ]]; then
         [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
     else
-        zb_stage_routed_v other files "$art" design "design-part finding" "${_DCK_ID_PREFIX:-DS}" || other=""
+        zb_stage_routed_v other files "$art" design "design-part finding" "${_DCK_ID_PREFIX:-DS}" owed || other=""
     fi
     ids="$own${other:+ $other}"
     # No records yet: a message that carries none (the take still needs one).
     (( ${#files[@]} )) || files=("$rec")
-    _dvm="$(zb_rec_message engine design "$ids" "" "${files[@]}" 2>/dev/null)" || return 1
+    # ADR-068 §6: each finding raised for design with no current answer is owed one.
+    _dvm="$(zb_rec_message engine design "$ids" "$owed" "${files[@]}" 2>/dev/null)" || return 1
     [[ -n "${ids// }" ]] || return 0
     _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
     return 0
