@@ -76,9 +76,6 @@ ${_DJR_LINES_B}
   of it> — a line of the code from before this change, or of the document,
   that shows the fact the tag gets wrong. The status the facts give is
   worked out from them; facts that give the SPEC's own tag cannot be used.
-- test — a step whose work is writing or changing a test: the tests are test-author's.
-- unhandled — a decision that relies on an outside thing it does not say how
-  it handles.
 For untestable or how, ACCEPTED IF is what a test could observe after the When
 for the same requirement. ACCEPTED IF says what must be true, in the issue's
 words — never how to build it. A finding with no ACCEPTED IF cannot be used.

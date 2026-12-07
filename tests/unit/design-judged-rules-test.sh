@@ -43,6 +43,9 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 _flat() { tr -s '[:space:]' ' ' <<< "$1"; }
 
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
@@ -62,23 +65,23 @@ git -C "$D" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$ST/scope-manifest.md"
 ( export ZBUILD_REPO_ROOT="$D" PATH="$TEST_TEMP_DIR/bin:$PATH" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" \
       ZBUILD_RUN_ID=jr-run
-  _design_stage_run_inner "$ST/scope-manifest.md" "$AD/design.md" "$AD" ) >/dev/null 2>&1
+  _design_stage_run_inner "$ST/scope-manifest.md" "$AD" ) >/dev/null 2>&1
 _dp_raw="$(cat "$_DP" 2>/dev/null)"
 _dp="$(_flat "$_dp_raw")"
 
-# The check's prompt with every item asked: requirements, steps, decisions;
-# and with none asked, as a try where only SPEC lines are judged again.
-_cp="$(_flat "$(_dcov_prompt_own reqs steps decision; _dcov_prompt_judge "$TEST_TEMP_DIR/d.md" "DSX-1[code]: x" "RQX-1: x")")"
-_cp_none="$(_flat "$(_dcov_prompt_own "" "" ""; _dcov_prompt_judge "$TEST_TEMP_DIR/d.md" "DSX-1[code]: x")")"
+# The check's prompt (design's validator: #2678, in the record form); it says
+# its rules whatever it judges.
+_cp="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "the issue" "RQX-1: open — x" "DSX-1: proposed — x")")"
+_cp_none="$(_flat "$(_dval_prompt_own; _dval_prompt_judge "" "" "DSX-1: proposed — x")")"
 
-# Design's prompt on a later try: a rejected working copy is on disk, which
-# design refines (#1608's failures were on tries 2 and 3).
+# Design's prompt on a later try: its records are on disk, which design refines
+# (#1608's failures were on tries 2 and 3).
 _DP="$TEST_TEMP_DIR/design-prompt-retry.txt"
 sed -i.bak "s#design-prompt.txt#design-prompt-retry.txt#g" "$TEST_TEMP_DIR/bin/claude"
-printf '# Design\n\n```acceptance\nDSX-1[code]: x covers: RQX-1\n  When: x\n  Then: y\nWIRING: none\n```\n' > "$AD/design-draft.md"
+( export ZBUILD_RUN_ID=jr-run; zb_test_design "$AD" $'DSXXXX: proposed — x\ntype: spec\ntag: code\nrequirements: RQXXXX-1\nparts: When: x\nparts: Then: y' > /dev/null )
 ( export ZBUILD_REPO_ROOT="$D" PATH="$TEST_TEMP_DIR/bin:$PATH" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json" \
       ZBUILD_RUN_ID=jr-run
-  _design_stage_run_inner "$ST/scope-manifest.md" "$AD/design.md" "$AD" ) >/dev/null 2>&1
+  _design_stage_run_inner "$ST/scope-manifest.md" "$AD" ) >/dev/null 2>&1
 _dpr="$(_flat "$(cat "$_DP" 2>/dev/null)")"
 
 # Every rule the check judges a SPEC line by, whole and word for word as the
@@ -102,10 +105,11 @@ _RULES=(
     "- contradicts — the line cannot be true together with something else, and WHY says what and where"
     "- duplicate — only for the When: another SPEC already has this action, and WHY names it"
     "- new-owner — only on Title: the SPEC builds something new for a job that something in the code from before this change already does; the QUOTE is a line of that existing owner, as <file> | <one line of it>"
+    "- test — a step whose work is writing or changing a test: the tests are test-author's."
+    "- unhandled — a decision that relies on an outside thing it does not say how it handles."
 )
-# The rules the check says whatever it is asked (the two on a requirement's
-# SPECs are said only when requirements are asked).
-_RULES_ALWAYS=( "${_RULES[@]:0:9}" "${_RULES[@]:11}" )
+# The check says every rule whatever it judges.
+_RULES_ALWAYS=( "${_RULES[@]}" )
 _RECHECK="Before you answer, check every part of the design against these rules — the parts you kept as well as the parts you changed, not only the parts a finding names."
 
 # ── JR1: the section and the rules in design's prompt ───────────────────────
@@ -146,9 +150,7 @@ for _r in "${_RULES_ALWAYS[@]}"; do
     assert_contains "[JR4] the check's prompt, nothing asked: ${_r:0:50}" "$_cp_none" "$_r"
 done
 
-# The rules come in their order: in the check as it has always said them (its
-# own part, then the two on a requirement's SPECs in the judge part); in
-# design's section, those two follow the status rule.
+# The rules come in their order, the same in the check and in design's section.
 _in_order() {   # _in_order <text> <rule index>... — rc 0 when each comes after the last
     local _txt="$1" _at=0 _rest _i; shift
     for _i in "$@"; do
@@ -157,15 +159,15 @@ _in_order() {   # _in_order <text> <rule index>... — rc 0 when each comes afte
         _rest="${_rest%%"${_RULES[_i]}"*}"; _at=$(( _at + ${#_rest} + ${#_RULES[_i]} ))
     done
 }
-_CHECK_ORDER=(0 1 2 3 4 5 6 7 8 11 12 13 14 15 16 9 10)
-_DESIGN_ORDER=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16)
+_CHECK_ORDER=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18)
+_DESIGN_ORDER=(0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18)
 assert_eq "[JR4] the check's prompt says the rules in their order" "yes" \
     "$(_in_order "$_cp" "${_CHECK_ORDER[@]}" && echo yes || echo no)"
 assert_eq "[JR2] design's section says the rules in their order" "yes" \
     "$(_in_order "$_sec" "${_DESIGN_ORDER[@]}" && echo yes || echo no)"
 
 # ── JR5: every problem the check names a line by, design is told ────────────
-_cp_raw="$(_dcov_prompt_own reqs steps decision)" _names=""
+_cp_raw="$(_dval_prompt_own)" _names=""
 while IFS= read -r _l; do
     [[ "$_l" =~ ^-\ ([a-z][a-z-]*)\ — ]] || continue
     _p="${BASH_REMATCH[1]}"; [[ "$_p" == status ]] && continue
@@ -176,7 +178,7 @@ assert_eq "[JR5] the check names lines by its problems (fixture)" "yes" "$([[ "$
 assert_eq "[JR5] every problem the check can name is in design's section" "" "${_missing5:-}"
 
 # ── JR6: a later try is told the rules and to check the whole design ─────────
-assert_contains "[JR6] (fixture) the later try refines a rejected working copy" "$_dpr" "which was rejected"
+assert_contains "[JR6] (fixture) the later try refines its design so far" "$_dpr" "Your design so far is shown under YOUR DESIGN"
 for _r in "${_RULES[@]}"; do
     assert_contains "[JR6] design's prompt on a later try: ${_r:0:50}" "$_dpr" "$_r"
 done
@@ -191,7 +193,7 @@ _bad="" _end="" _dash="" _cl="" _fn=0 _ln=0 _held=0 _has=0
 while IFS= read -r _l; do
     _ln=$(( _ln + 1 ))
     if [[ -z "$_end" ]]; then
-        [[ "$_l" == "_dcov_prompt_own() {" ]] && { _fn=1; continue; }
+        [[ "$_l" == "_dval_prompt_own() {" ]] && { _fn=1; continue; }
         (( _fn )) || continue
         [[ "$_l" == "}" ]] && break
         _dash=""
@@ -205,10 +207,11 @@ while IFS= read -r _l; do
     [[ "$_end" == \'* ]] && continue
     _t="$_l"
     while [[ "$_t" =~ \$\{_DJR_[A-Z_]+\} ]]; do _t="${_t/"${BASH_REMATCH[0]}"/}"; _has=1; done
-    [[ "$_t" == *[\$\`\\]* ]] && _bad+="coverage-prompt.sh:$_ln "
-done < "$REPO_ROOT/plugins/agent/design/lib/coverage-prompt.sh"
+    _t="${_t//\$\{_px\}/}"
+    [[ "$_t" == *[\$\`\\]* ]] && _bad+="validate.sh:$_ln "
+done < "$REPO_ROOT/plugins/agent/design/lib/validate.sh"
 assert_eq "[JR7] (fixture) the function was read" "1" "$_fn"
-assert_eq "[JR7] (fixture) both heredocs that hold the rules were read" "2" "$_held"
+assert_eq "[JR7] (fixture) the heredoc that holds the rules was read" "1" "$_held"
 assert_eq "[JR7] the rules' unquoted heredocs hold no other \$, backtick or backslash" "" "${_bad% }"
 
 # ── JR8: the plain-prompts lint reads every word of design's section ────────
@@ -241,17 +244,15 @@ done <<< "$_dp_raw"
 assert_eq "[JR9] every line of the section is a line of a heredoc in judged-rules.sh" "" "$_stray"
 
 # ── JR10: the check's whole prompt says what it said before ────────────────
-# The golden is the check's prompt rendered from the code before this change
-# (origin/main 1d2069e68), every item asked and none: byte for byte.
+# The golden is the check's prompt as #2678 made it (design's validator, in the
+# record form), with every section and with the fewest: byte for byte.
 _jr10="$TEST_TEMP_DIR/check-prompt.txt"
 {
-    printf '=== every item asked ===\n'
-    _dcov_prompt_own reqs steps decision
-    _dcov_prompt_judge /design.md "DSX-1[code]: x" "RQX-1: x" "DSX-2[code]: y" "scripts/x.sh | f()" /base "the issue" "LMX-1: no" "TERM: word" "- step | areas: a.sh | serves: DSX-1" "Decision: d" "RQX-2: z"
-    printf '=== nothing asked ===\n'
-    _dcov_prompt_own "" "" ""
-    _dcov_prompt_judge /design.md "DSX-1[code]: x"
-    _dcov_prompt_limits
+    printf '=== every section ===\n'
+    _dval_prompt_own
+    _DVAL_PARTS="DSX-1" _DVAL_REQS="RQX-1" _dval_prompt_judge "the issue" "RQX-1: open — x" "DSX-1: proposed — x" "LMX-1: no" "TERM: word" /base
+    printf '=== the fewest ===\n'
+    _DVAL_PARTS="" _DVAL_REQS="" _dval_prompt_judge "" "" ""
 } > "$_jr10" 2>/dev/null
 assert_eq "[JR10] the check's whole prompt is byte for byte what it was" "same" \
     "$(cmp -s "$_jr10" "$REPO_ROOT/tests/golden/design-check-prompt.golden" && echo same || diff "$REPO_ROOT/tests/golden/design-check-prompt.golden" "$_jr10" | sed -n '1,6p')"
