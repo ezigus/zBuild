@@ -222,13 +222,34 @@ _inputs_resolve_stage_v() {
         fi
     done
 
+    # Each flow stage's reader of its records, keyed by each kind it creates but
+    # the shared finding: the stages read one another's records with the
+    # creator's own reader (decided with the user 2026-12-07). Read with no
+    # process; _IR_READERS ("kind=path ...") is what the dispatch hands on.
+    local rd="" s m rel cr k; local -a fl=()
+    _IR_READERS=""
+    declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
+    if declare -p _TPL_STAGES >/dev/null 2>&1 && [[ ${#_TPL_STAGES[@]} -gt 0 ]]; then fl=("${_TPL_STAGES[@]}"); else read -ra fl <<< "${ZBUILD_INPUTS_FLOW:-}"; fi
+    for s in ${fl[@]+"${fl[@]}"}; do
+        m=""; _inputs_stage_manifest_v m "$s" "$plugins_root" 2>/dev/null || continue
+        [[ -n "$m" ]] || continue
+        rel=""; zb_manifest_records_reader_v rel "$m"
+        [[ -n "$rel" && "$rel" != /* && "/$rel/" != *"/../"* && -f "${m%/manifest.yaml}/$rel" ]] || continue
+        cr=""; zb_manifest_records_v cr "$m" creates
+        for k in $cr; do
+            [[ "$k" == finding || " $_IR_READERS " == *" $k="* ]] && continue
+            rd+="$k"$'\t'"${m%/manifest.yaml}/$rel"$'\n'; _IR_READERS+="${_IR_READERS:+ }$k=${m%/manifest.yaml}/$rel"
+        done
+    done
+
     local index="${state_dir}/stage-inputs/${stage}.json"
     mkdir -p "${state_dir}/stage-inputs" 2>/dev/null || return 1
     # Built into a variable first: piping jq straight into atomic_write would let
     # a jq failure write a zero-byte index and still return 0.
     local json
-    json="$(jq -nR --arg stage "$stage" '
+    json="$(jq -nR --arg stage "$stage" --arg rd "$rd" '
         {schema_version: 2, stage: $stage,
+         readers: ($rd | split("\n") | map(select(length > 0) | split("\t") | {key: .[0], value: .[1]}) | from_entries),
          inputs: ([inputs | select(length > 0) | split("\t")
                    | {key: .[0],
                       value: (if .[1] == "A"

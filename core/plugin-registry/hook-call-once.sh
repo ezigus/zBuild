@@ -239,7 +239,7 @@ _plugin_hook_call_once() {
         local _ir_proot; _ir_proot="$(cd "$plugin_dir/../.." 2>/dev/null && pwd)"
         local _ir_state="${ZBUILD_STATE_DIR:-}"
         if [[ -n "$_ir_state" && -n "${ZBUILD_CURRENT_STAGE:-}" ]] && declare -F _inputs_resolve_stage_v >/dev/null 2>&1; then
-            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS=""
+            local -x ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_BLOCKS="" ZBUILD_STAGE_READERS=""
             # #2584 (ADR-018): the limits of this dispatch's model calls, resolved
             # once — the call, the prompt's budget line and the time-up warning read
             # this one record.
@@ -251,6 +251,7 @@ _plugin_hook_call_once() {
             # Both written in this shell, and both use one producer index
             # (ADR-065 §5, round 9: each was its own $( ) before).
             _inputs_resolve_stage_v ZBUILD_STAGE_INPUTS "$ZBUILD_CURRENT_STAGE" "$_ir_proot" "$_ir_state" 2>/dev/null || true
+            ZBUILD_STAGE_READERS="${_IR_READERS:-}"   # each kind's reader, kind=path (decided 2026-12-07)
             if declare -F stage_blocks_write_v >/dev/null 2>&1; then
                 local _sb_repo="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
                 stage_blocks_write_v ZBUILD_STAGE_BLOCKS "$ZBUILD_CURRENT_STAGE" "$_ir_state" "$manifest" \
