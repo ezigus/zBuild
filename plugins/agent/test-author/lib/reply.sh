@@ -221,7 +221,7 @@ _tck_hold() {
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
             ($o.fields.check // "") as $c | (($o.fields.about // [])[0] // "") as $a
-            | if ($c | IN("corresponds", "unasked", "untestable", "sections") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections or untestable"]
+            | if ($c | IN("corresponds", "unasked", "untestable", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup or untestable"]
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove, about: <its id>"]
               elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown, about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
@@ -265,7 +265,7 @@ Answer each test record, by its id, one block each, a blank line after each:
 <its id>: written — holds
 or, for each thing wrong with it, a finding about it:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
-check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then)>
+check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
 about: <its id>
 quote: <the file> | <the line, copied as it is>
 
