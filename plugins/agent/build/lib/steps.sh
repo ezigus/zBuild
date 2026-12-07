@@ -45,6 +45,9 @@ _build_steps_check() {
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
     local count=${#_BUILD_STEP_DESC[@]}
     (( count > 0 )) || return 0
+    # #2655 OF6 (ADR-072 §4): a change record carries its step's files' digest,
+    # so a kept judgement stands only while they are unchanged.
+    _build_change_digests "$repo" "$rec" || { _BUILD_STEP_DISP=broken; return 0; }
     # Build's change record for each step, and its open findings about a step:
     # "<step><US><id><US><state><US><words><US><quote><US><judged since its change>".
     local -A rid=() rst=() rtx=() rq=() rcur=() handed=()
@@ -115,6 +118,37 @@ _build_steps_added() {
     _judge_holds "$added" "$t"
 }
 
+# _build_change_digests <repo> <records> — each change record's digest field
+# set to what its step's files hold now (one git call a step): each area read as
+# the trace check reads it; one that names no path (empty, a pattern, outside
+# the repository) watches the whole repository. A changed digest is a field
+# change, which voids the statuses given before it (ADR-077).
+_build_change_digests() {
+    local repo="$1" rec="$2" cid sid cur n a p dg ops="" whole
+    [[ -s "$rec" ]] || return 0
+    local -a paths=()
+    while IFS=$'\x1f' read -r cid sid cur; do
+        n="${_BSI[$sid]:-}"; [[ -n "$n" ]] || continue
+        paths=(); whole=0
+        for a in ${_BUILD_STEP_AREAS[n-1]:-}; do
+            zb_trace_path_v p "$a"
+            case "$p" in ""|.|/*|..|../*|*/../*|*/..|:*|*'*'*|*'?'*) whole=1 ;; *) paths+=("$p") ;; esac
+        done
+        (( ${#paths[@]} )) || whole=1
+        if (( whole )); then
+            dg="whole:$(git -C "$repo" rev-parse HEAD 2>/dev/null) $(git -C "$repo" diff HEAD 2>/dev/null | git hash-object --stdin 2>/dev/null)"
+        else
+            # Each path's content now: a file's blob, a folder's index and changes.
+            dg="$(git -C "$repo" ls-files -s -- "${paths[@]}" 2>/dev/null; git -C "$repo" diff HEAD -- "${paths[@]}" 2>/dev/null | git hash-object --stdin 2>/dev/null)"
+            dg="${dg//[$'\t\n']/ }"   # one line, no control marks: a field's value is shown
+        fi
+        [[ "$dg" == "$cur" ]] && continue
+        ops+="${ops:+,}$(jq -nc --arg i "$cid" --arg v "$dg" '{op: "field", id: $i, field: "digest", value: $v}')"
+    done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
+    [[ -n "$ops" ]] || return 0
+    zb_rec_apply "$rec" build "[$ops]" > /dev/null
+}
+
 # _build_steps_judge <repo> <art> <tier> <n…> — build's check call on the
 # change records of steps <n…>, in the record form through the one take. Its
 # note (holds) or finding stands on each; one of its findings it does not raise
@@ -131,7 +165,8 @@ _build_steps_judge() {
     ids="${ids# }"
     local vids; vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | .id] | join(" ")' "$rec" 2>/dev/null)"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
-    view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # The check owes a status on each record it judges: owed, a done one is shown too.
+    view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]"
@@ -139,7 +174,8 @@ _build_steps_judge() {
     zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_ask "$framed" _bsj_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" || _BUILD_STEP_DISP=broken ;;
+        0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
+                && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken ;;
         4) (( _ZB_REC_TAKE_ASK_RC == 130 )) && { _BUILD_STEP_RC=130; return 0; }
            local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _BUILD_STEP_DISP="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_BUILD_STEP_DISP" ]] || _BUILD_STEP_DISP=unavailable ;;

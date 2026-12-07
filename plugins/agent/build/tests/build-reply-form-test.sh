@@ -13,13 +13,20 @@
 # BR3 [change] build's rules: a change record names a design step, one a step;
 #              a done one quotes its line or says not needed — asked again once
 #              (the call run again), then unusable
-# BR4 [change] the step check reads the change records: a step with none is a
+# BR4 [change] the step check reads the change records, and its check call is
+#              shown each one it judges (a done one too): a step with none is a
 #              finding of build's; a quote that is no line this branch added in
 #              the step's areas is one; a done one is judged by build's check
 #              call, which notes it (holds) — not judged again until it changes
 #              — or raises a finding about it, which keeps the try from passing
 # BR5 [change] a file no step's areas hold and no quote of build's names is a
 #              finding of build's (the trace check)
+# BR6 [change] a change record carries the digest of its step's files, so a
+#              kept judgement stands only while they are unchanged: a step said
+#              not needed is judged again when its file changes, however its
+#              area is written (marks, ./, //); an area that names no path
+#              (empty, an exclude pattern, outside the repository) watches the
+#              whole repository; one step's area never hides another's file
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -69,9 +76,11 @@ _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | 
 
 # ── BR4 ──────────────────────────────────────────────────────────────────────
 : > "$TEST_TEMP_DIR/judged"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s\n' "$_JUDGE"; }
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; printf '%s\n' "$_JUDGE"; }
 _JUDGE='BUSTEP-1: done — holds'
 _build_steps_check "$R" "$A" T2
+assert_contains "[BR4] the check call is shown build's change record it judges" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'BUSTEP-1: done — read the flag, kept in flag'
+assert_contains "[BR4] ...with its quote" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'quote: scripts/zbuild | flag="$1"'
 assert_eq "[BR4] a done step whose quote is a line this branch added: judged once, noted holds; no finding" "1|0|0" \
     "$(grep -c x "$TEST_TEMP_DIR/judged")|${#_BUILD_STEP_FINDINGS[@]}|$_BUILD_STEP_VAL"
 _build_steps_check "$R" "$A" T2
@@ -93,6 +102,39 @@ _BUILD_STEP_FINDINGS=(); _BUILD_STEP_ABOUT=()
 artifact_dir="$A" _build_trace_check $'scripts/zbuild\nscripts/other.sh' "$R"
 assert_eq "[BR5] a file no step holds and no quote names is a finding; one a step holds is not" "1|yes" \
     "${#_BUILD_STEP_FINDINGS[@]}|$([[ "${_BUILD_STEP_FINDINGS[0]:-}" == *scripts/other.sh* ]] && echo yes || echo no)"
+
+# ── BR6 ──────────────────────────────────────────────────────────────────────
+( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1
+# The check call notes holds on each change record it is shown.
+route_to_model() {
+    local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"
+    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done
+}
+_br6() {   # <label> <area>… — design with one step per area; build says each not needed
+    local a i=0 r=$'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept'
+    local d; d="$(mktemp -d "$TEST_TEMP_DIR/br6.XXXXXX")"; B6="$d"; shift
+    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSSTP$(printf '%c' $((64 + i)) | tr A-Z A-Z): proposed — step $i"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSFLAG-1"; done
+    _build_steps_load "$(zb_test_design "$d" "$r")"
+    local reply="" n
+    for (( n = 1; n <= $#; n++ )); do reply+="BUSTP${n}: done — not needed: the old code does it"$'\n'"step: ${_BSL[$n]}"$'\n\n'; done
+    printf '%s' "$reply" > "$RF"; printf 'p\n' > "$PF"
+    _BUILD_REPLY_FILE="$RF" _build_take "$R" "$d" "$PF" T2 > /dev/null || echo "BR6 take: $_BUILD_TAKE_FAIL $_BUILD_TAKE_WHY" >&2
+}
+_judged() { : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
+for _a in "scripts/zbuild" "'scripts/zbuild'" '"scripts/zbuild"' "scripts/./zbuild" "scripts//zbuild" ".//scripts/zbuild"; do
+    _br6 k "$_a"
+    _j1="$(_judged)"; { _m="$(zb_rec_message engine build BUSTP1-1 "" "$B6/build-records.json")"; echo "MSG rc=$?"; zb_rec_render_prompt "$_m" "$B6/build-records.json"; echo "RENDER rc=$?"; jq -c '.records[0].fields' "$B6/build-records.json"; } >&2 2>&1; _j2="$(_judged)"
+    printf 'more="$2"\n' >> "$R/scripts/zbuild"; ( cd "$R" && git commit -qam more ) >/dev/null 2>&1
+    _j3="$(_judged)"; [[ "$_a" == "scripts//zbuild" ]] && { jq -c '[.records[] | select(.kind=="change") | {id, d: .fields.digest, h: [.history[] | {state, noted, field, text}]}]' "$B6/build-records.json" >&2; git -C "$R" log --oneline -3 >&2; printf '%s\n' "${_BUILD_STEP_AREAS[@]}" >&2; }
+    assert_eq "[BR6] a not-needed step on $_a: judged, kept while its file is the same, judged again when it changes" "1|0|1" "$_j1|$_j2|$_j3"
+done
+for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
+    _br6 x "scripts/zbuild" "$_x"
+    _judged > /dev/null
+    printf 'other="$3"\n' >> "$R/scripts/other.sh"; ( cd "$R" && git add -A && git commit -qm other ) >/dev/null 2>&1
+    _ids="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
+    assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_ids"
+done
 
 print_test_results
 exit $((FAIL > 0))

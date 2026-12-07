@@ -173,3 +173,25 @@ zb_stage_validator_close() {
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null
 }
+
+# zb_stage_validator_judged <records> <stage> <check-prefix> <raised-json> <about-file>… —
+# after a validator's take (#2678; the same for every stage): each open finding
+# of the stage whose check starts with <check-prefix> and that the validator
+# raised this take (<raised-json>: [{about, check}]) records, in its judged
+# field, the stamp of the latest change of the record it is about (found in
+# <records> or an <about-file>), so it stands as that record's judgement until
+# the record changes (rec_held). Rc of the write; 0 with nothing to change.
+zb_stage_validator_judged() {
+    local rec="$1" st="$2" cp="$3" raised="${4:-[]}" ops
+    shift 4
+    [[ -s "$rec" && "$raised" != "[]" ]] || return 0
+    ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
+        ([.[1:][] | .records[]?] + .[0].records) as $all
+        | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+          | . as $f | select(any($raised[]; .about == ($f.fields.about[0] // "") and .check == $f.fields.check))
+          | ([$all[] | select(.id == ($f.fields.about[0] // "")) | rec_lastmove][0] // "") as $lm
+          | select($lm != "" and ($f.fields.judged // "") != $lm)
+          | {op: "field", id: .id, field: "judged", value: $lm}]' "$rec" "$@" 2>/dev/null)" || return 3
+    [[ "$ops" == "[]" || -z "$ops" ]] && return 0
+    zb_rec_apply "$rec" "$st" "$ops" > /dev/null
+}

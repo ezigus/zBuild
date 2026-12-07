@@ -53,6 +53,9 @@
     },
     "quote": {
       "type": "string"
+    },
+    "digest": {
+      "type": "string"
     }
   }
 }

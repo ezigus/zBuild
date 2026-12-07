@@ -56,6 +56,7 @@ field change step string
 field change files array
 field change type string
 field change quote string
+field change digest string
 kind design-part initial=proposed states=proposed,removed closed=removed answers=holds
 move design-part proposed > removed
 move design-part removed > proposed
@@ -89,6 +90,7 @@ field finding type string
 field finding doc string
 field finding before string
 field finding work string
+field finding judged string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
 field issue-text form string

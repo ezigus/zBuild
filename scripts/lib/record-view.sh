@@ -31,9 +31,10 @@ _ZB_REC_VIEW_JQ='
         # record. Its statuses are each stage'"'"'s latest answer (a stage'"'"'s own
         # answers are in time order) given after the latest move of the raiser
         # (named by the stamp of that move), kept apart, never merged; each
-        # answer says whether it was (current).
+        # answer says whether it was (current). Its text is its words now
+        # (rec_words: its latest text that is not a status, #2678).
         | [$fs[].doc.records[] | birth as $b | lastmove as $lm | [($ans[.id] // [])[] | select(.of == $b) | . + {current: (.after == $lm)}] as $a
-            | . + {answers: $a, statuses: ([$a[] | select(.current)] | group_by(.by) | map(last | {state, by, run, try}))}] as $view
+            | . + {text: rec_words, answers: $a, statuses: ([$a[] | select(.current)] | group_by(.by) | map(last | {state, by, run, try}))}] as $view
         | $view | viewtail
       end
   end'
@@ -99,7 +100,7 @@ _zb_rec_view_run() {
         _i=$((_i + 1))
     done
     _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
-        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_TARGETS_JQ $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
+        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_TARGETS_JQ $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     case "$_res" in
         "BAD "*) _zb_rec_fail "${_res#BAD }"; return 2 ;;

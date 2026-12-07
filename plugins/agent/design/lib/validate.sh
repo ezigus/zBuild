@@ -219,7 +219,10 @@ _dval_words_v() {
 # _dval_close <records> — after the take: each open finding of the validator
 # it did not raise again this try (_DVAL_RAISED), about a record it judged, is
 # closed, as every stage's validator closes its own (zb_stage_validator_close).
-_dval_close() { zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS"; }
+_dval_close() {
+    zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}" "$_DVAL_PARTS $_DVAL_REQS" || return
+    zb_stage_validator_judged "$1" design "validator:" "${_DVAL_RAISED:-[]}" ${_DVAL_RF:+"$_DVAL_RF"}
+}
 
 # _design_validate <records> <requirements> <issue> <limits> <terms> <tier> —
 # the validator's call and its take. Sets _DESIGN_VAL_OUTCOME to the failed
