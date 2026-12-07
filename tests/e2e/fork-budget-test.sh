@@ -326,7 +326,7 @@ PROCESS_BUDGET=$(( 2195 + BUDGET_MARGIN_TOTAL ))   # #2677 steps 4–8: see FORK
 # #2584: see FORK_BUDGET — 437 and 289 a dispatch.
 # #2611: a map group reads each element's primary output path in the shell,
 # not through awk. Measured on macOS: 427 processes a dispatch.
-DISPATCH_PROCS_BUDGET=$(( 425 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425
+DISPATCH_PROCS_BUDGET=$(( 421 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status)
 DISPATCH_PROCS_FLOOR=20
 DISPATCH_EXECS_BUDGET=$(( 281 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281
 DISPATCH_EXECS_FLOOR=50

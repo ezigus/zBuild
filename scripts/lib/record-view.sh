@@ -183,8 +183,17 @@ zb_records_stop_reason_v() {
 # unknown id and an owed one not carried are refused, rc 1; a file that cannot be used, rc 2; files that
 # disagree, or a carried record of a kind or state the rules lack, rc 3.
 zb_rec_message() {
-    local _from="$1" _to="$2" _cs="$3" _os="$4"
+    local _from="$1" _to="$2" _cs="$3" _os="$4" _zrm_f _zrm_none=1
     shift 4
+    # A message that carries nothing, over files none of which is written yet,
+    # is the same every time: made here, with no jq (ADR-065).
+    if [[ -z "${_cs//[[:space:]]/}" && -z "${_os//[[:space:]]/}" && "$_from$_to" =~ ^[a-z0-9_-]+$ ]]; then
+        for _zrm_f in "$@"; do [[ -e "$_zrm_f" || -L "$_zrm_f" ]] && { _zrm_none=0; break; }; done
+        if (( _zrm_none )); then
+            printf '{"from":"%s","to":"%s","carries":[],"owes":[],"seen":{},"kinds":{},"of":{},"after":{}}\n' "$_from" "$_to"
+            return 0
+        fi
+    fi
     _zb_rec_view_run 'def viewtail: (map({key: .id, value: .}) | from_entries) as $ix
       # White space made spaces in one pass, then a plain split: linear.
       | def ids($s): [$s | explode | map(if . == 9 or . == 10 or . == 13 then 32 else . end) | implode | split(" ")[] | select(. != "")];

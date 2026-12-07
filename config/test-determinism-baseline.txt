@@ -94,21 +94,12 @@ own-code|tests/unit/layout-writer-test.sh|runner_read_stage_reason() { echo ""; 
 own-code|tests/unit/layout-writer-test.sh|zbuild_claim_acquire() { return 0; }
 own-code|tests/unit/layout-writer-test.sh|plugin_hook_call() { return 0; }
 own-code|tests/unit/cycle-history-multi-exit-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/design-prior-gate-feedback-test.sh|route_to_model() {
 own-code|tests/unit/design-prior-gate-feedback-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-prior-gate-feedback-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
-own-code|tests/unit/design-prior-gate-feedback-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/gwt-situation-not-setup-test.sh|route_to_model() {
-own-code|tests/unit/gwt-situation-not-setup-test.sh|route_to_model() {
 own-code|tests/unit/design-writes-steps-test.sh|route_to_model() {
 own-code|tests/unit/design-writes-steps-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/limits-test.sh|route_to_model() {
-own-code|tests/unit/limits-test.sh|route_to_model() { return 1; }
-own-code|tests/unit/limits-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: covered\nDSCLM-1: ok\n'; }
 own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf '%s\n' "$_IA_REPLY"; }
 own-code|tests/unit/limits-test.sh|route_to_model() {
-own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() { [[ -s "$_DP" ]] || printf '%s' "$2" > "$_DP"; return 0; }
 own-code|tests/unit/design-behaviour-not-tests-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() {
 own-code|tests/unit/test-plugin-result-write-fallback-test.sh|atomic_write() { cat > /dev/null; return 1; }
@@ -130,7 +121,6 @@ own-code|tests/unit/build-false-completion-guard-test.sh|_route_loop_close_final
 own-code|tests/unit/build-false-completion-guard-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
 own-code|tests/unit/design-names-no-files-test.sh|_route_resolve_max_turns() { printf '9'; }
 own-code|tests/unit/design-names-no-files-test.sh|_route_resolve_timeout()   { printf '60'; }
-own-code|tests/unit/design-names-no-files-test.sh|route_to_model() { return 0; }
 own-code|tests/unit/design-names-no-files-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|tests/unit/design-names-no-files-test.sh|atomic_write() { cat - > "$1"; }
 own-code|tests/unit/test-author-before-run-test.sh|route_to_model_loop() {
@@ -141,7 +131,6 @@ own-code|tests/unit/test-author-before-run-test.sh|acceptance_list_testfiles_for
 own-code|tests/unit/test-author-before-run-test.sh|_wl="$( acceptance_list_testfiles() { printf '../outside-test.sh\ntests/a-test.sh\n'; }
 own-code|tests/unit/test-author-before-run-test.sh|acceptance_list_spec_ids() { :; }
 own-code|tests/unit/test-author-before-run-test.sh|route_to_model_loop() {
-own-code|tests/unit/judge-kept-code-test.sh|route_to_model() { printf '%s' "$(( $(cat "$_N") + 1 ))" > "$_N"; printf 'RUNS-1: ok\nDONE-1: ok\n'; }
 own-code|tests/unit/judge-kept-code-test.sh|route_to_model() { printf '%s' "$(( $(cat "$_N") + 1 ))" > "$_N"; printf 'MET: FLAG-1\n'; }
 own-code|tests/unit/judge-kept-code-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-kept-code-test.sh|route_to_model() {
@@ -159,8 +148,6 @@ own-code|tests/unit/teardown-purge-scratch-test.sh|emit_event() { :; }
 own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/cycle-orchestrator-capability-flags-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/judge-reply-format-test.sh|route_to_model() {
-own-code|tests/unit/judge-reply-format-test.sh|route_to_model() { local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$_R1"; }
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_is_active_run() { [[ "$1" == "oldrun" ]]; }
@@ -177,18 +164,10 @@ own-code|tests/unit/pr-open-detached-head-test.sh|( cd "$REPO" && zbuild_keep_he
 own-code|tests/unit/design-check-every-part-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/finding-goes-to-fixer-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
 own-code|tests/unit/lens-check-test.sh|route_to_model() {
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: covered\nDSCLA-23: ok\nsteps: ok\n'; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'DSCLA-23: ok\n'; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
 own-code|tests/unit/checks-see-source-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
-own-code|tests/unit/checks-see-source-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|tests/unit/checks-see-source-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model_loop() {
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf '1: does\n'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
-own-code|tests/unit/checks-see-source-test.sh|route_to_model_loop() {
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
 own-code|tests/unit/design-timeout-exhaustion-halt-1261-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/lens-fresh-test.sh|route_to_model() {
@@ -203,7 +182,6 @@ own-code|tests/unit/core-output-stage-io-render-test.sh|template_stage_io_redact
 own-code|tests/unit/test-author-checks-own-output-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-checks-own-output-test.sh|route_to_model() {
 own-code|tests/unit/test-author-checks-own-output-test.sh|_router_rc_classify() { printf -v "$2" '%s' error; printf -v "$3" '%s' router_rate_limited; }
-own-code|tests/unit/test-author-checks-own-output-test.sh|zb_answers_finish() {
 own-code|tests/unit/stage-housekeeping-cost-test.sh|_runner_now_ms() { printf '1792937616000'; }
 own-code|tests/unit/discovery-cold-lookup-test.sh|_discover_plugins_walk() { printf 'walk\n' >> "$WALKS"; return 3; }
 own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|resolve_template_file() { echo "$REPO_ROOT/tests/fixtures/templates/two-cycles.yaml"; }
@@ -215,22 +193,16 @@ own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|zbuild_claim_acq
 own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|plugin_hook_call() {
 own-code|tests/unit/test-author-owns-test-folders-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-owns-test-folders-test.sh|route_to_model() { zb_test_check_ok "$2"; }
-own-code|tests/unit/ids-one-rule-test.sh|route_to_model() { return 1; }
-own-code|tests/unit/ids-one-rule-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/ids-one-rule-test.sh|route_to_model() {
-own-code|tests/unit/intake-previous-list-test.sh|route_to_model() {
 own-code|tests/unit/review-lens-report-merge-base-bundle-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/review-lens-report-merge-base-bundle-test.sh|route_to_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}'; return 0; }
 own-code|tests/unit/test-author-already-done-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-already-done-test.sh|route_to_model() {
 own-code|tests/unit/init-state-write-check-test.sh|emit_event() {
 own-code|tests/unit/init-state-write-check-test.sh|atomic_write() { cat > /dev/null; return 1; }
-own-code|tests/unit/design-prompt-scope-charter-test.sh|route_to_model() {
 own-code|tests/unit/design-prompt-scope-charter-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/map-findings-reach-stages-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
-own-code|tests/unit/design-prior-hypothesis-test.sh|route_to_model() {
 own-code|tests/unit/design-prior-hypothesis-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-prior-hypothesis-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/topic-vocabulary-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
@@ -242,7 +214,6 @@ own-code|tests/unit/design-steps-code-only-test.sh|_route_loop_close_final_banne
 own-code|tests/unit/design-steps-code-only-test.sh|apply_scope_redaction() { [[ -f "$1" ]] && cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-steps-code-only-test.sh|route_to_model() {
 own-code|tests/unit/design-steps-code-only-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/design-steps-code-only-test.sh|route_to_model_loop() { local _p; _p="$(cat "$2")"; route_to_model "$1" "$_p" >/dev/null; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
 own-code|tests/unit/test-author-test.sh|route_to_model() { _ta_judge "$2" && return 0; printf '%s' "$2" > "$_TA_PROMPT"; printf 'authored\n'; return $_TA_RC; }
 own-code|tests/unit/test-author-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/test-author-test.sh|route_to_model_loop() {
@@ -257,15 +228,12 @@ own-code|tests/unit/test-author-test.sh|route_to_model() { return 124; }
 own-code|tests/unit/test-author-test.sh|route_to_model() { _ta_judge "$2" && return 0; printf '%s' "$2" > "$_TA_PROMPT"; printf 'authored\n'; return $_TA_RC; }
 own-code|tests/unit/cycle-g3-maxturns-escalation-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/template-resolvability-preflight-test.sh|template_stage_roles() { [[ "$1" == "spec8test" ]] && printf '%s\n' "ghost_role"; }
-own-code|tests/unit/design-checks-own-output-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-checks-own-output-test.sh|route_to_model() {
 own-code|tests/unit/design-checks-own-output-test.sh|_router_rc_classify() { printf -v "$2" '%s' error; printf -v "$3" '%s' router_rate_limited; }
 own-code|tests/unit/design-checks-own-output-test.sh|_router_rc_classify() { printf -v "$2" '%s' error; printf -v "$3" '%s' router_rate_limited; }
 own-code|tests/unit/doc-generate-test.sh|route_to_model_cli() {
 own-code|tests/unit/doc-generate-test.sh|route_to_model_cli() {
 own-code|tests/unit/doc-generate-test.sh|route_to_model_cli() {
-own-code|tests/unit/call-tools-test.sh|route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQST-1: covered\nWORK-1: ok\n'; }
-own-code|tests/unit/call-tools-test.sh|route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'WORK-1: VERDICT: corresponds | REASON: fine\n'; }
 own-code|tests/unit/call-tools-test.sh|route_to_model() {
 own-code|tests/unit/call-tools-test.sh|stage_prompt_compose_text() { printf '%s' "$2"; }
 own-code|tests/unit/map-strategy-test.sh|orch_spawn()    { _spy_log "orch_spawn"    "$1"; mkdir -p "${TMPDIR:-/tmp}/zbuild-pool-$1/results" "${TMPDIR:-/tmp}/zbuild-pool-$1/pids"; return 0; }
@@ -312,16 +280,10 @@ own-code|tests/unit/map-strategy-test.sh|orch_collect()  { _spec16_orch_collect 
 own-code|tests/unit/map-strategy-test.sh|orch_shutdown() { _spec16_orch_shutdown "$@"; }
 own-code|tests/unit/test-author-supersedes-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-supersedes-test.sh|_ta_commit_testfiles() { return 0; }
-own-code|tests/unit/design-steps-serve-specs-test.sh|route_to_model() {
-own-code|tests/unit/design-steps-serve-specs-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/lens-task-test.sh|route_to_model() { printf 'x\n' >> "$CALLS"; printf '{"score":10,"findings":[]}\n'; }
 own-code|tests/unit/lens-task-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/lens-task-test.sh|stage_prompt_compose_parts() { return 1; }
-own-code|tests/unit/lens-task-test.sh|route_to_model() { printf '1: does\n'; }
 own-code|tests/unit/issue-terms-test.sh|route_to_model() {
-own-code|tests/unit/issue-terms-test.sh|route_to_model() { return 1; }
-own-code|tests/unit/issue-terms-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: covered\nDSCLA-1: ok\n'; }
 own-code|tests/unit/issue-terms-test.sh|route_to_model_loop() { cp "$2" "$TEST_TEMP_DIR/ta-prompt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; _ROUTE_LOOP_LAST_RESPONSE=LOOP_COMPLETE; return 0; }
 own-code|tests/unit/issue-terms-test.sh|route_to_model() { zb_test_check_ok "$2"; }
 own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
@@ -331,7 +293,6 @@ own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/
 own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() {
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() { printf 'UNMET: [fix-code] the retry | WHY: the timeout is not applied to the retry path,\n  so a hung retry blocks forever | ACCEPTED IF: the retry is bounded | QUOTE: "the retry is bounded"\n'; }
-own-code|tests/unit/reply-multiline-test.sh|route_to_model() { printf -- '- R-1: covered\n- R-2: uncovered | WHY: retries 3 times; then exits 2 | ACCEPTED IF: it is accepted | QUOTE: "retries"\n- R-3: uncovered | WHY: names the file,\n  and only the file | ACCEPTED IF: it is accepted | QUOTE: "names"\n- SPEC-1: ok\n'; }
 own-code|tests/unit/issue-acceptance-test.sh|route_to_model() { printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return $_IA_RC; }
 own-code|tests/unit/issue-acceptance-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/issue-acceptance-test.sh|route_to_model() {
@@ -351,18 +312,13 @@ own-code|tests/unit/judge-change-list-test.sh|stage_prompt_compose_parts() { pri
 own-code|tests/unit/build-design-decisions-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-design-decisions-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-design-decisions-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
-own-code|tests/unit/outside-assumptions-test.sh|route_to_model() { return 0; }
-own-code|tests/unit/outside-assumptions-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|tests/unit/outside-assumptions-test.sh|atomic_write() { cat - > "$1"; }
 own-code|tests/unit/outside-assumptions-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/no-line-numbers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-own-code|tests/unit/no-line-numbers-test.sh|_check() {   # <design.md content> — sets V (violations) and FB (what design reads)
 own-code|tests/unit/run-status-comment-render-test.sh|apply_scope_redaction() { printf 'REDACTED-BODY' > "$2"; return 0; }
 own-code|tests/unit/run-status-comment-render-test.sh|apply_scope_redaction() { return 1; }
 own-code|tests/unit/runner-startup-preflight-test.sh|_runner_validate_startup_preflight() { _spec5_called=$((_spec5_called + 1)); return 0; }
 own-code|tests/unit/engine-combines-loop-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/unclear-not-yours-test.sh|route_to_model_loop() {
-own-code|tests/unit/unclear-not-yours-test.sh|route_to_model() { printf 'SPEC-1 Then 1: ok\nSPEC-1 sections: ok\n'; }
 own-code|tests/unit/intake-kept-list-test.sh|route_to_model() {
 own-code|tests/unit/core-pipeline-cycle-orchestrator-run-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/core-pipeline-cycle-orchestrator-run-test.sh|cycle_dispatch_stage() {
@@ -374,14 +330,7 @@ own-code|tests/unit/issue-acceptance-status-test.sh|route_to_model() { printf '%
 own-code|tests/unit/issue-acceptance-status-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/intake-requirements-model-test.sh|route_to_model() {
 own-code|tests/unit/write-boundary-allow-and-guards-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
-own-code|tests/unit/judge-kept-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/judge-kept-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/design-unclear-judged-test.sh|route_to_model() { _CALLS=$((_CALLS + 1)); printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/design-unclear-judged-test.sh|_route_resolve_max_turns() { printf '9'; }
-own-code|tests/unit/design-unclear-judged-test.sh|_route_resolve_timeout()   { printf '60'; }
-own-code|tests/unit/design-unclear-judged-test.sh|route_to_model() { return 0; }
-own-code|tests/unit/design-unclear-judged-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|tests/unit/design-unclear-judged-test.sh|atomic_write() { cat - > "$1"; }
 own-code|tests/unit/resume-default-test.sh|emit_event() { :; }
 own-code|tests/unit/resume-default-test.sh|_artifact_persist_has_identity() { return 0; }
 own-code|tests/unit/resume-default-test.sh|_artifact_persist_restore() { echo restore >> "$_calls"; _ARTIFACT_PERSIST_LAST_STATUS=empty; return 0; }
@@ -421,15 +370,9 @@ own-code|tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh|rout
 own-code|tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh|apply_scope_redaction() {
 own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
-own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
-own-code|tests/unit/design-all-checks-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
 own-code|tests/unit/write-boundary-window-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
 own-code|tests/unit/write-boundary-degraded-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
 own-code|tests/unit/requirements-list-test.sh|route_to_model() {
-own-code|tests/unit/requirements-list-test.sh|route_to_model() {
-own-code|tests/unit/requirements-list-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: covered\nREASON: ok\n'; return 0; }
 own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON: ok\n'; return 0; }
 own-code|tests/unit/requirements-list-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/build-acceptance-spec-feedback-test.sh|route_to_model_loop() {
@@ -437,8 +380,6 @@ own-code|tests/unit/build-acceptance-spec-feedback-test.sh|_route_loop_close_fin
 own-code|tests/unit/build-acceptance-spec-feedback-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
 own-code|tests/unit/core-pipeline-cycle-final-gate-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/design-call-timeout-test.sh|route_to_model() {
-own-code|tests/unit/design-call-timeout-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-call-timeout-test.sh|atomic_write()          { local dest="$1"; cat - > "$dest.tmp" && mv -f "$dest.tmp" "$dest"; }
 own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-persona-banner-test.sh|template_stage_io_redact()     { printf ''; }
@@ -458,20 +399,12 @@ own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_runner_stage_sto
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|template_stage_blocking()        { printf '%s' "$_spec4_blocking"; }
 own-code|tests/unit/output-check-memo-test.sh|eb_emit_event() { printf '%s\n' "$*" >> "$ZBUILD_EVENTS_JSONL"; }
-own-code|tests/unit/numbered-findings-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/numbered-findings-test.sh|route_to_model() { printf '%s' "$_DESIGN_BODY" > "$(zb_test_prompt_write_path "$2")"; return 0; }
-own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/judge-quotes-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/scripts-lib-run-captured-command-test.sh|template_stage_io_dests() {
-own-code|tests/unit/design-one-call-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-one-call-test.sh|route_to_model() { _model_call "$2"; }
 own-code|tests/unit/test-slow-file-check-test.sh|acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
-own-code|tests/unit/judge-events-test.sh|route_to_model() { printf '%s' "$_R"; }
-own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'RQST-1: covered\nWORK-1: ok\n'; }
 own-code|tests/unit/judge-events-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'MET: the flag\n'; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf '{"score":9,"findings":[]}'; }
@@ -483,10 +416,8 @@ own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/monitor.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/review-lens.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'VERDICT: covered\nREASON: r\n'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$_SC_CAP"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|_check() {
 own-code|tests/unit/dispatch-work-cost-test.sh|_check() {   # <fn> <want> <got> <label>
 own-code|tests/unit/dispatch-work-cost-test.sh|eb_emit_event() { :; }
@@ -501,27 +432,11 @@ own-code|tests/unit/monitor-v2-result-test.sh|router_reason_disposition() {
 own-code|tests/unit/monitor-v2-result-test.sh|template_stage_router_timeout()   { printf '111'; }
 own-code|tests/unit/monitor-v2-result-test.sh|template_stage_router_max_turns() { printf '12'; }
 own-code|tests/unit/issue-scoped-spec-tags-test.sh|_ta_emit() { :; }
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() {
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; printf 'I am afraid I cannot help with that.'; return 0; }
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; return 1; }
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; return 124; }
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() {
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() {
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; printf 'x\n' >> "$_CALLS"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() {
 own-code|tests/unit/change-traces-to-ask-test.sh|route_to_model_loop() {
 own-code|tests/unit/change-traces-to-ask-test.sh|route_to_model() {
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/design-coverage-test.sh|route_to_model() { return 124; }
 own-code|tests/unit/design-coverage-test.sh|route_to_model() { return 1; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$_REPLY"; return 124; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf 'I think it is mostly fine.\n'; return 0; }
 own-code|tests/unit/design-coverage-test.sh|route_to_model() {
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { local n; n=$(( $(cat "$_RA_N") + 1 )); printf '%s' "$n" > "$_RA_N"; return 124; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$_REPLY"; return 1; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { local n; n=$(( $(cat "$_RA_N") + 1 )); printf '%s' "$n" > "$_RA_N"; printf '%s' "$2" > "$_P_FILE.$n"; printf '%s' "$_REPLY"; }
-own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/unit-name-test.sh|orch_spawn()    { mkdir -p "${TMPDIR:-/tmp}/zbuild-pool-$1/results" "${TMPDIR:-/tmp}/zbuild-pool-$1/pids"; return 0; }
 own-code|tests/unit/unit-name-test.sh|orch_dispatch() { printf '%s\n' "$2" >> "$DISPATCHED"; printf 'slot-001\n'; return 0; }
 own-code|tests/unit/unit-name-test.sh|orch_collect()  { return 0; }
@@ -533,15 +448,11 @@ own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_dests()      { 
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_redact()     { printf ''; }
 own-code|tests/unit/clock-dirname-cost-test.sh|_cycle_emit() { :; }
-own-code|tests/unit/limit-ids-test.sh|route_to_model() {
-own-code|tests/unit/limit-ids-test.sh|route_to_model() {
 own-code|tests/unit/convergence-timeouts-never-fatal-1208-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/convergence-timeouts-never-fatal-1208-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/intake-missing-quote-test.sh|route_to_model() {
 own-code|tests/unit/prior-work-reuse-contract-test.sh|( cd "$_R6" && emit_event() { :; } && ZBUILD_ISSUE_NUMBER="$_ZB_ID2" ZBUILD_STATE_DIR="$_S6" \
-own-code|tests/unit/design-stage-ids-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-stage-ids-test.sh|route_to_model() {
-own-code|tests/unit/design-stage-ids-test.sh|zb_answers_finish() {
 own-code|tests/unit/route-cli-redaction-test.sh|route_to_model() {
 own-code|tests/unit/core-output-stage-io-banner-divider-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/core-output-stage-io-banner-divider-test.sh|template_stage_io_tail_lines() { printf ''; }
@@ -559,7 +470,6 @@ own-code|tests/unit/core-pipeline-strategy-test.sh|orch_collect() {
 own-code|tests/unit/own-check-retry-test.sh|runner_read_stage_disposition_v() { printf -v "$1" '%s' unusable; }
 own-code|tests/unit/design-wiring-guidance-test.sh|_route_resolve_max_turns() { printf '99'; }
 own-code|tests/unit/design-wiring-guidance-test.sh|_route_resolve_timeout()   { printf '777'; }
-own-code|tests/unit/design-wiring-guidance-test.sh|route_to_model() {
 own-code|tests/unit/design-wiring-guidance-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-wiring-guidance-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/not-mine-handoff-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0
@@ -569,7 +479,6 @@ own-code|tests/unit/issue-acceptance-unasked-test.sh|resolve_tier() { printf 'T2
 own-code|tests/unit/stage-prompt-contract-test.sh|_sp_repo_intent_and_rules() { printf 'PARTIAL-F4\n'; return 1; }
 own-code|tests/unit/llm-agent-framework-test.sh|emit_event() { return 0; }
 own-code|tests/unit/lens-unclear-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0
-own-code|tests/unit/intake-stable-ids-test.sh|route_to_model() {
 own-code|tests/unit/run-limit-precedence-test.sh|template_max_run_s() { printf ''; }
 own-code|tests/unit/run-limit-precedence-test.sh|template_max_run_s() { printf ''; }
 own-code|tests/unit/run-limit-precedence-test.sh|template_max_run_s() { printf '7200'; }
@@ -587,34 +496,23 @@ own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|zbuild_claim_acquire(
 own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|plugin_hook_call() {
 own-code|tests/unit/build-checks-own-output-test.sh|_build_stage_run_inner() {
 own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/called"; return 0; }
-own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/b4-called"; return 0; }
 own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
 own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
 own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
 own-code|tests/unit/issue-acceptance-per-item-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
 own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
-own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
-own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
-own-code|tests/unit/judge-feedback-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
 own-code|tests/unit/cycle-g2-timeout-abandon-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() {
-own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() {
 own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() { printf 'x\n' >> "$_IA_CALLS"; printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
 own-code|tests/unit/checks-held-to-findings-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() { printf '%s' "$2" > "$JP"; printf '%s\n' "$JUDGE_REPLY"; return 0; }
 own-code|tests/unit/plugin-build-prompt-render-test.sh|route_to_model_loop() {
 own-code|tests/unit/plugin-build-prompt-render-test.sh|apply_scope_redaction() {
 own-code|tests/unit/lens-fail-rule-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
 own-code|tests/unit/call-hook-test.sh|judge_base_dir_v() { local -n _b="$1"; _b="$BASE"; }
 own-code|tests/unit/call-hook-test.sh|stage_prompt_compose_parts() { printf '%s' "${@: -1}"; }
 own-code|tests/unit/call-hook-test.sh|route_to_model_loop() {
-own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { cat >/dev/null; printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { printf '%s' "$2" >> "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
 own-code|tests/unit/checks-accepted-if-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { printf '%s' "$2" >> "$JP"; printf '%s\n' "$JUDGE_REPLY"; return 0; }
 own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" >> "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "$LENS_REPLY"; }
 own-code|tests/unit/stage-io-large-capture-test.sh|template_stage_io_dests()      { printf 'file\n'; }
 own-code|tests/unit/stage-io-large-capture-test.sh|template_stage_io_tail_lines() { printf ''; }
@@ -627,18 +525,10 @@ own-code|tests/unit/test-result-reason-contract-test.sh|atomic_write() { cat > /
 own-code|tests/unit/core-output-stage-io-banner-goldens-test.sh|template_stage_io_dests()      { printf 'stdout\n'; }
 own-code|tests/unit/core-output-stage-io-banner-goldens-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/core-output-stage-io-banner-goldens-test.sh|template_stage_io_redact()     { printf ''; }
-own-code|tests/unit/checks-handoff-test.sh|route_to_model() {
 own-code|tests/unit/design-stage-banner-content-test.sh|stage_io_begin() { _STAGE_IO_LAST_SEQ=7; return 0; }
 own-code|tests/unit/design-stage-banner-content-test.sh|stage_io_end() {
 own-code|tests/unit/design-stage-banner-content-test.sh|route_to_model() {
-own-code|tests/unit/design-stage-banner-content-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-stage-banner-content-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/design-unclear-review-test.sh|route_to_model() {
-own-code|tests/unit/design-unclear-review-test.sh|_route_resolve_max_turns() { printf '9'; }
-own-code|tests/unit/design-unclear-review-test.sh|_route_resolve_timeout()   { printf '60'; }
-own-code|tests/unit/design-unclear-review-test.sh|route_to_model() { return 0; }
-own-code|tests/unit/design-unclear-review-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|tests/unit/design-unclear-review-test.sh|atomic_write() { cat - > "$1"; }
 own-code|tests/unit/leaf-dispatch-verdict-resolution-parity-test.sh|template_stage_roles() {
 own-code|tests/unit/leaf-dispatch-verdict-resolution-parity-test.sh|resolve_plugin_for_role() {
 own-code|tests/unit/issue-acceptance-unclear-test.sh|route_to_model() {
@@ -648,8 +538,6 @@ own-code|tests/unit/build-round-summary-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-round-summary-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-round-summary-test.sh|apply_scope_redaction() {
 own-code|tests/unit/design-v2-result-contract-test.sh|route_to_model() {
-own-code|tests/unit/design-v2-result-contract-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-v2-result-contract-test.sh|atomic_write() {
 own-code|tests/unit/file-mode-kept-on-replace-test.sh|_ta_emit() { :; }
 own-code|tests/unit/design-writes-as-it-goes-test.sh|route_to_model() {
 own-code|tests/unit/design-writes-as-it-goes-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
@@ -663,8 +551,6 @@ own-code|tests/unit/core-output-stage-io-split-test.sh|template_stage_io_dests()
 own-code|tests/unit/core-output-stage-io-split-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/core-output-stage-io-split-test.sh|template_stage_io_redact() { printf ''; }
 own-code|tests/unit/design-acceptance-block-test.sh|route_to_model() {
-own-code|tests/unit/design-acceptance-block-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-acceptance-block-test.sh|atomic_write()          { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/core-pipeline-runner-stage-timestamps-test.sh|_runner_now_ms() { printf ''; }
 own-code|tests/integration/cycle-orchestrator-sigint-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/cycle-orchestrator-sigint-test.sh|cycle_dispatch_stage() {
@@ -828,20 +714,13 @@ own-code|plugins/agent/intake/tests/intake-test-lib.sh|route_to_model() {
 own-code|plugins/agent/intake/tests/intake-result-test.sh|template_stage_router_timeout() { printf '%s\n' "$_s14_tpl_val"; }
 own-code|plugins/agent/intake/tests/intake-result-test.sh|atomic_write() {
 own-code|plugins/agent/intake/tests/intake-result-test.sh|atomic_write() {
-own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; emit_event "redaction.applied" "input=$1" "output=$2" \
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|route_to_model_loop() {
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model_loop() {
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() {
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$CALLS"; return 130; }
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() {
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|route_to_model_loop() {
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|route_to_model() {
-own-code|plugins/agent/build/tests/build-test.sh|apply_scope_redaction() {
-own-code|plugins/agent/build/tests/build-test.sh|route_to_model_loop() {
+own-code|plugins/agent/build/tests/build-stage-fixture.sh|apply_scope_redaction() {
+own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model_loop() {
 own-code|plugins/agent/build/tests/build-step-stands-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-step-stands-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|plugins/agent/build/tests/build-step-stands-test.sh|route_to_model_loop() {
@@ -889,3 +768,59 @@ own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugi
 own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugin() {
 own-code|plugins/tool/teardown/tests/teardown-schema-test.sh|resolve_stage_plugin() { echo "$_spec5_plugin"; }
 own-code|plugins/tool/health-check/tests/health-check-test.sh|emit_event() { return 0; }
+own-code|tests/unit/design-prior-gate-feedback-test.sh|route_to_model() { printf '%s' "$2" > "${_AD:-$TEST_TEMP_DIR}/design-prompt.txt"; return 0; }
+own-code|tests/unit/gwt-situation-not-setup-test.sh|route_to_model() { printf '%s' "$2" > "$_P"; printf '%s\n' "$_R"; }
+own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: proposed — holds\n'; }
+own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() { [[ -s "$_DP" ]] || printf '%s' "$2" > "$_DP"; printf 'LOOP_COMPLETE\n'; return 0; }
+own-code|tests/unit/design-names-no-files-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; return 0; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: written — holds\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: done — holds\n'; }
+own-code|tests/unit/test-author-already-done-test.sh|_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
+own-code|tests/unit/design-prompt-scope-charter-test.sh|route_to_model() { printf '%s' "$2" > "${_P_OUT:-$TEST_TEMP_DIR/design-prompt.txt}"; return 0; }
+own-code|tests/unit/design-prior-hypothesis-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/prompt.txt"; printf 'DSDECI: proposed — keep foo.sh as it is\ntype: decision\n'; return 0; }
+own-code|tests/unit/design-steps-code-only-test.sh|route_to_model_loop() { cp "$2" "$_P"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
+own-code|tests/unit/call-tools-test.sh|route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; }
+own-code|tests/unit/call-tools-test.sh|route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: written — holds\n'; }
+own-code|tests/unit/design-steps-serve-specs-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; return 0; }
+own-code|tests/unit/lens-task-test.sh|route_to_model() { printf 'BUAMND-1: done — holds\n'; }
+own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n'; }
+own-code|tests/unit/outside-assumptions-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+own-code|tests/unit/no-line-numbers-test.sh|_check() {   # <design's records> — sets V (violations) and FB (what design reads)
+own-code|tests/unit/design-one-call-test.sh|route_to_model() {
+own-code|tests/unit/shared-readers-test.sh|_build_steps_check() { _BUILD_STEP_LINES=("DSRDR-1: not needed: the reader already joins it" "DSRTR-1: not needed: the router already does it"); }
+own-code|tests/unit/shared-readers-test.sh|_build_trace_check() { :; }
+own-code|tests/unit/unclear-not-yours-test.sh|route_to_model() { zb_test_check_ok "$2"; }
+own-code|tests/unit/design-unclear-judged-test.sh|route_to_model() { printf 'x\n' >> "$_CN"; printf '%s\n\x1e\n' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
+own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/q4-prompt"; return 1; }
+own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0; }
+own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'RQRSLT-1: holds — covered by DSRSLT-1\n\nDSRSLT-1: proposed — holds\n'; }
+own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/test-author-check.txt"; return 1; }
+own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/build-check.txt"; return 1; }
+own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; printf '%s' "$2" > "$P"; printf '%s\n' "$REPLY"; return 0; }
+own-code|tests/unit/test-author-correspondence-test.sh|_check() { REPLY="$1"; : > "$P"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
+own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$OK"; return 124; }
+own-code|tests/unit/design-coverage-test.sh|route_to_model() {
+own-code|tests/unit/design-coverage-test.sh|route_to_model() { local n; n=$(( $(cat "$_N" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_N"; return 124; }
+own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$OK"; return 0; }
+own-code|tests/unit/design-wiring-guidance-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf 'LOOP_COMPLETE\n'; return 0; }
+own-code|tests/unit/design-records-test.sh|route_to_model() {
+own-code|tests/integration/acceptance-gate-summary-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
+own-code|plugins/agent/issue-check/tests/issue-check-test.sh|_IR="$2"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
+own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|_RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/ta-prompt-2"; return 0; }
+own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s\n' "$_JUDGE"; }
+own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+own-code|plugins/agent/test-author/tests/test-author-reply-form-test.sh|route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done; }
+own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
+own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|_route_loop_close_final_banner() { return 0; }
+own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: done — holds\n'; }
+own-code|plugins/agent/build/tests/build-step-specs-test.sh|_check() { : > "$TEST_TEMP_DIR/judged"; _build_steps_load "$D"; _build_steps_check "$R" "$A" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
+own-code|plugins/agent/build/tests/build-reply-form-test.sh|_RE="${2:-$1}"; route_to_model_loop() { printf '%s\n' "$_RE" > "$RF"; printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; cp "$2" "$TEST_TEMP_DIR/build-prompt-2"; return 0; }
+own-code|plugins/agent/build/tests/build-reply-form-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; printf '%s\n' "$_JUDGE"; }
+own-code|plugins/agent/build/tests/build-reply-form-test.sh|route_to_model() {
+own-code|plugins/agent/build/tests/build-reply-form-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf '%s\n' "$_JUDGE"; }
+own-code|plugins/agent/build/tests/build-reply-form-test.sh|route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }; : > "$TEST_TEMP_DIR/reasks"

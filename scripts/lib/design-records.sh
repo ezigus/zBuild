@@ -25,7 +25,10 @@
 #   _ZBD_REMOVED      "<id><TAB><why>" for each SPEC design removed
 #   _ZBD_WIRED        1 when design stated its wiring; _ZBD_WIRING its files
 #   _ZBD_STEP_ID _ZBD_STEP_TEXT _ZBD_STEP_AREAS (comma separated)
-#   _ZBD_STEP_SERVES (space separated), in order
+#   _ZBD_STEP_SERVES (space separated), in order; _ZBD_STEP_VER each step's
+#   version (its latest change's stamp, then each SPEC it serves', "+" joined:
+#   a change to any judges build's answer again, #2574 P2) and _ZBD_STEP_WAS
+#   its words before its latest change, when that changed them
 #   _ZBD_SUPR         "<path><TAB><tag><TAB><why>" for each check it supersedes
 #   _ZBD_TITLE, _ZBD_DECISIONS
 #
@@ -39,7 +42,7 @@ source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
     _ZBD_SPECS=() _ZBD_REMOVED=() _ZBD_WIRING=() _ZBD_WIRED=0 _ZBD_SUPR=() _ZBD_TITLE="" _ZBD_DECISIONS=()
-    _ZBD_STEP_ID=() _ZBD_STEP_TEXT=() _ZBD_STEP_AREAS=() _ZBD_STEP_SERVES=()
+    _ZBD_STEP_ID=() _ZBD_STEP_TEXT=() _ZBD_STEP_AREAS=() _ZBD_STEP_SERVES=() _ZBD_STEP_VER=() _ZBD_STEP_WAS=()
     declare -gA _ZBD_TAG=() _ZBD_TEXT=() _ZBD_COVERS=() _ZBD_EVID=() _ZBD_PARTS=()
 }
 _zbd_clear
@@ -47,7 +50,7 @@ _zbd_clear
 # zb_design_load <file> — rc 1 when the file is no records file of design's
 # (nothing loaded, the arrays empty).
 zb_design_load() {
-    local f="${1:-}" c="" k a b d e g
+    local f="${1:-}" c="" k a b d e g h
     [[ -n "$f" && -f "$f" && -s "$f" ]] || { _zbd_clear; _ZBD_FILE=""; _ZBD_CONTENT=""; return 1; }
     IFS= read -r -d '' c < "$f" || true
     [[ "$f" == "$_ZBD_FILE" && "$c" == "$_ZBD_CONTENT" ]] && return 0
@@ -55,19 +58,42 @@ zb_design_load() {
     [[ "$c" == *'"design-part"'* ]] || return 1
     # One jq: each record a line, its fields joined by a unit separator, a
     # list's items by a record separator; control characters made spaces.
-    while IFS=$'\x1f' read -r k a b d e g; do
+    # A run's stages each read the design: the jq's lines are kept in the run's
+    # runtime folder beside the content they came from, and a later stage that
+    # finds the same content there reads them with no jq (ADR-065). The content
+    # is compared whole, so a fingerprint shared by chance never serves another.
+    local _zbd_lines="" _zbd_cf="" _zbd_key="" _zbd_got=""
+    if [[ -n "${ZBUILD_STATE_DIR:-}" && -d "${ZBUILD_STATE_DIR}/runtime" ]]; then
+        declare -F zb_digest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/digest.sh"
+        zb_digest_v _zbd_key "$c"; _zbd_cf="${ZBUILD_STATE_DIR}/runtime/design-load.${_zbd_key//[^A-Za-z0-9_-]/_}"
+        [[ -f "$_zbd_cf" && ! -L "$_zbd_cf" ]] && { IFS= read -r -d '' _zbd_got < "$_zbd_cf" || true; }
+        if [[ "$_zbd_got" == "$c"$'\x1d'*$'\x1dZ' ]]; then
+            _zbd_lines="${_zbd_got#"$c"$'\x1d'}"; _zbd_lines="${_zbd_lines%$'\x1dZ'}"
+        fi
+    fi
+    if [[ -z "$_zbd_lines" ]]; then
+        _zbd_lines="$(jq -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
+        [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$c" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
+    fi
+    while IFS=$'\x1f' read -r k a b d e g h; do
         case "$k" in
             S) _ZBD_SPECS+=("$a"); _ZBD_TAG[$a]="$b"; _ZBD_TEXT[$a]="$d"; _ZBD_COVERS[$a]="$e"
                _ZBD_PARTS[$a]="${g//$'\x1e'/$'\x1f'}" ;;
             V) _ZBD_EVID[$a]="$b" ;;
             R) _ZBD_REMOVED+=("$a"$'\t'"$b") ;;
             W) _ZBD_WIRED=1; [[ -n "$a" ]] && IFS=$'\x1e' read -r -a _ZBD_WIRING <<< "$a" ;;
-            P) _ZBD_STEP_ID+=("$a"); _ZBD_STEP_TEXT+=("$b"); _ZBD_STEP_AREAS+=("$d"); _ZBD_STEP_SERVES+=("$e") ;;
+            P) _ZBD_STEP_ID+=("$a"); _ZBD_STEP_TEXT+=("$b"); _ZBD_STEP_AREAS+=("$d"); _ZBD_STEP_SERVES+=("$e")
+               _ZBD_STEP_VER+=("$g"); _ZBD_STEP_WAS+=("$h") ;;
             U) _ZBD_SUPR+=("$a"$'\t'"$b"$'\t'"$d") ;;
             T) _ZBD_TITLE="$a" ;;
             D) _ZBD_DECISIONS+=("$a") ;;
         esac
-    done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f\u007f]"; " ");
+    done <<< "$_zbd_lines"
+    return 0
+}
+
+# The loader's one jq program: each record a line.
+_ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
         def words: rec_words | one;
         def list($s): [(. // [])[] | tostring | one] | join($s);
         # A listed path or id is read with the marks a model writes set aside:
@@ -79,7 +105,8 @@ zb_design_load() {
         # A part: its label with the marks around it set aside (**When:** is When:).
         def parts: [(. // [])[] | tostring | one | gsub("^\\s*[-*•]\\s+"; "") | sub("^[*_`]*(?<l>[A-Za-z]+)[*_`]*:[*_`]*\\s*"; "\(.l): ")] | join("\u001e");
         def ids: [(. // [])[] | tostring | one | bare | sub("[.,;:]+$"; "") | bare | select(. != "")] | join(" ");
-        [.records[]? | objects | select(.kind == "design-part")] as $d
+        ([.records[]? | objects | {key: .id, value: .}] | from_entries) as $by
+        | [.records[]? | objects | select(.kind == "design-part")] as $d
         | ($d[] | select(.state == "proposed") | .fields as $f
             | if $f.type == "spec" then
                 ["S", .id, ($f.tag // "" | one), words, ($f.requirements | ids), ($f.parts | parts)],
@@ -87,16 +114,18 @@ zb_design_load() {
               elif $f.type == "wiring" then ["W", ($f.files | bares("\u001e"))]
               # A served id is its id alone (#2579 SV6): a [tag] or words beside it set aside, each once.
               elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
-                  ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" "))]
+                  ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" ")),
+                  ([rec_lastmove] + [($f.serves // [])[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
+                  (. as $r | ($r | rec_chg) as $c
+                    | (([$r.history[0:([$c.i, 0] | max)][]? | select(rec_status | not) | .text // empty] | last) // $r.text) as $before
+                    | if $c.i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
               elif $f.type == "decision" then ["D", words]
               else empty end),
           ($d[] | select(.state == "removed" and .fields.type == "spec")
             | ["R", .id, ([.history[] | select(.state == "removed")] | last | (.why // .text // "") | one)])
-        | join("\u001f")' "$f" 2>/dev/null)
-    return 0
-}
+        | join("\u001f")'
 
 # zb_design_has_contract <file> — rc 0 when design's records hold a SPEC.
 zb_design_has_contract() { zb_design_load "${1:-}" && [[ ${#_ZBD_SPECS[@]} -gt 0 ]]; }

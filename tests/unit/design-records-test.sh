@@ -26,6 +26,9 @@
 #              finding it does not raise again is closed
 # DR6 [change] a finding another stage raised about a part of design's is
 #              shown to it, and its answer (fixed) is kept in design's records
+# DR9 [change] (ADR-065) a run's later stage reads a design another stage of
+#             the run already read with no jq; a design that changed is read
+#             afresh, never served from what was kept
 # DR8 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              design's result (data.answers), where that check reads it
@@ -186,6 +189,21 @@ _pp=(); acceptance_spec_parts_v _pp "$REC" DSPRNT-1
 assert_eq "[DR7] its parts, as the shared reader labels them" $'When\tthe run starts with --flag 7|Then 1\tflag: 7 is printed, try 7' "$(IFS='|'; printf '%s' "${_pp[*]}")"
 assert_eq "[DR7] the wiring, and the steps' areas" "scripts/zbuild|scripts/zbuild" \
     "$(acceptance_list_wiring "$REC")|$(_sa=(); zb_design_step_areas_v _sa "$REC"; printf '%s' "${_sa[*]}")"
+
+# ── DR9 ──────────────────────────────────────────────────────────────────────
+# Each read in a process of its own, as a run's stages are; jq counted there.
+_D9="$TEST_TEMP_DIR/dr9"; mkdir -p "$_D9/state/runtime"
+_r9() {   # <records> — "<jq calls>|<the SPECs read>" in a fresh process
+    : > "$_D9/calls"
+    ZBUILD_STATE_DIR="$_D9/state" C9="$_D9/calls" bash -c 'source "$1/scripts/lib/design-records.sh"
+        jq() { printf "x\n" >> "$C9"; command jq "$@"; }
+        zb_design_load "$2"; printf "%s|%s" "$(grep -c . "$C9")" "${_ZBD_SPECS[*]}"' _ "$REPO_ROOT" "$1"
+}
+_REC9="$(ZBUILD_RUN_ID=dr9 ZBUILD_STAGE_TRY=1 zb_test_design "$_D9" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1')"
+assert_eq "[DR9] the first stage to read the design runs its one jq" "1|DSONE-1" "$(_r9 "$_REC9")"
+assert_eq "[DR9] ...a later stage reads the same design with none" "0|DSONE-1" "$(_r9 "$_REC9")"
+ZBUILD_RUN_ID=dr9 ZBUILD_STAGE_TRY=2 zb_test_design "$_D9" $'DSTWO: proposed — two\ntype: spec\ntag: doc\nrequirements: RQONE-1' > /dev/null
+assert_eq "[DR9] a design that changed is read afresh" "1|DSONE-1 DSTWO-1" "$(_r9 "$_REC9")"
 
 print_test_results
 exit $((FAIL > 0))

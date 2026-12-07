@@ -30,7 +30,10 @@ source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 _ACCEPTANCE_ID_ERE='[A-Z][A-Z0-9][A-Z0-9][A-Z0-9]?[A-Z0-9]?[A-Z0-9]?-[0-9]+'
 # The shared timeout helper (#1752), loaded as a same-directory
 # `source "$DIR/<file>.sh"` line so _runner_contract_lib_closure lists it too.
-_ACCEPTANCE_BLOCK_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
+# Its own folder, from its own path: no subshell (ADR-065); it is used only to
+# source its neighbours, while it loads.
+_ACCEPTANCE_BLOCK_DIR="${BASH_SOURCE[0]%/*}"
+[[ "$_ACCEPTANCE_BLOCK_DIR" == "${BASH_SOURCE[0]}" ]] && _ACCEPTANCE_BLOCK_DIR="."
 # shellcheck source=./timeout-cmd.sh
 source "$_ACCEPTANCE_BLOCK_DIR/timeout-cmd.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" timeout-cmd.sh"
 # The repository's test folders, where a SPEC's test is found by its tag (#2508).
@@ -93,7 +96,12 @@ _acceptance_spec_line() {
     [[ -n "${_ZBD_TEXT[$2]+x}" ]] || return 1
     _ACC_SPEC_TAG="${_ZBD_TAG[$2]}" _ACC_SPEC_TEXT="${_ZBD_TEXT[$2]}" _ACC_SPEC_COVERS="${_ZBD_COVERS[$2]}"
     _ACC_SPEC_PARTS="${_ZBD_PARTS[$2]}" _ACC_SPEC_EVID="${_ZBD_EVID[$2]:-}"
-    _ACC_SPEC_STATUS="$(zb_design_status_of "$_ACC_SPEC_TAG")"
+    # zb_design_status_of, in place: no subshell for every SPEC read (ADR-065).
+    case "$_ACC_SPEC_TAG" in
+        code|no-code|doc|done) _ACC_SPEC_STATUS="$_ACC_SPEC_TAG" ;;
+        "") _ACC_SPEC_STATUS="" ;;
+        *) _ACC_SPEC_STATUS="unknown:$_ACC_SPEC_TAG" ;;
+    esac
     return 0
 }
 

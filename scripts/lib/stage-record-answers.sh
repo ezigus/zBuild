@@ -146,6 +146,12 @@ zb_stage_routed_v() {
 zb_stage_findings_set() {
     local rec="$1" st="$2" code="$3" check="$4" kinds="$5" items="${6:-}" keep="${7:-}" ops
     [[ -z "$items" && ! -s "$rec" ]] && return 0
+    # Nothing to raise, and no finding of this check to close (the writer's
+    # compact line names each as "check":"<check>"): no jq (ADR-065).
+    if [[ -z "$items" ]]; then
+        local _zfs=""; IFS= read -r -d '' _zfs < "$rec" || true
+        [[ "$_zfs" == *"\"check\":\"$check\""* ]] || return 0
+    fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
     ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" '
@@ -172,8 +178,11 @@ zb_stage_findings_set() {
 # raise again (<raised-json>: [{about, check}]) is closed — the validator closes
 # its own (ADR-077 step 8). Rc of the write; 0 with nothing to change.
 zb_stage_validator_close() {
-    local ops
+    local ops _zvc=""
     [[ -s "$1" ]] || return 0
+    # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
+    IFS= read -r -d '' _zvc < "$1" || true
+    [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
     ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
         | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
         | select($judged == "  " or ($judged | contains(" \($r.fields.about[0] // "") ")))
@@ -214,9 +223,15 @@ zb_stage_validator_judged() {
 # zb_stage_judge_ids_v <var> <artifact_dir> — the ids of the findings earlier
 # results hold (data.findings[].id), space separated. One jq.
 zb_stage_judge_ids_v() {
-    local -n _zsj="$1"; local -a fs=(); local f
+    local -n _zsj="$1"; local -a fs=(); local f _b
     _zsj=""
-    for f in "${2%/}"/*.json; do [[ -f "$f" && "$f" != *-records.json ]] && fs+=("$f"); done
+    # Only a result that names findings and ids can hold one: the jq runs only
+    # when one does (ADR-065).
+    for f in "${2%/}"/*.json; do
+        [[ -f "$f" && "$f" != *-records.json ]] || continue
+        _b=""; IFS= read -r -d '' _b < "$f" || true
+        [[ "$_b" == *'"findings"'* && "$_b" == *'"id"'* ]] && fs+=("$f")
+    done
     (( ${#fs[@]} )) || return 0
     _zsj="$(jq -rn '[inputs | (.data.findings // [])[]? | objects | .id? | strings] | unique | join(" ")' "${fs[@]}" 2>/dev/null)"
     return 0

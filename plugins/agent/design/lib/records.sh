@@ -66,9 +66,26 @@ _design_view_v() {
 # it supersedes its path and tag. A question quotes the issue's words; design
 # fills its type, kinds and about. A part removed keeps its why.
 _design_hold() {
-    local out code q
-    out="$(jq -c '
-        reduce .[] as $o ({ops: [], hard: [], qs: [], qsoft: []};
+    local out code q _qi=0 _all=1 _qok=""
+    # A new part's number is past every one its code has in the repository's
+    # tests at the branch's start: a tag is the id alone (#2520, #2550,
+    # ADR-069 §1), so an id another piece of work tagged is taken.
+    local _taken="{}" _t _tags=""
+    if [[ "$1" == *'"op":"new"'* && -n "${ZBUILD_REPO_ROOT:-}" ]]; then
+        declare -F zb_test_tag_ids_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
+        declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
+        zb_test_tag_ids_v _tags "$ZBUILD_REPO_ROOT" "${_DCK_ID_PREFIX:-DS}"
+        local -A _hi=()
+        local _n
+        for _t in $_tags; do
+            _n="${_t##*-}"; [[ ${#_n} -le 15 ]] || continue; _n=$((10#$_n))   # 08 is eight, not octal
+            (( _n > ${_hi[${_t%-*}]:-0} )) && _hi[${_t%-*}]="$_n"
+        done
+        _taken=""; for _t in "${!_hi[@]}"; do _taken+="${_taken:+,}\"$_t\":${_hi[$_t]}"; done; _taken="{$_taken}"
+    fi
+    # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
+    # question's code and quote, a line each.
+    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        reduce .[] as $o ({ops: [], hard: [], qs: [], qsoft: []};
           if $o.op == "new" and $o.kind == "design-part" then
             ($o.fields.type // "") as $t | $o.fields as $f
             | if ($t | IN("spec", "step", "wiring", "supersedes", "decision", "title") | not) then
@@ -89,35 +106,27 @@ _design_hold() {
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
             else .qs += [$o | .fields = (.fields + {type: "question", kinds: ["issue-text"], about: []})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
-          else .ops += [$o] end)' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT="$(jq -r '.qsoft | join("\n")' <<< "$out")"
+          else .ops += [$o] end)
+        | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
+        .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
+        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # A question's words are the issue's (#2571): one that quotes others is left out.
-    local _qok="" _qi=0
     while IFS=$'\x1f' read -r code q; do
         [[ -n "$code" ]] || continue
         if _zb_unclear_words_hold "${_DESIGN_ISSUE:-}" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
+        else _all=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
-    done < <(jq -r '.qs[] | "\(.code)\u001f\(.fields.quote)"' <<< "$out")
-    # A new part's number is past every one its code has in the repository's
-    # tests at the branch's start: a tag is the id alone (#2520, #2550,
-    # ADR-069 §1), so an id another piece of work tagged is taken.
-    local _taken="{}" _t _tags=""
-    if [[ "$out" == *'"op":"new"'* && -n "${ZBUILD_REPO_ROOT:-}" ]]; then
-        declare -F zb_test_tag_ids_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
-        declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
-        zb_test_tag_ids_v _tags "$ZBUILD_REPO_ROOT" "${_DCK_ID_PREFIX:-DS}"
-        local -A _hi=()
-        local _n
-        for _t in $_tags; do
-            _n="${_t##*-}"; [[ ${#_n} -le 15 ]] || continue; _n=$((10#$_n))   # 08 is eight, not octal
-            (( _n > ${_hi[${_t%-*}]:-0} )) && _hi[${_t%-*}]="$_n"
-        done
-        _taken=""; for _t in "${!_hi[@]}"; do _taken+="${_taken:+,}\"$_t\":${_hi[$_t]}"; done; _taken="{$_taken}"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    # The questions join the ops: in the shell when every one holds, which is
+    # the usual case; a jq picks those that do only when one does not.
+    if [[ "$_qs" == "[]" ]]; then :
+    elif (( _all )); then
+        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
+    else
+        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
     fi
-    _ZB_REC_HOLD_OPS="$(jq -c --argjson taken "$_taken" "[.qs[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)
-        | map(if .op == \"new\" and \$taken[.code] != null then .taken = \$taken[.code] else . end)" <<< "$out")"
     return 0
 }
 

@@ -14,7 +14,8 @@ _ZBUILD_DESIGN_PROMPT_TEXT_LOADED=1
 _design_prompt_text() {
     local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf=""; zb_record_form_v _rf
     zb_question_record_rules_v _q "$_px"
-    cat <<DESIGN_PROMPT
+    # Read into a variable and printed: no cat to start (ADR-065).
+    local _dpt; IFS= read -r -d '' _dpt <<DESIGN_PROMPT || true
 ## What you own
 Your job: write the design — the change's decisions, its acceptance contract
 and its work steps — as your records. Your reply is your records, in the form
@@ -177,4 +178,5 @@ yourself and come up with your own design. Where yours differs, say why.
   constants, references, and hardcoded values.
 - You MAY use the Glob tool to discover files by pattern.
 DESIGN_PROMPT
+    printf '%s' "$_dpt"
 }

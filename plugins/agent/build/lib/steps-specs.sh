@@ -23,13 +23,9 @@ declare -gA _BSL=() _BSI=()
 _build_steps_load() {
     _BUILD_STEP_DESC=() _BUILD_STEP_AREAS=() _BUILD_STEP_SPECS=() _BUILD_STEP_VER=() _BUILD_STEP_WAS=(); _BSL=(); _BSI=(); _BUILD_STEP_IDS=" "; _BUILD_DESIGN_REC="${1:-}"
     zb_design_load "${1:-}" || return 0
-    local i id t s out v w; local -A ver=() was=()
-    while IFS=$'\x1f' read -r id v w; do [[ -n "$id" ]] && { ver[$id]="$v"; was[$id]="$w"; }; done < <(jq -r "$ZB_REC_JQ"'
-        ([.records[]? | {key: .id, value: .}] | from_entries) as $by
-        | .records[]? | select(.kind == "design-part" and .fields.type == "step") | . as $r | ($r | rec_chg) as $c
-        | (([$r.history[0:([$c.i, 0] | max)][]? | select(rec_status | not) | .text // empty] | last) // $r.text) as $before
-        | [$r.id, ([$r | rec_lastmove] + [($r.fields.serves // [])[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
-           (if $c.i > 0 and $before != ($r | rec_words) then $before else "" end | gsub("[\u0000-\u001f]"; " "))] | join("\u001f")' "$1" 2>/dev/null)
+    # Each step's version and its words before, as design's reader gives them:
+    # no jq of its own (ADR-065).
+    local i id t s out
     for i in "${!_ZBD_STEP_ID[@]}"; do
         id="${_ZBD_STEP_ID[i]}"
         _BUILD_STEP_DESC+=("${_ZBD_STEP_TEXT[i]}"); _BUILD_STEP_AREAS+=("${_ZBD_STEP_AREAS[i]//,/ }")
@@ -40,7 +36,7 @@ _build_steps_load() {
             (( ${#t} > 1000 )) && t="${t:0:1000}…"
             out+="${out:+$'\n'}- $s: $t"
         done
-        _BUILD_STEP_SPECS+=("$out"); _BUILD_STEP_VER+=("${ver[$id]:-}"); _BUILD_STEP_WAS+=("${was[$id]:-}")
+        _BUILD_STEP_SPECS+=("$out"); _BUILD_STEP_VER+=("${_ZBD_STEP_VER[i]:-}"); _BUILD_STEP_WAS+=("${_ZBD_STEP_WAS[i]:-}")
         _BSL[$(( i + 1 ))]="$id"; _BSI[$id]=$(( i + 1 )); _BUILD_STEP_IDS+="$id "
     done
 }

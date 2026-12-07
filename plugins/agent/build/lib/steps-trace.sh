@@ -32,18 +32,22 @@ _build_trace_check() {
     if [[ -s "$rec" ]]; then
         # A file whose untraced finding build handed to design (a finding of
         # its own about it, for design) waits on design (#2629, ADR-072 §5).
-        while IFS= read -r q; do [[ -n "$q" ]] && handed["$q"]=1; done < <(jq -r '
-            (.records // []) as $r
-            | [$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
-            | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
-            | .text | split(" traces to no design step")[0]' "$rec" 2>/dev/null)
-        while IFS= read -r q; do
+        # One jq (ADR-065): "H<TAB><file>" for each handed file, "N<TAB><quote>" for each quote of build's.
+        local _tk
+        while IFS=$'\t' read -r _tk q; do
+            [[ -n "$q" ]] || continue
+            if [[ "$_tk" == H ]]; then handed["$q"]=1; continue; fi
             # The one quote reader: <file> | <line>, its marks aside (ADR-072 §3).
             _judge_quote_split "$q" || continue
             zb_trace_path_v q "$_jqs_path"
             [[ -n "$q" ]] && named["$q"]=1
-        done < <(jq -r '(.records[]? | select(.kind == "change") | .fields.quote // empty),
-                        (.answers[]? | select(.state == "fixed") | .quote // empty)' "$rec" 2>/dev/null)
+        done < <(jq -r '
+            (.records // []) as $r
+            | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+               | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+               | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
+              (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
+               | "N\t" + (tostring | gsub("[\t\n]"; " ")))' "$rec" 2>/dev/null)
     fi
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue

@@ -109,11 +109,13 @@ _build_emit_changed_files_summary() {
         IFS="$IFS_save"
     fi
 
-    local _fmt_tmp; _fmt_tmp="$(mktemp "$(zbuild_engine_tmpdir)/zb-numstat.XXXXXX")"
-    _build_format_numstat "$numstat_out" allowed_files > "$_fmt_tmp"
-    local formatted; formatted="$(cat "$_fmt_tmp")"
-    rm -f "$_fmt_tmp"
-    local files_count="$_BUILD_NUMSTAT_FILES_COUNT"
+    # One subshell, the count carried after the text: no temp file, cat or rm (ADR-065).
+    local formatted files_count
+    formatted="$(_build_format_numstat "$numstat_out" allowed_files; printf '\x1f%s' "$_BUILD_NUMSTAT_FILES_COUNT")"
+    files_count="${formatted##*$'\x1f'}"; formatted="${formatted%$'\x1f'*}"
+    while [[ "$formatted" == *$'\n' ]]; do formatted="${formatted%$'\n'}"; done   # as $( ) strips them
+    [[ "$files_count" =~ ^[0-9]+$ ]] || files_count=0
+    _BUILD_NUMSTAT_FILES_COUNT="$files_count"
 
     if [[ "$terminated_reason" == "done_sentinel" && "$files_count" -eq 0 \
           && "$scope_violation_mode" != "true" ]]; then
@@ -177,6 +179,9 @@ _build_write_rate_limited_summary() {
 # that raised the finding to check (ADR-068).
 _build_not_reproduced() {
     [[ -f "${1%/}/build-records.json" && -s "${1%/}/build-records.json" ]] || return 0
+    # Only an answer of build's, wrong, can say so: no jq without one (ADR-065).
+    local _bnr=""; IFS= read -r -d '' _bnr < "${1%/}/build-records.json" || true
+    [[ "$_bnr" == *'"state":"wrong"'* ]] || return 0
     jq -r --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '.answers[]? | select(.state == "wrong" and (.run // "") == $run and (.try // 0) == $try)
         | .text | capture("^\\s*not reproduced\\s*:\\s*(?<p>\\S+)"; "i").p // empty' "${1%/}/build-records.json" 2>/dev/null
 }
@@ -278,7 +283,9 @@ _build_write_build_summary() {
     # #2679: build's answers to the findings of stages that keep no records yet.
     # Each value handed to jq is one JSON text, whatever its reader met: the
     # summary is written on every exit path (ADR-054 §4b).
-    local _sum_nr; _sum_nr="$(_build_not_reproduced "${artifact_dir:-}" | jq -R . | jq -sc . 2>/dev/null)" || _sum_nr="[]"
+    # None, the usual case, needs no jq; one jq makes the list (ADR-065).
+    local _sum_nr; _sum_nr="$(_build_not_reproduced "${artifact_dir:-}")" || _sum_nr=""
+    if [[ -n "$_sum_nr" ]]; then _sum_nr="$(jq -Rsc 'split("\n") | map(select(length > 0))' <<< "$_sum_nr" 2>/dev/null)" || _sum_nr="[]"; else _sum_nr="[]"; fi
     [[ "$_sum_nr" == "["*"]" ]] || _sum_nr="[]"
     local _sum_ja="[]"; zb_stage_judge_answers_json_v _sum_ja "${artifact_dir:-${output_summary_json%/*}}/build-judge-answers.txt"
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller

@@ -29,12 +29,11 @@ declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
-_build_px() { printf '%s' "${_BUILD_PX:-BU}"; }
 
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
 # about its records.
 _build_records_instructions_v() {
-    local -n _bri="$1"; local px _bri_steps="" _rf=""; px="$(_build_px)"; zb_record_form_v _rf
+    local -n _bri="$1"; local px _bri_steps="" _rf=""; px="${_BUILD_PX:-BU}"; zb_record_form_v _rf
     # #2565: design's steps, when it wrote any, are each answered.
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every design step with a change record of yours, by the step's id:
 
@@ -90,7 +89,7 @@ _build_msg_v() {
     local -a files=()
     _bvm=""
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "change" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    zb_stage_routed_v other files "$art" build "change finding" "$(_build_px)" owed || other=""
+    zb_stage_routed_v other files "$art" build "change finding" "${_BUILD_PX:-BU}" owed || other=""
     (( ${#files[@]} )) || files=("$rec")
     # ADR-068 §6: each finding raised for build with no current answer is owed one.
     _bvm="$(zb_rec_message engine build "$own${other:+ $other}" "$owed" "${files[@]}" 2>/dev/null)" || return 1
@@ -101,8 +100,9 @@ _build_msg_v() {
 # (<file> | <line>) or says "not needed: <why>". A finding of build's is about a
 # design step, for design. Reads _BUILD_RECF and _BUILD_STEP_IDS (" <ids> ").
 _build_hold() {
-    local out
-    out="$(jq -c --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f <(if [[ -s "$_BUILD_RECF" ]]; then cat "$_BUILD_RECF"; else printf 'null'; fi) '
+    local out _rf="$_BUILD_RECF"
+    [[ -s "$_rf" ]] || _rf=/dev/null
+    out="$(jq -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
@@ -125,10 +125,8 @@ _build_hold() {
             if ((($o.fields.about // []) | length) == 0) or (($o.fields.about // []) | all(isstep(.) or untraced(.)) | not) then
               .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step, for design: about: <the step id, or that finding'"'"'s id>, kinds: design-part"]
             else .ops += [$o | .fields = (.fields + {type: "handed", kinds: ["design-part"]})] end
-          else .ops += [$o] end)' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT=""
+          else .ops += [$o] end) | holdout([])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
     return 0
 }
 
@@ -161,8 +159,10 @@ _build_take() {
     local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo" _BUILD_JUDGE_IDS="" _BUILD_JUDGE_FILE="$art/build-judge-answers.txt"
     zb_stage_judge_ids_v _BUILD_JUDGE_IDS "$art"
     : > "$_BUILD_JUDGE_FILE" 2>/dev/null || true
-    local _BUILD_FIRST_PROMPT; _BUILD_FIRST_PROMPT="$(cat "$3")"
-    zb_rec_reply_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
+    # Read in place, as $( cat ) would give it: no cat (ADR-065).
+    local _BUILD_FIRST_PROMPT=""; IFS= read -r -d '' _BUILD_FIRST_PROMPT < "$3" || true
+    while [[ "$_BUILD_FIRST_PROMPT" == *$'\n' ]]; do _BUILD_FIRST_PROMPT="${_BUILD_FIRST_PROMPT%$'\n'}"; done
+    zb_rec_reply_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
         _build_ask "$_BUILD_FIRST_PROMPT" _build_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) return 0 ;;

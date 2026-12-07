@@ -119,8 +119,11 @@ _ireq_take() {
 # Reads _IREQ_CALL, _IREQ_FILE, _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
 # intake's own records cannot be read.
 _ireq_hold() {
-    local out code text q
-    out="$(jq -c --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ"'
+    local out code text q _qi=0 _all=1 _qok=""
+    # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
+    # line each, each question's quote, each limit's words, each answer's quote
+    # and each requirement's words.
+    out="$(jq -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$recs[] | select(.kind == "issue-text" and .state == "current")]) as $tx
@@ -167,38 +170,51 @@ _ireq_hold() {
                 else .ops += [$o] | if $q != null then .answers += [{id: $o.id, q: $q}] else . end end
             elif $o.op == "field" and $r != null then .ops += [$o]
             elif $call == "write" then .hard += ["line \($o.line): the writing call makes requirements, limits and questions, moves a requirement to open or removed, or rewords one; nothing else"]
-            else .hard += ["line \($o.line): the check makes a requirement, moves one to removed, or closes a question; nothing else"] end)' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT="$(jq -r '.qsoft | join("\n")' <<< "$out")"
+            else .hard += ["line \($o.line): the check makes a requirement, moves one to removed, or closes a question; nothing else"] end)
+        | def one: tostring | gsub("[\n\u001f]"; " ");
+        .soft = .qsoft
+        | holdout([(.qs | tojson),
+            ([.qs[] | "\(.code)\u001f\(.fields.quote | one)"] | join("\n")),
+            ([(.limits // [])[] | "\(.id)\u001f\(.text | one)"] | join("\n")),
+            ([.answers[] | "\(.id)\u001f\(.q | one)"] | join("\n")),
+            ([.words[] | "\(.code)\u001f\(.text | one)"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # A question's words are the issue's (#2571): one that quotes others is left out.
-    local _qok="" _qi=0
     while IFS=$'\x1f' read -r code q; do
         [[ -n "$code" ]] || continue
         if _zb_unclear_words_hold "$_IREQ_ISSUE" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
+        else _all=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
-    done < <(jq -r '.qs[] | "\(.code)\u001f\(.fields.quote)"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c "[.qs[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    # The questions join the ops: in the shell when every one holds; a jq picks
+    # those that do only when one does not.
+    if [[ "$_qs" == "[]" ]]; then :
+    elif (( _all )); then
+        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
+    else
+        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
+    fi
     # A limit is removed only once the issue no longer states its words (#1608).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             && _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is a limit, and the issue still states it (\"${text:0:80}\"): keep it"
-    done < <(jq -r '(.limits // [])[] | "\(.id)\u001f\(.text)"' <<< "$out")
+    done <<< "${_ZB_REC_HOLD_X[2]:-}"
     # The words that answer a question are the issue's (#2571).
     while IFS=$'\x1f' read -r code q; do
         [[ -n "$code" ]] || continue
         _zb_unclear_words_hold "$_IREQ_ISSUE" "$q" \
             || _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$code is answered with words that are not in the issue: \"${q:0:100}\" — quote the issue's own words that answer it"
-    done < <(jq -r '.answers[] | "\(.id)\u001f\(.q)"' <<< "$out")
+    done <<< "${_ZB_REC_HOLD_X[3]:-}"
     # A requirement is the issue's own words: asked again once, then kept (#2569).
     while IFS=$'\x1f' read -r code text; do
         [[ -n "$code" ]] || continue
         [[ -n "$_IREQ_NI" ]] || _ireq_issue_norm_v _IREQ_NI "$_IREQ_ISSUE"
         _ireq_in_norm "$text" "$_IREQ_NI" \
             || _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code is not in the issue's words: \"${text:0:100}\" — copy the requirement from the issue as it is written, whole sentences, never a paraphrase or a part of a sentence"
-    done < <(jq -r '.words[] | "\(.code)\u001f\(.text)"' <<< "$out")
+    done <<< "${_ZB_REC_HOLD_X[4]:-}"
     return 0
 }
 

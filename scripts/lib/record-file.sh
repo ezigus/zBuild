@@ -26,7 +26,10 @@ _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] 
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
 _ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records}"
 
-_zb_rec_fail() { printf 'record-file: %s\n' "$1" >&2; return 1; }
+# The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
+# start a subshell to read it (ADR-065).
+_ZB_REC_ERR=""
+_zb_rec_fail() { _ZB_REC_ERR="$1"; printf 'record-file: %s\n' "$1" >&2; return 1; }
 # What to do about a file that cannot be used: never start it again.
 _ZB_REC_FIX="put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again)"
 _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 names why; $_ZB_REC_FIX"; }

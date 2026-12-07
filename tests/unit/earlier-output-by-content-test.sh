@@ -20,6 +20,8 @@
 # C10 [change] (#2569, ADR-065) earlier_output_with_json reads the outputs after
 #             the first with one jq, whatever the index order: the first match
 #             in the index wins, and a broken one before it does not stop it
+# C12 [change] (#2678, ADR-065) design's records are found by the line their
+#             writer writes, with one grep: no jq past the index's
 # C11 [change] (review) the one jq's output file cannot be written — TMPDIR
 #             is gone, or not writable: each output is read with its own jq
 #             instead, so a match is still found, never silently missed; and
@@ -131,9 +133,15 @@ jq -n --arg a "$E/a.json" --arg b "$E/b.json" --arg c "$E/c.json" --arg d "$E/d.
     '{inputs:{one:$a, two:[$b, $m], three:$c, four:$f, five:$d, six:$e}}' > "$TEST_TEMP_DIR/idx10.json"
 _C10_N="$TEST_TEMP_DIR/c10.jq"; : > "$_C10_N"
 jq() { printf 'x\n' >> "$_C10_N"; command jq "$@"; }
-_c10="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_work_plan)"
+_c10="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_output_with_json '(.records // []) | any(.kind == "design-part")')"
 _c10_n="$(grep -c . "$_C10_N" || true)"
+# C12: design's records are found by their writer's line — no jq past the index.
+: > "$_C10_N"
+_c12="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_design_records)"
+_c12_n="$(grep -c . "$_C10_N" || true)"
 unset -f jq
+assert_eq "[C12] design's records: the first in the index, past a broken output" "$E/d.json" "$_c12"
+assert_eq "[C12] ...one jq, the index's: the outputs are read by one grep" "1" "$_c12_n"
 assert_eq "[C10] the first JSON output in the index the test is true of" "$E/d.json" "$_c10"
 assert_eq "[C10] ...past a broken one" "$E/d.json" "$_c10"
 # One to read the index, one for the first output, one for all the rest —
@@ -145,12 +153,12 @@ assert_eq "[C10] earlier_outputs_with_json: every match, in index order" "$E/d.j
 
 # ── C11 (review: a write that fails is not "no match") ───────────────────────
 assert_eq "[C11] TMPDIR is gone: the match is still found" "$E/d.json" \
-    "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_work_plan)"
+    "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_output_with_json '(.records // []) | any(.kind == "design-part")')"
 assert_eq "[C11] ...every match, in index order" "$E/d.json $E/e.json" \
     "$(TMPDIR="$TEST_TEMP_DIR/no-such-dir" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_outputs_with_json '(.records // []) | any(.kind == "design-part")' | tr '\n' ' ' | sed 's/ $//')"
 _C11_RO="$TEST_TEMP_DIR/c11-ro"; mkdir -p "$_C11_RO"; chmod a-w "$_C11_RO"
 assert_eq "[C11] TMPDIR is not writable: the match is still found" "$E/d.json" \
-    "$(TMPDIR="$_C11_RO" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_work_plan)"
+    "$(TMPDIR="$_C11_RO" ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/idx10.json" earlier_output_with_json '(.records // []) | any(.kind == "design-part")')"
 assert_eq "[C11] ...and nothing is left in it" "" "$(ls -A "$_C11_RO" 2>/dev/null)"
 chmod u+w "$_C11_RO"
 if [[ -n "$_OLD_TMPDIR" ]]; then export TMPDIR="$_OLD_TMPDIR"; else unset TMPDIR; fi

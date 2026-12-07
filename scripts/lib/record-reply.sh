@@ -299,20 +299,37 @@ zb_rec_reply_ops_v() {
 # setup, else 0), which is what zb_rec_status_line takes; the take's rc is not.
 _ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0 _ZB_REC_TAKE_WHY=""
 _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+_ZB_REC_HOLD_X=()
+# A hook's one jq ends with holdout([<its own fields>]): its ops (JSON), its hard
+# problems and its soft ones (a line each), then its own fields, joined by a
+# record separator; _zb_rec_hold_split sets them in the shell — one jq a hook,
+# never one a field (ADR-065). A separator in model text is made a space.
+_ZB_REC_HOLD_JQ='def holdout($x): [(.ops // [] | tojson), ((.hard // []) | join("\n")), ((.soft // []) | join("\n"))] + $x
+    | map(tostring | gsub("\u001e"; " ")) | join("\u001e");'
+_zb_rec_hold_split() {
+    local _t="${1%$'\n'}"; local -a _f=()
+    while [[ "$_t" == *$'\x1e'* ]]; do _f+=("${_t%%$'\x1e'*}"); _t="${_t#*$'\x1e'}"; done; _f+=("$_t")
+    _ZB_REC_HOLD_OPS="${_f[0]:-[]}" _ZB_REC_HOLD_HARD="${_f[1]:-}" _ZB_REC_HOLD_SOFT="${_f[2]:-}"
+    _ZB_REC_HOLD_X=("${_f[@]:3}")
+}
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by
     local -a _lines=()
     _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
-    # cannot be used keeps the library's rc 2 for the status line.
-    zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
-    (( $? == 2 )) && { _zb_rec_take_fail "$_probs; the model was not asked"; return 3; }
-    _by="$_ZB_REC_REPLY_BY"
+    # cannot be used keeps the library's rc 2 for the status line. With no
+    # file yet and a message that carries nothing, there is nothing to find
+    # broken: no jq (ADR-065).
+    if [[ -e "$_file" || -L "$_file" || "$_msg" != *'"carries":[]'* ]]; then
+        zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
+        (( $? == 2 )) && { _zb_rec_take_fail "$_probs; the model was not asked"; return 3; }
+    fi
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
+        _by="$_ZB_REC_REPLY_BY"
         (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )) && [[ -n "$_hold" ]]; then
             _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
@@ -326,13 +343,14 @@ zb_rec_reply_take() {
             [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
             _ZB_REC_TAKE_OPS="$_ops"
             [[ "$_ops" == "[]" ]] && return 0
-            # The ids go out as they come; the file's messages are kept apart.
-            if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
-                [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
+            # The ids go out as they come; the file's message is the library's
+            # own (_ZB_REC_ERR): no subshell to read it (ADR-065).
+            _ZB_REC_ERR=""
+            if zb_rec_apply "$_file" "$_by" "$_ops" 2>/dev/null; then
                 return 0
             else _ZB_REC_LIB_RC=$?; fi
             _ZB_REC_TAKE_OPS="[]"
-            _out="${_out#record-file: }"
+            _out="$_ZB_REC_ERR"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _ZB_REC_LIB_RC=0
                 read -r -a _lines <<< "$_ZB_REC_REPLY_LINES"

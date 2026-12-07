@@ -106,7 +106,8 @@ _build_steps_check() {
         [[ -n "$cur" ]] && { _BUILD_STEP_LINES[-1]+=" (holds)"; continue; }
         judge+=("$n")
     done
-    (( ${#judge[@]} )) && _BSJ_CHG="$chg" _BSJ_WHOLE="$(for n in "${!whole[@]}"; do printf '%s\x1f%s\n' "$n" "${whole[$n]}"; done)" \
+    local _bsw=""; for n in "${!whole[@]}"; do _bsw+="$n"$'\x1f'"${whole[$n]}"$'\n'; done   # no subshell (ADR-065)
+    (( ${#judge[@]} )) && _BSJ_CHG="$chg" _BSJ_WHOLE="${_bsw%$'\n'}" \
         _build_steps_judge "$repo" "$ad" "$tier" "${judge[@]}"
     return 0
 }
@@ -173,7 +174,10 @@ _build_change_digests() {
         # judges build's answer to it again (#2574 P2, #2579 R2).
         dg+=" step:${_BUILD_STEP_VER[n-1]:-}"
         [[ "$dg" == "$cur" ]] && continue
-        ops+="${ops:+,}$(jq -nc --arg i "$cid" --arg v "$dg" '{op: "field", id: $i, field: "digest", value: $v}')"
+        # Built here, not by a jq a record (ADR-065): the id is of the id form,
+        # the value has no control mark, so only \ and " need escaping.
+        dg="${dg//[[:cntrl:]]/ }"; dg="${dg//\\/\\\\}"; dg="${dg//\"/\\\"}"
+        ops+="${ops:+,}{\"op\":\"field\",\"id\":\"$cid\",\"field\":\"digest\",\"value\":\"$dg\"}"
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
     [[ -n "$ops" ]] || return 0
     zb_rec_apply "$rec" build "[$ops]" > /dev/null
@@ -186,12 +190,18 @@ _build_change_digests() {
 _build_steps_judge() {
     local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
     shift 3
+    # One jq (ADR-065): each step's change record, then build's open findings of this check.
+    local -A _bsj_cid=(); local vids="" _k _v
+    while IFS=$'\x1f' read -r _k _v; do
+        if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
+    done < <(jq -r '(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
+        "\u001e\u001f\([.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
     for n in "$@"; do
         sid="${_BSL[$n]}"
-        ids+=" $(jq -r --arg s "$sid" '[.records[]? | select(.kind == "change" and .fields.step == $s) | .id][0] // empty' "$rec" 2>/dev/null)"
+        ids+=" ${_bsj_cid[$sid]:-}"
         list+="STEP $sid: ${_BUILD_STEP_DESC[n-1]} (areas: ${_BUILD_STEP_AREAS[n-1]})"$'\n'
         # #2582: a quote of part of a line is judged as the whole line.
-        w="$(sed -n "s/^$n"$'\x1f''//p' <<< "${_BSJ_WHOLE:-}")"
+        w=""; while IFS= read -r l; do [[ "$l" == "$n"$'\x1f'* ]] && { w="${l#*$'\x1f'}"; break; }; done <<< "${_BSJ_WHOLE:-}"
         [[ -n "$w" ]] && list+="  build's answer quotes the line: $w"$'\n'
         if [[ "${_BSJ_CHG:- }" == *" $n "* ]]; then
             judge_changed_entry_v w "STEP $sid" "${_BUILD_STEP_WAS[n-1]:-${_BUILD_STEP_DESC[n-1]}}" "${_BUILD_STEP_DESC[n-1]}"; changed+="$w"
@@ -199,7 +209,6 @@ _build_steps_judge() {
         [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && list+="  It serves:"$'\n'"${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'  }"$'\n'
     done
     ids="${ids# }"
-    local vids; vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | .id] | join(" ")' "$rec" 2>/dev/null)"
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # The check owes a status on each record it judges: owed, a done one is shown too.
     view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
@@ -211,7 +220,7 @@ _build_steps_judge() {
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check
-    zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
+    zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_ask "$framed" _bsj_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
@@ -227,7 +236,10 @@ _build_steps_judge() {
     esac
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are
     # records of build's already, kept by the check that raised them.
-    _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
+    local _bsv=""; IFS= read -r -d '' _bsv < "$rec" 2>/dev/null || true
+    _BUILD_STEP_VAL=0   # a file that names no such check holds none of its findings: no jq (ADR-065)
+    [[ "$_bsv" == *'"check":"validator:step"'* ]] && \
+        _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
     # The check says it ran, what it judged and what it refused (its manifest's
     # build.steps.checked).
     local -a _bsj_n=(); read -ra _bsj_n <<< "$ids"
@@ -243,7 +255,7 @@ _bsj_ask() { route_to_model "${_BSJ_TIER:-T2}" "$1" </dev/null; }
 # ACCEPTED IF; nothing else.
 _bsj_hold() {
     local out
-    out="$(jq -c --arg ids "$_BSJ_IDS" '
+    out="$(jq -r --arg ids "$_BSJ_IDS" "$_ZB_REC_HOLD_JQ"'
         reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
@@ -256,18 +268,16 @@ _bsj_hold() {
           else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
         # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
         | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | ($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)]
-        | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
-    _BSJ_RAISED="$(jq -c '.raised' <<< "$out")"
-    _BSJ_LEFT="$(jq -r '.left | join(" ")' <<< "$out")"
+        | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
+        | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    _BSJ_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _BSJ_LEFT="${_ZB_REC_HOLD_X[1]:-}"
     return 0
 }
 
 # _build_steps_judge_own — the check call's own part.
 _build_steps_judge_own() {
-    cat <<'EOF'
+    local _t; IFS= read -r -d '' _t <<'EOF' || true
 ## What you own
 Your job: for each design step below, say whether build's answer to it holds.
 A step answered done gives a line it quoted: does that line do what the step
@@ -288,7 +298,7 @@ or a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>
 EOF
-    local _rf=""; zb_record_form_v _rf; printf '\n%s\n' "$_rf"
+    local _rf=""; zb_record_form_v _rf; printf '%s\n%s\n' "$_t" "$_rf"
 }
 
 # _build_steps_summary_v <var> — the steps' answers, for build's summary.

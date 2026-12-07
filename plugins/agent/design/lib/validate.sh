@@ -131,9 +131,13 @@ EOF2
 # open about the same thing for the same problem is kept, not made twice; a
 # closed one is reopened.
 _dval_hold() {
-    local out k t q a ok ln
-    out="$(jq -c --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
-            --slurpfile f <(if [[ -s "$_DESIGN_RECF" ]]; then cat "$_DESIGN_RECF"; else printf 'null'; fi) '
+    local out k t q a ok ln _rf="$_DESIGN_RECF"
+    [[ -s "$_rf" ]] || _rf=/dev/null
+    # One jq on the usual path (ADR-065): its ops with the questions it retires
+    # and what it leaves unjudged worked out as if every quote holds; a jq more
+    # only when a question's words or a quote do not.
+    out="$(jq -r --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
+            --slurpfile f "$_rf" "$_ZB_REC_HOLD_JQ"'
         # ADR-072 (#2543): the status three facts give.
         def status($f): if $f.doc == "yes" then "doc" elif $f.before == "no" then "code" elif $f.work == "yes" then "no-code" else "done" end;
         def tagof($i): ([($f[0] // {}).records[]? | select(.id == $i) | .fields.tag][0] // "");
@@ -174,19 +178,28 @@ _dval_hold() {
         # ADR-072 §3: an item with no answer costs only itself (asked again once,
         # then left to the next try); a question left unjudged stays open (ADR-073 §5).
         | .soft += [($rq + $pt)[] | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
-        | .ops += .notes' <<< "$1" 2>/dev/null)" || return 2
-    _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
-    _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
+        | .ops += .notes
+        | def one: tostring | gsub("[\n\u001f]"; " ");
+        (.ops + .qclose) as $all | ([.raised[] | del(.line)]) as $rn
+        | ([$all[] | select(.op == "answer" or .op == "note") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
+        | holdout([(.qclose | tojson),
+            ([.qclose[] | "\(.id)\u001f\(.note.text // "" | one)"] | join("\n")),
+            ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)"] | join("\n")),
+            (.raised | tojson), ($all | tojson), ($rn | tojson),
+            ([($reqs + " " + $parts) | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    local _qc="${_ZB_REC_HOLD_X[0]:-[]}" _rw="${_ZB_REC_HOLD_X[3]:-[]}" _qall=1
     # #2571 (ADR-073 §5): the check retires a question the issue answers,
     # quoting the issue (checked); one that does not quote it stays open.
     local _qok="" _qi=0 _qt
     while IFS=$'\x1f' read -r k _qt; do
         [[ -n "$k" ]] || { _qi=$((_qi + 1)); continue; }
         if [[ "$_qt" =~ ^[[:space:]]*[Nn]ot\ needed ]] || _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$_qt"; then _qok+="${_qok:+,}$_qi"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k: closed quotes words that are not in the issue: \"${_qt:0:100}\" — copy the issue's own words"; fi
+        else _qall=0; _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k: closed quotes words that are not in the issue: \"${_qt:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
-    done < <(jq -r '.qclose[] | "\(.id)\u001f\(.note.text // "")"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c "[.qclose[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
+    done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    if (( _qall )); then _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_X[4]:-[]}"
+    else _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qc" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"; fi
     # Every quote is checked; a finding whose quote is not there is left out
     # (ADR-072 §3: it costs only its own item).
     local _badl=""
@@ -209,9 +222,14 @@ _dval_hold() {
             [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
             _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"; _badl+=" $ln"
         fi
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q)"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
-    _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$out")"
+    done <<< "${_ZB_REC_HOLD_X[2]:-}"
+    if [[ -z "$_badl" && "$_qall" == 1 ]]; then
+        # Every question and quote holds: the one jq's answer stands.
+        _DVAL_RAISED="${_ZB_REC_HOLD_X[5]:-[]}" _DVAL_LEFT="${_ZB_REC_HOLD_X[6]:-}"
+        return 0
+    fi
+    [[ -z "$_badl" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
+    _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
     # What this answer leaves without a verdict (a question aside: it stays open).
     _DVAL_LEFT="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_DVAL_RAISED" \
         '([$ops[] | select(.op == "answer" or .op == "note") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done

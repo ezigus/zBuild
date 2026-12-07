@@ -80,7 +80,6 @@
 15	tests/integration/resume-rehydrate-paths-test.sh
 15	tests/unit/cycle-g3-maxturns-escalation-test.sh
 15	tests/unit/design-timeout-exhaustion-halt-1261-test.sh
-15	tests/unit/intake-previous-list-test.sh
 15	tests/unit/judge-quotes-test.sh
 15	tests/unit/lint-file-size-test.sh
 14	plugins/agent/build/tests/build-test.sh
@@ -116,7 +115,6 @@
 11	tests/unit/design-all-checks-test.sh
 11	tests/unit/design-stage-ids-test.sh
 11	tests/unit/finding-goes-to-fixer-test.sh
-11	tests/unit/intake-stable-ids-test.sh
 11	tests/unit/timeout-cmd-sites-test.sh
 10	tests/integration/artifact-contract-test.sh
 10	tests/integration/cycle-rate-limit-aborts-run-test.sh
@@ -235,7 +233,6 @@
 5	tests/unit/design-steps-code-only-test.sh
 5	tests/unit/head-on-run-branch-test.sh
 5	tests/unit/judge-change-list-test.sh
-5	tests/unit/limit-ids-test.sh
 5	tests/unit/map-element-persona-test.sh
 5	tests/unit/merge-v2-result-test.sh
 5	tests/unit/monitor-v2-result-test.sh
