@@ -190,9 +190,9 @@ assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # intake's requirements, by intake's own writer; build, by a manifest that sees them.
-_ireq() { source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_records_write "$ART/intake-records.json" "$1"; }
-( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."},{"id":"RQCCCC-1","text":"A removed one."}]}' )
-( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","why":"the issue no longer asks"}]}' )
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+zb_test_requirements "$ART" '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","text":"A removed one.","reason":"the issue no longer asks"}]}' > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" intake complete
 zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 holds "checked" > /dev/null
 _nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/build/manifest.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"

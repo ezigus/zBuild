@@ -33,16 +33,9 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 set +e
 
-# The requirement list, from intake's own writer with only the model stubbed.
+# The requirement list (#2678: intake's records, made through intake's own reply path).
 REQ="$TEST_TEMP_DIR/requirements.json"
-( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  # shellcheck source=../../plugins/agent/intake/plugin.sh
-  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  route_to_model() {
-      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
-      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label. (from P1)\nREQUIREMENT: RQHLD-1 Name the holder in the progress comment. (from P1)\n'; fi
-  }
-  _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Add the claimed label.\nName the holder in the progress comment."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+printf '%s\n' '{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label."},{"id":"RQHLD-1","text":"Name the holder in the progress comment."}]}' > "$REQ"
 # #2678: design finds the list as intake's records.
 rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
 
@@ -118,13 +111,7 @@ assert_eq "[C3] it ends saying the coverage check could not run" "coverage_check
 
 # ── C4 ───────────────────────────────────────────────────────────────────────
 print_test_section "C4: limits and no requirement"
-( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  route_to_model() {
-      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
-      else printf 'LIMIT: RQNCI-1 Do not build a CI status check. (from P1)\n'; fi
-  }
-  _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Do not build a CI status check."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+printf '%s\n' '{"requirements":[{"id":"RQNCI-1","text":"Do not build a CI status check.","limit":true}]}' > "$REQ"
 # #2678: design finds the list as intake's records.
 rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
 _design "${CLEAN//covers: RQCLM-1/}" 'DSCLM-1: ok

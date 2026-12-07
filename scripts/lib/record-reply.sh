@@ -260,29 +260,30 @@ zb_rec_reply_ops_v() {
 # model call that fails is the call's: rc 4 (ADR-060 §8), not asked again, its
 # own rc in _ZB_REC_TAKE_ASK_RC. Prints the changes' ids. After a take,
 # _ZB_REC_TAKE_OPS holds what was written and _ZB_REC_TAKE_REPLY the reply it
-# came from. _ZB_REC_LIB_RC holds the records library's own rc for a refusal no
+# came from, and _ZB_REC_TAKE_WHY why one failed (what it says on stderr).
+# _ZB_REC_LIB_RC holds the records library's own rc for a refusal no
 # line of the reply caused (2 a file that cannot be used, 3 the disk or the
 # setup, else 0), which is what zb_rec_status_line takes; the take's rc is not.
-_ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0
+_ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0 _ZB_REC_TAKE_WHY=""
 _ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
 zb_rec_reply_take() {
     local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by
     local -a _lines=()
-    _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0
+    _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line.
     zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
-    (( $? == 2 )) && { _zb_rec_fail "$_probs; the model was not asked"; return 3; }
+    (( $? == 2 )) && { _zb_rec_take_fail "$_probs; the model was not asked"; return 3; }
     _by="$_ZB_REC_REPLY_BY"
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
-        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
+        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
-        (( _n == 2 )) && { _zb_rec_fail "$_probs; the model is not asked again"; return 3; }
+        (( _n == 2 )) && { _zb_rec_take_fail "$_probs; the model is not asked again"; return 3; }
         if (( _n == 0 )) && [[ -n "$_hold" ]]; then
             _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
-            "$_hold" "$_ops" || { _zb_rec_fail "the stage could not hold the reply to its rules: it cannot read its own records"; return 3; }
+            "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: it cannot read its own records"; return 3; }
             _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
             [[ -n "$_probs" ]] && _n=1
         fi
@@ -305,12 +306,16 @@ zb_rec_reply_take() {
                 _probs="line ${_lines[${BASH_REMATCH[1]} - 1]:-?}: ${BASH_REMATCH[2]}"
                 (( ${#_probs} > 200 )) && _probs="${_probs:0:199}…"
             else
-                _zb_rec_fail "the records file refused the write for its own reasons: $_out"; return 3
+                _zb_rec_take_fail "the records file refused the write for its own reasons: $_out"; return 3
             fi
         fi
         (( _try == 2 )) && break
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
-    _zb_rec_fail "unusable: ${_probs//$'\n'/; }"
+    _zb_rec_take_fail "unusable: ${_probs//$'\n'/; }"
     return 2
 }
+
+# _zb_rec_take_fail <why> — a take's failure, said on stderr and kept in
+# _ZB_REC_TAKE_WHY.
+_zb_rec_take_fail() { _ZB_REC_TAKE_WHY="$1"; _zb_rec_fail "$1"; }

@@ -36,11 +36,18 @@ export ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR"
 source "$PLUGIN_DIR/plugin.sh"
 
 # #2445: intake writes an issue's requirements with a model call and checks them
-# with a second. The default model here lists the issue's title as its one
-# requirement and finds nothing missing; a test about the list sets its own.
+# with a second, each in the record reply form (#2678). The default model here
+# lists the issue's title as its one requirement (a requirement of an earlier
+# issue the edit left to judge again it removes) and finds nothing missing; a
+# test about the list sets its own.
 route_to_model() {
-    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-    else printf 'REQUIREMENT: RQGOAL-1 %s (from P1)\n' "${MOCK_GH_ISSUE_TITLE:-the goal}"; fi
+    if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; return 0; fi
+    local _p="$2" _t="RQTEXT-1"
+    while [[ "$_p" =~ (RQ[A-Z0-9]{3,4}-[0-9]+):\ rejudge ]]; do
+        printf '%s: removed — the issue changed\n\n' "${BASH_REMATCH[1]}"; _p="${_p#*"${BASH_REMATCH[0]}"}"
+    done
+    [[ "$2" =~ \[(RQTEXT-[0-9]+):1\]\ TITLE ]] && _t="${BASH_REMATCH[1]}"
+    printf 'RQGOAL: open — %s\nsource: %s:1\n' "${MOCK_GH_ISSUE_TITLE:-the goal}" "$_t"
 }
 
 # ─── gh mock for --issue tests ───────────────────────────────────────────────

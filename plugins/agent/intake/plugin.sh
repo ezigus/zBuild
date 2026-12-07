@@ -37,16 +37,21 @@ source "$_INTAKE_ROOT/scripts/lib/stage-result.sh"
 # directory: the engine names the artifact dir, and a result that cannot be
 # written is reported, never skipped — a stage with no result reads as a
 # pass-less run.
-# _intake_pass_summary_write <path> <issue> <list json|""> <changes_md> <title>
+# _intake_pass_summary_write <path> <issue> <records file|""> <changes_md> <title>
 # #2476 (ADR-064 §4): the line says what intake listed — the requirements, by
-# id, each with its words under it — not how long the goal was.
+# id, each with its words under it — not how long the goal was. Drawn from
+# intake's records (#2678).
 _intake_pass_summary_write() {
-    local path="$1" issue="$2" req="$3" chg="$4" title="${5:-}" head="" body=""
-    if [[ -n "$req" ]]; then
+    local path="$1" issue="$2" rec="$3" chg="$4" title="${5:-}" head="" body=""
+    if [[ -n "$rec" && -s "$rec" ]]; then
         # #2550 (ADR-070 §1): a limit is counted and listed apart.
-        head="$(jq -r '(.requirements // []) | (map(select(.limit != true)) | "\(length) requirement(s): \(map(.id) | join(", "))")
-            + (map(select(.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end)' <<< "$req" 2>/dev/null || true)"
-        body="$(jq -r '(.requirements // [])[] | "- \(.id): \(.text | gsub("[\r\n]+"; " "))\(if .limit == true then " (limit)" else "" end)"' <<< "$req" 2>/dev/null || true)"
+        local _o
+        _o="$(jq -r 'def words: (([.history[]? | .text // empty] | last) // .text);
+            [.records[]? | select(.kind == "requirement" and .state != "removed")] as $r
+            | ($r | map(select(.fields.limit != true)) | "\(length) requirement(s): \(map(.id) | join(", "))")
+              + ($r | map(select(.fields.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end),
+              ($r[] | "- \(.id): \(words | gsub("[\r\n]+"; " "))\(if .fields.limit == true then " (limit)" else "" end)")' "$rec" 2>/dev/null || true)"
+        head="${_o%%$'\n'*}"; [[ "$_o" == *$'\n'* ]] && body="${_o#*$'\n'}"
     fi
     [[ -n "$head" ]] || head="took in the goal for issue #$issue: $title"
     [[ -n "$chg" ]] && body+="${body:+$'\n'}$chg"
@@ -63,12 +68,13 @@ _intake_write_result() {
     # the questions intake carried, so the next try still has them.
     # #2678: and what the last list was written from (its input_fp, terms and
     # issue ids), so an unchanged issue still keeps it next time.
-    if [[ "$outcome" != pass && ( "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" || -n "${_INTAKE_PREV_REQ_JSON:-}" ) ]]; then
+    if [[ "$outcome" != pass && ( "${_IREQ_UQ_CARRIED_JSON:-[]}" != "[]" || "${_INTAKE_PREV_META:-{\}}" != "{}" ) ]]; then
         [[ -n "$data_json" ]] || data_json='{}'
-        # Not once this try wrote its own list to the records (#2678): those
-        # records hold a list the last fingerprint never described.
-        local _ipf="${_INTAKE_PREV_REQ_JSON:-null}"; [[ -n "${_INTAKE_REQ_WROTE:-}" ]] && _ipf=null
-        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "$( [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && printf '%s' "$_INTAKE_REQ_META" || printf '%s' "$_ipf")" \
+        # Not once this try wrote to the records (#2678): they now hold what
+        # the last fingerprint never described.
+        local _ipf="${_INTAKE_PREV_META:-{\}}"; [[ -n "${_INTAKE_REQ_WROTE:-}" ]] && _ipf=null
+        [[ "${_INTAKE_REQ_META:-{\}}" != "{}" ]] && _ipf="$_INTAKE_REQ_META"
+        data_json="$(jq -c --argjson u "${_IREQ_UQ_CARRIED_JSON:-[]}" --argjson p "$_ipf" \
             '. + (if $u != [] then {unclear: $u} else {} end) + (($p // {}) | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' \
             <<< "$data_json" 2>/dev/null || printf '%s' "$data_json")"
     fi
@@ -156,11 +162,11 @@ _intake_run_inner() {
     # stage reads these records as its list (earlier_requirements_pair_v).
     # #2678: the list is intake's records, its input_fp, terms and issue ids
     # its last result's.
-    _INTAKE_PREV_REQ_JSON=""
-    if [[ -n "$_art" && -s "$_art/intake-records.json" ]]; then
-        _ireq_records_list_v _INTAKE_PREV_REQ_JSON "$_art/intake-records.json"
-        [[ -s "$_art/intake-result.json" && -n "$_INTAKE_PREV_REQ_JSON" ]] && _INTAKE_PREV_REQ_JSON="$(jq -c --slurpfile r "$_art/intake-result.json" \
-            '. + ($r[0].data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null)))' <<< "$_INTAKE_PREV_REQ_JSON" 2>/dev/null || printf '%s' "$_INTAKE_PREV_REQ_JSON")"
+    _INTAKE_PREV_META="{}" _INTAKE_PREV_FP=""
+    if [[ -n "$_art" && -s "$_art/intake-records.json" && -s "$_art/intake-result.json" ]]; then
+        _INTAKE_PREV_META="$(jq -c '.data // {} | {input_fp, terms, issue_ids} | with_entries(select(.value != null))' "$_art/intake-result.json" 2>/dev/null)" || _INTAKE_PREV_META="{}"
+        [[ -n "$_INTAKE_PREV_META" ]] || _INTAKE_PREV_META="{}"
+        [[ "$_INTAKE_PREV_META" =~ \"input_fp\":\"([^\"]*)\" ]] && _INTAKE_PREV_FP="${BASH_REMATCH[1]}"
     fi
     # #2571, #2678 (ADR-070 §1): the questions intake goes on with are its
     # open question findings, read before this try writes: its check judges them.
@@ -339,12 +345,9 @@ _intake_run_inner() {
     # the issue's words after the re-ask is kept, and named here.
     # #2571: the questions intake goes on with, and what its check dropped. A
     # pass that wrote no list — its check never judged them — keeps those it carried.
-    local _uq_json="${_IREQ_UQ_CARRIED_JSON:-[]}" _uql; _INTAKE_UQ_DROPPED="[]" _INTAKE_UQ_NOTES=""
+    local _uq_json="${_IREQ_UQ_CARRIED_JSON:-[]}"; _INTAKE_UQ_DROPPED="[]" _INTAKE_UQ_NOTES=""
     if [[ -n "$_req_written" ]]; then
         _ireq_questions_result_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
-        for _uql in ${_IREQ_UQ_BAD[@]+"${_IREQ_UQ_BAD[@]}"}; do
-            _INTAKE_UQ_NOTES+="an UNCLEAR line was left out, still not in its form after it was asked again: ${_uql:0:200}"$'\n'
-        done
     fi
     local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}${_INTAKE_UQ_NOTES:-}}" _n
     while IFS= read -r _n; do
@@ -361,7 +364,7 @@ _intake_run_inner() {
         "took in the goal for issue #$issue: ${_title_line:0:60}" \
         "$_ir_data" || return 1
     _intake_pass_summary_write "${_intake_art:+$_intake_art/intake-summary.md}" "$issue" \
-        "${_req_written:+${_INTAKE_REQ_LIST:-}}" "$_chg_md" "${_title_line:0:60}"
+        "${_req_written:+$_art/intake-records.json}" "$_chg_md" "${_title_line:0:60}"
     emit_event "plugin.result" "plugin=intake" \
         "goal_len=${#sanitized}" \
         "platform_count=${#platforms[@]}"

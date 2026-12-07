@@ -10,11 +10,11 @@
 # built both, and its coverage check rejected the design: a try lost on words
 # the list had dropped.
 #
-# LM1 [change] intake keeps a "do not" item as a limit — its LIMIT: line, from
-#              either call, is in its list with limit: true and its "Do not"
-# LM2 [change] a LIMIT: line whose words do not start with "Do not" or "Never"
-#              is asked again
-# LM3 [change] intake's prompts ask for LIMIT: lines
+# LM1 [change] intake keeps a "do not" item as a limit — a record, from either
+#              call, with limit: true and its "Do not" (#2678: the reply form)
+# LM2 [change] a limit whose words do not start with "Do not" or "Never" is
+#              asked again
+# LM3 [change] intake's prompts ask for a limit as a record with limit: true
 # LM4 [change] the requirement list every stage is shown leaves limits out; the
 #              limits list holds them
 # LM5 [change] design's script check asks no SPEC for a limit, and refuses a
@@ -28,8 +28,8 @@
 #              the answer unusable
 # LM9  [change] intake's check cannot remove a limit (#2678: the record form): that
 #              line is refused and asked again (lens review on #2550)
-# LM10 [change] an id keeps its kind from the last list: a limit that comes
-#              back as a requirement, or a requirement as a limit, is asked again
+# LM10 [change] an id keeps its kind: a reply that sets a limit's limit field
+#              again is asked again
 # LM11 [change] a KEPT: or BROKEN: line with no id makes the answer unusable —
 #              it does not stop issue-acceptance
 # LM12 [change] intake's summary counts and lists limits apart from requirements
@@ -52,9 +52,9 @@ set +e
 
 ISSUE_JSON='{"title":"Claim an issue","body":"1. Add the claimed label before the first stage.\n\nDo not build:\n- a check of a CI job status through the GitHub Actions API\n- a do I still hold the claim check before each stage"}'
 
-# _intake_list <out.json> <write reply> <check reply> [<reask reply>] — the list
-# intake's own writer builds, with only the model stubbed. Each call's prompt is
-# kept as $TEST_TEMP_DIR/ip-<n>.
+# _intake_list <dir> <write reply> <check reply> [<reask reply>] — intake's
+# records (<dir>/intake-records.json) as intake writes them, with only the model
+# stubbed. Each call's prompt is kept as $TEST_TEMP_DIR/ip-<n>.
 _intake_list() {
     ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
       # shellcheck source=../../plugins/agent/intake/plugin.sh
@@ -68,40 +68,31 @@ _intake_list() {
           elif [[ -n "$_LR" && "$n" -gt 1 ]]; then printf '%s\n' "$_LR"
           else printf '%s\n' "$_LW"; fi
       }
-      local _j
-      _intake_requirements_json_v _j "$ISSUE_JSON" && printf '%s\n' "$_j" > "$1" ) >/dev/null 2>&1
+      mkdir -p "$1"; _intake_requirements_take "$ISSUE_JSON" "$1/intake-records.json" ) >/dev/null 2>&1
 }
+_lim() { jq -r --arg i "$2" '.records[] | select(.id == $i) | '"$3" "$1/intake-records.json" 2>/dev/null; }
 
 # ── LM1 / LM3 ────────────────────────────────────────────────────────────────
 print_test_section "LM1/LM3: intake keeps a 'do not' item as a limit"
-REQ="$TEST_TEMP_DIR/requirements.json"
-_intake_list "$REQ" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' \
-$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: P1\nlimit: true'
-assert_eq "[LM1] the write call's limit is in the list, marked a limit" "true" \
-    "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .limit' "$REQ" 2>/dev/null)"
-assert_eq "[LM1] ...with its Do not" "Do not build a check of a CI job status through the GitHub Actions API" \
-    "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .text' "$REQ" 2>/dev/null)"
-assert_eq "[LM1] the check call's limit is added, marked a limit" "true" \
-    "$(jq -r '.requirements[] | select(.id == "RQSTG-1") | .limit' "$REQ" 2>/dev/null)"
-assert_eq "[LM1] a requirement is no limit" "null" \
-    "$(jq -r '.requirements[] | select(.id == "RQCLM-1") | .limit' "$REQ" 2>/dev/null)"
-# #2678: later stages find the list as intake's records.
-REQR="$(zb_test_requirements "$TEST_TEMP_DIR/lim-records" "$(cat "$REQ")")"
-_p1="$(cat "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"; _pc="$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)"
-assert_contains "[LM3] the write call asks for LIMIT: lines" "$_p1" "LIMIT: RQSCOP-1 Do not"
+REQ="$TEST_TEMP_DIR/lim1"
+_intake_list "$REQ" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' \
+$'RQSTG: open — Do not build a do I still hold the claim check before each stage\nsource: RQTEXT-1:5\nlimit: true'
+assert_eq "[LM1] the write call's limit is a record, marked a limit" "true" "$(_lim "$REQ" RQNCI-1 .fields.limit)"
+assert_eq "[LM1] ...with its Do not" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ" RQNCI-1 .text)"
+assert_eq "[LM1] the check call's limit is added, marked a limit" "true" "$(_lim "$REQ" RQSTG-1 .fields.limit)"
+assert_eq "[LM1] a requirement is no limit" "null" "$(_lim "$REQ" RQCLM-1 .fields.limit)"
+REQR="$REQ/intake-records.json"
+_p1="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/ip-1" 2>/dev/null)"; _pc="$(tr -s "[:space:]" " " < "$TEST_TEMP_DIR/ip-2" 2>/dev/null)"
+assert_contains "[LM3] the write call asks for a limit as a record, marked (#2678)" "$_p1" "a requirement with the line limit: true"
 assert_contains "[LM3] the check call asks for a limit as a record, marked (#2678)" "$_pc" "the line limit: true"
 
 # ── LM2 ──────────────────────────────────────────────────────────────────────
-print_test_section "LM2: a LIMIT line must say what not to do"
-REQ2="$TEST_TEMP_DIR/requirements-2.json"
-_intake_list "$REQ2" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
-LIMIT: RQNCI-1 a check of a CI job status through the GitHub Actions API (from P1)' 'LOOP_COMPLETE' \
-'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)'
-assert_contains "[LM2] the re-ask says a limit starts with Do not" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" 'starting with "Do not"'
-assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI job status through the GitHub Actions API" \
-    "$(jq -r '.requirements[] | select(.id == "RQNCI-1") | .text' "$REQ2" 2>/dev/null)"
+print_test_section "LM2: a limit must say what not to do"
+REQ2="$TEST_TEMP_DIR/lim2"
+_intake_list "$REQ2" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' 'LOOP_COMPLETE' \
+$'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true'
+assert_contains "[LM2] the re-ask says a limit starts with Do not" "$(cat "$TEST_TEMP_DIR/ip-2" 2>/dev/null)" 'a limit starts "Do not"'
+assert_eq "[LM2] ...and the answer to it is kept" "Do not build a check of a CI job status through the GitHub Actions API" "$(_lim "$REQ2" RQNCI-1 .text)"
 
 # ── LM4 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM4: the lists"
@@ -205,27 +196,27 @@ assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(
 
 # ── LM9 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM9: the check cannot drop a limit"
-REQ9="$TEST_TEMP_DIR/requirements-9.json"
-_intake_list "$REQ9" 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)
-LIMIT: RQNCI-1 Do not build a check of a CI job status through the GitHub Actions API (from P1)' \
+REQ9="$TEST_TEMP_DIR/lim9"
+_intake_list "$REQ9" $'RQCLM: open — Add the claimed label before the first stage.\nsource: RQTEXT-1:2\n\nRQNCI: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true' \
 'RQNCI-1: removed — it is a limit'
-assert_contains "[LM9] the check is asked again: a limit is never removed" "$(cat "$TEST_TEMP_DIR/ip-3" 2>/dev/null)" "RQNCI-1 is a limit"
+assert_contains "[LM9] the check is asked again: a limit is never removed" "$(grep -l 'check the list' "$TEST_TEMP_DIR"/ip-* | xargs cat 2>/dev/null)" "RQNCI-1 is a limit"
+assert_eq "[LM9] ...and the limit stays" "open" "$(_lim "$REQ9" RQNCI-1 .state)"
 
 # ── LM10 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM10: an id keeps its kind"
+# A record's limit field, once set, is never set again: a reply that tries is asked again.
 ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  export _INTAKE_PREV_REQ_JSON="$(cat "$REQ")"
   : > "$TEST_TEMP_DIR/ic10"
   route_to_model() {
       local n; n=$(( $(grep -c . "$TEST_TEMP_DIR/ic10") + 1 )); printf 'x\n' >> "$TEST_TEMP_DIR/ic10"
       printf '%s' "$2" > "$TEST_TEMP_DIR/ip10-$n"
       if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
-      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label before the first stage. (from P1)\nREQUIREMENT: RQNCI-1 a check of a CI job status through the GitHub Actions API (from P1)\nLIMIT: RQSTG-1 Do not build a do I still hold the claim check before each stage (from P1)\n'; fi
+      else printf 'RQNCI-1: open — a check of a CI job status through the GitHub Actions API\nlimit: false\n'; fi
   }
-  # A changed issue: an unchanged one keeps the last list and asks no model.
-  _j=""; _intake_requirements_json_v _j "${ISSUE_JSON/first stage./first stage, every run.}" ) >/dev/null 2>&1
-assert_contains "[LM10] a limit listed as a requirement is asked again" "$(cat "$TEST_TEMP_DIR/ip10-2" 2>/dev/null)" "RQNCI-1 was a limit in the last list"
+  # A changed issue: an unchanged one keeps the records and asks no model.
+  _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-records.json" ) >/dev/null 2>&1
+assert_contains "[LM10] a limit made a requirement is asked again" "$(cat "$TEST_TEMP_DIR/ip10-2" 2>/dev/null)" "limit of RQNCI-1 is set already"
 
 # ── LM11 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM11: a limit line with no id"
@@ -243,7 +234,7 @@ assert_contains "[LM11] ...and it says the line names no limit" \
 # ── LM12 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM12: intake's summary"
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _intake_pass_summary_write "$TEST_TEMP_DIR/intake-summary.md" 1764 "$(cat "$REQ")" "" "t" ) >/dev/null 2>&1
+  _intake_pass_summary_write "$TEST_TEMP_DIR/intake-summary.md" 1764 "$REQR" "" "t" ) >/dev/null 2>&1
 _sm="$(cat "$TEST_TEMP_DIR/intake-summary.md" 2>/dev/null)"
 assert_contains "[LM12] the summary counts only the requirements" "$_sm" "1 requirement(s): RQCLM-1"
 assert_contains "[LM12] ...and the limits apart" "$_sm" "2 limit(s): RQNCI-1, RQSTG-1"

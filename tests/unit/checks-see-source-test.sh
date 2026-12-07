@@ -91,7 +91,7 @@ rm -f "$P"
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() {
             if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-            else printf "REQUIREMENT: RQCLA-1 the holder is read only from the actor's comments (from P1)\n"; fi
+            else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
         }
         _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
     ) >/dev/null 2>&1
@@ -169,11 +169,11 @@ rm -f "$P"
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check the list of requirements"* ]]; then printf '%s' "$2" > "$P"; printf 'LOOP_COMPLETE\n'
-        else printf "REQUIREMENT: RQCLA-1 the holder is read only from the actor's comments (from P1)\n"; fi
+        else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
     }
     _intake_write_requirements "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
 ) >/dev/null 2>&1
-assert_contains "[CS6] the issue it checks the list against, in its numbered parts (#2678)" "$(_against)" "[P2] $ISSUE"
+assert_contains "[CS6] the issue it checks the list against, in its parts, each labelled by its record (#2678)" "$(_against)" "[RQTEXT-1:2] $ISSUE"
 
 print_test_section "CS7: test-author's check of untagged lines"
 rm -f "$P"

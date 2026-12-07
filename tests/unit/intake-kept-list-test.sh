@@ -41,16 +41,17 @@ setup_test_env "intake-kept-list"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-# #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list), _LAST an old requirements.json,
+# #2678: intake keeps its list as records; _LAST is an old requirements.json,
 # which intake never reads (K9).
-_REQ="$TEST_TEMP_DIR/intake-list.json"; _LAST="$ARTIFACT_DIR/requirements.json"
+_REQ="$ARTIFACT_DIR/intake-records.json"; _LAST="$ARTIFACT_DIR/requirements.json"
 
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     if [[ "$2" == *"check the list of requirements"* ]]; then [[ -n "${CHECK_FAILS:-}" ]] && return 1; printf 'LOOP_COMPLETE\n'
-    else printf 'REQUIREMENT: RQLINE-1 Print each line once. (from P1)\nREQUIREMENT: RQCODE-1 Keep the exit code. (from P1)\n'; fi
+    # A writer that finds its records already there has nothing to add.
+    elif [[ "$2" == *"RQLINE-1: open"* ]]; then printf 'LOOP_COMPLETE\n'
+    else printf 'RQLINE: open — Print each line once.\nsource: RQTEXT-1:2\n\nRQCODE: open — Keep the exit code.\nsource: RQTEXT-1:3\n'; fi
     return 0
 }
 _calls() { cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0; }
@@ -61,7 +62,6 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     RES="$ARTIFACT_DIR/intake-result.json"; SUM="$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)"
 }
 _fresh() { rm -f "$_REQ" "$_LAST" "$ARTIFACT_DIR/intake-records.json"; _RUNNER_ENGINE_SHA="engine-a"; _intake; }
@@ -72,11 +72,11 @@ _set_gh_mock "Make the gate quieter" "$_BODY" 0
 # ── K1 ───────────────────────────────────────────────────────────────────────
 _fresh
 assert_eq "[K1] setup: the first run writes the list with its two calls" "2" "$(_calls)"
-_first="$(cat "$_REQ" 2>/dev/null)"
+_first="$(cat "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
 _ev0="$(_kept_events)"
 _intake
 assert_eq "[K1] a second run on the unchanged issue makes no model call" "0" "$(_calls)"
-assert_eq "[K1] ...and keeps the list exactly as it was" "$_first" "$(cat "$_REQ" 2>/dev/null)"
+assert_eq "[K1] ...and keeps the records exactly as they were" "$_first" "$(cat "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
 assert_eq "[K1] ...intake passes" "pass" "$(jq -r '.outcome' "$RES" 2>/dev/null)"
 assert_contains "[K1] ...its summary says the list was kept because the issue is unchanged" "$SUM" "kept"
 assert_eq "[K1] ...and nothing was added or removed" "0 0" \
@@ -139,7 +139,7 @@ rm -f "$ARTIFACT_DIR/intake-records.json"
 printf '%s\n' '{"requirements":[{"id":"RQSTAL-1","text":"an old list'"'"'s requirement"}]}' > "$_LAST"
 _intake
 assert_eq "[K9] an old requirements.json is never read: a fresh list, intake passes" "pass|RQLINE-1 RQCODE-1" \
-    "$(jq -r '.outcome' "$RES" 2>/dev/null)|$(jq -r '[.requirements[].id] | join(" ")' "$_REQ" 2>/dev/null)"
+    "$(jq -r '.outcome' "$RES" 2>/dev/null)|$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null)"
 rm -f "$_LAST"
 
 # ── K10 ──────────────────────────────────────────────────────────────────────

@@ -80,13 +80,13 @@ elif grep -q "EXACT absolute path:" <<< "$prompt"; then
     fi
     jq -n --arg r 'wrote the design' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
-elif grep -q "check a list of requirements" <<< "$prompt"; then
+elif grep -q "check the list of requirements" <<< "$prompt"; then
     # intake's check of its requirement list (#2445): nothing is missing.
-    jq -n --arg r 'MISSING: none' \
+    jq -n --arg r 'LOOP_COMPLETE' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "list every requirement this issue states" <<< "$prompt"; then
     # intake writes the issue's requirement list (#2445).
-    jq -n --arg r 'REQUIREMENT: RQPRTY-1 Add the parity fixture file.' \
+    jq -n --arg r $'RQPRTY: open — Add the parity fixture file.\nsource: RQTEXT-1:1' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # build stage (#467 Pattern 2) — edit the fixture file directly in $PWD

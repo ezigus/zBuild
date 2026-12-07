@@ -17,7 +17,8 @@
 # J2 [guard]  ...never across a blank line, and never into a new KEY:, ANSWER,
 #             list item or LOOP_COMPLETE
 # J3 [change] ...a list under an empty KEY: becomes one KEY: line per item
-# Q1 [change] intake keeps a wrapped requirement whole, and a missing one that
+# Q1 [change] intake keeps a requirement carried on with "| " whole (#2678:
+#             the reply form), and a missing one that
 #             holds ';' stays one requirement
 # Q2 [change] issue-acceptance keeps a wrapped UNMET whole (#2464: its WHY and
 #             QUOTE on the lines that continue it)
@@ -78,17 +79,16 @@ assert_eq "[J6] ...a check's Decision answer is a unit of its own" "2" "$(/usr/b
 (
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
-        if [[ "$2" == *"THE LIST:"* ]]; then printf 'RQRTRY: open — retries 3 times; on the last failure it exits 2\nsource: P2\n'
-        else printf 'REQUIREMENT: RQGATE-1 the gate must reject a test that\n  passes on the old code (from P1)\nREQUIREMENT: RQSUMM-1 the summary names the file (from P1)\n'; fi
+        if [[ "$2" == *"check the list of requirements"* ]]; then printf 'RQRTRY: open — retries 3 times; on the last failure it exits 2\nsource: RQTEXT-1:2\n'
+        else printf 'RQGATE: open — the gate must reject a test that\n| passes on the old code\nsource: RQTEXT-1:1\n\nRQSUMM: open — the summary names the file\nsource: RQTEXT-1:1\n'; fi
     }
     # #2569: what the check says is missing is the issue's own sentence.
-    _j=""; _intake_requirements_json_v _j '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' >/dev/null 2>&1
-    printf '%s' "$_j" > "$TEST_TEMP_DIR/q1.json"
+    _intake_requirements_take '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' "$TEST_TEMP_DIR/q1-records.json" >/dev/null 2>&1
 )
-_q1="$(jq -r '.requirements[].text' "$TEST_TEMP_DIR/q1.json" 2>/dev/null)"
-assert_contains "[Q1] a wrapped requirement is kept whole" "$_q1" "the gate must reject a test that passes on the old code"
+_q1="$(jq -r '.records[] | select(.kind == "requirement") | .text' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
+assert_contains "[Q1] a requirement carried on with \"| \" is kept whole (#2678: the reply form)" "$_q1" "the gate must reject a test that passes on the old code"
 assert_contains "[Q1] a missing requirement holding ';' stays one" "$_q1" "retries 3 times; on the last failure it exits 2"
-assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '.requirements | length' "$TEST_TEMP_DIR/q1.json" 2>/dev/null)"
+assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '[.records[] | select(.kind == "requirement")] | length' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
 
 # ── Q2 ───────────────────────────────────────────────────────────────────────
 (

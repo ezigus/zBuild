@@ -110,8 +110,8 @@ _c_intake() { ( ad="$(_fixture intake)"; export ZBUILD_REPO_ROOT="${ad%/state/ar
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
         if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf '%s' "$2" > "$RAW/intake-check.txt"; _ROUTE_RESPONSE='LOOP_COMPLETE'
-        else [[ -s "$RAW/intake.txt" ]] || printf '%s' "$2" > "$RAW/intake.txt"; _ROUTE_RESPONSE='REQUIREMENT: RQTYPO-1 fix the typo (from P1)'; fi; return 0; }
-    local _j; _intake_requirements_json_v _j '{"title":"Fix a typo","body":"1. Fix the typo in README.md"}' ) >/dev/null 2>&1; }
+        else [[ -s "$RAW/intake.txt" ]] || printf '%s' "$2" > "$RAW/intake.txt"; _ROUTE_RESPONSE=$'RQTYPO: open — fix the typo\nsource: RQTEXT-1:2'; fi; return 0; }
+    _intake_requirements_take '{"title":"Fix a typo","body":"1. Fix the typo in README.md"}' "$ad/intake-records.json" ) >/dev/null 2>&1; }
 _c_design() { ( ad="$(_fixture design)"; export ZBUILD_REPO_ROOT="${ad%/state/artifacts}"
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/design.txt"; return 1; }
@@ -157,7 +157,7 @@ _c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
     zb_test_issue_output "$sd" "ISSUE-TEXT: make the stage write its result" >/dev/null
     ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-          if [[ "$2" == *"check the list of requirements"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE='REQUIREMENT: RQRSLT-1 the stage writes its result (from P1)'; fi; return 0; }
+          if [[ "$2" == *"check the list of requirements"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQRSLT: open — the stage writes its result\nsource: RQTEXT-1:1'; fi; return 0; }
       _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' ) >/dev/null 2>&1
     jq -n --arg g "$sd/intake-result.json" --arg r "$sd/intake-records.json" \
         '{schema_version:2, stage:"issue-check", inputs:{a:$g, r:$r}}' > "$sd/idx.json"

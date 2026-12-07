@@ -52,7 +52,7 @@ _REQ="$ARTIFACT_DIR/intake-records.json"
 # covers how); here, its two requirements are numbered by the engine.
 route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-    else printf 'REQUIREMENT: RQLIST-1 Test: intake writes the list. Fails on main. (from P1)\nREQUIREMENT: RQLBL-1 the SPEC-2 label in tests/x-test.sh still passes (from P1)\n'; fi
+    else printf 'RQLIST: open — Test: intake writes the list. Fails on main.\nsource: RQTEXT-1:2\n\nRQLBL: open — the SPEC-2 label in tests/x-test.sh still passes\nsource: RQTEXT-1:3\n'; fi
 }
 _set_gh_mock "One list of requirements" "1. Test: intake writes the list. Fails on main.
 2. the SPEC-2 label in tests/x-test.sh still passes" 0
@@ -63,7 +63,7 @@ intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 assert_eq "[Q1] intake passes on an issue" "pass" \
     "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] the list is intake's records file" "2|intake" "$(jq -r '"\(.schema)|\(.by)"' "$_REQ" 2>/dev/null || echo MISSING)"
-assert_eq "[Q1] each requirement a requirement record under the id its line gives (#2462), in order" "RQLIST-1 RQLBL-1" \
+assert_eq "[Q1] each requirement a requirement record under the next number for its code (#2678), in order" "RQLIST-1 RQLBL-1" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
 assert_eq "[Q1] an identifier in a requirement's words is text, never an id" \
     "the SPEC-2 label in tests/x-test.sh still passes" \

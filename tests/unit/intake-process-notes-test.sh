@@ -14,7 +14,7 @@
 #             removed with the check's reason, so it never comes back
 # P4 [guard]  a removal of an id the list does not have is asked again
 # P5 [change] (#2527) the check call is shown each removed item with its words
-#             and why, not only its id, and told such an item needs no line
+#             and why, not only its id, and told never to use its id again
 # P6 [change] (#2527) ...and a removal of an id the list does not have is
 #             asked again, saying it is not in what it was shown, never "name a
 #             listed id".
@@ -36,9 +36,8 @@ setup_test_env "intake-process-notes"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-# #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list).
-_REQ="$TEST_TEMP_DIR/intake-list.json"
+# #2678: intake keeps its list as records; each assertion reads them.
+_REQ="$ARTIFACT_DIR/intake-records.json"
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
@@ -52,20 +51,19 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ" "$ARTIFACT_DIR/intake-records.json"
+    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
-_ids() { jq -r '[.requirements[]?.id] | join(" ")' "$_REQ" 2>/dev/null; }
+_ids() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "removed") | .id] | join(" ")' "$_REQ" 2>/dev/null; }
 _prompt() { tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-$1" 2>/dev/null; }
 
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage.\n\nOrder: do not run this in parallel with #1714.' 0
 
 # ── P1 / P2 / P3 ─────────────────────────────────────────────────────────────
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: RQTEXT-1:3'
        [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 assert_contains "[P1] the writing call is told a note about when to run the work is not a requirement" \
@@ -73,12 +71,12 @@ assert_contains "[P1] the writing call is told a note about when to run the work
 assert_contains "[P2] the check call may move it to removed, saying why (#2678: the record form)" "$(_prompt 2)" "LOOP-2: removed — <why>"
 assert_eq "[P3] the note leaves the list" "RQRHYD-1" "$(_ids)"
 assert_eq "[P3] ...kept as removed, with the check's reason" \
-    "RQORDE-1|Do not run this in parallel with #1714.|it says when to run the work; no change can show it" \
-    "$(jq -r '.removed[]? | select(.id == "RQORDE-1") | "\(.id)|\(.text)|\(.reason)"' "$_REQ" 2>/dev/null)"
+    "RQORDE-1|Order: do not run this in parallel with #1714.|it says when to run the work; no change can show it" \
+    "$(jq -r '.records[]? | select(.id == "RQORDE-1" and .state == "removed") | "\(.id)|\(.text)|\([.history[] | select(.state == "removed")] | last | .why)"' "$_REQ" 2>/dev/null)"
 assert_eq "[P3] intake passes" "pass" "$OUTCOME"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2'
        [2]=$'RQNOPE-1: removed — never listed'
        [3]=$'LOOP_COMPLETE')
 _intake
@@ -90,17 +88,16 @@ assert_not_contains "[P6] ...never to name a listed id" "$(_prompt 3)" "name onl
 # ── P5 ───────────────────────────────────────────────────────────────────────
 # The last run removed the order note (P3's list); the issue has since changed,
 # so both calls are made again.
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage. (from P1)\nREQUIREMENT: RQORDE-1 Do not run this in parallel with #1714. (from P1)'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: RQTEXT-1:3'
        [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrder: do not run this in parallel with #1714.' 0
-REPLY=([1]=$'REQUIREMENT: RQRHYD-1 Rehydrate every stage, in order. (from P1)' [2]=$'LOOP_COMPLETE')
+REPLY=([1]=$'RQRHYD-1: open — Rehydrate every stage, in order.' [2]=$'LOOP_COMPLETE')
 rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
-assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Do not run this in parallel with #1714."
+assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Order: do not run this in parallel with #1714."
 assert_contains "[P5] ...and why it was removed" "$(_prompt 2)" "it says when to run the work; no change can show it"
-assert_contains "[P5] ...and told it needs nothing" "$(_prompt 2)" "An item already removed needs nothing"
+assert_contains "[P5] ...and told never to use its id again" "$(_prompt 2)" "ALREADY REMOVED (not requirements; never use their ids again)"
 
 cleanup_test_env
 print_test_results

@@ -10,7 +10,7 @@
 # are given only the issue, and one turn each, so neither reads the code.
 #
 # I1 [change] a numbered list in the issue becomes one requirement per item,
-#             each with the id its line gives (#2462), kept as intake's records
+#             each a record numbered from intake's records (#2678)
 # I2 [change] the check's missing items are added to the list
 # I3 [change] the first call is given the issue and asked for every requirement
 #             it states; it is told it is given only the issue and may not read
@@ -41,27 +41,26 @@ setup_test_env "intake-requirements-model"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-# #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list).
-_REQ="$TEST_TEMP_DIR/intake-list.json"
+# #2678: intake keeps its list as records; each assertion reads them.
+_REQ="$ARTIFACT_DIR/intake-records.json"
+_reqs() { jq -r '[.records[]? | select(.kind == "requirement" and .state != "removed") | '"$1"'] | join("'"${2:- }"'")' "$_REQ" 2>/dev/null || echo MISSING; }
 
-# The model: call 1 lists requirements ($WRITE_REPLY), call 2 checks them
-# ($CHECK_REPLY); FAIL_CALL=n makes call n fail with rc 124.
+# The model: the writing call answers $WRITE_REPLY, the check $CHECK_REPLY;
+# FAIL_CALL=n makes call n fail with rc 124.
 WRITE_REPLY=""; CHECK_REPLY="LOOP_COMPLETE"; FAIL_CALL=0
 route_to_model() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/calls"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$n"
     [[ "$FAIL_CALL" == "$n" ]] && return 124
-    if [[ "$n" == 1 ]]; then printf '%s\n' "$WRITE_REPLY"; else printf '%s\n' "$CHECK_REPLY"; fi
+    if [[ "$2" == *"check the list of requirements"* ]]; then printf '%s\n' "$CHECK_REPLY"; else printf '%s\n' "$WRITE_REPLY"; fi
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$ARTIFACT_DIR/intake-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
 
@@ -73,16 +72,14 @@ _body='The gate prints every line twice.
 _set_gh_mock "Make the gate quieter" "$_body" 0
 
 # ── I1 / I3 / I4 ─────────────────────────────────────────────────────────────
-WRITE_REPLY='REQUIREMENT: RQPRNT-1 Print each line once. (from P1)
-REQUIREMENT: RQEXIT-1 Keep the exit code. (from P1)'
-CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: P5'   # #2678: the record form
+WRITE_REPLY=$'RQPRNT: open — Print each line once.\nsource: RQTEXT-1:3\n\nRQEXIT: open — Keep the exit code.\nsource: RQTEXT-1:4'
+CHECK_REPLY=$'RQCNT: open — Say how many lines it printed.\nsource: RQTEXT-1:5'   # #2678: the record form
 _intake
 assert_eq "[I1] intake passes" "pass" "$OUTCOME"
 assert_eq "[I1] the list is intake's records (#2678)" "intake" "$(jq -r '.by' "$ARTIFACT_DIR/intake-records.json" 2>/dev/null || echo MISSING)"
-assert_eq "[I1][I2] one requirement per item, with its id, the check's missing one added" "RQPRNT-1 RQEXIT-1 RQCNT-1" \
-    "$(jq -r '[.requirements[].id] | join(" ")' "$_REQ" 2>/dev/null || echo MISSING)"
-assert_eq "[I1] RQPRNT-1 is the first item's words" "Print each line once." "$(jq -r '.requirements[0].text' "$_REQ" 2>/dev/null)"
-assert_eq "[I2] the check's missing item is added last" "Say how many lines it printed." "$(jq -r '.requirements[2].text' "$_REQ" 2>/dev/null)"
+assert_eq "[I1][I2] one requirement per item, numbered from intake's records, the check's missing one added" "RQPRNT-1 RQEXIT-1 RQCNT-1" "$(_reqs .id)"
+assert_eq "[I1] RQPRNT-1 is the first item's words" "Print each line once." "$(jq -r '.records[] | select(.id == "RQPRNT-1") | .text' "$_REQ" 2>/dev/null)"
+assert_eq "[I2] the check's missing item is added last" "Say how many lines it printed." "$(_reqs .text '|' | awk -F'|' '{print $NF}')"
 _p1="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-1" 2>/dev/null)"
 assert_contains "[I3] the first call is given the issue" "$_p1" "Keep the exit code."
 assert_contains "[I3] ...and asked for every requirement it states" "$_p1" "every requirement this issue states"
@@ -100,25 +97,22 @@ assert_eq "[I5] each call has one turn" "1" \
 # ── I6 ───────────────────────────────────────────────────────────────────────
 FAIL_CALL=1; _intake; FAIL_CALL=0
 assert_eq "[I6] a call that times out ends intake timed_out" "timed_out" "$OUTCOME"
-assert_eq "[I6] ...and no list is written" "" "$(cat "$_REQ" 2>/dev/null)"
+assert_eq "[I6] ...and no requirement is written" "" "$(_reqs .id 2>/dev/null)"
 
 # ── I7 ───────────────────────────────────────────────────────────────────────
 # Behaviour, not text: an issue made only of checkboxes gets exactly the list
 # the model wrote — nothing scraped from the body joins it (review on #2446).
 _set_gh_mock "Checkbox issue" $'- [ ] first box\n- [x] second box' 0
-WRITE_REPLY='REQUIREMENT: RQREAD-1 what the model read (from P1)'; CHECK_REPLY='LOOP_COMPLETE'
+WRITE_REPLY=$'RQREAD: open — what the model read\nsource: RQTEXT-1:2'; CHECK_REPLY='LOOP_COMPLETE'
 _intake
-assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" \
-    "$(jq -r '[.requirements[].text] | join("|")' "$_REQ" 2>/dev/null || echo MISSING)"
+assert_eq "[I7] the list is the model's alone; no checkbox is scraped into it" "what the model read" "$(_reqs .text '|')"
 
 # ── I8 ───────────────────────────────────────────────────────────────────────
-WRITE_REPLY='LIMIT: RQNCI-1 a CI status check (from P1)'
+WRITE_REPLY=$'RQNCI: open — a CI status check\nsource: RQTEXT-1:2\nlimit: true'
 CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[I8] an answer that breaks a rule twice: unusable" "unusable" "$OUTCOME"
-# This stub answers the re-ask with the check's reply: what it still breaks is
-# that it has no REQUIREMENT: lines.
-assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" "it has no REQUIREMENT: lines"
+assert_contains "[I8] ...and the reason names the rule the last answer broke" "$(jq -r '.reason' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null)" 'RQNCI is a limit, and a limit starts "Do not"'
 
 cleanup_test_env
 print_test_results
