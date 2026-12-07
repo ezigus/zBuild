@@ -9,7 +9,7 @@
 #   B1 [change] the body names the issue, the goal, each work item, the files
 #               changed and the test result
 #   B2 [change] it carries no review findings or advisory-review section
-#   B3 [guard]  values from the plan are escaped (no raw HTML)
+#   B3 [guard]  values from design's records are escaped (no raw HTML)
 #   B4 [change] (#2433/R9) the review findings that did not send the change
 #               back — low ones and ones already there — are listed, each with
 #               its lens; with none, there is no such section
@@ -27,8 +27,10 @@ setup_test_env "pr-open-body"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
 
-PLAN="$TEST_TEMP_DIR/plan.json"
-jq -n '{goal:"Retry uploads <b>twice</b>", steps:[{id:"step-1",description:"add the retry"},{id:"step-2",description:"test the retry"}]}' > "$PLAN"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# The plan is design's records (#2678): its title is the goal, its steps the work items.
+PLAN="$(ZBUILD_RUN_ID=pr-open-body ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSTITL: proposed — Retry uploads <b>twice</b>\ntype: title\n\nDSRTRY: proposed — it retries\ntype: spec\ntag: code\nrequirements: RQRTRY-1\nparts: When: an upload fails\nparts: Then: it is tried again\n\nDSSTEP: proposed — add the retry\ntype: step\nareas: src/upload.sh\nserves: DSRTRY-1\n\nDSSTEP: proposed — test the retry\ntype: step\nareas: src/upload.sh\nserves: DSRTRY-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 _body="$(_pr_open_compose_body 42 "$PLAN" pass $'src/upload.sh\ntests/upload-test.sh' "" false)"
 
 print_test_section "B1: what the PR is for"
