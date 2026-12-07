@@ -110,7 +110,7 @@ _build_hold() {
             | if (isstep($s) | not) then .hard += ["line \($o.line): \($o.code) names no design step: step: <one of the steps shown>"]
               elif $have[$s] != null then .hard += ["line \($o.line): step \($s) has your change record \($have[$s]): change it by its id"]
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
-              elif $o.state == "done" and (doneok($o.text; $o.fields.quote) | not) then .hard += ["line \($o.line): \($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
+              elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .hard += ["line \($o.line): \($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
           elif ($o.op == "move" or $o.op == "note") and ($by[$o.id].kind // "") == "change"
                and (($o.to // $by[$o.id].state) == "done")
