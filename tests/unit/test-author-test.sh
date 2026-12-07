@@ -60,6 +60,9 @@ _TA_RC=0
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-test-author}" ZBUILD_STAGE_TRY=1
 
 # The stubs come AFTER the source, the convention every other agent-plugin unit
 # test follows (build-acceptance-charter-test.sh:33-37). The plugin sources
@@ -95,19 +98,11 @@ _setup() {
     _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; _R="$_S/repo"
     mkdir -p "$_A" "$_R/tests"
     export ZBUILD_REPO_ROOT="$_R" ZBUILD_ARTIFACT_DIR="$_A"
-    printf '%s\n' 'assert_eq "[SPEC-1] placeholder" "1" "$got"' > "$_R/tests/acc-test.sh"
+    printf '%s\n' 'assert_eq "[DSSPEC-1] placeholder" "1" "$got"' > "$_R/tests/acc-test.sh"
     ( cd "$_R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
-    cat > "$_A/design.md" <<'EOF'
-# Design
-```acceptance
-SPEC-1[change]: plugin-specific fields live under data:{} not at the top level
-SPEC-2[no-code]: the top-level result keys are unchanged
-SPEC-3[done]: results already carry a schema_version evidence: tests/acc-test.sh
-SPEC-4[doc]: the result doc says where plugin fields go
-WIRING: scripts/thing.sh
-```
-EOF
+    # Design's records (#2678), by design's own reply path.
+    zb_test_design "$_A" $'DSSPEC: proposed — plugin-specific fields live under data:{} not at the top level\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: a plugin writes its result\nparts: Then: its fields are under data\n\nDSSPEC: proposed — the top-level result keys are unchanged\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSSPEC: proposed — results already carry a schema_version\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/acc-test.sh | assert_eq\nparts: When: a result is written\nparts: Then: it carries a schema_version\n\nDSSPEC: proposed — the result doc says where plugin fields go\ntype: spec\ntag: doc\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — scripts/thing.sh\ntype: wiring\nfiles: scripts/thing.sh' > /dev/null
     # The implementation, sitting right beside the design where a careless
     # prompt builder would sweep it in.
     printf 'diff --git a/x b/x\n+exit_code at top level\n' > "$_A/diff.patch"
@@ -129,7 +124,7 @@ assert_contains "[TA-P1] a [change] requirement says its test must fail before a
 # #2517: a [done] requirement gets a test too, which need not fail first.
 assert_contains "[T1] a [no-code] requirement says its test must pass after and need not fail before" \
     "$_P" "its test must pass after this change; it need not fail before"
-assert_contains "[T1] a [done] requirement is in the prompt (#2517)" "$_P" "SPEC-3 [done] results already carry a schema_version"
+assert_contains "[T1] a [done] requirement is in the prompt (#2517)" "$_P" "DSSPEC-3 [done] results already carry a schema_version"
 assert_contains "[T1] ...its test need not fail before" "$_P" \
     "the code from before this change already does this: its test must pass after this change; it need not fail before"
 # #2525 (ADR-069 §6): a [doc] requirement has no test, so it is not asked for.
@@ -153,18 +148,13 @@ assert_eq "[SPEC-4][guard] a completed pass is outcome=pass" \
 
 # ─── T2 (#2517): every requirement already done → the model still writes their tests ─
 _setup alldone
-cat > "$_A/design.md" <<'EOF'
-# Design
-```acceptance
-SPEC-1[done]: results already carry a schema_version evidence: tests/acc-test.sh
-WIRING: none
-```
-EOF
+rm -f "$_A/design-records.json"
+zb_test_design "$_A" $'DSSPEC: proposed — results already carry a schema_version\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/acc-test.sh | assert_eq\nparts: When: a result is written\nparts: Then: it carries a schema_version\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 rm -f "$_TA_PROMPT"
 set +e; test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1; _rc_ad=$?; set -e
 assert_eq "[T2] a design whose requirements are all done still calls the model" "present" \
     "$([[ -s "$_TA_PROMPT" ]] && echo present || echo absent)"
-assert_contains "[T2] ...asking for the done requirement's test" "$(cat "$_TA_PROMPT" 2>/dev/null)" "SPEC-1 [done]"
+assert_contains "[T2] ...asking for the done requirement's test" "$(cat "$_TA_PROMPT" 2>/dev/null)" "DSSPEC-1 [done]"
 assert_eq "[T2] ...and the stage passes" "0" "$_rc_ad"
 
 # ─── Router failure ─────────────────────────────────────────────────────────
@@ -229,12 +219,12 @@ assert_contains "[SPEC-8][change] the prompt says a [SPEC-n] tag not in this con
 print_test_section "SPEC-9: stale tags are stripped mechanically after authoring"
 _setup s9
 git -C "$_R" checkout -qb work   # #2520: a stale tag is stripped only on a line the branch added
-printf '%s\n' 'assert_eq "[SPEC-1] placeholder" "1" "$got"' 'assert_eq "[SPEC-5] old contract: ANSI bytes stripped" "x" "$y"' 'assert_eq "[SPEC-12] old contract too" "a" "$b"' > "$_R/tests/acc-test.sh"
+printf '%s\n' 'assert_eq "[DSSPEC-1] placeholder" "1" "$got"' 'assert_eq "[DSSPEC-5] old contract: ANSI bytes stripped" "x" "$y"' 'assert_eq "[DSSPEC-12] old contract too" "a" "$b"' > "$_R/tests/acc-test.sh"
 _TA_RC=0
 test_author_run "test-author" "$_S/pipeline-state.json" >/dev/null 2>&1 || true
-assert_eq "[SPEC-9][change] a tag whose number is not in the contract is removed" "0" "$(grep -c '\[SPEC-5\]\|\[SPEC-12\]' "$_R/tests/acc-test.sh" || true)"
+assert_eq "[SPEC-9][change] a tag whose number is not in the contract is removed" "0" "$(grep -c '\[DSSPEC-5\]\|\[DSSPEC-12\]' "$_R/tests/acc-test.sh" || true)"
 assert_contains "[SPEC-9][change] …the assertion itself stays" "$(cat "$_R/tests/acc-test.sh")" 'old contract: ANSI bytes stripped'
-assert_contains "[SPEC-9][guard] a tag in the contract is kept" "$(cat "$_R/tests/acc-test.sh")" '[SPEC-1] placeholder'
+assert_contains "[SPEC-9][guard] a tag in the contract is kept" "$(cat "$_R/tests/acc-test.sh")" '[DSSPEC-1] placeholder'
 assert_eq "[SPEC-9][change] the strip is recorded as an event" "1" "$(grep -c '"test_author.stale_tags_dropped"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
 
 
