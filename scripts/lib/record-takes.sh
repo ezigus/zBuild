@@ -69,6 +69,9 @@ zb_rec_loop_take() {
 # fails is its own rc, never a reply (ADR-060 §8).
 _zb_rec_call_ask() {
     local _out="" _rc=0 _copy=""
+    # No reply file and no answers file: the final answer is the reply, as it
+    # comes — no capture of its own (ADR-065).
+    if [[ -z "${_ZBC_REPLY_FILE:-}" && -z "${_ZBC_JUDGE_FILE:-}" ]]; then route_to_model "${_ZBC_TIER:-T2}" "$1" </dev/null; return; fi
     [[ -n "${_ZBC_REPLY_FILE:-}" ]] && { : > "$_ZBC_REPLY_FILE" 2>/dev/null || true; }
     _out="$(route_to_model "${_ZBC_TIER:-T2}" "$1" </dev/null)" || _rc=$?
     if [[ -n "${_ZBC_REPLY_FILE:-}" ]]; then
