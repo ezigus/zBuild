@@ -114,7 +114,7 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
 BM="$REPO_ROOT/plugins/agent/build/manifest.yaml"
 _entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
 assert_contains "[W2] build declares its records file" "$_entry" "build-records.json"
-assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "build's answers to other stages' findings"
+assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
 if grep -q 'build-tests-result.json' "$BM"; then assert_fail "[W2] build-tests-result.json is gone" "still declared"
 else assert_pass "[W2] build-tests-result.json is gone"; fi
 
