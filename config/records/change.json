@@ -1,18 +1,58 @@
 {
-  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field; another stage states its status on it, holds, or raises a finding about it.",
+  "_doc": "A change: the work done for a step (ADR-077 §2). Its raiser makes every move and sets every field (a done step quotes the line that does it); another stage states its status on it, holds, or raises a finding about it.",
   "initial": "open",
-  "states": ["open", "done", "wrong", "not-mine"],
-  "closed": ["done"],
-  "moves": [
-    {"from": ["open"], "to": "done"},
-    {"from": ["open"], "to": "wrong"},
-    {"from": ["open"], "to": "not-mine"},
-    {"from": ["done", "wrong", "not-mine"], "to": "open"}
+  "states": [
+    "open",
+    "done",
+    "wrong",
+    "not-mine"
   ],
-  "answers": ["holds"],
+  "closed": [
+    "done"
+  ],
+  "moves": [
+    {
+      "from": [
+        "open"
+      ],
+      "to": "done"
+    },
+    {
+      "from": [
+        "open"
+      ],
+      "to": "wrong"
+    },
+    {
+      "from": [
+        "open"
+      ],
+      "to": "not-mine"
+    },
+    {
+      "from": [
+        "done",
+        "wrong",
+        "not-mine"
+      ],
+      "to": "open"
+    }
+  ],
+  "answers": [
+    "holds"
+  ],
   "fields": {
-    "step": {"type": "string"},
-    "files": {"type": "array"},
-    "type": {"type": "string"}
+    "step": {
+      "type": "string"
+    },
+    "files": {
+      "type": "array"
+    },
+    "type": {
+      "type": "string"
+    },
+    "quote": {
+      "type": "string"
+    }
   }
 }

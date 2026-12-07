@@ -103,30 +103,9 @@ _design_hold() {
     return 0
 }
 
-# _design_findings_set <records> <check> <findings> — one write of a check's
-# findings this try (<findings>: one a line, "<about id or empty><US><text>"):
-# a finding no open record of that check holds (by its text) is made, about the
-# part it names, of the kind design-part; a closed one is reopened; each open
-# one of that check not found again is closed. Rc of the write.
-_design_findings_set() {
-    local rec="$1" check="$2" items="${3:-}" ops
-    [[ -z "$items" && ! -s "$rec" ]] && return 0
-    local -a cur=(--argjson cur 'null')
-    [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "${_DCK_ID_PREFIX:-DS}CHCK" '
-        ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
-        | ($have | map({key: .text, value: .}) | from_entries) as $by
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: .[0], text: (.[1:] | join(" "))}] | unique_by(.text) as $want
-        | [ ($want[] | . as $w | $by[$w.text] as $r
-              | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
-                                    fields: ({type: "own-check", check: $check, kinds: ["design-part"]} + (if $w.about != "" then {about: [$w.about]} else {} end))}
-                elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
-                else empty end),
-            ($have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; .text == $r.text) | not)
-              | {op: "move", id: .id, to: "closed", at: .state}) ]' 2>/dev/null)" || return 3
-    [[ "$ops" == "[]" ]] && return 0
-    zb_rec_apply "$rec" design "$ops" > /dev/null
-}
+# _design_findings_set <records> <check> <findings> — a check's findings this
+# try, as every stage keeps them (zb_stage_findings_set): kind design-part.
+_design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS}CHCK" "$2" design-part "${3:-}"; }
 
 # _design_open_findings_v <var> <records> — design's open findings of its own
 # checks (not its questions), one a line: "<id>: <text>".

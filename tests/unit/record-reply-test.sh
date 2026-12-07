@@ -33,6 +33,8 @@
 #             fills an empty one
 # P12 [change] under a not-mine answer, kinds: names the kinds that must change
 #             (each a kind of the rules), kept with the answer: it re-points it
+# P13 [change] a new record may name a state its kind's first state moves to:
+#             made in its first state and moved, in one write
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -242,7 +244,7 @@ $_c1: done — and again
 
 TEFAST-1: closed — not a word a finding is answered with
 
-BUSTEP: done — not its first state
+BUSTEP: shut — not its first state
 
 BUSTEP: open
 
@@ -267,7 +269,7 @@ assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not i
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
 assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
 assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered fixed, wrong or not-mine, not shut")"
-assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
+assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not shut')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
 assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
 assert_eq "[P4] a lower-case word naming no field of the kind" "yes" "$(_w 'line 16: a change has no field colour')"
@@ -508,5 +510,17 @@ assert_eq "[P12] under a not-mine answer, kinds: names what must change, kept wi
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
 kinds: nonsense"; _rc=$?
 assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF 'kinds names no kind of the rules: nonsense' <<< "$_probs")"
+
+# ── P13: a new record in a state its first state moves to ───────────────────
+_m13="$(zb_rec_message engine build "" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONE: done — the step is done\nkind: change'; _rc=$?
+assert_eq "[P13] a new record may name a state its first state moves to: made, then moved" "0|done" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
+_B13="$T/records-b13.json"; cp "$BU" "$_B13"
+_a13() { printf '%s\n' $'BUDONE: done — the step is done\nkind: change'; }
+zb_rec_reply_take "$_B13" "$(zb_rec_message engine build "" "" "$_B13")" "$ST" _a13 p > /dev/null 2>&1
+assert_eq "[P13] ...written in one write: the record in that state, its first state in its history" "done|open done" \
+    "$(jq -r '.records[] | select(.id == "BUDONE-1") | .state' "$_B13")|$(jq -r '.records[] | select(.id == "BUDONE-1") | [.history[].state] | join(" ")' "$_B13")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONX: shut — a state the kind lacks\nkind: finding'; _rc=$?
+assert_eq "[P13] ...a state its first state does not move to is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'a new finding starts open, not shut' <<< "$_probs")"
 
 print_test_results

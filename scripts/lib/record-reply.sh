@@ -164,7 +164,7 @@ def fieldval($kn; $key; $val):
               else .ops[.cur].note.kinds = $ks | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
-                  or ($mine[$op.id].set | index($fkey)) != null)
+                  or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
@@ -194,14 +194,16 @@ def fieldval($kn; $key; $val):
       ($o.kindline.kind // $S.creates[0]) as $kn | ($o.kindline.line // $o.line) as $kl
       # The kind line'"'"'s own words are never echoed: a model wrote them.
       | if ($S.creates | index($kn)) == null then .probs += ["line \($kl): \($S.by) creates \($S.creates | words), and this is no kind it creates"]
-        elif $o.state != $rules[$kn].initial then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
+        # A state its first state moves to is made, then moved (#2678).
+        elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
+          then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn end
-      | .ops[$i] |= {op, kind, code, text, fields, line} end)
+      | .ops[$i] |= ({op, kind, code, text, fields, line} + (if .state != $rules[$kn].initial then {to: .state} else {} end)) end)
 # A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o

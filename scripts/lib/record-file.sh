@@ -171,7 +171,11 @@ def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "sta
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
-  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num)
+  # A new record made in a state its first state moves to (#2678): made, then
+  # moved, in the same change.
+  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num) as $r
+    | if $r.error or (($o.to // "") == "") then $r
+      else ($r.store | move($r.out; $o.to; {})) as $m | if $m.error then $m else {out: $r.out, store: $m.store} end end
   elif $o.op == "move" then (at($o.id // "") as $i
     | if ($o | has("at")) and $i != null and .records[$i].state != $o.at then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at)"}
       else move($o.id // ""; $o.to // ""; $o.note // {}) end)

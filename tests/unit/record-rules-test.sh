@@ -55,6 +55,7 @@ move change done,wrong,not-mine > open
 field change step string
 field change files array
 field change type string
+field change quote string
 kind design-part initial=proposed states=proposed,removed closed=removed answers=holds
 move design-part proposed > removed
 move design-part removed > proposed

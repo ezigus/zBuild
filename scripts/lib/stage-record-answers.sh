@@ -126,3 +126,48 @@ zb_stage_routed_v() {
     done <<< "$out"
     return 0
 }
+
+# zb_stage_findings_set <records> <stage> <code> <check> <kinds> <findings> [keep] —
+# one write of a check's findings this try (#2678; the same for every stage):
+# <findings> one a line, "<about id or empty><US><text>". A finding no record
+# of that check holds (by its text) is made under <code>, of type own-check,
+# naming <kinds> (space separated) and the record it is about; a closed one is
+# reopened; each open one of that check not found again is closed — unless
+# [keep] (a try whose check did not run to the end: what it did not find, it did
+# not look for). Rc of the write; 0 with nothing to change.
+zb_stage_findings_set() {
+    local rec="$1" st="$2" code="$3" check="$4" kinds="$5" items="${6:-}" keep="${7:-}" ops
+    [[ -z "$items" && ! -s "$rec" ]] && return 0
+    local -a cur=(--argjson cur 'null')
+    [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
+    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" '
+        ($kinds | split(" ") | map(select(. != ""))) as $k
+        | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
+        | ($have | map({key: .text, value: .}) | from_entries) as $by
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: .[0], text: (.[1:] | join(" "))}] | unique_by(.text) as $want
+        | [ ($want[] | . as $w | $by[$w.text] as $r
+              | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
+                                    fields: ({type: "own-check", check: $check, kinds: $k} + (if $w.about != "" then {about: [$w.about]} else {} end))}
+                elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
+                else empty end),
+            (if $keep != "" then empty else
+              $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; .text == $r.text) | not)
+              | {op: "move", id: .id, to: "closed", at: .state} end) ]' 2>/dev/null)" || return 3
+    [[ "$ops" == "[]" ]] && return 0
+    zb_rec_apply "$rec" "$st" "$ops" > /dev/null
+}
+
+# zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> — after
+# a validator's take (#2678; the same for every stage): each open finding of the
+# stage whose check starts with <check-prefix> and that the validator did not
+# raise again (<raised-json>: [{about, check}]) is closed — the validator closes
+# its own (ADR-077 step 8). Rc of the write; 0 with nothing to change.
+zb_stage_validator_close() {
+    local ops
+    [[ -s "$1" ]] || return 0
+    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+        | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
+        | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
+    [[ "$ops" == "[]" ]] && return 0
+    zb_rec_apply "$1" "$2" "$ops" > /dev/null
+}

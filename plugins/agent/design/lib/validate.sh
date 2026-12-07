@@ -170,16 +170,9 @@ _dval_words_v() {
 }
 
 # _dval_close <records> — after the take: each open finding of the validator
-# it did not raise again this try (_DVAL_RAISED) is closed. Rc of the write.
-_dval_close() {
-    local ops
-    [[ -s "$1" ]] || return 0
-    ops="$(jq -c --argjson raised "${_DVAL_RAISED:-[]}" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))
-        | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
-        | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
-    [[ "$ops" == "[]" ]] && return 0
-    zb_rec_apply "$1" design "$ops" > /dev/null
-}
+# it did not raise again this try (_DVAL_RAISED) is closed, as every stage's
+# validator closes its own (zb_stage_validator_close).
+_dval_close() { zb_stage_validator_close "$1" design "validator:" "${_DVAL_RAISED:-[]}"; }
 
 # _design_validate <records> <requirements> <issue> <limits> <terms> <tier> —
 # the validator's call and its take. Sets _DESIGN_VAL_OUTCOME to the failed

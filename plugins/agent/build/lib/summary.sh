@@ -21,12 +21,9 @@ source "${BASH_SOURCE[0]%/*}/steps.sh"
 # sources this file alone.
 declare -F zb_reply_join_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/reply-units.sh" 2>/dev/null || true
-# #2527: build's answers are read by the one answer reader (ADR-068 §6).
-# shellcheck source=../../../../scripts/lib/stage-answers.sh
-source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-answers.sh"
-# Build's answers to the findings it is given (split from here, #2574).
-# shellcheck source=answers.sh
-source "${BASH_SOURCE[0]%/*}/answers.sh"
+# Build's own findings, kept as every stage keeps a check's (#2678).
+# shellcheck source=records.sh
+source "${BASH_SOURCE[0]%/*}/records.sh"
 # #2108: the false-completion guard spawns TESTFILEs under the same scrub the
 # acceptance gate uses (env-scrub.sh sources nothing, so no cycle).
 if ! declare -F _zbuild_make_fresh_shell >/dev/null 2>&1; then
@@ -174,24 +171,14 @@ _build_write_rate_limited_summary() {
 }
 
 # Writes build_verdict back to caller's scope (no `local` on it here).
-# _build_not_reproduced <response_text> — the paths the model reported as not
-# reproducing, one per line (#2183). Its own fact: it ran them and they passed.
-# Read from build's answer `ANSWER … : wrong — not reproduced: <path>`
-# (#2322), markdown and case allowed, and from the older `NOT_REPRODUCED: <path>`.
+# _build_not_reproduced <artifact_dir> — the paths build answered, this try,
+# were not reproduced: each answer of its own, wrong — not reproduced: <path>
+# (#2678: read from its records), one a line. The engine re-runs the stage
+# that raised the finding to check (ADR-068).
 _build_not_reproduced() {
-    local line seen="" restore re _joined
-    # #2460: a wrapped answer is read whole.
-    zb_reply_join_v _joined "${1:-}"
-    re='^[[:space:]>*`_-]*(answer[[:space:]].*[[:space:]])?not[ _]reproduced[*`_]*[[:space:]]*:[[:space:]]*[*`]*([^[:space:]*`]+)'
-    restore="$(shopt -p nocasematch)"
-    shopt -s nocasematch
-    while IFS= read -r line; do
-        [[ "$line" =~ $re ]] || continue
-        case "$seen" in *$'\n'"${BASH_REMATCH[2]}"$'\n'*) continue ;; esac
-        seen+=$'\n'"${BASH_REMATCH[2]}"$'\n'
-        printf '%s\n' "${BASH_REMATCH[2]}"
-    done <<< "$_joined"
-    eval "$restore"
+    [[ -s "${1%/}/build-records.json" ]] || return 0
+    jq -r --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '.answers[]? | select(.state == "wrong" and (.run // "") == $run and (.try // 0) == $try)
+        | .text | capture("^\\s*not reproduced\\s*:\\s*(?<p>\\S+)"; "i").p // empty' "${1%/}/build-records.json" 2>/dev/null
 }
 
 _build_write_build_summary() {
@@ -244,16 +231,16 @@ _build_write_build_summary() {
 
     # #2565 (ADR-071, ADR-072 §3): a finished try answers every design step; a
     # step refused or unanswered makes it unusable, and build goes round again.
-    _BUILD_STEP_FINDINGS=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_DISP="" _BUILD_STEP_RAN=0
-    # The answers — this try's and those an earlier try's result carries — read
-    # once: the summary keeps them and the trace check reads them (#2629).
-    local _sum_answers_json="[]" _sum_afj="{}"
-    _build_answers_json_v _sum_answers_json _sum_afj
+    _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_DISP="" _BUILD_STEP_RAN=0 _BUILD_STEP_VAL=0
     # #2677: its findings close only when its checks ran to the end (all).
     local _sum_build_reason="" _sum_scope=add
+    # #2678: a reply that could not be used, even when asked again, is the try's.
+    if [[ "$build_verdict" == pass && -n "${_BUILD_TAKE_FAIL:-}" ]]; then
+        build_verdict="$_BUILD_TAKE_FAIL"; build_reason="reply_unusable${_BUILD_TAKE_WHY:+: $_BUILD_TAKE_WHY}"
+    fi
     if [[ "$build_verdict" == pass ]]; then
         # shellcheck disable=SC2154  # repo_root, artifact_dir, tier from caller scope
-        _build_steps_check "${_ROUTE_LOOP_LAST_RESPONSE:-}" "${repo_root:-}" "${artifact_dir:-}" "${tier:-T2}"
+        _build_steps_check "${repo_root:-}" "${artifact_dir:-}" "${tier:-T2}"
         # #2629 (ADR-075 §2): every file the round changed traces to a step or
         # to a finding answered done.
         local _sum_n_steps=${#_BUILD_STEP_FINDINGS[@]} _sum_files=""
@@ -265,12 +252,11 @@ _build_write_build_summary() {
         if [[ "$_BUILD_STEP_RC" -eq 130 ]]; then build_verdict="interrupted"; build_reason="sigint"
         # ADR-072 §3: a judging call that could not run is no pass.
         elif [[ -n "$_BUILD_STEP_DISP" ]]; then build_verdict="$_BUILD_STEP_DISP"; build_reason="design_steps_check_failed"
-        elif [[ $_sum_n_steps -gt 0 ]]; then build_verdict="unusable"; build_reason="design_steps_not_done"
+        elif [[ $_sum_n_steps -gt 0 || $_BUILD_STEP_VAL -gt 0 ]]; then build_verdict="unusable"; build_reason="design_steps_not_done"
         elif [[ ${#_BUILD_STEP_FINDINGS[@]} -gt 0 ]]; then build_verdict="unusable"; build_reason="untraced_change"
-        # #2574 (ADR-072 §5): a step handed to another stage is open — no pass —
-        # and nothing more build can do this round: the round ends, so the
-        # stage it was handed to runs.
-        elif [[ ${#_BUILD_STEP_WAITING[@]} -gt 0 ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
+        # #2574 (ADR-072 §5): a step handed to design is open — no pass — and
+        # nothing more build can do this round: the round ends, so design runs.
+        elif [[ " ${_BUILD_STEP_LINES[*]:-} " == *"(waits on design)"* ]]; then build_verdict="fail"; build_reason="design_steps_handed_on"; fi
     fi
 
     # shellcheck disable=SC2154  # scope_violations[] injected via dynamic scope from caller
@@ -279,22 +265,19 @@ _build_write_build_summary() {
             | jq -R . | jq -sc . 2>/dev/null || echo '[]')"
     fi
 
-    # #2565: the step lines, one a line, joined in the shell.
-    local _sum_step_f="" _sum_step_a=""
-    # Set only once steps.sh is loaded; a caller without it has no steps.
-    [[ -n "${_BUILD_STEP_FINDINGS[*]:-}" ]] && printf -v _sum_step_f '%s\n' "${_BUILD_STEP_FINDINGS[@]}"
+    # #2565: the step lines, one a line, joined in the shell; each step finding
+    # "<about><US><text>".
+    local _sum_step_f="" _sum_step_a="" _sum_i
+    for _sum_i in "${!_BUILD_STEP_FINDINGS[@]}"; do _sum_step_f+="${_BUILD_STEP_ABOUT[_sum_i]:-}"$'\x1f'"${_BUILD_STEP_FINDINGS[_sum_i]}"$'\n'; done
     [[ -n "${_BUILD_STEP_LINES[*]:-}" ]] && printf -v _sum_step_a '%s\n' "${_BUILD_STEP_LINES[@]}"
-    # #2574 (R1): a step handed to another stage, waiting for it: its finding
-    # stays, naming who fixes it (#2677), and the round ends (ends_round).
-    local _sum_step_w="" _sum_out="" _sum_items="[]"
-    [[ -n "${_BUILD_STEP_WAITING[*]:-}" ]] && printf -v _sum_step_w '%s\n' "${_BUILD_STEP_WAITING[@]}"
+    local _sum_out="" _sum_items=""
     local _sum_issue="${issue:-0}"
     [[ "$_sum_issue" =~ ^[0-9]+$ ]] || _sum_issue=0
 
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
     # -c: the summary is one line, and its findings after it, one line (#2677).
     _sum_out="$(jq -nc \
-        --arg step_waiting "$_sum_step_w" --arg build_reason "${build_reason:-}" --argjson afj "$_sum_afj" \
+        --arg build_reason "${build_reason:-}" \
         --argjson schema_version 4 \
         --argjson issue "$_sum_issue" \
         --argjson files_changed "${files_changed_json:-[]}" \
@@ -308,10 +291,7 @@ _build_write_build_summary() {
         --arg offl "${_BUILD_VSCP_OFF_LIMITS_NL:-}" \
         --argjson loop_input_tokens "${loop_input_tokens:-0}" \
         --argjson loop_output_tokens "${loop_output_tokens:-0}" \
-        --argjson not_reproduced "$(_build_not_reproduced "${_ROUTE_LOOP_LAST_RESPONSE:-}" | jq -R . | jq -sc . 2>/dev/null || echo '[]')" \
-        --argjson answers "$_sum_answers_json" \
-        --argjson findings_shown "${_ZB_ANS_SHOWN:-0}" \
-        --arg unanswered "${_ZB_ANS_MISSING:-}" \
+        --argjson not_reproduced "$(_build_not_reproduced "${artifact_dir:-}" | jq -R . | jq -sc . 2>/dev/null || echo '[]')" \
         --arg failing_acceptance_testfile "${_inert_failing_testfile:-}" \
         --arg notes "Build stage completed. Diff written to artifact; not applied." \
         --arg build_data_kind "${build_data_kind:-}" \
@@ -320,20 +300,19 @@ _build_write_build_summary() {
         --argjson round "$(_build_round_json "${iterations:-0}" 2>/dev/null || printf 'null')" \
         '
         # #2508 (ADR-030 §8): its change to the test folders, or to a file that
-        # is off limits, was put back. #2565: one findings list — each step
-        # refused, a still-failing test (#2460), and the changes put back;
-        # #2677: each one a record, naming who fixes it.
+        # is off limits, was put back. #2565: each step refused, a still-failing
+        # test (#2460), and the changes put back are findings of build (#2678:
+        # "<about><US><text>", kept by the shared writer).
         ( ($offl | split("\n") | map(select(length > 0))) as $fl
           | ($scope_violations - $fl) as $tv
           | ( (if ($tv | length) > 0 then [
-                "you changed \($tv | join(", ")) in the test folders, which only the stage that writes the tests may change; it was put back — change the code instead, or, if a test should change, answer its finding: not mine — the test must change: <test file>: <why>"] else [] end)
+                "you changed \($tv | join(", ")) in the test folders, which only the stage that writes the tests may change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, kinds: test, saying why"] else [] end)
             + (if ($fl | length) > 0 then [
-                "you changed \($fl | join(", ")), which no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end) ) as $tx
-          | ( ($step_findings | split("\n") | map(select(length > 0)))
+                "you changed \($fl | join(", ")), which no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end)
             + (if $failing_acceptance_testfile != "" then [
                 "you said the work was done but changed no file, and \($failing_acceptance_testfile) still fails — make it pass by changing the code"] else [] end)
-            + $tx | map({fix: "code", text: .}) )
-            + ($step_waiting | split("\n") | map(select(length > 0) | split("\u001f") | {fix: .[0], text: (.[1:] | join(" "))})) ) as $items
+            | map("\u001f" + .) ) as $tx
+          | ([$step_findings | split("\n")[] | select(length > 0)] + $tx) | join("\n") ) as $items
         | ({
             schema_version: $schema_version,
             issue: $issue,
@@ -361,24 +340,19 @@ _build_write_build_summary() {
             + (if ($not_reproduced | length) > 0 then {not_reproduced: $not_reproduced} else {} end)
             # #2464 (ADR-068 §6, ADR-072 §5): what build did about each finding it
             # received — a `wrong` sends that finding back to its judge.
-            + (if ($answers | length) > 0 then {answers: $answers} else {} end)
-            + {findings_shown: $findings_shown}
-            # #2565: the answer to each design step, and each step refused.
+            # #2565: the answer to each design step (its change records).
             + ($step_answers | split("\n") | map(select(length > 0)) | if length > 0 then {steps: .} else {} end)
-            + (if $unanswered != "" then {unanswered: ($unanswered | split("\n"))} else {} end)
-            # #2574: the text of each finding it answered travels with the answer.
-            + (if ($afj | length) > 0 then {answer_findings: $afj} else {} end)
-            + (if ($step_waiting | length) > 0 and $build_reason == "design_steps_handed_on" then {ends_round: true} else {} end)
+            + (if $build_reason == "design_steps_handed_on" then {ends_round: true} else {} end)
             ) as $d | if ($d | length) > 0 then {data: $d} else {} end )),
           $items
         ')"
-    _sum_items="${_sum_out##*$'\n'}"; _sum_out="${_sum_out%$'\n'*}"
-    [[ "$_sum_items" == "["* ]] || _sum_items="[]"
-    # #2677: its findings and its answers to records, in build-records.json in
-    # one write; a records file it cannot write ends the try broken, in the
-    # library's words.
-    _build_records_set "${artifact_dir:-}" "$_sum_scope" "$_sum_items" \
-        || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
+    _sum_items="$(jq -r '.' <<< "${_sum_out##*$'\n'}" 2>/dev/null)"; _sum_out="${_sum_out%$'\n'*}"
+    # #2677, #2678: its own findings, as every stage keeps a check's; only a try
+    # whose checks ran to the end closes one it no longer finds.
+    if [[ "$_sum_scope" == all || -n "$_sum_items" ]]; then
+        _build_findings_set "${artifact_dir:-}" "$_sum_scope" "$_sum_items" \
+            || { build_verdict="broken"; _sum_build_reason="$_BUILD_REC_FAIL"; }
+    fi
     # shellcheck disable=SC2154  # output_summary_json from the caller's scope
     [[ "$_sum_out" == "{"* ]] && atomic_write "$output_summary_json" <<< "$_sum_out" \
         && stage_result_add "$output_summary_json" "$build_verdict" "${_sum_build_reason:-${build_reason:-unknown}}"
