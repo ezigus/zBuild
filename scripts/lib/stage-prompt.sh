@@ -311,8 +311,14 @@ These rules are the same for every stage.
   changes. Name the file and the function, or quote the text.
 EOF
     # ADR-068 §6: a call that does the stage's work answers every finding it
-    # is given; a judging call (fresh) judges, and is not asked to.
-    _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_ZB_ANSWER_FORMS}"$'\n'
+    # is given; a judging call (fresh) judges, and is not asked to. A stage
+    # that keeps records answers in its own record form, shown in its own part
+    # (ADR-077 §8, #2678): the ANSWER lines are for a stage with none.
+    local _sbr_rk=""
+    declare -F zb_manifest_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh" 2>/dev/null
+    declare -F zb_manifest_records_v >/dev/null 2>&1 && zb_manifest_records_v _sbr_rk "$manifest" creates 2>/dev/null
+    if [[ -n "$_sbr_rk" ]]; then _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}"
+    else _sbr_fo="${_head_full}${_confirm}${_budget}${_rules}${_ZB_ANSWER_FORMS}"$'\n'; fi
     _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"
 }
 

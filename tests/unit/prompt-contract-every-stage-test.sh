@@ -33,6 +33,8 @@
 #                shared wording (zb_record_form_v): text that carries on, the
 #                only lines, and a quote: line that holds only the quote — the
 #                rule the block-form prompts state (#2609), kept for records
+#   E9 [change]: (#2678 review) a stage that keeps records is not also shown the
+#                engine's ANSWER line form, which its take refuses
 #   E8 [change]: every stage that answers other stages' findings shows its
 #                not mine with the kinds: line that names what must change
 #                (ADR-077 §6) — design as build and test-author do
@@ -327,6 +329,17 @@ for _s in design build test-author; do
     [[ "$_t8" =~ \<its\ id\>:\ not-mine\ —\ [^:]*\ kinds:\ \<the\ kind\ that\ must\ change ]] || _bad8+="$_s "
 done
 assert_eq "[E8] every stage that answers findings shows a not mine with its kinds: line" "" "$_bad8"
+
+# ─── E9: one answer form ───────────────────────────────────────────────────
+# The engine's rules, as it builds them for each stage's working call.
+_bad9=""
+for _s in intake issue-check design build test-author; do
+    _r9="" _r9f=""
+    _stage_block_rules_pair_v _r9 _r9f "$_s" "$TEST_TEMP_DIR/state9" "$REPO_ROOT/plugins/agent/$_s/manifest.yaml" 2>/dev/null
+    [[ -n "$_r9" ]] || { _bad9+="$_s(no rules) "; continue; }
+    [[ "$_r9" == *'ANSWER <its id>'* ]] && _bad9+="$_s "
+done
+assert_eq "[E9] a stage that keeps records is shown no ANSWER line form, only its own record form" "" "$_bad9"
 
 cleanup_test_env
 print_test_results
