@@ -131,13 +131,21 @@ _ta_test_items_v() {
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
     # Files, and each file's SPECs, in name order: the same order each try.
     local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"
-    # Each file's digest, in one git call for all of them.
-    local -a _tf=() _dg=(); local _i=0
+    # Each file's digest (#2579 R3, #2477): its content, the version of each SPEC
+    # it proves, and the content of the files the design wires — what its
+    # judgement depends on, opened or not. One git call, one jq.
+    local -a _tf=() _dg=() _wf=(); local _i=0 _w="" _wd="" _sv=""
     read -ra _tf <<< "$fs"
-    (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" 2>/dev/null || true)
+    zb_design_load "$d" 2>/dev/null || true
+    for _w in ${_ZBD_WIRING:-}; do [[ "$_w" != none && -f "${ZBUILD_REPO_ROOT:-$PWD}/$_w" ]] && _wf+=("$_w"); done
+    (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" ${_wf[@]+"${_wf[@]}"} 2>/dev/null || true)
+    _wd="${_dg[*]:${#_tf[@]}}"
+    local -A _svv=()
+    while IFS=$'\x1f' read -r _w _sv; do [[ -n "$_w" ]] && _svv[$_w]="$_sv"; done < <(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "design-part") | "\(.id)\u001f\(rec_lastmove)"' "$d" 2>/dev/null)
     for f in "${_tf[@]}"; do
         _acceptance_sort_words_v id "${byf[$f]}"
-        _tti+="$f"$'\x1f'"$id"$'\x1f'"${_dg[_i]:-}"$'\x1e'; _i=$((_i + 1))
+        _sv=""; for _w in $id; do _sv+=" $_w@${_svv[$_w]:-}"; done
+        _tti+="$f"$'\x1f'"$id"$'\x1f'"${_dg[_i]:-}${_sv}${_wd:+ wires:$_wd}"$'\x1e'; _i=$((_i + 1))
     done
     return 0
 }

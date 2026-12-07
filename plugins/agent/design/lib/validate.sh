@@ -130,7 +130,7 @@ EOF2
 # open about the same thing for the same problem is kept, not made twice; a
 # closed one is reopened.
 _dval_hold() {
-    local out k t q a ok
+    local out k t q a ok ln
     out="$(jq -c --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
             --slurpfile f <(if [[ -s "$_DESIGN_RECF" ]]; then cat "$_DESIGN_RECF"; else printf 'null'; fi) '
         # ADR-072 (#2543): the status three facts give.
@@ -142,24 +142,24 @@ _dval_hold() {
         | ($shown | split(" ") | map(select(. != ""))) as $sh
         | ($checks | split(" ")) as $ck
         | ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine
-        | reduce .[] as $o ({ops: [], hard: [], said: {}, about: {}, quotes: [], raised: [], notes: [], qclose: []};
+        | reduce .[] as $o ({ops: [], hard: [], soft: [], said: {}, about: {}, quotes: [], raised: [], notes: [], qclose: []};
             if $o.op == "answer" then .said[$o.id] = true | .ops += [$o]
             elif $o.op == "move" and $o.to == "closed" and ($qq | index($o.id)) != null then
               .said[$o.id] = true | .qclose += [$o]
-            elif $o.op == "note" and ($o.note.text // "" | test("^\\s*holds"; "i") | not) then .hard += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"]
+            elif $o.op == "note" and ($o.note.text // "" | test("^\\s*holds"; "i") | not) then .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"]
             elif $o.op == "note" then .said[$o.id] = true | .notes += [$o]
             elif $o.op == "new" and $o.kind == "finding" then
               ($o.fields.check // "") as $c | ($o.fields.about // []) as $ab
-              | if ($ck | index($c)) == null then .hard += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
-                elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .hard += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
-                elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown, about: <its id>"]
-                elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .hard += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
-                elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
-                elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .hard += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]
-                elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .hard += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
+              | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
+                elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
+                elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown, about: <its id>"]
+                elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
+                elif ($o.fields.quote // "") == "" then .soft += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
+                elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .soft += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]
+                elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .soft += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
                 else (if $c == "status" then .x = " — it is [\(status($o.fields))], not [\(tagof($ab[0]))]" else .x = "" end) as $s
-                  | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote}]
-                  | .raised += [{about: $ab[0], check: "validator:\($c)"}]
+                  | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote, line: $o.line}]
+                  | .raised += [{about: $ab[0], check: "validator:\($c)", line: $o.line}]
                   | ([$mine[] | select(.fields.about[0] == $ab[0] and .fields.check == "validator:\($c)")][0]) as $r
                   | if $r == null then .ops += [$o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "none" then "requirement" else "design-part" end]})]
                     elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: ($o.text + $x)}, line: $o.line}]
@@ -167,9 +167,9 @@ _dval_hold() {
             else .hard += ["line \($o.line): the check states holds on a requirement, notes a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s
         | .hard += [($rq + $pt)[] | select(($s.said[.] // false) and ($s.about[.] // false)) | "\(.) is answered and has a finding about it: give it one"]
-        | .hard += [($rq + $pt)[] | select(($qq | index(.)) == null) | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
-        # ADR-073 §5: a question left unjudged stays open; it never makes the answer unusable.
-        | .soft = [$qq[] | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
+        # ADR-072 §3: an item with no answer costs only itself (asked again once,
+        # then left to the next try); a question left unjudged stays open (ADR-073 §5).
+        | .soft += [($rq + $pt)[] | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
         | .ops += .notes' <<< "$1" 2>/dev/null)" || return 2
     _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
     _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
@@ -183,28 +183,35 @@ _dval_hold() {
         _qi=$((_qi + 1))
     done < <(jq -r '.qclose[] | "\(.id)\u001f\(.note.text // "")"' <<< "$out")
     _ZB_REC_HOLD_OPS="$(jq -c "[.qclose[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
-    _DVAL_RAISED="$(jq -c '.raised' <<< "$out")"
-    # Every quote is checked: one that is not there never stops the run.
-    while IFS=$'\x1f' read -r k t a q; do
+    # Every quote is checked; a finding whose quote is not there is left out
+    # (ADR-072 §3: it costs only its own item).
+    local _badl=""
+    while IFS=$'\x1f' read -r k t a ln q; do
         [[ -n "$k" ]] || continue
         if [[ "$t" == new-owner ]]; then
             judge_quote_check_v ok "$q" "" "${_DVAL_BASE:-$_DVAL_REPO}" "${_DVAL_BASE:-$_DVAL_REPO}" && continue
-            _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok in the code from before this change"
+            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok in the code from before this change"; _badl+=" $ln"
         elif [[ "$t" == status ]]; then
             judge_quote_check_v ok "$q" "" "$_DVAL_REPO" "$_DVAL_BASE" && continue
-            _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok"
+            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $ok"; _badl+=" $ln"
         else
             # A part's quote is at least three of its words (#2567), so it names that part.
             if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && "$(wc -w <<< "$q")" -lt 3 ]]; then
-                _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; continue
+                _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; _badl+=" $ln"; continue
             fi
             _dval_words_v ok "$a"
             _judge_holds "$ok" "$q" && continue
             # #2527 (ADR-070 §4): a requirement's quote may be the issue's own words.
             [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
-            _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"
+            _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"; _badl+=" $ln"
         fi
-    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.q)"' <<< "$out")
+    done < <(jq -r '.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q)"' <<< "$out")
+    _ZB_REC_HOLD_OPS="$(jq -c --arg b " $_badl " '[.[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)]' <<< "$_ZB_REC_HOLD_OPS")"
+    _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$out")"
+    # What this answer leaves without a verdict (a question aside: it stays open).
+    _DVAL_LEFT="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_DVAL_RAISED" \
+        '([$ops[] | select(.op == "answer" or .op == "note") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
+         | [$ids | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" ")' 2>/dev/null)"
     return 0
 }
 
@@ -230,7 +237,7 @@ _dval_close() {
 _design_validate() {
     local rec="$1" rf="$2" issue="$3" lims="$4" terms="$5" tier="$6" msg="" reqv="" desv="" ids="" rids="" pids="" rc=0
     local -a files=("$rec")
-    _DESIGN_VAL_OUTCOME="" _DVAL_RAISED="[]"
+    _DESIGN_VAL_OUTCOME="" _DVAL_RAISED="[]" _DVAL_LEFT=""
     # ADR-072 §4 (#2678: as build's and test-author's validators): a part or
     # question is judged when it has no holds since its latest change; the
     # requirements whenever anything is judged, or one has no holds of
@@ -279,7 +286,11 @@ _design_validate() {
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_ask "$framed" _dval_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
-        0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; } ;;
+        0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
+           # ADR-072 §3: its good verdicts are kept; an item still unjudged after
+           # the one re-ask makes the check unusable, and the next try asks for it.
+           local _left="${_DVAL_LEFT:-}"
+           [[ -z "$_left" ]] || { _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="not judged: $_left${_ZB_REC_TAKE_NOTES:+ ($_ZB_REC_TAKE_NOTES)}"; return 1; } ;;
         4) local _rv _rr; _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rv _rr 2>/dev/null || true
            _DESIGN_VAL_OUTCOME="$(router_reason_disposition "${_rr:-router_rc_nonzero}" 2>/dev/null)"; [[ -n "$_DESIGN_VAL_OUTCOME" ]] || _DESIGN_VAL_OUTCOME=unavailable; return 1 ;;
         2) _DESIGN_VAL_OUTCOME=unusable; _DESIGN_VAL_WHY="$_ZB_REC_TAKE_WHY"; return 1 ;;

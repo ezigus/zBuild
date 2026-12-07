@@ -30,6 +30,9 @@
 #             requirements are not asked again, though they and the issue's
 #             words are shown
 # E11 [change] a quote of a part is at least three of its words
+# P1 [change] (#2472, ADR-072 §3) a bad line costs only its own item: the good
+#             verdicts are kept though the check ends unusable, and the next try
+#             asks only for what is missing
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -116,6 +119,13 @@ assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "qu
 print_test_section "E11: a quote is three words"
 _fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "w" not-asked DSSHAP-1 "the")"
 assert_eq "[E11] a one-word quote cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
+
+print_test_section "P1: a bad line costs only its own item"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
+assert_eq "[P1] one bad finding: the check ends unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
+_run $'DSSHAP-1: proposed — holds'
+assert_eq "[P1] the next try asks only for what is missing; its good verdicts were kept" "|DSSHAP-1" \
+    "$_DESIGN_VAL_OUTCOME|$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")"
 
 print_test_section "E5/E6: the decisions"
 _fresh; _run "$OK$OKS$(_f "the decision: the terms put the label calls in the plugin" contradicts DSDECI-1 "which calls gh issue edit itself")"

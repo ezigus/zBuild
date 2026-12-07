@@ -17,7 +17,9 @@
 #              not judged again until its file changes (its digest) — or raises
 #              a finding about it (corresponds, unasked), or about a SPEC no
 #              test can prove (untestable, for design); one it does not raise
-#              again is closed
+#              again is closed; a test record is judged again when a SPEC it
+#              proves changes, or a file the design wires changes (#2579 R3,
+#              #2477: the code its test exercises, opened or not)
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -84,6 +86,17 @@ _JUDGE=$'TACHCK: open — the assertion checks the printed value, not the kept o
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] its file changed: judged again; a finding about it (corresponds), open" "2|1|validator:corresponds" \
     "$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].fields.check')"
+# A SPEC it proves changes (design edits its own part): judged again.
+_JUDGE="$_tid: written — holds"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_apply "$D" design '[{"op":"field","id":"DSFLAG-1","field":"parts","value":["When: run with --flag 8","Then: 8 is kept"]}]' > /dev/null )
+: > "$TEST_TEMP_DIR/judged"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] a SPEC it proves changed: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
+# A file the design wires changes: judged again.
+( cd "$R" && printf 'read_flag() { flag="$1"; echo kept; }\n' > scripts/zbuild )
+: > "$TEST_TEMP_DIR/judged"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] a file the design wires changed: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
+: > "$TEST_TEMP_DIR/judged"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR3] ...and kept once judged" "0" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 printf '# changed\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept — ACCEPTED IF: it says what is printed\ncheck: untestable\nabout: DSFLAG-1\n\n'"$_tid: written — holds"
 _ta_check "$D" "$R" T2 "$A"
