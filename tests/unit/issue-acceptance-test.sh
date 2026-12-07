@@ -44,6 +44,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 print_test_header "issue-acceptance: the change against the issue (#1849)"
 setup_test_env "issue-acceptance"
@@ -75,10 +77,11 @@ _setup() {
     printf '{}' > "$_S/pipeline-state.json"
     # #2364: each input as its writer makes it, found by what it is.
     zb_test_issue_output "$_in" "${2:-Migrate the plugin. Acceptance: - [ ] no artifact paths in code - [ ] an interrupted push reports unavailable}" >/dev/null
-    printf '%s\n' '# Design' '```acceptance' 'SPEC-1[change]: the plugin reads its inputs from the index' 'TESTFILES:' 'SPEC-1: tests/t.sh' 'WIRING: none' '```' > "$_in/design.md"
+    # Design's records (#2678), by design's own reply path.
+    ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSINDX: proposed — the plugin reads its inputs from the index\ntype: spec\ntag: code\nrequirements: RQINDX-1\nparts: When: the plugin runs\nparts: Then: it reads its inputs from the index\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-    jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design.md" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
+    jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design-records.json" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
         '{inputs: {a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
     # #2482: no git repository, so no branch diff — the index's diff.patch is the change.
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
@@ -144,7 +147,7 @@ _setup s7
 printf '{"inputs":{}}\n' > "$_S/stage-inputs.json"
 # Real-looking outputs on disk, but not in the index: they are not read.
 zb_test_issue_output "$_S" "on-disk issue" >/dev/null
-printf '%s\n' '```acceptance' 'SPEC-1[change]: on disk' '```' > "$_A/design.md"
+ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_test_design "$_A" $'DSDISK: proposed — on disk\ntype: decision' > /dev/null
 _IA_ANSWER=$'MET: no artifact paths in code\nMET: an interrupted push reports unavailable'
 _run
 assert_eq "[SPEC-7] no index entry → nothing to judge against (unreadable), whatever is on disk" "unreadable" "$(_res .data.judgement)"
