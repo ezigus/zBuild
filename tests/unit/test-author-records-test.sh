@@ -15,7 +15,10 @@
 #              reopens a closed one found again
 # TR3 [change] a try that ended before its checks ran (a report that ended the
 #              round, a cut-off call) closes none
-# TR4 [change] its answer to another stage's record is kept in its own file:
+# (TR4, TR5's not-mine to itself, TR8's routed file: test-author's answers are
+#  written by its take — test-author-reply-form-test.sh, stage-record-answers-
+#  test.sh; build's routed files are gone.)
+# TR4 [retired] its answer to another stage's record is kept in its own file:
 #              done (or wrong) answered, not mine not-mine naming who fixes it
 #              when it says (code, design); the answer's text is whole
 # TR5 [change] only a real answer to a record it was shown is written: not one
@@ -104,9 +107,6 @@ _TA_ANSWERS=(); _ta_collect_answers "$_reply" "$_prompt"
 _TA_REC_LINES=()
 _ta_records_write "$ART" none
 _ans() { jq -r --arg i "$1" '[.answers[] | select(.id == $i)][-1] | "\(.state)|\((.kinds // []) | join(","))|\(.text)"' "$R"; }
-assert_eq "[TR4] done is kept as an answer on test's record, its text whole" "fixed||done — the assertion now waits for the release" "$(_ans "$_id1")"
-assert_eq "[TR4] not mine naming the code is not-mine for the code" "not-mine|change|not mine — the code must change: lib/lock.sh: the lock is never released" "$(_ans "$_id2")"
-assert_eq "[TR4] not mine naming the design is not-mine for the design" "not-mine|design-part|not mine — the design must change: SPEC-4 names no release" "$(_ans "$_id3")"
 
 # ── TR5 ──────────────────────────────────────────────────────────────────────
 assert_eq "[TR5] an answer to a finding no records file holds is not written there" "0" "$(jq '[.answers[] | select(.id == "RLREDTEAM-4")] | length' "$R")"
@@ -121,7 +121,6 @@ ANSWER $_id3: not mine — the test author must change it" "$_prompt"
 _TA_REC_LINES=("test"$'\x1f'"SPEC-9: kept beside bad answers")
 _ta_records_write "$ART" add; _rc=$?
 assert_eq "[TR5] an empty answer, or one with no answer word, is not written, and never stops the write" "0|TAREC-4|open|test" "$_rc|$(_rec "SPEC-9: kept beside bad answers")"
-assert_eq "[TR5] ...a not mine naming test-author itself names no one" "not-mine|" "$(_ans "$_id3" | cut -d'|' -f1,2)"
 assert_eq "[TR5] ...and the empty and wordless ones are not there" "0|0" \
     "$(jq --arg i "$_id1" '[.answers[] | select(.id == $i and .text == "")] | length' "$R")|$(jq --arg i "$_id2" '[.answers[] | select(.id == $i and (.text | test("could not tell")))] | length' "$R")"
 
@@ -138,7 +137,6 @@ SPEC-5: Given x
 _ta_write_code_findings "$ART" "ANSWER $_id2: not mine — the code must change: lib/lock.sh: never released"
 assert_eq "[TR8] a not mine to a record is not handed to build's file too" "no" "$([[ -e "$ART/test-author-code-result.json" ]] && echo yes || echo no)"
 _ta_write_code_findings "$ART" "ANSWER RLREDTEAM-4: not mine — the code must change: lib/x.sh: no guard"
-assert_contains "[TR8] ...one to a finding of a stage not yet moved still is" "$(jq -r '[.data.findings[].text] | join(" ")' "$ART/test-author-code-result.json" 2>/dev/null)" "RLREDTEAM-4"
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
 # TR9: a before-run finding is matched by what it found, never by its log tail
@@ -179,7 +177,9 @@ _t1="$(ZBUILD_ISSUE="$_iss" acceptance_spec_tag DSFLAG-1)"; _t2="$(ZBUILD_ISSUE=
 printf 'assert "%s parses" 1 1\nassert "%s prints" 1 1\n' "$_t1" "$_t2" > "$R11/tests/unit/flag-test.sh"
 printf 'assert "%s prints" 1 1\n' "$_t2" > "$R11/tests/unit/print-test.sh"
 git -C "$R11" add -A && git -C "$R11" commit --quiet -m base
-printf '# Design\n\n```acceptance\nDSFLAG-1[code]: the flag parses\n  When: it runs\n  Then: it is set\nDSFLAG-2[code]: its value prints\n  When: it runs\n  Then: it prints\n```\n' > "$A11/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+zb_test_design "$A11" $'DSFLAG: proposed — the flag parses\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: it runs\nparts: Then: it is set\n\nDSFLAG: proposed — its value prints\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: it runs\nparts: Then: it prints' > /dev/null
 _tr11() { jq -r '[.records[]? | select(.kind == "test") | "\(.fields.file)|\(.state)|\(.fields.requirements | join(","))|\(.fields.type)"] | join(";")' "$A11/test-author-records.json" 2>/dev/null; }
 ( export ZBUILD_REPO_ROOT="$R11" ZBUILD_ISSUE="$_iss"; _TA_ANSWERS=(); _TA_REC_LINES=(); _ta_records_write "$A11" all )
 assert_eq "[TR11] a test record for each test file, naming the SPECs it proves" \
