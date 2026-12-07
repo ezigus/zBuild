@@ -15,6 +15,11 @@
 #   parts: When: the CLI is run with --flag 7
 #   parts: Then: the value 7 is kept
 #
+#   zb_test_design_specs <artifact_dir> <CODE|tag|words[|evidence]>… — the
+#       same, for a design of SPECs alone: each spec one record DS<CODE> (its
+#       requirement RQ<CODE>-1; a code or done SPEC with a When and a Then),
+#       then a wiring record of none. A code given twice is DS<CODE>-1, -2 …
+#
 # Sourced by tests: no set -euo pipefail.
 
 [[ -n "${_ZB_TEST_DESIGN_FIXTURE_LOADED:-}" ]] && return 0
@@ -38,4 +43,16 @@ zb_test_design() {
           || { printf 'zb_test_design: design refused the reply: %s\n' "${_ZB_REC_TAKE_WHY:-}" >&2; exit 1; } ) || return 1
     [[ -s "$dir/design-records.json" ]] || return 1
     printf '%s\n' "$dir/design-records.json"
+}
+
+zb_test_design_specs() {
+    local dir="$1" sp code tag words ev r=""; shift
+    for sp in "$@"; do
+        IFS='|' read -r code tag words ev <<< "$sp"
+        r+="DS$code: proposed — $words"$'\n'"type: spec"$'\n'"tag: $tag"$'\n'"requirements: RQ$code-1"
+        [[ -n "$ev" ]] && r+=$'\n'"evidence: $ev"
+        [[ "$tag" == "code" || "$tag" == "done" ]] && r+=$'\n'"parts: When: it runs"$'\n'"parts: Then: $words"
+        r+=$'\n\n'
+    done
+    zb_test_design "$dir" "${r}DSWIRE: proposed — none"$'\n'"type: wiring"$'\n'"files: none"
 }
