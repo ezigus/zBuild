@@ -42,7 +42,7 @@ ${_DJR_COVER}
 
 Answer only with records, one block each, a blank line after each.
 
-For every requirement under REQUIREMENTS: holds when the SPECs cover it all,
+For every requirement under TO JUDGE: holds when the SPECs cover it all,
 naming them —
 <the requirement's id>: holds — covered by <the SPEC ids>
 — or a finding about it:
@@ -116,7 +116,7 @@ judged against the code once the change is built.
 $2
 EOF2
     printf '\nTHE DESIGN — design'"'"'s records, each with its fields:\n%s\n' "${3:-(none)}"
-    printf '\nTO JUDGE — the parts and questions you answer; the others are unchanged since you judged them:\n%s\n' "${_DVAL_PARTS:-(none: answer the requirements)}"
+    printf '\nTO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them:\n%s\n' "$(printf '%s %s' "${_DVAL_PARTS:-}" "${_DVAL_REQS:-}" | xargs)"
     [[ -n "${5:-}" ]] && printf '\nTERMS — what the issue says each of these words means, and only this. Any part of the design that uses a term differently contradicts it.\n%s\n' "$5"
     [[ -n "${4:-}" ]] && printf '\nLIMITS — what the change must not do. They are not requirements: give them no answer. Any part of the design that does what a limit forbids contradicts it.\n%s\n' "$4"
     [[ -n "${6:-}" ]] && printf '\nThe code from before this change is a copy at %s — check each SPEC'"'"'s\ntag there. The repository as it is now is the current directory.\n' "$6"
@@ -192,6 +192,10 @@ _dval_hold() {
             judge_quote_check_v ok "$q" "" "$_DVAL_REPO" && continue
             _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok"
         else
+            # A part's quote is at least three of its words (#2567), so it names that part.
+            if [[ "$(wc -w <<< "$q")" -lt 3 ]]; then
+                _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; continue
+            fi
             _dval_words_v ok "$a"
             _judge_holds "$ok" "$q" && continue
             _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"
@@ -233,7 +237,9 @@ _design_validate() {
         | [($q[0].records // [])[] | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true)] as $rq
         | [$rq[] | . as $r | ([$d.answers[]? | select(.id == $r.id)] | last) as $a
             | select(($a != null and $a.state == "holds" and $a.after == ($r | rec_lastmove)) or ($r | rec_held($d; "validator:")) | not)] as $rv
-        | [(if ($pj | length) > 0 or ($rv | length) > 0 then $rq[] | .id else empty end)] as $rj
+        # The requirements are judged again when a SPEC changed (what covers
+        # them), or one has no verdict since its own change.
+        | [(if any($ps[]; .fields.type == "spec" and (.id | IN($pj[]))) or ($rv | length) > 0 then $rq[] | .id else empty end)] as $rj
         | [($pj | join(" ")), ($rj | join(" ")), ([$ps[] | .id] | join(" ")), ([$ps[] | select(.kind == "finding" and (rec_held($d; "validator:") | not)) | .id] | join(" "))] | join("\u001f")' "$rec" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     IFS=$'\x1f' read -r pids rids shown qs <<< "$sel"
     [[ -n "$rf" && -s "$rf" ]] && files+=("$rf")
@@ -243,15 +249,17 @@ _design_validate() {
     fi
     ids="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed") or (.kind == "finding" and .state == "open" and .fields.type == "question") or (.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
-    if [[ -n "$rids" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$rids" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
+    # The requirements are always shown: a part is judged against them.
+    local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true) | .id] | join(" ")' "$rf" 2>/dev/null)"
+    if [[ -n "$_allr" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_allr" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
     desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    local _DESIGN_RECF="$rec"
+    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_TIER="$tier"
     local framed
     framed="$(stage_prompt_compose_text --fresh "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \
         "- Do not suggest SPEC text, and do not rewrite the design."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
-    local _DESIGN_RECF="$rec"
-    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_TIER="$tier"
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_ask "$framed" _dval_hold > /dev/null 2>&1 || rc=$?
     case "$rc" in
