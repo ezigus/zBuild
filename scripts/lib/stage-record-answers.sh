@@ -62,13 +62,22 @@ zb_stage_routed_v() {
     # <stage>'s latest answer to each record, with the change it saw.
     [[ -s "$art/$st-records.json" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$art/$st-records.json" 2>/dev/null)"
     [[ -n "$own" ]] || own="{}"
-    out="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$ZB_REC_JQ"'
+    local prog="$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             | select(((.fields.about // []) | any(startswith($px)))
                      or (((.fields.about // []) | length) == 0 and ((.fields.kinds // []) | any(. as $x | $k | index($x)))))
-            | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]' "${fs[@]}" 2>/dev/null)" || return 0
+            | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
+    # One jq for every file; one that cannot be read hides no other's findings:
+    # each is read alone, and the bad one named (only when one is bad).
+    if ! out="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "${fs[@]}" 2>/dev/null)"; then
+        local o1; out=""
+        for f in "${fs[@]}"; do
+            if o1="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "$f" 2>/dev/null)"; then out+="$o1"$'\n'
+            else printf 'zb_stage_routed_v: %s is not a records file: its findings are not shown\n' "$f" >&2; fi
+        done
+    fi
     while IFS=$'\x1f' read -r fl id lm; do
         [[ -n "$id" ]] || continue
         _zsr_i+="${_zsr_i:+ }$id"
@@ -176,7 +185,14 @@ zb_stage_judge_ids_v() {
         [[ "$_b" == *'"findings"'* && "$_b" == *'"id"'* ]] && fs+=("$f")
     done
     (( ${#fs[@]} )) || return 0
-    _zsj="$(jq -rn '[inputs | (.data.findings // [])[]? | objects | .id? | strings] | unique | join(" ")' "${fs[@]}" 2>/dev/null)"
+    local prog='[inputs | (.data.findings // [])[]? | objects | .id? | strings] | unique | join(" ")' o1
+    if ! _zsj="$(jq -rn "$prog" "${fs[@]}" 2>/dev/null)"; then
+        _zsj=""
+        for f in "${fs[@]}"; do
+            if o1="$(jq -rn "$prog" "$f" 2>/dev/null)"; then _zsj+="${_zsj:+ }$o1"
+            else printf 'zb_stage_judge_ids_v: %s cannot be read: its findings are not shown\n' "$f" >&2; fi
+        done
+    fi
     return 0
 }
 
@@ -187,26 +203,42 @@ zb_stage_judge_ids_v() {
 # LOOP_COMPLETE. A not mine naming a kind is handed to the stages that fix it
 # (_zb_stage_judge_route).
 zb_stage_judge_answers_take() {
-    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0 _zja_id="" _zja_route=""
+    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0 _zja_id="" _zja_route="" _zja_k="" _zja_v
     # A judge's id is <code>-<n>, its code 3 to 24 capitals or digits (zb_finding_code_v).
     local _zja_re='^([A-Z][A-Z0-9]{2,23}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
     while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
         if [[ -n "$_zja_cur" && "$_zja_l" == "| "* ]]; then _zja_cur+=" ${_zja_l#| }"; continue; fi
-        if [[ -n "$_zja_cur" && "$_zja_l" =~ ^kinds:[[:space:]]*(.+)$ ]]; then
-            [[ "$_zja_cur" == *": not mine — "* ]] && _zja_route+="$_zja_id"$'\t'"${BASH_REMATCH[1]}"$'\t'"${_zja_cur#*: not mine — }"$'\n'
-            printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""; continue
+        # The lines an answer may hold (ADR-077 §8), in any case: kinds: hands a
+        # not mine on; why, accepted if and quote are kept with the answer.
+        if [[ -n "$_zja_cur" && "${_zja_l,,}" =~ ^kinds:[[:space:]]*(.+)$ ]]; then
+            [[ "$_zja_cur" == *": not mine — "* ]] && _zja_k+="${BASH_REMATCH[1]}"
+            continue
         fi
-        [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""
+        if [[ -n "$_zja_cur" && "${_zja_l,,}" =~ ^(why|accepted[\ _]if|quote):[[:space:]]*(.*)$ ]]; then
+            _zja_v="${_zja_l#*:}"; _zja_v="${_zja_v#"${_zja_v%%[![:space:]]*}"}"
+            _zja_cur+=" — ${BASH_REMATCH[1]}: $_zja_v"
+            continue
+        fi
+        if [[ -n "$_zja_cur" ]]; then
+            [[ -n "$_zja_k" ]] && _zja_route+="$_zja_id"$'\t'"$_zja_k"$'\t'"${_zja_cur#*: not mine — }"$'\n'
+            printf '%s\n' "$_zja_cur" >> "$_zja_file"
+        fi
+        _zja_cur=""; _zja_k=""
         if [[ "$_zja_l" =~ $_zja_re && "$_zja_ids" == *" ${BASH_REMATCH[1]} "* ]]; then
             _zja_w="${BASH_REMATCH[2]}"; [[ "$_zja_w" == fixed ]] && _zja_w="done"; [[ "$_zja_w" == not-mine ]] && _zja_w="not mine"
             _zja_id="${BASH_REMATCH[1]}"; _zja_cur="$_zja_id: $_zja_w — ${BASH_REMATCH[4]}"; _zja_n=$((_zja_n + 1)); continue
         fi
         _zja_rest+="$_zja_l"$'\n'
     done <<< "$1"
-    [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"
+    if [[ -n "$_zja_cur" ]]; then
+        [[ -n "$_zja_k" ]] && _zja_route+="$_zja_id"$'\t'"$_zja_k"$'\t'"${_zja_cur#*: not mine — }"$'\n'
+        printf '%s\n' "$_zja_cur" >> "$_zja_file"
+    fi
+    # A try that answers none of them hands nothing on: an earlier try's
+    # hand-off goes too (the engine clears them only before its first try).
+    _zb_stage_judge_route "$_zja_file" "$_zja_route"
     # A reply that was only such answers raises nothing more; an empty one stays empty.
     (( _zja_n == 0 )) && { printf '%s' "$1"; return 0; }
-    _zb_stage_judge_route "$_zja_file" "$_zja_route"
     [[ -n "${_zja_rest//[[:space:]]/}" ]] || _zja_rest="LOOP_COMPLETE"
     printf '%s' "$_zja_rest"
 }

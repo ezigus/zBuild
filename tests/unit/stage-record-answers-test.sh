@@ -15,6 +15,14 @@
 #             (as build's build-tests output did before records, ADR-068 §6)
 # J3 [change] a try whose answers hand nothing on leaves no such output from
 #             an earlier try
+# J4 [change] (#2678 review) the lines under an answer — why, accepted if,
+#             quote, kinds, in any case — go with it, never left in the reply
+#             with no record above them
+# J5 [change] a try that answers none of them leaves no hand-off of an earlier
+#             try either
+# J6 [change] one records file that cannot be read hides no other stage's
+#             finding, and is named on stderr
+# J7 [change] one result that cannot be read hides no other result's finding ids
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -54,6 +62,37 @@ assert_contains "[J2] ...and the answer" "$_jt" "build answered not mine: the te
 assert_eq "[J2] ...on no other topic" "no|no" "$([[ -e "$J/build-design-result.json" ]] && echo yes || echo no)|$([[ -e "$J/build-code-result.json" ]] && echo yes || echo no)"
 zb_stage_judge_answers_take "$_jid: fixed — the config is refused now" "$_jid" "$J/build-judge-answers.txt" > /dev/null
 assert_eq "[J3] a later try that hands nothing on leaves no test output" "no" "$([[ -e "$J/build-test-result.json" ]] && echo yes || echo no)"
+
+# ── J4 / J5 ──────────────────────────────────────────────────────────────────
+_jr="$(zb_stage_judge_answers_take "$_jid: fixed — the parser trims now
+quote: scripts/lib/x.sh | foo=1
+Why: it was not trimmed
+
+$_jid: not-mine — the test checks the old words
+Kinds: test
+
+BUSTEP: done — trims
+step: DSSTEP-1" "$_jid" "$J/b4-judge-answers.txt")"
+assert_eq "[J4] the lines under an answer go with it; the stage's own record stays" $'BUSTEP: done — trims\nstep: DSSTEP-1' "$(sed '/^$/d' <<< "$_jr")"
+assert_contains "[J4] ...the answer keeps its quote" "$(cat "$J/b4-judge-answers.txt")" "$_jid: done — the parser trims now — quote: scripts/lib/x.sh | foo=1"
+assert_eq "[J4] ...a Kinds: line in capitals hands the not mine on" "yes" "$([[ -s "$J/b4-test-result.json" ]] && echo yes || echo no)"
+zb_stage_judge_answers_take "BUSTEP: done — trims
+step: DSSTEP-1" "$_jid" "$J/b4-judge-answers.txt" > /dev/null
+assert_eq "[J5] a try that answers none of them leaves no earlier hand-off" "no" "$([[ -e "$J/b4-test-result.json" ]] && echo yes || echo no)"
+
+# ── J6 / J7 ──────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+K="$TEST_TEMP_DIR/k"; mkdir -p "$K"; _kf=""
+zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"kinds":["change"],"about":["BU0001-1"]}'
+printf '{"schema":2,' > "$K/zbroken-records.json"
+_ki="" _ko=""; _kfs=()
+zb_stage_routed_v _ki _kfs "$K" build "change" BU _ko 2> "$TEST_TEMP_DIR/k.err"
+assert_eq "[J6] one records file that cannot be read hides no other stage's finding" "$_kf|$_kf" "$_ki|$_ko"
+assert_contains "[J6] ...and it is named" "$(cat "$TEST_TEMP_DIR/k.err")" "zbroken-records.json"
+printf '{"stage":"x","data":{"findings":[{"id":"ZZ' > "$J/zbroken-result.json"
+_kj=""; zb_stage_judge_ids_v _kj "$J" 2> /dev/null
+assert_contains "[J7] one result that cannot be read hides no other result's finding ids" " $_kj " " $_jid "
 
 print_test_results
 exit $((FAIL > 0))
