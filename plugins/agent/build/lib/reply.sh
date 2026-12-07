@@ -51,7 +51,9 @@ branch did not add, a file outside the step's areas, a line that does not do wha
 the step says, or a reason the code does not bear out sends you round again. A
 change record you already have (shown under YOUR RECORDS) you change by its id —
 ${px}STEP-1: done — <what you did now>, with its new quote: under it — never a
-second record for one step. A step accepted before stands until you change it.
+second record for one step. A step accepted before stands until you change it;
+it is judged again when the code in the step's areas changes, its line is gone,
+or the step or a SPEC it serves changes.
 
 When a step cannot be done as written, say so as a finding for design, and move
 its change record to not-mine:

@@ -93,8 +93,10 @@ _build_steps_check() {
             local _ba=0; _build_steps_added "$repo" "$base" "$qf" "$qt" || _ba=$?
             if (( _ba == 2 )); then
                 _bstep_find "$cid's quote is part of more than one line this branch added in $qf: $qt — quote the whole line that does step $sid" "$cid"; continue
+            elif (( _ba == 3 )); then
+                _bstep_find "$cid's quote is part of a line that was there before this change: $_BSA_LINE — quote the line you added in $qf that does step $sid, or answer not needed and why" "$cid"; continue
             elif (( _ba )); then
-                _bstep_find "$cid's quote is no line this branch added in $qf: $qt — quote the line you added that does step $sid, or answer not needed and why" "$cid"; continue
+                _bstep_find "$cid's quote is in no line of $qf: $qt — quote the line you added that does step $sid, copied as it is, or answer not needed and why" "$cid"; continue
             fi
             whole[$n]="$qf | $_BSA_LINE"
             _BUILD_STEP_LINES+=("$sid: done — $q")
@@ -114,21 +116,33 @@ _build_steps_in_area() { zb_trace_covered "$1" "$2"; }
 
 # _build_steps_added <repo> <base> <file> <text> — rc 0 when <text> is a line
 # this branch added to <file> since <base>, or a piece of exactly one (with no
-# base: a line of the file); _BSA_LINE is that whole line (#2582). rc 2 when it
-# is a piece of more than one, none of them the whole of it.
+# base: a line of the file); _BSA_LINE is that whole line (#2582). A quote is
+# tried as written, then with its escapes read. rc 2 when it is a piece of more
+# than one, rc 3 when it is in a line that was there before (_BSA_LINE that
+# line), rc 1 when it is in no line of the file.
 _build_steps_added() {
-    local repo="$1" base="$2" f="$3" t="$4" l n=0 w=""
+    local repo="$1" base="$2" f="$3" t="$4" l u="" q
+    local -a add=() hit=()
     _BSA_LINE="$t"
     if [[ -z "$base" ]]; then judge_quote_check_v l "$f | $t" "" "$repo"; return; fi
     while IFS= read -r l; do
-        [[ "$l" == '+++ '* || "$l" != '+'* ]] && continue
-        _judge_holds "${l:1}" "$t" || continue
-        n=$((n + 1)); w="${l:1}"
-        _judge_holds "$t" "$w" && { _BSA_LINE="$w"; return 0; }   # the whole line
+        [[ "$l" == '+++ '* || "$l" != '+'* ]] || add+=("${l:1}")
     done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
-    (( n == 1 )) && { _BSA_LINE="$w"; return 0; }
-    (( n == 0 )) && return 1
-    return 2
+    [[ "$t" == *\\* ]] && _judge_unescape_v u "$t"
+    for q in "$t" ${u:+"$u"}; do
+        hit=()
+        for l in ${add[@]+"${add[@]}"}; do
+            _judge_holds "$l" "$q" || continue
+            _judge_holds "$q" "$l" && { _BSA_LINE="$l"; return 0; }   # the whole line
+            hit+=("$l")
+        done
+        (( ${#hit[@]} == 1 )) && { _BSA_LINE="${hit[0]}"; return 0; }
+    done
+    (( ${#hit[@]} > 1 )) && return 2
+    while IFS= read -r l || [[ -n "$l" ]]; do
+        _judge_holds "$l" "$t" && { _BSA_LINE="$l"; return 3; }
+    done < "$repo/$f"
+    return 1
 }
 
 # _build_change_digests <repo> <records> — each change record's digest field (its design step's version too)

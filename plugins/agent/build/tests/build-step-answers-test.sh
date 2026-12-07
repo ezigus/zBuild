@@ -185,7 +185,7 @@ _lacks "[BS2] the check is not shown the step with no answer" "$(cat "$JPROMPT" 
 print_test_section "BS3: a done whose quote this branch did not add is refused"
 _run bs3 "${DONE1/"$SRC_LINE"/"$BASE_LINE"}"$'\n\n'"$DONE2"
 assert_eq "[BS3] build's try is unusable" "unusable" "$(_outcome)"
-assert_contains "[BS3] the finding says the line is not one this branch added" "$(_findings)" "BUAMND-1's quote is no line this branch added in $P/plugin.sh"
+assert_contains "[BS3] the finding says the line was there before this change, giving it" "$(_findings)" "BUAMND-1's quote is part of a line that was there before this change: $BASE_LINE"
 _lacks "[BS3] the check is not shown the refused step" "$(cat "$JPROMPT" 2>/dev/null)" "plugin.sh must not source"
 
 # ── BS4: a quote outside the step's areas ────────────────────────────────────
