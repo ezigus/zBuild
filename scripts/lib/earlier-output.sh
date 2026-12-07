@@ -133,43 +133,27 @@ earlier_outputs_with_json() {
     return 0
 }
 
+# _eo_reader <kind> <name> [args] — load the reader of <kind>'s records, which
+# defines <name>, then call it. A name it does not define fails, never loops.
+_eo_reader() {
+    local _k="$1" _n="$2"; shift 2
+    declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
+    zb_reader_load "$_k" || return 1
+    [[ "$(declare -f "$_n")" != *"_eo_reader $_k $_n"* ]] || return 1
+    "$_n" "$@"
+}
+
 # The kinds of earlier work stages ask for, each named for what it is. Each
 # takes the caller's own directories to search when there is no index.
 # The acceptance contract: design's records (its SPECs).
 earlier_acceptance_contract() { earlier_design_records "$@"; }
-# Design's records (#2678): a records file holding design-part records — its
-# SPECs, steps, wiring and the checks it supersedes, read by their fields
-# (design-records.sh). The acceptance contract and the work plan are both it.
-# Found by the line its writer writes (record-file.sh: one compact line, its
-# keys in order, a record opening {"id":…,"kind":…, an answer {"by":…): one grep
-# for every output, as a text output is found (ADR-065).
-earlier_design_records() {
-    local f out; local -a _edr_all=() _edr_js=()
-    _eo_candidates_v _edr_all "$@"
-    for f in ${_edr_all[@]+"${_edr_all[@]}"}; do [[ "$f" == *.json && -f "$f" && -s "$f" ]] && _edr_js+=("$f"); done
-    [[ ${#_edr_js[@]} -gt 0 ]] || return 1
-    out="$(grep -lE '^\{"schema":2,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
-    [[ -n "$out" ]] || return 1
-    printf '%s\n' "${out%%$'\n'*}"
-}
+# Design's records and intake's requirements are found by their stages' own
+# readers (decided with the user 2026-12-07): each name below loads its
+# reader on first use, which defines it, and is called again.
+earlier_design_records() { _eo_reader design-part earlier_design_records "$@"; }
 earlier_work_plan() { earlier_design_records "$@"; }
-# earlier_requirements_pair_v <records-var> <issue-var> [dir...] — in one look,
-# the requirement records and the result carrying the issue text (#2678). A
-# result that says its pass wrote no list (data.no_requirements, a goal run)
-# leaves no list, though an earlier run's records stay (ADR-077 §5).
-earlier_requirements_pair_v() {
-    local -n _erp_r="$1" _erp_i="$2"; shift 2; local _f _c _rf="" _none=""
-    _erp_r=""; _erp_i=""
-    while IFS= read -r _f; do
-        [[ -n "$_f" ]] || continue; _c=""; IFS= read -r -d '' _c < "$_f" || true
-        if [[ "$_c" == *'"records":'* ]]; then [[ -n "$_rf" ]] || _rf="$_f"
-        elif [[ -z "$_erp_i" ]]; then _erp_i="$_f"; [[ "$_c" == *'"no_requirements":true'* ]] && _none=1; fi
-    done <<< "$(earlier_outputs_with_json '((.schema == 2) and ((.records // []) | any(.kind == "requirement"))) or ((.data.issue_text | type) == "string" and (.data.issue_text | length) > 0)' "$@")"
-    [[ -n "$_none" ]] || _erp_r="$_rf"
-    return 0
-}
-# The issue's requirements: the records file (intake's), unless this run's pass wrote none.
-earlier_requirements() { local _r="" _i=""; earlier_requirements_pair_v _r _i "$@"; [[ -n "$_r" ]] || return 1; printf '%s\n' "$_r"; }
+earlier_requirements_pair_v() { _eo_reader requirement earlier_requirements_pair_v "$@"; }
+earlier_requirements() { _eo_reader requirement earlier_requirements "$@"; }
 # The scope manifest: lines of "+ <dir>/".
 earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
 # The issue text, as written: the result that carries it (data.issue_text). An

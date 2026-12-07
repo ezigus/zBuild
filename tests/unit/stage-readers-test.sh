@@ -8,7 +8,8 @@
 # SR2 [change] the engine's input index carries each flow stage's reader, keyed
 #             by each kind the stage creates — never the shared finding — at its
 #             absolute path
-# SR3 [change] zb_reader_load <kind> loads the reader the index names for it
+# SR3 [change] the dispatch hands the readers on (ZBUILD_STAGE_READERS) and
+#             zb_reader_load <kind> loads the one handed on for it
 # SR4 [change] with no index (a test, the command line), it finds the reader by
 #             the manifests: the stage whose records: creates the kind
 # SR5 [change] the lint over every manifest refuses a reader that is missing or
@@ -83,11 +84,19 @@ assert_eq "[SR2] the index carries the reader, keyed by the kind the stage creat
     "$(jq -r '.readers.thing // ""' "$_idx" 2>/dev/null)"
 assert_eq "[SR2] ...never by the shared finding" "" "$(jq -r '.readers.finding // ""' "$_idx" 2>/dev/null)"
 
-print_test_section "SR3: loaded from the index"
-assert_eq "[SR3] zb_reader_load loads the reader the index names" "0|loaded" \
-    "$(ZBUILD_STAGE_INPUTS="$_idx" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load thing; printf "%s|" "$?"; maker_reader_loaded' _ "$REPO_ROOT")"
+print_test_section "SR3: handed on by the engine"
+# The dispatch hands each kind's reader on in ZBUILD_STAGE_READERS: it wins
+# over the manifests, and costs no process to read.
+printf 'maker_reader_loaded() { printf handed; }\n' > "$TEST_TEMP_DIR/handed.sh"
+assert_eq "[SR3] zb_reader_load loads the reader the engine handed on" "0|handed" \
+    "$(ZBUILD_PLUGINS_ROOT="$PR" ZBUILD_STAGE_READERS="other=/x thing=$TEST_TEMP_DIR/handed.sh" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load thing; printf "%s|" "$?"; maker_reader_loaded' _ "$REPO_ROOT")"
 assert_eq "[SR3] ...a kind with no reader: rc 1" "1" \
-    "$(ZBUILD_STAGE_INPUTS="$_idx" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load nothing; printf "%s" "$?"' _ "$REPO_ROOT")"
+    "$(ZBUILD_PLUGINS_ROOT="$PR" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load nothing; printf "%s" "$?"' _ "$REPO_ROOT")"
+printf 'user_run() { printf "%%s" "${ZBUILD_STAGE_READERS-<unset>}" > "%s"; printf "{}" > "$ZBUILD_STATE_DIR/artifacts/user-result.json"; }\n' "$TEST_TEMP_DIR/seen.txt" > "$PR/agent/user/plugin.sh"
+ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=user ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" \
+    plugin_hook_call "$PR/agent/user" run user "$STATE/pipeline-state.json" >/dev/null 2>&1
+assert_eq "[SR3] the dispatch hands each flow stage's reader on, kind=path" \
+    "thing=$(cd "$PR" && pwd)/agent/maker/lib/reader.sh" "$(cat "$TEST_TEMP_DIR/seen.txt" 2>/dev/null)"
 
 print_test_section "SR4: found by the manifests"
 assert_eq "[SR4] with no index, the reader is found by the manifests" "0|loaded" \

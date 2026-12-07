@@ -46,7 +46,7 @@ _design_view_v() {
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed")
             or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
     if [[ -n "$val" ]]; then
-        [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
+        [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_INTAKE_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
     else
         zb_stage_routed_v other files "$art" design "design-part finding" "${_DCK_ID_PREFIX:-DS}" owed || other=""
     fi

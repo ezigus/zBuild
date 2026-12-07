@@ -59,7 +59,7 @@ _design_stage_run_inner() {
         return 1
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then
-        local _rids; _rids="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge")) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
+        local _rids; _rids="$(jq -r "$ZB_INTAKE_JQ"'[.records[]? | select(rq_open) | .id] | join(" ")' "$_req_f" 2>/dev/null)"
         [[ -n "$_rids" ]] && reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_rids" "" "$_req_f" 2>/dev/null)" "$_req_f" 2>/dev/null)"
     fi
     local _start _framing="" _judged _triage

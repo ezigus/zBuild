@@ -153,7 +153,7 @@ _ta_test_items_v() {
     (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" ${_wf[@]+"${_wf[@]}"} 2>/dev/null || true)
     _wd="${_dg[*]:${#_tf[@]}}"
     local -A _svv=()
-    while IFS=$'\x1f' read -r _w _sv; do [[ -n "$_w" ]] && _svv[$_w]="$_sv"; done < <(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "design-part") | "\(.id)\u001f\(rec_lastmove)"' "$d" 2>/dev/null)
+    while IFS=$'\x1f' read -r _w _sv; do [[ -n "$_w" ]] && _svv[$_w]="$_sv"; done < <(jq -r "$ZB_REC_JQ$ZB_DESIGN_JQ"'.records[]? | select(dp) | "\(.id)\u001f\(rec_lastmove)"' "$d" 2>/dev/null)
     for f in "${_tf[@]}"; do
         _acceptance_sort_words_v id "${byf[$f]}"
         _sv=""; for _w in $id; do _sv+=" $_w@${_svv[$_w]:-}"; done

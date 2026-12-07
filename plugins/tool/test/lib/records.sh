@@ -17,6 +17,11 @@ declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/..
 # shellcheck source=../../../../scripts/lib/item-ids.sh
 declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
 [[ -n "${_TEST_ID_PREFIX:-}" ]] || { _TEST_ID_PREFIX=""; zb_id_prefix_v _TEST_ID_PREFIX "${BASH_SOURCE[0]%/*}/../manifest.yaml"; }
+# build's change records and test-author's test records, read with their own
+# readers (decided with the user 2026-12-07).
+# shellcheck source=../../../../scripts/lib/stage-readers.sh
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+zb_reader_load change; zb_reader_load test
 
 # _test_records_write <stage> <artifact_dir> <result_json> — the try's failures
 # (the result's data.failures, and _TEST_FP_FINDINGS / _TEST_SLOW_FINDINGS
@@ -79,12 +84,12 @@ _test_records_write() {
     # their closed states, from the kinds' rules.
     ops="$(jq -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$_ZB_FIX_KINDS_JQ$ZB_BUILD_JQ$ZB_TEST_AUTHOR_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
       # The test records of its file, and the change records of the files it points at.
       | def about($fs): ($fs[0] // "") as $f
-          | [($oth[] | select(.kind == "test" and (.fields.file // "") == $f) | .id),
-             ($oth[] | select(.kind == "change" and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id)];
+          | [($oth[] | select(ts and (.fields.file // "") == $f) | .id),
+             ($oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id)];
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -147,7 +152,7 @@ _test_records_write() {
            ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
            | [$want[] | (if .ids then .ids else about(.files // []) end)[]] as $abouted
            | (($doc // {}).answers // []) as $ans
-           | $oth[] | select(.kind == "test" or .kind == "change") | . as $r
+           | $oth[] | select(ts or ch) | . as $r
            | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)
            | (([.history[]? | select(.noted != true)] | last | .stamp) // .born) as $lm
            | select(any($ans[]; .id == $r.id and .of == $r.born and .after == $lm and .state == "holds") | not)

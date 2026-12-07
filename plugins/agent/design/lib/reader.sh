@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# scripts/lib/design-records.sh — design's records, read by their fields
+# plugins/agent/design/lib/reader.sh — design's records, read by their fields:
+# design's reader, declared in its manifest and handed by the engine to every
+# stage (zb_reader_load design-part; decided with the user 2026-12-07)
 # (#2678 R3 R5, ADR-077; decided with the user 2026-12-06: design keeps its
 # design as records, every reader reads them, design.md goes).
 #
@@ -36,8 +38,16 @@
 
 [[ -n "${_ZB_DESIGN_RECORDS_LOADED:-}" ]] && return 0
 _ZB_DESIGN_RECORDS_LOADED=1
-# shellcheck source=record-jq.sh
-source "${BASH_SOURCE[0]%/*}/record-jq.sh"
+# shellcheck source=../../../../scripts/lib/record-jq.sh
+declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
+# Which of design's records are which, as jq definitions another stage puts in
+# its own program (no process of its own): dp a design part.
+# shellcheck disable=SC2034  # read by other stages, after zb_reader_load
+ZB_DESIGN_JQ='def dp: .kind == "design-part";
+'
+# Loaded first: the finder below replaces its stand-in for this reader.
+# shellcheck source=../../../../scripts/lib/earlier-output.sh
+declare -F _eo_candidates_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
 
 _ZBD_FILE="" _ZBD_CONTENT=""
 _zbd_clear() {
@@ -139,3 +149,25 @@ zb_design_status_of() {
         *) printf 'unknown:%s' "$1" ;;
     esac
 }
+
+# Design's records (#2678): a records file holding design-part records — its
+# SPECs, steps, wiring and the checks it supersedes, read by their fields
+# (design-records.sh). The acceptance contract and the work plan are both it.
+# Found by the line its writer writes (record-file.sh: one compact line, its
+# keys in order, a record opening {"id":…,"kind":…, an answer {"by":…): one grep
+# for every output, as a text output is found (ADR-065).
+earlier_design_records() {
+    local f out; local -a _edr_all=() _edr_js=()
+    _eo_candidates_v _edr_all "$@"
+    for f in ${_edr_all[@]+"${_edr_all[@]}"}; do [[ "$f" == *.json && -f "$f" && -s "$f" ]] && _edr_js+=("$f"); done
+    [[ ${#_edr_js[@]} -gt 0 ]] || return 1
+    out="$(grep -lE '^\{"schema":2,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
+    [[ -n "$out" ]] || return 1
+    printf '%s\n' "${out%%$'\n'*}"
+}
+
+# The rest of design's reader: its acceptance contract and its steps.
+# shellcheck source=./reader-contract.sh
+source "${BASH_SOURCE[0]%/*}/reader-contract.sh"
+# shellcheck source=./reader-steps.sh
+source "${BASH_SOURCE[0]%/*}/reader-steps.sh"

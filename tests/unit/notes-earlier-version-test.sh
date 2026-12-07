@@ -56,8 +56,8 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
-# shellcheck source=../../scripts/lib/design-steps.sh
-source "$REPO_ROOT/scripts/lib/design-steps.sh"
+# shellcheck source=../../plugins/agent/design/lib/reader.sh
+source "$REPO_ROOT/plugins/agent/design/lib/reader.sh"
 
 print_test_header "old notes are marked as written for an earlier version (#2575)"
 setup_test_env "notes-earlier-version"

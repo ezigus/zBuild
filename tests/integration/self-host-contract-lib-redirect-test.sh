@@ -18,24 +18,26 @@ setup_test_env "self-host-contract-redirect"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 GIT="$(command -v git)"
 
-# ── Working-tree grammar: copy the real grammar libs, then EXTEND the design
-# reader (design-records.sh) to read a NEW part type, spec2, as a SPEC, which
-# the installed reader does not (#2678: design's records; was a new fence of the
-# markdown block). Models a #956-style grammar extension living only in the
-# working tree. Every top-level lib is copied, as the production snapshot does
-# (_runner_snapshot_contract_libs, #1752): a hand-picked list here once left out
-# env-scrub.sh, and the gate graded without it unnoticed until the gate began
-# failing on a lib that did not load.
+# ── Working-tree grammar: the run's tree, with the real grammar libs copied as
+# the production snapshot copies them (_runner_snapshot_contract_libs, #1752:
+# every top-level lib; a hand-picked list once left out env-scrub.sh), and
+# design's reader EXTENDED to read a NEW part type, spec2, as a SPEC, which the
+# installed reader does not. Design's reader is design's own (decided with the
+# user 2026-12-07): when self-grading, it is read from the run's tree
+# (ZBUILD_REPO_ROOT), as the snapshot's libs are.
+OVERRIDE_TREE="$TEST_TEMP_DIR/wt"
 OVERRIDE_LIB="$TEST_TEMP_DIR/wt-lib"
-mkdir -p "$OVERRIDE_LIB"
+mkdir -p "$OVERRIDE_LIB" "$OVERRIDE_TREE/scripts/lib" "$OVERRIDE_TREE/plugins/agent/design/lib"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_LIB/"
+cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_TREE/scripts/lib/"
+cp "$REPO_ROOT"/plugins/agent/design/lib/reader*.sh "$OVERRIDE_TREE/plugins/agent/design/lib/"
 # Grammar extension: a part of type spec2 is a SPEC too.
-_lib="$(cat "$OVERRIDE_LIB/design-records.sh")"
-printf '%s\n' "${_lib//'if $f.type == "spec" then'/'if ($f.type == "spec" or $f.type == "spec2") then'}" \
-    > "$OVERRIDE_LIB/design-records.sh"
+_rd="$OVERRIDE_TREE/plugins/agent/design/lib/reader.sh"
+_lib="$(cat "$_rd")"
+printf '%s\n' "${_lib//'if $f.type == "spec" then'/'if ($f.type == "spec" or $f.type == "spec2") then'}" > "$_rd"
 # Guard: the edit actually changed the file (else the test would silently be inert).
-if ! grep -q "spec2" "$OVERRIDE_LIB/design-records.sh"; then
-    echo "FATAL: grammar-extension edit did not patch design-records.sh" >&2
+if ! grep -q "spec2" "$_rd"; then
+    echo "FATAL: grammar-extension edit did not patch design's reader" >&2
     exit 2
 fi
 
@@ -82,6 +84,7 @@ _run_gate() {  # _run_gate <repo> <override_lib_or_empty> → sets RC, RESULT
         ZBUILD_EVENTS_DIR="$ev_dir" \
         ZBUILD_EVENTS_JSONL="$ev_dir/events.jsonl" \
         ZBUILD_CONTRACT_LIB_DIR="$override" \
+        ZBUILD_REPO_ROOT="${override:+$OVERRIDE_TREE}" \
         bash -c '
             cd "$1" || exit 99
             source "$2/plugins/tool/test/plugin.sh"

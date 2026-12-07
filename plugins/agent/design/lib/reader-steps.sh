@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# scripts/lib/design-steps.sh — design's steps, read from its step records, and
+# plugins/agent/design/lib/reader-steps.sh — design's steps, read from its step records, and
 # whether the design names a changed file (#2575, ADR-036; #2678: design keeps
 # its design as records, design-records.sh loads them).
 #
@@ -12,8 +12,7 @@
 
 [[ -n "${_ZBUILD_DESIGN_STEPS_LOADED:-}" ]] && return 0
 _ZBUILD_DESIGN_STEPS_LOADED=1
-# shellcheck source=./design-records.sh
-declare -F zb_design_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/design-records.sh"
+# Part of design's reader (reader.sh), which loads it after zb_design_load.
 
 # zb_design_step_areas_v <array> <design_records> — every area the steps name,
 # one per entry, in order.

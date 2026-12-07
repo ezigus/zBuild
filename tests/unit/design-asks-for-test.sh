@@ -30,8 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-# shellcheck source=../../scripts/lib/design-steps.sh
-source "$REPO_ROOT/scripts/lib/design-steps.sh"
+# shellcheck source=../../plugins/agent/design/lib/reader.sh
+source "$REPO_ROOT/plugins/agent/design/lib/reader.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "whether a design names a file (#2575)"

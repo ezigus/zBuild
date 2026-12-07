@@ -28,6 +28,7 @@ description: |
 # records are kept in its own records file, "not mine" naming who fixes it.
 records:
   creates: [finding, change]
+  reader: lib/reader.sh
   sees: [finding, design-part, test]
   kinds:
     finding:
