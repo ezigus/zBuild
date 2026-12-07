@@ -18,10 +18,10 @@ setup_test_env "self-host-contract-redirect"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 GIT="$(command -v git)"
 
-# ── Working-tree grammar: copy the real grammar libs, then EXTEND acceptance-
-# block.sh to recognize a NEW fence, ```acceptance-v2, that the installed reader
-# does not (#2508: the old example, a `TESTS:` alias of the retired TESTFILES:
-# list, has nothing left to extend). Models a #956-style grammar extension living only in the
+# ── Working-tree grammar: copy the real grammar libs, then EXTEND the design
+# reader (design-records.sh) to read a NEW part type, spec2, as a SPEC, which
+# the installed reader does not (#2678: design's records; was a new fence of the
+# markdown block). Models a #956-style grammar extension living only in the
 # working tree. Every top-level lib is copied, as the production snapshot does
 # (_runner_snapshot_contract_libs, #1752): a hand-picked list here once left out
 # env-scrub.sh, and the gate graded without it unnoticed until the gate began
@@ -29,15 +29,13 @@ GIT="$(command -v git)"
 OVERRIDE_LIB="$TEST_TEMP_DIR/wt-lib"
 mkdir -p "$OVERRIDE_LIB"
 cp "$REPO_ROOT"/scripts/lib/*.sh "$OVERRIDE_LIB/"
-# Grammar extension: accept ```acceptance-v2 as a block fence where the block's
-# reader reads one (acceptance-units.sh, #2647).
-_fence="'\`\`\`acceptance'"
-_lib="$(cat "$OVERRIDE_LIB/acceptance-units.sh")"
-printf '%s\n' "${_lib//\"\$t\" == $_fence ]]/\"\$t\" == $_fence || \"\$t\" == '\`\`\`acceptance-v2' ]]}" \
-    > "$OVERRIDE_LIB/acceptance-units.sh"
+# Grammar extension: a part of type spec2 is a SPEC too.
+_lib="$(cat "$OVERRIDE_LIB/design-records.sh")"
+printf '%s\n' "${_lib//'if $f.type == "spec" then'/'if ($f.type == "spec" or $f.type == "spec2") then'}" \
+    > "$OVERRIDE_LIB/design-records.sh"
 # Guard: the edit actually changed the file (else the test would silently be inert).
-if ! grep -q "acceptance-v2" "$OVERRIDE_LIB/acceptance-units.sh"; then
-    echo "FATAL: grammar-extension edit did not patch acceptance-units.sh" >&2
+if ! grep -q "spec2" "$OVERRIDE_LIB/design-records.sh"; then
+    echo "FATAL: grammar-extension edit did not patch design-records.sh" >&2
     exit 2
 fi
 
@@ -50,7 +48,7 @@ _build_repo() {
         mkdir -p tests
         printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
         printf '%s\n' '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSFEAT-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 source "$impl"; my_feature' > tests/feature-test.sh
@@ -60,13 +58,14 @@ source "$impl"; my_feature' > tests/feature-test.sh
     printf '%s' "$repo"
 }
 
-# design.md whose block opens with the NEW fence.
+# Design's records, its one SPEC of the NEW type, by the records library's own
+# writer (design's take knows no spec2, as the installed grammar does not).
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
 _write_design() {
-    cat > "$1/design.md" <<'EOF'
-```acceptance-v2
-SPEC-1: feature is implemented
-```
-EOF
+    local _i=""; mkdir -p "$1/design-out"
+    ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
+        '{"type": "spec2", "tag": "code", "requirements": ["RQFEAT-1"], "parts": ["When: the feature runs", "Then: it is implemented"]}'
 }
 
 # Run the gate in a clean subprocess with an optional ZBUILD_CONTRACT_LIB_DIR.
@@ -75,7 +74,7 @@ _run_gate() {  # _run_gate <repo> <override_lib_or_empty> → sets RC, RESULT
     local repo="$1" override="$2"
     local state_dir="$repo/.zbuild-state"
     rm -rf "$state_dir"; mkdir -p "$state_dir/artifacts"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md"
+    cp "$repo/design-out/design-records.json" "$state_dir/artifacts/design-records.json"
     local ev_dir="$state_dir/events"; mkdir -p "$ev_dir"
     RC=0
     env _ZBUILD_ACCEPTANCE_GATE_LOADED= \
@@ -96,7 +95,7 @@ print_test_section "1. override honors working-tree grammar extension"
 REPO_W="$(_build_repo wt-redirect)"
 _write_design "$REPO_W"
 set +e; _run_gate "$REPO_W" "$OVERRIDE_LIB"; set -e
-assert_eq "[SPEC-3] gate parses the new fence via override → rc=0" "0" "$RC"
+assert_eq "[SPEC-3] gate parses the new fence via override → rc=0" "0" "$RC"   # #2678: the new part type
 assert_eq "[SPEC-3] gate outcome=pass with working-tree grammar" \
     "pass" "$(jq -r .outcome <<<"$RESULT")"
 
