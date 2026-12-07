@@ -70,12 +70,21 @@ zb_design_load() {
     done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f\u007f]"; " ");
         def words: rec_words | one;
         def list($s): [(. // [])[] | tostring | one] | join($s);
+        # A listed path or id is read with the marks a model writes set aside:
+        # a bullet, backticks, bold (#2647, ADR-072 §3); an id without a full
+        # stop or comma after it.
+        def bare: gsub("^\\s*[-*•]\\s+"; "") | gsub("^\\s+|\\s+$"; "")
+            | if test("^[`*_]") then gsub("^[`*_]+|[`*_]+$"; "") else . end;   # marks wrap a value; a glob * in it stays
+        def bares($s): [(. // [])[] | tostring | one | bare | select(. != "")] | join($s);
+        # A part: its label with the marks around it set aside (**When:** is When:).
+        def parts: [(. // [])[] | tostring | one | gsub("^\\s*[-*•]\\s+"; "") | sub("^[*_`]*(?<l>[A-Za-z]+)[*_`]*:[*_`]*\\s*"; "\(.l): ")] | join("\u001e");
+        def ids: [(. // [])[] | tostring | one | bare | sub("[.,;:]+$"; "") | bare | select(. != "")] | join(" ");
         [.records[]? | objects | select(.kind == "design-part")] as $d
         | ($d[] | select(.state == "proposed") | .fields as $f
             | if $f.type == "spec" then
-                ["S", .id, ($f.tag // "" | one), words, ($f.requirements | list(" ")), ($f.parts | list("\u001e"))],
+                ["S", .id, ($f.tag // "" | one), words, ($f.requirements | ids), ($f.parts | parts)],
                 (if ($f.evidence // "") != "" then ["V", .id, ($f.evidence | one)] else empty end)
-              elif $f.type == "wiring" then ["W", ($f.files | list("\u001e"))]
+              elif $f.type == "wiring" then ["W", ($f.files | bares("\u001e"))]
               # A served id is its id alone (#2579 SV6): a [tag] or words beside it set aside, each once.
               elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
                   ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" "))]

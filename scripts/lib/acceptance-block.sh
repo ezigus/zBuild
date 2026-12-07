@@ -131,6 +131,7 @@ acceptance_parts_v() {
             When)    _apv_w=$((_apv_w + 1)); _apv_lab="When"; (( _apv_w > 1 )) && _apv_lab="When $_apv_w" ;;
             Then)    _apv_t=$((_apv_t + 1)); _apv_lab="Then $_apv_t" ;;
             Cleanup) _apv_c=$((_apv_c + 1)); _apv_lab="Cleanup $_apv_c" ;;
+            *)       _apv_lab="$_apv_k" ;;   # a word that is no part's label: kept, never a crash
         esac
         _apv_last="$_apv_k"
         [[ -n "${_apv_x//[[:space:]]/}" ]] || _apv_pr+=("EMPTY $_apv_lab")
