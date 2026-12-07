@@ -378,7 +378,7 @@ _plugin_hook_call_once() {
         [[ -n "$_tl_pidf" ]] && printf '%s' "$BASHPID" > "$_tl_pidf"
         # shellcheck disable=SC1090
         source "$plugin_sh"
-        [[ -z "${_ZB_READER_ERRORS// }" ]] || { echo "plugin_hook_call: $plugin_id could not load the reader of:$_ZB_READER_ERRORS" >&2; exit 1; }
+        [[ -z "${_ZB_READER_ERRORS:-}" || -z "${_ZB_READER_ERRORS// }" ]] || { echo "plugin_hook_call: $plugin_id could not load the reader of:$_ZB_READER_ERRORS" >&2; exit 1; }
         if declare -F "$hook_fn" >/dev/null 2>&1; then
             "$hook_fn" "$@"
         else
