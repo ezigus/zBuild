@@ -12,6 +12,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../scripts/lib/acceptance-reachability.sh
@@ -49,41 +55,21 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 ok() { printf '  ✓ %s\n' "$1"; }; bad() { printf '  ✗ %s\n' "$1"; FAIL=1; }
 FAIL=0
 if [[ -f "$impl" ]]; then source "$impl"; fi
-declare -F feature_a >/dev/null && ok "[SPEC-1] feature_a exists" || bad "[SPEC-1] feature_a exists"
-declare -F feature_b >/dev/null && ok "[SPEC-2] feature_b exists" || bad "[SPEC-2] feature_b exists"
-declare -F feature_a >/dev/null && ok "[SPEC-3] feature_a callable" || bad "[SPEC-3] feature_a callable"
-declare -F feature_b >/dev/null && ok "[SPEC-4] feature_b callable" || bad "[SPEC-4] feature_b callable"
-declare -F feature_a >/dev/null && ok "[SPEC-5] a and b" || bad "[SPEC-5] a and b"
+declare -F feature_a >/dev/null && ok "[DSSPEC-1] feature_a exists" || bad "[DSSPEC-1] feature_a exists"
+declare -F feature_b >/dev/null && ok "[DSSPEC-2] feature_b exists" || bad "[DSSPEC-2] feature_b exists"
+declare -F feature_a >/dev/null && ok "[DSSPEC-3] feature_a callable" || bad "[DSSPEC-3] feature_a callable"
+declare -F feature_b >/dev/null && ok "[DSSPEC-4] feature_b callable" || bad "[DSSPEC-4] feature_b callable"
+declare -F feature_a >/dev/null && ok "[DSSPEC-5] a and b" || bad "[DSSPEC-5] a and b"
 exit "$FAIL"
 EOS
     # The done SPEC has its own file, so the test can see it is never run
     # (#2304, ADR-069 §4).
-    printf '#!/usr/bin/env bash\necho "  ✓ [SPEC-6] bash still works"\nexit 0\n' > tests/guard-test.sh
+    printf '#!/usr/bin/env bash\necho "  ✓ [DSSPEC-6] bash still works"\nexit 0\n' > tests/guard-test.sh
     chmod +x tests/one-test.sh tests/guard-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + one tagged test file"
 )
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF2'
-```scope
-impl.sh
-```
-```acceptance
-SPEC-1[code]: feature_a exists
-SPEC-2[code]: feature_b exists
-SPEC-3[code]: feature_a callable
-SPEC-4[code]: feature_b callable
-SPEC-5[code]: a and b
-SPEC-6[done]: bash still works evidence: tests/guard-test.sh
-WIRING: impl.sh
-TESTFILES:
-SPEC-1: tests/one-test.sh
-SPEC-2: tests/one-test.sh
-SPEC-3: tests/one-test.sh
-SPEC-4: tests/one-test.sh
-SPEC-5: tests/one-test.sh
-SPEC-6: tests/guard-test.sh
-```
-EOF2
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+_design_at "$DM" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSSPEC: proposed — feature_b exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_b exists\n\nDSSPEC: proposed — feature_a callable\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a callable\n\nDSSPEC: proposed — feature_b callable\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_b callable\n\nDSSPEC: proposed — a and b\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a and b\n\nDSSPEC: proposed — bash still works\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/guard-test.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: bash still works\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 export ZBUILD_NEGCTL_ARTIFACT_DIR="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ZBUILD_NEGCTL_ARTIFACT_DIR"
 
@@ -91,9 +77,9 @@ export ZBUILD_NEGCTL_ARTIFACT_DIR="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ZBUILD_
 : > "$COUNT"
 set +e; OUT="$(acceptance_negctl_check "$DM" "$REPO")"; RC=$?; set -e
 for n in 1 2 3 4 5; do
-    assert_eq "[#2110-1] SPEC-$n is a valid control" "NEGCTL PASS SPEC-$n" "$(grep "SPEC-$n\$" <<<"$OUT" || true)"
+    assert_eq "[#2110-1] SPEC-$n is a valid control" "NEGCTL PASS DSSPEC-$n" "$(grep "SPEC-$n\$" <<<"$OUT" || true)"
 done
-assert_eq "[#2110-1] SPEC-6 is already done, so it is not run" "NEGCTL SKIP SPEC-6 already_done" "$(grep 'SPEC-6' <<<"$OUT" || true)"
+assert_eq "[#2110-1] SPEC-6 is already done, so it is not run" "NEGCTL SKIP DSSPEC-6 already_done" "$(grep 'SPEC-6' <<<"$OUT" || true)"
 assert_eq "[#2110-1] negctl rc=0" "0" "$RC"
 assert_eq "[#2110-1] one-test.sh was executed exactly twice (baseline + head), not per SPEC" \
     "2" "$(grep -c '/tests/one-test.sh$' "$COUNT" || true)"
@@ -102,13 +88,13 @@ assert_eq "[#2110-1] the done SPEC's file was never executed" \
 assert_eq "[#2110-1] two executions in total for 6 SPECs over 2 files" "2" "$(wc -l < "$COUNT" | tr -d ' ')"
 # Per-SPEC diagnostic logs keep their shape: every SPEC still gets its own log with both sections.
 for n in 1 5; do
-    assert_contains "[#2110-1] negctl-SPEC-$n.log has a baseline section" \
-        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-SPEC-$n.log")" "### SPEC-$n baseline tests/one-test.sh"
-    assert_contains "[#2110-1] negctl-SPEC-$n.log has a head section" \
-        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-SPEC-$n.log")" "### SPEC-$n head tests/one-test.sh"
+    assert_contains "[#2110-1] negctl-DSSPEC-$n.log has a baseline section" \
+        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-$n.log")" "### DSSPEC-$n baseline tests/one-test.sh"
+    assert_contains "[#2110-1] negctl-DSSPEC-$n.log has a head section" \
+        "$(cat "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-$n.log")" "### DSSPEC-$n head tests/one-test.sh"
 done
 assert_eq "[#2110-1] the done SPEC writes no run log" "absent" \
-    "$([[ -e "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-SPEC-6.log" ]] && echo present || echo absent)"
+    "$([[ -e "$ZBUILD_NEGCTL_ARTIFACT_DIR/negctl/negctl-DSSPEC-6.log" ]] && echo present || echo absent)"
 
 # ─── [#2110-4] two files whose paths differ only by '/' vs '_' never share a memo ─
 (
@@ -127,19 +113,7 @@ assert_eq "[#2110-4] tests/a_b-test.sh runs and returns ITS rc, not a replay of 
 rm -rf "${_ACCEPTANCE_RUN_CACHE_DIR:-}"; unset _ACCEPTANCE_RUN_CACHE_DIR
 
 # ─── [#2110-2] reachability: the HEAD run happens once per file, not per target ──
-cat > "$DM" <<'EOF2'
-```scope
-impl.sh
-```
-```acceptance
-SPEC-1[code]: feature_a exists
-WIRING:
-impl.sh
-tests/one-test.sh
-TESTFILES:
-SPEC-1: tests/one-test.sh
-```
-EOF2
+_design_at "$DM" $'DSSPEC: proposed — feature_a exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists\n\nDSWIRE: proposed — impl.sh, tests/one-test.sh\ntype: wiring\nfiles: impl.sh, tests/one-test.sh'
 : > "$COUNT"
 set +e; ROUT="$(acceptance_reachability_check "$DM" "$REPO")"; set -e
 assert_contains "[#2110-2] impl.sh is load-bearing" "$ROUT" "REACHABILITY PASS impl.sh"

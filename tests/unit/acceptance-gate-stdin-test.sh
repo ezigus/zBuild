@@ -10,6 +10,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 # shellcheck source=../../scripts/lib/acceptance-reachability.sh
@@ -30,29 +36,21 @@ REPO="$(setup_git_temp_repo gate-stdin)"   # main @ seed (baseline)
     cat > tests/drain-test.sh <<'EOS'
 #!/usr/bin/env bash
 cat >/dev/null
-# #2508: the file holds each SPEC's tag, which is how it is found: [SPEC-1] [SPEC-2] [SPEC-3] [SPEC-4]
+# #2508: the file holds each SPEC's tag, which is how it is found: [DSSPEC-1] [DSSPEC-2] [DSSPEC-3] [DSSPEC-4]
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 FAIL=0
 ok() { printf '  ✓ %s\n' "$1"; }; bad() { printf '  ✗ %s\n' "$1"; FAIL=1; }
 if [[ -f "$impl" ]]; then source "$impl"; fi
 for n in 1 2 3 4; do
-    if declare -F feature_a >/dev/null; then ok "[SPEC-$n] feature_a exists"; else bad "[SPEC-$n] feature_a exists"; fi
+    if declare -F feature_a >/dev/null; then ok "[DSSPEC-$n] feature_a exists"; else bad "[DSSPEC-$n] feature_a exists"; fi
 done
 exit "$FAIL"
 EOS
     chmod +x tests/drain-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + stdin-draining test"
 )
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF2'
-```acceptance
-SPEC-1[change]: feature_a exists (1)
-SPEC-2[change]: feature_a exists (2)
-SPEC-3[change]: feature_a exists (3)
-SPEC-4[change]: feature_a exists (4)
-WIRING: impl.sh
-```
-EOF2
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+_design_at "$DM" $'DSSPEC: proposed — feature_a exists (1)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (1)\n\nDSSPEC: proposed — feature_a exists (2)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (2)\n\nDSSPEC: proposed — feature_a exists (3)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (3)\n\nDSSPEC: proposed — feature_a exists (4)\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature_a exists (4)\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 # Bounded: before #2108 a stdin-draining TESTFILE run outside a read loop
 # blocks on the engine's own stdin (a TTY locally) — a hang, not a verdict.
@@ -64,7 +62,7 @@ assert_eq "[#2108] negctl completes (no hang on the caller stdin)" "not-124" "$(
 n_verdicts="$(grep -c '^NEGCTL \(PASS\|FAIL\|ERROR\) ' <<<"$OUT" || true)"
 assert_eq "[#2108] every SPEC gets a verdict when the TESTFILE drains stdin" "4" "$n_verdicts"
 for n in 1 2 3 4; do
-    assert_eq "[#2108] SPEC-$n is a valid control" "NEGCTL PASS SPEC-$n" "$(grep "SPEC-$n\$" <<<"$OUT" || true)"
+    assert_eq "[#2108] SPEC-$n is a valid control" "NEGCTL PASS DSSPEC-$n" "$(grep "SPEC-$n\$" <<<"$OUT" || true)"
 done
 assert_eq "[#2108] negctl rc=0" "0" "$RC"
 
