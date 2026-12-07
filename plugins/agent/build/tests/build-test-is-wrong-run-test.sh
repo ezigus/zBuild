@@ -1,8 +1,14 @@
 #!/usr/bin/env bash
 # plugins/agent/build/tests/build-test-is-wrong-run-test.sh — build's answer
-# that a test is wrong becomes a finding in build-tests-result.json (ADR-068 §6,
-# ADR-071 §1, amended 2026-10-31, #2441). Its own file: build-test.sh is past
-# the 500-line mark (review on #2442).
+# that a test is wrong reaches the stage that owns the test (ADR-068 §6,
+# ADR-071 §1, amended 2026-10-31, #2441; #2677: build's answer to test-author's
+# finding, kept in build's records, re-pointed to the test).
+#
+# TW1 [change] in a build try, build answers test-author's finding not-mine,
+#              the test is wrong: the answer is kept in build's records, its
+#              state not-mine, re-pointed to the test, naming the file and why
+# TW2 [change] test-author is shown the answer beside its finding
+# TW3 [change] a later try that writes nothing new keeps the answer
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -11,78 +17,54 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "build: a 'test is wrong' answer reaches build-tests-result.json (#2441)"
+print_test_header "build: a 'test is wrong' answer reaches test-author (#2441)"
 setup_test_env "plugin-build-test-is-wrong"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 mkdir -p "$ZBUILD_EVENTS_DIR"
-export ZBUILD_RUN_ID="build-test-wrong-$$" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
+export ZBUILD_RUN_ID="build-test-wrong-$$" ZBUILD_STAGE_TRY=1 ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
-
-SCOPE_MANIFEST="$TEST_TEMP_DIR/scope-manifest.md"
-printf '+ tests/\n+ plugins/\n' > "$SCOPE_MANIFEST"
-setup_build_repo() {
-    local repo="$TEST_TEMP_DIR/$1"
-    mkdir -p "$repo/tests/fixtures"
-    ( cd "$repo" && git init -q && git config user.email t@zbuild && git config user.name t \
-      && echo seed > tests/fixtures/seed.txt && git add -A && git commit -q -m seed )
-    printf '%s\n' "$repo"
-}
-apply_scope_redaction() { cp "$1" "$2"; emit_event "redaction.applied" "input=$1" "output=$2" \
-    "size_before=0" "size_after=0" "redactions=0" "scope_hash=mock" "cycle=0"; }
-# The model's reply is MOCK_LOOP_RESPONSE; the call ends on the done sentinel.
-MOCK_LOOP_RESPONSE=""
+# shellcheck source=../../../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+apply_scope_redaction() { cp "$1" "$2"; }
+_route_loop_close_final_banner() { return 0; }
+# Build's call writes MOCK_REPLY to its reply file.
+MOCK_REPLY=""
 route_to_model_loop() {
-    _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"
-    _ROUTE_LOOP_INPUT_TOKENS=1; _ROUTE_LOOP_OUTPUT_TOKENS=1
-    _ROUTE_LOOP_LAST_RESPONSE="$MOCK_LOOP_RESPONSE"
-    return 0
+    _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
+    printf '%s\n' "$MOCK_REPLY" > "$AD/build-reply.txt"; return 0
 }
-PLAN_JSON_PROMPT="$TEST_TEMP_DIR/plan.json"
-printf '%s' '{"schema_version":1,"goal":"g","steps":[{"id":"s1","description":"d","files":["tests/fixtures/x.txt"],"estimated_lines":1}]}' > "$PLAN_JSON_PROMPT"
+R="$TEST_TEMP_DIR/repo"; AD="$TEST_TEMP_DIR/art"; mkdir -p "$R/tests" "$AD"
+( cd "$R" && git init -q && git config user.email t@zbuild && git config user.name t \
+  && echo seed > tests/seed.txt && git add -A && git commit -q -m seed ) >/dev/null 2>&1
+export ZBUILD_REPO_ROOT="$R"
+# test-author raises a finding for build, by its own writer.
+_tf=""; zb_rec_new_v _tf "$AD/test-author-records.json" test-author finding TAFAIL "intake-result-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null
+_try() { MOCK_REPLY="$1"; _build_stage_run_inner "" "" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >/dev/null 2>&1 || true; }
+_ans() { jq -r --arg i "$_tf" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.kinds // [] | join(","))|\(.text)"' "$AD/build-records.json" 2>/dev/null; }
 
-# ─── [#2441] build says a test is wrong → build-tests-result.json ────────────
-# ADR-068 §6 / ADR-071 §1 (amended 2026-10-31): build's answer that a test is
-# wrong is a finding for the stage that owns the test, in its own output on
-# topic test-findings (#2569); nothing else of build's is in it.
-print_test_section "[#2441] a 'test is wrong' answer becomes a finding in build-tests-result.json"
-ARTIFACT_DIR_TW="$TEST_TEMP_DIR/artifacts_testwrong"
-mkdir -p "$ARTIFACT_DIR_TW"
-cp "$PLAN_JSON_PROMPT" "$ARTIFACT_DIR_TW/plan.json"
-REPO_TW="$(setup_build_repo "repo_testwrong")"
-export ZBUILD_REPO_ROOT="$REPO_TW"
-MOCK_LOOP_RESPONSE=$'Checked it.\nANSWER test finding 2: wrong — the test is wrong: plugins/agent/intake/tests/intake-result-test.sh: its fake skips every path holding intake-result, and the test runs in plugin-intake-result.*\nLOOP_COMPLETE'
-set +e
-_build_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR_TW/plan.json" "$ARTIFACT_DIR_TW/diff.patch" \
-    "$ARTIFACT_DIR_TW/build-summary.json" "$ARTIFACT_DIR_TW" >/dev/null 2>&1
-set -e
-_tw="$ARTIFACT_DIR_TW/build-tests-result.json"
-assert_file_exists "[#2441] build-tests-result.json written" "$_tw"
-assert_eq "[#2441] it holds the one finding" "1" "$(jq -r '.data.findings | length' "$_tw" 2>/dev/null)"
-assert_contains "[#2441] the finding names the test file" "$(jq -r '.data.findings[0].text' "$_tw" 2>/dev/null)" \
-    "plugins/agent/intake/tests/intake-result-test.sh"
-assert_contains "[#2441] ...says why" "$(jq -r '.data.findings[0].text' "$_tw" 2>/dev/null)" \
-    "its fake skips every path holding intake-result"
-assert_contains "[#2441] ...and which finding build answered" "$(jq -r '.data.findings[0].text' "$_tw" 2>/dev/null)" \
-    "test finding 2"
-assert_eq "[#2441] outcome fail: a test must be fixed" "fail" "$(jq -r '.outcome' "$_tw" 2>/dev/null)"
-if grep -q 'diff --git\|build-test-dummy' "$_tw" 2>/dev/null; then
-    assert_fail "[#2441] nothing of build's change is in it" "$(cat "$_tw")"
-else
-    assert_pass "[#2441] nothing of build's change is in it"
-fi
-MOCK_LOOP_RESPONSE=$'All done.\nLOOP_COMPLETE'
-set +e
-_build_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR_TW/plan.json" "$ARTIFACT_DIR_TW/diff.patch" \
-    "$ARTIFACT_DIR_TW/build-summary.json" "$ARTIFACT_DIR_TW" >/dev/null 2>&1
-set -e
-assert_file_not_exists "[#2441] a try with no such answer leaves no file from the last try" "$_tw"
-MOCK_LOOP_RESPONSE=""
+# ── TW1 ──────────────────────────────────────────────────────────────────────
+print_test_section "TW1: build answers that a test is wrong"
+_try "$_tf: not-mine — the test is wrong: plugins/agent/intake/tests/intake-result-test.sh: its fake skips every path holding intake-result"$'\nkinds: test'
+assert_contains "[TW1] the answer is kept in build's records, not-mine, re-pointed to the test" "$(_ans)" "not-mine|test|"
+assert_contains "[TW1] ...naming the test file" "$(_ans)" "plugins/agent/intake/tests/intake-result-test.sh"
+assert_contains "[TW1] ...and why" "$(_ans)" "its fake skips every path holding intake-result"
+
+# ── TW2 ──────────────────────────────────────────────────────────────────────
+print_test_section "TW2: test-author is shown it"
+_m="$(zb_rec_message engine test-author "$_tf" "" "$AD/test-author-records.json" "$AD/build-records.json")"
+assert_contains "[TW2] test-author's view of its finding holds build's answer" \
+    "$(zb_rec_render_prompt "$_m" "$AD/test-author-records.json" "$AD/build-records.json")" "its fake skips every path holding intake-result"
+
+# ── TW3 ──────────────────────────────────────────────────────────────────────
+print_test_section "TW3: a later try keeps it"
+_try "LOOP_COMPLETE"
+assert_contains "[TW3] a try that writes nothing new keeps the answer" "$(_ans)" "not-mine|test|"
 
 cleanup_test_env
 print_test_results
