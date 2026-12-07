@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# tests/unit/design-one-call-test.sh — design makes one model
-# call per run, writes to a working copy, and replaces design.md only with a
-# design that passes its checks (ADR-068 §8 amended).
+# tests/unit/design-one-call-test.sh — design makes one model call per run,
+# and a design that fails its checks is run again by the engine, its findings
+# kept for the next try (ADR-068 §8 amended).
 #
 # Why: #1944 run 38883031887 made 12 design calls in two rounds and wrote
 # nothing. Each call started from scratch with the same prompt, because a call
@@ -26,7 +26,7 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "design makes one call and keeps its last good design (ADR-068 §8)"
+print_test_header "design makes one call per run (ADR-068 §8)"
 setup_test_env "design-one-call"
 
 # shellcheck source=../lib/intake-records-fixture.sh
