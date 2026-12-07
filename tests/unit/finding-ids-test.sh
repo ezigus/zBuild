@@ -26,8 +26,9 @@
 #             holds its old place
 # I7 [change] an answer whose finding is gone, with no text of its own, is
 #             attached to no other finding
-# I8 [change] design's check reads an answer by id and finds the item its
-#             finding is about
+# (I8 retired, #2678: design's check writes records, each naming the part it is
+#  about in its about: field, and an answer names a record by its id —
+#  design-check-every-part-test.sh, design-coverage-test.sh.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -142,20 +143,6 @@ print_test_section "I7: an answer whose finding is gone is attached to no other"
 declare -A _af7=()
 judge_answered_findings_v _af7 "IAFND-9: done — gone" "issue-acceptance=$D6/issue-acceptance-result.json"
 assert_eq "[I7] no text: it is not given another finding's" "" "${_af7[IAFND-9]%%$'\x1f'*}"
-
-# ── I8 ───────────────────────────────────────────────────────────────────────
-print_test_section "I8: design's check finds the item an answer by id is about"
-( # shellcheck source=../../plugins/agent/design/plugin.sh
-  source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  D8="$TEST_TEMP_DIR/i8"; mkdir -p "$D8"
-  _f="$(printf 'DSCLM-1: outside — it adds a flag nothing asks for\nSteps: new_owner — core/claim owns it\n' | stage_findings_json "$D8" DSFND)"
-  stage_result_write "$D8/design-verdict.json" unusable "check" "{\"findings\":$_f}" >/dev/null
-  declare -A first=([DSCLM-1]=1) req_text=() disp=() held=()
-  ids=(DSCLM-1)
-  _dcov_answered_v disp "DSFND-2: wrong — nothing owns it" "$D8/design-verdict.json" held
-  printf 'steps=%s spec=%s\n' "${disp[steps]:-}" "${disp[DSCLM-1]:-}" ) > "$TEST_TEMP_DIR/i8.log" 2>&1
-assert_eq "[I8] DSFND-2 is about the steps, and not the SPEC" "steps=DSFND-2: wrong — nothing owns it"$'\n'" spec=" \
-    "$(cat "$TEST_TEMP_DIR/i8.log")"
 
 cleanup_test_env
 print_test_results
