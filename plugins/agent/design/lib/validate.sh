@@ -198,11 +198,13 @@ _dval_hold() {
             _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok"
         else
             # A part's quote is at least three of its words (#2567), so it names that part.
-            if [[ "$(wc -w <<< "$q")" -lt 3 ]]; then
+            if [[ "$a" == "${_DCK_ID_PREFIX:-DS}"* && "$(wc -w <<< "$q")" -lt 3 ]]; then
                 _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes \"${q:0:40}\": quote at least three words of $a"; continue
             fi
             _dval_words_v ok "$a"
             _judge_holds "$ok" "$q" && continue
+            # #2527 (ADR-070 §4): a requirement's quote may be the issue's own words.
+            [[ "$a" != "${_DCK_ID_PREFIX:-DS}"* && -n "${_DVAL_ISSUE:-}" ]] && _judge_holds "$_DVAL_ISSUE" "$q" && continue
             _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k quotes words that are not in $a: \"${q:0:100}\" — copy them from it"
         fi
     done < <(jq -r '.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.q)"' <<< "$out")
