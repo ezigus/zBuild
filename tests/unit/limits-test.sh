@@ -41,6 +41,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 # shellcheck source=../../tests/lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a 'do not' item stays a limit (#2550)"
@@ -108,15 +110,10 @@ assert_contains "[LM4] ...both" "$_ll" "- RQSTG-1: Do not build"
 # ── LM5 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM5: design's script check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  D="$TEST_TEMP_DIR/d5"; mkdir -p "$D"
-  printf '%s\n' '# Design' '```acceptance' \
-      'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' 'WIRING: none' '```' > "$D/ok.md"
-  _design_checks "$D/ok.md" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
+  D="$TEST_TEMP_DIR/d5"; mkdir -p "$D"; export ZBUILD_RUN_ID=lm5 ZBUILD_STAGE_TRY=1
+  _design_checks "$(zb_test_design "$D/ok" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
   printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}" > "$D/ok.v"
-  printf '%s\n' '# Design' '```acceptance' \
-      'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' \
-      'DSNCI-1[doc]: the CI status is read covers: RQNCI-1' 'WIRING: none' '```' > "$D/bad.md"
-  _design_checks "$D/bad.md" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
+  _design_checks "$(zb_test_design "$D/bad" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSNCI: proposed — the CI status is read\ntype: spec\ntag: doc\nrequirements: RQNCI-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
   printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}" > "$D/bad.v" )
 _v5="$(cat "$TEST_TEMP_DIR/d5/ok.v" 2>/dev/null)"
 if [[ "$_v5" == *"REQUIREMENT_NOT_COVERED RQNCI-1"* || "$_v5" == *"REQUIREMENT_NOT_COVERED RQSTG-1"* ]]; then
@@ -131,22 +128,21 @@ git -C "$FIX" init -q >/dev/null 2>&1
 jq -n --arg r "$REQR" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { return 1; }
-  _route_loop_close_final_banner() { return 0; }
-  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
-  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts/design.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
-_dp="$(cat "$FIX/state/artifacts/design-prompt.txt" 2>/dev/null)"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_RUN_ID=lm6 ZBUILD_STAGE_TRY=1
+  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
+_dp="$(cat "$TEST_TEMP_DIR/design-prompt" 2>/dev/null)"
 assert_contains "[LM6] design's prompt shows each limit" "$_dp" "- RQNCI-1: Do not build a check of a CI job status"
 assert_contains "[LM6] ...and says to write no SPEC or step for one" "$_dp" "Write no SPEC for a limit"
 
 # ── LM7 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM7: design's coverage check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: covered\nDSCLM-1: ok\n'; }
-  printf '%s\n' '# Design' '```acceptance' \
-      'DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1' 'WIRING: none' '```' > "$TEST_TEMP_DIR/d7.md"
-  _design_coverage "$TEST_TEMP_DIR/d7.md" "$(acceptance_requirements_list "$REQR")" T2 "" "$(acceptance_limits_list "$REQR")"
-  printf '%s|%s' "$_DESIGN_COV_OUTCOME" "${#_DESIGN_UNCOVERED[@]}" > "$TEST_TEMP_DIR/cov-out" ) >/dev/null 2>&1
+  export ZBUILD_RUN_ID=lm7 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: proposed — holds\n'; }
+  _d7="$(zb_test_design "$TEST_TEMP_DIR/d7" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
+  _design_validate "$_d7" "$REQR" "" "$(acceptance_limits_list "$REQR")" "" T2
+  printf '%s|%s' "$_DESIGN_VAL_OUTCOME" "$(jq '[.records[] | select(.kind == "finding" and .state == "open")] | length' "$_d7")" > "$TEST_TEMP_DIR/cov-out" ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
 assert_contains "[LM7] the check is shown each limit" "$_cp" "- RQNCI-1: Do not build a check of a CI job status"
 assert_contains "[LM7] ...and told a SPEC that does what one forbids contradicts it" "$_cp" "does what a limit forbids"
@@ -161,9 +157,9 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
 S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
 zb_test_issue_output "$IN" "Add the claimed label. Do not build a check of a CI job status." >/dev/null
-printf '%s\n' '# Design' '```acceptance' 'DSCLM-1[doc]: the label is added covers: RQCLM-1' 'WIRING: none' '```' > "$IN/design.md"
+ZBUILD_RUN_ID=lm8 ZBUILD_STAGE_TRY=1 zb_test_design "$IN" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
