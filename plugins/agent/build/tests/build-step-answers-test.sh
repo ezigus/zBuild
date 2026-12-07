@@ -15,6 +15,9 @@
 #          check says it does not do what the step says; build's try is
 #          unusable, its finding is about step 1's answer and says why, and the
 #          other step stands
+# BS28 [#2678] a step the check refused is still refused on a try that changes
+#             nothing: the try is unusable, the step shown refused, the check
+#             not asked again (review on the consistency PR: it passed)
 # BS2 [R1] a step with no answer is a finding naming it; the check is not
 #          shown it
 # BS3 [R1] a "done" whose quote is not a line this branch added is refused
@@ -172,6 +175,14 @@ assert_contains "[BS1] ...and the line build quoted for it" "$_jp" "$SRC_LINE"
 _f="$(_findings)"
 assert_contains "[BS1] the finding is about step 1's answer, saying why" "$_f" "BUAMND-1|the line sources core/claim/claim.sh, which the step says plugin.sh must not do"
 _lacks "[BS1] step 2, which the check accepted, has no finding" "$_f" "BURELS-1|"
+
+# ── BS28: a refused step stays refused ──────────────────────────────────────
+print_test_section "BS28: the try after a refusal, changing nothing"
+JUDGE_REPLY=""
+_run bs1 "$AGAIN" reuse
+assert_eq "[BS28] a try that changes nothing after a refusal: unusable, the check not asked again" "unusable|0" "$(_outcome)|$(_ncalls)"
+assert_contains "[BS28] ...the refusal still open" "$(_findings)" "BUAMND-1|the line sources core/claim/claim.sh"
+assert_contains "[BS28] ...the step shown refused in build's summary, never held" "$(cat "$AD/build-summary.md" 2>/dev/null)" "DSAMND-1: done — $P/plugin.sh | $SRC_LINE (refused)"
 
 # ── BS2: a step with no answer ───────────────────────────────────────────────
 print_test_section "BS2: a step with no answer is named"

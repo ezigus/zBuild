@@ -135,7 +135,8 @@ assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_
 _parse "$_f1: fixed — x
 BUQUES: open — a kind line holding a token
 kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"
-assert_eq "[P1] the kind: line's own words are never echoed into a problem" "line 3: build creates change or finding, and this is no kind it creates" "$_probs"
+assert_eq "[P1] the kind: line's own words are never echoed into a problem (#2678: a control character is one, named by its line)" "line 3:|no|no" \
+    "${_probs:0:7}|$([[ "$_probs" == *ghp_* ]] && echo yes || echo no)|$([[ "$_probs" == *$'\033'* ]] && echo yes || echo no)"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: fixed — released in the EXIT trap
@@ -411,12 +412,13 @@ assert_eq "[P7] an empty field is filled; one set already is a problem" "1|yes|c
     "$_rc|$(_yes grep -qF 'line 3: step of BUSTEP-1 is set already' <<< "$_probs")|$(jq -r '.[] | select(.op == "field") | .value[0]' <<< "$_ops")"
 zb_rec_new_v _q1 "$BU" build finding BUQUOT "a finding of build's own"
 _msg3="$(zb_rec_message engine build "$_q1" "" "$BU")"
-zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" "$ST" "$_q1: confirmed — seen it
+# A finding's fields are its check's (#2678): the check fills it.
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" '{"by": "build", "prefix": "BU", "creates": ["change", "finding"], "closes": true}' "$_q1: confirmed — seen it
 quote: a.sh | x=1
 why: the trap is missing"; _rc=$?
 assert_eq "[P7] under a move of one's own record, quote fills the kind's empty quote field; why stays with the move" \
     '0|{"op":"field","id":"BUQUOT-1","field":"quote","value":"a.sh | x=1","fresh":true}|{"text":"seen it","why":"the trap is missing"}' \
-    "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
+    "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line, .after)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
 for _b in jq mv mkdir; do
     _wb="$(command -v "$_b")"; printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_wb" > "$_shim/$_b"; chmod +x "$_shim/$_b"

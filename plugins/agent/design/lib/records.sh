@@ -85,22 +85,30 @@ _design_hold() {
     fi
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        reduce .[] as $o ({ops: [], hard: [], qs: [], qsoft: []};
+    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
+        # (#2678: an edit is held as a creation is).
+        def partbad($c; $f):
+          ($f.type // "") as $t
+          | if ($t | IN("spec", "step", "wiring", "supersedes", "decision", "title") | not) then
+              "\($c) is of type \(if $t == "" then "none" else $t end): a part is a spec, step, wiring, supersedes, decision or title (type: <it>)"
+            elif $t == "spec" and (($f.tag // "") | IN("code", "no-code", "doc", "done") | not) then
+              "\($c) is a SPEC with no status: tag: code, no-code, doc or done"
+            elif $t == "spec" and (($f.requirements // []) | length) == 0 then
+              "\($c) is a SPEC that covers no requirement: requirements: <the ids of the requirements it covers>"
+            elif $t == "step" and ((($f.areas // []) | length) == 0 or (($f.serves // []) | length) == 0) then
+              "\($c) is a step: areas: <the one file it changes> and serves: <the SPECs it does part of>"
+            elif $t == "wiring" and (($f.files // []) | length) == 0 then
+              "\($c) is the wiring: files: <the files where the new code joins the system>, or none"
+            elif $t == "supersedes" and ((($f.path // "") == "") or (($f.tag // "") == "")) then
+              "\($c) is a check it supersedes: path: <the test file> and tag: <its tag>"
+            else null end;
+        reduce .[] as $o ({ops: [], hard: [], qs: [], qsoft: []};
           if $o.op == "new" and $o.kind == "design-part" then
-            ($o.fields.type // "") as $t | $o.fields as $f
-            | if ($t | IN("spec", "step", "wiring", "supersedes", "decision", "title") | not) then
-                .hard += ["line \($o.line): \($o.code) is of type \(if $t == "" then "none" else $t end): a part is a spec, step, wiring, supersedes, decision or title (type: <it>)"]
-              elif $t == "spec" and (($f.tag // "") | IN("code", "no-code", "doc", "done") | not) then
-                .hard += ["line \($o.line): \($o.code) is a SPEC with no status: tag: code, no-code, doc or done"]
-              elif $t == "spec" and (($f.requirements // []) | length) == 0 then
-                .hard += ["line \($o.line): \($o.code) is a SPEC that covers no requirement: requirements: <the ids of the requirements it covers>"]
-              elif $t == "step" and ((($f.areas // []) | length) == 0 or (($f.serves // []) | length) == 0) then
-                .hard += ["line \($o.line): \($o.code) is a step: areas: <the one file it changes> and serves: <the SPECs it does part of>"]
-              elif $t == "wiring" and (($f.files // []) | length) == 0 then
-                .hard += ["line \($o.line): \($o.code) is the wiring: files: <the files where the new code joins the system>, or none"]
-              elif $t == "supersedes" and ((($f.path // "") == "") or (($f.tag // "") == "")) then
-                .hard += ["line \($o.line): \($o.code) is a check it supersedes: path: <the test file> and tag: <its tag>"]
-              else .ops += [$o] end
+            partbad($o.code; $o.fields) as $b
+            | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
+          elif $o.op == "field" and $o.after.kind == "design-part" then
+            partbad($o.id; $o.after.fields) as $b
+            | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
           elif $o.op == "new" and $o.kind == "finding" then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]

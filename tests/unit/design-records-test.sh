@@ -15,6 +15,9 @@
 #              asked again
 # DR3 [change] design's rules hold on a new part: a SPEC with no tag or no
 #              requirement, a step with no areas or serves, are asked again
+# DR10 [change] (#2678) an edit is held as a creation is: a SPEC's tag edited
+#              to no status, or a part's type to none of the six, is asked
+#              again once, naming it, then unusable, the part as it was
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
 #              (check: design-check), and the try is unusable; the next try is
@@ -125,6 +128,12 @@ _o="$(_design)"
 assert_contains "[DR3] a SPEC with no status is asked again, naming it" "$(_prompt 2)" "DSNEWS is a SPEC with no status"
 assert_contains "[DR3] ...a step with no areas or serves too" "$(_prompt 2)" "DSNSTP is a step: areas:"
 assert_eq "[DR3] ...still wrong after the one re-ask: unusable, nothing of it written" "unusable|0" "$_o|$(_rec '[.records[] | select(.id | startswith("DSNEWS"))] | length')"
+
+W=($'DSFLAG-1: proposed — the code already does it\ntag: [done]\nevidence: a.sh | x' $'DSFLAG-1: proposed — the code already does it\ntype: nonsense')
+_o="$(_design)"
+assert_contains "[DR10] a SPEC's tag edited to no status is asked again, naming it" "$(_prompt 2)" "DSFLAG-1 is a SPEC with no status"
+assert_eq "[DR10] ...a part's type edited to none of the six, still wrong: unusable, the part as it was" "unusable|spec|" \
+    "$_o|$(_rec '.records[] | select(.id == "DSFLAG-1") | "\(.fields.type)|\(if .fields.tag == "[done]" then "[done]" else "" end)"')"
 
 # ── DR5 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4

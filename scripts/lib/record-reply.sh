@@ -84,7 +84,7 @@ def fieldval($kn; $key; $val):
     then [$own.records[] | . as $r | select($rules[$r.kind] != null and ($rules[$r.kind].states | index($r.state)) == null)
           | "SETUP the rules have no state \(.state) for a \(.kind) (\(.id)): put the state back in the rules, or the record in one of its states (zb_rec_check names each)"][0]
     else
-($own.records | map({key: .id, value: {kind, state, set: (.fields | keys)}}) | from_entries) as $mine
+($own.records | map({key: .id, value: {kind, state, set: (.fields | keys), fields, words: rec_words}}) | from_entries) as $mine
 | ($m.carries | map({key: ., value: true}) | from_entries) as $ctab
 # CRLF is one line break; a bare carriage return, a vertical tab, a form feed
 # and the Unicode line breaks end a line too (one pass,
@@ -109,6 +109,8 @@ def fieldval($kn; $key; $val):
        else ($fc.key | test("^[a-z][a-z_]*$")) end) as $isfield
     | def bad($why): .probs += ["line \($k): \($why)"] | .cur = null | .last = null | .skip = true;
     if $l == "" then .cur = null | .last = null | .skip = false
+    # A reader splits on control characters: none reaches a record (a tab aside).
+    elif $l | explode | any(.[]; (. < 32 and . != 9) or . == 127) then .skipans = false | bad("a control character: write the line without it")
     # The stop word, read as the router reads it (_route_has_done_sentinel).
     # One pass over the line: jq'"'"'s gsub costs the square of its matches.
     elif ($l | ascii_upcase | explode | map(select((. >= 65 and . <= 90) or (. >= 48 and . <= 57))) | implode) == "LOOPCOMPLETE" then .cur = null | .last = null | .skip = false
@@ -120,7 +122,11 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          | if $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
+          # A holds note is the check'"'"'s status on the record (rec_held): a
+          # writing call never states it (#2678).
+          | if $hdr.state == $r.state and ($S.closes != true) and ($hdr.text | test("^\\s*holds\\b"; "i"))
+              then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
+            elif $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
@@ -169,11 +175,14 @@ def fieldval($kn; $key; $val):
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
+          # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
+          elif $rules[$mine[$op.id].kind].fields.about != null and ($S.closes != true)
+            then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
           elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
             .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
-          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k}
+          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k, ptext: ($op.note.text // null)}
                         + (if ($mine[$op.id].set | index($fkey)) != null then {} else {fresh: true} end)]
             | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
@@ -197,6 +206,9 @@ def fieldval($kn; $key; $val):
         # A state its first state moves to is made, then moved (#2678).
         elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
           then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
+        # A finding made closed was never open for its check to judge.
+        elif $rules[$kn].fields.about != null and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
+          then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
@@ -210,7 +222,12 @@ def fieldval($kn; $key; $val):
     | if $o.op != "field" then . else
       (if $rules[$mine[$o.id].kind].fields[$o.field].lines == true
        then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
-      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)) end end)
+      # The record as it will be, for the stage'"'"'s hold to check as a new one.
+      | ((.acc[$o.id] // $mine[$o.id].fields) + {($o.field): $fv.v}) as $nf
+      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"]
+        else .acc[$o.id] = $nf
+        | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
+            + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
@@ -253,7 +270,7 @@ zb_rec_reply_ops_v() {
     [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
         --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
-        "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
+        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
         STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;

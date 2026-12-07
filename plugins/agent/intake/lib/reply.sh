@@ -168,6 +168,11 @@ _ireq_hold() {
               | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <the issue'"'"'s words that answer it>, or not needed: <why>"]
                 else .ops += [$o] | if $q != null then .answers += [{id: $o.id, q: $q}] else . end end
+            # An edit is held as a creation is (#2678): a requirement an edit
+            # makes a limit is held to the limit'"'"'s rule.
+            elif $o.op == "field" and $r != null and $o.after.kind == "requirement" and $o.after.fields.limit == true
+                 and ((($o.after.text // "") | ascii_downcase | test("^(do not|don.t|never)\\s")) | not) then
+              .hard += ["line \($o.line): \($o.id) is a limit, and a limit starts \"Do not\" or \"Never\": say what the change must not do"]
             elif $o.op == "field" and $r != null then .ops += [$o]
             elif $call == "write" then .hard += ["line \($o.line): the writing call makes requirements, limits and questions, moves a requirement to open or removed, or rewords one; nothing else"]
             else .hard += ["line \($o.line): the check makes a requirement, moves one to removed, or closes a question; nothing else"] end)

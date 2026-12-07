@@ -22,6 +22,9 @@
 #              "Do not" or "Never", it names none of the issue's own items
 #              (R1) — asked again once, naming each, then unusable; not the
 #              issue's own words — asked again once, then kept and noted
+# IR12 [change] (#2678) an edit is held as a creation is: a requirement made a
+#              limit by a later reply (limit: true under its line) is held to
+#              the limit's rule — asked again once, naming it, then unusable
 # IR4 [change] a removal moves a record to removed with its why; a limit is
 #              removed only once the issue no longer states its words; new
 #              words for a held requirement start it over (ADR-077 §7)
@@ -123,6 +126,12 @@ assert_eq "[IR3] still against intake's rules after the one re-ask: unusable, no
 assert_contains "[IR3] ...a part the issue does not have is named" "$_p2" "RQFLAG names RQTEXT-1:9, which the issue does not have"
 assert_contains "[IR3] ...a limit that does not say what the change must not do" "$_p2" "RQCODE is a limit, and a limit starts \"Do not\""
 assert_contains "[IR3] ...the issue's own item name" "$_p2" "RQSEER writes R1, the issue's own name for one of its items"
+A12="$TEST_TEMP_DIR/a12"; cp -R "$A1" "$A12"
+W=($'RQFLAG-1: open — Add a --flag option.\nlimit: true'); C=('LOOP_COMPLETE')
+_r="$(_go "$A12" "$ISSUE2")"
+assert_eq "[IR12] a requirement made a limit by a later reply: unusable after the one re-ask, not a limit" "1|unusable|null" \
+    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.limit' "$A12")"
+assert_contains "[IR12] ...the limit's rule named" "$(_prompt 2)" "RQFLAG-1 is a limit, and a limit starts \"Do not\""
 W=($'RQFLAG: open — Add a flag that prints\nsource: RQTEXT-1:2')
 C=('LOOP_COMPLETE')
 A3b="$TEST_TEMP_DIR/a3b"; _r="$(_go "$A3b")"

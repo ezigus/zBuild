@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# tests/unit/record-writer-checks-test.sh — a stage's writing call cannot make
+# its own records look judged, and an edit is held as a creation is (#2678,
+# ADR-077 §3 §8; review on the consistency PR, red-team and correctness lenses).
+#
+# Why: a check counts a record judged when a holds note stands on its latest
+# change (rec_held), and design and test-author count only the findings of the
+# type their checks write. A writing call could note "holds" on its own record,
+# retype its own finding, or make a finding already closed, and its check then
+# skipped what it should have judged. A writing call's edit to a field its hold
+# checks on a new record (a SPEC's tag, a requirement's limit) went unchecked,
+# and a control character in a field fooled a reader that splits on it.
+#
+# W1 [change] a holds note on a stage's own record is its check's status: a
+#             writing call's is a problem; the check's (closes) is a note
+# W2 [change] a finding's fields are its check's: a writing call that changes
+#             one is a problem; the check's change is kept
+# W3 [change] a new finding in a closed state is the check's: a writing call's
+#             is a problem
+# W4 [change] each field change carries the record as it will be (its kind,
+#             its words — a note's text is its words — and its fields after
+#             the change, the reply's earlier fields too), for the stage's hold
+#             to check as it checks a new record
+# W5 [change] a line holding a control character (a tab aside) is a problem
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+
+print_test_header "a writing call cannot judge its own records (#2678)"
+setup_test_env "record-writer-checks"
+export ZBUILD_RUN_ID="writer-checks" ZBUILD_STAGE_TRY=1
+
+BU="$TEST_TEMP_DIR/build-records.json"
+_c1="" _f1=""
+zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap" '{"step":"DSSTEP-1"}'
+zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds":["change"],"about":["'"$_c1"'"]}'
+WR='{"by":"build","prefix":"BU","creates":["finding","change"],"edits":true}'
+CK='{"by":"build","prefix":"BU","creates":["finding","change"],"closes":true}'
+_ops="" _probs=""
+_rd() {   # <stage> <reply> — the parser's ops and problems for build's file
+    local m; m="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
+    zb_rec_reply_ops_v _ops _probs "$BU" "$m" "$1" "$2"
+}
+
+print_test_section "W1: holds is the check's status"
+_rd "$WR" "$_c1: open — holds"
+assert_contains "[W1] a writing call's holds note on its own record is a problem" "$_probs" "line 1: holds is a check's status"
+_rd "$CK" "$_c1: open — holds: the step is done"
+assert_eq "[W1] ...the check's is a note" "|note" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
+_rd "$WR" "$_c1: open — still on it: holds the lock now"
+assert_eq "[W1] ...words that only mention holds later are a writer's note" "|note" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
+
+print_test_section "W2: a finding's fields are its check's"
+_rd "$WR" $'BUCHCK-1: open — I will look at it\ntype: note'
+assert_contains "[W2] a writing call that changes its finding's field is a problem" "$_probs" "line 2: type of $_f1 is a finding's field: only your stage's check changes it"
+_rd "$CK" $'BUCHCK-1: open — still found\nfiles: a.sh'
+assert_eq "[W2] ...the check's change is kept" "|field" "$_probs|$(jq -r '.[1].op' <<< "$_ops")"
+
+print_test_section "W3: a finding made closed is the check's"
+_rd "$WR" $'BUDONE: closed — nothing left\nkind: finding'
+assert_contains "[W3] a writing call's new finding in a closed state is a problem" "$_probs" "line 1: a new finding closed is your stage's check's"
+_rd "$CK" $'BUDONE: closed — nothing left\nkind: finding'
+assert_eq "[W3] ...the check's is made" "|new" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
+
+print_test_section "W4: a field change carries the record as it will be"
+_rd "$WR" $'BUTRAP-1: open — moved the release\nstep: DSSTEP-2\nquote: core/x.sh | trap release EXIT'
+assert_eq "[W4] the change's kind, words and fields after it" \
+    "change|moved the release|DSSTEP-2|core/x.sh | trap release EXIT" \
+    "$(jq -r '[.[] | select(.op == "field")][-1].after | "\(.kind)|\(.text)|\(.fields.step)|\(.fields.quote)"' <<< "$_ops")"
+assert_eq "[W4] ...each field change, the fields given before it in the reply too" "DSSTEP-2|" \
+    "$(jq -r '[.[] | select(.op == "field")][0].after | "\(.fields.step)|\(.fields.quote // "")"' <<< "$_ops")"
+
+print_test_section "W5: a control character"
+_rd "$WR" "$_c1: open — step: DSSTEP-1"$'\x1f'"BUTRAP-1"$'\x1f'"done"
+assert_contains "[W5] a line holding a control character is a problem" "$_probs" "line 1: a control character"
+_rd "$WR" $'BUTRAP-1: open — moved\nquote: Makefile | \tgo build'
+assert_eq "[W5] ...a tab is not one" "" "$_probs"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

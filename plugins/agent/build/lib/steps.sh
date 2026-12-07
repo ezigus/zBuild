@@ -53,20 +53,24 @@ _build_steps_check() {
     _build_change_digests "$repo" "$rec" || { _BUILD_STEP_DISP=broken; return 0; }
     # Build's change record for each step, and its open findings about a step:
     # "<step><US><id><US><state><US><words><US><quote><US><judged since its change>".
-    local -A rid=() rst=() rtx=() rq=() rcur=() handed=()
+    local -A rid=() rst=() rtx=() rq=() rcur=() handed=() refused=()
     if [[ -s "$rec" ]]; then
         local _k _a _b _c _d _e _f
         while IFS=$'\x1f' read -r _k _a _b _c _d _e _f; do
             case "$_k" in
                 C) rid[$_a]="$_b"; rst[$_a]="$_c"; rtx[$_a]="$_d"; rq[$_a]="$_e"; rcur[$_a]="$_f" ;;
                 H) handed[$_a]=1 ;;
+                # An open refusal of the check's: the try cannot pass while it
+                # stands, judged again or not (review on #2678).
+                R) refused[$_a]=1; _BUILD_STEP_VAL=$((_BUILD_STEP_VAL + 1)) ;;
             esac
         done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)")' "$rec" 2>/dev/null)
+            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)"),
+            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\(.fields.about[0] // "")")' "$rec" 2>/dev/null)
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
     : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
@@ -105,7 +109,10 @@ _build_steps_check() {
         else
             _BUILD_STEP_LINES+=("$sid: ${txt}")
         fi
-        [[ -n "$cur" ]] && { _BUILD_STEP_LINES[-1]+=" (holds)"; continue; }
+        if [[ -n "$cur" ]]; then
+            [[ -n "${refused[$cid]+x}" ]] && _BUILD_STEP_LINES[-1]+=" (refused)" || _BUILD_STEP_LINES[-1]+=" (holds)"
+            continue
+        fi
         judge+=("$n")
     done
     local _bsw=""; for n in "${!whole[@]}"; do _bsw+="$n"$'\x1f'"${whole[$n]}"$'\n'; done   # no subshell (ADR-065)
