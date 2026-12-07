@@ -35,10 +35,11 @@ r_limit="$(_n intake requirement RQLIMT "Do not close" '{"limit": true}')"
 r_gone="$(_n intake requirement RQGONE "it went")"; zb_rec_move "$F" intake "$r_gone" removed >/dev/null 2>&1
 r_again="$(_n intake requirement RQAGIN "judge it again")"; zb_rec_move "$F" intake "$r_again" rejudge >/dev/null 2>&1
 t_now="$(_n intake issue-text RQTEXT "the text" '{"type": "body"}')"
+t_old="$(_n intake issue-text RQOLDT "an old text" '{"type": "body"}')"; zb_rec_move "$TEST_TEMP_DIR/intake-records.json" intake "$t_old" superseded >/dev/null 2>&1
 d_one="$(_n design design-part DSONE "a part" '{"type": "decision"}')"
 c_one="$(_n build change CHONE "a change" '{"type": "edit", "files": ["a.sh"]}')"
 s_one="$(_n test-author test TSONE "a test" '{"type": "unit", "file": "t.sh"}')"
-for _v in r_open r_limit r_gone r_again t_now d_one c_one s_one; do
+for _v in r_open r_limit r_gone r_again t_now t_old d_one c_one s_one; do
     [[ -n "${!_v}" ]] || { assert_fail "[RD] the writer made $_v" "zb_rec_new_v made nothing"; }
 done
 _ids() { jq -rs "$1"'[.[].records[] | select('"$2"') | .id] | join(" ")' "$TEST_TEMP_DIR"/*-records.json 2>/dev/null; }
@@ -49,7 +50,7 @@ assert_eq "[RD1] rq: every requirement" "$r_open $r_limit $r_gone $r_again" "$(_
 assert_eq "[RD1] rq_open: open or to be judged again" "$r_open $r_limit $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_open)"
 assert_eq "[RD1] rq_listed: ...and not a limit" "$r_open $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_listed)"
 zb_reader_load issue-text
-assert_eq "[RD1] it_current: the issue text in force" "$t_now" "$(_ids "${ZB_ISSUE_TEXT_JQ:-}" it_current)"
+assert_eq "[RD1] it_current: the issue text in force, never a superseded one" "$t_now" "$(_ids "${ZB_ISSUE_TEXT_JQ:-}" it_current)"
 
 print_test_section "RD2–RD4: design's, build's, test-author's"
 zb_reader_load design-part; assert_eq "[RD2] dp: a design part" "$d_one" "$(_ids "${ZB_DESIGN_PART_JQ:-}" dp)"

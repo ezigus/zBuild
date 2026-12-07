@@ -7,9 +7,10 @@
 #       test-durations data. Adding one needs a human's review (ADR-076 §2).
 #   config/file-size-always-shrink.txt  `<lines>|<path>[|own-lint]`, one per
 #       file that was over 500 when the rule came in, with its count then.
-# A listed file never grows past its count. A change that edits one brings it
-# under 500 and removes its entry; an `own-lint` file (a list another lint
-# already shrinks) may stay over 500 when edited. A listed file at or under
+# A listed file never grows past its count. A change that edits one makes it
+# shorter than its count at the branch's start and lowers its count to its new
+# length (it shrinks over time; under 500 its entry goes); an `own-lint` file
+# (a list another lint already shrinks) may stay its length when edited. A listed file at or under
 # 500, or gone, fails until its entry is removed. Against the commit the branch
 # started from, nothing is added to the always-shrink list, no count rises and
 # no own-lint mark appears; a pattern added to the never-shrink list is named in
@@ -207,7 +208,13 @@ for _p in "${!_n[@]}"; do
         elif (( _c <= _LIMIT )); then
             _lfs_fail "$_p: $_c lines, under $_LIMIT now — remove its entry from $_ALWAYS_F ($_ADR §3)."
         elif [[ -n "${_edited[$_p]:-}" && "${_mark[$_p]}" != own-lint ]]; then
-            _lfs_fail "$_p: this change edits it, so it must be under $_LIMIT lines ($_c now): split it in this change and remove its entry from $_ALWAYS_F ($_ADR §3)."
+            # Decided with the user 2026-12-07: a listed file shrinks over time.
+            _br="${_brec[$_p]:-$_r}"
+            if (( _c >= _br )); then
+                _lfs_fail "$_p: this change edits it, so it must be shorter than its $_br lines ($_c now): move some of it out in this change ($_ADR §3)."
+            elif (( _r != _c )); then
+                _lfs_fail "$_p: shorter now, $_c lines: lower its count in $_ALWAYS_F to $_c ($_ADR §3)."
+            fi
         fi
     elif (( _c > _LIMIT )) && ! _lfs_is_never "$_p"; then
         _lfs_fail "$_p: $_c lines, over $_LIMIT. Split it; only $_NEVER_F (with a human's review) can hold a file over $_LIMIT that is new to the rule ($_ADR §1)."

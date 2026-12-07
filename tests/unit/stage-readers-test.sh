@@ -112,7 +112,7 @@ assert_eq "[SR4] with no index, the reader is found by the manifests" "0|loaded"
 print_test_section "SR6: self-grading, only through the snapshot"
 # A run grading itself reads a reader from its own tree only in a stage that
 # loads the contract's libraries from the snapshot (ZBUILD_CONTRACT_LIB_DIR) —
-# design, build, test, as before readers moved. A stage loading the engine's
+# design, test, as before readers moved. A stage loading the engine's
 # own libraries (pr-open, issue-acceptance) runs the engine's reader.
 _WT="$TEST_TEMP_DIR/wt"; mkdir -p "$_WT/plugins/agent/maker/lib" "$TEST_TEMP_DIR/snap"
 printf 'maker_reader_loaded() { printf tree; }\n' > "$_WT/plugins/agent/maker/lib/reader.sh"

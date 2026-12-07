@@ -34,6 +34,7 @@ zb_reader_load() {
         # The engine's plugins: a snapshot of the libraries (self-grading) is
         # not beside them, so the bootstrapped engine root comes first.
         root="${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_PLUGIN_ROOT:+$_ZBUILD_PLUGIN_ROOT/plugins}}"
+        root="${root:-${_ZBUILD_ROOT:+$_ZBUILD_ROOT/plugins}}"
         root="${root:-${BASH_SOURCE[0]%/*}/../../plugins}"
         for m in "$root"/*/*/manifest.yaml; do
             [[ -f "$m" ]] || continue
@@ -45,9 +46,9 @@ zb_reader_load() {
     fi
     # Self-grading (ZBUILD_CONTRACT_LIB_DIR, #963): where this file itself came
     # from the snapshot (the stages that grade with the contract's libraries:
-    # design, build, test), a reader is read from the run's own tree, so a
+    # design, test), a reader is read from the run's own tree, so a
     # change to a reader grades its own run. A stage on the engine's own
-    # libraries (pr-open, issue-acceptance) keeps the engine's reader.
+    # libraries (build, pr-open, issue-acceptance) keeps the engine's reader.
     if [[ -n "${ZBUILD_CONTRACT_LIB_DIR:-}" && -n "${ZBUILD_REPO_ROOT:-}" && "$f" == */plugins/*/*/* \
           && "${BASH_SOURCE[0]%/*}" == "${ZBUILD_CONTRACT_LIB_DIR%/}" ]]; then
         rel="plugins/${f##*/plugins/}"

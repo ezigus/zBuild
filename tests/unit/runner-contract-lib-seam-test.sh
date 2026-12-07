@@ -122,6 +122,17 @@ mk_design "$D_MISS" "plugins/tool/pr-open/plugin.sh"
 _out2="$(_runner_design_targets_contract_lib "$D_MISS" "$LIB" 2>/dev/null || true)"
 assert_eq "[SPEC-5] an ordinary WIRING target does not trigger self-grading" "" "$_out2"
 
+# A stage's reader of its records is part of the contract (ADR-077, decided
+# with the user 2026-12-07: design's and intake's readers moved out of
+# scripts/lib): a design that wires one grades its run with its own copy.
+D_RDR="$TEST_TEMP_DIR/state-reader"
+mk_design "$D_RDR" "plugins/agent/design/lib/reader-contract.sh"
+assert_eq "[RDS1] a WIRING target that is a stage's reader is detected" "plugins/agent/design/lib/reader-contract.sh" \
+    "$(_runner_design_targets_contract_lib "$D_RDR" "$LIB" 2>/dev/null || true)"
+D_RDX="$TEST_TEMP_DIR/state-reader-x"
+mk_design "$D_RDX" "plugins/agent/design/lib/records.sh"
+assert_eq "[RDS1] ...another file of the stage is not" "" "$(_runner_design_targets_contract_lib "$D_RDX" "$LIB" 2>/dev/null || true)"
+
 # A same-named file OUTSIDE scripts/lib is not this seam.
 D_DECOY="$TEST_TEMP_DIR/state-decoy"
 mk_design "$D_DECOY" "vendor/other/merge-base.sh"
