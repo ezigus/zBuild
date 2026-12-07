@@ -113,8 +113,10 @@ areas: <the one file it changes, by its path from the repository root>
 serves: <the ids of the SPECs it does part of>
 
 A step says where and how; it points to the SPECs it serves and does not
-restate what they require. A step is code work only: it names no file in the
-test folders. A step over more than one file is split into steps, one file
+restate what they require. An area is one file's path from the repository
+root: never a folder, a pattern, or anything around it. A step is code work
+only: it names no file in the test folders. No step's work is writing or
+changing a test: the tests are test-author's. A step over more than one file is split into steps, one file
 each. Every file build changes must lie in a step's areas. When the issue asks
 for a test, the requirement is the behaviour that test proves: write that
 behaviour as the SPEC (done when the code already does it).
