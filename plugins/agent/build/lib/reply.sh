@@ -77,21 +77,18 @@ answer stays open, and is shown to you again.
 Text that carries on starts with \"| \". The file holds only records."
 }
 
-# _build_view_v <msg-var> <view-var> <art> — what build's call is shown of its
-# own records (its change records, its open findings) and the findings other
-# stages raised for it, drawn by the shared renderer. rc 1 when they cannot be
-# read.
-_build_view_v() {
-    local -n _bvm="$1" _bvv="$2"; local art="${3%/}" rec="${3%/}/build-records.json" own="" other="" ids
+# _build_msg_v <msg-var> <art> — the message build's take reads its reply
+# against: its own records (its change records, its open findings) and the
+# findings other stages raised for it (zb_stage_routed_v) — what the engine's
+# Previous work shows it. rc 1 when they cannot be read.
+_build_msg_v() {
+    local -n _bvm="$1"; local art="${2%/}" rec="${2%/}/build-records.json" own="" other=""
     local -a files=()
-    _bvm=""; _bvv=""
+    _bvm=""
     [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "change" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
     zb_stage_routed_v other files "$art" build "change finding" "$(_build_px)" || other=""
     (( ${#files[@]} )) || files=("$rec")
-    ids="$own${other:+ $other}"
-    _bvm="$(zb_rec_message engine build "$ids" "" "${files[@]}" 2>/dev/null)" || return 1
-    [[ -n "${ids// }" ]] || return 0
-    _bvv="$(zb_rec_render_prompt "$_bvm" "${files[@]}" 2>/dev/null)" || return 1
+    _bvm="$(zb_rec_message engine build "$own${other:+ $other}" "" "${files[@]}" 2>/dev/null)" || return 1
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
@@ -148,9 +145,9 @@ _build_ask() {
 # rules and written to build-records.json. rc 0; rc 1 with _BUILD_TAKE_FAIL its
 # outcome (unusable, broken, or the failed call's) and _BUILD_TAKE_WHY.
 _build_take() {
-    local repo="$1" art="${2%/}" msg view rc=0
+    local repo="$1" art="${2%/}" msg rc=0
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
-    _build_view_v msg view "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records"; return 1; }
+    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records"; return 1; }
     local -x _BUILD_RECF="$art/build-records.json" _BUILD_PROMPT_FILE="$3" _BUILD_TIER="$4" _BUILD_REPO="$repo"
     local _BUILD_FIRST_PROMPT; _BUILD_FIRST_PROMPT="$(cat "$3")"
     zb_rec_reply_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"$(_build_px)\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
