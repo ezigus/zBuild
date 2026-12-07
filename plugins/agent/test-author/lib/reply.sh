@@ -75,7 +75,7 @@ _ta_msg_v() {
 # from before this change already meets, quoting that code (checked there); it
 # makes no other record. Reads _TA_SPEC_IDS (" <ids> ") and _TA_BASE.
 _ta_hold() {
-    local out k a q w
+    local out k q w
     out="$(jq -c --arg ids "${_TA_SPEC_IDS:- }" '
         reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
