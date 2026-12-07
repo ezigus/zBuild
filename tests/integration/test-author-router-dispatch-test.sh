@@ -56,21 +56,16 @@ export ZBUILD_INPUTS_FLOW="design test-author"
 
 REPO="$TEST_TEMP_DIR/repo"
 mkdir -p "$REPO/tests"
-printf '%s\n' 'assert_eq "[SPEC-1] placeholder" "1" "$got"' > "$REPO/tests/acc-test.sh"
+printf '%s\n' 'assert_eq "[DSFLDS-1] placeholder" "1" "$got"' > "$REPO/tests/acc-test.sh"
 export ZBUILD_REPO_ROOT="$REPO"
 # #2225: test-author now works in route_to_model_loop, which diffs a git tree.
 ( cd "$REPO" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 
-cat > "$ART/design.md" <<'EOF'
-# Design
-```acceptance
-SPEC-1[change]: plugin-specific fields live under data:{} not at the top level
-TESTFILES:
-SPEC-1: tests/acc-test.sh
-WIRING: scripts/thing.sh
-```
-EOF
+# Design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=dispatch ZBUILD_STAGE_TRY=1 zb_test_design "$ART" $'DSFLDS: proposed — plugin-specific fields live under data:{} not at the top level\ntype: spec\ntag: code\nrequirements: RQFLDS-1\nparts: When: a plugin writes its result\nparts: Then: its fields are under data\n\nDSWIRE: proposed — thing\ntype: wiring\nfiles: scripts/thing.sh' > /dev/null
 
 # ─── Mock claude: records that the spawn happened, answers like the CLI ──────
 CLAUDE_CALLED="$TEST_TEMP_DIR/claude-called.txt"
@@ -79,9 +74,12 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<MOCK
 printf 'called\n' >> "$CLAUDE_CALLED"
 _in="\$(cat)"
 # #2370: test-author's check of its assertions is a model call too; answered
-# as a model would — every part of every SPEC is met (#2467).
-if [[ "\$_in" == *"judge every part of it against its test"* ]]; then
-    jq -n '{type:"result",result:"SPEC-1 Then 1: ok\nSPEC-1 sections: ok",usage:{input_tokens:1,output_tokens:1}}'
+# as a model would — each test record holds (#2678: the record form).
+if [[ "\$_in" == *"judge each of test-author's test records"* ]]; then
+    _r=""; while IFS= read -r _l; do
+        [[ "\$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="\${BASH_REMATCH[1]}: written — holds"\$'\n\n'
+    done <<< "\$_in"
+    jq -n --arg r "\$_r" '{type:"result",result:\$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0
 fi
 # #2225: answered the way the CLI answers the loop — JSON, with the done marker.
