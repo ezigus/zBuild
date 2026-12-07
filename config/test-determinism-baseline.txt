@@ -603,7 +603,6 @@ own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
 own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
 own-code|tests/unit/judge-feedback-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/judge-feedback-test.sh|route_to_model() {
-own-code|tests/unit/checks-pass-held-test.sh|route_to_model() {
 own-code|tests/unit/cycle-g2-timeout-abandon-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() {
 own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() {

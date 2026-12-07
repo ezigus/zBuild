@@ -118,7 +118,7 @@ _build_steps_added() {
     _judge_holds "$added" "$t"
 }
 
-# _build_change_digests <repo> <records> — each change record's digest field
+# _build_change_digests <repo> <records> — each change record's digest field (its design step's version too)
 # set to what its step's files hold now (one git call a step): each area read as
 # the trace check reads it; one that names no path (empty, a pattern, outside
 # the repository) watches the whole repository. A changed digest is a field
@@ -126,7 +126,10 @@ _build_steps_added() {
 _build_change_digests() {
     local repo="$1" rec="$2" cid sid cur n a p dg ops="" whole
     [[ -s "$rec" ]] || return 0
-    local -a paths=()
+    local -a paths=(); local -A _stv=()
+    # Each step's version: a change to the step judges build's answer to it again (#2574 P2).
+    [[ -s "${_BUILD_DESIGN_REC:-}" ]] && while IFS=$'\x1f' read -r a p; do [[ -n "$a" ]] && _stv[$a]="$p"; done \
+        < <(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "design-part" and .fields.type == "step") | "\(.id)\u001f\(rec_lastmove)"' "$_BUILD_DESIGN_REC" 2>/dev/null)
     while IFS=$'\x1f' read -r cid sid cur; do
         n="${_BSI[$sid]:-}"; [[ -n "$n" ]] || continue
         paths=(); whole=0
@@ -142,6 +145,7 @@ _build_change_digests() {
             dg="$(git -C "$repo" ls-files -s -- "${paths[@]}" 2>/dev/null; git -C "$repo" diff HEAD -- "${paths[@]}" 2>/dev/null | git hash-object --stdin 2>/dev/null)"
             dg="${dg//[$'\t\n']/ }"   # one line, no control marks: a field's value is shown
         fi
+        dg+=" step:${_stv[$sid]:-}"
         [[ "$dg" == "$cur" ]] && continue
         ops+="${ops:+,}$(jq -nc --arg i "$cid" --arg v "$dg" '{op: "field", id: $i, field: "digest", value: $v}')"
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)

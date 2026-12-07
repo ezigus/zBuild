@@ -19,7 +19,7 @@ declare -F acceptance_spec_render_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 _BUILD_STEP_DESC=() _BUILD_STEP_AREAS=() _BUILD_STEP_SPECS=() _BUILD_STEP_IDS=" "
 declare -gA _BSL=() _BSI=()
 _build_steps_load() {
-    _BUILD_STEP_DESC=() _BUILD_STEP_AREAS=() _BUILD_STEP_SPECS=(); _BSL=(); _BSI=(); _BUILD_STEP_IDS=" "
+    _BUILD_STEP_DESC=() _BUILD_STEP_AREAS=() _BUILD_STEP_SPECS=(); _BSL=(); _BSI=(); _BUILD_STEP_IDS=" "; _BUILD_DESIGN_REC="${1:-}"
     zb_design_load "${1:-}" || return 0
     local i id t s out
     for i in "${!_ZBD_STEP_ID[@]}"; do

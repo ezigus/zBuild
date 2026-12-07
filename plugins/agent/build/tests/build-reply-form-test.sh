@@ -35,7 +35,8 @@
 #              not needed is judged again when its file changes, however its
 #              area is written (marks, ./, //); an area that names no path
 #              (empty, an exclude pattern, outside the repository) watches the
-#              whole repository; one step's area never hides another's file
+#              whole repository; one step's area never hides another's file;
+#              and when its design step changes (#2574 P2)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -153,6 +154,10 @@ for _a in "scripts/zbuild" "'scripts/zbuild'" '"scripts/zbuild"' "scripts/./zbui
     _j3="$(_judged)"; [[ "$_a" == "scripts//zbuild" ]] && { jq -c '[.records[] | select(.kind=="change") | {id, d: .fields.digest, h: [.history[] | {state, noted, field, text}]}]' "$B6/build-records.json" >&2; git -C "$R" log --oneline -3 >&2; printf '%s\n' "${_BUILD_STEP_AREAS[@]}" >&2; }
     assert_eq "[BR6] a not-needed step on $_a: judged, kept while its file is the same, judged again when it changes" "1|0|1" "$_j1|$_j2|$_j3"
 done
+_br6 s "scripts/zbuild"; _judged > /dev/null
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_apply "$B6/design-records.json" design '[{"op":"field","id":"'"${_BSL[1]}"'","field":"serves","value":["DSFLAG-1","DSFLAG-1"]}]' > /dev/null )
+_build_steps_load "$B6/design-records.json"
+assert_eq "[BR6] its design step changed: judged again" "1" "$(_judged)"
 for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
     _br6 x "scripts/zbuild" "$_x"
     _judged > /dev/null

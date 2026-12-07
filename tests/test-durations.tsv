@@ -157,7 +157,6 @@
 8	tests/unit/already-done-report-forms-test.sh
 8	tests/unit/build-false-completion-guard-test.sh
 8	tests/unit/call-hook-test.sh
-8	tests/unit/checks-pass-held-test.sh
 8	tests/unit/core-pipeline-runner-stage-banner-goldens-test.sh
 8	tests/unit/fixture-cd-escape-guard-test.sh
 8	tests/unit/issue-acceptance-test.sh
