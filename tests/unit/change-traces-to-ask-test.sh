@@ -109,7 +109,7 @@ route_to_model() {
 STEPS=""
 SEED_HOOK=""
 _run() {
-    rm -rf "$TEST_TEMP_DIR/run" "$TEST_TEMP_DIR"/author-* "$TEST_TEMP_DIR"/unasked-*
+    rm -rf "${TEST_TEMP_DIR:?}/run" "${TEST_TEMP_DIR:?}"/author-* "${TEST_TEMP_DIR:?}"/unasked-*
     local d="$TEST_TEMP_DIR/run"; R="$d/repo"; A="$d/state/artifacts"
     mkdir -p "$A" "$R/tests" "$R/config"
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
