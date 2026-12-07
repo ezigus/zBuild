@@ -25,7 +25,8 @@
 #             list, is refused; one covering a listed requirement or limit is
 #             not; with no list, nothing is asked
 # T5 [change] §3 intake's check names a listed item the issue does not state
-# T6 [change] §3 test-author's unasked check: the rule, and the shared finding
+# T6 [change] §3 test-author's check: the rule (#2678: its findings are its
+#             records, check: unasked)
 # T7 [change] §3 issue-acceptance's reverse question: the rule — a file a test
 #             needs is no longer asked for by that — and each part it names
 #             is taken out (amended 2026-11-27)
@@ -137,8 +138,9 @@ print_test_section "T3: build's prompt"
 # shellcheck source=../../plugins/agent/build/lib/prompt.sh
 source "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"
 _bp="$(_flat "$(_build_compose_instructions)")"
-assert_contains "[T3] a done answer to a finding names each file it changed" "$_bp" \
-    "A done answer to a finding names each file you changed for it: ANSWER <its id>: done — <file> | <a line you added> — <what you changed>"
+_br=""; ( source "$REPO_ROOT/plugins/agent/build/lib/reply.sh" >/dev/null 2>&1; _build_records_instructions_v _br "$TEST_TEMP_DIR/r.txt"; printf '%s' "$_br" ) > "$TEST_TEMP_DIR/t3-rec" 2>/dev/null
+assert_contains "[T3] a fixed answer to a finding quotes a line it added" "$(_flat "$(cat "$TEST_TEMP_DIR/t3-rec")")" \
+    "<its id>: fixed — <what you changed> quote: <file> | <a line you added for it>"
 assert_contains "[T3] ...every change traces to a step or a finding, in the rule" "$_bp" \
     "Everything here must trace to a design step or a finding you were given."
 
@@ -150,14 +152,11 @@ source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
 _ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$_ROOT/scripts"; printf 'one\n' > "$_ROOT/scripts/x.sh"
 export ZBUILD_REPO_ROOT="$_ROOT"
-_t4() {   # <name> <covers-for-WORK-1> <covers-for-WORK-2> [no-req]
+_t4() {   # <name> <requirements of DSWORK-2> [no-req] — design's records, then its checks
     local _a="$TEST_TEMP_DIR/t4-$1"; mkdir -p "$_a"
-    printf '%s\n' '# Design' '```acceptance' \
-        "DSWORK-1[code]: the gate fails on a missing file$2" "  When: it runs" "  Then: it fails" \
-        "DSWORK-2[code]: the gate names the file$3" "  When: it runs" "  Then: it names it" \
-        'WIRING: none' '```' > "$_a/design.md"
-    [[ "${4:-}" == no-req ]] || zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
-    _design_checks "$_a/design.md" "$_ROOT" "$_a/intake-records.json"
+    zb_test_design "$_a" $'DSWORK: proposed — the gate fails on a missing file\ntype: spec\ntag: code\nrequirements: RQGATE-1\nparts: When: it runs\nparts: Then: it fails\n\nDSWORK: proposed — the gate names the file\ntype: spec\ntag: code\nrequirements: '"$2"$'\nparts: When: it runs\nparts: Then: it names it\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+    [[ "${3:-}" == no-req ]] || zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
+    _design_checks "$_a/design-records.json" "$_ROOT" "$([[ "${3:-}" == no-req ]] || printf '%s' "$_a/intake-records.json")"
     _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
     local _v; _FB="$(for _v in "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}"; do _dck_plain "$_v"; printf '\n'; done)"
 }
@@ -184,35 +183,32 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
 assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 RQSHAP-1|true" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQSHAP-1") | .fields.limit' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)"
 printf '%s\n' '{"requirements":[{"id":"RQGATE-1","text":"Fail on a missing file."},{"id":"RQSHAP-1","text":"Do not emit shape events.","limit":true}]}' > "$T4_REQ"
-_t4 none " covers: RQGATE-1" ""
-assert_contains "[T4] a SPEC that covers nothing is refused" "$_VIOL" "SPEC_COVERS_NOTHING DSWORK-2"
-assert_contains "[T4] ...in the rule's words" "$_FB" "DSWORK-2, which covers no requirement, traces to no requirement intake listed — take it out"
-_t4 unknown " covers: RQGATE-1" " covers: RQNAME-1"
+_none="$(zb_test_design "$TEST_TEMP_DIR/t4-none" $'DSWORK: proposed — the gate names the file\ntype: spec\ntag: code\nparts: When: it runs\nparts: Then: it names it' 2>&1)"
+assert_contains "[T4] a SPEC that covers nothing is refused when design writes it" "$_none" "DSWORK is a SPEC that covers no requirement"
+_t4 unknown RQNAME-1
 assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQNAME-1"
 assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
-_t4 listed " covers: RQGATE-1" " covers: RQGATE-1"
+_t4 listed RQGATE-1
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"
-_t4 limit " covers: RQGATE-1" " covers: RQSHAP-1"
+_t4 limit RQSHAP-1
 _lacks "[T4] a SPEC covering a limit is not refused as untraced" "$_VIOL" "SPEC_COVERS_"
 assert_contains "[T4] ...it is refused as covering a limit (ADR-069, LIMIT_COVERED)" "$_VIOL" "LIMIT_COVERED DSWORK-2 RQSHAP-1"
-_t4 prefix " covers: RQGATE-1" " covers: GATE-1"
+_t4 prefix GATE-1
 assert_contains "[T4] an id without intake's prefix is not one intake listed" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 GATE-1"
 # A file whose name the pattern would match, where the check runs.
 : > "$TEST_TEMP_DIR/RQGATE-1x"; cd "$TEST_TEMP_DIR" || exit 1
-_t4 glob " covers: RQGATE-1" " covers: RQGATE-*"
+_t4 glob 'RQGATE-*'
 cd - >/dev/null || exit 1
 assert_contains "[T4] a covers id is read as written, never a file pattern" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQGATE-*"
-_t4 nolist "" "" no-req
+_t4 nolist RQGATE-1 no-req
 _lacks "[T4] with no requirements list nothing is asked" "$_VIOL" "SPEC_COVERS_"
-# #1608 run 46149344347: a SPEC followed by a WIRING list on the lines under a
-# bare WIRING:, as design's prompt showed it, traces to what it covers.
+# #1608 run 46149344347: the files a SPEC is wired through are never read as
+# what it covers (#2678: the wiring is a record of its own).
 _a="$TEST_TEMP_DIR/t4-wiring"; mkdir -p "$_a"; zb_test_requirements "$_a" "$(cat "$T4_REQ")" >/dev/null
-printf '%s\n' '# Design' '```acceptance' \
-    'DSWORK-1[doc]: the gate is named in the ADR covers: RQGATE-1' \
-    'WIRING:' 'scripts/x.sh' '```' > "$_a/design.md"
-_design_checks "$_a/design.md" "$_ROOT" "$_a/intake-records.json"
+zb_test_design "$_a" $'DSWORK: proposed — the gate is named in the ADR\ntype: spec\ntag: doc\nrequirements: RQGATE-1\n\nDSWIRE: proposed — the script\ntype: wiring\nfiles: scripts/x.sh' > /dev/null
+_design_checks "$_a/design-records.json" "$_ROOT" "$_a/intake-records.json"
 _VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}")"
-_lacks "[#2647/SPEC-1] a SPEC above a WIRING list covers only what it names (the #1608 refusal)" "$_VIOL" "SPEC_COVERS_UNKNOWN"
+_lacks "[#2647/SPEC-1] a SPEC beside a WIRING list covers only what it names (the #1608 refusal)" "$_VIOL" "SPEC_COVERS_UNKNOWN"
 _lacks "[#2647/SPEC-1] ...and its WIRING is read" "$_VIOL" "WIRING_MISSING"
 
 # ── T5 ───────────────────────────────────────────────────────────────────────
@@ -229,12 +225,8 @@ assert_contains "[T5] ...in the rule's words" "$_ip" "Everything here must trace
 print_test_section "T6: test-author's unasked check"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-_lines=("tests/a-test.sh line 3: assert_eq x y z")
-_tp="$(_flat "$(_ta_unasked_prompt "THE SPECS: SPEC-1" _lines)")"
+_tp="$(_flat "$(_ta_check_own)")"
 assert_contains "[T6] the check is given the rule" "$_tp" "Everything here must trace to a SPEC or a design step's change."
-_TA_UNASKED_FINDINGS=()
-_ta_unasked_finding_v _tf "tests/a-test.sh line 3" "it pins a list no SPEC mentions" 2>/dev/null
-assert_contains "[T6] its finding is the shared one" "${_tf:-}" "tests/a-test.sh line 3 (it pins a list no SPEC mentions) traces to no SPEC or design step — take it out, or, when it must stay, answer not mine: design must add what asks for it"
 
 # ── T7 ───────────────────────────────────────────────────────────────────────
 print_test_section "T7: issue-acceptance's reverse question"

@@ -251,8 +251,12 @@ _tck_hold() {
     return 0
 }
 
-# _ta_check_own — the check call's own part.
+# _ta_check_own — the check call's own part, with the shared trace rule (ADR-075).
 _ta_check_own() {
+    local _tr=""
+    declare -F zb_trace_rule_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
+    zb_trace_rule_v _tr "a SPEC or a design step's change" "design"
     cat <<'EOF'
 Your job: judge each of test-author's test records — a test file and the SPECs
 it proves. Open the file. Each assertion tagged with a SPEC must test what that
@@ -280,4 +284,5 @@ TACHCK: open — <the SPEC's id> cannot be proven by a test: <why> — ACCEPTED 
 check: untestable
 about: <the SPEC's id>
 EOF
+    printf '\n%s\n' "$_tr"
 }
