@@ -510,15 +510,16 @@ printf '#!/bin/bash\n# every plugin has a plugin.sh and a manifest.yaml\n' > "$R
 printf '#!/bin/bash\necho x\n' > "$REPO_T14/plugins/agent/x/tests/x-test.sh"
 printf '#!/bin/bash\necho y\n' > "$REPO_T14/plugins/agent/y/tests/y-test.sh"
 # #2508: the design's test is the test-folder file holding its SPEC's tag.
-printf '#!/bin/bash\necho "design-bound %s"\n' "$(acceptance_spec_tag SPEC-1)" > "$REPO_T14/tests/unit/design-bound-test.sh"
+printf '#!/bin/bash\necho "design-bound %s"\n' "$(acceptance_spec_tag DSTFOR-1)" > "$REPO_T14/tests/unit/design-bound-test.sh"
 git -C "$REPO_T14" init -q
 : > "$REPO_T14/plugins/agent/x/plugin.sh"; : > "$REPO_T14/plugins/agent/y/plugin.sh"
 : > "$REPO_T14/core/source_module.sh"
 RED_SET_T14="$TEST_TEMP_DIR/red-set-t14.json"
 printf '["tests/unit/prev-fail-test.sh"]\n' > "$RED_SET_T14"
 # a design with one SPEC, delivered the #2098 way (ZBUILD_STAGE_INPUTS)
-DESIGN_T14="$TEST_TEMP_DIR/design-t14.md"
-printf '```acceptance\nSPEC-1[change]: x\n```\n' > "$DESIGN_T14"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+DESIGN_T14="$(ZBUILD_RUN_ID=t14 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design-t14" $'DSTFOR: proposed — x\ntype: spec\ntag: code\nrequirements: RQTFOR-1\nparts: When: it runs\nparts: Then: x')"
 SI_T14="$TEST_TEMP_DIR/stage-inputs-t14.json"
 printf '{"inputs":{"design":"%s"}}\n' "$DESIGN_T14" > "$SI_T14"
 _target_t14="$(ZBUILD_TEST_RED_SET="$RED_SET_T14" \
