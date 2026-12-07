@@ -29,6 +29,10 @@
 #                ("You are a/the …") or a list of its tools ("You have …"): the engine's rules point at this section as
 #                the whole of the stage's job, so it must say what that job is
 #                first (#1801: plan's job sentence sat 40 lines down)
+#   E7 [change]: every call that asks for records states the record form in one
+#                shared wording (zb_record_form_v): text that carries on, the
+#                only lines, and a quote: line that holds only the quote — the
+#                rule the block-form prompts state (#2609), kept for records
 #   M1-M6 [change] (#2548, ADR-051 §9 amended): each rule a persona held about
 #                one kind of job is in the prompt of the call that does it —
 #                test-author (the false case, boundaries, an empty result,
@@ -300,6 +304,18 @@ assert_contains "[T1] test-author is told to check the new value or file itself"
     "$_ta" "the new value or file itself"
 assert_contains "[T1] ...not only that the step finished without an error" \
     "$_ta" "not only that the step finished without an error"
+
+# ─── E7: one record form, worded once ───────────────────────────────────────
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+_form=""; zb_record_form_v _form 2>/dev/null || true
+assert_contains "[E7] the shared wording says a quote: line holds only the quote" "$_form" "A quote: line holds only the quote, copied as it is"
+_bad7=""
+for _s in intake design build test-author issue-check test-author-check build-check design-coverage; do
+    _t7="$(tr '\n' ' ' < "$RAW/$_s.txt" 2>/dev/null | tr -s ' ')"
+    [[ -n "$_form" && "$_t7" == *"$(tr '\n' ' ' <<< "$_form" | tr -s ' ' | sed 's/ $//')"* ]] || _bad7+="$_s "
+done
+assert_eq "[E7] every call that asks for records states the record form in the shared wording" "" "$_bad7"
 
 cleanup_test_env
 print_test_results

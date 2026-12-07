@@ -8,6 +8,7 @@
 
 # The reply form, as both calls are told it.
 _ireq_form_text() {
+    local _rf=""; zb_record_form_v _rf
     cat <<EOF
 Answer only with records, one block each, a blank line after each:
 - A new record: its code with no number — ${_IREQ_PX}, then 3 or 4 capital
@@ -20,9 +21,7 @@ Answer only with records, one block each, a blank line after each:
 - A change to one of your records shown under INTAKE'S RECORDS: its id, the
   state it moves to and why:
   ${_IREQ_PX}LOOP-2: removed — <why>
-- Text that carries on starts with "| ". A record line, a field line
-  (<field>: <value>) and a carried-on line are the only lines; write nothing
-  else.
+- ${_rf}
 EOF
 }
 

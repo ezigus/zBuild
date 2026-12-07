@@ -35,7 +35,7 @@ _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 # _ta_records_instructions_v <var> <reply file> — what test-author's prompt
 # says about its records.
 _ta_records_instructions_v() {
-    local -n _tri="$1"; local px; px="$(_ta_px)"
+    local -n _tri="$1"; local px _rf=""; px="$(_ta_px)"; zb_record_form_v _rf
     _tri="Write your records to this file as you go — a record line, its fields, a
 blank line after each; it is your answer, and what it holds when your time
 runs out still counts:
@@ -54,8 +54,7 @@ ${px}DONE: open — <the SPEC's id> is already met by the code from before this 
 kind: finding
 about: <the SPEC's id>
 quote: <file> | <the line of the code from before this change that does it>
-The quote is checked in that code. Text that carries on starts with \"| \". The
-file holds only records."
+The quote is checked in that code. ${_rf}"
 }
 
 # _ta_msg_v <msg-var> <art> — the message test-author's take reads its reply
@@ -253,7 +252,7 @@ _tck_hold() {
 
 # _ta_check_own — the check call's own part, with the shared trace rule (ADR-075).
 _ta_check_own() {
-    local _tr=""
+    local _tr="" _rf=""; zb_record_form_v _rf
     declare -F zb_trace_rule_v >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh" 2>/dev/null
     zb_trace_rule_v _tr "a SPEC or a design step's change" "design"
@@ -284,5 +283,5 @@ TACHCK: open — <the SPEC's id> cannot be proven by a test: <why> — ACCEPTED 
 check: untestable
 about: <the SPEC's id>
 EOF
-    printf '\n%s\n' "$_tr"
+    printf '\n%s\n\n%s\n' "$_rf" "$_tr"
 }

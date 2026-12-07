@@ -284,6 +284,7 @@ or a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 about: <its id>
 EOF
+    local _rf=""; zb_record_form_v _rf; printf '\n%s\n' "$_rf"
 }
 
 # _build_steps_summary_v <var> — the steps' answers, for build's summary.

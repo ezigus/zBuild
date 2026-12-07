@@ -91,6 +91,8 @@ the record it is about, of the requirement, or <file> | <one line of it> for
 new-owner and status. It is checked: one that is not there makes the answer
 unusable.
 
+Text that carries on starts with "| ". A record line, a field line (<field>: <value>) and a carried-on line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record's own line.
+
 Every assumption the change makes about something outside its own code is
 named and handled: a service, a repository setting (a label, a branch rule, a
 secret), an environment value, a data format, another program's output.

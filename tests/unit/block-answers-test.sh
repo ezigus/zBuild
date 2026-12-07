@@ -22,8 +22,10 @@
 # B6 [guard]  the table: each way a model has mis-copied a quote, written on a
 #             quote: line, reaches the shared quote check whole and is found —
 #             marks, quote marks, escapes, `…`, part of a line, a file in marks
-# B7 [guard]  every prompt that asks for a quote asks for the block form, and
-#             none still shows a one-line `| QUOTE:` form
+# B7 [guard]  every prompt that asks for a quote in the block form says how,
+#             and none still shows a one-line `| QUOTE:` form (the calls that
+#             ask for records say it in the record form's one wording:
+#             prompt-contract-every-stage-test.sh E7)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -108,9 +110,7 @@ for _form in "scripts/a.sh | $LN" \
 done
 
 print_test_section "B7: every prompt that asks for a quote asks for the block form"
-for _pf in plugins/agent/issue-acceptance/plugin.sh plugins/agent/design/lib/coverage-prompt.sh \
-           plugins/agent/test-author/lib/correspondence-prompt.sh plugins/agent/test-author/plugin.sh \
-           plugins/agent/build/lib/steps.sh plugins/agent/review-lens/lib/check.sh scripts/lib/unclear.sh; do
+for _pf in plugins/agent/issue-acceptance/plugin.sh plugins/agent/review-lens/lib/check.sh scripts/lib/unclear.sh; do
     _pt="$(<"$REPO_ROOT/$_pf")"
     assert_contains "[B7] $_pf asks for the block form" "${_pt//$'\n'/ }" "A quote: line holds only the"
     _old_form=""; while IFS= read -r _pl; do

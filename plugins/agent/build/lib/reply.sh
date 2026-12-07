@@ -34,7 +34,7 @@ _build_px() { printf '%s' "${_BUILD_PX:-BU}"; }
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
 # about its records.
 _build_records_instructions_v() {
-    local -n _bri="$1"; local px _bri_steps=""; px="$(_build_px)"
+    local -n _bri="$1"; local px _bri_steps="" _rf=""; px="$(_build_px)"; zb_record_form_v _rf
     # #2565: design's steps, when it wrote any, are each answered.
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every design step with a change record of yours, by the step's id:
 
@@ -78,7 +78,7 @@ kinds: <the kind that must change: test, design-part>
 A test that cannot pass on code that already does what its requirement says is
 not yours to change: answer not-mine, kinds: test, saying why. A finding with no
 answer stays open, and is shown to you again.
-Text that carries on starts with \"| \". The file holds only records."
+${_rf}"
 }
 
 # _build_msg_v <msg-var> <art> — the message build's take reads its reply

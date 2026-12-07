@@ -55,7 +55,7 @@ declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$_IC_ROOT/scripts/lib
 
 # _ic_prompt <issue> <requirements as records> <starting commit or empty> — the call's text.
 _ic_prompt() {
-    local start="the repository as it is now"
+    local start="the repository as it is now" _rf=""; zb_record_form_v _rf
     [[ -n "$3" ]] && start="the repository at commit $3, where this run's branch began on the default branch. The branch's own commits after it are earlier work on this issue, not the system: read files as they are at that commit (git show $3:<path>, git log $3)"
     cat <<EOF
 You are checking whether an ISSUE still makes sense against the system as it is
@@ -92,8 +92,8 @@ the issue — what it should ask for, given the system as it is — one record e
 ${_IC_PREFIX:-IC}SUGG: open — <a requirement>
 type: suggest
 
-Keep the requirements that are still needed in it, in their own words. Text
-that carries on starts with "| "; write nothing but records.
+Keep the requirements that are still needed in it, in their own words.
+${_rf}
 
 ## What you judge against
 ISSUE — what was asked for, in the requester's own words.

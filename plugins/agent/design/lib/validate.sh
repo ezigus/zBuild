@@ -26,7 +26,7 @@ _DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-
 
 # _dval_prompt_own — what the validator owns, and its reply form.
 _dval_prompt_own() {
-    local _px="${_DCK_ID_PREFIX:-DS}"
+    local _px="${_DCK_ID_PREFIX:-DS}" _rf=""; zb_record_form_v _rf
     cat <<EOF2
 You are checking whether a DESIGN, written as its records, covers what an ISSUE
 asked for, part by part. Find EVERY problem — not only the first: the design is
@@ -94,6 +94,7 @@ the record it is about, of the requirement, or <file> | <one line of it> for
 new-owner and status. It is checked: one that is not there makes the answer
 unusable.
 EOF2
+    printf '\n%s\n' "$_rf"
     printf '\n%s\nThe decisions must name each outside assumption the design makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
 }
 

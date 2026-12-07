@@ -12,7 +12,7 @@ _ZBUILD_DESIGN_PROMPT_TEXT_LOADED=1
 # _design_prompt_text — the prompt, on stdout.
 # shellcheck disable=SC2154  # the caller's locals (_design_stage_run_inner)
 _design_prompt_text() {
-    local _px="${_DCK_ID_PREFIX:-DS}" _q=""
+    local _px="${_DCK_ID_PREFIX:-DS}" _q="" _rf=""; zb_record_form_v _rf
     zb_question_record_rules_v _q "$_px"
     cat <<DESIGN_PROMPT
 ## What you own
@@ -39,9 +39,8 @@ type: <spec, step, wiring, supersedes, decision or title>
 
 A new record has a code and no number: ${_px}, then 3 or 4 capital letters or
 digits, starting with a letter, that say what it is about — it is given the
-next number for its code. Records about the same thing share the code. Text
-that carries on starts with "| ". A record line, a field line and a carried-on
-line are the only lines.
+next number for its code. Records about the same thing share the code.
+${_rf}
 
 A record you already have (shown under YOUR DESIGN) you change with its id: new
 words, or a field given again, which replaces it:

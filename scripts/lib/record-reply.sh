@@ -228,6 +228,15 @@ def fieldval($kn; $key; $val):
 # jq, 0 the caller's stage or message). Writes nothing. _ZB_REC_REPLY_LINES holds each change's line, in order, and
 # _ZB_REC_REPLY_BY the stage writing.
 _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""
+
+# zb_record_form_v <var> — the record form's rules, in the one wording every
+# call that asks for records is given (ADR-077 §8): the lines it may hold, and
+# a quote that is only the quote (#2609's rule, kept for records).
+zb_record_form_v() {
+    local -n _zrf="$1"
+    _zrf='Text that carries on starts with "| ". A record line, a field line (<field>: <value>) and a carried-on line are the only lines; write nothing else. A quote: line holds only the quote, copied as it is; your own words go on the record'"'"'s own line.'
+}
+
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
