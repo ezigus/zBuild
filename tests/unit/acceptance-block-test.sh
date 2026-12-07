@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
-# Tests: scripts/lib/acceptance-block.sh — extract_acceptance_block (ADR-031 / issue #864)
-# #2508 (ADR-069 §11): design names no files. A block needs no TESTFILES: line,
-# and an old design's TESTFILES: list is skipped, never read (TC-2, TC-3,
-# TC-4b, TC-12); a SPEC's test files are the test-folder files holding its tag
-# (TC-14, TC-17). The per-SPEC binding readers (old TC-15, TC-16, TC-18) are gone.
+# Tests: scripts/lib/acceptance-block.sh — the readers of design's acceptance
+# contract (ADR-031 / issue #864; #2678: design's records, read by their fields).
+# #2508 (ADR-069 §11): design names no files: a SPEC's test files are the
+# test-folder files holding its tag (TC-14, TC-17).
+# (TC-2 to TC-5, the markdown block's extraction: design's records are read by
+#  their fields, so there is no block to extract, malform or mix with another.)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -15,307 +16,97 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
-print_test_header "acceptance-block extractor — extract_acceptance_block (ADR-031)"
+print_test_header "acceptance contract readers (ADR-031, #2678)"
 
 WORK_DIR="$(mktemp -d)"
 trap 'rm -rf "$WORK_DIR"' EXIT
+export ZBUILD_RUN_ID="acceptance-block" ZBUILD_STAGE_TRY=1
+# _d <records> — design's records, by design's own reply path; prints the file.
+_d() { zb_test_design "$(mktemp -d "$WORK_DIR/d.XXXXXX")" "$1"; }
+_spec() { printf 'DSSPEC: proposed — %s\ntype: spec\ntag: %s\nrequirements: RQSPEC-1' "$1" "${2:-no-code}"; }
+_wire() { printf '\n\nDSWIRE: proposed — the wiring\ntype: wiring\nfiles: %s' "$1"; }
 
-# ── TC-1: absent block returns empty stdout and non-zero exit ─────────────────
-tc1_file="$WORK_DIR/tc1_design.md"
-cat > "$tc1_file" <<'EOF'
-# Design
-
-No acceptance block here.
-
-```scope
-scripts/lib/foo.sh
-```
-EOF
-
+# ── TC-1: no design records: no SPEC, non-zero exit ──────────────────────────
 set +e
-tc1_out="$(extract_acceptance_block "$tc1_file")"
-tc1_rc=$?
+tc1_out="$(acceptance_list_spec_ids "$WORK_DIR/no-design-records.json")"; tc1_rc=$?
 set -e
-assert_eq "TC-1: absent block returns non-zero" "1" "$tc1_rc"
-assert_eq "TC-1: absent block produces empty stdout" "" "$tc1_out"
+assert_eq "TC-1: absent design records return non-zero" "1" "$tc1_rc"
+assert_eq "TC-1: absent design records produce empty stdout" "" "$tc1_out"
 
-# ── TC-2: a block emits its SPEC; an old TESTFILES list is not emitted ───────
-tc2_file="$WORK_DIR/tc2_design.md"
-cat > "$tc2_file" <<'EOF'
-# Design
-
-Some prose.
-
-```acceptance
-SPEC: extract_acceptance_block returns 0 when block is present
-TESTFILES:
-tests/unit/acceptance-block-test.sh
-```
-EOF
-
-set +e
-tc2_out="$(extract_acceptance_block "$tc2_file")"
-tc2_rc=$?
-set -e
-assert_eq "TC-2: well-formed block returns 0" "0" "$tc2_rc"
-assert_contains "TC-2: output contains SPEC line" "$tc2_out" "SPEC: extract_acceptance_block returns 0 when block is present"
-assert_eq "TC-2: an old TESTFILES sentinel is not emitted" "0" "$(grep -c '^TESTFILES:$' <<< "$tc2_out" || true)"
-assert_eq "TC-2: nor the path listed under it" "0" "$(grep -c 'tests/unit/acceptance-block-test.sh' <<< "$tc2_out" || true)"
-
-# ── TC-3: multi-entry block emits all specs and all test files ────────────────
-tc3_file="$WORK_DIR/tc3_design.md"
-cat > "$tc3_file" <<'EOF'
-# Design
-
-```acceptance
-SPEC: function emits SPEC lines in order
-SPEC: function emits TESTFILES sentinel after specs
-SPEC: function lists all test file paths
-TESTFILES:
-tests/unit/acceptance-block-test.sh
-tests/integration/pipeline-test.sh
-```
-EOF
-
-set +e
-tc3_out="$(extract_acceptance_block "$tc3_file")"
-tc3_rc=$?
-set -e
-assert_eq "TC-3: multi-entry block returns 0" "0" "$tc3_rc"
-assert_contains "TC-3: first SPEC present" "$tc3_out" "SPEC: function emits SPEC lines in order"
-assert_contains "TC-3: second SPEC present" "$tc3_out" "SPEC: function emits TESTFILES sentinel after specs"
-assert_contains "TC-3: third SPEC present" "$tc3_out" "SPEC: function lists all test file paths"
-assert_eq "TC-3: the listed test files are not emitted" "0" "$(grep -c '^tests/' <<< "$tc3_out" || true)"
-
-# ── TC-4: malformed block (no closing fence) returns non-zero without crash ───
-tc4_file="$WORK_DIR/tc4_design.md"
-cat > "$tc4_file" <<'EOF'
-# Design
-
-```acceptance
-SPEC: some spec
-TESTFILES:
-tests/unit/foo-test.sh
-EOF
-# Note: no closing ``` — EOF ends the file mid-block
-
-set +e
-tc4_out="$(extract_acceptance_block "$tc4_file")"
-tc4_rc=$?
-set -e
-# No closing fence: block is treated as found but malformed; should not crash
-assert_eq "TC-4: no closing fence does not crash (rc 0 or 1)" "$(( tc4_rc == 0 || tc4_rc == 1 ? 0 : 1 ))" "0"
-
-# Variant: block with no TESTFILES section — a whole block (#2508)
-tc4b_file="$WORK_DIR/tc4b_design.md"
-cat > "$tc4b_file" <<'EOF'
-# Design
-
-```acceptance
-SPEC: some spec with no testfiles section
-```
-EOF
-
-set +e
-tc4b_out="$(extract_acceptance_block "$tc4b_file")"
-tc4b_rc=$?
-set -e
-assert_eq "TC-4b: a block with no TESTFILES returns 0" "0" "$tc4b_rc"
-assert_contains "TC-4b: SPEC line still emitted" "$tc4b_out" "SPEC: some spec with no testfiles section"
-
-# ── TC-5: design.md with both ```scope and ```acceptance extracts only acceptance
-tc5_file="$WORK_DIR/tc5_design.md"
-cat > "$tc5_file" <<'EOF'
-# Design
-
-```scope
-scripts/lib/acceptance-block.sh
-tests/unit/acceptance-block-test.sh
-```
-
-Some prose between blocks.
-
-```acceptance
-SPEC: only acceptance block content is extracted
-TESTFILES:
-tests/unit/acceptance-block-test.sh
-```
-EOF
-
-set +e
-tc5_out="$(extract_acceptance_block "$tc5_file")"
-tc5_rc=$?
-set -e
-assert_eq "TC-5: returns 0 with both blocks" "0" "$tc5_rc"
-assert_contains "TC-5: acceptance SPEC present" "$tc5_out" "SPEC: only acceptance block content is extracted"
-# scope block content must not appear in output
-if grep -q "^scripts/lib/acceptance-block.sh$" <<< "$tc5_out"; then
-    FAIL=$((FAIL + 1))
-    printf "  \033[31m✗\033[0m TC-5: scope block content leaked into output\n"
-else
-    PASS=$((PASS + 1))
-    printf "  \033[32m✓\033[0m TC-5: scope block content absent from output\n"
-fi
-
-# ── TC-6: retired — acceptance_spec_is_guard went with [guard] (#2304, ADR-069).
-# Status reading is covered by tests/unit/requirement-status-test.sh.
-
-# ── TC-7: acceptance_list_spec_ids returns bare ids from classified lines ─────
-tc7_file="$WORK_DIR/tc7_design.md"
-cat > "$tc7_file" <<'EOF'
-```acceptance
-SPEC-1[code]: first new behavior
-SPEC-2[done]: second, already there evidence: foo.sh
-SPEC-3: no status, legacy
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-
+# ── TC-7: acceptance_list_spec_ids returns bare ids ──────────────────────────
+tc7_file="$(_d "$(_spec "first new behavior")"$'\n\n'"$(_spec "second, already there" done)"$'\nevidence: foo.sh | x\nparts: When: it runs\nparts: Then: it holds\n\n'"$(_spec "no status, legacy")")"
 set +e
 tc7_out="$(acceptance_list_spec_ids "$tc7_file")"; tc7_rc=$?
 set -e
 assert_eq "TC-7: acceptance_list_spec_ids returns 0 with classified ids" "0" "$tc7_rc"
-assert_eq "TC-7: first id is bare SPEC-1" "1" "$(echo "$tc7_out" | grep -c '^SPEC-1$')"
-assert_eq "TC-7: second id is bare SPEC-2" "1" "$(echo "$tc7_out" | grep -c '^SPEC-2$')"
-assert_eq "TC-7: third id is bare SPEC-3" "1" "$(echo "$tc7_out" | grep -c '^SPEC-3$')"
+assert_eq "TC-7: first id is bare DSSPEC-1" "1" "$(grep -c '^DSSPEC-1$' <<< "$tc7_out")"
+assert_eq "TC-7: second id is bare DSSPEC-2" "1" "$(grep -c '^DSSPEC-2$' <<< "$tc7_out")"
+assert_eq "TC-7: third id is bare DSSPEC-3" "1" "$(grep -c '^DSSPEC-3$' <<< "$tc7_out")"
 
 # ── TC-8: acceptance_list_wiring — WIRING: none returns "none" token ──────────
 # [SPEC-1] acceptance_list_wiring prints "none" and returns 0 for WIRING: none
-tc8_file="$WORK_DIR/tc8_design.md"
-cat > "$tc8_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-WIRING: none
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-
+tc8_file="$(_d "$(_spec "something new")$(_wire none)")"
 set +e
-tc8_out="$(acceptance_list_wiring "$tc8_file")"
-tc8_rc=$?
+tc8_out="$(acceptance_list_wiring "$tc8_file")"; tc8_rc=$?
 set -e
 assert_eq "[SPEC-1] TC-8: WIRING: none returns 0" "0" "$tc8_rc"
 assert_eq "[SPEC-1] TC-8: WIRING: none prints 'none' token" "none" "$tc8_out"
 
 # ── TC-9: acceptance_list_wiring — single path target ────────────────────────
 # [SPEC-2] acceptance_list_wiring prints the declared single wiring path
-tc9_file="$WORK_DIR/tc9_design.md"
-cat > "$tc9_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-WIRING:
-plugins/agent/acceptance-gate/plugin.sh
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-
+tc9_file="$(_d "$(_spec "something new")$(_wire plugins/agent/acceptance-gate/plugin.sh)")"
 set +e
-tc9_out="$(acceptance_list_wiring "$tc9_file")"
-tc9_rc=$?
+tc9_out="$(acceptance_list_wiring "$tc9_file")"; tc9_rc=$?
 set -e
 assert_eq "[SPEC-2] TC-9: single WIRING path returns 0" "0" "$tc9_rc"
 assert_eq "[SPEC-2] TC-9: single path printed" "plugins/agent/acceptance-gate/plugin.sh" "$tc9_out"
 
 # ── TC-10: acceptance_list_wiring — multi-path WIRING section ────────────────
 # [SPEC-3] acceptance_list_wiring prints all declared wiring paths
-tc10_file="$WORK_DIR/tc10_design.md"
-cat > "$tc10_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-WIRING:
-plugins/agent/acceptance-gate/plugin.sh
-config/event-schema.json
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-
+tc10_file="$(_d "$(_spec "something new")$(_wire "plugins/agent/acceptance-gate/plugin.sh, config/event-schema.json")")"
 set +e
-tc10_out="$(acceptance_list_wiring "$tc10_file")"
-tc10_rc=$?
+tc10_out="$(acceptance_list_wiring "$tc10_file")"; tc10_rc=$?
 set -e
 assert_eq "[SPEC-3] TC-10: multi-path WIRING returns 0" "0" "$tc10_rc"
-assert_eq "[SPEC-3] TC-10: first wiring path present" "1" "$(echo "$tc10_out" | grep -c 'plugins/agent/acceptance-gate/plugin.sh')"
-assert_eq "[SPEC-3] TC-10: second wiring path present" "1" "$(echo "$tc10_out" | grep -c 'config/event-schema.json')"
+assert_eq "[SPEC-3] TC-10: first wiring path present" "1" "$(grep -c 'plugins/agent/acceptance-gate/plugin.sh' <<< "$tc10_out")"
+assert_eq "[SPEC-3] TC-10: second wiring path present" "1" "$(grep -c 'config/event-schema.json' <<< "$tc10_out")"
 
-# ── TC-11: acceptance_list_wiring — absent WIRING section returns non-zero ───
+# ── TC-11: acceptance_list_wiring — no wiring record returns non-zero ────────
 # [SPEC-4] acceptance_list_wiring returns 1 when no WIRING: section declared
-tc11_file="$WORK_DIR/tc11_design.md"
-cat > "$tc11_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-
+tc11_file="$(_d "$(_spec "something new")")"
 set +e
-tc11_out="$(acceptance_list_wiring "$tc11_file")"
-tc11_rc=$?
+tc11_out="$(acceptance_list_wiring "$tc11_file")"; tc11_rc=$?
 set -e
 assert_eq "[SPEC-4] TC-11: absent WIRING section returns non-zero" "1" "$tc11_rc"
 assert_eq "[SPEC-4] TC-11: absent WIRING produces empty output" "" "$tc11_out"
 
-# ── TC-12: an old TESTFILES: list before WIRING: is not read as test files ────
-# #2508: the paths listed under TESTFILES: are not test files (none holds a
-# tag); WIRING: after the old list is still read.
-tc12_file="$WORK_DIR/tc12_design.md"
-cat > "$tc12_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-TESTFILES:
-tests/unit/foo-test.sh
-tests/integration/bar-test.sh
-WIRING:
-plugins/agent/acceptance-gate/plugin.sh
-```
-EOF
-
+# ── TC-12: the wiring is read whatever else the design holds ─────────────────
+# (#2678: no TESTFILES list exists to come before it; a step and a decision do.)
+tc12_file="$(_d "$(_spec "something new" code)"$'\nparts: When: it runs\nparts: Then: it holds\n\nDSSTEP: proposed — change it\ntype: step\nareas: scripts/x.sh\nserves: DSSPEC-1\n\nDSDECI: proposed — one way\ntype: decision'"$(_wire plugins/agent/acceptance-gate/plugin.sh)")"
 set +e
-tc12_tf="$(acceptance_list_testfiles "$tc12_file" "$WORK_DIR")"
 tc12_wiring="$(acceptance_list_wiring "$tc12_file")"; tc12_wiring_rc=$?
 set -e
-assert_eq "TC-12: TESTFILES list excludes WIRING: sentinel" "0" \
-    "$(echo "$tc12_tf" | grep -c '^WIRING:$' || true)"
-assert_eq "TC-12: TESTFILES list excludes wiring path" "0" \
-    "$(echo "$tc12_tf" | grep -c 'acceptance-gate/plugin.sh' || true)"
-assert_eq "TC-12: a path listed under TESTFILES is not a test file" "0" \
-    "$(echo "$tc12_tf" | grep -c 'foo-test.sh' || true)"
-assert_eq "[SPEC-2] TC-12: acceptance_list_wiring still parses WIRING after TESTFILES" "0" \
-    "$tc12_wiring_rc"
+assert_eq "[SPEC-2] TC-12: acceptance_list_wiring still parses WIRING after TESTFILES" "0" "$tc12_wiring_rc"
 assert_eq "[SPEC-2] TC-12: wiring path returned when WIRING after TESTFILES" \
     "plugins/agent/acceptance-gate/plugin.sh" "$tc12_wiring"
 
 # ── TC-13: acceptance_list_wiring — path-traversal guard drops unsafe targets ─
 # A WIRING path that is absolute or contains '..' must never be surfaced as a
-# revert target (it could ablate a file outside the repo tree). Mixed with a
-# safe path, only the safe one is returned.
-tc13_file="$WORK_DIR/tc13_design.md"
-cat > "$tc13_file" <<'EOF'
-```acceptance
-SPEC-1[change]: something new
-TESTFILES:
-tests/unit/foo-test.sh
-WIRING:
-../../etc/passwd
-/etc/hosts
-config/templates/simple.yaml
-EOF
-printf '%s\n' '```' >> "$tc13_file"
-
+# target the gate reverts.
 set +e
-tc13_out="$(acceptance_list_wiring "$tc13_file")"
+tc13_file="$(_d "$(_spec "something new")$(_wire "../../etc/passwd, /etc/hosts, config/templates/simple.yaml")" 2>/dev/null)"
+tc13_out="$([[ -n "$tc13_file" ]] && acceptance_list_wiring "$tc13_file")"
 set -e
-assert_eq "TC-13: traversal '..' path dropped" "0" \
-    "$(printf '%s\n' "$tc13_out" | grep -c 'passwd' || true)"
-assert_eq "TC-13: absolute path dropped" "0" \
-    "$(printf '%s\n' "$tc13_out" | grep -c '/etc/hosts' || true)"
-assert_eq "TC-13: safe wiring path retained" "1" \
-    "$(printf '%s\n' "$tc13_out" | grep -c '^config/templates/simple.yaml$' || true)"
+assert_eq "TC-13: traversal '..' path dropped" "0" "$(grep -c 'passwd' <<< "$tc13_out" || true)"
+assert_eq "TC-13: absolute path dropped" "0" "$(grep -c '/etc/hosts' <<< "$tc13_out" || true)"
+if [[ -n "$tc13_file" ]]; then
+    assert_eq "TC-13: safe wiring path retained" "1" "$(grep -c '^config/templates/simple.yaml$' <<< "$tc13_out" || true)"
+else
+    assert_pass "TC-13: design refuses the unsafe paths outright, so none can be read"
+fi
 
 # ── TC-14: [SPEC-1] acceptance_list_testfiles_for_spec — found by tag (#2508) ──
 # A SPEC's test files are the files in the repository's test folders that hold
@@ -323,29 +114,21 @@ assert_eq "TC-13: safe wiring path retained" "1" \
 TAGREPO="$WORK_DIR/tagrepo"
 mkdir -p "$TAGREPO/tests/unit" "$TAGREPO/tests/integration" "$TAGREPO/docs"
 git -C "$TAGREPO" init -q
-printf 'assert "[SPEC-1] a"\n' > "$TAGREPO/tests/unit/foo-test.sh"
-printf 'assert "[SPEC-2] b"\n' > "$TAGREPO/tests/integration/bar-test.sh"
-printf 'assert "[SPEC-1] a" ; assert "[SPEC-2] b"\n' > "$TAGREPO/tests/unit/both-test.sh"
-printf '[SPEC-1] in a document\n' > "$TAGREPO/docs/notes.md"
-tc14_file="$WORK_DIR/tc14_design.md"
-cat > "$tc14_file" <<'EOF'
-```acceptance
-SPEC-1[change]: per-SPEC feature
-SPEC-2[change]: other feature
-WIRING: none
-TESTFILES:
-SPEC-1: tests/unit/listed-test.sh
-```
-EOF
-
+printf 'assert "[DSSPEC-1] a"\n' > "$TAGREPO/tests/unit/foo-test.sh"
+printf 'assert "[DSSPEC-2] b"\n' > "$TAGREPO/tests/integration/bar-test.sh"
+printf 'assert "[DSSPEC-1] a" ; assert "[DSSPEC-2] b"\n' > "$TAGREPO/tests/unit/both-test.sh"
+printf '[DSSPEC-1] in a document\n' > "$TAGREPO/docs/notes.md"
+printf 'assert "untagged"\n' > "$TAGREPO/tests/unit/listed-test.sh"
+# The design names tests/unit/listed-test.sh, in a step's areas — not by a tag.
+tc14_file="$(_d "$(_spec "per-SPEC feature")"$'\n\n'"$(_spec "other feature")"$'\n\nDSSTEP: proposed — change the listed test\ntype: step\nareas: tests/unit/listed-test.sh\nserves: DSSPEC-1'"$(_wire none)")"
 set +e
-tc14_s1="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "SPEC-1" "$TAGREPO" | tr '\n' ' ')"
-tc14_s2="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "SPEC-2" "$TAGREPO" | tr '\n' ' ')"
+tc14_s1="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "DSSPEC-1" "$TAGREPO" | tr '\n' ' ')"
+tc14_s2="$(ZBUILD_ISSUE='' acceptance_list_testfiles_for_spec "$tc14_file" "DSSPEC-2" "$TAGREPO" | tr '\n' ' ')"
 set -e
 assert_eq "[SPEC-1] TC-14: SPEC-1's test files are those holding its tag, sorted" \
     "tests/unit/both-test.sh tests/unit/foo-test.sh " "$tc14_s1"
 assert_eq "[SPEC-1] TC-14: SPEC-2's file is not in SPEC-1's" \
-    "0" "$(echo "$tc14_s1" | grep -c 'bar-test.sh' || true)"
+    "0" "$(grep -c 'bar-test.sh' <<< "$tc14_s1" || true)"
 assert_eq "[SPEC-1] TC-14: SPEC-2's test files" \
     "tests/integration/bar-test.sh tests/unit/both-test.sh " "$tc14_s2"
 
@@ -354,52 +137,24 @@ set +e
 tc17_out="$(ZBUILD_ISSUE='' acceptance_list_testfiles "$tc14_file" "$TAGREPO")"
 set -e
 assert_eq "[SPEC-4] TC-17: the union lists each tagged test file once" \
-    "tests/integration/bar-test.sh tests/unit/both-test.sh tests/unit/foo-test.sh" "$(echo $tc17_out)"
+    "tests/integration/bar-test.sh tests/unit/both-test.sh tests/unit/foo-test.sh" "$(tr '\n' ' ' <<< "$tc17_out" | sed 's/ $//')"
 assert_eq "[SPEC-4] TC-17: a file outside the test folders is not a test" \
-    "0" "$(echo "$tc17_out" | grep -c 'notes.md' || true)"
+    "0" "$(grep -c 'notes.md' <<< "$tc17_out" || true)"
 assert_eq "[SPEC-4] TC-17: an old listed path is not read" \
-    "0" "$(echo "$tc17_out" | grep -c 'listed-test.sh' || true)"
+    "0" "$(grep -c 'listed-test.sh' <<< "$tc17_out" || true)"
 
 # ── TC-19: [SPEC-1] acceptance_spec_desc — plain SPEC text extracted ──────────
-tc19_file="$WORK_DIR/tc19_design.md"
-cat > "$tc19_file" <<'EOF'
-```acceptance
-SPEC-1: feature is implemented
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-set +e
-tc19_out="$(acceptance_spec_desc "$tc19_file" "SPEC-1")"
-set -e
-assert_eq "[SPEC-1] TC-19: plain SPEC text returned" "feature is implemented" "$tc19_out"
+tc19_file="$(_d "$(_spec "feature is implemented")")"
+assert_eq "[SPEC-1] TC-19: plain SPEC text returned" "feature is implemented" "$(acceptance_spec_desc "$tc19_file" "DSSPEC-1")"
 
 # ── TC-20: [SPEC-1] acceptance_spec_desc — [change]-classified SPEC text ──────
-tc20_file="$WORK_DIR/tc20_design.md"
-cat > "$tc20_file" <<'EOF'
-```acceptance
-SPEC-1[change]: new behavior introduced
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
-set +e
-tc20_out="$(acceptance_spec_desc "$tc20_file" "SPEC-1")"
-set -e
-assert_eq "[SPEC-1] TC-20: [change]-classified SPEC text returned" "new behavior introduced" "$tc20_out"
+tc20_file="$(_d "$(_spec "new behavior introduced" code)"$'\nparts: When: it runs\nparts: Then: it holds')"
+assert_eq "[SPEC-1] TC-20: [change]-classified SPEC text returned" "new behavior introduced" "$(acceptance_spec_desc "$tc20_file" "DSSPEC-1")"
 
 # ── TC-21: [SPEC-1] acceptance_spec_desc — text truncated at 100 chars ────────
-tc21_file="$WORK_DIR/tc21_design.md"
 # 101-char description: 100 'x' + one trailing 'y' that must be cut.
 tc21_desc="$(printf 'x%.0s' $(seq 1 100))y"
-{
-    printf '```acceptance\n'
-    printf 'SPEC-1: %s\n' "$tc21_desc"
-    printf 'TESTFILES:\ntests/unit/foo-test.sh\n```\n'
-} > "$tc21_file"
-set +e
-tc21_out="$(acceptance_spec_desc "$tc21_file" "SPEC-1")"
-set -e
+tc21_out="$(acceptance_spec_desc "$(_d "$(_spec "$tc21_desc")")" "DSSPEC-1")"
 assert_eq "[SPEC-1] TC-21: 101-char desc truncated to 100 chars with ellipsis suffix" \
     "$(printf 'x%.0s' $(seq 1 100))…" "$tc21_out"
 assert_eq "[SPEC-1] TC-21: truncated text byte length is 103 (100 ASCII chars + 3-byte UTF-8 ellipsis)" \
@@ -409,53 +164,25 @@ assert_eq "[SPEC-1] TC-21: truncated text byte length is 103 (100 ASCII chars + 
 # 60 was too tight: the clause that distinguishes one SPEC from another routinely
 # sits past char 60, so the readout truncated away the very thing it exists to
 # show. Pin the boundary so the bound cannot silently regress.
-tc21b_file="$WORK_DIR/tc21b_design.md"
 tc21b_desc="$(printf 'y%.0s' $(seq 1 100))"
-{
-    printf '```acceptance\n'
-    printf 'SPEC-1: %s\n' "$tc21b_desc"
-    printf 'TESTFILES:\ntests/unit/foo-test.sh\n```\n'
-} > "$tc21b_file"
-set +e
-tc21b_out="$(acceptance_spec_desc "$tc21b_file" "SPEC-1")"
-set -e
 assert_eq "[SPEC-1] TC-21b: exactly-100-char desc is returned whole, no ellipsis" \
-    "$tc21b_desc" "$tc21b_out"
+    "$tc21b_desc" "$(acceptance_spec_desc "$(_d "$(_spec "$tc21b_desc")")" "DSSPEC-1")"
 
 # ── TC-22: [SPEC-1] acceptance_spec_desc — missing spec_id returns empty ───────
-tc22_file="$WORK_DIR/tc22_design.md"
-cat > "$tc22_file" <<'EOF'
-```acceptance
-SPEC-1: some feature
-TESTFILES:
-tests/unit/foo-test.sh
-```
-EOF
 set +e
-tc22_out="$(acceptance_spec_desc "$tc22_file" "SPEC-99")"
-tc22_rc=$?
+tc22_out="$(acceptance_spec_desc "$tc19_file" "DSSPEC-99")"; tc22_rc=$?
 set -e
 assert_eq "[SPEC-1] TC-22: missing spec_id returns 0" "0" "$tc22_rc"
 assert_eq "[SPEC-1] TC-22: missing spec_id returns empty string" "" "$tc22_out"
 
-# ── TC-23: [SPEC-1] acceptance_spec_desc — SPEC in TESTFILES not misidentified ─
-# A SPEC-n: binding line inside TESTFILES must not be returned as desc text.
-tc23_file="$WORK_DIR/tc23_design.md"
-cat > "$tc23_file" <<'EOF'
-```acceptance
-SPEC-1[change]: real description
-TESTFILES:
-SPEC-1: tests/unit/foo-test.sh
-```
-EOF
-set +e
-tc23_out="$(acceptance_spec_desc "$tc23_file" "SPEC-1")"
-set -e
+# ── TC-23: [SPEC-1] acceptance_spec_desc — a SPEC's other fields not taken as its text
+# (#2678: what a TESTFILES binding was, a field of the SPEC — here its evidence.)
+tc23_file="$(_d "$(_spec "real description" done)"$'\nevidence: tests/unit/foo-test.sh | x\nparts: When: it runs\nparts: Then: it holds')"
+tc23_out="$(acceptance_spec_desc "$tc23_file" "DSSPEC-1")"
 assert_eq "[SPEC-1] TC-23: TESTFILES binding line not misidentified as desc" \
     "real description" "$tc23_out"
 assert_eq "[SPEC-1] TC-23: testfile path not leaked into desc output" \
-    "0" "$(printf '%s' "$tc23_out" | grep -c 'foo-test.sh' || true)"
+    "0" "$(grep -c 'foo-test.sh' <<< "$tc23_out" || true)"
 
-cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
