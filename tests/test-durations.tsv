@@ -249,7 +249,6 @@
 5	tests/unit/template-resolvability-preflight-test.sh
 5	tests/unit/tests-lens-and-rules-test.sh
 5	tests/unit/write-boundary-diagnostic-wired-test.sh
-4	plugins/agent/build/tests/build-step-parts-test.sh
 4	plugins/agent/review-lens/tests/review-lens-loop-test.sh
 4	plugins/agent/review-lens/tests/review-lens-test.sh
 4	plugins/tool/pr-open/tests/pr-open-unsettled-test.sh

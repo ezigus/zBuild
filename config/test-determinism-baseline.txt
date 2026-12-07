@@ -836,13 +836,6 @@ own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model_loop(
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() {
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$CALLS"; return 130; }
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() {
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|route_to_model() { printf '%s' "$2"; return 0; }
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|_P="$TEST_TEMP_DIR/dprompt"; route_to_model() { [[ -s "$_P" ]] || printf '%s' "$2" > "$_P"; return 0; }
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|route_to_model_loop() {
-own-code|plugins/agent/build/tests/build-step-parts-test.sh|route_to_model() { printf '%s' "$2" > "$JPROMPT"; printf '%s\n' "$JUDGE_REPLY"; }
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|plugins/agent/build/tests/build-step-answers-test.sh|route_to_model_loop() {
