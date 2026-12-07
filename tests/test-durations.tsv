@@ -271,7 +271,7 @@
 4	tests/unit/build-acceptance-spec-feedback-test.sh
 4	tests/unit/clock-dirname-cost-test.sh
 4	tests/unit/cycle-history-multi-exit-test.sh
-4	tests/unit/design-one-call-keeps-last-good-test.sh
+4	tests/unit/design-one-call-test.sh
 4	tests/unit/design-prior-gate-feedback-test.sh
 4	tests/unit/design-stage-banner-content-test.sh
 4	tests/unit/design-status-check-test.sh

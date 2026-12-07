@@ -472,8 +472,8 @@ own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_a
 own-code|tests/unit/judge-quotes-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 own-code|tests/unit/scripts-lib-run-captured-command-test.sh|template_stage_io_dests() {
-own-code|tests/unit/design-one-call-keeps-last-good-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-one-call-keeps-last-good-test.sh|route_to_model() { _model_call "$2"; }
+own-code|tests/unit/design-one-call-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
+own-code|tests/unit/design-one-call-test.sh|route_to_model() { _model_call "$2"; }
 own-code|tests/unit/test-slow-file-check-test.sh|acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf '%s' "$_R"; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'RQST-1: covered\nWORK-1: ok\n'; }
