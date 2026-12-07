@@ -8,24 +8,17 @@
 # that flip ended the run. Asked the same question, a judge gives a different
 # answer; the engine took each one as fact.
 #
-# K1 design's coverage check: the same inputs a second time make no call and
-#    give the same findings; its answers sit in the artifacts folder
-# K2 ...a changed requirement, a changed file the judge opened, or another
-#    engine is judged again
-# K3 ...an answer from design disputing one of its findings is judged again,
-#    with the answer shown, and that verdict is kept in turn
-# K9 (review on #2465) a directory the judge searched is a dependency: a commit
-#    that changes a file in it is judged again; the fingerprint leaves no file
-#    behind; with no old-code copy the evidence keeps its path
-# K4 test-author's check: per SPEC — an unchanged SPEC is not asked again, a
-#    SPEC whose test changed is, alone
-# K5 ...test-author's answer to one of its findings re-judges that SPEC alone,
-#    with the answer shown
-# K6 build keeps its answers in its result
+# K9 (review on #2465) the fingerprint leaves no file behind
+# K10 (review on #2471) an answer with no fingerprint is not kept
+# K6 build's answer to a judge's finding (in the one reply form, #2678) is kept
+#    in its result, where the judge reads it
 # K7 issue-acceptance: kept while unchanged; build's answer to one of its
 #    findings is judged again, with the answer shown
 # K8 a review lens keeps nothing (#2584): called again while unchanged; build's
 #    answer to one of its findings is shown to the next call
+# (Design's and test-author's checks keep their verdicts as every rebuilt
+#  stage's validator does, by its records: design-unclear-judged-test.sh DU5,
+#  design-check-every-part-test.sh E9, test-author-reply-form-test.sh TR3.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -34,6 +27,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "a judge's answer is kept while nothing it judged changes (#2464)"
 setup_test_env "judge-kept"
 
@@ -65,43 +60,6 @@ _counting_judge() {
 }
 _calls() { cat "$_N"; }
 
-print_test_section "K1-K3: design's coverage check"
-(
-    # shellcheck source=../../plugins/agent/design/plugin.sh
-    source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-    artifact_dir="$ZBUILD_STATE_DIR/artifacts"
-    _counting_judge _R
-    D="$TEST_TEMP_DIR/k1.md"
-    printf '# Design\n```acceptance\nWORK-1[code]: a --dry-run flag is accepted covers: RQST-1\nWIRING: none\n```\n' > "$D"
-    REQS='- RQST-1: add a --dry-run flag'
-    _R=$'RQST-1: uncovered | WHY: no SPEC refuses it | ACCEPTED IF: it is accepted | QUOTE: "add a --dry-run flag"\nWORK-1: ok\n'
-    _cov() { printf 0 > "$_N"; _design_coverage "$D" "$REQS" T2 "${1:-}" >/dev/null 2>&1; printf '%s|%s|%s' "$(_calls)" "${#_DESIGN_UNCOVERED[@]}" "$_DESIGN_COV_OUTCOME"; }
-    echo "K1a|$(_cov)"
-    echo "K1b|$(_cov)"
-    echo "K1f|$(ls "$artifact_dir" | grep -c 'judged')"
-    REQS='- RQST-1: add a --dry-run flag to every command'
-    echo "K2a|$(_cov)"
-    echo "K2a2|$(_cov)"
-    printf 'refuse_missing_config() { return 0; }\n' > "$XR/scripts/cfg.sh"
-    echo "K2b|$(_cov)"
-    _RUNNER_ENGINE_SHA=engine-b
-    echo "K2c|$(_cov)"
-    _ans='design finding 1: wrong — WORK-1 covers it: the flag is the whole of RQST-1'
-    echo "K3a|$(_cov "$_ans")|$([[ "$(cat "$_P.1" 2>/dev/null)" == *"WORK-1 covers it"* ]] && echo shown)"
-    echo "K3b|$(_cov "$_ans")"
-) > "$TEST_TEMP_DIR/k1.out" 2>/dev/null
-git -C "$XR" checkout -q -- scripts/cfg.sh
-_l() { grep "^$1|" "$TEST_TEMP_DIR/k1.out" | sed -n 1p | cut -d'|' -f2-; }
-assert_eq "[K1] first time: judged, one finding" "1|1|" "$(_l K1a)"
-assert_eq "[K1] the same inputs again: no call, the same finding" "0|1|" "$(_l K1b)"
-assert_eq "[K1] the answers are kept in the artifacts folder" "1" "$(_l K1f)"
-assert_eq "[K2] a changed requirement is judged again" "1|1|" "$(_l K2a)"
-assert_eq "[K2] ...and then kept" "0|1|" "$(_l K2a2)"
-assert_eq "[K2] a file the judge opened changed: judged again" "1|1|" "$(_l K2b)"
-assert_eq "[K2] another engine: judged again" "1|1|" "$(_l K2c)"
-assert_eq "[K3] design disputes the finding: judged again, the answer shown" "1|1||shown" "$(_l K3a)"
-assert_eq "[K3] ...and that verdict is kept in turn" "0|1|" "$(_l K3b)"
-
 print_test_section "K10: an answer with no fingerprint is not kept (review on #2471)"
 (
     # shellcheck source=../../scripts/lib/judge.sh
@@ -113,81 +71,32 @@ print_test_section "K10: an answer with no fingerprint is not kept (review on #2
 ) > "$TEST_TEMP_DIR/k10.out" 2>/dev/null
 assert_eq "[K10] a SPEC whose fingerprint could not be made is not kept; the others are" "WORK-1" "$(cat "$TEST_TEMP_DIR/k10.out")"
 
-print_test_section "K9: what the fingerprint depends on (review on #2465)"
+print_test_section "K9: the fingerprint leaves no file behind (review on #2465)"
 (
-    # shellcheck source=../../plugins/agent/design/plugin.sh
-    source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-    artifact_dir="$ZBUILD_STATE_DIR/artifacts"; rm -f "$artifact_dir/design-judged.json"
-    _R=$'RQST-1: covered\nWORK-1: ok\n'
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-        local n; n=$(( $(cat "$_N") + 1 )); printf "%s" "$n" > "$_N"
-        [[ -n "${ZBUILD_ROUTER_OPENED_FILE:-}" ]] && printf "%s\n" "$XR/scripts" >> "$ZBUILD_ROUTER_OPENED_FILE"
-        zb_test_lens_lines "$_R"
-    }
-    D="$TEST_TEMP_DIR/k9.md"
-    printf '# Design\n```acceptance\nWORK-1[code]: a --dry-run flag is accepted covers: RQST-1\nWIRING: none\n```\n' > "$D"
-    _cov() { printf 0 > "$_N"; _design_coverage "$D" "- RQST-1: add a --dry-run flag" T2 >/dev/null 2>&1; cat "$_N"; }
-    echo "K9a|$(_cov)|$(_cov)"
-    ( cd "$XR" && printf 'new\n' > scripts/new.sh && git add -A && git commit -qm more )
-    echo "K9b|$(_cov)"
-    _fp=""; ZBUILD_STAGE_SCRATCH="" TMPDIR="$TEST_TEMP_DIR/fp-tmp" judge_fp_v _fp "text"
-    mkdir -p "$TEST_TEMP_DIR/fp-tmp"; ZBUILD_STAGE_SCRATCH="" TMPDIR="$TEST_TEMP_DIR/fp-tmp" judge_fp_v _fp "text"
+    # shellcheck source=../../scripts/lib/judge.sh
+    source "$REPO_ROOT/scripts/lib/judge.sh"
+    _fp=""; mkdir -p "$TEST_TEMP_DIR/fp-tmp"; ZBUILD_STAGE_SCRATCH="" TMPDIR="$TEST_TEMP_DIR/fp-tmp" judge_fp_v _fp "text"
     echo "K9c|${_fp:+fp}|$(ls -A "$TEST_TEMP_DIR/fp-tmp" | grep -c .)"
-    _ev=""; _dcov_ev_items_v _ev $'- CNFG-1: scripts/cfg.sh:"x" — open scripts/cfg.sh' ""
-    echo "K9d|$_ev"
 ) > "$TEST_TEMP_DIR/k9.out" 2>/dev/null
-_l() { grep "^$1|" "$TEST_TEMP_DIR/k9.out" | sed -n 1p | cut -d'|' -f2-; }
-assert_eq "[K9] a searched directory: judged, then kept" "1|0" "$(_l K9a)"
-assert_eq "[K9] ...a commit that changes a file in it: judged again" "1" "$(_l K9b)"
-assert_eq "[K9] the fingerprint leaves no file behind" "fp|0" "$(_l K9c)"
-assert_eq "[K9] with no old-code copy the evidence keeps its path" '- CNFG-1: scripts/cfg.sh:"x" — open scripts/cfg.sh' "$(_l K9d)"
+assert_eq "[K9] the fingerprint leaves no file behind" "fp|0" "$(grep '^K9c|' "$TEST_TEMP_DIR/k9.out" | cut -d'|' -f2-)"
 
-print_test_section "K4-K5: test-author's check, per SPEC"
-(
-    # shellcheck source=../../plugins/agent/test-author/plugin.sh
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-    A="$ZBUILD_STATE_DIR/artifacts"
-    _counting_judge _R
-    R="$TEST_TEMP_DIR/k4-repo"; mkdir -p "$R/tests"; git -C "$R" init -q; D="$TEST_TEMP_DIR/k4.md"
-    printf '# Design\n```acceptance\nLOOP-1[code]: fresh runs and nested re-entries start at round 1\nKEEP-1[code]: the saved round is read on resume\nWIRING: none\n```\n' > "$D"
-    printf 'assert_eq "[LOOP-1] a fresh run starts at 1" "1" "$got"\n' > "$R/tests/loop-test.sh"
-    printf 'assert_eq "[KEEP-1] resume reads the saved round" "2" "$got"\n' > "$R/tests/keep-test.sh"
-    # #2467 (ADR-073 §6): a line per part (a one-line SPEC is its one Then), and the sections.
-    _R=$'LOOP-1 Then 1: missing | WHY: only a fresh run | ACCEPTED IF: it is accepted | QUOTE: "nested re-entries"\nLOOP-1 sections: ok\nKEEP-1 Then 1: ok\nKEEP-1 sections: ok\n'
-    _j() { printf 0 > "$_N"; _ta_correspondence "$D" "$R" T2 "$A" >/dev/null 2>&1; printf '%s|%s' "$(_calls)" "${#_TA_CORR_FINDINGS[@]}"; }
-    echo "K4a|$(_j)"
-    echo "K4b|$(_j)"
-    printf 'assert_eq "[KEEP-1] resume reads the saved round" "3" "$got"\n' > "$R/tests/keep-test.sh"
-    _R=$'KEEP-1 Then 1: ok\nKEEP-1 sections: ok\n'
-    echo "K4c|$(_j)|$(grep -c 'LOOP-1' "$_P.1" 2>/dev/null)|$(grep -q 'KEEP-1' "$_P.1" 2>/dev/null && echo asked)"
-    # The finding test-author answers is its result's finding 1, written by its own writer.
-    _ta_write_result "$A" unusable "1 finding" 2 \
-        "$(printf '%s\n' "LOOP-1 Then 1 is not asserted: only a fresh run" | stage_findings_json)"
-    _TA_ANSWERS=("test-author finding 1: wrong — the helper re-enters a nested loop before the assertion")
-    _R=$'LOOP-1 Then 1: ok\nLOOP-1 sections: ok\n'
-    echo "K5a|$(_j)|$(grep -c 'KEEP-1' "$_P.1" 2>/dev/null)|$([[ "$(cat "$_P.1" 2>/dev/null)" == *"re-enters a nested loop"* ]] && echo shown)"
-    echo "K5b|$(_j)"
-) > "$TEST_TEMP_DIR/k4.out" 2>/dev/null
-_l() { grep "^$1|" "$TEST_TEMP_DIR/k4.out" | sed -n 1p | cut -d'|' -f2-; }
-assert_eq "[K4] first time: both judged, one finding" "1|1" "$(_l K4a)"
-assert_eq "[K4] unchanged: no call, the same finding" "0|1" "$(_l K4b)"
-assert_eq "[K4] one SPEC's test changed: that SPEC alone is asked" "1|1|0|asked" "$(_l K4c)"
-assert_eq "[K5] test-author disputes LOOP-1's finding: LOOP-1 alone, the answer shown" "1|0|0|shown" "$(_l K5a)"
-assert_eq "[K5] ...and that verdict is kept" "0|0" "$(_l K5b)"
+# _build_answers <art> <reply> — build's call answered <reply> (its reply file),
+# taken as build takes it, and its result written as build writes it.
+_build_answers() {
+    ( source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+      local a="$1"; printf '%s\n' "$2" > "$TEST_TEMP_DIR/br.txt"; printf 'p\n' > "$TEST_TEMP_DIR/bp.txt"
+      _BUILD_REPLY_FILE="$TEST_TEMP_DIR/br.txt" _build_take "$XR" "$a" "$TEST_TEMP_DIR/bp.txt" T2 >/dev/null 2>&1
+      output_summary_json="$a/build-summary.json" artifact_dir="$a" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/cfg.sh"]' iterations=1 repo_root="$XR"
+      scope_violations=(); scope_violations_created=()   # build sets them before it writes
+      _build_write_build_summary >/dev/null 2>&1 )
+}
 
 print_test_section "K6: build keeps its answers"
-(
-    # shellcheck source=../../plugins/agent/build/plugin.sh
-    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    output_summary_json="$TEST_TEMP_DIR/k6/build-summary.json"; mkdir -p "${output_summary_json%/*}"
-    terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/cfg.sh"]' iterations=1 repo_root="$XR"
-        scope_violations=(); scope_violations_created=()  # build sets them before it writes
-    _ROUTE_LOOP_LAST_RESPONSE=$'Changed the flag.\nANSWER issue-acceptance finding 1: wrong — the flag already exists in cfg.sh\nLOOP_COMPLETE'
-    _build_write_build_summary >/dev/null 2>&1
-    echo "K6|$(jq -r '.data.answers[0] // ""' "$output_summary_json" 2>/dev/null)"
-) > "$TEST_TEMP_DIR/k6.out" 2>/dev/null
-assert_eq "[K6] build's answer is in its result" "issue-acceptance finding 1: wrong — the flag already exists in cfg.sh" \
-    "$(grep '^K6|' "$TEST_TEMP_DIR/k6.out" | cut -d'|' -f2-)"
+K6="$TEST_TEMP_DIR/k6"; mkdir -p "$K6"
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"
+  stage_result_write "$K6/issue-acceptance-result.json" fail "not met" '{"findings":[{"id":"IAFND-1","text":"the flag is never read"}]}' ) >/dev/null 2>&1
+_build_answers "$K6" 'IAFND-1: wrong — the flag already exists in cfg.sh'
+assert_eq "[K6] build's answer is in its result" "IAFND-1: wrong — the flag already exists in cfg.sh" "$(jq -r '.data.answers[0] // ""' "$K6/build-summary.json" 2>/dev/null)"
 
 print_test_section "K7: issue-acceptance"
 (
@@ -199,23 +108,18 @@ print_test_section "K7: issue-acceptance"
     _counting_judge _R
     S="$TEST_TEMP_DIR/k7"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     zb_test_issue_output "$IN" "Add a --dry-run flag." >/dev/null
-    printf '%s\n' '# Design' '```acceptance' 'FLAG-1[code]: a --dry-run flag is accepted' 'WIRING: none' '```' > "$IN/design.md"
+    DREC="$(zb_test_design "$IN" $'DSFLAG: proposed — a --dry-run flag is accepted\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --dry-run\nparts: Then: nothing changes')"
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+dry_run=1' > "$IN/diff.patch"
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    jq -n --arg i "$IN/intake-result.json" --arg d "$IN/design.md" --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
+    jq -n --arg i "$IN/intake-result.json" --arg d "$DREC" --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
         '{inputs: {a: $i, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     _R=$'UNMET: [fix-code] the flag | WHY: it is never read | ACCEPTED IF: it is accepted | QUOTE: "Add a --dry-run flag"'
     _ia() { printf 0 > "$_N"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; printf '%s|%s' "$(_calls)" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"; }
     echo "K7a|$(_ia)"
     echo "K7b|$(_ia)"
-    (
-        source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-        output_summary_json="$A/build-summary.json"; terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["p.sh"]' iterations=1 repo_root="$XR"
-        scope_violations=(); scope_violations_created=()  # build sets them before it writes
-        _ROUTE_LOOP_LAST_RESPONSE=$'ANSWER issue-acceptance finding 1: wrong — p.sh | dry_run=1 — main() reads dry_run\nLOOP_COMPLETE'
-        _build_write_build_summary >/dev/null 2>&1
-    )
+    _fid="$(jq -r '.data.findings[0].id' "$A/issue-acceptance-result.json" 2>/dev/null)"
+    _build_answers "$A" "$_fid: wrong — p.sh | dry_run=1 — main() reads dry_run"
     _R=$'MET: the flag'
     echo "K7c|$(_ia)|$([[ "$(cat "$_P.1" 2>/dev/null)" == *"main() reads dry_run"* ]] && echo shown)"
     echo "K7d|$(_ia)"
@@ -245,16 +149,9 @@ print_test_section "K8: a review lens"
     }
     echo "K8a|$(_lens)"
     echo "K8b|$(_lens)"
-    (
-        source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-        output_summary_json="$ART/build-summary.json"; terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/cfg.sh"]' iterations=1 repo_root="$XR"
-        scope_violations=(); scope_violations_created=()  # build sets them before it writes
-        # The finding is one the code must fix: it is in the lens's code output (#2556, #2569).
-        # #2574: named by its id.
-        _fid="$(jq -r '.data.findings[0].id' "$ART/lens-red-team-code-result.json" 2>/dev/null)"
-        _ROUTE_LOOP_LAST_RESPONSE="ANSWER $_fid: wrong — exit code 2 is in the README"$'\nLOOP_COMPLETE'
-        _build_write_build_summary >/dev/null 2>&1
-    )
+    # The finding is one the code must fix: it is in the lens's code output (#2556, #2569). #2574: named by its id.
+    _fid="$(jq -r '.data.findings[0].id' "$ART/lens-red-team-code-result.json" 2>/dev/null)"
+    _build_answers "$ART" "$_fid: wrong — exit code 2 is in the README"
     _R='{"score":9,"findings":[]}'
     echo "K8c|$(_lens)|$([[ "$(cat "$_P.1" 2>/dev/null)" == *"exit code 2 is in the README"* ]] && echo shown)"
 ) > "$TEST_TEMP_DIR/k8.out" 2>/dev/null

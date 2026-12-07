@@ -228,7 +228,8 @@ zb_stage_judge_ids_v() {
 # held only such answers is printed as LOOP_COMPLETE.
 zb_stage_judge_answers_take() {
     local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w
-    local _zja_re='^([A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
+    # A judge's id is <code>-<n>, its code 3 to 24 capitals or digits (zb_finding_code_v).
+    local _zja_re='^([A-Z][A-Z0-9]{2,23}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
     while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
         if [[ -n "$_zja_cur" && "$_zja_l" == "| "* ]]; then _zja_cur+=" ${_zja_l#| }"; continue; fi
         [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""
