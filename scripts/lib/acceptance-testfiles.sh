@@ -6,28 +6,20 @@
 #
 # Sourced library: no set -euo pipefail.
 
-# acceptance_list_supersedes <design_md>  (#2243)
-# The existing checks this change makes wrong, from design.md's ```supersedes
-# block — a fact about the change, stated by design; updating them to the new
-# behaviour is test-author's (#1842: nobody could, so build evaded one). One line
-# per check:  <repo-relative-path> <tag>: <why>
-# Prints "<path>\t<tag>\t<why>" per valid line. Absolute and ../ paths are
-# refused. No block → nothing.
+# acceptance_list_supersedes <design_records>  (#2243; #2678)
+# The existing checks this change makes wrong, as design states them (its
+# supersedes records) — updating them to the new behaviour is test-author's
+# (#1842: nobody could, so build evaded one). Prints "<path>\t<tag>\t<why>"
+# each; absolute and ../ paths are refused.
 acceptance_list_supersedes() {
-    local design_md="${1:-}" line in_block=0 path rest tag why
-    [[ -z "$design_md" || ! -f "$design_md" ]] && return 0
-    while IFS= read -r line; do
-        line="${line%$'\r'}"
-        if [[ "$line" == '```supersedes' ]]; then in_block=1; continue; fi
-        # Every block counts, not only the first (review #2247).
-        if [[ $in_block -eq 1 && "$line" == '```' ]]; then in_block=0; continue; fi
-        [[ $in_block -eq 1 && -n "$line" ]] || continue
-        path="${line%% *}"; rest="${line#* }"
-        [[ "$path" == /* || "/$path/" == *"/../"* || "$rest" == "$line" ]] && continue
-        tag="${rest%%:*}"; why="${rest#*:}"; why="${why# }"
-        [[ "$tag" == "["*"]" ]] || continue
-        printf '%s\t%s\t%s\n' "$path" "$tag" "$why"
-    done < "$design_md"
+    zb_design_load "${1:-}" || return 0
+    local _u _p
+    for _u in ${_ZBD_SUPR[@]+"${_ZBD_SUPR[@]}"}; do
+        _p="${_u%%$'\t'*}"
+        [[ -n "$_p" && "$_p" != /* && "/$_p/" != *"/../"* ]] || continue
+        printf '%s\n' "$_u"
+    done
+    return 0
 }
 
 # acceptance_spec_files_v <map_var> <design_md> [repo_root]  (#2508, ADR-069 §11)
@@ -41,16 +33,14 @@ acceptance_spec_files_v() {
     local -n _asf="$1"; local design_md="${2:-}" root="${3:-${ZBUILD_REPO_ROOT:-$PWD}}"
     _asf=()
     [[ -n "$design_md" && -f "$design_md" && -d "$root" ]] || return 0
-    local blk l tag sid
+    local tag sid
     local -A _by_tag=()
     local -a _tgs=()
-    blk="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    while IFS= read -r l; do
-        [[ "$l" =~ $_ACCEPTANCE_SPEC_RE ]] || continue
-        sid="${BASH_REMATCH[1]}"
+    zb_design_has_contract "$design_md" || return 0
+    for sid in "${_ZBD_SPECS[@]}"; do
         acceptance_spec_tags_v _tgs "$sid"
         for tag in "${_tgs[@]}"; do _by_tag[$tag]="$sid"; done
-    done <<< "$blk"
+    done
     [[ ${#_by_tag[@]} -gt 0 ]] || return 0
     local f
     local -a files=() pats=()
@@ -98,18 +88,15 @@ acceptance_list_testfiles() {
     return 0
 }
 
-# acceptance_spec_desc <design_md> <spec_id>  (#1684)
-# Echoes the description text from the SPEC-n line in the acceptance block —
-# the text after the colon on the matching `SPEC-<id>[classifier]: <text>` line.
+# acceptance_spec_desc <design_records> <spec_id>  (#1684)
+# Echoes what the SPEC requires (its latest words).
 # Truncates to 100 characters with '…' when longer — long enough that the
 # clause distinguishing one SPEC from another survives, which is the point of
 # showing it. Returns empty string (not an error) when the SPEC id is not found.
 acceptance_spec_desc() {
     local design_md="${1:-}" spec_id="${2:-}"
     [[ -z "$design_md" || -z "$spec_id" || ! -f "$design_md" ]] && return 0
-    local block_output
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    _acceptance_spec_line "$block_output" "$spec_id" || return 0
+    _acceptance_spec_line "$design_md" "$spec_id" || return 0
     local text="$_ACC_SPEC_TEXT"
     if [[ ${#text} -gt 100 ]]; then
         printf '%s…\n' "${text:0:100}"

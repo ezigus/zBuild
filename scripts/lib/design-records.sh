@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# scripts/lib/design-records.sh — design's records, read by their fields
+# (#2678 R3 R5, ADR-077; decided with the user 2026-12-06: design keeps its
+# design as records, every reader reads them, design.md goes).
+#
+# Design writes each part of its design as a design-part record, in the record
+# reply form: a SPEC (type spec: its tag, the requirements it covers, its parts
+# Given/When/Then, its evidence when done), a step (type step: its areas and
+# the SPECs it serves), the wiring (type wiring: its files), a check it
+# supersedes (type supersedes: its path and tag), a decision, its title. Every
+# reader reads those fields here: nothing parses a design's text, and nothing
+# draws the old design back from the records.
+#
+#   zb_design_load <file>     the records into the reader's arrays, once a file:
+#                             a later call for the same file and content reads
+#                             nothing (a subshell inherits them: load in the
+#                             parent and readers in $( ) cost no process)
+#   zb_design_has_contract <file>   rc 0 when the file holds a SPEC of design's
+#
+# After a load:
+#   _ZBD_SPECS        the SPEC ids, in the order design made them (proposed ones)
+#   _ZBD_TAG[id] _ZBD_TEXT[id] _ZBD_COVERS[id] (space separated) _ZBD_EVID[id]
+#   _ZBD_PARTS[id]    its parts, "<Given|When|Then|And|Cleanup>: <words>",
+#                     joined by a unit separator
+#   _ZBD_REMOVED      "<id><TAB><why>" for each SPEC design removed
+#   _ZBD_WIRED        1 when design stated its wiring; _ZBD_WIRING its files
+#   _ZBD_STEP_ID _ZBD_STEP_TEXT _ZBD_STEP_AREAS (comma separated)
+#   _ZBD_STEP_SERVES (space separated), in order
+#   _ZBD_SUPR         "<path><TAB><tag><TAB><why>" for each check it supersedes
+#   _ZBD_TITLE, _ZBD_DECISIONS
+#
+# Sourced library: no set -euo pipefail.
+
+[[ -n "${_ZB_DESIGN_RECORDS_LOADED:-}" ]] && return 0
+_ZB_DESIGN_RECORDS_LOADED=1
+
+_ZBD_FILE="" _ZBD_CONTENT=""
+_zbd_clear() {
+    _ZBD_SPECS=() _ZBD_REMOVED=() _ZBD_WIRING=() _ZBD_WIRED=0 _ZBD_SUPR=() _ZBD_TITLE="" _ZBD_DECISIONS=()
+    _ZBD_STEP_ID=() _ZBD_STEP_TEXT=() _ZBD_STEP_AREAS=() _ZBD_STEP_SERVES=()
+    declare -gA _ZBD_TAG=() _ZBD_TEXT=() _ZBD_COVERS=() _ZBD_EVID=() _ZBD_PARTS=()
+}
+_zbd_clear
+
+# zb_design_load <file> — rc 1 when the file is no records file of design's
+# (nothing loaded, the arrays empty).
+zb_design_load() {
+    local f="${1:-}" c="" l k a b d e g
+    [[ -n "$f" && -f "$f" && -s "$f" ]] || { _zbd_clear; _ZBD_FILE=""; _ZBD_CONTENT=""; return 1; }
+    IFS= read -r -d '' c < "$f" || true
+    [[ "$f" == "$_ZBD_FILE" && "$c" == "$_ZBD_CONTENT" ]] && return 0
+    _zbd_clear; _ZBD_FILE="$f"; _ZBD_CONTENT="$c"
+    [[ "$c" == *'"design-part"'* ]] || return 1
+    # One jq: each record a line, its fields joined by a unit separator, a
+    # list's items by a record separator; control characters made spaces.
+    while IFS=$'\x1f' read -r k a b d e g; do
+        case "$k" in
+            S) _ZBD_SPECS+=("$a"); _ZBD_TAG[$a]="$b"; _ZBD_TEXT[$a]="$d"; _ZBD_COVERS[$a]="$e"
+               _ZBD_PARTS[$a]="${g//$'\x1e'/$'\x1f'}" ;;
+            V) _ZBD_EVID[$a]="$b" ;;
+            R) _ZBD_REMOVED+=("$a"$'\t'"$b") ;;
+            W) _ZBD_WIRED=1; [[ -n "$a" ]] && IFS=$'\x1e' read -r -a _ZBD_WIRING <<< "$a" ;;
+            P) _ZBD_STEP_ID+=("$a"); _ZBD_STEP_TEXT+=("$b"); _ZBD_STEP_AREAS+=("$d"); _ZBD_STEP_SERVES+=("$e") ;;
+            U) _ZBD_SUPR+=("$a"$'\t'"$b"$'\t'"$d") ;;
+            T) _ZBD_TITLE="$a" ;;
+            D) _ZBD_DECISIONS+=("$a") ;;
+        esac
+    done < <(jq -r 'def one: gsub("[\u0000-\u001f\u007f]"; " ");
+        def words: (([.history[]? | .text // empty] | last) // .text) | one;
+        def list($s): [(. // [])[] | tostring | one] | join($s);
+        [.records[]? | objects | select(.kind == "design-part")] as $d
+        | ($d[] | select(.state == "proposed") | .fields as $f
+            | if $f.type == "spec" then
+                ["S", .id, ($f.tag // "" | one), words, ($f.requirements | list(" ")), ($f.parts | list("\u001e"))],
+                (if ($f.evidence // "") != "" then ["V", .id, ($f.evidence | one)] else empty end)
+              elif $f.type == "wiring" then ["W", ($f.files | list("\u001e"))]
+              elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")), ($f.serves | list(" "))]
+              elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
+              elif $f.type == "title" then ["T", words]
+              elif $f.type == "decision" then ["D", words]
+              else empty end),
+          ($d[] | select(.state == "removed" and .fields.type == "spec")
+            | ["R", .id, ([.history[] | select(.state == "removed")] | last | (.why // .text // "") | one)])
+        | join("\u001f")' "$f" 2>/dev/null)
+    return 0
+}
+
+# zb_design_has_contract <file> — rc 0 when design's records hold a SPEC.
+zb_design_has_contract() { zb_design_load "${1:-}" && [[ ${#_ZBD_SPECS[@]} -gt 0 ]]; }
+
+# zb_design_status_of <tag> — a SPEC's status from its tag (#2304, ADR-069 §1):
+# code, no-code, doc, done, unknown:<tag>, or empty with no tag.
+zb_design_status_of() {
+    case "${1:-}" in
+        "") printf '' ;; code) printf 'code' ;; no-code) printf 'no-code' ;; doc) printf 'doc' ;; done) printf 'done' ;;
+        *) printf 'unknown:%s' "$1" ;;
+    esac
+}

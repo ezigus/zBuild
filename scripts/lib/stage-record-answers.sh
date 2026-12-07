@@ -97,3 +97,32 @@ zb_stage_answer_ops_v() {
         | {op: "answer", id: .[0], kind: $m.kinds[.[0]], state: .[1], seen: $m.seen[.[0]], of: $m.of[.[0]], after: $m.after[.[0]],
            text: (.[3:] | join(" ")), note: ([.[2]] | fixkinds | if length > 0 then {kinds: .} else {} end)} ]' "$_ZB_REC_RULES"/*.json)" || { _zsao="[]"; return 3; }
 }
+
+# zb_stage_routed_v <ids-var> <files-array-var> <artifact_dir> <stage> <kinds>
+# <prefix> — the findings other stages raised that are <stage>'s to answer
+# (ADR-077 §4, decided with the user 2026-12-05): open in another stage's
+# records file there, and about a record of <stage>'s (an id with its <prefix>)
+# or, when about none of its records, naming one of <kinds> (the kinds it
+# creates, space separated) among those that must change. <ids-var> gets their
+# ids, space separated; each file that holds one is added to <files-array-var>.
+# One jq for every file; rc 0 always.
+zb_stage_routed_v() {
+    local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl
+    local -a fs=()
+    _zsr_i=""
+    for f in "$art"/*-records.json; do [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] && fs+=("$f"); done
+    (( ${#fs[@]} )) || return 0
+    out="$(jq -r --arg px "$px" --arg kinds "$kinds" '
+        ($kinds | split(" ") | map(select(. != ""))) as $k
+        | input_filename as $fn
+        | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
+            | select(((.fields.about // []) | any(startswith($px)))
+                     or (((.fields.about // []) | length) == 0 and ((.fields.kinds // []) | any(. as $x | $k | index($x)))))
+            | "\($fn)\u001f\(.id)"] | .[]' "${fs[@]}" 2>/dev/null)" || return 0
+    while IFS=$'\x1f' read -r fl id; do
+        [[ -n "$id" ]] || continue
+        _zsr_i+="${_zsr_i:+ }$id"
+        [[ " ${_zsr_f[*]-} " == *" $fl "* ]] || _zsr_f+=("$fl")
+    done <<< "$out"
+    return 0
+}

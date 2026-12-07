@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Acceptance-block extractor — parses the ```acceptance fenced block from a
-# design.md artifact and emits structured output for test_assessment consumption.
-# See ADR-031 for block format specification.
+# The acceptance contract's readers: design's SPECs, read from design's records
+# by their fields (#2678; ADR-069, ADR-077). The first argument of every reader
+# is design's records file (earlier_acceptance_contract finds it); nothing here
+# parses a design's text (design-records.sh loads the records once a file).
 #
 # This file is source-only (a pure function, never executed directly), so it
 # deliberately does NOT `set -euo pipefail` at top level: doing so mutates the
 # shell options of any caller that sources it (e.g. plugins/agent/design),
 # altering their control flow. This matches the no-side-effect-on-source
-# convention of the sibling core/ and scripts/lib/ libraries. The function
-# below is self-contained (guarded parameter expansions + explicit returns).
+# convention of the sibling core/ and scripts/lib/ libraries.
 #
 # #2525: split, so no file is over 500 lines — acceptance-run.sh,
 # acceptance-testfiles.sh and acceptance-judge.sh, sourced at the end.
@@ -26,16 +26,6 @@ _ACCEPTANCE_BLOCK_LOADED=1
 # tags still read. Every reader matches ids with this one pattern. No interval:
 # awk reads it too, and mawk does not read every interval.
 _ACCEPTANCE_ID_ERE='[A-Z][A-Z0-9][A-Z0-9][A-Z0-9]?[A-Z0-9]?[A-Z0-9]?-[0-9]+'
-# One requirement line: `<id>[<tag>]:`. The tag may hold hyphens, so
-# `[no-code]` is a tag (#2304, ADR-069 §1) — it used to be `[a-z]+`, and a
-# `SPEC-2[no-code]:` line was silently dropped from every list. Groups:
-# 1 = the id, 3 = the tag (empty when the line has none).
-_ACCEPTANCE_SPEC_RE="^(${_ACCEPTANCE_ID_ERE})(\\[([a-z-]+)\\])?:"
-# #2467 (ADR-073 §1): a part of the SPEC above it, on its own line — Given,
-# When, Then, And (continues the Given, Then or Cleanup above it) or Cleanup.
-# Group 2 = the part, 3 = its words.
-_ACCEPTANCE_PART_RE='^(-[[:space:]]+)?(Given|When|Then|And|Cleanup)[[:space:]]*:[[:space:]]*(.*)$'
-
 # The shared timeout helper (#1752), loaded as a same-directory
 # `source "$DIR/<file>.sh"` line so _runner_contract_lib_closure lists it too.
 _ACCEPTANCE_BLOCK_DIR="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
@@ -54,24 +44,8 @@ if ! declare -F zbuild_engine_tmpdir >/dev/null 2>&1; then
     source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/helpers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" helpers.sh"
 fi
 
-# extract_acceptance_block <design_md>
-# Parses the ```acceptance fenced block from the given file and prints one line
-# per entry — a SPEC (its parts joined to it), a REMOVED line — in order.
-# Returns 0 when the block is found, 1 when there is none (empty stdout).
-# #2508 (ADR-069 §11): design names no files. An old design's TESTFILES list is
-# skipped, never read: its `<id>: <path>` lines would otherwise read as SPECs.
-extract_acceptance_block() {
-    local design_md="${1:-}" _eab_e
-    [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
-    # #2647 (ADR-072 §3): read by the one reader (acceptance-units.sh).
-    local -a _eab_u=()
-    local _eab_t=""; acceptance_file_text_v _eab_t "$design_md" || return 1
-    acceptance_units_v _eab_u "$_eab_t" || return 1
-    for _eab_e in ${_eab_u[@]+"${_eab_u[@]}"}; do
-        case "${_eab_e%%$'\x1f'*}" in S|R) printf '%s\n' "${_eab_e#*$'\x1f'}" ;; esac
-    done
-    return 0
-}
+# shellcheck source=./design-records.sh
+source "$_ACCEPTANCE_BLOCK_DIR/design-records.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" design-records.sh"
 
 # acceptance_spec_tag <spec_id> — the tag an assertion carries for a SPEC: the
 # id alone, [<id>] (#2520, ADR-069 §11). The issue number it once carried
@@ -92,71 +66,33 @@ acceptance_spec_tags_v() {
     return 0
 }
 
-# acceptance_list_spec_ids <design_md>  (ADR-036 / #922)
-# Prints each STABLE SPEC id (e.g. "SPEC-1", "SPEC-2") from the ```acceptance
-# block, one per line, in declaration order. Only `SPEC-<n>:` lines carry an
-# id; bare legacy `SPEC:` lines are intentionally ignored (they have no id to
-# map to a [SPEC-n]-tagged assertion). Returns 0 when ≥1 id is found, else 1.
+# acceptance_list_spec_ids <design_records>  (ADR-036 / #922; #2678)
+# Each SPEC's id, one per line, in the order design made them. Returns 0 when
+# there is one, else 1.
 acceptance_list_spec_ids() {
-    local design_md="${1:-}"
-    local block_output line ids_found=0
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 1
-    [[ -z "$block_output" ]] && return 1
-    while IFS= read -r line; do
-        if [[ "$line" =~ $_ACCEPTANCE_SPEC_RE ]]; then
-            printf '%s\n' "${BASH_REMATCH[1]}"
-            ids_found=1
-        fi
-    done <<< "$block_output"
-    [[ $ids_found -eq 1 ]]
+    zb_design_has_contract "${1:-}" || return 1
+    printf '%s\n' "${_ZBD_SPECS[@]}"
 }
 
-# _acceptance_spec_line <block_output> <spec_id>  (#2304, ADR-069 §1)
-# Finds the requirement line for <spec_id> in an extracted block and sets, with
-# no subshell (so reading a requirement costs no extra fork):
-#   _ACC_SPEC_TAG    the tag, or empty
-#   _ACC_SPEC_STATUS code | no-code | doc | done | unknown:<tag> | "" (no tag). The
-#                    old tags are still read: [change] is code, and [guard] is
-#                    done (the design-gate rejects [guard], so a new design
-#                    never carries it; an old one still reads sensibly).
-#   _ACC_SPEC_REST   everything after the colon, leading space trimmed
-#   _ACC_SPEC_TEXT   what it requires: REST, stopping before ` covers: ` and,
-#                    when the requirement is done, before ` evidence: ` (neither
-#                    is part of the requirement)
-#   _ACC_SPEC_COVERS the issue requirement ids after ` covers: ` (R-1 R-3), up
-#                    to any ` evidence: ` — space separated (#2306, ADR-070 §3)
-#   _ACC_SPEC_PARTS  its Given/When/Then/And/Cleanup lines as written, each
+# _acceptance_spec_line <design_records> <spec_id>  (#2304, ADR-069 §1; #2678)
+# The SPEC's fields, set with no subshell once the records are loaded:
+#   _ACC_SPEC_TAG    its tag, or empty
+#   _ACC_SPEC_STATUS code | no-code | doc | done | unknown:<tag> | "" (no tag)
+#   _ACC_SPEC_TEXT   what it requires, in its latest words
+#   _ACC_SPEC_COVERS the issue requirement ids it covers, space separated
+#   _ACC_SPEC_EVID   the evidence a done SPEC names (`<file> | <one line>`)
+#   _ACC_SPEC_PARTS  its Given/When/Then/And/Cleanup parts, each
 #                    "<Part>: <words>", joined by a unit separator (#2467)
-# Returns 1 when the block has no such line.
+# Returns 1 when design holds no such SPEC.
 _acceptance_spec_line() {
-    local _block="${1:-}" _sid="${2:-}" _l
-    _ACC_SPEC_TAG="" _ACC_SPEC_STATUS="" _ACC_SPEC_REST="" _ACC_SPEC_TEXT="" _ACC_SPEC_COVERS="" _ACC_SPEC_PARTS=""
-    [[ -n "$_block" && -n "$_sid" ]] || return 1
-    while IFS= read -r _l; do
-        if [[ "$_l" =~ $_ACCEPTANCE_SPEC_RE && "${BASH_REMATCH[1]}" == "$_sid" ]]; then
-            # #2467: its parts follow its first line, each after a unit separator.
-            if [[ "$_l" == *$'\x1f'* ]]; then _ACC_SPEC_PARTS="${_l#*$'\x1f'}"; _l="${_l%%$'\x1f'*}"; fi
-            _ACC_SPEC_TAG="${BASH_REMATCH[3]}"
-            _ACC_SPEC_REST="${_l#*:}"
-            _ACC_SPEC_REST="${_ACC_SPEC_REST#"${_ACC_SPEC_REST%%[![:space:]]*}"}"
-            _ACC_SPEC_TEXT="${_ACC_SPEC_REST%% covers: *}"
-            if [[ "$_ACC_SPEC_REST" == *" covers: "* ]]; then
-                _ACC_SPEC_COVERS="${_ACC_SPEC_REST#* covers: }"
-                _ACC_SPEC_COVERS="${_ACC_SPEC_COVERS%% evidence: *}"
-            fi
-            case "$_ACC_SPEC_TAG" in
-                "")          _ACC_SPEC_STATUS="" ;;
-                code|change) _ACC_SPEC_STATUS="code" ;;
-                no-code)     _ACC_SPEC_STATUS="no-code" ;;
-                doc)         _ACC_SPEC_STATUS="doc" ;;
-                done|guard)  _ACC_SPEC_STATUS="done"
-                             _ACC_SPEC_TEXT="${_ACC_SPEC_TEXT%% evidence: *}" ;;
-                *)           _ACC_SPEC_STATUS="unknown:$_ACC_SPEC_TAG" ;;
-            esac
-            return 0
-        fi
-    done <<< "$_block"
-    return 1
+    _ACC_SPEC_TAG="" _ACC_SPEC_STATUS="" _ACC_SPEC_TEXT="" _ACC_SPEC_COVERS="" _ACC_SPEC_PARTS="" _ACC_SPEC_EVID=""
+    [[ -n "${2:-}" ]] || return 1
+    zb_design_load "${1:-}" || return 1
+    [[ -n "${_ZBD_TEXT[$2]+x}" ]] || return 1
+    _ACC_SPEC_TAG="${_ZBD_TAG[$2]}" _ACC_SPEC_TEXT="${_ZBD_TEXT[$2]}" _ACC_SPEC_COVERS="${_ZBD_COVERS[$2]}"
+    _ACC_SPEC_PARTS="${_ZBD_PARTS[$2]}" _ACC_SPEC_EVID="${_ZBD_EVID[$2]:-}"
+    _ACC_SPEC_STATUS="$(zb_design_status_of "$_ACC_SPEC_TAG")"
+    return 0
 }
 
 # acceptance_parts_v <array_var> <parts> [problems_var] [written_var] — a SPEC's
@@ -212,8 +148,8 @@ acceptance_parts_v() {
     return 0
 }
 
-# acceptance_spec_parts_v <array_var> <block_output> <spec_id> — the SPEC's
-# parts, as acceptance_parts_v gives them; none for a SPEC written on one line.
+# acceptance_spec_parts_v <array_var> <design_records> <spec_id> — the SPEC's
+# parts, as acceptance_parts_v gives them; none for a SPEC with none.
 acceptance_spec_parts_v() {
     local -n _aspv="$1"
     _aspv=()
@@ -231,9 +167,9 @@ acceptance_parts_shown_v() {
     for _aps_i in "${!_aps_p[@]}"; do _aps+=("${_aps_w[_aps_i]}"$'\t'"${_aps_p[_aps_i]#*$'\t'}"); done
 }
 
-# acceptance_spec_render_v <var> <block_output> <spec_id> [indent] — the SPEC's
-# words and, under them, each of its parts by the word design wrote: how a SPEC
-# is shown to a model (#2467, #2470, ADR-073 §2).
+# acceptance_spec_render_v <var> <design_records> <spec_id> [indent] — the
+# SPEC's words and, under them, each of its parts by the word design wrote: how
+# a SPEC is shown to a model (#2467, #2470, ADR-073 §2).
 acceptance_spec_render_v() {
     local -n _asr="$1"; local _asr_i="${4-  }" _asr_x
     _asr=""
@@ -245,59 +181,26 @@ acceptance_spec_render_v() {
     return 0
 }
 
-# acceptance_block_render_v <var> <block_output> — the extracted block as a
-# model reads it: each SPEC's parts on their own lines, as written, under it.
-acceptance_block_render_v() {
-    local -n _abr="$1"; local _abr_l _abr_x
-    _abr=""
-    while IFS= read -r _abr_l; do
-        if [[ "$_abr_l" == *$'\x1f'* ]]; then
-            local -a _abr_p=()
-            acceptance_parts_shown_v _abr_p "${_abr_l#*$'\x1f'}"
-            _abr+="${_abr_l%%$'\x1f'*}"$'\n'
-            for _abr_x in ${_abr_p[@]+"${_abr_p[@]}"}; do _abr+="  ${_abr_x%%$'\t'*}: ${_abr_x#*$'\t'}"$'\n'; done
-        else
-            _abr+="$_abr_l"$'\n'
-        fi
-    done <<< "$2"
-    _abr="${_abr%$'\n'}"
-}
-
-# acceptance_spec_status <design_md> <spec_id>  (#2304, ADR-069 §1)
-# Echoes the requirement's status: code, no-code, doc, done, unknown:<tag>, or an
-# empty line when it carries no tag or the id is absent.
+# acceptance_spec_status <design_records> <spec_id>  (#2304, ADR-069 §1)
+# Echoes the SPEC's status: code, no-code, doc, done, unknown:<tag>, or an empty
+# line when it carries no tag or design holds no such SPEC.
 acceptance_spec_status() {
-    local design_md="${1:-}" spec_id="${2:-}" block_output
-    [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || { printf '\n'; return 0; }
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || { printf '\n'; return 0; }
-    _acceptance_spec_line "$block_output" "$spec_id" || { printf '\n'; return 0; }
+    _acceptance_spec_line "${1:-}" "${2:-}" || { printf '\n'; return 0; }
     printf '%s\n' "$_ACC_SPEC_STATUS"
 }
 
-# acceptance_spec_evidence <design_md> <spec_id>  (#2304, ADR-069 §1)
-# Echoes the evidence an "already done" requirement names — the items after
-# ` evidence: ` on its line, one per line: `<file> | <one line>` (#2519), the
-# old `file:"exact text"`, or a test file (#2462; the old `file:line` still
-# reads, and design's checks refuse it). Empty for any other status, and when
-# none is named.
-acceptance_spec_evidence() {
-    local design_md="${1:-}" spec_id="${2:-}" block_output
-    [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || return 0
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    acceptance_spec_evidence_in_block "$block_output" "$spec_id"
-}
+# acceptance_spec_evidence <design_records> <spec_id>  (#2304, ADR-069 §1)
+# Echoes the evidence a done SPEC names — `<file> | <one line>` (#2519) — one
+# per line. Empty for any other status, and when none is named.
+acceptance_spec_evidence() { acceptance_spec_evidence_in_block "$@"; }
 
-# acceptance_spec_evidence_in_block <block_output> <spec_id> — the same, from a
-# block already read (extract_acceptance_block's output), so a reader walking
-# every SPEC reads the block once (#2647).
+# acceptance_spec_evidence_in_block <design_records> <spec_id> — the same; the
+# name a reader walking every SPEC calls (the records are loaded once).
 acceptance_spec_evidence_in_block() {
-    local block_output="${1:-}" spec_id="${2:-}"
-    _acceptance_spec_line "$block_output" "$spec_id" || return 0
-    [[ "$_ACC_SPEC_STATUS" == "done" && "$_ACC_SPEC_REST" == *" evidence: "* ]] || return 0
-    local _ev="${_ACC_SPEC_REST#* evidence: }"
+    _acceptance_spec_line "${1:-}" "${2:-}" || return 0
+    [[ "$_ACC_SPEC_STATUS" == "done" && -n "$_ACC_SPEC_EVID" ]] || return 0
     local -a _items=()
-    # %% (from the FIRST " covers: "), not %: evidence ends where covers begins.
-    _acceptance_evidence_items_v _items "${_ev%% covers: *}"
+    _acceptance_evidence_items_v _items "$_ACC_SPEC_EVID"
     [[ ${#_items[@]} -gt 0 ]] && printf '%s\n' "${_items[@]}"
     return 0
 }
@@ -328,29 +231,20 @@ acceptance_evidence_split() {
     return 0
 }
 
-# acceptance_list_removed_ids <design_md>  (#2462, ADR-069 §1)
-# Each `REMOVED: <id> — <why>` line of the acceptance block, as "<id><TAB><why>".
+# acceptance_list_removed_ids <design_records>  (#2462, ADR-069 §1)
+# Each SPEC design removed, as "<id><TAB><why>".
 acceptance_list_removed_ids() {
-    local design_md="${1:-}" blk l re
-    re="^REMOVED:[[:space:]]*(${_ACCEPTANCE_ID_ERE})[[:space:]]*(—|–|-|:)?[[:space:]]*(.*)$"
-    blk="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    while IFS= read -r l; do
-        [[ "$l" =~ $re ]] && printf '%s\t%s\n' "${BASH_REMATCH[1]}" "${BASH_REMATCH[3]%%$'\x1f'*}"
-    done <<< "$blk"
+    zb_design_load "${1:-}" || return 0
+    [[ ${#_ZBD_REMOVED[@]} -gt 0 ]] && printf '%s\n' "${_ZBD_REMOVED[@]}"
     return 0
 }
 
-# acceptance_spec_covers <design_md> <spec_id>  (#2306, ADR-070 §3)
-# Echoes the issue requirement ids the SPEC says it covers — the items after
-# ` covers: ` on its line, up to any ` evidence: ` — one per line. Empty when it
-# names none.
+# acceptance_spec_covers <design_records> <spec_id>  (#2306, ADR-070 §3)
+# Echoes the issue requirement ids the SPEC covers, one per line.
 acceptance_spec_covers() {
-    local design_md="${1:-}" spec_id="${2:-}" block_output
-    [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || return 0
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    _acceptance_spec_line "$block_output" "$spec_id" || return 0
+    _acceptance_spec_line "${1:-}" "${2:-}" || return 0
     local -a _ids=()
-    read -ra _ids <<< "${_ACC_SPEC_COVERS//,/ }"
+    read -ra _ids <<< "$_ACC_SPEC_COVERS"
     [[ ${#_ids[@]} -gt 0 ]] && printf '%s\n' "${_ids[@]}"
     return 0
 }
@@ -381,38 +275,27 @@ acceptance_terms_v() {
     local -n _atv="$1"; local _atc=""; _atv=""; [[ -n "${2:-}" && -s "$2" ]] || return 0
     IFS= read -r -d '' _atc < "$2" || true; [[ "$_atc" == *'"terms"'* ]] && _atv="$(jq -r '.data.terms // empty' "$2" 2>/dev/null)"; return 0; }
 
-# acceptance_spec_text <design_md> <spec_id>  (#1978)
-# Echoes what the SPEC REQUIRES — the prose after `SPEC-n[tag]:` — with no id,
-# no tag, and (#2304) no evidence. Empty when the id is absent or the block is
-# missing.
+# acceptance_spec_text <design_records> <spec_id>  (#1978)
+# Echoes what the SPEC requires, in its latest words. Empty when design holds
+# no such SPEC.
 acceptance_spec_text() {
-    local design_md="${1:-}" spec_id="${2:-}" block_output
-    [[ -n "$design_md" && -n "$spec_id" && -f "$design_md" ]] || return 0
-    block_output="$(extract_acceptance_block "$design_md" 2>/dev/null)" || return 0
-    [[ -z "$block_output" ]] && return 0
-    _acceptance_spec_line "$block_output" "$spec_id" || return 0
+    _acceptance_spec_line "${1:-}" "${2:-}" || return 0
     printf '%s\n' "$_ACC_SPEC_TEXT"
-    return 0
 }
 
-# acceptance_list_wiring <design_md>  (ADR-036 Level-3 / #956)
-# Prints the WIRING targets declared in the ```acceptance block, one per line.
-# The special token "none" is printed as-is when WIRING: none is declared
-# (pure-utility exemption). Path-traversal guard applied (same as testfiles).
-# Returns 0 when a WIRING: section is present (even if "none"), 1 when absent.
+# acceptance_list_wiring <design_records>  (ADR-036 Level-3 / #956)
+# The files where the new code joins the system, one per line; "none" as design
+# wrote it for a change that joins nothing (a pure utility). Returns 0 when
+# design stated its wiring (even "none"), 1 when it did not.
 acceptance_list_wiring() {
-    local design_md="${1:-}" _alw_e _alw_found=0
-    [[ -z "$design_md" || ! -f "$design_md" ]] && return 1
-    # #2647: a WIRING list is a KEY: list, read by the one reader.
-    local -a _alw_u=()
-    local _alw_t=""; acceptance_file_text_v _alw_t "$design_md" || return 1
-    acceptance_units_v _alw_u "$_alw_t" || return 1
-    for _alw_e in ${_alw_u[@]+"${_alw_u[@]}"}; do
-        [[ "${_alw_e%%$'\x1f'*}" == W ]] || continue
-        _alw_found=1
-        [[ -n "${_alw_e#*$'\x1f'}" ]] && printf '%s\n' "${_alw_e#*$'\x1f'}"
+    zb_design_load "${1:-}" || return 1
+    (( _ZBD_WIRED )) || return 1
+    local _w
+    for _w in ${_ZBD_WIRING[@]+"${_ZBD_WIRING[@]}"}; do
+        [[ "$_w" == /* || "/$_w/" == *"/../"* ]] && continue
+        printf '%s\n' "$_w"
     done
-    (( _alw_found ))
+    return 0
 }
 
 # #2525: the rest of the acceptance-block readers, split by what each does so
@@ -424,5 +307,3 @@ source "$_ACCEPTANCE_BLOCK_DIR/acceptance-run.sh" || _ZBUILD_CONTRACT_LOAD_ERROR
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-testfiles.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-testfiles.sh"
 # shellcheck source=./acceptance-judge.sh
 source "$_ACCEPTANCE_BLOCK_DIR/acceptance-judge.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-judge.sh"
-# shellcheck source=./acceptance-units.sh
-source "$_ACCEPTANCE_BLOCK_DIR/acceptance-units.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" acceptance-units.sh"

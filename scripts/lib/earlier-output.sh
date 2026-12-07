@@ -135,10 +135,13 @@ earlier_outputs_with_json() {
 
 # The kinds of earlier work stages ask for, each named for what it is. Each
 # takes the caller's own directories to search when there is no index.
-# The acceptance contract: a document with an ```acceptance block.
-earlier_acceptance_contract() { earlier_output_with_text '^```acceptance' "$@"; }
-# The work plan: JSON with a list of work items.
-earlier_work_plan() { earlier_output_with_json '(.steps | type) == "array"' "$@"; }
+# The acceptance contract: design's records (its SPECs).
+earlier_acceptance_contract() { earlier_design_records "$@"; }
+# Design's records (#2678): a records file holding design-part records — its
+# SPECs, steps, wiring and the checks it supersedes, read by their fields
+# (design-records.sh). The acceptance contract and the work plan are both it.
+earlier_design_records() { earlier_output_with_json '(.schema == 2) and ((.records // []) | any(.kind == "design-part"))' "$@"; }
+earlier_work_plan() { earlier_design_records "$@"; }
 # earlier_requirements_pair_v <records-var> <issue-var> [dir...] — in one look,
 # the requirement records and the result carrying the issue text (#2678). A
 # result that says its pass wrote no list (data.no_requirements, a goal run)
