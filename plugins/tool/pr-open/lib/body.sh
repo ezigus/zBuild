@@ -68,9 +68,13 @@ _pr_open_compose_body() {
     declare -F zb_design_load >/dev/null 2>&1 \
         || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/design-records.sh" 2>/dev/null
     if [[ -n "$plan_json" && -f "$plan_json" ]] && zb_design_load "$plan_json" 2>/dev/null; then
-        # One jq: the goal on the first line (esc keeps it one line), the items after.
-        items="$(jq -rn "${_PR_OPEN_FINDING_JQ_DEFS}"'($t | esc), ($ARGS.positional[] | "- " + esc)' \
-            --arg t "${_ZBD_TITLE:-}" --args ${_ZBD_STEP_TEXT[@]+"${_ZBD_STEP_TEXT[@]}"} 2>/dev/null || true)"
+        # One jq: the goal on the first line (esc keeps it one line), the items
+        # after. The steps go in one --arg, split on a unit separator: a step
+        # that starts with a dash is never read as one of jq's options.
+        local _st="" _s
+        for _s in ${_ZBD_STEP_TEXT[@]+"${_ZBD_STEP_TEXT[@]}"}; do _st+="${_s//$'\x1f'/ }"$'\x1f'; done
+        items="$(jq -rn "${_PR_OPEN_FINDING_JQ_DEFS}"'($t | esc), ($s | split("\u001f")[:-1][] | "- " + esc)' \
+            --arg t "${_ZBD_TITLE:-}" --arg s "$_st" 2>/dev/null || true)"
         goal="${items%%$'\n'*}"; [[ "$items" == *$'\n'* ]] && items="${items#*$'\n'}" || items=""
     fi
     while IFS= read -r f; do

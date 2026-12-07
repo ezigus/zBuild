@@ -25,11 +25,26 @@ declare -F _judge_quote_split >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/..
 # file outside the test folders that traces to neither is a finding in
 # _BUILD_STEP_FINDINGS. With no steps there is nothing to trace to.
 _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
+# _build_trace_read <records> — "H<TAB><file>" for each file whose untraced
+# finding build handed to design, "N<TAB><quote>" for each quote of build's. One jq.
+_build_trace_read() {
+    jq -r '
+        (.records // []) as $r
+        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+           | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+           | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
+          (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
+           | "N\t" + (tostring | gsub("[\t\n]"; " ")))' "$1" 2>/dev/null
+}
 _build_trace_check() {
     local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json" _jqs_path _jqs_txt
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) || return 0
     local -A named=() handed=()
     if [[ -s "$rec" ]]; then
+        # Read once with the step check's own read when it ran first (ADR-065):
+        # its writes change none of what is read here.
+        local _tin
+        if [[ "${_BUILD_TRACE_PRE_FOR:-}" == "$rec" ]]; then _tin="$_BUILD_TRACE_PRE"; else _tin="$(_build_trace_read "$rec")"; fi
         # A file whose untraced finding build handed to design (a finding of
         # its own about it, for design) waits on design (#2629, ADR-072 §5).
         # One jq (ADR-065): "H<TAB><file>" for each handed file, "N<TAB><quote>" for each quote of build's.
@@ -41,13 +56,7 @@ _build_trace_check() {
             _judge_quote_split "$q" || continue
             zb_trace_path_v q "$_jqs_path"
             [[ -n "$q" ]] && named["$q"]=1
-        done < <(jq -r '
-            (.records // []) as $r
-            | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
-               | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
-               | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
-              (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
-               | "N\t" + (tostring | gsub("[\t\n]"; " ")))' "$rec" 2>/dev/null)
+        done <<< "$_tin"
     fi
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue

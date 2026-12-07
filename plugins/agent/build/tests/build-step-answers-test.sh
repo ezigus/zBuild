@@ -52,6 +52,12 @@
 # BS12 [#2582] a quote is a whole line this branch added, or a piece of exactly
 #          one, judged as the whole line; a piece of several is refused
 # BS14 an area with a glob character is read as written, never expanded
+# BS29 [#2678 review] each change record's digest: an area that is a pattern
+#             (*) watches the whole repository, never the files it would
+#             expand to; a change moves the digest of each step whose files it
+#             touched and no other; the git calls do not grow with the steps
+# BS30 [#2678 review] the quoted files' added lines are read by one git call
+#             for the whole step check, each quote still found in its own file
 # BS9 no design steps: no answer is asked for and no check is called
 # BS26 [#2629 review] a change to a file whose name git quotes is counted and
 #          named
@@ -352,6 +358,54 @@ print_test_section "BS14: an area is read as written"
 assert_eq "[BS14] an area $P/* is not expanded against the files there" "1" "$_g"
 ( cd "$R" && _build_steps_in_area "$P/plugin.sh" "core/claim/ $P/" ); _g=$?
 assert_eq "[BS14] ...and a folder area among several still holds its files" "0" "$_g"
+
+# ── BS29: digests ────────────────────────────────────────────────────────────
+print_test_section "BS29: each change record's digest"
+R9="$TEST_TEMP_DIR/r29"; mkdir -p "$R9/dir"
+( cd "$R9" && git init -q -b main && git config user.email t@t && git config user.name t
+  printf 'a\n' > a.sh; printf 'b\n' > dir/b.sh; printf 'c\n' > dir/c.sh; printf 't\n' > top.sh; git add -A && git commit -q -m base ) >/dev/null 2>&1
+_d29() {   # <dir> <step areas…> — design's steps and build's change record for each; prints the records file
+    local d="$1" r="" i=0 a; shift
+    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSST$i: proposed — step $i"$'\ntype: step\nareas: '"$a"$'\nserves: DSONE-1'; done
+    zb_test_design "$d" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: a\nparts: Then: b\n\nDSWIRE: proposed — w\ntype: wiring\nfiles: none'"$r" > "$d/design-path"
+    i=0; for a in "$@"; do i=$((i + 1)); zb_rec_new_v _c "$d/build-records.json" build change "BUST$i" "step $i" '{"step":"DSST'"$i"'-1"}'; done
+}
+_dig() { jq -r --arg s "$2" '.records[] | select(.fields.step == $s) | .fields.digest' "$1/build-records.json"; }
+_c=""; D29="$TEST_TEMP_DIR/d29"; mkdir -p "$D29"; _d29 "$D29" a.sh dir/ '*'
+_build_steps_load "$(cat "$D29/design-path")"
+( cd "$R9" && _build_change_digests "$R9" "$D29/build-records.json" )
+assert_contains "[BS29] an area that is a pattern watches the whole repository" "$(_dig "$D29" DSST3-1)" "whole:"
+_s1="$(_dig "$D29" DSST1-1)" _s2="$(_dig "$D29" DSST2-1)"
+printf 'c changed\n' > "$R9/dir/c.sh"
+( cd "$R9" && _build_change_digests "$R9" "$D29/build-records.json" )
+assert_eq "[BS29] a change to a file in a folder area moves that step's digest, and no other's" "moved|kept" \
+    "$([[ "$(_dig "$D29" DSST2-1)" != "$_s2" ]] && echo moved || echo kept)|$([[ "$(_dig "$D29" DSST1-1)" == "$_s1" ]] && echo kept || echo moved)"
+_s2="$(_dig "$D29" DSST2-1)"; printf 'new\n' > "$R9/dir/new.sh"
+( cd "$R9" && _build_change_digests "$R9" "$D29/build-records.json" )
+assert_eq "[BS29] ...a new file in the folder area moves it too" "moved" "$([[ "$(_dig "$D29" DSST2-1)" != "$_s2" ]] && echo moved || echo kept)"
+_s2="$(_dig "$D29" DSST2-1)"; mv "$R9/dir/b.sh" "$TEST_TEMP_DIR/b.sh.gone"
+( cd "$R9" && _build_change_digests "$R9" "$D29/build-records.json" )
+assert_eq "[BS29] ...and a file gone from it" "moved" "$([[ "$(_dig "$D29" DSST2-1)" != "$_s2" ]] && echo moved || echo kept)"
+_gitn() {   # <dir> <areas…> — the git calls one digest pass makes
+    local n; mkdir -p "$1"; _d29 "$@"; _build_steps_load "$(cat "$1/design-path")"
+    : > "$TEST_TEMP_DIR/gitn"
+    ( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }; cd "$R9" && _build_change_digests "$R9" "$1/build-records.json" )
+    n="$(cat "$TEST_TEMP_DIR/gitn")"; printf '%s' "${#n}"
+}
+assert_eq "[BS29] the git calls do not grow with the steps: one" "1|1" "$(_gitn "$TEST_TEMP_DIR/g1" a.sh)|$(_gitn "$TEST_TEMP_DIR/g3" a.sh dir/ top.sh)"
+
+# ── BS30: one diff for every quote ──────────────────────────────────────────
+print_test_section "BS30: the quoted files' added lines, read once"
+_b30="$(git -C "$R9" rev-parse HEAD)"
+printf 'a\nadded_a() { :; }\n' > "$R9/a.sh"; printf 't\nadded_t() { :; }\n' > "$R9/top.sh"
+: > "$TEST_TEMP_DIR/gitn"
+_r30="$( git() { printf x >> "$TEST_TEMP_DIR/gitn"; command git "$@"; }
+    _build_steps_added_load "$R9" "$_b30" a.sh top.sh
+    _build_steps_added "$R9" "$_b30" a.sh 'added_a() { :; }'; printf '%s ' "$?"
+    _build_steps_added "$R9" "$_b30" top.sh 'added_t() { :; }'; printf '%s ' "$?"
+    _build_steps_added "$R9" "$_b30" top.sh 'added_a() { :; }'; printf '%s' "$?" )"
+_n30="$(cat "$TEST_TEMP_DIR/gitn")"
+assert_eq "[BS30] two quotes in two files: one git call; each found in its own file, never in another" "0 0 1|1" "$_r30|${#_n30}"
 
 # ── BS9: no design steps ─────────────────────────────────────────────────────
 print_test_section "BS9: no design steps"

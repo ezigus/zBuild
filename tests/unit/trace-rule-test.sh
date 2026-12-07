@@ -31,6 +31,8 @@
 #             needs is no longer asked for by that — and each part it names
 #             is taken out (amended 2026-11-27)
 # T8 [change] §3 the scope lens judges by the rule
+# T10 [change] (ADR-065) build's trace check reads build's records from the
+#             step check's one read, when the step check ran first
 # T9 [change] §3 issue-acceptance's reader: a part nothing asks for is taken
 #             with the engine's ACCEPTED IF, the change without it, whatever
 #             the check wrote, and with none is not asked again
@@ -116,6 +118,23 @@ _t2_steps $'\n\nDSWHOL: proposed — a\ntype: step\nareas: .\nserves: DSEVNT-1'
 assert_eq "[T2] the area . is the whole repository" "" "$(_t2 "scripts/lib/x.sh")"
 _BUILD_STEP_DESC=(); _BUILD_STEP_AREAS=()
 assert_eq "[T2] a design with no steps is not checked" "" "$(_t2 "$F")"
+
+# ── T10 ──────────────────────────────────────────────────────────────────────
+print_test_section "T10: the trace check reads what the step check read"
+# shellcheck source=../../plugins/agent/build/lib/steps.sh
+source "$REPO_ROOT/plugins/agent/build/lib/steps.sh" 2>/dev/null
+_t2_steps $'\n\nDSEMIT: proposed — emit outcome and reason\ntype: step\nareas: plugins/tool/test/lib/acceptance-check.sh\nserves: DSEVNT-1'
+A10="$(mktemp -d "$TEST_TEMP_DIR/t10.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$A10/"
+zb_rec_answer "$A10/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$A10/test-records.json")" \
+    "$_tf" fixed "fixed it" "$(jq -nc --arg q "$F | x=1" '{quote: $q}')" "$A10/test-records.json" >/dev/null
+_BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=()
+_build_steps_check "$TR" "$A10" T2 >/dev/null 2>&1
+: > "$TEST_TEMP_DIR/jqn10"; _BUILD_STEP_FINDINGS=()
+( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
+  artifact_dir="$A10" _build_trace_check "$F"$'\nscripts/lib/other.sh' "$TR" 2>/dev/null
+  printf '%s\n' "${_BUILD_STEP_FINDINGS[@]+"${_BUILD_STEP_FINDINGS[@]}"}" > "$TEST_TEMP_DIR/t10.out" )
+assert_eq "[T10] after the step check, the trace check runs no jq; a quoted file traces, an unquoted one is a finding" "0|0|1" \
+    "$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')|$(grep -c "^$F traces" "$TEST_TEMP_DIR/t10.out")|$(grep -c '^scripts/lib/other.sh traces' "$TEST_TEMP_DIR/t10.out")"
 
 # ── T2b ──────────────────────────────────────────────────────────────────────
 print_test_section "T2b: the files build's round changed"

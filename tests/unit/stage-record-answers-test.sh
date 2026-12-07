@@ -23,6 +23,7 @@
 # J6 [change] one records file that cannot be read hides no other stage's
 #             finding, and is named on stderr
 # J7 [change] one result that cannot be read hides no other result's finding ids
+# J8 [change] (ADR-065) records files that hold no finding are read with no jq
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -93,6 +94,14 @@ assert_contains "[J6] ...and it is named" "$(cat "$TEST_TEMP_DIR/k.err")" "zbrok
 printf '{"stage":"x","data":{"findings":[{"id":"ZZ' > "$J/zbroken-result.json"
 _kj=""; zb_stage_judge_ids_v _kj "$J" 2> /dev/null
 assert_contains "[J7] one result that cannot be read hides no other result's finding ids" " $_kj " " $_jid "
+
+# ── J8 ───────────────────────────────────────────────────────────────────────
+L8="$TEST_TEMP_DIR/l8"; mkdir -p "$L8"; _l8=""
+zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{"type":"decision"}'
+: > "$TEST_TEMP_DIR/jqn"
+_r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
+    _i8="" _o8=""; _f8=(); zb_stage_routed_v _i8 _f8 "$L8" build "change" BU _o8; printf '%s|%s' "$_i8" "$_o8" )"
+assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
 
 print_test_results
 exit $((FAIL > 0))

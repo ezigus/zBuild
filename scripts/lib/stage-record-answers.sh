@@ -57,7 +57,16 @@ zb_stage_routed_v() {
     local -n _zsr_o="$7"
     local -a fs=()
     _zsr_i="" _zsr_o=""
-    for f in "$art"/*-records.json; do [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] && fs+=("$f"); done
+    # Only a file that holds a finding can route one: read in bash, so a run
+    # whose records hold none costs no jq (ADR-065; records files are compact JSON).
+    local _c
+    for f in "$art"/*-records.json; do
+        [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] || continue
+        _c=""; IFS= read -r -d '' _c < "$f" || true
+        _c="${_c%"${_c##*[![:space:]]}"}"
+        # A finding, or a file not whole (not a records object's start and end): jq reads it, and names a bad one.
+        [[ "$_c" == *'"kind":"finding"'* || "$_c" != '{"schema":'* || "$_c" != *'}' ]] && fs+=("$f")
+    done
     (( ${#fs[@]} )) || return 0
     # <stage>'s latest answer to each record, with the change it saw.
     [[ -s "$art/$st-records.json" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$art/$st-records.json" 2>/dev/null)"

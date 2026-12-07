@@ -145,7 +145,11 @@ _ta_test_items_v() {
     local -a _tf=() _dg=() _wf=(); local _i=0 _w="" _wd="" _sv=""
     read -ra _tf <<< "$fs"
     zb_design_load "$d" 2>/dev/null || true
-    for _w in ${_ZBD_WIRING:-}; do [[ "$_w" != none && -f "${ZBUILD_REPO_ROOT:-$PWD}/$_w" ]] && _wf+=("$_w"); done
+    # Every wired file, each a path inside the repository (as acceptance_list_wiring reads them).
+    for _w in ${_ZBD_WIRING[@]+"${_ZBD_WIRING[@]}"}; do
+        [[ "$_w" == none || "$_w" == /* || "/$_w/" == *"/../"* ]] && continue
+        [[ -f "${ZBUILD_REPO_ROOT:-$PWD}/$_w" ]] && _wf+=("$_w")
+    done
     (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" ${_wf[@]+"${_wf[@]}"} 2>/dev/null || true)
     _wd="${_dg[*]:${#_tf[@]}}"
     local -A _svv=()

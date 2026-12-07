@@ -45,6 +45,7 @@ _bstep_find() { _BUILD_STEP_FINDINGS+=("$1"); _BUILD_STEP_ABOUT+=("${2:-}"); }
 _build_steps_check() {
     local repo="${1%/}" ad="${2%/}" tier="${3:-T2}" rec="${2%/}/build-records.json" n sid cid st txt q cur base="" qf qt _jqs_path _jqs_txt
     _BUILD_STEP_FINDINGS=() _BUILD_STEP_ABOUT=() _BUILD_STEP_LINES=() _BUILD_STEP_NOTE="" _BUILD_STEP_RC=0 _BUILD_STEP_DISP="" _BUILD_STEP_RAN=1 _BUILD_STEP_VAL=0
+    _BUILD_TRACE_PRE="" _BUILD_TRACE_PRE_FOR=""
     local count=${#_BUILD_STEP_DESC[@]}
     (( count > 0 )) || return 0
     # #2655 OF6 (ADR-072 §4): a change record carries its step's files' digest,
@@ -63,6 +64,9 @@ _build_steps_check() {
                 # An open refusal of the check's: the try cannot pass while it
                 # stands, judged again or not (review on #2678).
                 R) refused[$_a]=1; _BUILD_STEP_VAL=$((_BUILD_STEP_VAL + 1)) ;;
+                # What the trace check reads (_build_trace_check), in this one read.
+                TH) _BUILD_TRACE_PRE+="H"$'\t'"$_a"$'\n' ;;
+                TN) _BUILD_TRACE_PRE+="N"$'\t'"$_a"$'\n' ;;
             esac
         done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
@@ -70,10 +74,25 @@ _build_steps_check() {
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
             (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)"),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\(.fields.about[0] // "")")' "$rec" 2>/dev/null)
+            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\(.fields.about[0] // "")"),
+            ((.records // []) as $r
+             | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+                | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+                | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " "))),
+               (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
+                | "TN\u001f" + (tostring | gsub("[\t\n\u001f]"; " "))))' "$rec" 2>/dev/null)
+        _BUILD_TRACE_PRE_FOR="$rec"
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
     : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
+    # Every quoted file's added lines, by one git call (ADR-065).
+    local -a qfs=(); local -A qseen=()
+    for sid in "${!rq[@]}"; do
+        [[ "${rst[$sid]:-}" == "done" && -n "${rq[$sid]}" ]] || continue
+        qf=""; _judge_quote_split "${rq[$sid]}" && zb_trace_path_v qf "$_jqs_path"
+        [[ -n "$qf" && -z "${qseen[$qf]+x}" ]] && { qseen[$qf]=1; qfs+=("$qf"); }
+    done
+    _build_steps_added_load "$repo" "$base" ${qfs[@]+"${qfs[@]}"}
     local -a judge=(); local -A whole=()
     for (( n = 1; n <= count; n++ )); do
         sid="${_BSL[$n]}"; cid="${rid[$sid]:-}"; st="${rst[$sid]:-}"; txt="${rtx[$sid]:-}"; q="${rq[$sid]:-}"; cur="${rcur[$sid]:-}"
@@ -130,14 +149,41 @@ _build_steps_in_area() { zb_trace_covered "$1" "$2"; }
 # tried as written, then with its escapes read. rc 2 when it is a piece of more
 # than one, rc 3 when it is in a line that was there before (_BSA_LINE that
 # line), rc 1 when it is in no line of the file.
+# _build_steps_added_load <repo> <base> <file…> — the lines this branch added
+# to each <file>, by one git call for them all (ADR-065), for _build_steps_added
+# to read; a file whose name git quotes is left to its own call.
+declare -gA _BSA_ADD=() _BSA_HAVE=()
+_build_steps_added_load() {
+    local repo="$1" base="$2" l cur=""; shift 2
+    _BSA_ADD=(); _BSA_HAVE=()
+    [[ -n "$base" && $# -gt 0 ]] || return 0
+    for l in "$@"; do _BSA_HAVE[$l]=1; done
+    while IFS= read -r l; do
+        if [[ "$l" == '+++ '* ]]; then cur="${l#+++ b/}"; [[ "$l" == '+++ b/'* ]] || cur=""; [[ -n "${_BSA_HAVE[$cur]+x}" ]] || cur=""
+        elif [[ "$l" == 'diff --git '* ]]; then cur=""
+        elif [[ -n "$cur" && "$l" == '+'* ]]; then _BSA_ADD[$cur]+="${l:1}"$'\x1e'
+        fi
+    done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$@" 2>/dev/null)
+    # A name git quotes (a byte outside printable ASCII, a quote mark or a
+    # backslash) is not read here: its own call reads it.
+    local LC_ALL=C
+    for l in "$@"; do [[ "$l" == *[^\ -~]* || "$l" == *[\"\\]* ]] && unset "_BSA_HAVE[$l]"; done
+    return 0
+}
+
 _build_steps_added() {
-    local repo="$1" base="$2" f="$3" t="$4" l u="" q
+    local repo="$1" base="$2" f="$3" t="$4" l u="" q c
     local -a add=() hit=()
     _BSA_LINE="$t"
     if [[ -z "$base" ]]; then judge_quote_check_v l "$f | $t" "" "$repo"; return; fi
-    while IFS= read -r l; do
-        [[ "$l" == '+++ '* || "$l" != '+'* ]] || add+=("${l:1}")
-    done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
+    if [[ -n "${_BSA_HAVE[$f]+x}" ]]; then
+        c="${_BSA_ADD[$f]:-}"
+        while [[ -n "$c" ]]; do add+=("${c%%$'\x1e'*}"); c="${c#*$'\x1e'}"; done
+    else
+        while IFS= read -r l; do
+            [[ "$l" == '+++ '* || "$l" != '+'* ]] || add+=("${l:1}")
+        done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
+    fi
     [[ "$t" == *\\* ]] && _judge_unescape_v u "$t"
     for q in "$t" ${u:+"$u"}; do
         hit=()
@@ -155,29 +201,66 @@ _build_steps_added() {
     return 1
 }
 
-# _build_change_digests <repo> <records> — each change record's digest field (its design step's version too)
-# set to what its step's files hold now (one git call a step): each area read as
-# the trace check reads it; one that names no path (empty, a pattern, outside
-# the repository) watches the whole repository. A changed digest is a field
-# change, which voids the statuses given before it (ADR-077).
+# _build_change_digests <repo> <records> — each change record's digest field
+# (its design step's version too) set to what its step's files hold now: each
+# area read as written, as the trace check reads it; one that names no path
+# (empty, a pattern, outside the repository) watches the whole repository. Every
+# step's files are listed by one git call and hashed by one more, whatever the
+# number of steps (ADR-065). A changed digest is a field change, which voids the
+# statuses given before it (ADR-077).
 _build_change_digests() {
-    local repo="$1" rec="$2" cid sid cur n a p dg ops="" whole
+    local repo="$1" rec="$2" cid sid cur n a p dg ops="" pl w f e wdg="" i
     [[ -s "$rec" ]] || return 0
-    local -a paths=()
+    local -a recs=() allp=() ar=() files=() ex=() hs=()
     while IFS=$'\x1f' read -r cid sid cur; do
         n="${_BSI[$sid]:-}"; [[ -n "$n" ]] || continue
-        paths=(); whole=0
-        for a in ${_BUILD_STEP_AREAS[n-1]:-}; do
+        pl="" w=0
+        read -ra ar <<< "${_BUILD_STEP_AREAS[n-1]:-}"   # read as written: never a glob
+        for a in ${ar[@]+"${ar[@]}"}; do
             zb_trace_path_v p "$a"
-            case "$p" in ""|.|/*|..|../*|*/../*|*/..|:*|*'*'*|*'?'*) whole=1 ;; *) paths+=("$p") ;; esac
+            case "$p" in ""|.|/*|..|../*|*/../*|*/..|:*|*'*'*|*'?'*) w=1 ;; *) pl+="$p"$'\x1d'; allp+=("$p") ;; esac
         done
-        (( ${#paths[@]} )) || whole=1
-        if (( whole )); then
-            dg="whole:$(git -C "$repo" rev-parse HEAD 2>/dev/null) $(git -C "$repo" diff HEAD 2>/dev/null | git hash-object --stdin 2>/dev/null)"
+        [[ -n "$pl" ]] || w=1
+        (( w )) && pl=$'\x1c'
+        recs+=("$cid"$'\x1e'"$n"$'\x1e'"$cur"$'\x1e'"$pl")
+    done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
+    (( ${#recs[@]} )) || return 0
+    # Each path's files now — a file, or every file under a folder, listed by
+    # the shell (no process) — and their content, hashed by one git call.
+    local -A fh=() fseen=()
+    if (( ${#allp[@]} )); then
+        local _gs=0 _ng=0 _dg=0   # the caller's options, put back after (no subshell)
+        shopt -q globstar && _gs=1; shopt -q nullglob && _ng=1; shopt -q dotglob && _dg=1
+        shopt -s globstar nullglob dotglob
+        for p in "${allp[@]}"; do
+            p="${p%/}"
+            if [[ -f "$repo/$p" ]]; then ex+=("$p")
+            elif [[ -d "$repo/$p" ]]; then
+                for f in "$repo/$p"/**; do
+                    [[ -f "$f" && "$f" != */.git/* ]] && ex+=("${f#"$repo/"}")
+                done
+            fi
+        done
+        (( _gs )) || shopt -u globstar; (( _ng )) || shopt -u nullglob; (( _dg )) || shopt -u dotglob
+        for f in ${ex[@]+"${ex[@]}"}; do [[ -z "${fseen[$f]+x}" && "$f" != *$'\n'* ]] && { fseen[$f]=1; files+=("$f"); }; done
+        (( ${#files[@]} )) && mapfile -t hs < <(printf '%s\n' "${files[@]}" | git -C "$repo" hash-object --stdin-paths 2>/dev/null)
+        for i in "${!files[@]}"; do fh[${files[i]}]="${hs[i]:-}"; done
+    fi
+    for e in "${recs[@]}"; do
+        cid="${e%%$'\x1e'*}"; e="${e#*$'\x1e'}"; n="${e%%$'\x1e'*}"; e="${e#*$'\x1e'}"; cur="${e%%$'\x1e'*}"; pl="${e#*$'\x1e'}"
+        if [[ "$pl" == $'\x1c' ]]; then
+            [[ -n "$wdg" ]] || wdg="whole:$(git -C "$repo" rev-parse HEAD 2>/dev/null) $(git -C "$repo" diff HEAD 2>/dev/null | git hash-object --stdin 2>/dev/null)"
+            dg="$wdg"
         else
-            # Each path's content now: a file's blob, a folder's index and changes.
-            dg="$(git -C "$repo" ls-files -s -- "${paths[@]}" 2>/dev/null; git -C "$repo" diff HEAD -- "${paths[@]}" 2>/dev/null | git hash-object --stdin 2>/dev/null)"
-            dg="${dg//[$'\t\n']/ }"   # one line, no control marks: a field's value is shown
+            # Each file under the step's paths, with its content now.
+            dg=""
+            while [[ -n "$pl" ]]; do
+                p="${pl%%$'\x1d'*}"; pl="${pl#*$'\x1d'}"; p="${p%/}"
+                for f in ${files[@]+"${files[@]}"}; do
+                    [[ "$f" == "$p" || "$f" == "$p/"* ]] && dg+="$f:${fh[$f]:-} "
+                done
+            done
+            dg="${dg//[[:cntrl:]]/ }"
         fi
         # Its step's version: a change to the step, or to a SPEC it serves,
         # judges build's answer to it again (#2574 P2, #2579 R2).
@@ -187,7 +270,7 @@ _build_change_digests() {
         # the value one JSON string (zb_json_str_v).
         local _dgj; zb_json_str_v _dgj "$dg"
         ops+="${ops:+,}{\"op\":\"field\",\"id\":\"$cid\",\"field\":\"digest\",\"value\":$_dgj}"
-    done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
+    done
     [[ -n "$ops" ]] || return 0
     zb_rec_apply "$rec" build "[$ops]" > /dev/null
 }

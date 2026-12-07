@@ -13,6 +13,8 @@
 #   B4 [change] (#2433/R9) the review findings that did not send the change
 #               back — low ones and ones already there — are listed, each with
 #               its lens; with none, there is no such section
+#   B5 [guard]  (#2678 review) a step whose words start with a dash is a work
+#               item like any other: the goal and every item are in the body
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +67,14 @@ assert_contains "[B4] a low finding, with its lens" "$_body4" "- correctness len
 assert_contains "[B4] a finding that was already there, with its lens" "$_body4" "- sre lens, high, already there before the change: no event on failure (core/y.sh)"
 assert_not_contains "[B4] escaped" "$_body4" "<i>"
 assert_not_contains "[B4] with none, no section" "$_body" "Other review findings"
+
+print_test_section "B5: a step that starts with a dash"
+PLAN5="$(ZBUILD_RUN_ID=pr-open-body5 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design5" $'DSTITL: proposed — Add a dry run\ntype: title\n\nDSDRY: proposed — it prints\ntype: spec\ntag: code\nrequirements: RQDRY-1\nparts: When: run with --dry-run\nparts: Then: the plan is printed\n\nDSSTEP: proposed — --dry-run prints the plan and exits 0\ntype: step\nareas: src/run.sh\nserves: DSDRY-1\n\nDSSTEP: proposed — -x: show the help text\ntype: step\nareas: src/run.sh\nserves: DSDRY-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
+_body5="$(_pr_open_compose_body 42 "$PLAN5" pass "src/run.sh" "" false)"
+assert_contains "[B5] the goal" "$_body5" "Add a dry run"
+assert_contains "[B5] a step starting with two dashes is an item" "$_body5" "- --dry-run prints the plan and exits 0"
+assert_contains "[B5] ...and one starting with one dash" "$_body5" "x: show the help text"
+assert_not_contains "[B5] no jq help text" "$_body5" "Usage:"
 
 cleanup_test_env
 print_test_results

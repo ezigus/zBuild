@@ -29,6 +29,9 @@
 # TR7 [change] its reply is its reply file: a file it left empty is no answer
 #              (LOOP_COMPLETE) — the call's last words, prose, are never read as
 #              records
+# TR9 [change] (#2678 review) a test record's digest covers every file the
+#             design wires, not only the first; a wired path outside the
+#             repository is never read
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -158,6 +161,16 @@ route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
 _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_TA_TAKE_FAIL:-}"
 assert_eq "[TR7] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 unset _ROUTE_LOOP_LAST_RESPONSE
+
+# ── TR9 ──────────────────────────────────────────────────────────────────────
+A9="$TEST_TEMP_DIR/art9"; mkdir -p "$A9"; printf 'other() { :; }\n' > "$R/scripts/other"
+printf 'outside\n' > "$TEST_TEMP_DIR/outside.txt"
+zb_test_design "$A9" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild, scripts/other, ../outside.txt' > /dev/null
+_dg9() { local o=""; _TA_CONTRACT_DIR=""; _ta_test_items_v o "$A9"; printf '%s' "${o#*wires:}"; }
+_w1="$(_dg9)"; printf 'other() { echo changed; }\n' > "$R/scripts/other"; _w2="$(_dg9)"
+assert_eq "[TR9] a change to the second wired file moves the digest" "yes" "$([[ -n "$_w1" && "$_w1" != "$_w2" ]] && echo yes || echo no)"
+printf 'changed outside\n' > "$TEST_TEMP_DIR/outside.txt"
+assert_eq "[TR9] ...a wired path outside the repository is never read" "$_w2" "$(_dg9)"
 
 print_test_results
 exit $((FAIL > 0))
