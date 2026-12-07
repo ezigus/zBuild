@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # acceptance-coverage.sh — Level-1 of the acceptance-contract gate (ADR-036, #922).
 #
-# Verifies that every stable SPEC-n id declared in a design.md ```acceptance
-# block has at least one assertion in the test folders whose label contains its
+# Verifies that every SPEC design's records hold (#2678; was a design.md
+# ```acceptance block) has at least one assertion in the test folders whose label contains its
 # tag (#2508: the file is found by the tag — design names none). This is the cheap, mechanical
 # tag-presence check that runs before the (expensive) Level-2 negative control.
 #

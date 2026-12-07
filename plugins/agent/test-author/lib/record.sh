@@ -52,7 +52,7 @@ assertion_integrity_record() {
         > "$art/$_AI_DIGESTS" 2>/dev/null || true
 }
 
-# _ta_commit_testfiles <design.md> <repo_root> <message>
+# _ta_commit_testfiles <design_records> <repo_root> <message>
 # #2188: the author's testfiles are committed — after a pass AND after a call
 # that stopped mid-write — so the next attempt, or a new session restoring the
 # work branch, continues from them instead of from nothing. #2508 (ADR-069 §11):

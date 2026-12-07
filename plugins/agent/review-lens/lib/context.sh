@@ -14,7 +14,7 @@ declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*
 # _rl_context — what the change was for: the issue, its SPECs, the design's
 # decisions, each whole and sanitised like the evidence (_rl_context_section_v).
 # Every piece is optional; an absent one is simply left out.
-# _rl_requirements_readable <design.md> — the acceptance block as a reviewer
+# _rl_requirements_readable <design_records> — design's SPECs as a reviewer
 # reads it (#2269): each requirement with what its status means (#2304,
 # ADR-069), the evidence a done one names, the file that calls the new code,
 # and the test files that check each one.

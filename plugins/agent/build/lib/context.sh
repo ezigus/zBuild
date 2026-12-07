@@ -12,9 +12,9 @@ _build_read_acceptance_testfiles() {
     acceptance_list_testfiles "${1:-}" "${ZBUILD_REPO_ROOT:-}"
 }
 
-# _build_read_design_decisions <design_md_path> (ISSUE-E / #916, ADR-020)
-# Extract the design.md DECISION PROSE, excluding all fenced blocks. Bounded
-# to _BUILD_DESIGN_DECISIONS_MAX_LINES. Empty stdout when absent or no prose.
+# _build_read_design_decisions <design_records> (ISSUE-E / #916, ADR-020)
+# Design's decisions (its decision records, #2678), bounded to
+# _BUILD_DESIGN_DECISIONS_MAX_LINES. Empty stdout when there are none.
 _BUILD_DESIGN_DECISIONS_MAX_LINES="${_BUILD_DESIGN_DECISIONS_MAX_LINES:-120}"
 _build_read_design_decisions() {
     # The extractor is shared (scripts/lib/acceptance-block.sh) — review-lens

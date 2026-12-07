@@ -186,7 +186,7 @@ _build_stage_run_inner() {
 
     # ─── Write build prompt (ADR-018 Pattern 2, #571 v2 framing) ─────────────
     # Three-section framed structure the LLM sees on every iteration:
-    #   1. THE DESIGN'S STEPS — the code work, in order (design-steps.json)
+    #   1. THE DESIGN'S STEPS — the code work, in order (design's step records)
     #   2. INSTRUCTIONS — loop/sentinel rules (stable across iters)
     #   3. STAGE SUMMARIES — appended by the router from every completed
     #      stage's declared summary (ADR-055 §9); nothing is read here.

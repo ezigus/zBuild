@@ -68,7 +68,7 @@ source "${BASH_SOURCE[0]%/*}/lib/records.sh"
 _ta_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 
 
-# _ta_drop_stale_tags <design.md> <repo_root> — strip the tags whose id is not
+# _ta_drop_stale_tags <design_records> <repo_root> — strip the tags whose id is not
 # in this contract (#2174), left over from an earlier design of the same issue —
 # only on lines this branch added (#2520, ADR-069 §11). A line the default
 # branch already has is another piece of work's, whatever tag it holds: on #1805
