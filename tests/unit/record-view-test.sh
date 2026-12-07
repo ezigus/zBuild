@@ -28,6 +28,10 @@
 #             in a put-back never matches), kept apart, never merged; no record
 #             carries a verdict or a settled mark (decided with the user,
 #             2026-12-05: there are no verdicts)
+# V9 [change] (#2678) a stage's "holds" on a record (rec_held) stands while the
+#             record is as it was judged: a note that leaves its words as they
+#             are keeps it; a note that changes its words, a move or a field
+#             change does not
 # V8 [change] the open findings no stage of the run can take (zb_rec_done_v's
 #             third list): a finding whose kinds no stage of the run creates,
 #             with those kinds (#2677 step 4); one a stage takes is not there,
@@ -319,5 +323,20 @@ zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": 
 _d8="" _w8="" _n8=""; zb_rec_done_v _d8 _w8 _n8 "" "$MK8" "$TE8"; _rc=$?
 assert_eq "[V8] an open finding whose kinds no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
     "0|$_g1 design-part" "$_rc|$_n8"
+
+# ── V9 ───────────────────────────────────────────────────────────────────────
+_c9=""; BU9="$T/records-build-9.json"; zb_rec_new_v _c9 "$BU9" build change BUSTEP "not needed: the old code reads it"
+zb_rec_apply "$BU9" build '[{"op":"move","id":"'"$_c9"'","to":"done","at":"open"}]' > /dev/null
+_held() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
+_note9() { zb_rec_apply "$BU9" build '[{"op":"note","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
+_note9 "holds"
+assert_eq "[V9] noted holds: held" "held" "$(_held)"
+_note9 "not needed: the old code reads it"
+assert_eq "[V9] a note with the same words keeps it" "held" "$(_held)"
+_note9 "not needed: the tests pass"
+assert_eq "[V9] a note that changes its words does not" "not" "$(_held)"
+_note9 "holds"
+zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"quote","value":"x | y"}]' > /dev/null
+assert_eq "[V9] ...nor does a field change" "not" "$(_held)"
 
 print_test_results

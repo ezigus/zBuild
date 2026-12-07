@@ -8,7 +8,10 @@
 [[ -n "${_ZB_RECORD_JQ_LOADED:-}" ]] && return 0
 _ZB_RECORD_JQ_LOADED=1
 
-#   rec_lastmove      the stamp of its latest move or field change (a note is none)
+#   rec_chg           its latest change: {i: its place in the history, s: its stamp}
+#                     — a move, a field change, or a note that changes its words
+#                     (a note that leaves them as they are, or a status, is none)
+#   rec_lastmove      the stamp of its latest change
 #   rec_status        a history entry that is a status (a holds note), not words
 #   rec_words         its words: its latest text that is not a status
 #   rec_held($d; $cp) judged since its latest change: a holds note after it in its
@@ -17,11 +20,16 @@ _ZB_RECORD_JQ_LOADED=1
 #                     (its judged field: the stamp of it). A stamp is no time:
 #                     it is compared for sameness, never for order.
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
-ZB_REC_JQ='def rec_lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
-def rec_status: .noted == true and ((.text // "") | test("^\\s*holds\\b"; "i"));
+ZB_REC_JQ='def rec_status: .noted == true and ((.text // "") | test("^\\s*holds\\b"; "i"));
+def rec_chg: . as $r | reduce (.history // [] | to_entries[]) as $e ({w: $r.text, i: -1, s: null};
+    $e.value as $h
+    | if $h.noted != true then .i = $e.key | .s = $h.stamp | (if ($h.text // null) != null then .w = $h.text else . end)
+      elif ($h | rec_status) then .
+      elif ($h.text // null) != null and $h.text != .w then .i = $e.key | .s = $h.stamp | .w = $h.text
+      else . end);
+def rec_lastmove: (rec_chg | .s) // .born;
 def rec_words: (([.history[]? | select(rec_status | not) | .text // empty] | last) // .text);
-def rec_held($d; $cp): . as $r | ($r | rec_lastmove) as $lm
-  | ([.history | to_entries[] | select(.value.noted != true) | .key] | last // -1) as $li
-  | ([.history | to_entries[] | select(.value | rec_status) | .key] | last // -1) as $hi
-  | ($hi > $li) or any($d.records[]?; .kind == "finding" and (.state == "open" or .state == "confirmed")
+def rec_held($d; $cp): . as $r | ($r | rec_chg) as $c | ($c.s // $r.born) as $lm
+  | ([.history // [] | to_entries[] | select(.value | rec_status) | .key] | last // -1) as $hi
+  | ($hi > $c.i) or any($d.records[]?; .kind == "finding" and (.state == "open" or .state == "confirmed")
       and ((.fields.check // "") | startswith($cp)) and (.fields.about[0] // "") == $r.id and (.fields.judged // "") == $lm);'
