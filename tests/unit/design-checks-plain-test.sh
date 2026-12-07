@@ -25,26 +25,29 @@ setup_test_env "design-checks-plain"
 source "$REPO_ROOT/scripts/lib/acceptance-block.sh"
 # shellcheck source=../../plugins/agent/design/lib/checks.sh
 source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="design-checks-plain" ZBUILD_STAGE_TRY=1
 
 ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$ROOT/tests"; export ZBUILD_REPO_ROOT="$ROOT"
 _n=0
-_gate() {   # _gate <design.md> → $FB (what the model is told), $VIOL (the codes)
-    _n=$((_n + 1)); local d="$TEST_TEMP_DIR/s$_n" v; mkdir -p "$d"
-    printf '%s' "$1" > "$d/design.md"
-    _design_checks "$d/design.md" "$ROOT" ""
+_gate() {   # _gate <design records reply> → $FB (what the model is told), $VIOL (the codes)
+    local d v; d="$(mktemp -d "$TEST_TEMP_DIR/s.XXXXXX")"
+    _design_checks "$(zb_test_design "$d" "$1")" "$ROOT" ""
     FB="$(for v in "${_DESIGN_VIOLATIONS[@]}"; do _dck_plain "$v"; printf '\n'; done)"
     VIOL="$(printf '%s\n' "${_DESIGN_VIOLATIONS[@]}")"
 }
 
-_gate $'# Design\n\nNo blocks at all.\n'
+_W=$'\n\nDSWIRE: proposed — the wire\ntype: wiring\nfiles: '
+_gate $'DSDECI: proposed — no SPEC at all\ntype: decision'
 _fb1="$FB"; _v1="$VIOL"
-_gate $'# Design\n\n```acceptance\nSPEC-1[code]: a\nSPEC-2: b\n```\n\nUNCLEAR: R-1 does it need a flag\n'
+_gate $'DSWORK: proposed — a\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: a'
 _fb2="$FB"; _v2="$VIOL"
-_gate $'# Design\n\n```acceptance\nSPEC-1[done]: a evidence: lib/gone.sh\nWIRING: lib/gone.sh\n```\n'
+_gate $'DSWORK: proposed — a\ntype: spec\ntag: done\nrequirements: RQWORK-1\nevidence: lib/gone.sh\nparts: When: it runs\nparts: Then: a'"${_W}lib/gone.sh"
 _fb3="$FB"; _v3="$VIOL"
 _all_fb="$_fb1"$'\n'"$_fb2"$'\n'"$_fb3"
 
-for _c in ACCEPTANCE_MISSING NO_STATUS UNKNOWN_STATUS DONE_NO_EVIDENCE DONE_BAD_EVIDENCE UNCLEAR_MALFORMED WIRING_MISSING WIRING_IS_TEST merge-base classifier; do
+for _c in ACCEPTANCE_MISSING DONE_NO_EVIDENCE DONE_BAD_EVIDENCE WIRING_MISSING WIRING_IS_TEST merge-base classifier; do
     if grep -qF -- "$_c" <<< "$_all_fb"; then
         assert_fail "[D1] the feedback does not say '$_c'" "found in what the model is told"
     else
@@ -52,18 +55,14 @@ for _c in ACCEPTANCE_MISSING NO_STATUS UNKNOWN_STATUS DONE_NO_EVIDENCE DONE_BAD_
     fi
 done
 
-assert_contains "[D2] a missing acceptance block is said plainly" "$_fb1" "has no readable \`\`\`acceptance block"
-assert_contains "[D2] a requirement with no status is said plainly" "$_fb2" "SPEC-2 has no status"
-assert_contains "[D2] an UNCLEAR line not in its form is said plainly, with the form (#2508)" "$_fb2" \
-    'write it as UNCLEAR <id> | "<the issue'"'"'s unclear words, quoted>" | <the readings> | ASSUMED: <the reading chosen and acted on>'
-assert_contains "[D2] a missing WIRING line asks the question" "$_fb2" "which existing file calls the new code"
+assert_contains "[D2] a design with no SPEC is said plainly" "$_fb1" "the design has no SPEC"
+assert_contains "[D2] a missing wiring record asks the question" "$_fb2" "which existing file calls the new code"
 assert_contains "[D2] a WIRING file that does not exist is said plainly" "$_fb3" "lib/gone.sh does not exist"
 assert_contains "[D2] evidence that does not exist is said plainly (#2304)" "$_fb3" \
-    "the evidence lib/gone.sh for SPEC-1 does not point at the repository"
+    "the evidence lib/gone.sh for DSWORK-1 does not point at the repository"
 
 assert_contains "[D3] the codes still carry ACCEPTANCE_MISSING" "$_v1" "ACCEPTANCE_MISSING"
-assert_contains "[D3] the codes still carry UNCLEAR_MALFORMED" "$_v2" "UNCLEAR_MALFORMED"
-assert_contains "[D3] the codes still carry NO_STATUS" "$_v2" "NO_STATUS SPEC-2"
+assert_contains "[D3] the codes still carry WIRING_MISSING (no wiring)" "$_v2" "WIRING_MISSING"
 assert_contains "[D3] the codes still carry WIRING_MISSING" "$_v3" "WIRING_MISSING lib/gone.sh"
 
 # ── #2429: a WIRING file that is a test ──────────────────────────────────────
@@ -71,16 +70,16 @@ assert_contains "[D3] the codes still carry WIRING_MISSING" "$_v3" "WIRING_MISSI
 # cannot prove a test file is load-bearing (#1951), so design is told at once.
 # #2508: a test is any file in the test folders — design lists none.
 mkdir -p "$ROOT/lib"; : > "$ROOT/tests/w-test.sh"; : > "$ROOT/lib/w.sh"
-_gate $'# Design\n\n```acceptance\nSPEC-1[code]: w works\nWIRING: tests/w-test.sh\n```\n'
+_gate $'DSWORK: proposed — w works\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: w works'"${_W}tests/w-test.sh"
 assert_contains "[#2429-R1] a WIRING file in a test folder is a violation" "$VIOL" "WIRING_IS_TEST tests/w-test.sh"
 assert_contains "[#2429-R1] the words name the file and say a test is not what runs the change" "$FB" \
-    "the WIRING file tests/w-test.sh is in a test folder — a test is not what runs the change"
-assert_contains "[#2429-R1] the words say what to write instead" "$FB" "or write WIRING: none"
-_gate $'# Design\n\n```acceptance\nSPEC-1[code]: w works\nWIRING: lib/w.sh\n```\n'
+    "the wiring file tests/w-test.sh is in a test folder — a test is not what runs the change"
+assert_contains "[#2429-R1] the words say what to write instead" "$FB" "or files: none"
+_gate $'DSWORK: proposed — w works\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: w works'"${_W}lib/w.sh"
 assert_eq "[#2429-R2] a WIRING file outside the test folders passes as before" "" "$(grep 'WIRING' <<<"$VIOL" || true)"
-_gate $'# Design\n\n```acceptance\nSPEC-1[code]: w works\nWIRING: none\n```\n'
+_gate $'DSWORK: proposed — w works\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: w works'"${_W}none"
 assert_eq "[#2429-R2] WIRING: none passes as before" "" "$(grep 'WIRING' <<<"$VIOL" || true)"
-_gate $'# Design\n\n```acceptance\nSPEC-1[code]: w works\nWIRING: tests/gone-test.sh\n```\n'
+_gate $'DSWORK: proposed — w works\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: w works'"${_W}tests/gone-test.sh"
 assert_eq "[#2429-R1] a missing WIRING file in a test folder gets one message, not two" \
     "WIRING_MISSING tests/gone-test.sh (declared wiring path absent on disk)" "$(grep 'WIRING' <<<"$VIOL" || true)"
 
