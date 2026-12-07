@@ -71,8 +71,8 @@ REPO="$(setup_git_temp_repo "every-change")"
     cat > tests/limit-test.sh <<'TESTEOF'
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$repo_root/lib.sh"
-if [[ "$(limit)" == "2" ]]; then echo "  ✓ [SPEC-1] the limit is 2"; exit 0; fi
-echo "  ✗ [SPEC-1] the limit is 2"; exit 1
+if [[ "$(limit)" == "2" ]]; then echo "  ✓ [DSSPEC-1] the limit is 2"; exit 0; fi
+echo "  ✗ [DSSPEC-1] the limit is 2"; exit 1
 TESTEOF
     chmod +x tests/limit-test.sh
     "$GIT" add -A && "$GIT" commit -q -m "feat: limit 2"
@@ -80,19 +80,23 @@ TESTEOF
 
 # E1-E5's design has no steps block: the check keeps the rule it had, and
 # does not guess what is asked for (#2575 review).
-_design() {
-    local wiring="$1"
-    {
-        printf '```acceptance\nSPEC-1[code]: the limit is 2\n'
-        [[ -n "$wiring" ]] && printf 'WIRING:\n%s\n' "$wiring"
-        printf 'TESTFILES:\nSPEC-1: tests/limit-test.sh\n```\n'
-    } > "$REPO/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-every-change}" ZBUILD_STAGE_TRY=1
+# _records <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), written afresh beside the repo.
+_records() {
+    local d="$TEST_TEMP_DIR/designs/${1##*/}"; rm -f "$d/design-records.json"
+    zb_test_design "$d" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2
+}
+_design() {   # <wiring: none, a file, or empty for the default>
+    _records "$REPO" $'DSSPEC: proposed — the limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSWIRE: proposed — the wiring\ntype: wiring\nfiles: '"${1:-none}"
 }
 
 _reach() {
     unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED
     ( cd "$REPO" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
-        && acceptance_reachability_check "$REPO/design.md" "$REPO" ) 2>/dev/null || true
+        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json" "$REPO" ) 2>/dev/null || true
 }
 
 print_test_section "E1–E3: under WIRING: none"
@@ -125,8 +129,8 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$REPO/design.md" "$state_dir/artifacts/design.md"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$state_dir/stage-inputs.json"
+    cp "$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json" "$state_dir/artifacts/design-records.json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$state_dir/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
@@ -166,32 +170,21 @@ R2="$(setup_git_temp_repo "unasked-change")"
     cat > tests/limit-test.sh <<'TESTEOF'
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$repo_root/lib.sh"
-if [[ "$(limit)" == "2" ]]; then echo "  ✓ [SPEC-1] the limit is 2"; exit 0; fi
-echo "  ✗ [SPEC-1] the limit is 2"; exit 1
+if [[ "$(limit)" == "2" ]]; then echo "  ✓ [DSSPEC-1] the limit is 2"; exit 0; fi
+echo "  ✗ [DSSPEC-1] the limit is 2"; exit 1
 TESTEOF
     "$GIT" add -A && "$GIT" commit -q -m "feat: limit 2"
 ) >/dev/null 2>&1
-cat > "$R2/design.md" <<'MD'
-# Raise the limit
-```steps
-- raise the limit | areas: lib.sh
-- tidy the tools | areas: tools/
-```
-```acceptance
-SPEC-1[code]: the limit is 2
-SPEC-2[no-code]: named.sh says n when called
-WIRING: none
-```
-MD
+_records "$R2" $'DSSPEC: proposed — the limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSSPEC: proposed — named.sh says n when called\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: lib.sh\nserves: DSSPEC-1\n\nDSTIDY: proposed — tidy the tools\ntype: step\nareas: tools/\nserves: DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _out6="$( unset _ACCEPTANCE_REACHABILITY_LOADED _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED _ZBUILD_DESIGN_STEPS_LOADED
     cd "$R2" && source "$REPO_ROOT/scripts/lib/acceptance-reachability.sh" \
-        && acceptance_reachability_check "$R2/design.md" "$R2" 2>/dev/null || true )"
+        && acceptance_reachability_check "$TEST_TEMP_DIR/designs/${R2##*/}/design-records.json" "$R2" 2>/dev/null || true )"
 assert_contains "[E6] the leftover change is reported as asked for by nothing" "$_out6" \
     "REACHABILITY FAIL unasked_change config/shape-change-paths.txt"
 assert_eq "[E6] ...not as an untested change" "0" \
     "$(grep -c 'untested_change config/shape-change-paths.txt' <<< "$_out6" || true)"
 assert_contains "[E7] a file in a folder a step names is untested, naming the step" "$_out6" \
-    "REACHABILITY FAIL untested_change tools/t.sh@step-2"
+    "REACHABILITY FAIL untested_change tools/t.sh@DSTIDY-1"
 assert_contains "[E7] a file a requirement names is asked for" "$_out6" \
     "REACHABILITY FAIL untested_change named.sh"
 assert_contains "[E7] the tested change still passes" "$_out6" "REACHABILITY PASS change lib.sh"
@@ -228,31 +221,21 @@ R3="$(setup_git_temp_repo "step-no-spec")"
     cat > tests/limit-test.sh <<'TESTEOF'
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 source "$repo_root/a.sh"
-if [[ "$(limit)" == "2" ]]; then echo "  ✓ [SPEC-1] the limit is 2"; exit 0; fi
-echo "  ✗ [SPEC-1] the limit is 2"; exit 1
+if [[ "$(limit)" == "2" ]]; then echo "  ✓ [DSSPEC-1] the limit is 2"; exit 0; fi
+echo "  ✗ [DSSPEC-1] the limit is 2"; exit 1
 TESTEOF
     "$GIT" add -A && "$GIT" commit -q -m change
 ) >/dev/null 2>&1
-cat > "$R3/design.md" <<'MD'
-# Two files
-```steps
-- raise the limit | areas: a.sh
-- tidy b | areas: b.sh
-```
-```acceptance
-SPEC-1[code]: a.sh's limit is 2
-WIRING: none
-```
-MD
+_records "$R3" $'DSSPEC: proposed — a.sh\'s limit is 2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: limit is called\nparts: Then: it gives 2\n\nDSRAIS: proposed — raise the limit\ntype: step\nareas: a.sh\nserves: DSSPEC-1\n\nDSTIDB: proposed — tidy b\ntype: step\nareas: b.sh\nserves: DSSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 REPO="$R3"
 _run_gate
 _A9="$R3/.zbuild-state/artifacts"
 # #2677: the check's problems, each with who fixes it (test makes them records).
 _f9() { jq -r --arg w "$1" '.problems[]? | select((.fix // []) | index($w)) | .why' "$_A9/acceptance-gate-result.json" 2>/dev/null || true; }
 assert_contains "[E9] the gate lists the file with the step's number" "$(jq -r '.failures[]? // empty' <<< "$RESULT")" \
-    "untested_change:b.sh@step-2"
-assert_contains "[E9] test-author is asked for a test, told the step" "$(_f9 test)" "b.sh (step 2)"
-assert_contains "[E9] ...and build, as before" "$(_f9 code)" "b.sh (step 2)"
+    "untested_change:b.sh@DSTIDB-1"
+assert_contains "[E9] test-author is asked for a test, told the step" "$(_f9 test)" "b.sh (step DSTIDB-1)"
+assert_contains "[E9] ...and build, as before" "$(_f9 code)" "b.sh (step DSTIDB-1)"
 assert_eq "[E9] ...not the design" "0" "$(_f9 design | grep -c 'b.sh' || true)"
 assert_eq "[E9] the build loop can act on it" "recoverable" "$(jq -r '.severity // empty' <<< "$RESULT")"
 
