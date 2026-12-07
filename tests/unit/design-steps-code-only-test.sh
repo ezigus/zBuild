@@ -168,7 +168,7 @@ printf '%s\n' '{"result_contract":3,"outcome":"pass","data":{"issue_text":"ISSUE
         printf '%s' "$2" > "$_P"; printf 'authored\n'; return 0
     }
     resolve_tier() { printf 'T2'; }
-    route_to_model_loop() { local _p; _p="$(cat "$2")"; route_to_model "$1" "$_p" >/dev/null; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
+    route_to_model_loop() { cp "$2" "$_P"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
     TR="$TEST_TEMP_DIR/ta-repo"; mkdir -p "$TR/tests"
     printf '%s\n' 'assert_eq "[DSWORK-1] placeholder" "1" "$got"' > "$TR/tests/acc-test.sh"
     ( cd "$TR" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
