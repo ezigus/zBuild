@@ -50,78 +50,68 @@ MARK="$TEST_TEMP_DIR/ran"; mkdir -p "$MARK"
     printf 'The feature is described here.\n' > docs/feature.md
     cat > tests/new-test.sh <<EOF
 #!/usr/bin/env bash
-[[ -f "\$(dirname "\$0")/../impl.sh" ]] && echo "✓ [SPEC-1] works" || { echo "✗ [SPEC-1] works"; exit 1; }
+[[ -f "\$(dirname "\$0")/../impl.sh" ]] && echo "✓ [DSFEAT-1] works" || { echo "✗ [DSFEAT-1] works"; exit 1; }
 EOF
     # A test tagged for the doc requirement, which would fail if it were run.
     cat > tests/doc-test.sh <<EOF
 #!/usr/bin/env bash
 : > "$MARK/doc"
-echo "✗ [SPEC-2] x"; exit 1
+echo "✗ [DSFDOC-1] x"; exit 1
 EOF
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feature"
 ) >/dev/null 2>&1
 
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF'
-```acceptance
-SPEC-1[code]: the feature works
-SPEC-2[doc]: the feature doc says how to turn the feature on
-WIRING: none
-```
-EOF
+# Design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="doc-status" ZBUILD_STAGE_TRY=1
+DM="$(zb_test_design "$TEST_TEMP_DIR/dm" $'DSFEAT: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQFEAT-1\nparts: When: it runs\nparts: Then: it works\n\nDSFDOC: proposed — the feature doc says how to turn the feature on\ntype: spec\ntag: doc\nrequirements: RQFEAT-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 
 print_test_section "D1: [doc] is a status of its own"
-assert_eq "[D1] a [doc] requirement's status is doc" "doc" "$(acceptance_spec_status "$DM" SPEC-2)"
+assert_eq "[D1] a [doc] requirement's status is doc" "doc" "$(acceptance_spec_status "$DM" DSFDOC-1)"
 
 print_test_section "D2: the acceptance check does not run a [doc] requirement"
 OUT="$(acceptance_negctl_check "$DM" "$REPO" 2>&1)"
 assert_eq "[D2] a [doc] requirement → NEGCTL SKIP SPEC-2 doc" \
-    "NEGCTL SKIP SPEC-2 doc" "$(grep 'SPEC-2' <<< "$OUT" || true)"
+    "NEGCTL SKIP DSFDOC-1 doc" "$(grep 'DSFDOC-1' <<< "$OUT" || true)"
 assert_eq "[D2] ...and no test of it ran" "absent" \
     "$([[ -e "$MARK/doc" ]] && echo present || echo absent)"
-assert_eq "[D2] the [code] requirement is still checked" "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<< "$OUT" || true)"
+assert_eq "[D2] the [code] requirement is still checked" "NEGCTL PASS DSFEAT-1" "$(grep 'DSFEAT-1' <<< "$OUT" || true)"
 
 print_test_section "D3: a [doc] requirement needs no test; a [no-code] one still does"
 CV="$TEST_TEMP_DIR/cov"; mkdir -p "$CV/tests"; "$GIT" -C "$CV" init -q
-printf 'echo "[SPEC-1] tagged"\n' > "$CV/tests/a-test.sh"
-cat > "$CV/design.md" <<'EOF'
-```acceptance
-SPEC-1[code]: tagged
-SPEC-2[doc]: the doc says how to turn it on
-SPEC-3[no-code]: a refactor with no test
-```
-EOF
-COV="$(acceptance_coverage_check "$CV/design.md" "$CV" 2>&1 || true)"
+printf 'echo "[DSTAGD-1] tagged"\n' > "$CV/tests/a-test.sh"
+CVD="$(zb_test_design "$TEST_TEMP_DIR/cvd" $'DSTAGD: proposed — tagged\ntype: spec\ntag: code\nrequirements: RQTAGD-1\nparts: When: it runs\nparts: Then: it is tagged\n\nDSTDOC: proposed — the doc says how to turn it on\ntype: spec\ntag: doc\nrequirements: RQTAGD-1\n\nDSRFCT: proposed — a refactor with no test\ntype: spec\ntag: no-code\nrequirements: RQTAGD-1\nparts: When: it runs\nparts: Then: it behaves as before')"
+COV="$(acceptance_coverage_check "$CVD" "$CV" 2>&1 || true)"
 assert_eq "[D3] only the [no-code] requirement is reported as having no test" \
-    "UNTAGGED SPEC-3" "$(tr '\n' ' ' <<< "$COV" | sed 's/ $//')"
+    "UNTAGGED DSRFCT-1" "$(tr '\n' ' ' <<< "$COV" | sed 's/ $//')"
 
 print_test_section "D4: design's check reads a [doc] requirement as a doc"
 ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$ROOT/scripts"; : > "$ROOT/scripts/wire.sh"
 export ZBUILD_REPO_ROOT="$ROOT"
 _n=0
-_gate() {   # <requirement lines>... — sets _V, the violations, one per line
-    _n=$((_n + 1)); local d="$TEST_TEMP_DIR/d$_n.md"
-    { printf '# Design\n\n```acceptance\nDSWORK-1[code]: it works\n  When: it runs\n  Then: it is done\n'
-      printf '%s\n' "$@"; printf 'WIRING: scripts/wire.sh\n```\n'; } > "$d"
+_gate() {   # <the requirement's tag> <its words> [its parts] — sets _V, the violations, one per line
+    _n=$((_n + 1)); local d
+    d="$(zb_test_design "$TEST_TEMP_DIR/g$_n" "$(printf 'DSWORK: proposed — it works\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it is done\n\nDSDOCS: proposed — %s\ntype: spec\ntag: %s\nrequirements: RQWORK-1%s\n\nDSWIRE: proposed — wire\ntype: wiring\nfiles: scripts/wire.sh' "$2" "$1" "${3:-}")")"
     _design_checks "$d" "$ROOT" "" >/dev/null 2>&1 || true
     _V="$(printf '%s\n' ${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"})"
 }
-_gate 'DSDOCS-1[doc]: docs/adr/ADR-006.md says a resume puts back what every finished stage wrote'
+_gate doc 'docs/adr/ADR-006.md says a resume puts back what every finished stage wrote'
 assert_eq "[D4] a [doc] requirement with no parts and no evidence is accepted" "" "$_V"
-_gate 'DSDOCS-1[doc]: docs/adr/ADR-006.md contains the new resume step'
+_gate doc 'docs/adr/ADR-006.md contains the new resume step'
 assert_eq "[D4] ...and is not read for file contents: a doc is about what a file says" "" "$_V"
-_gate 'DSDOCS-1[doc]: the ADR says how a resume works' '  When: it runs' '  Then: it is done'
+_gate doc 'the ADR says how a resume works' $'\nparts: When: it runs\nparts: Then: it is done'
 assert_contains "[D4] a [doc] requirement with Given/When/Then is refused: no test runs it" "$_V" "DOC_HAS_PARTS DSDOCS-1"
-_gate 'DSDOCS-1[no-code]: docs/adr/ADR-006.md contains the new resume step'
+_gate no-code 'docs/adr/ADR-006.md contains the new resume step' $'\nparts: When: it runs\nparts: Then: it holds'
 assert_contains "[D4] guard: a [no-code] requirement about what a file contains is still refused" "$_V" \
     "CONTENTS_NOT_BEHAVIOUR DSDOCS-1"
 assert_contains "[D4] a requirement with no status is told about [doc] too" \
-    "$(_dck_plain 'NO_STATUS DSDOCS-1 (x)')" "[doc]"
+    "$(zb_test_design "$TEST_TEMP_DIR/nostatus" $'DSDOCS: proposed — the ADR says how a resume works\ntype: spec\nrequirements: RQWORK-1' 2>&1 >/dev/null)" "tag: code, no-code, doc or done"
 
 print_test_section "D5: issue-acceptance judges a [doc] requirement by reading the doc"
 _J="$(acceptance_requirements_for_judge "$DM")"
-assert_contains "[D5] the doc requirement is listed" "$_J" "- SPEC-2: the feature doc says how to turn the feature on"
+assert_contains "[D5] the doc requirement is listed" "$_J" "- DSFDOC-1: the feature doc says how to turn the feature on"
 assert_contains "[D5] ...with what its status means" "$_J" \
     "Status: a doc change — no test checks it; read the doc on the branch and judge whether it says this"
 
@@ -131,7 +121,7 @@ for _f in "$REPO_ROOT"/scripts/lib/acceptance-block.sh "$REPO_ROOT"/scripts/lib/
     assert_eq "[D6] ${_f##*/} is under 500 lines" "yes" "$([[ $_lc -lt 500 ]] && echo yes || echo "no ($_lc)")"
 done
 _missing="$(bash -c 'source "$1/scripts/lib/acceptance-block.sh"
-    for fn in extract_acceptance_block acceptance_spec_status acceptance_list_wiring _acceptance_build_run_cmd \
+    for fn in acceptance_spec_status acceptance_list_wiring _acceptance_build_run_cmd \
         _acceptance_file_timeout _acceptance_run_cached _acceptance_run_cache_begin acceptance_list_supersedes \
         acceptance_spec_files_v acceptance_list_testfiles acceptance_spec_desc acceptance_list_testfiles_for_spec \
         design_decisions_prose acceptance_requirements_for_judge; do declare -F "$fn" >/dev/null || printf "%s " "$fn"; done' _ "$REPO_ROOT")"
