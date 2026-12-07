@@ -40,7 +40,7 @@ setup_test_env "test-checks-own-run"
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\\n'" ZBUILD_TEST_FRAMEWORK=0
 
-# _run <name> <design.md body or ""> <fingerprint json or "">
+# _run <name> <design's reply (its records, #2678) or ""> <fingerprint json or "">
 _run() {
     local d="$TEST_TEMP_DIR/$1"; R="$d/repo"; S="$d/state"; A="$S/artifacts"
     mkdir -p "$A" "$R/tests"
@@ -54,7 +54,10 @@ _run() {
     printf '{"schema_version":1}' > "$S/pipeline-state.json"
     git -C "$R" diff main HEAD > "$A/diff.patch"
     local idx="$S/stage-inputs.json" inputs='{}'
-    if [[ -n "$2" ]]; then printf '%s' "$2" > "$A/design.md"; inputs="$(jq -c --arg p "$A/design.md" '. + {design: $p}' <<< "$inputs")"; fi
+    if [[ -n "$2" ]]; then
+        ZBUILD_RUN_ID="own-$1" ZBUILD_STAGE_TRY=1 zb_test_design "$A" "$2" > /dev/null
+        inputs="$(jq -c --arg p "$A/design-records.json" '. + {design: $p}' <<< "$inputs")"
+    fi
     if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/author-result.json"; inputs="$(jq -c --arg p "$A/author-result.json" '. + {author_result: $p}' <<< "$inputs")"; fi
     jq -n --argjson i "$inputs" '{schema_version:2, stage:"test", inputs:$i}' > "$idx"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$idx" ZBUILD_ARTIFACT_DIR="$A"
@@ -63,6 +66,9 @@ _run() {
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
     FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.quote // "") != "" then " — \(.fields.quote)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
 }
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+APP_DESIGN=$'DSAPPH: proposed — the app says hi\ntype: spec\ntag: code\nrequirements: RQAPPH-1\nparts: When: the app runs\nparts: Then: it says hi\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _fp() {   # _fp <hash> — an earlier output carrying a fingerprint of tests/a-test.sh
     jq -nc --arg h "$1" '{result_contract:3, outcome:"pass", reason:"x", data:{testfiles:{"tests/a-test.sh":$h}}}'
 }
@@ -90,21 +96,16 @@ assert_contains "[R3] ...with a warning that the assertions were not checked" \
 assert_contains "[R3] ...and an event saying so" "$(cat "$ZBUILD_EVENTS_JSONL")" '"test.assertions.unchecked"'
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
-_run r4 '# Design
-```acceptance
-SPEC-1[code]: the app says hi
-WIRING: none
-```
-' ""
+_run r4 "$APP_DESIGN" ""
 assert_eq "[R4] an untagged requirement fails test" "fail" "$OUTCOME"
-assert_contains "[R4] ...the finding one of test's records" "$FINDINGS" "SPEC-1: untagged spec"
+assert_contains "[R4] ...the finding one of test's records" "$FINDINGS" "DSAPPH-1: untagged spec"
 assert_eq "[R4] ...and no findings list in the check's result" "null" "$(jq -c '.data.findings' "$A/acceptance-gate-result.json" 2>/dev/null)"
 assert_contains "[R4] ...whose reason names the check" "$(jq -r '.reason // ""' "$A/test-results.json")" "the acceptance check failed"
 # #2677: a try the check skips on (no acceptance block) checked nothing: its record stays open.
 jq -n '{schema_version:2, stage:"test", inputs:{}}' > "$S/no-design-inputs.json"
 ( cd "$R" && ZBUILD_STAGE_INPUTS="$S/no-design-inputs.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R4] a try the check skips on leaves its record open" "open" \
-    "$(jq -r '[.records[] | select(.text == "SPEC-1: untagged spec")][0].state' "$A/test-records.json")"
+    "$(jq -r '[.records[] | select(.text == "DSAPPH-1: untagged spec")][0].state' "$A/test-records.json")"
 
 # ── R6 ───────────────────────────────────────────────────────────────────────
 # shellcheck source=../../core/pipeline/input-resolve.sh
@@ -118,7 +119,7 @@ init_state "$S/pipeline-state.json" run-1 1 >/dev/null 2>&1
 _update_stage_status "$S/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$S/pipeline-state.json" test fail
 _TPL_STAGES=(test design test-author build)
-_ap="SPEC-1: untagged spec"
+_ap="DSAPPH-1: untagged spec"
 _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 2>/dev/null)"
          _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/plugins/agent/$1/manifest.yaml" 2>/dev/null; }
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
@@ -154,15 +155,10 @@ assert_eq "[R5] ...and no shape-floor result (#2556)" "0" "$(grep -c 'shape-floo
 _r8_cmd='printf "unit: FAIL %s/tests/a-test.sh\n  ✗ A-CHECK\n    expected: 1, got: 2\nunit: FAIL %s/tests/other-test.sh\n  ✗ OTHER-CHECK\n    expected: 1, got: 3\nunit: 0/2 passed\n" "$PWD" "$PWD"; exit 1'
 _r8_saved="$ZBUILD_TEST_CMD"; export ZBUILD_TEST_CMD="$_r8_cmd"
 # #2508: the design's test file is the test-folder file holding its SPEC's tag.
-A_TEST_BODY="assert_eq \"$(acceptance_spec_tag SPEC-1) hi\" 1 1"
+A_TEST_BODY="assert_eq \"$(acceptance_spec_tag DSAPPH-1) hi\" 1 1"
 # #2573: a failing file is one the repository holds (the reader checks it).
 EXTRA_TEST_FILE=tests/other-test.sh
-_run r8 '# Design
-```acceptance
-SPEC-1[code]: the app says hi
-WIRING: none
-```
-' ""
+_run r8 "$APP_DESIGN" ""
 export ZBUILD_TEST_CMD="$_r8_saved"; unset A_TEST_BODY EXTRA_TEST_FILE
 # #2677: each failing check is one of test's records.
 assert_contains "[R8] the design's test file's failing check is a record" "$FINDINGS" "tests/a-test.sh fails: A-CHECK — expected: 1, got: 2"
