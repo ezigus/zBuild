@@ -319,4 +319,3 @@ _design_validate() {
     esac
     return 0
 }
-
