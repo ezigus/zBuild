@@ -121,7 +121,6 @@ _dck_plain() {
         DONE_NO_TEXT*)       printf 'the evidence %s for %s names a source file alone — add " | " and one of its lines that shows the code already does it: %s | run_guard()' "$third" "$id" "$third" ;;
         DONE_TEXT_MISSING*)  printf 'the evidence %s for %s is not in that file — quote its text exactly' "$third" "$id" ;;
         DONE_NOT_BEFORE*)    printf '%s is marked [done], but its evidence %s is not in the code from before this change — this branch added it, so it is not done yet: tag %s [code] and give it a test' "$id" "$third" "$id" ;;
-        ID_*)                zb_id_plain "$v" SPEC ;;
         DOC_HAS_PARTS*)      printf '%s is a doc requirement with parts, but no test runs a doc — say in its words what the doc must tell a reader, with no parts' "$id" ;;
         CONTENTS_NOT_BEHAVIOUR*) printf '%s describes what a file contains, not what the code does — no test can prove that; describe the behaviour someone could observe (an input and what happens)' "$id" ;;
         "WIRING_MISSING ("*) printf 'the design does not say which existing file calls the new code — make a record of type wiring with files: <the file>, or files: none if nothing calls it yet' ;;

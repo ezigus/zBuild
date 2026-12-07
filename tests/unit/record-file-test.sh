@@ -32,6 +32,12 @@
 #             and to write; a write the disk or the setup refuses is rc 3,
 #             naming zb_rec_check and the saved copy, never started again; an
 #             empty file is such a file; zb_rec_check names each fault
+# F8 [change] (#2678) the file says when what it asks last changed ("asked":
+#             the stamp of that write): a record's words, state or fields; never
+#             an answer, a finding, or a note that leaves the words as they were
+# F9 [change] (#2550, #2678) a new record given the highest number its code
+#             has taken elsewhere ("taken": the repository's test tags) is
+#             numbered past it, and its counter goes on from there
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -444,5 +450,29 @@ assert_eq "[F7] a jq that fails on a read is rc 3, never \"no such record\" (rc 
 assert_eq "[F7] a write that lands starts one subshell, jq's: none for the write to .tmp or the move" "0|1|TEITEM-2" "$(cat "$T/f7.rc")|$(tr -d ' ' < "$T/f7.forks")|$(_get "$_FX" TEITEM-2 .id)"
 ( PATH="$_shj:$PATH"; zb_rec_new_v _id "$_FX" test finding TEITEM "jq fails" > /dev/null 2>&1; echo "$?" ) > "$T/f7jw.out"
 assert_eq "[F7] a jq that fails on a write is rc 3" "3" "$(cat "$T/f7jw.out")"
+
+# ── F8 ───────────────────────────────────────────────────────────────────────
+F8="$T/f8/design-records.json"; mkdir -p "$T/f8"
+_ask() { jq -r '.asked // ""' "$F8" 2>/dev/null; }
+zb_rec_new_v _id "$F8" design design-part DSASKD "it works" '{"type": "decision"}'; _a1="$(_ask)"
+assert_eq "[F8] a new record sets it" "yes" "$([[ -n "$_a1" ]] && echo yes || echo no)"
+zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "holds — checked"}}]' > /dev/null || echo "fixture: the status note was refused" >&2
+_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": ["design-part"], "about": ["DSASKD-1"]}'
+_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": ["design-part"]}'
+zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-records.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
+assert_eq "[F8] a status note, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
+zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the note was refused" >&2; _a2="$(_ask)"
+assert_eq "[F8] a note that changes the words moves it" "moved" "$([[ -n "$_a2" && "$_a2" != "$_a1" ]] && echo moved || echo "same: $_a2")"
+zb_rec_move "$F8" design DSASKD-1 removed '{"text": "folded"}' > /dev/null || echo "fixture: the move was refused" >&2
+assert_eq "[F8] ...and so does a move" "moved" "$([[ "$(_ask)" != "$_a2" ]] && echo moved || echo same)"
+
+# ── F9 ───────────────────────────────────────────────────────────────────────
+F9="$T/f9/design-records.json"; mkdir -p "$T/f9"
+_f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "one", "fields": {"type": "decision"}, "taken": 5}]' 2>&1)"
+assert_eq "[F9] a new record whose code has taken 5 elsewhere is DSCLM-6" "DSCLM-6" "$_f9"
+zb_rec_new_v _id "$F9" design design-part DSCLM "two" '{"type": "decision"}'
+assert_eq "[F9] ...and the next one goes on from it" "DSCLM-7" "$_id"
+_f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "three", "fields": {"type": "decision"}, "taken": 2}]' 2>&1)"
+assert_eq "[F9] a taken number below the next changes nothing" "DSCLM-8" "$_f9"
 
 print_test_results

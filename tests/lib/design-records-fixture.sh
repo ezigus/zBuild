@@ -15,6 +15,10 @@
 #   parts: When: the CLI is run with --flag 7
 #   parts: Then: the value 7 is kept
 #
+#       Design runs before any test is written: the ids the repository's tests
+#       tag are counted as taken (#2550) only in the repository
+#       ZB_TEST_DESIGN_REPO names.
+#
 #   zb_test_design_specs <artifact_dir> <CODE|tag|words[|evidence]>… — the
 #       same, for a design of SPECs alone: each spec one record DS<CODE> (its
 #       requirement RQ<CODE>-1; a code or done SPEC with a When and a Then),
@@ -30,7 +34,7 @@ zb_test_design() {
     if [[ $# -ge 2 ]]; then reply="$2"; else reply="$(cat)"; fi
     root="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
     mkdir -p "$dir"
-    ( export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-fixture}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}"
+    ( export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-fixture}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}" ZBUILD_REPO_ROOT="${ZB_TEST_DESIGN_REPO:-}"
       source "$root/scripts/lib/record-reply.sh" >/dev/null 2>&1 || exit 1
       source "$root/scripts/lib/unclear.sh" >/dev/null 2>&1 || exit 1
       source "$root/plugins/agent/design/lib/records.sh" >/dev/null 2>&1 || exit 1

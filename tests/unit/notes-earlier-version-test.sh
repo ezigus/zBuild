@@ -24,9 +24,11 @@
 # V8 [code]  the output mark stays on every prompt built until the stage writes
 #            a new result: two builds in a row after a design change both show
 #            it (a retry that wrote nothing keeps it); a new result clears it
-# V9 [code]  only what defines the ask counts: the design's prose changing, its
-#            draft changing, or the issue text changing marks nothing; its steps
-#            (design-steps.json, from design's writer) or its SPECs changing does
+# V9 [code]  only what defines the ask counts: design's draft, the issue text,
+#            and what design's records keep beside its parts (its answers, its
+#            check's findings, history) changing marks nothing; a step or a
+#            SPEC changing does (#2678: a records file counts by its records
+#            as they stand)
 # V10 [code] the record beside the notes holds fingerprints, not copies: neither
 #            the notes nor the design are in it, and no temp file is left
 # V11 [code] a byte after a NUL in an input still counts
@@ -93,7 +95,7 @@ _stage() {
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _stage agent nv-intake "-" "requirements:requirements.json:ask" "intake_goal:intake.md:ask:required" \
     "nv_intake_result:nv-intake-result.json:ask:primary"
-_stage agent nv-design "ask design-findings" "design:design.md:ask:required" "work_steps:design-steps.json:ask" \
+_stage agent nv-design "ask design-findings" "design:design-records.json:ask:required" \
     "design_draft:design-draft.md:ask" "nv_design_result:nv-design-result.json:design-findings:primary"
 _stage agent nv-build "ask change code-findings" "nv_build_result:nv-build-result.json:change:primary"
 _stage agent nv-lens "change" "nv_lens_result:nv-lens-result.json:code-findings:primary"
@@ -106,15 +108,17 @@ for s in nv-intake nv-design nv-build nv-lens; do
 done
 printf '{"requirements":[{"id":"R1","text":"the claim reads plugin.sh"}]}\n' > "$ART/requirements.json"
 printf 'The issue, as written.\n' > "$ART/intake.md"
-# _design <prose> <step> <spec> — design.md, its draft, and design-steps.json
-# written by design's own step writer.
-_design() {
-    printf '# Design\n%s\n```steps\n- %s | areas: claim.sh\n```\n```acceptance\nSPEC-1[code]: %s\n```\n' \
-        "$1" "$2" "$3" > "$ART/design.md"
-    cp "$ART/design.md" "$ART/design-draft.md"
-    zb_design_write_steps "$ART/design.md" "$ART/design-steps.json"
-}
-_design "claim.sh sources plugin.sh" "source plugin.sh from claim.sh" "claim.sh reads plugin.sh"
+# Design's records (#2678), written and changed by design's own reply path:
+# _design <reply> applies one try's reply to them (a try of its own each).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+export ZBUILD_RUN_ID=run-1
+_DTRY=0
+_design() { _DTRY=$((_DTRY + 1)); ZBUILD_STAGE_TRY=$_DTRY zb_test_design "$ART" "$1" > /dev/null; }
+_design $'DSCLAM: proposed — claim.sh reads plugin.sh\ntype: spec\ntag: code\nrequirements: RQCLAM-1\nparts: When: claim.sh runs\nparts: Then: it reads plugin.sh\n\nDSSTEP: proposed — source plugin.sh from claim.sh\ntype: step\nareas: claim.sh\nserves: DSCLAM-1\n\nDSKEEP: proposed — claim.sh sources plugin.sh\ntype: decision'
+printf 'draft\n' > "$ART/design-draft.md"
 
 # What a stage's dispatch composes: its Previous work, as the engine writes it.
 _pw() { zb_test_previous_work "$STATE/pipeline-state.json" "$PROOT" "$1"; }
@@ -131,15 +135,15 @@ assert_contains "[V1] ...as now, under the plain line" "$_o1" "$UNMARKED"
 assert_eq "[V1] ...with no earlier-version mark" "0" "$(grep -c 'earlier version' <<< "$_o1" || true)"
 
 print_test_section "V2/V3: the design changed after the notes were written"
-_design "plugin.sh sources claim.sh (reversed)" "source claim.sh from plugin.sh" "plugin.sh reads claim.sh"
+_design $'DSCLAM-1: proposed — plugin.sh reads claim.sh\n\nDSSTEP-1: proposed — source claim.sh from plugin.sh\n\nDSKEEP-1: proposed — plugin.sh sources claim.sh (reversed)'
 _o2="$(_pw nv-build)"
 assert_contains "[V2] the notes are marked as written for an earlier version of the design" "$_o2" \
-    "Your notes so far, written for an earlier version of design and work_steps — check them against the current one"
+    "Your notes so far, written for an earlier version of design — check them against the current one"
 assert_eq "[V2] ...and the requirements, unchanged, are not named" "0" \
     "$(grep 'earlier version' <<< "$_o2" | grep -c 'requirements' || true)"
 assert_contains "[V2] ...the notes are still there to check" "$_o2" "Status: COMPLETE — claim.sh sources plugin.sh"
 assert_contains "[V3] the stage's own output is marked the same way" "$_o2" \
-    "Your output below was written for an earlier version of design and work_steps — check it against the current one."
+    "Your output below was written for an earlier version of design — check it against the current one."
 
 print_test_section "V4: notes written after the change"
 _notes nv-build "Rebuilt for design v2"
@@ -155,14 +159,14 @@ _nb="$(stage_notes_path "$STATE" nv-build)"
 rm -f "${_nb%.md}".* 2>/dev/null; _notes nv-build "notes from before this rule"
 _o5="$(_pw nv-build)"
 assert_contains "[V5] they are marked as written for an earlier version" "$_o5" \
-    "Your notes so far, written for an earlier version of design, requirements and work_steps — check them against the current one"
+    "Your notes so far, written for an earlier version of design and requirements — check them against the current one"
 
 print_test_section "V6: every stage — design and its requirements"
 _pw nv-design >/dev/null
 _notes nv-design "design notes"
 _o6a="$(_pw nv-design)"
 assert_eq "[V6] design's notes, with the requirements as they were, are as now" "0" "$(grep -c 'earlier version' <<< "$_o6a" || true)"
-_design "v3" "source claim.sh from plugin.sh, v3" "plugin.sh reads claim.sh, v3"
+_design 'DSCLAM-1: proposed — plugin.sh reads claim.sh, v3'
 _o6b="$(_pw nv-design)"
 assert_eq "[V6] ...design's own output changing does not mark them" "0" "$(grep -c 'earlier version' <<< "$_o6b" || true)"
 printf '{"requirements":[{"id":"R1","text":"plugin.sh reads claim.sh"}]}\n' > "$ART/requirements.json"
@@ -173,7 +177,7 @@ assert_contains "[V6] ...the requirements changing does" "$_o6c" \
 print_test_section "V7: a stage that takes nothing asked"
 _pw nv-lens >/dev/null
 _notes nv-lens "lens notes"
-_design "v4" "v4" "v4"
+_design 'DSCLAM-1: proposed — v4'
 _o7="$(_pw nv-lens)"
 assert_contains "[V7] its notes come back as now" "$_o7" "$UNMARKED"
 assert_eq "[V7] ...unmarked" "0" "$(grep -c 'earlier version' <<< "$_o7" || true)"
@@ -181,7 +185,7 @@ assert_eq "[V7] ...unmarked" "0" "$(grep -c 'earlier version' <<< "$_o7" || true
 print_test_section "V8: the output mark stays until a new result"
 _pw nv-build >/dev/null; _notes nv-build "notes for v4"
 stage_result_write "$ART/nv-build-result.json" pass "built for v4" >/dev/null; _pw nv-build >/dev/null
-_design "v5" "step v5" "spec v5"
+_design $'DSCLAM-1: proposed — spec v5\n\nDSSTEP-1: proposed — step v5'
 _o8a="$(_pw nv-build)"; _o8b="$(_pw nv-build)"
 _om="Your output below was written for an earlier version of"
 assert_contains "[V8] the first prompt after the change marks the output" "$_o8a" "$_om"
@@ -193,17 +197,23 @@ assert_eq "[V8] a result written for the current design clears it" "0" "$(grep -
 
 print_test_section "V9: only what defines the ask counts"
 _notes nv-build "notes for v5"; _pw nv-build >/dev/null
-_design "the prose is rewritten, every word of it" "step v5" "spec v5"
+# #2678: what design keeps beside its parts — its answers to other stages'
+# findings, the findings its own check raised, a record's history — is not
+# what it asks.
+_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"kinds": ["design-part"]}' >/dev/null
+_v9m="$(zb_rec_message engine design "$_v9f" "" "$ART/nv-lens-records.json")"
+zb_rec_answer "$ART/design-records.json" design "$_v9m" "$_v9f" fixed "DSCLAM-1 now says it" >/dev/null || echo "fixture: the answer was not written" >&2
+_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "kinds": ["design-part"], "check": "validator:cover", "about": ["DSCLAM-1"]}' >/dev/null || echo "fixture: the finding was not written" >&2
 printf 'scratch draft\n' > "$ART/design-draft.md"
 printf 'The issue, edited.\n' > "$ART/intake.md"
 _o9a="$(_pw nv-build)"
 assert_eq "[V9] prose, draft and issue text changing mark nothing" "0" "$(grep -c 'earlier version' <<< "$_o9a" || true)"
-_design "the prose is rewritten, every word of it" "step v6" "spec v5"
+_design 'DSSTEP-1: proposed — step v6'
 _o9b="$(_pw nv-build)"
 assert_contains "[V9] a step changing marks the notes, naming the steps" "$_o9b" \
-    "Your notes so far, written for an earlier version of work_steps — check them against the current one"
+    "Your notes so far, written for an earlier version of design — check them against the current one"
 _notes nv-build "notes for v6"; _pw nv-build >/dev/null
-_design "the prose is rewritten, every word of it" "step v6" "spec v6"
+_design 'DSCLAM-1: proposed — spec v6'
 _o9c="$(_pw nv-build)"
 assert_contains "[V9] a SPEC changing marks them, naming the design" "$_o9c" \
     "Your notes so far, written for an earlier version of design — check them against the current one"

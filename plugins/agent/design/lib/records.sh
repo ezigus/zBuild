@@ -100,7 +100,24 @@ _design_hold() {
         else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$code quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
     done < <(jq -r '.qs[] | "\(.code)\u001f\(.fields.quote)"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c "[.qs[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
+    # A new part's number is past every one its code has in the repository's
+    # tests at the branch's start: a tag is the id alone (#2520, #2550,
+    # ADR-069 §1), so an id another piece of work tagged is taken.
+    local _taken="{}" _t _tags=""
+    if [[ "$out" == *'"op":"new"'* && -n "${ZBUILD_REPO_ROOT:-}" ]]; then
+        declare -F zb_test_tag_ids_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
+        declare -F zb_test_path_globs_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/test-paths.sh"
+        zb_test_tag_ids_v _tags "$ZBUILD_REPO_ROOT" "${_DCK_ID_PREFIX:-DS}"
+        local -A _hi=()
+        local _n
+        for _t in $_tags; do
+            _n="${_t##*-}"; [[ ${#_n} -le 15 ]] || continue; _n=$((10#$_n))   # 08 is eight, not octal
+            (( _n > ${_hi[${_t%-*}]:-0} )) && _hi[${_t%-*}]="$_n"
+        done
+        _taken=""; for _t in "${!_hi[@]}"; do _taken+="${_taken:+,}\"$_t\":${_hi[$_t]}"; done; _taken="{$_taken}"
+    fi
+    _ZB_REC_HOLD_OPS="$(jq -c --argjson taken "$_taken" "[.qs[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)
+        | map(if .op == \"new\" and \$taken[.code] != null then .taken = \$taken[.code] else . end)" <<< "$out")"
     return 0
 }
 
