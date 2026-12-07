@@ -95,6 +95,9 @@
     },
     "judged": {
       "type": "string"
+    },
+    "issue": {
+      "type": "string"
     }
   }
 }

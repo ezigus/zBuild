@@ -22,7 +22,7 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
 # shellcheck source=judged-rules.sh
 source "${BASH_SOURCE[0]%/*}/judged-rules.sh"
 
-_DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-owner status test unhandled answered not-needed"
+_DVAL_CHECKS="uncovered none not-asked untestable how contradicts duplicate new-owner status test unhandled"
 
 # _dval_prompt_own — what the validator owns, and its reply form.
 _dval_prompt_own() {
@@ -83,16 +83,16 @@ words — never how to build it. A finding with no ACCEPTED IF cannot be used.
 For every question of design's under TO JUDGE (a finding of design's, its
 assumption after ASSUMED:): holds when the issue still leaves it open —
 <its id>: open — holds
-— or, when the issue answers it or it is not needed, a finding about it:
-${_px}CHCK: open — <how the issue answers it, or why it is not needed> — ACCEPTED IF: the question is closed, and the work follows the issue's words where they differ from its assumption
-check: <answered, or not-needed>
-about: <the question's id>
-quote: <the issue's words that answer it>
+— or retire it, when the issue answers it, quoting the issue's words that
+answer it, copied as they are (they are checked against the issue) —
+<its id>: closed — <the issue's words that answer it>
+— or when it is not needed —
+<its id>: closed — not needed: <why>
 
 A quote is copied as it is from what it names, with no quote marks: words of
-the record it is about, of the requirement, of the issue for answered and
-not-needed, or <file> | <one line of it> for new-owner and status. It is
-checked: one that is not there makes the answer unusable.
+the record it is about, of the requirement, or <file> | <one line of it> for
+new-owner and status. It is checked: one that is not there makes the answer
+unusable.
 EOF2
     printf '\n%s\nThe decisions must name each outside assumption the design makes and how it is handled; one not named, or named without how it is handled, is a finding: check: unhandled.\n' "${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}"
 }
@@ -142,26 +142,26 @@ _dval_hold() {
         | ($shown | split(" ") | map(select(. != ""))) as $sh
         | ($checks | split(" ")) as $ck
         | ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine
-        | reduce .[] as $o ({ops: [], hard: [], said: {}, about: {}, quotes: [], raised: [], notes: []};
+        | reduce .[] as $o ({ops: [], hard: [], said: {}, about: {}, quotes: [], raised: [], notes: [], qclose: []};
             if $o.op == "answer" then .said[$o.id] = true | .ops += [$o]
+            elif $o.op == "move" and $o.to == "closed" and ($qq | index($o.id)) != null then
+              .said[$o.id] = true | .qclose += [$o]
             elif $o.op == "note" and ($o.note.text // "" | test("^\\s*holds"; "i") | not) then .hard += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"]
             elif $o.op == "note" then .said[$o.id] = true | .notes += [$o]
             elif $o.op == "new" and $o.kind == "finding" then
               ($o.fields.check // "") as $c | ($o.fields.about // []) as $ab
               | if ($ck | index($c)) == null then .hard += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
-                elif ($c | IN("answered", "not-needed")) and (($ab | length) != 1 or ($qq | index($ab[0])) == null) then .hard += ["line \($o.line): \($o.code) is \($c): it is about a question of design'"'"'s under TO JUDGE, about: <its id>"]
-                elif ($c | IN("answered", "not-needed") | not) and ($ab | length) == 1 and ($qq | index($ab[0])) != null then .hard += ["line \($o.line): \($o.code) is about a question: check: answered or not-needed"]
+                elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .hard += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
                 elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown, about: <its id>"]
                 elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .hard += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
                 elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
                 elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .hard += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]
                 elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .hard += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
                 else (if $c == "status" then .x = " — it is [\(status($o.fields))], not [\(tagof($ab[0]))]" else .x = "" end) as $s
-                  | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | (if ($c | IN("answered", "not-needed")) then . else .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote}] end)
-                  | (if ($c | IN("answered", "not-needed")) then . else .raised += [{about: $ab[0], check: "validator:\($c)"}] end)
+                  | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote}]
+                  | .raised += [{about: $ab[0], check: "validator:\($c)"}]
                   | ([$mine[] | select(.fields.about[0] == $ab[0] and .fields.check == "validator:\($c)")][0]) as $r
-                  | if ($c | IN("answered", "not-needed")) then .qf += [$o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: ["design-part"]})]
-                    elif $r == null then .ops += [$o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "none" then "requirement" else "design-part" end]})]
+                  | if $r == null then .ops += [$o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "none" then "requirement" else "design-part" end]})]
                     elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: ($o.text + $x)}, line: $o.line}]
                     else . end end
             else .hard += ["line \($o.line): the check states holds on a requirement, notes a part it finds right, or raises a finding about one; nothing else"] end)
@@ -173,17 +173,17 @@ _dval_hold() {
         | .ops += .notes' <<< "$1" 2>/dev/null)" || return 2
     _ZB_REC_HOLD_HARD="$(jq -r '.hard | join("\n")' <<< "$out")"
     _ZB_REC_HOLD_SOFT="$(jq -r '.soft | join("\n")' <<< "$out")"
-    # A finding about a question quotes the issue (#2571); one that does not is
-    # left out, and the question stays open.
-    local _qok="" _qi=0
-    while IFS=$'\x1f' read -r k q; do
-        [[ -n "$k" ]] || continue
-        if _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$q"; then _qok+="${_qok:+,}$_qi"
-        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"; fi
+    # #2571 (ADR-073 §5): the check retires a question the issue answers,
+    # quoting the issue (checked); one that does not quote it stays open.
+    local _qok="" _qi=0 _qt
+    while IFS=$'\x1f' read -r k _qt; do
+        [[ -n "$k" ]] || { _qi=$((_qi + 1)); continue; }
+        if [[ "$_qt" =~ ^[[:space:]]*[Nn]ot\ needed ]] || _zb_unclear_words_hold "${_DVAL_ISSUE:-}" "$_qt"; then _qok+="${_qok:+,}$_qi"
+        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k: closed quotes words that are not in the issue: \"${_qt:0:100}\" — copy the issue's own words"; fi
         _qi=$((_qi + 1))
-    done < <(jq -r '(.qf // [])[] | "\(.code)\u001f\(.fields.quote)"' <<< "$out")
-    _ZB_REC_HOLD_OPS="$(jq -c "[(.qf // [])[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
-    _DVAL_RAISED="$(jq -c --argjson k "[${_qok}]" '.raised + [(.qf // []) as $qf | $k[] | $qf[.] | {about: .fields.about[0], check: .fields.check}]' <<< "$out")"
+    done < <(jq -r '.qclose[] | "\(.id)\u001f\(.note.text // "")"' <<< "$out")
+    _ZB_REC_HOLD_OPS="$(jq -c "[.qclose[$_qok]] as \$q | .ops + (if \"$_qok\" == \"\" then [] else \$q end)" <<< "$out")"
+    _DVAL_RAISED="$(jq -c '.raised' <<< "$out")"
     # Every quote is checked: one that is not there never stops the run.
     while IFS=$'\x1f' read -r k t a q; do
         [[ -n "$k" ]] || continue
@@ -235,7 +235,16 @@ _design_validate() {
     # question is judged when it has no holds since its latest change; the
     # requirements whenever anything is judged, or one has no holds of
     # design's since its own latest change. Nothing to judge: no call.
-    local sel shown="" qs=""
+    local sel shown="" qs="" itx=""
+    # ADR-073 §5 (#2571 review): a question is judged again when the issue's
+    # text changes — its issue field names the texts it was judged against, and
+    # a change to it voids its kept verdict.
+    if [[ -n "$rf" && -s "$rf" ]]; then
+        itx="$(jq -r '[.records[]? | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$rf" 2>/dev/null)"
+        local _qops; _qops="$(jq -c --arg t "$itx" '[.records[]? | select(.kind == "finding" and .state == "open" and .fields.type == "question" and (.fields.issue // "") != $t)
+            | {op: "field", id, field: "issue", value: $t}]' "$rec" 2>/dev/null)"
+        [[ -n "$_qops" && "$_qops" != "[]" ]] && { zb_rec_apply "$rec" design "$_qops" > /dev/null || { _DESIGN_VAL_OUTCOME=broken; return 1; }; }
+    fi
     sel="$(jq -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ"'
         def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (.kind == "finding" and .state == "open" and .fields.type == "question");
         . as $d

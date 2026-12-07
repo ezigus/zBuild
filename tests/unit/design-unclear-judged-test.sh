@@ -12,8 +12,8 @@
 #
 # DU1 [change] the check (design's validator) is shown each question the
 #              design carries, the forms it answers in, and the issue's words
-# DU2 [change] #1764's case: the issue answers it — a finding of the validator
-#              about the question (check: answered), quoting the issue
+# DU2 [change] #1764's case: the issue answers it — the check retires the
+#              question, closing it with the issue's words that answer it
 # DU3 [change] a question still open: the validator notes it holds; no finding
 # DU4 [change] a question with no answer, or whose answer quotes words not in
 #              the issue, is asked again, naming it; still unjudged after that,
@@ -70,39 +70,39 @@ DSASKQ: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one
 kind: finding
 quote: The holder is in the run-status comment.'
 OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: proposed — holds'
-ANSWERED=$'DSCHCK: open — the Terms say which comment it is — ACCEPTED IF: the question is closed, and the work follows the issue\ncheck: answered\nabout: DSASKQ-1\nquote: the comment ADR-064 already posts and edits for every run'
+ANSWERED='DSASKQ-1: closed — the comment ADR-064 already posts and edits for every run'
 N=0
 _fresh() { N=$((N + 1)); REC="$(zb_test_design "$TEST_TEMP_DIR/d$N" "$DESIGN")"; }
 _run() { : > "$_P_FILE"; : > "$_CN"; _REPLY="$1"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "" T2
-    FX="$(jq -r '[.records[] | select(.kind == "finding" and .fields.check == "validator:answered" and .state == "open") | "\(.fields.about[0])|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
+    FX="$(jq -r '.records[] | select(.id == "DSASKQ-1") | "\(.state)|\([.history[] | .text // empty] | last)"' "$REC" 2>/dev/null)"; }
 _calls() { grep -c x "$_CN"; }
 
 print_test_section "DU1/DU2: #1764's carried question"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[DU1] the check is shown the carried question" "$_P" "DSASKQ-1: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one"
-assert_contains "[DU1] ...and the answer forms" "$_P" "check: <answered, or not-needed>"
+assert_contains "[DU1] ...and the answer forms" "$_P" "<its id>: closed — <the issue's words that answer it>"
 assert_contains "[DU1] ...and the issue's words to judge it against" "$_P" "the comment ADR-064 already posts and edits for every run"
 assert_eq "[DU2] the answer is taken" "" "$_DESIGN_VAL_OUTCOME"
-assert_contains "[DU2] a finding about the question, for design" "$FX" "DSASKQ-1|the Terms say which comment it is — ACCEPTED IF: the question is closed"
+assert_eq "[DU2] the check retires the question, with the issue's words" "closed|the comment ADR-064 already posts and edits for every run" "$FX"
 
 print_test_section "DU3: an open question"
 _fresh; _run "$OK"$'\n\nDSASKQ-1: open — holds'
-assert_eq "[DU3] taken, no finding" ":" "$_DESIGN_VAL_OUTCOME:$FX"
+assert_eq "[DU3] taken, the question still open" ":open" "$_DESIGN_VAL_OUTCOME:${FX%%|*}"
 
 print_test_section "DU4: asked again"
 _fresh; _run "$OK"
-assert_eq "[DU4] no answer for the question: it stays open, the check not unusable" "::2" "$_DESIGN_VAL_OUTCOME:$FX:$(_calls)"
+assert_eq "[DU4] no answer for the question: it stays open, the check not unusable" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...asked again, naming it" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "DSASKQ-1"
-_fresh; _run "$OK"$'\n\nDSCHCK: open — w — ACCEPTED IF: x\ncheck: answered\nabout: DSASKQ-1\nquote: a label holds it'
-assert_eq "[DU4] an answer quoting words not in the issue: not used, the question stays open" "::2" "$_DESIGN_VAL_OUTCOME:$FX:$(_calls)"
+_fresh; _run "$OK"$'\n\nDSASKQ-1: closed — a label holds it'
+assert_eq "[DU4] an answer quoting words not in the issue: not used, the question stays open" ":open:2" "$_DESIGN_VAL_OUTCOME:${FX%%|*}:$(_calls)"
 assert_contains "[DU4] ...the re-ask says so" "$(awk 'BEGIN{RS="\x1e\n"} NR==2' "$_P_FILE")" "not in the issue"
 
 print_test_section "DU5: kept like the other parts"
 _fresh; _run "$OK"$'\n\n'"$ANSWERED"
 _run "should not be asked"
 assert_eq "[DU5] the same design: no call" "0" "$(_calls)"
-assert_contains "[DU5] ...the finding stands" "$FX" "DSASKQ-1|the Terms say which comment it is"
+assert_eq "[DU5] ...the question stays retired" "closed" "${FX%%|*}"
 
 print_test_section "DU6: design's form rule"
 _q() { printf 'DSASKQ: open — %s\nkind: finding\nquote: %s' "$1" "$2"; }
