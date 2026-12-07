@@ -20,7 +20,8 @@
 #              (about) and the files (files), never who fixes it (#2677 step 4);
 #              every kind has a type field: the type its creating stage
 #              declares in its manifest (#2677 step 5)
-# RL4 [change] no rules file names a stage or holds a key outside the rules';
+# RL4 [change] no rules file names a stage or holds a key outside the rules'
+#              (a list field may be marked lines: true, #2678);
 #              npm run lint checks the rules (scripts/lib/lint-records-rules.sh,
 #              zb_rec_rules_check): a bad rules file fails it, named
 set -uo pipefail
@@ -57,10 +58,15 @@ field change type string
 kind design-part initial=proposed states=proposed,removed closed=removed answers=holds
 move design-part proposed > removed
 move design-part removed > proposed
-field design-part part string
-field design-part requirements array
-field design-part breaks array
 field design-part type string
+field design-part tag string
+field design-part requirements array
+field design-part evidence string
+field design-part parts array
+field design-part areas array
+field design-part serves array
+field design-part files array
+field design-part path string
 kind finding initial=open states=open,confirmed,overturned,closed closed=overturned,closed answers=fixed,wrong,not-mine
 move finding open > confirmed
 move finding open > overturned
@@ -115,8 +121,9 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 
 # ── RL4: no stage named; the lint ────────────────────────────────────────────
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
+# Each file's keys; design-part's fields mark one list lines (#2678).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -143,6 +150,13 @@ _lintwith finding '.answers = ["answered", "answered"]'
 assert_eq "[RL4] an answer word given twice fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: answer answered is given twice"* ]] && echo yes || echo no)"
 _lintwith change '.fields.step.type = "text"'
 assert_eq "[RL4] a field type not JSON's fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field step needs a JSON type"* ]] && echo yes || echo no)"
+# #2678: a list written one item a line (lines: true) is a key of the rules,
+# on a list field only, and only as true.
+assert_eq "[RL4] the decided rules mark a list field lines (design's SPEC parts)" "true" "$(jq -r '.fields.parts.lines' "$_rules/design-part.json")"
+_lintwith change '.fields.step.lines = true'
+assert_eq "[RL4] lines on a field that is no list fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"change: field step is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
+_lintwith design-part '.fields.parts.lines = "yes"'
+assert_eq "[RL4] lines that is not true fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"design-part: field parts is marked lines, and only a list (array) field is"* ]] && echo yes || echo no)"
 _lintwith finding '.fields["Bad-Name"] = {"type": "string"}'
 assert_eq "[RL4] a field name that is no word (lower-case letters and _) fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: field Bad-Name is not a word"* ]] && echo yes || echo no)"
 _lintwith requirement '.closed = {"x": "removed"}'

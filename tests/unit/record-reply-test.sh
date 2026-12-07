@@ -26,6 +26,11 @@
 #             stage's validator (its spec's closes: true; #2677 step 8): the
 #             step that raises a finding never closes it; any other move of its
 #             own records stands
+# P10 [change] a field its kind marks lines is written one item a line, in
+#             order, never split at a comma; drawn back one line an item
+# P11 [change] a stage whose spec says edits: true changes a set field of its
+#             own record under a move or a note (a change); any other only
+#             fills an empty one
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -37,6 +42,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
 
 print_test_header "one reply form, one parser (#2676, #2677, ADR-077 §8)"
 setup_test_env "record-reply"
@@ -461,5 +468,34 @@ cp "$BU" "$_B9"
 zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask_ok2 "p9" > /dev/null 2>&1
 assert_eq "[P9] _ZB_REC_TAKE_OPS holds what was written, _ZB_REC_TAKE_REPLY the reply it came from" "answer|$_f1: fixed — again" \
     "$(jq -r '.[0].op' <<< "$_ZB_REC_TAKE_OPS")|$_ZB_REC_TAKE_REPLY"
+
+# ── P10: a field written one item a line ────────────────────────────────────
+# design-part's parts are marked lines (#2678): each line one item, in order,
+# never split at a comma; drawn back one line an item.
+DS="$T/records-design.json"; SD='{"by": "design", "prefix": "DS", "creates": ["design-part"]}'
+_md="$(zb_rec_message engine design "" "" "$DS")"
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: the CLI is run with --flag 7, in a shell\nparts: When: the run starts\nparts: Then: the value 7 is kept'; _rc=$?
+assert_eq "[P10] a lines field: each line one item, in order, a comma kept" '0|["Given: the CLI is run with --flag 7, in a shell","When: the run starts","Then: the value 7 is kept"]' \
+    "$_rc|$(jq -c '.[0].fields.parts' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntype: step'; _rc=$?
+assert_eq "[P10] ...any other field given twice is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'type of DSFLAG is given twice' <<< "$_probs")"
+_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: a shell\nparts: Then: the value is kept'; }
+zb_rec_reply_take "$DS" "$_md" "$SD" _ask10 p > /dev/null 2>&1
+_md2="$(zb_rec_message engine design "DSFLAG-1" "" "$DS")"
+assert_contains "[P10] drawn back one line an item, in the reply form" "$(zb_rec_render_prompt "$_md2" "$DS")" $'parts: Given: a shell\nparts: Then: the value is kept'
+
+# ── P11: a stage that edits its own records ──────────────────────────────────
+# A stage whose spec says edits: true (design) changes a set field of its own
+# record under a move or a note — a change, which voids the statuses given to
+# it; a lines field given again is the whole new list. Any other stage may only
+# fill an empty one.
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md2" "$SD" $'DSFLAG-1: proposed — the flag is kept\nparts: Given: a terminal'; _rc=$?
+assert_eq "[P11] without edits, a set field is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'parts of DSFLAG-1 is set already' <<< "$_probs")"
+SDE='{"by": "design", "prefix": "DS", "creates": ["design-part"], "edits": true}'
+_ask11() { printf '%s\n' $'DSFLAG-1: proposed — the flag is kept and printed\nparts: Given: a terminal\nparts: When: it starts\nparts: Then: 7 is printed'; }
+zb_rec_reply_take "$DS" "$_md2" "$SDE" _ask11 p > /dev/null 2>&1; _rc=$?
+assert_eq "[P11] with edits, the set field takes the reply's whole new list; the words change with the note" \
+    '0|["Given: a terminal","When: it starts","Then: 7 is printed"]|the flag is kept and printed' \
+    "$_rc|$(jq -c '.records[] | select(.id == "DSFLAG-1") | .fields.parts' "$DS")|$(jq -r '.records[] | select(.id == "DSFLAG-1") | ([.history[] | .text // empty] | last)' "$DS")"
 
 print_test_results

@@ -11,7 +11,10 @@
 #                                    note in its state now; on another stage's:
 #                                    an answer, kept in the stage's own file
 #   <field>: <value>                 a field of a new record (kind: names its
-#                                    kind); under a move, fills an empty field;
+#                                    kind); under a move, fills an empty field
+#                                    (a stage whose spec says edits: true
+#                                    changes a set one); a field its kind marks
+#                                    lines is given once an item, in order;
 #                                    under any answer, why / accepted if /
 #                                    quote are kept with it
 # Every other line is text that carries on, starting "| "; a blank line ends
@@ -47,12 +50,14 @@ def notekeys: ["why", "accepted_if", "quote"];
 def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[\\p{L}\\p{N}]$"))
   and ([4447, 4448, 12644, 65440] | index($c) | not) and (([$c] | implode | test("^\\p{Cf}$")) | not));
 def allfields: [$rules[].fields | keys[]] | unique;
+def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique;
 def strs: type == "array" and all(.[]; type == "string");
 # A field value checked as its kind types it: a problem, or {v}.
 def fieldval($kn; $key; $val):
   $rules[$kn].fields[$key] as $spec
   | if $spec == null then {p: "a \($kn) has no field \($key)"}
-    else typed($spec.type; $val) as $tv
+    # A list its kind marks lines is one item a line (#2678): never split.
+    else (if $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
@@ -86,7 +91,7 @@ def fieldval($kn; $key; $val):
 | ($zbreply | explode as $c | [range(0; $c | length) as $i | $c[$i]
     | if . == 13 then (if ($c[$i + 1] // 0) == 10 then empty else 10 end)
       elif . == 11 or . == 12 or . == 133 or . == 8232 or . == 8233 then 10 else . end] | implode | split("\n") | to_entries) as $lines
-| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}};
+| reduce $lines[] as $e ({ops: [], probs: [], cur: null, last: null, ans: {}, skip: false, given: {}, lf: {}};
     ($e.key + 1) as $k | ($e.value | ws) as $l
     | ([$l | capture("^(?<code>[A-Z]{2}[A-Z][A-Z0-9]{2,3})(-(?<n>[0-9]+))?:\\s*(?<state>[a-z]+(-[a-z]+)*)\\s*((—|–|--?)\\s*(?<text>.*))?$")?][0]) as $h0
     # A record line starts with an id, or with a code of the stage'"'"'s own prefix.
@@ -144,7 +149,7 @@ def fieldval($kn; $key; $val):
     elif $isfield then
       .ops[.cur // 0] as $op
       | if .cur == null then .probs += ["line \($k): a field line under no record"] | .last = null
-        elif .given["\(.cur)|\($fkey)"] then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
+        elif .given["\(.cur)|\($fkey)"] and (linesfields | index($fkey) | not) then .probs += ["line \($k): \($fkey) of \($op.id // $op.code) is given twice"] | .last = null
         else .given["\(.cur)|\($fkey)"] = true
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
@@ -156,8 +161,13 @@ def fieldval($kn; $key; $val):
           elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
-          elif ($mine[$op.id].set | index($fkey)) != null then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
-          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, fresh: true, line: $k}]
+          elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
+          # A lines field given again under the same move: one more item.
+          elif (linesfields | index($fkey)) != null and .lf["\(.cur)|\($fkey)"] != null then
+            .lf["\(.cur)|\($fkey)"] as $j | .ops[$j].items += [$fc.val] | .last = {at: "item", i: $j}
+          else .ops += [{op: "field", id: $op.id, field: $fkey, raw: $fc.val, items: [$fc.val], line: $k}
+                        + (if ($mine[$op.id].set | index($fkey)) != null then {} else {fresh: true} end)]
+            | .lf["\(.cur)|\($fkey)"] = (.ops | length - 1)
             | .last = {at: "op", i: (.ops | length - 1)} end end
     elif ($cont | not) then .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"]
     elif .last == null then .probs += ["line \($k): text that carries on (| ) has nothing above it to join"]
@@ -166,7 +176,8 @@ def fieldval($kn; $key; $val):
         elif .last.at == "text" then (if .ops[.cur].op == "new" or .ops[.cur].op == "answer" then .ops[.cur].text += " " + $t else .ops[.cur].note.text += " " + $t end)
         elif .last.at == "note" then .ops[.cur].note[.last.key] += " " + $t
         elif .last.at == "rawf" then .ops[.cur].rawf[.last.j].val += " " + $t
-        else .ops[.last.i].raw += " " + $t end end)
+        elif .last.at == "item" then .ops[.last.i].items[-1] += " " + $t
+        else .ops[.last.i].raw += " " + $t | .ops[.last.i].items[-1] += " " + $t end end)
 # A new record: its kind (its kind: line, else the stage'"'"'s first), its first
 # state, and its fields typed by that kind.
 | reduce range(0; .ops | length) as $i (.;
@@ -178,15 +189,18 @@ def fieldval($kn; $key; $val):
         elif $o.state != $rules[$kn].initial then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
-            | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"] else .ops[$i].fields[$f.key] = $fv.v end)
+            | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
+              elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
+              else .ops[$i].fields[$f.key] = $fv.v end)
           | .ops[$i].kind = $kn end
       | .ops[$i] |= {op, kind, code, text, fields, line} end)
 # A field of the stage'"'"'s own record, typed once its wrapped lines are joined.
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
     | if $o.op != "field" then . else
-      fieldval($mine[$o.id].kind; $o.field; $o.raw) as $fv
-      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= {op, id, field, value: $fv.v, fresh, line} end end)
+      (if $rules[$mine[$o.id].kind].fields[$o.field].lines == true
+       then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
+      | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"] else .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)) end end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
