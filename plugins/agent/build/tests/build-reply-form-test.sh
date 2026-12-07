@@ -92,7 +92,7 @@ _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | 
 
 # ── BR4 ──────────────────────────────────────────────────────────────────────
 : > "$TEST_TEMP_DIR/judged"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; printf '%s\n' "$_JUDGE"; }
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE='BUSTEP-1: done — holds'
 _build_steps_check "$R" "$A" T2
 assert_contains "[BR4] the check call is shown build's change record it judges" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'BUSTEP-1: done — read the flag, kept in flag'
@@ -135,9 +135,10 @@ assert_eq "[BR7] ...it reaches build's result, where issue-acceptance's check re
 # ── BR6 ──────────────────────────────────────────────────────────────────────
 ( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1
 # The check call notes holds on each change record it is shown.
-route_to_model() {
-    local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"
-    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done
+_route_call_claude() {
+    local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE=""
+    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do _ROUTE_RESPONSE+="$i: done — holds"$'\n\n'; done
+    return 0
 }
 _br6() {   # <label> <area>… — design with one step per area; build says each not needed
     local a i=0 _L=ABCDEFGH r=$'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept'
@@ -171,7 +172,7 @@ done
 
 # ── BR8 ──────────────────────────────────────────────────────────────────────
 _br6 p "scripts/zbuild" "scripts/other.sh"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf '%s\n' "$_JUDGE"; }
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE=$'BUSTP1-1: done — holds\n\nBUCHCK: open — it does not read the flag\nabout: BUSTP2-1'
 : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
 assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"

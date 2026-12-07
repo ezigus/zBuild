@@ -69,15 +69,15 @@ W=() V=()
 _design() {
     : > "$P"
     ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-      route_to_model() {
+      _route_call_claude() {
           local n
           printf '%s\n\x1e\n' "$2" >> "$P"
           if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
               n="$(grep -c 'You are checking whether a DESIGN' "$P")"; (( n > ${#V[@]} )) && n=${#V[@]}
-              printf '%s\n' "${V[n-1]}"; return 0
+              _ROUTE_RESPONSE="${V[n-1]}"; return 0
           fi
           n="$(grep -c 'Your job: write the design' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
-          printf '%s\n' "${W[n-1]}"; return 0
+          _ROUTE_RESPONSE="${W[n-1]}"; return 0
       }
       export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
       _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1

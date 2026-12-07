@@ -86,7 +86,7 @@ assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _tid="$(_rec '[.records[] | select(.kind == "test")][0].id')"
 : > "$TEST_TEMP_DIR/judged"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s\n' "$_JUDGE"; }
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE="$_tid: written — holds"
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a test record for the test file; the check notes it holds; nothing open" "TATEST-1|1|0|" "$_tid|$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"
@@ -117,7 +117,7 @@ assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding n
 
 # ── TR6 ──────────────────────────────────────────────────────────────────────
 printf '# no sections\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE=$'TACHCK: open — the test has no Given, When and Then sections — ACCEPTED IF: it is laid out in its sections\ncheck: sections\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # no sections'
 _ta_check "$D" "$R" T2 "$A"
 assert_contains "[TR6] the check is told it may raise a test not in its sections" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "sections for a test not laid out in its sections"
@@ -145,7 +145,7 @@ printf '# again\n' >> "$R/tests/unit/flag-test.sh"
 ( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
 _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _t2="$(_rec '[.records[] | select(.kind == "test" and .fields.file == "tests/unit/flag2-test.sh")][0].id')"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
 _JUDGE="$_tid: written — holds"$'\n\nTACHCK: open — it checks nothing — ACCEPTED IF: it checks the value\ncheck: corresponds\nabout: '"$_t2"$'\nquote: tests/unit/flag2-test.sh | a line that is not there'
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR5] one bad finding (its quote not in the file): the check ends unusable" "unusable" "$_TA_CHECK_OUTCOME"
