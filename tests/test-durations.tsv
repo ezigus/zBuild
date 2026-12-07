@@ -152,7 +152,6 @@
 8	tests/integration/mutation-teardown-ownership-test.sh
 8	tests/integration/resume-rehydrate-test.sh
 8	tests/integration/runner-job-control-regression-test.sh
-8	tests/unit/already-done-report-forms-test.sh
 8	tests/unit/build-false-completion-guard-test.sh
 8	tests/unit/call-hook-test.sh
 8	tests/unit/core-pipeline-runner-stage-banner-goldens-test.sh
