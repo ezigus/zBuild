@@ -18,18 +18,8 @@ setup_test_env "design-prompt-scope-charter-841"
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
-# Mock the router loop to a no-op success — we only inspect the prompt the
-# inner function writes to <artifact_dir>/design-prompt.txt before routing.
-# The design call: it writes a design where the prompt says, when the test
-# asks for one (MOCK_DESIGN_WRITE_PATH set).
-route_to_model() {
-    local _t; _t="$(zb_test_prompt_write_path "$2")"
-    [[ -n "${MOCK_DESIGN_WRITE_PATH:-}" && -n "$_t" ]] && {
-        mkdir -p "$(dirname "$_t")"
-        printf '# Design\n\n```scope\nfoo.sh\n```\n' > "$_t"
-    }
-    return 0
-}
+# The design call: its prompt is kept; it writes nothing.
+route_to_model() { printf '%s' "$2" > "${_P_OUT:-$TEST_TEMP_DIR/design-prompt.txt}"; return 0; }
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
 atomic_write() { local dest="$1"; cat - > "$dest"; }
 _route_loop_close_final_banner() { return 0; }
@@ -41,17 +31,12 @@ git -C "$FIX" config user.email 'test@example.com' >/dev/null
 git -C "$FIX" config user.name 'test' >/dev/null
 ARTIFACT_DIR="$FIX/state/artifacts"; mkdir -p "$ARTIFACT_DIR"
 SCOPE_MANIFEST="$FIX/state/scope-manifest.md"; printf 'scope: all\n' > "$SCOPE_MANIFEST"
-PLAN_JSON="$ARTIFACT_DIR/plan.json"
-cat > "$PLAN_JSON" <<'EOF'
-{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}
-EOF
-OUTPUT_MD="$ARTIFACT_DIR/design.md"
 export ZBUILD_REPO_ROOT="$FIX"
-export MOCK_DESIGN_WRITE_PATH="$OUTPUT_MD"
+export ZBUILD_RUN_ID="design-prompt-scope-charter" ZBUILD_STAGE_TRY=1
 
-_design_stage_run_inner "$SCOPE_MANIFEST" "$OUTPUT_MD" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
+_design_stage_run_inner "$SCOPE_MANIFEST" "$ARTIFACT_DIR" >/dev/null 2>&1 || true
 
-PROMPT="$ARTIFACT_DIR/design-prompt.txt"
+PROMPT="$TEST_TEMP_DIR/design-prompt.txt"
 assert_file_exists "design prompt written" "$PROMPT"
 
 # T1: invites Read + Grep tools.
@@ -67,7 +52,7 @@ if grep -qF '```scope' "$PROMPT"; then
 else
     assert_pass "T2: prompt asks for no scope block"
 fi
-if grep -qF 'You name no test file, and no list of the files the change' "$PROMPT"; then
+if grep -qF 'You name no test file:' "$PROMPT"; then
     assert_pass "T2: prompt says design names no files"
 else
     assert_fail "T2: prompt says design names no files"
@@ -87,13 +72,13 @@ else
     assert_pass "T4: 'superset' framing removed"
 fi
 
-# T5 (#2376): design writes only its design (the working copy, ADR-068 §8) and
-# its notes file, and changes no code.
-if grep -qF 'Do not write any file other than the working copy above and your notes file' "$PROMPT" \
+# T5 (#2376): design writes only its records (its reply file, #2678) and its
+# notes file, and changes no code.
+if grep -qF 'Do not write any file other than the file above and your notes file' "$PROMPT" \
         && grep -qF 'Do not change the code' "$PROMPT"; then
-    assert_pass "T5: design writes only its working copy and its notes, and changes no code"
+    assert_pass "T5: design writes only its reply file and its notes, and changes no code"
 else
-    assert_fail "T5: design writes only its working copy and its notes, and changes no code"
+    assert_fail "T5: design writes only its reply file and its notes, and changes no code"
 fi
 
 # T7 (#1801 run): design writes design.md as it goes, so nothing in its prompt
@@ -114,8 +99,8 @@ assert_eq "T6: design timeout_s raised to 1200" "1200" "${tmo:-unset}"
 # every example id in its prompt has it — an example without it is one the
 # check refuses.
 _px9="$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
-assert_contains "[T9] the prompt says every SPEC id starts with design's prefix" "$(tr -s '[:space:]' ' ' < "$PROMPT")" "The id describes the SPEC: ${_px9:-<none>}, then"
-assert_contains "[T9] ...and its examples have it" "$(cat "$PROMPT")" "${_px9:-<none>}LOOP-1[code]:"
+assert_contains "[T9] the prompt says every record's code starts with design's prefix" "$(tr -s '[:space:]' ' ' < "$PROMPT")" "A new record has a code and no number: ${_px9:-<none>}, then"
+assert_contains "[T9] ...and its examples have it" "$(cat "$PROMPT")" "${_px9:-<none>}LOOP: proposed —"
 _t9_bare="$(grep -oE '(^|[^A-Z0-9])(LOOP|GARD)-[0-9]+' "$PROMPT" | sed -n 1,3p || true)"
 assert_eq "[T9] ...no example id without it" "" "$_t9_bare"
 
@@ -129,10 +114,9 @@ git -C "$FX8" init -q -b main && git -C "$FX8" config user.email t@t && git -C "
 printf 'old_guard\n' > "$FX8/scripts/run.sh"; git -C "$FX8" add -A; git -C "$FX8" commit -qm base
 git -C "$FX8" checkout -qb work; printf 'old_guard\nnew_guard\n' > "$FX8/scripts/run.sh"; git -C "$FX8" commit -qam work
 A8="$FX8-state/artifacts"; mkdir -p "$A8"; printf 'scope: all\n' > "$FX8-state/scope-manifest.md"
-cp "$PLAN_JSON" "$A8/plan.json"
-ZBUILD_REPO_ROOT="$FX8" ZBUILD_STATE_DIR="$FX8-state" MOCK_DESIGN_WRITE_PATH="$A8/design.md" \
-    _design_stage_run_inner "$FX8-state/scope-manifest.md" "$A8/design.md" "$A8" >/dev/null 2>&1 || true
-P8="$(cat "$A8/design-prompt.txt" 2>/dev/null)"
+ZBUILD_REPO_ROOT="$FX8" ZBUILD_STATE_DIR="$FX8-state" _P_OUT="$TEST_TEMP_DIR/p8.txt" \
+    _design_stage_run_inner "$FX8-state/scope-manifest.md" "$A8" >/dev/null 2>&1 || true
+P8="$(cat "$TEST_TEMP_DIR/p8.txt" 2>/dev/null)"
 assert_contains "[T8] the prompt names the copy of the code from before the change" "$P8" "$FX8-state/base-code"
 assert_contains "[T8] ...and says a [done] claim is read there, not in the working copy" "$P8" \
     "open the file there, not in the working copy"
