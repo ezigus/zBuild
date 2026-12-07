@@ -9,12 +9,10 @@
 #
 # Q1 the quote check: words of the item itself, or a file's text in the
 #    repository or the old-code copy, spacing aside; anything else is refused
-# Q2 design's coverage check: one line per requirement and per SPEC; a missing
-#    line or a quote that is not there is asked again, then `unusable`; junk
-#    lines are never findings; a [done] claim is read on the old code, by file
-# Q3 test-author's assertion check: a part the test falls short on quotes that
-#    part's words (#2467: a line per part); one that does not is asked again,
-#    then not judged
+# (Q2, design's check, and Q3, test-author's, quote in the record form: their
+#  quotes are checked by each stage's rules — design-coverage-test.sh I2,
+#  design-check-every-part-test.sh E4 E11, design-status-check-test.sh S11,
+#  test-author-reply-form-test.sh TR5.)
 # Q4 issue-acceptance: one line per requirement; complaints quoted; no line
 #    numbers or windows of code in its prompt
 # Q5 a review lens quotes each finding's text from its file
@@ -44,6 +42,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "a judge answers every item and quotes each complaint (#2464)"
 setup_test_env "judge-quotes"
 
@@ -89,133 +89,6 @@ assert_contains "[Q1] a path that leaves the repository is refused" "$(_q '../xr
 assert_contains "[Q1] no quote at all is refused" "$(_q '')" "bad:"
 assert_contains "[Q1] a word in place of a quote is refused" "$(_q 'omitted' 'refuse a missing config file')" "bad:"
 
-print_test_section "Q2: design's coverage check"
-(
-    # shellcheck source=../../plugins/agent/design/plugin.sh
-    source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-    export ZBUILD_REPO_ROOT="$XR"
-    _N="$TEST_TEMP_DIR/q2-n"; _P="$TEST_TEMP_DIR/q2-p"
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
-        if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1"; else zb_test_lens_lines "${_R2:-$_R1}"; fi
-    }
-    D="$TEST_TEMP_DIR/q2.md"
-    cat > "$D" <<'MD'
-# Design
-```acceptance
-DSWORK-1[code]: a --dry-run flag is accepted covers: RQRQST-1
-DSCNFG-1[done]: a missing config is refused covers: RQRQST-2 evidence: scripts/cfg.sh:"refuse_missing_config()"
-WIRING: none
-```
-```scope
-scripts/thing.sh
-scripts/telemetry.sh
-```
-MD
-    REQS='- RQRQST-1: add a --dry-run flag
-- RQRQST-2: refuse a missing config file'
-    _cov() { printf 0 > "$_N"; _design_coverage "$D" "$REQS" T2 >/dev/null 2>&1; }
-    # #2495 (ADR-070 §4): no line for a scope entry.
-    _sc=""
-    _ok=$'RQRQST-1: covered\nRQRQST-2: covered\nDSWORK-1: ok\nDSCNFG-1: ok\n'"$_sc"
-
-    _R1="$_ok"; _R2=""; _cov
-    echo "Q2a|${#_DESIGN_UNCOVERED[@]}${#_DESIGN_OUTSIDE[@]}${#_DESIGN_STATUS_WRONG[@]}|$_DESIGN_COV_OUTCOME|$(cat "$_N")"
-    _p1="$(tr -s '[:space:]' ' ' < "$_P.1")"
-    echo "Q2g|$([[ "$_p1" == *"|| return 2"* || "$_p1" == *"|| return 3"* ]] && echo snippet || echo nosnippet)"
-    echo "Q2g2|$([[ "$_p1" == *"scripts/cfg.sh"* ]] && echo named)"
-    echo "Q2g3|$([[ "$_p1" == *"$ZBUILD_STATE_DIR"* ]] && echo base)"
-    echo "Q2g4|$([[ "$_p1" == *"quote:"* ]] && echo quote)"
-
-    _R1="${_ok}UNCOVERED: omitted
-OUTSIDE: (none)
-DONE_WRONG: none"; _R2=""; _cov
-    echo "Q2b|${#_DESIGN_UNCOVERED[@]}${#_DESIGN_OUTSIDE[@]}${#_DESIGN_STATUS_WRONG[@]}|$_DESIGN_COV_OUTCOME"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: uncovered | WHY: no SPEC refuses an unreadable file | ACCEPTED IF: it is accepted | QUOTE: "refuse a missing config file"\nDSWORK-1: ok\nDSCNFG-1: ok\n'"$_sc"; _R2=""; _cov
-    echo "Q2c|${#_DESIGN_UNCOVERED[@]}|${_DESIGN_UNCOVERED[0]:-}|$(cat "$_N")"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: covered\nDSCNFG-1: ok\n'"$_sc"; _R2="$_ok"; _cov
-    echo "Q2d|$(cat "$_N")|$_DESIGN_COV_OUTCOME|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: uncovered | WHY: x | ACCEPTED IF: it is accepted | QUOTE: "accept a flag"\nDSWORK-1: ok\nDSCNFG-1: ok\n'"$_sc"; _R2=""; _cov
-    echo "Q2e|$(cat "$_N")|$_DESIGN_COV_OUTCOME|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: covered\nDSWORK-1: ok\nDSCNFG-1 Title: status | DOC: no | BEFORE: no | WORK: yes | WHY: it returns 2 only when the file is absent | ACCEPTED IF: it is accepted | QUOTE: scripts/cfg.sh | [[ -f "$1" ]] || return 2\n'"$_sc"; _R2=""; _cov
-    echo "Q2f|${#_DESIGN_STATUS_WRONG[@]}|${_DESIGN_STATUS_WRONG[0]:-}|$_DESIGN_COV_OUTCOME"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: covered\nDSWORK-1 Title: status | DOC: no | BEFORE: no | WORK: yes | WHY: x | ACCEPTED IF: it is accepted | QUOTE: scripts/cfg.sh | line one\nDSCNFG-1: ok\n'"$_sc"; _R2="$_R1"; _cov
-    echo "Q2h|$_DESIGN_COV_OUTCOME|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-
-    _R1=$'RQRQST-1: covered\nRQRQST-2: covered\nDSWORK-1: ok\nDSCNFG-1: ok\nSCOPE: scripts/thing.sh: ok\nSCOPE: scripts/telemetry.sh: outside | WHY: the issue asks for no telemetry\n'; _R2=""; _cov
-    echo "Q2i|${#_DESIGN_OUTSIDE[@]}|$(_design_coverage_findings)"
-) > "$TEST_TEMP_DIR/q2.out" 2>"$TEST_TEMP_DIR/q2.err"
-_l() { grep "^$1|" "$TEST_TEMP_DIR/q2.out" | sed -n 1p | cut -d'|' -f2-; }
-assert_eq "[Q2] every item answered, none failing: nothing found, judged in one call" "000||1" "$(_l Q2a)"
-assert_eq "[Q2] the prompt carries no window of code" "nosnippet" "$(_l Q2g)"
-assert_eq "[Q2] ...it names the evidence's file" "named" "$(_l Q2g2)"
-assert_eq "[Q2] ...and where the code from before the change is" "base" "$(_l Q2g3)"
-assert_eq "[Q2] ...and asks for a quote with each complaint" "quote" "$(_l Q2g4)"
-assert_eq "[Q2] 'omitted', '(none)' and 'none' are never findings" "000|" "$(_l Q2b)"
-assert_contains "[Q2] an uncovered requirement with a real quote is a finding" "$(_l Q2c)" "1|RQRQST-2"
-assert_contains "[Q2] ...that says why" "$(_l Q2c)" "no SPEC refuses an unreadable file"
-assert_contains "[Q2] a missing line is asked again, naming it" "$(_l Q2d)" "2||"
-assert_contains "[Q2] ...naming it" "$(_l Q2d)" "no line for DSWORK-1"
-assert_contains "[Q2] a quote the requirement does not say is asked again, then unusable" "$(_l Q2e)" "2|unusable|"
-assert_contains "[Q2] ...saying which quote" "$(_l Q2e)" "RQRQST-2's quote is not in"
-assert_contains "[Q2] a [done] claim is judged on the code from before the change" "$(_l Q2f)" "1|DSCNFG-1"
-assert_contains "[Q2] ...and carries its quote" "$(_l Q2f)" 'return 2'
-# #2543: a status line whose facts give the SPEC's own status says nothing wrong.
-assert_contains "[Q2] a status line whose facts give the SPEC's own status cannot be used" "$(_l Q2h)" "unusable|"
-assert_contains "[Q2] ...and is asked again, saying so" "$(_l Q2h)" "DSWORK-1's facts give [code], its own status"
-assert_eq "[Q2] a scope line is no finding, and needs no line (#2495)" "0|" "$(_l Q2i)"
-
-print_test_section "Q3: test-author's assertion check"
-(
-    # shellcheck source=../../plugins/agent/test-author/plugin.sh
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-    _N="$TEST_TEMP_DIR/q3-n"; _P="$TEST_TEMP_DIR/q3-p"
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-        cat >/dev/null
-        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
-        if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1"; else zb_test_lens_lines "${_R2:-$_R1}"; fi
-    }
-    R="$TEST_TEMP_DIR/q3-repo"; mkdir -p "$R/tests"; git -C "$R" init -q; D="$TEST_TEMP_DIR/q3.md"
-    printf '# Design\n```acceptance\nDSLOOP-1[code]: fresh runs and nested re-entries start at round 1\nWIRING: none\n```\n' > "$D"
-    printf 'unset RESUME\nassert_eq "[DSLOOP-1] a fresh run starts at 1" "1" "$got"\n' > "$R/tests/acc-test.sh"
-    _j() { printf 0 > "$_N"; _ta_correspondence "$D" "$R" T2 >/dev/null 2>&1; }
-
-    # #2467 (ADR-073 §6): a line per failing part (this one-line SPEC is its
-    # one Then), named by its word (#2470).
-    _R1=$'DSLOOP-1 Then: missing | WHY: only a fresh run is tested | ACCEPTED IF: it is accepted | QUOTE: "nested re-entries"'; _R2=""; _j
-    echo "Q3a|${#_TA_CORR_FINDINGS[@]}|${_TA_CORR_FINDINGS[0]:-}|$_TA_CORR_OUTCOME|$(cat "$_N")"
-    echo "Q3p|$([[ "$(cat "$_P.1")" == *'quote: <that part'"'"'s own words'* ]] && echo asked)"
-
-    _R1=$'DSLOOP-1 Then: missing | WHY: only a fresh run is tested'
-    _R2=$'DSLOOP-1 Then: missing | WHY: only a fresh run is tested | ACCEPTED IF: it is accepted | QUOTE: "nested re-entries"'; _j
-    echo "Q3b|$(cat "$_N")|${#_TA_CORR_FINDINGS[@]}|$_TA_CORR_OUTCOME"
-
-    _R1=$'DSLOOP-1 Then: missing | WHY: only a fresh run is tested'
-    _R2="$_R1"; _j
-    echo "Q3c|$(cat "$_N")|${#_TA_CORR_FINDINGS[@]}|$_TA_CORR_OUTCOME|$(tr -s '[:space:]' ' ' < "$_P.3" 2>/dev/null)"
-
-    _R1=$'DSLOOP-1 Then: wrong | WHY: x | ACCEPTED IF: it is accepted | QUOTE: "a resumed run reads the saved round"'
-    _R2="$_R1"; _j
-    echo "Q3d|${#_TA_CORR_FINDINGS[@]}|$_TA_CORR_OUTCOME"
-
-    _R1=$'DSLOOP-1: ok'; _R2=""; _j
-    echo "Q3e|${#_TA_CORR_FINDINGS[@]}|$_TA_CORR_OUTCOME|$(cat "$_N")"
-) > "$TEST_TEMP_DIR/q3.out" 2>/dev/null
-_l() { grep "^$1|" "$TEST_TEMP_DIR/q3.out" | sed -n 1p | cut -d'|' -f2-; }
-assert_contains "[Q3] partial with the requirement's words quoted is a finding" "$(_l Q3a)" "1|DSLOOP-1"
-assert_contains "[Q3] ...in one call" "$(_l Q3a)" "||1"
-assert_eq "[Q3] the check asks for the quote" "asked" "$(_l Q3p)"
-assert_eq "[Q3] partial with no quote is asked again on its own, and the answer counts" "2|1|" "$(_l Q3b)"
-assert_contains "[Q3] still no quote: asked again once more, then not judged" "$(_l Q3c)" "3|0|unusable|"
-assert_contains "[Q3] ...told what was wrong" "$(_l Q3c)" "DSLOOP-1 Then has no QUOTE"
-assert_eq "[Q3] a quote the requirement does not say is not judged" "0|unusable" "$(_l Q3d)"
-assert_eq "[Q3] corresponds needs no quote" "0||1" "$(_l Q3e)"
-
 print_test_section "Q4: issue-acceptance"
 _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a test run, each by its writer
     local in="$1"; mkdir -p "$in"
@@ -229,7 +102,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
         }
         _intake_write_requirements "$in" '{"title":"Add a flag","body":"Add a flag. Refuse a missing config file."}'
     ) >/dev/null 2>&1
-    printf '%s\n' '# Design' '```acceptance' 'DSFLAG-1[code]: a --dry-run flag is accepted' 'DSCNFG-2[done]: a missing config is refused evidence: scripts/cfg.sh:"refuse_missing_config()"' 'WIRING: none' '```' > "$in/design.md"
+    zb_test_design "$in" $'DSFLAG: proposed — a --dry-run flag is accepted\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --dry-run\nparts: Then: nothing changes\n\nDSCNFG: proposed — a missing config is refused\ntype: spec\ntag: done\nrequirements: RQFLAG-1\nevidence: scripts/cfg.sh | refuse_missing_config()\nparts: When: the config is missing\nparts: Then: it exits 2' > /dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+dry_run=1' > "$in/diff.patch"
     zb_test_test_run_output "$in" pass 1 0 >/dev/null
 }
@@ -247,7 +120,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
     _mk_inputs "$S/inputs"
-    jq -n --arg i "$S/inputs/intake-result.json" --arg r "$S/inputs/intake-records.json" --arg d "$S/inputs/design.md" \
+    jq -n --arg i "$S/inputs/intake-result.json" --arg r "$S/inputs/intake-records.json" --arg d "$S/inputs/design-records.json" \
         --arg p "$S/inputs/diff.patch" --arg t "$S/inputs/test-results.json" \
         '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
@@ -258,7 +131,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     echo "Q4a|$(_ia)|$(cat "$_N")"
     _p1="$(tr -s '[:space:]' ' ' < "$_P.1")"
     echo "Q4w|$([[ "$_p1" =~ \ [0-9]+\|\  ]] && echo window || echo nowindow)"
-    echo "Q4w2|$([[ "$_p1" == *'scripts/cfg.sh:"refuse_missing_config()"'* ]] && echo named)"
+    echo "Q4w2|$([[ "$_p1" == *'scripts/cfg.sh | refuse_missing_config()'* ]] && echo named)"
 
     _R1=$'MET: RQFLAG-1\nUNMET: [fix-code] RQCNFG-1 | WHY: an unreadable file is not refused | ACCEPTED IF: it is accepted | QUOTE: "refuse a missing config file"'; _R2=""
     echo "Q4b|$(_ia)|$(jq -r '.data.findings[0].text // ""' "$A/issue-acceptance-result.json")"
