@@ -121,6 +121,7 @@ assert_eq "[BR5] a file no step holds and no quote names is a finding; one a ste
   stage_result_write "$A/issue-acceptance-result.json" fail "a requirement is not met" '{"findings":[{"id":"IAFND-1","text":"the flag is never read"}]}' ) >/dev/null 2>&1
 _r="$(_take $'IAFND-1: wrong — main() reads the flag\n| it is read in the argument loop\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
+# shellcheck disable=SC2034  # read by build's summary writer, by dynamic scope
 ( output_summary_json="$A/build-summary.json" artifact_dir="$A" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/zbuild"]' iterations=1 repo_root="$R"
   scope_violations=(); scope_violations_created=()   # build sets them before it writes
   _build_write_build_summary >/dev/null 2>&1 )
