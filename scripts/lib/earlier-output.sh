@@ -134,13 +134,16 @@ earlier_outputs_with_json() {
 }
 
 # _eo_reader <kind> <name> [args] — load the reader of <kind>'s records, which
-# defines <name>, then call it. A name it does not define fails, never loops.
+# defines <name>, then call it (no process). A name it does not define fails,
+# never loops.
+declare -gA _EO_READER_IN=()
 _eo_reader() {
-    local _k="$1" _n="$2"; shift 2
+    local _k="$1" _n="$2" _rc=0; shift 2
+    [[ -z "${_EO_READER_IN[$_n]:-}" ]] || return 1
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
     zb_reader_load "$_k" || return 1
-    [[ "$(declare -f "$_n")" != *"_eo_reader $_k $_n"* ]] || return 1
-    "$_n" "$@"
+    _EO_READER_IN[$_n]=1; "$_n" "$@" || _rc=$?; unset '_EO_READER_IN[$_n]'
+    return "$_rc"
 }
 
 # The kinds of earlier work stages ask for, each named for what it is. Each
