@@ -62,7 +62,6 @@
 17	tests/integration/cycle-member-ends-round-test.sh
 17	tests/integration/engine-isolation-test.sh
 17	tests/integration/state-root-isolation-test.sh
-17	tests/unit/design-refines-newest-try-test.sh
 17	tests/unit/no-change-handoff-test.sh
 17	tests/unit/runner-pipeline-end-test.sh
 17	tests/unit/test-author-before-run-test.sh
@@ -137,7 +136,6 @@
 9	tests/integration/resume-after-run-timeout-test.sh
 9	tests/integration/resume-after-sigint-test.sh
 9	tests/integration/run-cap-runner-test.sh
-9	tests/unit/design-one-form-test.sh
 9	tests/unit/intake-unclear-test.sh
 9	tests/unit/lens-fresh-test.sh
 9	tests/unit/limits-test.sh
@@ -277,7 +275,6 @@
 4	tests/unit/design-prior-gate-feedback-test.sh
 4	tests/unit/design-stage-banner-content-test.sh
 4	tests/unit/design-status-check-test.sh
-4	tests/unit/design-stray-file-recovery-test.sh
 4	tests/unit/design-unclear-judged-test.sh
 4	tests/unit/design-unclear-review-test.sh
 4	tests/unit/engine-combines-loop-test.sh
@@ -331,7 +328,6 @@
 3	tests/unit/design-call-timeout-test.sh
 3	tests/unit/design-checks-test.sh
 3	tests/unit/design-names-no-files-test.sh
-3	tests/unit/design-stable-ids-test.sh
 3	tests/unit/doc-generate-test.sh
 3	tests/unit/gwt-format-test.sh
 3	tests/unit/gwt-situation-not-setup-test.sh

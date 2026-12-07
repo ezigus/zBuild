@@ -125,7 +125,9 @@ EOF2
 
 # _dval_hold <ops> — the validator's rules on its reply (the take's hook). Reads
 # _DVAL_REQS and _DVAL_PARTS (the ids it must answer), _DESIGN_RECF, _DVAL_RF
-# (intake's records), _DVAL_REPO. Each requirement holds or has a finding about
+# (intake's records), _DVAL_REPO and _DVAL_BASE (the repository, and the code
+# from before the change: a new-owner quote must be in that code only, #2555
+# F7c; a status quote in either, a document's line being new). Each requirement holds or has a finding about
 # it; each part is noted or has a finding about it, never both; each finding
 # names a problem, an ACCEPTED IF and a quote that is there. A finding already
 # open about the same thing for the same problem is kept, not made twice; a
@@ -188,8 +190,11 @@ _dval_hold() {
     # Every quote is checked: one that is not there never stops the run.
     while IFS=$'\x1f' read -r k t a q; do
         [[ -n "$k" ]] || continue
-        if [[ "$t" == new-owner || "$t" == status ]]; then
-            judge_quote_check_v ok "$q" "" "$_DVAL_REPO" && continue
+        if [[ "$t" == new-owner ]]; then
+            judge_quote_check_v ok "$q" "" "${_DVAL_BASE:-$_DVAL_REPO}" "${_DVAL_BASE:-$_DVAL_REPO}" && continue
+            _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok in the code from before this change"
+        elif [[ "$t" == status ]]; then
+            judge_quote_check_v ok "$q" "" "$_DVAL_REPO" "$_DVAL_BASE" && continue
             _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $ok"
         else
             # A part's quote is at least three of its words (#2567), so it names that part.
@@ -254,7 +259,7 @@ _design_validate() {
     if [[ -n "$_allr" ]]; then reqv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$_allr" "" "$rf" 2>/dev/null)" "$rf" 2>/dev/null)"; fi
     desv="$(zb_rec_render_prompt "$(zb_rec_message engine design "$ids" "" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
     local _DESIGN_RECF="$rec"
-    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_TIER="$tier"
+    _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_QS="$qs" _DVAL_SHOWN="$shown" _DVAL_ISSUE="$issue" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_BASE="${_DESIGN_BASE_DIR:-}" _DVAL_TIER="$tier"
     local framed
     framed="$(stage_prompt_compose_text --fresh "$(_dval_prompt_own)" \
         "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \

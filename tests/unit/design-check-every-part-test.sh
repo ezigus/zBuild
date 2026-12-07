@@ -21,6 +21,10 @@
 #             is a finding about it
 # E6 [change] each decision needs an answer; an answer without one is asked
 #             again, naming it
+# E7 [change] a step that builds a new owner where one exists is a finding
+#             (new-owner), its quote a line of the existing owner, checked in
+#             the code from before the change only: a file only the working
+#             copy has is refused
 # E8 [guard]  a design with no decisions is asked about none
 # E9 [change] a decisions-only change asks only about the decision again; the
 #             requirements are not asked again, though they and the issue's
@@ -78,6 +82,7 @@ files: core/pipeline/runner.sh'
 DECI=$'\n\nDSDECI: proposed — The claim lives in core/claim/claim.sh, which calls gh issue edit itself.\ntype: decision'
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-1","text":"the run adds the claimed label before the first stage"}]}')"
 ISSUE='ISSUE-WORDS-2567: claim through the coordinator'
+QCODE='plugins/claim/plugin.sh | claim_coordinator_claim() { gh issue edit "$1" --add-label "$2"; }'
 TERMS='- **Claim coordinator:** the ADR-005 plugin kind. The engine calls its claim and release hooks through the plugin registry. The label calls (gh issue edit) live in the plugin, not in core/.'
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: proposed — holds'
 OKS=$'\n\nDSBRDG-1: proposed — holds\n\nDSSHAP-1: proposed — holds'
@@ -119,6 +124,14 @@ assert_contains "[E5] ...a finding about it" "$FX" "DSDECI-1|validator:contradic
 _fresh; _run "$OK$OKS"
 assert_eq "[E6] no answer for the decision: the answer cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E6] ...and the re-ask names it" "$(cat "$_P_FILE")" "DSDECI-1 has no answer"
+
+print_test_section "E7: a new owner where one exists"
+mkdir -p "$XR/core"; printf 'claim_now() { gh issue edit "$1"; }\n' > "$XR/core/new.sh"
+_fresh; _run "$OK"$'\n\nDSSHAP-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: the plugin already adds the label" new-owner DSBRDG-1 "$QCODE")"
+assert_eq "[E7] a new-owner finding quoting the existing owner is taken" "" "$_DESIGN_VAL_OUTCOME"
+assert_contains "[E7] ...a finding about the step" "$FX" "DSBRDG-1|validator:new-owner|the step: the plugin already adds the label"
+_fresh; _run "$OK"$'\n\nDSSHAP-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: core/new.sh already does it" new-owner DSBRDG-1 'core/new.sh | claim_now() { gh issue edit "$1"; }')"
+assert_eq "[E7] ...a quote of a file only the working copy has is refused" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "E8: no decisions"
 _fresh ""; _run "$OK$OKS"

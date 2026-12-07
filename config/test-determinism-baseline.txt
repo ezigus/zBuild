@@ -163,7 +163,6 @@ own-code|tests/unit/judge-reply-format-test.sh|route_to_model() {
 own-code|tests/unit/judge-reply-format-test.sh|route_to_model() { local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$_R1"; }
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
 own-code|tests/unit/doc-generate-all-test.sh|route_to_model_cli() {
-own-code|tests/unit/design-stable-ids-test.sh|_check() {   # <acceptance lines...> — runs the checks; $V = violations, $P = plain words
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_is_active_run() { [[ "$1" == "oldrun" ]]; }
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_issue_state() { case "$1" in 100) printf 'open';; 200) printf 'closed';; \
 own-code|tests/unit/cleanup-new-reclaimers-test.sh|_cleanup_issue_closed_age_days() { [[ "$1" == "200" ]] && printf '30'; }
@@ -464,10 +463,6 @@ own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_runner_stage_sto
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|_update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }
 own-code|tests/unit/runner-map-parallel-stage-envelope-test.sh|template_stage_blocking()        { printf '%s' "$_spec4_blocking"; }
 own-code|tests/unit/output-check-memo-test.sh|eb_emit_event() { printf '%s\n' "$*" >> "$ZBUILD_EVENTS_JSONL"; }
-own-code|tests/unit/design-refines-newest-try-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-refines-newest-try-test.sh|route_to_model() { printf '%s\n' "$2" > "$TEST_TEMP_DIR/prompt"; return 0; }
-own-code|tests/unit/design-refines-newest-try-test.sh|route_to_model() { printf '%s' "$_CUT_DRAFT" > "$_F_DRAFT"; return "$_CUT_RC"; }
-own-code|tests/unit/design-refines-newest-try-test.sh|route_to_model() { printf '%s\n' "$2" > "$TEST_TEMP_DIR/prompt"; cp "$_F_DRAFT" "$TEST_TEMP_DIR/draft-at-call" 2>/dev/null; return 0; }
 own-code|tests/unit/numbered-findings-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/numbered-findings-test.sh|route_to_model() { printf '%s' "$_DESIGN_BODY" > "$(zb_test_prompt_write_path "$2")"; return 0; }
 own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
@@ -558,9 +553,6 @@ own-code|tests/unit/route-cli-redaction-test.sh|route_to_model() {
 own-code|tests/unit/core-output-stage-io-banner-divider-test.sh|template_stage_io_dests()      { printf '%s\n' "$_MOCK_DESTS"; }
 own-code|tests/unit/core-output-stage-io-banner-divider-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/core-output-stage-io-banner-divider-test.sh|template_stage_io_redact()     { printf ''; }
-own-code|tests/unit/design-one-form-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/design-one-form-test.sh|( route_to_model() { return 1; }
-own-code|tests/unit/design-one-form-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/stage-io-cycle-kind-goldens-test.sh|template_stage_io_dests()      { printf ''; }
 own-code|tests/unit/stage-io-cycle-kind-goldens-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-cycle-kind-goldens-test.sh|template_stage_io_redact()     { printf ''; }
@@ -669,9 +661,6 @@ own-code|tests/unit/design-v2-result-contract-test.sh|atomic_write() {
 own-code|tests/unit/file-mode-kept-on-replace-test.sh|_ta_emit() { :; }
 own-code|tests/unit/design-writes-as-it-goes-test.sh|route_to_model() {
 own-code|tests/unit/design-writes-as-it-goes-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/design-stray-file-recovery-test.sh|route_to_model() {
-own-code|tests/unit/design-stray-file-recovery-test.sh|apply_scope_redaction() {
-own-code|tests/unit/design-stray-file-recovery-test.sh|atomic_write() {
 own-code|tests/unit/design-check-instead-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/design-check-instead-test.sh|route_to_model() {
 own-code|tests/unit/design-check-instead-test.sh|_route_loop_close_final_banner() { return 0; }
