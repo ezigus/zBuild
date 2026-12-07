@@ -153,6 +153,9 @@ _dval_hold() {
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
                 elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
                 elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown, about: <its id>"]
+                # #2467 (ADR-073 §5): untestable is for a Then or an And, duplicate for a When.
+                elif $c == "untestable" and ($o.text | test("^\\s*(Then|And)\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): untestable is only for a Then or an And: start the finding with the line, Then: or And:"]
+                elif $c == "duplicate" and ($o.text | test("^\\s*When\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): duplicate is only for the When: start the finding with When:"]
                 elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
                 elif ($o.fields.quote // "") == "" then .soft += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
                 elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .soft += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]

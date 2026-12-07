@@ -17,6 +17,8 @@
 #             design in its records (#2678: design's records)
 # I3 [change] an untestable or how finding with no ACCEPTED IF cannot be used,
 #             and the re-ask says so
+# I7 [change] (#2467 J5) untestable is only for a Then or an And, duplicate only
+#             for a When: another line is asked again, then left out
 # I4 [change] a none finding about a requirement is taken, not refused
 # I5 [change] a requirement found none stops design `misconfigured`, its
 #             reason naming the requirement and why, for the issue's owner
@@ -78,6 +80,13 @@ assert_eq "[I3] an untestable finding with no ACCEPTED IF cannot be used" "unusa
 assert_contains "[I3] ...and the re-ask says so" "$(cat "$_P_FILE")" "DSCHCK says no ACCEPTED IF"
 _run "$OK$(_f "Then: it says how" how DSCLAI-1 "the run stops for it")"
 assert_eq "[I3] a how finding with no ACCEPTED IF cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
+
+print_test_section "I7: untestable on a Then, duplicate on a When"
+_run "$OK$(_f "When: it is what a file contains — ACCEPTED IF: the event is emitted" untestable DSCLAI-1 "a run starts on an issue")"
+assert_eq "[I7] untestable on a When: asked again, then the check is unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
+assert_contains "[I7] ...the re-ask says so" "$(cat "$_P_FILE")" "untestable is only for a Then or an And"
+_run "$OK$(_f "Then: another SPEC has this action — ACCEPTED IF: one SPEC has it" duplicate DSCLAI-1 "the run stops")"
+assert_eq "[I7] duplicate on a Then: asked again, then the check is unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "I4: none is read"
 _run $'DSCLAI-1: proposed — holds'"$(_f "nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see" none RQCLAM-1 "a refused claim is reported as an event")"

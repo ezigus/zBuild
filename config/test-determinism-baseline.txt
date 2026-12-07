@@ -424,11 +424,6 @@ own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
 own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
 own-code|tests/unit/design-all-checks-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/design-all-checks-test.sh|route_to_model() {
-own-code|tests/unit/gwt-judges-test.sh|route_to_model() {
-own-code|tests/unit/gwt-judges-test.sh|route_to_model() { zb_test_coverage_ok "$2"; }
-own-code|tests/unit/gwt-judges-test.sh|route_to_model() {
-own-code|tests/unit/gwt-judges-test.sh|route_to_model_loop() {
-own-code|tests/unit/gwt-judges-test.sh|route_to_model() { printf 'LOOP-1: untestable | WHY: round 1 cannot be seen from outside | ACCEPTED IF: it is accepted | QUOTE: "the inner loop is at round 1"\n'; }
 own-code|tests/unit/write-boundary-window-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
 own-code|tests/unit/write-boundary-degraded-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
 own-code|tests/unit/requirements-list-test.sh|route_to_model() {

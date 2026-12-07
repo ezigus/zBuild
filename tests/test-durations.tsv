@@ -96,7 +96,6 @@
 13	tests/integration/core-pipeline-cycle-blocked-integration-test.sh
 13	tests/integration/resume-fresh-run-test.sh
 13	tests/unit/checks-see-source-test.sh
-13	tests/unit/gwt-judges-test.sh
 13	tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh
 12	plugins/agent/issue-check/tests/issue-check-test.sh
 12	tests/integration/claim-holder-status-comment-test.sh

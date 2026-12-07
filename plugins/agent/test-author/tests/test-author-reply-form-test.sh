@@ -23,6 +23,8 @@
 # TR5 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
 #              own item: the good verdicts are kept though the check ends
 #              unusable, and the next check asks only for what is missing
+# TR6 [change] (#2467 T4) its check may raise a test that is not laid out in its
+#              sections (check: sections)
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -105,6 +107,14 @@ _JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding not raised again is closed" "DSFLAG-1|closed" \
     "$_TA_CHECK_UNTESTABLE|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].state')"
+
+# ── TR6 ──────────────────────────────────────────────────────────────────────
+printf '# no sections\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; printf '%s\n' "$_JUDGE"; }
+_JUDGE=$'TACHCK: open — the test has no Given, When and Then sections — ACCEPTED IF: it is laid out in its sections\ncheck: sections\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # no sections'
+_ta_check "$D" "$R" T2 "$A"
+assert_contains "[TR6] the check is told it may raise a test not in its sections" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "sections for a test not laid out in its sections"
+assert_eq "[TR6] ...and such a finding is taken" "validator:sections" "$(_rec '[.records[] | select(.fields.check == "validator:sections" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
 ( source "$REPO_ROOT/scripts/lib/stage-result.sh"
