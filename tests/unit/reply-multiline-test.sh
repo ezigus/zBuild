@@ -22,13 +22,8 @@
 #             holds ';' stays one requirement
 # Q2 [change] issue-acceptance keeps a wrapped UNMET whole (#2464: its WHY and
 #             QUOTE on the lines that continue it)
-# Q3 [change] design's coverage check reads its item lines bulleted, one per
-#             line, a wrapped one whole
-#             or as bullets, and never splits one on ';'
-# Q4 [change] test-author's check reads a part's WHY wrapped onto the next
-#             line, and one holding '|', whole (#2467: a line per part)
-# Q5 [change] test-author keeps a wrapped ANSWER whole
-# Q6 [change] build reads a wrapped "the test is wrong:" and "not reproduced:"
+# (Q3-Q6: design's check, test-author and its check, and build answer in the
+#  record form, where a line starting "| " carries on: record-reply-test.sh P3.)
 # Q7 [change] a COMMIT_SUMMARY whose text is on the next line is read
 set -uo pipefail
 
@@ -108,58 +103,6 @@ assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '[.records[] | select
 _q2="$TEST_TEMP_DIR/q2/state/artifacts/issue-acceptance-result.json"
 assert_contains "[Q2] a wrapped UNMET is kept whole" "$(jq -r '[.data.unmet[]?, .data.findings[]?.text?] | map(strings) | join("\n")' "$_q2" 2>/dev/null)" "so a hung retry blocks forever"
 assert_contains "[Q2] ...with the quote on its continued line" "$(jq -r '.data.unmet[0] // ""' "$_q2" 2>/dev/null)" '"the retry is bounded"'
-
-# ── Q3 ───────────────────────────────────────────────────────────────────────
-(
-    source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    d="$TEST_TEMP_DIR/q3.md"
-    printf '# Design\n```acceptance\nSPEC-1[code]: x covers: R-1\nTESTFILES:\nSPEC-1: tests/a.sh\nWIRING: none\n```\n' > "$d"
-    route_to_model() { printf -- '- R-1: covered\n- R-2: uncovered | WHY: retries 3 times; then exits 2 | ACCEPTED IF: it is accepted | QUOTE: "retries"\n- R-3: uncovered | WHY: names the file,\n  and only the file | ACCEPTED IF: it is accepted | QUOTE: "names"\n- SPEC-1: ok\n'; }
-    _design_coverage "$d" $'- R-1: x\n- R-2: retries\n- R-3: names' T2 >/dev/null 2>&1
-    printf '%s\n' "${_DESIGN_UNCOVERED[@]}" > "$TEST_TEMP_DIR/q3.txt"
-)
-_q3="$(cat "$TEST_TEMP_DIR/q3.txt" 2>/dev/null)"
-assert_contains "[Q3] a bulleted item, wrapped, is read whole" "$_q3" "R-3: names the file, and only the file"
-assert_contains "[Q3] ...and one holding ';' stays one" "$_q3" "R-2: retries 3 times; then exits 2"
-assert_eq "[Q3] ...two items" "2" "$(grep -c . "$TEST_TEMP_DIR/q3.txt" 2>/dev/null || true)"
-
-# ── Q4 ───────────────────────────────────────────────────────────────────────
-# #2467: test-author's check answers a line per part of a SPEC.
-(
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-    _parts=($'Then 1\tThen\tit counts the lines of the file')
-    _r=""; zb_reply_join_v _r $'SPEC-1 Then: missing | WHY: it checks grep x | wc -l,\n  not the file | ACCEPTED IF: it counts the lines of the file | QUOTE: "it counts the lines of the file"\nSPEC-2: ok'
-    _sc_judge "$_r" SPEC-1 _parts "it counts the lines of the file" "$TEST_TEMP_DIR" "SPEC-1[code]: it counts the lines of the file"
-    printf '%s\n' "$_SC_V" "${_SC_F//$'\x1e'/ ~ }" > "$TEST_TEMP_DIR/q4.txt"
-    # #2470: a line about an And, after a line that is fine, starts a unit of its own.
-    _r=""; zb_reply_join_v _r $'SPEC-1: ok\nSPEC-2 And: missing | WHY: nothing\n  asserts it | QUOTE: "x"'
-    printf '%s\n' "$_r" > "$TEST_TEMP_DIR/q4b.txt"
-)
-assert_eq "[Q4] the part's verdict is read" "partial" "$(sed -n 1p "$TEST_TEMP_DIR/q4.txt" 2>/dev/null)"
-assert_contains "[Q4] a WHY wrapped onto the next line, holding '|', is read whole" "$(sed -n 2p "$TEST_TEMP_DIR/q4.txt" 2>/dev/null)" \
-    "it checks grep x | wc -l, not the file"
-assert_eq "[Q4] a line about an And is its own unit, its WHY read whole" \
-    $'SPEC-1: ok\nSPEC-2 And: missing | WHY: nothing asserts it | QUOTE: "x"' "$(cat "$TEST_TEMP_DIR/q4b.txt" 2>/dev/null)"
-
-# ── Q5 ───────────────────────────────────────────────────────────────────────
-(
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-    _TA_ANSWERS=()
-    _ta_collect_answers $'ANSWER test finding 2: done — rewrote the fixture so it\n  runs against the merge-base\nLOOP_COMPLETE'
-    printf '%s' "${_TA_ANSWERS[0]:-}" > "$TEST_TEMP_DIR/q5.txt"
-)
-assert_eq "[Q5] a wrapped ANSWER is kept whole" "test finding 2: done — rewrote the fixture so it runs against the merge-base" \
-    "$(cat "$TEST_TEMP_DIR/q5.txt" 2>/dev/null)"
-
-# ── Q6 ───────────────────────────────────────────────────────────────────────
-(
-    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    _build_test_wrong $'ANSWER test finding 1: wrong — the test is wrong:\n  tests/x-test.sh: asserts the old exit code' > "$TEST_TEMP_DIR/q6a.txt"
-    _build_not_reproduced $'ANSWER test finding 2: wrong — not reproduced:\n  tests/y-test.sh' > "$TEST_TEMP_DIR/q6b.txt"
-)
-assert_eq "[Q6] a wrapped 'the test is wrong' answer is read" "test finding 1: tests/x-test.sh: asserts the old exit code" \
-    "$(cat "$TEST_TEMP_DIR/q6a.txt" 2>/dev/null)"
-assert_eq "[Q6] ...and a wrapped 'not reproduced'" "tests/y-test.sh" "$(cat "$TEST_TEMP_DIR/q6b.txt" 2>/dev/null)"
 
 # ── Q7 ───────────────────────────────────────────────────────────────────────
 (
