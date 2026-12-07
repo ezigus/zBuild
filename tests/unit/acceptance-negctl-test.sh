@@ -12,6 +12,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
@@ -32,7 +38,7 @@ REPO="$(setup_git_temp_repo negctl-repo)"   # main @ seed (baseline state)
     # SPEC-1 — load-bearing: requires impl.sh (absent at baseline → fails there)
     cat > tests/nc-a-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
@@ -42,14 +48,14 @@ EOF
     # SPEC-2 — tautological: passes regardless of impl
     cat > tests/nc-b-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-2] something is fine
+# [DSSPEC-2] something is fine
 exit 0
 EOF
 
     # SPEC-3 — broken stub: fails at baseline AND head (never passes)
     cat > tests/nc-c-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-3] not yet implemented
+# [DSSPEC-3] not yet implemented
 exit 1
 EOF
 
@@ -57,7 +63,7 @@ EOF
     # compares to its own default; true at baseline AND head (inert).
     cat > tests/nc-d-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-4] cross-run state persists
+# [DSSPEC-4] cross-run state persists
 declare -A _CYCLE_TIMEOUT_RUN_CROSS=()
 val="${_CYCLE_TIMEOUT_RUN_CROSS[build-test/build]:-0}"
 [[ "$val" == "0" ]] && exit 0 || exit 1
@@ -69,19 +75,8 @@ EOF
 )
 
 # design.md naming the 4 SPECs (their tests are found by tag, #2508)
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF'
-# Design
-```scope
-impl.sh
-```
-```acceptance
-SPEC-1: feature is implemented
-SPEC-2: something is fine
-SPEC-3: not yet implemented
-SPEC-4: cross-run state persists
-```
-EOF
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+_design_at "$DM" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSSPEC: proposed — something is fine\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something is fine\n\nDSSPEC: proposed — not yet implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not yet implemented\n\nDSSPEC: proposed — cross-run state persists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: cross-run state persists\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 set +e
 OUT="$(acceptance_negctl_check "$DM" "$REPO")"; RC=$?
@@ -89,13 +84,13 @@ set -e
 
 # ── Assertions ────────────────────────────────────────────────────────────────
 assert_eq "NC-A: load-bearing SPEC-1 → PASS" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<<"$OUT")"
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT")"
 assert_eq "NC-B: tautological SPEC-2 → FAIL tautology" \
-    "NEGCTL FAIL SPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT")"
+    "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT")"
 assert_eq "NC-C: broken stub SPEC-3 → FAIL not_passing_at_head" \
-    "NEGCTL FAIL SPEC-3 not_passing_at_head" "$(grep 'SPEC-3' <<<"$OUT")"
+    "NEGCTL FAIL DSSPEC-3 not_passing_at_head" "$(grep 'SPEC-3' <<<"$OUT")"
 assert_eq "NC-D: #844-class tautology SPEC-4 → FAIL tautology" \
-    "NEGCTL FAIL SPEC-4 tautology" "$(grep 'SPEC-4' <<<"$OUT")"
+    "NEGCTL FAIL DSSPEC-4 tautology" "$(grep 'SPEC-4' <<<"$OUT")"
 assert_eq "overall rc=1 (≥1 spec failed the control)" "1" "$RC"
 
 # ── NC-E: no_impl_delta when merge-base == HEAD (commit on main, no branch) ────
@@ -103,14 +98,14 @@ REPO2="$(setup_git_temp_repo negctl-repo2)"
 (
     cd "$REPO2"
     mkdir -p tests
-    printf '#!/usr/bin/env bash\n# [SPEC-1] x\nexit 0\n' > tests/x-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] x\nexit 0\n' > tests/x-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "on main"
 )
-DM2="$REPO2/design.md"
-printf '```acceptance\nSPEC-1: x\n```\n' > "$DM2"
+DM2="$TEST_TEMP_DIR/designs/${REPO2##*/}/design-records.json"
+_design_at "$DM2" $'DSSPEC: proposed — x\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: x\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT2="$(acceptance_negctl_check "$DM2" "$REPO2")"; RC2=$?; set -e
 assert_eq "[SPEC-2] NC-E: merge-base==HEAD → per-SPEC SKIP no_impl_delta" \
-    "NEGCTL SKIP SPEC-1 no_impl_delta" "$(grep 'SPEC-1' <<<"$OUT2")"
+    "NEGCTL SKIP DSSPEC-1 no_impl_delta" "$(grep 'SPEC-1' <<<"$OUT2")"
 assert_eq "[SPEC-2] NC-E: skip is not a failure (rc=0)" "0" "$RC2"
 
 # ── NC-F…NC-F7 retired with [guard] (#2304, ADR-069). A done or no-code
@@ -127,21 +122,17 @@ if command -v timeout >/dev/null 2>&1; then
         mkdir -p tests
         printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
         # A tagged test that sleeps well past a tiny timeout.
-        printf '#!/usr/bin/env bash\n# [SPEC-1] slow feature\nsleep 30\n' > tests/slow-test.sh
+        printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow feature\nsleep 30\n' > tests/slow-test.sh
         chmod +x tests/slow-test.sh impl.sh
         "$GIT" add -A; "$GIT" commit -q -m "feat: slow tagged test"
     )
-    DM4="$REPO4/design.md"
-    cat > "$DM4" <<'EOF'
-```acceptance
-SPEC-1: slow feature
-```
-EOF
+    DM4="$TEST_TEMP_DIR/designs/${REPO4##*/}/design-records.json"
+    _design_at "$DM4" $'DSSPEC: proposed — slow feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     set +e
     OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 acceptance_negctl_check "$DM4" "$REPO4")"; RC4=$?
     set -e
-    assert_eq "NC-G: timeout → NEGCTL ERROR timeout:SPEC-1 (infra, not not_passing_at_head)" \
-        "NEGCTL ERROR timeout:SPEC-1" "$(grep 'SPEC-1' <<<"$OUT4")"
+    assert_eq "NC-G: timeout → NEGCTL ERROR timeout:DSSPEC-1 (infra, not not_passing_at_head)" \
+        "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT4")"
     assert_eq "NC-G: timeout is not classified not_passing_at_head" \
         "" "$(grep 'not_passing_at_head' <<<"$OUT4")"
     assert_eq "NC-G: timeout yields overall rc=1 (gate records it)" "1" "$RC4"
@@ -152,9 +143,9 @@ EOF
     ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_ARTIFACT_DIR="$LOGDIR" \
         acceptance_negctl_check "$DM4" "$REPO4" >/dev/null 2>&1
     set -e
-    [[ -f "$LOGDIR/negctl/negctl-SPEC-1.log" ]] \
-        && assert_pass "NC-H: negctl-SPEC-1.log artifact written for diagnosis" \
-        || assert_fail "NC-H: expected negctl-SPEC-1.log artifact" "missing"
+    [[ -f "$LOGDIR/negctl/negctl-DSSPEC-1.log" ]] \
+        && assert_pass "NC-H: negctl-DSSPEC-1.log artifact written for diagnosis" \
+        || assert_fail "NC-H: expected negctl-DSSPEC-1.log artifact" "missing"
 else
     assert_pass "NC-G: skipped (no 'timeout' binary available)"
 fi
@@ -175,7 +166,7 @@ if command -v python3 >/dev/null 2>&1; then
         # fails under bash so the old hardcoded-bash runner can't execute it.
         cat > tests/py-lb-test.py <<'PYEOF'
 #!/usr/bin/env python3
-# [SPEC-1] load-bearing python spec
+# [DSSPEC-1] load-bearing python spec
 import os, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.exit(0 if os.path.exists(os.path.join(root, 'impl_py.sh')) else 1)
@@ -184,7 +175,7 @@ PYEOF
         # SPEC-2 fixture — tautological: always exits 0; Python syntax fails under bash.
         cat > tests/py-taut-test.py <<'PYEOF'
 #!/usr/bin/env python3
-# [SPEC-2] tautological python spec
+# [DSSPEC-2] tautological python spec
 import sys
 sys.exit(0)
 PYEOF
@@ -194,23 +185,18 @@ PYEOF
         "$GIT" commit -q -m "feat: python testfile fixtures"
     )
 
-    DM5="$REPO5/design.md"
-    cat > "$DM5" <<'EOF'
-```acceptance
-SPEC-1: load-bearing python spec
-SPEC-2: tautological python spec
-```
-EOF
+    DM5="$TEST_TEMP_DIR/designs/${REPO5##*/}/design-records.json"
+    _design_at "$DM5" $'DSSPEC: proposed — load-bearing python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: load-bearing python spec\n\nDSSPEC: proposed — tautological python spec\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tautological python spec\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
     set +e
     OUT5="$(ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files}' acceptance_negctl_check "$DM5" "$REPO5")"
     RC5=$?
     set -e
 
-    assert_eq "[SPEC-1] non-bash runner: load-bearing py spec → NEGCTL PASS SPEC-1" \
-        "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<<"$OUT5")"
-    assert_eq "[SPEC-2] non-bash runner: tautological py spec → NEGCTL FAIL SPEC-2 tautology" \
-        "NEGCTL FAIL SPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT5")"
+    assert_eq "[SPEC-1] non-bash runner: load-bearing py spec → NEGCTL PASS DSSPEC-1" \
+        "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT5")"
+    assert_eq "[SPEC-2] non-bash runner: tautological py spec → NEGCTL FAIL DSSPEC-2 tautology" \
+        "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT5")"
 else
     assert_pass "[SPEC-1] skipped — python3 not available in this environment"
     assert_pass "[SPEC-2] skipped — python3 not available in this environment"
@@ -246,21 +232,17 @@ REPO_K="$(setup_git_temp_repo negctl-repo-k)"
     # Only a test file in the diff — no production code changed.
     cat > tests/nc-k-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-1] test-only change
+# [DSSPEC-1] test-only change
 exit 0
 EOF
     chmod +x tests/nc-k-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: test-only change"
 )
-DM_K="$REPO_K/design.md"
-cat > "$DM_K" <<'EOF'
-```acceptance
-SPEC-1: test-only change
-```
-EOF
+DM_K="$TEST_TEMP_DIR/designs/${REPO_K##*/}/design-records.json"
+_design_at "$DM_K" $'DSSPEC: proposed — test-only change\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only change\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_K="$(acceptance_negctl_check "$DM_K" "$REPO_K")"; RC_K=$?; set -e
-assert_eq "[SPEC-3] test-only diff → NEGCTL SKIP SPEC-1 no_prod_delta" \
-    "NEGCTL SKIP SPEC-1 no_prod_delta" "$(grep 'SPEC-1' <<<"$OUT_K")"
+assert_eq "[SPEC-3] test-only diff → NEGCTL SKIP DSSPEC-1 no_prod_delta" \
+    "NEGCTL SKIP DSSPEC-1 no_prod_delta" "$(grep 'SPEC-1' <<<"$OUT_K")"
 assert_eq "[SPEC-3] test-only diff skip yields rc=0" "0" "$RC_K"
 
 # ── NC-K2: [SPEC-3] multi-SPEC test-only diff → one SKIP line per declared SPEC ──
@@ -271,33 +253,28 @@ REPO_K2="$(setup_git_temp_repo negctl-repo-k2)"
     mkdir -p tests
     cat > tests/nc-k2a-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-1] test-only spec one
+# [DSSPEC-1] test-only spec one
 exit 0
 EOF
     cat > tests/nc-k2b-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-2] test-only spec two
+# [DSSPEC-2] test-only spec two
 exit 0
 EOF
     chmod +x tests/nc-k2a-test.sh tests/nc-k2b-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: test-only two-SPEC change"
 )
-DM_K2="$REPO_K2/design.md"
-cat > "$DM_K2" <<'EOF'
-```acceptance
-SPEC-1: test-only spec one
-SPEC-2: test-only spec two
-```
-EOF
+DM_K2="$TEST_TEMP_DIR/designs/${REPO_K2##*/}/design-records.json"
+_design_at "$DM_K2" $'DSSPEC: proposed — test-only spec one\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only spec one\n\nDSSPEC: proposed — test-only spec two\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only spec two\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_K2="$(acceptance_negctl_check "$DM_K2" "$REPO_K2")"; RC_K2=$?; set -e
 # `grep -c` prints 0 AND exits 1 on no-match, so `|| echo 0` would emit "0\n0"
 # and make the mismatch message unreadable on the failure this asserts.
 assert_eq "[SPEC-3] NC-K2: two-SPEC no_prod_delta → exactly two SKIP lines" \
     "2" "$(grep -c 'NEGCTL SKIP' <<<"$OUT_K2" || true)"
 assert_eq "[SPEC-3] NC-K2: SPEC-1 SKIP line present" \
-    "NEGCTL SKIP SPEC-1 no_prod_delta" "$(grep 'SPEC-1' <<<"$OUT_K2")"
+    "NEGCTL SKIP DSSPEC-1 no_prod_delta" "$(grep 'SPEC-1' <<<"$OUT_K2")"
 assert_eq "[SPEC-3] NC-K2: SPEC-2 SKIP line present" \
-    "NEGCTL SKIP SPEC-2 no_prod_delta" "$(grep 'SPEC-2' <<<"$OUT_K2")"
+    "NEGCTL SKIP DSSPEC-2 no_prod_delta" "$(grep 'SPEC-2' <<<"$OUT_K2")"
 assert_eq "[SPEC-3] NC-K2: rc=0 (no_prod_delta is not a failure)" "0" "$RC_K2"
 
 # ── NC-K3: [SPEC-2] unreadable SPEC roster still emits a whole-run SKIP line ─────
@@ -324,7 +301,7 @@ REPO_L="$(setup_git_temp_repo negctl-repo-l)"
     printf '#!/usr/bin/env bash\nmy_l_feature() { return 0; }\n' > impl_l.sh
     cat > tests/nc-l-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-1] load-bearing: impl_l.sh must exist
+# [DSSPEC-1] load-bearing: impl_l.sh must exist
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl_l.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
@@ -333,17 +310,13 @@ EOF
     chmod +x tests/nc-l-test.sh impl_l.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: impl + test (mixed diff)"
 )
-DM_L="$REPO_L/design.md"
-cat > "$DM_L" <<'EOF'
-```acceptance
-SPEC-1: load-bearing test for impl_l
-```
-EOF
+DM_L="$TEST_TEMP_DIR/designs/${REPO_L##*/}/design-records.json"
+_design_at "$DM_L" $'DSSPEC: proposed — load-bearing test for impl_l\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: load-bearing test for impl_l\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_L="$(acceptance_negctl_check "$DM_L" "$REPO_L")"; RC_L=$?; set -e
 assert_eq "[SPEC-3] mixed diff does NOT emit no_prod_delta skip" \
     "" "$(grep 'no_prod_delta' <<<"$OUT_L")"
-assert_eq "[SPEC-3] mixed diff runs full negctl → NEGCTL PASS SPEC-1" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<<"$OUT_L")"
+assert_eq "[SPEC-3] mixed diff runs full negctl → NEGCTL PASS DSSPEC-1" \
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_L")"
 
 # ── NC-M: [SPEC-1][SPEC-2] a SPEC's candidates are the files holding its tag ─────
 # #2508 (ADR-069 §11): design names no files; negctl runs, for each SPEC, only
@@ -363,7 +336,7 @@ REPO_M="$(setup_git_temp_repo negctl-repo-m)"
     # report PASS SPEC-2.
     cat > tests/nc-m-lb-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-1] per-SPEC load-bearing
+# [DSSPEC-1] per-SPEC load-bearing
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl_m.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
@@ -373,29 +346,24 @@ EOF
     # SPEC-2 file: tautological — always exits 0 regardless of impl_m.sh
     cat > tests/nc-m-taut-test.sh <<'EOF'
 #!/usr/bin/env bash
-# [SPEC-2] per-SPEC tautological
+# [DSSPEC-2] per-SPEC tautological
 exit 0
 EOF
 
     chmod +x tests/nc-m-lb-test.sh tests/nc-m-taut-test.sh impl_m.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: per-SPEC negctl fixture"
 )
-DM_M="$REPO_M/design.md"
-cat > "$DM_M" <<'EOF'
-```acceptance
-SPEC-1[change]: per-SPEC load-bearing
-SPEC-2[change]: per-SPEC tautological
-```
-EOF
+DM_M="$TEST_TEMP_DIR/designs/${REPO_M##*/}/design-records.json"
+_design_at "$DM_M" $'DSSPEC: proposed — per-SPEC load-bearing\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: per-SPEC load-bearing\n\nDSSPEC: proposed — per-SPEC tautological\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: per-SPEC tautological\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 set +e; OUT_M="$(acceptance_negctl_check "$DM_M" "$REPO_M")"; RC_M=$?; set -e
-assert_eq "[SPEC-1] NC-M: the load-bearing file holding SPEC-1's tag → NEGCTL PASS SPEC-1" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<<"$OUT_M")"
-assert_eq "[SPEC-2] NC-M: the tautological file holding SPEC-2's tag → NEGCTL FAIL SPEC-2 tautology" \
-    "NEGCTL FAIL SPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT_M")"
+assert_eq "[SPEC-1] NC-M: the load-bearing file holding SPEC-1's tag → NEGCTL PASS DSSPEC-1" \
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_M")"
+assert_eq "[SPEC-2] NC-M: the tautological file holding SPEC-2's tag → NEGCTL FAIL DSSPEC-2 tautology" \
+    "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'SPEC-2' <<<"$OUT_M")"
 # SPEC-2 must NOT ride SPEC-1's passing control (sibling isolation)
 assert_eq "[SPEC-2] NC-M: SPEC-2 does not emit PASS via a sibling's file" \
-    "0" "$(grep -c 'NEGCTL PASS SPEC-2' <<<"$OUT_M" || true)"
+    "0" "$(grep -c 'NEGCTL PASS DSSPEC-2' <<<"$OUT_M" || true)"
 
 # ── NC-N: #1567 — _negctl_run scrubs inherited ZBUILD_STAGE_IO_* render steering ─
 # The pipeline sets ZBUILD_STAGE_IO_SEQ_LABEL ("5.1.1") / ZBUILD_STAGE_IO_PERSONA
@@ -501,19 +469,15 @@ REPO_Q="$(setup_git_temp_repo negctl-repo-q)"
     "$GIT" checkout -q -b feature
     mkdir -p tests
     printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-    printf '#!/usr/bin/env bash\n# [SPEC-1] sigkill-rc fixture\nexit 137\n' > tests/sigkill-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] sigkill-rc fixture\nexit 137\n' > tests/sigkill-test.sh
     chmod +x tests/sigkill-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: rc=137 fixture"
 )
-DM_Q="$REPO_Q/design.md"
-cat > "$DM_Q" <<'EOF'
-```acceptance
-SPEC-1: sigkill-rc fixture
-```
-EOF
+DM_Q="$TEST_TEMP_DIR/designs/${REPO_Q##*/}/design-records.json"
+_design_at "$DM_Q" $'DSSPEC: proposed — sigkill-rc fixture\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: sigkill-rc fixture\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; OUT_Q="$(acceptance_negctl_check "$DM_Q" "$REPO_Q")"; RC_Q=$?; set -e
-assert_eq "[SPEC-4] rc=137 TESTFILE → NEGCTL ERROR timeout:SPEC-1 (not not_passing_at_head)" \
-    "NEGCTL ERROR timeout:SPEC-1" "$(grep 'SPEC-1' <<<"$OUT_Q")"
+assert_eq "[SPEC-4] rc=137 TESTFILE → NEGCTL ERROR timeout:DSSPEC-1 (not not_passing_at_head)" \
+    "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<<"$OUT_Q")"
 assert_eq "[SPEC-4] rc=137 TESTFILE does not emit not_passing_at_head" \
     "" "$(grep 'not_passing_at_head' <<<"$OUT_Q")"
 
@@ -544,7 +508,7 @@ ZBUILD_ACCEPTANCE_RUN_CMD="pytest {files}" \
     _negctl_spec_log_check "$LOGDIR_V/cap.log" "SPEC-2"; LV_CUSTOM=$?
 # A tag that appears only in a comment/header carries no ✓ or ✗ — not evidence
 # that it held, so it must stay inconclusive rather than clear the rc.
-printf '# [SPEC-2] this is a comment, not an assertion result\n' > "$LOGDIR_V/bare.log"
+printf '# [DSSPEC-2] this is a comment, not an assertion result\n' > "$LOGDIR_V/bare.log"
 _negctl_spec_log_check "$LOGDIR_V/bare.log" "SPEC-2"; LV_BARE=$?
 # Both markers present for the same SPEC → ✗ wins.
 printf '  \xe2\x9c\x93 [SPEC-2] a held\n  \xe2\x9c\x97 [SPEC-2] b broke\n' > "$LOGDIR_V/both.log"
