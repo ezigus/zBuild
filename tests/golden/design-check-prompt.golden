@@ -80,16 +80,16 @@ words — never how to build it. A finding with no ACCEPTED IF cannot be used.
 For every question of design's under TO JUDGE (a finding of design's, its
 assumption after ASSUMED:): holds when the issue still leaves it open —
 <its id>: open — holds
-— or, when the issue answers it or it is not needed, a finding about it:
-DSCHCK: open — <how the issue answers it, or why it is not needed> — ACCEPTED IF: the question is closed, and the work follows the issue's words where they differ from its assumption
-check: <answered, or not-needed>
-about: <the question's id>
-quote: <the issue's words that answer it>
+— or retire it, when the issue answers it, quoting the issue's words that
+answer it, copied as they are (they are checked against the issue) —
+<its id>: closed — <the issue's words that answer it>
+— or when it is not needed —
+<its id>: closed — not needed: <why>
 
 A quote is copied as it is from what it names, with no quote marks: words of
-the record it is about, of the requirement, of the issue for answered and
-not-needed, or <file> | <one line of it> for new-owner and status. It is
-checked: one that is not there makes the answer unusable.
+the record it is about, of the requirement, or <file> | <one line of it> for
+new-owner and status. It is checked: one that is not there makes the answer
+unusable.
 
 Every assumption the change makes about something outside its own code is
 named and handled: a service, a repository setting (a label, a branch rule, a
