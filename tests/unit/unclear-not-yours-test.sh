@@ -41,10 +41,10 @@ print_test_section "NY1: the rule"
 assert_contains "[NY1] what is unclear is the design's" "$RULE" \
     "What is unclear to you about what the issue or the design means is the design's to settle, never yours"
 assert_contains "[NY1] ...sent to design as a finding" "$RULE" \
-    "ANSWER <its id>: not mine — design must <what design must settle>: <why>"
+    "<its id>: not-mine — design must <what design must settle>: <why> kinds: design-part"
 assert_contains "[NY1] ...never deciding the issue's meaning" "$RULE" "Never decide the issue's meaning yourself"
 assert_contains "[NY1] a stated assumption is worked to" "$RULE" \
-    "Work to the assumption a stage stated in an UNCLEAR line under Previous work"
+    "Work to the reading a stage took in a question under Previous work"
 assert_contains "[NY1] ...one thought wrong is a finding to the stage that raised it, never a silent override" "$RULE" \
     "one you think wrong is a finding for the stage that raised it, never a silent override"
 
@@ -63,7 +63,7 @@ assert_not_contains "[NY5] ...and is not under the unclear section" "$_BU" "When
 print_test_section "NY3: test-author"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-TAG="$(acceptance_spec_tag SPEC-1)"
+TAG="$(acceptance_spec_tag DSEMPT-1)"
 route_to_model_loop() {
     cp "$2" "$TEST_TEMP_DIR/author-prompt"
     _ROUTE_LOOP_ITERATIONS=1
@@ -75,14 +75,15 @@ route_to_model_loop() {
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
 }
-route_to_model() { printf 'SPEC-1 Then 1: ok\nSPEC-1 sections: ok\n'; }
+route_to_model() { zb_test_check_ok "$2"; }
 d="$TEST_TEMP_DIR/run"; R="$d/repo"; A="$d/state/artifacts"
 mkdir -p "$A" "$R/tests"
 ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && : > tests/acc-test.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
-printf '%s\n' '# Design' '```acceptance' 'SPEC-1[code]: an empty input returns rc 1' 'WIRING: none' \
-    'TESTFILES:' 'SPEC-1: tests/acc-test.sh' '```' > "$A/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=ny3 ZBUILD_STAGE_TRY=1 zb_test_design "$A" $'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it is given an empty input\nparts: Then: it returns rc 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
 test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
 _T="$(_flat "$(cat "$TEST_TEMP_DIR/author-prompt" 2>/dev/null)")"
