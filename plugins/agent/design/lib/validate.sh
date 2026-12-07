@@ -267,7 +267,6 @@ _design_validate() {
     IFS=$'\x1f' read -r pids rids shown qs <<< "$sel"
     [[ -n "$rf" && -s "$rf" ]] && files+=("$rf")
     if [[ -z "$pids" && -z "$rids" ]]; then
-        declare -f emit_event >/dev/null 2>&1 && emit_event "judge.kept" "plugin=design" "check=validator" || true
         return 0
     fi
     ids="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed") or (.kind == "finding" and .state == "open" and .fields.type == "question") or (.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
