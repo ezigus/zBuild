@@ -227,7 +227,7 @@ zb_stage_judge_ids_v() {
 # <why>" (its "| " lines joined), in the words that check reads. A reply that
 # held only such answers is printed as LOOP_COMPLETE.
 zb_stage_judge_answers_take() {
-    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w
+    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0
     # A judge's id is <code>-<n>, its code 3 to 24 capitals or digits (zb_finding_code_v).
     local _zja_re='^([A-Z][A-Z0-9]{2,23}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
     while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
@@ -235,13 +235,14 @@ zb_stage_judge_answers_take() {
         [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"; _zja_cur=""
         if [[ "$_zja_l" =~ $_zja_re && "$_zja_ids" == *" ${BASH_REMATCH[1]} "* ]]; then
             _zja_w="${BASH_REMATCH[2]}"; [[ "$_zja_w" == fixed ]] && _zja_w="done"; [[ "$_zja_w" == not-mine ]] && _zja_w="not mine"
-            _zja_cur="${BASH_REMATCH[1]}: $_zja_w — ${BASH_REMATCH[4]}"; continue
+            _zja_cur="${BASH_REMATCH[1]}: $_zja_w — ${BASH_REMATCH[4]}"; _zja_n=$((_zja_n + 1)); continue
         fi
         _zja_rest+="$_zja_l"$'\n'
     done <<< "$1"
     [[ -n "$_zja_cur" ]] && printf '%s\n' "$_zja_cur" >> "$_zja_file"
-    # A reply that was only such answers raises nothing more.
-    [[ -n "${_zja_rest//[[:space:]]/}" || "$1" == "$_zja_rest" ]] || _zja_rest="LOOP_COMPLETE"
+    # A reply that was only such answers raises nothing more; an empty one stays empty.
+    (( _zja_n == 0 )) && { printf '%s' "$1"; return 0; }
+    [[ -n "${_zja_rest//[[:space:]]/}" ]] || _zja_rest="LOOP_COMPLETE"
     printf '%s' "$_zja_rest"
 }
 
