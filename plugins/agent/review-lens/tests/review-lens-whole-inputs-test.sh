@@ -45,6 +45,9 @@ _HR="$(setup_git_temp_repo lens-own-repo)"; export ZBUILD_REPO_ROOT="$_HR"; cd "
 _SPY_LOG="$TEST_TEMP_DIR/spy.log"; zb_test_repo_spy "$_SPY_LOG"
 # shellcheck source=../../../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-lens-whole}" ZBUILD_STAGE_TRY=1
 
 PROMPT_F="$TEST_TEMP_DIR/prompt.txt"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; printf '%s' '{"score":9,"findings":[]}'; }
@@ -60,11 +63,10 @@ _setup() {
     local d="$1" i pad="${6:-}"
     rm -rf "$d"; mkdir -p "$d/art"
     zb_test_issue_output "$d/art" "$2" >/dev/null
-    { printf '# Design\n\n'
-      for (( i = 1; i <= $4; i++ )); do printf 'Decision %s: DECISION-%s keeps the claim with the engine.%s\n' "$i" "$i" "$pad"; done
-      printf '\n```acceptance\n'
-      for (( i = 1; i <= $3; i++ )); do printf 'WHLIN-%s[change]: SPECTEXT-%s the engine claims the issue before it starts work on it and releases the claim after%s\n' "$i" "$i" "$pad"; done
-      printf '```\n'; } > "$d/art/design.md"
+    # Design's records, by design's own reply path: each SPEC and decision one record.
+    { for (( i = 1; i <= $4; i++ )); do printf 'DSDECI: proposed — DECISION-%s keeps the claim with the engine.%s\ntype: decision\n\n' "$i" "$pad"; done
+      for (( i = 1; i <= $3; i++ )); do printf 'DSWHLN: proposed — SPECTEXT-%s the engine claims the issue before it starts work on it and releases the claim after%s\ntype: spec\ntag: no-code\nrequirements: RQWHLN-1\n\n' "$i" "$pad"; done
+    } | zb_test_design "$d/art" > /dev/null || echo "fixture: design refused the records" >&2
     local steps="[]"
     if (( $5 > 0 )); then
         steps="$(jq -nc --argjson n "$5" '[range(1; $n + 1) | "step \(.): not needed — STEPWHY-\(.) the label already exists in every repository the engine runs on"]')"
