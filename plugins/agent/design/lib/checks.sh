@@ -164,8 +164,9 @@ _design_checks() {
         if [[ -z "$_a1" ]]; then _dck_add "STEP_NO_AREA ($_sd)" "$_sid"
         elif (( ${#_ap[@]} > 1 )); then _dck_add "STEP_MANY_FILES $_sd (areas:${_ZBD_STEP_AREAS[_sn]})" "$_sid"
         elif [[ "$_a1" == /* || "$_a1" == .. || "$_a1" == ../* || "$_a1" == */../* || "$_a1" == */.. ]]; then _dck_add "STEP_AREA_OUTSIDE $_a1 ($_sd)" "$_sid"
-        elif [[ "$_a1" == . || "$_a1" == */ || -d "$repo_root/$_a1" ]]; then _dck_add "STEP_AREA_FOLDER $_a1 ($_sd)" "$_sid"
-        elif zb_is_test_path "$_a1" "$repo_root"; then _dck_add "STEP_IS_TEST $_a1 (a work step names a file in the test folders)" "$_sid"; fi
+        # A test file or folder: the tests are test-author's, which says more than "a folder".
+        elif zb_is_test_path "$_a1" "$repo_root"; then _dck_add "STEP_IS_TEST $_a1 (a work step names a file in the test folders)" "$_sid"
+        elif [[ "$_a1" == . || "$_a1" == */ || -d "$repo_root/$_a1" ]]; then _dck_add "STEP_AREA_FOLDER $_a1 ($_sd)" "$_sid"; fi
         if [[ -z "${_ZBD_STEP_SERVES[_sn]// }" ]]; then _dck_add "STEP_NO_SPEC $_sid ($_sd)" "$_sid"; continue; fi
         (( _accept_ok )) || continue
         for _sv in ${_ZBD_STEP_SERVES[_sn]}; do

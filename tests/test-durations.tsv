@@ -744,7 +744,6 @@
 0	tests/unit/dependabot-excludes-legacy-test.sh
 0	tests/unit/deploy-release-v2-result-test.sh
 0	tests/unit/design-asks-for-test.sh
-0	tests/unit/design-block-multiline-test.sh
 0	tests/unit/design-checks-plain-test.sh
 0	tests/unit/design-cycle-on-max-abort-test.sh
 0	tests/unit/design-wiring-guidance-test.sh
