@@ -113,8 +113,6 @@ _dck_plain() {
         # #2571: the shared validator says what is wrong (scripts/lib/unclear.sh).
         ACCEPTANCE_MISSING*) printf 'the design has no SPEC — make one record of type spec for each behaviour a test must show, each with its tag and the requirements it covers' ;;
         ID_IN_ISSUE*)        printf '%s is an id the issue'"'"'s own words write — remove it and make the SPEC again under a new code' "$id" ;;
-        NO_STATUS*)          printf '%s has no status — tag: code if it needs code (its test fails on the code from before your change and passes after), no-code if it needs work that changes no behaviour (a test, config or a refactor), doc if it changes a doc (say what the doc must tell a reader), or done if the code already does it (then name the evidence: <file> | <one of its lines>)' "$id" ;;
-        UNKNOWN_STATUS*)     printf '%s is tagged %s, which is not a status — tag: code, no-code, doc or done (done with evidence: <file> | <one of its lines>)' "$id" "$third" ;;
         DONE_NO_EVIDENCE*)   printf '%s is done but names no evidence — give it evidence: <a file> | <one of its lines>, or an existing test file, that shows the code already does it' "$id" ;;
         DONE_BAD_EVIDENCE*)  printf 'the evidence %s for %s does not point at the repository — name a file that exists, by its path from the repository root (no leading / and no ..), then " | " and one of its lines: scripts/x.sh | run_guard()' "$third" "$id" ;;
         # #2462: [done] is done on the code from before the change, shown by text.

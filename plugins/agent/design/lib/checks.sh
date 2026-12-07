@@ -77,8 +77,9 @@ _design_checks() {
             for (( _i = _n0; _i < ${#violations[@]}; _i++ )); do about+=("$_spec"); done
             [[ -n "$_ACC_SPEC_STATUS" ]] && _dck_describes_contents "$_ACC_SPEC_TEXT" \
                 && _dck_add "CONTENTS_NOT_BEHAVIOUR $_spec (describes file contents, not behaviour)" "$_spec"
+            # A SPEC always has one of the four statuses: design's take refuses
+            # one without (records.sh, _design_hold).
             case "$_ACC_SPEC_STATUS" in
-                "")      _dck_add "NO_STATUS $_spec (no code, no-code, doc or done tag)" "$_spec" ;;
                 no-code|code) : ;;
                 done)
                     _ev_n=0
@@ -101,7 +102,6 @@ _design_checks() {
                         esac
                     done < <(acceptance_spec_evidence "$rec" "$_spec" 2>/dev/null || true)
                     [[ $_ev_n -eq 0 ]] && _dck_add "DONE_NO_EVIDENCE $_spec (done names no evidence)" "$_spec" ;;
-                *)       _dck_add "UNKNOWN_STATUS $_spec [${_ACC_SPEC_TAG}] (not a status)" "$_spec" ;;
             esac
         done
     fi
