@@ -130,6 +130,13 @@ _ta_test_items_v() {
     [[ -s "$d" ]] || return 0
     _ta_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
+    # Every test file this branch changes is a test record, a SPEC's tag in it
+    # or not: its check judges each of its lines (#2575 A6).
+    if declare -F _ta_unasked_lines_v >/dev/null 2>&1; then
+        local -a _tti_ul=(); local _e
+        _ta_unasked_lines_v _tti_ul "$d" "${ZBUILD_REPO_ROOT:-$PWD}" 2>/dev/null || _tti_ul=()
+        for _e in ${_tti_ul[@]+"${_tti_ul[@]}"}; do f="${_e%% line *}"; [[ -n "${byf[$f]+x}" ]] || byf[$f]=""; done
+    fi
     # Files, and each file's SPECs, in name order: the same order each try.
     local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"
     # Each file's digest (#2579 R3, #2477): its content, the version of each SPEC

@@ -261,6 +261,7 @@ does not do it — never one that passes whatever the code does, and never one
 that tests something else. A check with no tag must test what a SPEC or a design
 step asks for (a line changed for what a step changes is asked for by that step;
 a line that only checks a tagged test's own setup happened is part of that test).
+A line in a helper that a tagged assertion calls traces to that assertion's SPEC.
 A test aimed at the right thing but narrower than the part — fewer of its
 cases, a weaker check — does not do that part: it does not correspond, and the
 finding says what it leaves out.
