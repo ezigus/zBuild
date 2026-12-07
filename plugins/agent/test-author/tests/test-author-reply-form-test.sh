@@ -26,6 +26,9 @@
 # TR6 [change] (#2467 T4) its check may raise a test that is not laid out in its
 #              sections (check: sections), and (#2543 G7) one that leaves
 #              something changed outside its sandbox (check: cleanup)
+# TR7 [change] its reply is its reply file: a file it left empty is no answer
+#              (LOOP_COMPLETE) — the call's last words, prose, are never read as
+#              records
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -147,6 +150,14 @@ _JUDGE="$_t2: written — holds"
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR5] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
     "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q "^$_tid: written" "$TEST_TEMP_DIR/tp" && echo yes || echo no)"
+
+# ── TR7 ──────────────────────────────────────────────────────────────────────
+_ROUTE_LOOP_LAST_RESPONSE=$'The tests are written.\nLOOP_COMPLETE'
+: > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
+route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }
+_TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_TA_TAKE_FAIL:-}"
+assert_eq "[TR7] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
+unset _ROUTE_LOOP_LAST_RESPONSE
 
 print_test_results
 exit $((FAIL > 0))

@@ -142,7 +142,9 @@ _build_ask() {
         (( _c == 0 || _c == 1 )) || return "$_c"
     fi
     [[ -s "$_BUILD_REPLY_FILE" ]] && { IFS= read -r -d '' _r < "$_BUILD_REPLY_FILE" || true; }
-    [[ -n "${_r//[[:space:]]/}" ]] || _r="${_ROUTE_LOOP_LAST_RESPONSE:-}"
+    # Its reply is the file it writes: one left empty is no answer — the
+    # call's last words are prose, never records.
+    [[ -n "${_r//[[:space:]]/}" ]] || _r="LOOP_COMPLETE"
     # Answers to findings of stages that keep no records yet go to build's result (#2679).
     zb_stage_judge_answers_take "$_r" "${_BUILD_JUDGE_IDS:-}" "$_BUILD_JUDGE_FILE"
 }

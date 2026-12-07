@@ -41,6 +41,9 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# BR9 [change] build's reply is its reply file: a file it left empty is no
+#              answer (LOOP_COMPLETE) — the call's last words, prose, are never
+#              read as records
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../../../tests/lib/design-records-fixture.sh
@@ -176,6 +179,14 @@ _JUDGE='BUSTP2-1: done — holds'
 : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
 assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
     "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q 'BUSTP1-1: done' "$TEST_TEMP_DIR/jp" && echo yes || echo no)"
+
+# ── BR9 ──────────────────────────────────────────────────────────────────────
+: > "$RF"; printf 'the prompt\n' > "$PF"
+_ROUTE_LOOP_LAST_RESPONSE=$'All the steps are done and the tests pass.\nLOOP_COMPLETE'
+route_to_model_loop() { printf 'x\n' >> "$TEST_TEMP_DIR/reasks"; return 0; }; : > "$TEST_TEMP_DIR/reasks"
+_BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_BUILD_TAKE_FAIL:-}"
+assert_eq "[BR9] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
+unset _ROUTE_LOOP_LAST_RESPONSE
 
 print_test_results
 exit $((FAIL > 0))
