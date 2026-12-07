@@ -126,9 +126,11 @@ print_test_section "SPEC-5: the authored copy is kept, and the build restores a 
 # shellcheck disable=SC1091
 source "$REPO_ROOT/plugins/agent/test-author/lib/record.sh" >/dev/null 2>&1 || true
 REPO5="$TEST_TEMP_DIR/repo5"; ART5="$TEST_TEMP_DIR/art5"; mkdir -p "$REPO5/tests" "$ART5"
-printf '```acceptance\nSPEC-1[change]: x\n```\n' > "$ART5/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=boundaries ZBUILD_STAGE_TRY=1 zb_test_design "$ART5" $'DSBNDR: proposed — x\ntype: spec\ntag: code\nrequirements: RQBNDR-1\nparts: When: it runs\nparts: Then: x holds' > /dev/null
 # #2508: the record finds the testfile by its tag, in the test folders of a repo.
-printf '#!/usr/bin/env bash\n# authored\n# [SPEC-1] x\nexit 0\n' > "$REPO5/tests/a-test.sh"
+printf '#!/usr/bin/env bash\n# authored\n# [DSBNDR-1] x\nexit 0\n' > "$REPO5/tests/a-test.sh"
 ( cd "$REPO5" && git init -q . 2>/dev/null )
 assertion_integrity_record "$ART5" "$REPO5" 2>/dev/null || true
 assert_file_exists "[SPEC-5] the record keeps a copy of the authored testfile" "$ART5/authored-testfiles/tests/a-test.sh"
