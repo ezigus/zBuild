@@ -25,8 +25,8 @@
 #            a new result: two builds in a row after a design change both show
 #            it (a retry that wrote nothing keeps it); a new result clears it
 # V9 [code]  only what defines the ask counts: design's draft, the issue text,
-#            and what design's records keep beside its parts (its answers, its
-#            check's findings, history) changing marks nothing; a step or a
+#            and what design's records keep beside its parts (its answers and
+#            its check's findings) changing marks nothing; a step or a
 #            SPEC changing does (#2678: a records file counts by its records
 #            as they stand)
 # V10 [code] the record beside the notes holds fingerprints, not copies: neither
@@ -207,7 +207,7 @@ _v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSC
 printf 'scratch draft\n' > "$ART/design-draft.md"
 printf 'The issue, edited.\n' > "$ART/intake.md"
 _o9a="$(_pw nv-build)"
-assert_eq "[V9] prose, draft and issue text changing mark nothing" "0" "$(grep -c 'earlier version' <<< "$_o9a" || true)"
+assert_eq "[V9] design's answers, its check's findings, a draft and the issue text changing mark nothing" "0" "$(grep -c 'earlier version' <<< "$_o9a" || true)"
 _design 'DSSTEP-1: proposed — step v6'
 _o9b="$(_pw nv-build)"
 assert_contains "[V9] a step changing marks the notes, naming the steps" "$_o9b" \

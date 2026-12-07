@@ -5,7 +5,7 @@
 [[ -n "${_ZBUILD_BUILD_CONTEXT_LOADED:-}" ]] && return 0
 _ZBUILD_BUILD_CONTEXT_LOADED=1
 
-# _build_read_acceptance_testfiles <design_md_path> (ADR-031 / #866)
+# _build_read_acceptance_testfiles <design_records> (ADR-031 / #866)
 # The acceptance tests, one per line: the files in the test folders holding a
 # SPEC's tag (#2508 — design names none). Empty when there are none yet.
 _build_read_acceptance_testfiles() {
@@ -38,17 +38,17 @@ _build_read_design_decisions() {
 # path carries it there. Removed rather than left unused so no future prompt
 # builder finds it and re-wires the defect.
 
-# _build_gather_acceptance_specs <design_md>  (#1978)
+# _build_gather_acceptance_specs <design_records>  (#1978)
 # One line per SPEC: "SPEC-n<TAB>what it requires", and "<TAB>doc" after a [doc]
 # one (#2525: it has no test; build makes the doc say it). A SPEC whose text cannot be
 # resolved emits the bare id, so the prompt degrades to the id-only form rather
 # than dropping a SPEC the gate will still demand coverage for. A done SPEC is
 # left out: the code already does it, so build has nothing to do (#2304, ADR-069 §6).
 _build_gather_acceptance_specs() {
-    local design_md="${1:-}" sid text blk _p
-    [[ -n "$design_md" && -f "$design_md" ]] || return 0
+    local design_rec="${1:-}" sid text blk _p
+    [[ -n "$design_rec" && -f "$design_rec" ]] || return 0
     # #2467: the block read once; each SPEC's words and its parts, on its one line.
-    blk="$design_md"; zb_design_load "$design_md" || true
+    blk="$design_rec"; zb_design_load "$design_rec" || true
     while IFS= read -r sid; do
         [[ -n "$sid" ]] || continue
         text=""
@@ -66,7 +66,7 @@ _build_gather_acceptance_specs() {
         else
             printf '%s\n' "$sid"
         fi
-    done < <(acceptance_list_spec_ids "$design_md" 2>/dev/null || true)
+    done < <(acceptance_list_spec_ids "$design_rec" 2>/dev/null || true)
 }
 
 # _build_load_context — extracted context-loading block from _build_stage_run_inner.
@@ -78,12 +78,12 @@ _build_gather_acceptance_specs() {
 _build_load_context() {
     # shellcheck disable=SC2154  # artifact_dir injected via dynamic scope from caller
     # #2364: the acceptance contract, found by what it contains.
-    local _ctx_design_md_path; _ctx_design_md_path="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    local _ctx_design_rec; _ctx_design_rec="$(earlier_acceptance_contract "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     # ADR-031 (#866): the acceptance tests, for the prompt.
     _acceptance_testfiles=""
-    if [[ -f "$_ctx_design_md_path" ]]; then
-        _acceptance_testfiles="$(_build_read_acceptance_testfiles "$_ctx_design_md_path" 2>/dev/null || true)"
+    if [[ -f "$_ctx_design_rec" ]]; then
+        _acceptance_testfiles="$(_build_read_acceptance_testfiles "$_ctx_design_rec" 2>/dev/null || true)"
     fi
 
     # #951 Layer 1: enumerate the design's stable SPEC ids.
@@ -91,13 +91,13 @@ _build_load_context() {
     # prompt's demand a shape requirement — "an assertion tagged [SPEC-n] that
     # fails at baseline" — which an assertion about any field satisfies.
     _acceptance_spec_ids=""
-    if [[ -f "$_ctx_design_md_path" ]]; then
-        _acceptance_spec_ids="$(_build_gather_acceptance_specs "$_ctx_design_md_path" 2>/dev/null || true)"
+    if [[ -f "$_ctx_design_rec" ]]; then
+        _acceptance_spec_ids="$(_build_gather_acceptance_specs "$_ctx_design_rec" 2>/dev/null || true)"
     fi
 
-    # #916 (ADR-020): design.md decision prose.
+    # #916 (ADR-020): design's decisions (its decision records, #2678).
     _design_decisions=""
-    if [[ -f "$_ctx_design_md_path" ]]; then
-        _design_decisions="$(_build_read_design_decisions "$_ctx_design_md_path" 2>/dev/null || true)"
+    if [[ -f "$_ctx_design_rec" ]]; then
+        _design_decisions="$(_build_read_design_decisions "$_ctx_design_rec" 2>/dev/null || true)"
     fi
 }

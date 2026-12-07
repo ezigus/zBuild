@@ -8,9 +8,9 @@
 # alone closes it, on a try whose checks ran to the end and no longer found it.
 # "done" and "not mine" alike are answers on the record they answer, "not mine"
 # re-pointing it to the kind it names when it says, so that kind's creators are
-# shown the finding (Previous work). Until build
-# and the lenses move, the model answers every finding with ANSWER lines: one
-# to a finding no records file holds stays in its result, as before.
+# shown the finding (Previous work). An answer to a finding of a stage that keeps
+# no records yet (issue-acceptance, a lens: #2679) goes to its result, through
+# the answers bridge (zb_stage_judge_answers_take).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -34,7 +34,7 @@ _ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
 
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
 # (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
-# in _TA_REC_FILE[<text>]) and its answers (_TA_ANSWERS, each `<id>: <answer>`)
+# in _TA_REC_FILE[<text>])
 # set against <artifact_dir>/test-author-records.json in one write. Its records
 # take their own code (<prefix>REC), never the one its routed outputs number
 # from. A finding no record holds is new (matched by its text, a before-run

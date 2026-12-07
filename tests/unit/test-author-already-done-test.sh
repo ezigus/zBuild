@@ -100,7 +100,7 @@ _run() {
     FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.kinds | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
-judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
+    judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
 }
 
 # _report <SPEC> <quote> — test-author's finding for design: the SPEC is already met.

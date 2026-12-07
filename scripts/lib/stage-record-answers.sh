@@ -4,13 +4,13 @@
 # with the user 2026-12-04: "not mine" takes the path "done" takes). One
 # helper for every stage that answers records.
 #
-# Until every stage moves to the reply form, a model answers with ANSWER lines
-# (zb_answers_finish reads them). An answer to a record is kept in the
-# answering stage's records file: done is `fixed`, wrong `wrong`; not mine is
-# `not-mine`, re-pointing the finding to the kind that must change when the
-# answer says (code: change, design: design-part, test: test; #2677 step 4), so
-# that kind's creators are shown it; "the test is wrong:" or "the test must
-# change:" (with its colon) names the test whatever word it came with.
+# A stage answers another stage's record through its take, in the record form
+# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a kinds: line naming the
+# kind that must change, kept in the answering stage's own records file. Here:
+# the findings routed to a stage (zb_stage_routed_v), its check's findings
+# (zb_stage_findings_set, zb_stage_validator_close), and — until #2679 moves
+# issue-acceptance and the lenses — its answers to their findings, which keep
+# no records yet (zb_stage_judge_answers_take).
 #
 # Sourced library: no set -euo pipefail.
 

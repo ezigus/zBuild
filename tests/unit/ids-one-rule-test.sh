@@ -40,7 +40,9 @@ _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it holds: $3"; else a
 
 # ── N4: design's prompt ──────────────────────────────────────────────────────
 print_test_section "N4: design states the one rule"
-_pt="$(tr '\n' ' ' < "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")"
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+_pt="$(set +u; reply_copy="$TEST_TEMP_DIR/design-reply.txt" _design_prompt_text 2>/dev/null | tr '\n' ' ')"   # the prompt design sends
 assert_contains "[N4] a new record has a code and no number" "$_pt" "A new record has a code and no number"
 _lacks "[N4] no 'in any test file'" "$_pt" "in any test file"
 _lacks "[N4] no 'never used again' for every dropped SPEC" "$_pt" "so its id is never used again"

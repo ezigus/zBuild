@@ -10,7 +10,7 @@
 # never did it; the only line it had added to that file sourced
 # core/claim/claim.sh, which the step said plugin.sh must not do.
 #
-# BS1 [R1] #1764's case: step 1 answered done with the plugin's `source` line —
+# BS1 [R1] #1764's case (and the build.steps.checked event it emits, judged and refused): step 1 answered done with the plugin's `source` line —
 #          a line this branch added, in the step's area — is refused because the
 #          check says it does not do what the step says; build's try is
 #          unusable, its finding is about step 1's answer and says why, and the
@@ -181,6 +181,9 @@ assert_contains "[BS1] ...and the line build quoted for it" "$_jp" "$SRC_LINE"
 _f="$(_findings)"
 assert_contains "[BS1] the finding is about step 1's answer, saying why" "$_f" "BUAMND-1|the line sources core/claim/claim.sh, which the step says plugin.sh must not do"
 _lacks "[BS1] step 2, which the check accepted, has no finding" "$_f" "BURELS-1|"
+_ev="$(jq -c 'select(.type == "build.steps.checked")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+assert_eq "[BS1] the step check says it ran: two judged, one refused (ADR-073 amendment 2026-12-07)" "2|1" \
+    "$(jq -r '"\(.judged // .data.judged // "")|\(.refused // .data.refused // "")"' <<< "${_ev:-{\}}" 2>/dev/null)"
 
 # ── BS28: a refused step stays refused ──────────────────────────────────────
 print_test_section "BS28: the try after a refusal, changing nothing"

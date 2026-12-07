@@ -175,7 +175,7 @@ outputs:
     required: false
   # #2677 (ADR-077): build's answers to other stages' records.
   - id: build_records
-    description: "build's answers to other stages' findings, a not mine naming who fixes it"
+    description: "build's change record for each design step, its own findings, and its answers to other stages' findings (a not mine naming the kind that must change)"
     path: "${artifact_dir}/build-records.json"
     type: records.json@2
     format: json

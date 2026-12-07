@@ -12,7 +12,9 @@
 # [#2647/SPEC-1] a WIRING list, in any form, is WIRING and never the SPEC's
 # [#2647/SPEC-2] covers are read as ids, wherever and however they are written
 # [#2647/SPEC-3] parts are read with their formatting set aside
-# [#2647/SPEC-4] a design written with CRLF line ends reads the same
+# [#2647/SPEC-4] a fence is a fence whatever trails it (#2678: the record form
+#                has no fences; the tag's CRLF case, a line end a model or a
+#                copy may leave, is kept)
 # [#2647/SPEC-5] design's checks read the records the reader gives them; the
 #                shared reply reader of every other stage is unchanged
 # [#2647/SPEC-6] design's prompt shows the wiring as a record whose files: line
@@ -56,9 +58,11 @@ D="$(_d "$(_spec RQONE-1)$(_wire none)")"
 assert_eq "[#2647/SPEC-1] WIRING: none is none" "none" "$(_wiring "$D")"
 D="$(_d "$(_spec RQONE-1)")"
 assert_eq "[#2647/SPEC-1] no WIRING line is no WIRING" "" "$(_wiring "$D")"
-D="$(_d "$(_spec RQONE-1)$(_wire ..)" 2>/dev/null)"
-if [[ -z "$D" ]]; then assert_pass "[#2647/SPEC-1] WIRING: .. is refused, not read as ."
-else assert_eq "[#2647/SPEC-1] WIRING: .. is refused, not read as ." "" "$(_wiring "$D" | grep -x '\.' || true)"; fi
+for _w1 in .. ../../etc/passwd /etc/hosts; do
+    D="$(_d "$(_spec RQONE-1)$(_wire "$_w1")" 2>/dev/null)"
+    if [[ -z "$D" ]]; then assert_pass "[#2647/SPEC-1] a WIRING path outside the repository is refused ($_w1)"
+    else assert_eq "[#2647/SPEC-1] a WIRING path outside the repository is refused ($_w1)" "" "$(_wiring "$D")"; fi
+done
 
 print_test_section "SPEC-2: covers are ids"
 D="$(_d "$(_spec '`RQONE-1`')")"
@@ -98,7 +102,9 @@ _r=""; zb_reply_join_v _r $'REQUIREMENT: RQX-1 the guard holds for\nissue-2647: 
 assert_eq "[#2647/SPEC-5] a reply line that starts like a lowercase id still joins" "REQUIREMENT: RQX-1 the guard holds for issue-2647: and the next one" "$_r"
 
 print_test_section "SPEC-6: design's prompt"
-_pt="$(cat "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")"
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+_pt="$(set +u; reply_copy="$TEST_TEMP_DIR/design-reply.txt" _design_prompt_text 2>/dev/null)"   # the prompt design sends
 assert_contains "[#2647/SPEC-6] the wiring is a record of its own, its files on one files: line" "$_pt" $'type: wiring\nfiles: <the existing files whose code calls the new behaviour, comma separated>'
 D="$(_d "$(_spec RQONE-1)$(_wire 'plugins/agent/build/plugin.sh, core/pipeline/runner.sh')")"
 assert_eq "[#2647/SPEC-6] written as the prompt shows it, it reads as its paths" "plugins/agent/build/plugin.sh core/pipeline/runner.sh" "$(_wiring "$D")"
