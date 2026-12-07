@@ -26,8 +26,15 @@ _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
 _build_trace_check() {
     local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json"
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) || return 0
-    local -A named=()
+    local -A named=() handed=()
     if [[ -s "$rec" ]]; then
+        # A file whose untraced finding build handed to design (a finding of
+        # its own about it, for design) waits on design (#2629, ADR-072 §5).
+        while IFS= read -r q; do [[ -n "$q" ]] && handed["$q"]=1; done < <(jq -r '
+            (.records // []) as $r
+            | [$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+            | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+            | .text | split(" traces to no design step")[0]' "$rec" 2>/dev/null)
         while IFS= read -r q; do
             [[ "$q" == *"|"* ]] || continue
             q="${q%%|*}"; q="${q//[[:space:]]/}"; zb_trace_path_v q "$q"
@@ -42,6 +49,7 @@ _build_trace_check() {
             zb_trace_covered "$f" "${_BUILD_STEP_AREAS[n]:-}" && continue 2
         done
         [[ -n "${named[$f]+x}" ]] && continue
+        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on design)"); continue; }
         zb_trace_finding_v msg "$f" "design step and no finding you answered fixed" "design, with a step whose areas hold it,"
         _BUILD_STEP_FINDINGS+=("$msg (an answer fixed to a finding names a file it changed under it: quote: <file> | <a line you added>)"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"

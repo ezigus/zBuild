@@ -34,14 +34,9 @@ _build_px() { printf '%s' "${_BUILD_PX:-BU}"; }
 # _build_records_instructions_v <var> <reply file> — what build's prompt says
 # about its records.
 _build_records_instructions_v() {
-    local -n _bri="$1"; local px; px="$(_build_px)"
-    _bri="### Your records: each design step, and each finding for you
-Write your records to this file as you go — a record line, its fields, a blank
-line after each — and keep it up to date: it is your answer, and what it holds
-when your time runs out still counts:
-  $2
-
-Answer every design step with a change record of yours, by the step's id:
+    local -n _bri="$1"; local px _bri_steps=""; px="$(_build_px)"
+    # #2565: design's steps, when it wrote any, are each answered.
+    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _bri_steps="Answer every design step with a change record of yours, by the step's id:
 
 ${px}STEP: done — <what you did>
 step: <the step's id>
@@ -65,7 +60,14 @@ kind: finding
 about: <the step's id>
 kinds: design-part
 
-Answer each finding shown under FINDINGS FOR YOU, by its id:
+"
+    _bri="### Your records: each design step, and each finding for you
+Write your records to this file as you go — a record line, its fields, a blank
+line after each — and keep it up to date: it is your answer, and what it holds
+when your time runs out still counts:
+  $2
+
+${_bri_steps}Answer each finding shown under FINDINGS FOR YOU, by its id:
 <its id>: fixed — <what you changed>
 quote: <file> | <a line you added for it>
 <its id>: wrong — <why it does not hold>
@@ -103,6 +105,7 @@ _build_hold() {
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
         | def isstep($s): ($steps | contains(" \($s) "));
+          def untraced($s): (($by[$s].fields.check // "") == "build-check") and ($by[$s].text // "" | contains(" traces to no design step"));
           def doneok($t; $q): ($q // "") != "" or ($t | test("^\\s*not needed\\s*:"; "i"));
         reduce .[] as $o ({ops: [], hard: [], seen: {}};
           if $o.op == "new" and $o.kind == "change" then
@@ -117,8 +120,8 @@ _build_hold() {
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
             .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
           elif $o.op == "new" and $o.kind == "finding" then
-            if ((($o.fields.about // []) | length) == 0) or (($o.fields.about // []) | all(isstep(.)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, for design: about: <the step id>, kinds: design-part"]
+            if ((($o.fields.about // []) | length) == 0) or (($o.fields.about // []) | all(isstep(.) or untraced(.)) | not) then
+              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step, for design: about: <the step id, or that finding'"'"'s id>, kinds: design-part"]
             else .ops += [$o | .fields = (.fields + {type: "handed", kinds: ["design-part"]})] end
           else .ops += [$o] end)' <<< "$1" 2>/dev/null)" || return 2
     _ZB_REC_HOLD_OPS="$(jq -c '.ops' <<< "$out")"

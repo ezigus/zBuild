@@ -67,7 +67,7 @@ _build_steps_check() {
     fi
     zbuild_resolve_merge_base_v base "$repo" 2>/dev/null || true
     : "${base:=${ZBUILD_RUN_START_COMMIT:-}}"
-    local -a judge=()
+    local -a judge=(); local -A whole=()
     for (( n = 1; n <= count; n++ )); do
         sid="${_BSL[$n]}"; cid="${rid[$sid]:-}"; st="${rst[$sid]:-}"; txt="${rtx[$sid]:-}"; q="${rq[$sid]:-}"; cur="${rcur[$sid]:-}"
         if [[ -z "$cid" ]]; then
@@ -88,9 +88,14 @@ _build_steps_check() {
             if [[ "$q" != *"|"* || -z "$qf" ]]; then _bstep_find "$cid's quote is not <file> | <line>: quote the line this change added that does step $sid" "$cid"; continue
             elif ! _build_steps_in_area "$qf" "${_BUILD_STEP_AREAS[n-1]}"; then
                 _bstep_find "$cid's quote is in $qf, outside step $sid's areas (${_BUILD_STEP_AREAS[n-1]}): quote the line this change added there that does the step" "$cid"; continue
-            elif ! _build_steps_added "$repo" "$base" "$qf" "$qt"; then
+            fi
+            local _ba=0; _build_steps_added "$repo" "$base" "$qf" "$qt" || _ba=$?
+            if (( _ba == 2 )); then
+                _bstep_find "$cid's quote is part of more than one line this branch added in $qf: $qt — quote the whole line that does step $sid" "$cid"; continue
+            elif (( _ba )); then
                 _bstep_find "$cid's quote is no line this branch added in $qf: $qt — quote the line you added that does step $sid, or answer not needed and why" "$cid"; continue
             fi
+            whole[$n]="$qf | $_BSA_LINE"
             _BUILD_STEP_LINES+=("$sid: done — $q")
         else
             _BUILD_STEP_LINES+=("$sid: ${txt}")
@@ -98,24 +103,31 @@ _build_steps_check() {
         [[ -n "$cur" ]] && { _BUILD_STEP_LINES[-1]+=" (holds)"; continue; }
         judge+=("$n")
     done
-    (( ${#judge[@]} )) && _build_steps_judge "$repo" "$ad" "$tier" "${judge[@]}"
+    (( ${#judge[@]} )) && _BSJ_WHOLE="$(for n in "${!whole[@]}"; do printf '%s\x1f%s\n' "$n" "${whole[$n]}"; done)" \
+        _build_steps_judge "$repo" "$ad" "$tier" "${judge[@]}"
     return 0
 }
 
 # _build_steps_in_area <file> <areas> — rc 0 when a step's areas hold <file>.
 _build_steps_in_area() { zb_trace_covered "$1" "$2"; }
 
-# _build_steps_added <repo> <base> <file> <text> — rc 0 when <text> is in a line
-# this branch added to <file> since <base> (with no base: a line of the file).
+# _build_steps_added <repo> <base> <file> <text> — rc 0 when <text> is a line
+# this branch added to <file> since <base>, or a piece of exactly one (with no
+# base: a line of the file); _BSA_LINE is that whole line (#2582). rc 2 when it
+# is a piece of more than one, none of them the whole of it.
 _build_steps_added() {
-    local repo="$1" base="$2" f="$3" t="$4" l added=""
+    local repo="$1" base="$2" f="$3" t="$4" l n=0 w=""
+    _BSA_LINE="$t"
     if [[ -z "$base" ]]; then judge_quote_check_v l "$f | $t" "" "$repo"; return; fi
     while IFS= read -r l; do
-        [[ "$l" == '+++ '* ]] && continue
-        [[ "$l" == '+'* ]] && added+="${l:1}"$'\x1e'
+        [[ "$l" == '+++ '* || "$l" != '+'* ]] && continue
+        _judge_holds "${l:1}" "$t" || continue
+        n=$((n + 1)); w="${l:1}"
+        _judge_holds "$t" "$w" && { _BSA_LINE="$w"; return 0; }   # the whole line
     done < <(GIT_LITERAL_PATHSPECS=1 git -C "$repo" diff -U0 --no-color --no-ext-diff "$base" -- "$f" 2>/dev/null)
-    [[ -n "$added" ]] || return 1
-    _judge_holds "$added" "$t"
+    (( n == 1 )) && { _BSA_LINE="$w"; return 0; }
+    (( n == 0 )) && return 1
+    return 2
 }
 
 # _build_change_digests <repo> <records> — each change record's digest field (its design step's version too)
@@ -158,12 +170,15 @@ _build_change_digests() {
 # note (holds) or finding stands on each; one of its findings it does not raise
 # again is closed.
 _build_steps_judge() {
-    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0
+    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped=""
     shift 3
     for n in "$@"; do
         sid="${_BSL[$n]}"
         ids+=" $(jq -r --arg s "$sid" '[.records[]? | select(.kind == "change" and .fields.step == $s) | .id][0] // empty' "$rec" 2>/dev/null)"
         list+="STEP $sid: ${_BUILD_STEP_DESC[n-1]} (areas: ${_BUILD_STEP_AREAS[n-1]})"$'\n'
+        # #2582: a quote of part of a line is judged as the whole line.
+        w="$(sed -n "s/^$n"$'\x1f''//p' <<< "${_BSJ_WHOLE:-}")"
+        [[ -n "$w" ]] && list+="  build's answer quotes the line: $w"$'\n'
         [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && list+="  It serves:"$'\n'"${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'  }"$'\n'
     done
     ids="${ids# }"
@@ -171,6 +186,9 @@ _build_steps_judge() {
     msg="$(zb_rec_message engine build "$ids${vids:+ $vids}" "" "$rec" 2>/dev/null)" || { _BUILD_STEP_DISP=broken; return 0; }
     # The check owes a status on each record it judges: owed, a done one is shown too.
     view="$(zb_rec_render_prompt "$(zb_rec_message engine build "$ids" "$ids" "$rec" 2>/dev/null)" "$rec" 2>/dev/null)"
+    # A reason is build's claim: it reaches the check capped (#2567 review).
+    while IFS= read -r l; do (( ${#l} > 1000 )) && l="${l:0:1000}…"; capped+="$l"$'\n'; done <<< "$view"
+    view="$capped"
     framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
