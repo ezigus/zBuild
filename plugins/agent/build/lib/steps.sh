@@ -314,7 +314,7 @@ _build_steps_judge() {
     judge_changed_block_v changed "$changed"
     framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list$changed"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
-    _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
+    _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT="" _BSJ_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
         _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
@@ -349,8 +349,12 @@ _build_steps_judge() {
 # ACCEPTED IF; nothing else.
 _bsj_hold() {
     local out
-    out="$(jq -r --arg ids "$_BSJ_IDS" "$_ZB_REC_HOLD_JQ"'
-        reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
+    local _bf=/dev/null; [[ -s "${_BSJ_REC:-}" ]] && _bf="$_BSJ_REC"
+    out="$(jq -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$_ZB_REC_HOLD_JQ"'
+        # A refusal of a step it refused before stays that one finding (review on #2718).
+        ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")
+          | {key: (.fields.about[0] // ""), value: .id}] | from_entries) as $have
+        | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
             else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
@@ -358,10 +362,11 @@ _bsj_hold() {
             (($o.fields.about // [])[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
+              elif $have[$a] != null then .raised += [{about: $a, check: "validator:step"}]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step", kinds: ["change"]})] | .raised += [{about: $a, check: "validator:step"}] end
           else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
         # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
-        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | ($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)]
+        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($s.raised | any(.about == $i))) | not)]
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"

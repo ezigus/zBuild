@@ -169,7 +169,7 @@ zb_stage_validator_judged() {
           | . as $f | select(any($raised[]; .about == ($f.fields.about[0] // "") and .check == $f.fields.check))
           | ([$all[] | select(.id == ($f.fields.about[0] // "")) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
-          | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.run).\(.try)" end) as $ak
+          | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak
           | (if $lm != "" and ($f.fields.judged // "") != $lm then {op: "field", id: .id, field: "judged", value: $lm} else empty end),
             (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0

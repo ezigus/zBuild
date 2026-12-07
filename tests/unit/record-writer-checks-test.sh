@@ -25,8 +25,10 @@
 # W6 [change] (decided with the user 2026-12-07: as on main, ADR-072 §5) a
 #             writing call answers a finding its own check raised — fixed, wrong
 #             or not mine, saying why — kept as an answer in its own file; the
-#             answer closes nothing; any other record of its own is still moved
-#             or noted, never answered
+#             answer closes nothing; only a finding its check call raised
+#             (validator:) is answered, never a script check's, and with no
+#             kinds: (it goes to the check alone); any other record of its own
+#             is still moved or noted, never answered
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -94,6 +96,12 @@ _m6="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
 zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[W6] ...kept in its own file, the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f1" '[.answers[] | select(.id == $i)][-1].state' "$BU")|$(jq -r --arg i "$_f1" '.records[] | select(.id == $i) | .state' "$BU")"
+_g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"build-check","kinds":["change"]}'
+_m6b="$(zb_rec_message engine build "$_c1 $_f1 $_g1" "" "$BU")"
+o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_g1: wrong — it belongs to a step"
+assert_contains "[W6] ...a finding of its script check (no check call reads answers) is not answered" "$p6" "line 1:"
+o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_f1: not-mine — the test is wrong"$'\n'"kinds: test"
+assert_contains "[W6] ...an answer to its own check's finding names no kinds: it goes to the check alone" "$p6" "line 2:"
 _rd "$WR" "$_c1: wrong — not my change"
 assert_eq "[W6] ...a record of its own that is no finding of its check is moved, never answered" "move" "$(jq -r '.[0].op' <<< "$_ops")"
 

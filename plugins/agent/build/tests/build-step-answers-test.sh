@@ -22,6 +22,8 @@
 #             its check's refusal (wrong, saying why) with the step unchanged:
 #             the check judges the step again, shown its finding and build's
 #             answer; accepting it, it closes the finding and build passes
+# BS33 [review on #2718] the check, shown build's answer, refuses the step
+#             again: the same finding stays open, never a second one
 # BS2 [R1] a step with no answer is a finding naming it; the check is not
 #          shown it
 # BS3 [R1] a "done" whose quote is not a line this branch added is refused
@@ -208,6 +210,16 @@ assert_contains "[BS32] ...the check shown its finding" "$_jp32" "the line sourc
 assert_contains "[BS32] ...and build's answer" "$_jp32" "the step forbids only the claim logic in plugin.sh"
 assert_eq "[BS32] accepting it, the check closes the finding; build passes" "pass|closed" \
     "$(_outcome)|$(jq -r --arg i "$_rid" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
+
+# ── BS33: refused again after build's answer ─────────────────────────────────
+print_test_section "BS33: refused again after build's answer"
+JUDGE_REPLY="$(_chk x BUAMND-1 "the line sources core/claim/claim.sh, which the step says plugin.sh must not do")"$'\n\n'"$OK2"
+_run bs33 "$DONE1"$'\n\n'"$DONE2"
+_rid33="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step")][0].id' "$AD/build-records.json")"
+JUDGE_REPLY="$(_chk x BUAMND-1 "still: the line sources core/claim/claim.sh")"
+_run bs33 "$_rid33: wrong — the step forbids only the claim logic" reuse
+assert_eq "[BS33] refused again after build's answer: one open finding about the step, the same one" "1|$_rid33" \
+    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about[0] == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
 
 # ── BS2: a step with no answer ───────────────────────────────────────────────
 print_test_section "BS2: a step with no answer is named"

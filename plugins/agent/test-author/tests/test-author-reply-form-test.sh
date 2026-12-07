@@ -36,6 +36,11 @@
 #             test-author answers its check's finding (wrong, saying why) with
 #             the test unchanged: its check judges the test again, shown the
 #             finding and the answer; accepting it, it closes the finding
+# TR11 [change] (review on #2718) an answer to its check's untestable finding
+#             (about a SPEC, not a test record) brings the check back though no
+#             test changed: it is shown the finding and the answer
+# TR12 [change] (review on #2718) its check, shown test-author's answer, raises
+#             the same finding again: the one finding stays open, never a second
 # TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
 #              is answered in the same form, by its id; the answer reaches
 #              test-author's result (data.answers), where that check reads it
@@ -192,7 +197,30 @@ assert_eq "[TR10] the test unchanged, the answer unseen: judged again" "1" "$(gr
 _tp10="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
 assert_contains "[TR10] ...the check shown its finding" "$_tp10" "the TR10 assertion checks nothing the SPEC says"
 assert_contains "[TR10] ...and test-author's answer" "$_tp10" "that line is a comment marking the case"
-assert_eq "[TR10] accepting it, the check closes the finding" "closed" "$(_rec --arg i "$_f10" '.records[] | select(.id == $i) | .state' 2>/dev/null || jq -r --arg i "$_f10" '.records[] | select(.id == $i) | .state' "$REC")"
+assert_eq "[TR10] accepting it, the check closes the finding" "closed" "$(jq -r --arg i "$_f10" '.records[] | select(.id == $i) | .state' "$REC")"
+
+# ── TR11 ─────────────────────────────────────────────────────────────────────
+( source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+  zb_stage_findings_set "$REC" test-author TACHCK "validator:untestable" "design-part" $'DSFLAG-1\x1fTR11: DSFLAG-1 cannot be proven by any test' keep ) > /dev/null 2>&1
+_f11="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("TR11")))][0].id' "$REC")"
+_r="$(_take "$_f11: wrong — the flag test reads the kept value back")"
+: > "$TEST_TEMP_DIR/judged"; : > "$TEST_TEMP_DIR/tp10"; _JUDGE="LOOP_COMPLETE"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR11] no test changed, the answer unseen: the check is called" "0||1" "$_r|$(grep -c x "$TEST_TEMP_DIR/judged")"
+_tp11="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
+assert_contains "[TR11] ...shown its finding" "$_tp11" "TR11: DSFLAG-1 cannot be proven by any test"
+assert_contains "[TR11] ...and test-author's answer" "$_tp11" "the flag test reads the kept value back"
+assert_eq "[TR11] not raised again, the finding is closed" "closed" "$(jq -r --arg i "$_f11" '.records[] | select(.id == $i) | .state' "$REC")"
+
+# ── TR12 ─────────────────────────────────────────────────────────────────────
+printf '# TR12\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+_JUDGE=$'TACHCK: open — TR12: the comment line proves nothing — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # TR12'
+_ta_check "$D" "$R" T2 "$A"
+_f12="$(jq -r '[.records[] | select(.state == "open" and (.text | contains("TR12")))][0].id' "$REC")"
+_take "$_f12: wrong — the comment marks the case" > /dev/null
+_TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR12] raised again after its answer: one open finding, the same one" "1|$_f12" \
+    "$(jq -r '[.records[] | select(.state == "open" and (.text | contains("TR12")))] | "\(length)|\(.[0].id)"' "$REC")"
 
 print_test_results
 exit $((FAIL > 0))

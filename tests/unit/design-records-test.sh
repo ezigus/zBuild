@@ -22,6 +22,9 @@
 #             design answers its validator's finding (wrong, saying why) with
 #             the part unchanged: the validator judges the part again, shown
 #             the finding and the answer; accepting it, it closes the finding
+# DR12 [change] (review on #2718) an answer to the validator's finding about a
+#             requirement brings the validator back though nothing changed and
+#             the requirement held before: it is shown the finding and the answer
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
 #              (check: design-check), and the try is unusable; the next try is
@@ -220,6 +223,21 @@ assert_contains "[DR11] the part unchanged, the answer unseen: the validator is 
 assert_contains "[DR11] ...and design's answer" "$_v11" "RQFLAG-1 asks for the flag to be read and kept, in its own words"
 assert_eq "[DR11] accepting it, the validator closes the finding; design passes" "pass|closed" \
     "$_o|$(_rec '.records[] | select(.id == "'"$_f11"'") | .state')"
+
+# ── DR12 ─────────────────────────────────────────────────────────────────────
+# The validator's finding about RQPRNT-1, by its own writer, while RQPRNT-1 holds.
+( source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+  zb_stage_findings_set "$REC" design DSVUNC "validator:uncovered" "requirement" $'RQPRNT-1\x1fDR12: no SPEC says when the value is printed' keep ) > /dev/null 2>&1
+_f12="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("DR12")))][0].id')"
+assert_eq "[DR12] (setup) the validator's finding about RQPRNT-1 is open" "yes" "$([[ -n "$_f12" && "$_f12" != null ]] && echo yes || echo no)"
+export ZBUILD_STAGE_TRY=22
+W=("$_f12: wrong — DSPRNT-1 says the value is printed when the run starts")
+V=("$_hold11"$'\n\nDSFLAG-1: proposed — holds')
+_o="$(_design)"
+_v12="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/')"
+assert_contains "[DR12] nothing changed, the answer unseen: the validator is shown its finding" "$_v12" "DR12: no SPEC says when the value is printed"
+assert_contains "[DR12] ...and design's answer" "$_v12" "DSPRNT-1 says the value is printed when the run starts"
+assert_eq "[DR12] accepting it, the validator closes the finding" "closed" "$(_rec '.records[] | select(.id == "'"$_f12"'") | .state')"
 
 # ── DR9 ──────────────────────────────────────────────────────────────────────
 # Each read in a process of its own, as a run's stages are; jq counted there.

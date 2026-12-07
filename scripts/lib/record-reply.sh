@@ -129,7 +129,8 @@ def fieldval($kn; $key; $val):
             # A finding its own check raised is answered by its writing call, as
             # another stage'"'"'s is (ADR-072 §5, decided with the user 2026-12-07):
             # the check is shown the answer and decides; the answer closes nothing.
-            elif ($S.closes != true) and (($r.fields.type // "") == "own-check") and (($K.answers // []) | index($hdr.state)) != null
+            elif ($S.closes != true) and (($r.fields.type // "") == "own-check") and (($r.fields.check // "") | startswith("validator:"))
+                 and (($K.answers // []) | index($hdr.state)) != null
               then .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
@@ -169,6 +170,9 @@ def fieldval($kn; $key; $val):
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
           # Under an answer, kinds: names the kinds that must change (a not-mine
           # re-points its finding, #2677 step 4): each a kind of the rules.
+          # An answer to its own check'"'"'s finding goes to that check alone.
+          elif $op.op == "answer" and $fkey == "kinds" and $mine[$op.id] != null then
+            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no kinds"] | .last = null
           elif $op.op == "answer" and $fkey == "kinds" then
             ($fc.val | split(",") | map(ws) | map(select(. != ""))) as $ks
             | ([$ks[] | select($rules[.] == null)]) as $bad

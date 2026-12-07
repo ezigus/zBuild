@@ -278,8 +278,10 @@ _design_validate() {
         | [.records[]? | select(part)] as $ps
         | [$ps[] | select(rec_held($d; "validator:") | not) | .id] as $pj
         | [($q[0].records // [])[] | select(.kind == "requirement" and (.state == "open" or .state == "rejudge") and .fields.limit != true)] as $rq
+        | rec_unseen_about($d; "validator:") as $ua
         | [$rq[] | . as $r | ([$d.answers[]? | select(.id == $r.id)] | last) as $a
-            | select(($a != null and $a.state == "holds" and $a.after == ($r | rec_lastmove)) or ($r | rec_held($d; "validator:")) | not)] as $rv
+            # An answer to the validator'"'"'s finding about it brings it back (ADR-072 §5).
+            | select((($ua | index($r.id)) != null) or ((($a != null and $a.state == "holds" and $a.after == ($r | rec_lastmove)) or ($r | rec_held($d; "validator:"))) | not))] as $rv
         # The requirements are judged again when a SPEC changed (what covers
         # them), or one has no verdict since its own change.
         | [(if any($ps[]; .fields.type == "spec" and (.id | IN($pj[]))) or ($rv | length) > 0 then $rq[] | .id else empty end)] as $rj

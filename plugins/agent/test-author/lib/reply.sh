@@ -128,8 +128,13 @@ _ta_check() {
     _TA_CHECK_OUTCOME="" _TA_CHECK_UNTESTABLE="" _TA_CHECK_OPEN=0 _TA_CHECK_RAISED="[]"
     [[ -s "$rec" ]] || return 0
     # The test records it has not judged since their latest change.
-    ids="$(jq -r "$ZB_REC_JQ"'. as $d | [.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")' "$rec" 2>/dev/null)"
-    [[ -n "$ids" ]] || { _ta_check_count "$rec"; return 0; }
+    # An answer to one of its findings it has not seen brings it back too, though
+    # no test changed (an untestable finding is about a SPEC, ADR-072 §5).
+    local _ua=""
+    { IFS= read -r ids; IFS= read -r _ua; } < <(jq -r "$ZB_REC_JQ"'. as $d
+        | ([.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")),
+          (rec_unseen_about($d; "validator:") | join(" "))' "$rec" 2>/dev/null)
+    [[ -n "$ids" || -n "$_ua" ]] || { _ta_check_count "$rec"; return 0; }
     vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     # The check owes a status on each record it judges (as build's: owed, shown in any state).
     # Its own open findings come too, each with test-author's answer to it: the
@@ -152,7 +157,7 @@ _ta_check() {
     framed="$(stage_prompt_compose_text --fresh "$(_ta_check_own)" \
         "THE SPECS (design's):"$'\n'"${specs:-(none)}"$'\n'"THE DESIGN'S STEPS:"$'\n'"$(_ta_steps_text "$design")"$'\n\n'"YOUR TEST RECORDS:"$'\n'"$view"$'\n\n'"THEIR CHECKS WITH NO TAG:"$'\n'"${lines:-(none)}" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
-    _TCK_IDS=" $ids " _TCK_SPECS=" ${_ZBD_SPECS[*]-} " _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT=""
+    _TCK_IDS=" $ids " _TCK_SPECS=" ${_ZBD_SPECS[*]-} " _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT="" _TCK_REC="$rec"
     local -x ZBUILD_ROUTE_CALL=check
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
         _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
@@ -192,8 +197,12 @@ _tck_hold() {
     local out k q w
     # One jq (ADR-065): its ops and problems, then what it raised (JSON), each
     # quote and what it leaves unanswered; a second jq only when a quote is bad.
-    out="$(jq -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" "$_ZB_REC_HOLD_JQ"'
-        reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
+    local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
+    out="$(jq -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$_ZB_REC_HOLD_JQ"'
+        # A finding it raised before, raised again, stays that one finding (review on #2718).
+        ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))
+          | {key: "\(.fields.about[0] // "")|\(.fields.check)", value: .id}] | from_entries) as $have
+        | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
@@ -203,13 +212,15 @@ _tck_hold() {
               elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown, about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
               elif $c != "untestable" and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
+              elif $have["\($a)|validator:\($c)"] != null then .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
+                | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "untestable" then "design-part" else "test" end]})]
                 | .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
                 | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
           else .hard += ["line \($o.line): the check notes a test record it finds right (holds) or raises a finding about one; nothing else"] end)
-        | def left($ops): [$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" ");
+        | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
         holdout([([.raised[] | del(.line)] | tojson),
-            ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops), (. | tojson)])
+            ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops; .raised), (. | tojson)])
         ' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     _TA_CHECK_RAISED="${_ZB_REC_HOLD_X[0]:-[]}" _TCK_LEFT="${_ZB_REC_HOLD_X[2]:-}"
@@ -223,9 +234,9 @@ _tck_hold() {
     if [[ -n "$_badl" ]]; then
         local _f; _f="$(jq -r --arg b " $_badl " --arg ids "$_TCK_IDS" '
             [.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)] as $ops
-            | ($ops | tojson),
-              ([.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)] | tojson),
-              ([$ids | split(" ")[] | select(. != "") | select(. as $i | ($ops | any(.id == $i or (.fields.about // [])[0] == $i)) | not)] | join(" "))' \
+            | [.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)] as $rz
+            | ($ops | tojson), ($rz | tojson),
+              ([$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" "))' \
             <<< "${_ZB_REC_HOLD_X[3]}" 2>/dev/null)" || return 2
         { IFS= read -r _ZB_REC_HOLD_OPS; IFS= read -r _TA_CHECK_RAISED; IFS= read -r _TCK_LEFT; } <<< "$_f"
     fi
