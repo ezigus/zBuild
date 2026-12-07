@@ -30,6 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 # shellcheck source=../../tests/lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
@@ -98,25 +100,24 @@ git -C "$FIX" init -q >/dev/null 2>&1
 jq -n --arg r "$REQR" --arg i "$IRF" '{inputs: {a: $r, b: $i}}' > "$FIX/state/stage-inputs.json"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { return 1; }
-  _route_loop_close_final_banner() { return 0; }
-  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
-  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts/design.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
-_dp="$(cat "$FIX/state/artifacts/design-prompt.txt" 2>/dev/null)"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_RUN_ID=tm4 ZBUILD_STAGE_TRY=1
+  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
+_dp="$(cat "$TEST_TEMP_DIR/design-prompt" 2>/dev/null)"
 assert_contains "[TM4] design's prompt has the terms section" "$_dp" "### Terms from the issue — each means this, and only this"
 assert_contains "[TM4] ...with each term as the issue wrote it" "$_dp" "the comment ADR-064 already posts for every run. Not a new comment."
 
 # ── TM5 ──────────────────────────────────────────────────────────────────────
 print_test_section "TM5: design's coverage check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: covered\nDSCLA-1: ok\n'; }
-  printf '%s\n' '# Design' '```acceptance' \
-      'DSCLA-1[code]: the run-status comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$TEST_TEMP_DIR/d5.md"
-  _design_coverage "$TEST_TEMP_DIR/d5.md" "$(acceptance_requirements_list "$REQR")" T2 "" "" "$(acceptance_terms_v _t5 "$IRF"; printf '%s' "$_t5")" ) >/dev/null 2>&1
+  export ZBUILD_RUN_ID=tm5 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n'; }
+  _t5=""; acceptance_terms_v _t5 "$IRF"
+  _design_validate "$(zb_test_design "$TEST_TEMP_DIR/d5" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$REQR" "" "" "$_t5" T2 ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
 assert_contains "[TM5] the check is shown the terms" "$_cp" "the comment ADR-064 already posts for every run. Not a new comment."
 assert_contains "[TM5] ...and told a part using a term differently contradicts it (#2567: any part)" "$_cp" \
-    "a SPEC line, a step, the decisions — that uses a term differently from its definition contradicts it"
+    "Any part of the design that uses a term differently contradicts it"
 
 # ── TM6 ──────────────────────────────────────────────────────────────────────
 print_test_section "TM6: test-author and issue-acceptance"
@@ -124,7 +125,7 @@ R="$TEST_TEMP_DIR/ta/repo"; TA="$TEST_TEMP_DIR/ta/state/artifacts"; mkdir -p "$R
 ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && : > README && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
 printf '{"schema_version":1}' > "$TEST_TEMP_DIR/ta/state/pipeline-state.json"
-printf '%s\n' '# Design' '```acceptance' 'DSCLA-1[code]: the run-status comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$TA/design.md"
+export ZBUILD_RUN_ID=tm6 ZBUILD_STAGE_TRY=1; zb_test_design "$TA" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 cp "$REQR" "$TA/intake-records.json"; cp "$IRF" "$TA/intake-result.json"
 ( export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ta/events.jsonl"
   # shellcheck source=../../plugins/agent/test-author/plugin.sh
@@ -142,9 +143,9 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
 S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
 zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ/meta.json")" >/dev/null
-printf '%s\n' '# Design' '```acceptance' 'DSCLA-1[code]: the comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$IN/design.md"
+zb_test_design "$IN" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
