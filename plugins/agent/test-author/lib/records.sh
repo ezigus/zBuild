@@ -69,7 +69,8 @@ _ta_records_write() {
     ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
-      | (if $ok then [$doc.records[] | objects | select(.kind != "test")] else [] end) as $have
+      # The findings of its check are closed by that validator, never by this writer (ADR-077).
+      | (if $ok then [$doc.records[] | objects | select(.kind != "test" and ((.fields.check // "") | startswith("validator:") | not))] else [] end) as $have
       | (if $ok then [$doc.records[] | objects | select(.kind == "test")] else [] end) as $tst
       # Each test file of the contract: a test record, matched by its file.
       | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != ""))), digest: (.[2] // "")}] as $tw
