@@ -84,7 +84,7 @@ _rl_context() {
     local f out="" _txt _sec _dir="${artifact_dir:-${artifacts_dir:-${art:-}}}" _if
     # #2364: the issue text and the acceptance contract, found by what they are.
     _if="$(earlier_issue_file "$_dir" "${state_dir:-}" 2>/dev/null || true)"
-    _txt=""; [[ -n "$_if" ]] && _txt="$(jq -r '.data.issue_text' "$_if" 2>/dev/null || true)"
+    _txt=""; [[ -n "$_if" ]] && _txt="$(earlier_issue_text_in "$_if" || true)"
     _rl_context_section_v _sec "THE ISSUE (what was asked for)" "$_txt" issue; out+="$_sec"
     f="$(earlier_acceptance_contract "$_dir" "${state_dir:-}" 2>/dev/null || true)"
     if [[ -n "$f" && -s "$f" ]] && declare -F acceptance_list_spec_ids >/dev/null 2>&1; then

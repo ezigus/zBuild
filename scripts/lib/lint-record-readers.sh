@@ -17,24 +17,34 @@ ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)}"
 source "$ROOT/scripts/lib/manifest-records.sh" 2>/dev/null \
     || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
-declare -A owner=()   # kind -> its plugin folder, relative to ROOT
+declare -A owner=() towner=() anyown=()   # kind / result name / either -> its plugin folder
 bad=0
 for m in "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
-    rd=""; zb_manifest_records_reader_v rd "$m"
-    [[ -n "$rd" ]] || continue
-    cr=""; zb_manifest_records_v cr "$m" creates
+    rs=""; zb_manifest_readers_v rs "$m"
     d="${m%/manifest.yaml}"; d="${d#"$ROOT"/}"
-    for k in $cr; do
-        [[ "$k" == finding ]] && continue
-        if [[ -n "${owner[$k]:-}" ]]; then
-            printf 'lint-record-readers: %s is created by %s and %s: a kind has one creator, whose reader reads it\n' "$k" "${owner[$k]}" "$d" >&2
+    while read -r w k _p; do
+        [[ -n "$k" ]] || continue
+        # Kinds and result names are one key space: the engine hands both on in
+        # one list, so one stage declares each.
+        if [[ -n "${anyown[$k]:-}" && "${anyown[$k]}" != "$d" ]]; then
+            if [[ "$w" == result && -n "${towner[$k]:-}" ]]; then
+                printf 'lint-record-readers: %s is provided by %s and %s: a result has one provider, whose reader reads it (a shape several stages write stays shared)\n' "$k" "${towner[$k]}" "$d" >&2
+            elif [[ "$w" == kind && -n "${owner[$k]:-}" ]]; then
+                printf 'lint-record-readers: %s is created by %s and %s: a kind has one creator, whose reader reads it\n' "$k" "${owner[$k]}" "$d" >&2
+            else
+                printf 'lint-record-readers: %s is declared by %s and %s: kinds and result names are one key space\n' "$k" "${anyown[$k]}" "$d" >&2
+            fi
             bad=$((bad + 1)); continue
         fi
-        owner[$k]="$d"
-    done
+        anyown[$k]="$d"
+        if [[ "$w" == result ]]; then towner[$k]="$d"; else owner[$k]="$d"; fi
+    done <<< "$rs"
 done
-(( ${#owner[@]} > 0 )) || { printf 'lint-record-readers: no stage declares a reader\n'; exit "$(( bad > 0 ))"; }
+if (( ${#owner[@]} == 0 )); then
+    (( bad > 0 )) && exit 1
+    printf 'lint-record-readers: no stage declares a records reader\n'; exit 0
+fi
 
 # Every line, in every .sh under plugins/, scripts/ and core/ (tests aside),
 # that names kind (not kinds: a finding names the kinds that must change) and
@@ -57,6 +67,47 @@ while IFS= read -r h; do
         bad=$((bad + 1))
     done
 done <<< "$hits"
+
+# A function a reader defines (its lib/reader*.sh) is defined nowhere outside
+# its plugin, in any spelling, but as its exact stand-in that loads the reader
+# — `name() { _eo_reader <key> name "$@"; }` — and a stand-in's key is one
+# whose reader defines that name. A stage's records and results are read with
+# its reader, never a copy.
+fdef='^[[:space:]]*(function[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*(\(\))?[[:space:]]*\{'
+declare -A fowner=() rdirs=() rdefs=()
+for k in "${!anyown[@]}"; do rdirs[${anyown[$k]}]=1; done
+for d in "${!rdirs[@]}"; do
+    for f in "$ROOT/$d"/lib/reader*.sh; do
+        [[ -f "$f" ]] || continue
+        while IFS= read -r line; do
+            [[ "$line" =~ ^(function[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)[[:space:]]*(\(\))?[[:space:]]*\{ ]] || continue
+            [[ -n "${BASH_REMATCH[1]}" || -n "${BASH_REMATCH[3]}" ]] || continue
+            fowner[${BASH_REMATCH[2]}]="$d"; rdefs["$d|${BASH_REMATCH[2]}"]=1
+        done < "$f"
+    done
+done
+defs="$(grep -rnE --include='*.sh' "$fdef" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+while IFS= read -r h; do
+    [[ -n "$h" ]] || continue
+    f="${h%%:*}"; rel="${f#"$ROOT"/}"; line="${h#*:}"; line="${line#*:}"
+    [[ "$rel" == */tests/* ]] && continue
+    [[ "$line" =~ $fdef ]] || continue
+    [[ -n "${BASH_REMATCH[1]}" || -n "${BASH_REMATCH[3]}" ]] || continue
+    fn="${BASH_REMATCH[2]}"
+    stand="^[[:space:]]*${fn}\\(\\)[[:space:]]*\\{[[:space:]]*_eo_reader[[:space:]]+([a-z0-9-]+)[[:space:]]+${fn}[[:space:]]+\"\\\$@\"\;[[:space:]]*\\}[[:space:]]*$"
+    if [[ "$line" =~ $stand ]]; then
+        k="${BASH_REMATCH[1]}"; d="${anyown[$k]:-}"
+        if [[ -z "$d" || -z "${rdefs[$d|$fn]:-}" ]]; then
+            printf 'lint-record-readers: %s: %s stands in for %s, whose reader defines no %s\n' "$rel" "$fn" "$k" "$fn" >&2
+            bad=$((bad + 1))
+        fi
+        continue
+    fi
+    d="${fowner[$fn]:-}"
+    [[ -n "$d" && "$rel" != "$d/"* ]] || continue
+    printf 'lint-record-readers: %s defines %s, which %s'"'"'s reader defines: use the reader (zb_reader_load)\n' "$rel" "$fn" "$d" >&2
+    bad=$((bad + 1))
+done <<< "$defs"
 
 if (( bad > 0 )); then
     printf 'lint-record-readers: %d problem(s)\n' "$bad" >&2

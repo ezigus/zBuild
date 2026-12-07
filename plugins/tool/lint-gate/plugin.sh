@@ -55,7 +55,7 @@ lint_gate_run() {
     local result_path="$artifacts_dir/lint-result.json"
     # #2364: the test run that carries a lint block, found by what it carries.
     local results_json
-    results_json="$(earlier_output_with_json '(.data.lint // .lint) != null' "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
+    results_json="$(earlier_test_lint "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     # Read the lint.status field. Absent file / missing block → "" → skip.
     # Try v2 path (.data.lint) first; fall back to v1 top-level (.lint) for

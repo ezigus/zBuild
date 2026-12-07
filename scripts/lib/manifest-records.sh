@@ -54,6 +54,43 @@ zb_manifest_records_reader_v() {
     return 0
 }
 
+# The results it provides, by name, or their reader, as written (results:
+# provides: [name, ...], reader: <file>); read with no process (ADR-077).
+zb_manifest_results_v() {
+    local -n _zmrs="$1"; local _f="$2" _key="$3" _l _in=0; local -a _zmrs_w=()
+    _zmrs=""
+    [[ -r "$_f" ]] || return 1
+    while IFS= read -r _l || [[ -n "$_l" ]]; do
+        if [[ "$_l" == "results:"* ]]; then _in=1; continue; fi
+        [[ "$_in" == 1 ]] || continue
+        [[ "$_l" =~ ^[[:space:]] || -z "$_l" ]] || break
+        if [[ "$_key" == provides && "$_l" =~ ^[[:space:]]{2}provides:[[:space:]]*\[([^]]*)\] ]]; then
+            read -r -a _zmrs_w <<< "${BASH_REMATCH[1]//,/ }"; _zmrs="${_zmrs_w[*]}"; return 0
+        elif [[ "$_key" == reader && "$_l" =~ ^[[:space:]]{2}reader:[[:space:]]*\"?([^\"[:space:]]+)\"?[[:space:]]*$ ]]; then
+            _zmrs="${BASH_REMATCH[1]}"; return 0
+        fi
+    done < "$_f"
+    return 0
+}
+
+# Every reader it declares, "kind|result <key> <abs path>" a line; none for a
+# reader outside its plugin or missing. The engine, loader and lint read this.
+zb_manifest_readers_v() {
+    local -n _zmrd="$1"; local _f="$2" _d _rr="" _cr="" _sr="" _tp="" _k
+    _zmrd=""; _d="${_f%/manifest.yaml}"
+    zb_manifest_records_reader_v _rr "$_f" || return 1
+    if [[ -n "$_rr" && "$_rr" != /* && "/$_rr/" != *"/../"* && -f "$_d/$_rr" ]]; then
+        zb_manifest_records_v _cr "$_f" creates
+        for _k in $_cr; do [[ "$_k" == finding ]] || _zmrd+="kind $_k $_d/$_rr"$'\n'; done
+    fi
+    zb_manifest_results_v _sr "$_f" reader
+    if [[ -n "$_sr" && "$_sr" != /* && "/$_sr/" != *"/../"* && -f "$_d/$_sr" ]]; then
+        zb_manifest_results_v _tp "$_f" provides
+        for _k in $_tp; do _zmrd+="result $_k $_d/$_sr"$'\n'; done
+    fi
+    return 0
+}
+
 # zb_manifest_records_check <root> — every manifest's records: block against the
 # kinds in <root>/config/records (ADR-077): each kind one of them; a stage that
 # creates records has an id_prefix and an output of type records.json@2 named
@@ -102,6 +139,23 @@ zb_manifest_records_check() {
                 printf '%s: records: %s is written [kind, kind]\n' "$_rel" "${_k:-a list}"; _bad=1
             fi
         done < "$_m"
+        # Its results: provides [name, ...] and a reader (decided 2026-12-07).
+        local _rsl _rin=0
+        while IFS= read -r _rsl || [[ -n "$_rsl" ]]; do
+            if [[ "$_rsl" == "results:"* ]]; then _rin=1; continue; fi
+            [[ "$_rin" == 1 ]] || continue
+            [[ -z "$_rsl" || "$_rsl" =~ ^[[:space:]]*(#.*)?$ ]] && continue
+            [[ "$_rsl" =~ ^[[:space:]] ]] || break
+            [[ "$_rsl" =~ ^[[:space:]]{2}provides:[[:space:]]*\[[a-z0-9,[:space:]-]*\][[:space:]]*$ \
+                || "$_rsl" =~ ^[[:space:]]{2}reader:[[:space:]]*[^[:space:]]+[[:space:]]*$ ]] \
+                || { printf '%s: results: is provides: [name, name] and reader: <file>\n' "$_rel"; _bad=1; }
+        done < "$_m"
+        local _srd="" _stp=""; zb_manifest_results_v _srd "$_m" reader; zb_manifest_results_v _stp "$_m" provides
+        if [[ -n "$_srd" ]]; then
+            if [[ "$_srd" == /* || "/$_srd/" == *"/../"* ]]; then printf '%s: results: reader %s is outside its plugin\n' "$_rel" "$_srd"; _bad=1
+            elif [[ ! -f "${_m%/manifest.yaml}/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
+        fi
+        [[ -n "$_stp" && -z "$_srd" ]] && { printf '%s: results: provides names with no reader\n' "$_rel"; _bad=1; }
         # Its reader is a file of its own plugin, there (decided 2026-12-07).
         local _rd=""; zb_manifest_records_reader_v _rd "$_m"
         if [[ -n "$_rd" ]]; then

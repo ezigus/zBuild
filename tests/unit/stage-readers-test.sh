@@ -135,7 +135,7 @@ assert_eq "[SR7] a handed path that is gone falls back to the manifests" "loaded
 printf '[[ -n "${_BAD_LOADED:-}" ]] && return 0\n_BAD_LOADED=1\nfalse\n' > "$TEST_TEMP_DIR/bad.sh"
 _o7="$(ZBUILD_STAGE_READERS="thing=$TEST_TEMP_DIR/bad.sh" bash -c 'source "$1/scripts/lib/stage-readers.sh"; zb_reader_load thing; a=$?; zb_reader_load thing; printf "%s|%s|%s" "$a" "$?" "$_ZB_READER_ERRORS"' _ "$REPO_ROOT" 2>"$TEST_TEMP_DIR/e7")"
 assert_eq "[SR7] a reader that fails to load fails each call, named" "1|1| thing" "$_o7"
-assert_contains "[SR7] ...and says so on stderr" "$(cat "$TEST_TEMP_DIR/e7")" "the reader of thing records did not load"
+assert_contains "[SR7] ...and says so on stderr" "$(cat "$TEST_TEMP_DIR/e7")" "the reader for thing did not load"
 # The dispatch runs no hook of a stage whose reader did not load.
 mkdir -p "$PR/agent/broken"; printf 'id: broken\nname: broken\nkind: agent\nversion: 1.0.0\nhooks:\n  run: broken_run\n' > "$PR/agent/broken/manifest.yaml"
 printf 'source "%s/scripts/lib/stage-readers.sh"\nZBUILD_STAGE_READERS="thing=%s" zb_reader_load thing\nbroken_run() { printf ran > "%s"; }\n' "$REPO_ROOT" "$TEST_TEMP_DIR/bad.sh" "$TEST_TEMP_DIR/ran7" > "$PR/agent/broken/plugin.sh"

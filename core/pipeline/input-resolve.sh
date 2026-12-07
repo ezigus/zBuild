@@ -144,23 +144,21 @@ _inputs_build_producer_index() {
     _IR_INDEX_KEY="$key"
     _IR_PRODUCER=(); _IR_PATHS=(); _IR_ISMAP=(); _IR_FORMAT=(); _IR_READERS=""; _IR_READERS_TSV=""
     declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
-    local stage manifest rec out_id out_path paths safe type_var _rrel _rcr _rk
+    local stage manifest rec out_id out_path paths safe type_var _rrel _rcr _rk _rp
     while IFS= read -r stage; do
         [[ -z "$stage" ]] && continue
         _inputs_stage_manifest_v manifest "$stage" "$plugins_root" 2>/dev/null || true
         [[ -n "$manifest" ]] || continue
-        # Its reader of its records, keyed by each kind it creates but the
-        # shared finding, handed on by the dispatch (decided with the user
-        # 2026-12-07; ADR-077). The first stage to declare a kind keeps it.
-        _rrel=""; zb_manifest_records_reader_v _rrel "$manifest"
-        if [[ -n "$_rrel" && "$_rrel" != /* && "/$_rrel/" != *"/../"* && -f "${manifest%/manifest.yaml}/$_rrel" ]]; then
-            _rcr=""; zb_manifest_records_v _rcr "$manifest" creates
-            for _rk in $_rcr; do
-                [[ "$_rk" == finding || $'\n'"$_IR_READERS" == *$'\n'"$_rk="* ]] && continue
-                _IR_READERS_TSV+="$_rk"$'\t'"${manifest%/manifest.yaml}/$_rrel"$'\n'
-                _IR_READERS+="${_IR_READERS:+$'\n'}$_rk=${manifest%/manifest.yaml}/$_rrel"
-            done
-        fi
+        # Its readers — of its records, keyed by each kind it creates but the
+        # shared finding, and of its results, keyed by each name it provides —
+        # handed on by the dispatch (decided with the user 2026-12-07; ADR-077).
+        # The first stage to declare a key keeps it.
+        _rrel=""; zb_manifest_readers_v _rrel "$manifest"
+        while read -r _rcr _rk _rp; do
+            [[ -n "$_rk" && $'\n'"$_IR_READERS" != *$'\n'"$_rk="* ]] || continue
+            _IR_READERS_TSV+="$_rk"$'\t'"$_rp"$'\n'
+            _IR_READERS+="${_IR_READERS:+$'\n'}$_rk=$_rp"
+        done <<< "$_rrel"
         safe="${stage//-/_}"; type_var="_TPL_STAGE_TYPE_${safe}"
         local -A _fmts=()
         local _fid _ffmt

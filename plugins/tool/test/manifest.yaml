@@ -134,6 +134,9 @@ config:
   # `scripts/run-tests.sh --files {files}` when the repo has it, else runs full.
   test_cmd_targeted_default: ""
 
+results:
+  provides: [test-timing, test-run, test-report, test-lint, test-coverage, test-mutation]
+  reader: lib/reader.sh
 outputs:
   # #2183: this stage's error channel — whatever its subprocesses said when
   # they failed. Published to the other stages' prompts (bounded) when this

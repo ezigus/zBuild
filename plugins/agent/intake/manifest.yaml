@@ -99,6 +99,9 @@ personas:
   main: product-owner
   check: quality-assurance
 
+results:
+  provides: [scope-manifest, issue]
+  reader: lib/reader.sh
 outputs:
   # ADR-055 v2: JSON result file — verdict-bearing primary output.
   - id: intake_result

@@ -580,3 +580,9 @@ ADR-077's shared record will hold what a stage now finds in earlier stages' outp
 pr-open finds design's records among the earlier outputs, by what they hold, and its body's goal is design's title record and its work items design's steps, read by the one design reader. A JSON plan's `.goal` and `.steps` are no longer read: design's records hold neither.
 
 Enforced by: `tests/unit/pr-open-v2-inputs-test.sh` [SPEC-31]; `tests/unit/earlier-output-by-content-test.sh` C12 (design's records found by one grep).
+
+## Amendment 2026-12-07 (#2678) — results found by their stage's reader
+
+`scripts/lib/earlier-output.sh` no longer finds every kind of content itself: a result one stage writes (a test run, the change as a patch, the review findings, the scope manifest, the issue text) is found by that stage's reader, declared in its manifest and handed on by the engine by name (ADR-077 amendment 2026-12-07, results). The finders keep their names, so a stage still asks for content by what it is and names no other stage; a shape several stages write is still found here.
+
+Enforced by: `tests/unit/results-readers-test.sh` RS5.
