@@ -16,7 +16,8 @@
 #                                    changes a set one); a field its kind marks
 #                                    lines is given once an item, in order;
 #                                    under any answer, why / accepted if /
-#                                    quote are kept with it
+#                                    quote are kept with it, and kinds: (the
+#                                    kinds that must change) re-points it
 # Every other line is text that carries on, starting "| "; a blank line ends
 # the item; the stop word is the engine's (read as the router reads it); an
 # empty reply is a problem. Anything else, an
@@ -142,7 +143,7 @@ def fieldval($kn; $key; $val):
     elif .skip then
       (if $cont then .
        elif $isfield then
-         (if .skipans and (notekeys | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"]
+         (if .skipans and (notekeys + ["kinds"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"]
           elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
           else . end)
        else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"] end)
@@ -154,11 +155,18 @@ def fieldval($kn; $key; $val):
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
+          # Under an answer, kinds: names the kinds that must change (a not-mine
+          # re-points its finding, #2677 step 4): each a kind of the rules.
+          elif $op.op == "answer" and $fkey == "kinds" then
+            ($fc.val | split(",") | map(ws) | map(select(. != ""))) as $ks
+            | ([$ks[] | select($rules[.] == null)]) as $bad
+            | if ($bad | length) > 0 then .probs += ["line \($k): kinds names no kind of the rules: \($bad | join(", "))"] | .last = null
+              else .ops[.cur].note.kinds = $ks | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
                   or ($mine[$op.id].set | index($fkey)) != null)
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
-          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if and quote"] | .last = null
+          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null

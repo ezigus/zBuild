@@ -31,6 +31,8 @@
 # P11 [change] a stage whose spec says edits: true changes a set field of its
 #             own record under a move or a note (a change); any other only
 #             fills an empty one
+# P12 [change] under a not-mine answer, kinds: names the kinds that must change
+#             (each a kind of the rules), kept with the answer: it re-points it
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -77,7 +79,7 @@ for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
 done
 _parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
-    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and kinds" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
 assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -282,7 +284,7 @@ assert_eq "[P4] a record shown but not owed may be answered (decided with the us
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
-assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if and quote")"
+assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and kinds")"
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: fixed — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
@@ -497,5 +499,14 @@ zb_rec_reply_take "$DS" "$_md2" "$SDE" _ask11 p > /dev/null 2>&1; _rc=$?
 assert_eq "[P11] with edits, the set field takes the reply's whole new list; the words change with the note" \
     '0|["Given: a terminal","When: it starts","Then: 7 is printed"]|the flag is kept and printed' \
     "$_rc|$(jq -c '.records[] | select(.id == "DSFLAG-1") | .fields.parts' "$DS")|$(jq -r '.records[] | select(.id == "DSFLAG-1") | ([.history[] | .text // empty] | last)' "$DS")"
+
+# ── P12: a not-mine answer names the kinds that must change ──────────────────
+_m12="$(zb_rec_message engine build "$_f2" "" "$TE" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — the test must change: it pins the old output
+kinds: test"; _rc=$?
+assert_eq "[P12] under a not-mine answer, kinds: names what must change, kept with the answer" '0|["test"]' "$_rc|$(jq -c '.[0].note.kinds' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
+kinds: nonsense"; _rc=$?
+assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF 'kinds names no kind of the rules: nonsense' <<< "$_probs")"
 
 print_test_results
