@@ -28,7 +28,7 @@ setup_test_env "test-author-owns-test-folders"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
 ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
-T1="$(acceptance_spec_tag TAOWN-1)"
+T1="$(acceptance_spec_tag DSTOWN-1)"
 
 # The author's model: writes the test (failing on the old code, as it must), a
 # helper file the test reads, and — wrongly — a source file outside the tests.
@@ -49,15 +49,9 @@ mkdir -p "$A" "$R/tests" "$R/scripts"
 ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && printf 'echo tool\n' > scripts/tool.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
-cat > "$A/design.md" <<'MD'
-# Design
-```acceptance
-TAOWN-1[code]: an empty input returns rc 1
-  When: the tool runs with no input
-  Then: it exits 1
-WIRING: none
-```
-MD
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=owns ZBUILD_STAGE_TRY=1 zb_test_design "$A" $'DSTOWN: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQTOWN-1\nparts: When: the tool runs with no input\nparts: Then: it exits 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
 test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
 
