@@ -59,31 +59,22 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../../../../plugins/agent/review-lens/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-lens-context}" ZBUILD_STAGE_TRY=1
 
 PROMPT_F="$TEST_TEMP_DIR/prompt.txt"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; zb_test_lens_lines '{"score":9,"findings":[]}'; return 0; }
 
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART" "$TEST_TEMP_DIR/stage-inputs"
 printf 'ISSUE-BODY-MARKER migrate the validate plugin to contract v2\n' > "$TEST_TEMP_DIR/intake.md"
-cat > "$ART/design.md" <<'EOF'
-# Design
-
-DECISION-MARKER: validate reads its input from the engine's index, never a path.
-
-```acceptance
-SPEC-3[change]: SPEC-TEXT-MARKER validate writes a v2 result
-```
-
-```scope
-plugins/agent/validate/SCOPE-MARKER.sh
-```
-EOF
+DESIGN="$(zb_test_design "$ART" $'DSVALI: proposed — SPEC-TEXT-MARKER validate writes a v2 result\ntype: spec\ntag: code\nrequirements: RQVALI-1\nparts: When: validate runs\nparts: Then: it writes a v2 result\n\nDSDECI: proposed — DECISION-MARKER: validate reads its input from the engine\'s index, never a path.\ntype: decision')"
 # The engine's scope_manifest is the redaction allow-list (#2302), as on #2035.
 printf '+ ./\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/plugin.sh\n+ changed\n' > "$ART/diff.patch"
 # #2364: the issue as intake hands it on — found by what it is, not its name.
 _ISSUE_RESULT="$(zb_test_issue_output "$TEST_TEMP_DIR/intake" "$(cat "$TEST_TEMP_DIR/intake.md")")"
-jq -n --arg i "$_ISSUE_RESULT" --arg d "$ART/design.md" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" \
+jq -n --arg i "$_ISSUE_RESULT" --arg d "$DESIGN" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" \
     '{inputs:{intake_result:$i, design:$d, scope_manifest:$s, diff_patch:$p}}' > "$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 
@@ -99,9 +90,9 @@ print_test_section "C1–C4: what the lens is given"
 assert_contains "[C1] the issue text" "$P" "ISSUE-BODY-MARKER"
 assert_contains "[C2] the SPECs" "$P" "SPEC-TEXT-MARKER"
 if grep -qF 'SCOPE-MARKER' <<< "$P"; then
-    assert_fail "[C3] an old design's scope block is not shown (#2508)" "found SCOPE-MARKER"
+    assert_fail "[C3] no scope is shown (#2508)" "found SCOPE-MARKER"
 else
-    assert_pass "[C3] an old design's scope block is not shown (#2508)"
+    assert_pass "[C3] no scope is shown (#2508)"
 fi
 assert_contains "[C11] the design's decisions" "$P" "DECISION-MARKER"
 # Line breaks flattened: the prompt wraps this sentence across two lines.
@@ -140,43 +131,20 @@ print_test_section "C12: no planned-scope section (#2508)"
 _rl_planned_section() {
     awk '/^## THE PLANNED SCOPE/{on=1; print; next} on && /^## /{exit} on{print}' <<< "$1"
 }
-cat > "$ART/design.md" <<'EOF'
-# Design
-
-```acceptance
-SPEC-1[change]: alpha is planned
-```
-
-```scope
-scripts/lib/alpha-planned.sh
-tests/unit/beta-planned-test.sh
-```
-EOF
-_review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope.json" "$ART" >/dev/null 2>&1 || true
-_P12a="$(cat "$PROMPT_F" 2>/dev/null || true)"
-if [[ -z "$_P12a" ]]; then
-    assert_fail "[C12] the lens ran on an old design with a scope block" "no prompt captured"
-elif grep -qF 'THE PLANNED SCOPE' <<< "$_P12a" || grep -qF 'alpha-planned.sh' <<< "$_P12a"; then
-    assert_fail "[C12] an old design's scope block gives no planned-scope section" "$(_rl_planned_section "$_P12a")"
-else
-    assert_pass "[C12] an old design's scope block gives no planned-scope section"
-fi
-if grep -qF -- '+ ./' <<< "$_P12a"; then
-    assert_fail "[C12] nor is the redaction allow-list shown" "found '+ ./'"
-else
-    assert_pass "[C12] nor is the redaction allow-list shown"
-fi
-# A design (it has its acceptance block, so it is found) with no scope block.
-printf '# Design\n\nno scope block here\n\n```acceptance\nSPEC-1[change]: x\n```\n' > "$ART/design.md"
 : > "$PROMPT_F"
 _review_lens_run_inner scope "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-scope.json" "$ART" >/dev/null 2>&1 || true
 _P12="$(cat "$PROMPT_F" 2>/dev/null || true)"
 if [[ -z "$_P12" ]]; then
-    assert_fail "[C12] the lens still ran without a scope block" "no prompt captured"
+    assert_fail "[C12] the scope lens ran" "no prompt captured"
 elif grep -qF 'THE PLANNED SCOPE' <<< "$_P12"; then
-    assert_fail "[C12] no scope block, no planned-scope section" "$(_rl_planned_section "$_P12")"
+    assert_fail "[C12] no planned-scope section" "$(_rl_planned_section "$_P12")"
 else
-    assert_pass "[C12] no scope block, no planned-scope section"
+    assert_pass "[C12] no planned-scope section"
+fi
+if grep -qF -- '+ ./' <<< "$_P12"; then
+    assert_fail "[C12] nor is the redaction allow-list shown" "found '+ ./'"
+else
+    assert_pass "[C12] nor is the redaction allow-list shown"
 fi
 
 print_test_section "C13: every default lens compares the change with the issue (#2307)"
