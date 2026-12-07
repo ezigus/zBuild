@@ -220,8 +220,8 @@ issue_check_run() {
     # wrong; a failed call is not.
     local rc=0 rec="$art/issue-check-records.json"
     _IC_REC="$rec" _IC_REQS="$ids" _IC_REPO="$root" _IC_SAID="" _IC_TIER="$tier"
-    zb_rec_reply_take "$rec" "$msg" "{\"by\":\"issue-check\",\"prefix\":\"${_IC_PREFIX:-IC}\",\"creates\":[\"finding\"]}" \
-        _ic_ask "$framed" _ic_hold > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-check\",\"prefix\":\"${_IC_PREFIX:-IC}\",\"creates\":[\"finding\"]}" \
+        _ic_hold "$framed" "${_IC_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) ;;
         4)  local _v="" _reason="" _disp="broken"
@@ -244,7 +244,5 @@ issue_check_run() {
     _ic_finish "$art" "$req_f"
 }
 
-# _ic_ask <prompt> — the one call, its reply printed: the take's ask.
-_ic_ask() { declare -f route_to_model >/dev/null 2>&1 || return 1; route_to_model "${_IC_TIER:-T2}" "$1"; }
 
 issue_check_cleanup() { return 0; }

@@ -29,8 +29,8 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
-# shellcheck source=../../../../scripts/lib/record-loop-take.sh
-declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-loop-take.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
 _ta_px() { printf '%s' "${_TA_PX:-TA}"; }
 
@@ -154,8 +154,8 @@ _ta_check() {
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _TA_CHECK_OUTCOME=misconfigured; return 0; }
     _TCK_IDS=" $ids " _TCK_SPECS=" ${_ZBD_SPECS[*]-} " _TCK_TIER="$tier" _TCK_REPO="$repo" _TCK_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check
-    zb_rec_reply_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
-        _tck_ask "$framed" _tck_hold > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"],\"closes\":true}" \
+        _tck_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) { zb_stage_validator_close "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$ids ${_ZBD_SPECS[*]-}" \
                 && zb_stage_validator_judged "$rec" test-author "validator:" "$_TA_CHECK_RAISED" "$design"; } || _TA_CHECK_OUTCOME=broken
@@ -186,8 +186,6 @@ _ta_steps_text() {
     [[ ${#_ZBD_STEP_ID[@]} -gt 0 ]] || printf '(none)'
 }
 
-# _tck_ask <prompt> — the check call, its reply printed: the take's ask.
-_tck_ask() { route_to_model "${_TCK_TIER:-T2}" "$1" </dev/null; }
 
 # _tck_hold <ops> — the check call's rules (the take's hook).
 _tck_hold() {

@@ -19,6 +19,8 @@
 _ZBUILD_DESIGN_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh

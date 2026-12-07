@@ -28,6 +28,8 @@
 _ZBUILD_INTAKE_REPLY_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 
@@ -64,12 +66,12 @@ _ireq_view_v() {
     return 0
 }
 
-# _ireq_ask <prompt> — one model call, its reply printed: the take's ask.
-_ireq_ask() {
-    local tier="T1"
+# _ireq_tier_v <var> — intake's tier, from its manifest (T1 when none).
+_ireq_tier_v() {
+    local -n _itv="$1"; _itv=T1
     declare -F resolve_tier >/dev/null 2>&1 \
-        && tier="$(resolve_tier intake "$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)" 2>/dev/null || printf 'T1')"
-    route_to_model "$tier" "$1" </dev/null
+        && _itv="$(resolve_tier intake "$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)" 2>/dev/null || printf 'T1')"
+    return 0
 }
 
 # _ireq_take <write|check> <file> <issue> — the call, its reply held to
@@ -93,7 +95,8 @@ _ireq_take() {
     _ireq_issue_labels_v _IREQ_LABELS "$issue"
     local -x ZBUILD_ROUTE_CALL=main
     [[ "$call" == check ]] && ZBUILD_ROUTE_CALL=check
-    zb_rec_reply_take "$file" "$msg" "$st" _ireq_ask "$prompt" _ireq_hold > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
+    local _itier=""; _ireq_tier_v _itier
+    zb_rec_call_take "$file" "$msg" "$st" _ireq_hold "$prompt" "$_itier" > /dev/null 2> "${_IREQ_ERR:-/dev/null}" || rc=$?
     local _n
     # A requirement not in the issue's words is kept; a question in the wrong
     # form is left out.

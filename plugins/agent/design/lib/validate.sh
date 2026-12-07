@@ -303,7 +303,7 @@ _design_validate() {
         "- Do not suggest SPEC text, and do not rewrite the design."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
     local -x ZBUILD_ROUTE_CALL=coverage
-    zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_ask "$framed" _dval_hold > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_hold "$framed" "${_DVAL_TIER:-T2}" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) _dval_close "$rec" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
            # ADR-072 §3: its good verdicts are kept; an item still unjudged after
@@ -318,5 +318,3 @@ _design_validate() {
     return 0
 }
 
-# _dval_ask <prompt> — the validator's call, its reply printed: the take's ask.
-_dval_ask() { route_to_model "${_DVAL_TIER:-T2}" "$1" </dev/null; }

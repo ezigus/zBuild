@@ -23,21 +23,6 @@ source "${BASH_SOURCE[0]%/*}/records.sh"
 # shellcheck source=validate.sh
 source "${BASH_SOURCE[0]%/*}/validate.sh"
 
-# _design_ask <prompt> — the writing call; its reply printed: the take's ask.
-# The reply is what the call wrote to its working copy (reply_copy) when that
-# holds one — saved as it went, it counts when the call is cut off — else the
-# call's own answer. A call that failed with nothing saved fails.
-_design_ask() {
-    local _rc=0 _out="" _copy=""
-    : > "$reply_copy" 2>/dev/null || true
-    _out="$(route_to_model "${_DESIGN_TIER:-T2}" "$1" </dev/null)" || _rc=$?
-    [[ -s "$reply_copy" ]] && { IFS= read -r -d '' _copy < "$reply_copy" || true; }
-    printf '%s' "$_rc" > "$reply_copy.rc" 2>/dev/null || true
-    # Answers to findings of stages that keep no records yet go to design's result (#2679).
-    if [[ -n "${_copy//[[:space:]]/}" ]]; then zb_stage_judge_answers_take "$_copy" "${_DESIGN_JUDGE_IDS:-}" "$_DESIGN_JUDGE_FILE"; return 0; fi
-    (( _rc == 0 )) || return "$_rc"
-    zb_stage_judge_answers_take "$_out" "${_DESIGN_JUDGE_IDS:-}" "$_DESIGN_JUDGE_FILE"
-}
 
 # _design_stage_run_inner <scope_manifest> <artifact_dir> — one try.
 _design_stage_run_inner() {
@@ -108,12 +93,10 @@ $_data
     printf '%s\n' "$_composed" > "$prompt_input_file"
 
     # 1. The writing call, through the one take.
-    local rc=0 _DESIGN_JUDGE_IDS="" _DESIGN_JUDGE_FILE="$artifact_dir/design-judge-answers.txt"
-    zb_stage_judge_ids_v _DESIGN_JUDGE_IDS "$artifact_dir"
-    : > "$_DESIGN_JUDGE_FILE" 2>/dev/null || true
+    local rc=0 _DESIGN_JUDGE_FILE="$artifact_dir/design-judge-answers.txt"
     _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
-    zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json)" _design_ask "$_composed" _design_hold > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
+    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" "$artifact_dir" "$_DESIGN_JUDGE_FILE" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
     if (( rc == 4 )); then
         (( _ZB_REC_TAKE_ASK_RC == 130 )) && { warn "_design_stage_run_inner: the model call was interrupted (SIGINT) — propagating abort"; return 130; }
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"

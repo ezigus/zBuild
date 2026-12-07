@@ -18,6 +18,8 @@
 _ZBUILD_IC_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
 # _ic_hold <ops> — issue-check's rules on its reply (the take's hook). Reads
 # _IC_REC (its records file), _IC_REQS (the ids shown, space-separated) and

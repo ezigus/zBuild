@@ -31,6 +31,8 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
 declare -F judge_quote_check_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge.sh"
 # shellcheck source=../../../../scripts/lib/json-text.sh
 declare -F zb_json_str_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/json-text.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/merge-base.sh" 2>/dev/null || true
 
@@ -314,8 +316,8 @@ _build_steps_judge() {
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check
-    zb_rec_reply_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
-        _bsj_ask "$framed" _bsj_hold > /dev/null 2>&1 || rc=$?
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"finding\",\"change\"],\"closes\":true}" \
+        _bsj_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) { zb_stage_validator_close "$rec" build "validator:step" "$_BSJ_RAISED" "$ids" \
                 && zb_stage_validator_judged "$rec" build "validator:step" "$_BSJ_RAISED"; } || _BUILD_STEP_DISP=broken
@@ -341,8 +343,6 @@ _build_steps_judge() {
     return 0
 }
 
-# _bsj_ask <prompt> — the check call, its reply printed: the take's ask.
-_bsj_ask() { route_to_model "${_BSJ_TIER:-T2}" "$1" </dev/null; }
 
 # _bsj_hold <ops> — the check call's rules (the take's hook): a note on each
 # change record it was shown (holds), or a finding about it naming why and an

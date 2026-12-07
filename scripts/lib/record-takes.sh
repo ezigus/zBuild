@@ -1,14 +1,19 @@
 #!/usr/bin/env bash
-# scripts/lib/record-loop-take.sh — the one take of a stage whose call works in a
-# loop and writes its records to a reply file as it goes (build, test-author;
-# #2678, ADR-077 §8): its reply is that file, and a re-ask runs the call again
-# with the re-ask prompt. A single call (design, intake, issue-check) takes its
-# answer through zb_rec_reply_take directly.
+# scripts/lib/record-takes.sh — the two takes of a rebuilt stage's model calls
+# (#2678, ADR-077 §8; decided with the user 2026-12-07), one for each kind of
+# call, so no stage keeps its own:
+#   zb_rec_loop_take  a call that works in a loop and writes its records to a
+#                     reply file as it goes (build, test-author): its reply is
+#                     that file; a re-ask runs the call again.
+#   zb_rec_call_take  a single model call (design's writing call and its check,
+#                     intake, issue-check, test-author's check, build's step
+#                     check): its reply is the reply file when it wrote one,
+#                     else its final answer.
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
-[[ -n "${_ZB_RECORD_LOOP_TAKE_LOADED:-}" ]] && return 0
-_ZB_RECORD_LOOP_TAKE_LOADED=1
+[[ -n "${_ZB_RECORD_TAKES_LOADED:-}" ]] && return 0
+_ZB_RECORD_TAKES_LOADED=1
 
 # shellcheck source=./record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-reply.sh"
@@ -56,4 +61,37 @@ zb_rec_loop_take() {
         *) _ZB_LOOP_TAKE_FAIL=broken; _ZB_LOOP_TAKE_WHY="$_ZB_REC_TAKE_WHY" ;;
     esac
     return 1
+}
+
+# The single call: the reply file, when given, is emptied before each ask and
+# keeps the call's rc beside it (<file>.rc); written, it is the reply, else the
+# final answer is (a call told to give its records as its answer); a call that
+# fails is its own rc, never a reply (ADR-060 §8).
+_zb_rec_call_ask() {
+    local _out="" _rc=0 _copy=""
+    [[ -n "${_ZBC_REPLY_FILE:-}" ]] && { : > "$_ZBC_REPLY_FILE" 2>/dev/null || true; }
+    _out="$(route_to_model "${_ZBC_TIER:-T2}" "$1" </dev/null)" || _rc=$?
+    if [[ -n "${_ZBC_REPLY_FILE:-}" ]]; then
+        printf '%s' "$_rc" > "$_ZBC_REPLY_FILE.rc" 2>/dev/null || true
+        [[ -s "$_ZBC_REPLY_FILE" ]] && { IFS= read -r -d '' _copy < "$_ZBC_REPLY_FILE" || true; }
+    fi
+    if [[ -n "${_copy//[[:space:]]/}" ]]; then _out="$_copy"
+    else (( _rc == 0 )) || return "$_rc"; fi
+    if [[ -n "${_ZBC_JUDGE_FILE:-}" ]]; then zb_stage_judge_answers_take "$_out" "${_ZBC_JUDGE_IDS:-}" "$_ZBC_JUDGE_FILE"
+    else printf '%s' "$_out"; fi
+}
+
+# zb_rec_call_take <records> <message> <stage-json> <hold-fn> <prompt> <tier>
+# [reply-file] [art] [answers-file] — a single call's reply, held to the stage's
+# rules (<hold-fn>, may be empty) and written to <records>. [art] and
+# [answers-file]: answers to findings of stages that keep no records yet (#2679)
+# go to [answers-file]. The take's own rc (zb_rec_reply_take: 2 unusable, 3
+# broken, 4 the call's, its rc in _ZB_REC_TAKE_ASK_RC), for the stage to word.
+zb_rec_call_take() {
+    local -x _ZBC_TIER="$6" _ZBC_REPLY_FILE="${7:-}" _ZBC_JUDGE_FILE="${9:-}" _ZBC_JUDGE_IDS=""
+    if [[ -n "$_ZBC_JUDGE_FILE" ]]; then
+        zb_stage_judge_ids_v _ZBC_JUDGE_IDS "${8:-${_ZBC_JUDGE_FILE%/*}}"
+        : > "$_ZBC_JUDGE_FILE" 2>/dev/null || true
+    fi
+    zb_rec_reply_take "$1" "$2" "$3" _zb_rec_call_ask "$5" "$4"
 }

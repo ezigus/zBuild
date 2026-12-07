@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# tests/unit/record-call-take-test.sh — the one take of a stage whose call is a
+# single model call (#2678; decided with the user 2026-12-07): design's writing
+# call and its check, intake, issue-check, test-author's check, build's step
+# check. Its reply is the reply file when the call wrote one, else its final
+# answer.
+#
+# C1 [change] a reply file the call wrote is the reply (its final answer aside),
+#             and the call's rc is kept beside it
+# C2 [change] a reply file left empty: the final answer is the reply
+# C3 [change] with no reply file, the final answer is the reply
+# C4 [change] a call that fails is the call's rc, never a reply (take rc 4)
+# C5 [change] an answer to a finding of a stage that keeps no records yet goes
+#             to the answers file, out of the reply
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../core/router/route.sh
+source "$REPO_ROOT/core/router/route.sh" >/dev/null 2>&1
+# shellcheck source=../../scripts/lib/record-takes.sh
+source "$REPO_ROOT/scripts/lib/record-takes.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+print_test_header "one take for a single model call (#2678)"
+setup_test_env "record-call-take"
+export ZBUILD_RUN_ID="call-take" ZBUILD_STAGE_TRY=1
+# The run's events file, which the router's redaction writes to.
+mkdir -p "$(dirname "$ZBUILD_EVENTS_JSONL")"; : > "$ZBUILD_EVENTS_JSONL"
+
+A="$TEST_TEMP_DIR/art"; mkdir -p "$A"; REC="$A/issue-check-records.json"; RF="$TEST_TEMP_DIR/reply.txt"
+ST='{"by":"issue-check","prefix":"IC","creates":["finding"]}'
+MSG="$(zb_rec_message engine issue-check "" "" "$REC")"
+_FILE_REPLY="" _ANSWER="" _CALL_RC=0
+# The model, at its wrapper: it may write the reply file, then answers.
+_route_call_claude() { [[ -n "$_FILE_REPLY" ]] && printf '%s\n' "$_FILE_REPLY" > "$RF"; _ROUTE_RESPONSE="$_ANSWER"; return "$_CALL_RC"; }
+_texts() { jq -r '[.records[]? | .text] | join("|")' "$REC" 2>/dev/null; }
+
+print_test_section "C1–C3: where the reply is"
+_FILE_REPLY=$'ICFILE: open — from the reply file\ntype: gone' _ANSWER=$'ICANSW: open — from the final answer\ntype: gone'
+zb_rec_call_take "$REC" "$MSG" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
+assert_eq "[C1] the reply file the call wrote is the reply" "0|from the reply file" "$_rc|$(_texts)"
+assert_eq "[C1] ...and the call's rc is kept beside it" "0" "$(cat "$RF.rc" 2>/dev/null)"
+_FILE_REPLY="" _ANSWER=$'ICEMPT: open — the answer when the file is empty\ntype: gone'
+zb_rec_call_take "$REC" "$(zb_rec_message engine issue-check "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
+assert_eq "[C2] a reply file left empty: the final answer is the reply" "0|from the reply file|the answer when the file is empty" "$_rc|$(_texts)"
+_ANSWER=$'ICNOFL: open — the answer with no reply file\ntype: gone'
+zb_rec_call_take "$REC" "$(zb_rec_message engine issue-check "" "" "$REC")" "$ST" "" "the prompt" T1 > /dev/null 2>&1; _rc=$?
+assert_contains "[C3] with no reply file, the final answer is the reply" "$_rc|$(_texts)" "the answer with no reply file"
+
+print_test_section "C4: a failed call"
+_ANSWER="" _CALL_RC=1
+zb_rec_call_take "$REC" "$(zb_rec_message engine issue-check "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
+assert_eq "[C4] a call that fails is the call's: take rc 4, never a reply" "4|yes" "$_rc|$([[ "$_ZB_REC_TAKE_ASK_RC" != 0 ]] && echo yes || echo no)"
+_CALL_RC=0
+
+print_test_section "C5: answers to findings of stages that keep no records yet"
+_jf="$(printf 'a missing config file is skipped\n' | stage_findings_json "$A" IAFND)"
+stage_result_write "$A/issue-acceptance-result.json" fail "unmet" "{\"findings\":$_jf}" > /dev/null
+_jid="$(jq -r '.data.findings[0].id' "$A/issue-acceptance-result.json")"
+_FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nICANS5: open — a finding of its own\ntype: gone'
+zb_rec_call_take "$REC" "$(zb_rec_message engine issue-check "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" "$A" "$A/issue-check-judge-answers.txt" > /dev/null 2>&1; _rc=$?
+assert_eq "[C5] the answer goes to the answers file; the stage's own record is written" "0|yes|yes" \
+    "$_rc|$(grep -q "$_jid: done — the config is read now" "$A/issue-check-judge-answers.txt" 2>/dev/null && echo yes || echo no)|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

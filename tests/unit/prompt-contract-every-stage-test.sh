@@ -39,6 +39,9 @@
 #   E12 [change]: (ADR-072 §5, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides
+#   E13 [change]: (decided with the user 2026-12-07) every single model call of
+#                a rebuilt stage takes its reply through the one call take
+#                (zb_rec_call_take), with no ask of its own
 #   E10 [change]: (#2678 review: one take, not copies) build and test-author,
 #                whose calls write their records to a reply file as they go,
 #                take them through the one loop take (zb_rec_loop_take), with
@@ -207,7 +210,8 @@ for _d in "$REPO_ROOT"/plugins/*/*/; do
     _calls=0
     for _f in "$_d"*.sh "$_d"lib/*.sh; do
         [[ -f "$_f" ]] || continue
-        grep -qE '^[^#]*route_to_model(_loop)?[[:space:]]' "$_f" && { _calls=1; break; }
+        # A call of its own, or through one of the shared takes (#2678).
+        grep -qE '^[^#]*(route_to_model(_loop)?|zb_rec_call_take|zb_rec_loop_take)[[:space:]]' "$_f" && { _calls=1; break; }
     done
     [[ $_calls -eq 1 ]] && STAGES+=("$(basename "$_d")")
 done
@@ -374,6 +378,15 @@ for _s in design build test-author; do
     [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
 done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides" "" "$_bad12"
+
+# ─── E13: one call take ────────────────────────────────────────────────────
+_bad13=""
+for _f in plugins/agent/design/lib/run.sh plugins/agent/design/lib/validate.sh plugins/agent/intake/lib/reply.sh \
+          plugins/agent/issue-check/plugin.sh plugins/agent/test-author/lib/reply.sh plugins/agent/build/lib/steps.sh; do
+    grep -qE '^_(design|dval|ireq|ic|tck|bsj)_ask\(\)' "$REPO_ROOT/$_f" && _bad13+="$_f(its own ask) "
+    grep -qE '^[[:space:]]*zb_rec_reply_take ' "$REPO_ROOT/$_f" && _bad13+="$_f(the take, not the call take) "
+done
+assert_eq "[E13] every single model call takes its reply through the one call take" "" "$_bad13"
 
 # ─── E10: one loop take ────────────────────────────────────────────────────
 _bad10=""
