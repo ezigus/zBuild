@@ -128,7 +128,7 @@ _test_acceptance_records() {
     while IFS=$'\x1f' read -r fx fl why; do
         [[ -n "$fx" && -n "$fl" ]] || continue
         id="${fl##*:}"; [[ "$fl" == *:* ]] || id="the acceptance block"
-        id="${id%@step-*}"
+        id="${id%@*}"
         _TEST_AG+=("$fx"$'\x1f'"$id"$'\x1f'"${fl%%:*}"$'\x1f'"$why")
     done < <(jq -r '.[]? | select(.fix != null) | "\(.fix | join(" "))\u001f\(.failure)\u001f\(.why | gsub("[\r\n\u001f]+"; " "))"' <<< "$probs" 2>/dev/null)
     (( ${#_TEST_AG[@]} )) || _TEST_AG+=("design test code"$'\x1f'"$name"$'\x1f'"failed"$'\x1f'"$name failed: $reason")

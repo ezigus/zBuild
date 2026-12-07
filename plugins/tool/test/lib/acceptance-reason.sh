@@ -190,9 +190,9 @@ _ag_build_reason() {
     [[ -n "$untagged" ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$untagged"): no assertion in the test files carries its tag — add one labelled with it")
     [[ -n "$notf"     ]] && clauses+=("${_AG_TEST}$(_ag_join_ids "$notf"): no test file in the test folders carries its tag — add an assertion labelled with it")
     [[ -n "$inert"    ]] && clauses+=("$(_ag_join_ids "$inert") was put back to its old version and every test still passed, so it is not what runs the new behaviour — name the file whose code calls it, or write WIRING: none")
-    # #2575: "<file>@step-<n>" names the step that names the file.
+    # #2575: "<file>@<step id>" names the step that names the file (#2678: by its id).
     local _ut _uts=""
-    for _ut in $untested; do [[ "$_ut" == *@step-* ]] && _ut="${_ut%@step-*} (step ${_ut##*@step-})"; _uts+="${_uts:+/}$_ut"; done
+    for _ut in $untested; do [[ "$_ut" == *@* ]] && _ut="${_ut%@*} (step ${_ut##*@})"; _uts+="${_uts:+/}$_ut"; done
     [[ -n "$untested" ]] && clauses+=("${_AG_CODE_TEST}${_uts} was put back to its old version on its own and every test still passed, so no test checks what this change does to it — add a test that fails without the change to it")
     # #2575 (ADR-036): untested, and nothing asks for it — the code's to take
     # out or the design's to ask for, never a test's to pin.

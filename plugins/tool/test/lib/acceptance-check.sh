@@ -349,7 +349,7 @@ acceptance_gate_run() {
                         local _uc="${line#REACHABILITY FAIL }"; local _uf="${_uc#* }"; _uc="${_uc%% *}"
                         failures+=("$_uc:$_uf")
                         verdict="fail"
-                        eb_emit_event "acceptance.gate.$_uc" "stage=acceptance-gate" "file=${_uf%@step-*}"
+                        eb_emit_event "acceptance.gate.$_uc" "stage=acceptance-gate" "file=${_uf%@*}"
                         ;;
                     "REACHABILITY FAIL not_passing_at_head "*)
                         # #2109: "<target> <tf>" — the file is red at HEAD, so

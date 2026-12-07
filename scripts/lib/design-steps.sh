@@ -70,7 +70,7 @@ _zb_design_line_paths_v() {
 }
 
 # zb_design_named_v <steps_array> <words_assoc> <design_records> — every path
-# the design names: each step's ("<step number><TAB><path>", from its words and
+# the design names: each step's ("<step id><TAB><path>", from its words and
 # its areas), and every path in any of design's records — their words and
 # fields (<words_assoc>, which must be an associative array: rc 2 otherwise,
 # nothing written). Sets _ZB_DESIGN_STEP_COUNT, the number of steps.
@@ -87,7 +87,7 @@ zb_design_named_v() {
     _ZB_DESIGN_STEP_COUNT=${#_ZBD_STEP_TEXT[@]}
     for _dq_i in "${!_ZBD_STEP_TEXT[@]}"; do
         _zb_design_line_paths_v _dq_ps "${_ZBD_STEP_TEXT[_dq_i]} ${_ZBD_STEP_AREAS[_dq_i]}"
-        for _dq_p in ${_dq_ps[@]+"${_dq_ps[@]}"}; do _dqs+=("$(( _dq_i + 1 ))"$'\t'"$_dq_p"); done
+        for _dq_p in ${_dq_ps[@]+"${_dq_ps[@]}"}; do _dqs+=("${_ZBD_STEP_ID[_dq_i]}"$'\t'"$_dq_p"); done
     done
     # Every word of design's records: the file as loaded, its JSON marks aside.
     _dq_c="${_ZBD_CONTENT//[\"\{\}\[\]]/ }"
