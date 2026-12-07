@@ -65,9 +65,9 @@ mkdir -p "$_CHARTER_REPO"
     && git config user.name t \
     && echo seed > seed.txt \
     && mkdir -p tests/unit src \
-    && printf 'assert "[BUCHRT-1] charter" 1 1\n' > tests/unit/build-acceptance-charter-test.sh \
-    && printf 'assert "[BUCHRT-2] framing" 1 1\n' > tests/unit/build-prompt-framing-test.sh \
-    && printf '# [BUCHRT-1] a tag outside the test folders\n' > src/notes.sh \
+    && printf 'assert "[DSCHRT-1] charter" 1 1\n' > tests/unit/build-acceptance-charter-test.sh \
+    && printf 'assert "[DSCHRT-2] framing" 1 1\n' > tests/unit/build-prompt-framing-test.sh \
+    && printf '# [DSCHRT-1] a tag outside the test folders\n' > src/notes.sh \
     && git add -A \
     && git commit -q -m seed ) >/dev/null
 export ZBUILD_REPO_ROOT="$_CHARTER_REPO"
@@ -87,21 +87,10 @@ cat > "$PLAN_JSON" <<'JSON'
 JSON
 touch "$SCOPE_MANIFEST"
 
-# design.md with an acceptance block listing two test files.
-DESIGN_MD="$ARTIFACT_DIR/design.md"
-cat > "$DESIGN_MD" <<'DESIGN'
-# Design
-
-Some design prose.
-
-```acceptance
-BUCHRT-1[code]: build prompt must include acceptance charter section
-BUCHRT-2[code]: weakening acceptance test files is put back
-WIRING: none
-```
-
-More prose.
-DESIGN
+# Design's records: two SPECs, their tests found by their tags (#2678).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+DESIGN_MD="$(ZBUILD_STAGE_TRY=1 zb_test_design "$ARTIFACT_DIR" $'DSCHRT: proposed — build prompt must include acceptance charter section\ntype: spec\ntag: code\nrequirements: RQCHRT-1\nparts: When: build runs\nparts: Then: its prompt has the charter\n\nDSCHRT: proposed — weakening acceptance test files is put back\ntype: spec\ntag: code\nrequirements: RQCHRT-1\nparts: When: build weakens a test\nparts: Then: it is put back\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 
 # ─── AC1 / AC2 / AC3: drive _build_stage_run_inner; inspect captured prompt ──
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR
@@ -211,7 +200,7 @@ else
     assert_fail "AC4: build-summary.json must have scope_violation=true" \
         "got scope_violation=$summary_violation"
 fi
-assert_eq "AC4: the weakened acceptance test is put back" 'assert "[BUCHRT-1] charter" 1 1' \
+assert_eq "AC4: the weakened acceptance test is put back" 'assert "[DSCHRT-1] charter" 1 1' \
     "$(cat "$_CHARTER_REPO/$ACCEPTANCE_TEST_FILE")"
 
 # ─── Helper unit: _build_read_acceptance_testfiles returns only paths ─────────
