@@ -10,6 +10,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 print_test_header "plugin: build (agent-loop + git-derived diff — issue #467)"
 
@@ -26,7 +28,7 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 mkdir -p "$ZBUILD_EVENTS_DIR"
 
-export ZBUILD_RUN_ID="build-test-$$"
+export ZBUILD_RUN_ID="build-test-$$" ZBUILD_STAGE_TRY=1
 export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
@@ -90,6 +92,9 @@ route_to_model_loop() {
     local _prompt_file="$2"
     local _cwd="$3"
     [[ -f "$_prompt_file" ]] && cp "$_prompt_file" "$_CAPTURED_PROMPT_FILE"
+    # Build writes its records to the reply file its prompt names.
+    local _rf; _rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' "$_prompt_file" 2>/dev/null || true)"
+    [[ -n "$_rf" && -n "${MOCK_LOOP_REPLY:-}" ]] && printf '%s\n' "$MOCK_LOOP_REPLY" > "$_rf"
     if [[ -n "$MOCK_LOOP_EDIT_FILE" && -d "$_cwd" ]]; then
         mkdir -p "$_cwd/$(dirname "$MOCK_LOOP_EDIT_FILE")"
         printf '%s' "$MOCK_LOOP_EDIT_CONTENT" > "$_cwd/$MOCK_LOOP_EDIT_FILE"
@@ -112,16 +117,11 @@ route_to_model_loop() {
 ARTIFACT_DIR_PROMPT="$TEST_TEMP_DIR/artifacts_prompt"
 mkdir -p "$ARTIFACT_DIR_PROMPT"
 
-PLAN_JSON_PROMPT="$ARTIFACT_DIR_PROMPT/plan.json"
-cat > "$PLAN_JSON_PROMPT" <<'EOF'
-{
-  "schema_version": 1,
-  "goal": "Add dummy fixture file for build-stage prompt tests",
-  "steps": [
-    {"id": "step-1", "description": "create fixture", "files": ["fixtures/build-test-dummy.txt"], "estimated_lines": 1}
-  ]
-}
-EOF
+# #2678: design's step, as its record.
+PLAN_JSON_PROMPT="$(zb_test_design "$TEST_TEMP_DIR/design_prompt" $'DSFIXT: proposed — the fixture exists\ntype: spec\ntag: code\nrequirements: RQFIXT-1\nparts: When: the build runs\nparts: Then: the fixture is there\n\nDSDUMM: proposed — create the fixture\ntype: step\nareas: fixtures/build-test-dummy.txt\nserves: DSFIXT-1')"
+# Build answers it in its reply file; its check notes each answer holds.
+MOCK_LOOP_REPLY=""
+route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done; }
 
 OUT_DIFF_PROMPT="$ARTIFACT_DIR_PROMPT/diff.patch"
 OUT_SUMMARY_PROMPT="$ARTIFACT_DIR_PROMPT/build-summary.json"
@@ -140,6 +140,7 @@ MOCK_LOOP_EDIT_FILE="fixtures/build-test-dummy.txt"
 MOCK_LOOP_EDIT_CONTENT="dummy"
 MOCK_LOOP_ITERATIONS=2
 MOCK_LOOP_REASON="done_sentinel"
+MOCK_LOOP_REPLY=$'BUDUMM: done — the fixture\nstep: DSDUMM-1\nquote: fixtures/build-test-dummy.txt | dummy'
 
 set +e
 _build_stage_run_inner \
@@ -162,9 +163,9 @@ assert_contains "prompt mentions LOOP_COMPLETE sentinel"      "$_captured_prompt
 # #2508 (ADR-030 §8): build has no file list — it may change any file outside
 # the test folders, and none inside them; a test that should change is "not mine".
 assert_contains "prompt says which files build may change"    "$_captured_prompt" "You may change any file outside the test folders"
-assert_contains "prompt lists the plan's step file"           "$_captured_prompt" "build-test-dummy.txt"
+assert_contains "prompt lists design's step, with its area"   "$_captured_prompt" "areas: fixtures/build-test-dummy.txt"
 assert_contains "prompt forbids edits in the test folders"    "$_captured_prompt" "and none inside them"
-assert_contains "prompt says how to answer a test that should change" "$_captured_prompt" "not mine — the test must change:"
+assert_contains "prompt says how to answer a test that should change" "$_captured_prompt" "answer not-mine, kinds: test"
 
 # ─── T_PROMPT_2: Real edit produces non-empty diff.patch ─────────────────────
 print_test_section "T_PROMPT_2: agent edit → non-empty diff.patch"
@@ -192,6 +193,7 @@ REPO_PROSE="$(setup_build_repo "repo_prose")"
 export ZBUILD_REPO_ROOT="$REPO_PROSE"
 MOCK_LOOP_EDIT_FILE=""
 MOCK_LOOP_EDIT_CONTENT=""
+MOCK_LOOP_REPLY=""
 MOCK_LOOP_REASON="no_done_sentinel"
 MOCK_LOOP_ITERATIONS=1
 MOCK_LOOP_RC=1
@@ -974,7 +976,7 @@ set -e
 assert_exit_code "[SPEC-29] _build_stage_run_inner empty args returns rc=1 (not rc=2)" "1" "$rc_s15"
 
 # ─── SPEC-16: _build_load_context reads design.md from ZBUILD_STAGE_INPUTS ───
-print_test_section "SPEC-30: _build_load_context reads design.md path from ZBUILD_STAGE_INPUTS"
+print_test_section "SPEC-30: _build_load_context reads design's records from ZBUILD_STAGE_INPUTS"
 
 ARTIFACT_DIR_S16="$TEST_TEMP_DIR/artifacts_s16"
 mkdir -p "$ARTIFACT_DIR_S16"
@@ -988,21 +990,8 @@ cat > "$PLAN_JSON_S16" <<'EOF'
 }
 EOF
 
-# Custom design.md with a unique marker — not at the default artifact_dir location.
-CUSTOM_DESIGN_S16="$TEST_TEMP_DIR/custom-design-s16.md"
-cat > "$CUSTOM_DESIGN_S16" <<'EOF'
-# Design: SPEC-16 test
-
-SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER
-
-## Decision
-This is a custom design.md injected via ZBUILD_STAGE_INPUTS.
-
-```acceptance
-SPEC-1: the s16 fixture exists
-TESTFILES: fixtures/s16-test.sh
-```
-EOF
+# Design's records with a unique marker — not at the default artifact_dir location.
+CUSTOM_DESIGN_S16="$(zb_test_design "$TEST_TEMP_DIR/custom_design_s16" $'DSSXTN: proposed — SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER\ntype: spec\ntag: code\nrequirements: RQSXTN-1\nparts: When: it runs\nparts: Then: the s16 fixture exists')"
 
 # ZBUILD_STAGE_INPUTS index with .inputs.design pointing to the custom path.
 STAGE_INPUTS_S16="$TEST_TEMP_DIR/stage-inputs-s16.json"
@@ -1036,7 +1025,7 @@ unset ZBUILD_STAGE_INPUTS
 
 _s16_prompt="$(cat "$_CAPTURED_PROMPT_FILE")"
 assert_contains \
-    "[SPEC-30] custom design.md text from ZBUILD_STAGE_INPUTS appears in build prompt" \
+    "[SPEC-30] design's records from ZBUILD_STAGE_INPUTS appear in build prompt" \
     "$_s16_prompt" "SPEC-16-UNIQUE-DESIGN-ACCEPTANCE-TEXT-MARKER"
 
 MOCK_LOOP_EDIT_FILE=""
