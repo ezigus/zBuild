@@ -57,21 +57,16 @@ done
 # goes past its limit is the change's to fix, not the pipeline's. On #1754's run
 # a new test file took 210 s; every re-run went past its 480 s limit and was
 # reported as "a problem in the pipeline, not in your change".
-design_md="$TEST_TEMP_DIR/design.md"
-cat > "$design_md" <<'EOF'
-# Design
-```acceptance
-SPEC-5[code]: the lint flags an unchecked write
-WIRING: none
-```
-EOF
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+design_md="$(ZBUILD_RUN_ID=f5 ZBUILD_STAGE_TRY=1 zb_test_design_specs "$TEST_TEMP_DIR/f5-design" "LINT|code|the lint flags an unchecked write")"
 # #2508: the change's test file is the test-folder file holding the SPEC's tag.
 _f5_repo="$TEST_TEMP_DIR/f5-repo"; mkdir -p "$_f5_repo/tests/unit"; git -C "$_f5_repo" init -q
-printf 'assert "%s lint"\n' "$(acceptance_spec_tag SPEC-5)" > "$_f5_repo/tests/unit/x-test.sh"
+printf 'assert "%s lint"\n' "$(acceptance_spec_tag DSLINT-1)" > "$_f5_repo/tests/unit/x-test.sh"
 export ZBUILD_REPO_ROOT="$_f5_repo"
 printf 'file 210229 /tmp/zbuild-test-stage.X/tests/unit/x-test.sh\n' > "$TEST_TEMP_DIR/timing.log"
 export ZBUILD_NEGCTL_TIMING_LOG="$TEST_TEMP_DIR/timing.log" ZBUILD_NEGCTL_TIMEOUT=60
-_slow="$(_ag_build_reason negctl_error:timeout:SPEC-5 reachability_error:timeout:lib/c.sh 2>/dev/null)"
+_slow="$(_ag_build_reason negctl_error:timeout:DSLINT-1 reachability_error:timeout:lib/c.sh 2>/dev/null)"
 for _w in "problem in the pipeline" "timeout:"; do
     if grep -qF -- "$_w" <<< "$_slow"; then
         assert_fail "[F5] a timeout of the change's own test file does not say '$_w'" "in: ${_slow:0:300}"
