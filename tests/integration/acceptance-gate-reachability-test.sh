@@ -15,6 +15,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate Level-3 reachability (#956)"
 setup_test_env "acceptance-gate-reachability"
@@ -29,9 +35,9 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$_si_json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
@@ -59,7 +65,7 @@ REPO_R1="$(setup_git_temp_repo "reach-r1")"
     mkdir -p tests
     cat > tests/feature-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] my_feature is provided by wiring.sh
+# [DSSPEC-1] my_feature is provided by wiring.sh
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/wiring.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -71,15 +77,7 @@ TESTEOF
     "$GIT" commit -q -m "feat: add wiring.sh and tests"
 ) >/dev/null 2>&1
 
-cat > "$REPO_R1/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: my_feature is provided by wiring.sh
-WIRING:
-wiring.sh
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_R1" $'DSSPEC: proposed — my_feature is provided by wiring.sh\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: my_feature is provided by wiring.sh\n\nDSWIRE: proposed — wiring.sh\ntype: wiring\nfiles: wiring.sh'
 
 set +e; _run_gate "$REPO_R1"; set -e
 assert_eq "[SPEC-5] R1: load-bearing wiring → gate rc=0" "0" "$RC"
@@ -101,7 +99,7 @@ REPO_R2="$(setup_git_temp_repo "reach-r2")"
     mkdir -p tests
     cat > tests/feature-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] impl provides my_feature
+# [DSSPEC-1] impl provides my_feature
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/impl.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -113,15 +111,7 @@ TESTEOF
     "$GIT" commit -q -m "feat: impl + inert wiring"
 ) >/dev/null 2>&1
 
-cat > "$REPO_R2/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: impl provides my_feature
-WIRING:
-inert-wiring.sh
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_R2" $'DSSPEC: proposed — impl provides my_feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl provides my_feature\n\nDSWIRE: proposed — inert-wiring.sh\ntype: wiring\nfiles: inert-wiring.sh'
 
 set +e; _run_gate "$REPO_R2"; set -e
 assert_eq "[SPEC-6] R2: inert wiring → gate rc=1" "1" "$RC"
@@ -143,7 +133,7 @@ REPO_R3="$(setup_git_temp_repo "reach-r3")"
     mkdir -p tests
     cat > tests/util-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] my_util function exists
+# [DSSPEC-1] my_util function exists
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/util.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -155,14 +145,7 @@ TESTEOF
     "$GIT" commit -q -m "feat: add util"
 ) >/dev/null 2>&1
 
-cat > "$REPO_R3/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: my_util function exists
-WIRING: none
-TESTFILES:
-tests/util-test.sh
-```
-EOF
+_design "$REPO_R3" $'DSSPEC: proposed — my_util function exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: my_util function exists\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 set +e; _run_gate "$REPO_R3"; set -e
 assert_eq "R3: WIRING: none → gate rc=0" "0" "$RC"
@@ -182,7 +165,7 @@ REPO_R4="$(setup_git_temp_repo "reach-r4")"
     mkdir -p tests
     cat > tests/feature-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] my_feature is provided by wiring.sh
+# [DSSPEC-1] my_feature is provided by wiring.sh
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/wiring.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -194,16 +177,7 @@ TESTEOF
     "$GIT" commit -q -m "feat: wiring + tests"
 ) >/dev/null 2>&1
 
-cat > "$REPO_R4/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: my_feature is provided by wiring.sh
-WIRING:
-../../etc/passwd
-/etc/hosts
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_R4" $'DSSPEC: proposed — my_feature is provided by wiring.sh\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: my_feature is provided by wiring.sh\n\nDSWIRE: proposed — ../../etc/passwd, /etc/hosts\ntype: wiring\nfiles: ../../etc/passwd, /etc/hosts'
 
 set +e; _run_gate "$REPO_R4"; set -e
 # #2368: the class is reachability_error (advisory) — gate-aggregator already
@@ -235,7 +209,7 @@ PYEOF
         mkdir -p tests
         cat > tests/feature_test.py <<'TESTEOF'
 #!/usr/bin/env python3
-# [SPEC-7] my_feature is provided by wiring.py
+# [DSSPEC-1] my_feature is provided by wiring.py
 import sys, os
 repo_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 wiring = os.path.join(repo_root, "wiring.py")
@@ -250,15 +224,7 @@ TESTEOF
         "$GIT" commit -q -m "feat: add wiring.py and python3 test"
     ) >/dev/null 2>&1
 
-    cat > "$REPO_R5/design.md" <<'EOF'
-```acceptance
-SPEC-7[change]: ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability
-WIRING:
-wiring.py
-TESTFILES:
-tests/feature_test.py
-```
-EOF
+    _design "$REPO_R5" $'DSSPEC: proposed — ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: ZBUILD_ACCEPTANCE_RUN_CMD {files} seam flows through Level-3 reachability\n\nDSWIRE: proposed — wiring.py\ntype: wiring\nfiles: wiring.py'
 
     set +e; ZBUILD_ACCEPTANCE_RUN_CMD='python3 {files}' _run_gate "$REPO_R5"; set -e
     assert_eq "[SPEC-7] R5: python3 {files} seam → gate rc=0" "0" "$RC"
@@ -284,7 +250,7 @@ REPO_R6="$(setup_git_temp_repo "reach-r6")"
     mkdir -p tests
     cat > tests/feature-test.sh <<'TESTEOF'
 #!/usr/bin/env bash
-# [SPEC-1] impl provides my_feature (YAML wiring untestable by shell)
+# [DSSPEC-1] impl provides my_feature (YAML wiring untestable by shell)
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/impl.sh" ]] || exit 1
 # shellcheck disable=SC1090
@@ -296,15 +262,7 @@ TESTEOF
     "$GIT" commit -q -m "feat: CI workflow + impl"
 ) >/dev/null 2>&1
 
-cat > "$REPO_R6/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: impl provides my_feature
-WIRING:
-.github/workflows/test.yml
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_R6" $'DSSPEC: proposed — impl provides my_feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl provides my_feature\n\nDSWIRE: proposed — .github/workflows/test.yml\ntype: wiring\nfiles: .github/workflows/test.yml'
 
 # R6a: ZBUILD_CYCLE_ITER unset — inert_wiring with no fault (first attempt).
 # The [SPEC-2] check for this half lives in its own file,

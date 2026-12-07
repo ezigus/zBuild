@@ -8,11 +8,11 @@
 # the inherited fd 3, bypassing the sandbox's stdout/stderr capture — and repeat
 # once per baseline/HEAD run. This test pins the fix:
 #
-# [DSSPEC-1] Nested TESTFILE banners (written to ${ZBUILD_STAGE_IO_FD} or fd 3
+# [SPEC-1] Nested TESTFILE banners (written to ${ZBUILD_STAGE_IO_FD} or fd 3
 #          directly) do NOT reach the operator terminal / fd 3 during a check.
-# [DSSPEC-2] The acceptance-gate emits exactly ONE concise PASS/FAIL line per SPEC
+# [SPEC-2] The acceptance-gate emits exactly ONE concise PASS/FAIL line per SPEC
 #          (negctl) and per WIRING target (reachability) to the operator.
-# [DSSPEC-3] Nested test diagnostics are STILL captured to the per-check logfile
+# [SPEC-3] Nested test diagnostics are STILL captured to the per-check logfile
 #          (moved off the terminal, not lost).
 set -euo pipefail
 

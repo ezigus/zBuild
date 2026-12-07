@@ -9,16 +9,16 @@
 # tolerated because rc≠0 short-circuits the reader. The cycle-policy word now
 # lives in its own field, `severity`.
 #
-# [DSSPEC-1] (CHANGE): a PASSING gate (rc 0) read by runner_read_stage_verdict
+# [SPEC-1] (CHANGE): a PASSING gate (rc 0) read by runner_read_stage_verdict
 #   classifies as `pass` with NO stage.verdict.contract_violation; the result
 #   carries a non-empty reason and disposition=complete.
-# [DSSPEC-2] (CHANGE): a FAILING gate's result, read with rc 0 (the reader does
+# [SPEC-2] (CHANGE): a FAILING gate's result, read with rc 0 (the reader does
 #   not short-circuit), raises no contract violation: disposition=complete,
 #   reason non-empty, and the cycle-policy word is in `severity`
 #   (recoverable here).
-# [DSSPEC-3] (CHANGE): the precondition-unmet no-op and the malformed-block
+# [SPEC-3] (CHANGE): the precondition-unmet no-op and the malformed-block
 #   fail both pass the reader; malformed carries severity=terminal.
-# [DSSPEC-4] (GUARD): the orchestrator still halts on a terminal member and the
+# [SPEC-4] (GUARD): the orchestrator still halts on a terminal member and the
 #   aggregator still demotes an advisory one — read from `severity`.
 set -euo pipefail
 

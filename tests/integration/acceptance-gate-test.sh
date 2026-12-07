@@ -379,7 +379,7 @@ assert_event_emitted "[SPEC-3] S15: wiring_not_on_path event emitted" \
     "$EVENTS15" "acceptance.gate.wiring_not_on_path"
 
 # ── S16 (#1684): NEGCTL summary lines are enriched with desc and label ─────────
-# [DSSPEC-3] acceptance_gate_run enriches each NEGCTL PASS line with the SPEC
+# [SPEC-3] acceptance_gate_run enriches each NEGCTL PASS line with the SPEC
 # description from design.md and the [SPEC-n]-tagged assertion label from
 # the declared testfile.
 # Also verifies <none found> appears when no [SPEC-n] tag exists in the testfile.
