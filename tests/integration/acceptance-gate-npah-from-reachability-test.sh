@@ -64,7 +64,7 @@ TESTEOF
     "$GIT" add -A
     "$GIT" commit -q -m "feat: impl (v2 missing)"
 ) >/dev/null 2>&1
-_design "$REPO" $'DSSPEC: proposed — impl provides my_feature_v2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl provides my_feature_v2\n\nDSSPEC: proposed — tests/feature-test.sh\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tests/feature-test.sh\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
+_design "$REPO" $'DSSPEC: proposed — impl provides my_feature_v2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl provides my_feature_v2\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 # ── iter 1 ───────────────────────────────────────────────────────────────────
 unset ZBUILD_CYCLE_ITER

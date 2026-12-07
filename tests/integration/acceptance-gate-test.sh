@@ -331,7 +331,7 @@ assert_eq "S14 (#2097): iter 1 severity is recoverable, not terminal" "recoverab
 REPO10B="$(_build_repo gate-unfulfilled '#!/usr/bin/env bash
 # [DSSPEC-1] x
 exit 0')"
-_design "$REPO10B" $'DSSPEC: proposed — promised in design, never created by build\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: promised in design, never created by build\n\nDSSPEC: proposed — tests/never-written-test.sh\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tests/never-written-test.sh\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+_design "$REPO10B" $'DSSPEC: proposed — promised in design, never created by build\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: promised in design, never created by build\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO10B"; set -e
 FAILURES_10B="$(jq -rc .failures <<<"$RESULT")"
 assert_eq "S10b: an unfulfilled testfile promise → outcome=fail" "fail" "$(jq -r .outcome <<<"$RESULT")"
