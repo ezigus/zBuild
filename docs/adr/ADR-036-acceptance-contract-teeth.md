@@ -197,7 +197,7 @@ that reverts the *wiring* instead of the implementation:
   activate the behavior in the live path (a `config/templates/*.yaml` flow entry, a
   dispatch/registration file), one repo-relative path per line. `WIRING: none` is an
   explicit pure-utility exemption (recorded via `acceptance.gate.wiring_exempt`, never a
-  silent skip). Parsed by `acceptance_list_wiring` (`scripts/lib/acceptance-block.sh`), which reads the list as any `KEY:` list (`WIRING: <path>`, or `WIRING:` with `- <path>` items or bare path lines; #2647, ADR-069 §1);
+  silent skip). Parsed by `acceptance_list_wiring` (`plugins/agent/design/lib/reader-contract.sh`), which reads the list as any `KEY:` list (`WIRING: <path>`, or `WIRING:` with `- <path>` items or bare path lines; #2647, ADR-069 §1);
   absolute / `..` paths are rejected by the path-traversal guard.
 - **`acceptance-reachability.sh`** creates a detached worktree at the merge-base, overlays
   every changed file from HEAD EXCEPT the WIRING target (leaving the wiring at baseline),
@@ -882,7 +882,7 @@ as stale — stripping #1328's `[SPEC-1..10]` from 26 assertions.
 
 **Decision — add, never overlap.**
 - Under an issue, the tag is `[#<issue>/SPEC-n]` (e.g. `[#1845/SPEC-3]`).
-  `acceptance_spec_tag` (`scripts/lib/acceptance-block.sh`) is the one place that
+  `acceptance_spec_tag` (`plugins/agent/design/lib/reader-contract.sh`) is the one place that
   builds it; every reader — coverage, the negative control, reachability, label
   lookup — matches that exact string. `ZBUILD_ISSUE` (exported by the runner)
   supplies the number; with no issue (a `--goal` run) the tag is the bare legacy

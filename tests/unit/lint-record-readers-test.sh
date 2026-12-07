@@ -8,6 +8,9 @@
 #             file and the kind
 # RR2 [change] the stage's own plugin may (its reader, its own code), and the
 #             shared finding is read anywhere
+# RR4 [change] any spelling of the comparison on a line (the kind quoted, on a
+#             line naming kind) and any folder; two stages that create one kind
+#             fail, named
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -39,6 +42,25 @@ assert_contains "[RR1] ...a shared library too" "$_o" "scripts/lib/shared.sh rea
 printf 'grep -q %s f\n' "'\"kind\":\"thing\"'" > "$R/core/finder.sh"; mkdir -p "$R/core/x"; mv "$R/core/finder.sh" "$R/core/x/finder.sh"
 _lint
 assert_contains "[RR1] ...a file found by its compact form (\"kind\":\"<kind>\") too" "$_o" "core/x/finder.sh reads thing records"
+
+print_test_section "RR4: any spelling, any folder; one creator a kind"
+_one() {   # <relative file> <line> — a tree with only that copy
+    rm -rf "$R/scripts/lib/shared.sh" "$R/plugins/agent/user/lib/copy.sh" "$R/core/x" "$R/deep"
+    mkdir -p "$R/${1%/*}"; printf '%s\n' "$2" > "$R/$1"; _lint; rm -f "$R/$1"
+}
+_one "scripts/lib/a.sh" 'jq '"'"'select(.kind != "thing")'"'"''; assert_eq "[RR4] a != comparison fails" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select("thing" == .kind)'"'"''; assert_eq "[RR4] the kind first fails" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.kind | IN("thing")'"'"''; assert_eq "[RR4] IN(...) fails" "1" "$_rc"
+_one "scripts/lib/a.sh" '{"kind": "thing"}'; assert_eq "[RR4] a space after the colon fails" "1" "$_rc"
+_one "core/pipeline/sub/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] a file in a deeper folder fails" "1" "$_rc"
+_one "plugins/agent/user/lib/deep/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] ...in a plugin's deeper folder too" "1" "$_rc"
+_one "scripts/lib/a.sh" 'printf "thing done\n"; kind=x'; assert_eq "[RR4] the word alone, unquoted, passes" "0" "$_rc"
+_one "scripts/lib/a.sh" '.fields.kinds = ["thing"]'; assert_eq "[RR4] a finding naming the kind that must change (kinds) passes" "0" "$_rc"
+mkdir -p "$R/plugins/agent/maker2/lib"; printf 'id: maker2\nrecords:\n  creates: [thing]\n  reader: lib/reader.sh\n' > "$R/plugins/agent/maker2/manifest.yaml"
+: > "$R/plugins/agent/maker2/lib/reader.sh"; _lint
+assert_eq "[RR4] two stages that create one kind fail" "1" "$_rc"
+assert_contains "[RR4] ...named" "$_o" "thing is created by plugins/agent/maker and plugins/agent/maker2"
+rm -rf "$R/plugins/agent/maker2"
 
 print_test_section "RR3: in npm run lint"
 assert_contains "[RR3] npm run lint runs it" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-record-readers.sh"

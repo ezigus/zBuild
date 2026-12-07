@@ -128,6 +128,7 @@ declare -gA _IR_FORMAT=()                   # output_id → the producer's decla
 # and both the resolver and the presence check need it within one dispatch —
 # without this the flag doubles that scan on every stage.
 _IR_INDEX_KEY=""
+_IR_READERS="" _IR_READERS_TSV=""      # each flow stage's reader by kind: kind=path lines, and kind<TAB>path lines
 _inputs_build_producer_index() {
     local plugins_root="$1" state_dir="$2"
     local flow="" key s
@@ -141,12 +142,25 @@ _inputs_build_producer_index() {
     key="${plugins_root}|${state_dir}|${flow}"
     [[ "$key" == "$_IR_INDEX_KEY" ]] && return 0
     _IR_INDEX_KEY="$key"
-    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ISMAP=(); _IR_FORMAT=()
-    local stage manifest rec out_id out_path paths safe type_var
+    _IR_PRODUCER=(); _IR_PATHS=(); _IR_ISMAP=(); _IR_FORMAT=(); _IR_READERS=""; _IR_READERS_TSV=""
+    declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
+    local stage manifest rec out_id out_path paths safe type_var _rrel _rcr _rk
     while IFS= read -r stage; do
         [[ -z "$stage" ]] && continue
         _inputs_stage_manifest_v manifest "$stage" "$plugins_root" 2>/dev/null || true
         [[ -n "$manifest" ]] || continue
+        # Its reader of its records, keyed by each kind it creates but the
+        # shared finding, handed on by the dispatch (decided with the user
+        # 2026-12-07; ADR-077). The first stage to declare a kind keeps it.
+        _rrel=""; zb_manifest_records_reader_v _rrel "$manifest"
+        if [[ -n "$_rrel" && "$_rrel" != /* && "/$_rrel/" != *"/../"* && -f "${manifest%/manifest.yaml}/$_rrel" ]]; then
+            _rcr=""; zb_manifest_records_v _rcr "$manifest" creates
+            for _rk in $_rcr; do
+                [[ "$_rk" == finding || $'\n'"$_IR_READERS" == *$'\n'"$_rk="* ]] && continue
+                _IR_READERS_TSV+="$_rk"$'\t'"${manifest%/manifest.yaml}/$_rrel"$'\n'
+                _IR_READERS+="${_IR_READERS:+$'\n'}$_rk=${manifest%/manifest.yaml}/$_rrel"
+            done
+        fi
         safe="${stage//-/_}"; type_var="_TPL_STAGE_TYPE_${safe}"
         local -A _fmts=()
         local _fid _ffmt
@@ -222,25 +236,9 @@ _inputs_resolve_stage_v() {
         fi
     done
 
-    # Each flow stage's reader of its records, keyed by each kind it creates but
-    # the shared finding: the stages read one another's records with the
-    # creator's own reader (decided with the user 2026-12-07). Read with no
-    # process; _IR_READERS ("kind=path ...") is what the dispatch hands on.
-    local rd="" s m rel cr k; local -a fl=()
-    _IR_READERS=""
-    declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
-    if declare -p _TPL_STAGES >/dev/null 2>&1 && [[ ${#_TPL_STAGES[@]} -gt 0 ]]; then fl=("${_TPL_STAGES[@]}"); else read -ra fl <<< "${ZBUILD_INPUTS_FLOW:-}"; fi
-    for s in ${fl[@]+"${fl[@]}"}; do
-        m=""; _inputs_stage_manifest_v m "$s" "$plugins_root" 2>/dev/null || continue
-        [[ -n "$m" ]] || continue
-        rel=""; zb_manifest_records_reader_v rel "$m"
-        [[ -n "$rel" && "$rel" != /* && "/$rel/" != *"/../"* && -f "${m%/manifest.yaml}/$rel" ]] || continue
-        cr=""; zb_manifest_records_v cr "$m" creates
-        for k in $cr; do
-            [[ "$k" == finding || " $_IR_READERS " == *" $k="* ]] && continue
-            rd+="$k"$'\t'"${m%/manifest.yaml}/$rel"$'\n'; _IR_READERS+="${_IR_READERS:+ }$k=${m%/manifest.yaml}/$rel"
-        done
-    done
+    # Each flow stage's reader of its records, keyed by kind (built with the
+    # producer index above, once a run: _IR_READERS_TSV, _IR_READERS).
+    local rd="${_IR_READERS_TSV:-}"
 
     local index="${state_dir}/stage-inputs/${stage}.json"
     mkdir -p "${state_dir}/stage-inputs" 2>/dev/null || return 1

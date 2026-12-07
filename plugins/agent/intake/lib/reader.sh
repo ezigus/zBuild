@@ -11,15 +11,18 @@ _ZB_INTAKE_READER_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-jq.sh
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 
-# Which of intake's records are which, as jq definitions another stage puts in
-# its own program (no process of its own): rq a requirement (a limit too),
-# rq_open one still to be met (open, or to be judged again), rq_listed one of
-# those that is not a limit, it_current the issue text in force.
+# Which records of each kind are which, as jq definitions another stage puts in
+# its own program (no process of its own), named by kind (a stage names no
+# other stage, ADR-055 §1): rq a requirement (a limit too), rq_open one still
+# to be met (open, or to be judged again), rq_listed one of those that is not a
+# limit; it_current the issue text in force.
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
-ZB_INTAKE_JQ='def rq: .kind == "requirement";
+ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
 def rq_listed: rq_open and .fields.limit != true;
-def it_current: .kind == "issue-text" and .state == "current";
+'
+# shellcheck disable=SC2034  # read by other stages, after zb_reader_load
+ZB_ISSUE_TEXT_JQ='def it_current: .kind == "issue-text" and .state == "current";
 '
 
 # acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)

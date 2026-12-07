@@ -18,34 +18,48 @@ source "$ROOT/scripts/lib/manifest-records.sh" 2>/dev/null \
     || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 
 declare -A owner=()   # kind -> its plugin folder, relative to ROOT
+bad=0
 for m in "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
     rd=""; zb_manifest_records_reader_v rd "$m"
     [[ -n "$rd" ]] || continue
     cr=""; zb_manifest_records_v cr "$m" creates
     d="${m%/manifest.yaml}"; d="${d#"$ROOT"/}"
-    for k in $cr; do [[ "$k" == finding ]] || owner[$k]="$d"; done
+    for k in $cr; do
+        [[ "$k" == finding ]] && continue
+        if [[ -n "${owner[$k]:-}" ]]; then
+            printf 'lint-record-readers: %s is created by %s and %s: a kind has one creator, whose reader reads it\n' "$k" "${owner[$k]}" "$d" >&2
+            bad=$((bad + 1)); continue
+        fi
+        owner[$k]="$d"
+    done
 done
+(( ${#owner[@]} > 0 )) || { printf 'lint-record-readers: no stage declares a reader\n'; exit "$(( bad > 0 ))"; }
 
-bad=0 files=0
-for f in "$ROOT"/plugins/*/*/*.sh "$ROOT"/plugins/*/*/lib/*.sh "$ROOT"/scripts/*.sh "$ROOT"/scripts/lib/*.sh "$ROOT"/core/*/*.sh; do
-    [[ -f "$f" ]] || continue
-    rel="${f#"$ROOT"/}"
+# Every line, in every .sh under plugins/, scripts/ and core/ (tests aside),
+# that names kind (not kinds: a finding names the kinds that must change) and
+# one of these kinds quoted — any spelling of the comparison (==, !=, IN, the
+# kind first, a JSON form) — in one look.
+alt=""; for k in "${!owner[@]}"; do alt+="${alt:+|}${k//./\\.}"; done
+q="\\\\?\"($alt)\\\\?\""
+hits="$(grep -rnE --include='*.sh' "kind[^s].*$q|$q.*kind([^s]|\$)" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+declare -A seen=()
+while IFS= read -r h; do
+    [[ -n "$h" ]] || continue
+    f="${h%%:*}"; rel="${f#"$ROOT"/}"; line="${h#*:}"; line="${line#*:}"
     [[ "$rel" == */tests/* ]] && continue
-    files=$((files + 1))
-    c=""; IFS= read -r -d '' c < "$f" || true
     for k in "${!owner[@]}"; do
         [[ "$rel" == "${owner[$k]}/"* ]] && continue
-        re="kind[[:space:]]*==[[:space:]]*\\\\?\"$k\\\\?\""
-        re2="\"kind\\\\?\":\\\\?\"$k\\\\?\""
-        [[ "$c" =~ $re || "$c" =~ $re2 ]] || continue
+        [[ "$line" =~ \\?\"$k\\?\" ]] || continue
+        [[ -n "${seen[$rel|$k]:-}" ]] && continue
+        seen[$rel|$k]=1
         printf 'lint-record-readers: %s reads %s records: read them with the reader %s declares (zb_reader_load %s)\n' "$rel" "$k" "${owner[$k]}" "$k" >&2
         bad=$((bad + 1))
     done
-done
+done <<< "$hits"
 
 if (( bad > 0 )); then
-    printf 'lint-record-readers: %d copy(ies) of a stage'"'"'s reader in %d file(s)\n' "$bad" "$files" >&2
+    printf 'lint-record-readers: %d problem(s)\n' "$bad" >&2
     exit 1
 fi
-printf 'lint-record-readers: %d file(s) read each stage'"'"'s records only through its reader\n' "$files"
+printf 'lint-record-readers: each stage'"'"'s records read only through its reader (%d kind(s))\n' "${#owner[@]}"

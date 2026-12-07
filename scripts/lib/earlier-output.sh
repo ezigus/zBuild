@@ -186,3 +186,10 @@ earlier_review_findings() {
     earlier_outputs_with_json '(.name | type) == "string" and (.findings | type) == "array"
         and all(.findings[]; type == "object" and has("severity") and has("introduced"))' "$@"
 }
+
+# The readers the finders above stand in for, loaded now in the stage's own
+# shell: a finder called in $( ) then loads nothing, and a reader that does not
+# load is seen by the dispatch (_ZB_READER_ERRORS), never read as no records.
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
+zb_reader_load design-part || true
+zb_reader_load requirement || true

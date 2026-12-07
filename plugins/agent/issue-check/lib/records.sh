@@ -98,7 +98,7 @@ _ic_records_close() {
     [[ -n "$said" ]] || said='{"held":[],"problems":0,"suggests":[]}'
     local -a lst=(--argjson reqs 'null')
     [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
-    ops="$(jq -c "${lst[@]}" --argjson said "$said" "$ZB_INTAKE_JQ"'
+    ops="$(jq -c "${lst[@]}" --argjson said "$said" "$ZB_REQUIREMENT_JQ"'
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             | select(if .fields.type == "suggest" then $said.problems == 0 or (.text as $t | $said.suggests | index($t) | not)

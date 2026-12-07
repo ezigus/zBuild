@@ -54,8 +54,8 @@ fi
 # steps and wiring, intake's requirements and limits.
 # shellcheck source=./stage-readers.sh
 source "$_ACCEPTANCE_BLOCK_DIR/stage-readers.sh" || _ZBUILD_CONTRACT_LOAD_ERRORS+=" stage-readers.sh"
-zb_reader_load design-part || _ZBUILD_CONTRACT_LOAD_ERRORS+=" design's reader"
-zb_reader_load requirement || _ZBUILD_CONTRACT_LOAD_ERRORS+=" intake's reader"
+zb_reader_load design-part || _ZBUILD_CONTRACT_LOAD_ERRORS+=" design-reader"
+zb_reader_load requirement || _ZBUILD_CONTRACT_LOAD_ERRORS+=" intake-reader"
 
 # #2525: the rest of the acceptance-block readers, split by what each does so
 # no file passes 500 lines. Same-directory lines, so _runner_contract_lib_closure

@@ -5,12 +5,13 @@
 # program, so reading them costs no process of its own. Records are made with
 # the writer's own code (zb_rec_new_v, zb_rec_move).
 #
-# RD1 [change] intake's reader (ZB_INTAKE_JQ): rq (a requirement), rq_open (open
-#             or to be judged again), rq_listed (rq_open and not a limit),
-#             it_current (the issue text in force)
-# RD2 [change] design's reader (ZB_DESIGN_JQ): dp (a design part)
-# RD3 [change] build's reader (ZB_BUILD_JQ): ch (a change)
-# RD4 [change] test-author's reader (ZB_TEST_AUTHOR_JQ): ts (a test)
+# RD1 [change] the requirement reader (ZB_REQUIREMENT_JQ): rq (a requirement), rq_open (open
+#             or to be judged again), rq_listed (rq_open and not a limit); the
+#             issue-text reader (ZB_ISSUE_TEXT_JQ): it_current (the text in force)
+# RD2 [change] the design-part reader (ZB_DESIGN_PART_JQ): dp (a design part)
+# RD3 [change] the change reader (ZB_CHANGE_JQ): ch (a change)
+# RD4 [change] the test reader (ZB_TEST_JQ): ts (a test)
+# Named by kind, never by stage: a stage names no other stage (ADR-055 §1).
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -44,15 +45,16 @@ _ids() { jq -rs "$1"'[.[].records[] | select('"$2"') | .id] | join(" ")' "$TEST_
 
 print_test_section "RD1: intake's"
 zb_reader_load requirement; assert_eq "[RD1] intake's reader loads for a requirement" "0" "$?"
-assert_eq "[RD1] rq: every requirement" "$r_open $r_limit $r_gone $r_again" "$(_ids "${ZB_INTAKE_JQ:-}" rq)"
-assert_eq "[RD1] rq_open: open or to be judged again" "$r_open $r_limit $r_again" "$(_ids "${ZB_INTAKE_JQ:-}" rq_open)"
-assert_eq "[RD1] rq_listed: ...and not a limit" "$r_open $r_again" "$(_ids "${ZB_INTAKE_JQ:-}" rq_listed)"
-assert_eq "[RD1] it_current: the issue text in force" "$t_now" "$(_ids "${ZB_INTAKE_JQ:-}" it_current)"
+assert_eq "[RD1] rq: every requirement" "$r_open $r_limit $r_gone $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq)"
+assert_eq "[RD1] rq_open: open or to be judged again" "$r_open $r_limit $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_open)"
+assert_eq "[RD1] rq_listed: ...and not a limit" "$r_open $r_again" "$(_ids "${ZB_REQUIREMENT_JQ:-}" rq_listed)"
+zb_reader_load issue-text
+assert_eq "[RD1] it_current: the issue text in force" "$t_now" "$(_ids "${ZB_ISSUE_TEXT_JQ:-}" it_current)"
 
 print_test_section "RD2–RD4: design's, build's, test-author's"
-zb_reader_load design-part; assert_eq "[RD2] dp: a design part" "$d_one" "$(_ids "${ZB_DESIGN_JQ:-}" dp)"
-zb_reader_load change; assert_eq "[RD3] ch: a change" "$c_one" "$(_ids "${ZB_BUILD_JQ:-}" ch)"
-zb_reader_load test; assert_eq "[RD4] ts: a test" "$s_one" "$(_ids "${ZB_TEST_AUTHOR_JQ:-}" ts)"
+zb_reader_load design-part; assert_eq "[RD2] dp: a design part" "$d_one" "$(_ids "${ZB_DESIGN_PART_JQ:-}" dp)"
+zb_reader_load change; assert_eq "[RD3] ch: a change" "$c_one" "$(_ids "${ZB_CHANGE_JQ:-}" ch)"
+zb_reader_load test; assert_eq "[RD4] ts: a test" "$s_one" "$(_ids "${ZB_TEST_JQ:-}" ts)"
 
 cleanup_test_env
 print_test_results

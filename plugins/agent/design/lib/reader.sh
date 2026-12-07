@@ -41,9 +41,9 @@ _ZB_DESIGN_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-jq.sh
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 # Which of design's records are which, as jq definitions another stage puts in
-# its own program (no process of its own): dp a design part.
+# its own program (no process of its own), named by kind (ADR-055 §1): dp a design part.
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
-ZB_DESIGN_JQ='def dp: .kind == "design-part";
+ZB_DESIGN_PART_JQ='def dp: .kind == "design-part";
 '
 # Loaded first: the finder below replaces its stand-in for this reader.
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
