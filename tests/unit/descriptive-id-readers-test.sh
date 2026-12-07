@@ -26,7 +26,8 @@
 #            file and text, not a line number (#2464: and no window of lines)
 # R11 [code] old SPEC-n ids still read everywhere above
 #            (#2482: the ids above carry their stage's prefix, DSFSTG-1: every
-#            reader reads the longer form)
+#            reader reads the longer form; #2678: design's ids are always
+#            DS<code>-n, so the old form remains only in earlier issues' tags)
 # R12 [code] issue-acceptance is not told the requirements are numbered R-1, R-2
 set -uo pipefail
 
@@ -47,22 +48,16 @@ assert_not_contains() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: 
 unset ZBUILD_ACCEPTANCE_RUN_CMD 2>/dev/null || true
 _ID="$(zb_test_issue)"
 
-D="$TEST_TEMP_DIR/design.md"
-cat > "$D" <<'EOF'
-# D
-```acceptance
-WIRING:
-core/run.sh
-DSFSTG-1[code]: --from-stage runs the stage first
-  and puts earlier outputs back covers: RQRSUM-1
-REMOVED: DSFSTG-2 — folded into DSFSTG-1
-SPEC-3[no-code]: an old-form requirement
-DSGARD-1[done]: a new run never skips evidence: core/run.sh:"if $resume_mode && x" tests/unit/a-test.sh
-```
-EOF
+# Design's records (#2678), by design's own reply path; a second try removes one.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="descriptive-ids" ZBUILD_STAGE_TRY=1
+DD="$TEST_TEMP_DIR/design"; mkdir -p "$DD"
+D="$(zb_test_design "$DD" $'DSFSTG: proposed — --from-stage runs the stage first and puts earlier outputs back\ntype: spec\ntag: code\nrequirements: RQRSUM-1\nparts: When: it runs\nparts: Then: it is first\n\nDSFSTG: proposed — folded later\ntype: spec\ntag: code\nrequirements: RQRSUM-1\nparts: When: it runs\nparts: Then: it is folded\n\nDSGARD: proposed — a new run never skips\ntype: spec\ntag: done\nrequirements: RQRSUM-1\nevidence: core/run.sh | if $resume_mode && x\nparts: When: it runs\nparts: Then: it skips nothing\n\nDSWIRE: proposed — run\ntype: wiring\nfiles: core/run.sh')"
+ZBUILD_STAGE_TRY=2 zb_test_design "$DD" 'DSFSTG-2: removed — folded into DSFSTG-1' > /dev/null
 
-# ── R1 / R11 ─────────────────────────────────────────────────────────────────
-assert_eq "[R1] descriptive and old ids are listed" "DSFSTG-1 SPEC-3 DSGARD-1" \
+# ── R1 ───────────────────────────────────────────────────────────────────────
+assert_eq "[R1] descriptive and old ids are listed" "DSFSTG-1 DSGARD-1" \
     "$(acceptance_list_spec_ids "$D" | tr '\n' ' ' | sed 's/ $//')"
 assert_eq "[R1] a REMOVED line is read with its reason" "DSFSTG-2	folded into DSFSTG-1" \
     "$(acceptance_list_removed_ids "$D")"
@@ -74,13 +69,11 @@ assert_eq "[R1] covers reads after a wrapped line" "RQRSUM-1" "$(acceptance_spec
 TR="$TEST_TEMP_DIR/tagrepo"; mkdir -p "$TR/tests/unit"; git -C "$TR" init -q
 printf 'assert "[DSFSTG-1] runs first"\n' > "$TR/tests/unit/from-stage-test.sh"
 printf 'assert "[DSFSTG-1] puts back"\n' > "$TR/tests/unit/from-stage-more-test.sh"
-printf 'assert "[SPEC-3] old"\n' > "$TR/tests/unit/old-test.sh"
 assert_eq "[R2] a descriptive id's test files, found by its tag" \
     "tests/unit/from-stage-more-test.sh tests/unit/from-stage-test.sh" \
     "$(acceptance_list_testfiles_for_spec "$D" DSFSTG-1 "$TR" | tr '\n' ' ' | sed 's/ $//')"
-assert_eq "[R11] an old id's file" "tests/unit/old-test.sh" "$(acceptance_list_testfiles_for_spec "$D" SPEC-3 "$TR")"
 assert_eq "[R2] the union of test files" \
-    "tests/unit/from-stage-more-test.sh tests/unit/from-stage-test.sh tests/unit/old-test.sh" \
+    "tests/unit/from-stage-more-test.sh tests/unit/from-stage-test.sh" \
     "$(acceptance_list_testfiles "$D" "$TR" | tr '\n' ' ' | sed 's/ $//')"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
@@ -88,7 +81,7 @@ assert_eq "[R3] WIRING stops at a descriptive SPEC line" "core/run.sh" "$(accept
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 assert_eq "[R4] quoted evidence text with spaces is one item" \
-    "core/run.sh:\"if \$resume_mode && x\""$'\n'"tests/unit/a-test.sh" "$(acceptance_spec_evidence "$D" DSGARD-1)"
+    "core/run.sh | if \$resume_mode && x" "$(acceptance_spec_evidence "$D" DSGARD-1)"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────
 LOG="$TEST_TEMP_DIR/negctl.log"
@@ -132,15 +125,13 @@ assert_eq "[R8] descriptive and old labels are shown as code" 'failed `[#1805/DS
 REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO/tests/unit"
 git -C "$REPO" init -q -b main; git -C "$REPO" config user.email t@t; git -C "$REPO" config user.name t
 git -C "$REPO" commit -q --allow-empty -m base; git -C "$REPO" checkout -qb work   # #2520: the step reads the branch's lines
-printf 'assert "[#%s/DSFSTG-1] keep" 1\nassert "[#%s/SPEC-3] old form, still in contract" 1\nassert "[#%s/SPEC-7] stale" 1\nassert "[#%s/DSLOOP-2] stale" 1\nassert "[#99/DSLOOP-2] other issue" 1\nassert "[UTF-8] not a tag" 1\n' "$_ID" "$_ID" "$_ID" "$_ID" \
+printf 'assert "[#%s/DSFSTG-1] keep" 1\nassert "[#%s/DSLOOP-2] stale" 1\nassert "[#99/DSLOOP-2] other issue" 1\nassert "[UTF-8] not a tag" 1\n' "$_ID" "$_ID" \
     > "$REPO/tests/unit/from-stage-test.sh"
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" 2>/dev/null
 ZBUILD_ISSUE="$_ID" _ta_drop_stale_tags "$D" "$REPO"
 _tf="$(cat "$REPO/tests/unit/from-stage-test.sh")"
 assert_contains "[R9] a tag still in the contract stays" "$_tf" "[#$_ID/DSFSTG-1] keep"
-assert_contains "[R11] ...an old-form one too" "$_tf" "[#$_ID/SPEC-3]"
-assert_not_contains "[R9] this issue's old-form tag no longer in the contract goes" "$_tf" "[#$_ID/SPEC-7]"
 assert_not_contains "[R9] ...and a descriptive one" "$_tf" "[#$_ID/DSLOOP-2]"
 assert_contains "[R9] another issue's tag stays" "$_tf" "[#99/DSLOOP-2]"
 assert_contains "[R9] a bracket that is no tag stays" "$_tf" "[UTF-8]"
@@ -149,19 +140,9 @@ assert_contains "[R9] a bracket that is no tag stays" "$_tf" "[UTF-8]"
 G="$(setup_git_temp_repo id-readers)"
 mkdir -p "$G/core"; printf 'a\nb\nc\nd\ne\nf\ng\nh\ni\nj\nk\nl\nif $resume_mode && x\nfin\n' > "$G/core/run.sh"
 git -C "$G" add -A >/dev/null 2>&1; git -C "$G" -c user.email=t@t -c user.name=t commit -qm r >/dev/null 2>&1
-# shellcheck source=../../plugins/agent/design/lib/coverage.sh
-source "$REPO_ROOT/plugins/agent/design/lib/coverage.sh" 2>/dev/null
 # #2464 (ADR-072 §2): the judges are pointed at the file and its text, and
-# open it themselves — no window of lines.
-# #2470: per SPEC, read off the SPECs as the check reads them.
-_cov="$(
-    ids=(); declare -A first=() text=() st=() render=() labs=() pword=() ptext=() ev=()
-    _dcov_specs "$(extract_acceptance_block "$D")"
-    _dcov_done_evidence_v ev "$D" "$G"
-    printf '%s' "${ev[@]}"
-)"
-assert_contains "[R10] the coverage check names the evidence by its text" "$_cov" 'if $resume_mode'
-assert_contains "[R10] ...and the file to open" "$_cov" "open $G/core/run.sh"
+# open it themselves — no window of lines. (#2678: design's coverage call reads
+# the records, its evidence a field: design-coverage-test.sh.)
 _jdg="$(acceptance_requirements_for_judge "$D")"
 assert_contains "[R10] issue-acceptance names the evidence by its text" "$_jdg" 'if $resume_mode'
 assert_not_contains "[R10] ...with no window of lines" "$_jdg" '13| if $resume_mode && x'

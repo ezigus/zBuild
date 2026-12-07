@@ -7,12 +7,13 @@
 # which reading the list went on with, and nothing ever asked again whether the
 # issue had since settled it.
 #
-# IU1 [change] intake's writing call is told the one form and the rule
-# IU2 [change] a good UNCLEAR line is a question finding in intake's records
-#              (#2678), in its result's data.unclear under the record's id
-# IU3 [change] a line with no ASSUMED, or whose quote is not in the issue, is
+# IU1 [change] intake's writing call is told the question's record form
+#              (#2678: the reply form) and the rule
+# IU2 [change] a good question is a finding in intake's records (#2678), in
+#              its result's data.unclear under the record's id, in the one form
+# IU3 [change] a question with no ASSUMED, or whose quote is not in the issue, is
 #              asked again with intake's re-ask, saying what is wrong
-# IU4 [change] a line still bad after the re-ask does not stop the run: it is
+# IU4 [change] a question still bad after the re-ask does not stop the run: it is
 #              left out, and intake's result notes it
 # IU5 [change] the check is shown each open question as a record, and how to
 #              close it
@@ -43,9 +44,8 @@ setup_test_env "intake-unclear"
 # shellcheck source=../../plugins/agent/intake/tests/intake-test-lib.sh
 source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh"
 set +e
-# #2678: intake keeps its list as records; _REQ is that list read back after
-# each run (zb_test_intake_list).
-_REQ="$TEST_TEMP_DIR/intake-list.json"
+# #2678: intake keeps its list as records; nothing reads a list back.
+_REQ="$TEST_TEMP_DIR/no-list.json"
 _RES="$ARTIFACT_DIR/intake-result.json"
 
 # The writing call gets WRITE_REPLY, then WRITE_REPLY_2 on a re-ask; the check
@@ -78,7 +78,6 @@ _intake() {
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
-    zb_test_intake_list "$ARTIFACT_DIR" "$_REQ" >/dev/null
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_RES" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
     WRITES="$(cat "$TEST_TEMP_DIR/writes" 2>/dev/null || echo 0)"
@@ -93,17 +92,17 @@ BODY='## Required behavior
 - **R1.** The report lists every open item.
 - **R2.** Old items are dropped after a week.'
 _set_gh_mock "Tidy the report" "$BODY" 0
-REQS=$'REQUIREMENT: RQRPT-1 The report lists every open item. (from P1)\nREQUIREMENT: RQAGE-1 Old items are dropped after a week. (from P1)'
-Q='UNCLEAR RQAGE-1 | "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
+REQS=$'RQRPT: open — The report lists every open item.\nsource: RQTEXT-1:3\n\nRQAGE: open — Old items are dropped after a week.\nsource: RQTEXT-1:4'
+Q=$'RQASKQ: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated\nkind: finding\nquote: Old items are dropped after a week'
 # The question as intake keeps it: a finding under its own id (#2678).
 QR='UNCLEAR RQASKQ-1 | "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
 
 # ── IU1 / IU2 ────────────────────────────────────────────────────────────────
 print_test_section "IU1/IU2: raised in the one form, kept in the result"
-WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
+WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
-assert_contains "[IU1] the writing call is told the one form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
-    "UNCLEAR <id> | \"<the issue's unclear words, quoted>\" | <the readings> | ASSUMED: <the reading chosen and acted on>"
+assert_contains "[IU1] the writing call is told the question's record form" "$(_flat "$TEST_TEMP_DIR/write-1")" \
+    "RQASKQ: open — <the readings you see>; ASSUMED: <the reading you act on> kind: finding quote: <the issue's unclear words, copied as they are>"
 assert_contains "[IU1] ...and to act on the reading it picks" "$(_flat "$TEST_TEMP_DIR/write-1")" "Pick one reading and act on it"
 assert_eq "[IU2] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU2] the question is in intake's result, data.unclear, under its record's id" "$QR" "$(_unclear)"
@@ -112,22 +111,22 @@ assert_eq "[IU2] ...on the first answer" "1" "$WRITES"
 # ── IU3 / IU4 ────────────────────────────────────────────────────────────────
 print_test_section "IU3/IU4: a bad line is asked again"
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\nUNCLEAR RQAGE-1 | "Old items are dropped after a week" | opened, or last updated'
-WRITE_REPLY_2="$REQS"$'\n'"$Q"
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated\nkind: finding\nquote: Old items are dropped after a week'
+WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
-assert_eq "[IU3] a line with no ASSUMED is asked again" "2" "$WRITES"
+assert_eq "[IU3] a question with no ASSUMED is asked again" "2" "$WRITES"
 assert_contains "[IU3] ...saying it has no ASSUMED" "$(_flat "$TEST_TEMP_DIR/write-2")" "has no ASSUMED"
 assert_eq "[IU3] ...and the good line of the second answer is kept" "$QR" "$(_unclear)"
 
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\nUNCLEAR RQAGE-1 | "Stale items vanish" | opened, or last updated | ASSUMED: last updated'
-WRITE_REPLY_2="$REQS"$'\n'"$Q"
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
+WRITE_REPLY_2="$REQS"$'\n\n'"$Q"
 _intake fresh
 assert_eq "[IU3] a quote not in the issue is asked again" "2" "$WRITES"
-assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "quotes words that are not in the issue: Stale items vanish"
+assert_contains "[IU3] ...saying the words are not the issue's" "$(_flat "$TEST_TEMP_DIR/write-2")" "quotes words that are not in the issue: \"Stale items vanish\""
 
 rm -f "$_RES"
-WRITE_REPLY="$REQS"$'\nUNCLEAR RQAGE-1 | "Stale items vanish" | opened, or last updated | ASSUMED: last updated'
+WRITE_REPLY="$REQS"$'\n\nRQASKQ: open — opened, or last updated; ASSUMED: last updated\nkind: finding\nquote: Stale items vanish'
 WRITE_REPLY_2=""
 _intake fresh
 assert_eq "[IU4] still bad after the re-ask: the run is not stopped" "pass" "$OUTCOME"
@@ -136,18 +135,18 @@ assert_contains "[IU4] ...and intake's result notes it" "$(_notes)" "Stale items
 
 # ── IU5 / IU6 ────────────────────────────────────────────────────────────────
 print_test_section "IU5/IU6: a carried question the issue now answers"
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; WRITE_REPLY_2=""; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; WRITE_REPLY_2=""; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake fresh
 BODY2="$BODY"'
 
 ## Terms
 - **Old item:** an item not updated for a week.'
 _set_gh_mock "Tidy the report" "$BODY2" 0
-WRITE_REPLY="$REQS"
+WRITE_REPLY='LOOP_COMPLETE'
 CHECK_REPLY='RQASKQ-1: closed — answered: an item not updated for a week'
 _intake
 assert_contains "[IU5] the check is shown the carried question, as a record" "$(_flat "$TEST_TEMP_DIR/check-1")" \
-    'RQASKQ-1: open — "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
+    'RQASKQ-1: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated'
 assert_contains "[IU5] ...and how to close it" "$(_flat "$TEST_TEMP_DIR/check-1")" "ASKQ-1: closed — answered: <the issue's words that answer it>"
 assert_eq "[IU6] intake passes" "pass" "$OUTCOME"
 assert_eq "[IU6] the answered question is dropped from intake's result" "" "$(_unclear)"
@@ -162,16 +161,16 @@ assert_eq "[IU6] ...once: not again in its notes" "" "$(_notes | grep -F 'RQASKQ
 # ── IU7 ──────────────────────────────────────────────────────────────────────
 print_test_section "IU7: left is kept, not needed is dropped"
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
 _set_gh_mock "Tidy the report" "$BODY"$'\n- **R3.** The report is sorted.' 0
-WRITE_REPLY="$REQS"$'\nREQUIREMENT: RQSRT-1 The report is sorted. (from P1)'
+WRITE_REPLY=$'RQSRT: open — The report is sorted.\nsource: RQTEXT-2:5'
 CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[IU7] left as it is: the question stays in intake's result" "$QR" "$(_unclear)"
 assert_eq "[IU7] ...the check asked once" "1" "$CHECKS"
 _set_gh_mock "Tidy the report" '- **R1.** The report lists every open item.' 0
-WRITE_REPLY=$'REQUIREMENT: RQRPT-1 The report lists every open item. (from P1)\nREMOVED: RQAGE-1 — the issue dropped it\nREMOVED: RQSRT-1 — the issue dropped it'
+WRITE_REPLY=$'RQAGE-1: removed — the issue dropped it\n\nRQSRT-1: removed — the issue dropped it'
 CHECK_REPLY='RQASKQ-1: closed — not needed: the requirement about old items is gone from the issue'
 _intake
 assert_eq "[IU7] not needed: the question is dropped" "" "$(_unclear)"
@@ -181,10 +180,10 @@ assert_eq "[IU7] ...with its why" "the requirement about old items is gone from 
 # ── IU8 / IU9 ────────────────────────────────────────────────────────────────
 print_test_section "IU8/IU9: a question is never lost; a bad answer is asked again"
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake fresh
 _set_gh_mock "Tidy the report" "$BODY2" 0
-WRITE_REPLY="$REQS"; CHECK_REPLY='LOOP_COMPLETE'
+WRITE_REPLY='LOOP_COMPLETE'; CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[IU8] a question the check does not close is kept, never lost" "pass|$QR" "$OUTCOME|$(_unclear)"
 CHECK_REPLY='RQASKQ-1: closed — answered: items expire on Sundays'
@@ -208,7 +207,7 @@ assert_eq "[IU11] ...and its result keeps the question for the next try" "$QR" "
 WRITE_RC=0
 
 _set_gh_mock "Tidy the report" "$BODY" 0
-rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
+rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake fresh
 _set_gh_mock "Tidy the report" "$BODY" 1
 export ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1

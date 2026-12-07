@@ -32,7 +32,7 @@
 # PI6 [change] (review) a kept MET does not survive a change to a file no line
 #              quoted: the change's content is in each requirement's fingerprint
 # PI7 [change] (review) build answers RQCNFG-1's finding not mine — the test
-#              must change, and its build-tests output carries it to
+#              must change, kinds: test — and its test output carries it to
 #              test-author: RQCNFG-1 is not judged again, its refusal stands,
 #              noted as waiting; once test-author has run it is judged again,
 #              held to the finding and the answer
@@ -86,7 +86,7 @@ zb_test_issue_output "$IN" "$ISSUE_TEXT" >/dev/null
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Add a flag. (from P1)\nREQUIREMENT: RQCNFG-1 Refuse a missing config file. (from P1)\n'; fi
+        else printf 'RQFLAG: open — Add a flag.\nsource: RQTEXT-1:1\n\nRQCNFG: open — Refuse a missing config file.\nsource: RQTEXT-1:1\n'; fi
     }
     _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Add a flag", body: $b}')"
 ) >/dev/null 2>&1
@@ -198,13 +198,14 @@ assert_eq "[PI7] setup: RQCNFG-1 refused" "fail" "$OUT"
 FID="$(jq -r '.data.findings[] | select(.text | contains("RQCNFG-1")) | .id' "$A/issue-acceptance-result.json" | sed -n 1p)"
 stage_dispatch_mark "$S/pipeline-state.json" test-author
 touch -t 202001010000 "$(stage_dispatch_mark_path "$S" test-author)"
-# Build's answer, by build's own writers: its build-tests output and its summary.
-( # shellcheck source=../../plugins/agent/build/lib/answers.sh
-  source "$REPO_ROOT/plugins/agent/build/lib/answers.sh"
-  _ROUTE_LOOP_LAST_RESPONSE="ANSWER $FID: not mine — the test must change: tests/cfg-test.sh: it expects the old message"
-  _build_write_test_findings "$A" ) >/dev/null 2>&1
-stage_result_write "$A/build-summary.json" pass "built" \
-    "$(jq -nc --arg a "$FID: not mine — the test must change: tests/cfg-test.sh: it expects the old message" '{answers: [$a]}')" >/dev/null
+# Build's answer, by build's own path (#2678): its reply, through the answers
+# bridge its take uses, names the test; its summary keeps the answer.
+( # shellcheck source=../../scripts/lib/stage-record-answers.sh
+  source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+  zb_stage_judge_answers_take "$FID: not-mine — the test must change: tests/cfg-test.sh: it expects the old message"$'\nkinds: test' \
+      "$FID" "$A/build-judge-answers.txt" > /dev/null
+  _ja="[]"; zb_stage_judge_answers_json_v _ja "$A/build-judge-answers.txt"
+  stage_result_write "$A/build-summary.json" pass "built" "$(jq -nc --argjson a "$_ja" '{answers: $a}')" ) >/dev/null 2>&1
 CNFG='MET: RQCNFG-1'
 _ia
 assert_eq "[PI7] RQCNFG-1 is not asked" "0" "$CALLS"
@@ -288,10 +289,9 @@ FID="$(jq -r '.data.findings[] | select(.text | contains("RQCNFG-1")) | .id' "$A
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Add a flag. (from P1)\nREMOVED: RQCNFG-1 — the issue reads as one requirement now\n'; fi
+        else printf 'RQCNFG-1: removed — the issue reads as one requirement now\n'; fi
     }
-    # As intake runs: from its last list (its records), removing RQCNFG-1.
-    _ireq_records_list_v _INTAKE_PREV_REQ_JSON "$IN/intake-records.json"
+    # As intake runs: on its own records, removing RQCNFG-1.
     _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Add a flag", body: $b}')"
 ) >/dev/null 2>&1
 stage_dispatch_mark "$S/pipeline-state.json" test-author
@@ -320,7 +320,9 @@ _reqs_now() {   # <RQFLAG-1's words> — intake writes the requirements
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() {
             if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-            else printf 'REQUIREMENT: RQFLAG-1 %s (from P1)\nREQUIREMENT: RQCNFG-1 Refuse a missing config file. (from P1)\n' "$_W"; fi
+            # Its records held: new words for RQFLAG-1; none yet: both made.
+            elif [[ "$2" == *"RQFLAG-1: open"* ]]; then printf 'RQFLAG-1: open — %s\n' "$_W"
+            else printf 'RQFLAG: open — %s\nsource: RQTEXT-1:1\n\nRQCNFG: open — Refuse a missing config file.\nsource: RQTEXT-1:1\n' "$_W"; fi
         }
         _W="$1" _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Add a flag", body: $b}')"
     ) >/dev/null 2>&1

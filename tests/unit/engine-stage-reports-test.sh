@@ -10,7 +10,7 @@
 #   reporting stage; a scope_files field is not recorded (#2508).
 # SPEC-3: retired (#2508) — there is no per-run scope allowlist to export.
 # SPEC-4 [change]: "this run changes its own grader" is decided from the reported
-#   wiring files — design.md is not read.
+#   wiring files — design's records are not read.
 # SPEC-5 [change]: a stage is denied edits to files ANOTHER stage reported owning,
 #   and never its own — no role name is consulted.
 # SPEC-6 [change]: the stages report them — design its WIRING files, test-author
@@ -71,7 +71,10 @@ assert_eq "[SPEC-2] wiring files unioned" '["scripts/lib/x.sh"]' "$(jq -c '.wiri
 print_test_section "SPEC-4: self-grade detection from reported wiring"
 LIB="$TEST_TEMP_DIR/lib"; mkdir -p "$LIB"; : > "$LIB/x.sh"
 _runner_contract_lib_closure() { printf 'x.sh\n'; }
-printf '%s\n' '```acceptance' 'WIRING: scripts/lib/unrelated.sh' '```' > "$ART/design.md"
+# A decoy: design's records on disk wire another file; only the reports are read.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=reports ZBUILD_STAGE_TRY=1 zb_test_design "$ART" $'DSWIRE: proposed — unrelated\ntype: wiring\nfiles: scripts/lib/unrelated.sh' > /dev/null
 assert_eq "[SPEC-4] a reported wiring file in the grader set is a hit" "scripts/lib/x.sh" \
     "$(_runner_design_targets_contract_lib "$STATE" "$LIB" 2>/dev/null)"
 
@@ -85,9 +88,10 @@ assert_eq "[SPEC-5] the owner is not denied its own file" "" \
 
 print_test_section "SPEC-6: the stages report the fields"
 S6="$TEST_TEMP_DIR/s6"; mkdir -p "$S6"
-printf '%s\n' '# D' '```acceptance' 'SPEC-1[change]: x' 'WIRING: scripts/lib/wired.sh' '```' > "$S6/design.md"
+# Design's records (#2678), by design's own reply path.
+ZBUILD_RUN_ID=reports ZBUILD_STAGE_TRY=1 zb_test_design "$S6" $'DSWIRD: proposed — x\ntype: spec\ntag: code\nrequirements: RQWIRD-1\nparts: When: it runs\nparts: Then: x holds\n\nDSWIRE: proposed — wired\ntype: wiring\nfiles: scripts/lib/wired.sh' > /dev/null
 R6="$TEST_TEMP_DIR/r6"; mkdir -p "$R6/tests"
-printf 'assert "[SPEC-1] x" 1 1\n' > "$R6/tests/acc-test.sh"
+printf 'assert "[DSWIRD-1] x" 1 1\n' > "$R6/tests/acc-test.sh"
 git -C "$R6" init -q >/dev/null 2>&1
 _d6="$( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
         declare -F _design_write_outcome >/dev/null || { echo "design plugin.sh did not load"; exit; }

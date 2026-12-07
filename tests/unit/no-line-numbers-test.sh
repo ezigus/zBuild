@@ -104,31 +104,30 @@ print_test_section "L4/L5: design's check refuses a line number anywhere"
 ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$ROOT/tests" "$ROOT/scripts"
 printf 'assert "[DSWORK-1] ok" 1 1\n' > "$ROOT/tests/a-test.sh"
 printf 'line one\nline two\nline three\n' > "$ROOT/scripts/wire.sh"
-_md() {   # <text in the design, before its blocks> [acceptance SPEC line]
-    printf '# Design\n\n%s\n\n```scope\nscripts/wire.sh\n```\n\n```acceptance\n' "$1"
-    printf '%s\n' "${2:-DSWORK-1[code]: it works}" '  When: it runs' '  Then: it is done'
-    printf 'WIRING: scripts/wire.sh\nTESTFILES:\nDSWORK-1: tests/a-test.sh\n```\n'
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="no-line-numbers" ZBUILD_STAGE_TRY=1
+_md() {   # <a record of the design, holding the text> [the SPEC's tag and evidence lines]
+    printf '%s\n\nDSWORK: proposed — it works\ntype: spec\n%s\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it is done\n\nDSWIRE: proposed — wire\ntype: wiring\nfiles: scripts/wire.sh' \
+        "$1" "${2:-tag: code}"
 }
-_check() {   # <design.md content> — sets V (violations) and FB (what design reads)
-    local d="$TEST_TEMP_DIR/design-$RANDOM.md" v
-    printf '%s' "$1" > "$d"
+_dec() { printf 'DSKEEP: proposed — %s\ntype: decision' "$1"; }
+_check() {   # <design's records> — sets V (violations) and FB (what design reads)
+    local d v; d="$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")"
+    d="$(zb_test_design "$d" "$1")"
     _design_checks "$d" "$ROOT" ""
     V="${_DESIGN_VIOLATIONS[*]-}"
     FB=""; for v in "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}"; do FB+="$(_dck_plain "$v")"$'\n'; done
 }
-_check "$(_md '## Decision
-Read the guard at scripts/wire.sh:3 and keep it.')"
+_check "$(_md "$(_dec 'Read the guard at scripts/wire.sh:3 and keep it.')")"
 assert_contains "[L4] a line number in a decision is refused" "$V" "LINE_NUMBER scripts/wire.sh:3"
 assert_contains "[L4] ...saying to name the function or quote the text" "$FB" \
     "names a line number (scripts/wire.sh:3), and line numbers move as the change is made — name the file and the function, or quote the text: scripts/x.sh | run_guard()"
-_check "$(_md '## Findings
-- design finding 2: done — verified at core/runner.sh:3442-3450')"
-assert_contains "[L4] ...and so is one in a finding" "$V" "LINE_NUMBER core/runner.sh:3442"
-_check "$(_md '## Decision
-Keep scripts/wire.sh:"line two" as it is.')"
+_check "$(_md $'DSSTEP: proposed — verified at core/runner.sh:3442-3450\ntype: step\nareas: scripts/wire.sh\nserves: DSWORK-1')"
+assert_contains "[L4] ...and so is one in a step" "$V" "LINE_NUMBER core/runner.sh:3442"
+_check "$(_md "$(_dec 'Keep scripts/wire.sh:"line two" as it is.')")"
 assert_eq "[L5] a quote is no line number" "" "$V"
-_check "$(_md '## Decision
-Keep it.' 'DSWORK-1[done]: it works evidence: scripts/wire.sh:2')"
+_check "$(_md "$(_dec 'Keep it.')" $'tag: done\nevidence: scripts/wire.sh:2')"
 assert_contains "[L5] a [done] evidence line number is reported as before" "$V" "DONE_LINE_EVIDENCE DSWORK-1 scripts/wire.sh:2"
 assert_not_contains "[L5] ...and not twice" "$V" "LINE_NUMBER scripts/wire.sh:2"
 

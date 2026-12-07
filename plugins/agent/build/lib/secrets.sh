@@ -162,17 +162,17 @@ _build_stage_run_checked() {
     fi
     # #2677: each secret is a record of build's, kept apart as the secret
     # check's: this check alone closes them, once a try's change holds none.
-    local _sart="${5:-${summary_json%/*}}" _sb="" _items="[]"
+    local _sart="${5:-${summary_json%/*}}" _sb="" _items=""
     if [[ ${#_BUILD_SECRET_FINDINGS[@]} -eq 0 ]]; then
         [[ -s "$_sart/build-records.json" ]] && { IFS= read -r -d '' _sb < "$_sart/build-records.json" || true; }
         [[ "$_sb" == *'"check":"secret"'* ]] || return 0
-        _build_records_set "$_sart" all "[]" secret && return 0
+        _build_findings_set "$_sart" all "" secret && return 0
         stage_result_add "$summary_json" broken "$_BUILD_REC_FAIL" 2>/dev/null || true
         return 1
     fi
     emit_event "build.checks.failed" "plugin=build" "findings=${#_BUILD_SECRET_FINDINGS[@]}" 2>/dev/null || true
-    _items="$(printf '%s\n' "${_BUILD_SECRET_FINDINGS[@]}" | jq -Rnc '[inputs | select(length > 0) | {fix: "code", text: .}]')" || _items="[]"
-    if ! _build_records_set "$_sart" all "$_items" secret; then
+    printf -v _items '\x1f%s\n' "${_BUILD_SECRET_FINDINGS[@]}"
+    if ! _build_findings_set "$_sart" all "$_items" secret; then
         stage_result_add "$summary_json" broken "$_BUILD_REC_FAIL" 2>/dev/null || true
         return 1
     fi

@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -574,3 +574,9 @@ Enforced by: `tests/unit/judge-feedback-test.sh` F3 (the finding is in design's 
 ## Amendment 2026-12-01 (#2675) — §1: records, not result files
 
 ADR-077's shared record will hold what a stage now finds in earlier stages' outputs (§1): its requirements, design parts, tests, changes and findings, each with its state. A stage still names no other stage; it reads records by kind and state, and the engine, not the stage, decides where a message of records goes (ADR-077 §6). Nothing moves in #2675: each stage moves in #2677–#2680, which amend this section then.
+
+## Amendment 2026-12-07 (#2678) — pr-open reads design's records
+
+pr-open finds design's records among the earlier outputs, by what they hold, and its body's goal is design's title record and its work items design's steps, read by the one design reader. A JSON plan's `.goal` and `.steps` are no longer read: design's records hold neither.
+
+Enforced by: `tests/unit/pr-open-v2-inputs-test.sh` [SPEC-31]; `tests/unit/earlier-output-by-content-test.sh` C12 (design's records found by one grep).

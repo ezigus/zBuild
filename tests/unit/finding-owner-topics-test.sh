@@ -51,14 +51,15 @@ print_test_header "the test stage sends a failing test to whoever owns it (#2454
 setup_test_env "finding-owner-topics"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
-DESIGN="$TEST_TEMP_DIR/design.md"
-printf '%s\n' '# Design' '```acceptance' 'SPEC-1[code]: a' 'SPEC-2[code]: b' 'SPEC-3[code]: c' \
-    'WIRING: none' '```' > "$DESIGN"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+_sp() { printf 'DSTOPC: proposed — %s\ntype: spec\ntag: code\nrequirements: RQTOPC-1\nparts: When: it runs\nparts: Then: %s holds\n\n' "$1" "$1"; }
+DESIGN="$(ZBUILD_RUN_ID=topics ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" "$(_sp a)"$'\n\n'"$(_sp b)"$'\n\n'"$(_sp c)"$'\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 # #2508: the design's test files are those in the test folders holding its tags.
 TREPO="$TEST_TEMP_DIR/repo"; mkdir -p "$TREPO/tests"; git -C "$TREPO" init -q
-printf 'assert "%s" ; assert "%s" ; assert "%s"\n' "$(acceptance_spec_tag SPEC-1)" "$(acceptance_spec_tag SPEC-2)" \
-    "$(acceptance_spec_tag SPEC-3)" > "$TREPO/tests/a-test.sh"
-printf 'assert "%s"\n' "$(acceptance_spec_tag SPEC-2)" > "$TREPO/tests/b-test.sh"
+printf 'assert "%s" ; assert "%s" ; assert "%s"\n' "$(acceptance_spec_tag DSTOPC-1)" "$(acceptance_spec_tag DSTOPC-2)" \
+    "$(acceptance_spec_tag DSTOPC-3)" > "$TREPO/tests/a-test.sh"
+printf 'assert "%s"\n' "$(acceptance_spec_tag DSTOPC-2)" > "$TREPO/tests/b-test.sh"
 printf 'assert "unrelated"\n' > "$TREPO/tests/other-test.sh"
 export ZBUILD_REPO_ROOT="$TREPO"
 

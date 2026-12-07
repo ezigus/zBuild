@@ -47,7 +47,6 @@ redaction.applied
 model.route
 router.max_turns.flag_omitted
 model.outcome
-judge.kept.saved
 build.steps.checked
 build.commit.created
 plugin.result

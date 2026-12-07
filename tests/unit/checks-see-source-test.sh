@@ -10,16 +10,16 @@
 # judges against must be in the prompt it was given — in its "What you judge
 # against" part when it has one.
 #
-# CS1 design's check (_design_coverage): the issue's requirements
-# CS2 test-author's assertion check (_ta_correspondence): each SPEC, with its
+# CS1 design's check (_design_validate): the issue's requirements
+# CS2 test-author's check (_ta_check): each SPEC, with its
 #     parts
 # CS3 issue-acceptance (issue_acceptance_run): the issue's words and its
 #     requirements
 # CS4 a lens (_review_lens_run_inner): the issue the change was for
-# CS5 build's step check (_build_stage_run_inner): the SPECs each step serves,
+# CS5 build's step check (_build_steps_check): the SPECs each step serves,
 #     with their parts
 # CS6 intake's requirements check (_intake_write_requirements): the issue
-# CS7 test-author's check of untagged lines (test_author_run): every SPEC
+# CS7 test-author's check (_ta_check), of the lines with no tag too: every SPEC
 # CS8 a lens's knock-down check (_review_lens_run_inner): the findings and the
 #     change
 set -uo pipefail
@@ -30,6 +30,11 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="checks-see-source" ZBUILD_STAGE_TRY=1
 print_test_header "every check sees the source it judges against (#2579 R2)"
 setup_test_env "checks-see-source"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -38,7 +43,7 @@ export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENT
 export _RUNNER_ENGINE_SHA="engine-a"
 
 ISSUE='The holder is read only from comments by the authenticated actor.'
-REQ='- RQCLA-1: the holder is read only from the actor'"'"'s comments'
+REQ="RQCLA-1: open — the holder is read only from the actor's comments"
 SPEC_TEXT='the holder is only read from comments authored by the authenticated GitHub actor'
 THEN="the holder read is the actor's"
 P="$TEST_TEMP_DIR/prompt"
@@ -50,35 +55,53 @@ _repo() {   # <dir> — a repository with a base on main and a branch
     ( cd "$1" && git init -q -b main . && git config user.email t@t && git config user.name t \
         && printf 'read_holder() { :; }\n' > h.sh && git add -A && git commit -q -m base && git checkout -q -b work ) >/dev/null 2>&1
 }
-_design_md() {   # <file>
-    printf '# Holder\n\n```steps\n- filter by the actor before scanning | areas: h.sh | serves: DSCLA-23\n```\n\n```acceptance\nDSCLA-23[code]: %s covers: RQCLA-1\n  When: another user posts a holder comment\n  Then: %s\nWIRING: none\n```\n' "$SPEC_TEXT" "$THEN" > "$1"
+_design_rec() {   # <dir> — design's records: the SPEC and the step that serves it
+    zb_test_design "$1" "DSCLA: proposed — $SPEC_TEXT
+type: spec
+tag: code
+requirements: RQCLA-1
+parts: When: another user posts a holder comment
+parts: Then: $THEN
+
+DSSTEP: proposed — filter by the actor before scanning
+type: step
+areas: h.sh
+serves: DSCLA-1
+
+DSWIRE: proposed — none
+type: wiring
+files: none"
 }
+RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" "$(jq -nc '{requirements: [{id: "RQCLA-1", text: "the holder is read only from the actor'"'"'s comments"}]}')")"
 
 print_test_section "CS1: design's check"
 (
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: covered\nDSCLA-23: ok\nsteps: ok\n'; }
-    export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/cs1/state" ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/cs1/repo"; mkdir -p "$ZBUILD_STATE_DIR"
-    _repo "$ZBUILD_REPO_ROOT"
-    artifact_dir="$TEST_TEMP_DIR/cs1/art"; mkdir -p "$artifact_dir"; _design_md "$artifact_dir/design-draft.md"
-    _design_coverage "$artifact_dir/design-draft.md" "$REQ" T2 >/dev/null 2>&1
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
+    export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/cs1/repo"; _repo "$ZBUILD_REPO_ROOT"
+    _design_validate "$(_design_rec "$TEST_TEMP_DIR/cs1/art")" "$RF" "$ISSUE" "" "" T2 >/dev/null 2>&1
 )
 assert_contains "[CS1] the requirements it judges the design against" "$(_against)" "$REQ"
 
-print_test_section "CS2: test-author's assertion check"
+print_test_section "CS2 / CS7: test-author's check"
 rm -f "$P"
 (
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'DSCLA-23: ok\n'; }
     R="$TEST_TEMP_DIR/cs2/repo"; _repo "$R"; mkdir -p "$R/tests"
-    printf '# Given\nh=a\n# When\nread_holder\n# Then\nassert_eq "[DSCLA-23] actor" "a" "$h"\n' > "$R/tests/h-test.sh"
-    A="$TEST_TEMP_DIR/cs2/art"; mkdir -p "$A"; _design_md "$A/design.md"
-    _ta_correspondence "$A/design.md" "$R" T2 "$A" >/dev/null 2>&1
+    printf '# Given\nh=a\n# When\nread_holder\n# Then\nassert_eq "[DSCLA-1] actor" "a" "$h"\n' > "$R/tests/h-test.sh"
+    ( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
+    A="$TEST_TEMP_DIR/cs2/art"; D="$(_design_rec "$A")"
+    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
+    _ta_records_set "$A" add >/dev/null 2>&1
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: written — holds\n'; }
+    _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
 )
-assert_contains "[CS2] the SPEC it judges the test against" "$(_against)" "$SPEC_TEXT"
+assert_contains "[CS2][CS7] the SPEC it judges the test against" "$(_against)" "DSCLA-1 [code]: $SPEC_TEXT"
 assert_contains "[CS2] ...with its parts" "$(_against)" "Then: $THEN"
+assert_contains "[CS7] ...and the design's steps" "$(_against)" "filter by the actor before scanning"
 
 print_test_section "CS3: issue-acceptance"
 rm -f "$P"
@@ -91,7 +114,7 @@ rm -f "$P"
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() {
             if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-            else printf "REQUIREMENT: RQCLA-1 the holder is read only from the actor's comments (from P1)\n"; fi
+            else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
         }
         _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
     ) >/dev/null 2>&1
@@ -141,26 +164,21 @@ assert_contains "[CS8] ...and the change" "$(_against)" "THE CHANGE"
 print_test_section "CS5: build's step check"
 rm -f "$P"
 (
-    AD="$TEST_TEMP_DIR/cs5/art"; mkdir -p "$AD"; _design_md "$TEST_TEMP_DIR/cs5/design.md"
-    # shellcheck source=../../plugins/agent/design/plugin.sh
-    ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1; _design_write_steps "$TEST_TEMP_DIR/cs5/design.md" "$AD/design-steps.json" )
+    AD="$TEST_TEMP_DIR/cs5/art"; D="$(_design_rec "$AD")"
     R="$TEST_TEMP_DIR/cs5/repo"; _repo "$R"
-    ( cd "$R" && printf 'body="$(by_actor)"\n' >> h.sh && git commit -qam step ) >/dev/null 2>&1
-    export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_ID="cs5-$$" ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
+    ( cd "$R" && printf 'body="$(by_actor)"\n' >> h.sh ) >/dev/null 2>&1
+    export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    apply_scope_redaction() { cp "$1" "$2"; }
-    _route_loop_close_final_banner() { return 0; }
-    route_to_model_loop() {
-        _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_INPUT_TOKENS=1; _ROUTE_LOOP_OUTPUT_TOKENS=1
-        _ROUTE_LOOP_LAST_RESPONSE=$'step 1: done — QUOTE: h.sh | body="$(by_actor)"\nLOOP_COMPLETE'
-    }
-    route_to_model() { printf '%s' "$2" > "$P"; printf '1: does\n'; }
-    _build_stage_run_inner "" "$AD/design-steps.json" "$AD/diff.patch" "$AD/build-summary.json" "$AD" >/dev/null 2>&1
+    _build_steps_load "$D"
+    printf 'BUSTEP: done — read by the actor\nstep: DSSTEP-1\nquote: h.sh | body="$(by_actor)"\n' > "$AD/r.txt"; printf 'p\n' > "$AD/p.txt"
+    _BUILD_REPLY_FILE="$AD/r.txt" _build_take "$R" "$AD" "$AD/p.txt" T2 >/dev/null 2>&1
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: done — holds\n'; }
+    _build_steps_check "$R" "$AD" T2 >/dev/null 2>&1
 )
-assert_contains "[CS5] the SPEC the step serves" "$(_against)" "DSCLA-23: $SPEC_TEXT"
+assert_contains "[CS5] the SPEC the step serves" "$(_against)" "DSCLA-1: $SPEC_TEXT"
 assert_contains "[CS5] ...with its parts" "$(_against)" "Then: $THEN"
-assert_contains "[CS5] ...which the answer must not break" "$(_against)" "must not break any of these"
+assert_contains "[CS5] ...which the answer must not break" "$(tr -s "[:space:]" " " < "$P")" "breaks one of those SPECs does not hold"
 
 print_test_section "CS6: intake's requirements check"
 rm -f "$P"
@@ -169,33 +187,11 @@ rm -f "$P"
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check the list of requirements"* ]]; then printf '%s' "$2" > "$P"; printf 'LOOP_COMPLETE\n'
-        else printf "REQUIREMENT: RQCLA-1 the holder is read only from the actor's comments (from P1)\n"; fi
+        else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
     }
     _intake_write_requirements "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
 ) >/dev/null 2>&1
-assert_contains "[CS6] the issue it checks the list against, in its numbered parts (#2678)" "$(_against)" "[P2] $ISSUE"
-
-print_test_section "CS7: test-author's check of untagged lines"
-rm -f "$P"
-(
-    d="$TEST_TEMP_DIR/cs7"; R="$d/repo"; A="$d/state/artifacts"; mkdir -p "$A"
-    _repo "$R"; mkdir -p "$R/tests"; printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
-    _design_md "$A/design.md"
-    # shellcheck source=../../plugins/agent/test-author/plugin.sh
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
-    route_to_model_loop() {
-        printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "[DSCLA-23]"\nassert_eq "pins the list" "a" "$(cat list.txt)"\nexit 1\n' > "$R/tests/h-test.sh"
-        _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
-    }
-    route_to_model() {
-        if [[ "$2" == *"carry no requirement's tag"* ]]; then printf '%s' "$2" > "$P"; printf -- '- tests/h-test.sh line 3: not an assertion\n'; return 0; fi
-        zb_test_check_ok "$2"
-    }
-    export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
-    test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
-)
-assert_contains "[CS7] the SPECs it judges the lines against" "$(_against)" "DSCLA-23: $SPEC_TEXT"
-assert_contains "[CS7] ...and the design's steps" "$(_against)" "filter by the actor before scanning"
+assert_contains "[CS6] the issue it checks the list against, in its parts, each labelled by its record (#2678)" "$(_against)" "[RQTEXT-1:2] $ISSUE"
 
 cleanup_test_env
 print_test_results

@@ -16,6 +16,9 @@
 
 [[ -n "${_ZB_RECORD_FILE_LOADED:-}" ]] && return 0
 _ZB_RECORD_FILE_LOADED=1
+# The shared readings of a record, for every stage's jq (#2678).
+# shellcheck source=record-jq.sh
+source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
 # Its own folder, made absolute by the shell: no subshell each time it loads
 # (ADR-065; every stage that keeps records loads it).
@@ -23,7 +26,10 @@ _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] 
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
 _ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records}"
 
-_zb_rec_fail() { printf 'record-file: %s\n' "$1" >&2; return 1; }
+# The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
+# start a subshell to read it (ADR-065).
+_ZB_REC_ERR=""
+_zb_rec_fail() { _ZB_REC_ERR="$1"; printf 'record-file: %s\n' "$1" >&2; return 1; }
 # What to do about a file that cannot be used: never start it again.
 _ZB_REC_FIX="put back its saved copy (the run's state branch) once zb_rec_check finds it sound: never start it again, which would give its ids again (with no saved copy yet, no id of it has reached people: move it aside to start it again)"
 _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 names why; $_ZB_REC_FIX"; }
@@ -39,7 +45,9 @@ def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.
     and all(.history[]; type == "object" and (.stamp | type) == "string" and .stamp != "" and (.state | type) == "string")
     and ([.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length == 0))
   and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
-    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and ($own[.id] | not)
+    # An answer to its own record only to a finding its own check raised (ADR-072 §5).
+    | ([.records[] | select(.fields.type == "own-check" and ((.fields.check // "") | startswith("validator:"))) | .id] | map({key: ., value: true}) | from_entries) as $oc
+    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and (($own[.id] | not) or $oc[.id] == true)
       and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -65,6 +73,10 @@ def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding 
 _ZB_REC_JQ_RULES='(reduce inputs as $r ({}; .[input_filename | split("/") | last | rtrimstr(".json")] = $r)) as $rules
 | def kind($k): $rules[$k];'
 _ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE"'
+# What a file asks of its readers: its records as they stand — each one'"'"'s id,
+# kind, state, fields and words — its findings and its answers aside (#2678).
+# "asked" is the stamp of the write that last changed it.
+def askview: [.records[] | select(.kind != "finding") | {id, kind, state, fields, w: rec_words}];
 def at($id): (.records | map(.id == $id) | index(true));
 def hist($s): {state: $s, by: $by, run: $run, try: $try};
 def hist($s; $st): hist($s) + {stamp: $st};
@@ -95,8 +107,10 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
   elif ($n.kinds // []) as $k | ($k | type) != "array" or any($k[]; type != "string" or kind(.) == null) then "an answer'"'"'s kinds name kinds of the rules"
   else null end;
 # $num: the number a raiser that numbers its own ids gives (#2678): exactly the
-# next one; null takes the next.
-def new($k; $code; $text; $fields; $num):
+# next one; null takes the next. $taken: the highest number the code has taken
+# elsewhere — the tags in the tests of the repository, given by the take of the
+# stage (#2550) — so the next is past it; null takes none.
+def new($k; $code; $text; $fields; $num; $taken):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
     elif codeok($code) | not then {error: "a code is two capital letters and 3 or 4 capital letters or digits, a letter first (TELOCK): \($code | tojson) is not one"}
@@ -106,7 +120,8 @@ def new($k; $code; $text; $fields; $num):
     else ([$fields | to_entries[] | fielderr($K; $k; .key; .value) | select(. != null)][0]) as $e
       | if $e != null then {error: $e}
         # Never an id the file holds an answer to (a file put back from an older copy).
-        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1] | max) as $nx
+        else ([.next[$code] // 1, ([.answers[].id | select(startswith($code + "-")) | ltrimstr($code + "-") | tonumber? | select(. == floor)] | max // 0) + 1,
+               (if ($taken | type) == "number" and $taken == ($taken | floor) and $taken >= 0 and $taken < 1e15 then $taken + 1 else 0 end)] | max) as $nx
           | (if $num == null then $nx else $num end) as $n
           | if $nx >= 1e15 then {error: "\($code) ids are used up (15 digits)"}
           # Exactly the next number, a JSON number that jq prints as digits (6.0 is no id).
@@ -117,7 +132,8 @@ def new($k; $code; $text; $fields; $num):
               | "\($stamp).\(.records | length)" as $b
               | .records += [{id: $id, kind: $k, text: $text, by: $by, state: $K.initial, fields: $fields, history: [hist($K.initial; $b)],
                               born: $b}])} end end end;
-def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null);
+def new($k; $code; $text; $fields; $num): new($k; $code; $text; $fields; $num; null);
+def new($k; $code; $text; $fields): new($k; $code; $text; $fields; null; null);
 def move($id; $to; $note):
   at($id) as $i
   | if noteerr($note; "a move note") != null then {error: noteerr($note; "a move note")}
@@ -152,7 +168,10 @@ def field($id; $f; $v):
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    elif at($id) != null or $id[0:2] == fprefix then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
+    # Its own record only when it is a finding its own check raised (ADR-072 §5).
+    elif (at($id) != null and (((.records[at($id)].fields.type // "") != "own-check") or (((.records[at($id)].fields.check // "") | startswith("validator:")) | not)))
+         or (at($id) == null and $id[0:2] == fprefix)
+      then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}
@@ -171,7 +190,11 @@ def badname($o): [("op", "kind", "code", "text", "id", "to", "at", "field", "sta
 def change($o):
   if ($o | type) != "object" then {error: "not a change"}
   elif badname($o) != null then {error: "its \(badname($o)) must be text"}
-  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num)
+  # A new record made in a state its first state moves to (#2678): made, then
+  # moved, in the same change.
+  elif $o.op == "new" then new($o.kind // ""; $o.code // ""; $o.text // ""; $o.fields // {}; $o.num; $o.taken) as $r
+    | if $r.error or (($o.to // "") == "") then $r
+      else ($r.store | move($r.out; $o.to; {})) as $m | if $m.error then $m else {out: $r.out, store: $m.store} end end
   elif $o.op == "move" then (at($o.id // "") as $i
     | if ($o | has("at")) and $i != null and .records[$i].state != $o.at then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at)"}
       else move($o.id // ""; $o.to // ""; $o.note // {}) end)
@@ -225,12 +248,14 @@ _zb_rec_update() {
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
-        --argjson absent "$_absent" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
+        --argjson absent "$_absent" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
         (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
         | if . == null then {broken: true}
           elif notstage(\$by) != null then {error: notstage(\$by)}
           elif .by != \$by then {error: \"\(\$file) holds \(.by)'s records, not \(\$by)'s: a stage writes only its own\"}
-          else (fixnext | $_prog) end
+          else (. as \$old | fixnext | $_prog
+              | if .store == null then . elif (.store | askview) != (\$old | askview) then .store.asked = \$stamp
+                elif \$old.asked != null then .store.asked = \$old.asked else . end) end
         # A change never leaves the file one that cannot be used.
         | if .store != null and ((.store | sound) | not) then {error: \"the change would leave the file unusable; nothing written\"} else . end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))

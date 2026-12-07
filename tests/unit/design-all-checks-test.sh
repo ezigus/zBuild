@@ -8,9 +8,10 @@
 # two costs a whole try.
 #
 # C1 [change] a design that fails a script check is still sent to the coverage
-#             check, and the try returns both findings
+#             check (its validator), and the try keeps both findings open
+#             (#2678: design's open records)
 # C2 [change] when the coverage call cannot be run, the script findings are
-#             still returned, the try is unusable (so it is run again), and its
+#             still kept, the try is unusable (so it is run again), and its
 #             result says coverage was not checked
 # C3 [guard]  a design that passes every script check and whose coverage call
 #             cannot be run still ends saying the coverage check could not run
@@ -33,16 +34,9 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 set +e
 
-# The requirement list, from intake's own writer with only the model stubbed.
+# The requirement list (#2678: intake's records, made through intake's own reply path).
 REQ="$TEST_TEMP_DIR/requirements.json"
-( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  # shellcheck source=../../plugins/agent/intake/plugin.sh
-  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  route_to_model() {
-      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
-      else printf 'REQUIREMENT: RQCLM-1 Add the claimed label. (from P1)\nREQUIREMENT: RQHLD-1 Name the holder in the progress comment. (from P1)\n'; fi
-  }
-  _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Add the claimed label.\nName the holder in the progress comment."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+printf '%s\n' '{"requirements":[{"id":"RQCLM-1","text":"Add the claimed label."},{"id":"RQHLD-1","text":"Name the holder in the progress comment."}]}' > "$REQ"
 # #2678: design finds the list as intake's records.
 rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
 
@@ -51,84 +45,85 @@ git -C "$FIX" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 jq -n --arg r "$TEST_TEMP_DIR/req/intake-records.json" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
 
-# _design <draft> <coverage reply|FAIL> — one design try: the design call writes
-# <draft>; the coverage call answers <coverage reply>, or fails.
+# _design <reply> <coverage reply|FAIL> — one design try: the design call
+# answers <reply>; the coverage call answers <coverage reply>, or fails.
+N=0
 _design() {
-    rm -f "$ART/design-verdict.json" "$ART"/*-judged.json "$TEST_TEMP_DIR/cov-called"
+    N=$((N + 1)); export ZBUILD_STAGE_TRY="$N"
+    rm -f "$ART/design-verdict.json" "$TEST_TEMP_DIR/cov-called"
     ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
       export _DRAFT="$1" _COV="$2"
       route_to_model() {
-          if [[ "$2" == *"covers what an ISSUE asked for"* ]]; then
+          if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
               : > "$TEST_TEMP_DIR/cov-called"
               [[ "$_COV" == FAIL ]] && return 124
               printf '%s\n' "$_COV"; return 0
           fi
-          local _t; _t="$(zb_test_prompt_write_path "$2")"
-          [[ -n "$_t" ]] && { mkdir -p "$(dirname "$_t")"; printf '%s\n' "$_DRAFT" > "$_t"; }
-          printf 'LOOP_COMPLETE\n'; return 0
+          printf '%s\n' "$_DRAFT"; return 0
       }
-      _route_loop_close_final_banner() { return 0; }
       export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
-      _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART/design.md" "$ART" ) >/dev/null 2>&1
+      _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
 }
-_findings() { jq -r '[.data.findings[]?.text] | join("\n")' "$ART/design-verdict.json" 2>/dev/null; }
+_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .text] | join("\n")' "$ART/design-records.json" 2>/dev/null; }
 
-# A draft whose new SPEC is misnumbered (no design has passed: it must be
-# DSHLD-1) and that covers RQCLM-1 only.
-DRAFT='# Design
-Decision: add the label.
+# A design that covers RQCLM-1 only: the script check finds RQHLD-1 uncovered.
+DRAFT='DSCLM: proposed — the label is added before the first stage
+type: spec
+tag: doc
+requirements: RQCLM-1
 
-```steps
-- add the label | areas: core/pipeline/runner.sh | serves: DSCLM-1
-```
+DSSTEP: proposed — add the label
+type: step
+areas: core/pipeline/runner.sh
+serves: DSCLM-1
 
-```acceptance
-DSCLM-1[doc]: the label is added before the first stage covers: RQCLM-1
-DSHLD-3[doc]: the holder is named covers: RQHLD-1
-WIRING: none
-```'
-COV='RQCLM-1: covered
-RQHLD-1: uncovered | WHY: no SPEC says the run id is named | ACCEPTED IF: it is accepted | QUOTE: Name the holder in the progress comment.
-DSCLM-1: ok
-DSHLD-3: ok'
+DSWIRE: proposed — none
+type: wiring
+files: none'
+COV='RQCLM-1: holds — covered by DSCLM-1
+
+RQHLD-1: holds — no SPEC needed
+
+DSCOVR: open — the label is added, but nothing says by whom — ACCEPTED IF: the SPEC says who adds the label
+check: how
+about: DSCLM-1
+quote: the label is added
+
+DSSTEP-1: proposed — holds'
 
 # ── C1 ───────────────────────────────────────────────────────────────────────
 print_test_section "C1: a failed script check does not hide the coverage check"
 _design "$DRAFT" "$COV"
 assert_eq "[C1] the coverage check was asked" "yes" "$([[ -e "$TEST_TEMP_DIR/cov-called" ]] && echo yes || echo no)"
 _f="$(_findings)"
-assert_contains "[C1] the try returns the script finding" "$_f" "DSHLD-3 is new"
-assert_contains "[C1] ...and the coverage finding" "$_f" "RQHLD-1"
+assert_contains "[C1] the try keeps the script finding" "$_f" "requirement RQHLD-1 from the issue is not covered by any SPEC"
+assert_contains "[C1] ...and the coverage finding" "$_f" "nothing says by whom"
 assert_eq "[C1] ...and is unusable, so it is run again" "unusable" "$(jq -r '.outcome' "$ART/design-verdict.json" 2>/dev/null)"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 print_test_section "C2: a coverage call that cannot run keeps the script findings"
+rm -f "$ART/design-records.json"
 _design "$DRAFT" FAIL
 _f="$(_findings)"
-assert_contains "[C2] the script finding is returned" "$_f" "DSHLD-3 is new"
-assert_contains "[C2] ...the result says coverage was not checked" "$_f" "coverage was not checked"
+assert_contains "[C2] the script finding is kept" "$_f" "requirement RQHLD-1 from the issue is not covered by any SPEC"
+assert_contains "[C2] ...the result says coverage was not checked" "$(jq -r '.reason' "$ART/design-verdict.json" 2>/dev/null)" "coverage was not checked"
 assert_eq "[C2] ...and the try is unusable" "unusable" "$(jq -r '.outcome' "$ART/design-verdict.json" 2>/dev/null)"
 
 # ── C3 ───────────────────────────────────────────────────────────────────────
 print_test_section "C3: a clean design whose coverage call cannot run"
-CLEAN="${DRAFT//DSHLD-3/DSHLD-1}"
+rm -f "$ART/design-records.json"
+CLEAN="${DRAFT/requirements: RQCLM-1/requirements: RQCLM-1, RQHLD-1}"
 _design "$CLEAN" FAIL
-assert_eq "[C3] it ends saying the coverage check could not run" "coverage_check_failed" \
-    "$(jq -r '.reason' "$ART/design-verdict.json" 2>/dev/null)"
+assert_contains "[C3] it ends saying the coverage check could not run" "$(jq -r '.reason' "$ART/design-verdict.json" 2>/dev/null)" "coverage_check_failed"
 
 # ── C4 ───────────────────────────────────────────────────────────────────────
 print_test_section "C4: limits and no requirement"
-( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  route_to_model() {
-      if [[ "$2" == *"Your job: check the list"* ]]; then printf 'LOOP_COMPLETE\n'
-      else printf 'LIMIT: RQNCI-1 Do not build a CI status check. (from P1)\n'; fi
-  }
-  _j=""; _intake_requirements_json_v _j '{"title":"t","body":"Do not build a CI status check."}' && printf '%s\n' "$_j" > "$REQ" ) >/dev/null 2>&1
+printf '%s\n' '{"requirements":[{"id":"RQNCI-1","text":"Do not build a CI status check.","limit":true}]}' > "$REQ"
 # #2678: design finds the list as intake's records.
-rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
-_design "${CLEAN//covers: RQCLM-1/}" 'DSCLM-1: ok
-DSHLD-1: ok'
+rm -f "$TEST_TEMP_DIR/req/intake-records.json" "$ART/design-records.json"; zb_test_requirements "$TEST_TEMP_DIR/req" "$(cat "$REQ")" >/dev/null
+_design "${CLEAN//requirements: RQCLM-1, RQHLD-1/requirements: RQNCI-1}" 'DSCLM-1: proposed — holds
+
+DSSTEP-1: proposed — holds'
 assert_eq "[C4] the coverage check was asked" "yes" "$([[ -e "$TEST_TEMP_DIR/cov-called" ]] && echo yes || echo no)"
 
 cleanup_test_env

@@ -8,9 +8,9 @@
 # alone closes it, on a try whose checks ran to the end and no longer found it.
 # "done" and "not mine" alike are answers on the record they answer, "not mine"
 # re-pointing it to the kind it names when it says, so that kind's creators are
-# shown the finding (Previous work). Until build
-# and the lenses move, the model answers every finding with ANSWER lines: one
-# to a finding no records file holds stays in its result, as before.
+# shown the finding (Previous work). An answer to a finding of a stage that keeps
+# no records yet (issue-acceptance, a lens: #2679) goes to its result, through
+# the answers bridge (zb_stage_judge_answers_take).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -24,6 +24,9 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../..
 declare -F zb_rec_message >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-view.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+# #2678: its calls' records, through the one take.
+# shellcheck source=reply.sh
+source "${BASH_SOURCE[0]%/*}/reply.sh"
 
 # _ta_is_record <artifact_dir> <id> — rc 0 when another stage's records file
 # there holds <id> (zb_stage_is_record).
@@ -31,7 +34,7 @@ _ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
 
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
 # (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
-# in _TA_REC_FILE[<text>]) and its answers (_TA_ANSWERS, each `<id>: <answer>`)
+# in _TA_REC_FILE[<text>])
 # set against <artifact_dir>/test-author-records.json in one write. Its records
 # take their own code (<prefix>REC), never the one its routed outputs number
 # from. A finding no record holds is new (matched by its text, a before-run
@@ -53,10 +56,8 @@ _ta_records_write() {
         zb_rec_apply "$rec" test-author "[]" > /dev/null; return
     fi
     [[ -s "$rec" ]] && cur=(--rawfile cur "$rec")
-    # Its answers to other stages' records (zb_stage_answer_ops_v): a not mine
-    # naming test-author itself names no one.
+    # #2678: its answers are written by its take (reply.sh), not here.
     local answers="[]"
-    zb_stage_answer_ops_v answers "$art" test-author test _TA_ANSWERS || return
     for l in ${_TA_REC_LINES[@]+"${_TA_REC_LINES[@]}"}; do
         k="${l#*$'\x1f'}"; lines+="$l"$'\x1f'"${_TA_REC_FILE[$k]:-}"$'\x1e'
     done
@@ -68,15 +69,17 @@ _ta_records_write() {
     ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
-      | (if $ok then [$doc.records[] | objects | select(.kind != "test")] else [] end) as $have
+      # The findings of its check are closed by that validator, never by this writer (ADR-077).
+      | (if $ok then [$doc.records[] | objects | select(.kind != "test" and ((.fields.check // "") | startswith("validator:") | not))] else [] end) as $have
       | (if $ok then [$doc.records[] | objects | select(.kind == "test")] else [] end) as $tst
       # Each test file of the contract: a test record, matched by its file.
-      | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != "")))}] as $tw
+      | [$tests | split("\u001e")[] | select(. != "") | split("\u001f") | {file: .[0], reqs: ((.[1] // "") | split(" ") | map(select(. != ""))), digest: (.[2] // "")}] as $tw
       | ($code[0:2] + "TEST") as $tc
       | ([$tw[] | . as $w | ([$tst[] | select(.state == "written" and .fields.file == $w.file)][0]) as $r
-          | if $r == null then {op: "new", kind: "test", code: $tc, text: "the test file \($w.file)", fields: {type: "test-file", file: $w.file, requirements: $w.reqs}}
-            elif ($r.fields.requirements // []) != $w.reqs then {op: "field", id: $r.id, field: "requirements", value: $w.reqs}
-            else empty end]
+          | if $r == null then {op: "new", kind: "test", code: $tc, text: "the test file \($w.file)", fields: ({type: "test-file", file: $w.file, requirements: $w.reqs} + (if $w.digest != "" then {digest: $w.digest} else {} end))}
+            else (if ($r.fields.requirements // []) != $w.reqs then {op: "field", id: $r.id, field: "requirements", value: $w.reqs} else empty end),
+                 # Its file changed: its digest moves it, so its status is stated again.
+                 (if $w.digest != "" and ($r.fields.digest // "") != $w.digest then {op: "field", id: $r.id, field: "digest", value: $w.digest} else empty end) end]
          + (if $scope == "all" then [$tst[] | select(.state == "written") | . as $r | select(any($tw[]; .file == $r.fields.file) | not)
             | {op: "move", id: .id, to: "removed", at: "written"}] else [] end)) as $tops
       | ($ran | split("\u001f") | map(select(. != ""))) as $ranl
@@ -127,11 +130,34 @@ _ta_test_items_v() {
     [[ -s "$d" ]] || return 0
     _ta_spec_files_v m "$d" "${ZBUILD_REPO_ROOT:-$PWD}"
     for id in "${!m[@]}"; do for f in ${m[$id]}; do byf[$f]+="${byf[$f]:+ }$id"; done; done
+    # Every test file this branch changes is a test record, a SPEC's tag in it
+    # or not: its check judges each of its lines (#2575 A6).
+    if declare -F _ta_unasked_lines_v >/dev/null 2>&1; then
+        local -a _tti_ul=(); local _e
+        _ta_unasked_lines_v _tti_ul "$d" "${ZBUILD_REPO_ROOT:-$PWD}" 2>/dev/null || _tti_ul=()
+        for _e in ${_tti_ul[@]+"${_tti_ul[@]}"}; do f="${_e%% line *}"; [[ -n "${byf[$f]+x}" ]] || byf[$f]=""; done
+    fi
     # Files, and each file's SPECs, in name order: the same order each try.
     local fs="${!byf[*]}"; _acceptance_sort_words_v fs "$fs"
-    for f in $fs; do
+    # Each file's digest (#2579 R3, #2477): its content, the version of each SPEC
+    # it proves, and the content of the files the design wires — what its
+    # judgement depends on, opened or not. One git call, one jq.
+    local -a _tf=() _dg=() _wf=(); local _i=0 _w="" _wd="" _sv=""
+    read -ra _tf <<< "$fs"
+    zb_design_load "$d" 2>/dev/null || true
+    # Every wired file, each a path inside the repository (as acceptance_list_wiring reads them).
+    for _w in ${_ZBD_WIRING[@]+"${_ZBD_WIRING[@]}"}; do
+        [[ "$_w" == none || "$_w" == /* || "/$_w/" == *"/../"* ]] && continue
+        [[ -f "${ZBUILD_REPO_ROOT:-$PWD}/$_w" ]] && _wf+=("$_w")
+    done
+    (( ${#_tf[@]} )) && mapfile -t _dg < <(git -C "${ZBUILD_REPO_ROOT:-$PWD}" hash-object -- "${_tf[@]}" ${_wf[@]+"${_wf[@]}"} 2>/dev/null || true)
+    _wd="${_dg[*]:${#_tf[@]}}"
+    local -A _svv=()
+    while IFS=$'\x1f' read -r _w _sv; do [[ -n "$_w" ]] && _svv[$_w]="$_sv"; done < <(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "design-part") | "\(.id)\u001f\(rec_lastmove)"' "$d" 2>/dev/null)
+    for f in "${_tf[@]}"; do
         _acceptance_sort_words_v id "${byf[$f]}"
-        _tti+="$f"$'\x1f'"$id"$'\x1e'
+        _sv=""; for _w in $id; do _sv+=" $_w@${_svv[$_w]:-}"; done
+        _tti+="$f"$'\x1f'"$id"$'\x1f'"${_dg[_i]:-}${_sv}${_wd:+ wires:$_wd}"$'\x1e'; _i=$((_i + 1))
     done
     return 0
 }

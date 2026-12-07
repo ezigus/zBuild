@@ -29,6 +29,8 @@ stage_prompt_compose() {
     [[ -s "$own" ]] && { IFS= read -r -d '' _sp_o < "$own" || true; }
     [[ -s "$judge" ]] && { IFS= read -r -d '' _sp_j < "$judge" || true; }
     [[ -s "$limits" ]] && { IFS= read -r -d '' _sp_l < "$limits" || true; }
+    # The section's heading is the composer's: an own part that opens with it shows it once.
+    [[ "$_sp_o" == "$_ZB_SP_OWN"$'\n'* ]] && _sp_o="${_sp_o#"$_ZB_SP_OWN"$'\n'}"
     f=""
     [[ -n "${_sp_o//[[:space:]]/}" ]] || f="$own"
     [[ -n "$f" || -n "${_sp_j//[[:space:]]/}" ]] || f="$judge"

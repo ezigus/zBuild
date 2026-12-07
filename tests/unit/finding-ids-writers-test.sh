@@ -3,9 +3,8 @@
 # finding sent to several topics has one id, and an answer is read only by the
 # finding it names (review of #2574; ADR-068 §5 §6, ADR-072 §4).
 #
-# W1 [change] build's summary keeps its id record: two tries with different
-#             findings give different ids, and build-tests and the summary of
-#             one try number from the same record
+# W1 [change] build's own findings are its records: two tries with different
+#             findings give different ids, never one given again
 # W2 [change] a finding sent to several topics has the same id in every output
 #             and in the stage's own list, and keeps it on the next try —
 #             issue-acceptance's three-topic finding, and the test tool's
@@ -59,16 +58,10 @@ _rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1
     echo "try1=$(_rids "$D")"
     scope_violations=(tests/b-test.sh); _build_write_build_summary >/dev/null 2>&1
     echo "try2=$(_rids "$D") list=$(_ids "$D/build-summary.json")"
-    D="$TEST_TEMP_DIR/w1b"; mkdir -p "$D"; output_summary_json="$D/build-summary.json"; artifact_dir="$D"
-    _ROUTE_LOOP_LAST_RESPONSE='ANSWER TAFND-4: not mine — the test must change: tests/x-test.sh: it pins the old label'
-    _build_write_test_findings "$D" >/dev/null 2>&1
-    scope_violations=(tests/a-test.sh); _build_write_build_summary >/dev/null 2>&1
-    echo "tests=$(_ids "$D/build-tests-result.json") records=$(_rids "$D")"
 ) > "$TEST_TEMP_DIR/w1.log" 2>&1
-assert_contains "[W1] try 1's finding is build's record BUREC-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUREC-1"
-if grep -qx "try2=BUREC-1 BUREC-2 list=" "$TEST_TEMP_DIR/w1.log"; then assert_pass "[W1] try 2's other finding takes BUREC-2, never BUREC-1 again; no findings list"
-else assert_fail "[W1] try 2's other finding takes BUREC-2, never BUREC-1 again; no findings list" "$(cat "$TEST_TEMP_DIR/w1.log")"; fi
-assert_contains "[W1] build-tests numbers from its own code; build's records from theirs" "$(cat "$TEST_TEMP_DIR/w1.log")" "tests=BUFND-1 records=BUREC-1"
+assert_contains "[W1] try 1's finding is build's record BUCHCK-1" "$(cat "$TEST_TEMP_DIR/w1.log")" "try1=BUCHCK-1"
+if grep -qx "try2=BUCHCK-1 BUCHCK-2 list=" "$TEST_TEMP_DIR/w1.log"; then assert_pass "[W1] try 2's other finding takes BUCHCK-2, never BUCHCK-1 again; no findings list"
+else assert_fail "[W1] try 2's other finding takes BUCHCK-2, never BUCHCK-1 again; no findings list" "$(cat "$TEST_TEMP_DIR/w1.log")"; fi
 
 print_test_section "W2: a finding sent to several topics has one id"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

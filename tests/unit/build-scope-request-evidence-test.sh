@@ -6,10 +6,10 @@
 # the request evidence rules (E1–E6) are gone with it. What stays is build's
 # own report: the path it ran and found passing, read from its answer.
 #
-# E7 [change] the one answer vocabulary build is asked for,
-#             `ANSWER … : wrong — not reproduced: <path>` (#2322), names the path
-#             build ran, in markdown and in plain form, and a path that looks
-#             like a glob is kept beside its look-alike
+# E7 [change] build's answer to a finding, `<id>: wrong — not reproduced:
+#             <path>` (#2322; #2677: kept in build's records), names the path
+#             build ran, and a path that looks like a glob is kept beside its
+#             look-alike
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -23,17 +23,20 @@ setup_test_env "build-scope-request-evidence"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 
-RESP7="$(printf 'Ran it.\n**ANSWER test finding 1:** wrong — not reproduced: tests/unit/order-test.sh\n')"
-assert_eq "[E7] a not-reproduced answer names the path build ran" "tests/unit/order-test.sh" \
-    "$(_build_not_reproduced "$RESP7")"
-# review #2332: the plain (no markdown) form of the new answer reads the path too.
-RESP7B="$(printf 'ANSWER test finding 1: wrong — not reproduced: tests/unit/order-test.sh\n')"
-assert_eq "[E7] the plain answer form names the path build ran" "tests/unit/order-test.sh" \
-    "$(_build_not_reproduced "$RESP7B")"
-# review #2332: the duplicate check is literal — a path that looks like a glob
-# pattern is not mistaken for another path.
-assert_eq "[E7] a bracketed path is kept beside its look-alike" $'tests/a1.sh\ntests/a[1].sh' \
-    "$(_build_not_reproduced "$(printf 'NOT_REPRODUCED: tests/a1.sh\nNOT_REPRODUCED: tests/a[1].sh\n')")"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+export ZBUILD_RUN_ID="scope-evidence" ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
+_f1=""; _f2=""; _f3=""
+zb_rec_new_v _f1 "$A/test-author-records.json" test-author finding TAORDR "order-test.sh fails" '{"kinds": ["change"]}' >/dev/null
+zb_rec_new_v _f2 "$A/test-author-records.json" test-author finding TAORDR "a1.sh fails" '{"kinds": ["change"]}' >/dev/null
+zb_rec_new_v _f3 "$A/test-author-records.json" test-author finding TAORDR "a[1].sh fails" '{"kinds": ["change"]}' >/dev/null
+printf '%s\n' "$_f1: wrong — not reproduced: tests/unit/order-test.sh" "" "$_f2: wrong — not reproduced: tests/a1.sh" "" "$_f3: wrong — not reproduced: tests/a[1].sh" > "$A/r.txt"
+printf 'p\n' > "$A/p.txt"
+_BUILD_REPLY_FILE="$A/r.txt" _build_take "$TEST_TEMP_DIR" "$A" "$A/p.txt" T2 >/dev/null 2>&1 || echo "fixture: build's take: ${_BUILD_TAKE_WHY:-}" >&2
+_nr="$(_build_not_reproduced "$A")"
+assert_contains "[E7] a not-reproduced answer names the path build ran" "$_nr" "tests/unit/order-test.sh"
+assert_contains "[E7] a bracketed path is kept beside its look-alike" "$_nr" $'tests/a1.sh\ntests/a[1].sh'
 
 cleanup_test_env
 print_test_results

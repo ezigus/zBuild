@@ -6,7 +6,8 @@
 # What a stage is asked is what defines the ask in the `ask` outputs of the
 # other stages it takes: a document counts by its ```acceptance block, and only
 # the stage's own one (required: true — not a working copy); a JSON file counts
-# whole, less a top-level "title". Results, summaries, prose (the issue text,
+# whole, less a top-level "title" — a records file by its records as they
+# stand (_sp_records_version_v). Results, summaries, prose (the issue text,
 # a design's reasoning) and drafts do not count: they change when the ask does
 # not. Each is a fingerprint taken by the shell (digest.sh): no program, and a
 # restored file's time says nothing.
@@ -50,10 +51,28 @@ _sp_ask_version_v() {
         *.json)
             mapfile -d '' parts < "$p"
             [[ ${#parts[@]} -gt 0 ]] || return 0
+            if [[ ${#parts[@]} -eq 1 && "${parts[0]}" == '{"schema":2,'*'"records":['* ]]; then
+                _sp_records_version_v _sav "${parts[0]}"; return 0
+            fi
             [[ "${parts[0]}" =~ ^\{\"title\":\"([^\"\\]|\\.)*\",? ]] && parts[0]="{${parts[0]:${#BASH_REMATCH[0]}}"
             zb_parts_digest_v _sav parts ;;
     esac
     return 0
+}
+
+# _sp_records_version_v <var> <records-file text> — a records file (ADR-077)
+# by what it asks: the stamp its writer keeps of the write that last changed a
+# record's words, state or fields ("asked", record-file.sh) — its findings,
+# its answers and its history aside (#2678). The writer writes one line and
+# puts the key last; inside a string every " is escaped, so ,"asked":" is only
+# ever that key. A file written before it counts whole.
+_sp_records_version_v() {
+    local -n _srv="$1"; local t="${2%$'\n'}"
+    if [[ "$t" =~ ,\"asked\":\"([^\"\\]+)\"\}$ ]]; then
+        _srv="asked:${BASH_REMATCH[1]}"
+    else
+        zb_digest_v _srv "$t"
+    fi
 }
 
 # _sp_asked_sig_v <var> <stage> <state_dir> <plugins_root> <takes> <ins_array>

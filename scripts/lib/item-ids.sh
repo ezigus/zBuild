@@ -24,26 +24,6 @@ _ZBUILD_ITEM_IDS_LOADED=1
 # code of the old design ids (SPEC-1, …): still read everywhere, never written.
 _ZB_ID_ANY_RE='^[A-Z][A-Z0-9]{2,5}-[0-9]+$'
 
-# zb_id_new_form <id> <prefix> — rc 0 when <id> has the form a new id of the
-# stage with <prefix> must have; BASH_REMATCH[1] is its code (the prefix in it),
-# [2] its number.
-zb_id_new_form() {
-    [[ -n "${2:-}" && "${1:-}" =~ ^(${2}[A-Z][A-Z0-9]{2,3})-([1-9][0-9]*)$ ]]
-}
-
-# _zb_ids_highest_v <assoc> <ids> <prefix> — each code's highest number among
-# <ids> of the new form, into <assoc> (code → number). The one count both the
-# id check and a stage's prompt read (#2550): the prompt states no rule of its
-# own, so the two cannot disagree.
-_zb_ids_highest_v() {
-    local -n _zih="$1"; local id
-    for id in $2; do
-        zb_id_new_form "$id" "$3" || continue
-        (( BASH_REMATCH[2] > ${_zih[${BASH_REMATCH[1]}]:-0} )) && _zih[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
-    done
-    return 0
-}
-
 # zb_test_tag_ids_v <out> <repo> <prefix> — the ids of stage <prefix> that
 # other work tagged in the repository's test folders, as `[<id>]`: a tag is the
 # id alone since #2520, so one another piece of work tagged is taken. Read from
@@ -73,102 +53,6 @@ zb_test_tag_ids_v() {
     return 0
 }
 
-# zb_ids_highest_line_v <out> <prev_active> <prev_removed> <prefix> <noun> [used] —
-# the line a stage's prompt gives its model for numbering new ids (#2550,
-# ADR-069 §1): each code's highest number in the last list, removed ones
-# counted, and in [used] (ids tagged in the tests) — what zb_ids_check_v holds a
-# new id to.
-zb_ids_highest_line_v() {
-    local -n _zhl="$1"; local -A _h=(); local c list="" i j t
-    local -a codes=()
-    _zb_ids_highest_v _h "$2 $3 ${6:-}" "$4"
-    # In order, sorted in the shell: no process (ADR-065).
-    codes=("${!_h[@]}")
-    for (( i = 1; i < ${#codes[@]}; i++ )); do
-        t="${codes[i]}"; j=$i
-        while (( j > 0 )) && [[ "${codes[j-1]}" > "$t" ]]; do codes[j]="${codes[j-1]}"; j=$(( j - 1 )); done
-        codes[j]="$t"
-    done
-    for c in ${codes[@]+"${codes[@]}"}; do list+="${list:+, }$c ${_h[$c]}"; done
-    if [[ -z "$list" ]]; then
-        _zhl="No $5 id is taken yet: every code starts at 1 (${4}LOOP-1)."
-    else
-        local _in=""; [[ -n "${6:-}" ]] && _in=", and in the repository's tests"
-        _zhl="The highest number each code has had, removed ones counted$_in: $list. A new $5 with one of these codes takes the next number; a new code starts at 1."
-    fi
-    return 0
-}
-
-# zb_ids_check_v <out> <prev_active> <prev_removed> <new_active> <new_removed>
-#                <text> <prefix> [carry] [tried] [used]
-# Every rule an id list breaks, one entry each in array <out> ("<CODE> <id>
-# [<detail>]"); empty when it keeps them all. The lists are space separated:
-#   prev_active/prev_removed  the ids the last list had, and had removed
-#   new_active/new_removed    the ids this list has, and says it removes
-#   text                      the issue's own words: an id written there is a
-#                             label of the issue's, never ours (#2035)
-#   prefix                    the stage's id_prefix: every id it writes starts
-#                             with it (#2482)
-#   carry                     1 when the list itself must keep listing what was
-#                             removed before (a design does; intake's engine
-#                             keeps them for it)
-#   tried                     ids a try of this run wrote that did not pass: a
-#                             removal may name one (#2482)
-#   used                      ids already tagged in the repository's tests
-#                             (zb_test_tag_ids_v): taken, so a new id is past
-#                             them (#2550)
-# An earlier id not of the new form (R-1, SPEC-1, LOOP-1 from before #2482) is
-# the old numbering: it is given a new id, and needs no REMOVED line.
-zb_ids_check_v() {
-    local -n _zic="$1"
-    local pa=" $2 " pr=" $3 " na="$4" nr=" $5 " text="$6" px="$7" carry="${8:-0}" tr=" ${9:-} "
-    local id code num seen=" " hi sug scode
-    local -A _hi=() _k=() _sn=()
-    _zic=()
-    _zb_ids_highest_v _hi "$2 $3 ${10:-}" "$px"
-    # How many new ids each code takes: k new ones are exactly the k numbers
-    # after its highest, in any order (distinct, so no gap is left).
-    for id in $na; do
-        [[ "$pa$pr" == *" $id "* ]] && continue
-        zb_id_new_form "$id" "$px" && _k[${BASH_REMATCH[1]}]=$(( ${_k[${BASH_REMATCH[1]}]:-0} + 1 ))
-    done
-    for id in $na; do
-        if [[ "$id" =~ ^SPEC-[0-9]+$ ]]; then _zic+=("ID_OLD_FORM $id $px"); continue; fi
-        if ! zb_id_new_form "$id" "$px"; then
-            # #2603: the corrected id takes its code's next free number.
-            _zb_id_suggest_v sug "$id" "$px"; scode="${sug%-*}"
-            _sn[$scode]=$(( ${_sn[$scode]:-${_hi[$scode]:-0}} + 1 )); sug="$scode-${_sn[$scode]}"
-            # One that has the prefix is a bad id, not one without it (review on #2483).
-            if [[ "$id" =~ $_ZB_ID_ANY_RE && "$id" != "$px"* ]]; then _zic+=("ID_NO_PREFIX $id $px $sug"); else _zic+=("ID_BAD $id $px $sug"); fi
-            continue
-        fi
-        code="${BASH_REMATCH[1]}"; num="${BASH_REMATCH[2]}"
-        [[ "$seen" == *" $id "* ]] && { _zic+=("ID_DUPLICATE $id"); continue; }
-        seen+="$id "
-        if [[ "$pr" == *" $id "* ]]; then _zic+=("ID_REUSED $id"); continue; fi
-        if [[ "$pa" != *" $id "* ]]; then
-            hi="${_hi[$code]:-0}"
-            (( num > hi && num <= hi + ${_k[$code]:-1} )) || _zic+=("ID_NOT_AFTER_LAST $id $code-$((hi + 1))")
-        fi
-        [[ "$text" =~ (^|[^A-Za-z0-9])$id([^0-9]|$) ]] && _zic+=("ID_IN_ISSUE $id")
-    done
-    for id in $2; do
-        zb_id_new_form "$id" "$px" || continue
-        [[ "$seen" == *" $id "* || "$nr" == *" $id "* ]] || _zic+=("ID_DROPPED $id")
-    done
-    # A removal names an id that was there: an invented one would hold its
-    # number forever (review #2463). One a failed try wrote was there (#2482).
-    for id in $5; do
-        [[ "$pa" == *" $id "* || "$pr" == *" $id "* || "$tr" == *" $id "* ]] || _zic+=("ID_REMOVED_UNKNOWN $id")
-    done
-    if [[ "$carry" == 1 ]]; then
-        for id in $3; do
-            [[ "$nr" == *" $id "* || "$seen" == *" $id "* ]] || _zic+=("ID_REMOVED_LOST $id")
-        done
-    fi
-    return 0
-}
-
 # zb_id_prefixes_check <plugins_root> — every stage (a plugin of kind agent or
 # tool) declares `id_prefix:`, two capital letters, its own (#2482, ADR-001):
 # the ids a stage writes start with it, so no two stages' ids are the same. Each
@@ -195,76 +79,6 @@ zb_id_prefixes_check() {
         fi
     done
     return "$rc"
-}
-
-# _zb_id_suggest_v <var> <id> <prefix> — a corrected id (#2603): <prefix>, the
-# id's code (or the letters after its dash, when no number is there) with any
-# known prefix taken off, and
-# fitted to 4 letters by dropping vowels after the first (CLAIM → CLM), a dash,
-# and its number (1 when it has none or it is 0). The prefixes it takes off are
-# <prefix> and the caller's _ZB_ID_OTHER_PX: nothing here names one.
-_zb_id_suggest_v() {
-    local -n _zis="$1"; local id="$2" px="$3" code num c out
-    code="${id%%-*}"; num="${id##*-}"
-    # A tail with letters is the code (LIMIT-OUT1 → OUT, 1).
-    if [[ "$id" == *-* && ! "$num" =~ ^[0-9]+$ && "$num" =~ ^([A-Za-z]+)([0-9]*)$ ]]; then
-        code="${BASH_REMATCH[1]}"; num="${BASH_REMATCH[2]:-1}"
-    fi
-    [[ "$num" =~ ^[0-9]+$ && "$id" == *-* ]] || num=1
-    num=$(( 10#$num )); (( num > 0 )) || num=1
-    code="${code//[^A-Za-z0-9]/}"; code="${code^^}"
-    local _o
-    for _o in "$px" ${_ZB_ID_OTHER_PX:-}; do
-        [[ "$code" == "$_o"???* ]] && { code="${code#"$_o"}"; break; }
-    done
-    if (( ${#code} > 4 )); then
-        out="${code:0:1}"
-        for (( c = 1; c < ${#code}; c++ )); do [[ "${code:c:1}" == [AEIOU] ]] || out+="${code:c:1}"; done
-        code="${out:0:4}"
-    fi
-    [[ "$code" =~ ^[A-Z] ]] || code="X$code"
-    while (( ${#code} < 3 )); do code+="X"; done
-    _zis="$px$code-$num"
-}
-
-# _zb_id_why_bad <id> <prefix> <noun> [suggestion] — what is wrong with an id that has the
-# prefix but not the form (#2603): its code's length, or the whole form, each
-# with a corrected id.
-_zb_id_why_bad() {
-    local id="$1" px="$2" noun="$3" code sug
-    _zb_id_suggest_v sug "$id" "$px"
-    code="${id%%-*}"; code="${code#"$px"}"
-    [[ -n "${4:-}" ]] && sug="$4"
-    if [[ "$id" =~ ^${px}[A-Z][A-Z0-9]{2,3}-0[0-9]*$ ]]; then
-        printf "%s's number starts at 1, with no leading 0 — for example %s" "$id" "$sug"
-    elif [[ "$id" == "$px"* && "$id" =~ ^${px}[A-Z][A-Z0-9]*-[0-9]+$ ]]; then
-        printf "%s's code %s has %d letters; it needs 3 or 4 — for example %s" "$id" "$code" "${#code}" "$sug"
-    else
-        printf "%s is not in the id form: a %s's id is %s, then 3 or 4 capital letters or digits starting with a letter, a dash and a number — for example %s" "$id" "$noun" "$px" "$sug"
-    fi
-}
-
-# zb_id_plain <violation> <noun> — the sentence a model reads for one broken
-# rule; <noun> is what the id names (requirement, SPEC). A form rule's
-# violation carries the stage's prefix, so the sentence shows a real id.
-zb_id_plain() {
-    local v="$1" noun="$2" rest id det sug
-    rest="${v#* }"; id="${rest%% *}"; det="${rest#"$id"}"; det="${det# }"
-    case "$v" in
-        ID_OLD_FORM*)  printf '%s uses the old numbering — give the %s an id that describes it: %s, then 3 or 4 capital letters or digits starting with a letter, a dash and a number (%sLOOP-1 for one about loop state); the old ids need no REMOVED line' "$id" "$noun" "$det" "$det" ;;
-        ID_NO_PREFIX*) sug="${det#* }"; det="${det%% *}"; [[ "$sug" == "$det" ]] && _zb_id_suggest_v sug "$id" "$det"
-                       printf '%s does not start with %s — write it as %s' "$id" "$det" "$sug" ;;
-        ID_BAD*)       sug="${det#* }"; det="${det%% *}"; [[ "$sug" == "$det" ]] && sug=""
-                       _zb_id_why_bad "$id" "$det" "$noun" "$sug" ;;
-        ID_DUPLICATE*) printf '%s names two %ss — give each its own id' "$id" "$noun" ;;
-        ID_REUSED*)    printf '%s was removed earlier and never comes back — give the %s a new id' "$id" "$noun" ;;
-        ID_NOT_AFTER_LAST*) printf '%s is new, but its number is not the next after the highest that code has had, removed ones counted — use %s' "$id" "$det" ;;
-        ID_REMOVED_UNKNOWN*) printf 'REMOVED: names %s, which the last list never had — remove only an id that was there' "$id" ;;
-        ID_IN_ISSUE*)  printf '%s is written in the issue itself, where it means something else — choose another id' "$id" ;;
-        ID_DROPPED*)   printf '%s was in the last list and is gone — keep it, or say why it goes on its own line: REMOVED: %s — <why>' "$id" "$id" ;;
-        ID_REMOVED_LOST*) printf '%s was removed earlier — keep its REMOVED: line, so no later list uses it again' "$id" ;;
-        *) printf '%s' "$v" ;;
-    esac
 }
 
 # zb_id_prefix_v <var> <manifest> — the stage's id_prefix (ADR-001, #2482),

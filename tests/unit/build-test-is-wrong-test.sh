@@ -12,11 +12,11 @@
 #
 # W1 [change] build's prompt says how to answer a test that is wrong, and to
 #             stop working on it
-# W2 [change] build declares build-tests-result.json on topic test-findings (#2569),
-#             with a description
-# W3 [change] test-author's Previous work shows build's "test is wrong"
-#             findings, and nothing of build's code: not its diff, not its
-#             summary
+# W2 [change] build declares its records file, which holds its answers (#2677:
+#             build-tests-result.json is gone)
+# W3 [change] test-author's Previous work shows build's "test is wrong" answer
+#             beside its finding, and nothing of build's code: not its diff,
+#             not its summary
 # W4 [change] build gives that answer as soon as it is sure, not after more
 #             work on the test (#2443: #1754 build ran out of time first)
 # W5 [change] build writes its notes first, and each finding before its next
@@ -37,11 +37,9 @@
 #             that stage ran: build runs that one test file once, before working
 #             on it, to see whether it still fails. "Red RIGHT NOW" was false at
 #             the start of every rerun and after a test was changed.
-# W9 [change] (#2527) build's "the test is wrong" answers are read by the one
-#             answer reader: a finding named as listed, "(opened by …)" and all,
-#             is read. #1805 run 43130129438: build wrote "ANSWER issue-acceptance
-#             finding 1 (opened by issue-acceptance): wrong — the test is wrong: …"
-#             in rounds 1 and 2, and neither reached test-author.
+# (W9, a not-mine's "the test is wrong:" read in any marks, is obsolete: in the
+#  record form a not mine is re-pointed by its kinds: line, not its words —
+#  build-reply-form-test.sh BR2.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,7 +78,7 @@ unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEM
 # ── W1 ───────────────────────────────────────────────────────────────────────
 _instr="$(_build_compose_instructions "x.sh")"
 assert_contains "[W1] build is told how to answer a test that is wrong" "$_instr" \
-    "wrong — the test is wrong:"
+    "not-mine — the test is wrong:"
 assert_contains "[W1] ...naming the test file and why" "$_instr" "<test file>: <why>"
 assert_contains "[W1] ...and to stop working on it" "$_instr" "stop working on that test"
 assert_contains "[W4] build answers as soon as it is sure" "$_instr" "as soon as you are sure"
@@ -114,10 +112,11 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
 BM="$REPO_ROOT/plugins/agent/build/manifest.yaml"
-_entry="$(awk '/^  - id: build_tests$/ {f=1} f && /^  - id: / && !/build_tests/ {exit} f' "$BM")"
-assert_contains "[W2] build declares build_tests" "$_entry" "build-tests-result.json"
-assert_contains "[W2] ...on topic test-findings" "$_entry" "topic: test-findings"
-assert_contains "[W2] ...described" "$_entry" "description:"
+_entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
+assert_contains "[W2] build declares its records file" "$_entry" "build-records.json"
+assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
+if grep -q 'build-tests-result.json' "$BM"; then assert_fail "[W2] build-tests-result.json is gone" "still declared"
+else assert_pass "[W2] build-tests-result.json is gone"; fi
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
 PROOT="$REPO_ROOT/plugins"
@@ -126,8 +125,13 @@ init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 printf 'diff --git a/x b/x\n+BUILD-SECRET-DIFF\n' > "$ART/diff.patch"
 stage_result_write "$ART/build-summary.json" pass "BUILD-SECRET-SUMMARY-JSON"
 printf '## build — pass\nBUILD-SECRET-SUMMARY-MD\n' > "$ART/build-summary.md"
-stage_result_write "$ART/build-tests-result.json" fail "build says 1 test is wrong" \
-    '{"findings":[{"n":1,"text":"test finding 1: tests/x-test.sh: TEST-IS-WRONG-BECAUSE"}]}'
+# test-author's finding for build, and build's answer, each by its writer.
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null
+ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-records.json" build \
+    "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-records.json")" "$_tf" not-mine \
+    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"kinds": ["test"]}' "$ART/test-author-records.json" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" build pass
 _TPL_STAGES=(build test-author)
@@ -136,19 +140,10 @@ TAM="$PROOT/agent/test-author/manifest.yaml"
 idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$idx" "$TGT" "$TAM")"
 assert_contains "[W3] test-author is shown build's 'test is wrong' finding" "$pw" "TEST-IS-WRONG-BECAUSE"
-assert_contains "[W3] ...labelled so it can answer it" "$pw" "build-tests finding 1"
+assert_contains "[W3] ...beside its own finding, by its id" "$pw" "$_tf"
 assert_not_contains "[W3] ...and not build's diff" "$pw" "BUILD-SECRET-DIFF"
 assert_not_contains "[W3] ...nor build's summary" "$pw" "BUILD-SECRET-SUMMARY-MD"
 assert_not_contains "[W3] ...nor build's result" "$pw" "BUILD-SECRET-SUMMARY-JSON"
-
-# ── W9 ───────────────────────────────────────────────────────────────────────
-(
-    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    _build_test_wrong $'ANSWER issue-acceptance finding 1 (opened by issue-acceptance): wrong — the test is wrong: tests/f-test.sh: S5 runs --from-stage without --resume\nANSWER test finding 1 (opened by test): not mine — the test must change: tests/f-test.sh: S6 too\nANSWER lens-sre-code finding 2: wrong — the event is emitted\nANSWER build-tests finding 3: done — fixed it' > "$TEST_TEMP_DIR/w9.txt"
-)
-assert_eq "[W9] a finding named with its (opened by …) label is read, and so is the plain one" \
-    "issue-acceptance finding 1: tests/f-test.sh: S5 runs --from-stage without --resume
-test finding 1: tests/f-test.sh: S6 too" "$(cat "$TEST_TEMP_DIR/w9.txt" 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

@@ -28,6 +28,17 @@
 #             in a put-back never matches), kept apart, never merged; no record
 #             carries a verdict or a settled mark (decided with the user,
 #             2026-12-05: there are no verdicts)
+# V9 [change] (#2678) a stage's "holds" on a record (rec_held) stands while the
+#             record is as it was judged: a note that leaves its words as they
+#             are keeps it; a note that changes its words, a move or a field
+#             change does not
+# V10 [change] (ADR-072 §5, decided with the user 2026-12-07) a record its
+#             check refused counts as judged while it is unchanged — unless the
+#             stage answered that finding and the check has not seen the answer
+#             yet; once the check judged it again with the answer before it
+#             (zb_stage_validator_judged), it counts as judged again; an answer
+#             is told apart by what it says, never by its run and try (a try
+#             starts at 1 on each dispatch), so the same answer again is seen
 # V8 [change] the open findings no stage of the run can take (zb_rec_done_v's
 #             third list): a finding whose kinds no stage of the run creates,
 #             with those kinds (#2677 step 4); one a stage takes is not there,
@@ -319,5 +330,43 @@ zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": 
 _d8="" _w8="" _n8=""; zb_rec_done_v _d8 _w8 _n8 "" "$MK8" "$TE8"; _rc=$?
 assert_eq "[V8] an open finding whose kinds no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
     "0|$_g1 design-part" "$_rc|$_n8"
+
+# ── V9 ───────────────────────────────────────────────────────────────────────
+_c9=""; BU9="$T/records-build-9.json"; zb_rec_new_v _c9 "$BU9" build change BUSTEP "not needed: the old code reads it"
+zb_rec_apply "$BU9" build '[{"op":"move","id":"'"$_c9"'","to":"done","at":"open"}]' > /dev/null
+_held() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
+_note9() { zb_rec_apply "$BU9" build '[{"op":"note","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
+_note9 "holds"
+assert_eq "[V9] noted holds: held" "held" "$(_held)"
+_note9 "not needed: the old code reads it"
+assert_eq "[V9] a note with the same words keeps it" "held" "$(_held)"
+_note9 "not needed: the tests pass"
+assert_eq "[V9] a note that changes its words does not" "not" "$(_held)"
+_note9 "holds"
+zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"quote","value":"x | y"}]' > /dev/null
+assert_eq "[V9] ...nor does a field change" "not" "$(_held)"
+
+# ── V10 ──────────────────────────────────────────────────────────────────────
+# shellcheck source=../../scripts/lib/stage-record-answers.sh
+source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+_c10="" _f10=""; BU10="$T/records-build-10.json"
+zb_rec_new_v _c10 "$BU10" build change BUSTEP "the lock released in the trap" '{"step":"DSSTEP-1"}'
+zb_rec_apply "$BU10" build '[{"op":"move","id":"'"$_c10"'","to":"done","at":"open"}]' > /dev/null
+_lm10="$(jq -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
+zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds":["change"],"about":["'"$_c10"'"]}'
+_held10() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
+_seen10() { zb_stage_validator_judged "$BU10" build "validator:" '[{"about":"'"$_c10"'","check":"validator:step"}]'; }
+_seen10   # the check judged the change and refused it, by the writer
+assert_eq "[V10] refused and unchanged: judged" "held" "$(_held10)"
+zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "the step is done: the trap releases it" '{}' "$BU10" > /dev/null
+assert_eq "[V10] ...answered by the stage, the check has not seen the answer: not judged" "not" "$(_held10)"
+_seen10
+assert_eq "[V10] ...once the check judged it again with the answer before it: judged" "held" "$(_held10)"
+# The same run and try in a later round (the try starts at 1 on each dispatch).
+zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "a new reason the check has not seen" '{}' "$BU10" > /dev/null
+assert_eq "[V10] a new answer in the same run and try, the check has not seen it: not judged" "not" "$(_held10)"
+_seen10
+zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "a new reason the check has not seen" '{}' "$BU10" > /dev/null
+assert_eq "[V10] ...the same answer again, already seen: judged (not asked again)" "held" "$(_held10)"
 
 print_test_results

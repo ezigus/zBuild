@@ -99,14 +99,19 @@ print_test_section "R5–R11: design always runs"
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 MODEL_CALLS="$TEST_TEMP_DIR/design-model-calls"; : > "$MODEL_CALLS"
 DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
+# The model: design's call answers in design's records (#2678), so the stage
+# reaches its success path; its validator call answers that all holds.
 route_to_model() {
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
+        printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: proposed — holds\n'; return 0
+    fi
     echo call >> "$MODEL_CALLS"
     printf '%s\n' "$2" > "$MOCK_PROMPT_COPY" 2>/dev/null || true
-    # A complete design (scope + acceptance), so the stage reaches its success
-    # path; written where the prompt says, as the real model does.
-    printf '# Design (fresh)\n\n```scope\nfoo.sh\n```\n\n```acceptance\nDSWORK-1[change]: an empty input returns rc 1\n  When: it runs\n  Then: it is done\nWIRING: none\nTESTFILES:\nDSWORK-1: tests/unit/resume-default-test.sh\n```\n' > "$(zb_test_prompt_write_path "$2")"
+    printf 'DSFRSH: proposed — Design (fresh): an empty input returns rc 1\ntype: spec\ntag: no-code\nrequirements: RQWORK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none\n'
     return 0
 }
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
 emit_event() { printf '%s\n' "$1" >> "$DESIGN_EVENTS"; return 0; }
 
@@ -124,10 +129,11 @@ _design_case() {
     local ad="$d/state/artifacts" rr="$d/state"
     mkdir -p "$ad"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    printf '{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}\n' > "$ad/plan.json"
     printf '%s\n' "$goal" > "$d/state/intake.md"
-    printf '# Design (prior)\n\n```scope\nfoo.sh\n```\n' > "$rr/artifacts/design.md"
-    local _sha; _sha="$(git hash-object "$rr/artifacts/design.md")"
+    jq -n --arg r "$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    # The prior run's design: its records, where hydrate puts them (#2678).
+    ZBUILD_RUN_ID=prior ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSPRIO: proposed — Design (prior): the empty input is refused\ntype: spec\ntag: no-code\nrequirements: RQWORK-1' > /dev/null
+    local _sha; _sha="$(git hash-object "$ad/design-records.json")"
     [[ -n "$mismatch" ]] && _sha="0000000000000000000000000000000000000000"
     jq -n --arg sha "$_sha" '{result_contract:3,outcome:"pass",reason:"build-ready",data:{design_sha:$sha}}' > "$rr/artifacts/design-gate-result.json"
     stage_result_write "$rr/artifacts/spec-coverage-result.json" "$coverage" "x"
@@ -135,11 +141,11 @@ _design_case() {
     if [[ -n "$fault" ]]; then
         printf '{"result_contract":3,"outcome":"fail","reason":"x"}\n' > "$rr/artifacts/gate-aggregator-result.json"
     fi
-    [[ -n "$existing" ]] && printf '# Design (this run)\n' > "$ad/design.md"
+    [[ -n "$existing" ]] && ZBUILD_RUN_ID=this ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSTHIS: proposed — Design (this run)\ntype: decision' > /dev/null
     : > "$MODEL_CALLS"; : > "$DESIGN_EVENTS"
-    ( cd "$FIX" && ZBUILD_STATE_DIR="$d/state" ZBUILD_RESUME="$resume" \
-        MOCK_DESIGN_WRITE_PATH="$ad/design.md" MOCK_PROMPT_COPY="$d/prompt-seen.txt" \
-        _design_stage_run_inner "$d/state/scope-manifest.md" "$ad/design.md" "$ad" ) >/dev/null 2>&1
+    ( cd "$FIX" && ZBUILD_STATE_DIR="$d/state" ZBUILD_RESUME="$resume" ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" \
+        ZBUILD_RUN_ID="run-$1" ZBUILD_STAGE_TRY=1 MOCK_PROMPT_COPY="$d/prompt-seen.txt" \
+        _design_stage_run_inner "$d/state/scope-manifest.md" "$ad" ) >/dev/null 2>&1
     echo "$?" > "$d/stage-rc"
     wc -l < "$MODEL_CALLS" | tr -d ' '
 }
@@ -152,10 +158,10 @@ else
 fi
 assert_eq "[R5] ...and the design stage finishes successfully" "0" "$(cat "$TEST_TEMP_DIR/r5/stage-rc" 2>/dev/null)"
 assert_contains "[R5] ...this run's design is the one the model wrote" \
-    "$(cat "$TEST_TEMP_DIR/r5/state/artifacts/design.md" 2>/dev/null)" "Design (fresh)"
-_r5_prompt="$(cat "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null)"
-assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "# Design (prior)"
-assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR LATEST DESIGN"
+    "$(jq -r '[.records[].text] | join(" ")' "$TEST_TEMP_DIR/r5/state/artifacts/design-records.json" 2>/dev/null)" "Design (fresh)"
+_r5_prompt="$(tr '\n' ' ' < "$TEST_TEMP_DIR/r5/prompt-seen.txt" 2>/dev/null | tr -s ' ')"
+assert_contains "[R5] ...the prior design reaches the prompt" "$_r5_prompt" "Design (prior)"
+assert_contains "[R5] ...as design's latest design, every claim re-checked against the tree" "$_r5_prompt" "### YOUR DESIGN, AND FINDINGS FOR YOU"
 # ADR-067 §9: a solution the issue proposes is a starting point for design too.
 assert_contains "[ADR-067 §9] design is told a recorded decision binds" "$_r5_prompt" \
     "A section that records a decision (for example \"Decision:\") is binding"

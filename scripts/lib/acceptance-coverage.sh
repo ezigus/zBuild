@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # acceptance-coverage.sh — Level-1 of the acceptance-contract gate (ADR-036, #922).
 #
-# Verifies that every stable SPEC-n id declared in a design.md ```acceptance
-# block has at least one assertion in the test folders whose label contains its
+# Verifies that every SPEC design's records hold (#2678; was a design.md
+# ```acceptance block) has at least one assertion in the test folders whose label contains its
 # tag (#2508: the file is found by the tag — design names none). This is the cheap, mechanical
 # tag-presence check that runs before the (expensive) Level-2 negative control.
 #
@@ -272,7 +272,7 @@ acceptance_coverage_check() {
     # #2508: every SPEC's test files, found by tag once.
     local -A _acc_files=()
     acceptance_spec_files_v _acc_files "$design_md" "${repo_root:-}"
-    _acc_blk="$(extract_acceptance_block "$design_md" 2>/dev/null || true)"
+    _acc_blk="$design_md"; zb_design_load "$design_md" || true
     while IFS= read -r spec_id; do
         [[ -z "$spec_id" ]] && continue
         _acceptance_spec_line "$_acc_blk" "$spec_id" && [[ "$_ACC_SPEC_STATUS" == "doc" ]] && continue

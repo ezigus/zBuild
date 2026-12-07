@@ -57,20 +57,13 @@ _ta_write_result() {
         [[ -n "$_tfh" ]] || _tfh="{}"
     fi
     local _data
-    # ADR-068 §6: what it did about each finding it received, from its model's
-    # ANSWER lines (_ta_collect_answers).
-    local _ans; _ans="$(printf '%s\n' "${_TA_ANSWERS[@]+"${_TA_ANSWERS[@]}"}" | jq -Rnc '[inputs | select(length > 0)]' 2>/dev/null || true)"
-    [[ -n "$_ans" ]] || _ans="[]"
-    # #2574: each answered finding's text travels with the answer.
-    local _afj="{}"; zb_answers_findings_json_v _afj _TA_ANSWERS
-    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --argjson f "$fnd" --argjson a "$_ans" --arg e "$ends" --argjson af "$_afj" \
-        --argjson fs "${_ZB_ANS_SHOWN:-0}" --arg un "${_ZB_ANS_MISSING:-}" \
+    # #2678: its answers are its records (reply.sh), not its result; its answers
+    # to the findings of stages that keep no records yet are here (#2679).
+    local _ja="[]"; zb_stage_judge_answers_json_v _ja "$dir/test-author-judge-answers.txt"
+    _data="$(jq -nc --argjson n "${n:-0}" --argjson o "${_owned:-[]}" --argjson t "$_tfh" --argjson f "$fnd" --arg e "$ends" --argjson ja "$_ja" \
         '{specs_covered: $n, owned_files: $o, testfiles: $t}
          + (if ($f | length) > 0 then {findings: $f} else {} end)
-         + (if ($a | length) > 0 then {answers: $a} else {} end)
-         + (if ($af | length) > 0 then {answer_findings: $af} else {} end)
-         + {findings_shown: $fs}
-         + (if $un != "" then {unanswered: ($un | split("\n"))} else {} end)
+         + (if ($ja | length) > 0 then {answers: $ja} else {} end)
          + (if $e == "ends_round" then {ends_round: true} else {} end)')"
     if ! stage_result_write "$dir/test-author-result.json" "$o" "$r" "$_data"; then
         _ta_emit "test_author.result.write_failed" "dir=$dir"
@@ -102,7 +95,5 @@ _ta_write_result() {
         _sum_body="- the test files, and the requirements each covers:${_tf_lines}"
         _sum_body+=$'\n'"- Each [code] requirement's test must fail on the code from before this change, and pass once the code is written."
     fi
-    local _a; zb_answers_summary_v _a _TA_ANSWERS
-    _sum_body+="${_sum_body:+$'\n'}$_a"
     stage_summary_write "$dir/test-author-summary.md" "test-author" "$o" "$_sum_head" "$_sum_body"
 }

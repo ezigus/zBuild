@@ -169,27 +169,32 @@ assert_contains "[L6] work asked for and not done is the change's" "$_p6" \
 # and its check accepting it; the lens's context then shows that answer.
 L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
 (
+    # shellcheck source=../lib/design-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '1: does\n'; }
+    export ZBUILD_RUN_ID=l7 ZBUILD_STAGE_TRY=1
+    # The check call notes holds on build's answer.
+    route_to_model() { printf 'BUAMND-1: done — holds\n'; }
     # The judging call's prompt needs the engine's blocks, present and not empty.
     export ZBUILD_STAGE_BLOCKS="$TEST_TEMP_DIR/l7/blocks"; mkdir -p "$ZBUILD_STAGE_BLOCKS"
     for _b in from-repo previous-work-fresh rules-fresh; do printf '# %s\n' "$_b" > "$ZBUILD_STAGE_BLOCKS/$_b.md"; done
-    _build_steps_load '{"steps":[{"description":"amend plugin.sh to use zbuild:claimed","areas":["plugins/x/plugin.sh"]}]}'
+    _build_steps_load "$(zb_test_design "$TEST_TEMP_DIR/l7/design" $'DSCLAI: proposed — a claimed issue has zbuild:claimed\ntype: spec\ntag: code\nrequirements: RQCLAI-1\nparts: When: an issue is claimed\nparts: Then: it has the label\n\nDSAMND: proposed — amend plugin.sh to use zbuild:claimed\ntype: step\nareas: plugins/x/plugin.sh\nserves: DSCLAI-1')"
+    printf 'BUAMND: done — not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim\nstep: DSAMND-1\n' > "$L7A/r.txt"; printf 'p\n' > "$L7A/p.txt"
+    _BUILD_REPLY_FILE="$L7A/r.txt" _build_take "$TEST_TEMP_DIR/l7" "$L7A" "$L7A/p.txt" T2 >/dev/null 2>&1
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
     output_summary_json="$L7A/build-summary.json" output_diff_patch="$L7A/diff.patch"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
     terminated_reason=done_sentinel router_rc=0 files_changed_count=0 artifact_dir="$L7A" repo_root="$TEST_TEMP_DIR/l7"
     # shellcheck disable=SC2034  # read by _build_write_build_summary, in its scope
     scope_violations=()
-    _ROUTE_LOOP_LAST_RESPONSE=$'step 1: not needed — plugin.sh already adds zbuild:claimed in claim_coordinator_claim\nLOOP_COMPLETE'
     _build_write_build_summary >/dev/null 2>&1
 )
 assert_contains "[L7] setup: build's summary holds the accepted answer" \
-    "$(jq -r '.data.steps[]?' "$L7A/build-summary.json" 2>/dev/null)" "step 1: not needed — plugin.sh already adds zbuild:claimed"
+    "$(jq -r '.data.steps[]?' "$L7A/build-summary.json" 2>/dev/null)" "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed"
 _ctx="$(ZBUILD_ARTIFACT_DIR="$L7A" ZBUILD_STAGE_INPUTS="" artifact_dir="$L7A" _rl_context 2>/dev/null)"
 assert_contains "[L7] the lens is shown the accepted not-needed answer" "$_ctx" \
-    "step 1: not needed — plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
+    "DSAMND-1: not needed: plugin.sh already adds zbuild:claimed in claim_coordinator_claim"
 _p7="$(_rl_build_lens_prompt scope "EVIDENCE" "CONTEXT" 2>/dev/null | tr -s '[:space:]' ' ')"
 assert_contains "[L7] ...and told it is not undone work unless the reason is wrong" "$_p7" \
     "A design step build answered not needed, its check accepting the reason (THE DESIGN STEPS BUILD FOUND NOT NEEDED), is not undone work; report it only if you show the reason is wrong, quoting the code that shows it."

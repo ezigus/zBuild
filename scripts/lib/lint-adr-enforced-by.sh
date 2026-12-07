@@ -32,6 +32,52 @@ if [[ -f "$BASELINE" ]]; then
     done < "$BASELINE"
 fi
 
+declare -A _fc=()
+# _labels_check <adr> <test path> <text after it> — the labels named after a test
+# file, up to the next path, `;` or line end, words in brackets left out: each
+# must be in the file (a label L3, a range L1–L4, SPEC-4, a tag [#99/R1]).
+_labels_check() {
+    local adr="$1" tp="$2" t="${3%%[\`;$'\n']*}" c lab pre a b i re
+    # A path named inside brackets: its labels end at the bracket that closes.
+    [[ "$t" == *")"* && "${t%%)*}" != *"("* ]] && t="${t%%)*}"
+    while [[ "$t" =~ \([^\(\)]*\) ]]; do t="${t/"${BASH_REMATCH[0]}"/ }"; done
+    t="${t%%(*}"   # a bracket left open runs past the next path: prose
+    if [[ -z "${_fc[$tp]+x}" ]]; then
+        # A test's note on labels it retired, a comment block "# ( … )", is not
+        # where they are held.
+        local ln note=0; c=""
+        while IFS= read -r ln || [[ -n "$ln" ]]; do
+            if (( note )) || [[ "$ln" =~ ^#[[:space:]]*\( ]]; then
+                note=1; [[ "$ln" == *")"* ]] && note=0; continue
+            fi
+            c+="$ln"$'\n'
+        done < "$ROOT/$tp"
+        _fc[$tp]="$c"
+    fi
+    c="${_fc[$tp]}"
+    local -a labs=()
+    t=" $t"
+    while [[ "$t" =~ (^|[^A-Za-z0-9#/-])(\[#[0-9]+/[A-Za-z0-9-]+\]|SPEC-[0-9]+|[A-Z]{1,4}[0-9]+[a-z]?([–-][A-Z]{1,4}[0-9]+[a-z]?)?) ]]; do
+        lab="${BASH_REMATCH[2]}"; t="${t#*"${BASH_REMATCH[0]}"}"
+        if [[ "$lab" =~ ^([A-Z]{1,4})([0-9]+)[–-]([A-Z]{1,4})([0-9]+)$ && "${BASH_REMATCH[1]}" == "${BASH_REMATCH[3]}" ]]; then
+            pre="${BASH_REMATCH[1]}"; a="${BASH_REMATCH[2]}"; b="${BASH_REMATCH[4]}"
+            for (( i = 10#$a; i <= 10#$b && i - 10#$a < 100; i++ )); do labs+=("$pre$i"); done
+        else
+            labs+=("${lab%%[–-][A-Z]*}")
+        fi
+    done
+    for lab in ${labs[@]+"${labs[@]}"}; do
+        if [[ "$lab" == \[* ]]; then
+            [[ "$c" == *"$lab"* ]] && continue
+        else
+            re="(^|[^A-Za-z0-9])${lab}([^0-9]|$)"
+            [[ "$c" =~ $re ]] && continue
+        fi
+        echo "lint-adr-enforced-by: $adr names $lab in $tp, which it does not hold" >&2
+        bad=$((bad + 1))
+    done
+}
+
 bad=0 checked=0
 for f in "$ADR_DIR"/ADR-*.md; do
     [[ -f "$f" ]] || continue
@@ -72,13 +118,18 @@ for f in "$ADR_DIR"/ADR-*.md; do
         bad=$((bad + 1))
         unset "_baselined[$name]"
     fi
-    # Every backticked repo path in the section must exist.
+    # Every backticked repo path in the section must exist, and every label
+    # named after a test file must be in that file (#2678).
     rest="$section"; named=0
     while [[ "$rest" =~ \`((tests|scripts|core|plugins|config|\.github)/[^\`[:space:]]+)\` ]]; do
         p="${BASH_REMATCH[1]}"; rest="${rest#*"\`$p\`"}"
         named=$((named + 1))
         p="${p%%:*}"   # allow file:line
-        [[ -e "$ROOT/$p" ]] || { echo "lint-adr-enforced-by: $name names $p, which does not exist" >&2; bad=$((bad + 1)); }
+        if [[ ! -e "$ROOT/$p" ]]; then
+            echo "lint-adr-enforced-by: $name names $p, which does not exist" >&2; bad=$((bad + 1))
+        elif [[ "$p" == *-test.sh && -f "$ROOT/$p" ]]; then
+            _labels_check "$name" "$p" "$rest"
+        fi
     done
     if [[ $named -eq 0 ]]; then
         echo "lint-adr-enforced-by: $name has an '## Enforced by' section that names no test" >&2

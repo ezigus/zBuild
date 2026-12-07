@@ -135,9 +135,9 @@ build_stage_run() {
         stage_result_write "$artifacts_dir/build-summary.json" broken "missing_stage_inputs" 2>/dev/null || true
         return 1
     fi
-    # #2364: the work plan, found by what it contains. #2445: it is design's
-    # steps (design-steps.json); none is fine. #2508: build has no file list,
-    # so the scope manifest is not looked for.
+    # #2364: the work plan, found by what it contains. #2445, #2678: it is
+    # design's records (its steps); none is fine. #2508: build has no file
+    # list, so the scope manifest is not looked for.
     plan_json_path="$(earlier_work_plan "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)"
 
     _build_stage_run_checked \
@@ -177,18 +177,16 @@ _build_stage_run_inner() {
 
     mkdir -p "$artifact_dir"
 
-    # #2445: the work steps design wrote, when it wrote any.
-    local plan_json="{}"
-    [[ -n "$plan_json_path" && -s "$plan_json_path" ]] && plan_json="$(cat "$plan_json_path")"
-    # #2565: build answers each of them.
-    _build_steps_load "$plan_json"
+    # #2445, #2678: the work steps design wrote, its step records, when it wrote
+    # any. #2565: build answers each of them.
+    _build_steps_load "$plan_json_path"
 
     local _acceptance_testfiles="" _acceptance_spec_ids="" _design_decisions=""
     _build_load_context
 
     # ─── Write build prompt (ADR-018 Pattern 2, #571 v2 framing) ─────────────
     # Three-section framed structure the LLM sees on every iteration:
-    #   1. THE DESIGN'S STEPS — the code work, in order (design-steps.json)
+    #   1. THE DESIGN'S STEPS — the code work, in order (design's step records)
     #   2. INSTRUCTIONS — loop/sentinel rules (stable across iters)
     #   3. STAGE SUMMARIES — appended by the router from every completed
     #      stage's declared summary (ADR-055 §9); nothing is read here.
@@ -198,12 +196,8 @@ _build_stage_run_inner() {
     # number (1, 2.1, 2.2 …), from the steps already loaded. The old renderer
     # numbered by position, so a step's parts read as 2, 3, 4 (#2532 run
     # 45102665787). A plan with no steps falls back to the renderer (ADR-018).
-    local plan_payload="$plan_json"
-    if (( ${#_BUILD_STEP_DESC[@]} > 0 )); then
-        _build_steps_list_v plan_payload
-    elif declare -F render_artifact >/dev/null 2>&1; then
-        plan_payload="$(render_artifact plan "$plan_json" 2>/dev/null || echo "$plan_json")"
-    fi
+    local plan_payload="(the design has no steps)"
+    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload "$artifact_dir"
 
     # The banner names the loop's round (defaults to 1); operator-visible after #566.
     local _iter_n="${ZBUILD_CYCLE_ITER:-1}"
@@ -212,8 +206,12 @@ _build_stage_run_inner() {
 
     local _build_instructions
     _build_instructions="$(_build_compose_instructions)"
-    local _steps_ask; _build_steps_instructions_v _steps_ask "$artifact_dir"
-    [[ -n "$_steps_ask" ]] && _build_instructions+=$'\n\n'"$_steps_ask"
+    # #2678: build's records — each step's change record, each finding's answer —
+    # written to its reply file in the record form.
+    local _build_reply_file="${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/build-reply.txt" _rec_ask=""
+    : > "$_build_reply_file" 2>/dev/null || true
+    _build_records_instructions_v _rec_ask "$_build_reply_file"
+    _build_instructions+=$'\n\n'"$_rec_ask"
 
     _build_compose_prompt_body "$prompt_input_file" "$_task_header" "$plan_payload" \
         "$_build_instructions" "$_design_decisions" "$_acceptance_testfiles" \
@@ -255,8 +253,13 @@ _build_stage_run_inner() {
         --defer-final-banner-close || router_rc=$?
 
 
-    # #2441: build's answers that a test is wrong reach the stage that owns it.
-    _build_write_handoffs "$artifact_dir"
+    # #2678: build's records, from its reply file, through the one take; a test
+    # that is wrong reaches its stage as build's not-mine answer (kinds: test).
+    _BUILD_TAKE_FAIL=""
+    if (( router_rc < 2 )); then
+        local -x _BUILD_REPLY_FILE="$_build_reply_file"
+        _build_take "$repo_root" "$artifact_dir" "$prompt_input_file" "$tier" || true
+    fi
 
     local iterations="${_ROUTE_LOOP_ITERATIONS:-0}"
     local terminated_reason="${_ROUTE_LOOP_TERMINATED_REASON:-error}"
@@ -398,8 +401,7 @@ _build_stage_run_inner() {
     # Without this, test_assessment reads numstat=0 against HEAD even when
     # the LLM did real work (PR #608). Skipped on scope_violation/empty_diff;
     # see _build_commit_iteration above.
-    local _plan_title
-    _plan_title="$(printf '%s' "$plan_json" | jq -r '.title // ""' 2>/dev/null || echo "")"
+    local _plan_title="${_ZBD_TITLE:-}"
     # #1329: compose the commit message cumulatively from the per-iteration
     # COMMIT_SUMMARY values the router accumulated (_ROUTE_LOOP_ITER_SUMMARIES,
     # newline-separated) plus the inner-loop iteration count. LAST_RESPONSE is
@@ -424,8 +426,8 @@ _build_stage_run_inner() {
     # #2476 (ADR-064 §4): the line names what changed; how it got there is below.
     local _sum_head; _build_summary_head_v _sum_head "$build_verdict" "$terminated_reason" \
         "$lines_added" "$lines_removed" "$files_changed_json"
-    local _sum_ans="" _sum_steps=""; zb_answers_summary_v _sum_ans _BUILD_ANSWERS
-    _build_steps_summary_v _sum_steps; [[ -n "$_sum_steps" ]] && _sum_ans+=$'\n'"$_sum_steps"
+    local _sum_ans="" _sum_steps=""
+    _build_steps_summary_v _sum_steps; [[ -n "$_sum_steps" ]] && _sum_ans="$_sum_steps"
     stage_summary_write "$artifact_dir/build-summary.md" "build" "$build_verdict" "$_sum_head" \
         "$(printf -- '- over %s pass(es), %s iteration(s)' "$_BUILD_ROUND_PASSES" "$(_build_round_total_iterations "$iterations")"
            # #2508: what it changed in the test folders, or that is off limits

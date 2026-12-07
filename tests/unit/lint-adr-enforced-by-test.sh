@@ -23,6 +23,11 @@
 # A10 [guard] a superseded ADR still listed in the baseline fails (review on #2281)
 # A11 [change] a missing `.github/` or `config/` file named in the section fails
 #             too (review on #2281: those were silently skipped)
+# A12 [change] (#2678) a label named after a test file — L3, a range L1–L4, a tag
+#             [#99/R1] or SPEC-4 — must be in that file: a label the file no
+#             longer holds fails, named; words in brackets after it are prose,
+#             not labels (the lint checked only that the file exists, so 70
+#             entries named labels whose tests were gone)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -143,6 +148,23 @@ assert_contains "[A9] it says the section names no test" "$out" "names no test"
 _reset; _adr ADR-910-x "Accepted" '- §1 → `tests/unit/real-test.sh`, `.github/ISSUE_TEMPLATE/gone.yml`'; _lint
 assert_eq "[A11] a missing .github file named in the section fails" "1" "$rc"
 assert_contains "[A11] it names the missing file" "$out" ".github/ISSUE_TEMPLATE/gone.yml"
+
+printf 'assert_eq "[L1] a" 1 1\nassert_eq "[L2] b" 1 1\nassert_eq "[L3] c" 1 1\nassert_eq "[#99/R1] d" 1 1\nassert_eq "[SPEC-4] e" 1 1\n' > "$R/tests/unit/labeled-test.sh"
+_reset; _adr ADR-911-x "Accepted" '- §1 → `tests/unit/labeled-test.sh` L1–L3, [#99/R1] (was L8 in old-test.sh), SPEC-4; `tests/unit/real-test.sh`'; _lint
+assert_eq "[A12] labels the file holds, a range, a tag; words in brackets are prose: pass" "0|" "$rc|$(grep -o 'L8' <<< "$out" || true)"
+_reset; _adr ADR-914-x "Accepted" '- §1 → `tests/unit/labeled-test.sh` L1 (refused in `tests/unit/real-test.sh` too), L2'; _lint
+assert_eq "[A12] a path named inside brackets: its labels end at the bracket" "0" "$rc"
+_reset; _adr ADR-915-x "Accepted" '- §1 → `tests/unit/labeled-test.sh` L1 (was L9 — now `tests/unit/real-test.sh`)'; _lint
+assert_eq "[A12] a bracket that holds a path: the words before the path are prose too" "0" "$rc"
+printf '# (L7, L8: retired, now in other-test.sh)\nassert_eq "[L1] a" 1 1\n' > "$R/tests/unit/noted-test.sh"
+_reset; _adr ADR-916-x "Accepted" '- §1 → `tests/unit/noted-test.sh` L1, L7'; _lint
+assert_contains "[A12] a label named only in the test's note on what it retired is not held" "$out" "names L7 in tests/unit/noted-test.sh"
+_reset; _adr ADR-912-x "Accepted" '- §1 → `tests/unit/labeled-test.sh` L1, L9'; _lint
+assert_eq "[A12] a label the file does not hold fails" "1" "$rc"
+assert_contains "[A12] ...named, with its file" "$out" "names L9 in tests/unit/labeled-test.sh, which it does not hold"
+_reset; _adr ADR-913-x "Accepted" '- §1 → `tests/unit/labeled-test.sh` L2–L4, [#99/R2]'; _lint
+assert_contains "[A12] a range's missing end fails" "$out" "names L4 in tests/unit/labeled-test.sh"
+assert_contains "[A12] ...and a missing tag" "$out" "names [#99/R2] in tests/unit/labeled-test.sh"
 
 _reset; _adr ADR-909-x "Superseded by ADR-903"; printf 'ADR-909-x.md\n' > "$R/config/adr-enforcement-baseline.txt"; _lint
 assert_eq "[A10] a superseded ADR left in the baseline fails" "1" "$rc"

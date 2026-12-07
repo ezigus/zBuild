@@ -14,17 +14,16 @@ declare -F zbuild_engine_tmpdir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*
 # _rl_context — what the change was for: the issue, its SPECs, the design's
 # decisions, each whole and sanitised like the evidence (_rl_context_section_v).
 # Every piece is optional; an absent one is simply left out.
-# _rl_requirements_readable <design.md> — the acceptance block as a reviewer
+# _rl_requirements_readable <design_records> — design's SPECs as a reviewer
 # reads it (#2269): each requirement with what its status means (#2304,
 # ADR-069), the evidence a done one names, the file that calls the new code,
 # and the test files that check each one.
 _rl_requirements_readable() {
     local design="$1" sid txt st kind tfs ev w blk _p
     # #2467: the block read once; each SPEC's words, status and parts from it.
-    # #2647: the block is read once here, so every reader below, each in a
-    # subshell, finds it read (acceptance_units_v's memo).
-    local _rl_t="" _rl_u=(); acceptance_file_text_v _rl_t "$design" && acceptance_units_v _rl_u "$_rl_t" || true
-    blk="$(extract_acceptance_block "$design" 2>/dev/null)" || blk=""
+    # #2678: design's records, loaded once here, so every reader below, each in
+    # a subshell, finds them loaded.
+    blk="$design"; zb_design_load "$design" || true
     # #2508: each SPEC's test files, found by tag, once.
     local -A _rl_files=()
     acceptance_spec_files_v _rl_files "$design"
@@ -101,9 +100,9 @@ _rl_context() {
     fi
     # #2567 (ADR-038): the design steps build answered not needed, its check
     # accepting the reason — not undone work, unless a lens shows the reason
-    # wrong. Read from build's own steps lines (.data.steps, summary.sh), every
-    # label _build_steps_said_v writes, a part's `step 1.2:` too (#2649): one jq
-    # over the earlier JSON outputs, and only when one names a not-needed step.
+    # wrong. Read from build's own steps lines (.data.steps, summary.sh: each
+    # `<step id>: not needed: <why>`, #2678), its kept mark aside: one jq over
+    # the earlier JSON outputs, and only when one names a not-needed step.
     local -a _rl_c=() _rl_j=(); local _rl_b
     _eo_candidates_v _rl_c "$_dir" "${state_dir:-}"
     for f in ${_rl_c[@]+"${_rl_c[@]}"}; do
@@ -113,7 +112,7 @@ _rl_context() {
     done
     if [[ ${#_rl_j[@]} -gt 0 ]]; then
         _txt="$(jq -r '(.data.steps // empty) | arrays | .[] | strings
-            | select(test("^step [0-9]+([.][0-9]+)?: not needed — ")) | select(endswith("(not judged)") | not)' \
+            | select(test("^[A-Z][A-Z0-9]*-[0-9]+: not needed: ")) | sub(" [(]holds[)]$"; "")' \
             "${_rl_j[@]}" 2>/dev/null | awk '!seen[$0]++')"
         _rl_context_section_v _sec "THE DESIGN STEPS BUILD FOUND NOT NEEDED (its check accepted each reason)" "$_txt" not-needed; out+="$_sec"
     fi

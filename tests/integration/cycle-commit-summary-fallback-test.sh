@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Integration test (#608): when LLM forgets to emit COMMIT_SUMMARY, the build
-# stage falls back to plan.title as the commit message.
+# stage falls back to the plan's title — design's title record (#2678) — as the commit message.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -72,15 +72,10 @@ YAML
 
 STATE_DIR="$TEST_TEMP_DIR/state-build"
 mkdir -p "$STATE_DIR/artifacts"
-cat > "$STATE_DIR/artifacts/plan.json" <<'EOF'
-{
-  "schema_version": 1,
-  "title": "wave7 608 plan title",
-  "goal": "fallback test",
-  "files": ["fixtures/build-608-fb.txt"],
-  "steps": [{"id":"s1","description":"d","files":["fixtures/build-608-fb.txt"],"estimated_lines":1}]
-}
-EOF
+# Design's records (#2678): its title, a SPEC and a step, by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=fb608 ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSTITL: proposed — wave7 608 plan title\ntype: title\n\nDSFBK: proposed — the fixture is written\ntype: spec\ntag: code\nrequirements: RQFBK-1\nparts: When: build runs\nparts: Then: the fixture is written\n\nDSSTEP: proposed — d\ntype: step\nareas: fixtures/build-608-fb.txt\nserves: DSFBK-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 cat > "$STATE_DIR/scope-manifest.md" <<'EOF'
 + fixtures/
 EOF
@@ -90,7 +85,7 @@ printf '{"issue":$_ZB_ID,"branch":"feat/608"}' > "$STATE_FILE"
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
 jq -n \
     --arg sm "$STATE_DIR/scope-manifest.md" \
-    --arg pl "$STATE_DIR/artifacts/plan.json" \
+    --arg pl "$STATE_DIR/artifacts/design-records.json" \
     '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"plan":$pl}}' \
     > "$STAGE_INPUTS_DRIVER"
 

@@ -1,20 +1,19 @@
 #!/usr/bin/env bash
-# Unit: build consumes design.md DECISION PROSE (#916 / ADR-020).
+# Unit: build consumes design's DECISIONS (#916 / ADR-020; #2678: design's
+# decision records).
 #
-# Build already reads design.md's ```scope block (scope override) and
-# ```acceptance TESTFILES (charter). It ignored the narrative decision prose —
-# so design's "build must do X" directives were silently dropped (the design↔
-# build divergence seen across #866/#867). This verifies build now injects a
-# ## DESIGN DECISIONS section sourced from design.md's out-of-fence prose.
+# Design's "build must do X" directives were silently dropped (the design↔build
+# divergence seen across #866/#867). Build injects a ## DESIGN DECISIONS section
+# from design's decision records.
 #
-# D1: prose present → prompt contains the ## DESIGN DECISIONS header.
-# D2: prompt contains a distinctive sentence from the decision prose.
-# D3: design.md absent → no ## DESIGN DECISIONS section (omit guard).
-# D4: design.md with ONLY fenced blocks (no prose) → no section.
-# D5: _build_read_design_decisions excludes fenced-block content AND keeps prose
-#     that FOLLOWS a fence (the fence-toggle, not sed '/^```/q', survival case).
-# D6: prose cap (_BUILD_DESIGN_DECISIONS_MAX_LINES) is honored.
-# H:  _build_read_design_decisions returns empty for an all-fence / absent file.
+# D1: a decision → prompt contains the ## DESIGN DECISIONS header.
+# D2: prompt contains the decision's words.
+# D3: no design → no ## DESIGN DECISIONS section (omit guard).
+# D4: a design with no decision → no section.
+# D5: every decision is read, none dropped after the first.
+# D6: the cap (_BUILD_DESIGN_DECISIONS_MAX_LINES) is honored.
+# H:  _build_read_design_decisions returns empty for a design with no decision,
+#     and for an absent file.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,7 +67,10 @@ PLAN_JSON="$ARTIFACT_DIR/plan.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
 SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
-DESIGN_MD="$ARTIFACT_DIR/design.md"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_STAGE_TRY=1
+SPEC=$'DSDECS: proposed — x\ntype: spec\ntag: no-code\nrequirements: RQDECS-1'
 cat > "$PLAN_JSON" <<'JSON'
 { "title": "design decisions", "files": ["plugins/agent/build/plugin.sh"] }
 JSON
@@ -84,117 +86,53 @@ _run_build() {
     cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || true
 }
 
-# ─── D1 / D2: decision prose present → section + prose injected ───────────────
-cat > "$DESIGN_MD" <<'DESIGN'
-# Design
+# ─── D1 / D2: a decision → section + its words injected ──────────────────────
+D1="$(zb_test_design "$ARTIFACT_DIR" "$SPEC"$'\n\nDSDECI: proposed — Build must register the new event in config/event-schema.json before LOOP_COMPLETE.\ntype: decision')"
+prompt="$(_run_build)"
+assert_contains "D1: prompt contains '## DESIGN DECISIONS' header" "$prompt" "## DESIGN DECISIONS"
+assert_contains "D2: prompt contains the decision's words" "$prompt" "register the new event in config/event-schema.json"
 
-## Decision
-Build must register the new event in config/event-schema.json before LOOP_COMPLETE.
-
-```scope
-plugins/agent/build/plugin.sh
-```
-
-```acceptance
-SPEC: x
-TESTFILES:
-tests/unit/build-design-decisions-test.sh
-```
-DESIGN
+# ─── D3: no design → no DESIGN DECISIONS section ─────────────────────────────
+mv "$D1" "$TEST_TEMP_DIR/d1-records.json"
 prompt="$(_run_build)"
 if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
-    assert_pass "D1: prompt contains '## DESIGN DECISIONS' header"
+    assert_fail "D3: no DESIGN DECISIONS section when there is no design" "section present"
 else
-    assert_fail "D1: prompt must contain '## DESIGN DECISIONS' header" "not found"
-fi
-if grep -qF "register the new event in config/event-schema.json" <<< "$prompt"; then
-    assert_pass "D2: prompt contains the decision prose sentence"
-else
-    assert_fail "D2: prompt must contain the decision prose" "sentence not found"
+    assert_pass "D3: DESIGN DECISIONS section omitted when there is no design"
 fi
 
-# ─── D3: design.md absent → no DESIGN DECISIONS section ───────────────────────
-rm -f "$DESIGN_MD"
+# ─── D4: a design with no decision → no section ──────────────────────────────
+D4="$(zb_test_design "$ARTIFACT_DIR" "$SPEC")"
 prompt="$(_run_build)"
 if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
-    assert_fail "D3: no DESIGN DECISIONS section when design.md absent" "section present"
+    assert_fail "D4: no section when the design has no decision" "section present"
 else
-    assert_pass "D3: DESIGN DECISIONS section omitted when design.md absent"
+    assert_pass "D4: DESIGN DECISIONS omitted when the design has no decision"
+fi
+mv "$D4" "$TEST_TEMP_DIR/d4-records.json"
+
+# ─── D5: every decision is read ──────────────────────────────────────────────
+D5="$(zb_test_design "$TEST_TEMP_DIR/d5" "$SPEC"$'\n\nDSDECI: proposed — the first decision\ntype: decision\n\nDSDECI: proposed — the decision after it\ntype: decision')"
+d5_out="$(_build_read_design_decisions "$D5" 2>/dev/null || true)"
+assert_contains "D5: the first decision is read" "$d5_out" "the first decision"
+assert_contains "D5: ...and the one after it" "$d5_out" "the decision after it"
+
+# ─── D6: the cap is honored ──────────────────────────────────────────────────
+_d6="$SPEC"; for i in $(seq 1 40); do _d6+=$'\n\n'"DSDECI: proposed — decision line $i"$'\ntype: decision'; done
+D6="$(zb_test_design "$TEST_TEMP_DIR/d6" "$_d6")"
+d6_out="$(_BUILD_DESIGN_DECISIONS_MAX_LINES=5 _build_read_design_decisions "$D6" 2>/dev/null || true)"
+d6_lines="$(grep -c 'decision line' <<< "$d6_out" || true)"
+if [[ "$d6_lines" -ge 1 && "$d6_lines" -le 5 ]]; then
+    assert_pass "D6: the cap is honored (${d6_lines} <= 5 lines)"
+else
+    assert_fail "D6: the cap must bound the output" "got $d6_lines lines"
 fi
 
-# ─── D4: design.md with only fenced blocks (no prose) → no section ────────────
-cat > "$DESIGN_MD" <<'DESIGN'
-```scope
-plugins/agent/build/plugin.sh
-```
-```acceptance
-SPEC: x
-TESTFILES:
-tests/unit/build-design-decisions-test.sh
-```
-DESIGN
-prompt="$(_run_build)"
-if grep -qF "## DESIGN DECISIONS" <<< "$prompt"; then
-    assert_fail "D4: no section when design.md has only fenced blocks" "section present"
-else
-    assert_pass "D4: DESIGN DECISIONS omitted when design.md is all fenced blocks"
-fi
-rm -f "$DESIGN_MD"
-
-# ─── D5: helper excludes fence content + keeps prose AFTER a fence ────────────
-# The load-bearing case: a naive `sed '/^```/q'` would drop everything after the
-# first fence. The fence-toggle must keep the trailing prose and exclude the
-# in-fence marker.
-D5_MD="$TEST_TEMP_DIR/d5.md"
-cat > "$D5_MD" <<'DESIGN'
-Decision prose before the block.
-
-```scope
-core/INFENCE_SCOPE_MARKER.sh
-```
-
-Decision prose AFTER the block.
-DESIGN
-d5_out="$(_build_read_design_decisions "$D5_MD" 2>/dev/null || true)"
-if grep -qF "Decision prose before the block." <<< "$d5_out" \
-   && grep -qF "Decision prose AFTER the block." <<< "$d5_out"; then
-    assert_pass "D5: prose before AND after a fence both survive (fence-toggle)"
-else
-    assert_fail "D5: prose after the first fence must survive" "got: $d5_out"
-fi
-if grep -qF "INFENCE_SCOPE_MARKER" <<< "$d5_out"; then
-    assert_fail "D5: in-fence content must be excluded" "fence content leaked: $d5_out"
-else
-    assert_pass "D5: in-fence (scope block) content excluded from decisions"
-fi
-
-# ─── D6: prose cap honored ────────────────────────────────────────────────────
-D6_MD="$TEST_TEMP_DIR/d6.md"
-: > "$D6_MD"
-for i in $(seq 1 40); do printf 'prose line %d\n' "$i" >> "$D6_MD"; done
-d6_out="$(_BUILD_DESIGN_DECISIONS_MAX_LINES=5 _build_read_design_decisions "$D6_MD" 2>/dev/null || true)"
-d6_lines="$(printf '%s\n' "$d6_out" | grep -c 'prose line' || true)"
-if [[ "$d6_lines" -le 5 ]]; then
-    assert_pass "D6: prose cap honored (${d6_lines} <= 5 lines)"
-else
-    assert_fail "D6: prose cap must bound output" "got $d6_lines lines"
-fi
-
-# ─── H: helper returns empty for all-fence / absent file ─────────────────────
-H_MD="$TEST_TEMP_DIR/h.md"
-printf '```scope\nfoo.sh\n```\n' > "$H_MD"
-h_out="$(_build_read_design_decisions "$H_MD" 2>/dev/null || true)"
-if [[ -z "${h_out//[[:space:]]/}" ]]; then
-    assert_pass "H: helper returns empty for an all-fence design.md"
-else
-    assert_fail "H: all-fence design.md must yield empty prose" "got: $h_out"
-fi
-h_absent="$(_build_read_design_decisions "$TEST_TEMP_DIR/does-not-exist.md" 2>/dev/null || true)"
-if [[ -z "${h_absent//[[:space:]]/}" ]]; then
-    assert_pass "H: helper returns empty for an absent design.md"
-else
-    assert_fail "H: absent design.md must yield empty prose" "got: $h_absent"
-fi
+# ─── H: helper returns empty for a design with no decision / an absent file ──
+h_out="$(_build_read_design_decisions "$TEST_TEMP_DIR/d4-records.json" 2>/dev/null || true)"
+assert_eq "H: helper returns empty for a design with no decision" "" "${h_out//[[:space:]]/}"
+h_absent="$(_build_read_design_decisions "$TEST_TEMP_DIR/does-not-exist.json" 2>/dev/null || true)"
+assert_eq "H: helper returns empty for an absent design" "" "${h_absent//[[:space:]]/}"
 
 cleanup_test_env
 print_test_results

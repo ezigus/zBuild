@@ -26,6 +26,15 @@
 #             stage's validator (its spec's closes: true; #2677 step 8): the
 #             step that raises a finding never closes it; any other move of its
 #             own records stands
+# P10 [change] a field its kind marks lines is written one item a line, in
+#             order, never split at a comma; drawn back one line an item
+# P11 [change] a stage whose spec says edits: true changes a set field of its
+#             own record under a move or a note (a change); any other only
+#             fills an empty one
+# P12 [change] under a not-mine answer, kinds: names the kinds that must change
+#             (each a kind of the rules), kept with the answer: it re-points it
+# P13 [change] a new record may name a state its kind's first state moves to:
+#             made in its first state and moved, in one write
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -37,6 +46,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
 
 print_test_header "one reply form, one parser (#2676, #2677, ADR-077 §8)"
 setup_test_env "record-reply"
@@ -70,7 +81,7 @@ for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
 done
 _parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
-    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if and quote" <<< "$_probs")"
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and kinds" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
 assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -124,7 +135,8 @@ assert_eq "[P1] a kind the stage does not create is a problem" "1|yes" "$_rc|$(_
 _parse "$_f1: fixed — x
 BUQUES: open — a kind line holding a token
 kind: ghp_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA $(printf '\033]0;x\007')"
-assert_eq "[P1] the kind: line's own words are never echoed into a problem" "line 3: build creates change or finding, and this is no kind it creates" "$_probs"
+assert_eq "[P1] the kind: line's own words are never echoed into a problem (#2678: a control character is one, named by its line)" "line 3:|no|no" \
+    "${_probs:0:7}|$([[ "$_probs" == *ghp_* ]] && echo yes || echo no)|$([[ "$_probs" == *$'\033'* ]] && echo yes || echo no)"
 
 # ── P2 ───────────────────────────────────────────────────────────────────────
 _parse "$_f1: fixed — released in the EXIT trap
@@ -233,7 +245,7 @@ $_c1: done — and again
 
 TEFAST-1: closed — not a word a finding is answered with
 
-BUSTEP: done — not its first state
+BUSTEP: shut — not its first state
 
 BUSTEP: open
 
@@ -258,7 +270,7 @@ assert_eq "[P4] an id not in the message" "yes" "$(_w 'line 1: TENOPE-9 is not i
 assert_eq "[P4] a state the kind lacks, naming the moves there are" "yes" "$(_w 'line 3: no move for BUTRAP-1 from done to shut; moves from done: open')"
 assert_eq "[P4] one's own record moved twice" "yes" "$(_w 'line 5: BUTRAP-1 is moved once a reply')"
 assert_eq "[P4] a word another stage's record is not answered with" "yes" "$(_w "line 22: a finding is answered fixed, wrong or not-mine, not shut")"
-assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not done')"
+assert_eq "[P4] a new record not in its first state" "yes" "$(_w 'line 9: a new change starts open, not shut')"
 assert_eq "[P4] a new record with no text" "yes" "$(_w 'line 11: a new record needs its text')"
 assert_eq "[P4] a line of no form" "yes" "$(_w 'line 13: not in the form')"
 assert_eq "[P4] a lower-case word naming no field of the kind" "yes" "$(_w 'line 16: a change has no field colour')"
@@ -275,7 +287,7 @@ assert_eq "[P4] a record shown but not owed may be answered (decided with the us
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
-assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if and quote")"
+assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and kinds")"
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: fixed — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
@@ -400,12 +412,13 @@ assert_eq "[P7] an empty field is filled; one set already is a problem" "1|yes|c
     "$_rc|$(_yes grep -qF 'line 3: step of BUSTEP-1 is set already' <<< "$_probs")|$(jq -r '.[] | select(.op == "field") | .value[0]' <<< "$_ops")"
 zb_rec_new_v _q1 "$BU" build finding BUQUOT "a finding of build's own"
 _msg3="$(zb_rec_message engine build "$_q1" "" "$BU")"
-zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" "$ST" "$_q1: confirmed — seen it
+# A finding's fields are its check's (#2678): the check fills it.
+zb_rec_reply_ops_v _ops _probs "$BU" "$_msg3" '{"by": "build", "prefix": "BU", "creates": ["change", "finding"], "closes": true}' "$_q1: confirmed — seen it
 quote: a.sh | x=1
 why: the trap is missing"; _rc=$?
 assert_eq "[P7] under a move of one's own record, quote fills the kind's empty quote field; why stays with the move" \
     '0|{"op":"field","id":"BUQUOT-1","field":"quote","value":"a.sh | x=1","fresh":true}|{"text":"seen it","why":"the trap is missing"}' \
-    "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
+    "$_rc|$(jq -c '.[] | select(.op == "field") | del(.line, .after)' <<< "$_ops")|$(jq -c '.[0].note' <<< "$_ops")"
 _shim="$T/shim"; mkdir -p "$_shim"; : > "$T/execs.log"
 for _b in jq mv mkdir; do
     _wb="$(command -v "$_b")"; printf '#!/bin/bash\nprintf "%%s\\n" %s >> "%s"\nexec "%s" "$@"\n' "$_b" "$T/execs.log" "$_wb" > "$_shim/$_b"; chmod +x "$_shim/$_b"
@@ -427,5 +440,9 @@ assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothi
 _V8="$(jq -c '. + {closes: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
 assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
+
+# (P9–P13 — the one take every stage uses: its hook, a field a line, edits, the
+#  kinds a not-mine names, a record made in a later state — are in
+#  record-reply-take-test.sh, split to keep each file under 500 lines, ADR-076.)
 
 print_test_results

@@ -134,17 +134,15 @@ acceptance_gate_run() {
         return 1
     fi
 
-    # ── Precondition 1: design acceptance block present ──────────────────────
+    # ── Precondition 1: design's records hold a contract ────────────────────
     # The methodology-adoption discriminator (generalizes the historical no-block
-    # skip). Distinguish ABSENT from MALFORMED: extract_acceptance_block returns
-    # non-zero for both, so check for the fence first. No fence → no-op.
-    if [[ ! -f "$design_md" ]] || ! grep -q '^```acceptance' "$design_md" 2>/dev/null; then
+    # skip; #2678: design's records). No design records → no-op; records with no
+    # SPEC → fail closed (a contract with nothing in it must NOT bypass the gate).
+    if [[ ! -f "$design_md" ]] || ! zb_design_load "$design_md"; then
         _ag_noop_precondition_unmet "$result_file" "design_acceptance_block"
         return 0
     fi
-    # Fence present but unparseable → fail closed (a malformed contract must NOT
-    # bypass the gate; this is a genuine violation, NOT an applicability no-op).
-    if ! extract_acceptance_block "$design_md" >/dev/null 2>&1; then
+    if ! zb_design_has_contract "$design_md"; then
         _ag_write_result "$result_file" fail "malformed_acceptance_block" \
             '{"severity":"terminal","failures":["malformed_acceptance_block"]}'
         printf 'verdict=fail\nreason=malformed_acceptance_block\n' \
@@ -351,7 +349,7 @@ acceptance_gate_run() {
                         local _uc="${line#REACHABILITY FAIL }"; local _uf="${_uc#* }"; _uc="${_uc%% *}"
                         failures+=("$_uc:$_uf")
                         verdict="fail"
-                        eb_emit_event "acceptance.gate.$_uc" "stage=acceptance-gate" "file=${_uf%@step-*}"
+                        eb_emit_event "acceptance.gate.$_uc" "stage=acceptance-gate" "file=${_uf%@*}"
                         ;;
                     "REACHABILITY FAIL not_passing_at_head "*)
                         # #2109: "<target> <tf>" — the file is red at HEAD, so

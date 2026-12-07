@@ -1,0 +1,195 @@
+#!/usr/bin/env bash
+# build-reply-form-test.sh — build answers each design step and each finding
+# for it in the one record reply form, through the one take (#2677, #2678,
+# ADR-077 §8; decided with the user 2026-12-06: every rebuilt stage in the new
+# shape).
+#
+# BR1 [change] design's steps are design's step records: build's prompt lists
+#              each by its id, with its areas
+# BR2 [change] build's reply file in the record form makes a change record of
+#              build's for a step (step:, quote:), and answers a finding another
+#              stage raised for it (fixed, with its quote; not-mine with kinds:,
+#              which re-points it); no ANSWER line is read
+#              a finding raised for build with no current answer is owed one: a
+#              reply that leaves it unanswered is asked again, naming it
+# BR3 [change] build's rules: a change record names a design step, one a step;
+#              a done one quotes its line or says not needed — asked again once
+#              (the call run again), then unusable
+# BR4 [change] the step check reads the change records, and its check call is
+#              shown each one it judges (a done one too): a step with none is a
+#              finding of build's; a quote that is no line this branch added in
+#              the step's areas is one; a done one is judged by build's check
+#              call, which notes it (holds) — not judged again until it changes
+#              — or raises a finding about it, which keeps the try from passing
+# BR5 [change] a file no step's areas hold and no quote of build's names is a
+#              finding of build's (the trace check)
+# BR8 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
+#              own item: the good verdicts are kept though the check ends
+#              unusable, and the next check asks only for what is missing
+# BR7 [change] a finding of a stage that keeps no records yet (issue-acceptance,
+#              a lens: #2679) is answered in the same form, by its id; the
+#              answer is not a record of build's — it reaches build's result
+#              (data.answers), where that stage's check reads it (ADR-068 §6)
+# BR6 [change] a change record carries the digest of its step's files, so a
+#              kept judgement stands only while they are unchanged: a step said
+#              not needed is judged again when its file changes, however its
+#              area is written (marks, ./, //); an area that names no path
+#              (empty, an exclude pattern, outside the repository) watches the
+#              whole repository; one step's area never hides another's file;
+#              and when its design step changes (#2574 P2)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# BR9 [change] build's reply is its reply file: a file it left empty is no
+#              answer (LOOP_COMPLETE) — the call's last words, prose, are never
+#              read as records
+# shellcheck source=../../../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+setup_test_env "build-reply-form"
+export ZBUILD_RUN_ID="build-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+# shellcheck source=../plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+set +e
+
+R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$A"
+( cd "$R" && git init -q -b main && git config user.email t@t && git config user.name t
+  printf 'main() { :; }\n' > scripts/zbuild && git add -A && git commit -q -m base
+  git checkout -q -b feature && printf 'main() { :; }\nflag="$1"\n' > scripts/zbuild && printf 'x=1\n' > scripts/other.sh ) >/dev/null 2>&1
+ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"; export ZBUILD_REPO_ROOT="$R" ZBUILD_RUN_START_COMMIT
+D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
+REC="$A/build-records.json"; RF="$TEST_TEMP_DIR/build-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
+# test-author raises a finding for build, by its own writer.
+_tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAFAIL "the flag test fails on the new code" '{"kinds": ["change"]}' >/dev/null )
+_rec() { jq -r "$1" "$REC" 2>/dev/null; }
+_take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>; a re-ask writes the second
+    printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"
+    export _RE="${2:-$1}" RF; printf '%s\n' 'printf "%s\n" "$_RE" > "$RF"; printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"
+    MOCK_CLAUDE_PROMPT="$TEST_TEMP_DIR/build-prompt-2"; export MOCK_CLAUDE_PROMPT TEST_TEMP_DIR
+    install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"
+    : > "$TEST_TEMP_DIR/reasks"
+    _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2; printf '%s|%s' "$?" "${_BUILD_TAKE_FAIL:-}"
+}
+
+# ── BR1 ──────────────────────────────────────────────────────────────────────
+_build_steps_load "$D"
+_l=""; _build_steps_list_v _l
+assert_eq "[BR1] each design step by its id, with its areas" $'DSSTEP-1: read --flag in the argument loop\n   areas: scripts/zbuild' "${_l%$'\n'}"
+
+# ── BR2 / BR3 ────────────────────────────────────────────────────────────────
+_r="$(_take 'ANSWER TAFAIL-1: done — fixed it' $'BUSTEP: done — read the flag\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"\n\nTAFAIL-1: fixed — the flag is kept now\nquote: scripts/zbuild | flag="$1"')"
+assert_eq "[BR2] an ANSWER line is a form problem: the call is run again once; the record-form reply is written" "0||1" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
+assert_eq "[BR2] a change record of build's for the step, its quote" 'BUSTEP-1|done|DSSTEP-1|scripts/zbuild | flag="$1"' \
+    "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(.fields.quote)"')"
+assert_eq "[BR2] its answer to the finding raised for it, with its quote" 'fixed|scripts/zbuild | flag="$1"' "$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0] | "\(.state)|\(.quote)"')"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAOWED "the flag test reads the wrong file" '{"kinds": ["change"]}' >/dev/null )
+_take 'BUSTEP-1: done — read the flag' 'TAOWED-1: fixed — it reads scripts/zbuild now' > /dev/null
+assert_contains "[BR2] a finding raised for build and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/build-prompt-2" 2>/dev/null)" "TAOWED-1 is owed an answer and has none"
+_r="$(_take $'BUSTEP: done — again\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"' $'BUNOPE: done — nothing\nstep: DSNONE-1')"
+assert_eq "[BR3] a second record for a step, then one naming no step: unusable" "1|unusable" "$_r"
+_take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | flag="$1"' > /dev/null
+
+# ── BR4 ──────────────────────────────────────────────────────────────────────
+: > "$TEST_TEMP_DIR/judged"
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
+_JUDGE='BUSTEP-1: done — holds'
+_build_steps_check "$R" "$A" T2
+assert_contains "[BR4] the check call is shown build's change record it judges" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'BUSTEP-1: done — read the flag, kept in flag'
+assert_contains "[BR4] ...with its quote" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'quote: scripts/zbuild | flag="$1"'
+assert_eq "[BR4] a done step whose quote is a line this branch added: judged once, noted holds; no finding" "1|0|0" \
+    "$(grep -c x "$TEST_TEMP_DIR/judged")|${#_BUILD_STEP_FINDINGS[@]}|$_BUILD_STEP_VAL"
+_build_steps_check "$R" "$A" T2
+assert_eq "[BR4] ...not judged again until it changes" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
+_take $'BUSTEP-1: done — read it again\nquote: scripts/zbuild | main() { :; }' > /dev/null
+_build_steps_check "$R" "$A" T2
+assert_contains "[BR4] a quote that is no line this branch added is a finding of build's" "${_BUILD_STEP_FINDINGS[*]:-}" "BUSTEP-1's quote is part of a line that was there before this change"
+_take $'BUSTEP-1: done — read it once more\nquote: scripts/zbuild | flag="$1"' > /dev/null
+_JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the argument loop — ACCEPTED IF: the flag is read in the argument loop\nabout: BUSTEP-1'
+_build_steps_check "$R" "$A" T2
+assert_eq "[BR4] the check call's finding about it keeps the try from passing" "1|open|validator:step|BUSTEP-1" \
+    "$_BUILD_STEP_VAL|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:step")][0] | "\(.state)|\(.fields.check)|\(.fields.about[0])"')"
+D2="$(zb_test_design "$A" $'DSSEC: proposed — print it\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')"
+_build_steps_load "$D2"; _build_steps_check "$R" "$A" T2
+assert_contains "[BR4] a step with no change record of build's is a finding" "${_BUILD_STEP_FINDINGS[*]:-}" "step DSSEC-1 has no change record of yours"
+
+# ── BR5 ──────────────────────────────────────────────────────────────────────
+_BUILD_STEP_FINDINGS=(); _BUILD_STEP_ABOUT=()
+artifact_dir="$A" _build_trace_check $'scripts/zbuild\nscripts/other.sh' "$R"
+assert_eq "[BR5] a file no step holds and no quote names is a finding; one a step holds is not" "1|yes" \
+    "${#_BUILD_STEP_FINDINGS[@]}|$([[ "${_BUILD_STEP_FINDINGS[0]:-}" == *scripts/other.sh* ]] && echo yes || echo no)"
+
+# ── BR7 ──────────────────────────────────────────────────────────────────────
+# issue-acceptance's finding, in its result (its own writer's form).
+( source "$REPO_ROOT/scripts/lib/stage-result.sh"
+  stage_result_write "$A/issue-acceptance-result.json" fail "a requirement is not met" '{"findings":[{"id":"IAFND-1","text":"the flag is never read"}]}' ) >/dev/null 2>&1
+_r="$(_take $'IAFND-1: wrong — main() reads the flag\n| it is read in the argument loop\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
+assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
+# shellcheck disable=SC2034  # read by build's summary writer, by dynamic scope
+( output_summary_json="$A/build-summary.json" artifact_dir="$A" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/zbuild"]' iterations=1 repo_root="$R"
+  scope_violations=(); scope_violations_created=()   # build sets them before it writes
+  _build_write_build_summary >/dev/null 2>&1 )
+_ja=""; judge_answers_to_v _ja "$A" IAFND
+assert_eq "[BR7] ...it reaches build's result, where issue-acceptance's check reads it" "IAFND-1: wrong — main() reads the flag it is read in the argument loop" "$_ja"
+
+# ── BR6 ──────────────────────────────────────────────────────────────────────
+( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1
+# The check call notes holds on each change record it is shown.
+_route_call_claude() {
+    local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE=""
+    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do _ROUTE_RESPONSE+="$i: done — holds"$'\n\n'; done
+    return 0
+}
+_br6() {   # <label> <area>… — design with one step per area; build says each not needed
+    local a i=0 _L=ABCDEFGH r=$'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept'
+    local d; d="$(mktemp -d "$TEST_TEMP_DIR/br6.XXXXXX")"; B6="$d"; shift
+    for a in "$@"; do i=$((i + 1)); r+=$'\n\n'"DSSTP${_L:i-1:1}: proposed — step $i"$'\n'"type: step"$'\n'"areas: $a"$'\n'"serves: DSFLAG-1"; done
+    _build_steps_load "$(zb_test_design "$d" "$r")"
+    local reply="" n
+    for (( n = 1; n <= $#; n++ )); do reply+="BUSTP${n}: done — not needed: the old code does it"$'\n'"step: ${_BSL[$n]}"$'\n\n'; done
+    printf '%s' "$reply" > "$RF"; printf 'p\n' > "$PF"
+    _BUILD_REPLY_FILE="$RF" _build_take "$R" "$d" "$PF" T2 > /dev/null || echo "BR6 take: $_BUILD_TAKE_FAIL $_BUILD_TAKE_WHY" >&2
+}
+_judged() { : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
+for _a in "scripts/zbuild" "'scripts/zbuild'" '"scripts/zbuild"' "scripts/./zbuild" "scripts//zbuild" ".//scripts/zbuild"; do
+    _br6 k "$_a"
+    _j1="$(_judged)"; _j2="$(_judged)"
+    printf 'more="$2"\n' >> "$R/scripts/zbuild"; ( cd "$R" && git commit -qam more ) >/dev/null 2>&1
+    _j3="$(_judged)"
+    assert_eq "[BR6] a not-needed step on $_a: judged, kept while its file is the same, judged again when it changes" "1|0|1" "$_j1|$_j2|$_j3"
+done
+_br6 s "scripts/zbuild"; _judged > /dev/null
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_apply "$B6/design-records.json" design '[{"op":"field","id":"'"${_BSL[1]}"'","field":"serves","value":["DSFLAG-1","DSFLAG-1"]}]' > /dev/null )
+_build_steps_load "$B6/design-records.json"
+assert_eq "[BR6] its design step changed: judged again" "1" "$(_judged)"
+for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
+    _br6 x "scripts/zbuild" "$_x"
+    _judged > /dev/null
+    printf 'other="$3"\n' >> "$R/scripts/other.sh"; ( cd "$R" && git add -A && git commit -qm other ) >/dev/null 2>&1
+    _got6="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
+    assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_got6"
+done
+
+# ── BR8 ──────────────────────────────────────────────────────────────────────
+_br6 p "scripts/zbuild" "scripts/other.sh"
+_route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
+_JUDGE=$'BUSTP1-1: done — holds\n\nBUCHCK: open — it does not read the flag\nabout: BUSTP2-1'
+: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
+assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"
+_JUDGE='BUSTP2-1: done — holds'
+: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
+assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
+    "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q 'BUSTP1-1: done' "$TEST_TEMP_DIR/jp" && echo yes || echo no)"
+
+# ── BR9 ──────────────────────────────────────────────────────────────────────
+: > "$RF"; printf 'the prompt\n' > "$PF"
+_ROUTE_LOOP_LAST_RESPONSE=$'All the steps are done and the tests pass.\nLOOP_COMPLETE'
+printf '%s\n' 'printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-hook.sh"; install_loop_mock_claude "$TEST_TEMP_DIR/loop-hook.sh"; : > "$TEST_TEMP_DIR/reasks"
+_BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_BUILD_TAKE_FAIL:-}"
+assert_eq "[BR9] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
+unset _ROUTE_LOOP_LAST_RESPONSE
+
+print_test_results
+exit $((FAIL > 0))

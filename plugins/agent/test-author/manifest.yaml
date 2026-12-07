@@ -57,14 +57,14 @@ records:
   types:
     finding:
       own-check:
-        description: "a check of test-author's own found a test of its wrong, or a SPEC no test can prove"
+        description: "a check of test-author's own found a test of its wrong, a SPEC no test can prove, or a SPEC the code from before this change already meets"
         raise_when: "never: test-author raises it itself"
-        fields: [kinds, check, files]
+        fields: [kinds, check, files, about, quote]
     test:
       test-file:
-        description: "one test file and the requirements it proves"
+        description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"
         raise_when: "when the test does not prove what it claims, or fails for a reason in the test itself"
-        fields: [file, requirements]
+        fields: [file, requirements, digest]
 
 hooks:
   run: test_author_run

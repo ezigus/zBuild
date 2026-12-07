@@ -30,6 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 
 print_test_header "issue-acceptance: requirements by status, and 'not sure' (#2304)"
 setup_test_env "issue-acceptance-status"
@@ -68,14 +70,11 @@ _setup() {
     printf '{}' > "$_S/pipeline-state.json"
     # #2364: each input as its writer makes it, found by what it is.
     zb_test_issue_output "$_in" "Add the flag. Document it. Keep the parser." >/dev/null
-    printf '%s\n' '# Design' '```acceptance' \
-        'SPEC-1[code]: the flag is accepted' \
-        'SPEC-2[no-code]: the flag is documented' \
-        'SPEC-3[done]: the parser already reads flags evidence: scripts/x.sh:50' \
-        'TESTFILES:' 'SPEC-1: tests/t.sh' 'WIRING: none' '```' > "$_in/design.md"
+    # Design's records (#2678), by design's own reply path.
+    ZBUILD_RUN_ID=ia-status ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSFLAG: proposed — the flag is accepted\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: the CLI runs with the flag\nparts: Then: it is accepted\n\nDSFDOC: proposed — the flag is documented\ntype: spec\ntag: no-code\nrequirements: RQFLAG-1\nparts: When: the docs are read\nparts: Then: they document the flag\n\nDSPARS: proposed — the parser already reads flags\ntype: spec\ntag: done\nrequirements: RQFLAG-1\nevidence: scripts/x.sh | parse_flags\nparts: When: the parser runs\nparts: Then: it reads flags\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     printf 'diff --git a/p.sh b/p.sh\n+flag=1\n' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-    jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design.md" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
+    jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design-records.json" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
         '{inputs: {a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A"
 }
@@ -95,7 +94,7 @@ assert_contains "[I1] a no-code requirement: nothing checked it, judge it yourse
 assert_contains "[I1] a done requirement: design claims it, check the claim" "$_p1" \
     "already done — design says the code already does this; check the claim"
 assert_contains "[I1] the requirement's own words reach the judge" "$_p1" "the parser already reads flags"
-assert_contains "[I1] the done requirement's evidence is named" "$_p1" "scripts/x.sh:50"
+assert_contains "[I1] the done requirement's evidence is named" "$_p1" "scripts/x.sh | parse_flags"
 assert_contains "[I1] ...with the file to open" "$_p1" "open the file and read the code around that text"
 assert_eq "[I1] no line of the file is pasted (#2464)" "0" "$(grep -cE 'COMMITTED_LINE_50|WORKING_COPY_ONLY|line 45' <<< "$_p" || true)"
 for _tag in '[code]' '[no-code]' '[done]'; do

@@ -1,0 +1,155 @@
+#!/usr/bin/env bash
+# tests/unit/record-reply-test.sh — one plain-line reply form for every stage,
+# turned into changes to the stage's own records by one parser (#2676, #2677,
+# ADR-077 §8).
+#
+# Why: each stage read its model's reply with a parser of its own; an unknown
+# id or a missing owed answer was dropped by some and re-asked by others. A
+# model never writes JSON (ADR-060): it writes plain lines. Each stage keeps its
+# own records (#2677): a line on its own record moves or notes it, a line on
+# another stage's record is an answer kept in its own file.
+#
+# P1 [change] a new record's line makes it in the stage's file, its kind from
+#             its kind: line or the stage's first kind, its fields below
+# P2 [change] a line on the stage's own record moves it, or notes it in its
+#             state now; on another stage's record it is an answer, with the
+#             state the message showed, and why, accepted if and quote
+# P3 [change] a line starting "| " carries on, any other is a problem; a blank
+#             line ends an item; the stop
+#             word, and a word like FIXME:, are not record lines
+# P4 [change] every problem is named by its line, and nothing is written
+# P5 [change] asked again once, naming each wrong line; the corrected reply is
+#             written in one go; still wrong, rc 2, nothing written
+# P6 [change] what the model cannot fix is rc 3 before it is asked; a failed
+#             call rc 4, not asked again
+# P8 [change] a reply closes none of its stage's own findings unless it is the
+#             stage's validator (its spec's closes: true; #2677 step 8): the
+#             step that raises a finding never closes it; any other move of its
+#             own records stands
+# P10 [change] a field its kind marks lines is written one item a line, in
+#             order, never split at a comma; drawn back one line an item
+# P11 [change] a stage whose spec says edits: true changes a set field of its
+#             own record under a move or a note (a change); any other only
+#             fills an empty one
+# P12 [change] under a not-mine answer, kinds: names the kinds that must change
+#             (each a kind of the rules), kept with the answer: it re-points it
+# P13 [change] a new record may name a state its kind's first state moves to:
+#             made in its first state and moved, in one write
+# P7 [change] a reply's field fills only an empty one (quote too, when the
+#             kind has it); a take is at most
+#             four programs and the ids alone reach stdout
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+# shellcheck source=../../scripts/lib/record-render.sh
+source "$REPO_ROOT/scripts/lib/record-render.sh"
+
+print_test_header "one reply form, one parser (#2676, #2677, ADR-077 §8)"
+setup_test_env "record-reply-take"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
+# Ids the writers set by name (zb_rec_new_v), declared here for shellcheck.
+_c1="" _c2="" _f1="" _f2="" _q1="" _c3="" _rq1=""
+_yes() { "$@" && echo yes || echo no; }
+TE="$T/records-test.json"; BU="$T/records-build.json"
+zb_rec_new_v _f1 "$TE" test finding TELOCK "the lock is not released on error"
+zb_rec_new_v _f2 "$TE" test finding TEFAST "the suite is slower"
+zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap"
+# Build answers; its own change rides along. Messages are made by their writer.
+_msg="$(zb_rec_message engine build "$_f1 $_f2 $_c1" "$_f1" "$TE" "$BU")"
+ST='{"by": "build", "prefix": "BU", "creates": ["change", "finding"]}'
+_ops=""; _probs=""
+_parse() { zb_rec_reply_ops_v _ops _probs "$BU" "$_msg" "$ST" "$1"; }
+_ask_ok2() { printf '%s\n' "$_f1: fixed — again"; }
+
+# ── P9: one take for every stage, its own rules as a hook ───────────────────
+# The hold hook is given the reply's changes; it may change them (_ZB_REC_HOLD_OPS)
+# and name problems: hard ones are asked again once and then make the reply
+# unusable; soft ones are asked again once and then kept, each in
+# _ZB_REC_TAKE_NOTES.
+_B9="$T/records-b9.json"; cp "$BU" "$_B9"; : > "$T/asks9"
+_m9="$(zb_rec_message engine build "$_f1" "" "$TE" "$_B9")"
+_ask9() { printf 'ask\n' >> "$T/asks9"; printf '%s\n' "$1" > "$T/p9-prompt"
+    if [[ "$(wc -l < "$T/asks9")" -eq 1 ]]; then printf '%s\n' "BUNEWS: open — a change too short"; else printf '%s\n' "BUNEWS: open — a change long enough"; fi; }
+_hold9() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_SOFT=""
+    if grep -q 'too short' <<< "$1"; then _ZB_REC_HOLD_HARD="BUNEWS is too short: say more"; else _ZB_REC_HOLD_HARD=""; fi; }
+_out="$(zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9 "p9" _hold9 2> "$T/p9.err")"; _rc=$?
+assert_eq "[P9] a hard problem the hook names is asked again once, naming it; the corrected reply is written" "0|2|yes|a change long enough" \
+    "$_rc|$(wc -l < "$T/asks9" | tr -d ' ')|$(_yes grep -qF 'BUNEWS is too short: say more' "$T/p9-prompt")|$(jq -r '[.records[] | select(.id | startswith("BUNEWS"))][0].text' "$_B9")"
+_ask9b() { printf 'ask\n' >> "$T/asks9"; printf '%s\n' "BUNEWS: open — a change too short"; }
+cp "$BU" "$_B9"; _before="$(cat "$_B9")"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9 > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] still hard after the one re-ask: rc 2, nothing written" "2|same" "$_rc|$([[ "$(cat "$_B9")" == "$_before" ]] && echo same || echo changed)"
+_hold9s() { _ZB_REC_HOLD_OPS="$(jq -c 'map(if .op == "new" then .fields = {files: ["a.sh"]} else . end)' <<< "$1")"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="BUNEWS is not in the issue's words"; }
+cp "$BU" "$_B9"; : > "$T/asks9"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9s > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a soft problem: asked again once, then kept and noted; the hook's changes are what is written" "0|2|BUNEWS is not in the issue's words|a.sh" \
+    "$_rc|$(wc -l < "$T/asks9" 2>/dev/null | tr -d ' ')|${_ZB_REC_TAKE_NOTES%$'\n'}|$(jq -r '[.records[] | select(.id | startswith("BUNEWS"))][0].fields.files[0]' "$_B9")"
+_ask9f() { return 9; }
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9f "p9" _hold9 > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a failed call: rc 4, and the call's own rc kept for the stage to read" "4|9" "$_rc|$_ZB_REC_TAKE_ASK_RC"
+_hold9x() { return 2; }
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9x > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a hook that cannot read the stage's own records: rc 3, not asked again" "3" "$_rc"
+cp "$BU" "$_B9"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask_ok2 "p9" > /dev/null 2>&1
+assert_eq "[P9] _ZB_REC_TAKE_OPS holds what was written, _ZB_REC_TAKE_REPLY the reply it came from" "answer|$_f1: fixed — again" \
+    "$(jq -r '.[0].op' <<< "$_ZB_REC_TAKE_OPS")|$_ZB_REC_TAKE_REPLY"
+
+# ── P10: a field written one item a line ────────────────────────────────────
+# design-part's parts are marked lines (#2678): each line one item, in order,
+# never split at a comma; drawn back one line an item.
+DS="$T/records-design.json"; SD='{"by": "design", "prefix": "DS", "creates": ["design-part"]}'
+_md="$(zb_rec_message engine design "" "" "$DS")"
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: the CLI is run with --flag 7, in a shell\nparts: When: the run starts\nparts: Then: the value 7 is kept'; _rc=$?
+assert_eq "[P10] a lines field: each line one item, in order, a comma kept" '0|["Given: the CLI is run with --flag 7, in a shell","When: the run starts","Then: the value 7 is kept"]' \
+    "$_rc|$(jq -c '.[0].fields.parts' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntype: step'; _rc=$?
+assert_eq "[P10] ...any other field given twice is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'type of DSFLAG is given twice' <<< "$_probs")"
+_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: a shell\nparts: Then: the value is kept'; }
+zb_rec_reply_take "$DS" "$_md" "$SD" _ask10 p > /dev/null 2>&1
+_md2="$(zb_rec_message engine design "DSFLAG-1" "" "$DS")"
+assert_contains "[P10] drawn back one line an item, in the reply form" "$(zb_rec_render_prompt "$_md2" "$DS")" $'parts: Given: a shell\nparts: Then: the value is kept'
+
+# ── P11: a stage that edits its own records ──────────────────────────────────
+# A stage whose spec says edits: true (design) changes a set field of its own
+# record under a move or a note — a change, which voids the statuses given to
+# it; a lines field given again is the whole new list. Any other stage may only
+# fill an empty one.
+zb_rec_reply_ops_v _ops _probs "$DS" "$_md2" "$SD" $'DSFLAG-1: proposed — the flag is kept\nparts: Given: a terminal'; _rc=$?
+assert_eq "[P11] without edits, a set field is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'parts of DSFLAG-1 is set already' <<< "$_probs")"
+SDE='{"by": "design", "prefix": "DS", "creates": ["design-part"], "edits": true}'
+_ask11() { printf '%s\n' $'DSFLAG-1: proposed — the flag is kept and printed\nparts: Given: a terminal\nparts: When: it starts\nparts: Then: 7 is printed'; }
+zb_rec_reply_take "$DS" "$_md2" "$SDE" _ask11 p > /dev/null 2>&1; _rc=$?
+assert_eq "[P11] with edits, the set field takes the reply's whole new list; the words change with the note" \
+    '0|["Given: a terminal","When: it starts","Then: 7 is printed"]|the flag is kept and printed' \
+    "$_rc|$(jq -c '.records[] | select(.id == "DSFLAG-1") | .fields.parts' "$DS")|$(jq -r '.records[] | select(.id == "DSFLAG-1") | ([.history[] | .text // empty] | last)' "$DS")"
+
+# ── P12: a not-mine answer names the kinds that must change ──────────────────
+_m12="$(zb_rec_message engine build "$_f2" "" "$TE" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — the test must change: it pins the old output
+kinds: test"; _rc=$?
+assert_eq "[P12] under a not-mine answer, kinds: names what must change, kept with the answer" '0|["test"]' "$_rc|$(jq -c '.[0].note.kinds' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m12" "$ST" "$_f2: not-mine — elsewhere
+kinds: nonsense"; _rc=$?
+assert_eq "[P12] ...a kind the rules lack is a problem" "1|yes" "$_rc|$(_yes grep -qF 'kinds names no kind of the rules: nonsense' <<< "$_probs")"
+
+# ── P13: a new record in a state its first state moves to ───────────────────
+_m13="$(zb_rec_message engine build "" "" "$BU")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONE: done — the step is done\nkind: change'; _rc=$?
+assert_eq "[P13] a new record may name a state its first state moves to: made, then moved" "0|done" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
+_B13="$T/records-b13.json"; cp "$BU" "$_B13"
+_a13() { printf '%s\n' $'BUDONE: done — the step is done\nkind: change'; }
+zb_rec_reply_take "$_B13" "$(zb_rec_message engine build "" "" "$_B13")" "$ST" _a13 p > /dev/null 2>&1
+assert_eq "[P13] ...written in one write: the record in that state, its first state in its history" "done|open done" \
+    "$(jq -r '.records[] | select(.id == "BUDONE-1") | .state' "$_B13")|$(jq -r '.records[] | select(.id == "BUDONE-1") | [.history[].state] | join(" ")' "$_B13")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONX: shut — a state the kind lacks\nkind: finding'; _rc=$?
+assert_eq "[P13] ...a state its first state does not move to is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'a new finding starts open, not shut' <<< "$_probs")"
+
+print_test_results

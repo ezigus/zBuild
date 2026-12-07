@@ -1,0 +1,199 @@
+#!/usr/bin/env bash
+# tests/unit/intake-reply-form-test.sh — intake's two calls reply in the one
+# record reply form, through the one take every stage uses, and intake keeps
+# no list of its own (#2678 R1, ADR-077 §8, ADR-070 §1; decided with the user
+# 2026-12-06: every rebuilt stage in the new shape).
+#
+# Why: intake's writing call wrote REQUIREMENT: / LIMIT: / REMOVED: lines that
+# its own parser turned into a list, the list into records, and the records
+# back into the list for the next run. Each model now writes records in the
+# shared form, and intake's rules are held on them as the shared take's hook.
+#
+# IR1 [change] the writing call is shown the issue's parts, each labelled by
+#              the record and part that hold it ([RQTEXT-1:2]), never a
+#              comment, and intake's own open records drawn by the shared
+#              renderer in the reply form
+# IR2 [change] its reply in the reply form makes requirement records under the
+#              next number for their code, each its source and, for a limit,
+#              limit: true; a line in the old form (REQUIREMENT: …) is a form
+#              problem, asked again
+# IR3 [change] each new requirement, from either call, is held to intake's
+#              rules: its source names parts the issue has, a limit starts
+#              "Do not" or "Never", it names none of the issue's own items
+#              (R1) — asked again once, naming each, then unusable; not the
+#              issue's own words — asked again once, then kept and noted
+# IR12 [change] (#2678) an edit is held as a creation is: a requirement made a
+#              limit by a later reply (limit: true under its line) is held to
+#              the limit's rule — asked again once, naming it, then unusable
+# IR4 [change] a removal moves a record to removed with its why; a limit is
+#              removed only once the issue no longer states its words; new
+#              words for a held requirement start it over (ADR-077 §7)
+# IR5 [change] an edited issue: a changed body is a new text record and the
+#              old one superseded; a requirement whose words are still in the
+#              issue is left as it is (its statuses still count), one whose
+#              words are gone is
+#              moved to rejudge, and the writing call owes it a move — to open
+#              with its words, or to removed
+# IR6 [change] a question is a finding the call writes in the reply form
+#              (kind: finding, quote: the issue's words); its quote is held to
+#              the issue — asked again once, then left out and noted, never
+#              stopping intake; intake fills its type, kinds and about; the
+#              check alone closes it
+# IR7 [change] the check replies in the same form through the same take: it
+#              may make a requirement, remove one that is no limit, or close a
+#              question, and nothing else
+# IR8 [change] nothing builds or reads a list: the summary and what changed
+#              are drawn from the records; the stop word alone changes nothing
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../lib/test-helpers.sh
+source "$SCRIPT_DIR/../lib/test-helpers.sh"
+setup_test_env "intake-reply-form"
+export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" ZBUILD_RUN_ID="intake-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+# shellcheck source=../../plugins/agent/intake/plugin.sh
+source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+set +e
+
+P="$TEST_TEMP_DIR/prompts"
+W=() C=()
+# The model, at our innermost wrapper (ADR-012): the writing call answers W[n]
+# on its n-th ask, the check C[n] (the last one again when asked more).
+_route_call_claude() {
+    local n
+    printf '%s\n\x1e\n' "$2" >> "$P"
+    if [[ "$2" == *"Your job: check the list"* ]]; then
+        n="$(grep -c 'Your job: check the list' "$P")"; (( n > ${#C[@]} )) && n=${#C[@]}
+        _ROUTE_RESPONSE="${C[n-1]}"
+    else
+        n="$(grep -c 'Your job: list every requirement' "$P")"; (( n > ${#W[@]} )) && n=${#W[@]}
+        _ROUTE_RESPONSE="${W[n-1]}"
+    fi
+    return 0
+}
+ISSUE="$(jq -nc '{title: "Add a flag", body: "- R1: Add a --flag option.\n\nPrint its value when set.\n\n- Do not change the exit code\n\nSee R1 above.", comments: [
+    {id: "C1", author: {login: "ann"}, authorAssociation: "OWNER", body: "A comment no stage reads."}]}')"
+_go() {   # <dir> [issue] — intake's requirements for the issue; rc|outcome
+    : > "$P"; mkdir -p "$1"
+    _intake_write_requirements "$1" "${2:-$ISSUE}"; printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}"
+    printf '%s' "${_INTAKE_REQ_NOTES:-}" > "$TEST_TEMP_DIR/notes"
+}
+_prompt() { awk -v n="$1" 'BEGIN{RS="\x1e\n"} NR==n' "$P"; }
+_asks() { grep -c "$1" "$P"; }
+_rec() { jq -r "$1" "$2/intake-records.json" 2>/dev/null; }
+assert_not_contains() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi; }
+
+# ── IR1 / IR2 / IR8 ──────────────────────────────────────────────────────────
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQPRNT: open — Print its value when set.\nsource: RQTEXT-1:3\n\nRQCODE: open — Do not change the exit code\nsource: RQTEXT-1:4\nlimit: true')
+C=('LOOP_COMPLETE')
+A1="$TEST_TEMP_DIR/a1"; _r="$(_go "$A1")"
+assert_eq "[IR8] the list is written from the replies; the stop word alone changes nothing" "0|" "$_r"
+_p1="$(_prompt 1)"
+assert_contains "[IR1] the writing call sees each part labelled by its record: the title" "$_p1" "[RQTEXT-1:1] TITLE: Add a flag"
+assert_contains "[IR1] ...each part of the body" "$_p1" "[RQTEXT-1:3] Print its value when set."
+assert_not_contains "[IR1] ...never a comment" "$_p1" "A comment no stage reads."
+assert_eq "[IR2] each new requirement a record under the next number, its source and words" \
+    "RQFLAG-1 open RQTEXT-1:2 Add a --flag option.|RQPRNT-1 open RQTEXT-1:3 Print its value when set.|RQCODE-1 open RQTEXT-1:4 Do not change the exit code" \
+    "$(_rec '[.records[] | select(.kind == "requirement") | "\(.id) \(.state) \(.fields.source | join(",")) \(.text)"] | join("|")' "$A1")"
+assert_eq "[IR2] ...a limit's limit true" "true" "$(_rec '.records[] | select(.id == "RQCODE-1") | .fields.limit' "$A1")"
+_p2="$(_prompt 2)"
+assert_contains "[IR1] the check sees intake's records drawn in the reply form" "$_p2" $'RQCODE-1: open — Do not change the exit code\nlimit: true\nsource: RQTEXT-1:4'
+_intake_pass_summary_write "$TEST_TEMP_DIR/s1.md" 1 "$A1/intake-records.json" "" "Add a flag" > /dev/null 2>&1
+assert_contains "[IR8] the summary is drawn from the records" "$(cat "$TEST_TEMP_DIR/s1.md" 2>/dev/null)" "2 requirement(s): RQFLAG-1, RQPRNT-1; 1 limit(s): RQCODE-1"
+
+# The second run on the same records: the writing call sees them in the reply form.
+W=('LOOP_COMPLETE'); C=('LOOP_COMPLETE')
+ISSUE2="$(jq -c '.body += "\n\nAlso print it in hex."' <<< "$ISSUE")"
+_r="$(_go "$A1" "$ISSUE2")"
+assert_contains "[IR1] a later run's writing call is shown intake's own records in the reply form" "$(_prompt 1)" $'RQFLAG-1: open — Add a --flag option.\nsource: RQTEXT-2:2'
+
+# ── IR2: the old form is a form problem ─────────────────────────────────────
+W=('REQUIREMENT: RQFLAG-1 Add a --flag option (from P2)' $'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2')
+C=('LOOP_COMPLETE')
+A2="$TEST_TEMP_DIR/a2"; _r="$(_go "$A2")"
+assert_eq "[IR2] a line in the old form is asked again, naming it; the record-form reply is written" "0||2|yes|RQFLAG-1" \
+    "$_r|$(_asks 'Your job: list every requirement')|$(grep -qF 'line 1: not in the form' <<< "$(_prompt 2)" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A2")"
+
+# ── IR3 ──────────────────────────────────────────────────────────────────────
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:9\n\nRQCODE: open — Keep the exit code\nsource: RQTEXT-1:4\nlimit: true\n\nRQSEER: open — See R1 above.\nsource: RQTEXT-1:5')
+C=('LOOP_COMPLETE')
+A3="$TEST_TEMP_DIR/a3"; _r="$(_go "$A3")"
+_p2="$(_prompt 2)"
+assert_eq "[IR3] still against intake's rules after the one re-ask: unusable, nothing of it written" "1|unusable|0" \
+    "$_r|$(_rec '[.records[] | select(.kind == "requirement")] | length' "$A3")"
+assert_contains "[IR3] ...a part the issue does not have is named" "$_p2" "RQFLAG names RQTEXT-1:9, which the issue does not have"
+assert_contains "[IR3] ...a limit that does not say what the change must not do" "$_p2" "RQCODE is a limit, and a limit starts \"Do not\""
+assert_contains "[IR3] ...the issue's own item name" "$_p2" "RQSEER writes R1, the issue's own name for one of its items"
+A12="$TEST_TEMP_DIR/a12"; cp -R "$A1" "$A12"
+W=($'RQFLAG-1: open — Add a --flag option.\nlimit: true'); C=('LOOP_COMPLETE')
+_r="$(_go "$A12" "$ISSUE2")"
+assert_eq "[IR12] a requirement made a limit by a later reply: unusable after the one re-ask, not a limit" "1|unusable|null" \
+    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | .fields.limit' "$A12")"
+assert_contains "[IR12] ...the limit's rule named" "$(_prompt 2)" "RQFLAG-1 is a limit, and a limit starts \"Do not\""
+W=($'RQFLAG: open — Add a flag that prints\nsource: RQTEXT-1:2')
+C=('LOOP_COMPLETE')
+A3b="$TEST_TEMP_DIR/a3b"; _r="$(_go "$A3b")"
+assert_eq "[IR3] not the issue's own words: asked again once, then kept and noted" "0||2|yes|RQFLAG-1" \
+    "$_r|$(_asks 'Your job: list every requirement')|$(grep -qF 'RQFLAG' "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A3b")"
+
+# ── IR4 ──────────────────────────────────────────────────────────────────────
+W=('RQCODE-1: removed — not wanted' 'RQPRNT-1: removed — the issue no longer asks for it')
+C=('LOOP_COMPLETE')
+_r="$(_go "$A1" "$ISSUE2")"
+assert_contains "[IR4] a limit whose words the issue still states is not removed: asked again, naming it" "$(_prompt 2)" "RQCODE-1 is a limit"
+assert_eq "[IR4] ...the requirement removed with its why; the limit kept" "removed|the issue no longer asks for it|open" \
+    "$(_rec '.records[] | select(.id == "RQPRNT-1") | "\(.state)|\([.history[] | select(.state == "removed")] | last | .why // .text)"' "$A1")|$(_rec '.records[] | select(.id == "RQCODE-1") | .state' "$A1")"
+ISSUE3="$(jq -c '.body = "- R1: Add a --flag option.\n\nPrint its value when set.\n\nSee R1 above."' <<< "$ISSUE")"
+W=('RQCODE-1: removed — the issue no longer says it'); C=('LOOP_COMPLETE')
+_r="$(_go "$A1" "$ISSUE3")"
+assert_eq "[IR4] once the issue no longer states it, the limit is removed" "removed" "$(_rec '.records[] | select(.id == "RQCODE-1") | .state' "$A1")"
+
+# ── IR5 ──────────────────────────────────────────────────────────────────────
+A5="$TEST_TEMP_DIR/a5"
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQPRNT: open — Print its value when set.\nsource: RQTEXT-1:3'); C=('LOOP_COMPLETE')
+_go "$A5" > /dev/null
+# The body's parts move (a new first paragraph) and one requirement's words change.
+ISSUE5="$(jq -c '.body = "Some context first.\n\n- R1: Add a --flag option.\n\nPrint its value in hex when set."' <<< "$ISSUE")"
+W=('LOOP_COMPLETE' $'RQPRNT-1: open — Print its value in hex when set.') C=('LOOP_COMPLETE')
+_r="$(_go "$A5" "$ISSUE5")"
+assert_eq "[IR5] a changed body: a new text record, the old one superseded" "RQTEXT-1 superseded|RQTEXT-2 current" \
+    "$(_rec '[.records[] | select(.kind == "issue-text") | "\(.id) \(.state)"] | join("|")' "$A5")"
+assert_eq "[IR5] a requirement whose words are still in the issue is left as it is (its source still names those words; its statuses still count)" "open|RQTEXT-1:2|1" \
+    "$(_rec '.records[] | select(.id == "RQFLAG-1") | "\(.state)|\(.fields.source | join(","))|\(.history | length)"' "$A5")"
+assert_contains "[IR5] one whose words are gone is owed a move: left alone, asked again, naming it" "$(_prompt 2)" "RQPRNT-1 is owed"
+assert_eq "[IR5] ...moved back to open with its new words" "open|Print its value in hex when set." \
+    "$(_rec '.records[] | select(.id == "RQPRNT-1") | "\(.state)|\(([.history[] | .text // empty] | last) // .text)"' "$A5")"
+
+# New words for a held requirement start it over: moved to rejudge and back.
+W=('RQFLAG-1: open — Some context first.') C=('LOOP_COMPLETE')
+_r="$(_go "$A5" "$ISSUE5")"
+assert_eq "[IR4] new words for a held requirement are a change: moved to rejudge and back to open, the words with the move" "0||open|Some context first.|rejudge open" \
+    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | "\(.state)|\(([.history[] | .text // empty] | last) // .text)|\([.history[-2:][] | .state] | join(" "))"' "$A5")"
+
+# ── IR6 / IR7 ────────────────────────────────────────────────────────────────
+A6="$TEST_TEMP_DIR/a6"
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: RQTEXT-1:3')
+_r="$(_go "$A6")"
+assert_eq "[IR6] a question is a finding: intake fills its type, kinds and about; the check closed it" "question|issue-text|RQTEXT-1|closed" \
+    "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.kinds | join(","))|\(.fields.about | join(","))|\(.state)"' "$A6")"
+assert_eq "[IR7] the check removes a requirement and makes one, through the same take" "removed|open RQTEXT-1:3" \
+    "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | "\(.state) \(.fields.source | join(","))"' "$A6")"
+A6b="$TEST_TEMP_DIR/a6b"
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: words the issue never wrote')
+C=('LOOP_COMPLETE')
+_r="$(_go "$A6b")"
+assert_eq "[IR6] a question whose quote is not the issue's words: asked again, then left out and noted; the requirement kept" "0||2|0|yes|RQFLAG-1" \
+    "$_r|$(_asks 'Your job: list every requirement')|$(_rec '[.records[] | select(.kind == "finding")] | length' "$A6b")|$(grep -qF 'RQASKQ quotes words that are not in the issue' "$TEST_TEMP_DIR/notes" && echo yes || echo no)|$(_rec '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$A6b")"
+A6c="$TEST_TEMP_DIR/a6c"
+W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
+C=('LOOP_COMPLETE')
+_go "$A6c" > /dev/null
+W=('RQASKQ-1: closed — not needed: the writer closes it' 'LOOP_COMPLETE')
+_r="$(_go "$A6c" "$ISSUE2")"
+assert_contains "[IR6] the writing call cannot close a question: only the check does" "$(_prompt 2)" "only your stage's validator closes it"
+
+print_test_results
+exit $((FAIL > 0))

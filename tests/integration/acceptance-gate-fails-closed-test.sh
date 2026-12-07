@@ -24,6 +24,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "the gates fail closed (#1752)"
 setup_test_env "acceptance-gate-fails-closed"
@@ -52,7 +58,7 @@ _build_repo() {
         mkdir -p tests
         printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
         printf '%s\n' '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
@@ -60,13 +66,7 @@ source "$impl"; my_feature' > tests/feature-test.sh
         chmod +x impl.sh tests/feature-test.sh
         "$GIT" add -A; "$GIT" commit -q -m "feat"
     ) >/dev/null 2>&1
-    cat > "$repo/design.md" <<'EOF'
-```acceptance
-SPEC-1: feature is implemented
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+    _design "$repo" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     printf '%s' "$repo"
 }
 
@@ -77,8 +77,8 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts" "$state_dir/events"
     export ZBUILD_EVENTS_DIR="$state_dir/events"
     export ZBUILD_EVENTS_JSONL="$state_dir/events/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$state_dir/stage-inputs.json"
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$state_dir/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     set +e
     (
@@ -151,11 +151,11 @@ R4="$(setup_git_temp_repo fc-f4)"
     cd "$R4"
     "$GIT" checkout -q -b feature
     mkdir -p tests
-    printf '#!/usr/bin/env bash\n# [SPEC-1] test-only\nexit 0\n' > tests/feature-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] test-only\nexit 0\n' > tests/feature-test.sh
     chmod +x tests/feature-test.sh
     "$GIT" add -A; "$GIT" commit -q -m "test only"
 ) >/dev/null 2>&1
-printf '%s\n' '```acceptance' 'SPEC-1: test-only' 'TESTFILES:' 'tests/feature-test.sh' '```' > "$R4/design.md"
+_design "$R4" $'DSSPEC: proposed — test-only\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: test-only\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 _run_gate "$R4"
 assert_eq "[F4] a test-only change (no_prod_delta for SPEC-1) still passes" "pass" \
     "$(jq -r .outcome <<<"$RESULT")"

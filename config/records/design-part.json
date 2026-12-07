@@ -1,5 +1,5 @@
 {
-  "_doc": "A design part: a decision, a SPEC, a step, the wiring, the checks it breaks (ADR-077 §2). Its raiser proposes and removes it; another stage states its status on it, holds, or raises a finding about it.",
+  "_doc": "A design part: a decision, a SPEC, a step, the wiring, a check it supersedes, its title (ADR-077 §2; #2678). Its raiser proposes, changes and removes it; another stage states its status on it, holds, or raises a finding about it. A field marked lines is written one item a line, in order.",
   "initial": "proposed",
   "states": ["proposed", "removed"],
   "closed": ["removed"],
@@ -9,9 +9,14 @@
   ],
   "answers": ["holds"],
   "fields": {
-    "part": {"type": "string"},
+    "type": {"type": "string"},
+    "tag": {"type": "string"},
     "requirements": {"type": "array"},
-    "breaks": {"type": "array"},
-    "type": {"type": "string"}
+    "evidence": {"type": "string"},
+    "parts": {"type": "array", "lines": true},
+    "areas": {"type": "array"},
+    "serves": {"type": "array"},
+    "files": {"type": "array"},
+    "path": {"type": "string"}
   }
 }

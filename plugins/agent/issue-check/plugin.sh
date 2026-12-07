@@ -3,10 +3,12 @@
 # the system as it is today? (#2614, ADR-074)
 #
 # Kind: agent  Tier: T2. One read-only call judges each of intake's
-# requirements: still needed, already true, contradicts an ADR, or about
-# something that no longer exists. Any but the first ends the run
-# (misconfigured: the operator rewrites the issue), saying what is wrong, with
-# the line that shows it, and a better set of requirements.
+# requirements, shown as intake's records, in the record reply form (#2678,
+# ADR-077 §8): holds (still needed), or a finding of issue-check's own about
+# it — already true, contradicts an ADR, or about something that no longer
+# exists. Any finding ends the run (misconfigured: the operator rewrites the
+# issue), saying what is wrong, with the line that shows it, and a better set
+# of requirements.
 # Sourced library: no set -euo pipefail.
 
 [[ -n "${_ZBUILD_ISSUE_CHECK_LOADED:-}" ]] && return 0
@@ -48,12 +50,12 @@ source "${BASH_SOURCE[0]%/*}/lib/records.sh"
 zb_id_prefix_v _IC_PREFIX "${BASH_SOURCE[0]%/*}/manifest.yaml" 2>/dev/null || _IC_PREFIX=IC
 
 _ic_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
-_IC_FCODE=""; zb_finding_code_v _IC_FCODE "${BASH_SOURCE[0]%/*}/manifest.yaml"
-declare -gA _IC_WORDS=([DONE]="is already true today" [CONTRADICTS]="contradicts an ADR" [GONE]="is about something that no longer exists")
+# shellcheck source=../../../scripts/lib/record-render.sh
+declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$_IC_ROOT/scripts/lib/record-render.sh"
 
-# _ic_prompt <issue> <requirements> <starting commit or empty> — the call's text.
+# _ic_prompt <issue> <requirements as records> <starting commit or empty> — the call's text.
 _ic_prompt() {
-    local start="the repository as it is now"
+    local start="the repository as it is now" _rf=""; zb_record_form_v _rf
     [[ -n "$3" ]] && start="the repository at commit $3, where this run's branch began on the default branch. The branch's own commits after it are earlier work on this issue, not the system: read files as they are at that commit (git show $3:<path>, git log $3)"
     cat <<EOF
 You are checking whether an ISSUE still makes sense against the system as it is
@@ -61,46 +63,41 @@ today, before anyone designs or builds anything for it.
 
 ## What you own
 One judgement for every requirement in ISSUE REQUIREMENTS, by its id: does the
-system as it is now still need it?
+system as it is now still need it? Answer only with records, one block each, a
+blank line after each.
 
-Write each answer as a block: its first line as shown, then each field on a
-line of its own. A quote: line holds only the quote, copied as it is. A blank
-line ends the answer.
+A requirement still needed — the system does not do it yet, and no ADR forbids
+it — gets its status:
+<the requirement's id>: holds — <why it is still needed>
 
-NEEDED: <id>
-DONE: <id>
-why: <what the system already does>
-accepted if: <what the issue could ask instead, or: the requirement is dropped>
+A requirement that does not hold is a finding of yours about it, its code
+${_IC_PREFIX:-IC}, then 3 or 4 capital letters or digits that say what it is
+about, with no number:
+${_IC_PREFIX:-IC}CODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
+type: <already-true, contradicts-adr or gone>
+about: <the requirement's id>
 quote: <file> | <the line that shows it>
-CONTRADICTS: <id>
-why: <what the ADR decided, and how the requirement goes against it>
-accepted if: <what the issue could ask instead, or: the requirement is dropped>
-quote: <file> | <the ADR's line that decides it>
-GONE: <id>
-why: <what no longer exists, and what took its place, if anything>
-accepted if: <what the issue could ask instead, or: the requirement is dropped>
-quote: <file> | <the line that shows what is there now>
 
-- NEEDED — the system does not do it yet, and no ADR forbids it.
-- DONE — the system already does what it asks.
-- CONTRADICTS — a live ADR decided otherwise, and the issue does not say it
+- already-true — the system already does what it asks.
+- contradicts-adr — a live ADR decided otherwise, and the issue does not say it
   changes that decision. A requirement that would reverse a recorded decision
-  is CONTRADICTS: only the person who wrote the issue may reverse it. An issue
-  that names the ADR and says it amends or supersedes that statement is
-  NEEDED: its author is the one changing the decision.
-- GONE — it is about code, a check, an event or a file that has been removed
+  contradicts it: only the person who wrote the issue may reverse it. An issue
+  that names the ADR and says it amends or supersedes that statement is still
+  needed: its author is the one changing the decision.
+- gone — it is about code, a check, an event or a file that has been removed
   or replaced, so it cannot be built as written.
 
-When any requirement is not NEEDED, end with a better set of requirements for
-the issue — what it should ask for, given the system as it is — one line each:
-
-SUGGEST: <a requirement>
+When any requirement does not hold, end with a better set of requirements for
+the issue — what it should ask for, given the system as it is — one record each:
+${_IC_PREFIX:-IC}SUGG: open — <a requirement>
+type: suggest
 
 Keep the requirements that are still needed in it, in their own words.
+${_rf}
 
 ## What you judge against
 ISSUE — what was asked for, in the requester's own words.
-ISSUE REQUIREMENTS — its requirements, each with its id.
+ISSUE REQUIREMENTS — intake's requirements, as its records.
 THE SYSTEM — $start. Read it yourself: its code, its tests, its ADRs
 (docs/adr/, each with its amendments; a later amendment overrides an earlier
 statement), and its history (git log). Read the ADRs the issue cites, and the
@@ -110,8 +107,8 @@ find out with git log what removed or replaced them.
 
 A QUOTE is <file> | <one line from it, at least three words>, copied as it
 is, with no quote marks around it: it is checked, and one that is not in that
-file makes the answer unusable. A CONTRADICTS quote is an ADR's line, from
-docs/adr/. NEEDED needs no quote.
+file makes the answer unusable. A contradicts-adr quote is an ADR's line, from
+docs/adr/. A holds needs no quote.
 
 ISSUE:
 $1
@@ -123,56 +120,9 @@ $2
 - Do not change any file: you read only.
 - Do not judge whether the issue is a good idea: only whether it still holds
   against the system as it is.
-- Do not call a requirement anything but NEEDED without a quote that shows it.
+- Do not raise a finding about a requirement without a quote that shows it.
 - Answer only, in the form above.
 EOF
-}
-
-# A numbered, bulleted or headed first line still starts a block (#2614 review).
-_ic_plain_v() {
-    local -n _icp="$1"; local l out="" re='^[[:space:]]*([-*+][[:space:]]+|[0-9]+[.)][[:space:]]+|#+[[:space:]]+)?[*_`]*(NEEDED|DONE|CONTRADICTS|GONE|SUGGEST)[*_`]*:[*_`]*(.*)$'
-    while IFS= read -r l || [[ -n "$l" ]]; do
-        [[ "$l" =~ $re ]] && l="${BASH_REMATCH[2]}:${BASH_REMATCH[3]}"
-        out+="$l"$'\n'
-    done <<< "$2"
-    _icp="$out"
-}
-
-# _ic_parse <reply> <requirements> <repo> — _IC_PROBLEMS ("<KIND>\t<id>\t<why>\t<quote>\t<acc>"), _IC_SUGGEST, _IC_PROBLEM.
-_IC_PROBLEMS=() _IC_SUGGEST=() _IC_PROBLEM="" _IC_NEEDED=()
-_ic_parse() {
-    local raw="$1" reqs="$2" repo="$3" l kind rest name why acc quote w qf qt
-    local -A rtext=() seen=(); local -a order=() bad=() missing=() qw=()
-    _IC_PROBLEMS=(); _IC_SUGGEST=(); _IC_PROBLEM=""; _IC_NEEDED=()
-    while IFS= read -r l; do
-        [[ "$l" =~ ^-[[:space:]]+([A-Za-z0-9]+-[0-9]+):[[:space:]]*(.*)$ ]] || continue
-        rtext["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"; order+=("${BASH_REMATCH[1]}")
-    done <<< "$reqs"
-    while IFS= read -r l; do
-        judge_reply_line_v l "$l"
-        if [[ "$l" =~ ^SUGGEST:[[:space:]]*(.+)$ ]]; then _IC_SUGGEST+=("${BASH_REMATCH[1]}"); continue; fi
-        [[ "$l" =~ ^(NEEDED|DONE|CONTRADICTS|GONE):[[:space:]]*(.*)$ ]] || continue
-        kind="${BASH_REMATCH[1]}"; rest="${BASH_REMATCH[2]}"
-        name="${rest%%|*}"; read -r name _ <<< "$name"; name="${name%:}"
-        [[ -n "$name" ]] || { bad+=("a $kind: line names no requirement"); continue; }
-        [[ -n "${rtext[$name]+x}" ]] || { bad+=("$kind names $name, which is not a requirement listed"); continue; }
-        [[ -z "${seen[$name]+x}" ]] || { bad+=("$name has more than one line"); continue; }
-        seen["$name"]=1
-        [[ "$kind" == NEEDED ]] && { _IC_NEEDED+=("$name"); continue; }
-        judge_reply_field_v why "$rest" WHY; judge_reply_field_v acc "$rest" "ACCEPTED IF"; judge_reply_field_v quote "$rest" QUOTE
-        [[ -n "$quote" ]] || { bad+=("$kind $name has no quote"); continue; }
-        qf="${quote%%|*}"; qf="${qf//[[:space:]]/}"; qt="${quote#*|}"; read -ra qw <<< "$qt"
-        [[ "$quote" == *"|"* && ${#qw[@]} -ge 3 ]] || { bad+=("$name's quote is not <file> | <a line of at least three words>"); continue; }
-        [[ "$kind" != CONTRADICTS || "$qf" == docs/adr/* ]] || { bad+=("CONTRADICTS $name quotes $qf, not an ADR in docs/adr/"); continue; }
-        judge_quote_check_v w "$quote" "" "$repo" || { bad+=("$name's quote $w"); continue; }
-        _IC_PROBLEMS+=("$kind"$'\t'"$name"$'\t'"${why:-${_IC_WORDS[$kind]}}"$'\t'"$quote"$'\t'"${acc:-the issue is rewritten without it}")
-    done <<< "$raw"
-    for name in ${order[@]+"${order[@]}"}; do [[ -n "${seen[$name]+x}" ]] || missing+=("$name"); done
-    [[ ${#missing[@]} -gt 0 ]] && bad=("it has no line for ${missing[*]}" ${bad[@]+"${bad[@]}"})
-    [[ ${#_IC_PROBLEMS[@]} -gt 0 && ${#_IC_SUGGEST[@]} -eq 0 && ${#bad[@]} -eq 0 ]] \
-        && bad+=("a requirement is not NEEDED, and there is no better set of requirements: end with SUGGEST: lines")
-    [[ ${#bad[@]} -gt 0 ]] && judge_problems_join_v _IC_PROBLEM bad
-    return 0
 }
 
 # _ic_write <dir> <outcome> <reason> [data_json] [body] — the result and report.
@@ -184,36 +134,38 @@ _ic_write() {
     stage_summary_write "$dir/issue-check-summary.md" "issue-check" "$o" "$r" "${b:-- $r}"
 }
 
-# rc 1 when the issue needs rewriting, so the runner names the stop with its reason (ADR-054 §6).
+# _ic_finish <dir> <requirements-records> — the result and the report, drawn
+# from issue-check's open records. rc 1 when the issue needs rewriting, so the
+# runner names the stop with its reason (ADR-054 §6).
 _ic_finish() {
-    local dir="$1" reqs="$2" p kind id why quote acc fnd findings="" body="" ids="" sug="" n=0 text
-    local -A rtext=()
-    while IFS= read -r p; do
-        [[ "$p" =~ ^-[[:space:]]+([A-Za-z0-9]+-[0-9]+):[[:space:]]*(.*)$ ]] && rtext["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
-    done <<< "$reqs"
-    for p in ${_IC_PROBLEMS[@]+"${_IC_PROBLEMS[@]}"}; do
-        IFS=$'\t' read -r kind id why quote acc <<< "$p"
-        text="$id (${rtext[$id]:-}) ${_IC_WORDS[$kind]}: $why — $quote — ACCEPTED IF: $acc"
-        findings+="report"$'\t'"$text"$'\n'; body+="- $text"$'\n'
-        ids+="${ids:+, }$id ${_IC_WORDS[$kind]}"; n=$(( n + 1 ))
-    done
-    local total=${#rtext[@]}
+    local dir="$1" rf="$2" o n=0 total=0 body="" ids="" data=""
+    # One jq (ADR-065): the total, the count, the names, the result's data and
+    # the report, split in the shell.
+    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ"'
+        {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
+        | ([$rq[0].records[]? | select(.kind == "requirement") | {key: .id, value: rec_words}] | from_entries) as $words
+        | ([$rq[0].records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge"))] | length) as $total
+        | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+        | [$open[] | select(.fields.type != "suggest") | (.fields.about[0] // "") as $a
+            # Its latest words name the requirement first (_ic_hold): the
+            # words of the requirement follow its id.
+            | (rec_words | ltrimstr($a + " ")) as $t
+            | {line: "\($a) (\($words[$a] // "")) \($t) — \(.fields.quote // "")", name: "\($a) \($w[.fields.type] // "does not hold")"}] as $p
+        | [$open[] | select(.fields.type == "suggest") | .text] as $s
+        | [$total, ($p | length), ([$p[].name] | join(", ")),
+           ({findings: [], suggested: $s, problems: ($p | length)} | tojson),
+           ([$p[] | "- \(.line)"] | join("\n")) + "\n\nA better set of requirements for the issue:\n" + ([$s[] | "- \(.)"] | join("\n"))]
+        | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-check-records.json" 2>/dev/null)" || o=""
+    if [[ -n "$o" ]]; then
+        total="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"
+        ids="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; data="${o%%$'\x1e'*}"; body="${o#*$'\x1e'}"
+    fi
     if (( n == 0 )); then
         _ic_emit "issue_check.judged" "verdict=pass" "problems=0"
         _ic_write "$dir" pass "every requirement still holds against the system as it is ($total checked)" \
             '{"findings":[]}' "- every requirement the issue states is still needed by the system as it is"
         return 0
     fi
-    body+=$'\n'"A better set of requirements for the issue:"$'\n'
-    for p in "${_IC_SUGGEST[@]}"; do body+="- $p"$'\n'; sug+="${sug:+; }$p"; done
-    # The better set is an open item too, so the run's last comment shows it.
-    findings+="report"$'\t'"The issue needs rewriting — a better set of requirements for it: $sug — ACCEPTED IF: the issue is rewritten with requirements that still hold against the system as it is"$'\n'
-    # sigpipe-ok: stage_findings_route_each reads all of its input
-    fnd="$(printf '%s' "$findings" | stage_findings_route_each "$dir" issue-check design-findings "$_IC_FCODE")"
-    [[ "$fnd" == "["* ]] || fnd="[]"
-    local data sj
-    sj="$(printf '%s\n' "${_IC_SUGGEST[@]}" | jq -Rnc '[inputs | select(length > 0)]' 2>/dev/null)" || sj="[]"
-    data="$(jq -nc --argjson f "$fnd" --argjson s "${sj:-[]}" --argjson n "$n" '{findings: $f, suggested: $s, problems: $n}' 2>/dev/null)" || data='{"findings":[]}'
     _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=$n"
     _ic_write "$dir" misconfigured \
         "the issue needs rewriting: $n of $total requirement(s) no longer hold against the system as it is — $ids; issue-check's report suggests a better set" \
@@ -228,13 +180,19 @@ issue_check_run() {
     local art="${ZBUILD_ARTIFACT_DIR:-}"
     [[ -n "$art" ]] || { [[ -n "$state_file" ]] && art="$(dirname "$state_file")/artifacts"; }
     [[ -n "$art" ]] && mkdir -p "$art" 2>/dev/null || { printf 'issue-check: no artifact directory to write to\n' >&2; return 1; }
-    local issue="" req_f="" reqs=""
+    local issue="" req_f="" reqs="" msg="" ids=""
     issue="$(earlier_issue_text "$art" 2>/dev/null || true)"
     req_f="$(earlier_requirements "$art" 2>/dev/null || true)"
-    declare -F acceptance_requirements_list >/dev/null 2>&1 && reqs="$(acceptance_requirements_list "$req_f")"
-    # #2678 R2: a limit is a requirement record it sees, so it is judged too.
-    local _lims=""; declare -F acceptance_limits_list >/dev/null 2>&1 && _lims="$(acceptance_limits_list "$req_f")"
-    [[ -n "$_lims" ]] && reqs+="${reqs:+$'\n'}$_lims"
+    # #2678 R2: every requirement record it sees, a limit too, drawn by the
+    # shared renderer; the message carries them.
+    if [[ -n "$req_f" && -s "$req_f" ]]; then
+        ids="$(jq -r '[.records[]? | select(.kind == "requirement" and (.state == "open" or .state == "rejudge")) | .id] | join(" ")' "$req_f" 2>/dev/null)"
+        if [[ -n "$ids" ]]; then
+            msg="$(zb_rec_message engine issue-check "$ids" "" "$req_f" 2>/dev/null)" \
+                && reqs="$(zb_rec_render_prompt "$msg" "$req_f" 2>/dev/null)" \
+                || { _ic_write "$art" broken "issue-check could not read intake's requirement records ($req_f)"; return 1; }
+        fi
+    fi
     if [[ -z "$reqs" ]]; then
         # A goal run has no issue; an issue run whose list is missing is broken.
         if [[ -n "$issue" && -z "$req_f" ]]; then
@@ -257,40 +215,34 @@ issue_check_run() {
         _ic_write "$art" misconfigured "the prompt could not be composed — the engine's blocks are missing; the issue was not checked"
         return 1
     fi
-    # ADR-060 §6: an answer that cannot be used is asked again once, with what
-    # was wrong; a failed call is not.
-    local raw="" rc=0 ask="$framed" _try
-    for _try in 1 2; do
-        raw=""; rc=0
-        if declare -f route_to_model >/dev/null 2>&1; then raw="$(route_to_model "$tier" "$ask")" || rc=$?; else rc=1; fi
-        [[ $rc -eq 0 ]] || break
-        _ic_plain_v raw "$raw"
-        zb_reply_join_v raw "$raw"
-        _ic_parse "$raw" "$reqs" "$root"
-        [[ -z "$_IC_PROBLEM" ]] && break
-        ask="$(stage_prompt_reask "$framed" "$_IC_PROBLEM" "$raw")"
-    done
-    if [[ $rc -ne 0 ]]; then
-        local _v="" _reason="" _disp="broken"
-        declare -f _llm_router_classify >/dev/null 2>&1 && _llm_router_classify "$rc" _v _reason 2>/dev/null
-        declare -f router_reason_disposition >/dev/null 2>&1 \
-            && _disp="$(router_reason_disposition "${_reason:-router_rc_nonzero}")"
-        _ic_write "$art" "$_disp" "the model call failed (${_reason:-rc=$rc}) — the issue was not checked"
-        return 1
-    fi
-    if [[ -n "$_IC_PROBLEM" ]]; then
+    # ADR-060 §6, ADR-077 §8: the reply in the record form, through the one
+    # take: a reply that cannot be used is asked again once, with what was
+    # wrong; a failed call is not.
+    local rc=0 rec="$art/issue-check-records.json"
+    _IC_REC="$rec" _IC_REQS="$ids" _IC_REPO="$root" _IC_SAID="" _IC_TIER="$tier"
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-check\",\"prefix\":\"${_IC_PREFIX:-IC}\",\"creates\":[\"finding\"]}" \
+        _ic_hold "$framed" "${_IC_TIER:-T2}" > /dev/null 2>&1 || rc=$?
+    case "$rc" in
+        0) ;;
+        4)  local _v="" _reason="" _disp="broken"
+            declare -f _llm_router_classify >/dev/null 2>&1 && _llm_router_classify "$_ZB_REC_TAKE_ASK_RC" _v _reason 2>/dev/null
+            declare -f router_reason_disposition >/dev/null 2>&1 \
+                && _disp="$(router_reason_disposition "${_reason:-router_rc_nonzero}")"
+            _ic_write "$art" "$_disp" "the model call failed (${_reason:-rc=$_ZB_REC_TAKE_ASK_RC}) — the issue was not checked"
+            return 1 ;;
         # ADR-054 §6a: the stage ran but its answer cannot be used — retry.
-        _ic_write "$art" unusable "the answer could not be used, even when asked again: $_IC_PROBLEM — the issue was not checked"
-        return 0
-    fi
-    # #2678 R2: its judgements as its records; a write that fails ends it broken.
-    # The library's message from its stderr; nothing else is printed.
+        2)  _ic_write "$art" unusable "the answer could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: } — the issue was not checked"
+            return 0 ;;
+        *)  _ic_write "$art" broken "issue-check could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"
+            return 1 ;;
+    esac
     local _rm=""
-    if ! _rm="$(_ic_records_write "$art" "$req_f" 2>&1)"; then
+    if ! _rm="$(_ic_records_close "$rec" "$req_f" "$_IC_SAID" 2>&1)"; then
         _ic_write "$art" broken "issue-check could not write its records: ${_rm:-the records write failed}"
         return 1
     fi
-    _ic_finish "$art" "$reqs"
+    _ic_finish "$art" "$req_f"
 }
+
 
 issue_check_cleanup() { return 0; }

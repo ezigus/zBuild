@@ -36,6 +36,18 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
@@ -59,13 +71,13 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
 kill -TERM "$$"
-echo "  ✓ [SPEC-1] survives a TERM"
+echo "  ✓ [DSSPEC-1] survives a TERM"
 EOF
     # S2: its own ✗ first, then the self-signal.
     cat > tests/s2-test.sh <<'EOF'
 #!/usr/bin/env bash
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
-if [[ -f "$impl" ]]; then echo "  ✓ [SPEC-2] handler installed"; else echo "  ✗ [SPEC-2] handler installed"; fi
+if [[ -f "$impl" ]]; then echo "  ✓ [DSSPEC-2] handler installed"; else echo "  ✗ [DSSPEC-2] handler installed"; fi
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
 kill -TERM "$$"
@@ -78,32 +90,22 @@ impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
 kill -TERM "$$"
-echo "  ✓ [SPEC-3] still fine"
+echo "  ✓ [DSSPEC-3] still fine"
 EOF
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: handler + self-signalling tests"
 )
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF'
-```acceptance
-SPEC-1[change]: survives a TERM
-SPEC-2[change]: handler installed
-SPEC-3[code]: still fine
-TESTFILES:
-SPEC-1: tests/s1-test.sh
-SPEC-2: tests/s2-test.sh
-SPEC-3: tests/s3-test.sh
-```
-EOF
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+_design_at "$DM" $'DSSPEC: proposed — survives a TERM\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives a TERM\n\nDSSPEC: proposed — handler installed\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: handler installed\n\nDSSPEC: proposed — still fine\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: still fine\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 
 print_test_section "S1–S3: a file that dies on a signal"
 OUT="$(ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$DM" "$REPO" 2>/dev/null || true)"
 assert_eq "[S1] no verdict before the signal → killed_by_signal" \
-    "NEGCTL FAIL SPEC-1 killed_by_signal" "$(grep 'SPEC-1' <<< "$OUT" || true)"
+    "NEGCTL FAIL DSSPEC-1 killed_by_signal" "$(grep 'SPEC-1' <<< "$OUT" || true)"
 assert_eq "[S2] a ✗ printed before the signal is still evidence → the control holds" \
-    "NEGCTL PASS SPEC-2" "$(grep 'SPEC-2' <<< "$OUT" || true)"
+    "NEGCTL PASS DSSPEC-2" "$(grep 'SPEC-2' <<< "$OUT" || true)"
 assert_eq "[S3] a file that dies on a signal on both sides → killed_by_signal" \
-    "NEGCTL FAIL SPEC-3 killed_by_signal" "$(grep 'SPEC-3' <<< "$OUT" || true)"
+    "NEGCTL FAIL DSSPEC-3 killed_by_signal" "$(grep 'SPEC-3' <<< "$OUT" || true)"
 if grep -q 'timeout' <<< "$OUT"; then
     assert_fail "[S1] nothing here is reported as a timeout" "$(grep timeout <<< "$OUT")"
 else
@@ -115,12 +117,12 @@ if command -v gtimeout >/dev/null 2>&1 || command -v timeout >/dev/null 2>&1; th
     REPO4="$(setup_git_temp_repo negctl-signal-repo4)"
     ( cd "$REPO4" || exit 1; "$GIT" checkout -q -b feature; mkdir -p tests
       printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
-      printf '#!/usr/bin/env bash\n# [SPEC-1] slow\nsleep 30\n' > tests/slow-test.sh
+      printf '#!/usr/bin/env bash\n# [DSSPEC-1] slow\nsleep 30\n' > tests/slow-test.sh
       chmod +x tests/slow-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m slow )
-    printf '```acceptance\nSPEC-1: slow\nTESTFILES:\ntests/slow-test.sh\n```\n' > "$REPO4/design.md"
-    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$REPO4/design.md" "$REPO4" 2>/dev/null || true)"
-    assert_eq "[S4] a run the timer stops → NEGCTL ERROR timeout:SPEC-1" \
-        "NEGCTL ERROR timeout:SPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
+    _design "$REPO4" $'DSSPEC: proposed — slow\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: slow\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+    OUT4="$(ZBUILD_NEGCTL_TIMEOUT=1 ZBUILD_NEGCTL_KILL_GRACE=1 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO4##*/}/design-records.json" "$REPO4" 2>/dev/null || true)"
+    assert_eq "[S4] a run the timer stops → NEGCTL ERROR timeout:DSSPEC-1" \
+        "NEGCTL ERROR timeout:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
 else
     assert_pass "[S4] skipped — no timeout binary"
 fi
@@ -133,18 +135,18 @@ REPO6="$(setup_git_temp_repo negctl-signal-repo6)"
 #!/usr/bin/env bash
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || kill -KILL "$$"
-echo "  ✓ [SPEC-1] survives"
+echo "  ✓ [DSSPEC-1] survives"
 EOF2
   chmod +x tests/k-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m k )
-printf '```acceptance\nSPEC-1[change]: survives\nTESTFILES:\nSPEC-1: tests/k-test.sh\n```\n' > "$REPO6/design.md"
-OUT6="$(_ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$REPO6/design.md" "$REPO6" 2>/dev/null || true)"
-assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:SPEC-1 (infra)" \
-    "NEGCTL ERROR sigkill:SPEC-1" "$(grep 'SPEC-1' <<< "$OUT6" || true)"
+_design "$REPO6" $'DSSPEC: proposed — survives\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: survives\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+OUT6="$(_ACCEPTANCE_TIMEOUT_KILL_OK=no ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$REPO6" 2>/dev/null || true)"
+assert_eq "[S6] rc=137 with no kill-after → NEGCTL ERROR sigkill:DSSPEC-1 (infra)" \
+    "NEGCTL ERROR sigkill:DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT6" || true)"
 
 print_test_section "S8: the gate reports a sigkill like a timeout"
 _st8="$REPO6/.zbuild-state"; mkdir -p "$_st8/artifacts" "$_st8/events"
-cp "$REPO6/design.md" "$_st8/artifacts/design.md"
-printf '{"inputs":{"design":"%s"}}\n' "$_st8/artifacts/design.md" > "$_st8/stage-inputs.json"
+cp "$TEST_TEMP_DIR/designs/${REPO6##*/}/design-records.json" "$_st8/artifacts/design-records.json"
+printf '{"inputs":{"design":"%s"}}\n' "$_st8/artifacts/design-records.json" > "$_st8/stage-inputs.json"
 : > "$_st8/events/events.jsonl"
 ( cd "$REPO6" || exit 1
   export ZBUILD_EVENTS_DIR="$_st8/events" ZBUILD_EVENTS_JSONL="$_st8/events/events.jsonl"
@@ -156,7 +158,7 @@ printf '{"inputs":{"design":"%s"}}\n' "$_st8/artifacts/design.md" > "$_st8/stage
 assert_contains "[S8] the negctl_sigkill event is emitted" \
     "$(cat "$_st8/events/events.jsonl" 2>/dev/null)" "acceptance.gate.negctl_sigkill"
 _sum8="$(cat "$_st8/artifacts/acceptance-summary.txt" 2>/dev/null)"
-assert_contains "[S8] the summary carries the sigkill line" "$_sum8" "NEGCTL ERROR sigkill:SPEC-1"
+assert_contains "[S8] the summary carries the sigkill line" "$_sum8" "NEGCTL ERROR sigkill:DSSPEC-1"
 assert_contains "[S8] ...enriched with the SPEC's design text" "$_sum8" "design : survives"
 
 print_test_section "S5: the gate's class and wording"

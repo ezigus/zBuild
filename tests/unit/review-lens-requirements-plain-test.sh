@@ -34,34 +34,26 @@ source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1
 # #2508: a requirement's test files are found by its tag in the repo's test
 # folders — a git repo of its own, so the engine's tests are not searched.
 R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests/unit"; git -C "$R" init -q
-printf 'assert "[SPEC-1] it writes" 1 1\n' > "$R/tests/unit/x-test.sh"
-printf 'assert "[SPEC-2] the docs say" 1 1\n' > "$R/tests/unit/y-test.sh"
+printf 'assert "[DSRSLT-1] it writes" 1 1\n' > "$R/tests/unit/x-test.sh"
+printf 'assert "[DSDOCS-1] the docs say" 1 1\n' > "$R/tests/unit/y-test.sh"
 export ZBUILD_REPO_ROOT="$R"
-D="$TEST_TEMP_DIR/design.md"
-cat > "$D" <<'EOF'
-# Design
-
-```acceptance
-SPEC-1[code]: the stage writes its result on every exit
-SPEC-2[no-code]: the docs describe the result file
-SPEC-3[done]: the dry run opens no PR evidence: plugins/agent/x/plugin.sh:12 tests/unit/z-test.sh
-SPEC-4[doc]: the stage doc says where the result goes
-WIRING: plugins/agent/x/plugin.sh
-```
-EOF
+# Design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+D="$(ZBUILD_RUN_ID=lens-plain ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it exits\nparts: Then: its result is written\n\nDSDOCS: proposed — the docs describe the result file\ntype: spec\ntag: no-code\nrequirements: RQRSLT-1\nparts: When: the docs are read\nparts: Then: they describe it\n\nDSDRYR: proposed — the dry run opens no PR\ntype: spec\ntag: done\nrequirements: RQRSLT-1\nevidence: plugins/agent/x/plugin.sh | dry_run_guard\nparts: When: a dry run runs\nparts: Then: no PR is opened\n\nDSSDOC: proposed — the stage doc says where the result goes\ntype: spec\ntag: doc\nrequirements: RQRSLT-1\n\nDSWIRE: proposed — x\ntype: wiring\nfiles: plugins/agent/x/plugin.sh')"
 printf '{"inputs":{"design":"%s"}}\n' "$D" > "$TEST_TEMP_DIR/si.json"
 _ctx="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/si.json" _rl_context "" 2>/dev/null)"
 
-assert_contains "[L1] a [code] requirement says it is new behaviour" "$_ctx" "SPEC-1 (new behaviour):"
+assert_contains "[L1] a [code] requirement says it is new behaviour" "$_ctx" "DSRSLT-1 (new behaviour):"
 # #2304 (ADR-069): each status in plain words, and the evidence a done one names.
 assert_contains "[L5] a [no-code] requirement says it changes no behaviour" "$_ctx" \
-    "SPEC-2 (work that changes no behaviour):"
+    "DSDOCS-1 (work that changes no behaviour):"
 assert_contains "[L5] a [done] requirement says the code already does it" "$_ctx" \
-    "SPEC-3 (already done — the code already does this): the dry run opens no PR"
+    "DSDRYR-1 (already done — the code already does this): the dry run opens no PR"
 assert_contains "[L6] a [doc] requirement says it is a doc change" "$_ctx" \
-    "SPEC-4 (a doc change — no test checks it): the stage doc says where the result goes"
+    "DSSDOC-1 (a doc change — no test checks it): the stage doc says where the result goes"
 assert_contains "[L5] ...and names what shows it" "$_ctx" \
-    "shown by: plugins/agent/x/plugin.sh:12 tests/unit/z-test.sh"
+    "shown by: plugins/agent/x/plugin.sh | dry_run_guard"
 if grep -qF 'must keep working' <<< "$_ctx"; then
     assert_fail "[L5] no requirement is called 'must keep working'" "found in the lens context"
 else
@@ -75,7 +67,7 @@ for _k in '[code]:' '[no-code]:' '[done]:' ' evidence: ' 'WIRING:' 'TESTFILES:';
         assert_pass "[L3] the lens is not shown the raw key '$_k'"
     fi
 done
-assert_contains "[L4] SPEC-1's test file is named" "$_ctx" "checked by: tests/unit/x-test.sh"
+assert_contains "[L4] DSRSLT-1's test file is named" "$_ctx" "checked by: tests/unit/x-test.sh"
 
 cleanup_test_env
 print_test_results

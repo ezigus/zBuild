@@ -54,7 +54,7 @@ source "$_RL_ROOT/scripts/lib/prior-output-reader.sh"
 # #2364: earlier work is found by what it contains, never by which stage made it.
 # shellcheck source=../../../scripts/lib/earlier-output.sh
 source "$_RL_ROOT/scripts/lib/earlier-output.sh"
-# extract_acceptance_block: the SPECs a lens judges the change against.
+# The acceptance readers: the SPECs a lens judges the change against (design's records).
 # shellcheck source=../../../scripts/lib/acceptance-block.sh
 source "$_RL_ROOT/scripts/lib/acceptance-block.sh"
 # registry.sh is idempotent (guard flag).

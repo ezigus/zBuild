@@ -12,17 +12,72 @@ takes:
   - topic: design-findings
     for: "what the design must change: a requirement it misses or gets wrong, its acceptance contract or WIRING, a Given or Then no test can meet"
 description: |
-  Design stage agent. Invokes the LLM (T2) to produce an ADR-style design.md
-  with a ```steps block of ordered work items (#2445: the plan stage is gone)
-  and the acceptance contract. It names no files (#2508): no scope block and no
-  test file per requirement; a requirement it does not understand is an
-  UNCLEAR line, with the assumption it went on with.
+  Design stage agent. Invokes the LLM (T2) to write the design as its records
+  (#2678): each decision, each SPEC of its acceptance contract, each ordered
+  work step (#2445: the plan stage is gone), the wiring and the checks it
+  supersedes, in the record reply form. It names no test files (#2508); a part
+  of the issue it does not understand is a question, with the reading it went on
+  with. Its records are checked by script, then by a second call, its validator.
   # legacy-citation: pipeline-stages-intake.sh:1004 (stage_design)
 
-# #2677 (ADR-077): shown the findings other stages keep as records that are
-# the design's to fix (fix: design; its takes: design-findings).
+# #2677, #2678 (ADR-077): design keeps its design as records — no design.md —
+# and every reader reads them; it sees the issue's requirements and the
+# findings other stages raise about its records or its kind.
 records:
-  sees: [finding]
+  creates: [design-part, finding]
+  sees: [finding, requirement]
+  kinds:
+    design-part:
+      description: "how the change will be built, in design's words: each decision, each SPEC (a behaviour a test must show), each step build follows, the wiring, the checks it supersedes, and its title"
+      words:
+        proposed: "design holds it as part of the design"
+        removed: "design took it out of the design"
+        holds: "a stage checked it and found it right as it stands"
+    finding:
+      description: "what design's own checks find wrong in its design, and its questions about the issue"
+      words:
+        open: "design's check finds it, or design asks it"
+        confirmed: "design's check finds it again"
+        overturned: "design's check found it was not so"
+        closed: "design's check no longer finds it, or design no longer asks it"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    design-part:
+      spec:
+        description: "a behaviour the change must show, with its tag (code, no-code, doc, done), the requirements it covers, its parts (Given, When, Then) and, when done, its evidence"
+        raise_when: "when no test can show it, it misses or contradicts a requirement, or it is already true"
+        fields: [tag, requirements, parts, evidence]
+      step:
+        description: "one piece of work build does, with the one file it changes (areas) and the SPECs it serves"
+        raise_when: "when it touches the wrong code, serves no SPEC, or cannot be done as written"
+        fields: [areas, serves]
+      wiring:
+        description: "the existing files where the new code joins the system, or none"
+        raise_when: "when a file is missing, in a test folder, or not where the code joins"
+        fields: [files]
+      supersedes:
+        description: "a check of a test file the change makes wrong on purpose, with its tag and why"
+        raise_when: "when the check is not one the change must break"
+        fields: [path, tag]
+      decision:
+        description: "one decision of the design, in its words"
+        raise_when: "when it contradicts a requirement, the code or an ADR"
+        fields: []
+      title:
+        description: "the design's title"
+        raise_when: "never"
+        fields: []
+    finding:
+      own-check:
+        description: "a check of design's own found its design wrong (a script check, or its validator)"
+        raise_when: "never: design raises it itself"
+        fields: [check, kinds, about, quote]
+      question:
+        description: "a part of the issue design could read more than one way, with the readings and the one it took"
+        raise_when: "never: design raises it itself"
+        fields: [kinds, about, quote]
 
 hooks:
   run: design_stage_run
@@ -40,8 +95,6 @@ provides:
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
-    - design.stray.conflict
-    - design.stray.recovered
     - design.checks.failed
     # #2464, #2466 (ADR-072 §4): a kept answer saved, used instead of a call,
     # or found stale and judged again — one event per item.
@@ -80,39 +133,39 @@ personas:
   coverage: quality-assurance
 
 outputs:
-  - id: design
+  # #2678 (ADR-077): the design is design's records — the acceptance contract,
+  # the work plan and the wiring are found by what this file holds.
+  - id: design_records
     topic: ask
-    description: "the design: its decisions, its acceptance contract (requirements, WIRING) and the questions it could not settle"
-    path: "${artifact_dir}/design.md"
-    type: design.md@1
-    format: markdown
-    required: true
-  # #2445: the design's ordered work steps, from its ```steps block — the work
-  # plan build and pr-open find by what it contains (a `steps` list).
-  - id: work_steps
-    topic: ask
-    description: "the ordered work items that deliver the change, each with the areas of the code it is about"
-    path: "${artifact_dir}/design-steps.json"
-    type: design-steps.json@1
+    description: "the design as design's records: each decision, each SPEC (its tag, the requirements it covers, its parts), each step (its areas and the SPECs it serves), the wiring, the checks it supersedes; its own findings and questions"
+    path: "${artifact_dir}/design-records.json"
+    type: records.json@2
     format: json
-    required: false
-  # ADR-068 §8: the working copy the model writes. It becomes design.md when it
-  # passes design's checks; one still on disk is a try that did not pass, and
-  # the next run starts from it.
-  - id: design_draft
-    topic: ask
-    description: "design's working copy, before its checks pass"
-    path: "${artifact_dir}/design-draft.md"
-    type: design.md@1
-    format: markdown
-    required: false
+    required: true
   # ADR-054 §5 (#1844): the v2 result file is the primary output, so the engine
   # reads design's verdict, disposition and reason (a timed-out design is seen
   # as timed_out, not as "design.md present"). Written on every exit after
   # the model call (plugin.sh), so it is never stale.
+  # ADR-068 §6: a finding of a stage that keeps no records yet (#2679), which
+  # design answers not mine naming the kind that must change, is handed to the
+  # stages that fix it (stage-record-answers.sh, _zb_stage_judge_route).
+  - id: design_test
+    topic: test-findings
+    description: "findings of stages that keep no records yet that design answered not mine for the test, each with its answer"
+    path: "${artifact_dir}/design-test-result.json"
+    type: routed-findings.json@1
+    format: json
+    required: false
+  - id: design_code
+    topic: code-findings
+    description: "findings of stages that keep no records yet that design answered not mine for the code, each with its answer"
+    path: "${artifact_dir}/design-code-result.json"
+    type: routed-findings.json@1
+    format: json
+    required: false
   - id: design_result
     topic: design-findings
-    description: "design's checks on the design; findings: a missing acceptance block, a requirement with no status, a WIRING file that is missing or is in a test folder, an issue requirement no SPEC covers, an UNCLEAR line not in its form"
+    description: "design's result: whether its records pass its checks — by script and by its validator — and why not"
     path: "${artifact_dir}/design-verdict.json"
     type: design-verdict.json@1
     format: json

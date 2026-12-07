@@ -52,39 +52,46 @@ _repo() {
     ) >/dev/null 2>&1 || return 1
     printf '%s' "$repo"
 }
-# _design <repo> <spec line>... — an acceptance block with those requirements.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-unclaimed-code}" ZBUILD_STAGE_TRY=1
+# _design <repo> <tag|words>... — design's records with those requirements, by
+# design's own reply path (#2678), written afresh beside <repo>; DF names them.
 _design() {
-    local repo="$1"; shift
-    {
-        printf '```acceptance\n'
-        printf '%s\n' "$@"
-        printf 'TESTFILES:\ntests/a-test.sh\nWIRING: none\n```\n'
-    } > "$repo/design.md"
+    local repo="$1" sp r=""; shift
+    DF="$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json"; rm -f "$DF"
+    for sp in "$@"; do
+        r+="DSSPEC: proposed — ${sp#*|}"$'\n'"type: spec"$'\n'"tag: ${sp%%|*}"$'\n'"requirements: RQSPEC-1"
+        [[ "${sp%%|*}" == "done" ]] && r+=$'\n'"evidence: tests/a-test.sh | exit 0"
+        [[ "${sp%%|*}" == "code" || "${sp%%|*}" == "done" ]] && r+=$'\n'"parts: When: it runs"$'\n'"parts: Then: ${sp#*|}"
+        r+=$'\n\n'
+    done
+    zb_test_design "${DF%/*}" "${r}DSWIRE: proposed — none"$'\n'"type: wiring"$'\n'"files: none" > /dev/null || echo "fixture: design refused the records" >&2
 }
 
 print_test_section "U1: code changed, only a [no-code] requirement"
 R1="$(_repo unclaimed-u1 scripts/x.sh docs/notes.txt tests/a-test.sh)"
-_design "$R1" "SPEC-1[no-code]: the docs explain the flag"
-OUT1="$(acceptance_unclaimed_code_check "$R1/design.md" "$R1" 2>&1)"; RC1=$?
+_design "$R1" "no-code|the docs explain the flag"
+OUT1="$(acceptance_unclaimed_code_check "$DF" "$R1" 2>&1)"; RC1=$?
 assert_eq "[U1] the check names the code file nothing claims" "UNCLAIMED_CODE scripts/x.sh" "$OUT1"
 assert_eq "[U1] ...and reports it with rc 1" "1" "$RC1"
 
 print_test_section "U2: the same change with a requirement for the code"
-_design "$R1" "SPEC-1[no-code]: the docs explain the flag" "SPEC-2[code]: x does the new thing"
-OUT2="$(acceptance_unclaimed_code_check "$R1/design.md" "$R1" 2>&1)"; RC2=$?
+_design "$R1" "no-code|the docs explain the flag" "code|x does the new thing"
+OUT2="$(acceptance_unclaimed_code_check "$DF" "$R1" 2>&1)"; RC2=$?
 assert_eq "[U2] a [code] requirement claims the code — nothing reported" "" "$OUT2"
 assert_eq "[U2] ...rc 0" "0" "$RC2"
-_design "$R1" "SPEC-1[done]: already there" "SPEC-2[change]: x does the new thing"
-OUT2b="$(acceptance_unclaimed_code_check "$R1/design.md" "$R1" 2>&1)"
-assert_eq "[U2] an old [change] requirement also claims the code" "" "$OUT2b"
-_design "$R1" "SPEC-1[guard]: an old guard"
-OUT2c="$(acceptance_unclaimed_code_check "$R1/design.md" "$R1" 2>&1)"
-assert_eq "[U2] an old [guard] alone does not (it reads as already done)" "UNCLAIMED_CODE scripts/x.sh" "$OUT2c"
+_design "$R1" "done|already there" "code|x does the new thing"
+OUT2b="$(acceptance_unclaimed_code_check "$DF" "$R1" 2>&1)"
+assert_eq "[U2] a [code] requirement beside a done one claims the code" "" "$OUT2b"
+_design "$R1" "done|an old guard"
+OUT2c="$(acceptance_unclaimed_code_check "$DF" "$R1" 2>&1)"
+assert_eq "[U2] a done requirement alone does not (what an old [guard] was)" "UNCLAIMED_CODE scripts/x.sh" "$OUT2c"
 
 print_test_section "U3: no production code changed"
 R3="$(_repo unclaimed-u3 tests/a-test.sh plugins/agent/x/tests/b-test.sh docs/guide.txt README.md sub/notes.md)"
-_design "$R3" "SPEC-1[no-code]: the docs and tests are updated"
-OUT3="$(acceptance_unclaimed_code_check "$R3/design.md" "$R3" 2>&1)"; RC3=$?
+_design "$R3" "no-code|the docs and tests are updated"
+OUT3="$(acceptance_unclaimed_code_check "$DF" "$R3" 2>&1)"; RC3=$?
 assert_eq "[U3] tests, plugin tests, docs and *.md are not production code" "" "$OUT3"
 assert_eq "[U3] ...rc 0" "0" "$RC3"
 
@@ -93,8 +100,8 @@ print_test_section "U4: through the gate"
 _gate() {
     local repo="$1" st="$1/.zbuild-state"
     mkdir -p "$st/artifacts" "$st/events"
-    cp "$repo/design.md" "$st/artifacts/design.md"
-    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design.md" > "$st/stage-inputs.json"
+    cp "$DF" "$st/artifacts/design-records.json"
+    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design-records.json" > "$st/stage-inputs.json"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1
       export ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl"
@@ -106,7 +113,7 @@ _gate() {
     printf '%s' "$st"
 }
 R4="$(_repo unclaimed-u4 scripts/x.sh tests/a-test.sh)"
-_design "$R4" "SPEC-1[no-code]: the docs explain the flag"
+_design "$R4" "no-code|the docs explain the flag"
 ST4="$(_gate "$R4")"; RES4="$ST4/artifacts/acceptance-gate-result.json"
 assert_eq "[U4] the gate fails" "fail" "$(jq -r '.outcome // empty' "$RES4" 2>/dev/null)"
 assert_contains "[U4] failures has unclaimed_code:scripts/x.sh" \
@@ -132,7 +139,7 @@ assert_contains "[U4] ...and listed in the manifest's valid_failure_classes" \
     "- unclaimed_code"
 
 R5="$(_repo unclaimed-u4b scripts/x.sh tests/a-test.sh)"
-_design "$R5" "SPEC-1[code]: x does the new thing"
+_design "$R5" "code|x does the new thing"
 ST5="$(_gate "$R5")"; RES5="$ST5/artifacts/acceptance-gate-result.json"
 assert_eq "[U4] with a [code] requirement the gate does not report unclaimed code" "" \
     "$(jq -r '.failures[]? | select(startswith("unclaimed_code"))' "$RES5" 2>/dev/null)"

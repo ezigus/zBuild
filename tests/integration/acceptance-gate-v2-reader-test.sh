@@ -28,6 +28,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate result passes the engine's v2 reader on every path (#2161)"
 setup_test_env "acceptance-gate-v2-reader"
@@ -59,7 +65,7 @@ _run_gate() {   # <repo> → RC, RESULT, STATE (state dir), EVENTS
     mkdir -p "$STATE/artifacts"
     export ZBUILD_EVENTS_DIR="$STATE/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$STATE/artifacts/design.md" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$STATE/artifacts/design-records.json" 2>/dev/null || true
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
           _ACCEPTANCE_COVERAGE_LOADED
@@ -83,15 +89,11 @@ _mk_repo() {   # <name> <head-mark ✓|✗> → path  (the gate judges tagged �
         "$GIT" checkout -q -b feature
         mkdir -p tests
         printf '#!/usr/bin/env bash\nexit 0\n' > impl.sh
-        printf '#!/usr/bin/env bash\n# [SPEC-1] fails at baseline (impl absent)\n[[ -f impl.sh ]] || exit 1\necho "%s [SPEC-1] impl present"\n[[ "%s" == "✓" ]]\n' "$2" "$2" > tests/feature-test.sh
+        printf '#!/usr/bin/env bash\n# [DSSPEC-1] fails at baseline (impl absent)\n[[ -f impl.sh ]] || exit 1\necho "%s [DSSPEC-1] impl present"\n[[ "%s" == "✓" ]]\n' "$2" "$2" > tests/feature-test.sh
         chmod +x tests/feature-test.sh impl.sh
         "$GIT" add -A; "$GIT" commit -q -m "feat"
     ) >/dev/null 2>&1
-    cat > "$repo/design.md" <<'EOF2'
-```acceptance
-SPEC-1[change]: the implementation file exists
-```
-EOF2
+    _design "$repo" $'DSSPEC: proposed — the implementation file exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the implementation file exists\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
     printf '%s' "$repo"
 }
 
@@ -122,16 +124,15 @@ assert_contains "[SPEC-2] reason names the SPEC" "$(_field reason)" "SPEC-1"
 
 # ─── SPEC-3: the no-op and the malformed paths ───────────────────────────────
 print_test_section "SPEC-3: precondition-unmet no-op and malformed block pass the reader"
-REPO_NOOP="$(_mk_repo "gate-v2-noop" "✓")"; rm -f "$REPO_NOOP/design.md"
+REPO_NOOP="$(_mk_repo "gate-v2-noop" "✓")"; rm -f "$TEST_TEMP_DIR/designs/${REPO_NOOP##*/}/design-records.json"
 set +e; _run_gate "$REPO_NOOP"; set -e
 assert_eq "[SPEC-3] no design → precondition_unmet pass" "pass|precondition_unmet" "$(_field outcome)|$(_field reason)"
 assert_eq "[SPEC-3] …reads as pass with no violation" "pass|0" "$(_read)|$(_violations)"
 assert_eq "[SPEC-3] …severity none" "none" "$(_field severity)"
 REPO_BAD="$(_mk_repo "gate-v2-bad" "✓")"
-# #2508: a block needs no TESTFILES: line any more, so the block that cannot be
-# read is one whose fence line is not the block's: the fence is there, the
-# reader finds no block.
-printf '```acceptance (broken fence)\nSPEC-1[code]: x\n```\n' > "$REPO_BAD/design.md"
+# #2678: design's records that hold no SPEC — a contract with nothing in it.
+rm -f "$TEST_TEMP_DIR/designs/${REPO_BAD##*/}/design-records.json"
+_design "$REPO_BAD" $'DSDECI: proposed — no requirement needs a test\ntype: decision'
 set +e; _run_gate "$REPO_BAD"; set -e
 assert_eq "[SPEC-3] malformed block → fail/malformed_acceptance_block" "fail|malformed_acceptance_block" "$(_field outcome)|$(_field reason)"
 assert_eq "[SPEC-3] …no violation; severity terminal" "0|terminal" "$(_violations)|$(_field severity)"
@@ -170,7 +171,7 @@ printf '{"severity":"terminal","failures":["malformed_acceptance_block"]}\n' > "
 stage_result_add "$SD/artifacts/acceptance-gate-result.json" fail "malformed_acceptance_block"
 _m="$(_cycle_member_terminal_failure "$SD" 2>/dev/null || true)"
 assert_eq "[SPEC-4] the orchestrator halts on severity=terminal (disposition=complete)" "acceptance-gate" "$_m"
-printf '{"severity":"recoverable","failures":["untagged_spec:SPEC-1"]}\n' > "$SD/artifacts/acceptance-gate-result.json"
+printf '{"severity":"recoverable","failures":["untagged_spec:DSSPEC-1"]}\n' > "$SD/artifacts/acceptance-gate-result.json"
 stage_result_add "$SD/artifacts/acceptance-gate-result.json" fail "x"
 _m="$(_cycle_member_terminal_failure "$SD" 2>/dev/null || true)"
 assert_eq "[SPEC-4] …and not on severity=recoverable" "" "$_m"

@@ -72,12 +72,30 @@ the readings you see. Pick one reading and act on it: work as if it were the
 answer. An UNCLEAR line is about what the issue means, never about how to
 build it, and it never takes the place of a decision you can make yourself.
 The question and your assumption are shown to the people who can answer it."
+# zb_question_record_rules_v <var> <prefix> — the rule a stage that writes its
+# records in the reply form is told about what is unclear in the issue (#2678;
+# decided with the user 2026-12-06: every rebuilt stage in the new shape): a
+# question is a finding of its own, with the issue's words quoted under it.
+zb_question_record_rules_v() {
+    local -n _zqr="$1"
+    _zqr="When the issue's words could mean either of two things, do not guess in
+silence, and do not leave it undecided. Write a question, a record of its own:
+${2}ASKQ: open — <the readings you see>; ASSUMED: <the reading you act on>
+kind: finding
+quote: <the issue's unclear words, copied as they are>
+The quote is the issue's own words: it is checked against the issue. Pick one
+reading and act on it: work as if it were the answer. A question is about what
+the issue means, never about how to build it, and it never takes the place of a
+decision you can make yourself. It is shown to the people who can answer it."
+}
+
 # What a stage that works from the design is told instead (#2571 R5): it asks
 # the issue's owner nothing, and works to the assumption a stage stated.
 # shellcheck disable=SC2034  # read by build's and test-author's prompts
 ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design means is the design's to settle, never yours. Never decide the issue's meaning yourself.
-Work to the design. Work to the assumption a stage stated in an UNCLEAR line under Previous work: one you think wrong is a finding for the stage that raised it, never a silent override. When the design leaves something unclear, or a stated assumption looks wrong to you, answer the finding it bears on, on its own line:
-    ANSWER <its id>: not mine — design must <what design must settle>: <why>"
+Work to the design. Work to the reading a stage took in a question under Previous work: one you think wrong is a finding for the stage that raised it, never a silent override. When the design leaves something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
+    <its id>: not-mine — design must <what design must settle>: <why>
+    kinds: design-part"
 
 # The old form (#2508): groups 1 id, 2 question, 3 assumed.
 _ZB_UNCLEAR_RE='^[[:space:]]*UNCLEAR:[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*(.*[^[:space:]])[[:space:]]*$'

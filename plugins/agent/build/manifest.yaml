@@ -31,7 +31,7 @@ records:
   sees: [finding, design-part, test]
   kinds:
     finding:
-      description: "what build found wrong in its own try: a design step refused, a file no step asks for, a change put back, a test still failing, a secret, a step waiting for another stage"
+      description: "what build found wrong in its own try (a design step refused, a file no step asks for, a change put back, a test still failing, a secret), and what it says design must settle about a step"
       words:
         open: "build found it"
         confirmed: "build found it again"
@@ -55,14 +55,14 @@ records:
         raise_when: "never: build raises it itself"
         fields: [kinds, check]
       handed:
-        description: "a finding of build's own handed to the kind that must change, with build's answer"
+        description: "what build says design must settle about a design step it cannot do as written"
         raise_when: "never: build raises it itself"
-        fields: [kinds, check, handed_at]
+        fields: [kinds, about]
     change:
       step-work:
-        description: "the files build changed for one design step"
+        description: "build's answer to one design step: done, quoting the line this change added that does it (or saying why it is not needed), or not-mine"
         raise_when: "when the change does not do what its step asks, or breaks a test"
-        fields: [step, files]
+        fields: [step, quote, files]
 
 hooks:
   run: build_stage_run
@@ -156,30 +156,26 @@ outputs:
     # ADR-020 amendment (#507): primary output; .verdict (pass|scope_violation)
     # drives indicator. Added in build-summary schema_version=3.
     primary: true
-  # #2441 (ADR-068 §6, ADR-071 §1): build's answers that a test is wrong — on
-  # test-findings (#2569), which the stage that owns the tests takes; build's
-  # code stays on change, which it does not.
-  - id: build_tests
+  # ADR-068 §6: a finding of a stage that keeps no records yet (#2679), which
+  # build answers not mine naming the kind that must change, is handed to the
+  # stages that fix it (stage-record-answers.sh, _zb_stage_judge_route).
+  - id: build_test
     topic: test-findings
-    description: "tests build says are wrong and cannot pass, each with the file and why"
-    path: "${artifact_dir}/build-tests-result.json"
-    type: build-tests.json@1
+    description: "findings of stages that keep no records yet that build answered not mine for the test, each with its answer"
+    path: "${artifact_dir}/build-test-result.json"
+    type: routed-findings.json@1
     format: json
     required: false
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
-  # written on every terminal verdict, so absence means something went wrong.
-  # #2599 (ADR-068 §6): a finding build answers "not mine" that design must
-  # settle, or that test-author handed to build, goes to design — never back.
   - id: build_design
     topic: design-findings
-    description: "findings build answered not mine that design must settle, with its answer and the finding"
+    description: "findings of stages that keep no records yet that build answered not mine for the design, each with its answer"
     path: "${artifact_dir}/build-design-result.json"
     type: routed-findings.json@1
     format: json
     required: false
   # #2677 (ADR-077): build's answers to other stages' records.
   - id: build_records
-    description: "build's answers to other stages' findings, a not mine naming who fixes it"
+    description: "build's change record for each design step, its own findings, and its answers to other stages' findings (a not mine naming the kind that must change)"
     path: "${artifact_dir}/build-records.json"
     type: records.json@2
     format: json

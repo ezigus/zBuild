@@ -7,7 +7,7 @@
 # review findings that did not — low ones, and ones already there before the
 # change — are listed, each with its lens (#2433).
 
-# Text from the plan is LLM-authored and lands in a GitHub PR body: strip ANSI,
+# Text from the design is LLM-authored and lands in a GitHub PR body: strip ANSI,
 # flatten control chars, and escape \ [ ] < > — the characters that inject
 # (a link, raw HTML). Backticks, _ and * are left alone: they are prose.
 _PR_OPEN_FINDING_JQ_DEFS='
@@ -63,9 +63,19 @@ _pr_open_compose_body() {
     local issue_num="$1" plan_json="$2" test_outcome="$3" files="$4"
     local unsettled="${5:-}" forced="${6:-false}" review="${7:-}" questions="${8:-}" others=""
     local goal="" items="" changed="" lead="---" tail="" f n=0
-    if [[ -n "$plan_json" && -f "$plan_json" ]]; then
-        goal="$(jq -r "${_PR_OPEN_FINDING_JQ_DEFS}"'(.goal // .title // "") | esc' "$plan_json" 2>/dev/null || true)"
-        items="$(jq -r "${_PR_OPEN_FINDING_JQ_DEFS}"'(.steps // .work_items // [])[]? | "- " + ((.description // .title // .id // "") | esc)' "$plan_json" 2>/dev/null || true)"
+    # #2678: the plan is design's records — its title the goal, its steps the
+    # work items, read by the one design reader.
+    declare -F zb_design_load >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/design-records.sh" 2>/dev/null
+    if [[ -n "$plan_json" && -f "$plan_json" ]] && zb_design_load "$plan_json" 2>/dev/null; then
+        # One jq: the goal on the first line (esc keeps it one line), the items
+        # after. The steps go in one --arg, split on a unit separator: a step
+        # that starts with a dash is never read as one of jq's options.
+        local _st="" _s
+        for _s in ${_ZBD_STEP_TEXT[@]+"${_ZBD_STEP_TEXT[@]}"}; do _st+="${_s//$'\x1f'/ }"$'\x1f'; done
+        items="$(jq -rn "${_PR_OPEN_FINDING_JQ_DEFS}"'($t | esc), ($s | split("\u001f")[:-1][] | "- " + esc)' \
+            --arg t "${_ZBD_TITLE:-}" --arg s "$_st" 2>/dev/null || true)"
+        goal="${items%%$'\n'*}"; [[ "$items" == *$'\n'* ]] && items="${items#*$'\n'}" || items=""
     fi
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue

@@ -55,17 +55,10 @@ _ID="$(zb_test_issue)"
 REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO/tests"
 # #2508: a SPEC's tests are found in a repository's test folders, by tag.
 git -C "$REPO" init -q
-DESIGN="$TEST_TEMP_DIR/design.md"
-cat > "$DESIGN" <<'EOF'
-# Design
-
-## Acceptance
-
-```acceptance
-SPEC-3[change]: validate writes a v2 result
-SPEC-4[change]: validate reports misconfigured
-```
-EOF
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# Design's records (#2678): DSVALD-1 and DSVALD-2, by design's own reply path.
+DESIGN="$(ZBUILD_RUN_ID=scoped ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSVALD: proposed — validate writes a v2 result\ntype: spec\ntag: code\nrequirements: RQVALD-1\nparts: When: validate runs\nparts: Then: it writes a v2 result\n\nDSVALD: proposed — validate reports misconfigured\ntype: spec\ntag: code\nrequirements: RQVALD-1\nparts: When: validate runs\nparts: Then: it reports misconfigured')"
 
 print_test_section "T1: the tag"
 assert_eq "[T1] under an issue, the id alone" "[SPEC-3]" "$(ZBUILD_ISSUE=${_ID} acceptance_spec_tag SPEC-3 2>/dev/null || true)"
@@ -73,24 +66,24 @@ assert_eq "[T1] with no issue (0)" "[SPEC-3]" "$(ZBUILD_ISSUE=0 acceptance_spec_
 assert_eq "[T1] with no issue (unset)" "[SPEC-3]" "$(env -u ZBUILD_ISSUE bash -c 'source "$1/scripts/lib/acceptance-block.sh"; acceptance_spec_tag SPEC-3' _ "$REPO_ROOT" 2>/dev/null || true)"
 
 print_test_section "T2: coverage"
-printf 'assert_eq "[#999/SPEC-3] another issue" a a\n' > "$REPO/tests/shared-test.sh"
-_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" SPEC-3 || _rc=$?
+printf 'assert_eq "[#999/DSVALD-1] another issue" a a\n' > "$REPO/tests/shared-test.sh"
+_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" DSVALD-1 || _rc=$?
 assert_eq "[T2] another issue's old tag does not cover SPEC-3" "1" "$_rc"
-printf 'assert_eq "[#%s/SPEC-3] v2 result" a a\n' "$_ID" >> "$REPO/tests/shared-test.sh"
-_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" SPEC-3 || _rc=$?
+printf 'assert_eq "[#%s/DSVALD-1] v2 result" a a\n' "$_ID" >> "$REPO/tests/shared-test.sh"
+_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" DSVALD-1 || _rc=$?
 assert_eq "[T2] this issue's old [#<issue>/SPEC-3] tag still covers it" "0" "$_rc"
-printf 'assert_eq "[#999/SPEC-3] another issue" a a\nassert_eq "[SPEC-3] v2 result" a a\n' > "$REPO/tests/shared-test.sh"
-_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" SPEC-3 || _rc=$?
+printf 'assert_eq "[#999/DSVALD-1] another issue" a a\nassert_eq "[DSVALD-1] v2 result" a a\n' > "$REPO/tests/shared-test.sh"
+_rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" DSVALD-1 || _rc=$?
 assert_eq "[T2] the id-alone tag covers it" "0" "$_rc"
 
 print_test_section "T3: the test-output scan"
 LOG="$TEST_TEMP_DIR/out.log"
 if declare -F _negctl_spec_log_check >/dev/null 2>&1; then
-    printf '  ✗ [#999/SPEC-3] another issue failing\n  ✓ [SPEC-3] v2 result\n' > "$LOG"
-    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" SPEC-3 || _rc=$?
-    assert_eq "[T3] SPEC-3 reads as passing — another issue's ✗ is not its line" "1" "$_rc"
-    printf '  ✗ [#%s/SPEC-3] v2 result failing\n' "$_ID" > "$LOG"
-    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" SPEC-3 || _rc=$?
+    printf '  ✗ [#999/DSVALD-1] another issue failing\n  ✓ [DSVALD-1] v2 result\n' > "$LOG"
+    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
+    assert_eq "[T3] DSVALD-1 reads as passing — another issue's ✗ is not its line" "1" "$_rc"
+    printf '  ✗ [#%s/DSVALD-1] v2 result failing\n' "$_ID" > "$LOG"
+    _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
     assert_eq "[T3] ...and this issue's old tag is still read" "0" "$_rc"
 else
     assert_fail "[T3] _negctl_spec_log_check is available" "not defined"
@@ -111,9 +104,9 @@ EOF
 git -C "$SR" add -A; git -C "$SR" commit -qm base
 git -C "$SR" checkout -qb "issue-${_ID}"
 cat >> "$SR/tests/shared-test.sh" <<EOF
-assert_eq "[SPEC-3] in this contract" a a
-assert_eq "[SPEC-7] stale, added by this branch" a a
-assert_eq "[#${_ID}/SPEC-8] stale old form, added by this branch" a a
+assert_eq "[DSVALD-1] in this contract" a a
+assert_eq "[DSVALD-7] stale, added by this branch" a a
+assert_eq "[#${_ID}/DSVALD-8] stale old form, added by this branch" a a
 EOF
 _ta_emit() { :; }
 # shellcheck disable=SC1090
@@ -124,8 +117,8 @@ assert_contains "[T4] a legacy tag on the default branch survives" "$_body" "[SP
 assert_contains "[T4] another issue's tag survives" "$_body" "[#1328/SPEC-2] another"
 assert_contains "[T4] this issue's old tag on the default branch survives" "$_body" "[#${_ID}/SPEC-7] on the default"
 assert_contains "[T4] sample text in a line the branch did not write survives, this issue's number and all" "$_body" "[#1805/SPEC-3] and [#${_ID}/SPEC-13]"
-assert_contains "[T4] this contract's tag survives" "$_body" "[SPEC-3] in this"
-if grep -qF "[SPEC-7] stale, added" <<< "$_body" || grep -qF "[#${_ID}/SPEC-8]" <<< "$_body"; then
+assert_contains "[T4] this contract's tag survives" "$_body" "[DSVALD-1] in this"
+if grep -qF "[DSVALD-7] stale, added" <<< "$_body" || grep -qF "[#${_ID}/DSVALD-8]" <<< "$_body"; then
     assert_fail "[T4] a stale tag on a line the branch added is removed" "still present"
 else
     assert_contains "[T4] a stale tag on a line the branch added is removed, the assertion kept" "$_body" "stale old form, added"
@@ -150,9 +143,10 @@ else
     assert_fail "[T6] the build prompt names tags with acceptance_spec_tag" "not called in prompt.sh"
 fi
 
-_design_src="$(sed -n '/You name no files/,/checked on its own/p' "${ZB_DESIGN_PLUGIN:-$REPO_ROOT/plugins/agent/design/lib/run.sh}")"
-_design_ids="$(sed -n '/The id describes the SPEC/,/need no REMOVED line/p' "$REPO_ROOT/plugins/agent/design/lib/run.sh")"
-assert_contains "[T8] ...and says the id is the tag its test carries" "$_design_ids" "The id is also the tag its test"
+# #2678: design's prompt is its record form; the whole of it is read.
+_design_src="$(cat "${ZB_DESIGN_PLUGIN:-$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh}")"
+_design_ids="$(grep -F 'id is also the tag its test' <<< "$_design_src" || true)"
+assert_contains "[T8] ...and says the id is the tag its test carries" "$_design_ids" "Its id is also the tag its test"
 if grep -qF "this issue's number" <<< "$_design_src$_design_ids"; then
     assert_fail "[T8] design no longer says a tag holds the issue's number" "found"
 else assert_pass "[T8] design no longer says a tag holds the issue's number"; fi
@@ -161,7 +155,7 @@ assert_contains "[T9] test-author: a tag on a line this branch added is its own"
 if grep -qF "issue's number" <<< "$_ta_src"; then
     assert_fail "[T9] test-author is not told a tag carries the issue's number" "found"
 else assert_pass "[T9] test-author is not told a tag carries the issue's number"; fi
-if grep -qF 'acceptance_spec_tag' <<< "$_design_src$(sed -n '/The id describes the SPEC/,/need no REMOVED line/p' "$REPO_ROOT/plugins/agent/design/lib/run.sh")"; then
+if grep -qF 'acceptance_spec_tag' <<< "$_design_ids"; then
     assert_pass "[T7] the design prompt's tagging rule names the tag with acceptance_spec_tag"
 else
     assert_fail "[T7] the design prompt's tagging rule names the tag with acceptance_spec_tag" "rule: ${_design_src:0:200}"

@@ -54,9 +54,9 @@ ${_framing}
 - When a test fails, find out why it fails before you change anything else.
 - ${_trace} A failing test is a finding. Take out a change the branch already
   has that traces to neither.
-- A done answer to a finding names each file you changed for it: ANSWER <its id>: done — <file> | <a line you added> — <what you changed>
-  Every file you change is checked: one that no step's areas hold and no done
-  answer names sends you round again.
+- An answer fixed to a finding names a file you changed for it, under it:
+  quote: <file> | <a line you added>. Every file you change is checked: one
+  that no step's areas hold and no fixed answer names sends you round again.
 - When a step is gone from the design, undo what you built for it, unless the
   current design's steps now name it: the branch's change holds only what the
   current steps and tests ask for.
@@ -86,39 +86,45 @@ it was already done before you started. If the branch already contains
 the required changes (check \`git log\` for commits + \`git diff\` for any
 remaining gap) AND no stage under Previous work has failed findings left to
 answer, emit \`LOOP_COMPLETE\` immediately. Do NOT keep iterating when there is
-nothing left to do. Every finding you are given is answered, each on its own
-line before the sentinel: \`done\` (you changed something for it), \`wrong\`
-(it does not hold, and why) or \`not mine\` (your job cannot fix it, and why).
-A finding with no answer stays open, and is shown to you again.
+nothing left to do. Every finding you are given is answered in your records
+file (below): fixed (you changed something for it), wrong (it does not hold,
+and why) or not-mine (your job cannot fix it, and why). A finding with no answer
+stays open, and is shown to you again.
 
 ### When a finding does not reproduce
 If a failing stage names a test and that test PASSES when you run it on this
-tree, say so and stop. Answer that finding, on its own line before the sentinel:
+tree, say so and stop. Answer that finding in your records file:
 
-    ANSWER <its id>: wrong — not reproduced: <the path you ran>
+    <its id>: wrong — not reproduced: <the path you ran>
 
-one line per finding. This is a REPORT, not a verdict: the pipeline re-runs the
+one for each finding. This is a REPORT, not a verdict: the pipeline re-runs the
 stage that raised the finding to check. Do not keep searching for the cause of
 a failure you cannot produce, and do not change code to chase one.
 
 ### When a test is wrong
 If a test fails on code that already does what its requirement says — the test
 itself cannot pass — do not change the code to chase it; you may not change the
-test. Answer that finding as soon as you are sure, on its own line before the
-sentinel, and stop working on that test:
+test. Answer that finding as soon as you are sure, in your records file, and
+stop working on that test:
 
-    ANSWER <its id>: wrong — the test is wrong: <test file>: <why>
+    <its id>: not-mine — the test is wrong: <test file>: <why>
+    kinds: test
 
-Say exactly why it cannot pass. The stage that owns the tests is given this
+Say exactly why it cannot pass. The stage that writes the tests is given this
 answer, and fixes the test.
 
 ### When a test should change
 If a test checks behaviour this change is meant to alter — it pins the old
 output, value or rule — the test must change, and the stage that writes the
-tests changes it. Answer its finding, on its own line before the sentinel:
+tests changes it. Answer its finding in your records file:
 
-    ANSWER <its id>: not mine — the test must change: <test file>: <why>
-    ANSWER <its id>: not mine — design must <what design must settle>: <why>
+    <its id>: not-mine — the test must change: <test file>: <why>
+    kinds: test
+
+or, when design must settle it:
+
+    <its id>: not-mine — design must <what design must settle>: <why>
+    kinds: design-part
 
 Say what the test pins and what the change makes it.
 
@@ -133,13 +139,14 @@ is decides what you do:
 1. Your code puts it where it should not: change the code to write where it is
    told (TMPDIR, HOME, or a folder the caller passes in).
 2. The code is meant to leave it, and the test does not clean it up: you may
-   not change the test. Answer, on its own line before the sentinel:
+   not change the test. Answer, in your records file:
 
-    ANSWER <its id>: wrong — the test is wrong: <test file>: needs cleanup of <what>
+    <its id>: not-mine — the test is wrong: <test file>: needs cleanup of <what>
+    kinds: test
 
 3. Every test needs the same guard: it belongs in the shared test helpers,
-   which are in the test folders — answer the finding \`not mine — the test
-   must change: <helper file>: needs <the guard>\`.
+   which are in the test folders — answer the finding not-mine, kinds: test,
+   saying the test must change: <helper file>: needs <the guard>.
 
 ### Running tests
 - Do NOT run \`npm test\`, the full suite, or \`npm run lint\` — the pipeline
@@ -233,7 +240,10 @@ _build_compose_prompt_body() {
         if [[ -n "$_acceptance_testfiles" ]]; then
             printf '\n### ACCEPTANCE TESTS (you MUST make these pass)\n'
             # #2269: build can only change code, so it is asked only for that.
-            printf 'These tests were written before your code. Make them pass by changing code only. Each requirement below is checked by the assertion labelled with its tag (for SPEC-1 of this issue: %s).\n' "$(_bp_spec_tag SPEC-1)"
+            # The example is a SPEC of this design: its ids are design's (#2678).
+            local _bp_ex="${_ZBD_SPECS[0]:-}"
+            printf 'These tests were written before your code. Make them pass by changing code only. Each requirement below is checked by the assertion labelled with its tag%s.\n' \
+                "${_bp_ex:+ (for $_bp_ex: $(_bp_spec_tag "$_bp_ex"))}"
             local _at_tf
             while IFS= read -r _at_tf; do
                 [[ -n "$_at_tf" ]] && printf -- '- %s\n' "$_at_tf"

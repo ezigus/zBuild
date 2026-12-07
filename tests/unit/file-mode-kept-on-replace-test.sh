@@ -49,19 +49,16 @@ REPO="$TEST_TEMP_DIR/repo"; mkdir -p "$REPO/tests"
 # #2508: a SPEC's tests are found in the test folders of a repository.
 git -C "$REPO" init -q -b main; git -C "$REPO" config user.email t@t; git -C "$REPO" config user.name t
 git -C "$REPO" commit -q --allow-empty -m base; git -C "$REPO" checkout -qb work   # #2520: the step reads the branch's lines
-DESIGN="$TEST_TEMP_DIR/design.md"
-cat > "$DESIGN" <<'EOF'
-```acceptance
-SPEC-1[change]: kept
-```
-EOF
-printf '#!/usr/bin/env bash\n# [#%s/SPEC-1] kept\n# [#%s/SPEC-9] stale\n' "$_ID" "$_ID" > "$REPO/tests/t-test.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+DESIGN="$(ZBUILD_RUN_ID=fmode ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSKEPT: proposed — kept\ntype: spec\ntag: code\nrequirements: RQKEPT-1\nparts: When: it runs\nparts: Then: it is kept')"
+printf '#!/usr/bin/env bash\n# [#%s/DSKEPT-1] kept\n# [#%s/DSKEPT-9] stale\n' "$_ID" "$_ID" > "$REPO/tests/t-test.sh"
 chmod 755 "$REPO/tests/t-test.sh"
 _ta_emit() { :; }
 # shellcheck disable=SC1090
 source <(sed -n '/^_ta_drop_stale_tags()/,/^}/p' "$REPO_ROOT/plugins/agent/test-author/plugin.sh")
 ZBUILD_ISSUE="$_ID" _ta_drop_stale_tags "$DESIGN" "$REPO" >/dev/null 2>&1 || true
-if grep -qF "SPEC-9]" "$REPO/tests/t-test.sh"; then
+if grep -qF "DSKEPT-9]" "$REPO/tests/t-test.sh"; then
     assert_fail "[P2] fixture: the stale tag was dropped" "it is still there"
 else
     assert_pass "[P2] fixture: the stale tag was dropped"

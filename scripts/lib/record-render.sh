@@ -168,8 +168,15 @@ zb_rec_render_prompt() {
             else [$ids[] | $ix[.] | . as $r | ($m.seen[$r.id] // $r.state) as $st
               | select($owed[$r.id] or (($rules[$r.kind].closed // []) | index($st) | not))
               | "\($r.id): \($st | word | cleanc) — \($r.text | onprompt)"
-                + ([$r.fields | to_entries[] | "\n\(.key | cleanc): \(.value | val | onprompt)"] | join(""))
-                + ([$r.answers[] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | onprompt)"] | join(""))]
+                # A list its kind marks lines: one field line an item (#2678).
+                + ([$r.fields | to_entries[] | . as $f
+                    | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
+                      then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
+                      else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
+                # Its latest three answers, each at most 500 characters, the
+                # earlier ones counted (ADR-072 §5'"'"'s caps; review on #2718).
+                + (($r.answers | length) as $na | if $na > 3 then "\n(\($na - 3) earlier answers not shown)" else "" end)
+                + ([$r.answers[-3:][] | "\nanswer from \(.by | word | cleanc): \(.state | word | cleanc) (seen \(.seen | word | cleanc)\(if .current then "" else ", before its latest move" end)) — \(.text | if length > 500 then .[:499] + "…" else . end | onprompt)"] | join(""))]
             | join("\n\n") end end;' "${_ZB_REC_PATS[@]}" --rawfile mraw /dev/fd/5 -- "$@" 5<<< "$_msg" || return
     _res="$_ZB_REC_VIEW_OUT"
     [[ -z "$_res" ]] || printf '%s\n' "$_res"

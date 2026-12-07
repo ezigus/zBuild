@@ -13,7 +13,7 @@
 #
 # Then every other changed code file (ADR-036, 2026-10-11), listed by git, is
 # put back the same way: some test must fail without it, or
-# REACHABILITY FAIL untested_change <file> (<file>@step-<n> when step <n>
+# REACHABILITY FAIL untested_change <file> (<file>@<step id> when that step
 # names it, #2575). When the design has steps, a file it names nowhere is
 # REACHABILITY FAIL unasked_change <file>. A file whose only changes are
 # comments or blank lines, a deleted file, tests, docs/ and Markdown are skipped.
@@ -276,7 +276,7 @@ _reachability_print() {
 #   REACHABILITY PASS <target>        — ≥1 testfile flips pass→fail; wiring load-bearing
 #   REACHABILITY FAIL inert_wiring <target>  — no testfile flips; wiring is inert
 #   REACHABILITY PASS change <file>   — ≥1 testfile flips with <file> put back
-#   REACHABILITY FAIL untested_change <file>[@step-<n>] — no testfile flips with
+#   REACHABILITY FAIL untested_change <file>[@<step id>] — no testfile flips with
 #                                       <file> put back (the step that names it)
 #   REACHABILITY FAIL unasked_change <file>  — the same, and the design (which
 #                                       has steps) names <file> nowhere (#2575)
@@ -390,7 +390,7 @@ acceptance_reachability_check() {
         if [[ "${_ZB_DESIGN_STEP_COUNT:-0}" -gt 0 ]]; then
             zb_design_names_v _cov "$cf" _asked_steps _asked_words
             case "$_cov" in
-                step:*) _um="@step-${_cov#step:}" ;;
+                step:*) _um="@${_cov#step:}" ;;
                 named) ;;
                 *) _uw=unasked_change ;;
             esac

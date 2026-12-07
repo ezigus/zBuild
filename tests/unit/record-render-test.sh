@@ -351,4 +351,16 @@ cp "$DS2" "$SV/"
 assert_eq "[D17] for people, each stage's status, never merged" "yes" \
     "$(_has "$(zb_rec_render_people "$SV" terminal "$DS2" "$BD3" "$TB3")" "$_dq [proposed; status holds by build, holds by test-author]")"
 
+# D18 (review on #2718; ADR-072 §5's caps): a record's answers in a prompt are
+# its latest three, each at most 500 characters, the earlier ones counted.
+RQ4="$T/records-rq4.json"; QA4="$T/records-qa4.json"; _r4=""
+zb_rec_new_v _r4 "$RQ4" intake requirement RQMANY "a requirement answered many times"
+for _i in 1 2 3 4; do _ans "$QA4" issue-acceptance "$_r4" holds "answer number $_i" "$RQ4"; done
+_ans "$QA4" issue-acceptance "$_r4" holds "$(printf 'long %.0s' {1..200})" "$RQ4"
+_p18="$(zb_rec_render_prompt "$(zb_rec_message engine x "$_r4" "" "$RQ4" "$QA4")" "$RQ4" "$QA4")"
+assert_eq "[D18] a record's answers in a prompt: its latest three, the earlier ones counted" "0|0|1|1|yes" \
+    "$(grep -c 'answer number 1' <<< "$_p18")|$(grep -c 'answer number 2' <<< "$_p18")|$(grep -c 'answer number 3' <<< "$_p18")|$(grep -c 'answer number 4' <<< "$_p18")|$(_has "$_p18" "2 earlier answers not shown")"
+assert_eq "[D18] ...each at most 500 characters" "yes" \
+    "$(awk '/long long/ { if (length($0) <= 620) ok = 1 } END { print ok ? "yes" : "no" }' <<< "$_p18")"
+
 print_test_results

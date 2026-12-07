@@ -29,7 +29,7 @@ records:
   sees: [requirement]
   kinds:
     finding:
-      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it"
+      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it; or a better requirement the issue could state instead"
       words:
         open: "issue-check finds the requirement does not hold"
         confirmed: "issue-check finds it again"
@@ -52,6 +52,10 @@ records:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
         raise_when: "never: issue-check raises it itself"
         fields: [about, kinds, quote]
+      suggest:
+        description: "a requirement the issue could state instead, given the system as it is: one of a better set, made when a requirement does not hold"
+        raise_when: "never: issue-check raises it itself"
+        fields: []
 
 hooks:
   run: issue_check_run

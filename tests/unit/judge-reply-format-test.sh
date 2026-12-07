@@ -11,8 +11,9 @@
 #            marks, with its labels in bold, or with extra spaces
 # F2 [guard] underscores inside a word stay: done_wrong, resume_mode; a WHY's
 #            code marks stay
-# F3 [code]  test-author's check reads a line whose id alone is in bold
-# F4 [code]  design's check reads a line whose id alone is in bold
+# (F3, F4: test-author's and design's checks reply in the record form, which is
+#  strict by decision — a line in another form is a problem, asked again once,
+#  ADR-077 §8; record-reply-test.sh covers it.)
 # F5 [code]  issue-acceptance reads a line whose label is in bold
 set -uo pipefail
 
@@ -71,68 +72,6 @@ V
         'UNMET: R-10 | WHY: eight files use `set +e` | ACCEPTED IF: it is accepted | QUOTE: "no artifact paths"' \
         "$(_read '**UNMET:** R-10 | WHY: eight files use `set +e` | ACCEPTED IF: it is accepted | QUOTE: "no artifact paths"')"
 fi
-
-print_test_section "F3: test-author's check"
-(
-    # shellcheck source=../../plugins/agent/test-author/plugin.sh
-    source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-    _N="$TEST_TEMP_DIR/n"; _P="$TEST_TEMP_DIR/p"
-    route_to_model() {
-        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
-        printf '%s' "$_R1"
-    }
-    R="$TEST_TEMP_DIR/repo"; mkdir -p "$R/tests"
-    ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t ) >/dev/null 2>&1
-    D="$TEST_TEMP_DIR/t.md"
-    cat > "$D" <<'MD'
-# Design
-```acceptance
-LOOP-1[code]: a nested loop starts at round 1
-  Given: the outer loop is at round 2
-  When: the inner loop is entered again
-  Then: the inner loop is at round 1
-WIRING: none
-TESTFILES:
-LOOP-1: tests/loop-test.sh
-```
-MD
-    printf '# Given\nexport ZB_ROUND=2\n# When\nenter_inner\n# Then\nassert_eq "[LOOP-1] inner at 1" "1" "$inner"\n' > "$R/tests/loop-test.sh"
-    ( cd "$R" && git add -A && git commit -q -m seed ) >/dev/null 2>&1
-    printf 0 > "$_N"; mkdir -p "$TEST_TEMP_DIR/t-art"
-    _R1=$'**LOOP-1** When: wrong | WHY: it enters the outer loop | ACCEPTED IF: it is accepted | QUOTE: "the inner loop is entered again"\n'
-    _ta_correspondence "$D" "$R" T2 "$TEST_TEMP_DIR/t-art" >/dev/null 2>&1
-    echo "F3|$(cat "$_N")|${#_TA_CORR_FINDINGS[@]}|$(tr '\036' '~' <<< "${_TA_CORR_FINDINGS[0]:-}")"
-) > "$TEST_TEMP_DIR/f3.out" 2>/dev/null
-# Then the line counts: one call, one finding saying what the judge said
-assert_contains "[F3] a bold id is read: one call, one finding" "$(_l "$TEST_TEMP_DIR/f3.out" F3)" "1|1|LOOP-1"
-assert_contains "[F3] ...with the judge's words" "$(_l "$TEST_TEMP_DIR/f3.out" F3)" "it enters the outer loop"
-
-print_test_section "F4: design's check"
-(
-    # shellcheck source=../../plugins/agent/design/plugin.sh
-    source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-    _N="$TEST_TEMP_DIR/dn"
-    route_to_model() { local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$_R1"; }
-    D="$TEST_TEMP_DIR/d.md"
-    cat > "$D" <<'MD'
-# Design
-```acceptance
-FRSH-1[code]: a new run starts from the first stage covers: RQST-1
-  Given: a run whose stages all completed
-  When: it is started again
-  Then: every stage is dispatched
-TESTFILES:
-FRSH-1: tests/a-test.sh
-WIRING: none
-```
-MD
-    printf 0 > "$_N"
-    _R1=$'**RQST-1**: covered\n**FRSH-1** When: how | WHY: it names the call, not what happens | INSTEAD: the run starts from the first stage | QUOTE: "it is started again"\n'
-    _design_coverage "$D" '- RQST-1: start from the first stage' T2 >/dev/null 2>&1
-    echo "F4|$(cat "$_N")|$_DESIGN_COV_OUTCOME|$(_design_coverage_findings | tr '\n\036' '~~')"
-) > "$TEST_TEMP_DIR/f4.out" 2>/dev/null
-assert_contains "[F4] bold ids are read: one call" "$(_l "$TEST_TEMP_DIR/f4.out" F4)" "1|"
-assert_contains "[F4] ...and the part's finding is made" "$(_l "$TEST_TEMP_DIR/f4.out" F4)" "it names the call, not what happens"
 
 print_test_section "F5: issue-acceptance"
 (

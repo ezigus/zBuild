@@ -146,8 +146,8 @@ _DS="$(_pw design)"; _TA6="$(_pw test-author)"; _BU6="$(_pw build)"
 assert_contains "[W6] build is shown code no requirement covers (a change, and a design part)" "$_BU6" "lib/x.sh: unclaimed code"
 assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "SPEC-2: untagged spec"
 _no "[W6] build is not shown the test's" "$_BU6" "SPEC-2: untagged spec"
-_no "[W6] ...nor a WIRING file that is a design part's alone: no stage of this run creates design parts" "$_BU6" "lib/w.sh: inert wiring"
-_no "[W6] design, which creates no design parts yet, is shown none of them" "$_DS" "lib/x.sh: unclaimed code"
+_no "[W6] ...nor a WIRING file that is a design part's alone" "$_BU6" "lib/w.sh: inert wiring"
+assert_contains "[W6] design, which creates the design parts (#2678), is shown the one about a design part" "$_DS" "lib/w.sh: inert wiring"
 
 # ── W7 ───────────────────────────────────────────────────────────────────────
 # W7 (#2677 step 4): "not mine" is an answer kept in the answering stage's
@@ -177,22 +177,22 @@ _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not
 _ta_records_set "$ART" add design "SPEC-2 cannot be proven by any test: no output names the lock"
 assert_contains "[W8] test-author's next try is shown its own finding about a test" "$(_pw test-author)" "(opened by test-author): SPEC-1: the assertion checks the exit code"
 assert_contains "[W8] ...and its own finding for a design part, as its raiser" "$(_pw test-author)" "(opened by test-author): SPEC-2 cannot be proven by any test"
-_no "[W8] design is not shown it: it creates no design parts yet" "$(_pw design)" "(opened by test-author): SPEC-2"
+assert_contains "[W8] design is shown the one for a design part: it creates them (#2678)" "$(_pw design)" "(opened by test-author): SPEC-2 cannot be proven by any test"
 _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 
 # ── W9 ───────────────────────────────────────────────────────────────────────
 _BU9="$(_pw build)"
 assert_contains "[W9] the run's kinds, each with its creator and its description" "$_BU9" "- requirement, by intake: what the issue asks for"
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
-    "  - type test-file: one test file and the requirements it proves. Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements."
+    "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest."
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
 assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R1)" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # intake's requirements, by intake's own writer; build, by a manifest that sees them.
-_ireq() { source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_records_write "$ART/intake-records.json" "$1"; }
-( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."},{"id":"RQCCCC-1","text":"A removed one."}]}' )
-( _ireq '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","why":"the issue no longer asks"}]}' )
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+zb_test_requirements "$ART" '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","text":"A removed one.","reason":"the issue no longer asks"}]}' > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" intake complete
 zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 holds "checked" > /dev/null
 _nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/build/manifest.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"

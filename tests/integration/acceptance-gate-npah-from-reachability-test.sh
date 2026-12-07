@@ -11,6 +11,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate: reachability reports not_passing_at_head, not inert_wiring (#2109)"
 setup_test_env "acceptance-gate-npah-reach"
@@ -23,9 +29,9 @@ _run_gate() {
     mkdir -p "$state_dir/artifacts"
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-    cp "$repo/design.md" "$state_dir/artifacts/design.md" 2>/dev/null || true
+    cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$_si_json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
     export ZBUILD_STAGE_INPUTS="$_si_json"
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
@@ -51,22 +57,14 @@ REPO="$(setup_git_temp_repo "npah-reach")"
     cat > tests/feature-test.sh <<'TESTEOF'
 repo_root="$(cd "$(dirname "$0")/.." && pwd)"
 [[ -f "$repo_root/impl.sh" ]] && source "$repo_root/impl.sh"
-if declare -F my_feature_v2 >/dev/null; then echo "  ✓ [SPEC-1] impl provides my_feature_v2"; exit 0; fi
-echo "  ✗ [SPEC-1] impl provides my_feature_v2"; exit 1
+if declare -F my_feature_v2 >/dev/null; then echo "  ✓ [DSSPEC-1] impl provides my_feature_v2"; exit 0; fi
+echo "  ✗ [DSSPEC-1] impl provides my_feature_v2"; exit 1
 TESTEOF
     chmod +x tests/feature-test.sh
     "$GIT" add -A
     "$GIT" commit -q -m "feat: impl (v2 missing)"
 ) >/dev/null 2>&1
-cat > "$REPO/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: impl provides my_feature_v2
-WIRING:
-impl.sh
-TESTFILES:
-SPEC-1: tests/feature-test.sh
-```
-EOF
+_design "$REPO" $'DSSPEC: proposed — impl provides my_feature_v2\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl provides my_feature_v2\n\nDSWIRE: proposed — impl.sh\ntype: wiring\nfiles: impl.sh'
 
 # ── iter 1 ───────────────────────────────────────────────────────────────────
 unset ZBUILD_CYCLE_ITER

@@ -22,87 +22,77 @@ ROOT="$TEST_TEMP_DIR/repo"     # the repository whose test folders are searched
 mkdir -p "$ROOT/tests"
 git -C "$ROOT" init -q
 
-_design() {  # _design <acceptance-body>  → writes $ROOT/design.md, echoes path
-    local body="$1"
-    {
-        printf '# Design\n\n## Decision\nd.\n\n'
-        printf '```acceptance\n%s\n```\n' "$body"
-    } > "$ROOT/design.md"
-    printf '%s' "$ROOT/design.md"
-}
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="acceptance-coverage" ZBUILD_STAGE_TRY=1
+# _design <CODE|tag|words[|evidence]>… — design's records (#2678), by design's own
+# reply path, beside the repository; echoes their path.
+_design() { zb_test_design_specs "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$@"; }
 
 # ── C1: all SPECs tagged → pass, no UNTAGGED output ───────────────────────────
-printf 'assert_eq "[SPEC-1] foo" 1 1\n'  > "$ROOT/tests/a-test.sh"
-printf 'assert_eq "[SPEC-2] bar" 1 1\n'  > "$ROOT/tests/b-test.sh"
-dm="$(_design "SPEC-1: foo works
-SPEC-2: bar works")"
+printf 'assert_eq "[DSSPEC-1] foo" 1 1\n'  > "$ROOT/tests/a-test.sh"
+printf 'assert_eq "[DSSPEC-2] bar" 1 1\n'  > "$ROOT/tests/b-test.sh"
+dm="$(_design "SPEC|code|foo works" "SPEC|code|bar works")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C1: all-tagged → rc=0" "0" "$rc"
 assert_eq "C1: no UNTAGGED lines" "" "$out"
 
 # ── C2: one SPEC untagged → fail, names SPEC-2 ────────────────────────────────
-printf 'assert_eq "[SPEC-1] foo" 1 1\n'  > "$ROOT/tests/a-test.sh"
+printf 'assert_eq "[DSSPEC-1] foo" 1 1\n'  > "$ROOT/tests/a-test.sh"
 printf 'assert_eq "unrelated label" 1 1\n' > "$ROOT/tests/b-test.sh"
-dm="$(_design "SPEC-1: foo works
-SPEC-2: bar works")"
+dm="$(_design "SPEC|code|foo works" "SPEC|code|bar works")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C2: one untagged → rc=1" "1" "$rc"
-assert_eq "C2: names the untagged spec" "UNTAGGED SPEC-2" "$out"
+assert_eq "C2: names the untagged spec" "UNTAGGED DSSPEC-2" "$out"
 
-# ── C3: no acceptance block → no SPEC-n ids → no-op pass ──────────────────────
-{ printf '# Design\n\n## Decision\nd.\n'; } > "$ROOT/design.md"
-set +e; out="$(acceptance_coverage_check "$ROOT/design.md" "$ROOT")"; rc=$?; set -e
+# ── C3: a design with no SPEC → no ids → no-op pass ───────────────────────────
+dm="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" $'DSDECI: proposed — d.\ntype: decision')"
+set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C3: no block → rc=0" "0" "$rc"
 assert_eq "C3: no UNTAGGED lines" "" "$out"
 
 # ── C4: a SPEC no test file holds the tag of → untagged ───────────────────────
 rm -f "$ROOT/tests/a-test.sh" "$ROOT/tests/b-test.sh"
-dm="$(_design "SPEC-1: foo works")"
+dm="$(_design "SPEC|code|foo works")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C4: SPEC no test holds the tag of → rc=1" "1" "$rc"
-assert_eq "C4: names the untagged spec" "UNTAGGED SPEC-1" "$out"
+assert_eq "C4: names the untagged spec" "UNTAGGED DSSPEC-1" "$out"
 
 # ── C5: a tagged file outside the test folders does not cover it ──────────────
-printf '[SPEC-1] foo\n' > "$ROOT/notes.md"
-dm="$(_design "SPEC-1: foo works")"
+printf '[DSSPEC-1] foo\n' > "$ROOT/notes.md"
+dm="$(_design "SPEC|code|foo works")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 rm -f "$ROOT/notes.md"
 assert_eq "C5: a tag outside the test folders → rc=1" "1" "$rc"
-assert_eq "C5: names the untagged spec" "UNTAGGED SPEC-1" "$out"
+assert_eq "C5: names the untagged spec" "UNTAGGED DSSPEC-1" "$out"
 
-# ── C6: legacy bare 'SPEC:' lines carry no id → not gated (no-op pass) ─────────
-dm="$(_design "SPEC: legacy untagged claim")"
-set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
-assert_eq "C6: bare SPEC: (no id) → rc=0 (not gated)" "0" "$rc"
+# (C6, a bare 'SPEC:' line with no id: a record always has its id.)
 
 # ── C7 (#2517, ADR-069): every requirement is proven by a test at the end ─────
 # A [done] or [no-code] SPEC used to be exempt; on #1805 run 42817975218 a [done]
 # could not be told "still done" from "the branch broke it".
 printf 'assert_eq "unrelated label" 1 1\n' > "$ROOT/tests/g-test.sh"
-dm="$(_design "SPEC-1[done]: already there evidence: tests/g-test.sh
-SPEC-2[no-code]: the docs say so")"
+dm="$(_design "SPEC|done|already there|tests/g-test.sh | assert_eq" "SPEC|no-code|the docs say so")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C7: done and no-code with no tagged test → rc=1" "1" "$rc"
-assert_contains "C7: ...the done SPEC is UNTAGGED" "$out" "UNTAGGED SPEC-1"
-assert_contains "C7: ...and so is the no-code SPEC" "$out" "UNTAGGED SPEC-2"
+assert_contains "C7: ...the done SPEC is UNTAGGED" "$out" "UNTAGGED DSSPEC-1"
+assert_contains "C7: ...and so is the no-code SPEC" "$out" "UNTAGGED DSSPEC-2"
 
-# ── C8: a code SPEC ([change] is read as [code]) still REQUIRES a tagged test ─
-dm="$(_design "SPEC-1[change]: new behavior")"
+# ── C8: a code SPEC still REQUIRES a tagged test ───────────────────────────────
+dm="$(_design "SPEC|code|new behavior")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C8: [change] with no tagged test → rc=1 (no regression)" "1" "$rc"
-assert_eq "C8: names the untagged change spec" "UNTAGGED SPEC-1" "$out"
+assert_eq "C8: names the untagged change spec" "UNTAGGED DSSPEC-1" "$out"
 
 # ── C9: mixed design — every status gated ─────────────────────────────────────
-printf 'assert_eq "[SPEC-2] tagged" 1 1\n' > "$ROOT/tests/c-test.sh"
-dm="$(_design "SPEC-1[done]: an existing behaviour evidence: tests/c-test.sh
-SPEC-2[code]: new behavior with a tagged test
-SPEC-3[code]: new behavior WITHOUT a tagged test")"
+printf 'assert_eq "[DSSPEC-2] tagged" 1 1\n' > "$ROOT/tests/c-test.sh"
+dm="$(_design "SPEC|done|an existing behaviour|tests/c-test.sh | assert_eq" "SPEC|code|new behavior with a tagged test" "SPEC|code|new behavior WITHOUT a tagged test")"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
 assert_eq "C9: mixed → rc=1" "1" "$rc"
-assert_eq "C9: flags the untagged done SPEC-1 and code SPEC-3" "UNTAGGED SPEC-1 UNTAGGED SPEC-3" "$(tr '\n' ' ' <<< "$out" | sed 's/ $//')"
-printf 'assert_eq "[SPEC-1] it holds" 1 1\nassert_eq "[SPEC-2] tagged" 1 1\n' > "$ROOT/tests/c-test.sh"
+assert_eq "C9: flags the untagged done SPEC-1 and code SPEC-3" "UNTAGGED DSSPEC-1 UNTAGGED DSSPEC-3" "$(tr '\n' ' ' <<< "$out" | sed 's/ $//')"
+printf 'assert_eq "[DSSPEC-1] it holds" 1 1\nassert_eq "[DSSPEC-2] tagged" 1 1\n' > "$ROOT/tests/c-test.sh"
 set +e; out="$(acceptance_coverage_check "$dm" "$ROOT")"; rc=$?; set -e
-assert_eq "C9: ...and a done SPEC with its tagged test passes" "UNTAGGED SPEC-3" "$out"
+assert_eq "C9: ...and a done SPEC with its tagged test passes" "UNTAGGED DSSPEC-3" "$out"
 
 # ── C10: [SPEC-2] acceptance_find_assertion_label — label found in testfile ────
 printf '#!/usr/bin/env bash\n# [SPEC-1] the feature works correctly\nassert_eq "ok" 1 1\n' \
@@ -195,11 +185,12 @@ assert_eq "[SPEC-2] C16: falls back to the tagged line when no assertion exists"
 # be mid-write when the reader used to return.
 print_test_section "#2134: the producer is drained before the early return"
 _bp_repo="$TEST_TEMP_DIR/bp"; mkdir -p "$_bp_repo/tests"; git -C "$_bp_repo" init -q
-printf 'echo "✓ [SPEC-1] ok"\n' > "$_bp_repo/tests/x-test.sh"
-{ printf '```acceptance\n'; for i in $(seq 1 4000); do printf 'SPEC-%s[change]: thing %s\n' "$i" "$i"; done
-  printf '```\n'; } > "$_bp_repo/design.md"
+printf 'echo "✓ [DSSPEC-1] ok"\n' > "$_bp_repo/tests/x-test.sh"
+# (#2678: design's records are read whole, by jq; a design of many SPECs still.)
+_bp_specs=(); for i in $(seq 1 60); do _bp_specs+=("SPEC|code|thing $i"); done
+_bp_design="$(_design "${_bp_specs[@]}")"
 _bp_err="$TEST_TEMP_DIR/bp.err"
-( trap '' PIPE; acceptance_coverage_spec_tagged "$_bp_repo/design.md" "$_bp_repo" SPEC-1 2>"$_bp_err" ); _bp_rc=$?
+( trap '' PIPE; acceptance_coverage_spec_tagged "$_bp_design" "$_bp_repo" DSSPEC-1 2>"$_bp_err" ); _bp_rc=$?
 assert_eq "[#2134] the tagged SPEC is still found" "0" "$_bp_rc"
 assert_eq "[#2134] nothing is written to stderr (no Broken pipe)" "0" "$(grep -c 'Broken pipe' "$_bp_err" 2>/dev/null; true)"
 

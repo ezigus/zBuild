@@ -8,10 +8,11 @@
 # work-steps file every reader already finds by what it contains (a `steps`
 # list — earlier_work_plan), so build and pr-open read it unchanged.
 #
-# S1 [change] design's prompt asks for a ```steps block: the ordered work
-#             items, each with the files it touches; it shows no plan
-# S2 [change] a design that passes has its steps written to design-steps.json,
-#             found as the work plan (earlier_work_plan)
+# S1 [change] design's prompt asks for its steps as step records: each work
+#             item with the files it touches (areas:); it shows no plan
+# S2 [change] a design that passes keeps its steps as its records, in order,
+#             each with its areas, found as the work plan (earlier_work_plan)
+#             (#2678: design's records, no design-steps.json)
 # S3 [change] design runs with no plan.json anywhere
 # S4 [change] the plan stage is gone: no template runs it, and its plugin is
 #             removed
@@ -24,6 +25,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "design writes the work steps; plan is gone (#2445)"
 setup_test_env "design-writes-steps"
 
@@ -33,13 +36,26 @@ source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 
 route_to_model() {
-    local _bt='```' _t; _t="$(zb_test_prompt_write_path "$2")"
-    if [[ -n "$_t" ]]; then
-        cp "$2" "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null || printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"
-        mkdir -p "$(dirname "$_t")"
-        printf '# Design\n\n## Decision\nMinimal.\n\n%sscope\nfoo.sh\nbar.sh\n%s\n\n%ssteps\n- add the flag to foo.sh | areas: foo.sh | serves: DSWORK-1\n- refuse a missing config | areas: bar.sh | serves: DSWORK-1\n%s\n\n%sacceptance\nDSWORK-1[no-code]: works\nWIRING: none\nTESTFILES:\n%s\n' \
-            "$_bt" "$_bt" "$_bt" "$_bt" "$_bt" "$_bt" > "$_t"
-    fi
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSADDF-1: proposed — holds\n\nDSREFU-1: proposed — holds\n'; return 0; fi
+    printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"
+    printf '%s\n' 'DSWORK: proposed — works
+type: spec
+tag: no-code
+requirements: RQWORK-1
+
+DSADDF: proposed — add the flag to foo.sh
+type: step
+areas: foo.sh
+serves: DSWORK-1
+
+DSREFU: proposed — refuse a missing config
+type: step
+areas: bar.sh
+serves: DSWORK-1
+
+DSWIRE: proposed — none
+type: wiring
+files: none' 'LOOP_COMPLETE'
     return 0
 }
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
@@ -47,28 +63,33 @@ apply_scope_redaction() { cp "$1" "$2"; return 0; }
 D="$TEST_TEMP_DIR/run"; ST="$D/state"; AD="$ST/artifacts"
 mkdir -p "$AD"; git -C "$D" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$ST/scope-manifest.md"
+_rq="$(zb_test_requirements "$AD" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
+jq -n --arg r "$_rq" '{inputs: {r: $r}}' > "$ST/stage-inputs.json"
+export ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json"
 export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENTS_DIR="$ST"
 : > "$ZBUILD_EVENTS_JSONL"
 
 # ── S3 / S1 / S2 ─────────────────────────────────────────────────────────────
 set +e
-_design_stage_run_inner "$ST/scope-manifest.md" "$AD/design.md" "$AD" >/dev/null 2>&1
+_design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 _rc=$?
 assert_eq "[S3] design runs with no plan.json" "0" "$_rc"
 assert_eq "[S3] ...and passes" "pass" "$(jq -r '.outcome // "MISSING"' "$AD/design-verdict.json" 2>/dev/null)"
 _p="$(cat "$TEST_TEMP_DIR/design-prompt.txt" 2>/dev/null)"
-assert_contains "[S1] the prompt asks for a steps block" "$_p" '```steps'
-assert_contains "[S1] ...each work item with the files it touches" "$_p" "| areas:"
+assert_contains "[S1] the prompt asks for its steps as step records" "$_p" 'type: step'
+assert_contains "[S1] ...each work item with the files it touches" "$_p" "areas:"
 if grep -qE '^### Plan$|plan\.files' <<< "$_p"; then
     assert_fail "[S1] the prompt shows no plan" "it names a plan"
 else
     assert_pass "[S1] the prompt shows no plan"
 fi
-_steps="$AD/design-steps.json"
-assert_eq "[S2] the steps are written, in order" "add the flag to foo.sh|refuse a missing config" \
-    "$(jq -r '[.steps[].description] | join("|")' "$_steps" 2>/dev/null || echo MISSING)"
-assert_eq "[S2] ...each with its files" "bar.sh" "$(jq -r '.steps[1].areas | join(",")' "$_steps" 2>/dev/null || echo MISSING)"
-assert_eq "[S2] ...numbered step-1, step-2" "step-1 step-2" "$(jq -r '[.steps[].id] | join(" ")' "$_steps" 2>/dev/null || echo MISSING)"
+_steps="$AD/design-records.json"
+_st() { jq -r "$1" "$_steps" 2>/dev/null || echo MISSING; }
+assert_eq "[S2] the steps are kept as its records, in order" "add the flag to foo.sh|refuse a missing config" \
+    "$(_st '[.records[] | select(.fields.type == "step") | .text] | join("|")')"
+assert_eq "[S2] ...each with its files" "bar.sh" "$(_st '[.records[] | select(.fields.type == "step")][1].fields.areas | join(",")')"
+assert_eq "[S2] ...each under its own id" "DSADDF-1 DSREFU-1" "$(_st '[.records[] | select(.fields.type == "step") | .id] | join(" ")')"
+jq -n --arg r "$_rq" --arg d "$_steps" '{inputs: {r: $r, d: $d}}' > "$ST/stage-inputs.json"
 assert_eq "[S2] readers find them as the work plan" "$_steps" "$(earlier_work_plan "$AD" "$ST" 2>/dev/null)"
 
 # ── S4 ───────────────────────────────────────────────────────────────────────

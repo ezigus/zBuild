@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests: build plugin assembles prompt with rendered markdown plan (#470)
+# Tests: build plugin assembles its prompt with design's steps (#470; #2678: design's records)
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -50,19 +50,16 @@ apply_scope_redaction() {
     return 0
 }
 
-# ── Fixture plan.json — markdown rendering will produce a # heading ──
+# ── Fixture: design's records, one step (#2678) ──
 artifact_dir="$TEST_TEMP_DIR/state/artifacts"
 mkdir -p "$artifact_dir"
-plan_path="$artifact_dir/plan.json"
-cat > "$plan_path" <<'EOF'
-{
-  "title": "Test plan",
-  "goal": "Verify markdown rendering",
-  "steps": [
-    {"id": 1, "description": "step one", "files": ["a.sh"]}
-  ]
-}
-EOF
+design_records="$artifact_dir/design-records.json"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=render ZBUILD_STAGE_TRY=1 zb_test_design "$artifact_dir" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — step one\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+
+# A test this branch wrote for DSONE-1, found by its tag.
+mkdir -p "$_RENDER_REPO/tests"; printf 'assert_eq "[DSONE-1] it works" 1 1\n' > "$_RENDER_REPO/tests/one-test.sh"
 
 scope_manifest="$TEST_TEMP_DIR/state/scope-manifest.md"
 touch "$scope_manifest"
@@ -71,7 +68,7 @@ touch "$scope_manifest"
 set +e
 _build_stage_run_inner \
     "$scope_manifest" \
-    "$plan_path" \
+    "$design_records" \
     "$artifact_dir/diff.patch" \
     "$artifact_dir/build-summary.json" \
     "$artifact_dir" >/dev/null 2>&1
@@ -85,7 +82,7 @@ assert_eq "IB1 build inner rc=0 with empty diff" "0" "$rc"
 captured="$(cat "$_MOCK_ROUTE_CAPTURE" 2>/dev/null || echo '')"
 # #2590 (ADR-073): the steps by their own numbers, with their areas — as the
 # step check names them — replacing the plan's markdown rendering (#470).
-assert_contains "IB2 prompt lists the step by its number" "$captured" "step 1: step one"
+assert_contains "IB2 prompt lists the step by its number" "$captured" "DSSTEP-1: step one"
 assert_contains "IB2 ...with its areas" "$captured" "areas: a.sh"
 
 # ─── IB3: raw JSON shape is NOT in the prompt ────────────────────────────────
@@ -94,6 +91,12 @@ if grep -qF '"title": "Test plan"' <<< "$captured"; then
 else
     assert_pass "IB3 raw plan.json content not in prompt"
 fi
+
+# ─── IB4: the example tag is a SPEC of this design ──────────────────────────
+# #2678: design's ids are DS<code>-n; a SPEC-1 the design does not have tells
+# build the wrong tag.
+assert_contains "IB4 the acceptance tests are named by a SPEC of this design's tag" "$captured" \
+    "labelled with its tag (for DSONE-1: [DSONE-1])"
 
 cleanup_test_env
 print_test_results

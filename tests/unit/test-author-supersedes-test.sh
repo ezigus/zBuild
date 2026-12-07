@@ -11,20 +11,20 @@
 # calls to slip past the old grep.
 #
 # The fix keeps stages apart: design states, as a FACT ABOUT THE CHANGE, which
-# existing checks it makes wrong (a ```supersedes block in design.md); updating
+# existing checks it makes wrong (#2678: a supersedes record of design's); updating
 # them to the new behaviour is part of test-author's job, as writing the new
 # ones is. Only the listed checks become editable.
 #
-# S1 [change] acceptance_list_supersedes reads the block: path, tag, why;
-#             absolute and ../ paths are refused; no block → nothing
+# S1 [change] acceptance_list_supersedes reads design's supersedes records:
+#             path, tag, why; absolute and ../ paths are refused; none → nothing
 # S2 [change] test-author's prompt lists those checks and says to update them
 # S3 retired (#2439): the loop's context paths went with the loop of calls —
 #             they only scoped what a later call was shown; one call per try
 #             has no later call
 # S4 [guard]  with no block, the prompt carries no such section and the
 #             "another tag: never change" rule stands
-# S5 [change] design is told it can declare the block
-# S6 [change] every supersedes block is read, not only the first (review #2247)
+# S5 [change] design is told it can write a supersedes record
+# S6 [change] every supersedes record is read, not only the first (review #2247)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -42,34 +42,27 @@ setup_test_env "test-author-supersedes"
 unset ZBUILD_ISSUE 2>/dev/null || true
 
 D="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$D" "$TEST_TEMP_DIR/repo/tests"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="supersedes" ZBUILD_STAGE_TRY=1
+_supr() { printf '\n\nDSSUPR: proposed — %s\ntype: supersedes\npath: %s\ntag: %s' "$3" "$1" "$2"; }
+# _design [with] [more] — design's records in $D, by design's own reply path.
 _design() {
-    cat > "$D/design.md" <<'EOF'
-# Design
-
-```acceptance
-SPEC-1[change]: the report carries a v2 verdict
-TESTFILES:
-SPEC-1: tests/new-test.sh
-```
-EOF
-    [[ "${1:-}" == with ]] && cat >> "$D/design.md" <<'EOF'
-
-```supersedes
-tests/old-test.sh [SPEC-3]: `verdict` is now the v2 result's status key, not a merge decision
-/etc/passwd [SPEC-9]: absolute — refused
-../outside-test.sh [SPEC-8]: traversal — refused
-```
-EOF
+    local r=$'DSREPT: proposed — the report carries a v2 verdict\ntype: spec\ntag: code\nrequirements: RQREPT-1\nparts: When: the report is written\nparts: Then: it carries a v2 verdict'
+    [[ "${1:-}" == with ]] && r+="$(_supr tests/old-test.sh '[SPEC-3]' "\`verdict\` is now the v2 result's status key, not a merge decision")$(_supr /etc/passwd '[SPEC-9]' "absolute — refused")$(_supr ../outside-test.sh '[SPEC-8]' "traversal — refused")"
+    [[ "${2:-}" == more ]] && r+="$(_supr tests/other-test.sh '[SPEC-4]' "a second record")"
+    rm -f "$D/design-records.json"
+    zb_test_design "$D" "$r" > /dev/null || echo "fixture: design refused the records" >&2
     return 0
 }
 
-print_test_section "S1: the block"
+print_test_section "S1: the records"
 _design with
-_sup="$(acceptance_list_supersedes "$D/design.md" 2>/dev/null)"
+_sup="$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)"
 assert_eq "[S1] one listed check, as path<TAB>tag<TAB>why" \
     $'tests/old-test.sh\t[SPEC-3]\t`verdict` is now the v2 result\'s status key, not a merge decision' "$_sup"
 _design
-assert_eq "[S1] no block → nothing" "" "$(acceptance_list_supersedes "$D/design.md" 2>/dev/null)"
+assert_eq "[S1] no block → nothing" "" "$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)"
 
 # _author — run test-author with a stubbed loop that records its prompt and args.
 _author() {
@@ -87,9 +80,8 @@ _author() {
     ) >/dev/null 2>&1
 }
 
-_design with
-printf '\n```supersedes\ntests/other-test.sh [SPEC-4]: a second block\n```\n' >> "$D/design.md"
-assert_contains "[S6] a second supersedes block is read too" "$(acceptance_list_supersedes "$D/design.md" 2>/dev/null)" "tests/other-test.sh"
+_design with more
+assert_contains "[S6] a second supersedes block is read too" "$(acceptance_list_supersedes "$D/design-records.json" 2>/dev/null)" "tests/other-test.sh"
 
 print_test_section "S2/S3: test-author with a supersedes block"
 _design with; _author
@@ -116,7 +108,7 @@ assert_contains "[S4] the other-tag rule stands" "$_p4" "belongs to other work: 
 
 print_test_section "S5: design is told"
 assert_contains "[S5] design's instructions describe the supersedes block" \
-    "$(cat "$REPO_ROOT/plugins/agent/design/lib/run.sh")" 'supersedes block — one line per check'
+    "$(cat "$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh")" $'type: supersedes\npath: <the test file>\ntag: <the assertion\'s tag>'
 
 cleanup_test_env
 print_test_results

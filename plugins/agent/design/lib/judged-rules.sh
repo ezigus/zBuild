@@ -58,6 +58,8 @@ IFS= read -r -d '' _DJR_LINES_B <<'EOF' || true
 - new-owner — only on Title: the SPEC builds something new for a job that
   something in the code from before this change already does; the QUOTE is a
   line of that existing owner, as <file> | <one line of it>
+- test — a step whose work is writing or changing a test: the tests are test-author's.
+- unhandled — a decision that relies on an outside thing it does not say how it handles.
 EOF
 
 IFS= read -r -d '' _DJR_HEAD <<'EOF' || true

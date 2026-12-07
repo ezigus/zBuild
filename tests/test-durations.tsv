@@ -38,7 +38,6 @@
 24	tests/unit/claim-takeover-real-test.sh
 23	tests/integration/build-test-cycle-fallthrough-to-review-test.sh
 23	tests/integration/worktree-run-isolation-test.sh
-22	plugins/agent/build/tests/build-step-handoff-test.sh
 22	tests/integration/core-pipeline-cycle-orchestrator-test.sh
 22	tests/unit/core-pipeline-cycle-stall-break-test.sh
 22	tests/unit/stage-retry-test.sh
@@ -62,7 +61,6 @@
 17	tests/integration/cycle-member-ends-round-test.sh
 17	tests/integration/engine-isolation-test.sh
 17	tests/integration/state-root-isolation-test.sh
-17	tests/unit/design-refines-newest-try-test.sh
 17	tests/unit/no-change-handoff-test.sh
 17	tests/unit/runner-pipeline-end-test.sh
 17	tests/unit/test-author-before-run-test.sh
@@ -82,7 +80,6 @@
 15	tests/integration/resume-rehydrate-paths-test.sh
 15	tests/unit/cycle-g3-maxturns-escalation-test.sh
 15	tests/unit/design-timeout-exhaustion-halt-1261-test.sh
-15	tests/unit/intake-previous-list-test.sh
 15	tests/unit/judge-quotes-test.sh
 15	tests/unit/lint-file-size-test.sh
 14	plugins/agent/build/tests/build-test.sh
@@ -97,7 +94,6 @@
 13	tests/integration/core-pipeline-cycle-blocked-integration-test.sh
 13	tests/integration/resume-fresh-run-test.sh
 13	tests/unit/checks-see-source-test.sh
-13	tests/unit/gwt-judges-test.sh
 13	tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh
 12	plugins/agent/issue-check/tests/issue-check-test.sh
 12	tests/integration/claim-holder-status-comment-test.sh
@@ -119,7 +115,6 @@
 11	tests/unit/design-all-checks-test.sh
 11	tests/unit/design-stage-ids-test.sh
 11	tests/unit/finding-goes-to-fixer-test.sh
-11	tests/unit/intake-stable-ids-test.sh
 11	tests/unit/timeout-cmd-sites-test.sh
 10	tests/integration/artifact-contract-test.sh
 10	tests/integration/cycle-rate-limit-aborts-run-test.sh
@@ -137,7 +132,6 @@
 9	tests/integration/resume-after-run-timeout-test.sh
 9	tests/integration/resume-after-sigint-test.sh
 9	tests/integration/run-cap-runner-test.sh
-9	tests/unit/design-one-form-test.sh
 9	tests/unit/intake-unclear-test.sh
 9	tests/unit/lens-fresh-test.sh
 9	tests/unit/limits-test.sh
@@ -156,10 +150,8 @@
 8	tests/integration/mutation-teardown-ownership-test.sh
 8	tests/integration/resume-rehydrate-test.sh
 8	tests/integration/runner-job-control-regression-test.sh
-8	tests/unit/already-done-report-forms-test.sh
 8	tests/unit/build-false-completion-guard-test.sh
 8	tests/unit/call-hook-test.sh
-8	tests/unit/checks-pass-held-test.sh
 8	tests/unit/core-pipeline-runner-stage-banner-goldens-test.sh
 8	tests/unit/fixture-cd-escape-guard-test.sh
 8	tests/unit/issue-acceptance-test.sh
@@ -211,7 +203,6 @@
 6	tests/unit/finding-topics-test.sh
 6	tests/unit/intake-missing-quote-test.sh
 6	tests/unit/issue-terms-test.sh
-6	tests/unit/judge-kept-partial-test.sh
 6	tests/unit/persist-push-entrypoint-test.sh
 6	tests/unit/route-loop-unit-test.sh
 6	tests/unit/router-prompt-size-test.sh
@@ -242,7 +233,6 @@
 5	tests/unit/design-steps-code-only-test.sh
 5	tests/unit/head-on-run-branch-test.sh
 5	tests/unit/judge-change-list-test.sh
-5	tests/unit/limit-ids-test.sh
 5	tests/unit/map-element-persona-test.sh
 5	tests/unit/merge-v2-result-test.sh
 5	tests/unit/monitor-v2-result-test.sh
@@ -255,7 +245,6 @@
 5	tests/unit/template-resolvability-preflight-test.sh
 5	tests/unit/tests-lens-and-rules-test.sh
 5	tests/unit/write-boundary-diagnostic-wired-test.sh
-4	plugins/agent/build/tests/build-step-parts-test.sh
 4	plugins/agent/review-lens/tests/review-lens-loop-test.sh
 4	plugins/agent/review-lens/tests/review-lens-test.sh
 4	plugins/tool/pr-open/tests/pr-open-unsettled-test.sh
@@ -273,11 +262,10 @@
 4	tests/unit/build-acceptance-spec-feedback-test.sh
 4	tests/unit/clock-dirname-cost-test.sh
 4	tests/unit/cycle-history-multi-exit-test.sh
-4	tests/unit/design-one-call-keeps-last-good-test.sh
+4	tests/unit/design-one-call-test.sh
 4	tests/unit/design-prior-gate-feedback-test.sh
 4	tests/unit/design-stage-banner-content-test.sh
 4	tests/unit/design-status-check-test.sh
-4	tests/unit/design-stray-file-recovery-test.sh
 4	tests/unit/design-unclear-judged-test.sh
 4	tests/unit/design-unclear-review-test.sh
 4	tests/unit/engine-combines-loop-test.sh
@@ -331,7 +319,6 @@
 3	tests/unit/design-call-timeout-test.sh
 3	tests/unit/design-checks-test.sh
 3	tests/unit/design-names-no-files-test.sh
-3	tests/unit/design-stable-ids-test.sh
 3	tests/unit/doc-generate-test.sh
 3	tests/unit/gwt-format-test.sh
 3	tests/unit/gwt-situation-not-setup-test.sh
@@ -744,7 +731,6 @@
 0	tests/unit/dependabot-excludes-legacy-test.sh
 0	tests/unit/deploy-release-v2-result-test.sh
 0	tests/unit/design-asks-for-test.sh
-0	tests/unit/design-block-multiline-test.sh
 0	tests/unit/design-checks-plain-test.sh
 0	tests/unit/design-cycle-on-max-abort-test.sh
 0	tests/unit/design-wiring-guidance-test.sh

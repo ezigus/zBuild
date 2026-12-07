@@ -24,7 +24,9 @@
 # B2 a stage shown no finding has nothing unanswered
 # B3 the summary lines: what each finding was answered, what was not, or that
 #    no finding was open
-# B4 build: every answer is kept, and one it did not give is named, not asked for
+# (B4 retired, #2677/#2678: build answers in its records — an answer kept in
+#  build-records.json, one not given left open and shown again:
+#  plugins/agent/build/tests/build-records-test.sh BR1, build-reply-form-test.sh.)
 # B5 issue-acceptance is told the forms, and keeps its answers
 # B6 (#2611 R10) a finding the stage's own latest result, written this run,
 #    answered — the same finding, as shown — and that this try did not answer
@@ -149,25 +151,6 @@ _ANS=(); _ZB_ANS_SHOWN=0; _ZB_ANS_MISSING=""
 _b3=""; zb_answers_summary_v _b3 _ANS
 assert_eq "[B3] ...or that no finding was open" "- no finding was open for it" "$_b3"
 unset -f route_to_model
-
-print_test_section "B4: build"
-(
-    source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/b4-called"; return 0; }
-    B4="$TEST_TEMP_DIR/b4"; mkdir -p "$B4"; artifact_dir="$B4"
-    printf '%s\n' "$_P_SHOWN" | sed 's/lens-sre-code finding 1/lens-red-team-code finding 1/; s/lens-sre-code finding 2/lens-red-team-code finding 2/; /issue-acceptance/d' > "$B4/build-prompt.txt"
-    output_summary_json="$B4/build-summary.json"; terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["a.sh"]' iterations=1 repo_root="$TEST_TEMP_DIR"
-    scope_violations=(); scope_violations_created=()
-    _ROUTE_LOOP_LAST_RESPONSE=$'Security-1: sanitized.\nANSWER lens-red-team-code finding 1: done — the link is read once\nLOOP_COMPLETE'
-    _build_write_build_summary >/dev/null 2>&1
-    echo "B4|$(jq -r '[.data.answers[]?] | join(" ;; ")' "$output_summary_json" 2>/dev/null)|$(jq -r '.data.findings_shown // "none"' "$output_summary_json" 2>/dev/null)|$(jq -r '[.data.unanswered[]?] | join(",")' "$output_summary_json" 2>/dev/null)"
-) > "$TEST_TEMP_DIR/b4.out" 2>/dev/null
-assert_eq "[B4] build's answers are in its result" \
-    "lens-red-team-code finding 1: done — the link is read once" \
-    "$(grep '^B4|' "$TEST_TEMP_DIR/b4.out" | cut -d'|' -f2)"
-assert_eq "[B4] ...with how many findings it was shown" "2" "$(grep '^B4|' "$TEST_TEMP_DIR/b4.out" | cut -d'|' -f3)"
-assert_eq "[B4] ...and the one it did not answer, named" "lens-red-team-code finding 2" "$(grep '^B4|' "$TEST_TEMP_DIR/b4.out" | cut -d'|' -f4)"
-assert_eq "[B4] ...not asked for" "no" "$([[ -f "$TEST_TEMP_DIR/b4-called" ]] && echo yes || echo no)"
 
 print_test_section "B5: issue-acceptance"
 (

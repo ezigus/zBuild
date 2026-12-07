@@ -36,14 +36,16 @@ source "$_TA_ROOT/scripts/lib/stage-result.sh"
 # #2364: earlier work is found by what it contains, never by which stage made it.
 # shellcheck source=../../../scripts/lib/earlier-output.sh
 source "$_TA_ROOT/scripts/lib/earlier-output.sh"
+# The copy of the code from before this change (judge_base_dir_v), where its
+# tests' existing code is read and an already-met quote is checked.
+# shellcheck source=../../../scripts/lib/judge.sh
+source "$_TA_ROOT/scripts/lib/judge.sh"
 # shellcheck source=./lib/record.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/record.sh"
 # #2370: test-author checks its own assertions against their SPECs; the
 # assertion finder lives in acceptance-coverage.sh.
 # shellcheck source=../../../scripts/lib/acceptance-coverage.sh
 source "$_TA_ROOT/scripts/lib/acceptance-coverage.sh"
-# shellcheck source=./lib/correspondence.sh
-source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/correspondence.sh"
 # #2445: the script that runs the changed test files on the old code.
 # shellcheck source=../../../scripts/lib/acceptance-negctl.sh
 declare -F _negctl_run >/dev/null 2>&1 || source "$_TA_ROOT/scripts/lib/acceptance-negctl.sh"
@@ -54,23 +56,19 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/before-run.sh"
 # #2575 (ADR-069): an assertion that names no SPEC and tests what none asks for.
 # shellcheck source=./lib/unasked.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/unasked.sh"
-# shellcheck source=./lib/already-done.sh
-source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/lib/already-done.sh"
 # #2571 (ADR-069 §12): what is unclear to test-author is the design's.
 # shellcheck source=../../../scripts/lib/unclear.sh
 source "$_TA_ROOT/scripts/lib/unclear.sh"
 # #2571: split from this file to keep it under 500 lines.
 # shellcheck source=./lib/result.sh
 source "${BASH_SOURCE[0]%/*}/lib/result.sh"
-# shellcheck source=./lib/handoff.sh
-source "${BASH_SOURCE[0]%/*}/lib/handoff.sh"
 # shellcheck source=./lib/records.sh
 source "${BASH_SOURCE[0]%/*}/lib/records.sh"
 
 _ta_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 
 
-# _ta_drop_stale_tags <design.md> <repo_root> — strip the tags whose id is not
+# _ta_drop_stale_tags <design_records> <repo_root> — strip the tags whose id is not
 # in this contract (#2174), left over from an earlier design of the same issue —
 # only on lines this branch added (#2520, ADR-069 §11). A line the default
 # branch already has is another piece of work's, whatever tag it holds: on #1805
@@ -123,15 +121,8 @@ _ta_drop_stale_tags() {
     return 0
 }
 
-# _ta_collect_answers <reply> [prompt] [own-result] — the model's `ANSWER <its id>: …`
-# lines, added to _TA_ANSWERS without the word ANSWER; a finding [prompt]
-# showed it and it did not answer stays open (ADR-068 §6).
-_TA_ANSWERS=()
 # #2574 (ADR-068 §5): the code its findings' ids take (TAFND).
 _TA_MANIFEST="${BASH_SOURCE[0]%/*}/manifest.yaml"; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
-# #2460: a wrapped answer is read whole, and a finding answered again keeps
-# only its latest answer (#2464: the one reader build and design use too).
-_ta_collect_answers() { zb_answers_finish _TA_ANSWERS "${2:-}" "${1:-}" "${3:-}"; }
 
 # ─── test_author_run <stage_id> <state_file> [resolved_inputs] ───────────────
 # ADR-054 §4: rc is binary. rc=0 = "my result file is on disk"; rc=1 = "I
@@ -164,9 +155,9 @@ test_author_run() {
     # ── The contract, and ONLY the contract ─────────────────────────────────
     # #1978: naming a SPEC by id while its requirement sits 130 lines away is
     # how an assertion comes to test something else. The text travels with the id.
-    local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need=""
+    local sid n=0 n_done=0 spec_block="" _ta_blk _ta_p _ta_need="" _ta_code=""
     # #2467: the block read once; each SPEC's status, words and parts from it.
-    _ta_blk="$(extract_acceptance_block "$design" 2>/dev/null)" || _ta_blk=""
+    _ta_blk="$design"; zb_design_load "$design" || true
     # #2508: the test files already holding each SPEC's tag, found once.
     local -A _ta_files=()
     acceptance_spec_files_v _ta_files "$design" "$repo"
@@ -198,6 +189,7 @@ test_author_run() {
         spec_block="${spec_block}    tag: $(acceptance_spec_tag "$sid")"$'\n'
         [[ -n "$_tfs" ]] && spec_block="${spec_block}    already in: ${_tfs}"$'\n'
         _ta_need+="$sid "
+        [[ -z "$_st" || "$_st" == code ]] && _ta_code+="$sid "
         n=$(( n + 1 ))
     done < <(acceptance_list_spec_ids "$design" 2>/dev/null || true)
 
@@ -261,8 +253,14 @@ ${_ta_terms}
 The commit this branch started from is a copy at ${_ta_base}. When a test needs the existing code — what a function is called, what it takes, what a record it reads must hold — read the existing code there, not in the working copy: the working copy holds every change this branch made, and a test written from it describes that change, not the requirement.
 "
 
+    # #2678: its records — its answers, and a SPEC already met — written to its
+    # reply file in the record form.
+    local _ta_reply_file="${ZBUILD_STAGE_SCRATCH:-$art}/test-author-reply.txt" _ta_rec_ask=""
+    : > "$_ta_reply_file" 2>/dev/null || true
+    _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
     # #2308: the stage's own text in three parts (ADR-067 §8).
-    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag SPEC-1)"
+    # The example is a SPEC of this contract: its ids are design's (#2678).
+    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "${_ta_need%% *}")"
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
     local prompt
     prompt="$(cat <<EOF
@@ -275,15 +273,7 @@ Each assertion must be able to FAIL: if the requirement were not met, your asser
 
 For every condition the code checks, test the case where it is false as well as the one where it is true: a test of only the true case still passes when the condition is deleted. Test the values at each boundary. A test that finds, extracts or lists things must fail when it finds nothing, never pass over an empty set. Derive what a test compares against (a commit, a count, a path) from the code or the setup: never hard-code a value that changes.
 
-A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Report it instead, as a block of its own:
-Write each answer as a block: its first line as shown, then each field on a
-line of its own. A quote: line holds only the quote, copied as it is; your own
-words go in why: or note:. A blank line ends the answer.
-
-<SPEC id>: already_done
-why: <how the code from before this change already does it>
-quote: <file> | <one line of that file, copied as it is>
-The QUOTE is checked in the code from before this change.
+A [code] requirement may be one the code from before this change already does — by any route, a fallback included. Then no test of it can fail on that code, and no test you write can change that: do not write a test for it. Say so instead, as a finding for design in your records (below).
 
 Write each SPEC's test in sections, marked with comments in the test's own language — in a shell test:
 # Given — the setup its Given lines name
@@ -304,17 +294,16 @@ Already written (found by script: each testfile, and the requirements whose tag 
 ${written_block}
 If every requirement below already has its test and no finding is open for you, do not rewrite them: confirm they test what their requirement demands and end with LOOP_COMPLETE.
 
-Findings from other stages about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test build says is wrong (build-tests findings), with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass. Answer each such finding on its own line, before LOOP_COMPLETE:
-ANSWER <its id>: done — <what you changed>
-ANSWER <its id>: wrong — <why the test is right>
-ANSWER <its id>: not mine — <why no test of yours can fix it>
-ANSWER <its id>: not mine — the code must change: <file>: <why>   (it is the code's to fix: build is given it)
+Findings from other stages about your tests are yours (under Previous work): a test that already passes on the code from before this change, a test that fails on the new code, a test that flags code that already meets its requirement, a test file far slower than the rest, a test build says is wrong, with its reason. Fix the test from its requirement, or say why the test is right. When you are told a test of yours fails, run that test file and find out why before you change it: fix what is wrong, and never delete an assertion to make a test pass.
+
+### Your records
+${_ta_rec_ask}
 
 ${ZB_UNCLEAR_NOT_YOURS}
 
 Work one testfile at a time: read only what that file's SPECs need, write it to disk, and only then move on — write each file before you plan the next. Do not plan every SPEC up front. Your call has a time limit; a file already written survives it and is continued by the next attempt, and a plan that was never written is lost.
 
-You will be called again until you are done: what you wrote stays on disk and the next call picks up from it. When EVERY SPEC below has its assertion written to disk or is reported already_done, end your reply with a line containing only:
+You will be called again until you are done: what you wrote stays on disk and the next call picks up from it. When EVERY SPEC below has its assertion written to disk or a finding of yours says the code already meets it, end your reply with a line containing only:
 LOOP_COMPLETE
 
 ## What you judge against
@@ -331,7 +320,7 @@ EOF
 )"
 
     # #2677: a file its open records name is run again (records.sh).
-    _TA_ANSWERS=(); _ta_records_open_files_v _TA_BEFORE_OPEN "$art"; _TA_BRANCH_LINES_REPO=""
+    _ta_records_open_files_v _TA_BEFORE_OPEN "$art"; _TA_BRANCH_LINES_REPO=""
 
     local tier="T2" rc=0
     declare -f resolve_tier >/dev/null 2>&1 && tier="$(resolve_tier test-author "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
@@ -363,11 +352,21 @@ EOF
     printf '%s' "$prompt" > "$prompt_file"
     local -x ZBUILD_ROUTE_BASE_CODE="$_ta_base"
     route_to_model_loop "$tier" "$prompt_file" "$repo" || rc=$?
+    local _end="${_ROUTE_LOOP_TERMINATED_REASON:-}"
+    # #2678: its records, from its reply file, through the one take.
+    _TA_TAKE_FAIL=""
+    if [[ "$_end" == "done_sentinel" ]]; then
+        local -x _TA_REPLY_FILE="$_ta_reply_file" _TA_BASE="$_ta_base" _TA_SPEC_IDS=" ${_ta_need} " _TA_CODE_IDS=" ${_ta_code} "
+        _ta_take "$repo" "$art" "$prompt_file" "$tier" || true
+    fi
     unset ZBUILD_ROUTE_BASE_CODE
     rm -f "$prompt_file"
-    _ta_collect_answers "${_ROUTE_LOOP_LAST_RESPONSE:-}" "$prompt" "$art/test-author-result.json"
-    _ta_write_code_findings "$art" "${_ROUTE_LOOP_LAST_RESPONSE:-}"
-    local _end="${_ROUTE_LOOP_TERMINATED_REASON:-}"
+    if [[ -n "$_TA_TAKE_FAIL" ]]; then
+        _ta_commit_testfiles "$design" "$repo" "test-author: assertions; its reply could not be used"
+        _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
+        _ta_write_result "$art" "$_TA_TAKE_FAIL" "its reply could not be used, even when asked again: ${_TA_TAKE_WHY:-}" "$n"
+        return 1
+    fi
 
     if [[ "$_end" != "done_sentinel" ]]; then
         # ADR-054 §6: this stage only says HOW it stopped; the one mapping from
@@ -405,12 +404,14 @@ EOF
 
     # #2543 (ADR-069): a [code] requirement the old code already meets, its
     # quote checked in that code, ends the round: no test can fix its status.
-    _ta_already_done "$design" "${_ROUTE_LOOP_LAST_RESPONSE:-}" "$_ta_base"
-    if [[ -n "$_TA_DONE_VERIFIED" ]]; then
+    # #2678: its findings for design (check: already-done), quoted and checked
+    # by its take, are its records already.
+    local _TA_DONE_IDS=""; _ta_done_open_v _TA_DONE_IDS "$art"
+    if [[ -n "$_TA_DONE_IDS" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a requirement the old code already meets"
         _ta_emit "test_author.already_done" "specs=${_TA_DONE_IDS// /,}"
-        _ta_records_set "$art" add design "$_TA_DONE_VERIFIED" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
+        _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
             "${_TA_DONE_IDS// /, } already met by the code from before this change — its status must change" "$n" "[]" ends_round
         return 1
@@ -427,16 +428,15 @@ EOF
     _ta_before_run "$design" "$repo" "$_ta_sums_before"
     # #2554 (ADR-036): a tag names one SPEC, one a line.
     _ta_tag_shape "$design" "$repo"
-    # #2464 (ADR-072 §4): its verdicts are kept beside its result.
-    _ta_correspondence "$design" "$repo" "$tier" "$art"
-    _TA_UNASKED_FINDINGS=(); _TA_CORR_WHAT=""
-    [[ -n "$_TA_CORR_OUTCOME" ]] || _ta_unasked "$design" "$repo" "$tier" "$art"
-    if [[ -n "$_TA_CORR_OUTCOME" ]]; then
+    # #2678: its test records first (each file's digest), then its check call —
+    # its validator — on those it has not judged since their latest change.
+    _ta_records_set "$art" add || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
+    _ta_check "$design" "$repo" "$tier" "$art"
+    if [[ -n "$_TA_CHECK_OUTCOME" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), unchecked"
-        _ta_records_set "$art" none || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
-        _ta_write_result "$art" "$_TA_CORR_OUTCOME" \
-            "${_TA_CORR_WHAT:-the check that each assertion tests its SPEC} could not be run ($_TA_CORR_OUTCOME)" "$n"
+        _ta_write_result "$art" "$_TA_CHECK_OUTCOME" \
+            "the check that each assertion tests its SPEC could not be run ($_TA_CHECK_OUTCOME)" "$n"
         return 0
     fi
     # #2467 (ADR-073 §6): a SPEC no test can prove is design's to rewrite. The
@@ -444,29 +444,26 @@ EOF
     # goes round to design, handed the finding (#2474, ADR-068 §3).
     # #2470: each such SPEC is one finding, shown whole, the line no test can
     # prove marked [FIX IN DESIGN: …].
-    if [[ -n "${_TA_CORR_UNTESTABLE:-}" ]]; then
-        local _ut_first="${_TA_CORR_UNTESTABLE%%$'\n'*}"
+    if [[ -n "${_TA_CHECK_UNTESTABLE:-}" ]]; then
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s); a SPEC cannot be tested"
-        _ta_records_set "$art" add design "$_TA_CORR_UNTESTABLE" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "fail" \
-            "${_ut_first%%[ :]*} cannot be proven by any test — design must rewrite it" "$n" "[]" ends_round
+            "${_TA_CHECK_UNTESTABLE%% *} cannot be proven by any test — design must rewrite it" "$n" "[]" ends_round
         return 1
     fi
+    local -a _TA_CORR_FINDINGS=()
     _TA_CORR_FINDINGS+=(${_TA_BEFORE_FINDINGS[@]+"${_TA_BEFORE_FINDINGS[@]}"})
     _TA_CORR_FINDINGS+=(${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})
-    _TA_CORR_FINDINGS+=(${_TA_UNASKED_FINDINGS[@]+"${_TA_UNASKED_FINDINGS[@]}"})
-    _TA_CORR_FINDINGS+=(${_TA_DONE_FINDINGS[@]+"${_TA_DONE_FINDINGS[@]}"})
     # #2460 (ADR-054 §6a): what its own check found ends the try `unusable`,
     # the findings in its result: the engine runs test-author again, and the
     # next try is shown them under Previous work — as design is (ADR-068 §10).
-    if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 ]]; then
-        _ta_emit "test_author.checks.failed" "findings=${#_TA_CORR_FINDINGS[@]}"
+    if [[ ${#_TA_CORR_FINDINGS[@]} -gt 0 || ${_TA_CHECK_OPEN:-0} -gt 0 ]]; then
+        _ta_emit "test_author.checks.failed" "findings=$(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} ))"
         declare -f assertion_integrity_record >/dev/null 2>&1 && assertion_integrity_record "$art" "$repo"
         _ta_commit_testfiles "$design" "$repo" "test-author: acceptance assertions for $n SPEC(s), still failing their check"
         _ta_records_set "$art" all test "$(printf '%s\n' "${_TA_CORR_FINDINGS[@]}")" || { _ta_write_result "$art" broken "$_TA_REC_FAIL" "$n"; return 1; }
         _ta_write_result "$art" "unusable" \
-            "changed $_TA_CHANGED test file(s); ${#_TA_CORR_FINDINGS[@]} finding(s) about its assertions are open — the next try fixes them" "$n"
+            "changed $_TA_CHANGED test file(s); $(( ${#_TA_CORR_FINDINGS[@]} + ${_TA_CHECK_OPEN:-0} )) finding(s) about its assertions are open — the next try fixes them" "$n"
         return 1
     fi
 

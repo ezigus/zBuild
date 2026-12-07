@@ -170,10 +170,11 @@ _normalize_for_sha() {
         # and design's data.authored_at (#2445: design runs in the fixture).
         # A records file's stamps name the process that wrote each record
         # (record-file.sh: when, a mark of the writing process, a random
-        # number), so they differ between any two runs (#2677).
+        # number), so they differ between any two runs (#2677) — "asked" and a
+        # finding's "judged" field are such stamps too (#2678).
         body="$(jq -S 'del(.updated_at, .generated_at, .ts, .created_at, .duration_ms, .data.authored_at?)
             | if (.schema == 2 and (.records | type) == "array")
-              then (.records[] |= (del(.born) | .history[]? |= del(.stamp))) | (.answers[]? |= del(.of, .after)) else . end' "$f" 2>/dev/null)" \
+              then del(.asked) | (.records[] |= (del(.born, .fields.judged) | .history[]? |= del(.stamp))) | (.answers[]? |= del(.of, .after)) else . end' "$f" 2>/dev/null)" \
             || body="$(cat "$f")"
     else
         # Non-JSON artifacts may embed `created_at:` as a
@@ -183,7 +184,10 @@ _normalize_for_sha() {
     # Strip run-specific dir prefix so embedded absolute paths normalize. A
     # recorded prompt carries its WALL CLOCK budget line ("~Ns have elapsed");
     # N is elapsed time, so under load the two runs differ by a second (#1842).
-    printf '%s' "$body" | sed -e "s|${run_dir}|__RUN_DIR__|g" -e 's/~[0-9][0-9]*s have elapsed/~Ns have elapsed/g'
+    # A change record's step version and a stage's notes record of what it was
+    # asked are records' stamps too (#2678): "step:<stamp>+…", "asked:<stamp>".
+    printf '%s' "$body" | sed -e "s|${run_dir}|__RUN_DIR__|g" -e 's/~[0-9][0-9]*s have elapsed/~Ns have elapsed/g' \
+        -e 's/step:[0-9][0-9.+]*/step:STAMP/g' -e 's/asked:[0-9][0-9.]*/asked:STAMP/g'
 }
 
 mismatched_artifacts=()

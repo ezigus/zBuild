@@ -228,26 +228,35 @@ assert_eq "[C6] no shipped call is given mcp" "" "$_mcp"
 # ── C7 ───────────────────────────────────────────────────────────────────────
 print_test_section "C7: each check names its call"
 _C7="$(
+    # shellcheck source=../lib/design-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+    # shellcheck source=../lib/intake-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
-    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQST-1: covered\nWORK-1: ok\n'; }
-    D="$TEST_TEMP_DIR/c7-design.md"
-    printf '# Design\n```acceptance\nWORK-1[code]: a flag is accepted covers: RQST-1\nTESTFILES:\nWORK-1: tests/a-test.sh\nWIRING: none\n```\n' > "$D"
-    _design_coverage "$D" "- RQST-1: accept a flag" T2 >/dev/null 2>&1
+    export ZBUILD_RUN_ID=c7 ZBUILD_STAGE_TRY=1
+    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; }
+    D="$(zb_test_design "$TEST_TEMP_DIR/c7d" $'DSWORK: proposed — a flag is accepted\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: run with it\nparts: Then: it is kept')"
+    RF="$(zb_test_requirements "$TEST_TEMP_DIR/c7r" '{"requirements":[{"id":"RQWORK-1","text":"accept a flag"}]}')"
+    _design_validate "$D" "$RF" "" "" "" T2 >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
 )"
 assert_eq "[C7] design's coverage check is the call named coverage" "coverage" "$(cat "$TEST_TEMP_DIR/c7-design" 2>/dev/null)"
 assert_eq "[C7] ...for its call only" "main" "$_C7"
 _C7b="$(
+    # shellcheck source=../lib/design-records-fixture.sh
+    source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
     # shellcheck source=../../plugins/agent/test-author/plugin.sh
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-    route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'WORK-1: VERDICT: corresponds | REASON: fine\n'; }
+    export ZBUILD_RUN_ID=c7 ZBUILD_STAGE_TRY=1
+    route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: written — holds\n'; }
     # A SPEC's test is found by its tag in the repository's files (#2508).
     R="$TEST_TEMP_DIR/c7-repo"; mkdir -p "$R/tests"; git -C "$R" init -q
-    D="$TEST_TEMP_DIR/c7-ta.md"
-    printf '# Design\n```acceptance\nWORK-1[code]: thing holds\nWIRING: none\nTESTFILES:\nWORK-1: tests/acc-test.sh\n```\n' > "$D"
-    printf 'assert_eq "[WORK-1] thing holds" "1" "$got"\n' > "$R/tests/acc-test.sh"
-    _ta_correspondence "$D" "$R" T2 >/dev/null 2>&1
+    A="$TEST_TEMP_DIR/c7a"; D="$(zb_test_design "$A" $'DSWORK: proposed — thing holds\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: it runs\nparts: Then: it holds')"
+    printf 'assert_eq "[DSWORK-1] thing holds" "1" "$got"\n' > "$R/tests/acc-test.sh"
+    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json" _ta_records_set "$A" add >/dev/null 2>&1
+    ZBUILD_REPO_ROOT="$R" _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
 )"
 assert_eq "[C7] test-author's assertion check is the call named check" "check" "$(cat "$TEST_TEMP_DIR/c7-ta" 2>/dev/null)"
@@ -258,10 +267,10 @@ _C7c="$(
     route_to_model() {
         printf '%s\n' "${ZBUILD_ROUTE_CALL:-main}" >> "$TEST_TEMP_DIR/c7-intake"
         if [[ "${ZBUILD_ROUTE_CALL:-main}" == check ]]; then printf 'LOOP_COMPLETE\n'
-        else printf 'REQUIREMENT: RQFLAG-1 Accept a flag. (from P1)\n'; fi
+        else printf 'RQFLAG: open — Accept a flag.\nsource: RQTEXT-1:2\n'; fi
     }
     stage_prompt_compose_text() { printf '%s' "$2"; }
-    _intake_requirements_json_v _l '{"title":"Flags","body":"Accept a flag."}' >/dev/null 2>&1
+    _intake_requirements_take '{"title":"Flags","body":"Accept a flag."}' "$TEST_TEMP_DIR/c7-intake-records.json" >/dev/null 2>&1
     printf '%s' "${ZBUILD_ROUTE_CALL:-main}"
 )"
 assert_eq "[C7] intake's first call is main, its second check" "main check" "$(tr '\n' ' ' < "$TEST_TEMP_DIR/c7-intake" 2>/dev/null | sed 's/ $//')"

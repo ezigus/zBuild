@@ -9,11 +9,11 @@
 # definition, said "covered". A term the issue defines must travel with the
 # requirements, untouched by a model.
 #
-# TM1 [change] an issue with a ## Terms section: intake's list holds the section
+# TM1 [change] an issue with a ## Terms section: intake's result holds the section
 #              word for word, and no model call wrote it (the model's reply has
 #              no terms at all)
 # TM2 [guard]  an issue without one: no terms, and the list is as before
-# TM3 [change] a list kept from an earlier run gets the terms too
+# TM3 [change] records kept from an earlier run get the terms too
 # TM4 [change] design's prompt shows the terms
 # TM5 [change] design's coverage check is shown the terms, and told a SPEC that
 #              uses a term differently from its definition contradicts it
@@ -30,6 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 # shellcheck source=../../tests/lib/intake-records-fixture.sh
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../../scripts/lib/acceptance-block.sh
@@ -46,40 +48,40 @@ TERMS='- **Run-status comment:** the comment ADR-064 already posts for every run
 ISSUE_JSON="$(jq -nc --arg t "$TERMS" '{title: "Claim an issue",
     body: ("## Decision\n\nClaim the issue.\n\n## Terms\n\n" + $t + "\n\n## Required behavior\n\n- **R1.** The run-status comment (ADR-064) names the holder.")}')"
 PLAIN_JSON='{"title":"Claim an issue","body":"## Required behavior\n\n- **R1.** The run adds the label."}'
-REPLY='REQUIREMENT: RQCLA-1 The run-status comment (ADR-064) names the holder. (from P1)'
+REPLY=$'RQCLA: open — The run-status comment (ADR-064) names the holder.\nsource: RQTEXT-1:2'
 
-# _intake_list <out.json> <issue json> [prev list json] — the list intake's own
-# writer builds, with only the model stubbed.
+# _intake_list <dir> <issue json> [prev input_fp] — intake's records and the
+# meta its result carries (<dir>/meta.json), as intake writes them, with only
+# the model stubbed.
 _intake_list() {
-    ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" _INTAKE_PREV_REQ_JSON="${3:-}"
+    ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR" _INTAKE_PREV_FP="${3:-}"
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       route_to_model() {
           if [[ "$2" == *"Your job: check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
           else printf '%s\n' "$REPLY"; fi
       }
-      local _j
-      _intake_requirements_json_v _j "$2" && printf '%s\n' "$_j" > "$1" ) >/dev/null 2>&1
+      mkdir -p "$1"
+      _intake_requirements_take "$2" "$1/intake-records.json" && printf '%s\n' "$_INTAKE_REQ_META" > "$1/meta.json" ) >/dev/null 2>&1
 }
 
 # ── TM1 / TM2 / TM3 ──────────────────────────────────────────────────────────
 print_test_section "TM1-TM3: intake copies the Terms section"
-REQ="$TEST_TEMP_DIR/requirements.json"
+REQ="$TEST_TEMP_DIR/req"
 _intake_list "$REQ" "$ISSUE_JSON"
-assert_eq "[TM1] the list holds the issue's Terms section, word for word" "$TERMS" "$(jq -r '.terms // empty' "$REQ" 2>/dev/null)"
-assert_eq "[TM1] ...and the requirement is the model's" "RQCLA-1" "$(jq -r '.requirements[0].id // empty' "$REQ" 2>/dev/null)"
-_intake_list "$TEST_TEMP_DIR/plain.json" "$PLAIN_JSON"
-assert_eq "[TM2] an issue with no Terms section: no terms" "absent" "$(jq -r 'if has("terms") then "present" else "absent" end' "$TEST_TEMP_DIR/plain.json" 2>/dev/null)"
-assert_eq "[TM2] ...and its requirements as before" "RQCLA-1" "$(jq -r '.requirements[0].id // empty' "$TEST_TEMP_DIR/plain.json" 2>/dev/null)"
-# A list from an earlier run, for this same issue, made before terms existed.
-_PREV="$(jq -c 'del(.terms)' "$REQ" 2>/dev/null)"
-_intake_list "$TEST_TEMP_DIR/kept.json" "$ISSUE_JSON" "$_PREV"
-assert_eq "[TM3] a list kept from an earlier run gets the terms too" "$TERMS" "$(jq -r '.terms // empty' "$TEST_TEMP_DIR/kept.json" 2>/dev/null)"
+assert_eq "[TM1] intake's result meta holds the issue's Terms section, word for word" "$TERMS" "$(jq -r '.terms // empty' "$REQ/meta.json" 2>/dev/null)"
+assert_eq "[TM1] ...and the requirement is the model's" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$REQ/intake-records.json" 2>/dev/null)"
+_intake_list "$TEST_TEMP_DIR/plain" "$PLAIN_JSON"
+assert_eq "[TM2] an issue with no Terms section: no terms" "absent" "$(jq -r 'if has("terms") then "present" else "absent" end' "$TEST_TEMP_DIR/plain/meta.json" 2>/dev/null)"
+assert_eq "[TM2] ...and its requirements as before" "RQCLA-1" "$(jq -r '[.records[] | select(.kind == "requirement")][0].id // empty' "$TEST_TEMP_DIR/plain/intake-records.json" 2>/dev/null)"
+# Records from an earlier run, for this same issue: kept, with no model asked.
+_intake_list "$REQ" "$ISSUE_JSON" "$(jq -r '.input_fp' "$REQ/meta.json")"
+assert_eq "[TM3] records kept from an earlier run get the terms too" "$TERMS" "$(jq -r '.terms // empty' "$REQ/meta.json" 2>/dev/null)"
 # #2678: the terms travel in intake's result; later stages read them there.
-IRF="$(zb_test_intake_result "$TEST_TEMP_DIR/ir" "x" "$(cat "$REQ")")"; REQR="$(zb_test_requirements "$TEST_TEMP_DIR/ir" "$(cat "$REQ")")"
+IRF="$(zb_test_intake_result "$TEST_TEMP_DIR/ir" "x" "$(cat "$REQ/meta.json")")"; REQR="$(zb_test_requirements "$TEST_TEMP_DIR/ir" '{"requirements":[{"id":"RQCLA-1","text":"The run-status comment (ADR-064) names the holder."}]}')"
 _rt=""; acceptance_terms_v _rt "$IRF"
 assert_eq "[TM3] ...from the terms reader every stage uses" "$TERMS" "$_rt"
-_rt=x; acceptance_terms_v _rt "$(zb_test_intake_result "$TEST_TEMP_DIR/ir-plain" "x" "$(cat "$TEST_TEMP_DIR/plain.json")")"
+_rt=x; acceptance_terms_v _rt "$(zb_test_intake_result "$TEST_TEMP_DIR/ir-plain" "x" "$(cat "$TEST_TEMP_DIR/plain/meta.json")")"
 assert_eq "[TM3] ...which reads nothing from a result with no terms" "" "$_rt"
 
 # TM7: the same copy, on the shapes issues come in.
@@ -98,25 +100,24 @@ git -C "$FIX" init -q >/dev/null 2>&1
 jq -n --arg r "$REQR" --arg i "$IRF" '{inputs: {a: $r, b: $i}}' > "$FIX/state/stage-inputs.json"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { return 1; }
-  _route_loop_close_final_banner() { return 0; }
-  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json"
-  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts/design.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
-_dp="$(cat "$FIX/state/artifacts/design-prompt.txt" 2>/dev/null)"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
+  export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_RUN_ID=tm4 ZBUILD_STAGE_TRY=1
+  _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
+_dp="$(cat "$TEST_TEMP_DIR/design-prompt" 2>/dev/null)"
 assert_contains "[TM4] design's prompt has the terms section" "$_dp" "### Terms from the issue — each means this, and only this"
 assert_contains "[TM4] ...with each term as the issue wrote it" "$_dp" "the comment ADR-064 already posts for every run. Not a new comment."
 
 # ── TM5 ──────────────────────────────────────────────────────────────────────
 print_test_section "TM5: design's coverage check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: covered\nDSCLA-1: ok\n'; }
-  printf '%s\n' '# Design' '```acceptance' \
-      'DSCLA-1[code]: the run-status comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$TEST_TEMP_DIR/d5.md"
-  _design_coverage "$TEST_TEMP_DIR/d5.md" "$(acceptance_requirements_list "$REQR")" T2 "" "" "$(acceptance_terms_v _t5 "$IRF"; printf '%s' "$_t5")" ) >/dev/null 2>&1
+  export ZBUILD_RUN_ID=tm5 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n'; }
+  _t5=""; acceptance_terms_v _t5 "$IRF"
+  _design_validate "$(zb_test_design "$TEST_TEMP_DIR/d5" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$REQR" "" "" "$_t5" T2 ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"
 assert_contains "[TM5] the check is shown the terms" "$_cp" "the comment ADR-064 already posts for every run. Not a new comment."
 assert_contains "[TM5] ...and told a part using a term differently contradicts it (#2567: any part)" "$_cp" \
-    "a SPEC line, a step, the decisions — that uses a term differently from its definition contradicts it"
+    "Any part of the design that uses a term differently contradicts it"
 
 # ── TM6 ──────────────────────────────────────────────────────────────────────
 print_test_section "TM6: test-author and issue-acceptance"
@@ -124,7 +125,7 @@ R="$TEST_TEMP_DIR/ta/repo"; TA="$TEST_TEMP_DIR/ta/state/artifacts"; mkdir -p "$R
 ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && : > README && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
 printf '{"schema_version":1}' > "$TEST_TEMP_DIR/ta/state/pipeline-state.json"
-printf '%s\n' '# Design' '```acceptance' 'DSCLA-1[code]: the run-status comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$TA/design.md"
+export ZBUILD_RUN_ID=tm6 ZBUILD_STAGE_TRY=1; zb_test_design "$TA" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 cp "$REQR" "$TA/intake-records.json"; cp "$IRF" "$TA/intake-result.json"
 ( export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ta/events.jsonl"
   # shellcheck source=../../plugins/agent/test-author/plugin.sh
@@ -141,10 +142,10 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
   git checkout -q -b feature && printf 'keep\nmore\n' > core/a.sh && git commit -qam change ) >/dev/null 2>&1
 S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
-zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ")" >/dev/null
-printf '%s\n' '# Design' '```acceptance' 'DSCLA-1[code]: the comment names the holder covers: RQCLA-1' 'WIRING: none' '```' > "$IN/design.md"
+zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ/meta.json")" >/dev/null
+zb_test_design "$IN" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
+jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
     '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

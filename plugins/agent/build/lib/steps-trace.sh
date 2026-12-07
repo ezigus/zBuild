@@ -14,45 +14,50 @@
 _ZBUILD_BUILD_STEPS_TRACE_LOADED=1
 # shellcheck source=../../../../scripts/lib/trace.sh
 source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/trace.sh"
+# shellcheck source=../../../../scripts/lib/judge-quotes.sh
+declare -F _judge_quote_split >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/judge-quotes.sh"
 
 # _build_trace_check <files> <repo> — <files>, one a line, are the files the
-# round changed (_build_trace_files_v). What build was handed is the design's
-# steps (_BUILD_STEP_AREAS) and the findings its prompt showed it
-# (_ZB_ANS_FINDING, set by zb_answers_finish); its answers are _BUILD_ANSWERS —
-# this try's, and those an earlier try's result carries (ADR-068 §6). A file
-# traces when a step's areas hold it, or when a done answer to a finding build
-# was shown names it in its slot, `done — <file> | <a line you added>`, exactly
-# (review on #2629: not a file named in its words, not part of another path,
-# not an answer to a finding it was never shown, nor to its own untraced
-# finding). Each file outside the test folders that traces to neither is a
-# finding in _BUILD_STEP_FINDINGS — unless build answered that finding not
-# mine, naming design: then it waits for design (_BUILD_STEP_WAITING, a record
-# naming design) and the round ends. With no steps there is nothing to trace to.
-_BUILD_TRACE_OWN="traces to no design step and no finding you answered done"
+# round changed (_build_trace_files_v). A file traces when a design step's
+# areas hold it (_BUILD_STEP_AREAS), or when build names it in a quote of its
+# own records (#2678): a change record's quote, or the quote under an answer of
+# its, fixed, to a finding it was shown — `<file> | <a line you added>`. Each
+# file outside the test folders that traces to neither is a finding in
+# _BUILD_STEP_FINDINGS. With no steps there is nothing to trace to.
+_BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
+# _build_trace_read <records> — "H<TAB><file>" for each file whose untraced
+# finding build handed to design, "N<TAB><quote>" for each quote of build's. One jq.
+_build_trace_read() {
+    jq -r '
+        (.records // []) as $r
+        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+           | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
+           | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
+          (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
+           | "N\t" + (tostring | gsub("[\t\n]"; " ")))' "$1" 2>/dev/null
+}
 _build_trace_check() {
-    local files="$1" repo="${2:-}" f n kind a id why slot t t2="" msg
+    local files="$1" repo="${2:-}" f n q msg rec="${artifact_dir:-}/build-records.json" _jqs_path _jqs_txt
     (( ${#_BUILD_STEP_DESC[@]} > 0 )) || return 0
-    local -A named=() waits=()
-    for a in ${_BUILD_ANSWERS[@]+"${_BUILD_ANSWERS[@]}"}; do
-        id="${a%%:*}"; t=""
-        if [[ -n "${_ZB_ANS_FINDING[$id]+x}" ]]; then t="${_ZB_ANS_FINDING[$id]}"
-        # #2677: its own record, from its records file (the one Previous work shows).
-        elif [[ "$id" == "${_BUILD_RCODE:-BUREC}"-* ]]; then
-            _build_own_record_text_v t "$id" "${artifact_dir:-}"
-            [[ "$t" == *"$_BUILD_TRACE_OWN"* ]] || continue
-        else continue; fi
-        zb_answer_kind_v kind "$a"
-        if [[ "$t" == *"$_BUILD_TRACE_OWN"* ]]; then
-            # Its own untraced finding: only a not mine naming design moves it.
-            [[ "$kind" == "not mine" ]] || continue
-            why="${a#*:}"; zb_not_mine_target_v t2 "$why"
-            [[ "${t2:-}" == design ]] && waits["${t%% "$_BUILD_TRACE_OWN"*}"]="$a"
-            continue
-        fi
-        [[ "$kind" == "done" ]] || continue
-        _build_trace_slot_v slot "$a"
-        [[ -n "$slot" ]] && named["$slot"]=1
-    done
+    local -A named=() handed=()
+    if [[ -s "$rec" ]]; then
+        # Read once with the step check's own read when it ran first (ADR-065):
+        # its writes change none of what is read here.
+        local _tin
+        if [[ "${_BUILD_TRACE_PRE_FOR:-}" == "$rec" ]]; then _tin="$_BUILD_TRACE_PRE"; else _tin="$(_build_trace_read "$rec")"; fi
+        # A file whose untraced finding build handed to design (a finding of
+        # its own about it, for design) waits on design (#2629, ADR-072 §5).
+        # One jq (ADR-065): "H<TAB><file>" for each handed file, "N<TAB><quote>" for each quote of build's.
+        local _tk
+        while IFS=$'\t' read -r _tk q; do
+            [[ -n "$q" ]] || continue
+            if [[ "$_tk" == H ]]; then handed["$q"]=1; continue; fi
+            # The one quote reader: <file> | <line>, its marks aside (ADR-072 §3).
+            _judge_quote_split "$q" || continue
+            zb_trace_path_v q "$_jqs_path"
+            [[ -n "$q" ]] && named["$q"]=1
+        done <<< "$_tin"
+    fi
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue
         zb_is_test_path "$f" "$repo" && continue
@@ -60,33 +65,13 @@ _build_trace_check() {
             zb_trace_covered "$f" "${_BUILD_STEP_AREAS[n]:-}" && continue 2
         done
         [[ -n "${named[$f]+x}" ]] && continue
-        if [[ -n "${waits[$f]+x}" ]]; then
-            _BUILD_STEP_WAITING+=("design"$'\x1f'"$f: handed to design, which must add a step whose areas hold it — ${waits[$f]#*:}")
-            continue
-        fi
-        zb_trace_finding_v msg "$f" "design step and no finding you answered done" "design, with a step whose areas hold it,"
-        _BUILD_STEP_FINDINGS+=("$msg (a done answer to a finding names each file it changed: \`ANSWER <its id>: done — <file> | <a line you added> — <what you changed>\`)")
+        [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on design)"); continue; }
+        # This finding is build's own: it cannot answer it, so it hands it to
+        # design with a finding about it (ADR-077; build-step-answers BS25).
+        msg="$f traces to no design step and no finding you answered fixed — take it out, or, when it must stay, raise a finding for design about this one (about: its id, kinds: design-part) asking for a step whose areas hold it"
+        _BUILD_STEP_FINDINGS+=("$msg (an answer fixed to a finding names a file it changed under it: quote: <file> | <a line you added>)"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"
     return 0
-}
-
-# _build_trace_slot_v <var> <answer> — the file in a done answer's slot,
-# `<id>: done — <file> | <line>`: what stands between the word done and the
-# first bar, its marks taken off; empty when there is no bar.
-_build_trace_slot_v() {
-    local -n _bts="$1"; local _a="${2#*:}" _re='^[[:space:]*_`]*done(.*)$'
-    _bts=""
-    [[ "${_a,,}" =~ $_re ]] || return 0
-    _a="${_a:${#_a}-${#BASH_REMATCH[1]}}"
-    [[ "$_a" == *"|"* ]] || return 0
-    _a="${_a%%|*}"
-    while :; do
-        _a="${_a#"${_a%%[![:space:]]*}"}"
-        # A dash, a colon, or the mark that opens a quoted `<file> | <line>`.
-        case "$_a" in —*) _a="${_a#—}" ;; –*) _a="${_a#–}" ;; [-:*\`\"\']*) _a="${_a:1}" ;; *) break ;; esac
-    done
-    _a="${_a%"${_a##*[![:space:]]}"}"
-    zb_trace_path_v _bts "$_a"
 }
 
 # _build_trace_files_v <var> <repo> <base> — the files the round changed, one

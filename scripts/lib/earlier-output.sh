@@ -135,10 +135,24 @@ earlier_outputs_with_json() {
 
 # The kinds of earlier work stages ask for, each named for what it is. Each
 # takes the caller's own directories to search when there is no index.
-# The acceptance contract: a document with an ```acceptance block.
-earlier_acceptance_contract() { earlier_output_with_text '^```acceptance' "$@"; }
-# The work plan: JSON with a list of work items.
-earlier_work_plan() { earlier_output_with_json '(.steps | type) == "array"' "$@"; }
+# The acceptance contract: design's records (its SPECs).
+earlier_acceptance_contract() { earlier_design_records "$@"; }
+# Design's records (#2678): a records file holding design-part records — its
+# SPECs, steps, wiring and the checks it supersedes, read by their fields
+# (design-records.sh). The acceptance contract and the work plan are both it.
+# Found by the line its writer writes (record-file.sh: one compact line, its
+# keys in order, a record opening {"id":…,"kind":…, an answer {"by":…): one grep
+# for every output, as a text output is found (ADR-065).
+earlier_design_records() {
+    local f out; local -a _edr_all=() _edr_js=()
+    _eo_candidates_v _edr_all "$@"
+    for f in ${_edr_all[@]+"${_edr_all[@]}"}; do [[ "$f" == *.json && -f "$f" && -s "$f" ]] && _edr_js+=("$f"); done
+    [[ ${#_edr_js[@]} -gt 0 ]] || return 1
+    out="$(grep -lE '^\{"schema":2,.*\{"id":"[A-Z][A-Z0-9]*-[0-9]+","kind":"design-part"' "${_edr_js[@]}" 2>/dev/null)" || true
+    [[ -n "$out" ]] || return 1
+    printf '%s\n' "${out%%$'\n'*}"
+}
+earlier_work_plan() { earlier_design_records "$@"; }
 # earlier_requirements_pair_v <records-var> <issue-var> [dir...] — in one look,
 # the requirement records and the result carrying the issue text (#2678). A
 # result that says its pass wrote no list (data.no_requirements, a goal run)

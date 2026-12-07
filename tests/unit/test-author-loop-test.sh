@@ -65,6 +65,17 @@ stages:
     roles: [test_author]
 YAML
 
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# _specs_reply <CODE>… — a design of [code] SPECs DS<CODE>-1, "first", "second", …
+_specs_reply() {
+    local c w r="" i=0; local -a words=(first second third)
+    for c in "$@"; do w="${words[i]}"; i=$((i + 1))
+        r+="DS$c: proposed — $w"$'\n'"type: spec"$'\n'"tag: code"$'\n'"requirements: RQ$c-1"$'\n'"parts: When: it runs"$'\n'"parts: Then: $w holds"$'\n\n'
+    done
+    printf '%sDSWIRE: proposed — none\ntype: wiring\nfiles: none' "$r"
+}
+
 # The fake model: each call appends one assertion to the testfile and records
 # its prompt; it says done on call $FAKE_DONE_AT (never, when 0).
 mkdir -p "$TEST_TEMP_DIR/bin"
@@ -74,26 +85,21 @@ _in="$(cat)"
 # #2370: test-author's check of its assertions is a model call too; the fake
 # answers it as a model would (every assertion corresponds) and it is not one
 # of the authoring calls this file counts.
-if [[ "$_in" == *"judge every part of it against its test"* ]]; then
-    # #2467: every part of every SPEC is met, and every test is in sections —
-    # each "### <id>" with its "  <part>:" lines under REQUIREMENT:.
-    _r=""; _id=""; _inr=0
-    while IFS= read -r _l; do
-        if [[ "$_l" =~ ^\#\#\#\ ([A-Z][A-Z0-9_]*-[0-9]+)$ ]]; then [[ -n "$_id" ]] && _r+="$_id sections: ok"$'\n'; _id="${BASH_REMATCH[1]}"; _inr=0; continue; fi
-        [[ "$_l" == "REQUIREMENT:" ]] && { _inr=1; continue; }
-        [[ "$_l" == "ASSERTION:" ]] && { _inr=0; continue; }
-        (( _inr )) && [[ "$_l" =~ ^\ \ ((Given|Then|Cleanup)\ [0-9]+|When(\ [0-9]+)?):\  ]] && _r+="$_id ${BASH_REMATCH[1]}: ok"$'\n'
+if [[ "$_in" == *"judge each of test-author's test records"* ]]; then
+    # #2678: the check in the record form — each test record holds.
+    _r=""; while IFS= read -r _l; do
+        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: written — holds"$'\n\n'
     done <<< "$_in"
-    [[ -n "$_id" ]] && _r+="$_id sections: ok"
     jq -n --arg r "$_r" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0
 fi
+_ids=(DSFRST-1 DSSCND-1 DSTHRD-1)
 printf '%s' "$_in" > "$FAKE_DIR/prompt.$(( $(wc -l < "$FAKE_DIR/calls") + 1 ))"
 echo x >> "$FAKE_DIR/calls"
 n="$(wc -l < "$FAKE_DIR/calls" | tr -d ' ')"
-[[ "${FAKE_NOWRITE:-0}" == "1" ]] || printf 'assert_eq "[SPEC-%s] assertion %s" "1" "$v"\n' "$n" "$n" >> "$FAKE_REPO/tests/acc-test.sh"
+[[ "${FAKE_NOWRITE:-0}" == "1" ]] || printf 'assert_eq "[%s] assertion %s" "1" "$v"\n' "${_ids[$(( (n - 1) % 3 ))]}" "$n" >> "$FAKE_REPO/tests/acc-test.sh"
 grep -c 'assertion' "$FAKE_REPO/tests/acc-test.sh" >> "$FAKE_DIR/commits-seen" || true
-if [[ "${FAKE_DONE_AT:-0}" != "0" && "$n" -ge "$FAKE_DONE_AT" ]]; then last=LOOP_COMPLETE; else last="wrote SPEC-$n"; fi
+if [[ "${FAKE_DONE_AT:-0}" != "0" && "$n" -ge "$FAKE_DONE_AT" ]]; then last=LOOP_COMPLETE; else last="wrote ${_ids[$(( (n - 1) % 3 ))]}"; fi
 jq -n --arg r "$(printf 'done some\n%s' "$last")" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -108,7 +114,7 @@ _run() {
     # where each assertion fails ($v is never 1 there).
     printf '#!/usr/bin/env bash\nassert_eq() { if [[ "$2" == "$3" ]]; then printf "  ✓ %%s\\n" "$1"; else printf "  ✗ %%s\\n" "$1"; fi; }\n' > "$d/repo/tests/acc-test.sh"
     # A9: a testfile an earlier attempt already wrote in full.
-    [[ "${ZB_SEEDED:-0}" == "1" ]] && printf 'assert_eq "[SPEC-%s] assertion %s" "1" "$v"\n' 1 1 2 2 3 3 >> "$d/repo/tests/acc-test.sh"
+    [[ "${ZB_SEEDED:-0}" == "1" ]] && printf 'assert_eq "[%s] assertion %s" "1" "$v"\n' DSFRST-1 1 DSSCND-1 2 DSTHRD-1 3 >> "$d/repo/tests/acc-test.sh"
     ( cd "$d/repo" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     # An implementation the author must not see: a build commit since intake,
@@ -116,15 +122,8 @@ _run() {
     mkdir -p "$d/repo/src"; printf 'impl_secret() { echo IMPL-SECRET-COMMITTED; }\n' > "$d/repo/src/impl.sh"
     ( cd "$d/repo" && git add -A && git commit -q -m "build: IMPL-SECRET-SUBJECT" ) >/dev/null 2>&1
     printf 'IMPL-SECRET-UNCOMMITTED\n' > "$d/repo/src/wip.sh"
-    cat > "$d/state/artifacts/design.md" <<'EOF'
-```acceptance
-SPEC-1[change]: first
-SPEC-2[change]: second
-SPEC-3[change]: third
-TESTFILES:
-tests/acc-test.sh
-```
-EOF
+    # Design's records (#2678), by design's own reply path.
+    ZBUILD_RUN_ID="loop-$1" ZBUILD_STAGE_TRY=1 zb_test_design "$d/state/artifacts" "$(_specs_reply FRST SCND THRD)" > /dev/null
     printf '{}' > "$d/state/pipeline-state.json"
     (
         if [[ "${ZB_HIDE_CLAUDE:-0}" == "1" ]]; then

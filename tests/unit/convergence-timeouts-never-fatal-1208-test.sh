@@ -374,7 +374,14 @@ output_diff_patch="$TEST_TEMP_DIR/spec10-diff.patch"
 terminated_reason="done_sentinel"
 router_rc=0
 files_changed_count=0          # an empty diff — the reported case
-_ROUTE_LOOP_LAST_RESPONSE=$'checked it\nNOT_REPRODUCED: tests/integration/per-run-state-isolation-test.sh\nLOOP_COMPLETE'
+# #2678: build reports it in its records — its answer, wrong, to test's finding.
+artifact_dir="$TEST_TEMP_DIR/spec10-art"; mkdir -p "$artifact_dir"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+export ZBUILD_RUN_ID="spec10" ZBUILD_STAGE_TRY=1
+_s10f=""; zb_rec_new_v _s10f "$artifact_dir/test-records.json" test finding TEISO "tests/integration/per-run-state-isolation-test.sh fails" '{"kinds": ["change"]}' >/dev/null
+_s10m="$(zb_rec_message engine build "$_s10f" "" "$artifact_dir/test-records.json")"
+zb_rec_answer "$artifact_dir/build-records.json" build "$_s10m" "$_s10f" wrong "not reproduced: tests/integration/per-run-state-isolation-test.sh" >/dev/null
 
 _build_write_build_summary 2>/dev/null
 

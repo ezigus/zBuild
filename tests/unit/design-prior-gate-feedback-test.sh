@@ -16,24 +16,15 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "unit: design prior_gate_feedback splice (#1219, ADR-046)"
 setup_test_env "design-prior-gate-feedback-1219"
 
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="design-prior-gate-feedback" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
-# Mock the router loop to a no-op success — we only inspect the prompt the inner
-# function writes to <artifact_dir>/design-prompt.txt before routing.
-# The design call: it writes a design where the prompt says, when the test
-# asks for one (MOCK_DESIGN_WRITE_PATH set).
-route_to_model() {
-    local _t; _t="$(zb_test_prompt_write_path "$2")"
-    [[ -n "${MOCK_DESIGN_WRITE_PATH:-}" && -n "$_t" ]] && {
-        mkdir -p "$(dirname "$_t")"
-        printf '# Design\n\n```scope\nfoo.sh\n```\n' > "$_t"
-    }
-    return 0
-}
+# The design call: its prompt is kept beside the artifacts; it writes nothing.
+route_to_model() { printf '%s' "$2" > "${_AD:-$TEST_TEMP_DIR}/design-prompt.txt"; return 0; }
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
-atomic_write() { local dest="$1"; cat - > "$dest"; }
-_route_loop_close_final_banner() { return 0; }
 
 _setup_fixture() {  # → echoes ARTIFACT_DIR
     local fix; fix="$(mktemp -d "$TEST_TEMP_DIR/fix.XXXXXX")"
@@ -42,9 +33,6 @@ _setup_fixture() {  # → echoes ARTIFACT_DIR
     git -C "$fix" config user.name 'test' >/dev/null
     local ad="$fix/state/artifacts"; mkdir -p "$ad"
     printf 'scope: all\n' > "$fix/state/scope-manifest.md"
-    cat > "$ad/plan.json" <<'EOF'
-{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"step-1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}
-EOF
     export ZBUILD_REPO_ROOT="$fix"
     printf '%s' "$ad"
 }
@@ -55,8 +43,7 @@ cat > "$AD1/design-feedback.md" <<'EOF'
 # Design-rooted gate feedback
 SPEC-7 is tautological (pass at baseline) — re-author the assertion.
 EOF
-export MOCK_DESIGN_WRITE_PATH="$AD1/design.md"
-_design_stage_run_inner "$(dirname "$AD1")/scope-manifest.md" "$AD1/design.md" "$AD1" >/dev/null 2>&1 || true
+_AD="$AD1" _design_stage_run_inner "$(dirname "$AD1")/scope-manifest.md" "$AD1" >/dev/null 2>&1 || true
 PROMPT1="$AD1/design-prompt.txt"
 assert_file_exists "T1: design prompt written" "$PROMPT1"
 # #1988: design no longer splices design-feedback.md — the aggregator stopped
@@ -74,19 +61,18 @@ fi
 # refines an earlier design — its condition is in its words ("If Previous work
 # says"), never in another stage's verdict.
 AD1B="$(_setup_fixture)"
-printf '# Design (earlier)\n\n```scope\nfoo.sh\n```\n' > "$AD1B/design.md"
-export MOCK_DESIGN_WRITE_PATH="$AD1B/design.md"
-_design_stage_run_inner "$(dirname "$AD1B")/scope-manifest.md" \
-    "$AD1B/design.md" "$AD1B" >/dev/null 2>&1 || true
+zb_test_design "$AD1B" $'DSDECI: proposed — an earlier design\ntype: decision' > /dev/null
+_AD="$AD1B" _design_stage_run_inner "$(dirname "$AD1B")/scope-manifest.md" "$AD1B" >/dev/null 2>&1 || true
 # #2269: the same instructions, in plain words.
 _t1b="$(cat "$AD1B/design-prompt.txt" 2>/dev/null)"
+_t1b="$(tr -s '[:space:]' ' ' <<< "$_t1b")"
 assert_contains "T1: refining an earlier design yields the rewrite instruction" \
-    "$_t1b" "rewrite that requirement so its test fails on the old code and passes after"
+    "$_t1b" "rewrite that SPEC so its test fails on the old code and passes after"
 # #2304 (ADR-069): the relabel offer is gone. A requirement the code already
 # meets is marked [done] with evidence the design-gate checks — an honest
 # status, not a way to drop the red step (#2035).
 assert_contains "T1 [#2304]: the replay says an already-met requirement is marked [done] with evidence" \
-    "$_t1b" "if the code already does it, mark it [done] and name the evidence"
+    "$_t1b" "if the code already does it, make it a done SPEC and name its evidence"
 if grep -qF 'tag it [guard]' <<< "$_t1b"; then
     assert_fail "T1 [#2304]: the replay no longer offers to tag a requirement [guard]" "found in design-prompt.txt"
 else
@@ -97,8 +83,7 @@ assert_contains "T1 [#2157]: the status rule tells design to look at the code be
 
 # ── T2: design-feedback.md absent → prompt has NO gate-feedback section (no-op) ─
 AD2="$(_setup_fixture)"
-export MOCK_DESIGN_WRITE_PATH="$AD2/design.md"
-_design_stage_run_inner "$(dirname "$AD2")/scope-manifest.md" "$AD2/design.md" "$AD2" >/dev/null 2>&1 || true
+_AD="$AD2" _design_stage_run_inner "$(dirname "$AD2")/scope-manifest.md" "$AD2" >/dev/null 2>&1 || true
 PROMPT2="$AD2/design-prompt.txt"
 assert_file_exists "T2: design prompt written (no feedback)" "$PROMPT2"
 if grep -qi 'PRIOR GATE FEEDBACK' "$PROMPT2"; then
@@ -117,8 +102,7 @@ cat > "$AD3/design-gate-feedback.md" <<'EOF'
 # Design-gate violations
 Scope block missing tests/unit/foo-test.sh for changed enum.
 EOF
-export MOCK_DESIGN_WRITE_PATH="$AD3/design.md"
-_design_stage_run_inner "$(dirname "$AD3")/scope-manifest.md" "$AD3/design.md" "$AD3" >/dev/null 2>&1 || true
+_AD="$AD3" _design_stage_run_inner "$(dirname "$AD3")/scope-manifest.md" "$AD3" >/dev/null 2>&1 || true
 PROMPT3="$AD3/design-prompt.txt"
 assert_file_exists "T3: design prompt written (design-gate-feedback)" "$PROMPT3"
 # #1979: design no longer splices this itself — the content reaches the prompt
@@ -137,8 +121,7 @@ fi
 
 # ── T4: design-gate-feedback.md absent → no section in prompt (no-op) ─
 AD4="$(_setup_fixture)"
-export MOCK_DESIGN_WRITE_PATH="$AD4/design.md"
-_design_stage_run_inner "$(dirname "$AD4")/scope-manifest.md" "$AD4/design.md" "$AD4" >/dev/null 2>&1 || true
+_AD="$AD4" _design_stage_run_inner "$(dirname "$AD4")/scope-manifest.md" "$AD4" >/dev/null 2>&1 || true
 PROMPT4="$AD4/design-prompt.txt"
 assert_file_exists "T4: design prompt written (no design-gate-feedback)" "$PROMPT4"
 # Unchanged in meaning by #1979: design emits no gate-feedback section of its

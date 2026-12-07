@@ -62,24 +62,24 @@ set -euo pipefail
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
-echo "  ✓ [SPEC-1] an existing behaviour still holds"
-if declare -F new_feature >/dev/null; then echo "  ✓ [SPEC-2] the new feature exists"; else echo "  ✗ [SPEC-2] the new feature exists"; fi
+echo "  ✓ [DSSP01-1] an existing behaviour still holds"
+if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP02-1] the new feature exists"; else echo "  ✗ [DSSP02-1] the new feature exists"; fi
 # The #1835 shape: a call that exists at the baseline but returns 1 there,
 # bare under set -e (a missing command would be rc 127 — the runner's own code).
 declare -F new_feature >/dev/null
-echo "  ✓ [SPEC-3] precedence still holds"
-if declare -F new_feature >/dev/null; then echo "  ✓ [SPEC-6] a second new thing"; else echo "  ✗ [SPEC-6] a second new thing"; fi
+echo "  ✓ [DSSP03-1] precedence still holds"
+if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP06-1] a second new thing"; else echo "  ✗ [DSSP06-1] a second new thing"; fi
 EOF
-    # U9: on the NEW code a step fails before SPEC-8's assertion.
+    # U9: on the NEW code a step fails before DSSP08-1's assertion.
     cat > tests/head-test.sh <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
-if [[ -f "$impl" ]]; then echo "  ✓ [SPEC-7] impl exists"; else echo "  ✗ [SPEC-7] impl exists"; fi
+if [[ -f "$impl" ]]; then echo "  ✓ [DSSP07-1] impl exists"; else echo "  ✗ [DSSP07-1] impl exists"; fi
 if [[ -f "$impl" ]]; then half_done; fi
-if declare -F new_feature >/dev/null; then echo "  ✓ [SPEC-8] feature works"; else echo "  ✗ [SPEC-8] feature works"; fi
+if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP08-1] feature works"; else echo "  ✗ [DSSP08-1] feature works"; fi
 EOF
     # U10: a command that does not exist yet at the merge-base (rc 127).
     cat > tests/missing-cmd-test.sh <<'EOF'
@@ -88,58 +88,41 @@ set -euo pipefail
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
-echo "  ✓ [SPEC-9] an existing behaviour"
+echo "  ✓ [DSSP09-1] an existing behaviour"
 new_feature
-echo "  ✓ [SPEC-10] the new feature runs"
+echo "  ✓ [DSSP10-1] the new feature runs"
 EOF
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feat: new_feature + contract tests"
 )
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF'
-```acceptance
-SPEC-1[done]: an existing behaviour still holds evidence: impl.sh
-SPEC-2[code]: the new feature exists
-SPEC-3[done]: precedence still holds evidence: impl.sh
-SPEC-6[code]: a second new thing
-SPEC-7[code]: impl exists
-SPEC-8[code]: feature works
-SPEC-9[done]: an existing behaviour evidence: impl.sh
-SPEC-10[code]: the new feature runs
-TESTFILES:
-SPEC-1: tests/contract-test.sh
-SPEC-2: tests/contract-test.sh
-SPEC-3: tests/contract-test.sh
-SPEC-6: tests/contract-test.sh
-SPEC-7: tests/head-test.sh
-SPEC-8: tests/head-test.sh
-SPEC-9: tests/missing-cmd-test.sh
-SPEC-10: tests/missing-cmd-test.sh
-```
-EOF
+# Design's records, by design's own reply path (#2678): each old SPEC-<n> is DSSP<nn>-1.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-negctl-unreached}" ZBUILD_STAGE_TRY=1
+DM="$(zb_test_design "$TEST_TEMP_DIR/design-main" $'DSSP01: proposed — an existing behaviour still holds\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | new_feature() { return 0; }\nparts: When: it runs\nparts: Then: an existing behaviour still holds\n\nDSSP02: proposed — the new feature exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the new feature exists\n\nDSSP03: proposed — precedence still holds\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | new_feature() { return 0; }\nparts: When: it runs\nparts: Then: precedence still holds\n\nDSSP06: proposed — a second new thing\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a second new thing\n\nDSSP07: proposed — impl exists\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: impl exists\n\nDSSP08: proposed — feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature works\n\nDSSP09: proposed — an existing behaviour\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | new_feature() { return 0; }\nparts: When: it runs\nparts: Then: an existing behaviour\n\nDSSP10: proposed — the new feature runs\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the new feature runs\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 
 print_test_section "U2: a [code] SPEC with its own verdict"
 OUT="$(ZBUILD_NEGCTL_TIMEOUT=60 acceptance_negctl_check "$DM" "$REPO" 2>/dev/null || true)"
 assert_eq "[U2] a [code] SPEC that printed ✗ is still a valid control" \
-    "NEGCTL PASS SPEC-2" "$(grep -E '^[A-Z]+ [A-Z]+ SPEC-2( |$)' <<< "$OUT" || true)"
+    "NEGCTL PASS DSSP02-1" "$(grep -E '^[A-Z]+ [A-Z]+ DSSP02-1( |$)' <<< "$OUT" || true)"
 
 print_test_section "U8–U10: [change] SPECs and missing commands"
 _sel() { grep -E "^[A-Z]+ [A-Z]+ $1( |\$)" <<< "$OUT" || true; }
 assert_eq "[U8] a [change] never reached at the merge-base → unreached_at_base, not a valid control" \
-    "NEGCTL FAIL SPEC-6 unreached_at_base after=SPEC-2" "$(_sel SPEC-6)"
+    "NEGCTL FAIL DSSP06-1 unreached_at_base after=DSSP02-1" "$(_sel DSSP06-1)"
 assert_eq "[U9] a [change] never reached on the new code → unreached_at_head" \
-    "NEGCTL FAIL SPEC-8 unreached_at_head after=SPEC-7" "$(_sel SPEC-8)"
+    "NEGCTL FAIL DSSP08-1 unreached_at_head after=DSSP07-1" "$(_sel DSSP08-1)"
 assert_eq "[U9] ...while its sibling that printed is still judged normally" \
-    "NEGCTL PASS SPEC-7" "$(_sel SPEC-7)"
+    "NEGCTL PASS DSSP07-1" "$(_sel DSSP07-1)"
 assert_eq "[U10] rc 127 inside a file that printed other verdicts → unreached, not harness" \
-    "NEGCTL FAIL SPEC-10 unreached_at_base after=SPEC-9" "$(_sel SPEC-10)"
+    "NEGCTL FAIL DSSP10-1 unreached_at_base after=DSSP09-1" "$(_sel DSSP10-1)"
 
-# _gate_run <repo> <iter> — the real gate in <repo>; prints the result file path.
+# _gate_run <repo> <iter> <design records> — the real gate in <repo>; prints the result file path.
 _gate_run() {
     local repo="$1" iter="$2" st="$1/.zbuild-state-$2"
     mkdir -p "$st/artifacts" "$st/events"
-    cp "$repo/design.md" "$st/artifacts/design.md"
-    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design.md" > "$st/stage-inputs.json"
+    cp "$3" "$st/artifacts/design-records.json"
+    printf '{"inputs":{"design":"%s"}}\n' "$st/artifacts/design-records.json" > "$st/stage-inputs.json"
     : > "$st/events/events.jsonl"
     ( cd "$repo" || exit 1
       export ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl"
@@ -152,9 +135,9 @@ _gate_run() {
 }
 
 print_test_section "U9: unreached on the new code is never escalated to design"
-_r9="$(_gate_run "$REPO" 2)"
-assert_contains "[U9] the gate reports it" "$(jq -r '.failures[]?' "$_r9" 2>/dev/null)" "unreached_at_head:SPEC-8"
-assert_contains "[U9] ...and says where the file stopped" "$(jq -r '.reason // empty' "$_r9" 2>/dev/null)" "SPEC-8 (the file stopped after SPEC-7)"
+_r9="$(_gate_run "$REPO" 2 "$DM")"
+assert_contains "[U9] the gate reports it" "$(jq -r '.failures[]?' "$_r9" 2>/dev/null)" "unreached_at_head:DSSP08-1"
+assert_contains "[U9] ...and says where the file stopped" "$(jq -r '.reason // empty' "$_r9" 2>/dev/null)" "DSSP08-1 (the file stopped after DSSP07-1)"
 
 print_test_section "U11: reading where the file stopped"
 _L11="$TEST_TEMP_DIR/u11.log"
@@ -181,14 +164,14 @@ set -euo pipefail
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 # shellcheck disable=SC1090
 [[ -f "$impl" ]] && source "$impl"
-if declare -F new_feature >/dev/null; then echo "  ✓ [SPEC-1] the feature"; else echo "  ✗ [SPEC-1] the feature"; fi
+if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP01-1] the feature"; else echo "  ✗ [DSSP01-1] the feature"; fi
 declare -F new_feature >/dev/null
-if declare -F new_feature >/dev/null; then echo "  ✓ [SPEC-2] a second feature"; else echo "  ✗ [SPEC-2] a second feature"; fi
+if declare -F new_feature >/dev/null; then echo "  ✓ [DSSP02-1] a second feature"; else echo "  ✗ [DSSP02-1] a second feature"; fi
 EOF12
   chmod +x tests/u-test.sh impl.sh; "$GIT" add -A; "$GIT" commit -q -m u )
-printf '```acceptance\nSPEC-1[code]: the feature\nSPEC-2[code]: a second feature\nTESTFILES:\nSPEC-1: tests/u-test.sh\nSPEC-2: tests/u-test.sh\n```\n' > "$REPO12/design.md"
-_r12="$(_gate_run "$REPO12" 2)"
-assert_eq "[U12] the only failure is unreached_at_base" "unreached_at_base:SPEC-2" \
+zb_test_design "$TEST_TEMP_DIR/design-12" $'DSSP01: proposed — the feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature\n\nDSSP02: proposed — a second feature\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: a second feature\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
+_r12="$(_gate_run "$REPO12" 2 "$TEST_TEMP_DIR/design-12/design-records.json")"
+assert_eq "[U12] the only failure is unreached_at_base" "unreached_at_base:DSSP02-1" \
     "$(jq -r '.failures | join(",")' "$_r12" 2>/dev/null)"
 assert_eq "[U12] not a specification fault, even on round 2" "" "$(jq -r '.fault // empty' "$_r12" 2>/dev/null)"
 assert_contains "[U12] its reason says the test never ran on the old code (#2677: its findings are test's records)" "$(jq -r '.reason' "$_r12" 2>/dev/null)" "never ran on the code from before this change"

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Integration: design.md decision prose flows to the PERSISTED build prompt
+# Integration: design's decisions (#2678: its decision records) flow to the PERSISTED build prompt
 # artifact, in the right order (#916 / ADR-020).
 #
 # Unlike the unit test (which inspects the mock-router capture), this drives the
@@ -50,35 +50,25 @@ _FLOW_REPO="$TEST_TEMP_DIR/flow-repo"
 mkdir -p "$_FLOW_REPO"
 ( cd "$_FLOW_REPO" && git init -q && git config user.email t@t && git config user.name t \
     && echo seed > seed.txt && mkdir -p tests/unit \
-    && printf 'assert "[BUFLOW-1] registers" 1 1\n' > tests/unit/build-design-decisions-test.sh \
+    && printf 'assert "[DSFLOW-1] registers" 1 1\n' > tests/unit/build-design-decisions-test.sh \
     && git add -A && git commit -q -m seed ) >/dev/null
 export ZBUILD_REPO_ROOT="$_FLOW_REPO"
 
 ARTIFACT_DIR="$ZBUILD_STATE_DIR/artifacts"
-PLAN_JSON="$ARTIFACT_DIR/plan.json"
+PLAN_JSON="$ARTIFACT_DIR/design-records.json"
 SCOPE_MANIFEST="$ZBUILD_STATE_DIR/scope-manifest.md"
 DIFF_PATCH="$ARTIFACT_DIR/diff.patch"
 SUMMARY_JSON="$ARTIFACT_DIR/build-summary.json"
 PROMPT_ARTIFACT="$ARTIFACT_DIR/build-prompt.txt"
-cat > "$PLAN_JSON" <<'JSON'
-{ "title": "flow", "files": ["plugins/agent/build/plugin.sh"] }
-JSON
 touch "$SCOPE_MANIFEST"
 unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_FEEDBACK_DIR
 
-# A design.md as the design stage emits it: prose decision + acceptance (#2508:
-# no scope block, no test files — the acceptance test is found by its tag).
-cat > "$ARTIFACT_DIR/design.md" <<'DESIGN'
-# Design
-
-## Decision
-Build MUST register the new event in config/event-schema.json — a UNIQUE_FLOW_MARKER directive.
-
-```acceptance
-BUFLOW-1[code]: build registers the event
-WIRING: none
-```
-DESIGN
+# Design's records as the design stage writes them (#2678): a decision and a
+# SPEC (#2508: no test files — the acceptance test is found by its tag).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+mkdir -p "$ARTIFACT_DIR"
+ZBUILD_RUN_ID=flow ZBUILD_STAGE_TRY=1 zb_test_design "$ARTIFACT_DIR" $'DSEVNT: proposed — Build MUST register the new event in config/event-schema.json — a UNIQUE_FLOW_MARKER directive.\ntype: decision\n\nDSFLOW: proposed — build registers the event\ntype: spec\ntag: code\nrequirements: RQFLOW-1\nparts: When: build runs\nparts: Then: the event is registered\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
 set +e
 _build_stage_run_inner "$SCOPE_MANIFEST" "$PLAN_JSON" "$DIFF_PATCH" \

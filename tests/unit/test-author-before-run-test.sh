@@ -41,7 +41,7 @@
 #             calls the model; a [done] test that passes on the old code is no
 #             finding, and one that fails there is (the old code is said to do it)
 # B12 [change] #1764 run 43772987273: a file that runs to the end with failures
-#             and tags its assertion [SPEC-1/2] gets the plain finding, whatever
+#             and tags its assertion [DSEMPT-1/2] gets the plain finding, whatever
 #             its exit code, and no "stopped before" (#2554, ADR-069)
 # B13 [change] text shaped like a tag that names more than one SPEC is a finding
 #             naming the file, the line and the rule (#2554, ADR-036)
@@ -51,8 +51,8 @@
 # B17 [guard]  a line the default branch already has is other work's: two tags
 #             or an odd tag there is no finding (ADR-036)
 # B18 [guard]  test code that only mentions a tag is no finding: a grep for
-#             '\[SPEC-1\]', a [[ … == SPEC-1 ]] test, the expected text of an
-#             assertion naming another tag, another issue's [#9/SPEC-1]
+#             '\[DSEMPT-1\]', a [[ … == DSEMPT-1 ]] test, the expected text of an
+#             assertion naming another tag, another issue's [#9/DSEMPT-1]
 # B19 [change] a committed line on the branch (test-author's try 2) is checked,
 #             whatever the user's diff settings (mnemonicPrefix, an external
 #             diff) — review on #2554
@@ -76,7 +76,10 @@ setup_test_env "test-author-before-run"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-T1="$(acceptance_spec_tag SPEC-1)"; T2="$(acceptance_spec_tag SPEC-2)"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-before-run}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}"
+T1="$(acceptance_spec_tag DSEMPT-1)"; T2="$(acceptance_spec_tag DSDOCS-1)"
 
 # A test file body: passes — prints ✓ for its tag; fails — prints ✗ and exits 1;
 # crash — exits before its tagged assertion runs (#2508: the tag is what makes
@@ -88,8 +91,8 @@ _body() {
         crash)  printf '#!/usr/bin/env bash\nsource ./no-such-helper.sh || exit 2\nprintf "  ✓ %%s it holds\\n" "%s"\n' "$2" ;;
         # #1764 run 43772987273: the SPEC's tag sits in a comment, the assertion
         # is tagged for two SPECs, and the file runs to the end (exit = failures).
-        mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "  ✗ %%s it holds\\n" "[SPEC-1/2]"\nexit 12\n' "$2" ;;
-        twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [SPEC-2]"\nexit 1\n' "$2" ;;
+        mistag) printf '#!/usr/bin/env bash\n# Then — %s an empty input returns rc 1\nprintf "  ✗ %%s it holds\\n" "[DSEMPT-1/2]"\nexit 12\n' "$2" ;;
+        twotags) printf '#!/usr/bin/env bash\nprintf "  ✗ %%s it holds\\n" "%s [DSDOCS-1]"\nexit 1\n' "$2" ;;
     esac
 }
 # The author's model: round n writes tests/a-test.sh as ${WRITE[n-1]} (the last
@@ -121,16 +124,8 @@ _run() {
     _body passes "$T2" > "$R/tests/b-test.sh"
     ( cd "$R" && : > tests/a-test.sh && git add -A && git commit -q -m tests ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
-    if [[ -n "${DESIGN_MD:-}" ]]; then printf '%s\n' "$DESIGN_MD" > "$A/design.md"; else
-    cat > "$A/design.md" <<'MD'
-# Design
-```acceptance
-SPEC-1[code]: an empty input returns rc 1
-SPEC-2[no-code]: the docs say so
-WIRING: none
-```
-MD
-    fi
+    # Design's records (#2678), by design's own reply path; DESIGN_REPLY replaces the default.
+    zb_test_design "$A" "${DESIGN_REPLY:-$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSDOCS: proposed — the docs say so\ntype: spec\ntag: no-code\nrequirements: RQEMPT-1\nparts: When: the docs are read\nparts: Then: they say so\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'}" > /dev/null
     _try
 }
 # _try — one try of test-author on the run _run set up (#2677: a run of tries).
@@ -155,11 +150,11 @@ assert_contains "[B1] ...its new and changed test files are run afterwards on th
 assert_eq "[B1] it is no longer told to run its test files itself" "0" \
     "$(grep -c 'Run the test files you write' <<< "$_AP" || true)"
 assert_contains "[B6] the prompt lists what is already written" "$_AP" "Already written (found by script"
-assert_contains "[B6] ...each test file with the requirements whose tag it holds" "$_AP" "tests/b-test.sh: SPEC-2"
+assert_contains "[B6] ...each test file with the requirements whose tag it holds" "$_AP" "tests/b-test.sh: DSDOCS-1"
 assert_eq "[B6] ...and not a file that holds none of them" "0" "$(grep -c 'tests/a-test.sh:' <<< "$_AP" || true)"
-assert_contains "[B10] the list names the requirement with no test yet" "$_AP" "Not written yet: SPEC-1"
+assert_contains "[B10] the list names the requirement with no test yet" "$_AP" "Not written yet: DSEMPT-1"
 _nwy="$(grep -o 'Not written yet: [^.]*' "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null || true)"
-assert_eq "[B10] ...and only it: SPEC-2's test is written" "Not written yet: SPEC-1" "$_nwy"
+assert_eq "[B10] ...and only it: DSDOCS-1's test is written" "Not written yet: DSEMPT-1" "$_nwy"
 assert_contains "[B7] with every test written and nothing open, it confirms and finishes" "$_AP" \
     "confirm they test what their requirement demands and end with LOOP_COMPLETE"
 
@@ -173,7 +168,7 @@ assert_eq "[B3] ...and the model is called once" "1" "$CALLS"
 WRITE=(passes fails); _run
 assert_eq "[B2] a [code] test that passes on the old code ends the try after one call" "1" "$CALLS"
 assert_eq "[B2] ...unusable, for the engine to run test-author again" "unusable" "$OUTCOME"
-assert_contains "[B2] ...the result names the requirement" "$FINDINGS" "SPEC-1"
+assert_contains "[B2] ...the result names the requirement" "$FINDINGS" "DSEMPT-1"
 assert_contains "[B2] ...the file, and that it passes on the code from before this change" "$FINDINGS" \
     "tests/a-test.sh passes on the code from before this change"
 
@@ -209,7 +204,7 @@ unset ZBUILD_STAGE_TRY
 # ── B4 ───────────────────────────────────────────────────────────────────────
 WRITE=(crash fails); _run
 assert_contains "[B4] a file whose output holds no line tagged for its SPEC is a finding (in the result, #2460)" \
-    "$FINDINGS" "SPEC-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
+    "$FINDINGS" "DSEMPT-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
 assert_eq "[B4] ...that guesses no cause: no \"stopped before\"" "0" "$(grep -c 'stopped before' <<< "$FINDINGS" || true)"
 
 # ── B5 ───────────────────────────────────────────────────────────────────────
@@ -238,16 +233,16 @@ _d8="$TEST_TEMP_DIR/b8"; mkdir -p "$_d8/repo"
 ( cd "$_d8/repo" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && : > seed && git add -A && git commit -q -m seed ) >/dev/null 2>&1
 cp "$OUTSIDE" "$_d8/outside-test.sh"
-printf '```acceptance\nSPEC-1[code]: x\n```\n' > "$_d8/design.md"
+zb_test_design "$_d8" $'DSEMPT: proposed — x\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it runs\nparts: Then: x' > /dev/null
 (
     acceptance_list_testfiles() { printf '../outside-test.sh\n'; }
     acceptance_list_testfiles_for_spec() { printf '../outside-test.sh\n'; }
-    _ta_before_run "$_d8/design.md" "$_d8/repo" ""
+    _ta_before_run "$_d8/design-records.json" "$_d8/repo" ""
 ) >/dev/null 2>&1
 assert_file_not_exists "[B8] a test path outside the repository is never run" "$OUTSIDE.ran"
 _wl="$( acceptance_list_testfiles() { printf '../outside-test.sh\ntests/a-test.sh\n'; }
         acceptance_list_spec_ids() { :; }
-        _ta_written_list "$_d8/design.md" "$_d8/repo" )"
+        _ta_written_list "$_d8/design-records.json" "$_d8/repo" )"
 if grep -qF 'outside-test.sh' <<< "$_wl"; then
     assert_fail "[B8] ...nor listed in the prompt" "$_wl"
 else
@@ -256,7 +251,7 @@ fi
 
 # ── B11 ──────────────────────────────────────────────────────────────────────
 print_test_section "B11: a [done] requirement gets a test that must pass at the end"
-# SPEC-1 is [done]: the model writes tests/a-test.sh for it (WRITE), tagged T1.
+# DSEMPT-1 is [done]: the model writes tests/a-test.sh for it (WRITE), tagged T1.
 # The author's model as at the top (a section above replaced it).
 route_to_model_loop() {
     local n; n=$(( $(cat "$TEST_TEMP_DIR/author-calls" 2>/dev/null || echo 0) + 1 ))
@@ -268,37 +263,33 @@ route_to_model_loop() {
     _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"
     return 0
 }
-DESIGN_MD='# Design
-```acceptance
-SPEC-1[done]: an empty input returns rc 1 evidence: tests/b-test.sh
-WIRING: none
-```'
+DESIGN_REPLY=$'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: done\nrequirements: RQEMPT-1\nevidence: tests/b-test.sh | rc=1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 WRITE=(passes); _run
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
 assert_eq "[B11] a design whose every requirement is done still calls the model" "1" "$CALLS"
-assert_contains "[B11] the [done] requirement is in the prompt" "$_AP" "SPEC-1 [done] an empty input returns rc 1"
+assert_contains "[B11] the [done] requirement is in the prompt" "$_AP" "DSEMPT-1 [done] an empty input returns rc 1"
 assert_contains "[B11] ...with its tag" "$_AP" "tag: $T1"
 assert_contains "[B11] ...and what its test must do: pass after the change, without having to fail before" "$_AP" \
     "its test must pass after this change; it need not fail before"
 assert_eq "[B11] a [done] test that passes on the old code is no finding" "pass" "$OUTCOME"
 WRITE=(fails); _run
 assert_contains "[B11] a [done] test that fails on the old code is a finding" "$FINDINGS" \
-    "SPEC-1: tests/a-test.sh fails on the code from before this change, which the design says already does this"
-unset DESIGN_MD
+    "DSEMPT-1: tests/a-test.sh fails on the code from before this change, which the design says already does this"
+unset DESIGN_REPLY
 
 # ── B12 / B13 / B14 / B15 ────────────────────────────────────────────────────
 print_test_section "B12-B15: a tag names one SPEC, and the before-run says only what it saw"
 WRITE=(mistag); _run
-assert_contains "[B12] a file that runs to the end, its assertion tagged [SPEC-1/2]: the plain finding" "$FINDINGS" \
-    "SPEC-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
+assert_contains "[B12] a file that runs to the end, its assertion tagged [DSEMPT-1/2]: the plain finding" "$FINDINGS" \
+    "DSEMPT-1: no line tagged $T1 appeared in tests/a-test.sh's output on the code from before this change"
 assert_eq "[B12] ...whatever its exit code: no \"stopped before\"" "0" "$(grep -c 'stopped before' <<< "$FINDINGS" || true)"
 assert_eq "[B12] ...and no exit code read into it" "0" "$(grep -c '(exit ' <<< "$FINDINGS" || true)"
 assert_contains "[B13] text shaped like a tag naming two SPECs is a finding: file, line, rule" "$FINDINGS" \
-    "tests/a-test.sh line 3: [SPEC-1/2] is not a tag — a tag names one SPEC: [<id>]. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag"
+    "tests/a-test.sh line 3: [DSEMPT-1/2] is not a tag — a tag names one SPEC: [<id>]. An assertion that proves two SPECs is written twice, one line per SPEC, each with its own tag"
 assert_eq "[B13] ...and the try is unusable, for the next try to fix" "unusable" "$OUTCOME"
 WRITE=(twotags); _run
 assert_contains "[B14] two tags on one line are a finding naming the line" "$FINDINGS" \
-    "tests/a-test.sh line 2 holds two tags ($T1, [SPEC-2]) — one tag per line: write the assertion once for each SPEC"
+    "tests/a-test.sh line 2 holds two tags ($T1, [DSDOCS-1]) — one tag per line: write the assertion once for each SPEC"
 WRITE=(fails); _run
 assert_eq "[B14] a file with one good tag a line has no tag finding" "pass" "$OUTCOME"
 _AP="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/author-prompt-1" 2>/dev/null)"
@@ -311,48 +302,48 @@ assert_eq "[B15] ...and it no longer says a test may stop before its assertion r
 
 # ── B16 / B17 / B18 / B19 / B20 ──────────────────────────────────────────────
 _d16="$TEST_TEMP_DIR/b16"; R16="$_d16/repo"; mkdir -p "$R16/tests"
-printf 'assert_eq "%s %s" x x\nassert_eq "[SPEC-1/2] old" x x\n' "$T1" "$T2" > "$R16/tests/old-test.sh"
+printf 'assert_eq "%s %s" x x\nassert_eq "[DSEMPT-1/2] old" x x\n' "$T1" "$T2" > "$R16/tests/old-test.sh"
 ( cd "$R16" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
     && git add -A && git commit -q -m seed && git checkout -q -b work ) >/dev/null 2>&1
-printf 'assert_eq "[SPEC-2, SPEC-1] new" x x\n' > "$R16/tests/new-test.sh"
-printf '```acceptance\nSPEC-1[code]: x\nSPEC-2[code]: y\n```\n' > "$_d16/design.md"
-_shape() { _ta_tag_shape "$_d16/design.md" "$R16"; _tf="$(printf '%s\n' ${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})"; }
+printf 'assert_eq "[DSDOCS-1, DSEMPT-1] new" x x\n' > "$R16/tests/new-test.sh"
+zb_test_design "$_d16" $'DSEMPT: proposed — x\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it runs\nparts: Then: x\n\nDSDOCS: proposed — y\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: it runs\nparts: Then: y' > /dev/null
+_shape() { _ta_tag_shape "$_d16/design-records.json" "$R16"; _tf="$(printf '%s\n' ${_TA_TAG_FINDINGS[@]+"${_TA_TAG_FINDINGS[@]}"})"; }
 _shape
 assert_contains "[B16] a new test file, not in git yet, is checked whole" "$_tf" \
-    "tests/new-test.sh line 1: [SPEC-2, SPEC-1] is not a tag"
+    "tests/new-test.sh line 1: [DSDOCS-1, DSEMPT-1] is not a tag"
 assert_eq "[B17] lines the default branch already has give no finding" "0" "$(grep -c 'old-test.sh' <<< "$_tf" || true)"
 
 rm -f "$R16/tests/new-test.sh"
 cat > "$R16/tests/ok-test.sh" <<'SH'
-n=$(grep -c '\[SPEC-1\]' <<< "$out")
-if [[ "$id" == SPEC-1 ]]; then :; fi
-assert_contains "[SPEC-2] msg" "$out" "[SPEC-1] appeared"
-assert_eq "[#9/SPEC-1] another issue's tag" x x
-printf '{"covers":["SPEC-1","SPEC-2"]}' > "$f"
-v="${_brf[SPEC-1]}"; assert_eq "[SPEC-2] arr" "$v" x
-assert_contains "[SPEC-1] output names its tag" "$out" "[SPEC-1]"
+n=$(grep -c '\[DSEMPT-1\]' <<< "$out")
+if [[ "$id" == DSEMPT-1 ]]; then :; fi
+assert_contains "[DSDOCS-1] msg" "$out" "[DSEMPT-1] appeared"
+assert_eq "[#9/DSEMPT-1] another issue's tag" x x
+printf '{"covers":["DSEMPT-1","DSDOCS-1"]}' > "$f"
+v="${_brf[DSEMPT-1]}"; assert_eq "[DSDOCS-1] arr" "$v" x
+assert_contains "[DSEMPT-1] output names its tag" "$out" "[DSEMPT-1]"
 SH
 _shape
 assert_eq "[B18] test code that only mentions a tag gives no finding" "" "$_tf"
 
 rm -f "$R16/tests/ok-test.sh"
-printf 'assert_eq "[SPEC-1/2] committed" x x\n' > "$R16/tests/c-test.sh"
+printf 'assert_eq "[DSEMPT-1/2] committed" x x\n' > "$R16/tests/c-test.sh"
 ( cd "$R16" && git add -A && git commit -q -m try1 \
     && git config diff.mnemonicPrefix true && git config diff.external false ) >/dev/null 2>&1
 _shape
 assert_contains "[B19] a committed branch line is checked, whatever the diff settings" "$_tf" \
-    "tests/c-test.sh line 1: [SPEC-1/2] is not a tag"
+    "tests/c-test.sh line 1: [DSEMPT-1/2] is not a tag"
 ( cd "$R16" && git config --unset diff.mnemonicPrefix; git config --unset diff.external ) >/dev/null 2>&1
 
 # C3 (review on #2554): only the lines the branch added, at their own numbers.
 rm -f "$R16/tests/c-test.sh"; ( cd "$R16" && git add -A && git commit -q -m clean ) >/dev/null 2>&1
-printf 'assert_eq "x" x x\nassert_eq "y" x x\nassert_eq "[SPEC-2/1] added" x x\n' >> "$R16/tests/old-test.sh"
+printf 'assert_eq "x" x x\nassert_eq "y" x x\nassert_eq "[DSDOCS-1/1] added" x x\n' >> "$R16/tests/old-test.sh"
 _shape
 assert_eq "[B17] a changed default-branch file: one finding, on the line the branch added" \
-    "tests/old-test.sh line 5: [SPEC-2/1] is not a tag" "${_tf%% — *}"
+    "tests/old-test.sh line 5: [DSDOCS-1/1] is not a tag" "${_tf%% — *}"
 ( cd "$R16" && git checkout -q -- tests/old-test.sh ) >/dev/null 2>&1
 
-for _i in $(seq 1 15); do printf 'assert_eq "[SPEC-1/%s] x" x x\n' "$_i"; done > "$R16/tests/many-test.sh"
+for _i in $(seq 1 15); do printf 'assert_eq "[DSEMPT-1/%s] x" x x\n' "$_i"; done > "$R16/tests/many-test.sh"
 _shape
 assert_eq "[B20] at most 10 tag findings…" "11" "${#_TA_TAG_FINDINGS[@]}"
 assert_contains "[B20] …then one saying how many more" "$_tf" "and 5 more lines like these"
