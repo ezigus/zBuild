@@ -244,22 +244,31 @@ zb_rec_reply_ops_v() {
     [[ -z "$_zro_probs" ]]
 }
 
-# zb_rec_reply_take <file> <message-json> <stage-json> <ask-fn> <prompt> — ask
-# the model (<ask-fn> <prompt> prints its reply), turn the reply into changes to
-# the stage's own file and apply them in one write. A reply with problems is
-# asked again once, naming each wrong line (stage_prompt_reask); still wrong,
-# the stage is unusable: rc 2, saying why, nothing written. What the model
-# cannot fix (the file, the stage given, the message) is rc 3, said before it
-# is asked; a model call that fails is the call's: rc 4 (ADR-060 §8), not asked
-# again. Prints the changes' ids. _ZB_REC_LIB_RC holds the records library's own
-# rc for a refusal no line of the reply caused (2 a file that cannot be used,
-# 3 the disk or the setup, else 0), which is what
-# zb_rec_status_line takes; the take's rc is not.
-_ZB_REC_LIB_RC=0
+# zb_rec_reply_take <file> <message-json> <stage-json> <ask-fn> <prompt>
+# [hold-fn] — the one take every stage's model call goes through: ask the model
+# (<ask-fn> <prompt> prints its reply), turn the reply into changes to the
+# stage's own file and apply them in one write. [hold-fn] holds the changes to
+# the stage's own rules: called with the changes (a JSON list, each with its
+# line), it sets _ZB_REC_HOLD_OPS (the changes to write; the stage may change
+# them), _ZB_REC_HOLD_HARD and _ZB_REC_HOLD_SOFT (problems, one a line); rc 2
+# when it cannot read the stage's own records. A reply with problems — the
+# form's, the write's or hard ones of the hook — is asked again once, naming
+# each (stage_prompt_reask); still wrong, the stage is unusable: rc 2, saying
+# why, nothing written. A soft problem is asked again once too, then the reply
+# is kept and each soft problem is added to _ZB_REC_TAKE_NOTES. What the model
+# cannot fix (the file, the stage given, the message, the hook) is rc 3; a
+# model call that fails is the call's: rc 4 (ADR-060 §8), not asked again, its
+# own rc in _ZB_REC_TAKE_ASK_RC. Prints the changes' ids. After a take,
+# _ZB_REC_TAKE_OPS holds what was written and _ZB_REC_TAKE_REPLY the reply it
+# came from. _ZB_REC_LIB_RC holds the records library's own rc for a refusal no
+# line of the reply caused (2 a file that cannot be used, 3 the disk or the
+# setup, else 0), which is what zb_rec_status_line takes; the take's rc is not.
+_ZB_REC_LIB_RC=0 _ZB_REC_TAKE_NOTES="" _ZB_REC_TAKE_OPS="[]" _ZB_REC_TAKE_REPLY="" _ZB_REC_TAKE_ASK_RC=0
+_ZB_REC_HOLD_OPS="[]" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _p _reply _ops _probs _out _try _n _by
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by
     local -a _lines=()
-    _p="$_prompt"; _ZB_REC_LIB_RC=0
+    _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0
     # What the model cannot fix is said before it is asked: rc 3. A file that
     # cannot be used keeps the library's rc 2 for the status line.
     zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" ""
@@ -267,15 +276,28 @@ zb_rec_reply_take() {
     _by="$_ZB_REC_REPLY_BY"
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
-        _reply="$("$_ask" "$_p")" || { _n=$?; _zb_rec_fail "the model call failed (rc $_n): the router's disposition, not the reply's form"; return 4; }
+        _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
+        _ZB_REC_TAKE_REPLY="$_reply"; _soft=""
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
         (( _n == 2 )) && { _zb_rec_fail "$_probs; the model is not asked again"; return 3; }
-        if (( _n == 0 )); then
+        if (( _n == 0 )) && [[ -n "$_hold" ]]; then
+            _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+            "$_hold" "$_ops" || { _zb_rec_fail "the stage could not hold the reply to its rules: it cannot read its own records"; return 3; }
+            _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
+            [[ -n "$_probs" ]] && _n=1
+        fi
+        if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
+            _n=1; _probs="$_soft"
+        elif (( _n == 0 )); then
+            [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
+            _ZB_REC_TAKE_OPS="$_ops"
+            [[ "$_ops" == "[]" ]] && return 0
             # The ids go out as they come; the file's messages are kept apart.
             if { _out="$(zb_rec_apply "$_file" "$_by" "$_ops" 2>&1 1>&4 4>&-)"; } 4>&1; then
                 [[ -z "$_out" ]] || printf '%s\n' "$_out" >&2
                 return 0
             else _ZB_REC_LIB_RC=$?; fi
+            _ZB_REC_TAKE_OPS="[]"
             _out="${_out#record-file: }"
             if [[ "$_out" =~ ^change\ ([0-9]+):\ (.*)$ ]]; then
                 _ZB_REC_LIB_RC=0

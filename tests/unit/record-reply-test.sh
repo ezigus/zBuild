@@ -428,4 +428,38 @@ _V8="$(jq -c '. + {closes: true}' <<< "$ST")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$_V8" "$_bf: closed — the check passes now"; _rc=$?
 assert_eq "[P8] the validator closes it" "0|closed" "$_rc|$(jq -r '.[0].to' <<< "$_ops")"
 
+# ── P9: one take for every stage, its own rules as a hook ───────────────────
+# The hold hook is given the reply's changes; it may change them (_ZB_REC_HOLD_OPS)
+# and name problems: hard ones are asked again once and then make the reply
+# unusable; soft ones are asked again once and then kept, each in
+# _ZB_REC_TAKE_NOTES.
+_B9="$T/records-b9.json"; cp "$BU" "$_B9"; : > "$T/asks9"
+_m9="$(zb_rec_message engine build "$_f1" "" "$TE" "$_B9")"
+_ask9() { printf 'ask\n' >> "$T/asks9"; printf '%s\n' "$1" > "$T/p9-prompt"
+    if [[ "$(wc -l < "$T/asks9")" -eq 1 ]]; then printf '%s\n' "BUNEWS: open — a change too short"; else printf '%s\n' "BUNEWS: open — a change long enough"; fi; }
+_hold9() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_SOFT=""
+    if grep -q 'too short' <<< "$1"; then _ZB_REC_HOLD_HARD="BUNEWS is too short: say more"; else _ZB_REC_HOLD_HARD=""; fi; }
+_out="$(zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9 "p9" _hold9 2> "$T/p9.err")"; _rc=$?
+assert_eq "[P9] a hard problem the hook names is asked again once, naming it; the corrected reply is written" "0|2|yes|a change long enough" \
+    "$_rc|$(wc -l < "$T/asks9" | tr -d ' ')|$(_yes grep -qF 'BUNEWS is too short: say more' "$T/p9-prompt")|$(jq -r '[.records[] | select(.id | startswith("BUNEWS"))][0].text' "$_B9")"
+_ask9b() { printf 'ask\n' >> "$T/asks9"; printf '%s\n' "BUNEWS: open — a change too short"; }
+cp "$BU" "$_B9"; _before="$(cat "$_B9")"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9 > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] still hard after the one re-ask: rc 2, nothing written" "2|same" "$_rc|$([[ "$(cat "$_B9")" == "$_before" ]] && echo same || echo changed)"
+_hold9s() { _ZB_REC_HOLD_OPS="$(jq -c 'map(if .op == "new" then .fields = {files: ["a.sh"]} else . end)' <<< "$1")"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="BUNEWS is not in the issue's words"; }
+cp "$BU" "$_B9"; : > "$T/asks9"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9s > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a soft problem: asked again once, then kept and noted; the hook's changes are what is written" "0|2|BUNEWS is not in the issue's words|a.sh" \
+    "$_rc|$(wc -l < "$T/asks9" 2>/dev/null | tr -d ' ')|${_ZB_REC_TAKE_NOTES%$'\n'}|$(jq -r '[.records[] | select(.id | startswith("BUNEWS"))][0].fields.files[0]' "$_B9")"
+_ask9f() { return 9; }
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9f "p9" _hold9 > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a failed call: rc 4, and the call's own rc kept for the stage to read" "4|9" "$_rc|$_ZB_REC_TAKE_ASK_RC"
+_hold9x() { return 2; }
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask9b "p9" _hold9x > /dev/null 2>&1; _rc=$?
+assert_eq "[P9] a hook that cannot read the stage's own records: rc 3, not asked again" "3" "$_rc"
+cp "$BU" "$_B9"
+zb_rec_reply_take "$_B9" "$_m9" "$ST" _ask_ok2 "p9" > /dev/null 2>&1
+assert_eq "[P9] _ZB_REC_TAKE_OPS holds what was written, _ZB_REC_TAKE_REPLY the reply it came from" "answer|$_f1: fixed — again" \
+    "$(jq -r '.[0].op' <<< "$_ZB_REC_TAKE_OPS")|$_ZB_REC_TAKE_REPLY"
+
 print_test_results
