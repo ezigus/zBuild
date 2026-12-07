@@ -169,7 +169,9 @@ _design_checks() {
         elif [[ "$_a1" == . || "$_a1" == */ || -d "$repo_root/$_a1" ]]; then _dck_add "STEP_AREA_FOLDER $_a1 ($_sd)" "$_sid"; fi
         if [[ -z "${_ZBD_STEP_SERVES[_sn]// }" ]]; then _dck_add "STEP_NO_SPEC $_sid ($_sd)" "$_sid"; continue; fi
         (( _accept_ok )) || continue
-        for _sv in ${_ZBD_STEP_SERVES[_sn]}; do
+        # Split on spaces whatever the caller's IFS (#2579 SV6).
+        local -a _svs=(); IFS=' ' read -ra _svs <<< "${_ZBD_STEP_SERVES[_sn]}"
+        for _sv in "${_svs[@]}"; do
             [[ -n "${_ZBD_TEXT[$_sv]+x}" ]] || _dck_add "STEP_UNKNOWN_SPEC $_sv (step $_sid serves an id that is no SPEC of the design)" "$_sid"
         done
     done

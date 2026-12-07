@@ -76,7 +76,9 @@ zb_design_load() {
                 ["S", .id, ($f.tag // "" | one), words, ($f.requirements | list(" ")), ($f.parts | list("\u001e"))],
                 (if ($f.evidence // "") != "" then ["V", .id, ($f.evidence | one)] else empty end)
               elif $f.type == "wiring" then ["W", ($f.files | list("\u001e"))]
-              elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")), ($f.serves | list(" "))]
+              # A served id is its id alone (#2579 SV6): a [tag] or words beside it set aside, each once.
+              elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
+                  ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" "))]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
               elif $f.type == "decision" then ["D", words]
