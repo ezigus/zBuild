@@ -259,7 +259,8 @@ The commit this branch started from is a copy at ${_ta_base}. When a test needs 
     : > "$_ta_reply_file" 2>/dev/null || true
     _ta_records_instructions_v _ta_rec_ask "$_ta_reply_file"
     # #2308: the stage's own text in three parts (ADR-067 §8).
-    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag SPEC-1)"
+    # The example is a SPEC of this contract: its ids are design's (#2678).
+    local _spec_tag1; _spec_tag1="$(acceptance_spec_tag "${_ta_need%% *}")"
     local _ta_globs; zb_test_path_globs_v _ta_globs "$repo"
     local prompt
     prompt="$(cat <<EOF

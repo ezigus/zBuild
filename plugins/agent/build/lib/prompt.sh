@@ -240,7 +240,10 @@ _build_compose_prompt_body() {
         if [[ -n "$_acceptance_testfiles" ]]; then
             printf '\n### ACCEPTANCE TESTS (you MUST make these pass)\n'
             # #2269: build can only change code, so it is asked only for that.
-            printf 'These tests were written before your code. Make them pass by changing code only. Each requirement below is checked by the assertion labelled with its tag (for SPEC-1 of this issue: %s).\n' "$(_bp_spec_tag SPEC-1)"
+            # The example is a SPEC of this design: its ids are design's (#2678).
+            local _bp_ex="${_ZBD_SPECS[0]:-}"
+            printf 'These tests were written before your code. Make them pass by changing code only. Each requirement below is checked by the assertion labelled with its tag%s.\n' \
+                "${_bp_ex:+ (for $_bp_ex: $(_bp_spec_tag "$_bp_ex"))}"
             local _at_tf
             while IFS= read -r _at_tf; do
                 [[ -n "$_at_tf" ]] && printf -- '- %s\n' "$_at_tf"

@@ -58,6 +58,9 @@ design_records="$artifact_dir/design-records.json"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=render ZBUILD_STAGE_TRY=1 zb_test_design "$artifact_dir" $'DSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — step one\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 
+# A test this branch wrote for DSONE-1, found by its tag.
+mkdir -p "$_RENDER_REPO/tests"; printf 'assert_eq "[DSONE-1] it works" 1 1\n' > "$_RENDER_REPO/tests/one-test.sh"
+
 scope_manifest="$TEST_TEMP_DIR/state/scope-manifest.md"
 touch "$scope_manifest"
 
@@ -88,6 +91,12 @@ if grep -qF '"title": "Test plan"' <<< "$captured"; then
 else
     assert_pass "IB3 raw plan.json content not in prompt"
 fi
+
+# ─── IB4: the example tag is a SPEC of this design ──────────────────────────
+# #2678: design's ids are DS<code>-n; a SPEC-1 the design does not have tells
+# build the wrong tag.
+assert_contains "IB4 the acceptance tests are named by a SPEC of this design's tag" "$captured" \
+    "labelled with its tag (for DSONE-1: [DSONE-1])"
 
 cleanup_test_env
 print_test_results
