@@ -16,7 +16,7 @@
 # B5 build's prompt has no scope list; it says it may change any file outside
 #    the test folders and none inside them
 # B6 build may answer a test that should change "not mine", and that answer is
-#    a finding for the stage that owns the tests
+#    re-pointed to the stage that owns the tests (#2677: kinds: test)
 # B7 build asks for no more files: its result carries no request to widen a
 #    file list, and its next try is told the test-folder change was put back
 # B8 what the repository defines as off limits is put back the same way: a
@@ -70,6 +70,9 @@ mkdir -p "$TEST_TEMP_DIR/bin"
 cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 cat > "${ZB_PROMPT_COPY}"
+# Build's records go to the reply file its prompt names (#2678).
+rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' "${ZB_PROMPT_COPY}")"
+[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nkinds: test\n' "$FAKE_FID" > "$rf"
 printf 'assert new\n' > "$PWD/tests/a-test.sh"
 printf 'helper\n' > "$PWD/tests/new-helper.sh"
 printf 'echo app v2\n' > "$PWD/src/app.sh"
@@ -78,7 +81,7 @@ printf 'patterns v2\n' > "$PWD/src/secret-patterns.sh"
 printf 'registry=b\n' > "$PWD/.npmrc"
 git -C "$PWD" mv src/move.sh tests/moved-test-helper.sh
 mkdir -p "$PWD/config/prod-keys" && printf 'k\n' > "$PWD/config/prod-keys/k.txt"
-jq -n --arg r $'did the work\nANSWER test finding 1: not mine — the test must change: tests/a-test.sh: it pins the old output\nCOMMIT_SUMMARY: change app\nLOOP_COMPLETE' \
+jq -n --arg r $'did the work\nCOMMIT_SUMMARY: change app\nLOOP_COMPLETE' \
     '{result:$r, usage:{input_tokens:5, output_tokens:5}}'
 exit 0
 MOCK
@@ -108,6 +111,9 @@ STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
 jq -n --arg sm "$STATE_DIR/scope-manifest.md" \
     '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm}}' > "$STAGE_INPUTS_DRIVER"
 
+# test-author's finding for build, by its own writer: build answers it.
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"
 cat > "$DRIVER" <<EOF
@@ -120,7 +126,7 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 export ZBUILD_EVENTS_DIR="$ZBUILD_EVENTS_DIR" ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_JSONL"
 export ZBUILD_EVENT_SCHEMA="$ZBUILD_EVENT_SCHEMA" ZBUILD_STATE_DIR="$ZBUILD_STATE_DIR"
 export ZBUILD_MODELS_FILE="$ZBUILD_MODELS_FILE" ZBUILD_RUN_ID="$ZBUILD_RUN_ID" ZBUILD_ISSUE="$ZBUILD_ISSUE"
-export ZBUILD_REPO_ROOT="$REPO" HOME="$HOME" PATH="$PATH" ZB_PROMPT_COPY="$ZB_PROMPT_COPY"
+export ZBUILD_REPO_ROOT="$REPO" HOME="$HOME" PATH="$PATH" ZB_PROMPT_COPY="$ZB_PROMPT_COPY" FAKE_FID="$FAKE_FID" ZBUILD_STAGE_TRY=1
 export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER"
 load_template "$TEST_TEMP_DIR/template.yaml"
 export ZBUILD_CURRENT_STAGE=build
@@ -168,12 +174,11 @@ fi
 assert_contains "[B5] build may change any file outside the test folders, and none inside" "$_p" \
     "You may change any file outside the test folders (tests/*, plugins/*/*/tests/*), and none inside them"
 assert_contains "[B5] build is told how to answer a test that should change" "$_p" \
-    "not mine — the test must change: <test file>: <why>"
+    "answer not-mine, kinds: test, saying why"
 
 # ── B6 ─────────────────────────────────────────────────────────────────────
-assert_contains "[B6] build's \"not mine\" about a test is a finding for the stage that owns the tests" \
-    "$(jq -r '.data.findings[]?.text' "$STATE_DIR/artifacts/build-tests-result.json" 2>/dev/null)" \
-    "tests/a-test.sh: it pins the old output"
+assert_eq "[B6] build's \"not mine\" about a test is re-pointed to the stage that owns the tests" "not-mine|test|yes" \
+    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.kinds // [] | join(","))|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
 
 # ── B7 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B7] build's result carries no request for more files" "false" \
