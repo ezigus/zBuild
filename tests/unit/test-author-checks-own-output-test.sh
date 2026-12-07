@@ -37,9 +37,9 @@
 #             test-author fixed only its own check's findings)
 # A11 [change] it is not told its assertions are expected to fail on today's
 #             code: after round 1 today's code holds the change
-# A13 [change] a finding it is shown and does not answer is asked for, and
-#             every answer, with how many findings it was shown, is recorded
-#             (ADR-068 §6)
+# (A12, A13 retired, #2678: its answers are its records, written by its take,
+#  which asks again for a finding it was shown and did not answer —
+#  test-author-reply-form-test.sh, stage-record-answers-test.sh.)
 # A14 [change] (#2503) told a test of its fails, it runs that test file and
 #             finds why before changing it, and never deletes an assertion to
 #             make it pass. #1805 run 42523805245: told "expected >0, got 0", it
@@ -49,8 +49,6 @@
 #             fails, and nothing else: never the suite or lint. #1805 run
 #             42556446368: told both "run that test file" (A14) and "Run
 #             nothing", it ran no test in four calls and guessed.
-# A12 [change] what it did about each finding — its latest answer to each (#2460) — is recorded in its result and
-#             summary (ADR-068 §6)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +62,10 @@ setup_test_env "test-author-checks-own-output"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-TAG="$(acceptance_spec_tag SPEC-1)"
+TAG="$(acceptance_spec_tag DSEMPT-1)"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="checks-own" ZBUILD_STAGE_TRY=1
 
 # The author's model: each round writes the tagged assertion and says done.
 route_to_model_loop() {
@@ -85,12 +86,15 @@ route_to_model_loop() {
     _ROUTE_LOOP_LAST_RESPONSE="${ANSWERS:-}"$'\n'"LOOP_COMPLETE"
     return 0
 }
-# The check's model: answer n is ${JUDGE[n-1]} (the last repeats); JUDGE_RC its rc.
+# The check's model: answer n is ${JUDGE[n-1]} (the last repeats), @TR@ the id
+# of the test record it judges (#2678: the check answers in the record form);
+# JUDGE_RC its rc.
 JUDGE=(); JUDGE_RC=0
 route_to_model() {
-    local n; n=$(( $(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || echo 0) + 1 ))
+    local n tr; n=$(( $(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || echo 0) + 1 ))
     printf '%s' "$n" > "$TEST_TEMP_DIR/judge-calls"
-    printf '%s\n' "${JUDGE[$((n - 1))]:-${JUDGE[${#JUDGE[@]}-1]}}"
+    tr="$(jq -r '[.records[] | select(.kind == "test")][0].id // ""' "$A/test-author-records.json" 2>/dev/null)"
+    local a="${JUDGE[$((n - 1))]:-${JUDGE[${#JUDGE[@]}-1]}}"; printf '%s\n' "${a//@TR@/$tr}"
     return "$JUDGE_RC"
 }
 
@@ -101,15 +105,7 @@ _run() {
     ( cd "$R" && git init -q -b main . && git config user.email t@e.st && git config user.name t \
         && : > tests/acc-test.sh && git add -A && git commit -q -m seed ) >/dev/null 2>&1
     printf '{"schema_version":1}' > "$d/state/pipeline-state.json"
-    cat > "$A/design.md" <<'MD'
-# Design
-```acceptance
-SPEC-1[code]: an empty input returns rc 1
-WIRING: none
-TESTFILES:
-SPEC-1: tests/acc-test.sh
-```
-MD
+    zb_test_design "$A" $'DSEMPT: proposed — an empty input returns rc 1\ntype: spec\ntag: code\nrequirements: RQEMPT-1\nparts: When: the tool runs with no input\nparts: Then: it returns rc 1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
     export ZBUILD_REPO_ROOT="$R" ZBUILD_EVENTS_JSONL="$d/events.jsonl"
     test_author_run test-author "$d/state/pipeline-state.json" >/dev/null 2>&1
     RC=$?
@@ -121,8 +117,8 @@ MD
 
 # #2464 (ADR-072 §3): a verdict short of corresponds quotes the requirement.
 # #2467 (ADR-073 §6): a line per part of the SPEC, and one for the test's sections.
-MISMATCH=$'SPEC-1 Then 1: wrong | WHY: it checks the exit code of the wrong command | ACCEPTED IF: it is accepted | QUOTE: "an empty input returns rc 1"\nSPEC-1 sections: ok'
-CORRESP=$'SPEC-1 Then 1: ok\nSPEC-1 sections: ok'
+MISMATCH=$'TACHCK: open — DSEMPT-1\'s Then is not tested: it checks the exit code of the wrong command — ACCEPTED IF: it is accepted\ncheck: corresponds\nabout: @TR@\nquote: tests/acc-test.sh | rc=0'
+CORRESP='@TR@: written — holds'
 
 # ── A1 ───────────────────────────────────────────────────────────────────────
 # #2460: the engine owns every retry. A mismatch ends this try `unusable`, the
@@ -139,7 +135,7 @@ JUDGE=("$MISMATCH"); JUDGE_RC=0
 _run
 assert_eq "[A2] one model call per try, no more" "1" "$CALLS"
 assert_eq "[A2] still a mismatch: outcome unusable, not fail" "unusable" "$OUTCOME"
-assert_contains "[A2] the result lists the finding" "$FINDINGS" "SPEC-1"
+assert_contains "[A2] the result lists the finding" "$FINDINGS" "DSEMPT-1"
 assert_eq "[A2] the stage no longer re-asks itself: no fix-up rounds" "0" \
     "$(grep -c '_ta_fixup_calls_v\|check_rounds' "$REPO_ROOT/plugins/agent/test-author/plugin.sh" || true)"
 
@@ -184,7 +180,7 @@ assert_eq "[A8] it is no longer told to open the code that writes the data" "0" 
 JUDGE=("$CORRESP"); JUDGE_RC=0
 _run
 _SUM="$(tr -s '[:space:]' ' ' < "$A/test-author-summary.md" 2>/dev/null)"
-assert_contains "[A9] the summary lists each test file with its requirements" "$_SUM" "tests/acc-test.sh — SPEC-1"
+assert_contains "[A9] the summary lists each test file with its requirements" "$_SUM" "tests/acc-test.sh — DSEMPT-1"
 assert_contains "[A9] ...and says each must fail on the code from before this change (A11)" "$_SUM" \
     "Each [code] requirement's test must fail on the code from before this change, and pass once the code is written"
 
@@ -201,7 +197,7 @@ assert_contains "[A10] ...a test that flags code that already meets its requirem
     "a test that flags code that already meets its requirement"
 assert_contains "[A10] ...and a test file far slower than the rest" "$_AP" "a test file far slower than the rest"
 assert_contains "[A10] ...and a test build says is wrong, with its reason (#2441)" "$_AP" \
-    "a test build says is wrong (build-tests findings), with its reason"
+    "a test build says is wrong, with its reason"
 assert_contains "[A10] it answers each one on its own line" "$_AP" "ANSWER <its id>:"
 assert_eq "[A11] it is not told its assertions fail on the code as it is today" "0" \
     "$(grep -c 'expected to fail on the code as it is today' <<< "$_AP" || true)"
@@ -218,43 +214,6 @@ assert_contains "[A14] ...and never deletes an assertion to make it pass" "$_AP"
 assert_contains "[A15] it runs only a test file of its own that it is told fails" "$_AP" \
     "Run nothing else: run only a test file of yours that you are told fails, and never the suite or lint"
 assert_eq "[A15] ...and is no longer told to run nothing at all" "0" "$(grep -c 'Run nothing:' <<< "$_AP" || true)"
-
-# ── A12 ──────────────────────────────────────────────────────────────────────
-JUDGE=("$CORRESP"); JUDGE_RC=0
-ANSWERS="ANSWER test finding 2: done — SPEC-1's assertion now checks the reason the old code never writes"
-_run
-assert_contains "[A12] the answer is in test-author's result" \
-    "$(jq -r '.data.answers[]? // empty' "$A/test-author-result.json" 2>/dev/null)" "test finding 2: done"
-assert_contains "[A12] ...and in its summary" "$(cat "$A/test-author-summary.md" 2>/dev/null)" "test finding 2: done"
-ANSWERS="ANSWER test finding 3: wrong — the test is right   "
-_run
-assert_eq "[A12] an answer keeps no trailing spaces (review on PR #2438)" \
-    "test finding 3: wrong — the test is right" "$(jq -r '.data.answers[0] // empty' "$A/test-author-result.json" 2>/dev/null)"
-# #2460: a finding answered twice keeps only its latest answer.
-ANSWERS=$'ANSWER test finding 1: wrong — the label is there\nANSWER test finding 2: done — fixed\nANSWER test finding 1: done — moved the label onto the assert line'
-_run
-assert_eq "[A12] a finding answered twice keeps only its latest answer" \
-    "test finding 1: done — moved the label onto the assert line|test finding 2: done — fixed" \
-    "$(jq -r '[.data.answers[]?] | sort | join("|")' "$A/test-author-result.json" 2>/dev/null)"
-ANSWERS=""
-
-# ── A13 ──────────────────────────────────────────────────────────────────────
-# The engine's answer check (zb_answers_finish, finding-answers-test.sh B1-B3)
-# is handed test-author's prompt and reply, and what it returns is kept.
-eval "_a13_real_$(declare -f zb_answers_finish)"
-zb_answers_finish() {
-    local -n _a13a="$1"; printf '%s' "$2" > "$TEST_TEMP_DIR/finish-prompt"; printf '%s' "$3" > "$TEST_TEMP_DIR/finish-reply"
-    _a13a+=("lens-sre-code finding 1: not mine — a code fix"); _ZB_ANS_SHOWN=1; _ZB_ANS_MISSING=""
-}
-JUDGE=("$CORRESP"); JUDGE_RC=0
-_run
-assert_contains "[A13] the check is handed test-author's prompt" "$(cat "$TEST_TEMP_DIR/finish-prompt" 2>/dev/null)" "SPEC-1"
-assert_contains "[A13] ...and its reply" "$(cat "$TEST_TEMP_DIR/finish-reply" 2>/dev/null)" "LOOP_COMPLETE"
-assert_eq "[A13] what it returns is kept in its result" \
-    "lens-sre-code finding 1: not mine — a code fix" "$(jq -r '.data.answers[0] // empty' "$A/test-author-result.json" 2>/dev/null)"
-assert_eq "[A13] ...with how many findings it was shown" "1" "$(jq -r '.data.findings_shown // "none"' "$A/test-author-result.json" 2>/dev/null)"
-assert_contains "[A13] ...and its summary says so" "$(cat "$A/test-author-summary.md" 2>/dev/null)" "answered: lens-sre-code finding 1: not mine"
-eval "$(declare -f _a13_real_zb_answers_finish | sed '1s/_a13_real_//')"
 
 # ── A5 ───────────────────────────────────────────────────────────────────────
 # shellcheck source=../../core/pipeline/template.sh
