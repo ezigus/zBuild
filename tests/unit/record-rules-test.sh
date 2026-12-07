@@ -86,6 +86,9 @@ field finding source string
 field finding handed_at number
 field finding log string
 field finding type string
+field finding doc string
+field finding before string
+field finding work string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
 field issue-text form string

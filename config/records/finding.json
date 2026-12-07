@@ -1,28 +1,97 @@
 {
   "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It names the kinds that must change (kinds), the records it is about (about, their ids) and the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
   "initial": "open",
-  "states": ["open", "confirmed", "overturned", "closed"],
-  "closed": ["overturned", "closed"],
-  "moves": [
-    {"from": ["open"], "to": "confirmed"},
-    {"from": ["open"], "to": "overturned"},
-    {"from": ["open", "confirmed", "overturned"], "to": "closed"},
-    {"from": ["closed"], "to": "open"}
+  "states": [
+    "open",
+    "confirmed",
+    "overturned",
+    "closed"
   ],
-  "answers": ["fixed", "wrong", "not-mine"],
+  "closed": [
+    "overturned",
+    "closed"
+  ],
+  "moves": [
+    {
+      "from": [
+        "open"
+      ],
+      "to": "confirmed"
+    },
+    {
+      "from": [
+        "open"
+      ],
+      "to": "overturned"
+    },
+    {
+      "from": [
+        "open",
+        "confirmed",
+        "overturned"
+      ],
+      "to": "closed"
+    },
+    {
+      "from": [
+        "closed"
+      ],
+      "to": "open"
+    }
+  ],
+  "answers": [
+    "fixed",
+    "wrong",
+    "not-mine"
+  ],
   "fields": {
-    "check": {"type": "string"},
-    "about": {"type": "array"},
-    "kinds": {"type": "array"},
-    "files": {"type": "array"},
-    "quote": {"type": "string"},
-    "severity": {"type": "string"},
-    "score": {"type": "number"},
-    "proven": {"type": "boolean"},
-    "confirm_by": {"type": "string"},
-    "log": {"type": "string"},
-    "source": {"type": "string"},
-    "handed_at": {"type": "number"},
-    "type": {"type": "string"}
+    "check": {
+      "type": "string"
+    },
+    "about": {
+      "type": "array"
+    },
+    "kinds": {
+      "type": "array"
+    },
+    "files": {
+      "type": "array"
+    },
+    "quote": {
+      "type": "string"
+    },
+    "severity": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number"
+    },
+    "proven": {
+      "type": "boolean"
+    },
+    "confirm_by": {
+      "type": "string"
+    },
+    "log": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string"
+    },
+    "handed_at": {
+      "type": "number"
+    },
+    "type": {
+      "type": "string"
+    },
+    "doc": {
+      "type": "string"
+    },
+    "before": {
+      "type": "string"
+    },
+    "work": {
+      "type": "string"
+    }
   }
 }

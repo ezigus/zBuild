@@ -68,9 +68,14 @@ decision itself. <the problem> is one of:
 ${_DJR_LINES_A}
 ${_DJR_LINES_B}
 - status — only on a SPEC's Title, when its tag is not the one its facts give:
-  say the three facts (doc, before, work: yes or no) in its words, and quote
-  the code: <file> | <one line of it> — a line of the code from before this
-  change, or of the document, that shows the fact the tag gets wrong.
+  the three facts are the finding's fields, each yes or no —
+  doc: <yes or no>
+  before: <yes or no>
+  work: <yes or no>
+  — say in its words what shows them, and quote the code: <file> | <one line
+  of it> — a line of the code from before this change, or of the document,
+  that shows the fact the tag gets wrong. The status the facts give is
+  worked out from them; facts that give the SPEC's own tag cannot be used.
 - test — a step whose work is writing or changing a test.
 - unhandled — a decision that relies on an outside thing it does not say how
   it handles.
@@ -119,6 +124,9 @@ _dval_hold() {
     local out k t q a ok
     out="$(jq -c --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" \
             --slurpfile f <(if [[ -s "$_DESIGN_RECF" ]]; then cat "$_DESIGN_RECF"; else printf 'null'; fi) '
+        # ADR-072 (#2543): the status three facts give.
+        def status($f): if $f.doc == "yes" then "doc" elif $f.before == "no" then "code" elif $f.work == "yes" then "no-code" else "done" end;
+        def tagof($i): ([($f[0] // {}).records[]? | select(.id == $i) | .fields.tag][0] // "");
         ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($parts | split(" ") | map(select(. != ""))) as $pt
         | ($checks | split(" ")) as $ck
@@ -132,11 +140,14 @@ _dval_hold() {
                 elif ($ab | length) != 1 or (($rq + $pt) | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown, about: <its id>"]
                 elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .hard += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
                 elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <words from what it is about>"]
-                else .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote}]
+                elif $c == "status" and ([$o.fields.doc, $o.fields.before, $o.fields.work] | any(. != "yes" and . != "no")) then .hard += ["line \($o.line): \($o.code) is a status finding: doc:, before: and work: are each yes or no"]
+                elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .hard += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
+                else (if $c == "status" then .x = " — it is [\(status($o.fields))], not [\(tagof($ab[0]))]" else .x = "" end) as $s
+                  | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote}]
                   | .raised += [{about: $ab[0], check: "validator:\($c)"}]
                   | ([$mine[] | select(.fields.about[0] == $ab[0] and .fields.check == "validator:\($c)")][0]) as $r
-                  | if $r == null then .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "none" then "requirement" else "design-part" end]})]
-                    elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: $o.text}, line: $o.line}]
+                  | if $r == null then .ops += [$o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "none" then "requirement" else "design-part" end]})]
+                    elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: ($o.text + $x)}, line: $o.line}]
                     else . end end
             else .hard += ["line \($o.line): the check states holds on a requirement, notes a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s
@@ -192,6 +203,7 @@ _design_validate() {
         "$(_dval_prompt_judge "$issue" "$reqv" "$desv" "$lims" "$terms" "${_DESIGN_BASE_DIR:-}")" \
         "- Do not suggest SPEC text, and do not rewrite the design."$'\n'"- Answer only, in the form above.")" \
         || { _DESIGN_VAL_OUTCOME=misconfigured; return 1; }
+    local _DESIGN_RECF="$rec"
     _DVAL_REQS="$rids" _DVAL_PARTS="$pids" _DVAL_RF="$rf" _DVAL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _DVAL_TIER="$tier"
     local -x ZBUILD_ROUTE_CALL=coverage
     zb_rec_reply_take "$rec" "$msg" "$(_design_stage_json validator)" _dval_ask "$framed" _dval_hold > /dev/null 2>&1 || rc=$?
