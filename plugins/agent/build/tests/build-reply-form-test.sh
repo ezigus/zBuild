@@ -165,8 +165,8 @@ for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
     _br6 x "scripts/zbuild" "$_x"
     _judged > /dev/null
     printf 'other="$3"\n' >> "$R/scripts/other.sh"; ( cd "$R" && git add -A && git commit -qm other ) >/dev/null 2>&1
-    _ids="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
-    assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_ids"
+    _got6="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
+    assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_got6"
 done
 
 # ── BR8 ──────────────────────────────────────────────────────────────────────

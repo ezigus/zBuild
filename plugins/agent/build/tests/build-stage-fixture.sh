@@ -4,6 +4,7 @@
 # Sourced by build-test.sh, build-numstat-test.sh, build-scratch-test.sh and
 # build-stage-run-test.sh after their setup_test_env (split from one file to
 # keep each under 500 lines, ADR-076). Not a test of its own.
+# shellcheck disable=SC2034,SC2154  # the variables this file and build-stage-fixture.sh share: set in one, read in the other
 
 # #1921 follow-up: reserved test identity (zb_test_issue). These were real
 # issue numbers; a run keyed to one writes fabricated prior work onto that

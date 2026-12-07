@@ -305,5 +305,5 @@ _zb_stage_judge_route() {
 zb_stage_judge_answers_json_v() {
     local -n _zsjj="$1"; _zsjj="[]"
     [[ -s "$2" ]] || return 0
-    _zsjj="$(jq -Rnc '[inputs | select(length > 0)] | reverse | unique_by(split(":")[0]) | sort' < "$2" 2>/dev/null)" || _zsjj="[]"
+    _zsjj="$(jq -Rnc '[inputs | select(length > 0)] | reverse | unique_by(split(":")[0]) | sort' 2>/dev/null < "$2")" || _zsjj="[]"
 }

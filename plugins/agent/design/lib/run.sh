@@ -127,7 +127,7 @@ $_data
         _design_write_outcome "$artifact_dir" broken "design could not write its records: ${_ZB_REC_TAKE_WHY:-the write failed}"
         return 1
     fi
-    local _cut="" _crc=0; IFS= read -r _crc < "$reply_copy.rc" 2>/dev/null || _crc=0
+    local _cut="" _crc=0; IFS= read -r _crc 2>/dev/null < "$reply_copy.rc" || _crc=0
     [[ "$_crc" == 0 ]] || _cut=" — its call was cut off before it ended"
 
     _design_show "$rec" "$artifact_dir"

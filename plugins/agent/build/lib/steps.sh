@@ -236,7 +236,7 @@ _build_steps_judge() {
     esac
     # Its open findings keep the try from passing (_BUILD_STEP_VAL): they are
     # records of build's already, kept by the check that raised them.
-    local _bsv=""; IFS= read -r -d '' _bsv < "$rec" 2>/dev/null || true
+    local _bsv=""; IFS= read -r -d '' _bsv 2>/dev/null < "$rec" || true
     _BUILD_STEP_VAL=0   # a file that names no such check holds none of its findings: no jq (ADR-065)
     [[ "$_bsv" == *'"check":"validator:step"'* ]] && \
         _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"

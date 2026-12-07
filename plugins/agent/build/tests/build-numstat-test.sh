@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Tests: plugins/agent/build — build stage agent (issues #341, #467): the changed files it reports (numstat), and a loop that changed none
 # (split from build-test.sh, ADR-076; the shared fixture is build-stage-fixture.sh).
+# shellcheck disable=SC2034,SC2154  # the variables this file and build-stage-fixture.sh share: set in one, read in the other
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
