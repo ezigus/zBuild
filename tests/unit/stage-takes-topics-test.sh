@@ -226,8 +226,8 @@ _topics_of() {
 assert_eq "[T7] intake: every output is ask" \
     "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/intake/manifest.yaml")"
-assert_eq "[T7] design: the design is ask, its checks are design-findings" \
-    "design=ask work_steps=ask design_draft=ask design_result=design-findings design_summary=design-findings " \
+assert_eq "[T7] design: its records are ask (#2678), its checks design-findings" \
+    "design_records=ask design_result=design-findings design_summary=design-findings " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
 # #2569: test-author's check finds what a test must change: test-findings, which
 # build, which may not edit a test, does not take. What a try that changed
@@ -235,7 +235,7 @@ assert_eq "[T7] design: the design is ask, its checks are design-findings" \
 assert_eq "[T7] test-author: its checker is test-findings, its handoff design-findings, what the code must fix code-findings (#2599), its records no topic (#2677: shown by kind), its list of tests is tests" \
     "test_author_result=test-findings test_author_handoff=design-findings test_author_code=code-findings test_author_records= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/test-author/manifest.yaml")"
-assert_eq "[T7] build: change; its answers that a test is wrong are test-findings (#2441, #2569), what design must settle design-findings (#2599), its records no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_tests=test-findings build_design=design-findings build_records= build_stage_summary=change " \
+assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/build/manifest.yaml")"
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.

@@ -60,13 +60,13 @@ print_test_section "HO5: who a finding is handed to"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 AD="$TEST_TEMP_DIR/ho5"; mkdir -p "$AD"
 export ZBUILD_INPUTS_FLOW="design test-author build test issue-acceptance"
-judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$AD" "BUFND-99"
-assert_eq "[HO5] no output of build's carries BUFND-99: no stage" "" "$_rcv"
-stage_result_write "$AD/build-tests-result.json" fail "one" \
-    '{"findings":[{"n":1,"id":"BUFND-99","text":"BUFND-99: tests/claim-test.sh: it pins the old label"}]}' >/dev/null
-judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$AD" "BUFND-99"
-assert_eq "[HO5] build-tests (test-findings) carries it: test-author, a stage of this run" "test-author" "$_rcv"
-ZBUILD_INPUTS_FLOW="design build" judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$AD" "BUFND-99"
+judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/issue-acceptance/manifest.yaml" "$AD" "IAFND-9"
+assert_eq "[HO5] no output of issue-acceptance's carries IAFND-9: no stage" "" "$_rcv"
+stage_result_write "$AD/issue-acceptance-test-result.json" fail "one" \
+    '{"findings":[{"n":1,"id":"IAFND-9","text":"IAFND-9: tests/claim-test.sh: it pins the old label"}]}' >/dev/null
+judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/issue-acceptance/manifest.yaml" "$AD" "IAFND-9"
+assert_eq "[HO5] its test-findings output carries it: test-author, a stage of this run" "test-author" "$_rcv"
+ZBUILD_INPUTS_FLOW="design build" judge_handoff_receivers_v _rcv "$REPO_ROOT/plugins/agent/issue-acceptance/manifest.yaml" "$AD" "IAFND-9"
 assert_eq "[HO5] ...no test-author in the run: no stage" "" "$_rcv"
 unset ZBUILD_INPUTS_FLOW
 
