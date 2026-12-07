@@ -7,6 +7,7 @@
 #   [SPEC-14] reads its inputs ONLY via ZBUILD_STAGE_INPUTS; plugin.sh constructs no
 #             plan.json / test-results.json path (#1849; review_report retired, #2368)
 #   [SPEC-31] the PR body's plan goal and test verdict are read from declared inputs
+#             (#2678: the goal is design's title record, the work items its steps)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -106,11 +107,14 @@ print_test_section "SPEC-31: the PR body's plan goal and test verdict are read f
 _s31_dir="$TEST_TEMP_DIR/spec31"
 _make_pr_state "$_s31_dir" "approve" >/dev/null
 mkdir -p "$TEST_TEMP_DIR/elsewhere31"
-# #2364: a work plan (steps) and a test run (test's own writer), under any name.
-printf '{"schema_version":1,"goal":"INDEXED GOAL","steps":[]}\n' > "$TEST_TEMP_DIR/elsewhere31/plan.json"
+# #2364: design's records (its title and a step, by design's own reply path)
+# and a test run (test's own writer), under any name.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=spec31 ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/elsewhere31" $'DSTITL: proposed — INDEXED GOAL\ntype: title\n\nDSONE: proposed — it works\ntype: spec\ntag: code\nrequirements: RQONE-1\nparts: When: it runs\nparts: Then: it works\n\nDSSTEP: proposed — WRITE THE RESULT\ntype: step\nareas: a.sh\nserves: DSONE-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' > /dev/null
 zb_test_test_run_output "$TEST_TEMP_DIR/elsewhere31" pass 1 0 >/dev/null
 printf '{"inputs":{"a":"%s","b":"%s"}}\n' \
-    "$TEST_TEMP_DIR/elsewhere31/plan.json" "$TEST_TEMP_DIR/elsewhere31/test-results.json" > "$_s31_dir/stage-inputs.json"
+    "$TEST_TEMP_DIR/elsewhere31/design-records.json" "$TEST_TEMP_DIR/elsewhere31/test-results.json" > "$_s31_dir/stage-inputs.json"
 _s14b_body="$TEST_TEMP_DIR/spec31-body.txt"
 sed -i.bak "s|spec14b-body.txt|spec31-body.txt|" "$TEST_TEMP_DIR/bin14b/gh"
 ( PATH="$TEST_TEMP_DIR/bin14b:$PATH" \
@@ -119,6 +123,7 @@ sed -i.bak "s|spec14b-body.txt|spec31-body.txt|" "$TEST_TEMP_DIR/bin14b/gh"
   pr_open_run "pr" "$_s31_dir/pipeline-state.json" ) >/dev/null 2>&1
 _s31_body_text="$(cat "$TEST_TEMP_DIR/spec31-body.txt" 2>/dev/null || true)"
 assert_contains "[SPEC-31] plan goal comes from the work plan among the earlier outputs" "$_s31_body_text" "INDEXED GOAL"
+assert_contains "[SPEC-31] ...its work items are design's steps" "$_s31_body_text" "- WRITE THE RESULT"
 assert_contains "[SPEC-31] test verdict comes from the test run among the earlier outputs" "$_s31_body_text" "**Tests:** pass"
 
 
