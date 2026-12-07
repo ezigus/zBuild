@@ -47,25 +47,31 @@ setup_test_env "build-prompt-spec-text"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null || true
 
-DESIGN="$TEST_TEMP_DIR/design.md"
-cat > "$DESIGN" <<'EOF'
-# Design: a worked example
+# Design's records (#2678), by design's own reply path.
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-spec-text}" ZBUILD_STAGE_TRY=1
+_P=$'\nparts: When: the stage runs\nparts: Then: it holds'
+DESIGN="$(zb_test_design "$TEST_TEMP_DIR/d" "DSRSLT: proposed — test-results.json emits result_contract=2 at the top level
+type: spec
+tag: code
+requirements: RQRSLT-1$_P
 
-## Decision summary
+DSDATA: proposed — plugin-specific fields live under data:{} not at the top level
+type: spec
+tag: code
+requirements: RQRSLT-1$_P
 
-Some prose the acceptance block does not own.
+DSPATH: proposed — _test_write_result does not construct artifact paths internally
+type: spec
+tag: no-code
+requirements: RQRSLT-1
 
-```acceptance
-SPEC-1[change]: test-results.json emits result_contract=2 at the top level
-SPEC-7[change]: plugin-specific fields live under data:{} not at the top level
-SPEC-9[no-code]: _test_write_result does not construct artifact paths internally
-SPEC-11[done]: the result file is written atomically evidence: plugins/tool/test/plugin.sh
-TESTFILES:
-SPEC-1: plugins/tool/test/tests/test-test.sh
-SPEC-7: plugins/tool/test/tests/test-test.sh
-SPEC-9: plugins/tool/test/tests/test-test.sh
-```
-EOF
+DSATOM: proposed — the result file is written atomically
+type: spec
+tag: done
+requirements: RQRSLT-1
+evidence: plugins/tool/test/plugin.sh | _test_write_result$_P")"
 
 # ─── SPEC-1: the requirement text is retrievable ─────────────────────────────
 print_test_section "1. a SPEC's requirement text is retrievable by id"
@@ -73,19 +79,17 @@ print_test_section "1. a SPEC's requirement text is retrievable by id"
 if declare -F acceptance_spec_text >/dev/null 2>&1; then
     assert_eq "[SPEC-1] the text is returned without the id or classifier" \
         "plugin-specific fields live under data:{} not at the top level" \
-        "$(acceptance_spec_text "$DESIGN" SPEC-7)"
+        "$(acceptance_spec_text "$DESIGN" DSDATA-1)"
     assert_eq "[SPEC-1] a no-code SPEC's text resolves the same way" \
         "_test_write_result does not construct artifact paths internally" \
-        "$(acceptance_spec_text "$DESIGN" SPEC-9)"
+        "$(acceptance_spec_text "$DESIGN" DSPATH-1)"
     assert_eq "[SPEC-1] an unknown id yields empty, not garbage" "" \
-        "$(acceptance_spec_text "$DESIGN" SPEC-42)"
-    # The TESTFILES section reuses the `SPEC-n:` shape; its paths must never be
-    # mistaken for requirement text.
-    if [[ "$(acceptance_spec_text "$DESIGN" SPEC-1)" == *test-test.sh* ]]; then
-        assert_fail "[SPEC-1] TESTFILES paths are not mistaken for SPEC text" \
-            "the binding line leaked into the requirement text"
+        "$(acceptance_spec_text "$DESIGN" DSNONE-1)"
+    # Its evidence is a field of its own, never its words.
+    if [[ "$(acceptance_spec_text "$DESIGN" DSATOM-1)" == *plugin.sh* ]]; then
+        assert_fail "[SPEC-1] a SPEC's evidence is not mistaken for its text" "the evidence leaked into the text"
     else
-        assert_pass "[SPEC-1] TESTFILES paths are not mistaken for SPEC text"
+        assert_pass "[SPEC-1] a SPEC's evidence is not mistaken for its text"
     fi
 else
     assert_fail "[SPEC-1] acceptance_spec_text exists" "function not defined"
@@ -194,14 +198,21 @@ print_test_section "6. context.sh builds the id+text list from the design"
 
 if declare -F _build_gather_acceptance_specs >/dev/null 2>&1; then
     _gathered="$(_build_gather_acceptance_specs "$DESIGN" 2>/dev/null || true)"
-    assert_contains "[SPEC-6] the gathered list pairs SPEC-7 with its text" \
-        "$_gathered" "live under data:{} not at the top level"
-    assert_contains "[SPEC-6] every requirement that needs work is present" "$_gathered" "SPEC-9"
+    assert_contains "[SPEC-6] the gathered list pairs DSDATA-1 with its text" \
+        "$_gathered" "$(printf 'DSDATA-1\tplugin-specific fields live under data:{} not at the top level')"
+    assert_contains "[SPEC-6] every requirement that needs work is present" "$_gathered" "DSPATH-1"
     # #2304 (ADR-069 §6): build is not asked for what is already done.
     assert_eq "[B1] an already-done requirement is left out of build's list" "0" \
-        "$(grep -c 'SPEC-11\|written atomically' <<< "$_gathered" || true)"
-    _doc_design="$TEST_TEMP_DIR/doc-design.md"
-    printf '# Design\n```acceptance\nSPEC-1[code]: the stage writes its result\nSPEC-2[doc]: the stage doc says where the result goes\nWIRING: none\n```\n' > "$_doc_design"
+        "$(grep -c 'DSATOM-1\|written atomically' <<< "$_gathered" || true)"
+    _doc_design="$(zb_test_design "$TEST_TEMP_DIR/doc" "DSWRIT: proposed — the stage writes its result
+type: spec
+tag: code
+requirements: RQWRIT-1$_P
+
+DSDOCS: proposed — the stage doc says where the result goes
+type: spec
+tag: doc
+requirements: RQWRIT-1")"
     _doc_out="$TEST_TEMP_DIR/doc-prompt.txt"
     _build_compose_prompt_body "$_doc_out" "== H ==" "PLAN" "INSTR" "" "" \
         "$(_build_gather_acceptance_specs "$_doc_design" 2>/dev/null)" 1 >/dev/null 2>&1 || true
@@ -210,9 +221,8 @@ if declare -F _build_gather_acceptance_specs >/dev/null 2>&1; then
     assert_contains "[B2] ...told to make the doc say it, with no test" "$_doc_p" \
         "→ a doc change: make the doc say this; no test checks it"
     assert_eq "[B2] ...and not told its test is written" "1" "$(grep -c 'its test is already written' <<< "$_doc_p" || true)"
-    _no_block="$TEST_TEMP_DIR/no-block.md"
-    printf '# no acceptance block\n' > "$_no_block"
-    assert_eq "[SPEC-6] a design with no block yields nothing, not an error" "" \
+    _no_block="$(zb_test_design "$TEST_TEMP_DIR/nb" $'DSDECI: proposed — one decision\ntype: decision')"
+    assert_eq "[SPEC-6] a design with no SPEC yields nothing, not an error" "" \
         "$(_build_gather_acceptance_specs "$_no_block" 2>/dev/null || true)"
 else
     assert_fail "[SPEC-6] _build_gather_acceptance_specs exists" "function not defined"
