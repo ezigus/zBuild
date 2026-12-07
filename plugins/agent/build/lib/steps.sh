@@ -47,6 +47,7 @@ _build_steps_check() {
     (( count > 0 )) || return 0
     # #2655 OF6 (ADR-072 §4): a change record carries its step's files' digest,
     # so a kept judgement stands only while they are unchanged.
+    local chg=" "; _build_steps_changed_v chg "$ad"
     _build_change_digests "$repo" "$rec" || { _BUILD_STEP_DISP=broken; return 0; }
     # Build's change record for each step, and its open findings about a step:
     # "<step><US><id><US><state><US><words><US><quote><US><judged since its change>".
@@ -103,7 +104,7 @@ _build_steps_check() {
         [[ -n "$cur" ]] && { _BUILD_STEP_LINES[-1]+=" (holds)"; continue; }
         judge+=("$n")
     done
-    (( ${#judge[@]} )) && _BSJ_WHOLE="$(for n in "${!whole[@]}"; do printf '%s\x1f%s\n' "$n" "${whole[$n]}"; done)" \
+    (( ${#judge[@]} )) && _BSJ_CHG="$chg" _BSJ_WHOLE="$(for n in "${!whole[@]}"; do printf '%s\x1f%s\n' "$n" "${whole[$n]}"; done)" \
         _build_steps_judge "$repo" "$ad" "$tier" "${judge[@]}"
     return 0
 }
@@ -138,10 +139,7 @@ _build_steps_added() {
 _build_change_digests() {
     local repo="$1" rec="$2" cid sid cur n a p dg ops="" whole
     [[ -s "$rec" ]] || return 0
-    local -a paths=(); local -A _stv=()
-    # Each step's version: a change to the step judges build's answer to it again (#2574 P2).
-    [[ -s "${_BUILD_DESIGN_REC:-}" ]] && while IFS=$'\x1f' read -r a p; do [[ -n "$a" ]] && _stv[$a]="$p"; done \
-        < <(jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "design-part" and .fields.type == "step") | "\(.id)\u001f\(rec_lastmove)"' "$_BUILD_DESIGN_REC" 2>/dev/null)
+    local -a paths=()
     while IFS=$'\x1f' read -r cid sid cur; do
         n="${_BSI[$sid]:-}"; [[ -n "$n" ]] || continue
         paths=(); whole=0
@@ -157,7 +155,9 @@ _build_change_digests() {
             dg="$(git -C "$repo" ls-files -s -- "${paths[@]}" 2>/dev/null; git -C "$repo" diff HEAD -- "${paths[@]}" 2>/dev/null | git hash-object --stdin 2>/dev/null)"
             dg="${dg//[$'\t\n']/ }"   # one line, no control marks: a field's value is shown
         fi
-        dg+=" step:${_stv[$sid]:-}"
+        # Its step's version: a change to the step, or to a SPEC it serves,
+        # judges build's answer to it again (#2574 P2, #2579 R2).
+        dg+=" step:${_BUILD_STEP_VER[n-1]:-}"
         [[ "$dg" == "$cur" ]] && continue
         ops+="${ops:+,}$(jq -nc --arg i "$cid" --arg v "$dg" '{op: "field", id: $i, field: "digest", value: $v}')"
     done < <(jq -r '.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.id)\u001f\(.fields.step)\u001f\(.fields.digest // "")"' "$rec" 2>/dev/null)
@@ -170,7 +170,7 @@ _build_change_digests() {
 # note (holds) or finding stands on each; one of its findings it does not raise
 # again is closed.
 _build_steps_judge() {
-    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped=""
+    local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
     shift 3
     for n in "$@"; do
         sid="${_BSL[$n]}"
@@ -179,6 +179,9 @@ _build_steps_judge() {
         # #2582: a quote of part of a line is judged as the whole line.
         w="$(sed -n "s/^$n"$'\x1f''//p' <<< "${_BSJ_WHOLE:-}")"
         [[ -n "$w" ]] && list+="  build's answer quotes the line: $w"$'\n'
+        if [[ "${_BSJ_CHG:- }" == *" $n "* ]]; then
+            judge_changed_entry_v w "STEP $sid" "${_BUILD_STEP_WAS[n-1]:-${_BUILD_STEP_DESC[n-1]}}" "${_BUILD_STEP_DESC[n-1]}"; changed+="$w"
+        fi
         [[ -n "${_BUILD_STEP_SPECS[n-1]:-}" ]] && list+="  It serves:"$'\n'"${_BUILD_STEP_SPECS[n-1]//$'\n'/$'\n'  }"$'\n'
     done
     ids="${ids# }"
@@ -189,7 +192,8 @@ _build_steps_judge() {
     # A reason is build's claim: it reaches the check capped (#2567 review).
     while IFS= read -r l; do (( ${#l} > 1000 )) && l="${l:0:1000}…"; capped+="$l"$'\n'; done <<< "$view"
     view="$capped"
-    framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
+    judge_changed_block_v changed "$changed"
+    framed="$(stage_prompt_compose_text --fresh "$(_build_steps_judge_own)" "THE STEPS:"$'\n'"$list$changed"$'\n'"BUILD'S ANSWERS (its change records):"$'\n'"$view" \
         "- Do not change any file: you read only."$'\n'"- Answer only, in the form above.")" || { _BUILD_STEP_DISP=misconfigured; return 0; }
     _BSJ_IDS=" $ids " _BSJ_TIER="$tier" _BSJ_RAISED="[]" _BSJ_LEFT=""
     local -x ZBUILD_ROUTE_CALL=check

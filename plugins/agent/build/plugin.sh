@@ -197,7 +197,7 @@ _build_stage_run_inner() {
     # numbered by position, so a step's parts read as 2, 3, 4 (#2532 run
     # 45102665787). A plan with no steps falls back to the renderer (ADR-018).
     local plan_payload="(the design has no steps)"
-    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload
+    (( ${#_BUILD_STEP_DESC[@]} > 0 )) && _build_steps_list_v plan_payload "$artifact_dir"
 
     # The banner names the loop's round (defaults to 1); operator-visible after #566.
     local _iter_n="${ZBUILD_CYCLE_ITER:-1}"
