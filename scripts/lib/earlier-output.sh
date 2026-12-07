@@ -157,39 +157,27 @@ earlier_design_records() { _eo_reader design-part earlier_design_records "$@"; }
 earlier_work_plan() { earlier_design_records "$@"; }
 earlier_requirements_pair_v() { _eo_reader requirement earlier_requirements_pair_v "$@"; }
 earlier_requirements() { _eo_reader requirement earlier_requirements "$@"; }
-# The scope manifest: lines of "+ <dir>/".
-earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
-# The issue text, as written: the result that carries it (data.issue_text). An
-# empty one is no issue text.
-earlier_issue_text() {
-    local f; f="$(earlier_issue_file "$@")" || return 1
-    jq -r '.data.issue_text' "$f" 2>/dev/null
-}
-# The file that holds the issue text (.data.issue_text): a lens is pointed at it
-# when the issue is too long to show whole (#2584).
-earlier_issue_file() { earlier_output_with_json '(.data.issue_text | type) == "string" and (.data.issue_text | length) > 0' "$@"; }
-# A test run's per-file timing: lines of "file <ms> <path>".
-earlier_test_timing() { earlier_output_with_text '^file [0-9]+ ' "$@"; }
-# A test run's result: JSON with the run's exit code.
-earlier_test_run() { earlier_output_with_json '(.data // {}) | has("exit_code") and has("passed")' "$@"; }
-# A test run's report: the markdown a test run writes about itself.
-earlier_test_report() { earlier_output_with_text '^# Test stage summary$' "$@"; }
+# A result one stage writes is found by that stage's reader, handed on by its
+# topic (decided with the user 2026-12-07); a shape several stages write (a
+# deploy's result, a pull request's address) is found here.
+earlier_scope_manifest() { _eo_reader scope-manifest earlier_scope_manifest "$@"; }
+earlier_issue_text() { _eo_reader issue earlier_issue_text "$@"; }
+earlier_issue_file() { _eo_reader issue earlier_issue_file "$@"; }
+earlier_test_timing() { _eo_reader test-timing earlier_test_timing "$@"; }
+earlier_test_run() { _eo_reader test-run earlier_test_run "$@"; }
+earlier_test_report() { _eo_reader test-report earlier_test_report "$@"; }
+earlier_change_patch() { _eo_reader change-patch earlier_change_patch "$@"; }
+earlier_review_findings() { _eo_reader review-findings earlier_review_findings "$@"; }
 # A deploy's result: JSON saying whether anything was deployed (true or false).
 earlier_deploy_result() { earlier_output_with_json '(.data.deployed | type) == "boolean"' "$@"; }
 # A pull request's address: a one-line GitHub pull request URL.
 earlier_pr_url_file() { earlier_output_with_text '^https://[^ ]+/pull/[0-9]+$' "$@"; }
-# The change as a patch: a unified diff.
-earlier_change_patch() { earlier_output_with_text '^diff --git ' "$@"; }
-# Every review lens's result: its findings, each graded and saying whether the
-# change introduced it (#2433).
-earlier_review_findings() {
-    earlier_outputs_with_json '(.name | type) == "string" and (.findings | type) == "array"
-        and all(.findings[]; type == "object" and has("severity") and has("introduced"))' "$@"
-}
 
 # The readers the finders above stand in for, loaded now in the stage's own
 # shell: a finder called in $( ) then loads nothing, and a reader that does not
 # load is seen by the dispatch (_ZB_READER_ERRORS), never read as no records.
 declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-readers.sh"
-zb_reader_load design-part || true
-zb_reader_load requirement || true
+for _eo_k in design-part requirement scope-manifest issue test-timing test-run test-report change-patch review-findings; do
+    zb_reader_load "$_eo_k" || true
+done
+unset _eo_k

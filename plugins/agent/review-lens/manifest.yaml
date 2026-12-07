@@ -84,6 +84,9 @@ calls:
 personas:
   check: quality-assurance
 
+results:
+  provides: [review-findings]
+  reader: lib/reader.sh
 outputs:
   # #2491 (ADR-071 §1): the verdict, summary and replies name no topic, so they
   # reach no stage — their findings already do, numbered, from the two outputs

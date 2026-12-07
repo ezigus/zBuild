@@ -16,3 +16,10 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_CHANGE_JQ='def ch: .kind == "change";
 '
+
+# shellcheck source=../../../../scripts/lib/earlier-output.sh
+declare -F earlier_output_with_text >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
+
+# Build's results, found for other stages (results: provides [change-patch]).
+# The change as a patch: a unified diff.
+earlier_change_patch() { earlier_output_with_text '^diff --git ' "$@"; }

@@ -70,3 +70,17 @@ earlier_requirements_pair_v() {
 }
 # The issue's requirements: the records file (intake's), unless this run's pass wrote none.
 earlier_requirements() { local _r="" _i=""; earlier_requirements_pair_v _r _i "$@"; [[ -n "$_r" ]] || return 1; printf '%s\n' "$_r"; }
+
+# Intake's results, found for other stages (results: provides [scope-manifest,
+# issue]; decided with the user 2026-12-07).
+# The scope manifest: lines of "+ <dir>/".
+earlier_scope_manifest() { earlier_output_with_text '^\+ .*/$' "$@"; }
+# The issue text, as written: the result that carries it (data.issue_text). An
+# empty one is no issue text.
+earlier_issue_text() {
+    local f; f="$(earlier_issue_file "$@")" || return 1
+    jq -r '.data.issue_text' "$f" 2>/dev/null
+}
+# The file that holds the issue text (.data.issue_text): a lens is pointed at it
+# when the issue is too long to show whole (#2584).
+earlier_issue_file() { earlier_output_with_json '(.data.issue_text | type) == "string" and (.data.issue_text | length) > 0' "$@"; }

@@ -11,6 +11,8 @@
 # RR4 [change] any spelling of the comparison on a line (the kind quoted, on a
 #             line naming kind) and any folder; two stages that create one kind
 #             fail, named
+# RR5 [change] a function a reader defines is defined nowhere outside its
+#             plugin, but as the stand-in that loads the reader (_eo_reader)
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -61,6 +63,14 @@ mkdir -p "$R/plugins/agent/maker2/lib"; printf 'id: maker2\nrecords:\n  creates:
 assert_eq "[RR4] two stages that create one kind fail" "1" "$_rc"
 assert_contains "[RR4] ...named" "$_o" "thing is created by plugins/agent/maker and plugins/agent/maker2"
 rm -rf "$R/plugins/agent/maker2"
+
+print_test_section "RR5: a reader's functions are defined only in its plugin"
+printf 'maker_find() { :; }\n' >> "$R/plugins/agent/maker/lib/reader.sh"
+printf 'maker_find() { echo copy; }\n' > "$R/scripts/lib/again.sh"; _lint; rm -f "$R/scripts/lib/again.sh"
+assert_eq "[RR5] a reader's function defined again outside its plugin fails" "1" "$_rc"
+assert_contains "[RR5] ...named" "$_o" "scripts/lib/again.sh defines maker_find, which plugins/agent/maker's reader defines"
+printf 'maker_find() { _eo_reader thing maker_find "$@"; }\n' > "$R/scripts/lib/stub.sh"; _lint; rm -f "$R/scripts/lib/stub.sh"
+assert_eq "[RR5] ...its one-line stand-in that loads the reader passes" "0" "$_rc"
 
 print_test_section "RR3: in npm run lint"
 assert_contains "[RR3] npm run lint runs it" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-record-readers.sh"

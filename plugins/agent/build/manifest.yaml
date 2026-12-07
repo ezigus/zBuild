@@ -139,6 +139,9 @@ personas:
   main: developer
   check: quality-assurance
 
+results:
+  provides: [change-patch]
+  reader: lib/reader.sh
 outputs:
   - id: diff_patch
     topic: change

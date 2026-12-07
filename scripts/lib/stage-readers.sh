@@ -18,14 +18,15 @@ declare -gA _ZB_READER_DONE=()   # kind -> 1 loaded, 0 failed (fails every call)
 # reader that did not load never reads as no records.
 _ZB_READER_ERRORS="${_ZB_READER_ERRORS:-}"
 
-# zb_reader_load <kind> — load the reader of <kind>'s records, once a process:
+# zb_reader_load <kind|topic> — load the reader of <kind>'s records, or of the
+# results of <topic>, once a process:
 # the one the engine handed on (ZBUILD_STAGE_READERS, kind=path, one a line),
 # else (a test, the command line, a hook the engine hands nothing, a handed
 # file gone) the one the manifest of the stage that creates the kind declares,
 # read with no process; when self-grading, the run's tree's copy of it. rc 1,
 # named on stderr and in _ZB_READER_ERRORS, when none loads.
 zb_reader_load() {
-    local kind="$1" f="" e m rel cr root
+    local kind="$1" f="" e e2 m rel cr root
     case "${_ZB_READER_DONE[$kind]:-}" in 1) return 0 ;; 0) return 1 ;; esac
     while IFS= read -r e; do [[ "${e%%=*}" == "$kind" ]] && { f="${e#*=}"; break; }; done <<< "${ZBUILD_STAGE_READERS:-}"
     [[ -n "$f" && -f "$f" ]] || f=""
@@ -38,10 +39,9 @@ zb_reader_load() {
         root="${root:-${BASH_SOURCE[0]%/*}/../../plugins}"
         for m in "$root"/*/*/manifest.yaml; do
             [[ -f "$m" ]] || continue
-            cr=""; zb_manifest_records_v cr "$m" creates
-            [[ " $cr " == *" $kind "* ]] || continue
-            rel=""; zb_manifest_records_reader_v rel "$m"
-            [[ -n "$rel" && "$rel" != /* && "/$rel/" != *"/../"* ]] && { f="${m%/manifest.yaml}/$rel"; break; }
+            cr=""; zb_manifest_readers_v cr "$m"
+            while read -r e rel e2; do [[ "$rel" == "$kind" ]] && { f="$e2"; break; }; done <<< "$cr"
+            [[ -n "$f" ]] && break
         done
     fi
     # Self-grading (ZBUILD_CONTRACT_LIB_DIR, #963): where this file itself came
