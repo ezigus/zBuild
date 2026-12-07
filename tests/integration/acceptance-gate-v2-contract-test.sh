@@ -21,6 +21,12 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
 
 print_test_header "acceptance-gate v2 result contract (#1839)"
 setup_test_env "acceptance-gate-v2-contract"
@@ -50,9 +56,9 @@ _run_gate() {
     export ZBUILD_EVENTS_DIR="$state_dir/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
     export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     local _si_json="$state_dir/stage-inputs.json"
-    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design.md" > "$_si_json"
+    printf '{"inputs":{"design":"%s"}}\n' "$state_dir/artifacts/design-records.json" > "$_si_json"
     export ZBUILD_STAGE_INPUTS="$_si_json"
-    [[ -f "$repo/design.md" ]] && cp "$repo/design.md" "$state_dir/artifacts/design.md" 2>/dev/null || true
+    [[ -f "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" ]] && cp "$TEST_TEMP_DIR/designs/${repo##*/}/design-records.json" "$state_dir/artifacts/design-records.json" 2>/dev/null || true
     unset _ZBUILD_ACCEPTANCE_GATE_LOADED _ACCEPTANCE_REACHABILITY_LOADED \
           _ACCEPTANCE_NEGCTL_LOADED _ACCEPTANCE_BLOCK_LOADED _ZBUILD_MERGE_BASE_LOADED \
           _ACCEPTANCE_COVERAGE_LOADED
@@ -67,9 +73,9 @@ _run_gate() {
 # ── C1: precondition_unmet:design_acceptance_block → result_contract:3 ─────────
 # No design.md → ZBUILD_STAGE_INPUTS points to a non-existent file → no block.
 REPO_C1="$(_build_repo "v2c-c1" '#!/usr/bin/env bash
-# [SPEC-1] x
+# [DSSPEC-1] x
 exit 0')"
-printf '# Design\nNo acceptance block here.\n' > "$REPO_C1/design.md"
+: # $REPO_C1: no design records at all
 set +e; _run_gate "$REPO_C1"; set -e
 assert_eq "[SPEC-1] design_acceptance_block: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -87,19 +93,13 @@ mkdir -p "$REPO_C2"
     git -c user.email="t@t.com" -c user.name="T" checkout -q --orphan orphan-feature 2>/dev/null \
         || git checkout -q --orphan orphan-feature
     mkdir -p tests
-    printf '#!/usr/bin/env bash\n# [SPEC-1] x\nexit 0\n' > tests/feature-test.sh
+    printf '#!/usr/bin/env bash\n# [DSSPEC-1] x\nexit 0\n' > tests/feature-test.sh
     chmod +x tests/feature-test.sh
     git add -A
     git -c user.email="t@t.com" -c user.name="T" commit -q -m "orphan" 2>/dev/null \
         || git commit -q -m "orphan"
 ) >/dev/null 2>&1
-cat > "$REPO_C2/design.md" <<'EOF'
-```acceptance
-SPEC-1: something
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_C2" $'DSSPEC: proposed — something\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C2"; set -e
 assert_eq "[SPEC-1] merge_base_resolvable: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -108,9 +108,9 @@ assert_eq "[SPEC-2] merge_base_resolvable: acceptance-summary.txt written" "1" \
 
 # ── C3: precondition_unmet:tagged_testfiles → result_contract:3 ─────────────────
 REPO_C3="$(_build_repo "v2c-c3" '#!/usr/bin/env bash
-# [SPEC-1] x
+# [DSSPEC-1] x
 exit 0')"
-printf '```acceptance\nTESTFILES:\n```\n' > "$REPO_C3/design.md"
+_design "$REPO_C3" $'DSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C3"; set -e
 assert_eq "[SPEC-1] tagged_testfiles: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -119,12 +119,9 @@ assert_eq "[SPEC-2] tagged_testfiles: acceptance-summary.txt written" "1" \
 
 # ── C4: malformed_acceptance_block → result_contract:3 ──────────────────────────
 REPO_C4="$(_build_repo "v2c-c4" '#!/usr/bin/env bash
-# [SPEC-1] x
+# [DSSPEC-1] x
 exit 0')"
-cat > "$REPO_C4/design.md" <<'EOF'
-```acceptance
-SPEC-1: missing testfiles section and closing fence
-EOF
+_design "$REPO_C4" $'DSSPEC: proposed — missing testfiles section and closing fence\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: missing testfiles section and closing fence\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C4"; set -e
 assert_eq "[SPEC-1] malformed_acceptance_block: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -133,18 +130,12 @@ assert_eq "[SPEC-2] malformed_acceptance_block: acceptance-summary.txt written" 
 
 # ── C5: pass path → result_contract:3 ──────────────────────────────────────────
 REPO_C5="$(_build_repo "v2c-c5" '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
 source "$impl"; my_feature')"
-cat > "$REPO_C5/design.md" <<'EOF'
-```acceptance
-SPEC-1: feature is implemented
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_C5" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C5"; set -e
 assert_eq "[SPEC-1][SPEC-5] pass path: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -152,15 +143,9 @@ assert_eq "pass path: outcome=pass" "pass" "$(jq -r .outcome <<<"$RESULT")"
 
 # ── C6: fail path → result_contract:3 ──────────────────────────────────────────
 REPO_C6="$(_build_repo "v2c-c6" '#!/usr/bin/env bash
-# [SPEC-1] always true
+# [DSSPEC-1] always true
 exit 0')"
-cat > "$REPO_C6/design.md" <<'EOF'
-```acceptance
-SPEC-1: always true
-TESTFILES:
-tests/feature-test.sh
-```
-EOF
+_design "$REPO_C6" $'DSSPEC: proposed — always true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: always true\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 set +e; _run_gate "$REPO_C6"; set -e
 assert_eq "[SPEC-1] fail path: result_contract:3 present (#2366)" "3" \
     "$(jq -r '.result_contract // empty' <<<"$RESULT")"
@@ -173,11 +158,11 @@ _hits="$(grep -cF '$artifact_dir/design.md' \
 assert_eq "[SPEC-3] plugin.sh: zero grep hits for literal '\$artifact_dir/design.md'" "0" "$_hits"
 
 # ── C8: SPEC-3 behavioral — gate resolves design from ZBUILD_STAGE_INPUTS ────────
-# design.md is at a custom path NOT under $artifact_dir; ZBUILD_STAGE_INPUTS points
+# design's records are at a custom path NOT under $artifact_dir; ZBUILD_STAGE_INPUTS points
 # there. Gate must process the acceptance block (verdict=pass, no precondition_unmet),
 # proving resolution is from ZBUILD_STAGE_INPUTS, not a hardcoded artifacts path.
 REPO_C8="$(_build_repo "v2c-c8" '#!/usr/bin/env bash
-# [SPEC-1] feature is implemented
+# [DSSPEC-1] feature is implemented
 impl="$(cd "$(dirname "$0")/.." && pwd)/impl.sh"
 [[ -f "$impl" ]] || exit 1
 # shellcheck disable=SC1090
@@ -186,15 +171,8 @@ _state_c8="$REPO_C8/.zbuild-state"
 mkdir -p "$_state_c8/artifacts"
 export ZBUILD_EVENTS_DIR="$_state_c8/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$_state_c8/events/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-_custom_design="$TEST_TEMP_DIR/custom-inputs/design-custom.md"
-mkdir -p "$(dirname "$_custom_design")"
-cat > "$_custom_design" <<'DESIGNEOF'
-```acceptance
-SPEC-1: feature is implemented
-TESTFILES:
-tests/feature-test.sh
-```
-DESIGNEOF
+# Design's records at a path of their own, by design's own reply path (#2678).
+_custom_design="$(zb_test_design "$TEST_TEMP_DIR/custom-inputs" $'DSSPEC: proposed — feature is implemented\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: feature is implemented\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 _si_c8="$_state_c8/stage-inputs.json"
 printf '{"inputs":{"design":"%s"}}\n' "$_custom_design" > "$_si_c8"
 export ZBUILD_STAGE_INPUTS="$_si_c8"
