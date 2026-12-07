@@ -12,7 +12,8 @@
 # N3 the tag-coverage check asks every requirement for a tagged assertion,
 #    [done] and [no-code] too (#2517: each is proven by a test at the end)
 # N4 [code], the old [change], and an untagged requirement are still checked on
-#    the old and new code; an old [guard] reads as done (never "guard_spec")
+#    the old and new code; an old [guard] is a done requirement (never
+#    "guard_spec"; #2678: design's records take code, no-code, doc or done)
 # N5 the gate's pass reason says how many requirements were checked on the old
 #    and new code, how many were already done, and how many need no code
 set -uo pipefail
@@ -24,6 +25,18 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# _design <repo> <records> — design's records for the run on <repo>, by design's
+# own reply path (#2678), kept beside the repo (never in its working tree).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design() { zb_test_design "$TEST_TEMP_DIR/designs/${1##*/}" "$2" > /dev/null || echo "fixture: design refused the records for ${1##*/}" >&2; }
+# _design_at <records-file> <records> — design's records, by design's own reply
+# path (#2678), written afresh at <records-file> (beside the repo, never in it).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-acceptance-fixture}" ZBUILD_STAGE_TRY=1
+_design_at() { rm -f "$1"; zb_test_design "${1%/*}" "$2" > /dev/null || echo "fixture: design refused the records for $1" >&2; }
 # shellcheck source=../../scripts/lib/acceptance-negctl.sh
 source "$REPO_ROOT/scripts/lib/acceptance-negctl.sh"
 
@@ -45,76 +58,61 @@ MARK="$TEST_TEMP_DIR/ran"; mkdir -p "$MARK"
     cat > tests/new-test.sh <<EOF
 #!/usr/bin/env bash
 : > "$MARK/new"
-[[ -f "\$(dirname "\$0")/../impl.sh" ]] && echo "✓ [SPEC-1] works" || { echo "✗ [SPEC-1] works"; exit 1; }
+[[ -f "\$(dirname "\$0")/../impl.sh" ]] && echo "✓ [DSSPEC-1] works" || { echo "✗ [DSSPEC-1] works"; exit 1; }
 EOF
     # tautology: passes on both sides
     cat > tests/same-test.sh <<EOF
 #!/usr/bin/env bash
 : > "$MARK/same"
-echo "✓ [SPEC-2] same"
+echo "✓ [DSSPEC-2] same"
 EOF
     # would fail everywhere — only a done or no-code status keeps it from being run
     cat > tests/done-test.sh <<EOF
 #!/usr/bin/env bash
 : > "$MARK/done"
-echo "✗ [SPEC-3] x"; exit 1
+echo "✗ [DSSPEC-3] x"; exit 1
 EOF
     cat > tests/nocode-test.sh <<EOF
 #!/usr/bin/env bash
 : > "$MARK/nocode"
-echo "✗ [SPEC-4] x"; exit 1
+echo "✗ [DSSPEC-4] x"; exit 1
 EOF
     chmod +x tests/*.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feature"
 ) >/dev/null 2>&1
 
-DM="$REPO/design.md"
-cat > "$DM" <<'EOF'
-```acceptance
-SPEC-1[code]: the feature works
-SPEC-2[code]: something that is already true
-SPEC-3[done]: the old behaviour stays evidence: impl.sh
-SPEC-4[no-code]: the docs explain the feature
-WIRING: none
-```
-EOF
+DM="$TEST_TEMP_DIR/designs/${REPO##*/}/design-records.json"
+_design_at "$DM" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — something that is already true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something that is already true\n\nDSSPEC: proposed — the old behaviour stays\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: the old behaviour stays\n\nDSSPEC: proposed — the docs explain the feature\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 OUT="$(acceptance_negctl_check "$DM" "$REPO" 2>&1)"; RC=$?
 
 print_test_section "N1: an already-done requirement is not run"
-assert_eq "[N1] a [done] requirement → NEGCTL SKIP SPEC-3 already_done" \
-    "NEGCTL SKIP SPEC-3 already_done" "$(grep 'SPEC-3' <<< "$OUT" || true)"
+assert_eq "[N1] a [done] requirement → NEGCTL SKIP DSSPEC-3 already_done" \
+    "NEGCTL SKIP DSSPEC-3 already_done" "$(grep 'SPEC-3' <<< "$OUT" || true)"
 assert_eq "[N1] ...and its test file never ran" "absent" \
     "$([[ -e "$MARK/done" ]] && echo present || echo absent)"
 
 print_test_section "N2: a no-code requirement is not run"
-assert_eq "[N2] a [no-code] requirement → NEGCTL SKIP SPEC-4 no_code" \
-    "NEGCTL SKIP SPEC-4 no_code" "$(grep 'SPEC-4' <<< "$OUT" || true)"
+assert_eq "[N2] a [no-code] requirement → NEGCTL SKIP DSSPEC-4 no_code" \
+    "NEGCTL SKIP DSSPEC-4 no_code" "$(grep 'SPEC-4' <<< "$OUT" || true)"
 assert_eq "[N2] ...and its test file never ran" "absent" \
     "$([[ -e "$MARK/nocode" ]] && echo present || echo absent)"
 
 print_test_section "N4: code requirements keep the old-and-new-code check"
 assert_eq "[N4] a load-bearing [code] requirement passes" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<< "$OUT" || true)"
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT" || true)"
 assert_eq "[N4] a [code] requirement whose test passes on the old code fails as before" \
-    "NEGCTL FAIL SPEC-2 tautology" "$(grep 'SPEC-2' <<< "$OUT" || true)"
+    "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'SPEC-2' <<< "$OUT" || true)"
 assert_eq "[N4] ...so the check returns 1" "1" "$RC"
 
-cat > "$DM" <<'EOF'
-```acceptance
-SPEC-1[change]: the feature works
-SPEC-2: something that is already true
-SPEC-3[guard]: an old guard
-WIRING: none
-```
-EOF
+_design_at "$DM" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — something that is already true\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: something that is already true\n\nDSSPEC: proposed — an old guard\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: it holds\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 rm -f "$MARK"/*
 OUT4="$(acceptance_negctl_check "$DM" "$REPO" 2>&1)"
 assert_eq "[N4] an old [change] requirement is checked as code" \
-    "NEGCTL PASS SPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
+    "NEGCTL PASS DSSPEC-1" "$(grep 'SPEC-1' <<< "$OUT4" || true)"
 assert_eq "[N4] an untagged requirement is checked as code" \
-    "NEGCTL FAIL SPEC-2 tautology" "$(grep 'SPEC-2' <<< "$OUT4" || true)"
-assert_eq "[N4] an old [guard] reads as already done" \
-    "NEGCTL SKIP SPEC-3 already_done" "$(grep 'SPEC-3' <<< "$OUT4" || true)"
+    "NEGCTL FAIL DSSPEC-2 tautology" "$(grep 'SPEC-2' <<< "$OUT4" || true)"
+assert_eq "[N4] what an old [guard] was, a done requirement (#2678: the record form has no guard), is skipped as already done" \
+    "NEGCTL SKIP DSSPEC-3 already_done" "$(grep 'SPEC-3' <<< "$OUT4" || true)"
 assert_eq "[N4] ...and is not run" "absent" \
     "$([[ -e "$MARK/done" ]] && echo present || echo absent)"
 assert_eq "[N4] no line says guard_spec any more" "" \
@@ -122,18 +120,11 @@ assert_eq "[N4] no line says guard_spec any more" "" \
 
 print_test_section "N3: tag coverage asks every requirement for a tagged assertion (#2517)"
 CV="$TEST_TEMP_DIR/cov"; mkdir -p "$CV/tests"; "$GIT" -C "$CV" init -q
-printf 'echo "[SPEC-1] tagged"\n' > "$CV/tests/a-test.sh"
-cat > "$CV/design.md" <<'EOF'
-```acceptance
-SPEC-1[code]: tagged
-SPEC-2[code]: not tagged anywhere
-SPEC-3[done]: not tagged either evidence: tests/a-test.sh
-SPEC-4[no-code]: not tagged either
-```
-EOF
-COV="$(acceptance_coverage_check "$CV/design.md" "$CV" 2>&1 || true)"
+printf 'echo "[DSSPEC-1] tagged"\n' > "$CV/tests/a-test.sh"
+_design "$CV" $'DSSPEC: proposed — tagged\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: tagged\n\nDSSPEC: proposed — not tagged anywhere\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: not tagged anywhere\n\nDSSPEC: proposed — not tagged either\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: tests/a-test.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: not tagged either\n\nDSSPEC: proposed — not tagged either\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
+COV="$(acceptance_coverage_check "$TEST_TEMP_DIR/designs/${CV##*/}/design-records.json" "$CV" 2>&1 || true)"
 assert_eq "[N3] every untagged requirement is reported, [done] and [no-code] too" \
-    "UNTAGGED SPEC-2 UNTAGGED SPEC-3 UNTAGGED SPEC-4" "$(tr '\n' ' ' <<< "$COV" | sed 's/ $//')"
+    "UNTAGGED DSSPEC-2 UNTAGGED DSSPEC-3 UNTAGGED DSSPEC-4" "$(tr '\n' ' ' <<< "$COV" | sed 's/ $//')"
 
 print_test_section "N5: the pass reason states the counts"
 R5="$(setup_git_temp_repo negctl-status-gate)"
@@ -144,24 +135,17 @@ R5="$(setup_git_temp_repo negctl-status-gate)"
     printf '#!/usr/bin/env bash\nmy_feature() { return 0; }\n' > impl.sh
     cat > tests/new-test.sh <<'EOF'
 #!/usr/bin/env bash
-[[ -f "$(dirname "$0")/../impl.sh" ]] && echo "✓ [SPEC-1] works" || { echo "✗ [SPEC-1] works"; exit 1; }
-echo "✓ [SPEC-2] the old flag still parses"
-echo "✓ [SPEC-3] the docs explain the feature"
+[[ -f "$(dirname "$0")/../impl.sh" ]] && echo "✓ [DSSPEC-1] works" || { echo "✗ [DSSPEC-1] works"; exit 1; }
+echo "✓ [DSSPEC-2] the old flag still parses"
+echo "✓ [DSSPEC-3] the docs explain the feature"
 EOF
     chmod +x tests/new-test.sh impl.sh
     "$GIT" add -A; "$GIT" commit -q -m "feature"
 ) >/dev/null 2>&1
-cat > "$R5/design.md" <<'EOF'
-```acceptance
-SPEC-1[code]: the feature works
-SPEC-2[done]: the old flag still parses evidence: impl.sh
-SPEC-3[no-code]: the docs explain the feature
-WIRING: none
-```
-EOF
+_design "$R5" $'DSSPEC: proposed — the feature works\ntype: spec\ntag: code\nrequirements: RQSPEC-1\nparts: When: it runs\nparts: Then: the feature works\n\nDSSPEC: proposed — the old flag still parses\ntype: spec\ntag: done\nrequirements: RQSPEC-1\nevidence: impl.sh | my_feature() { return 0; }\nparts: When: it runs\nparts: Then: the old flag still parses\n\nDSSPEC: proposed — the docs explain the feature\ntype: spec\ntag: no-code\nrequirements: RQSPEC-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none'
 ST5="$R5/.zbuild-state"; mkdir -p "$ST5/artifacts" "$ST5/events"
-cp "$R5/design.md" "$ST5/artifacts/design.md"
-printf '{"inputs":{"design":"%s"}}\n' "$ST5/artifacts/design.md" > "$ST5/stage-inputs.json"
+cp "$TEST_TEMP_DIR/designs/${R5##*/}/design-records.json" "$ST5/artifacts/design-records.json"
+printf '{"inputs":{"design":"%s"}}\n' "$ST5/artifacts/design-records.json" > "$ST5/stage-inputs.json"
 ( cd "$R5" || exit 1
   export ZBUILD_EVENTS_DIR="$ST5/events" ZBUILD_EVENTS_JSONL="$ST5/events/events.jsonl"
   export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
