@@ -16,6 +16,9 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
+# The pull request address's standard form (ADR-077, 2026-12-07).
+# shellcheck source=../../../scripts/lib/pr-url.sh
+source "${BASH_SOURCE[0]%/*}/../../../scripts/lib/pr-url.sh"
 _MERGE_DIR="$_ZBUILD_PLUGIN_DIR"
 _MERGE_ROOT="$_ZBUILD_PLUGIN_ROOT"
 # shellcheck source=../../../core/event-bus/event-bus.sh
@@ -250,7 +253,7 @@ _merge_run_inner() {
 
     # Write pr-url.txt for downstream compatibility (ADR-013)
     local pr_url_out="$artifacts_dir/pr-url.txt"
-    printf '%s\n' "$pr_url" | atomic_write "$pr_url_out" || true
+    zb_pr_url_write "$pr_url" "$pr_url_out" || true
 
     stage_result_write "$merge_result_out" pass "squash-merged via gh pr merge" \
         "$(jq -nc --arg pr_url "$pr_url" --argjson pr_number "${pr_number:-0}" \

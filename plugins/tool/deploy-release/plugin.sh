@@ -59,10 +59,11 @@ deploy_release_run() {
     local pr_url=""
     [[ -n "$_pr_url_path" && -f "$_pr_url_path" ]] && pr_url="$(tr -d '[:space:]' < "$_pr_url_path")"
 
-    # Dry-run: write sentinel without executing git/gh
+    # Dry-run: write sentinel without executing git/gh. Every result says
+    # whether anything was deployed (data.deployed, the deploy result's standard).
     if [[ "${ZBUILD_DRY_RUN:-0}" == "1" ]]; then
         stage_result_write "$deploy_result_out" pass "dry run — release simulated, no tag created" \
-            "$(jq -nc --arg pr_url "$pr_url" '{mode:"dry_run",pr_url:$pr_url}')"
+            "$(jq -nc --arg pr_url "$pr_url" '{mode:"dry_run",pr_url:$pr_url,deployed:false}')"
         emit_event "deploy.release.dry_run" "plugin=deploy-release"
         stage_summary_write "$artifacts_dir/deploy-release-summary.md" "deploy-release" "skip" \
             "dry run — no tag was created and nothing was pushed" \
@@ -80,7 +81,7 @@ deploy_release_run() {
     if ! git tag "$tag_name" 2>/dev/null; then
         error "deploy-release: git tag failed for $tag_name"
         stage_result_write "$deploy_result_out" broken "git tag failed" \
-            "$(jq -nc --arg tag "$tag_name" '{tag:$tag}')"
+            "$(jq -nc --arg tag "$tag_name" '{tag:$tag,deployed:false}')"
         stage_summary_write "$artifacts_dir/deploy-release-summary.md" "deploy-release" "fail" \
             "could not create the release tag $tag_name" \
             "No release was cut. The tag may already exist from an earlier run."
@@ -93,7 +94,7 @@ deploy_release_run() {
         git tag -d "$tag_name" 2>/dev/null || true
         # disposition-ok: the git remote (tag push) is not responding
         stage_result_write "$deploy_result_out" unavailable "git push tag failed" \
-            "$(jq -nc --arg tag "$tag_name" '{tag:$tag}')"
+            "$(jq -nc --arg tag "$tag_name" '{tag:$tag,deployed:false}')"
         stage_summary_write "$artifacts_dir/deploy-release-summary.md" "deploy-release" "fail" \
             "could not push the release tag $tag_name to origin" \
             "No release was cut. The local tag was rolled back so a retry is not blocked."
@@ -101,7 +102,7 @@ deploy_release_run() {
     fi
 
     stage_result_write "$deploy_result_out" pass "git tag created and pushed to origin" \
-        "$(jq -nc --arg tag "$tag_name" --arg pr_url "$pr_url" '{tag:$tag,pr_url:$pr_url}')"
+        "$(jq -nc --arg tag "$tag_name" --arg pr_url "$pr_url" '{tag:$tag,pr_url:$pr_url,deployed:true}')"
     emit_event "deploy.release.complete" "plugin=deploy-release" "tag=$tag_name"
     stage_summary_write "$artifacts_dir/deploy-release-summary.md" "deploy-release" "pass" \
         "cut release tag $tag_name and pushed it to origin" \

@@ -67,6 +67,15 @@ jobs:
         if: always()
         # ONE definition, shared with `npm run lint` (#2673).
         run: bash scripts/lib/lint-file-size.sh
+      - name: Every output of a standard type or of one not yet moved (ADR-077)
+        if: always()
+        # ONE definition, shared with `npm run lint` (#2678 PR C). Its list only
+        # shrinks, judged against the commit the branch started from.
+        run: bash scripts/lib/lint-output-types.sh
+      - name: Each stage's records and results read with its own reader (ADR-077)
+        if: always()
+        # ONE definition, shared with `npm run lint` (#2678 PRs A, B).
+        run: bash scripts/lib/lint-record-readers.sh
       - name: The test-durations file lists every test file (ADR-065)
         if: always()
         # ONE definition, shared with `npm run lint` (#2674).

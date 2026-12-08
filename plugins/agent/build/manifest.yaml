@@ -154,7 +154,7 @@ outputs:
     topic: change
     description: "build's result: its outcome, and what it did about each finding it received"
     path: "${artifact_dir}/build-summary.json"
-    type: build-summary.json@4
+    type: result.json@2
     format: json
     required: true
     # ADR-020 amendment (#507): primary output; .verdict (pass|scope_violation)

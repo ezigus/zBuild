@@ -168,7 +168,7 @@ outputs:
     topic: design-findings
     description: "design's result: whether its records pass its checks — by script and by its validator — and why not"
     path: "${artifact_dir}/design-verdict.json"
-    type: design-verdict.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true

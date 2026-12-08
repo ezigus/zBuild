@@ -199,8 +199,7 @@ BUDGET_MARGIN_STARTUP=1
 # #2649: one COMMIT_SUMMARY reader: 2242, 1802. #2677: test's findings are records: 2237, 1799; the acceptance check's: 2236, 1798;
 # the records library finds its folder with no subshell: 2234, 1797.
 # #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
-# index, core requires read with no subshell: 2195, 1750. #2678 consistency: 2194, 1749.
-# #2678 PR C: redaction counts in its awk, sizes in the shell; a format check added: 2160, 1715.
+# index, core requires read with no subshell: 2195, 1750. #2678 consistency: 2194, 1749; PR C (redaction counts in its awk, a format check added): 2160, 1715.
 FORK_BUDGET=$(( 1715 + BUDGET_MARGIN_TOTAL ))
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell

@@ -58,7 +58,7 @@ outputs:
     path: ${artifact_dir}/pr-url.txt
     type: pr-url.txt@1
     format: text
-    required: true
+    required: false   # written only when a PR is open (an address, ADR-077)
   # ADR-054 §5 (#1844): the v2 result file is the primary output, so the engine
   # reads its verdict, disposition and reason. pr-url.txt stays an ordinary output.
   - id: pr_result

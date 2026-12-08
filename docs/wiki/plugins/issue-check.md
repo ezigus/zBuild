@@ -68,7 +68,7 @@ outputs:
   - id: issue_check_result
     description: "whether each of the issue's requirements still holds against the system as it is; findings: each one that does not, for the reports"
     path: "${artifact_dir}/issue-check-result.json"
-    type: issue-check-result.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true

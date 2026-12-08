@@ -127,7 +127,7 @@ outputs:
     topic: test-findings
     description: "the tests written for each requirement, with each file's fingerprint, and its answers to the findings it was shown (its own findings are its records)"
     path: "${artifact_dir}/test-author-result.json"
-    type: test-author-result.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true

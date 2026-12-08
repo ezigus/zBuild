@@ -98,8 +98,6 @@ scan_plugin_outputs() {
     local paths
     paths="$(_registry_output_path_rows "$manifest")"
 
-    [[ -z "$paths" ]] && return 0
-
     local missing=0
     local raw_path raw_primary resolved _violation _event
     while IFS=$'\t' read -r raw_path raw_primary; do

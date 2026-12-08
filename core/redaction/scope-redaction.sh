@@ -25,8 +25,17 @@ _ZBUILD_ROOT="$(cd "$_ZBUILD_REDACTION_DIR/../.." && pwd)"
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$_ZBUILD_ROOT/scripts/lib/helpers.sh"
 
-# _redact_bytes_v <var> <text> — <text>'s length in bytes, with no process.
-_redact_bytes_v() { local LC_ALL=C; printf -v "$1" '%s' "${#2}"; }
+# _redact_size_v <var> <file> — <file>'s size in bytes, read by the shell with
+# no process; a file holding a NUL (read stops there, and returns 0) is
+# measured by wc instead.
+_redact_size_v() {
+    local _rs_c="" _rs_n
+    if IFS= read -r -d '' _rs_c < "$2"; then
+        _rs_n="$(wc -c < "$2")"; printf -v "$1" '%s' "${_rs_n//[[:space:]]/}"
+    else
+        local LC_ALL=C; printf -v "$1" '%s' "${#_rs_c}"
+    fi
+}
 
 # ─── apply_scope_redaction ──────────────────────────────────────────────────
 # Usage:
@@ -66,9 +75,10 @@ apply_scope_redaction() {
 
     # The sizes in bytes, read by the shell; the paths taken out, counted by
     # the awk that takes them out (ADR-065: no wc or grep of their own).
-    local _rd_c="" size_before size_after redactions
-    IFS= read -r -d '' _rd_c < "$input" || true
-    _redact_bytes_v size_before "$_rd_c"
+    local size_before size_after redactions
+    _redact_size_v size_before "$input"
+    # The output is emptied first: awk opens it only for a line it writes.
+    : > "$output" || return 2
     redactions="$(ZBUILD_REDACTION_PRIVATE="$patterns" ZBUILD_REDACTION_REPO="$repo" ZBUILD_REDACTION_OUT="$output" awk '
     function glob_re(g,    r, i, c) {
         r = ""
@@ -116,9 +126,7 @@ apply_scope_redaction() {
     }
     END { print redacted + 0 }
     ' "$input")" || return 2
-    [[ -f "$output" ]] || : > "$output"
-    _rd_c=""; IFS= read -r -d '' _rd_c < "$output" || true
-    _redact_bytes_v size_after "$_rd_c"
+    _redact_size_v size_after "$output"
 
     emit_event "redaction.applied" \
         "input=$input" \

@@ -31,21 +31,26 @@ if [[ -r "$ROOT/$LEG" ]]; then
     done < "$ROOT/$LEG"
 fi
 
-# Each output's declared type, read from its manifest's outputs: block.
+# Each output's declared type, read as the engine's check reads it.
+# shellcheck source=../../core/plugin-registry/output-paths.sh
+source "$(cd "${BASH_SOURCE[0]%/*}/../../core/plugin-registry" && pwd)/output-paths.sh"
 for m in "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
-    rel="${m#"$ROOT"/}"; in=0; oid=""
-    while IFS= read -r l || [[ -n "$l" ]]; do
-        if [[ "$l" == "outputs:"* ]]; then in=1; continue; fi
-        [[ "$in" == 1 ]] || continue
-        [[ -z "$l" || "$l" =~ ^[[:space:]] ]] || break
-        if [[ "$l" =~ ^[[:space:]]*-[[:space:]]+id:[[:space:]]*\"?([A-Za-z0-9_.-]+) ]]; then oid="${BASH_REMATCH[1]}"; continue; fi
-        if [[ "$l" =~ ^[[:space:]]+type:[[:space:]]*\"?([^\"#[:space:]]+) ]]; then
-            t="${BASH_REMATCH[1]}"; used[$t]=1
-            [[ -n "${std[$t]:-}" || -n "${leg[$t]:-}" ]] && continue
-            _fail "$rel: ${oid:-an output} is of type $t, not a standard type (config/output-types.json): write it in a standard format"
+    rel="${m#"$ROOT"/}"; rows=""; _registry_output_rows_v rows "$m" || continue
+    while IFS=$'\x1f' read -r oid _p t _rq _pr; do
+        [[ -n "$oid$_p$t" ]] || continue
+        if [[ -z "$t" ]]; then
+            _fail "$rel: ${oid:-an output} declares no type: give it a standard type (config/output-types.json)"
+            continue
         fi
-    done < "$m"
+        used[$t]=1
+        if [[ "$t" == result.json@2 && "$_pr" != true ]]; then
+            _fail "$rel: ${oid:-an output} is of type result.json@2 but is not the stage's primary output: a stage has one result"
+            continue
+        fi
+        [[ -n "${std[$t]:-}" || -n "${leg[$t]:-}" ]] && continue
+        _fail "$rel: ${oid:-an output} is of type $t, not a standard type (config/output-types.json): write it in a standard format"
+    done <<< "$rows"
 done
 
 for t in "${!leg[@]}"; do
@@ -54,7 +59,9 @@ done
 
 # Against the commit the branch started from, nothing is added to the list.
 base=""; zbuild_resolve_merge_base_v base "$ROOT" 2>/dev/null || base=""
-if [[ -n "$base" ]] && bl="$(git -C "$ROOT" show "$base:$LEG" 2>/dev/null)"; then
+if [[ -z "$base" ]]; then
+    printf 'lint-output-types: no commit the branch started from was found: entries added to %s are not checked\n' "$LEG" >&2
+elif bl="$(git -C "$ROOT" show "$base:$LEG" 2>/dev/null)"; then
     declare -A had=()
     while IFS= read -r l; do [[ -z "$l" || "$l" == "#"* ]] || had[$l]=1; done <<< "$bl"
     for t in "${!leg[@]}"; do
