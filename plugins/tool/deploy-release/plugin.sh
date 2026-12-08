@@ -32,7 +32,7 @@ deploy_release_run() {
         if [[ -n "${ZBUILD_ARTIFACT_DIR:-}" ]]; then
             mkdir -p "$ZBUILD_ARTIFACT_DIR"
             stage_result_write "$ZBUILD_ARTIFACT_DIR/deploy-result.json" broken \
-                "state_file argument required" || true
+                "state_file argument required" '{"deployed":false}' || true
         fi
         stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/deploy-release-summary.md}" "deploy-release" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \

@@ -378,6 +378,9 @@ _drf="$TEST_TEMP_DIR/drf"; mkdir -p "$_drf/artifacts"; printf '{}\n' > "$_drf/pi
 ( ZBUILD_DRY_RUN=1 ZBUILD_ARTIFACT_DIR="$_drf/artifacts" ZBUILD_STATE_DIR="$_drf" bash -c '
     source "$1/plugins/tool/deploy-release/plugin.sh" >/dev/null 2>&1; deploy_release_run deploy "$2/pipeline-state.json"' _ "$REPO_ROOT" "$_drf" ) >/dev/null 2>&1
 assert_eq "[DRF] a dry run says nothing was deployed (data.deployed false)" "false" "$(jq -r '.data.deployed | tostring' "$_drf/artifacts/deploy-result.json" 2>/dev/null)"
+_drn="$TEST_TEMP_DIR/drn"; mkdir -p "$_drn"
+( ZBUILD_ARTIFACT_DIR="$_drn" bash -c 'source "$1/plugins/tool/deploy-release/plugin.sh" >/dev/null 2>&1; deploy_release_run deploy ""' _ "$REPO_ROOT" ) >/dev/null 2>&1
+assert_eq "[DRF] every exit says data.deployed: dispatched with no state file, false" "false" "$(jq -r '.data.deployed | tostring' "$_drn/deploy-result.json" 2>/dev/null)"
 assert_eq "[DRF] ...and its outputs pass the engine's output check" "0" \
     "$(bash -c 'source "$1/core/plugin-registry/registry.sh" >/dev/null 2>&1; scan_plugin_outputs "$1/plugins/tool/deploy-release" "$2/pipeline-state.json" deploy >/dev/null 2>&1; echo $?' _ "$REPO_ROOT" "$_drf")"
 
