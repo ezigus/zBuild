@@ -409,60 +409,76 @@ zb_test_prompt_write_path() {
     awk '/EXACT absolute path:/ { getline; sub(/^[[:space:]]+/, ""); print; exit }' <<< "${1-}"
 }
 
-# zb_test_lens_jobs <lens>... — a job text for each made-up lens a test runs,
-# beside the shipped ones (#2548: a lens with no job reviews nothing). Points
-# the review-lens stage's job folder at a copy in the test's temp dir.
+# zb_test_lens_jobs <lens>... — a job text and an id prefix for each made-up
+# lens a test runs, beside the shipped ones (#2548: a lens with no job reviews
+# nothing; #2679: nor one with no prefix). Points the review-lens stage's job
+# folder and manifest at copies in the test's temp dir.
 zb_test_lens_jobs() {
-    local _d="${TEST_TEMP_DIR:?}/lens-jobs" _id
-    local _src="${BASH_SOURCE[0]%/*}/../../plugins/agent/review-lens/lenses"
+    local _d="${TEST_TEMP_DIR:?}/lens-jobs" _id _n=0 _m _px
+    local _src="${BASH_SOURCE[0]%/*}/../../plugins/agent/review-lens"
     mkdir -p "$_d"
-    cp "$_src"/*.md "$_d/" 2>/dev/null || true
+    cp "$_src"/lenses/*.md "$_d/" 2>/dev/null || true
+    _m="$(<"$_src/manifest.yaml")"
     for _id in "$@"; do
         printf 'What this lens looks for: anything the change gets wrong (the %s test lens).\n' "$_id" > "$_d/$_id.md"
+        # Q then a letter: no shipped stage's prefix starts with Q.
+        _px="Q$(printf "\\$(printf '%03o' $((65 + _n)))")"; _n=$((_n + 1))
+        _m="${_m/$'\nid_prefixes:\n'/$'\nid_prefixes:\n'  $_id: $_px$'\n'}"
     done
-    _RL_LENSES_DIR="$_d"
+    printf '%s\n' "$_m" > "$_d/manifest.yaml"
+    _RL_LENSES_DIR="$_d" _RL_MANIFEST="$_d/manifest.yaml"
 }
 
-# zb_test_lens_lines <answer> — a lens answer written as the JSON object the
-# lens used to give, as the lines it gives now (#2598): SCORE, each FINDING and
-# SUSPICION with its fields, each UNCLEAR line. An answer that is not a JSON
-# object is printed as it is, so a test of a bad answer stays one.
+# zb_test_lens_lines <answer> [prompt] — a lens answer written as the JSON object
+# the lens used to give, as the records it gives now (#2679): each finding a
+# record of type finding (severity, category, introduced — true unless it says
+# false —, trigger, kinds from its fix word, quote), each suspicion one of type
+# suspicion; under the lens's prefix, read from [prompt] (its "<P>CODE: open —"
+# line); one with nothing, LOOP_COMPLETE. An answer that is not a JSON object is printed as it is, so a test of a
+# bad answer stays one.
 zb_test_lens_lines() {
-    local _j="${1:-}"
+    local _j="${1:-}" _px="LC"
     jq -e 'type == "object"' <<< "$_j" >/dev/null 2>&1 || { printf '%s' "$_j"; return 0; }
-    jq -r 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring);
-        "SCORE: \(.score // 10)",
-        ((.findings // [])[] | if type == "object" then
-            "FINDING",
+    [[ "${2:-}" =~ ([A-Z]{2})CODE:\ open\ — ]] && _px="${BASH_REMATCH[1]}"
+    # Nothing found: the record form's word for no records.
+    jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1 && { printf 'LOOP_COMPLETE\n'; return 0; }
+    jq -r --arg px "$_px" 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring);
+        def kinds: {"code": "change", "test": "test", "design": "design-part", "issue": "issue-text"}[. // "code"] // .;
+        def acc: if (.accepted_if // "") != "" then " — ACCEPTED IF: \(.accepted_if)" else "" end;
+        ((.findings // []) | to_entries[] | .key as $i | .value | if type == "object" then
+            "\($px)F\(1000 + $i | tostring | .[1:]): open — \(.message // "")\((.also_at // []) | map(" — also at: " + .) | join(""))\(acc)",
+            "type: finding",
             (if .severity then "severity: \(.severity)" else empty end),
             (if .category then "category: \(.category)" else empty end),
-            (if .fix then "fix: \(.fix)" else empty end),
-            (if .introduced != null then "introduced: \(if .introduced then "yes" else "no" end)" else empty end),
-            (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
-            (if .message then "message: \(.message)" else empty end),
+            "introduced: \(if .introduced == false then "false" else "true" end)",
             (if .trigger then "trigger: \(.trigger)" else empty end),
-            (if .accepted_if then "accepted if: \(.accepted_if)" else empty end),
-            ((.also_at // [])[] | "also at: \(.)")
-          else "FINDING", "message: \(.)" end),
-        ((.unclear // [])[] | if type == "object" then
-            "SUSPICION",
+            "kinds: \(.fix | kinds)",
             (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
-            (if .suspicion then "suspicion: \(.suspicion)" else empty end),
-            (if .confirm_by then "confirm by: \(.confirm_by)" else empty end),
-            (if .fix then "fix: \(.fix)" else empty end)
+            ""
+          else "\($px)F\(1000 + $i | tostring | .[1:]): open — \(.)", "type: finding", "" end),
+        ((.unclear // []) | to_entries[] | .key as $i | .value | if type == "object" then
+            "\($px)S\(1000 + $i | tostring | .[1:]): open — \(.suspicion // "")\(if (.accepted_if // "") != "" then acc else " — ACCEPTED IF: it is shown not to happen" end)",
+            "type: suspicion",
+            "severity: \(.severity // "medium")",
+            "introduced: true",
+            "trigger: \(.suspicion // "")",
+            "kinds: \(.fix | kinds)",
+            (if .confirm_by then "confirm_by: \(.confirm_by)" else empty end),
+            (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
+            ""
           else tostring end),
         ((.unclear_answers // [])[] | tostring)' <<< "$_j"
 }
 
 # zb_test_lens_check_answer <prompt> — when <prompt> is a lens's check call
-# (#2552), print "<n>: stands" for each finding it lists, so every finding
-# stands, and return 0; return 1 for any other prompt. A lens stub calls it
-# first: `zb_test_lens_check_answer "$2" && return 0`.
+# (#2552; the validator since #2679), print "<id>: confirmed — …" for each
+# finding it shows, so every finding stands, and return 0; return 1 for any
+# other prompt. A lens stub calls it first: `zb_test_lens_check_answer "$2" && return 0`.
 zb_test_lens_check_answer() {
     [[ "${1:-}" == *"Your job: for each finding below, try to show that it cannot happen"* ]] || return 1
     local _l
     while IFS= read -r _l; do
-        [[ "$_l" =~ ^\#\#\#\ ([0-9]+)$ ]] && printf '%s: stands\n' "${BASH_REMATCH[1]}"
+        [[ "$_l" =~ ^([A-Z]{2}[A-Z0-9]{3,4}-[0-9]+):\ (open|confirmed)\ — ]] && printf '%s: confirmed — it can happen\n\n' "${BASH_REMATCH[1]}"
     done <<< "$1"
     return 0
 }

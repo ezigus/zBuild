@@ -62,7 +62,7 @@ export ZBUILD_REPO_ROOT="$G"
 
 PROMPT="$TEST_TEMP_DIR/prompt.txt"; CALLS="$TEST_TEMP_DIR/calls"
 ANSWER=""
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER"; }
+route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER" "$2"; }
 resolve_tier() { printf 'T2'; }
 stage_prompt_compose_parts() { printf '%s' "${@: -1}"; }
 _no_diff() {  # <label> <prompt>

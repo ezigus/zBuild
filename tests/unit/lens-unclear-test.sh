@@ -71,7 +71,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0
     [[ "$r" == RC=* ]] && return "${r#RC=}"
     # A reply as the model writes it, its line breaks as \n (#2640).
     [[ "$r" == RAW:* ]] && { printf '%b' "${r#RAW:}"; return 0; }
-    zb_test_lens_lines "$r"
+    zb_test_lens_lines "$r" "$2"
 }
 _calls() { cat "$_RQ/n"; }
 _flat() { tr -s '[:space:]' ' ' < "$1" 2>/dev/null; }

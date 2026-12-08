@@ -111,7 +111,7 @@ quote: <file> | <the exact line that shows it, copied from the file as it is now
   ACCEPTED IF: runner.sh calls plugin_hook_call on the claim-coordinator folder
   but this:
   ACCEPTED IF: the engine itself calls the claim coordinator's claim and release hooks through the plugin registry
-- If you find nothing for this lens, answer with no record at all.
+- If you find nothing for this lens, answer LOOP_COMPLETE alone.
 ${rf}
 
 SEVERITY — grade each finding on this one scale:

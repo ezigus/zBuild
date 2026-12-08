@@ -41,11 +41,11 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
     if [[ "$2" == *'"security" review lens'* ]]; then
-        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}'
+        zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/y.sh","category":"injection","severity":"CRITICAL","line":10,"message":"shell injection risk"}]}' "$2"
     elif [[ "$2" == *'"performance" review lens'* ]]; then
-        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}'
+        zb_test_lens_lines '{"score":8,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/z.sh","category":"perf","severity":"low","line":3,"message":"repeated read"}]}' "$2"
     else
-        zb_test_lens_lines '{"score":10,"findings":[]}'
+        zb_test_lens_lines '{"score":10,"findings":[]}' "$2"
     fi
     return 0
 }
@@ -70,7 +70,7 @@ EOF
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}'
+    zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/a.sh","category":"correctness","severity":"high","line":5,"message":"bug found"}]}' "$2"
     return 0
 }
 
@@ -229,7 +229,7 @@ _route_resolve_max_turns() { printf '12'; }
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf '%s' "$2" > "$_RL_PROMPT"
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":5,"findings":[]}'
+    zb_test_lens_lines '{"score":5,"findings":[]}' "$2"
     return 0
 }
 out_1840_s5="$artifact_dir/lens-1840spec5.json"
@@ -347,7 +347,7 @@ fi
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
     printf '%s' "$2" > "$_RL_PROMPT"
-    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}'
+    zb_test_lens_lines '{"score":6,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/b.sh","category":"correctness","severity":"medium","line":3,"message":"null deref"}]}' "$2"
     return 0
 }
 out_1840_s9="$artifact_dir/lens-1840spec9.json"
@@ -418,7 +418,7 @@ fi
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}'
+    zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"high","line":9,"message":"unquoted eval","introduced":true}]}' "$2"
     return 0
 }
 out_2366_f="$artifact_dir/lens-2366fail.json"
@@ -432,7 +432,7 @@ assert_eq "[#2366] ...its findings stay where the aggregator reads them" \
 # shellcheck disable=SC2329
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf 'call\n' >> "$_RL_CALLS"
-    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}'
+    zb_test_lens_lines '{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"exec user input","file":"core/c.sh","category":"injection","severity":"critical","line":9,"message":"old eval","introduced":false}]}' "$2"
     return 0
 }
 out_2366_p="$artifact_dir/lens-2366pre.json"

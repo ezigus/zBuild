@@ -21,7 +21,8 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
 # _rl_prefix_v <var> <lens> — the lens's own id prefix, from the manifest's
-# id_prefixes (one per lens); empty when it declares none. No process.
+# id_prefixes (one per lens; _RL_MANIFEST, the stage's manifest unless a test
+# gives its made-up lenses one); empty when it declares none. No process.
 _rl_prefix_v() {
     local -n _rlp="$1"; local lens="$2" l in=0
     _rlp=""
@@ -31,7 +32,7 @@ _rl_prefix_v() {
         [[ "$l" =~ ^[[:space:]] ]] || break
         [[ "$l" =~ ^[[:space:]]+\"?([a-z0-9-]+)\"?:[[:space:]]*\"?([A-Z]{2})\"? ]] || continue
         [[ "${BASH_REMATCH[1]}" == "$lens" ]] && { _rlp="${BASH_REMATCH[2]}"; return 0; }
-    done < "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+    done < "${_RL_MANIFEST:-${BASH_SOURCE[0]%/*}/../manifest.yaml}"
     return 0
 }
 
@@ -57,7 +58,8 @@ _rl_hold() {
               if ($o.op == "move" or $o.op == "note") and any($doc.records[]?; .id == $o.id) then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
-              ($o.fields.type // "") as $t | ($o.fields.kinds // []) as $kd | ($o.fields.quote // "") as $q
+              ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
+              | ($o.fields.type // "") as $t | ($o.fields.kinds // []) as $kd | ($o.fields.quote // "") as $q
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
                 elif ($q | said | not) or ($q | contains(" | ") | not) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]

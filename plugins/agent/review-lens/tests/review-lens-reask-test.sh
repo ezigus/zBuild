@@ -52,7 +52,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     printf '%s' "$2" > "$_RQ_DIR/prompt-$n.txt"
     local r; r="$(sed -n "${n}p" "$_RQ_DIR/replies")"
     [[ "$r" == RC=* ]] && return "${r#RC=}"
-    zb_test_lens_lines "$r"
+    zb_test_lens_lines "$r" "$2"
 }
 
 artifact_dir="$TEST_TEMP_DIR/artifacts"

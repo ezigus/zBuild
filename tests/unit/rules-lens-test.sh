@@ -71,7 +71,7 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 REPLY=""
 _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
     if zb_test_lens_check_answer "$2" > "$TEST_TEMP_DIR/check-answer"; then _ROUTE_RESPONSE="$(cat "$TEST_TEMP_DIR/check-answer")"; return 0; fi
-    [[ -s "$TEST_TEMP_DIR/prompt" ]] || printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; _ROUTE_RESPONSE="$(zb_test_lens_lines "$REPLY")"; return 0
+    [[ -s "$TEST_TEMP_DIR/prompt" ]] || printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; _ROUTE_RESPONSE="$(zb_test_lens_lines "$REPLY" "$2")"; return 0
 }
 _fixture() {   # <dir> <with rules: yes|no> — a repository and a branch that pipes into head
     local r="$1"; mkdir -p "$r/docs/adr"

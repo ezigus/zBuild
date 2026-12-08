@@ -171,7 +171,7 @@ print_test_section "Q5: a review lens quotes each finding"
     _N="$TEST_TEMP_DIR/q5-n"; _P="$TEST_TEMP_DIR/q5-p"
     route_to_model() { zb_test_lens_check_answer "$2" && return 0;
         local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
-        if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1"; else zb_test_lens_lines "${_R2:-$_R1}"; fi
+        if [[ $n -eq 1 ]]; then zb_test_lens_lines "$_R1" "$2"; else zb_test_lens_lines "${_R2:-$_R1}" "$2"; fi
     }
     _lens() {
         printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"

@@ -79,8 +79,8 @@ route_to_model() {
     printf '%s %s %s\n' "$kind" "${ZBUILD_ROUTE_CALL:-main}" "$(basename "$(resolve_persona review_lenses 2>/dev/null)")" >> "$CALLS"
     printf '%s' "$2" > "$TEST_TEMP_DIR/prompt-$kind"
     if [[ "$kind" == check ]]; then printf '%s\n' "$CHECK_REPLY"; return "$CHECK_RC"
-    elif [[ -n "$LENS_REPLY2" && "$(grep -c '^lens ' "$CALLS")" -gt 1 ]]; then zb_test_lens_lines "$LENS_REPLY2"
-    else zb_test_lens_lines "$LENS_REPLY"; fi
+    elif [[ -n "$LENS_REPLY2" && "$(grep -c '^lens ' "$CALLS")" -gt 1 ]]; then zb_test_lens_lines "$LENS_REPLY2" "$2"
+    else zb_test_lens_lines "$LENS_REPLY" "$2"; fi
 }
 _finding() {  # <severity> <trigger> — a finding about the added guard_off line
     jq -nc --arg s "$1" --arg t "$2" '{file: "core/x.sh", category: "logic", severity: $s,
