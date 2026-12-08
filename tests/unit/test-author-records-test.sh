@@ -31,10 +31,8 @@
 # TR7 [change] a finding written on several lines is kept on its lines
 # TR10 [change] a before-run finding closes only when its file ran that try,
 #              or the file is no longer a test file of the contract
-# TR8 [change] a "not mine" to a record is not also handed to build's file
-#              (test-author-code-result.json), which holds only those to a
-#              finding of a stage not yet moved (#2678: through the answers
-#              bridge, kinds: change)
+# (TR8 retired, #2679: the answers bridge it checked is gone — every stage
+#  that raises findings keeps them as records.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -102,17 +100,6 @@ _ta_records_set "$ART" add design "SPEC-5 cannot be proven"$'\x1e'"SPEC-5: Given
 assert_eq "[TR7] a finding written on several lines is kept on its lines" "SPEC-5 cannot be proven
 SPEC-5: Given x
   G1: no test sees it" "$(jq -r '.records[] | select(.text | startswith("SPEC-5")) | .text' "$R")"
-
-# ── TR8 ──────────────────────────────────────────────────────────────────────
-# The ids test-author answers through the bridge are those results hold, never a record's.
-_lf8="$(printf 'no guard on the link\n' | stage_findings_json "$ART" RLREDTEAM)"
-stage_result_write "$ART/lens-red-team-result.json" fail "found" "{\"findings\":$_lf8}" > /dev/null
-_rl8="$(jq -r '.data.findings[0].id' "$ART/lens-red-team-result.json")"
-_j8=""; zb_stage_judge_ids_v _j8 "$ART"
-zb_stage_judge_answers_take "$_id2: not-mine — the code must change: lib/lock.sh: never released"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
-assert_eq "[TR8] a not mine to a record is not handed to build's file too" "no" "$([[ -e "$ART/test-author-code-result.json" ]] && echo yes || echo no)"
-zb_stage_judge_answers_take "$_rl8: not-mine — the code must change: lib/x.sh: no guard"$'\nkinds: change' "$_j8" "$ART/test-author-judge-answers.txt" > /dev/null
-assert_contains "[TR8] ...one to a finding of a stage not yet moved still is" "$(jq -r '[.data.findings[].text] | join(" ")' "$ART/test-author-code-result.json" 2>/dev/null)" "no guard on the link"
 
 # ── TR9 ──────────────────────────────────────────────────────────────────────
 # TR9: a before-run finding is matched by what it found, never by its log tail

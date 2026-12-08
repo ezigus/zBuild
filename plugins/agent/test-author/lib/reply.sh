@@ -106,7 +106,7 @@ _ta_take() {
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
     zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
-        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" "$art/test-author-judge-answers.txt" && return 0
+        _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && return 0
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"
     return 1
 }

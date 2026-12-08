@@ -10,8 +10,9 @@
 # C2 [change] a reply file left empty: the final answer is the reply
 # C3 [change] with no reply file, the final answer is the reply
 # C4 [change] a call that fails is the call's rc, never a reply (take rc 4)
-# C5 [change] an answer to a finding of a stage that keeps no records yet goes
-#             to the answers file, out of the reply
+# C5 [change] (#2679) an answer to a lens's finding routed to the stage is an
+#             answer on that record, in the stage's own records file; no
+#             answers file is written
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,14 +60,16 @@ zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" 
 assert_eq "[C4] a call that fails is the call's: take rc 4, never a reply" "4|yes" "$_rc|$([[ "$_ZB_REC_TAKE_ASK_RC" != 0 ]] && echo yes || echo no)"
 _CALL_RC=0
 
-print_test_section "C5: answers to findings of stages that keep no records yet"
-_jf="$(printf 'a missing config file is skipped\n' | stage_findings_json "$A" IAFND)"
-stage_result_write "$A/issue-acceptance-result.json" fail "unmet" "{\"findings\":$_jf}" > /dev/null
-_jid="$(jq -r '.data.findings[0].id' "$A/issue-acceptance-result.json")"
+print_test_section "C5: an answer to another stage's routed finding (#2679)"
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+LREC="$A/lens-correctness-records.json"; _jid=""
+zb_rec_new_v _jid "$LREC" review-lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
+    '{"type":"finding","severity":"high","kinds":["design-part"],"quote":"core/x.sh | x=1"}' > /dev/null
 _FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: open — a finding of its own\ntype: gone'
-zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" "$A" "$A/design-judge-answers.txt" > /dev/null 2>&1; _rc=$?
-assert_eq "[C5] the answer goes to the answers file; the stage's own record is written" "0|yes|yes" \
-    "$_rc|$(grep -q "$_jid: done — the config is read now" "$A/design-judge-answers.txt" 2>/dev/null && echo yes || echo no)|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
+zb_rec_call_take "$REC" "$(zb_rec_message engine design "$_jid" "$_jid" "$REC" "$LREC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
+assert_eq "[C5] the answer is on the lens's record, in the stage's own records file; its own record is written" "0|fixed|yes" \
+    "$_rc|$(jq -r --arg i "$_jid" '[.answers[]? | select(.id == $i and .by == "design") | .state] | last // ""' "$REC")|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
+assert_eq "[C5] ...and no answers file is written" "no" "$(compgen -G "$A/*-judge-answers.txt" > /dev/null && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results
