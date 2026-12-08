@@ -42,7 +42,8 @@ _rl_prefix_v() {
 # finding or suspicion grades its severity, names its category, whether the
 # change introduced it, its trigger and the kinds that must change (change, test,
 # design-part, or issue-text when the issue itself is wrong); a suspicion says
-# what would confirm it; every finding quotes <file> | <a line> that is in the
+# what would confirm it (one that does not is left out, a note saying why,
+# #2584); every finding quotes <file> | <a line> that is in the
 # file now, in it before the change, or in the change's patch — one whose quote
 # is not is asked about again, and then kept marked unchecked, saying why: it
 # costs only itself (#2598 R2). One already open with the same quote is kept,
@@ -55,7 +56,7 @@ _rl_hold() {
         | ([$doc.records[]? | select(.kind == "finding") | {key: (.fields.quote // ""), value: .}] | from_entries) as $have
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
-        reduce .[] as $o ({ops: [], hard: [], quotes: []};
+        reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
             if $o.op != "new" then
               if ($o.op == "move" or $o.op == "note") and any($doc.records[]?; .id == $o.id) then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
@@ -67,7 +68,7 @@ _rl_hold() {
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
                 elif $t != "question" and ($o.fields.trigger | filler) then .hard += ["line \($o.line): \($o.code) has no trigger: say what makes it happen on a real run"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
-                elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .hard += ["line \($o.line): \($o.code) is a suspicion that says nothing would confirm it: confirm_by: <what would confirm or rule it out>"]
+                elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
                 elif ($o.text | test("ACCEPTED IF:")) | not then .hard += ["line \($o.line): \($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the issue'"'"'s words>"]
                 elif $t != "question" and (($kd | length) == 0 or any($kd[]; IN("change", "test", "design-part", "issue-text") | not)) then .hard += ["line \($o.line): \($o.code) names the kinds \($kd | join(", ")): what must change is change, test, design-part or issue-text"]
                 else

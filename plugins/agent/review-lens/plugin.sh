@@ -239,13 +239,25 @@ _review_lens_run_inner() {
     # fail_on lists the severities of a problem the change introduced that fail it.
     local _rl_stage="${ZBUILD_CURRENT_STAGE:-}"; _rl_stage="${_rl_stage//[^A-Za-z0-9_]/_}"
     local _rl_fail_var="_TPL_STAGE_FAIL_ON_${_rl_stage}" _rl_outcome _rl_reason
-    _rl_outcome_v _rl_outcome _rl_reason "$rec" "$lens" "${!_rl_fail_var:-}" "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-1}"
-    local n=0; [[ -s "$rec" ]] && n="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] | length' "$rec" 2>/dev/null || echo 0)"
-    stage_result_write "$out" "$_rl_outcome" "$_rl_reason" "$(jq -nc --arg n "$lens" --argjson c "${n:-0}" '{name: $n, open_findings: $c}')" >/dev/null 2>&1 \
+    _rl_outcome_v _rl_outcome _rl_reason "$rec" "$lens" "${!_rl_fail_var:-}" "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}"
+    # Its open suspicions go in its result too, for the reports a person reads
+    # (data.suspected, #2584); what its take left out, in data.notes.
+    local _rl_data _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
+    _rl_data="$(jq -nc --slurpfile d "$_rl_src" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" "$ZB_REC_JQ"'
+        [($d[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $o
+        | {name: $n, open_findings: ($o | length)}
+        + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
+            | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
+           | if length > 0 then {suspected: .} else {} end)
+        + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)' 2>/dev/null)"
+    [[ -n "$_rl_data" ]] || _rl_data="$(jq -nc --arg n "$lens" '{name: $n, open_findings: 0}')"
+    stage_result_write "$out" "$_rl_outcome" "$_rl_reason" "$_rl_data" >/dev/null 2>&1 \
         || emit_event "review_lens.failed" "lens=$lens" "reason=result_write_failed"
-    local body=""
+    local body="" n; n="$(jq -r '.open_findings' <<< "$_rl_data")"
     [[ -s "$rec" ]] && body="$(jq -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-        | "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(rec_words)"] | join("\n")' "$rec" 2>/dev/null)"
+        | if .fields.type == "suspicion" then (.fields.quote // "") as $q
+            | "- suspected, not confirmed: \(.text | split(" — ACCEPTED IF:")[0]) (\($q | split(" | ")[0]): \"\($q | split(" | ")[1:] | join(" | "))\") — what would confirm it: \(.fields.confirm_by // "")"
+          else "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(.text)" end] | join("\n")' "$rec" 2>/dev/null)"
     stage_summary_write "$summary" "review-lens-${lens}" "$_rl_outcome" "$_rl_reason" "${body:-- no open finding}${_RL_CHECK_NOTE:+$'\n'- $_RL_CHECK_NOTE}"
     emit_event "plugin.result" "plugin=review-lens" "lens=$lens" "findings_count=${n:-0}"
     return 0

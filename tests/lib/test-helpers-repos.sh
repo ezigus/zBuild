@@ -476,9 +476,10 @@ zb_test_lens_lines() {
 # other prompt. A lens stub calls it first: `zb_test_lens_check_answer "$2" && return 0`.
 zb_test_lens_check_answer() {
     [[ "${1:-}" == *"Your job: for each finding below, try to show that it cannot happen"* ]] || return 1
-    local _l
+    local _l _seen=" "
     while IFS= read -r _l; do
-        [[ "$_l" =~ ^([A-Z]{2}[A-Z0-9]{3,4}-[0-9]+):\ (open|confirmed)\ — ]] && printf '%s: confirmed — it can happen\n\n' "${BASH_REMATCH[1]}"
+        [[ "$_l" =~ ^([A-Z]{2}[A-Z0-9]{3,4}-[0-9]+):\ (open|confirmed)\ — && "$_seen" != *" ${BASH_REMATCH[1]} "* ]] || continue
+        _seen+="${BASH_REMATCH[1]} "; printf '%s: confirmed — it can happen\n\n' "${BASH_REMATCH[1]}"
     done <<< "$1"
     return 0
 }
