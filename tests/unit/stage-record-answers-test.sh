@@ -12,6 +12,9 @@
 # J6 [change] one records file that cannot be read hides no other stage's
 #             finding, and is named on stderr
 # J8 [change] (ADR-065) records files that hold no finding are read with no jq
+# J9 [change] (#2679) a records file that holds another stage's answer to one
+#             of the stage's records is among its files, so the stage — and a
+#             validator above all — is shown every answer to what it raised
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -47,6 +50,24 @@ zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
     _i8="" _o8=""; _f8=(); zb_stage_routed_v _i8 _f8 "$L8" build "change" BU _o8; printf '%s|%s' "$_i8" "$_o8" )"
 assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
+
+# ── J9 ───────────────────────────────────────────────────────────────────────
+L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
+zb_rec_new_v _l9 "$L9/lens-x-records.json" review-lens-x finding LXWIPE "an empty name wipes the folder" '{"type":"finding","kinds":["change"]}'
+zb_rec_new_v _b9 "$L9/build-records.json" build change BDCHG "the name is checked" '{}' > /dev/null
+# build's answer, made as its take makes it: the reply read against the message, then written.
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+_m9b="$(zb_rec_message engine build "$_l9" "$_l9" "$L9/build-records.json" "$L9/lens-x-records.json")"
+_ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BD","creates":["change"]}' "$_l9: fixed — the name is checked first"
+zb_rec_apply "$L9/build-records.json" build "$_ops9" > /dev/null
+_i9="" _o9=""; _f9=("$L9/lens-x-records.json")
+zb_stage_routed_v _i9 _f9 "$L9" review-lens-x "finding" LX _o9
+assert_eq "[J9] (fixture) build's answer is in build's file" "fixed" "$(jq -r '.answers[0].state' "$L9/build-records.json")"
+assert_eq "[J9] the file holding an answer to the stage's record is among its files; nothing is routed" \
+    "$L9/lens-x-records.json $L9/build-records.json|" "${_f9[*]}|$_i9"
+_m9="$(zb_rec_message engine review-lens-x "$_l9" "" "${_f9[@]}")"
+assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_render_prompt "$_m9" "${_f9[@]}")" "the name is checked first"
 
 print_test_results
 exit $((FAIL > 0))

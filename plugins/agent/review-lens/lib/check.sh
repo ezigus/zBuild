@@ -54,15 +54,18 @@ EOF
 # no answer, ADR-072 §4), through the call take: each confirmed, overturned or
 # closed on its record. _RL_CHECK_RC is 130 or 10 when the call was cut short;
 # _RL_CHECK_NOTE says when the check could not be used (its findings then
-# stand as they are).
+# stand as they are). It is shown the files in _RL_FILES (the lens's, with
+# every answer other stages gave its findings, #2679) — its records file alone
+# when none is set.
 _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""
     [[ -s "$rec" ]] || return 0
     open="$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "question" and (.fields.unchecked // "") == "" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
-    msg="$(zb_rec_message engine "review-lens-$lens" "$open" "" "$rec" 2>/dev/null)" \
-        && shown="$(zb_rec_render_prompt "$msg" "$rec" 2>/dev/null)" || shown=""
+    local -a fs=("${_RL_FILES[@]:-$rec}")
+    msg="$(zb_rec_message engine "review-lens-$lens" "$open" "" "${fs[@]}" 2>/dev/null)" \
+        && shown="$(zb_rec_render_prompt "$msg" "${fs[@]}" 2>/dev/null)" || shown=""
     if [[ -z "$shown" ]] || ! prompt="$(stage_prompt_compose_parts --fresh "$(_rl_check_prompt "$shown" "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"
         emit_event "review_lens.check_unusable" "lens=$lens" "reason=compose_failed"

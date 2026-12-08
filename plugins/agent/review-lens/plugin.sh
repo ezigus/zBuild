@@ -157,6 +157,7 @@ _review_lens_run_inner() {
     fi
     zb_stage_routed_v routed files "$artifact_dir" review-lens "finding" "$px" owed || routed=""
     (( ${#files[@]} )) || files=("$rec")
+    _RL_FILES=("${files[@]}")
     msg="$(zb_rec_message engine "review-lens-$lens" "${own}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" || msg=""
     [[ -n "${own}${routed}" && -n "$msg" ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
     local prompt; prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$(_rl_context)" "$px" "$shown")"

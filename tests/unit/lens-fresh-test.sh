@@ -14,16 +14,18 @@
 # LF2 [change] nothing changed: the next round calls the lens again, over the
 #              whole change, and its finding stands as given
 # LF3 [change] build answers the finding: the next round is called over the
-#              whole change and is shown the answer
+#              whole change and is shown the answer — and so is its check, the
+#              validator, which closes the finding (#2679: the answer is in
+#              build's own records file)
 # LF4 [change] a file found clean before, the code moved: a finding quoting a
 #              line that was there before is taken — no judge.held, and the
 #              lens is not told it passed the file before
-# LF5 [change] build hands a finding to test-author (not mine): the next round
-#              still calls the lens over the whole change; nothing waits
+# LF5 [change] build answers a finding not mine: the next round still calls
+#              the lens over the whole change; nothing waits
 # LF6 [change] the check of the lens's findings is called every round: it
 #              keeps no answer (no lens-<id>-check-judged.json)
-# LF7 [guard]  each lens's findings' code is its whole name; two lenses of a
-#              run that would share one, or a name too long, are refused
+# (LF7 retired, #2679: each lens's prefix is declared in the manifest, and
+#  zb_id_prefixes_check refuses two that clash — template-resolvability LR3E.)
 # LF8 [guard]  under the caller's IFS=, the call still reviews the change and
 #              its finding is taken
 set -uo pipefail
@@ -66,8 +68,14 @@ FA='{"accepted_if":"a missing config is refused","trigger":"a run with no config
 FB='{"accepted_if":"b is set once","trigger":"any run","quote":"b=1","file":"b.sh","severity":"high","message":"b is set twice","introduced":true,"fix":"code"}'
 FINDINGS="[$FB]"
 _N="$TEST_TEMP_DIR/n"; _P="$TEST_TEMP_DIR/p"; _CK="$TEST_TEMP_DIR/ck"
+CHECK_CLOSE="" BUILD_ANSWER=""
 route_to_model() {
-    if zb_test_lens_check_answer "$2"; then printf 'x\n' >> "$_CK"; return 0; fi
+    if [[ -n "$BUILD_ANSWER" ]]; then printf '%s\n' "$BUILD_ANSWER"; return 0; fi
+    if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then
+        printf 'x\n' >> "$_CK"; printf '%s' "$2" > "$TEST_TEMP_DIR/check-prompt"
+        if [[ -n "$CHECK_CLOSE" ]]; then printf '%s: closed — b is set once now\n' "$CHECK_CLOSE"; else zb_test_lens_check_answer "$2"; fi
+        return 0
+    fi
     local n; n=$(( $(cat "$_N" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$_P.$n"
     zb_test_lens_lines "{\"score\":5,\"findings\":$FINDINGS}" "$2"
 }
@@ -78,7 +86,7 @@ _lens() {
     CALLS="$(cat "$_N" 2>/dev/null || echo 0)"
     CHECKS="$(wc -l < "$_CK" 2>/dev/null | tr -d ' ')"; CHECKS="${CHECKS:-0}"
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
-    MSGS="$(jq -r '[.findings[].message] | join("|")' "$ART/lens-red-team.json" 2>/dev/null)"
+    MSGS="$(jq -r '[.records[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .text] | join("|")' "$ART/lens-red-team-records.json" 2>/dev/null)"
     PROMPT="$(cat "$_P.1" 2>/dev/null)"
 }
 ONLY="REVIEW ONLY THESE FILES"
@@ -99,19 +107,28 @@ _lacks "[LF2] ...over the whole change" "$PROMPT" "$ONLY"
 assert_contains "[LF2] its finding stands as given" "$MSGS" "b is set twice"
 
 print_test_section "LF3: build answers the finding"
-FID="$(jq -r '.data.findings[] | select(.text | contains("set twice")) | .id' "$ART/lens-red-team-code-result.json" 2>/dev/null | sed -n 1p)"
-FTXT="$(jq -r '.data.findings[] | select(.text | contains("set twice")) | .text' "$ART/lens-red-team-code-result.json" 2>/dev/null | sed -n 1p)"
-stage_result_write "$ART/build-summary.json" pass "built" \
-    "$(jq -nc --arg a "$FID: done — b is set once now" --arg k "$FID" --arg t "$FTXT" '{answers: [$a], answer_findings: {($k): $t}}')" >/dev/null
+# build answers it with its own take, as it does in a run (the writer's own code).
+# shellcheck source=../../scripts/lib/record-takes.sh
+source "$REPO_ROOT/scripts/lib/record-takes.sh"
+LREC="$ART/lens-red-team-records.json"; BREC="$ART/build-records.json"
+FID="$(jq -r '[.records[] | select(.text | contains("set twice")) | .id][0]' "$LREC")"
+_build_answers() {   # <answer line>
+    BUILD_ANSWER="$1" zb_rec_call_take "$BREC" "$(zb_rec_message engine build "$FID" "$FID" "$BREC" "$LREC")" \
+        '{"by":"build","prefix":"BD","creates":["change"]}' "" "the prompt" T1 >/dev/null 2>&1
+}
+_build_answers "$FID: fixed — b is set once now"
+assert_eq "[LF3] (fixture) build's answer is in its own records file" "fixed" "$(jq -r --arg i "$FID" '[.answers[]? | select(.id == $i)][-1].state' "$BREC" 2>/dev/null)"
+CHECK_CLOSE="$FID"
 FINDINGS="[]"
 _lens
 assert_eq "[LF3] one call" "1" "$CALLS"
 _lacks "[LF3] ...over the whole change" "$PROMPT" "$ONLY"
-assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "done — b is set once now"
-assert_eq "[LF3] nothing found: it passes" "pass" "$OUT"
+assert_contains "[LF3] ...shown the answer" "$(tr -s '[:space:]' ' ' <<< "$PROMPT")" "answer from build: fixed (seen confirmed) — b is set once now"
+assert_contains "[LF3] its check is shown the answer too" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/check-prompt")" "b is set once now"
+assert_eq "[LF3] the check closes it: nothing found, it passes" "closed|pass" "$(jq -r --arg i "$FID" '.records[] | select(.id == $i) | .state' "$LREC")|$OUT"
+CHECK_CLOSE=""
 
 print_test_section "LF4: a file found clean before; the code moved"
-stage_result_write "$ART/build-summary.json" pass "built" '{}' >/dev/null
 FINDINGS="[]"; _lens
 printf '# unrelated\n' >> "$XR/a.sh"; _commit "a, unrelated"
 FINDINGS="[$FA]"; : > "$ZBUILD_EVENTS_JSONL"
@@ -121,25 +138,13 @@ _lacks "[LF4] ...no judge.held" "$(cat "$ZBUILD_EVENTS_JSONL")" '"judge.held"'
 _lacks "[LF4] ...and the lens is not told it passed the file" "$PROMPT" "YOUR EARLIER VERDICTS ON PARTS YOU PASSED"
 
 print_test_section "LF5: a finding handed to test-author"
-# shellcheck source=../../scripts/lib/stage-dispatch-mark.sh
-source "$REPO_ROOT/scripts/lib/stage-dispatch-mark.sh"
-STATE="$TEST_TEMP_DIR"; printf '{}' > "$STATE/pipeline-state.json"
-export ZBUILD_STATE_DIR="$STATE" ZBUILD_INPUTS_FLOW="design test-author build test issue-acceptance review_lenses"
-FID="$(jq -r '.data.findings[] | select(.text | contains("read unchecked")) | .id' "$ART/lens-red-team-code-result.json" | sed -n 1p)"
-stage_dispatch_mark "$STATE/pipeline-state.json" test-author
-touch -t 202001010000 "$(stage_dispatch_mark_path "$STATE" test-author)"
-( # shellcheck source=../../plugins/agent/build/lib/answers.sh
-  source "$REPO_ROOT/plugins/agent/build/lib/answers.sh"
-  _ROUTE_LOOP_LAST_RESPONSE="ANSWER $FID: not mine — the test must change: tests/cfg-test.sh: it pins the unchecked read"
-  _build_write_test_findings "$ART" ) >/dev/null 2>&1
-stage_result_write "$ART/build-summary.json" pass "built" \
-    "$(jq -nc --arg a "$FID: not mine — the test must change: tests/cfg-test.sh: it pins the unchecked read" '{answers: [$a]}')" >/dev/null
+FID="$(jq -r '[.records[] | select(.text | contains("read unchecked")) | .id][0]' "$LREC")"
+_build_answers "$FID: not-mine — the test must change: tests/cfg-test.sh pins the unchecked read"
 FINDINGS="[]"
 _lens
 assert_eq "[LF5] the lens is called" "1" "$CALLS"
 _lacks "[LF5] ...over the whole change" "$PROMPT" "$ONLY"
 _lacks "[LF5] ...and nothing waits" "$(cat "$ART/lens-red-team-summary.md" 2>/dev/null)" "waiting"
-unset ZBUILD_STATE_DIR ZBUILD_INPUTS_FLOW
 
 print_test_section "LF6: the check is called every round"
 FINDINGS="[$FB]"; _lens
@@ -147,18 +152,6 @@ assert_eq "[LF6] the check is called" "1" "$CHECKS"
 _lens
 assert_eq "[LF6] ...and called again, nothing changed" "1" "$CHECKS"
 _absent "[LF6] the check keeps no answer" "$ART/lens-red-team-check-judged.json"
-
-print_test_section "LF7: each lens's code is its own, by construction"
-_c1=""; _c2=""; _rl_finding_code_v _c1 security; _rl_finding_code_v _c2 secrets
-assert_eq "[LF7] security's code is its whole name" "RLSECURITY" "$_c1"
-assert_eq "[LF7] ...secrets' is its own" "RLSECRETS" "$_c2"
-_rl_finding_code_v _c1 red-team
-assert_eq "[LF7] a name's letters and digits, upper case" "RLREDTEAM" "$_c1"
-_TPL_MAP_ELEMENTS_review_lenses="red-team,red_team" ZBUILD_CURRENT_STAGE=review_lenses _rl_lens_code_ok_v _c1 red-team "$ART/lens-x.json" >/dev/null 2>&1
-assert_eq "[LF7] red-team and red_team in one run would share RLREDTEAM: refused" "1 misconfigured" "$? $(jq -r .outcome "$ART/lens-x.json" 2>/dev/null)"
-rm -f "$ART/lens-x.json"
-_rl_lens_code_ok_v _c1 an-extremely-long-lens-name-indeed "$ART/lens-x.json" >/dev/null 2>&1
-assert_eq "[LF7] a name too long for a code: refused" "1 misconfigured" "$? $(jq -r .outcome "$ART/lens-x.json" 2>/dev/null)"
 
 print_test_section "LF8: the caller's IFS"
 FINDINGS="[$FA]"

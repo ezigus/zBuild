@@ -17,6 +17,11 @@ _ZB_RECORD_TAKES_LOADED=1
 
 # shellcheck source=./record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/record-reply.sh"
+# A stage that takes is shown the findings other stages raised about its
+# records, and their answers to its own: every caller has zb_stage_routed_v
+# (#2679 — issue-acceptance and the lenses called it without it, and showed none).
+# shellcheck source=./stage-record-answers.sh
+declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-record-answers.sh"
 
 # The first ask reads the reply file the call already wrote; a re-ask (told
 # apart by its prompt: the take asks in a subshell) runs the call again first.

@@ -49,7 +49,10 @@ zb_stage_is_record() {
 # ids, space separated; each file that holds one is added to <files-array-var>.
 # [owes-var] gets those <stage> owes an answer (ADR-068 §6): each with no answer
 # of <stage>'s that is current (given after the finding's latest change, in
-# <stage>'s own records file). One jq for every file; rc 0 always.
+# <stage>'s own records file). A file that holds another stage's answer to a
+# record of <stage>'s is added to <files-array-var> too, so <stage> — a
+# validator above all — is shown every answer to what it raised (#2679).
+# One jq for every file; rc 0 always.
 zb_stage_routed_v() {
     local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl lm own="{}"
     local _zsr_dummy=""; [[ -n "${7:-}" ]] || set -- "$@" _zsr_dummy
@@ -63,6 +66,9 @@ zb_stage_routed_v() {
         [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] || continue
         _c=""; IFS= read -r -d '' _c < "$f" || true
         _c="${_c%"${_c##*[![:space:]]}"}"
+        # An answer to one of <stage>'s records (an answer names the record's
+        # id; no record of another stage's has <stage>'s prefix): read in bash.
+        [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
         # A finding, or a file not whole (not a records object's start and end): jq reads it, and names a bad one.
         [[ "$_c" == *'"kind":"finding"'* || "$_c" != '{"schema":'* || "$_c" != *'}' ]] && fs+=("$f")
     done
