@@ -284,7 +284,10 @@ issue_acceptance_run() {
         own="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
         files+=("$rec")
     fi
-    msg="$(zb_rec_message engine issue-acceptance "${own:+$own }$reqs${lims:+ $lims}" "" "${files[@]}" 2>/dev/null)" \
+    # ADR-068 §6: the findings other stages raise about its records, each owed an answer.
+    local routed="" owed=""
+    zb_stage_routed_v routed files "$art" issue-acceptance "finding" "${_IA_PREFIX:-IA}" owed || routed=""
+    msg="$(zb_rec_message engine issue-acceptance "${own:+$own }$reqs${lims:+ $lims}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" \
         && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
         || { _ia_write "$art" broken "issue-acceptance could not read intake's requirement records ($req_f)"; return 1; }
     local tier="T2"
@@ -299,7 +302,7 @@ issue_acceptance_run() {
     # ADR-060 §6, ADR-077 §8: the reply in the record form, through the one
     # take: an answer that cannot be used is asked again once; a failed call is not.
     local rc=0
-    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root" _IA_SAID=""
+    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root" _IA_SAID=""
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in

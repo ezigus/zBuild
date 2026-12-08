@@ -23,8 +23,9 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 
 # _ia_hold <ops> — issue-acceptance's rules on its reply (the take's hook).
 # Reads _IA_REC (its records file), _IA_REQS and _IA_LIMS (the requirement and
-# limit ids shown, space-separated), _IA_ISSUE (the issue's words) and
-# _IA_REPO. Each requirement and limit shown is answered holds or is the one
+# limit ids shown, space-separated), _IA_ROUTED (the findings other stages
+# raised about its records, which it answers fixed, wrong or not mine), _IA_ISSUE
+# (the issue's words) and _IA_REPO. Each requirement and limit shown is answered holds or is the one
 # record an unmet (a requirement) or broken-limit (a limit) finding is about,
 # never both; that finding names the kinds that must change (change, design-
 # part or test; change when it names none). An unasked finding is about no
@@ -40,7 +41,7 @@ _ia_hold() {
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
     # and each quote, a line each.
     local _src=/dev/null; [[ -s "$_IA_REC" ]] && _src="$_IA_REC"
-    out="$(jq -r --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
+    out="$(jq -r --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
         | ($rq + $lm) as $shown
@@ -49,7 +50,8 @@ _ia_hold() {
         | def key($t; $a; $q): if $t == "unasked" then "unasked|\($q)" else "\($t)|\($a)" end;
           ([$mine[] | {key: key(.fields.type; (.fields.about[0] // ""); (.fields.quote // "")), value: .}] | from_entries) as $have
         | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], said: {unasked: [], questions: []}};
-            if $o.op == "answer" then
+            if $o.op == "answer" and (($routed | split(" ") | index($o.id)) != null) then .ops += [$o]
+            elif $o.op == "answer" then
               if ($shown | index($o.id)) == null then .hard += ["line \($o.line): \($o.id) is not a requirement or limit shown to you: answer only those, holds or a finding about it"]
               elif $o.state != "holds" then .hard += ["line \($o.line): \($o.id) is answered \($o.state): a requirement or limit the change meets is holds; one it does not is a finding of yours about it"]
               else .held[$o.id] = true

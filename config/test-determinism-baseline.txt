@@ -131,9 +131,6 @@ own-code|tests/unit/test-author-before-run-test.sh|acceptance_list_testfiles_for
 own-code|tests/unit/test-author-before-run-test.sh|_wl="$( acceptance_list_testfiles() { printf '../outside-test.sh\ntests/a-test.sh\n'; }
 own-code|tests/unit/test-author-before-run-test.sh|acceptance_list_spec_ids() { :; }
 own-code|tests/unit/test-author-before-run-test.sh|route_to_model_loop() {
-own-code|tests/unit/judge-kept-code-test.sh|route_to_model() { printf '%s' "$(( $(cat "$_N") + 1 ))" > "$_N"; printf 'MET: FLAG-1\n'; }
-own-code|tests/unit/judge-kept-code-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/judge-kept-code-test.sh|route_to_model() {
 own-code|tests/unit/build-prompt-framing-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-prompt-framing-test.sh|apply_scope_redaction() {
 own-code|tests/unit/tier-resolve-test.sh|template_stage_router_tier() {
@@ -293,11 +290,6 @@ own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/
 own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() {
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() { printf 'UNMET: [fix-code] the retry | WHY: the timeout is not applied to the retry path,\n  so a hung retry blocks forever | ACCEPTED IF: the retry is bounded | QUOTE: "the retry is bounded"\n'; }
-own-code|tests/unit/issue-acceptance-test.sh|route_to_model() { printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return $_IA_RC; }
-own-code|tests/unit/issue-acceptance-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/issue-acceptance-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-test.sh|route_to_model() { printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return $_IA_RC; }
-own-code|tests/unit/issue-acceptance-test.sh|zb_answers_finish() {
 own-code|tests/unit/test-helpers-skip-guard-test.sh|strip_ansi() {
 own-code|tests/unit/no-guard-paths-test.sh|_scan() {
 own-code|tests/unit/persona-agent-delivery-test.sh|provider_anthropic_persona_args() { return 1; }
@@ -326,11 +318,8 @@ own-code|tests/unit/core-pipeline-cycle-orchestrator-run-test.sh|cycle_dispatch_
 own-code|tests/unit/core-pipeline-cycle-orchestrator-run-test.sh|_cycle_apply_feedback() { return 1; }
 own-code|tests/unit/core-pipeline-cycle-orchestrator-run-test.sh|cycle_dispatch_stage() { _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0; }
 own-code|tests/unit/plugin-route-source-guard-test.sh|_scan() {
-own-code|tests/unit/issue-acceptance-status-test.sh|route_to_model() { printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
-own-code|tests/unit/issue-acceptance-status-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/intake-requirements-model-test.sh|route_to_model() {
 own-code|tests/unit/write-boundary-allow-and-guards-test.sh|emit_event() { _WB_EVENTS+=("$*"); }
-own-code|tests/unit/judge-kept-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/resume-default-test.sh|emit_event() { :; }
 own-code|tests/unit/resume-default-test.sh|_artifact_persist_has_identity() { return 0; }
 own-code|tests/unit/resume-default-test.sh|_artifact_persist_restore() { echo restore >> "$_calls"; _ARTIFACT_PERSIST_LAST_STATUS=empty; return 0; }
@@ -474,8 +463,6 @@ own-code|tests/unit/design-wiring-guidance-test.sh|apply_scope_redaction() { cp 
 own-code|tests/unit/design-wiring-guidance-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/not-mine-handoff-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0
 own-code|tests/unit/not-mine-handoff-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0
-own-code|tests/unit/issue-acceptance-unasked-test.sh|route_to_model() { printf 'x\n' >> "$_IA_CALLS"; printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
-own-code|tests/unit/issue-acceptance-unasked-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/stage-prompt-contract-test.sh|_sp_repo_intent_and_rules() { printf 'PARTIAL-F4\n'; return 1; }
 own-code|tests/unit/llm-agent-framework-test.sh|emit_event() { return 0; }
 own-code|tests/unit/lens-unclear-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0
@@ -497,11 +484,6 @@ own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|plugin_hook_call() {
 own-code|tests/unit/build-checks-own-output-test.sh|_build_stage_run_inner() {
 own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/called"; return 0; }
 own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
-own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-per-item-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-per-item-test.sh|route_to_model() {
 own-code|tests/unit/cycle-g2-timeout-abandon-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/checks-held-to-findings-test.sh|route_to_model() { printf 'x\n' >> "$_IA_CALLS"; printf '%s' "$2" > "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
 own-code|tests/unit/checks-held-to-findings-test.sh|resolve_tier() { printf 'T2'; }
@@ -531,9 +513,6 @@ own-code|tests/unit/design-stage-banner-content-test.sh|route_to_model() {
 own-code|tests/unit/design-unclear-review-test.sh|route_to_model() {
 own-code|tests/unit/leaf-dispatch-verdict-resolution-parity-test.sh|template_stage_roles() {
 own-code|tests/unit/leaf-dispatch-verdict-resolution-parity-test.sh|resolve_plugin_for_role() {
-own-code|tests/unit/issue-acceptance-unclear-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-unclear-test.sh|route_to_model() {
-own-code|tests/unit/issue-acceptance-unclear-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/build-round-summary-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-round-summary-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-round-summary-test.sh|apply_scope_redaction() {
