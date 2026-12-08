@@ -175,10 +175,18 @@ _review_lens_run_inner() {
     stage_signal_begin _review_lens_interrupt_handler
     local rc=0 st="{\"by\":\"review-lens-$lens\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
+    # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
+    local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
+    export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
     zb_rec_call_take "$rec" "$msg" "$st" _rl_hold "$_composed" "$tier" > /dev/null 2>&1 || rc=$?
+    if [[ "$_prev_artifact_env" == "__UNSET__" ]]; then
+        unset ZBUILD_ROUTER_ARTIFACT_ID
+    else
+        export ZBUILD_ROUTER_ARTIFACT_ID="$_prev_artifact_env"
+    fi
     if [[ "${_rl_interrupted:-0}" == 1 || ( "$rc" == 4 && "$_ZB_REC_TAKE_ASK_RC" == 130 ) ]]; then
         stage_signal_end
-        [[ "${_rl_interrupted:-0}" == 1 ]] || _review_lens_write_result "$out" interrupted "signal_interrupt"
+        [[ "${_rl_interrupted:-0}" == 1 ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
         return 130
     fi
     stage_signal_end
@@ -193,7 +201,7 @@ _review_lens_run_inner() {
             _router_rc_classify "$_ZB_REC_TAKE_ASK_RC" _rl_v _rl_r 2>/dev/null || true
             _rl_disp="$(router_reason_disposition "${_rl_r:-router_rc_nonzero}")"
             _rl_notes="$(_review_lens_saved_notes "$artifact_dir")"
-            _review_lens_write_result "$out" "$_rl_disp" "router_error" "$_rl_notes"
+            _review_lens_write_result "$out" "$_rl_disp" "the model call failed, so this lens reviewed nothing" "$_rl_notes"
             _rl_head="the model call failed, so this lens reviewed nothing"
             _rl_body="No findings were produced. Absence here is not evidence of a clean change."
             # A lens cut off by its time limit says so, and hands on what it noted (#2270).
@@ -219,7 +227,7 @@ _review_lens_run_inner() {
     # ─── Its check: the validator of its findings (#2552, ADR-038) ──────────
     _rl_check_v "$lens" "$rec" "$_rl_change" "$px" "$tier"
     if [[ "$_RL_CHECK_RC" -eq 130 ]]; then
-        [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "signal_interrupt"
+        [[ "${_rl_interrupted:-0}" == "1" ]] || _review_lens_write_result "$out" interrupted "the lens was interrupted by a signal"
         return 130
     fi
     if [[ "$_RL_CHECK_RC" -eq 10 ]]; then

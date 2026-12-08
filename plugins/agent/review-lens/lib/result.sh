@@ -27,6 +27,8 @@ _review_lens_saved_notes() {
     head -c 4000 "$cp" 2>/dev/null || true
 }
 
+# The lens's primary output, lens-${ZBUILD_REVIEW_LENS_ID}.json, is written by
+# stage_result_write, which writes through atomic_write.
 # #2366 (contract 3): a lens that reviewed nothing, with the outcome saying how
 # it ended; any partial notes under data.
 _review_lens_write_result() {
