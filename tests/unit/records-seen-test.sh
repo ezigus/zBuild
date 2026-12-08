@@ -21,6 +21,8 @@
 # RS4 [change] the status comment's process works it out once, before its loop
 # RS5 [change] ...writing no event into the file it watches; with no template
 #              to read, its log says it cannot work them out
+# RS6 [change] a map group's member stage counts by its manifest id (#2679 R5),
+#              and each lens's own prefix names review-lens (#2679 R3)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,7 +48,7 @@ load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
 _seen=""
 zb_records_seen_v _seen "$REPO_ROOT/plugins" "${_TPL_STAGES[@]}" "${_TPL_ALWAYS_RUN[@]}"; _rc=$?
 assert_eq "[RS1] the run's stages that see each kind, from their manifests, in the template's order" \
-    "0|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_rc|$_seen"
+    "0|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author,issue-acceptance test:build,test" "$_rc|$_seen"
 zb_records_seen_v _seen "$REPO_ROOT/plugins" design build design test-author build
 assert_eq "[RS1] a stage named twice is listed once" "design-part:build,test-author finding:design,build,test-author requirement:design,test-author test:build" "$_seen"
 
@@ -58,19 +60,31 @@ printf 'id: judge\nkind: agent\nrecords:\n  sees: [requirement, finding]\n' > "$
 zb_records_seen_v _seen "$_px" judge
 assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge requirement:judge" "$_seen"
 
+# ── RS6 (#2679 R5) ───────────────────────────────────────────────────────────
+# A map group names no manifest; its members are the plugin its role binds, and
+# that stage is counted by its manifest id once it sees a kind.
+_pm="$TEST_TEMP_DIR/map-plugins"; mkdir -p "$_pm/agent/lensy"
+printf 'id: lensy\nkind: agent\nprovides:\n  role: lensy_role\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
+_sm="$( _TPL_STAGE_TYPE_lens_group=map; _TPL_STAGE_ROLES_lens_group=lensy_role; zb_records_seen_v _r "$_pm" lens_group; printf '%s' "$_r")"
+assert_eq "[RS6] a map group's member stage that sees a kind is counted, by its manifest id" "change:lensy" "$_sm"
+_mk=""; zb_records_makers_v _mk "$REPO_ROOT/plugins" "${_TPL_STAGES[@]}"
+for _l in LC LP LR LU LS LY LE LT; do
+    assert_contains "[RS6] each lens's own prefix names review-lens, where its findings' answers go" "$_mk" "@$_l:review-lens"
+done
+
 # ── RS3 ──────────────────────────────────────────────────────────────────────
 _r=""; ZBUILD_RECORDS_SEEN="test:judge" zb_records_seen_run_v _r
 assert_eq "[RS3] ZBUILD_RECORDS_SEEN when set" "test:judge" "$_r"
 unset ZBUILD_RECORDS_SEEN
 # The file named is another template, whose stages see nothing: only the loaded one gives this.
 _r=""; _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/deliver.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" zb_records_seen_run_v _r
-assert_eq "[RS3] else from the template this process has loaded" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_r"
+assert_eq "[RS3] else from the template this process has loaded" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author,issue-acceptance test:build,test" "$_r"
 unset ZBUILD_RECORDS_SEEN
 _sc="$( _TPL_STAGES=(no-such-stage); _TPL_ALWAYS_RUN=(judge); ZBUILD_PLUGINS_ROOT="$_px" zb_records_seen_run_v _r; printf '%s' "$_r")"
 assert_eq "[RS3] the template's always-run stages count too" "finding:judge requirement:judge" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$REPO_ROOT/config/templates/simple.yaml" ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins" \
     bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=""; zb_records_seen_run_v _r; printf "%s|%s" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
-assert_eq "[RS3] else from the template file the runner names, kept for the next read" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" "$_sc"
+assert_eq "[RS3] else from the template file the runner names, kept for the next read" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author,issue-acceptance test:build,test|change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author,issue-acceptance test:build,test" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN -u _TPL_SOURCE_FILE bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
 assert_eq "[RS3] no template at all: rc 1, nothing kept (the reader then takes nothing as done)" "1||unset" "$_sc"
 _sc="$(env -u ZBUILD_RECORDS_SEEN _TPL_SOURCE_FILE="$TEST_TEMP_DIR/gone.yaml" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/records-seen.sh"; _r=x; zb_records_seen_run_v _r; printf "%s|%s|%s" "$?" "$_r" "${ZBUILD_RECORDS_SEEN-unset}"' _ "$REPO_ROOT" 2>/dev/null)"
@@ -88,7 +102,7 @@ _rsc() {   # <state_dir> <template or ""> — prints ZBUILD_RECORDS_SEEN after r
 }
 mkdir -p "$TEST_TEMP_DIR/sd4" "$TEST_TEMP_DIR/sd5" "$TEST_TEMP_DIR/sd6"
 : > "$TEST_TEMP_DIR/sd4/events.jsonl"; : > "$TEST_TEMP_DIR/sd5/events.jsonl"; : > "$TEST_TEMP_DIR/sd6/events.jsonl"
-assert_eq "[RS4] the status comment works it out once, before its loop" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author test:build,test" \
+assert_eq "[RS4] the status comment works it out once, before its loop" "change:test design-part:test-author,build finding:design,test-author,build requirement:issue-check,design,test-author,issue-acceptance test:build,test" \
     "$(_rsc "$TEST_TEMP_DIR/sd4" "$REPO_ROOT/config/templates/simple.yaml")"
 
 # ── RS5 ──────────────────────────────────────────────────────────────────────

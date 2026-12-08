@@ -327,6 +327,21 @@ _px_plugin tool beta 'id_prefix: BE'
 _px_plugin persona gamma
 _px_check
 assert_eq "[SPEC-9] every stage has its own: passes (a persona is not a stage)" "0" "$_px_rc"
+# #2679 R3: a map stage's elements each write under a prefix of their own
+# (id_prefixes), checked with the rest: one another stage holds is refused.
+_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: BE'
+_px_check
+assert_eq "[LR3E] an element prefix another stage holds is refused" "1" "$_px_rc"
+assert_contains "[LR3E] ...naming the element" "$_px_out" "id_prefix 'BE' is declared by both"
+_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: GO'
+_px_check
+assert_eq "[LR3E] ...and two elements sharing one" "1" "$_px_rc"
+_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: gx'
+_px_check
+assert_eq "[LR3E] ...and one not two capital letters" "1" "$_px_rc"
+_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: GT'
+_px_check
+assert_eq "[LR3E] each its own: passes" "0" "$_px_rc"
 discovery_cache_flush 2>/dev/null; yaml_cache_flush 2>/dev/null
 set +e; _px_real="$(zb_id_prefixes_check "$REAL_PLUGINS" 2>&1)"; _px_real_rc=$?; set -e
 assert_eq "[SPEC-9] every shipped stage declares its own prefix" "0" "$_px_real_rc"
