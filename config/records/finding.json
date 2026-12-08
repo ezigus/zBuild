@@ -101,6 +101,15 @@
     },
     "answered": {
       "type": "string"
+    },
+    "category": {
+      "type": "string"
+    },
+    "introduced": {
+      "type": "boolean"
+    },
+    "trigger": {
+      "type": "string"
     }
   }
 }

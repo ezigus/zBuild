@@ -1,0 +1,145 @@
+#!/usr/bin/env bash
+# plugins/agent/review-lens/lib/records.sh — a lens's findings, as records
+# (#2679 R2 R3, ADR-077; decided with the user 2026-12-07/08).
+#
+# Each lens writes its own records file under its own id prefix (the manifest's
+# id_prefixes, one per lens). Its call replies in the record form: findings of
+# type finding (severity, category, introduced, trigger, the kinds that must
+# change, a quote), suspicion (the same, proven false, with what would confirm
+# it) and question (words of the issue that read two ways). _rl_hold holds that
+# reply to the lens's rules; _rl_check_hold holds the check's: the check is the
+# lens's validator, which confirms, overturns or closes each open finding, and
+# is the only one that closes them.
+#
+# Sourced library: inherits the caller's pipefail/errexit; do not set them here.
+
+[[ -n "${_ZBUILD_REVIEW_LENS_RECORDS_LOADED:-}" ]] && return 0
+_ZBUILD_REVIEW_LENS_RECORDS_LOADED=1
+# shellcheck source=../../../../scripts/lib/record-reply.sh
+declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
+# shellcheck source=../../../../scripts/lib/record-takes.sh
+declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
+
+# _rl_prefix_v <var> <lens> — the lens's own id prefix, from the manifest's
+# id_prefixes (one per lens); empty when it declares none. No process.
+_rl_prefix_v() {
+    local -n _rlp="$1"; local lens="$2" l in=0
+    _rlp=""
+    while IFS= read -r l || [[ -n "$l" ]]; do
+        if [[ "$l" == "id_prefixes:"* ]]; then in=1; continue; fi
+        (( in )) || continue
+        [[ "$l" =~ ^[[:space:]] ]] || break
+        [[ "$l" =~ ^[[:space:]]+\"?([a-z0-9-]+)\"?:[[:space:]]*\"?([A-Z]{2})\"? ]] || continue
+        [[ "${BASH_REMATCH[1]}" == "$lens" ]] && { _rlp="${BASH_REMATCH[2]}"; return 0; }
+    done < "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+    return 0
+}
+
+# _rl_hold <ops> — a lens's rules on its reply (the take's hook). Reads _RL_REC
+# (its records file), _RL_BASE (the commit the change started from), _RL_REPO
+# and _RL_PATCH. Each finding is of type finding, suspicion or question; a
+# finding or suspicion grades its severity, names its category, whether the
+# change introduced it, its trigger and the kinds that must change (change, test,
+# design-part, or issue-text when the issue itself is wrong); a suspicion says
+# what would confirm it; every finding quotes <file> | <a line> that is in the
+# file now, in it before the change, or in the change's patch. One already open
+# with the same quote is kept, one closed is reopened.
+_rl_hold() {
+    local out k f q w old
+    local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
+    out="$(jq -r --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
+        ($f[0] // {records: []}) as $doc
+        | ([$doc.records[]? | select(.kind == "finding") | {key: (.fields.quote // ""), value: .}] | from_entries) as $have
+        | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
+          def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
+        reduce .[] as $o ({ops: [], hard: [], quotes: []};
+            if $o.op != "new" then
+              if ($o.op == "move" or $o.op == "note") and any($doc.records[]?; .id == $o.id) then .ops += [$o]
+              else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
+            else
+              ($o.fields.type // "") as $t | ($o.fields.kinds // []) as $kd | ($o.fields.quote // "") as $q
+              | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
+                elif ($q | said | not) or ($q | contains(" | ") | not) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
+                elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
+                elif $t != "question" and ($o.fields.trigger | filler) then .hard += ["line \($o.line): \($o.code) has no trigger: say what makes it happen on a real run"]
+                elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
+                elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .hard += ["line \($o.line): \($o.code) is a suspicion that says nothing would confirm it: confirm_by: <what would confirm or rule it out>"]
+                elif ($o.text | test("ACCEPTED IF:")) | not then .hard += ["line \($o.line): \($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the issue'"'"'s words>"]
+                elif $t != "question" and (($kd | length) == 0 or any($kd[]; IN("change", "test", "design-part", "issue-text") | not)) then .hard += ["line \($o.line): \($o.code) names the kinds \($kd | join(", ")): what must change is change, test, design-part or issue-text"]
+                else
+                  (if $t == "question" then ["issue-text"] else $kd end) as $k
+                  | (if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end) as $fl
+                  | .quotes += [{code: $o.code, q: $q}]
+                  | ($have[$q] // null) as $r
+                  | if $r == null then .ops += [$o | .fields = $fl]
+                    elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
+                    else . end end
+            end)
+        | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    # Every quote is checked: in the file now, in it before the change (a line
+    # the change removed), or in the change's patch (#2507, ADR-072 §7).
+    while IFS=$'\x1f' read -r k q; do
+        [[ -n "$k" ]] || continue
+        f="${q%% | *}"; f="${f//[[:space:]]/}"
+        judge_quote_check_v w "$q" "" "$_RL_REPO" && continue
+        if [[ -n "${_RL_BASE:-}" && -n "$f" ]]; then
+            old="$(git -C "$_RL_REPO" show "$_RL_BASE:$f" 2>/dev/null)" && _judge_holds "$old" "${q#* | }" && continue
+        fi
+        [[ -n "${_RL_PATCH:-}" ]] && _judge_holds "$_RL_PATCH" "${q#* | }" && continue
+        _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $w"
+    done <<< "${_ZB_REC_HOLD_X[0]:-}"
+    return 0
+}
+
+# _rl_check_hold <ops> — the check's rules (the validator's take hook). Reads
+# _RL_REC and _RL_OPEN (the lens's open findings shown, space-separated). Each
+# is answered once, by a line on its own record: confirmed (it can happen),
+# overturned (it cannot, saying why) or closed (it no longer happens); a confirmed one confirmed again stays as it is, and one overturned
+# after it was confirmed is closed.
+_rl_check_hold() {
+    local out
+    out="$(jq -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$_ZB_REC_HOLD_JQ"'
+        ($open | split(" ") | map(select(. != ""))) as $shown
+        | ([$f[0].records[]? | {key: .id, value: .state}] | from_entries) as $st
+        | reduce .[] as $o ({ops: [], hard: [], seen: {}};
+            if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN("confirmed", "overturned", "closed")) then
+              .seen[$o.id] = true
+              | ($st[$o.id] // "open") as $now
+              | if $o.to == "confirmed" and $now == "confirmed" then .
+                elif $o.to == "overturned" and $now != "open" then .ops += [$o | .to = "closed" | .at = $now]
+                else .ops += [$o | .at = $now] end
+            else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: confirmed, overturned or closed"] end)
+        | . as $s
+        | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: confirmed, overturned or closed"]
+        | holdout([])' <<< "$1" 2>/dev/null)" || return 2
+    _zb_rec_hold_split "$out"
+    return 0
+}
+
+# _rl_outcome_v <outcome-var> <reason-var> <records> <lens> <fail_on> <try-stamp>
+# — the lens's outcome from its open records: misconfigured when a finding at a
+# fail_on severity says the issue itself is wrong (no stage can fix it); fail
+# when a finding the change introduced is at a fail_on severity, or a suspicion
+# is raised this round (it sends the change round once, ADR-038 #2630); pass
+# otherwise. A question fails nothing.
+_rl_outcome_v() {
+    local -n _rlo="$1" _rlr="$2"; local rec="$3" lens="$4" on="$5" now="$6" o
+    _rlo=pass; _rlr="the ${lens} lens found no ${on:+${on// / or } }problem the change introduced that fails it"
+    [[ -s "$rec" ]] || return 0
+    o="$(jq -r --arg on " $on " --arg now "$now" '
+        [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+        | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
+        ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
+        | if $issue != null then "misconfigured\u001f\($issue.text)"
+          elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
+          elif any($open[]; .fields.type == "suspicion" and ((.history[0] // {}) | "\(.run).\(.try)") == $now) then "fail\u001f"
+          else "pass\u001f" end' "$rec" 2>/dev/null)" || o="broken"$'\x1f'
+    _rlo="${o%%$'\x1f'*}"
+    case "$_rlo" in
+        fail) _rlr="the ${lens} lens found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
+        misconfigured) _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
+        broken) _rlr="the ${lens} lens's records could not be read" ;;
+    esac
+    return 0
+}

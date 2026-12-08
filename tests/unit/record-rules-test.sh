@@ -92,6 +92,9 @@ field finding before string
 field finding work string
 field finding judged string
 field finding answered string
+field finding category string
+field finding introduced boolean
+field finding trigger string
 field finding issue string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded
