@@ -15,7 +15,6 @@ hydrate-result.json@1
 hydrate-summary.md@1
 intake-summary.md@1
 intake.md@1
-issue-acceptance-result.json@1
 issue-acceptance-summary.md@1
 issue-check-summary.md@1
 lint-detail.md@1

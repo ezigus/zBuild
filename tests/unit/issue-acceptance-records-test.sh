@@ -66,7 +66,6 @@ _route_call_claude() {
     if [[ "$n" -ge 2 && -n "$_IAR_ANSWER_2" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_2"; else _ROUTE_RESPONSE="$_IAR_ANSWER"; fi
     return 0
 }
-resolve_tier() { printf 'T2'; }
 
 REQS='{"requirements":[{"id":"RQINDX-1","text":"the plugin reads its inputs from the index"},{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"},{"id":"RQPATH-1","text":"Do not name an artifact path in code","limit":true}]}'
 # _setup <name> — a run: intake's requirements and result, design's records,
