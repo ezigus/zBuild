@@ -104,7 +104,7 @@ fi
 assert_contains "[C4] told to read the code around the change" "$P" "read the surrounding code"
 
 print_test_section "C5/C6"
-assert_contains "[C5] each finding says whether the change introduced it" "$P" 'introduced: <yes'
+assert_contains "[C5] each finding says whether the change introduced it" "$P" 'introduced: <true if this change introduced or worsened it'
 if grep -qF "PRIOR-REVIEW-MARKER" <<< "$P"; then
     assert_fail "[C6] the lens is not shown its own previous review" "prior review injected"
 else
@@ -170,7 +170,7 @@ print_test_section "C10: introduced survives the lens's own result file"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}' "$2"; return 0; }
 _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
 assert_eq "[C10] the lens's result keeps introduced:false" "false" \
-    "$(jq -r '[.findings[] | select(.message == "OLD-BEHAVIOUR") | .introduced][0] | tostring' "$ART/lens-red-team.json" 2>/dev/null || true)"
+    "$(jq -r '[.records[] | select(.text | startswith("OLD-BEHAVIOUR")) | .fields.introduced][0] | tostring' "$ART/lens-red-team-records.json" 2>/dev/null || true)"
 
 cleanup_test_env
 print_test_results

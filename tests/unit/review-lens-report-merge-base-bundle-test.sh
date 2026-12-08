@@ -90,8 +90,9 @@ else
     assert_fail "MB3 lens should have called route_to_model" "0 calls"
 fi
 assert_contains "MB3 ...with the branch's change named" "$(cat "$RL_PROMPT" 2>/dev/null)" "core/foo.sh"
-assert_eq "MB3 lens result carries the model score (proves it ran)" \
-    "7" "$(jq -r '.score' "$OUT" 2>/dev/null || echo MISSING)"
+# #2679: no score; a lens that ran and found nothing passes, its records reply taken.
+assert_eq "MB3 lens result says it ran and passed (proves it ran)" \
+    "pass" "$(jq -r '.outcome' "$OUT" 2>/dev/null || echo MISSING)"
 
 # ─── MB4: no resolvable base → pointed at diff.patch (no crash) ──────────────
 print_test_section "MB4: no merge-base → pointed at the diff.patch artifact"
