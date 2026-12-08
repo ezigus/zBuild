@@ -19,12 +19,16 @@ _PR_OPEN_FINDING_JQ_DEFS='
 
 # _pr_open_review_findings <lens-result>... — one line per finding in the lens
 # results, escaped like plan text.
+# shellcheck source=../../../../scripts/lib/record-jq.sh
+declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 _pr_open_review_findings() {
     local f
     for f in "$@"; do
         [[ -s "$f" ]] || continue
-        jq -r "${_PR_OPEN_FINDING_JQ_DEFS}"'(.name // "a") as $n | (.findings // [])[]?
-            | "- \($n | esc) lens, \(.severity | esc)\(if .introduced == false then ", already there before the change" else "" end): \(.message | esc) (\(.file | esc)\(if .line then ":\(.line)" else "" end))"' \
+        # #2679: a lens's open findings and suspicions, from its records.
+        jq -r "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'((.by // "") | ltrimstr("review-lens-")) as $n
+            | .records[]? | select(.kind == "finding" and (.fields.type | IN("finding", "suspicion")) and (.state == "open" or .state == "confirmed"))
+            | "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end)\(if .fields.introduced == false then ", already there before the change" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"' \
             "$f" 2>/dev/null || true
     done
 }
