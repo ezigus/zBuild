@@ -133,7 +133,7 @@ _A1=$'LCWORD: open — does "the folder" mean the artifact folder? — ACCEPTED 
 assert_eq "[LR6] a question record, failing nothing" "question|pass" "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.type')|$(_res correctness .outcome)"
 
 print_test_section "LR7: the check is the validator"
-rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the caller checks the name first'; _lens correctness
+rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness
 assert_contains "[LR7] the check is shown the lens's open finding" "$(cat "$_P.2")" "an empty name wipes the whole folder"
 assert_eq "[LR7] an overturned finding fails nothing" "overturned|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1

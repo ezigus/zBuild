@@ -66,13 +66,13 @@ _rl_hold() {
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
                 elif ($q | said | not) or ($q | contains(" | ") | not) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
-                elif $t != "question" and ($o.fields.trigger | filler) then .hard += ["line \($o.line): \($o.code) has no trigger: say what makes it happen on a real run"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
                 elif ($o.text | test("ACCEPTED IF:")) | not then .hard += ["line \($o.line): \($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the issue'"'"'s words>"]
                 elif $t != "question" and (($kd | length) == 0 or any($kd[]; IN("change", "test", "design-part", "issue-text") | not)) then .hard += ["line \($o.line): \($o.code) names the kinds \($kd | join(", ")): what must change is change, test, design-part or issue-text"]
                 else
-                  (if $t == "question" then ["issue-text"] else $kd end) as $k
+                  (if $t != "question" and ($o.fields.trigger | filler) then .soft += ["\($o.code) has no trigger: say what makes it happen on a real run"] else . end)
+                  | (if $t == "question" then ["issue-text"] else $kd end) as $k
                   | (if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end) as $fl
                   | .quotes += [{code: $o.code, q: $q}]
                   | ($have[$q] // null) as $r
@@ -106,25 +106,51 @@ _rl_hold() {
 # _rl_check_hold <ops> — the check's rules (the validator's take hook). Reads
 # _RL_REC and _RL_OPEN (the lens's open findings shown, space-separated). Each
 # is answered once, by a line on its own record: confirmed (it can happen),
-# overturned (it cannot, saying why) or closed (it no longer happens); a confirmed one confirmed again stays as it is, and one overturned
-# after it was confirmed is closed.
+# overturned (it cannot, saying why, with quote: <file> | <the line that shows
+# it>) or closed (it no longer happens); a confirmed one confirmed again stays
+# as it is, and one overturned after it was confirmed is closed. An overturn
+# stands only on a quote that is a whole line of the file it names and is not
+# the finding's own line (a fragment such as "return 0" is in every file, and
+# the finding's own line shows only that it is there, #2552); any other leaves
+# the finding standing. One with no quote is asked again.
 _rl_check_hold() {
-    local out
+    local out mv q own qn on qp body line whole w
     out="$(jq -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$_ZB_REC_HOLD_JQ"'
         ($open | split(" ") | map(select(. != ""))) as $shown
-        | ([$f[0].records[]? | {key: .id, value: .state}] | from_entries) as $st
-        | reduce .[] as $o ({ops: [], hard: [], seen: {}};
+        | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
+        | reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
             if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN("confirmed", "overturned", "closed")) then
               .seen[$o.id] = true
-              | ($st[$o.id] // "open") as $now
+              | ($rc[$o.id].state // "open") as $now
               | if $o.to == "confirmed" and $now == "confirmed" then .
-                elif $o.to == "overturned" and $now != "open" then .ops += [$o | .to = "closed" | .at = $now]
+                elif $o.to == "overturned" and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is overturned with no quote: quote: <file> | <the line that shows it cannot happen>"]
+                elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != "open" then .to = "closed" else . end
+                    | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
                 else .ops += [$o | .at = $now] end
+            # A confirmed one confirmed again reads as a note on its record: it stays as it is.
+            elif $o.op == "note" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == "confirmed" then .seen[$o.id] = true
             else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: confirmed, overturned or closed"] end)
         | . as $s
         | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: confirmed, overturned or closed"]
-        | holdout([])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.over[] | "\(.m | tojson)\u001f\(.q | gsub("[\n\u001f]"; " "))\u001f\(.own | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
+    while IFS=$'\x1f' read -r mv q own; do
+        [[ -n "$mv" ]] || continue
+        judge_quote_check_v w "$q" "" "$_RL_REPO" || continue
+        qn="${q#*|}"; qn="${qn#"${qn%%[![:space:]]*}"}"; qn="${qn%"${qn##*[![:space:]]}"}"
+        on="${own#*|}"; on="${on#"${on%%[![:space:]]*}"}"; on="${on%"${on##*[![:space:]]}"}"
+        [[ -n "$on" && ( "$on" == *"$qn"* || "$qn" == *"$on"* ) ]] && continue
+        judge_quote_path_v qp "$q" "$_RL_REPO"; whole=0
+        if [[ -n "$qp" && -f "$_RL_REPO/$qp" ]]; then
+            IFS= read -r -d '' body < "$_RL_REPO/$qp" || true
+            while IFS= read -r line; do
+                line="${line#"${line%%[![:space:]]*}"}"; line="${line%"${line##*[![:space:]]}"}"
+                [[ "$line" == "$qn" ]] && { whole=1; break; }
+            done <<< "$body"
+        fi
+        (( whole )) || continue
+        if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="[$mv]"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},$mv]"; fi
+    done <<< "${_ZB_REC_HOLD_X[0]:-}"
     return 0
 }
 

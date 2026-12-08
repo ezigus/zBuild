@@ -28,8 +28,12 @@ your own.
 
 Answer once for each finding, by its id, a line on its record, then a blank line:
 <the finding's id>: confirmed — <why it can happen>
-<the finding's id>: overturned — <why it cannot happen, naming the code that shows it>
+<the finding's id>: overturned — <why it cannot happen>
+quote: <file> | <the whole line of code that shows it cannot happen>
 <the finding's id>: closed — <what in the change now stops it>
+
+An overturn stands only on a quote that is a whole line of the file it names,
+and not the finding's own line: one that is not leaves the finding standing.
 
 ## What you judge against
 THE CHANGE — the commit the branch started from and the files it changed; read
