@@ -13,6 +13,10 @@
 # C5 [change] (#2679) an answer to a lens's finding routed to the stage is an
 #             answer on that record, in the stage's own records file; no
 #             answers file is written
+# C6 [change] (#2679) a signal that lands during a call ends the take: it is
+#             not asked again, nothing is written, rc 4 with the call's 130 —
+#             a stage that stops on a signal never asks the model once more
+#             (the lens's own loop did this, L6; now the take does, for every stage)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -70,6 +74,27 @@ zb_rec_call_take "$REC" "$(zb_rec_message engine design "$_jid" "$_jid" "$REC" "
 assert_eq "[C5] the answer is on the lens's record, in the stage's own records file; its own record is written" "0|fixed|yes" \
     "$_rc|$(jq -r --arg i "$_jid" '[.answers[]? | select(.id == $i and .by == "design") | .state] | last // ""' "$REC")|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
 assert_eq "[C5] ...and no answers file is written" "no" "$(compgen -G "$A/*-judge-answers.txt" > /dev/null && echo yes || echo no)"
+
+print_test_section "C6: a signal during the call ends the take"
+# A real child shell: the signal is sent to it, and its trap runs there.
+_c6="$TEST_TEMP_DIR/c6.sh"; _c6n="$TEST_TEMP_DIR/c6-n"; printf '0' > "$_c6n"
+cat > "$_c6" <<'C6'
+set -uo pipefail
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+source "$REPO_ROOT/core/router/route.sh" >/dev/null 2>&1
+source "$REPO_ROOT/scripts/lib/record-takes.sh"
+source "$REPO_ROOT/scripts/lib/stage-signal.sh"
+_route_call_claude() { printf '%s' "$(( $(cat "$C6N") + 1 ))" > "$C6N"; kill -TERM $$; _ROUTE_RESPONSE="not in the form"; return 0; }
+_c6_cb() { :; }
+stage_signal_begin _c6_cb
+zb_rec_call_take "$C6REC" "$(zb_rec_message engine design "" "" "$C6REC")" '{"by":"design","prefix":"DS","creates":["finding"]}' "" "the prompt" T1 >/dev/null 2>&1
+printf '%s|%s' "$?" "$_ZB_REC_TAKE_ASK_RC"
+C6
+_c6r="$(REPO_ROOT="$REPO_ROOT" C6N="$_c6n" C6REC="$A/c6-records.json" ZBUILD_RUN_ID=c6 ZBUILD_STAGE_TRY=1 \
+    ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_JSONL" bash "$_c6" 2>/dev/null)"
+assert_eq "[C6] not asked again after a signal" "1" "$(cat "$_c6n")"
+assert_eq "[C6] ...the take ends rc 4, the call's 130" "4|130" "$_c6r"
+assert_eq "[C6] ...nothing written" "no" "$([[ -e "$A/c6-records.json" ]] && echo yes || echo no)"
 
 cleanup_test_env
 print_test_results

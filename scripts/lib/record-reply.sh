@@ -336,7 +336,8 @@ zb_rec_reply_ops_v() {
 # is kept and each soft problem is added to _ZB_REC_TAKE_NOTES. What the model
 # cannot fix (the file, the stage given, the message, the hook) is rc 3; a
 # model call that fails is the call's: rc 4 (ADR-060 §8), not asked again, its
-# own rc in _ZB_REC_TAKE_ASK_RC. Prints the changes' ids. After a take,
+# own rc in _ZB_REC_TAKE_ASK_RC — 130 when a signal landed during the call
+# (stage_signal_begin's guard). Prints the changes' ids. After a take,
 # _ZB_REC_TAKE_OPS holds what was written and _ZB_REC_TAKE_REPLY the reply it
 # came from, and _ZB_REC_TAKE_WHY why one failed (what it says on stderr).
 # _ZB_REC_LIB_RC holds the records library's own rc for a refusal no
@@ -372,6 +373,9 @@ zb_rec_reply_take() {
     for _try in 1 2; do
         # A failed call is the call's disposition, never the reply's form (ADR-060 §8).
         _reply="$("$_ask" "$_p")" || { _ZB_REC_TAKE_ASK_RC=$?; _zb_rec_take_fail "the model call failed (rc $_ZB_REC_TAKE_ASK_RC): the router's disposition, not the reply's form"; return 4; }
+        # A signal that landed during the call ends the take: its stage is
+        # stopping, so the model is asked no more and nothing is written (#2679).
+        [[ "${_ZB_SIGNAL_FIRED:-0}" == 1 ]] && { _ZB_REC_TAKE_ASK_RC=130; _zb_rec_take_fail "a signal stopped the stage during the model call"; return 4; }
         _ZB_REC_TAKE_REPLY="$_reply"; _soft=""
         zb_rec_reply_ops_v _ops _probs "$_file" "$_msg" "$_st" "$_reply"; _n=$?
         _by="$_ZB_REC_REPLY_BY"
