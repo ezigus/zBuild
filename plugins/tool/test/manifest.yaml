@@ -155,7 +155,7 @@ outputs:
   - id: test_results
     description: "the suite's outcome: each failing test file and why (failures), its reason naming any of test's checks that failed; its findings are its records"
     path: "${artifact_dir}/test-results.json"
-    type: test-results.json@1
+    type: result.json@2
     format: json
     required: true
     # ADR-020 amendment (#507): primary output drives the runner's

@@ -1,0 +1,9 @@
+{
+  "_doc": "The engine's standard output types (ADR-077, decided with the user 2026-12-07): every output a stage hands on is of one of these types and meets its standard, checked after each stage (core/plugin-registry/output-format.sh). A stage's v2 result (its primary output, result.json@2) is checked by the engine's result reader. Types not yet moved to a standard are listed in output-types-legacy.txt, which only shrinks.",
+  "types": {
+    "records.json@2": "a records file that meets the record standard whole (zb_rec_check)",
+    "pr-url.txt@1": "one line: a GitHub pull request address",
+    "deploy-result.json@1": "a JSON object whose data.deployed is true or false",
+    "result.json@2": "a stage's v2 result, its primary output: checked by the engine's result reader (result_contract, outcome, reason)"
+  }
+}

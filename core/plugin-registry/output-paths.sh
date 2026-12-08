@@ -57,6 +57,40 @@ _registry_output_path_rows() {
     return 0
 }
 
+# ─── _registry_output_rows_v <var> <manifest> ────────────────────────────────
+# Every declared output, optional ones too, one "id path type required primary"
+# row each, split by a unit separator (\x1f: an empty field is kept), read with
+# the rules above (quotes and a trailing comment taken off a value), a key on the dash line read too and a
+# comment line inside the block skipped. The engine's standard-format check and
+# its lint read outputs here (ADR-077, 2026-12-07). No process.
+_registry_output_rows_v() {
+    local -n _rorv="$1"; local manifest="$2" line v key in_block=0 o_id="" o_path="" o_type="" o_req="" o_pri="" started=0
+    _rorv=""
+    [[ -f "$manifest" && -r "$manifest" ]] || return 2
+    while IFS= read -r line || [[ -n "$line" ]]; do
+        if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_block=1; continue; fi
+        (( in_block )) || continue
+        [[ "$line" =~ ^[[:space:]]*# ]] && continue
+        if [[ "$line" =~ ^[a-zA-Z_] || "$line" =~ ^[[:space:]]*-[[:space:]] ]]; then
+            (( started )) && _rorv+="$o_id"$'\x1f'"$o_path"$'\x1f'"$o_type"$'\x1f'"$o_req"$'\x1f'"${o_pri,,}"$'\n'
+            o_id=""; o_path=""; o_type=""; o_req=""; o_pri=""; started=0
+            [[ "$line" =~ ^[a-zA-Z_] ]] && { in_block=0; continue; }
+            started=1
+            line="${line/-/ }"   # its first key is on the dash line
+        fi
+        [[ "$line" =~ ^[[:space:]]+(id|path|type|required|primary):[[:space:]]* ]] || continue
+        key="${BASH_REMATCH[1]}"; v="${line:${#BASH_REMATCH[0]}}"
+        if [[ "$v" == *#* ]]; then v="${v%%#*}"; v="${v%"${v##*[![:space:]]}"}"; fi
+        v="${v#[\"\']}"; v="${v%[\"\']}"
+        case "$key" in
+            id) o_id="$v" ;; path) o_path="$v" ;; type) o_type="$v" ;;
+            required) o_req="$v" ;; primary) o_pri="$v" ;;
+        esac
+    done < "$manifest"
+    (( started )) && _rorv+="$o_id"$'\x1f'"$o_path"$'\x1f'"$o_type"$'\x1f'"$o_req"$'\x1f'"${o_pri,,}"$'\n'
+    return 0
+}
+
 # ─── _inputs_manifest_formats <manifest> ─────────────────────────────────────
 # "id<TAB>format" for every output the manifest declares, in one read (the
 # producer index in core/pipeline/input-resolve.sh asks it).

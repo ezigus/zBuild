@@ -70,7 +70,7 @@ inputs:
 outputs:
   - id: test_author_result
     path: "${artifact_dir}/test-author-result.json"
-    type: test-author-result.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true

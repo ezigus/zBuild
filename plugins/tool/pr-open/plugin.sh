@@ -15,6 +15,9 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
+# The pull request address's standard form (ADR-077, 2026-12-07).
+# shellcheck source=../../../scripts/lib/pr-url.sh
+source "${BASH_SOURCE[0]%/*}/../../../scripts/lib/pr-url.sh"
 _PR_OPEN_DIR="$_ZBUILD_PLUGIN_DIR"
 _PR_OPEN_ROOT="$_ZBUILD_PLUGIN_ROOT"
 # #2364: earlier work is found by what it contains, never by which stage made it.
@@ -437,7 +440,7 @@ _pr_open_run_inner() {
     # Write canonical pr-url.txt (ADR-013 artifact) and richer pr-result.json.
     # #507: pr-url.txt is the manifest-declared primary output — written via
     # atomic_write to satisfy the primary-output atomicity guard test.
-    printf '%s\n' "$pr_url" | atomic_write "$(dirname "$output_pr_result_json")/pr-url.txt" || true
+    zb_pr_url_write "$pr_url" "$(dirname "$output_pr_result_json")/pr-url.txt" || true
 
     stage_result_write "$output_pr_result_json" pass "PR $pr_status" \
         "$(jq -nc \

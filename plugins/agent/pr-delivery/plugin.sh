@@ -22,6 +22,9 @@ source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/l
 zbuild_plugin_bootstrap "${BASH_SOURCE[0]}"
 # shellcheck source=../../../scripts/lib/stage-summary.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-summary.sh"
+# The pull request address's standard form (ADR-077, 2026-12-07).
+# shellcheck source=../../../scripts/lib/pr-url.sh
+source "${BASH_SOURCE[0]%/*}/../../../scripts/lib/pr-url.sh"
 # shellcheck source=../../../scripts/lib/stage-signal.sh
 source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)/../../../scripts/lib/stage-signal.sh"
 _PR_ROOT="$_ZBUILD_PLUGIN_ROOT"
@@ -76,7 +79,7 @@ _pr_delivery_merge_failed() {
     if [[ -n "$url" ]]; then
         # Refused is the setup's answer (misconfigured); anything else did not finish.
         local how="did not finish"; [[ "$disp" == misconfigured ]] && how="refused"
-        printf '%s\n' "$url" | atomic_write "$ad/pr-url.txt" || true
+        zb_pr_url_write "$url" "$ad/pr-url.txt" || true
         _pr_delivery_write_result "$ad" "$disp" "PR opened $url; merge $how: ${why:-no reason given}" "$url"
         stage_summary_write "$ad/pr-delivery-summary.md" "pr-delivery" "fail" \
             "opened PR $url; the merge $how: ${why:-no reason given}" \
@@ -161,7 +164,7 @@ _pr_stage_run_inner() {
 
     # Dry-run mode: write sentinel artifacts without calling gh
     if [[ "${ZBUILD_DRY_RUN:-0}" == "1" ]]; then
-        printf 'https://github.com/mock/repo/pull/0\n' | atomic_write "$pr_url_out" || true
+        zb_pr_url_write 'https://github.com/mock/repo/pull/0' "$pr_url_out" || true
         stage_signal_end
         _pr_delivery_write_result "$artifacts_dir" pass "dry run: no PR opened, gh not called"
         emit_event "pr.delivery.dry_run" "plugin=pr-delivery"
@@ -251,7 +254,8 @@ _pr_stage_run_inner() {
             return 1
         fi
         local _will="open the PR"; [[ "$_route" == merge ]] && _will="open the PR and merge it when its checks pass"
-        printf 'handed off: the deliver job opens the PR\n' | atomic_write "$pr_url_out" || true
+        # No PR is open yet: no address is written (pr-url.txt@1 holds only one).
+        zb_pr_url_write "" "$pr_url_out" || true
         stage_signal_end
         _pr_delivery_write_result "$artifacts_dir" pass "handed off to the delivery job, which will $_will" "" "$_route"
         emit_event "pr.delivery.handed_off" "plugin=pr-delivery" "route=$_route"
@@ -378,7 +382,7 @@ _pr_stage_run_inner() {
     local pr_url _fb_err="$artifacts_dir/.gh-pr-create.err"
     if pr_url="$(gh pr create "${_fb_gh_args[@]}" 2>"$_fb_err")"; then
         rm -f "$_fb_err"
-        printf '%s\n' "$pr_url" | atomic_write "$pr_url_out" || true
+        zb_pr_url_write "$pr_url" "$pr_url_out" || true
         stage_signal_end
         _pr_delivery_write_result "$artifacts_dir" pass "PR opened directly with gh: $pr_url" "$pr_url"
         emit_event "pr.delivery.opened" "plugin=pr-delivery" "via=gh"

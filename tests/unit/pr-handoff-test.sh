@@ -12,7 +12,7 @@
 #
 # HO1 [change] ZBUILD_PR_HANDOFF=1: pr records what it would deliver by the same
 #              rules as before (merge only for a clean run the policy lets
-#              merge), writes its declared pr-url.txt, and calls neither gh pr
+#              merge), writes no pr-url.txt (no address yet), and calls neither gh pr
 #              nor push; with its requires not met it refuses, recording nothing
 # HO2 [change] ZBUILD_PR_DELIVER=open: the branch is pushed and the PR opened,
 #              never merged, whatever this run's own policy
@@ -84,7 +84,13 @@ assert_eq "[HO1] manual policy: the hand-off passes and says it will open" "pass
 assert_contains "[HO1] ...in words" "$(cut -d'|' -f2 <<< "$_r")" "handed off"
 assert_eq "[HO1] ...no gh pr call" "0" "$(_gh '(create|merge)')"
 assert_eq "[HO1] ...and nothing pushed" "no" "$(_pushed h-manual)"
-assert_eq "[HO1] ...and its declared pr-url.txt is written" "yes" "$([[ -s "$TEST_TEMP_DIR/run-h-manual/artifacts/pr-url.txt" ]] && echo yes || echo no)"
+# No PR is open yet, so there is no address to write: pr-url.txt holds only a
+# pull request's address (its standard, ADR-077 2026-12-07), and the stage's
+# outputs pass the engine's check.
+assert_eq "[HO1] ...and writes no pull request address, having none" "no" "$([[ -e "$TEST_TEMP_DIR/run-h-manual/artifacts/pr-url.txt" ]] && echo yes || echo no)"
+source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
+assert_eq "[HO1] ...and its outputs pass the engine's output check" "0" \
+    "$(scan_plugin_outputs "$REPO_ROOT/plugins/agent/pr-delivery" "$TEST_TEMP_DIR/run-h-manual/pipeline-state.json" pr probe >/dev/null 2>&1; echo $?)"
 _r="$(_run h-clean auto_unless_flagged ZBUILD_PR_HANDOFF=1 "${CLEAN[@]}")"
 assert_eq "[HO1] a clean run under auto_unless_flagged hands off a merge" "pass|merge" "$(cut -d'|' -f1,3 <<< "$_r")"
 _r="$(_run h-flagged auto_unless_flagged ZBUILD_PR_HANDOFF=1 ZBUILD_STAGE_REQUIRES_MET=yes ZBUILD_RUN_LOOPS_PASSED=no)"

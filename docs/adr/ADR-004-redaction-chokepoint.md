@@ -160,6 +160,10 @@ The scope manifest contract below is unchanged: the scope check still reads it.
 
 A call given `web-search` (ADR-017 §12) sends text off the machine that no prompt redaction sees: its own search queries and the addresses it fetches. Its PreToolUse hook (`core/router/tool-hook.sh`) refuses a `WebSearch` query or `WebFetch` address that holds text that looks like a secret value (`scripts/lib/secret-patterns.sh`, the one definition), and tells the model why, so it can search again without it. Naming a private file is not refused: a file name is not its content. Taking private paths out of prompts (above) is unchanged and separate.
 
+## Amendment — what redaction.applied carries (2026-12-07, #2678)
+
+Behavior 4's fields are, as emitted: `size_before` and `size_after` (the input's and output's sizes in bytes), `redactions` (the private paths taken out; a `<private>` already in the text is not one) and `cycle`. The output is emptied before the text is written, so an empty input leaves an empty output. ADR-043's amendment of the same date says how they are counted.
+
 ## Enforced by
 
 - Amendment 2026-11-09 (#2507: no secret leaves in a web search) — `tests/unit/call-hook-test.sh` G4 (a secret is refused; a private file name alone is not), G1 (the hook is given no private paths).
@@ -174,7 +178,7 @@ A call given `web-search` (ADR-017 §12) sends text off the machine that no prom
   `tests/unit/route-cli-redaction-test.sh` T1, `tests/unit/core-output-stage-io-test.sh`.
 - Amendment: reading and editing a private path denied — `tests/unit/private-paths-test.sh` P4,
   `tests/unit/router-permissions-deny-test.sh`.
-- Behavior 4 (`redaction.applied` with the count) — `tests/integration/router-precondition-test.sh`.
+- Behavior 4 (`redaction.applied` with the count) — `tests/integration/router-precondition-test.sh`; amended 2026-12-07 (its fields; an empty input empties the output) — `tests/unit/core-redaction-test.sh`.
 - Behavior 5 (idempotent) — `tests/unit/core-redaction-test.sh`.
 
 ## References

@@ -50,6 +50,31 @@ cp "$OUTPUT" "$TEST_TEMP_DIR/once.txt"
 apply_scope_redaction "$TEST_TEMP_DIR/once.txt" "$TEST_TEMP_DIR/twice.txt" "" "" 0 >/dev/null 2>&1
 assert_eq "applying it twice changes nothing" "$(cat "$TEST_TEMP_DIR/once.txt")" "$(cat "$TEST_TEMP_DIR/twice.txt")"
 
+print_test_section "what it reports: bytes in and out, and the paths it took out"
+# redaction.applied (ADR-004, ADR-043): the input's and output's sizes in bytes and how
+# many private paths were taken out — a "<private>" already in the text is not
+# one it took out; one awk reports all three (ADR-065).
+# shellcheck source=../../core/event-bus/event-bus.sh
+source "$REPO_ROOT/core/event-bus/event-bus.sh"
+export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_RUN_ID=redact
+export ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+printf 'keep <private> as it is; take .env and deploy/id_rsa out' > "$TEST_TEMP_DIR/r.txt"
+apply_scope_redaction "$TEST_TEMP_DIR/r.txt" "$TEST_TEMP_DIR/r.out" "" "" 0 >/dev/null 2>&1
+_ev="$(jq -r 'select(.type=="redaction.applied") | .data | "\(.size_before)|\(.size_after)|\(.redactions)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+_sb="$(wc -c < "$TEST_TEMP_DIR/r.txt" | tr -d ' ')"; _sa="$(wc -c < "$TEST_TEMP_DIR/r.out" | tr -d ' ')"
+assert_eq "sizes in bytes (no final newline), and two paths taken out" "$_sb|$_sa|2" "$_ev"
+: > "$ZBUILD_EVENTS_JSONL"
+printf 'café — take .env out' > "$TEST_TEMP_DIR/u.txt"
+apply_scope_redaction "$TEST_TEMP_DIR/u.txt" "$TEST_TEMP_DIR/u.out" "" "" 0 >/dev/null 2>&1
+_ev="$(jq -r 'select(.type=="redaction.applied") | .data | "\(.size_before)|\(.size_after)"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+assert_eq "sizes in bytes, not characters" "$(wc -c < "$TEST_TEMP_DIR/u.txt" | tr -d ' ')|$(wc -c < "$TEST_TEMP_DIR/u.out" | tr -d ' ')" "$_ev"
+printf 'old prompt text\n' > "$TEST_TEMP_DIR/e.out"; : > "$TEST_TEMP_DIR/e.txt"
+apply_scope_redaction "$TEST_TEMP_DIR/e.txt" "$TEST_TEMP_DIR/e.out" "" "" 0 >/dev/null 2>&1
+assert_eq "an empty input leaves an empty output, never an earlier one" "0" "$(wc -c < "$TEST_TEMP_DIR/e.out" | tr -d ' ')"
+: > "$ZBUILD_EVENTS_JSONL"; printf 'ab\0cd .env\n' > "$TEST_TEMP_DIR/n.txt"
+apply_scope_redaction "$TEST_TEMP_DIR/n.txt" "$TEST_TEMP_DIR/n.out" "" "" 0 >/dev/null 2>&1
+assert_eq "a NUL in the text does not cut its size short" "$(wc -c < "$TEST_TEMP_DIR/n.txt" | tr -d ' ')" "$(jq -r 'select(.type=="redaction.applied") | .data.size_before' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | tail -1)"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

@@ -94,6 +94,7 @@ rm -rf "$R/plugins/tool/runner"
 
 print_test_section "RR3: in npm run lint"
 assert_contains "[RR3] npm run lint runs it" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-record-readers.sh"
+assert_contains "[RR3] ...and so does the CI lint job" "$(cat "$REPO_ROOT/.github/workflows/test.yml")" "bash scripts/lib/lint-record-readers.sh"
 
 cleanup_test_env
 print_test_results

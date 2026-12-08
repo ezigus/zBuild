@@ -25,6 +25,18 @@ _ZBUILD_ROOT="$(cd "$_ZBUILD_REDACTION_DIR/../.." && pwd)"
 # shellcheck source=../../scripts/lib/helpers.sh
 source "$_ZBUILD_ROOT/scripts/lib/helpers.sh"
 
+# _redact_size_v <var> <file> — <file>'s size in bytes, read by the shell with
+# no process; a file holding a NUL (read stops there, and returns 0) is
+# measured by wc instead.
+_redact_size_v() {
+    local _rs_c="" _rs_n
+    if IFS= read -r -d '' _rs_c < "$2"; then
+        _rs_n="$(wc -c < "$2")"; printf -v "$1" '%s' "${_rs_n//[[:space:]]/}"
+    else
+        local LC_ALL=C; printf -v "$1" '%s' "${#_rs_c}"
+    fi
+}
+
 # ─── apply_scope_redaction ──────────────────────────────────────────────────
 # Usage:
 #   apply_scope_redaction <input_file> <output_file> <scope_manifest_path> [allowlist_csv] [cycle_id]
@@ -61,8 +73,13 @@ apply_scope_redaction() {
     local repo="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || true)}" patterns
     private_paths_list_v patterns "$repo"
 
-    local size_before; size_before=$(wc -c < "$input")
-    ZBUILD_REDACTION_PRIVATE="$patterns" ZBUILD_REDACTION_REPO="$repo" awk '
+    # The sizes in bytes, read by the shell; the paths taken out, counted by
+    # the awk that takes them out (ADR-065: no wc or grep of their own).
+    local size_before size_after redactions
+    _redact_size_v size_before "$input"
+    # The output is emptied first: awk opens it only for a line it writes.
+    : > "$output" || return 2
+    redactions="$(ZBUILD_REDACTION_PRIVATE="$patterns" ZBUILD_REDACTION_REPO="$repo" ZBUILD_REDACTION_OUT="$output" awk '
     function glob_re(g,    r, i, c) {
         r = ""
         for (i = 1; i <= length(g); i++) {
@@ -105,12 +122,11 @@ apply_scope_redaction() {
             else out = out tok
             line = substr(line, RSTART + RLENGTH)
         }
-        print out line
+        print out line > ENVIRON["ZBUILD_REDACTION_OUT"]
     }
-    ' "$input" > "$output" || return 2
-
-    local size_after; size_after=$(wc -c < "$output")
-    local redactions; redactions=$(grep -o '<private>' "$output" | grep -c . || true)
+    END { print redacted + 0 }
+    ' "$input")" || return 2
+    _redact_size_v size_after "$output"
 
     emit_event "redaction.applied" \
         "input=$input" \

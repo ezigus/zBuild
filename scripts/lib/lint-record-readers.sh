@@ -113,4 +113,4 @@ if (( bad > 0 )); then
     printf 'lint-record-readers: %d problem(s)\n' "$bad" >&2
     exit 1
 fi
-printf 'lint-record-readers: each stage'"'"'s records read only through its reader (%d kind(s))\n' "${#owner[@]}"
+printf 'lint-record-readers: each stage'"'"'s records and results read only through its reader (%d kind(s), %d result(s))\n' "${#owner[@]}" "${#towner[@]}"

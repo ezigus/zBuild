@@ -5,24 +5,13 @@
 #
 # Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
 
-# zb_rec_check <file> — a stage's file against the rules: its shape, known
-# kinds, states and fields, one prefix, ids unique and below their counters,
-# answers in their kinds' words. Prints each problem; rc 1 when there is one.
-zb_rec_check() {
-    local _out
-    [[ -L "$1" ]] && { printf 'record-file: %s is a link: a records file is a plain file\n' "$1"; return 1; }
-    [[ -e "$1" && ! -f "$1" ]] && { printf 'record-file: %s is not a plain file\n' "$1"; return 1; }
-    [[ -r "$1" ]] || { printf 'record-file: cannot read %s\n' "$1"; return 1; }
-    [[ -s "$1" ]] || { printf 'record-file: %s is empty\n' "$1"; return 1; }
-    # One JSON object, or nothing else can be named; jq -e exits 1 for false.
-    _out="$(jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\")" 2>&1)"
-    case $? in
-        0) ;;
-        1) printf 'record-file: %s is not a records file (not one JSON object)\n' "$1"; return 1 ;;
-        *) printf 'record-file: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
-    esac
-    _out="$(jq -n -r --rawfile zbraw "$1" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE"'
-      ($zbraw | fromjson) as $st | $st
+# The problems of one records file, read: $st | rec_problems — one line each,
+# none when it meets the record standard (ADR-077 §2, §5). Needs the rules'
+# kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
+# check of every output after a stage (core/plugin-registry/output-format.sh).
+_ZB_REC_JQ_CHECK='def rec_problems: . as $st
+  | ([$st.records | arrays | .[] | objects | .id | strings | {key: ., value: true}] | from_entries) as $own
+  | $st
       | (if .schema != 2 then "its schema is not 2" else empty end),
         (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
         (if (.records | type) != "array" then "its records must be a list" else empty end),
@@ -53,14 +42,33 @@ zb_rec_check() {
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
-            elif any($st.records[]?; .id == $a.id) then "an answer to \($a.id): the file'"'"'s own record"
+            elif $own[$a.id] then "an answer to \($a.id): the file'"'"'s own record"
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
               elif ($a.state | type) != "string" or ($a.seen | type) != "string" then "an answer to \($a.id): its state and seen must be text"
               elif ($K.states | index($a.seen)) == null then "an answer to \($a.id): seen \($a.seen) is no state of a \($a.kind)"
               elif ($K.answers | index($a.state)) == null then "an answer to \($a.id): \($K.answers | answered($a.kind; $a.state))"
-              else empty end end)' "$_ZB_REC_RULES"/*.json 2>&1)" \
+              else empty end end);'
+
+# zb_rec_check <file> — a stage's file against the rules: its shape, known
+# kinds, states and fields, one prefix, ids unique and below their counters,
+# answers in their kinds' words. Prints each problem; rc 1 when there is one.
+zb_rec_check() {
+    local _out
+    [[ -L "$1" ]] && { printf 'record-file: %s is a link: a records file is a plain file\n' "$1"; return 1; }
+    [[ -e "$1" && ! -f "$1" ]] && { printf 'record-file: %s is not a plain file\n' "$1"; return 1; }
+    [[ -r "$1" ]] || { printf 'record-file: cannot read %s\n' "$1"; return 1; }
+    [[ -s "$1" ]] || { printf 'record-file: %s is empty\n' "$1"; return 1; }
+    # One JSON object, or nothing else can be named; jq -e exits 1 for false.
+    _out="$(jq -n -e --rawfile zbraw "$1" "$_ZB_REC_JQ_BASE parsed(\$zbraw) | length == 1 and (.[0] | type == \"object\")" 2>&1)"
+    case $? in
+        0) ;;
+        1) printf 'record-file: %s is not a records file (not one JSON object)\n' "$1"; return 1 ;;
+        *) printf 'record-file: jq: %s\n' "${_out//$'\n'/ }"; return 1 ;;
+    esac
+    _out="$(jq -n -r --rawfile zbraw "$1" "$_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_JQ_CHECK"'
+      ($zbraw | fromjson) | rec_problems' "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { printf 'record-file: %s: %s\n' "$1" "${_out//$'\n'/ }"; return 1; }
     [[ -z "$_out" ]] && return 0
     # What it names comes from the file: no control character of it is printed.
