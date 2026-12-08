@@ -24,8 +24,10 @@
 #   LR7 [change] the check is the lens's validator: it is shown the lens's open
 #                findings and confirms, overturns or closes each; an overturned or
 #                closed one fails nothing
-#   LR8 [change] a quote not in the change is asked again once, then the answer
-#                is unusable
+#   LR8 [change] (#2598 R2 kept) a quote not in the change is asked again once;
+#                still not there, it costs only its own finding: the others are
+#                kept, it is kept marked unchecked (saying why), the lens fails
+#                even when it is low, and the check is not shown it
 #   LR9 [change] a finding already open is kept on the next round, one id
 set -uo pipefail
 
@@ -139,9 +141,16 @@ _A1="$F_HIGH"; _A2=$'LCWIPE-1: closed — the change now checks the name'; _lens
 assert_eq "[LR7] a finding the check closes fails nothing" "closed|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
 
 print_test_section "LR8: a quote not in the change"
-rm -rf "$A"; _A1="${F_HIGH/rm -rf \"\$dir\/\$name\"/this line is nowhere at all}"; _A2="$_A1"; _A3="$_A1"; _lens correctness
-assert_eq "[LR8] asked again once, then unusable" "unusable" "$(_res correctness .outcome)"
-_A3=""
+F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nkinds: change\nquote: core/x.sh | this line is nowhere at all'
+rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
+assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
+assert_contains "[LR8] the unchecked one is kept, marked, saying why" "$(_recs correctness '[.records[] | select(.text | startswith("a low thing"))][0].fields.unchecked')" "not"
+_TPL_STAGE_FAIL_ON_review_lenses="high critical"
+rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_eq "[LR8] an unchecked finding fails the lens even when it is low" "fail" "$(_res correctness .outcome)"
+assert_eq "[LR8] ...and the check is not shown it (two calls: the lens and its re-ask)" "2" "$(cat "$_N")"
+_TPL_STAGE_FAIL_ON_review_lenses="medium high critical"; _A3=""
 
 print_test_section "LR9: kept on the next round"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctness 2

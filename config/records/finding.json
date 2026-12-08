@@ -110,6 +110,9 @@
     },
     "trigger": {
       "type": "string"
+    },
+    "unchecked": {
+      "type": "string"
     }
   }
 }

@@ -43,8 +43,10 @@ _rl_prefix_v() {
 # change introduced it, its trigger and the kinds that must change (change, test,
 # design-part, or issue-text when the issue itself is wrong); a suspicion says
 # what would confirm it; every finding quotes <file> | <a line> that is in the
-# file now, in it before the change, or in the change's patch. One already open
-# with the same quote is kept, one closed is reopened.
+# file now, in it before the change, or in the change's patch — one whose quote
+# is not is asked about again, and then kept marked unchecked, saying why: it
+# costs only itself (#2598 R2). One already open with the same quote is kept,
+# one closed is reopened.
 _rl_hold() {
     local out k f q w old
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
@@ -80,7 +82,10 @@ _rl_hold() {
         | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
-    # the change removed), or in the change's patch (#2507, ADR-072 §7).
+    # the change removed), or in the change's patch (#2507, ADR-072 §7). One
+    # that is not there is a soft problem (asked again once) and marks its
+    # finding unchecked, so a reply still wrong keeps the rest.
+    local unc="{}"
     while IFS=$'\x1f' read -r k q; do
         [[ -n "$k" ]] || continue
         f="${q%% | *}"; f="${f//[[:space:]]/}"
@@ -89,8 +94,11 @@ _rl_hold() {
             old="$(git -C "$_RL_REPO" show "$_RL_BASE:$f" 2>/dev/null)" && _judge_holds "$old" "${q#* | }" && continue
         fi
         [[ -n "${_RL_PATCH:-}" ]] && _judge_holds "$_RL_PATCH" "${q#* | }" && continue
-        _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$k's quote $w"
+        _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"
+        unc="$(jq -c --arg k "$k" --arg w "its quote $w" '. + {($k): $w}' <<< "$unc")"
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
+    # Only when one is unchecked does a jq mark it (ADR-065).
+    [[ "$unc" == "{}" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" 'map(if .op == "new" and $u[.code] then .fields.unchecked = $u[.code] else . end)' <<< "$_ZB_REC_HOLD_OPS")"
     return 0
 }
 
@@ -122,7 +130,8 @@ _rl_check_hold() {
 # _rl_outcome_v <outcome-var> <reason-var> <records> <lens> <fail_on> <try-stamp>
 # — the lens's outcome from its open records: misconfigured when a finding at a
 # fail_on severity says the issue itself is wrong (no stage can fix it); fail
-# when a finding the change introduced is at a fail_on severity, or a suspicion
+# when a finding could not be checked (its quote; when the template lists any
+# fail_on, #2598 R2), when a finding the change introduced is at a fail_on severity, or a suspicion
 # is raised this round (it sends the change round once, ADR-038 #2630); pass
 # otherwise. A question fails nothing.
 _rl_outcome_v() {
@@ -134,11 +143,13 @@ _rl_outcome_v() {
         | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
         ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
         | if $issue != null then "misconfigured\u001f\($issue.text)"
+          elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
           elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
           elif any($open[]; .fields.type == "suspicion" and ((.history[0] // {}) | "\(.run).\(.try)") == $now) then "fail\u001f"
           else "pass\u001f" end' "$rec" 2>/dev/null)" || o="broken"$'\x1f'
     _rlo="${o%%$'\x1f'*}"
     case "$_rlo" in
+        unchecked) _rlo=fail; _rlr="the ${lens} lens has a finding whose quote could not be checked against the change" ;;
         fail) _rlr="the ${lens} lens found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
         misconfigured) _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
         broken) _rlr="the ${lens} lens's records could not be read" ;;

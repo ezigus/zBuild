@@ -95,6 +95,7 @@ field finding answered string
 field finding category string
 field finding introduced boolean
 field finding trigger string
+field finding unchecked string
 field finding issue string
 kind issue-text initial=current states=current,superseded closed=superseded answers=holds
 move issue-text current > superseded

@@ -55,7 +55,7 @@ _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""
     [[ -s "$rec" ]] || return 0
-    open="$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    open="$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "question" and (.fields.unchecked // "") == "" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     msg="$(zb_rec_message engine "review-lens-$lens" "$open" "" "$rec" 2>/dev/null)" \
         && shown="$(zb_rec_render_prompt "$msg" "$rec" 2>/dev/null)" || shown=""
