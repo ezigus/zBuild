@@ -21,11 +21,9 @@
 #             still is; the kind of each is read
 # I5 [change] the finding's text travels with the answer: a stage's result
 #             keeps, beside its answers, the text of each finding it answered
-# I6 [change] a judge is shown an answered finding's own text, from the
-#             answer, after the finding list changed — not the finding that now
-#             holds its old place
-# I7 [change] an answer whose finding is gone, with no text of its own, is
-#             attached to no other finding
+# (I6, I7 retired, #2679: no judge reads answers from results; an answer is a
+#  record that joins the finding it names by the finding's birth stamp, so a
+#  changed list cannot move it — record-view-test.sh V6)
 # (I8 retired, #2678: design's check writes records, each naming the part it is
 #  about in its about: field, and an answer names a record by its id —
 #  design-check-every-part-test.sh, design-coverage-test.sh.)
@@ -117,32 +115,6 @@ print_test_section "I5: the finding's text travels with the answer"
 _fj=""; zb_answers_findings_json_v _fj _ans
 assert_eq "[I5] each answered finding's text, as the stage was shown it" \
     '{"BUFND-2":"step 1: the line does not do the step","BUFND-7":"step 2 has no answer"}' "$(jq -cS . <<< "$_fj")"
-
-# ── I6 / I7 ──────────────────────────────────────────────────────────────────
-print_test_section "I6: a judge is shown the answered finding's own text"
-D6="$TEST_TEMP_DIR/i6"; mkdir -p "$D6"
-_f="$(printf 'the requirement is wrong\nthe code misses RQX-1\n' | stage_findings_json "$D6" IAFND)"
-stage_result_write "$D6/issue-acceptance-result.json" fail "two" "{\"findings\":$_f}" >/dev/null
-# build answered IAFND-2, shown with its text; then the list changed: IAFND-2
-# is gone, and another finding now holds place 2.
-_b=(); zb_answers_finish _b "- IAFND-2 (opened by issue-acceptance): the code misses RQX-1" "ANSWER IAFND-2: done — RQX-1 is met now"
-_bj=""; zb_answers_findings_json_v _bj _b
-stage_result_write "$D6/build-summary.json" pass "built" \
-    "{\"answers\":[\"IAFND-2: done — RQX-1 is met now\"],\"answer_findings\":$_bj}" >/dev/null
-_f="$(printf 'the requirement is wrong\na new one about RQX-9\n' | stage_findings_json "$D6" IAFND)"
-stage_result_write "$D6/issue-acceptance-result.json" fail "two" "{\"findings\":$_f}" >/dev/null
-_got=""; judge_answers_to_v _got "$D6" issue-acceptance IAFND
-assert_contains "[I6] the answer by id reaches its judge" "$_got" "IAFND-2: done — RQX-1 is met now"
-declare -A _af=()
-judge_answered_findings_v _af "$_got" "issue-acceptance=$D6/issue-acceptance-result.json"
-assert_eq "[I6] the answer is shown with its own finding's text" "the code misses RQX-1" "${_af[IAFND-2]%%$'\x1f'*}"
-_held=""; judge_held_entries_v _held "$_got" "issue-acceptance=$D6/issue-acceptance-result.json"
-assert_contains "[I6] the earlier-findings entry names the id and its text" "$_held" "- IAFND-2: the code misses RQX-1"
-_lacks "[I6] ...never the finding that now holds its place" "$_held" "RQX-9"
-print_test_section "I7: an answer whose finding is gone is attached to no other"
-declare -A _af7=()
-judge_answered_findings_v _af7 "IAFND-9: done — gone" "issue-acceptance=$D6/issue-acceptance-result.json"
-assert_eq "[I7] no text: it is not given another finding's" "" "${_af7[IAFND-9]%%$'\x1f'*}"
 
 cleanup_test_env
 print_test_results

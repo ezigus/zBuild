@@ -50,6 +50,7 @@ _rl_lens_job_v() {
 # source (#2307).
 _rl_build_lens_prompt() {
     local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
+    local _rl_ans=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
     cat <<PROMPT
@@ -147,8 +148,10 @@ issue answers is answered by its id, the issue's words that answer it under it:
 quote: <the issue's words that answer it>
 ${shown:+
 YOUR FINDINGS SO FAR, and what other stages raised about them — keep a finding
-that still holds by writing it again as it is; answer each raised about yours
-(fixed, wrong or not mine, saying why):
+that still holds by writing it again as it is.
+A finding you report again keeps the grade you gave it, unless you quote what changed.
+Answer each raised about yours by its id:
+${_rl_ans}
 $shown
 }
 ## What you judge against

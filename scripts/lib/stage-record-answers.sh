@@ -193,10 +193,3 @@ zb_stage_validator_judged() {
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
-
-# ─── Answers to the findings of stages that keep no records yet ──────────────
-# Issue-acceptance and the lenses keep their findings in their results until
-# #2679 makes them records. A stage answers one in the one reply form, by its
-# id (<id>: fixed|wrong|not-mine — why); the answer is not a record of the
-# answering stage's: it goes in its result's data.answers, where that stage's
-# check reads it (judge_answers_to, ADR-068 §6). Removed with #2679.

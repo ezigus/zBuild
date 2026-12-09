@@ -72,7 +72,8 @@ _ia_issue_is_placeholder() {
 # _ia_prompt <issue> <records> <specs> <change> <test verdict> <terms> — the
 # call's text: what it owns, in the record form, and what it judges against.
 _ia_prompt() {
-    local _rf="" _trace=""; zb_record_form_v _rf
+    local _rf="" _trace="" _ans=""; zb_record_form_v _rf
+    zb_record_answer_form_v _ans finding
     zb_trace_rule_v _trace "a requirement of the issue" "the issue"
     local P="${_IA_PREFIX:-IA}"
     cat <<EOF
@@ -118,6 +119,9 @@ type: question
 about: <the requirement's id>
 quote: <the issue's words, as they are>
 A question is never a verdict: the requirement still gets its holds or its finding.
+
+A finding another stage raised about one of your records is answered by its id:
+${_ans}
 
 ${ZB_OUTSIDE_ASSUMPTIONS_RULE:-}
 A requirement whose change rests on an outside assumption it does not handle is
