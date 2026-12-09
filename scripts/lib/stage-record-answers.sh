@@ -41,7 +41,7 @@ zb_stage_is_record() {
 }
 
 # zb_stage_routed_v <ids-var> <files-array-var> <artifact_dir> <stage> <kinds>
-# <prefix> [owes-var] — the findings other stages raised that are <stage>'s to answer
+# <prefix> [owes-var] [own-file] — the findings other stages raised that are <stage>'s to answer
 # (ADR-077 §4, decided with the user 2026-12-05): open in another stage's
 # records file there, and about a record of <stage>'s (an id with its <prefix>)
 # or, when about none of its records, naming one of <kinds> (the kinds it
@@ -52,29 +52,37 @@ zb_stage_is_record() {
 # <stage>'s own records file). A file that holds another stage's answer to a
 # record of <stage>'s is added to <files-array-var> too, so <stage> — a
 # validator above all — is shown every answer to what it raised (#2679).
+# [own-file] is <stage>'s own records file when it is not <stage>-records.json
+# (a lens's is lens-<id>-records.json): never read as another stage's.
 # One jq for every file; rc 0 always.
 zb_stage_routed_v() {
     local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl lm own="{}"
-    local _zsr_dummy=""; [[ -n "${7:-}" ]] || set -- "$@" _zsr_dummy
+    local _zsr_dummy="" ownf="${8:-${3%/}/$4-records.json}"; [[ -n "${7:-}" ]] || set -- "${@:1:6}" _zsr_dummy "${@:8}"
     local -n _zsr_o="$7"
     local -a fs=()
     _zsr_i="" _zsr_o=""
     # Only a file that holds a finding can route one: read in bash, so a run
     # whose records hold none costs no jq (ADR-065; records files are compact JSON).
-    local _c
+    local _c _k
     for f in "$art"/*-records.json; do
-        [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] || continue
+        [[ -f "$f" && "$f" != "$ownf" ]] || continue
         _c=""; IFS= read -r -d '' _c < "$f" || true
         _c="${_c%"${_c##*[![:space:]]}"}"
         # An answer to one of <stage>'s records (an answer names the record's
         # id; no record of another stage's has <stage>'s prefix): read in bash.
         [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
-        # A finding, or a file not whole (not a records object's start and end): jq reads it, and names a bad one.
-        [[ "$_c" == *'"kind":"finding"'* || "$_c" != '{"schema":'* || "$_c" != *'}' ]] && fs+=("$f")
+        # A finding about one of <stage>'s records or naming a kind it creates,
+        # or a file not whole (not a records object's start and end): jq reads
+        # it, and names a bad one. Another stage's findings for others cost no jq.
+        if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
+        elif [[ "$_c" == *'"kind":"finding"'* ]]; then
+            [[ -n "$px" && "$_c" == *"\"about\":[\"$px"* ]] && { fs+=("$f"); continue; }
+            for _k in $kinds; do [[ "$_c" =~ \"kinds\":\[[^]]*\"$_k\" ]] && { fs+=("$f"); break; }; done
+        fi
     done
     (( ${#fs[@]} )) || return 0
     # <stage>'s latest answer to each record, with the change it saw.
-    [[ -s "$art/$st-records.json" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$art/$st-records.json" 2>/dev/null)"
+    [[ -s "$ownf" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$ownf" 2>/dev/null)"
     [[ -n "$own" ]] || own="{}"
     local prog="$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k

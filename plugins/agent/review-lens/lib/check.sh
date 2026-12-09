@@ -59,7 +59,7 @@ EOF
 # when none is set.
 _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
-    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""
+    _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
     [[ -s "$rec" ]] || return 0
     open="$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "question" and (.fields.unchecked // "") == "" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
@@ -86,6 +86,6 @@ _rl_check_v() {
         emit_event "review_lens.check_unusable" "lens=$lens" "reason=${_ZB_REC_TAKE_WHY:-rc $rc}"
         return 0
     fi
-    emit_event "review_lens.checked" "lens=$lens" "knocked_down=$(jq -r '[.records[]? | select(.state == "overturned")] | length' "$rec" 2>/dev/null || echo 0)"
+    emit_event "review_lens.checked" "lens=$lens" "knocked_down=${_RL_KNOCKED:-0}"
     return 0
 }

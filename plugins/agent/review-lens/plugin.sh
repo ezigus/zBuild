@@ -155,7 +155,7 @@ _review_lens_run_inner() {
         own="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
         files+=("$rec")
     fi
-    zb_stage_routed_v routed files "$artifact_dir" review-lens "finding" "$px" owed || routed=""
+    zb_stage_routed_v routed files "$artifact_dir" "review-lens-$lens" "finding" "$px" owed "$rec" || routed=""
     (( ${#files[@]} )) || files=("$rec")
     _RL_FILES=("${files[@]}")
     msg="$(zb_rec_message engine "review-lens-$lens" "${own}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" || msg=""
@@ -256,7 +256,7 @@ _review_lens_run_inner() {
     [[ -n "$_rl_data" ]] || _rl_data="$(jq -nc --arg n "$lens" '{name: $n, open_findings: 0}')"
     stage_result_write "$out" "$_rl_outcome" "$_rl_reason" "$_rl_data" >/dev/null 2>&1 \
         || emit_event "review_lens.failed" "lens=$lens" "reason=result_write_failed"
-    local body="" n; n="$(jq -r '.open_findings' <<< "$_rl_data")"
+    local body="" n=0; [[ "$_rl_data" =~ \"open_findings\":([0-9]+) ]] && n="${BASH_REMATCH[1]}"
     # A finding the check knocked down is named, with why: a person sees what
     # no stage is sent (#2552 K10).
     [[ -s "$rec" ]] && body="$(jq -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and .state == "overturned")

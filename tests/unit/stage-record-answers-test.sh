@@ -12,6 +12,9 @@
 # J6 [change] one records file that cannot be read hides no other stage's
 #             finding, and is named on stderr
 # J8 [change] (ADR-065) records files that hold no finding are read with no jq
+# J10 [change] (ADR-065, #2679) another stage's findings that name none of the
+#             stage's kinds and are about none of its records cost no jq —
+#             each lens reads every other lens's records file
 # J9 [change] (#2679) a records file that holds another stage's answer to one
 #             of the stage's records is among its files, so the stage — and a
 #             validator above all — is shown every answer to what it raised
@@ -68,6 +71,16 @@ assert_eq "[J9] the file holding an answer to the stage's record is among its fi
     "$L9/lens-x-records.json $L9/build-records.json|" "${_f9[*]}|$_i9"
 _m9="$(zb_rec_message engine review-lens-x "$_l9" "" "${_f9[@]}")"
 assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_render_prompt "$_m9" "${_f9[@]}")" "the name is checked first"
+
+# ── J10 ──────────────────────────────────────────────────────────────────────
+L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
+zb_rec_new_v _l10 "$L10/lens-a-records.json" review-lens-a finding LAWIPE "a wipe" '{"type":"finding","kinds":["change"]}'
+: > "$TEST_TEMP_DIR/jqn10"
+_r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
+    _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" review-lens-b "finding" LB _o10 "$L10/lens-b-records.json"; printf '%s' "$_i10" )"
+assert_eq "[J10] another lens's finding for the code: none routed, no jq" "|0" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
+_r10b="$( _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" build "change" BU _o10; printf '%s' "$_i10" )"
+assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "$_l10" "$_r10b"
 
 print_test_results
 exit $((FAIL > 0))

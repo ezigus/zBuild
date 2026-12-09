@@ -171,6 +171,7 @@ _rl_check_hold() {
         fi
         (( whole )) || continue
         if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="[$mv]"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},$mv]"; fi
+        _RL_KNOCKED=$(( ${_RL_KNOCKED:-0} + 1 ))
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
     return 0
 }
