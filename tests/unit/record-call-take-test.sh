@@ -17,6 +17,10 @@
 #             not asked again, nothing is written, rc 4 with the call's 130 —
 #             a stage that stops on a signal never asks the model once more
 #             (the lens's own loop did this, L6; now the take does, for every stage)
+# C7 [change] (#2679) a reply whose only problems are soft is asked again once;
+#             a second reply that cannot be used leaves the first: it is
+#             written, with its soft problems as notes — a soft problem never
+#             costs the reply (the lens's own loop kept the first report, LU7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -95,6 +99,18 @@ _c6r="$(REPO_ROOT="$REPO_ROOT" C6N="$_c6n" C6REC="$A/c6-records.json" ZBUILD_RUN
 assert_eq "[C6] not asked again after a signal" "1" "$(cat "$_c6n")"
 assert_eq "[C6] ...the take ends rc 4, the call's 130" "4|130" "$_c6r"
 assert_eq "[C6] ...nothing written" "no" "$([[ -e "$A/c6-records.json" ]] && echo yes || echo no)"
+
+print_test_section "C7: a re-ask answered worse leaves the first reply"
+# The stage's hook: a soft problem on every reply it holds.
+_c7_hold() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="DSSOFT is soft: say more"; }
+_n7="$TEST_TEMP_DIR/n7"; printf '0' > "$_n7"
+_route_call_claude() { local n; n=$(( $(cat "$_n7") + 1 )); printf '%s' "$n" > "$_n7"
+    if (( n == 1 )); then _ROUTE_RESPONSE=$'DSSOFT: open — the first reply\ntype: gone'; else _ROUTE_RESPONSE="prose, not the form"; fi; return 0; }
+REC7="$A/c7-records.json"
+zb_rec_call_take "$REC7" "$(zb_rec_message engine design "" "" "$REC7")" "$ST" _c7_hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
+assert_eq "[C7] asked again once" "2" "$(cat "$_n7")"
+assert_eq "[C7] ...the first reply is written: rc 0" "0|the first reply" "$_rc|$(jq -r '[.records[]?.text] | join("|")' "$REC7" 2>/dev/null)"
+assert_contains "[C7] ...its soft problem a note" "$_ZB_REC_TAKE_NOTES" "DSSOFT is soft: say more"
 
 cleanup_test_env
 print_test_results

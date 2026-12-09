@@ -359,7 +359,7 @@ _zb_rec_hold_split() {
     _ZB_REC_HOLD_X=("${_f[@]:3}")
 }
 zb_rec_reply_take() {
-    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by
+    local _file="$1" _msg="$2" _st="$3" _ask="$4" _prompt="$5" _hold="${6:-}" _p _reply _ops _probs _soft _out _try _n _by _keep="" _keep_soft="" _keep_by=""
     local -a _lines=()
     _p="$_prompt"; _ZB_REC_LIB_RC=0; _ZB_REC_TAKE_NOTES=""; _ZB_REC_TAKE_OPS="[]"; _ZB_REC_TAKE_REPLY=""; _ZB_REC_TAKE_ASK_RC=0; _ZB_REC_TAKE_WHY=""
     # What the model cannot fix is said before it is asked: rc 3. A file that
@@ -387,6 +387,8 @@ zb_rec_reply_take() {
             [[ -n "$_probs" ]] && _n=1
         fi
         if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then
+            # Kept, should the reply asked again be worse (#2679 C7).
+            _keep="$_ops" _keep_soft="$_soft" _keep_by="$_by"
             _n=1; _probs="$_soft"
         elif (( _n == 0 )); then
             [[ -n "$_soft" ]] && _ZB_REC_TAKE_NOTES+="$_soft"$'\n'
@@ -412,6 +414,17 @@ zb_rec_reply_take() {
         (( _try == 2 )) && break
         _p="$(stage_prompt_reask "$_prompt" $'\n'"$_probs" "$_reply")"
     done
+    # A soft problem never costs the reply: a first reply whose only problems
+    # were soft stands when the one asked again cannot be used.
+    if [[ -n "$_keep" ]]; then
+        _ZB_REC_TAKE_NOTES+="$_keep_soft"$'\n'"the reply asked again could not be used (${_probs//$'\n'/; }), so the first was kept"$'\n'
+        _ZB_REC_TAKE_OPS="$_keep"
+        [[ "$_keep" == "[]" ]] && return 0
+        _ZB_REC_ERR=""
+        zb_rec_apply "$_file" "$_keep_by" "$_keep" 2>/dev/null && return 0
+        _ZB_REC_LIB_RC=$?; _ZB_REC_TAKE_OPS="[]"
+        _zb_rec_take_fail "the records file refused the write for its own reasons: $_ZB_REC_ERR"; return 3
+    fi
     _zb_rec_take_fail "unusable: ${_probs//$'\n'/; }"
     return 2
 }
