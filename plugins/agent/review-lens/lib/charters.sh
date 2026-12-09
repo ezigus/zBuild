@@ -136,9 +136,15 @@ which runs what would confirm it and answers whether it holds.
 
 Words of the issue that could be read two ways are a question, quoting them;
 judge by the reading you assumed and say which:
-${P}CODE: open — <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
+${P}CODE: open — <the readings you see>; ASSUMED: <the reading you judged by> — ACCEPTED IF: <what the issue should say>
 type: question
-quote: <file> | <a line the question is about>
+quote: <the issue's unclear words, copied as they are>
+The quote is the issue's own words: it is checked against the issue. An issue
+whose words could mean either of two things is not wrong: it is a question,
+never issue-text. A question is no finding: it fails nothing. One of yours the
+issue answers is answered by its id, the issue's words that answer it under it:
+<its id>: open — answered: <how the issue answers it>
+quote: <the issue's words that answer it>
 ${shown:+
 YOUR FINDINGS SO FAR, and what other stages raised about them — keep a finding
 that still holds by writing it again as it is; answer each raised about yours

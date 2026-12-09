@@ -128,8 +128,8 @@ rm -rf "$A"; _A1="${F_HIGH/kinds: change/kinds: issue-text}"; _A2="$CHECK_OK"; _
 assert_eq "[LR5] misconfigured: the run stops" "misconfigured" "$(_res correctness .outcome)"
 
 print_test_section "LR6: a question"
-rm -rf "$A"
-_A1=$'LCWORD: open — does "the folder" mean the artifact folder? — ACCEPTED IF: the issue says which folder\ntype: question\nkinds: issue-text\nquote: core/x.sh | rm -rf "$dir/$name"'; _A2=""; _lens correctness
+rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
+_A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder'; _A2=""; _lens correctness
 assert_eq "[LR6] a question record, failing nothing" "question|pass" "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.type')|$(_res correctness .outcome)"
 
 print_test_section "LR7: the check is the validator"

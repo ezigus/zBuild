@@ -160,7 +160,8 @@ _review_lens_run_inner() {
     _RL_FILES=("${files[@]}")
     msg="$(zb_rec_message engine "review-lens-$lens" "${own}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" || msg=""
     [[ -n "${own}${routed}" && -n "$msg" ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
-    local prompt; prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$(_rl_context)" "$px" "$shown")"
+    local prompt _rl_ctx=""; _RL_ISSUE=""; _rl_context_v _rl_ctx
+    prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$_rl_ctx" "$px" "$shown")"
     local _composed
     # #2458: it judges, so it composes fresh — no notes, and no rule to confirm earlier work.
     if ! _composed="$(stage_prompt_compose_parts --fresh "$prompt")"; then
@@ -243,10 +244,11 @@ _review_lens_run_inner() {
     _rl_outcome_v _rl_outcome _rl_reason "$rec" "$lens" "${!_rl_fail_var:-}" "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}"
     # Its open suspicions go in its result too, for the reports a person reads
     # (data.suspected, #2584); what its take left out, in data.notes.
-    local _rl_data _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
-    _rl_data="$(jq -nc --slurpfile d "$_rl_src" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" "$ZB_REC_JQ"'
-        [($d[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $o
-        | {name: $n, open_findings: ($o | length)}
+    local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
+    _rl_unclear_data_v _rl_uq "$rec"
+    _rl_data="$(jq -nc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" "$ZB_REC_JQ"'
+        [($d[0] // {}).records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed"))] as $o
+        | {name: $n, open_findings: ($o | length)} + $uq
         + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
             | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
            | if length > 0 then {suspected: .} else {} end)

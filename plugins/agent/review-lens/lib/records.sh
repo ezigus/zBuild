@@ -47,9 +47,14 @@ _rl_prefix_v() {
 # file now, in it before the change, or in the change's patch — one whose quote
 # is not is asked about again, and then kept marked unchecked, saying why: it
 # costs only itself (#2598 R2). One already open with the same quote is kept,
-# one closed is reopened.
+# one closed is reopened. A question (#2571, #2679) quotes the issue's words
+# (_RL_ISSUE) and says the reading it judged by (ASSUMED:); one that does not
+# is asked about again, then left out with a note. A question of its own the
+# lens closes quotes the issue's words that answer it; one that does not stays
+# open, a note saying why — the rest of the reply is kept. It closes one by a
+# note on it (answered: or not needed:), which this hook makes the close.
 _rl_hold() {
-    local out k f q w old
+    local out k f q w old t drop=""
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
     out="$(jq -r --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
         ($f[0] // {records: []}) as $doc
@@ -58,13 +63,20 @@ _rl_hold() {
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
         reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
             if $o.op != "new" then
-              if ($o.op == "move" or $o.op == "note") and any($doc.records[]?; .id == $o.id) then .ops += [$o]
+              ([$doc.records[]? | select(.id == $o.id)][0] // null) as $r
+              # Its question the issue answers: closed, here, once its words are
+              # found in the issue (only a validator closes by its reply, ADR-077).
+              | if $o.op == "note" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
+                  .ops += [{op: "move", id: $o.id, at: $r.state, to: "closed", note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
+                elif ($o.op == "move" or $o.op == "note") and $r != null then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.kinds // []) as $kd | ($o.fields.quote // "") as $q
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
-                elif ($q | said | not) or ($q | contains(" | ") | not) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
+                elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
+                elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
+                elif ($q | said | not) or ($t != "question" and ($q | contains(" | ") | not)) then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
@@ -74,21 +86,29 @@ _rl_hold() {
                   (if $t != "question" and ($o.fields.trigger | filler) then .soft += ["\($o.code) has no trigger: say what makes it happen on a real run"] else . end)
                   | (if $t == "question" then ["issue-text"] else $kd end) as $k
                   | (if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end) as $fl
-                  | .quotes += [{code: $o.code, q: $q}]
+                  | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
                   | ($have[$q] // null) as $r
                   | if $r == null then .ops += [$o | .fields = $fl]
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end
             end)
-        | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One
     # that is not there is a soft problem (asked again once) and marks its
     # finding unchecked, so a reply still wrong keeps the rest.
     local unc="{}"
-    while IFS=$'\x1f' read -r k q; do
+    while IFS=$'\x1f' read -r t k q; do
         [[ -n "$k" ]] || continue
+        # A question's words, and those that close one, are the issue's: checked against it.
+        if [[ "$t" != N ]]; then
+            [[ -n "$q" ]] && _zb_unclear_words_hold "${_RL_ISSUE:-}" "$q" && continue
+            drop+=" $k"
+            if [[ "$t" == Q ]]; then _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k quotes words that are not in the issue: \"${q:0:100}\" — copy the issue's own words"
+            else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k stays open: closing it quotes the issue's words that answer it, and \"${q:0:100}\" are not the issue's"; fi
+            continue
+        fi
         f="${q%% | *}"; f="${f//[[:space:]]/}"
         judge_quote_check_v w "$q" "" "$_RL_REPO" && continue
         if [[ -n "${_RL_BASE:-}" && -n "$f" ]]; then
@@ -98,8 +118,9 @@ _rl_hold() {
         _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"
         unc="$(jq -c --arg k "$k" --arg w "its quote $w" '. + {($k): $w}' <<< "$unc")"
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
-    # Only when one is unchecked does a jq mark it (ADR-065).
-    [[ "$unc" == "{}" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" 'map(if .op == "new" and $u[.code] then .fields.unchecked = $u[.code] else . end)' <<< "$_ZB_REC_HOLD_OPS")"
+    # Only when one is unchecked, or left out, does a jq change the ops (ADR-065).
+    [[ "$unc" == "{}" && -z "$drop" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" --arg d "$drop " '
+        map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not) | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
