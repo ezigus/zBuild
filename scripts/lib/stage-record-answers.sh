@@ -43,9 +43,11 @@ zb_stage_is_record() {
 # zb_stage_routed_v <ids-var> <files-array-var> <artifact_dir> <stage> <kinds>
 # <prefix> [owes-var] [own-file] — the findings other stages raised that are <stage>'s to answer
 # (ADR-077 §4, decided with the user 2026-12-05): open in another stage's
-# records file there, and about a record of <stage>'s (an id with its <prefix>)
-# or, when about none of its records, naming one of <kinds> (the kinds it
-# creates, space separated) among those that must change. <ids-var> gets their
+# records file there, naming one of <kinds> (the kinds it creates, space
+# separated) among those that must change, or, naming none, about a record of
+# <stage>'s (an id with its <prefix>) — as the view's targets read it (#2679: a
+# finding about a requirement or another stage's part that names change goes
+# to the stage that creates change, J11). <ids-var> gets their
 # ids, space separated; each file that holds one is added to <files-array-var>.
 # [owes-var] gets those <stage> owes an answer (ADR-068 §6): each with no answer
 # of <stage>'s that is current (given after the finding's latest change, in
@@ -88,8 +90,11 @@ zb_stage_routed_v() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            | select(((.fields.about // []) | any(startswith($px)))
-                     or (((.fields.about // []) | length) == 0 and ((.fields.kinds // []) | any(. as $x | $k | index($x)))))
+            # By the kinds it names (one this stage creates); naming none, by
+            # the records it is about (those of this stage, by their prefix).
+            | (.fields.kinds // []) as $fk
+            | select(if ($fk | length) > 0 then any($fk[]; . as $x | $k | index($x))
+                     else (.fields.about // []) | any(startswith($px)) end)
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).

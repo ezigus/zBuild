@@ -12,6 +12,11 @@
 # J6 [change] one records file that cannot be read hides no other stage's
 #             finding, and is named on stderr
 # J8 [change] (ADR-065) records files that hold no finding are read with no jq
+# J11 [change] (#2679) a finding goes by the kinds it names, as the view's
+#             targets read them: one about a requirement that names change
+#             reaches build; one about a design part that names change reaches
+#             build, not design; one about a record of the stage's that names
+#             no kind reaches it
 # J10 [change] (ADR-065, #2679) another stage's findings that name none of the
 #             stage's kinds and are about none of its records cost no jq —
 #             each lens reads every other lens's records file
@@ -81,6 +86,15 @@ _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
 assert_eq "[J10] another lens's finding for the code: none routed, no jq" "|0" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
 _r10b="$( _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" build "change" BU _o10; printf '%s' "$_i10" )"
 assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "$_l10" "$_r10b"
+
+# ── J11 ──────────────────────────────────────────────────────────────────────
+L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
+zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","about":["RQFLAG-1"],"kinds":["change"]}'
+zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","about":["DSFLAG-1"],"kinds":["change"]}'
+zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"about":["DSFLAG-1"]}'
+_r11() { local _i="" _o=""; local -a _f=(); zb_stage_routed_v _i _f "$L11" "$1" "$2" "$3" _o; printf '%s' "$_i"; }
+assert_eq "[J11] build is given both findings that name change" "$_a11 $_b11" "$(_r11 build "change finding" BU)"
+assert_eq "[J11] design is given only the one about its part that names no kind" "$_c11" "$(_r11 design "design-part finding" DS)"
 
 print_test_results
 exit $((FAIL > 0))
