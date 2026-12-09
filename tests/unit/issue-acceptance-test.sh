@@ -38,6 +38,9 @@
 #   SPEC-14 [change]: the findings it is given are answered (ADR-068 §6): a
 #                    finding another stage raised about its records is shown to
 #                    it, owed an answer, and its answer is kept in its records
+#   UT1 [change]   (#2523, kept by #2679) a part nothing asks for in a test file
+#                  is the tests' to undo: its finding names the kind test; one
+#                  in any other file names change
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -245,6 +248,15 @@ print_test_section "#2366: contract 3 and no verdict words"
 _M="$PLUGIN_DIR/manifest.yaml"
 assert_eq "[#2366] provides.result_contract: 3" "1" "$(grep -cE '^[[:space:]]+result_contract:[[:space:]]*3' "$_M" || true)"
 assert_eq "[#2366] no valid_verdicts" "0" "$(grep -c 'valid_verdicts' "$_M" || true)"
+
+print_test_section "UT1: an unasked part in a test file is the tests' (#2523)"
+_setup ut1; mkdir -p "$_S/tests/unit" "$_S/lib"
+printf 'assert_eq "the old flag test is changed" x y\n' > "$_S/tests/unit/r-test.sh"
+printf 'UNASKED_CODE=1 is set here\n' > "$_S/lib/r.sh"
+_IA_ANSWER="$HOLDS"$'\n\nIATEST: open — it changes an old test — ACCEPTED IF: the change without it\ntype: unasked\nquote: tests/unit/r-test.sh | assert_eq "the old flag test is changed" x y\n\nIACODE: open — it adds a flag — ACCEPTED IF: the change without it\ntype: unasked\nquote: lib/r.sh | UNASKED_CODE=1 is set here'
+_run
+assert_eq "[UT1] the part in a test file names the kind test; the other, change" "IACODE-1:change IATEST-1:test" \
+    "$(_recs '[.records[] | select(.fields.type == "unasked") | "\(.id):\(.fields.kinds | join(","))"] | sort | join(" ")')"
 
 print_test_results
 exit $((FAIL > 0))

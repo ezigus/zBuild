@@ -39,9 +39,9 @@
 # DR9 [change] (ADR-065) a run's later stage reads a design another stage of
 #             the run already read with no jq; a design that changed is read
 #             afresh, never served from what was kept
-# DR8 [change] a finding of a stage that keeps no records yet (a lens: #2679)
-#              is answered in the same form, by its id; the answer reaches
-#              design's result (data.answers), where that check reads it
+# DR8 [change] (#2679) a lens's finding, in its records, is answered by its id
+#              like any other: the answer is in design's records, where the
+#              lens's check reads it
 # DR7 [change] every reader reads the records by their fields: the contract
 #              (earlier_acceptance_contract finds design's records), its SPEC
 #              ids, statuses, words, covers and parts, the wiring, the steps'
@@ -178,15 +178,12 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
-( source "$REPO_ROOT/scripts/lib/stage-result.sh"
-  stage_result_write "$ART/lens-scope-result.json" fail "a SPEC goes beyond the issue" '{"findings":[{"id":"RLSCP-1","text":"DSPRNT-1 prints more than asked"}]}' ) >/dev/null 2>&1
-W=('RLSCP-1: wrong — the issue asks for the value printed')
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" review-lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","kinds":["design-part"]}' >/dev/null )
+W=('LSSCOP-1: wrong — the issue asks for the value printed')
 _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
-# shellcheck source=../../scripts/lib/judge-held.sh
-source "$REPO_ROOT/scripts/lib/judge-held.sh"
-_ja=""; judge_answers_to_v _ja "$ART" RLSCP
-assert_eq "[DR8] ...it reaches design's result, where the lens's check reads it" "RLSCP-1: wrong — the issue asks for the value printed" "$_ja"
+assert_eq "[DR8] ...it is in design's records, where the lens's check reads it" "wrong|the issue asks for the value printed" \
+    "$(_rec '[.answers[]? | select(.id == "LSSCOP-1")][-1] | "\(.state)|\(.text)"')"
 
 # ── DR7 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/acceptance-block.sh

@@ -415,3 +415,18 @@ assert_event_emitted() {
     fi
 }
 
+
+# zb_test_stage_shown <build|test-author|design> <art> — the records the stage's
+# take is shown (#2679): its own and the findings other stages raised for it,
+# drawn as its prompt draws them, by the stage's own message builder. The
+# caller sources the stage's plugin first.
+zb_test_stage_shown() {
+    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
+    case "$1" in
+        build) _build_msg_v m "$art" ;;
+        test-author) _ta_msg_v m "$art" ;;
+        design) _design_view_v m v "$art/design-records.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
+    esac || return 1
+    [[ -e "${fs[0]}" ]] || return 0
+    zb_rec_render_prompt "$m" "${fs[@]}" 2>/dev/null
+}

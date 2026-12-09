@@ -36,7 +36,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # reopened. A holds already stated since the requirement's latest change is not
 # stated again.
 _ia_hold() {
-    local out k t q w qt
+    local out k t q w qt qp="" tk=""
     local -a qw=()
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
     # and each quote, a line each.
@@ -92,11 +92,16 @@ _ia_hold() {
         else
             qt="${q#*|}"; read -ra qw <<< "$qt"
             if [[ "$q" != *"|"* || ${#qw[@]} -lt 3 ]]; then w="$k's quote is not <file> | <a line of at least three words>"
-            elif judge_quote_check_v w "$q" "" "$_IA_REPO"; then continue
+            elif judge_quote_check_v w "$q" "" "$_IA_REPO"; then
+                # #2523: a part nothing asks for in a test file is the tests' to undo.
+                [[ "$t" == unasked ]] && judge_quote_path_v qp "$q" "$_IA_REPO" && [[ -n "$qp" ]] \
+                    && zb_is_test_path "$qp" "$_IA_REPO" && tk+=" $k "
+                continue
             else w="$k's quote $w"; fi
         fi
         _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$w"
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
+    [[ -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg tk "$tk" 'map(if .op == "new" and (.code as $c | $tk | contains(" \($c) ")) then .fields.kinds = ["test"] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
