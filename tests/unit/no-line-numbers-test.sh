@@ -94,9 +94,14 @@ _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=rev
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-_bpw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")"
+# #2679: a lens finding is a record: build's take shows it (zb_test_stage_shown).
+# shellcheck source=../../plugins/agent/build/plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
+_bpw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")$(zb_test_stage_shown build "$ART")"
 assert_contains "[L3] build is shown the lens finding" "$_bpw" "LINE-FINDING the read is unchecked"
-assert_contains "[L3] ...with its file, quote and trigger (#2552), and what the lens would accept (#2569)" "$_bpw" 'LINE-FINDING the read is unchecked (a.sh: "x=1"; happens when: a caller passes this on a normal run; fix: code; ACCEPTED IF: the change no longer does this)'
+assert_contains "[L3] ...with what the lens would accept (#2569)" "$_bpw" 'LINE-FINDING the read is unchecked — ACCEPTED IF: the change no longer does this'
+assert_contains "[L3] ...its file and quote (#2552)" "$_bpw" 'quote: a.sh | x=1'
+assert_contains "[L3] ...and its trigger (#2552)" "$_bpw" 'trigger: a caller passes this on a normal run'
 assert_not_contains "[L3] ...and no line" "$_bpw" "4242"
 
 # ── L4 / L5 ──────────────────────────────────────────────────────────────────

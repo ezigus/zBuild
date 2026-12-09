@@ -98,7 +98,7 @@ _rl_hold() {
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One
     # that is not there is a soft problem (asked again once) and marks its
     # finding unchecked, so a reply still wrong keeps the rest.
-    local unc="{}"
+    local unc="{}" tk=""
     while IFS=$'\x1f' read -r t k q; do
         [[ -n "$k" ]] || continue
         # A question's words, and those that close one, are the issue's: checked against it.
@@ -110,6 +110,8 @@ _rl_hold() {
             continue
         fi
         f="${q%% | *}"; f="${f//[[:space:]]/}"
+        # #2599: a finding about a test file is the tests' to fix, whatever kind it named.
+        [[ -n "$f" ]] && zb_is_test_path "$f" "$_RL_REPO" && tk+=" $k"
         judge_quote_check_v w "$q" "" "$_RL_REPO" && continue
         if [[ -n "${_RL_BASE:-}" && -n "$f" ]]; then
             old="$(git -C "$_RL_REPO" show "$_RL_BASE:$f" 2>/dev/null)" && _judge_holds "$old" "${q#* | }" && continue
@@ -118,9 +120,11 @@ _rl_hold() {
         _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"
         unc="$(jq -c --arg k "$k" --arg w "its quote $w" '. + {($k): $w}' <<< "$unc")"
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
-    # Only when one is unchecked, or left out, does a jq change the ops (ADR-065).
-    [[ "$unc" == "{}" && -z "$drop" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" --arg d "$drop " '
-        map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not) | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
+    # Only when one is unchecked, left out or about a test file does a jq change the ops (ADR-065).
+    [[ "$unc" == "{}" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" --arg d "$drop " --arg tk "$tk " '
+        map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
+            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
+            | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.kinds = ["test"] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
