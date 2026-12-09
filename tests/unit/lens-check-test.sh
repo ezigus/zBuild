@@ -37,6 +37,8 @@
 #              change, one a test must fix names the test: each reaches its stage
 # K18 [change] (review on #2556) a lens finding the issue wrong stops the run
 #              whatever type its message is
+# K19 [change] (#2679) a confirmed finding keeps its own words: the stage that
+#              fixes it is shown what is wrong, not the check's reason
 # (K16 retired, #2679: a finding is a record line with its fields; there is no
 #  string form to refuse.)
 set -uo pipefail
@@ -131,6 +133,9 @@ assert_contains "[K3] ...its file and severity" "$_cp" "core/x.sh"
 assert_eq "[K2] the finding's record keeps its trigger, for the stage that fixes it" "a template turns the guard on through outside config" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.trigger')"
 assert_eq "[K3] the finding stands: the lens fails" "fail" "$(_out .outcome)"
+_k19f="$ART/lens-red-team-records.json"; _k19i="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+_k19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_k19i" "" "$_k19f")" "$_k19f" 2>/dev/null)"
+assert_contains "[K19] a confirmed finding is shown by its own words" "$_k19" "$_k19i: confirmed — guard_off turns the safety check off"
 LENS_REPLY='{"score":10,"findings":[]}'
 _lens
 assert_eq "[K3] a lens with no findings makes no check call" "0" "$(_n check)"

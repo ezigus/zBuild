@@ -147,7 +147,8 @@ _rl_check_hold() {
                 elif $o.to == "overturned" and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is overturned with no quote: quote: <file> | <the line that shows it cannot happen>"]
                 elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != "open" then .to = "closed" else . end
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
-                else .ops += [$o | .at = $now] end
+                # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
+                else .ops += [$o | .at = $now | if .to == "confirmed" then .note = {} else . end] end
             # A confirmed one confirmed again reads as a note on its record: it stays as it is.
             elif $o.op == "note" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == "confirmed" then .seen[$o.id] = true
             else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: confirmed, overturned or closed"] end)
