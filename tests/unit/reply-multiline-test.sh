@@ -20,10 +20,9 @@
 # Q1 [change] intake keeps a requirement carried on with "| " whole (#2678:
 #             the reply form), and a missing one that
 #             holds ';' stays one requirement
-# Q2 [change] issue-acceptance keeps a wrapped UNMET whole (#2464: its WHY and
-#             QUOTE on the lines that continue it)
-# (Q3-Q6: design's check, test-author and its check, and build answer in the
-#  record form, where a line starting "| " carries on: record-reply-test.sh P3.)
+# (Q2-Q6: issue-acceptance (#2679), design's check, test-author and its
+#  check, and build answer in the record form, where a line starting "| "
+#  carries on: record-reply-test.sh P3.)
 # Q7 [change] a COMMIT_SUMMARY whose text is on the next line is read
 set -uo pipefail
 
@@ -84,25 +83,6 @@ _q1="$(jq -r '.records[] | select(.kind == "requirement") | .text' "$TEST_TEMP_D
 assert_contains "[Q1] a requirement carried on with \"| \" is kept whole (#2678: the reply form)" "$_q1" "the gate must reject a test that passes on the old code"
 assert_contains "[Q1] a missing requirement holding ';' stays one" "$_q1" "retries 3 times; on the last failure it exits 2"
 assert_eq "[Q1] ...three requirements, not four" "3" "$(jq '[.records[] | select(.kind == "requirement")] | length' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
-
-# ── Q2 ───────────────────────────────────────────────────────────────────────
-(
-    ad="$TEST_TEMP_DIR/q2/state/artifacts"; sd="${ad%/artifacts}"; mkdir -p "$ad"
-    git -C "$TEST_TEMP_DIR/q2" init -q -b main >/dev/null 2>&1
-    printf '{"schema_version":1}\n' > "$sd/pipeline-state.json"
-    printf '# Design\n```acceptance\nSPEC-1[code]: x\nTESTFILES:\nSPEC-1: tests/a.sh\nWIRING: none\n```\n' > "$ad/design.md"
-    zb_test_issue_output "$sd" "ISSUE-TEXT: the retry is bounded" >/dev/null
-    printf 'diff --git a/foo.sh b/foo.sh\n' > "$ad/d.patch"
-    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design.md" --arg p "$ad/d.patch" \
-        '{schema_version:2, stage:"issue-acceptance", inputs:{a:$g, b:$d, c:$p}}' > "$sd/idx.json"
-    source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf 'UNMET: [fix-code] the retry | WHY: the timeout is not applied to the retry path,\n  so a hung retry blocks forever | ACCEPTED IF: the retry is bounded | QUOTE: "the retry is bounded"\n'; }
-    ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \
-        issue_acceptance_run issue-acceptance "$sd/pipeline-state.json" >/dev/null 2>&1
-)
-_q2="$TEST_TEMP_DIR/q2/state/artifacts/issue-acceptance-result.json"
-assert_contains "[Q2] a wrapped UNMET is kept whole" "$(jq -r '[.data.unmet[]?, .data.findings[]?.text?] | map(strings) | join("\n")' "$_q2" 2>/dev/null)" "so a hung retry blocks forever"
-assert_contains "[Q2] ...with the quote on its continued line" "$(jq -r '.data.unmet[0] // ""' "$_q2" 2>/dev/null)" '"the retry is bounded"'
 
 # ── Q7 ───────────────────────────────────────────────────────────────────────
 (
