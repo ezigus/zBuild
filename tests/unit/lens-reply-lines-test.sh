@@ -50,10 +50,14 @@ out="$A/lens-rl.json"; rec="$A/lens-rl-records.json"
 PX=""; _rl_prefix_v PX rl
 _RQ="$TEST_TEMP_DIR/calls"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local r; for r in "$@"; do printf '%s\n' "$r"; done > "$_RQ/replies"; }
-# shellcheck disable=SC2329  # invoked by the sourced plugin
-route_to_model() { zb_test_lens_check_answer "$2" && return 0
-    local n; n=$(( $(cat "$_RQ/n") + 1 )); printf '%s' "$n" > "$_RQ/n"; printf '%s' "$2" > "$_RQ/prompt-$n.txt"
+export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_RUN_ID=rl ZBUILD_STAGE_TRY=1
+mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+_rq_reply() { zb_test_lens_check_answer "$1" && return 0
+    local n; n=$(( $(cat "$_RQ/n") + 1 )); printf '%s' "$n" > "$_RQ/n"; printf '%s' "$1" > "$_RQ/prompt-$n.txt"
     printf '%b' "$(sed -n "${n}p" "$_RQ/replies")"; }
+# The model, at the router's own wrapper (ADR-012).
+# shellcheck disable=SC2329  # invoked by the router
+_route_call_claude() { _ROUTE_RESPONSE="$(_rq_reply "$2")"; }
 _lens() { ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
     _review_lens_run_inner rl "" "$A/diff.patch" "$out" "$A" >/dev/null 2>&1; }
 _calls() { cat "$_RQ/n"; }

@@ -159,9 +159,9 @@ own-code|tests/unit/core-pipeline-cycle-stall-break-test.sh|_cycle_tree_fingerpr
 own-code|tests/unit/pr-open-detached-head-test.sh|( cd "$REPO" && zbuild_keep_head_on_branch() { ZBUILD_HEAD_OUTCOME="error"; return 2; }
 own-code|tests/unit/pr-open-detached-head-test.sh|( cd "$REPO" && zbuild_keep_head_on_branch() { ZBUILD_HEAD_OUTCOME="error"; return 2; }
 own-code|tests/unit/design-check-every-part-test.sh|route_to_model() { printf '%s' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
-own-code|tests/unit/finding-goes-to-fixer-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
+own-code|tests/unit/finding-goes-to-fixer-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
 own-code|tests/unit/lens-check-test.sh|route_to_model() {
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
 own-code|tests/unit/checks-see-source-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
@@ -191,7 +191,7 @@ own-code|tests/unit/runner-stage-dispatch-eb-emit-guard-test.sh|plugin_hook_call
 own-code|tests/unit/test-author-owns-test-folders-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-owns-test-folders-test.sh|route_to_model() { zb_test_check_ok "$2"; }
 own-code|tests/unit/review-lens-report-merge-base-bundle-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
-own-code|tests/unit/review-lens-report-merge-base-bundle-test.sh|route_to_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}'; return 0; }
+own-code|tests/unit/review-lens-report-merge-base-bundle-test.sh|route_to_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}' "$2"; return 0; }
 own-code|tests/unit/test-author-already-done-test.sh|route_to_model_loop() {
 own-code|tests/unit/test-author-already-done-test.sh|route_to_model() {
 own-code|tests/unit/init-state-write-check-test.sh|emit_event() {
@@ -199,10 +199,10 @@ own-code|tests/unit/init-state-write-check-test.sh|atomic_write() { cat > /dev/n
 own-code|tests/unit/design-prompt-scope-charter-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|atomic_write() { local dest="$1"; cat - > "$dest"; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/map-findings-reach-stages-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
+own-code|tests/unit/map-findings-reach-stages-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
 own-code|tests/unit/design-prior-hypothesis-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-prior-hypothesis-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|tests/unit/topic-vocabulary-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
+own-code|tests/unit/topic-vocabulary-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
 own-code|tests/unit/design-status-check-test.sh|route_to_model() { printf '%s' "$2" > "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/design-steps-code-only-test.sh|route_to_model() {
 own-code|tests/unit/design-steps-code-only-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
@@ -289,7 +289,6 @@ own-code|tests/unit/build-lib-source-wiring-test.sh|emit_event() { return 0; }
 own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
 own-code|tests/unit/core-output-destinations-test.sh|atomic_write() { cat >/dev/null; return 1; }
 own-code|tests/unit/reply-multiline-test.sh|route_to_model() {
-own-code|tests/unit/reply-multiline-test.sh|route_to_model() { printf 'UNMET: [fix-code] the retry | WHY: the timeout is not applied to the retry path,\n  so a hung retry blocks forever | ACCEPTED IF: the retry is bounded | QUOTE: "the retry is bounded"\n'; }
 own-code|tests/unit/test-helpers-skip-guard-test.sh|strip_ansi() {
 own-code|tests/unit/no-guard-paths-test.sh|_scan() {
 own-code|tests/unit/persona-agent-delivery-test.sh|provider_anthropic_persona_args() { return 1; }
@@ -298,7 +297,7 @@ own-code|tests/unit/build-diff-cumulative-test.sh|route_to_model_loop() {
 own-code|tests/unit/build-diff-cumulative-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/unit/build-diff-cumulative-test.sh|apply_scope_redaction() {
 own-code|tests/unit/build-diff-cumulative-test.sh|route_to_model_loop() {
-own-code|tests/unit/judge-change-list-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER"; }
+own-code|tests/unit/judge-change-list-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER" "$2"; }
 own-code|tests/unit/judge-change-list-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/judge-change-list-test.sh|stage_prompt_compose_parts() { printf '%s' "${@: -1}"; }
 own-code|tests/unit/build-design-decisions-test.sh|route_to_model_loop() {
@@ -395,7 +394,7 @@ own-code|tests/unit/judge-quotes-test.sh|route_to_model() { zb_test_lens_check_a
 own-code|tests/unit/scripts-lib-run-captured-command-test.sh|template_stage_io_dests() {
 own-code|tests/unit/test-slow-file-check-test.sh|acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" pass ok; }
 own-code|tests/unit/judge-events-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'MET: the flag\n'; }
+own-code|tests/unit/judge-events-test.sh|route_to_model() { printf 'x\n' >> "$_C"; printf 'RQFLAG-1: holds — the flag is read\n'; }
 own-code|tests/unit/judge-events-test.sh|route_to_model() { printf '{"score":9,"findings":[]}'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model_loop() { cp "$2" "$RAW/build.txt"; _ROUTE_LOOP_TERMINATED_REASON=done_sentinel; return 1; }
@@ -483,23 +482,19 @@ own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|zbuild_claim_acquire(
 own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|plugin_hook_call() {
 own-code|tests/unit/build-checks-own-output-test.sh|_build_stage_run_inner() {
 own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/called"; return 0; }
-own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
+own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
 own-code|tests/unit/cycle-g2-timeout-abandon-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/plugin-build-prompt-render-test.sh|route_to_model_loop() {
 own-code|tests/unit/plugin-build-prompt-render-test.sh|apply_scope_redaction() {
-own-code|tests/unit/lens-fail-rule-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}"; return 0; }
+own-code|tests/unit/lens-fail-rule-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
 own-code|tests/unit/call-hook-test.sh|judge_base_dir_v() { local -n _b="$1"; _b="$BASE"; }
 own-code|tests/unit/call-hook-test.sh|stage_prompt_compose_parts() { printf '%s' "${@: -1}"; }
 own-code|tests/unit/call-hook-test.sh|route_to_model_loop() {
-own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { printf '%s' "$2" >> "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
-own-code|tests/unit/checks-accepted-if-test.sh|resolve_tier() { printf 'T2'; }
-own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" >> "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "$LENS_REPLY"; }
+own-code|tests/unit/checks-accepted-if-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" >> "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "$LENS_REPLY" "$2"; }
 own-code|tests/unit/stage-io-large-capture-test.sh|template_stage_io_dests()      { printf 'file\n'; }
 own-code|tests/unit/stage-io-large-capture-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-large-capture-test.sh|template_stage_io_redact()     { printf ''; }
 own-code|tests/unit/intake-unclear-test.sh|route_to_model() {
-own-code|tests/unit/finding-topics-test.sh|route_to_model() { printf '%s\n' "$_IA_ANSWER"; return 0; }
-own-code|tests/unit/finding-topics-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/stage-latest-output-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/test-result-reason-contract-test.sh|atomic_write() { cat > /dev/null; return 1; }
 own-code|tests/unit/core-output-stage-io-banner-goldens-test.sh|template_stage_io_dests()      { printf 'stdout\n'; }
@@ -711,8 +706,8 @@ own-code|plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh|route_to_
 own-code|plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh|route_to_model() {
 own-code|plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh|_route_resolve_timeout() { printf '300'; }
 own-code|plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh|route_to_model() {
-own-code|plugins/agent/review-lens/tests/review-lens-context-unit-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; zb_test_lens_lines '{"score":9,"findings":[]}'; return 0; }
-own-code|plugins/agent/review-lens/tests/review-lens-context-unit-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}'; return 0; }
+own-code|plugins/agent/review-lens/tests/review-lens-context-unit-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; zb_test_lens_lines '{"score":9,"findings":[]}' "$2"; return 0; }
+own-code|plugins/agent/review-lens/tests/review-lens-context-unit-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines '{"score":7,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"a.sh","category":"x","severity":"medium","line":3,"message":"OLD-BEHAVIOUR","introduced":false},{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"changed","file":"b.sh","category":"y","severity":"low","line":5,"message":"NEW-THING","introduced":true}]}' "$2"; return 0; }
 own-code|plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT_F"; printf '%s' '{"score":9,"findings":[]}'; }
 own-code|plugins/agent/review-lens/tests/review-lens-partial-notes-test.sh|route_to_model() {
 own-code|plugins/agent/review-lens/tests/review-lens-partial-notes-test.sh|route_to_model() { return 124; }
@@ -733,9 +728,9 @@ own-code|plugins/agent/review-lens/tests/review-lens-test.sh|route_to_model() { 
 own-code|plugins/agent/review-lens/tests/review-lens-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; printf '%s' 'not json at all'; return 0; }
 own-code|plugins/agent/review-lens/tests/review-lens-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf 'call\n' >> "$_RL_CALLS"; return 2; }
 own-code|plugins/agent/review-lens/tests/review-lens-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-own-code|plugins/agent/review-lens/tests/review-lens-asks-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY"; }
+own-code|plugins/agent/review-lens/tests/review-lens-asks-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY" "$2"; }
 own-code|plugins/agent/review-lens/tests/review-lens-reask-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0;
-own-code|plugins/agent/review-lens/tests/review-lens-loop-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "$_RLL_REPLY"; }
+own-code|plugins/agent/review-lens/tests/review-lens-loop-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "$_RLL_REPLY" "$2"; }
 own-code|plugins/tool/test/tests/test-test.sh|template_stage_io_dests() {
 own-code|plugins/tool/test/tests/test-test.sh|template_stage_io_tail_lines() { printf '5'; }
 own-code|plugins/tool/test/tests/test-test.sh|template_stage_io_redact() { printf ''; }

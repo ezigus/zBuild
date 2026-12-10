@@ -45,9 +45,13 @@ print_test_section "J3: a lens's problem keeps a quote's ;;"
     printf '%s\n' 'diff --git a/a.sh b/a.sh' '+case x in a) : ;; esac' > "$ART/diff.patch"
     printf 'scope: all\n' > "$TEST_TEMP_DIR/j3-scope.md"
     _N="$TEST_TEMP_DIR/j3-n"; printf 0 > "$_N"
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0
-        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$TEST_TEMP_DIR/j3-p.$n"
-        zb_test_lens_lines '{"findings":[{"accepted_if":"a","trigger":"t","file":"a.sh","severity":"low","message":"m","introduced":true,"quote":"case y in b) : ;; esac"}]}' "$2"; }
+    export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/j3-events" ZBUILD_RUN_ID=j3 ZBUILD_STAGE_TRY=1
+    mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+    _j3_reply() { zb_test_lens_check_answer "$1" && return 0
+        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$1" > "$TEST_TEMP_DIR/j3-p.$n"
+        zb_test_lens_lines '{"findings":[{"accepted_if":"a","trigger":"t","file":"a.sh","severity":"low","message":"m","introduced":true,"quote":"case y in b) : ;; esac"}]}' "$1"; }
+    # The model, at the router's own wrapper (ADR-012).
+    _route_call_claude() { _ROUTE_RESPONSE="$(_j3_reply "$2")"; }
     ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/j3-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
 ) >/dev/null 2>&1
