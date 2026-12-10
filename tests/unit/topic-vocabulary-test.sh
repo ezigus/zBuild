@@ -15,16 +15,13 @@
 #   V2 [change]: every shipped manifest's topics and takes come from them, and
 #                an output routed by topic is named by its topic's word
 #                (<name>-<word>-result.json for <word>-findings)
-#   V3 [change]: a lens finding's fix: word is its topic: it lands in
-#                lens-<id>-<fix>-result.json, whose topic is <fix>-findings
+#   V3 [change]: (#2679) a lens finding's fix: word is the kind its record
+#                names: code → change, test → test, design → design-part
 #   V4 [change]: each lens finding reaches the stage that can fix it, and no
 #                other: code → build, test → test-author, design → design
-#   V5 [change]: issue-acceptance — [fix-code] → its code output; [fix-design]
-#                → design; an unasked part in a test file → test; any other
-#                unasked part → code; an unmarked UNMET or UNSURE line says
-#                nothing of what must change, so it goes to design, test and
-#                code; an UNSURE line with a mark goes by its mark (review on
-#                #2569)
+#                (#2679: in the records each stage's take is shown)
+#   (V5 retired, #2679: issue-acceptance's findings are records naming the
+#    kinds that must change — tests/unit/issue-acceptance-test.sh SPEC-3, UT1)
 #   V6 [change]: the acceptance check, each finding to every stage that can fix
 #                it — a test failing on the new code → code and test; a test
 #                passing on the old code → design (the code may already do it:
@@ -106,7 +103,8 @@ while read -r _m _p _t; do
     _n=$((_n + 1))
     [[ "$_t" == "${BASH_REMATCH[1]}-findings" && " $_VOCAB " == *" $_t "* ]] || _bad+="${_m#"$REPO_ROOT"/} ${_p##*/}=$_t; "
 done <<< "$_routed"
-assert_gt "[V2] outputs are routed by topic" "$_n" "8"
+# #2679: findings are records, shown by kind; only a hand-on is still routed.
+assert_gt "[V2] an output is routed by topic" "$_n" "0"
 assert_eq "[V2] each routed output's file is named by its topic's word" "" "$_bad"
 
 # ── V3 / V4 ──────────────────────────────────────────────────────────────────
@@ -125,24 +123,15 @@ _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=rev
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
 
-print_test_section "V3: a lens finding's fix: word is its topic"
-_lens_topic() {   # <word> — the topic the lens manifest gives lens-<id>-<word>-result.json
-    awk -v w="-$1-result.json" 'function out() { if (index(p, w)) print t; p = ""; t = "" }
-        /^  - id:/{ out() } /^    path:/{ p=$2 } /^    topic:/{ t=$2 } END{ out() }' \
-        "$REPO_ROOT/plugins/agent/review-lens/manifest.yaml"
-}
-for _w in code test design; do
-    _W="$(tr '[:lower:]' '[:upper:]' <<< "$_w")"
-    assert_contains "[V3] fix: $_w lands in lens-correctness-$_w-result.json" \
-        "$(_texts "$ART/lens-correctness-$_w-result.json")" "FIX-$_W"
-    assert_eq "[V3] ...whose topic is $_w-findings" "$_w-findings" "$(_lens_topic "$_w")"
-done
-assert_file_not_exists "[V3] no lens output under the old word change" "$ART/lens-correctness-change-result.json"
+print_test_section "V3: a lens finding's fix: word is the kind it names"
+_kind_of() { jq -r --arg m "$1" '[.records[]? | select(.kind == "finding" and (.text | contains($m))) | .fields.kinds | join(",")] | join(";")' "$ART/lens-correctness-records.json" 2>/dev/null; }
+assert_eq "[V3] fix: code names the change" "change" "$(_kind_of FIX-CODE)"
+assert_eq "[V3] fix: test names the test" "test" "$(_kind_of FIX-TEST)"
+assert_eq "[V3] fix: design names a design part" "design-part" "$(_kind_of FIX-DESIGN)"
 
 print_test_section "V4: each reaches the stage that can fix it, and no other"
-_pw() {   # <stage> — its Previous work, from the index the engine writes for it
-    local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
-    _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
+_pw() {   # <stage> — the records its take is shown, drawn by its own message builder
+    ( source "$REPO_ROOT/plugins/agent/$1/plugin.sh" >/dev/null 2>&1; zb_test_stage_shown "$1" "$ART" )
 }
 B="$(_pw build)"; TA="$(_pw test-author)"; D="$(_pw design)"
 assert_contains "[V4] build is shown fix: code" "$B" "FIX-CODE"
@@ -154,37 +143,6 @@ assert_not_contains "[V4] ...nor fix: design" "$TA" "FIX-DESIGN"
 assert_contains "[V4] design is shown fix: design" "$D" "FIX-DESIGN"
 assert_not_contains "[V4] ...and not fix: code" "$D" "FIX-CODE"
 assert_not_contains "[V4] ...nor fix: test" "$D" "FIX-TEST"
-
-# ── V5 ───────────────────────────────────────────────────────────────────────
-print_test_section "V5: issue-acceptance's outputs by what must change"
-# shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
-D5="$TEST_TEMP_DIR/ia"; mkdir -p "$D5"
-_IA_ANSWERS=()
-_ia_write "$D5" fail "x" '["[fix-code] R1 CODE-UNMET","[fix-design] R2 DESIGN-UNMET","R3 PLAIN-UNMET"]' \
-    '["R4 PLAIN-UNSURE","[fix-design] R5 DESIGN-UNSURE"]' '' \
-    '["[fix-test] TEST-UNASKED","CODE-UNASKED"]'
-_c5="$(_texts "$D5/issue-acceptance-code-result.json")"
-_d5="$(_texts "$D5/issue-acceptance-design-result.json")"
-_t5="$(_texts "$D5/issue-acceptance-test-result.json")"
-assert_contains "[V5] code output: [fix-code]" "$_c5" "R1 CODE-UNMET"
-assert_contains "[V5] ...and an unasked part outside the tests" "$_c5" "CODE-UNASKED"
-assert_not_contains "[V5] ...and not [fix-design]" "$_c5" "DESIGN-UNMET"
-assert_contains "[V5] design output: [fix-design]" "$_d5" "R2 DESIGN-UNMET"
-assert_not_contains "[V5] ...and not [fix-code]" "$_d5" "CODE-UNMET"
-assert_contains "[V5] test output: an unasked part in a test file" "$_t5" "TEST-UNASKED"
-assert_contains "[V5] [fix-code] reaches the test output too: the code or its tests must change" "$_t5" "R1 CODE-UNMET"
-for _o in code design test; do
-    _ot="$(_texts "$D5/issue-acceptance-$_o-result.json")"
-    assert_contains "[V5] an unmarked UNMET line reaches the $_o output" "$_ot" "R3 PLAIN-UNMET"
-    assert_contains "[V5] an unmarked UNSURE line reaches the $_o output" "$_ot" "R4 PLAIN-UNSURE"
-done
-assert_contains "[V5] an UNSURE line marked [fix-design] reaches design" "$_d5" "R5 DESIGN-UNSURE"
-assert_not_contains "[V5] ...and not code" "$_c5" "R5 DESIGN-UNSURE"
-assert_not_contains "[V5] ...nor test" "$_t5" "R5 DESIGN-UNSURE"
-assert_not_contains "[V5] ...and its text keeps no mark" "$_d5" "[fix-design] R5"
-_own5="$(_texts "$D5/issue-acceptance-result.json")"
-assert_eq "[V5] its own result holds each finding once" "1" "$(grep -o 'R3 PLAIN-UNMET' <<< "$_own5" | grep -c .)"
 
 # ── V6 ───────────────────────────────────────────────────────────────────────
 print_test_section "V6: each acceptance problem names who fixes it"
@@ -242,8 +200,12 @@ done
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
 _update_stage_status "$STATE/pipeline-state.json" test complete
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
+_prev() {   # <stage> — its Previous work, from the index the engine writes for it
+    local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
+    _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
+}
 for _s in design test-author build issue-acceptance; do
-    _out="$(_pw "$_s")"; _rc=$?
+    _out="$(_prev "$_s")"; _rc=$?
     assert_eq "[V7] $_s's Previous work is written" "0" "$_rc"
     assert_not_contains "[V7] ...and holds no finding from an old topic's file" "$_out" "OLD-NAME"
 done
