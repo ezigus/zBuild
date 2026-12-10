@@ -474,7 +474,6 @@ own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|runner_read_stage_rea
 own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|zbuild_claim_acquire() { return 0; }
 own-code|tests/unit/runner-cycle-rc-action-mapping-test.sh|plugin_hook_call() {
 own-code|tests/unit/build-checks-own-output-test.sh|_build_stage_run_inner() {
-own-code|tests/unit/finding-answers-test.sh|route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/called"; return 0; }
 own-code|tests/unit/cycle-g2-timeout-abandon-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/plugin-build-prompt-render-test.sh|route_to_model_loop() {
 own-code|tests/unit/plugin-build-prompt-render-test.sh|apply_scope_redaction() {

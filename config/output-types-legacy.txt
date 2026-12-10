@@ -35,7 +35,6 @@ pr-open-summary.md@1
 pr-result.json@1
 report.md@1
 review-lens-summary.md@1
-routed-findings.json@1
 scope-manifest.md@1
 teardown-result.json@1
 teardown-summary.md@1

@@ -15,7 +15,9 @@
 #             decided with the user 2026-12-03, ADR-077 §8; #2649 read such
 #             lines as they were)
 # (R2, R3: design's steps and build's answers are records now, read by the one
-#  record reader — record-reply-test.sh, build-reply-form-test.sh.)
+#  record reader — record-reply-test.sh, build-reply-form-test.sh. R3's last
+#  part, the reason of a decorated not mine, went with the old answer line,
+#  #2679: a record line with marks around its words is refused, ADR-077 §8.)
 # R4 [change] (#2678) test-author's already-done report, a record of its own, is
 #             never dropped either: a line it cannot read is named for the model
 # R5 the lens is shown each not-needed step answer build's summary carries
@@ -97,7 +99,7 @@ for _form in '**COMMIT_SUMMARY:** guard the resume read' '- COMMIT_SUMMARY: guar
     assert_eq "[#2649/R6] ...and build's commit subject is it, not the plan's title" "guard the resume read" "${_r%%$'\n'*}"
 done
 
-print_test_section "R6: a summary keeps its own marks; R3: the shared not-mine reader (issue-acceptance's hand-off)"
+print_test_section "R6: a summary keeps its own marks"
 for _cs in 'rename foo_' 'guard `x`' 'fix glob a*'; do
     assert_eq "[#2649/R6] the summary '$_cs' keeps its own last character" "$_cs" \
         "$(_route_parse_commit_summary_line "COMMIT_SUMMARY: $_cs")"
@@ -117,14 +119,6 @@ assert_eq "[#2649/R6] a backticked label leaves the summary's own closing backti
     "$(_route_parse_commit_summary_line '`COMMIT_SUMMARY`: rename `foo` to `bar`')"
 assert_eq "[#2649/R6] ...an underscore-marked label its last _" "keep snake_" "$(_route_parse_commit_summary_line '_COMMIT_SUMMARY_: keep snake_')"
 assert_eq "[#2649/R6] ...and two bold spans are not one wrapping the text" "**a** and **b**" "$(_route_parse_commit_summary_line 'COMMIT_SUMMARY: **a** and **b**')"
-_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine — design must fix it**'
-assert_eq "[#2649/R3] a bold-wrapped not mine's reason has no stray marks" "design must fix it" "$_nmw"
-
-_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: **Not mine** — the fix is in **design**'
-assert_eq "[#2649/R3] a self-closed not mine leaves its reason's own marks" "the fix is in **design**" "$_nmw"
-_nmw=""; zb_answer_not_mine_v _nmw 'TAFND-1: `not mine` — see `foo`'
-assert_eq "[#2649/R3] ...a backticked one too" 'see `foo`' "$_nmw"
-
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))
