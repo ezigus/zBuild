@@ -306,7 +306,7 @@ issue_acceptance_run() {
     # ADR-060 §6, ADR-077 §8: the reply in the record form, through the one
     # take: an answer that cannot be used is asked again once; a failed call is not.
     local rc=0
-    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root" _IA_SAID=""
+    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
@@ -324,7 +324,7 @@ issue_acceptance_run() {
             return 1 ;;
     esac
     local _rm=""
-    if ! _rm="$(_ia_records_close "$rec" "$req_f" "$_IA_SAID" 2>&1)"; then
+    if ! _rm="$(_ia_records_close "$rec" "$req_f" "${_ZB_REC_HOLD_X[0]:-}" 2>&1)"; then
         _ia_write "$art" broken "issue-acceptance could not write its records: ${_rm:-the records write failed}"
         return 1
     fi

@@ -86,7 +86,6 @@ _ia_hold() {
         | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions} | tojson),
             ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
-    _IA_SAID="${_ZB_REC_HOLD_X[0]:-}"
     # Every quote is checked. A question's that is not the issue's makes the
     # answer unusable; a finding's that is not there costs only it (#2598): a
     # soft problem (asked again once), and the finding kept marked unchecked.
@@ -118,7 +117,7 @@ _ia_hold() {
 }
 
 # _ia_records_close <records> <requirements-records> [said] — the mechanical
-# check after a take (<said>: what its reply said, _IA_SAID): each open finding
+# check after a take (<said>: what the reply the take wrote said, its hook's first field): each open finding
 # about a requirement or limit now answered holds, or one intake no longer
 # lists, is closed; each open unasked finding or question not raised again is
 # closed. Rc of the write; 0 with nothing to change.

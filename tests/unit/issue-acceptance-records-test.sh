@@ -148,6 +148,7 @@ print_test_section "IAR7: a question"
 _setup s7
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
 _run
+assert_eq "[IAR7] a question fails nothing: every requirement holds, so the stage passes" "pass" "$(_res .outcome)"
 assert_eq "[IAR7] a question finding about the requirement, for the issue's words" "question|RQINDX-1|issue-text" \
     "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"')"
 _setup s7b
@@ -168,6 +169,12 @@ _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCE
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR8] a quote not in its file, twice → asked again, then fail" "2|fail" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 assert_eq "[IAR8] ...the finding kept, marked unchecked" "1" "$(_recs '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length')"
+
+_setup s8c   # the take keeps the first reply when the re-ask is unusable: the stage reads that reply, not the rejected one
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_IAR_ANSWER_2=$'RQINDX-1: holds — read\n\nRQPUSH-1: holds — reported'; _run
+assert_eq "[IAR8] a kept first reply is the one the stage reads: its unmet finding stays open, the stage fails" "2|fail|open" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
 print_test_section "IAR9: every open requirement judged each run"
 _setup s9
