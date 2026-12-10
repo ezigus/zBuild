@@ -112,8 +112,7 @@ personas:
 
 outputs:
   # #2569 (ADR-071 §1): its check finds what a test must change: test-findings,
-  # which only test-author takes — build may not edit a test. What only design
-  # can fix reaches it through test_author_handoff below.
+  # which only test-author takes — build may not edit a test.
   - id: test_author_result
     topic: test-findings
     description: "the tests written for each requirement, with each file's fingerprint, and its answers to the findings it was shown (its own findings are its records)"
@@ -122,21 +121,6 @@ outputs:
     format: json
     required: true
     primary: true
-  # #2565 (ADR-054 §6a, ADR-071 §1): a try that changed nothing and answered a
-  # finding wrong or not mine hands it on here — a test that cannot meet its
-  # SPEC is the design's to change, so design is shown it (#2569: design-findings).
-  # #2677: what test-author raises for design (a SPEC no test can prove, a
-  # requirement the old code already meets) is its records, and a "not mine"
-  # to a record an answer there; this holds what the engine's handoff writes
-  # and "not mine" to findings of stages not yet moved to records.
-  - id: test_author_handoff
-    topic: design-findings
-    description: "findings test-author's last try changed nothing for and answered wrong or not mine, and its not mine to a design finding of a stage not yet moved to records, with its answer"
-    path: "${artifact_dir}/test-author-design-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-    handoff: true
   # #2677 (ADR-077): what it raises (its check's findings, what only design
   # can fix) and its answers to other stages' records.
   - id: test_author_records

@@ -19,8 +19,8 @@
 # (#2679: a lens's findings are records, routed by the kinds that must change;
 #  a stage is shown them by its take — zb_test_stage_shown — not Previous work)
 # F4 [change] (#2569, reverses #2491) test-author's check finding is a test's
-#             to fix: design is not shown it; one test-author cannot fix reaches
-#             design as its handoff (tests/unit/no-change-handoff-test.sh H7)
+#             to fix: design is not shown it; one test-author cannot fix is
+#             raised as a record about design's (ADR-077; the hand-off is gone)
 #
 # #1805 run 42523805245: two topics each carried two kinds of item, so a finding
 # reached a stage that could not fix it.

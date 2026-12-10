@@ -13,8 +13,6 @@ _ZBUILD_JUDGE_LOADED=1
 _ZB_JUDGE_DIR="${BASH_SOURCE[0]%/*}"
 # shellcheck source=reply-units.sh
 source "$_ZB_JUDGE_DIR/reply-units.sh"
-# shellcheck source=stage-answers.sh
-source "$_ZB_JUDGE_DIR/stage-answers.sh"
 # shellcheck source=judge-quotes.sh
 source "$_ZB_JUDGE_DIR/judge-quotes.sh"
 # shellcheck source=judge-changed.sh

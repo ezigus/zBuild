@@ -1,6 +1,6 @@
 # ADR-054: Stage Contract
 
-**Status:** Accepted (2026-08-09); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree)
+**Status:** Accepted (2026-08-09); amended 2026-12-10 (#2679 follow-up, §6a: a try that changed nothing hands nothing on); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Amended:** 2026-11-08 (#2493) — §7: a signal that arrives while a signal handler runs is ignored, never handled inside it (Amendment at the end).
@@ -776,9 +776,17 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 
 - **A try that changed nothing keeps its `done` answers when any try of the stage's run this round changed its work** — what was done during the stage counts (ADR-068 §6, amended 2026-11-26): `plugin_hook_call` notes when any try changed the stage's work (`_ATTEMPT_LAST_WORK_CHANGED`, set by `attempt_archive_outputs`: its files, or its tracked repository files for a stage that writes the repository; new findings alone are not a change) and `stage_handoff_unchanged` then sends back no `done`. Its `wrong` and `not mine` are handed on as before. Whether a try is run again still asks only what that try changed (`_ATTEMPT_LAST_PROGRESS`). A stage's run within a round is one `plugin_hook_call`: every retry of it runs inside that call (§6a, #2439), so its tries are counted there; a cycle dispatches a member once a round.
 
+## Amendment 2026-12-10 (#2679 follow-up) — §6a: a try that changed nothing hands nothing on
+
+#2679 made every stage's answers records (ADR-077): no result carries an answers list any more. The hand-off step read that list, so it never found anything to hand on. It is removed: `stage_handoff_unchanged`, `stage_handoff_clear`, `scripts/lib/stage-handoff.sh` and the `handoff: true` output mark (test-author's `test_author_handoff` was the only one).
+
+- **A last try that changed nothing, its findings the same, is still not run again** (`_ATTEMPT_LAST_PROGRESS` false, `stage_retry_next`).
+- **What it answered goes where every answer goes:** a not mine or wrong is an answer on the record, shown to the record's creator (ADR-077). The 2026-11-18 and 2026-11-26 amendments' hand-off output, its clearing and its `done`-with-nothing-changed finding are retired with it, and so is the `stage.findings.handed_on` event.
+
 ## Enforced by
 
-- §6a amendment 2026-11-26 (#2627: a done after an earlier try's change stands) → `tests/unit/no-change-handoff-test.sh` H12
+- §6a amendment 2026-12-10 (#2679 follow-up: a try that changed nothing hands nothing on) → `tests/unit/stage-retry-test.sh` R4 (still not run again); `tests/unit/stage-takes-topics-test.sh` T7 (test-author has no hand-off output)
+- §6a amendment 2026-11-26 (#2627: a done after an earlier try's change stands) → (no-change-handoff-test.sh H12, gone with the hand-off, 2026-12-10: a stage's answers are records, ADR-077)
 
 - §6 amendment 2026-11-26 (#2616: the linear path names a stop) → `tests/integration/stage-stop-names-cause-test.sh` S8
 
@@ -796,7 +804,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 
 - Amendment 2026-11-20 (#2573: one shared, forgiving reader of test output) → `tests/unit/test-output-reader-test.sh` TR1 (#1764's round 1: the unit file and both `e2e:` files, under three spellings of the staging folder, are findings with their reasons), TR2 (round 2's relative paths are findings), TR3 (the red set holds every failing file, repo-relative), TR4 (every failing file's output reaches the error channel), TR5 (colour codes, a carriage return, a suite name with digits, `_` and `-`; a TIMEOUT's suffix is not the path; a FAIL with no path names no file), TR6 (the runner summary counts every marker), TR7 (no code outside the reader reads the marker or tally lines with a pattern of its own, over a scan that read the engine's files), TR8 (an indented marker or tally is not one), TR9 (a check named like a marker is the reason), TR10 (a green run holding such lines stays green), TR11 (a nested runner fixture makes no finding), TR12 (a path with a space is whole), TR13 (a path that is not a file names none), TR14 (a column-0 `jq: error` line ends a check's message); `tests/unit/run-mutation-empty-dir-clean-gate-test.sh` SPEC-2 (the red set's marker pattern is the reader's)
 
-- §6a amendment 2026-11-18 (#2565: a try that changed nothing hands its findings on) → `tests/unit/no-change-handoff-test.sh` H1 (not run again), H2, H3 (wrong and not mine reach the handoff output; the round ends), H4 (done with nothing changed is a finding back, when no try of the stage's run changed its work), H5 (the budget's last try too), H6 (a try that changed something hands nothing on; the last run's handoff is removed), H10 (a halting outcome hands nothing on and ends no round), H11 (a wrong to another stage's finding is not handed on), H7 (test-author's handoff reaches design), H9 (the event)
+- §6a amendment 2026-11-18 (#2565: a try that changed nothing hands its findings on) → (no-change-handoff-test.sh, gone with the hand-off, 2026-12-10: no result carries answers, so nothing is handed on — a finding answered not mine reaches its records' creator as every record answer does, ADR-077; the rule that a try that changed nothing is not run again stays, `tests/unit/stage-retry-test.sh` R4; retired: H1–H11)
 
 - §11 amendment 2026-11-18 (#2563: only the runner's own tree) → `tests/integration/run-timed-out-test.sh` P1–P4 and `tests/integration/resume-after-run-timeout-test.sh` P4, (was P5 — in `tests/integration/run-timed-out-test.sh` P5) (a process a trap-less stage started is ended), both run under `tests/lib/timeout-child-only-stub.sh` (a `timeout` that dies on TERM and signals only its child)
 

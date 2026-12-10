@@ -32,8 +32,6 @@ source "$_IC_ROOT/scripts/lib/acceptance-block.sh" 2>/dev/null || true
 source "$_IC_ROOT/scripts/lib/earlier-output.sh"
 # shellcheck source=../../../scripts/lib/judge.sh
 source "$_IC_ROOT/scripts/lib/judge.sh"
-# shellcheck source=../../../scripts/lib/stage-handoff.sh
-source "$_IC_ROOT/scripts/lib/stage-handoff.sh"
 # shellcheck source=../../../scripts/lib/merge-base.sh
 declare -F zbuild_resolve_merge_base_v >/dev/null 2>&1 || source "$_IC_ROOT/scripts/lib/merge-base.sh"
 # shellcheck source=../../../scripts/lib/llm-agent.sh

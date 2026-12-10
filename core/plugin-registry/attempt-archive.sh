@@ -61,8 +61,6 @@ attempt_latest_copy() {
 #   P<TAB><raw path>   every declared output path, unresolved
 #   S<TAB><basename>   an output marked `summary: true` — narrative, never work
 #   X<TAB><basename>   the result file (`primary: true`) — what the try did
-#   H<TAB><raw path>   an output marked `handoff: true` — where a try that
-#                      changed nothing hands its findings on (#2565)
 #   R                  capabilities.writes_repository: true
 # A dispatch asks three times (fingerprint before, fingerprint after, archive),
 # so the last manifest's answer is kept; manifests do not change during a run.
@@ -72,21 +70,21 @@ _ATT_FACTS=""
 # in the stage's own process, three times a dispatch.
 _attempt_manifest_facts_read_v() {
     local -n _amf="$1"
-    local line l in_out=0 in_cap=0 p="" s=0 x=0 h=0 out=""
+    local line l in_out=0 in_cap=0 p="" s=0 x=0 out=""
     [[ -f "$2" && -r "$2" ]] || { _amf=""; return 0; }
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_out=1; in_cap=0; continue; fi
         if [[ "$line" =~ ^capabilities:[[:space:]]*$ || "$line" =~ ^[a-zA-Z_] ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
-            p=""; s=0; x=0; h=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
+            p=""; s=0; x=0
             if [[ "$line" =~ ^capabilities:[[:space:]]*$ ]]; then in_cap=1; in_out=0; continue; fi
             in_out=0; in_cap=0
         fi
         (( in_cap )) && [[ "$line" =~ ^[[:space:]]+writes_repository:[[:space:]]*true[[:space:]]*(#.*)?$ ]] && out+="R"$'\n'
         (( in_out )) || continue
         if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+id: ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
-            p=""; s=0; x=0; h=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
+            p=""; s=0; x=0
         fi
         if [[ "$line" =~ ^[[:space:]]+path:[[:space:]]* ]]; then
             l="${line:${#BASH_REMATCH[0]}}"
@@ -95,9 +93,8 @@ _attempt_manifest_facts_read_v() {
         fi
         [[ "$line" =~ ^[[:space:]]+summary:[[:space:]]*true ]] && s=1
         [[ "$line" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && x=1
-        [[ "$line" =~ ^[[:space:]]+handoff:[[:space:]]*true ]] && h=1
     done < "$2"
-    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( h )) && out+="H"$'\t'"$p"$'\n'; fi
+    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
     while [[ "$out" == *$'\n' ]]; do out="${out%$'\n'}"; done
     _amf="$out"
 }
@@ -212,11 +209,9 @@ attempt_outputs_fingerprint_v() {
 # [before] is attempt_outputs_fingerprint taken before the run hook (#2186).
 # Leaves whether this attempt changed its work in _ATTEMPT_LAST_PROGRESS
 # (true|false; empty when there was nothing to compare): the engine's retry
-# reads it in the same shell (stage_retry_next, #2439). #2627: whether it
-# changed its work itself — its files, not only new findings about them — in
-# _ATTEMPT_LAST_WORK_CHANGED (true|false|empty), what a done answer counts.
+# reads it in the same shell (stage_retry_next, #2439).
 attempt_archive_outputs() {
-    _ATTEMPT_LAST_PROGRESS=""; _ATTEMPT_LAST_WORK_CHANGED=""
+    _ATTEMPT_LAST_PROGRESS=""
     local plugin_dir="${1:-}" state_file="${2:-}" stage="${3:-}" rc="${4:-}" before="${5:-}"
     [[ -n "$plugin_dir" && -n "$stage" ]] || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
@@ -312,7 +307,6 @@ attempt_archive_outputs() {
             _outputs+=("$_name" "$_state")
         done <<< "$_after"
     fi
-    _ATTEMPT_LAST_WORK_CHANGED="$_progress"
     # #2460: a try that changed no file but whose result names a problem with
     # its own work its last try did not — build said done with its test still
     # red, a check found something new — left its next try something to act

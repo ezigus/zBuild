@@ -60,7 +60,6 @@
 17	tests/integration/cycle-member-ends-round-test.sh
 17	tests/integration/engine-isolation-test.sh
 17	tests/integration/state-root-isolation-test.sh
-17	tests/unit/no-change-handoff-test.sh
 17	tests/unit/runner-pipeline-end-test.sh
 17	tests/unit/test-author-before-run-test.sh
 16	plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh

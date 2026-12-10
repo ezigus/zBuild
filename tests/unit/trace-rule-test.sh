@@ -70,8 +70,6 @@ assert_eq "[T1] the finding: take it out, or not mine naming who adds" \
 
 # ── T2 ───────────────────────────────────────────────────────────────────────
 print_test_section "T2: build's round traces to its steps and its answers"
-# shellcheck source=../../scripts/lib/stage-answers.sh
-source "$REPO_ROOT/scripts/lib/stage-answers.sh"
 # shellcheck source=../../scripts/lib/test-paths.sh
 source "$REPO_ROOT/scripts/lib/test-paths.sh"
 # shellcheck source=../../plugins/agent/build/lib/steps-specs.sh

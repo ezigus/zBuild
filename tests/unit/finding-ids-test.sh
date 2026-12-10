@@ -12,15 +12,11 @@
 #             finding keeps its id when the list changes, a new one takes the
 #             number after the highest the code has had, removed ones counted,
 #             and a removed id never comes back
-# I2 [change] stage_findings_add numbers from the findings the file holds
-#             (#2679: stage_findings_route, which wrote one output per topic, is
-#             gone)
+# (I2 retired, #2679: nothing adds findings to a result; they are records)
 # I3 [change] later stages are shown each finding by its id, and told to
 #             answer it by its id
-# I4 [change] `ANSWER <id>: …` is read; the old `<label> finding <n>: …` form
-#             still is; the kind of each is read
-# I5 [change] the finding's text travels with the answer: a stage's result
-#             keeps, beside its answers, the text of each finding it answered
+# (I4, I5 retired, #2679 and its follow-up: answers are records, read by the record
+#  reader — stage-record-answers-test.sh; no result carries answers)
 # (I6, I7 retired, #2679: no judge reads answers from results; an answer is a
 #  record that joins the finding it names by the finding's birth stamp, so a
 #  changed list cannot move it — record-view-test.sh V6)
@@ -39,8 +35,6 @@ print_test_header "every finding has a stable id, and an answer names it (#2574 
 setup_test_env "finding-ids"
 # shellcheck source=../../scripts/lib/stage-summary.sh
 source "$REPO_ROOT/scripts/lib/stage-summary.sh"
-# shellcheck source=../../scripts/lib/stage-handoff.sh
-source "$REPO_ROOT/scripts/lib/stage-handoff.sh"
 # shellcheck source=../../scripts/lib/judge.sh
 source "$REPO_ROOT/scripts/lib/judge.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -65,16 +59,6 @@ _j="$(printf 'x\n' | stage_findings_json "$D" DSFND)"
 assert_eq "[I1] another code numbers on its own" "DSFND-1=x" "$(_ids "$_j")"
 assert_eq "[I1] no input: an empty list" "[]" "$(printf '' | stage_findings_json "$D" BUFND)"
 
-# ── I2 ───────────────────────────────────────────────────────────────────────
-print_test_section "I2: stage_findings_add numbers from the same record"
-D2="$TEST_TEMP_DIR/i2"; mkdir -p "$D2"
-# The file and its record made by their writer, stage_findings_json.
-_f2="$(printf 'the code misses it\n' | stage_findings_json "$D2" IAFND)"
-jq -n --argjson f "$_f2" '{data: {findings: $f}}' > "$D2/issue-acceptance-code-result.json"
-stage_findings_add "$D2/issue-acceptance-code-result.json" '[{"text":"a handed-on finding"}]' IAFND
-assert_eq "[I2] stage_findings_add numbers from the same record" "IAFND-1 IAFND-2" \
-    "$(jq -r '[.data.findings[].id] | join(" ")' "$D2/issue-acceptance-code-result.json")"
-
 # ── I3 ───────────────────────────────────────────────────────────────────────
 print_test_section "I3: a finding is shown by its id"
 # shellcheck source=../../scripts/lib/stage-previous-work.sh
@@ -90,28 +74,6 @@ stage_result_write "$D3/old.json" fail "old" '{"findings":[{"n":1,"text":"an old
 assert_eq "[I3] a finding written before ids is listed as before" "- old finding 1 (opened by old): an old one" \
     "$(_sp_findings_for "$D3/old.json" old old none "")"
 assert_contains "[I3] a stage is told to answer a finding by its id" "$(stage_answer_forms)" "ANSWER <its id>: done"
-
-# ── I4 ───────────────────────────────────────────────────────────────────────
-print_test_section "I4: answers by id, and the old form"
-_a=()
-zb_answers_collect_v _a $'ANSWER BUFND-2: not mine — the test must change: tests/x-test.sh: it pins the old label\nANSWER design finding 3: wrong — it holds\nANSWER **BUFND-7 (opened by build)**: done — fixed'
-assert_eq "[I4] three answers read" "3" "${#_a[@]}"
-assert_eq "[I4] an answer by id is keyed by the id" "BUFND-2: not mine — the test must change: tests/x-test.sh: it pins the old label" "${_a[0]}"
-assert_eq "[I4] the old form is still read" "design finding 3: wrong — it holds" "${_a[1]}"
-assert_eq "[I4] an id copied as listed, (opened by …) and all, is the id" "BUFND-7: done — fixed" "${_a[2]}"
-_k=""; zb_answer_kind_v _k "${_a[0]}"; assert_eq "[I4] its kind: not mine" "not mine" "$_k"
-_k=""; zb_answer_kind_v _k "${_a[1]}"; assert_eq "[I4] the old form's kind: wrong" "wrong" "$_k"
-_prompt=$'Previous work:\n- BUFND-2 (opened by build): step 1: the line does not do the step\n- BUFND-7 (opened by build): step 2 has no answer\n- BUFND-8 (opened by build): never answered'
-_ans=()
-zb_answers_finish _ans "$_prompt" $'ANSWER BUFND-2: not mine — the test must change: tests/x-test.sh: why\nANSWER BUFND-7: done — answered it'
-assert_eq "[I4] three findings shown, counted by id" "3" "$_ZB_ANS_SHOWN"
-assert_eq "[I4] the one not answered stays open, by its id" "BUFND-8" "$_ZB_ANS_MISSING"
-
-# ── I5 ───────────────────────────────────────────────────────────────────────
-print_test_section "I5: the finding's text travels with the answer"
-_fj=""; zb_answers_findings_json_v _fj _ans
-assert_eq "[I5] each answered finding's text, as the stage was shown it" \
-    '{"BUFND-2":"step 1: the line does not do the step","BUFND-7":"step 2 has no answer"}' "$(jq -cS . <<< "$_fj")"
 
 cleanup_test_env
 print_test_results

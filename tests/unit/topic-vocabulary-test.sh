@@ -104,9 +104,9 @@ while read -r _m _p _t; do
     _n=$((_n + 1))
     [[ "$_t" == "${BASH_REMATCH[1]}-findings" && " $_VOCAB " == *" $_t "* ]] || _bad+="${_m#"$REPO_ROOT"/} ${_p##*/}=$_t; "
 done <<< "$_routed"
-# #2679: findings are records, shown by kind; only a hand-on is still routed.
-assert_gt "[V2] an output is routed by topic" "$_n" "0"
-assert_eq "[V2] each routed output's file is named by its topic's word" "" "$_bad"
+# #2679: findings are records, shown by kind; the last routed output, test-author's
+# hand-off, went with the hand-off (2026-12-10): no output is routed any more.
+assert_eq "[V2] no output is routed by a findings topic" "0" "$_n"
 
 # ── V4 ───────────────────────────────────────────────────────────────────────
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \

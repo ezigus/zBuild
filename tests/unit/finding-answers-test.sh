@@ -13,26 +13,23 @@
 # - the performance lens graded a finding low and passed, so no stage was given
 #   it, and the next round graded the same finding medium and failed.
 #
-# A1 an answer is done, wrong or not mine; anything else is no answer
+# (A1 retired, 2026-12-10: no engine code reads an answer's word from a reply
+#  line any more — answers are records, read by record-reply.sh)
+# H8 (moved from no-change-handoff-test.sh) the answer forms say done is for
+#    what the stage changed in this round, in any try (#2627)
 # (A2 retired, #2679: every answer is a record in the answerer's file, and the
 #  view joins it to the finding for every reader — record-view-test.sh V6)
 # A3 a working call is told the three forms; a judging call is not
 # A4 only this reply's answers count: a finding answered before is answered again
 # A5 what each answer means; a finding about your own output is yours
-# B1 a finding a stage was shown and did not answer is not asked for (#2491):
-#    no call is made; it is named as not answered, and stays open
-# B2 a stage shown no finding has nothing unanswered
-# B3 the summary lines: what each finding was answered, what was not, or that
-#    no finding was open
+# (B1-B3 and B6 retired, #2679: an answer is a record; one not given leaves the
+#  finding open on the record and shown again — build-reply-form-test.sh BR2;
+#  no result carries answers, so none is carried from one)
 # (B4 retired, #2677/#2678: build answers in its records — an answer kept in
 #  build-records.json, one not given left open and shown again:
-#  plugins/agent/build/tests/build-records-test.sh BR1, build-reply-form-test.sh.)
+#  plugins/agent/build/tests/build-reply-form-test.sh BR2, build-reply-form-test.sh.)
 # B5 issue-acceptance and a lens are told the forms of the shared answer —
 #    fixed, wrong, not-mine — for findings raised about their records (#2679)
-# B6 (#2611 R10) a finding the stage's own latest result, written this run,
-#    answered — the same finding, as shown — and that this try did not answer
-#    keeps that answer (still to be judged); one from an earlier run, or about
-#    a finding whose text changed, does not
 # C1 a lens sends on every finding the change introduced; one below its fail
 #    rule does not fail it, and still reaches the stage that fixes it, its
 #    severity shown (#2679: its record, by build's take)
@@ -58,13 +55,14 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 source "$REPO_ROOT/scripts/lib/judge.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 
-print_test_section "A1: the three answers"
-_k() { local v; zb_answer_kind_v v "$1"; printf '%s' "$v"; }
-assert_eq "[A1] done" "done" "$(_k 'lens-sre-code finding 1: done — the write now emits an event')"
-assert_eq "[A1] wrong" "wrong" "$(_k 'lens-red-team-code finding 1: wrong — the two reads are of different links')"
-assert_eq "[A1] not mine" "not mine" "$(_k 'lens-sre-code finding 2: not mine — a code fix, and test-author writes tests')"
-assert_eq "[A1] ...markdown around the word is read" "not mine" "$(_k 'lens-sre-code finding 2: **not mine** — tests only')"
-assert_eq "[A1] the old 'nothing to do' is no answer" "" "$(_k 'lens-sre-code finding 1: nothing to do — fix: code')"
+print_test_section "H8: done is for what the stage changed this round (#2627)"
+_forms="$(stage_answer_forms)"
+assert_contains "[H8] done is for what the stage changed in this round, in any try" "$_forms" "Answer done for what this stage changed for it in this round, in this try or an earlier one"
+assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms" "when an earlier try made the change, say so"
+if grep -qF "only for what you changed in this call" <<< "$_forms"; then assert_fail "[H8] ...not only this call" "$_forms"
+else assert_pass "[H8] ...not only this call"; fi
+assert_contains "[H8] already right is wrong, and why" "$_forms" "If the finding needs no change because your output is already right, answer wrong, and say why."
+assert_contains "[H8] someone else's is not mine, and who" "$_forms" "If someone else must change something, answer not mine, and say who."
 
 print_test_section "A3: a working call is told the forms; a judging call is not"
 _own=$'## What you own\nWrite x.'
@@ -88,60 +86,6 @@ assert_contains "[A5] a finding about your own output is yours" "$_work" "A find
 assert_contains "[A5] ...and a file you may not touch is asked for" "$_work" "ask for it the way your instructions say"
 _a5_j=1; [[ "$_judge" == *"Only the answers in this reply count"* ]] && _a5_j=0
 assert_eq "[A5] a judging call is told none of it" "1" "$_a5_j"
-
-print_test_section "B1-B3: a finding not answered stays open"
-_P_SHOWN=$'Previous work\n- lens-sre-code finding 1 (opened by review_lenses): the write is silent\n- lens-sre-code finding 2 (opened by review_lenses): the jq error is hidden\n- issue-acceptance finding 1 (opened by issue-acceptance): R2 is not met\nmore'
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '1' > "$TEST_TEMP_DIR/called"; return 0; }
-rm -f "$TEST_TEMP_DIR/called"
-declare -a _ANS=()
-zb_answers_finish _ANS "$_P_SHOWN" $'Fixed it.\nANSWER lens-sre-code finding 1: done — the write emits an event'
-assert_eq "[B1] nothing is asked for: no call is made" "no" "$([[ -f "$TEST_TEMP_DIR/called" ]] && echo yes || echo no)"
-assert_eq "[B1] the answer given is kept" "lens-sre-code finding 1: done — the write emits an event" "$(printf '%s\n' "${_ANS[@]}")"
-assert_eq "[B1] the ones not answered are named" $'lens-sre-code finding 2\nissue-acceptance finding 1' "$_ZB_ANS_MISSING"
-assert_eq "[B1] three findings were shown" "3" "$_ZB_ANS_SHOWN"
-print_test_section "B6 (#2611 R10): an answer carries to the next try"
-_B6_R="$TEST_TEMP_DIR/b6-result.json"
-_b6_prior() {   # <answer_findings text for finding 2>
-    jq -n --arg t "$1" '{result_contract:3, outcome:"fail", reason:"x", data:{
-        answers:["lens-sre-code finding 2: wrong — the jq error is reported by the caller"],
-        answer_findings:{"lens-sre-code finding 2": $t}}}' > "$_B6_R"
-}
-export ZBUILD_RUN_START_MARKER="$TEST_TEMP_DIR/run-start"; : > "$ZBUILD_RUN_START_MARKER"
-touch -t 202601010000 "$ZBUILD_RUN_START_MARKER"
-_b6_prior "the jq error is hidden"
-_ANS=()
-zb_answers_finish _ANS "$_P_SHOWN" $'ANSWER lens-sre-code finding 1: done — the write emits an event' "$_B6_R"
-assert_contains "[B6] the earlier try's answer carries" "$(printf '%s\n' "${_ANS[@]}")" \
-    "lens-sre-code finding 2: wrong — the jq error is reported by the caller"
-assert_eq "[B6] ...so it is not named not answered" "issue-acceptance finding 1" "$_ZB_ANS_MISSING"
-_b6_prior "the jq error is hidden, and now also the exit code"
-_ANS=()
-zb_answers_finish _ANS "$_P_SHOWN" $'ANSWER lens-sre-code finding 1: done — the write emits an event' "$_B6_R"
-assert_eq "[B6] a finding whose text changed is not carried" $'lens-sre-code finding 2\nissue-acceptance finding 1' "$_ZB_ANS_MISSING"
-_b6_prior "the jq error is hidden"; touch -t 202501010000 "$_B6_R"
-_ANS=()
-zb_answers_finish _ANS "$_P_SHOWN" $'ANSWER lens-sre-code finding 1: done — the write emits an event' "$_B6_R"
-assert_eq "[B6] an answer from an earlier run is not carried" $'lens-sre-code finding 2\nissue-acceptance finding 1' "$_ZB_ANS_MISSING"
-_P_BS=$'Previous work\n- BUFND-14 (opened by build): uses grep -E "a\\.b" on the path'
-jq -n --arg t 'uses grep -E "a\.b" on the path' '{result_contract:3, outcome:"fail", reason:"x", data:{
-    answers:["BUFND-14: wrong — the pattern is quoted"], answer_findings:{"BUFND-14": $t}}}' > "$_B6_R"
-_ANS=()
-zb_answers_finish _ANS "$_P_BS" "no answers" "$_B6_R"
-assert_eq "[B6] a finding with a backslash carries too" "BUFND-14: wrong — the pattern is quoted" "$(printf '%s\n' "${_ANS[@]}")"
-unset ZBUILD_RUN_START_MARKER
-
-_ANS=()
-zb_answers_finish _ANS "no findings here" "done"
-assert_eq "[B2] a stage shown no finding has none unanswered" "" "$_ZB_ANS_MISSING"
-assert_eq "[B2] ...and none was shown" "0" "$_ZB_ANS_SHOWN"
-_ANS=('lens-sre-code finding 1: done — x'); _ZB_ANS_SHOWN=2; _ZB_ANS_MISSING="lens-sre-code finding 2"
-_b3=""; zb_answers_summary_v _b3 _ANS
-assert_eq "[B3] the summary says what each was answered, and what was not" \
-    $'- answered: lens-sre-code finding 1: done — x\n- not answered: lens-sre-code finding 2' "$_b3"
-_ANS=(); _ZB_ANS_SHOWN=0; _ZB_ANS_MISSING=""
-_b3=""; zb_answers_summary_v _b3 _ANS
-assert_eq "[B3] ...or that no finding was open" "- no finding was open for it" "$_b3"
-unset -f route_to_model
 
 print_test_section "B5: issue-acceptance"
 (

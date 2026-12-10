@@ -158,8 +158,6 @@ assert_contains "[W7] …one with no findings stays unusable" "$(rsc_render_row 
 # check routes it, the acceptance check's as acceptance-check.sh does.
 # shellcheck source=../../scripts/lib/stage-dispatch-mark.sh
 source "$REPO_ROOT/scripts/lib/stage-dispatch-mark.sh"
-# shellcheck source=../../scripts/lib/stage-handoff.sh
-source "$REPO_ROOT/scripts/lib/stage-handoff.sh"
 # The runner's shell, which the status comment's loop runs in, has a stage's
 # manifest and outputs to hand (core/pipeline/runner.sh sources these).
 # shellcheck source=../../core/pipeline/input-resolve.sh

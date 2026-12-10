@@ -14,8 +14,7 @@
 #             (#2677 step 4); a failing check is about the test and the
 #             change; a closed one is not shown; a stage that creates neither
 #             kind is not shown it, whatever it sees
-# W2 [change] build's answers read that line: an answer to the record counts,
-#             one left out is named
+# (W2 retired, #2679: answers are records, read by build-reply-form-test.sh BR2)
 # W3 [change] a secret in a record's text is masked
 # W6 [change] the acceptance check's findings reach the creators of the kinds
 #             they name: test-author one for a test, build one for the code;
@@ -74,8 +73,6 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# shellcheck source=../../scripts/lib/stage-answers.sh
-source "$REPO_ROOT/scripts/lib/stage-answers.sh"
 
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || assert_fail "simple.yaml loads" "load_template failed"
 PROOT="$REPO_ROOT/plugins"
@@ -108,14 +105,6 @@ assert_contains "[W1] a far slower file (the change's or the test's) reaches tes
 assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
 _no "[W1] a stage that creates neither kind is not shown it, though its manifest sees findings (design)" "$(_pw design)" "TEGUAR-2"
 _no "[W1] a stage that sees and creates nothing is not shown it" "$IA" "TEGUAR-2"
-
-# ── W2 ───────────────────────────────────────────────────────────────────────
-_a=()
-zb_answers_finish _a "$BUILD" "ANSWER TEGUAR-2: done — the pipe is gone"
-assert_eq "[W2] build's answer to the record counts" "1|" "$_ZB_ANS_SHOWN|$_ZB_ANS_MISSING"
-_a=()
-zb_answers_finish _a "$BUILD" "nothing"
-assert_eq "[W2] ...and one left out is named" "TEGUAR-2" "$_ZB_ANS_MISSING"
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=3

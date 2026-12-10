@@ -232,10 +232,10 @@ assert_eq "[T7] design: its records are ask (#2678), its checks design-findings"
     "design_records=ask design_result=design-findings design_summary=design-findings " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
 # #2569: test-author's check finds what a test must change: test-findings, which
-# build, which may not edit a test, does not take. What a try that changed
-# nothing hands on (#2565) is design-findings, for design.
-assert_eq "[T7] test-author: its checker is test-findings, its handoff design-findings, its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests" \
-    "test_author_result=test-findings test_author_handoff=design-findings test_author_records= test_author_summary=tests " \
+# build, which may not edit a test, does not take. (Its hand-off output went
+# with the hand-off, 2026-12-10: what only design can fix is a record.)
+assert_eq "[T7] test-author: its checker is test-findings, its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
+    "test_author_result=test-findings test_author_records= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/test-author/manifest.yaml")"
 assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/build/manifest.yaml")"
