@@ -58,7 +58,11 @@ _rl_hold() {
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
     out="$(jq -r --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
         ($f[0] // {records: []}) as $doc
-        | ([$doc.records[]? | select(.kind == "finding") | {key: (.fields.quote // ""), value: .}] | from_entries) as $have
+        # A finding is the same record only when it makes the same claim: its
+        # quote, type, category and severity. One the check overturned is not
+        # kept against: raised again, it is a new record the check sees.
+        | def claim: [.quote // "", .type // "", .category // "", (.severity // "" | ascii_downcase)] | join("\u001f");
+          ([$doc.records[]? | select(.kind == "finding" and .state != "overturned") | {key: (.fields | claim), value: .}] | from_entries) as $have
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
         reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
@@ -90,7 +94,7 @@ _rl_hold() {
                   | ((if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end)
                      | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
-                  | ($have[$q] // null) as $r
+                  | ($have[$o.fields | claim] // null) as $r
                   | if $r == null then .ops += [$o | .fields = $fl]
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end

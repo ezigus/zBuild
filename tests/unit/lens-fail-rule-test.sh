@@ -38,7 +38,7 @@ ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _lens() {  # <fail_on> <findings json> — prints the lens's outcome
     route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
-    rm -f "$ART/lens-red-team.json"
+    rm -f "$ART"/lens-red-team*.json   # each case its own records
     _FINDINGS="$2" _TPL_STAGE_FAIL_ON_review_lenses="$1" ZBUILD_CURRENT_STAGE=review_lenses \
         ZBUILD_REVIEW_LENS_ID=red-team \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true

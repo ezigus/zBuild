@@ -29,6 +29,9 @@
 #                kept, it is kept marked unchecked (saying why), the lens fails
 #                even when it is low, and the check is not shown it
 #   LR9 [change] a finding already open is kept on the next round, one id
+#   LR10 [change] a finding is the same record only when it makes the same
+#                claim: another claim on an already-quoted line is its own
+#                record; one the check overturned, raised again, is checked again
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -164,6 +167,18 @@ _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"; _A3=""
 print_test_section "LR9: kept on the next round"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctness 2
 assert_eq "[LR9] one finding, one id" "1|LCWIPE-1" "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')"
+
+print_test_section "LR10: the same line, another claim"
+F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+rm -rf "$A"; _A1="$F_LOW"; _A2=$'LCNAME-1: confirmed — it can happen'; _lens correctness 1
+_A1="$F_SEC"; _A2=$'LCPATH-1: confirmed — it can happen'; _lens correctness 2
+assert_eq "[LR10] another claim on a quoted line is its own record, and fails the lens" "2|fail" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_res correctness .outcome)"
+rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness 1
+rm -f "$_P".*; _A1="$F_HIGH"; _A2=$'LCWIPE-2: confirmed — the guard is gone'; _lens correctness 2
+assert_contains "[LR10] an overturned finding raised again is shown to the check again" "$(cat "$_P.2" 2>/dev/null)" "an empty name wipes the whole folder"
+assert_eq "[LR10] ...and, confirmed, fails the lens" "fail" "$(_res correctness .outcome)"
 
 cleanup_test_env
 print_test_results
