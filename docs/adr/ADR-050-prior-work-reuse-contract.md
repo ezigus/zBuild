@@ -459,7 +459,7 @@ Every file in `artifacts/` is saved and put back, so a file named after one item
 
 ## Enforced by
 
-- §3 amendment 2026-11-25 (#2611: a folder per type, cleared by type) → `tests/integration/acceptance-gate-test.sh` S8 (#2611: an old log is gone; nothing else is cleared); `tests/unit/hydrate-stage-test.sh` SPEC-1 (#2611: an earlier run's hand-offs and old logs are not put back), #2611 review (a resume keeps its own); `tests/unit/checks-handoff-test.sh` TH2 (the hand-off is in its folder)
+- §3 amendment 2026-11-25 (#2611: a folder per type, cleared by type) → `tests/integration/acceptance-gate-test.sh` S8 (#2611: an old log is gone; nothing else is cleared); `tests/unit/hydrate-stage-test.sh` SPEC-1 (#2611: an earlier run's hand-offs and old logs are not put back), #2611 review (a resume keeps its own); (was checks-handoff-test.sh TH2, the hand-off in its folder — gone with #2679: a hand-off is an answer on the record)
 
 - §7 amendment 2026-11-29 (#2652: a named work branch pushes after each stage) → `tests/unit/stage-work-saved-test.sh` SPEC-2, SPEC-3 (#2187); the tokens masked → `tests/unit/persist-secret-mask-test.sh` M2
 

@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted; Amended 2026-12-04 (#2677: a manifest's records: block)
+**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block)
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -361,6 +361,12 @@ The 2026-12-01 amendment is reversed: there is no shared store, and a record kin
 ## Amendment 2026-12-04 (#2677) — a manifest's `records:` block
 
 A stage's manifest may say which record kinds it raises and is shown: `records:` with `creates: [kind, …]` and `sees: [kind, …]`. A stage that creates records declares its records file as an output of type `records.json@2` and has an `id_prefix`. `npm run lint` checks every manifest's block against the kinds in `config/records` (ADR-077, amended 2026-12-04).
+
+## Amendment 2026-12-09 (#2679) — a map stage's elements each declare a prefix
+
+A map stage whose elements each raise records (the review lenses) declares, beside its `id_prefix`, one prefix per element (`id_prefixes:`, element name to two capital letters). Each is checked with every stage's `id_prefix` before a run: one another stage or element holds, or one that is not two capital letters, stops the run, naming both (decided with the user, 2026-12-08: each lens's prefix in the manifest, per element). A record the element raises starts with its own prefix; the engine maps it back to the stage that ran it.
+
+Enforced by: `tests/unit/template-resolvability-preflight-test.sh` LR3E; `tests/unit/records-seen-test.sh` RS6; `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1.
 
 ## Enforced by
 
