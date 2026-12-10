@@ -67,7 +67,6 @@
 16	tests/integration/acceptance-every-change-tested-test.sh
 16	tests/integration/cycle-map-member-test.sh
 16	tests/unit/acceptance-negctl-test.sh
-16	tests/unit/checks-held-to-findings-test.sh
 16	tests/unit/claim-held-for-delivery-test.sh
 16	tests/unit/large-text-not-argv-test.sh
 16	tests/unit/lens-unclear-test.sh
@@ -306,7 +305,6 @@
 3	tests/unit/build-discrepancy-warn-inside-banner-test.sh
 3	tests/unit/build-secret-scan-test.sh
 3	tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh
-3	tests/unit/checks-handoff-test.sh
 3	tests/unit/core-pipeline-runner-stage-timestamps-test.sh
 3	tests/unit/core-pipeline-template-test.sh
 3	tests/unit/coverage-parallel-safety-test.sh
@@ -539,7 +537,6 @@
 1	tests/unit/issue-acceptance-status-test.sh
 1	tests/unit/issue-lock-test.sh
 1	tests/unit/judge-base-code-test.sh
-1	tests/unit/judge-pass-baseline-test.sh
 1	tests/unit/judge-tools-test.sh
 1	tests/unit/leaf-resolvability-prewarm-test.sh
 1	tests/unit/lens-reply-lines-test.sh

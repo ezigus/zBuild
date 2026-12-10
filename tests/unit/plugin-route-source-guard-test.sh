@@ -253,8 +253,7 @@ done
 # silently dropped impact (since retired) from the population. These call
 # the router; the three fixed by #2060/#2061/#2062 are deliberately NOT listed,
 # because this file must not encode which side of those merges it sits on.
-# (#2679: issue-acceptance and review-lens call it through the record take,
-# scripts/lib/record-takes.sh, no longer from their plugin.sh.)
+# (#2679: issue-acceptance and the lens call it through record-takes.sh.)
 _KNOWN_CALLERS=(
     plugins/agent/build/plugin.sh
     plugins/agent/monitor/plugin.sh
