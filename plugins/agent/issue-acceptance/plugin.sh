@@ -130,8 +130,8 @@ holds — that a label, a branch or a setting exists — check it, read-only, wi
 zbuild-gh-get <endpoint> [jq-filter] rather than guess it.
 
 A QUOTE is <file> | <one line from it, at least three words>, copied as it is,
-with no quote marks around it: it is checked, and one that is not in that file
-makes the answer unusable. A holds needs no quote.
+with no quote marks around it: it is checked, and a finding whose quote is not
+in that file cannot be checked. A holds needs no quote.
 ${_rf}
 
 ## What you judge against

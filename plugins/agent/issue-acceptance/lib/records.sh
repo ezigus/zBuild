@@ -36,7 +36,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # reopened. A holds already stated since the requirement's latest change is not
 # stated again.
 _ia_hold() {
-    local out k t q w qt qp="" tk=""
+    local out k t q w qt qp="" tk="" unc=""
     local -a qw=()
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
     # and each quote, a line each.
@@ -85,7 +85,9 @@ _ia_hold() {
             ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     _IA_SAID="${_ZB_REC_HOLD_X[0]:-}"
-    # Every quote is checked: one that is not there makes the answer unusable.
+    # Every quote is checked. A question's that is not the issue's makes the
+    # answer unusable; a finding's that is not there costs only it (#2598): a
+    # soft problem (asked again once), and the finding kept marked unchecked.
     while IFS=$'\x1f' read -r k t q; do
         [[ -n "$k" ]] || continue
         if [[ "$t" == question && "$q" != *"|"* ]]; then
@@ -101,9 +103,15 @@ _ia_hold() {
                 continue
             else w="$k's quote $w"; fi
         fi
-        _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$w"
+        if [[ "$t" == question ]]; then _ZB_REC_HOLD_HARD+="${_ZB_REC_HOLD_HARD:+$'\n'}$w"
+        else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$w"; unc+="$k"$'\x1f'"${w#"$k"\'s }"$'\n'; fi
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
-    [[ -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg tk "$tk" 'map(if .op == "new" and (.code as $c | $tk | contains(" \($c) ")) then .fields.kinds = ["test"] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
+    # Only when one names a test file or is unchecked does a jq change the ops (ADR-065).
+    [[ -z "$tk" && -z "$unc" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg tk "$tk" --arg unc "$unc" '
+        ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+        | map(if .op != "new" then . else .code as $c
+            | (if ($tk | contains(" \($c) ")) then .fields.kinds = ["test"] else . end)
+            | (if $u[$c] then .fields.unchecked = $u[$c] else . end) end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
