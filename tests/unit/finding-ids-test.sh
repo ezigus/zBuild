@@ -12,9 +12,9 @@
 #             finding keeps its id when the list changes, a new one takes the
 #             number after the highest the code has had, removed ones counted,
 #             and a removed id never comes back
-# I2 [change] stage_findings_route: a finding has the same id in the stage's
-#             own list and in its topic's output; stage_findings_add numbers
-#             from the same record
+# I2 [change] stage_findings_add numbers from the findings the file holds
+#             (#2679: stage_findings_route, which wrote one output per topic, is
+#             gone)
 # I3 [change] later stages are shown each finding by its id, and told to
 #             answer it by its id
 # I4 [change] `ANSWER <id>: …` is read; the old `<label> finding <n>: …` form
@@ -66,16 +66,13 @@ assert_eq "[I1] another code numbers on its own" "DSFND-1=x" "$(_ids "$_j")"
 assert_eq "[I1] no input: an empty list" "[]" "$(printf '' | stage_findings_json "$D" BUFND)"
 
 # ── I2 ───────────────────────────────────────────────────────────────────────
-print_test_section "I2: one id in every output a finding is in"
+print_test_section "I2: stage_findings_add numbers from the same record"
 D2="$TEST_TEMP_DIR/i2"; mkdir -p "$D2"
-_all="$(printf 'design-findings\tthe requirement is wrong\ncode-findings\tthe code misses it\n' | stage_findings_route "$D2" issue-acceptance design-findings IAFND)"
-assert_eq "[I2] the stage's own list has ids" "IAFND-1=the requirement is wrong IAFND-2=the code misses it" "$(_ids "$_all")"
-assert_eq "[I2] the design output gives its finding the same id" "IAFND-1" "$(jq -r '.data.findings[0].id' "$D2/issue-acceptance-design-result.json")"
-assert_eq "[I2] ...and the code output its own" "IAFND-2" "$(jq -r '.data.findings[0].id' "$D2/issue-acceptance-code-result.json")"
-_all="$(printf 'code-findings\tthe code misses it\n' | stage_findings_route "$D2" issue-acceptance design-findings IAFND)"
-assert_eq "[I2] the next try: the finding still there keeps its id" "IAFND-2" "$(jq -r '.data.findings[0].id' "$D2/issue-acceptance-code-result.json")"
+# The file and its record made by their writer, stage_findings_json.
+_f2="$(printf 'the code misses it\n' | stage_findings_json "$D2" IAFND)"
+jq -n --argjson f "$_f2" '{data: {findings: $f}}' > "$D2/issue-acceptance-code-result.json"
 stage_findings_add "$D2/issue-acceptance-code-result.json" '[{"text":"a handed-on finding"}]' IAFND
-assert_eq "[I2] stage_findings_add numbers from the same record" "IAFND-2 IAFND-3" \
+assert_eq "[I2] stage_findings_add numbers from the same record" "IAFND-1 IAFND-2" \
     "$(jq -r '[.data.findings[].id] | join(" ")' "$D2/issue-acceptance-code-result.json")"
 
 # ── I3 ───────────────────────────────────────────────────────────────────────

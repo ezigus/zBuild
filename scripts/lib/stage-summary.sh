@@ -25,8 +25,7 @@ source "${BASH_SOURCE[0]%/*}/item-ids.sh"
 # #2470: a finding of several lines (a SPEC shown whole) comes as one line with
 # its lines joined by a record separator (\x1e), and keeps them. #2556 (ADR-071
 # §1): a finding names no topic of its own — its output's topic decides who
-# reads it; a stage with findings for several topics writes them with
-# stage_findings_route.
+# reads it.
 # #2574 (ADR-068 §5): with <dir> and <code>, each finding also gets its id
 # (zb_fids, item-ids.sh): the same finding keeps it, numbered in the same jq.
 stage_findings_json() {
@@ -43,79 +42,6 @@ stage_findings_json() {
     { IFS= read -r _sfj_f; IFS= read -r _sfj_r; } <<< "$_sfj_out"
     [[ "$_sfj_r" == "{"* ]] && zb_findings_reg_put "$1" "$2" "$_sfj_r"
     printf '%s' "${_sfj_f:-[]}"
-}
-
-# The topics a finding line may be routed to, and each one's word in its file's
-# name: <name>-<word>-result.json. #2569: the word is what must change.
-_ZB_FINDING_TOPICS='^(design-findings|test-findings|code-findings)\t'
-
-# stage_findings_route <dir> <name> <default-topic> [code] — reads finding lines on
-# stdin, "<topic><TAB><text>" or "<text>" (the default topic); writes each
-# topic's findings, numbered, to <dir>/<name>-<word>-result.json (the topic
-# without "-findings"), with no verdict of its own, and removes the file of a
-# topic that has none; prints every finding, numbered and naming no topic, for
-# the stage's own result (#2556, ADR-071 §1). [code]: each finding's id
-# (#2574), the same in every output it is in.
-stage_findings_route() {
-    local dir="$1" name="$2" def="$3" code="${4:-}" _in="" _l _w _j _all="[]" _reg="" _ids=0
-    zb_findings_reg_v _reg "$dir" "$code" && _ids=1
-    IFS= read -r -d '' _in || true
-    local -A _sfr_has=()
-    local -a _sfr_gone=()
-    # No findings: no jq — only the files of an earlier try are removed, and
-    # rm runs only when there is one (ADR-065).
-    if [[ -z "${_in//[[:space:]]/}" ]]; then
-        for _w in design test code; do
-            [[ -e "$dir/$name-$_w-result.json" ]] && _sfr_gone+=("$dir/$name-$_w-result.json")
-        done
-        [[ ${#_sfr_gone[@]} -gt 0 ]] && rm -f "${_sfr_gone[@]}"
-        printf '[]'; return 0
-    fi
-    while IFS=$'\t' read -r _w _j; do
-        [[ -n "$_w" ]] || continue
-        if [[ "$_w" == ALL ]]; then _all="$_j"; continue; fi
-        if [[ "$_w" == REG ]]; then zb_findings_reg_put "$dir" "$code" "$_j"; continue; fi
-        # Counted as written only once it is: a file that could not be
-        # written is removed below, never left from an earlier try.
-        atomic_write "$dir/$name-$_w-result.json" <<< "$_j" 2>/dev/null && _sfr_has[$_w]=1
-    # #2574: with a code, every finding gets its id once, over the whole list,
-    # so it has the same id in the stage's own list and in its topic's output.
-    done < <(jq -R -s -r --arg d "$def" --arg re "$_ZB_FINDING_TOPICS" --arg reg "$_reg" --arg code "$code" --argjson ids "$_ids" "$_ZB_FINDING_IDS_JQ"'
-        [ split("\n")[] | sub("^\\s+"; "") | sub("\\s+$"; "") | select(length > 0)
-          | if test($re) then {t: split("\t")[0], x: sub("^[^\t]+\t"; "")} else {t: $d, x: .} end
-          | .x |= gsub("\u001e"; "\n") ] as $l0
-        # Ids are given once over the distinct texts, then fanned out: a finding
-        # sent to several topics has one id in each (review on #2574).
-        | (reduce $l0[].x as $x ([]; if any(.[]; . == $x) then . else . + [$x] end)) as $dx
-        | (if $ids == 1 then ($dx | map({text: .}) | zb_fids($reg; $code)) else {out: ($dx | map({text: .})), r: null} end) as $z
-        | ([$z.out[] | select(.id) | {(.text): .id}] | add // {}) as $idof
-        | ($l0 | map({text: .x, t: .t} + (if $idof[.x] then {id: $idof[.x]} else {} end))) as $l
-        | def item: {text} + (if .id then {id} else {} end);
-        ([$l[].t] | unique[] | . as $t
-           | "\($t | sub("-findings$"; ""))\t" + ({data: {findings: ([$l[] | select(.t == $t)] | to_entries | map({n: (.key + 1)} + (.value | item)))}} | tojson)),
-          "ALL\t" + ($dx | to_entries | map({n: (.key + 1), text: .value} + (if $idof[.value] then {id: $idof[.value]} else {} end)) | tojson),
-          (if $z.r then "REG\t" + ($z.r | tojson) else empty end)' <<< "$_in" 2>/dev/null)
-    for _w in design test code; do
-        [[ -z "${_sfr_has[$_w]:-}" && -e "$dir/$name-$_w-result.json" ]] && _sfr_gone+=("$dir/$name-$_w-result.json")
-    done
-    [[ ${#_sfr_gone[@]} -gt 0 ]] && rm -f "${_sfr_gone[@]}"
-    printf '%s' "$_all"
-}
-
-# stage_findings_routed_lines <dir> <name> <default-topic> — the findings
-# stage_findings_route wrote, read back as the lines it takes, so a stage that
-# adds to them keeps each one's topic.
-stage_findings_routed_lines() {
-    local _w _f; local -a _fs=()
-    for _w in design test code; do
-        _f="$1/$2-$_w-result.json"; [[ -s "$_f" ]] && _fs+=("$_f")
-    done
-    [[ ${#_fs[@]} -gt 0 ]] || return 0
-    # One jq for every file: each finding with its file's topic, the default's bare.
-    jq -r --arg d "$3" '(input_filename | capture("-(?<w>[a-z]+)-result\\.json$").w + "-findings") as $t
-        | (.data.findings // [])[]? | (.text | tostring | gsub("[\r\n]+"; " ")) as $x
-        | if $t == $d then $x else "\($t)\t\($x)" end' "${_fs[@]}" 2>/dev/null
-    return 0
 }
 
 # ─── stage_summary_write <path> <stage> <verdict> <reason> [body] ────────────

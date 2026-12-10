@@ -226,16 +226,18 @@ _topics_of() {
 assert_eq "[T7] intake: every output is ask" \
     "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/intake/manifest.yaml")"
-assert_eq "[T7] design: its records are ask (#2678), its checks design-findings; a not mine to a finding of a stage that keeps no records goes on the kind's topic" \
-    "design_records=ask design_test=test-findings design_code=code-findings design_result=design-findings design_summary=design-findings " \
+# #2679: every stage keeps records, so a not mine is an answer on the record,
+# shown by kind: no stage writes a finding on another kind's topic.
+assert_eq "[T7] design: its records are ask (#2678), its checks design-findings" \
+    "design_records=ask design_result=design-findings design_summary=design-findings " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
 # #2569: test-author's check finds what a test must change: test-findings, which
 # build, which may not edit a test, does not take. What a try that changed
 # nothing hands on (#2565) is design-findings, for design.
-assert_eq "[T7] test-author: its checker is test-findings, its handoff design-findings, what the code must fix code-findings (#2599), its records no topic (#2677: shown by kind), its list of tests is tests" \
-    "test_author_result=test-findings test_author_handoff=design-findings test_author_code=code-findings test_author_records= test_author_summary=tests " \
+assert_eq "[T7] test-author: its checker is test-findings, its handoff design-findings, its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests" \
+    "test_author_result=test-findings test_author_handoff=design-findings test_author_records= test_author_summary=tests " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/test-author/manifest.yaml")"
-assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind); a not mine to a finding of a stage that keeps no records goes on the kind's topic" "diff_patch=change build_summary=change build_test=test-findings build_design=design-findings build_records= build_stage_summary=change " \
+assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/build/manifest.yaml")"
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
@@ -243,11 +245,11 @@ assert_eq "[T7] build: change; its answers and its findings are its records, no 
 assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
     "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
     "$(_topics_of "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
-assert_eq "[T7] issue-acceptance: one output per topic; its result and summary name none" \
-    "issue_acceptance_result= issue_acceptance_summary= issue_acceptance_design=design-findings issue_acceptance_test=test-findings issue_acceptance_code=code-findings " \
+assert_eq "[T7] issue-acceptance: its findings are its records (#2679), shown by kind; no output names a topic" \
+    "issue_acceptance_result= issue_acceptance_records= issue_acceptance_summary= " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/issue-acceptance/manifest.yaml")"
-# #2491: its verdict, summary and replies reach no stage; its findings do.
-assert_eq "[T7] review-lens: only its findings have a topic, one per fix: word" "lens_result= review_lens_summary= review_lens_code=code-findings review_lens_test=test-findings review_lens_design=design-findings review_lens_replies= " \
+# #2491: its verdict and summary reach no stage; #2679: its findings are its records, shown by kind.
+assert_eq "[T7] review-lens: its findings are its records; no output names a topic" "lens_result= lens_records= review_lens_summary= " \
     "$(_topics_of "$REPO_ROOT/plugins/agent/review-lens/manifest.yaml")"
 # Every model stage composes its prompt through stage_prompt_compose*; each one
 # declares takes:.

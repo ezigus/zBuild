@@ -18,9 +18,8 @@
 #   F3 [change]: an output with no tag — its findings, summary and path — reaches
 #                no stage that declares takes:
 #   F4 [guard] : an output whose manifest quotes its tag goes by that tag
-#   F5 [change]: stage_findings_route writes each tag's findings, numbered, to an
-#                output of its own, removes one with none, and gives every
-#                finding, untagged, for the stage's own result
+#   (F5 retired, #2679: no stage writes an output per tag; a finding is a
+#    record naming the kinds that must change)
 #   (F6 retired, #2679: issue-acceptance writes no output per tag; its findings
 #    are records naming the kinds that must change)
 #   F7 [change]: design's take is shown no finding the code must fix and no
@@ -146,20 +145,6 @@ assert_not_contains "[F3] ...nor its summary" "$_pwd$_pwc" "SUMMARY-OF-ft-own"
 assert_not_contains "[F3] ...nor a path to it" "$_pwd$_pwc" "$ART/ft-own-"
 assert_contains "[F4] a quoted tag is that tag" "$_pwd" "QUOTED-TOPIC-FINDING"
 
-# ── F5 ───────────────────────────────────────────────────────────────────────
-print_test_section "F5: stage_findings_route"
-R5="$TEST_TEMP_DIR/route"; mkdir -p "$R5"
-printf '{"stale":true}\n' > "$R5/x-test-result.json"
-_all="$(printf 'code-findings\tCODE-ONE\nREQ-DEFAULT\ncode-findings\tCODE-TWO\n' | stage_findings_route "$R5" x design-findings)"
-assert_eq "[F5] the code findings, numbered, in x-code-result.json" "1:CODE-ONE 2:CODE-TWO" \
-    "$(jq -r '[.data.findings[] | "\(.n):\(.text)"] | join(" ")' "$R5/x-code-result.json" 2>/dev/null)"
-assert_eq "[F5] an untagged line goes by the default tag" "1:REQ-DEFAULT" \
-    "$(jq -r '[.data.findings[] | "\(.n):\(.text)"] | join(" ")' "$R5/x-design-result.json" 2>/dev/null)"
-assert_file_not_exists "[F5] a tag with no findings has no output (an old one is removed)" "$R5/x-test-result.json"
-assert_eq "[F5] a routed output carries no verdict" "null" "$(jq -r '.outcome' "$R5/x-code-result.json" 2>/dev/null)"
-assert_eq "[F5] every finding, untagged, for the stage's own result" "1:CODE-ONE:null 2:REQ-DEFAULT:null 3:CODE-TWO:null" \
-    "$(jq -r '[.[] | "\(.n):\(.text):\(.topic)"] | join(" ")' <<< "$_all")"
-
 # ── F7 ───────────────────────────────────────────────────────────────────────
 # #2679: issue-acceptance's findings are records, each naming the kinds that
 # must change (made here with the records writer; which kinds it names is its
@@ -234,10 +219,6 @@ assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
 assert_contains "[F11] ...and the failing file: it is about the test and the change (#2677 step 4)" "$_pta" "OTHER-ONLY-CODE"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
-R13="$TEST_TEMP_DIR/r13"; mkdir -p "$R13"; chmod 500 "$R13"
-printf 'code-findings\tNEW\n' | stage_findings_route "$R13" t design-findings >/dev/null 2>&1
-chmod 700 "$R13"
-assert_eq "[F5] a routed output that cannot be written leaves no .tmp behind (review)" "" "$(ls "$R13")"
 
 cleanup_test_env
 print_test_results

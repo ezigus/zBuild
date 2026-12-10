@@ -142,23 +142,6 @@ outputs:
   # reads design's verdict, disposition and reason (a timed-out design is seen
   # as timed_out, not as "design.md present"). Written on every exit after
   # the model call (plugin.sh), so it is never stale.
-  # ADR-068 §6: a finding of a stage that keeps no records yet (#2679), which
-  # design answers not mine naming the kind that must change, is handed to the
-  # stages that fix it (stage-record-answers.sh, _zb_stage_judge_route).
-  - id: design_test
-    topic: test-findings
-    description: "findings of stages that keep no records yet that design answered not mine for the test, each with its answer"
-    path: "${artifact_dir}/design-test-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  - id: design_code
-    topic: code-findings
-    description: "findings of stages that keep no records yet that design answered not mine for the code, each with its answer"
-    path: "${artifact_dir}/design-code-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
   - id: design_result
     topic: design-findings
     description: "design's result: whether its records pass its checks — by script and by its validator — and why not"
