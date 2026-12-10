@@ -22,8 +22,9 @@
 #                 about the change (kinds [change]), quoting the code
 #   IAR7 [change] a question is a finding of type question about a requirement
 #                 (kinds [issue-text]) and never stands for its verdict
-#   IAR8 [change] a requirement with no answer, a finding with no quote or one not
-#                 in its file, is asked again once, then the answer is unusable
+#   IAR8 [change] a requirement with no answer is asked again once; a finding whose
+#                 quote is not in its file is asked again once, then kept, marked
+#                 unchecked, and fails the stage — it costs only itself (#2598, #2679)
 #   IAR9 [change] every open requirement is judged each run: a requirement now
 #                 met closes its earlier unmet finding; one still unmet keeps its
 #                 finding (one id, not a new one)
@@ -154,14 +155,15 @@ _IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR7] a question never stands for the requirement's verdict: unusable" "unusable" "$(_res .outcome)"
 
-print_test_section "IAR8: asked again, then unusable"
+print_test_section "IAR8: asked again; a bad quote costs only its finding"
 _setup s8
 _IAR_ANSWER=$'RQINDX-1: holds — read\n\nRQPATH-1: holds — none'; _IAR_ANSWER_2="$HOLDS_ALL"; _run
 assert_eq "[IAR8] a requirement with no answer is asked again" "2|pass" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 _setup s8b
 _IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
-assert_eq "[IAR8] a quote not in its file, twice → unusable" "2|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+assert_eq "[IAR8] a quote not in its file, twice → asked again, then fail" "2|fail" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+assert_eq "[IAR8] ...the finding kept, marked unchecked" "1" "$(_recs '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length')"
 
 print_test_section "IAR9: every open requirement judged each run"
 _setup s9
