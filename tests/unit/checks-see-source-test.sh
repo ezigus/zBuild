@@ -127,12 +127,12 @@ rm -f "$P"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
     resolve_tier() { printf 'T2'; }
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1
 )
 assert_contains "[CS3] the issue's words" "$(_against)" "$ISSUE"
-assert_contains "[CS3] ...and its requirements" "$(_against)" "RQCLA-1: the holder is read only from the actor's comments"
+assert_contains "[CS3] ...and its requirements, as intake's records (#2679)" "$(_against)" "RQCLA-1: open — the holder is read only from the actor's comments"
 
 print_test_section "CS4 / CS8: a lens and its knock-down check"
 rm -f "$P" "$P.check"

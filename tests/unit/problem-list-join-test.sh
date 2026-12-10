@@ -34,12 +34,24 @@ _hits="$(/usr/bin/grep -rnF '//;/; }' "$REPO_ROOT/core" "$REPO_ROOT/scripts" "$R
 assert_eq "[J2] no '\${x//;/; }' anywhere in the engine" "" "$_hits"
 
 print_test_section "J3: a lens's problem keeps a quote's ;;"
-# shellcheck source=../../plugins/agent/review-lens/plugin.sh
-source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
-R="$TEST_TEMP_DIR/repo"; mkdir -p "$R"; printf 'case x in a) : ;; esac\n' > "$R/a.sh"
-_rep=$'SCORE: 4\nFINDING\nseverity: low\ncategory: logic\nfix: code\nintroduced: yes\nquote: a.sh | case y in b) : ;; esac\nmessage: m\ntrigger: t\naccepted if: a'
-_j=""; _p=""; _rl_reply_problem "$_rep" _j _p
-_q=""; _rl_quote_problem_v _q "$_j" "" "$R" ""
+# #2679: the lens answers in the record form; the re-ask is its next prompt.
+(
+    # shellcheck source=../../core/plugin-registry/registry.sh
+    source "$REPO_ROOT/core/plugin-registry/registry.sh"
+    # shellcheck source=../../plugins/agent/review-lens/plugin.sh
+    source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
+    R="$TEST_TEMP_DIR/repo"; mkdir -p "$R"; printf 'case x in a) : ;; esac\n' > "$R/a.sh"
+    export ZBUILD_REPO_ROOT="$R"; ART="$TEST_TEMP_DIR/j3"; mkdir -p "$ART"
+    printf '%s\n' 'diff --git a/a.sh b/a.sh' '+case x in a) : ;; esac' > "$ART/diff.patch"
+    printf 'scope: all\n' > "$TEST_TEMP_DIR/j3-scope.md"
+    _N="$TEST_TEMP_DIR/j3-n"; printf 0 > "$_N"
+    route_to_model() { zb_test_lens_check_answer "$2" && return 0
+        local n; n=$(( $(cat "$_N") + 1 )); printf '%s' "$n" > "$_N"; printf '%s' "$2" > "$TEST_TEMP_DIR/j3-p.$n"
+        zb_test_lens_lines '{"findings":[{"accepted_if":"a","trigger":"t","file":"a.sh","severity":"low","message":"m","introduced":true,"quote":"case y in b) : ;; esac"}]}' "$2"; }
+    ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
+        _review_lens_run_inner red-team "$TEST_TEMP_DIR/j3-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
+) >/dev/null 2>&1
+_q="$(cat "$TEST_TEMP_DIR/j3-p.2" 2>/dev/null)"
 assert_contains "[J3] the re-ask shows the quote's ;; as written" "$_q" "b) : ;; esac"
 
 cleanup_test_env
