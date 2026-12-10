@@ -146,6 +146,15 @@ rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens co
 assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
 assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
 assert_contains "[LR8] the unchecked one is kept, marked, saying why" "$(_recs correctness '[.records[] | select(.text | startswith("a low thing"))][0].fields.unchecked')" "not"
+# ADR-065: a bad quote starts no process of its own — three cost what one does.
+_jqn() {   # _jqn <reply> — the jq calls one lens round makes
+    : > "$TEST_TEMP_DIR/jqn"; rm -rf "$A"; _A1="$1"; _A2="$1"; _A3="$CHECK_OK"
+    ( jq() { printf 'x\n' >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }; _lens correctness )
+    grep -c x "$TEST_TEMP_DIR/jqn"
+}
+_bad() { printf '%s' "${F_BAD//LCLOW/$1}" | sed "s/nowhere at all/nowhere at all $1/"; }
+assert_eq "[LR8] three bad quotes cost no more jq calls than one" "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)")" \
+    "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)"$'\n\n'"$(_bad LCTWO)"$'\n\n'"$(_bad LCTRI)")"
 _TPL_STAGE_FAIL_ON_review_lenses="high critical"
 rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
 assert_eq "[LR8] an unchecked finding fails the lens even when it is low" "fail" "$(_res correctness .outcome)"

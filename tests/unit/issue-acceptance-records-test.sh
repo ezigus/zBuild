@@ -154,6 +154,10 @@ _setup s7b
 _IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR7] a question never stands for the requirement's verdict: unusable" "unusable" "$(_res .outcome)"
+_setup s7c
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: nde'
+_IAR_ANSWER_2="$_IAR_ANSWER"; _run
+assert_eq "[IAR7] a question's quote must be whole words of the issue, not part of a word: asked again, then unusable" "2|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 
 print_test_section "IAR8: asked again; a bad quote costs only its finding"
 _setup s8

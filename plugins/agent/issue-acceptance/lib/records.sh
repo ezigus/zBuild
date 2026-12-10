@@ -18,6 +18,8 @@
 _ZBUILD_IA_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/record-reply.sh
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
+# shellcheck source=../../../../scripts/lib/unclear.sh
+declare -F _zb_unclear_words_hold >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
@@ -91,7 +93,7 @@ _ia_hold() {
     while IFS=$'\x1f' read -r k t q; do
         [[ -n "$k" ]] || continue
         if [[ "$t" == question && "$q" != *"|"* ]]; then
-            [[ "$_IA_ISSUE" == *"$q"* ]] && continue
+            _zb_unclear_words_hold "$_IA_ISSUE" "$q" && continue   # whole words, as the lens checks them
             w="$k quotes words that are not the issue's: copy them as they are"
         else
             qt="${q#*|}"; read -ra qw <<< "$qt"

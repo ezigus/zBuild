@@ -101,7 +101,7 @@ _rl_hold() {
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One
     # that is not there is a soft problem (asked again once) and marks its
     # finding unchecked, so a reply still wrong keeps the rest.
-    local unc="{}" tk=""
+    local unc="" tk=""
     while IFS=$'\x1f' read -r t k q; do
         [[ -n "$k" ]] || continue
         # A question's words, and those that close one, are the issue's: checked against it.
@@ -121,11 +121,12 @@ _rl_hold() {
         fi
         [[ -n "${_RL_PATCH:-}" ]] && _judge_holds "$_RL_PATCH" "${q#* | }" && continue
         _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$k's quote $w"
-        unc="$(jq -c --arg k "$k" --arg w "its quote $w" '. + {($k): $w}' <<< "$unc")"
+        unc+="$k"$'\x1f'"its quote $w"$'\n'
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
     # Only when one is unchecked, left out or about a test file does a jq change the ops (ADR-065).
-    [[ "$unc" == "{}" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --argjson u "$unc" --arg d "$drop " --arg tk "$tk " '
-        map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
+    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg unc "$unc" --arg d "$drop " --arg tk "$tk " '
+        ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+        | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
             | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
             | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.kinds = ["test"] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
