@@ -104,10 +104,6 @@ provides:
     # how many it judged and refused, or that its answer could not be used.
     - build.steps.checked
     - build.steps.check_unusable
-    # ADR-072 §4: a kept answer saved, used instead of a call, or found stale.
-    - judge.kept.saved
-    - judge.kept.used
-    - judge.kept.stale
     # #2574 (ADR-072 §5): a step handed to another stage waits for it, and is
     # judged again once that stage has run.
     - judge.handoff.waiting
