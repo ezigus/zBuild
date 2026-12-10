@@ -17,7 +17,9 @@
 #  rules' tests, and the lens's charter is review-lens-records LR1.)
 # [#2640/SPEC-3] an answer to a carried question, in the block form the lens is
 #                asked for (its record line, its quote: under it), is read as
-#                the other checks read it; a stray field says which line it is
+#                the other checks read it: #2534's scope reply usable, its
+#                answer one line; a not-needed block, an open line and a
+#                finding after them; a stray field says which line it is
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -78,9 +80,32 @@ _reset "${PX}HOST-1: open — answered: the issue names the target\\nquote: The 
 _lens
 assert_eq "[#2640/SPEC-3] a block-form answer to a carried question is read as the other checks read it: closed" "closed|1" \
     "$(jq -r '[.records[] | select(.fields.type == "question")][0].state' "$rec" 2>/dev/null)|$(_calls)"
+# #2534 run 45997137687's scope lens: a clean review whose only lines answered
+# a carried question, its why long and full of marks, its quote under it. (Its
+# score is gone with the score, decided with the user 2026-12-09.)
+rm -f "$A"/lens-rl*.json
+_reset "${PX}CLAM: open — the loser or the winner; ASSUMED: the loser — ACCEPTED IF: the issue says which\\ntype: question\\nquote: Guard the platform line"
+_lens
+_WHY='answered: the design chose Reading B — the loser PATCHes the note it posted to "not started — concurrent claim: `<winner>` was first"; it exits before any run-status comment'
+_reset "${PX}CLAM-1: open — ${_WHY}\\nquote: The host is the target"
+_lens
+assert_eq "[#2640/SPEC-3] #2534's scope reply is usable" "closed|1" "$(jq -r '[.records[] | select(.fields.type == "question")][0].state' "$rec" 2>/dev/null)|$(_calls)"
+assert_eq "[#2640/SPEC-3] ...and its answer read as one line, as the other checks read it" "$_WHY" \
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0].history[-1].text' "$rec" 2>/dev/null)"
+rm -f "$A"/lens-rl*.json
+_reset "${PX}ONEQ: open — first reading; ASSUMED: a — ACCEPTED IF: the issue says\\ntype: question\\nquote: Guard the platform line\\n\\n${PX}TWOQ: open — second reading; ASSUMED: b — ACCEPTED IF: the issue says\\ntype: question\\nquote: The host is the target"
+_lens
+_reset "${PX}ONEQ-1: open — not needed: the requirement is gone\\nquote: Guard the platform line\\n\\n${PX}TWOQ-1: open — still unclear\\n\\n${PX}AFTR: open — the guard misses a form — ACCEPTED IF: every form is guarded\\ntype: finding\\nseverity: low\\ncategory: logic\\nintroduced: true\\ntrigger: any run\\nkinds: change\\nquote: tests/guard.sh | echo \"second line\""
+_lens
+assert_eq "[#2640/SPEC-3] a not-needed block, an open line and a finding after them" "closed|open|1" \
+    "$(jq -r '[.records[] | select(.fields.type == "question")] | map(.state) | join("|")' "$rec" 2>/dev/null)|$(jq -r '[.records[] | select(.fields.type == "finding")] | length' "$rec" 2>/dev/null)"
+assert_eq "[#2640/SPEC-3] ...and the finding keeps its own quote" 'tests/guard.sh | echo "second line"' \
+    "$(jq -r '[.records[] | select(.fields.type == "finding")][0].fields.quote' "$rec" 2>/dev/null)"
 _reset "severity: medium\\n\\n${PX}LATE: open — a finding after a stray field — ACCEPTED IF: x" "LOOP_COMPLETE"
 _lens
-assert_contains "[#2640/SPEC-3] a stray field is no answer, and the problem names its line" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "line 1: a field line under no record"
+assert_contains "[#2640/SPEC-3] a stray field is no answer, and the reason names its line" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "line 1: a field line under no record"
+_no_score_claim=yes; [[ "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" == *"SCORE"* ]] && _no_score_claim=no
+assert_eq "[#2640/SPEC-3] ...not a SCORE line the reply has" "yes" "$_no_score_claim"
 
 cleanup_test_env
 print_test_results
