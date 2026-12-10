@@ -13,7 +13,8 @@
 #    emit no judge.kept.* event (#2584; issue-acceptance since #2679)
 # (V3 and design's V4: design's and test-author's checks keep their verdicts as
 #  holds notes on their records, which are what shows them — #2678.)
-# V5 judge.kept.* is gone: no code emits it and no stage declares it (#2679);
+# V5 judge.kept.*, judge.handoff.* and judge.held* are gone: no code emits them
+#    and no stage declares them (#2679);
 #    the judge.base.* events are declared by the plugins that emit them
 set -uo pipefail
 
@@ -128,7 +129,7 @@ for _e in judge.kept.saved judge.kept.used judge.kept.stale judge.held; do
     assert_eq "[V5] agent/review-lens does not declare $_e" "0" "$(_decl agent/review-lens "$_e")"
 done
 for _p in agent/design agent/test-author agent/build agent/issue-acceptance; do
-    for _e in judge.kept judge.kept.saved judge.kept.used judge.kept.stale; do
+    for _e in judge.kept judge.kept.saved judge.kept.used judge.kept.stale judge.handoff.waiting judge.handoff.back judge.handoff.capped judge.held judge.held.no_baseline; do
         assert_eq "[V5] $_p does not declare $_e" "0" "$(_decl "$_p" "$_e")"
     done
 done
@@ -138,6 +139,8 @@ assert_eq "[V5] teardown declares judge.base.released" "1" "$(_decl tool/teardow
 assert_eq "[V5] ...and so does design, which replaces a copy for a new base commit" "1" "$(_decl agent/design judge.base.released)"
 assert_eq "[V5] no code emits judge.kept any more" "0" \
     "$(grep -rn 'judge\.kept' "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' | grep -c . || true)"
+assert_eq "[V5] ...nor judge.handoff or judge.held: hand-offs and held passes are gone" "0" \
+    "$(grep -rnE 'judge\.(handoff|held)' "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' | grep -c . || true)"
 
 cleanup_test_env
 print_test_results

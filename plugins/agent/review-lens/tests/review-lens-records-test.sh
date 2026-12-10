@@ -84,6 +84,8 @@ M="$PLUGIN_DIR/manifest.yaml"
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 _c=""; zb_manifest_records_v _c "$M" creates
 assert_eq "[LR1] it creates findings" "finding" "$_c"
+_score=0; grep -qiE 'score' "$M" && _score=1
+assert_eq "[LR1] a lens keeps no score: its manifest names none (decided with the user 2026-12-09)" "0" "$_score"
 _px="$(awk '/^id_prefixes:/{f=1;next} f&&/^[^ ]/{exit} f&&/:/{gsub(/[ "]/,""); split($0,a,":"); print a[1]"="a[2]}' "$M")"
 for _l in correctness performance red-team rules scope security sre tests; do
     assert_contains "[LR1] the $_l lens has a prefix of its own" "$_px" "$_l="
