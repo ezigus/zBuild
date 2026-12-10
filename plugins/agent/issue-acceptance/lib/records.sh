@@ -63,13 +63,15 @@ _ia_hold() {
               | if ($t | IN("unmet", "broken-limit", "unasked", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a finding of yours is unmet, broken-limit, unasked or question"]
                 elif $q == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
                 elif $t == "unasked" and ($ab | length) > 0 then .hard += ["line \($o.line): \($o.code) is unasked and about \($ab | join(", ")): an unasked part is about no requirement"]
-                elif $t != "unasked" and (($ab | length) != 1 or ($shown | index($ab[0])) == null) then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or limit shown to you"]
+                elif $t != "unasked" and ($shown | length) == 0 and (($ab | length) > 0 or $t == "broken-limit") then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "a limit" else . end): no requirement or limit was shown to you, so a finding is about the issue itself, with no about: line"]
+                elif $t != "unasked" and ($shown | length) > 0 and (($ab | length) != 1 or ($shown | index($ab[0])) == null) then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or limit shown to you"]
                 elif $t == "unmet" and ($lm | index($ab[0])) != null then .hard += ["line \($o.line): \($o.code) is unmet and about the limit \($ab[0]): a limit the change breaks is broken-limit"]
                 elif $t == "broken-limit" and ($lm | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is broken-limit and about \($ab[0]), which is not a limit: a requirement not met is unmet"]
                 elif ($t | IN("unmet", "broken-limit")) and any($kd[]; IN("change", "design-part", "test") | not) then .hard += ["line \($o.line): \($o.code) names the kinds \($kd | join(", ")): the kinds that must change are change, design-part or test"]
                 else
                   (if $t == "question" then ["issue-text"] elif $t == "unasked" or ($kd | length) == 0 then ["change"] else $kd end) as $k
-                  | (if $t == "question" then .said.questions += [$ab[0]] elif $t == "unasked" then .said.unasked += [$q] else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 end)
+                  | (if $t == "question" then .said.questions += [$ab[0] // ""] elif $t == "unasked" then .said.unasked += [$q]
+                     elif ($ab | length) == 0 then .said.issue = true else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 end)
                   | .quotes += [{code: $o.code, type: $t, q: $q}]
                   | ($have[key($t; ($ab[0] // ""); $q)] // null) as $r
                   # ADR-075 §3: a part nothing asks for has one outcome, in the engine words.
@@ -83,7 +85,7 @@ _ia_hold() {
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it (a question is never its verdict)"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
-        | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions} | tojson),
+        | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions, issue: (.said.issue // false)} | tojson),
             ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     # Every quote is checked. A question's that is not the issue's makes the
@@ -120,7 +122,8 @@ _ia_hold() {
 # check after a take (<said>: what the reply the take wrote said, its hook's first field): each open finding
 # about a requirement or limit now answered holds, or one intake no longer
 # lists, is closed; each open unasked finding or question not raised again is
-# closed. Rc of the write; 0 with nothing to change.
+# closed, and so is one about the issue itself (no requirement) not raised
+# again. Rc of the write; 0 with nothing to change.
 _ia_records_close() {
     local rec="$1" rf="$2" said="${3:-}" ops
     [[ -s "$rec" ]] || return 0
@@ -133,6 +136,7 @@ _ia_records_close() {
             | (.fields.about[0] // "") as $a
             | select(if .fields.type == "unasked" then (.fields.quote // "") as $q | ($said.unasked | index($q)) == null
                      elif .fields.type == "question" then ($said.questions | index($a)) == null
+                     elif $a == "" then ($said.issue // false) | not
                      else ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null) end)
             | {op: "move", id, to: "closed", at: .state}]' "$rec" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0

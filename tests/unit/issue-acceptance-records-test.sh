@@ -29,6 +29,10 @@
 #                 met closes its earlier unmet finding; one still unmet keeps its
 #                 finding (one id, not a new one)
 #   IAR10 [guard] a placeholder issue is never a pass
+#   IAR11 [change] with no requirement or limit left (a prose-only issue, every
+#                 one removed), the change is still judged against the issue's
+#                 own words: an unmet finding about the issue fails the stage, and
+#                 nothing raised passes it (decided with the user 2026-12-09)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -189,6 +193,18 @@ assert_eq "[IAR9] one now met closes it" "closed|pass" "$(_recs ".records[] | se
 print_test_section "IAR10: a placeholder issue"
 _setup s10; zb_test_intake_result "$_S/inputs" "GitHub issue #12" >/dev/null; _IAR_ANSWER="$HOLDS_ALL"; _run
 assert_eq "[IAR10] is never a pass" "fail" "$(_res .outcome)"
+
+print_test_section "IAR11: no requirement left"
+_setup s11; rm -f "$_S/inputs/intake-records.json"
+zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_contains "[IAR11] it is still asked, against the issue's own words" "$(cat "$_IAR_PROMPT")" "No requirement was drawn from the issue"
+assert_eq "[IAR11] an unmet finding about the issue itself fails the stage" "1|fail|open" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+_IAR_ANSWER="LOOP_COMPLETE"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR11] judged again with nothing raised: it passes, the finding closed" "1|pass|closed" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
 cleanup_test_env
 print_test_results

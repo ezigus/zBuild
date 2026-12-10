@@ -75,12 +75,19 @@ _ia_prompt() {
     local _rf="" _trace="" _ans=""; zb_record_form_v _rf
     zb_record_answer_form_v _ans finding
     zb_trace_rule_v _trace "a requirement of the issue" "the issue"
-    local P="${_IA_PREFIX:-IA}"
+    local P="${_IA_PREFIX:-IA}" _none=""
+    [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
+THE CHANGE against the ISSUE's own words. If it does not do what the issue asks,
+in full, that is one finding of yours about the issue itself: the unmet block
+below with no about: line. A question then has no about: line either. With
+nothing to raise, answer LOOP_COMPLETE alone.
+
+"
     cat <<EOF
 You are checking whether a finished CHANGE does what an ISSUE asked for.
 
 ## What you own
-One judgement for every requirement and limit in ISSUE REQUIREMENTS, by its id:
+${_none}One judgement for every requirement and limit in ISSUE REQUIREMENTS, by its id:
 does THE CHANGE meet it, in full — including what its tests must catch? Answer
 only with records, one block each, a blank line after each.
 
@@ -278,11 +285,8 @@ issue_acceptance_run() {
         reqs="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$req_f" 2>/dev/null)"
         lims="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open and .fields.limit == true) | .id] | join(" ")' "$req_f" 2>/dev/null)"
     fi
-    if [[ -z "$reqs$lims" ]]; then
-        _ia_emit "issue_acceptance.judged" "verdict=pass"
-        _ia_write "$art" pass "no issue requirements to judge the change against"
-        return 0
-    fi
+    # With none left, the change is still judged, against the issue's own words
+    # (decided with the user 2026-12-09): nothing passes unjudged.
     local -a files=("$req_f")
     if [[ -s "$rec" ]]; then
         own="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
@@ -299,6 +303,7 @@ issue_acceptance_run() {
         && tier="$(resolve_tier issue-acceptance "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
     local framed
     # #2458: it judges, so it composes fresh — no notes, no rule to confirm earlier work.
+    local _IA_NONE=""; [[ -n "$reqs$lims" ]] || _IA_NONE=1
     if ! framed="$(stage_prompt_compose_parts --fresh "$(_ia_prompt "$issue" "$shown" "$acc" "$change" "${verdict:-unknown}" "$terms")")"; then
         _ia_write "$art" misconfigured "the prompt could not be composed — the engine's blocks are missing; the change was not judged"
         return 1
