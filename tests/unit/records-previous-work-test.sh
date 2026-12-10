@@ -14,7 +14,7 @@
 #             (#2677 step 4); a failing check is about the test and the
 #             change; a closed one is not shown; a stage that creates neither
 #             kind is not shown it, whatever it sees
-# (W2 retired, #2679: answers are records, read by build-records-test.sh BR1)
+# (W2 retired, #2679: answers are records, read by build-reply-form-test.sh BR2)
 # W3 [change] a secret in a record's text is masked
 # W6 [change] the acceptance check's findings reach the creators of the kinds
 #             they name: test-author one for a test, build one for the code;
@@ -73,8 +73,6 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# shellcheck source=../../scripts/lib/stage-answers.sh
-source "$REPO_ROOT/scripts/lib/stage-answers.sh"
 
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || assert_fail "simple.yaml loads" "load_template failed"
 PROOT="$REPO_ROOT/plugins"

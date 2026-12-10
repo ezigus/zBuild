@@ -13,18 +13,21 @@
 # - the performance lens graded a finding low and passed, so no stage was given
 #   it, and the next round graded the same finding medium and failed.
 #
-# A1 an answer is done, wrong or not mine; anything else is no answer
+# (A1 retired, 2026-12-10: no engine code reads an answer's word from a reply
+#  line any more — answers are records, read by record-reply.sh)
+# H8 (moved from no-change-handoff-test.sh) the answer forms say done is for
+#    what the stage changed in this round, in any try (#2627)
 # (A2 retired, #2679: every answer is a record in the answerer's file, and the
 #  view joins it to the finding for every reader — record-view-test.sh V6)
 # A3 a working call is told the three forms; a judging call is not
 # A4 only this reply's answers count: a finding answered before is answered again
 # A5 what each answer means; a finding about your own output is yours
 # (B1-B3 and B6 retired, #2679: an answer is a record; one not given leaves the
-#  finding open on the record and shown again — build-records-test.sh BR1;
+#  finding open on the record and shown again — build-reply-form-test.sh BR2;
 #  no result carries answers, so none is carried from one)
 # (B4 retired, #2677/#2678: build answers in its records — an answer kept in
 #  build-records.json, one not given left open and shown again:
-#  plugins/agent/build/tests/build-records-test.sh BR1, build-reply-form-test.sh.)
+#  plugins/agent/build/tests/build-reply-form-test.sh BR2, build-reply-form-test.sh.)
 # B5 issue-acceptance and a lens are told the forms of the shared answer —
 #    fixed, wrong, not-mine — for findings raised about their records (#2679)
 # C1 a lens sends on every finding the change introduced; one below its fail
@@ -52,13 +55,14 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 source "$REPO_ROOT/scripts/lib/judge.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 
-print_test_section "A1: the three answers"
-_k() { local v; zb_answer_kind_v v "$1"; printf '%s' "$v"; }
-assert_eq "[A1] done" "done" "$(_k 'lens-sre-code finding 1: done — the write now emits an event')"
-assert_eq "[A1] wrong" "wrong" "$(_k 'lens-red-team-code finding 1: wrong — the two reads are of different links')"
-assert_eq "[A1] not mine" "not mine" "$(_k 'lens-sre-code finding 2: not mine — a code fix, and test-author writes tests')"
-assert_eq "[A1] ...markdown around the word is read" "not mine" "$(_k 'lens-sre-code finding 2: **not mine** — tests only')"
-assert_eq "[A1] the old 'nothing to do' is no answer" "" "$(_k 'lens-sre-code finding 1: nothing to do — fix: code')"
+print_test_section "H8: done is for what the stage changed this round (#2627)"
+_forms="$(stage_answer_forms)"
+assert_contains "[H8] done is for what the stage changed in this round, in any try" "$_forms" "Answer done for what this stage changed for it in this round, in this try or an earlier one"
+assert_contains "[H8] ...and an earlier try's change is said to be one" "$_forms" "when an earlier try made the change, say so"
+if grep -qF "only for what you changed in this call" <<< "$_forms"; then assert_fail "[H8] ...not only this call" "$_forms"
+else assert_pass "[H8] ...not only this call"; fi
+assert_contains "[H8] already right is wrong, and why" "$_forms" "If the finding needs no change because your output is already right, answer wrong, and say why."
+assert_contains "[H8] someone else's is not mine, and who" "$_forms" "If someone else must change something, answer not mine, and say who."
 
 print_test_section "A3: a working call is told the forms; a judging call is not"
 _own=$'## What you own\nWrite x.'

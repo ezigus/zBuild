@@ -20,8 +20,6 @@ _SRA_DIR="${BASH_SOURCE[0]%/*}"
 declare -F zb_rec_apply >/dev/null 2>&1 || source "$_SRA_DIR/record-file.sh"
 # shellcheck source=./record-view.sh
 declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
-# shellcheck source=./stage-answers.sh
-declare -F zb_answer_kind_v >/dev/null 2>&1 || source "$_SRA_DIR/stage-answers.sh"
 
 # The kind a stage's word for who must act names (#2677 step 4): what a finding
 # or a not-mine answer keeps in its kinds.

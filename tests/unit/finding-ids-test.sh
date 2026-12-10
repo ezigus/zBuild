@@ -15,8 +15,7 @@
 # (I2 retired, #2679: nothing adds findings to a result; they are records)
 # I3 [change] later stages are shown each finding by its id, and told to
 #             answer it by its id
-# I4 [change] the kind of an answer is read, by id or in the old form
-# (I5 and the rest of I4 retired, #2679: answers are records, read by the record
+# (I4, I5 retired, #2679 and its follow-up: answers are records, read by the record
 #  reader — stage-record-answers-test.sh; no result carries answers)
 # (I6, I7 retired, #2679: no judge reads answers from results; an answer is a
 #  record that joins the finding it names by the finding's birth stamp, so a
@@ -36,8 +35,6 @@ print_test_header "every finding has a stable id, and an answer names it (#2574 
 setup_test_env "finding-ids"
 # shellcheck source=../../scripts/lib/stage-summary.sh
 source "$REPO_ROOT/scripts/lib/stage-summary.sh"
-# shellcheck source=../../scripts/lib/stage-answers.sh
-source "$REPO_ROOT/scripts/lib/stage-answers.sh"
 # shellcheck source=../../scripts/lib/judge.sh
 source "$REPO_ROOT/scripts/lib/judge.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -77,11 +74,6 @@ stage_result_write "$D3/old.json" fail "old" '{"findings":[{"n":1,"text":"an old
 assert_eq "[I3] a finding written before ids is listed as before" "- old finding 1 (opened by old): an old one" \
     "$(_sp_findings_for "$D3/old.json" old old none "")"
 assert_contains "[I3] a stage is told to answer a finding by its id" "$(stage_answer_forms)" "ANSWER <its id>: done"
-
-# ── I4 ───────────────────────────────────────────────────────────────────────
-print_test_section "I4: the kind of an answer"
-_k=""; zb_answer_kind_v _k "BUFND-2: not mine — the test must change: tests/x-test.sh: it pins the old label"; assert_eq "[I4] its kind: not mine" "not mine" "$_k"
-_k=""; zb_answer_kind_v _k "design finding 3: wrong — it holds"; assert_eq "[I4] the old form's kind: wrong" "wrong" "$_k"
 
 cleanup_test_env
 print_test_results

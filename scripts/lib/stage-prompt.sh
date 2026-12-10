@@ -322,9 +322,9 @@ EOF
     _sbr_fr="${_head_fresh}${_write}${_budget}${_rules}"
 }
 
-# stage_answer_forms — how a stage answers each finding it is given, in the
-# three words the engine reads (zb_answer_kind_v, ADR-068 §6). A finding with
-# none of them stays open (#2491). Read once, by the shell (ADR-065 §5).
+# stage_answer_forms — how a stage answers each finding it is given, in three
+# words (ADR-068 §6), for a stage that keeps no records; a stage that does
+# answers on its records (ADR-077). Read once, by the shell (ADR-065 §5).
 IFS= read -r -d '' _ZB_ANSWER_FORMS <<'EOF' || true
 - Answer every finding you are given under Previous work, each on its own line
   in your reply. Name it by its id, as its line there begins, before "(opened by":

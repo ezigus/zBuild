@@ -42,8 +42,8 @@ _ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
 # file was run this try (_TA_BEFORE_RAN) or is no longer a test file of the
 # contract (_TA_BEFORE_LISTED); `add`: none is closed; `none`: its
 # own records are left as they are. An answer is written only when it is one
-# (done, wrong, not mine: zb_answer_kind_v), to a record its prompt showed
-# (_ZB_ANS_FINDING) that another stage's records file holds; a "not mine"
+# (fixed, wrong, not-mine), to a record its prompt showed
+# that another stage's records file holds; a "not mine"
 # naming test-author itself names no one. Rc of the write; a try with nothing
 # to change writes nothing.
 _ta_records_write() {
