@@ -51,20 +51,22 @@ print_test_section "B3: escaped"
 assert_not_contains "[B3] no raw HTML from the plan" "$_body" "<b>"
 
 print_test_section "B4: findings that did not send the change back (#2433/R9)"
-L1="$TEST_TEMP_DIR/lens-correctness.json"; L2="$TEST_TEMP_DIR/lens-sre.json"; NOT="$TEST_TEMP_DIR/other.json"
-jq -n '{schema_version:1,name:"correctness",score:8,result_contract:3,outcome:"pass",reason:"r",
-        findings:[{file:"core/x.sh",line:3,severity:"low",introduced:true,fix:"code",category:"logic",message:"a <i>misleading</i> name"}]}' > "$L1"
-jq -n '{schema_version:1,name:"sre",score:7,result_contract:3,outcome:"pass",reason:"r",
-        findings:[{file:"core/y.sh",line:null,severity:"high",introduced:false,fix:"code",category:"ops",message:"no event on failure"}]}' > "$L2"
+# #2679: each lens's findings are its records, made by the record writer.
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
+ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" review-lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
+    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "kinds": ["change"], "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
+ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" review-lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
+    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "kinds": ["change"], "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 jq -n '{steps:[]}' > "$NOT"
 jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
 _found="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" earlier_review_findings 2>/dev/null | sort | tr '\n' ' ')"
-assert_eq "[B4] every lens result is found, and nothing else" "$L1 $L2 " "$_found"
+assert_eq "[B4] every lens's records are found, and nothing else" "$L1 $L2 " "$_found"
 _lines="$(_pr_open_review_findings "$L1" "$L2")"
 _body4="$(_pr_open_compose_body 42 "$PLAN" pass "src/upload.sh" "" false "$_lines")"
 assert_contains "[B4] a section for them" "$_body4" "**Other review findings** (none of them sends the change back):"
-assert_contains "[B4] a low finding, with its lens" "$_body4" "- correctness lens, low: a \\<i\\>misleading\\</i\\> name (core/x.sh:3)"
-assert_contains "[B4] a finding that was already there, with its lens" "$_body4" "- sre lens, high, already there before the change: no event on failure (core/y.sh)"
+assert_contains "[B4] a low finding, with its lens" "$_body4" "- correctness lens, low: a \\<i\\>misleading\\</i\\> name — ACCEPTED IF: the name says what it holds (core/x.sh)"
+assert_contains "[B4] a finding that was already there, with its lens" "$_body4" "- sre lens, high, already there before the change: no event on failure — ACCEPTED IF: a failure is logged (core/y.sh)"
 assert_not_contains "[B4] escaped" "$_body4" "<i>"
 assert_not_contains "[B4] with none, no section" "$_body" "Other review findings"
 

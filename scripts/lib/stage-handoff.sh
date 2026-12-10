@@ -2,9 +2,8 @@
 # scripts/lib/stage-handoff.sh — a stage's last try changed nothing and its
 # findings were the same: it is not run again, and what it answered decides
 # where each finding goes (#2565; ADR-054 §6a, ADR-068 §6, ADR-071 §1). Loaded
-# by stage-retry.sh the first time it is needed. #2569: also how a stage hands a
-# finding to every stage that can fix it (stage_findings_route_each), and adds
-# to an output its handoff writes too (stage_findings_add).
+# by stage-retry.sh the first time it is needed. #2569: also adds to an output
+# its handoff writes (stage_findings_add).
 #
 # Sourced library: no set -euo pipefail.
 
@@ -169,32 +168,4 @@ stage_findings_add() {
     atomic_write "$f" <<< "$j" 2>/dev/null || return 1
     [[ "$r" == "{"* ]] && zb_findings_reg_put "${f%/*}" "$code" "$r"
     return 0
-}
-
-# stage_findings_route_each <dir> <name> <default-topic> [code] — stage_findings_route
-# for a finding more than one stage can fix (#2569, ADR-071 §1): a line
-# "<topic>,<topic><TAB><text>" goes to each topic's output; "report<TAB><text>"
-# goes to none — it is only in the stage's own result, for the report. Prints
-# the stage's own findings, numbered, each text once.
-stage_findings_route_each() {
-    local dir="$1" name="$2" def="$3" code="${4:-}" _in="" l t x tt routed="" own=""
-    local re='^(report|(design|test|code)-findings(,(design|test|code)-findings)*)$'
-    local -A seen=()
-    local -a ts=()
-    IFS= read -r -d '' _in || true
-    while IFS= read -r l; do
-        [[ -n "${l//[[:space:]]/}" ]] || continue
-        t=""; x="$l"
-        if [[ "$l" == *$'\t'* && "${l%%$'\t'*}" =~ $re ]]; then t="${l%%$'\t'*}"; x="${l#*$'\t'}"; fi
-        [[ -n "${seen[$x]+x}" ]] || { seen[$x]=1; own+="$x"$'\n'; }
-        case "$t" in
-            report) ;;
-            "") routed+="$x"$'\n' ;;
-            *) IFS=, read -ra ts <<< "$t"
-               for tt in "${ts[@]}"; do routed+="$tt"$'\t'"$x"$'\n'; done ;;
-        esac
-    done <<< "$_in"
-    stage_findings_route "$dir" "$name" "$def" "$code" <<< "$routed" >/dev/null
-    # #2574: the same record, so a finding routed and listed has one id.
-    if [[ -n "$own" ]]; then stage_findings_json "$dir" "$code" <<< "$own"; else printf '[]'; fi
 }

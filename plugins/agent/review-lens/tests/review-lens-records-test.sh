@@ -1,0 +1,187 @@
+#!/usr/bin/env bash
+# plugins/agent/review-lens/tests/review-lens-records-test.sh — each lens writes
+# its findings as records (#2679 R2 R3, ADR-077; decided with the user
+# 2026-12-07/08): under its own id prefix, declared per lens in the manifest;
+# types declared in the manifest; its check call is the validator that closes
+# them; findings name the kinds that must change and go to their creators.
+#
+#   LR1 [change] its manifest: creates findings; one prefix per lens, each its
+#                own and none another stage's; its records file an output
+#                (records.json@2), its result a v2 result (result.json@2); no
+#                routed-findings or reply file
+#   LR2 [change] the prompt asks, in the record form, for findings of type
+#                finding (severity, category, introduced, trigger, kinds, quote),
+#                suspicion (what would confirm it) and question; the severity
+#                scale and the lens's job stay
+#   LR3 [change] a finding is a record under the lens's own prefix, its fields
+#                kept; one the change introduced at a fail_on severity fails the
+#                lens, a low one passes it, one not introduced passes it
+#   LR4 [change] a suspicion is a record, proven false, saying what would confirm
+#                it; it fails the lens the round it is raised, not after
+#   LR5 [change] a finding that the issue itself is wrong (kinds issue-text) at a
+#                fail_on severity stops the run: misconfigured
+#   LR6 [change] a question is a record about the issue's words, failing nothing
+#   LR7 [change] the check is the lens's validator: it is shown the lens's open
+#                findings and confirms, overturns or closes each; an overturned or
+#                closed one fails nothing
+#   LR8 [change] (#2598 R2 kept) a quote not in the change is asked again once;
+#                still not there, it costs only its own finding: the others are
+#                kept, it is kept marked unchecked (saying why), the lens fails
+#                even when it is low, and the check is not shown it
+#   LR9 [change] a finding already open is kept on the next round, one id
+#   LR10 [change] a finding is the same record only when it makes the same
+#                claim: another claim on an already-quoted line is its own
+#                record; one the check overturned, raised again, is checked again
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# shellcheck source=../../../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+print_test_header "review-lens writes records (#2679)"
+setup_test_env "review-lens-records"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
+export ZBUILD_RUN_ID=lr ZBUILD_STAGE_TRY=1
+# The change: one file in a repository with no history, so the lens is pointed at the patch.
+export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$ZBUILD_REPO_ROOT/core"
+printf '%s\n' '#!/usr/bin/env bash' 'rm -rf "$dir/$name"' 'printf done' > "$ZBUILD_REPO_ROOT/core/x.sh"
+
+# shellcheck source=../../../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
+PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
+# shellcheck source=../plugin.sh
+source "$PLUGIN_DIR/plugin.sh"
+set +e
+export ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
+
+# The model is faked at the router's own wrapper: call 1 is the lens, call 2
+# the check (or the re-ask); each prompt is kept.
+_N="$TEST_TEMP_DIR/n"; _P="$TEST_TEMP_DIR/prompt"
+_A1="" _A2="" _A3=""
+_route_call_claude() {
+    local n; n=$(( $(cat "$_N" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_N"
+    printf '%s' "${_ROUTE_PROMPT:-$*}" > "$_P.$n"
+    case "$n" in 1) _ROUTE_RESPONSE="$_A1" ;; 2) _ROUTE_RESPONSE="${_A2:-$_A1}" ;; *) _ROUTE_RESPONSE="${_A3:-${_A2:-$_A1}}" ;; esac
+    return 0
+}
+S="$TEST_TEMP_DIR/state"; A="$S/artifacts"
+_lens() {   # _lens <lens> [try] — one lens round
+    mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"; printf '0' > "$_N"
+    printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
+    ZBUILD_REVIEW_LENS_ID="$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "review-lens" "$S/pipeline-state.json" >/dev/null 2>&1
+}
+_res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
+_recs() { jq -r "$2" "$A/lens-$1-records.json" 2>/dev/null || echo MISSING; }
+F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
+
+print_test_section "LR1: its manifest"
+M="$PLUGIN_DIR/manifest.yaml"
+# shellcheck source=../../../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_c=""; zb_manifest_records_v _c "$M" creates
+assert_eq "[LR1] it creates findings" "finding" "$_c"
+_score=0; grep -qiE 'score' "$M" && _score=1
+assert_eq "[LR1] a lens keeps no score: its manifest names none (decided with the user 2026-12-09)" "0" "$_score"
+_px="$(awk '/^id_prefixes:/{f=1;next} f&&/^[^ ]/{exit} f&&/:/{gsub(/[ "]/,""); split($0,a,":"); print a[1]"="a[2]}' "$M")"
+for _l in correctness performance red-team rules scope security sre tests; do
+    assert_contains "[LR1] the $_l lens has a prefix of its own" "$_px" "$_l="
+done
+_vals="$(cut -d= -f2 <<< "$_px" | sort)"
+assert_eq "[LR1] ...each distinct" "$(sort -u <<< "$_vals" | wc -l | tr -d ' ')" "$(wc -l <<< "$_vals" | tr -d ' ')"
+_others="$(grep -h '^id_prefix:' "$REPO_ROOT"/plugins/*/*/manifest.yaml | awk '{print $2}' | sort -u)"
+assert_eq "[LR1] ...and none another stage's" "" "$(comm -12 <(sort -u <<< "$_vals") <(grep -v '^RL$' <<< "$_others"))"
+source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
+_rows=""; _registry_output_rows_v _rows "$M"
+assert_contains "[LR1] its records file is an output" "$_rows" 'lens-${ZBUILD_REVIEW_LENS_ID}-records.json'$'\x1f'"records.json@2"
+assert_contains "[LR1] its result is a v2 result" "$_rows" "result.json@2"
+assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
+
+print_test_section "LR2: the prompt"
+_A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
+_p="$(cat "$_P.1")"
+assert_contains "[LR2] the record form, under the lens's own prefix" "$_p" "LCCODE: open —"
+for _t in finding suspicion question; do assert_contains "[LR2] ...a finding of type $_t" "$_p" "type: $_t"; done
+for _f in severity category introduced trigger kinds quote confirm_by; do assert_contains "[LR2] ...its field $_f" "$_p" "$_f:"; done
+assert_contains "[LR2] the severity scale stays" "$_p" '`high`: the change is wrong on a path the issue cares about'
+assert_eq "[LR2] no old FINDING blocks asked" "0" "$(grep -cE '^(FINDING|SUSPICION|SCORE:)' <<< "$_p" || true)"
+
+print_test_section "LR3: a finding"
+assert_eq "[LR3] a record under the lens's own prefix, its fields kept" "LCWIPE-1|finding|high|logic|true|change" \
+    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\(.fields.kinds | join(","))"')"
+assert_eq "[LR3] introduced at a fail_on severity: the lens fails" "fail" "$(_res correctness .outcome)"
+rm -rf "$A"; _A1="${F_HIGH/severity: high/severity: low}"; _A2="$CHECK_OK"; _lens correctness
+assert_eq "[LR3] a low one passes it" "pass" "$(_res correctness .outcome)"
+rm -rf "$A"; _A1="${F_HIGH/introduced: true/introduced: false}"; _A2="$CHECK_OK"; _lens correctness
+assert_eq "[LR3] one not introduced passes it" "pass" "$(_res correctness .outcome)"
+
+print_test_section "LR4: a suspicion"
+rm -rf "$A"
+SUS=$'LCNAME: open — the name may come from the issue text — ACCEPTED IF: it is read from the index only\ntype: suspicion\nseverity: medium\ncategory: input\nintroduced: true\ntrigger: an issue body holding a slash\nkinds: test\nconfirm_by: a test that passes a name with a slash\nquote: core/x.sh | rm -rf "$dir/$name"'
+_A1="$SUS"; _A2=$'LCNAME-1: confirmed — it is not proven either way'; _lens correctness 1
+assert_eq "[LR4] a record, proven false, saying what would confirm it" "suspicion|false|a test that passes a name with a slash" \
+    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.fields.type)|\(.fields.proven)|\(.fields.confirm_by)"')"
+assert_eq "[LR4] it fails the lens the round it is raised" "fail" "$(_res correctness .outcome)"
+_lens correctness 2
+assert_eq "[LR4] ...not the next" "pass" "$(_res correctness .outcome)"
+
+print_test_section "LR5: the issue itself is wrong"
+rm -rf "$A"; _A1="${F_HIGH/kinds: change/kinds: issue-text}"; _A2="$CHECK_OK"; _lens correctness
+assert_eq "[LR5] misconfigured: the run stops" "misconfigured" "$(_res correctness .outcome)"
+
+print_test_section "LR6: a question"
+rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
+_A1=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder — ACCEPTED IF: the issue says which folder\ntype: question\nquote: Clean the folder'; _A2=""; _lens correctness
+assert_eq "[LR6] a question record, failing nothing" "question|pass" "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.type')|$(_res correctness .outcome)"
+
+print_test_section "LR7: the check is the validator"
+rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness
+assert_contains "[LR7] the check is shown the lens's open finding" "$(cat "$_P.2")" "an empty name wipes the whole folder"
+assert_eq "[LR7] an overturned finding fails nothing" "overturned|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1
+_A1="$F_HIGH"; _A2=$'LCWIPE-1: closed — the change now checks the name'; _lens correctness 2
+assert_eq "[LR7] a finding the check closes fails nothing" "closed|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
+
+print_test_section "LR8: a quote not in the change"
+F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nkinds: change\nquote: core/x.sh | this line is nowhere at all'
+rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
+assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
+assert_contains "[LR8] the unchecked one is kept, marked, saying why" "$(_recs correctness '[.records[] | select(.text | startswith("a low thing"))][0].fields.unchecked')" "not"
+# ADR-065: a bad quote starts no process of its own — three cost what one does.
+_jqn() {   # _jqn <reply> — the jq calls one lens round makes
+    : > "$TEST_TEMP_DIR/jqn"; rm -rf "$A"; _A1="$1"; _A2="$1"; _A3="$CHECK_OK"
+    ( jq() { printf 'x\n' >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }; _lens correctness )
+    grep -c x "$TEST_TEMP_DIR/jqn"
+}
+_bad() { printf '%s' "${F_BAD//LCLOW/$1}" | sed "s/nowhere at all/nowhere at all $1/"; }
+assert_eq "[LR8] three bad quotes cost no more jq calls than one" "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)")" \
+    "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)"$'\n\n'"$(_bad LCTWO)"$'\n\n'"$(_bad LCTRI)")"
+_TPL_STAGE_FAIL_ON_review_lenses="high critical"
+rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_eq "[LR8] an unchecked finding fails the lens even when it is low" "fail" "$(_res correctness .outcome)"
+assert_eq "[LR8] ...and the check is not shown it (two calls: the lens and its re-ask)" "2" "$(cat "$_N")"
+_TPL_STAGE_FAIL_ON_review_lenses="medium high critical"; _A3=""
+
+print_test_section "LR9: kept on the next round"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctness 2
+assert_eq "[LR9] one finding, one id" "1|LCWIPE-1" "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')"
+
+print_test_section "LR10: the same line, another claim"
+F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+rm -rf "$A"; _A1="$F_LOW"; _A2=$'LCNAME-1: confirmed — it can happen'; _lens correctness 1
+_A1="$F_SEC"; _A2=$'LCPATH-1: confirmed — it can happen'; _lens correctness 2
+assert_eq "[LR10] another claim on a quoted line is its own record, and fails the lens" "2|fail" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_res correctness .outcome)"
+rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness 1
+rm -f "$_P".*; _A1="$F_HIGH"; _A2=$'LCWIPE-2: confirmed — the guard is gone'; _lens correctness 2
+assert_contains "[LR10] an overturned finding raised again is shown to the check again" "$(cat "$_P.2" 2>/dev/null)" "an empty name wipes the whole folder"
+assert_eq "[LR10] ...and, confirmed, fails the lens" "fail" "$(_res correctness .outcome)"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

@@ -127,12 +127,12 @@ rm -f "$P"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'MET: RQCLA-1\nUNASKED: none\n'; }
+    zb_test_model _t_model; _t_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
     resolve_tier() { printf 'T2'; }
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1
 )
 assert_contains "[CS3] the issue's words" "$(_against)" "$ISSUE"
-assert_contains "[CS3] ...and its requirements" "$(_against)" "RQCLA-1: the holder is read only from the actor's comments"
+assert_contains "[CS3] ...and its requirements, as intake's records (#2679)" "$(_against)" "RQCLA-1: open — the holder is read only from the actor's comments"
 
 print_test_section "CS4 / CS8: a lens and its knock-down check"
 rm -f "$P" "$P.check"
@@ -151,7 +151,7 @@ rm -f "$P" "$P.check"
     route_to_model() {
         if zb_test_lens_check_answer "$2" >/dev/null; then printf '%s' "$2" > "$P.check"; zb_test_lens_check_answer "$2"; return 0; fi
         printf '%s' "$2" > "$P"
-        zb_test_lens_lines "$(printf '{"score":5,"findings":[{"accepted_if":"only the actor is read","trigger":"another commenter","quote":"body=\\"$(list_any)\\"","file":"h.sh","severity":"high","message":"the fallback reads any commenter","introduced":true,"fix":"code"}]}')"
+        zb_test_lens_lines "$(printf '{"score":5,"findings":[{"accepted_if":"only the actor is read","trigger":"another commenter","quote":"body=\\"$(list_any)\\"","file":"h.sh","severity":"high","message":"the fallback reads any commenter","introduced":true,"fix":"code"}]}')" "$2"
     }
     artifact_dir="$ART" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team _TPL_STAGE_FAIL_ON_review_lenses="high critical" \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/cs4/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1

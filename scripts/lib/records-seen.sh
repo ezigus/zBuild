@@ -35,6 +35,16 @@ _zb_records_map_v() {
         _done[$_id]=1
         zb_manifest_records_v _zrs_kinds "$_m" "$_key" 2>/dev/null || continue
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && -n "$_px" ]] && _zrs_px+=" @$_px:$_id"
+        # #2679 R3: a map stage's elements each write under their own prefix.
+        if [[ -n "$_zrs_kinds" && "$_wpx" == 1 ]]; then
+            local _ein=0 _el
+            while IFS= read -r _el || [[ -n "$_el" ]]; do
+                if [[ "$_el" == "id_prefixes:"* ]]; then _ein=1; continue; fi
+                (( _ein )) || continue
+                [[ "$_el" =~ ^[[:space:]] ]] || break
+                [[ "$_el" =~ :[[:space:]]*\"?([A-Z]{2})\"? ]] && _zrs_px+=" @${BASH_REMATCH[1]}:$_id"
+            done < "$_m"
+        fi
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && "$_sr" == 1 ]] && _zrs_stop+=" !$_id"
         for _k in $_zrs_kinds; do
             [[ -n "${_by[$_k]:-}" ]] || _kinds+=("$_k")

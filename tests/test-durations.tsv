@@ -25,7 +25,6 @@
 35	tests/unit/stage-stop-on-signal-test.sh
 34	tests/integration/always-run-exit-paths-test.sh
 34	tests/integration/claim-release-on-exit-test.sh
-32	tests/unit/issue-acceptance-per-item-test.sh
 32	tests/unit/manifest-line-readers-test.sh
 30	tests/unit/convergence-timeouts-never-fatal-1208-test.sh
 29	tests/integration/issue-check-stops-run-test.sh
@@ -68,9 +67,7 @@
 16	tests/integration/acceptance-every-change-tested-test.sh
 16	tests/integration/cycle-map-member-test.sh
 16	tests/unit/acceptance-negctl-test.sh
-16	tests/unit/checks-held-to-findings-test.sh
 16	tests/unit/claim-held-for-delivery-test.sh
-16	tests/unit/issue-acceptance-unclear-test.sh
 16	tests/unit/large-text-not-argv-test.sh
 16	tests/unit/lens-unclear-test.sh
 16	tests/unit/tests-signal-only-their-own-test.sh
@@ -87,7 +84,6 @@
 14	tests/integration/from-stage-rehydrate-test.sh
 14	tests/integration/runner-job-control-abort-test.sh
 14	tests/integration/teardown-repeat-signal-test.sh
-14	tests/unit/judge-kept-test.sh
 14	tests/unit/legacy-donotuse-guard-test.sh
 14	tests/unit/test-author-test.sh
 13	plugins/agent/build/tests/build-step-specs-test.sh
@@ -272,8 +268,6 @@
 4	tests/unit/engine-combines-map-test.sh
 4	tests/unit/finding-answers-test.sh
 4	tests/unit/gh-get-wrapper-test.sh
-4	tests/unit/issue-acceptance-unasked-test.sh
-4	tests/unit/judge-kept-code-test.sh
 4	tests/unit/lint-test-durations-test.sh
 4	tests/unit/manifest-call-persona-test.sh
 4	tests/unit/map-strategy-test.sh
@@ -311,7 +305,6 @@
 3	tests/unit/build-discrepancy-warn-inside-banner-test.sh
 3	tests/unit/build-secret-scan-test.sh
 3	tests/unit/build-timeout-scope-violation-preserves-inscope-test.sh
-3	tests/unit/checks-handoff-test.sh
 3	tests/unit/core-pipeline-runner-stage-timestamps-test.sh
 3	tests/unit/core-pipeline-template-test.sh
 3	tests/unit/coverage-parallel-safety-test.sh
@@ -544,7 +537,6 @@
 1	tests/unit/issue-acceptance-status-test.sh
 1	tests/unit/issue-lock-test.sh
 1	tests/unit/judge-base-code-test.sh
-1	tests/unit/judge-pass-baseline-test.sh
 1	tests/unit/judge-tools-test.sh
 1	tests/unit/leaf-resolvability-prewarm-test.sh
 1	tests/unit/lens-reply-lines-test.sh
@@ -776,7 +768,6 @@
 0	tests/unit/identity-lib-test.sh
 0	tests/unit/init-state-write-check-test.sh
 0	tests/unit/installer-test.sh
-0	tests/unit/issue-acceptance-unchecked-test.sh
 0	tests/unit/issue-scoped-spec-tags-test.sh
 0	tests/unit/json-text-test.sh
 0	tests/unit/layout-resolver-test.sh

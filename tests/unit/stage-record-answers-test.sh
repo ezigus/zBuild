@@ -1,29 +1,28 @@
 #!/usr/bin/env bash
-# tests/unit/stage-record-answers-test.sh — a stage's answers to the findings of
-# stages that keep no records yet (#2679's bridge; #2677, ADR-077, ADR-068 §6).
+# tests/unit/stage-record-answers-test.sh — the findings other stages raise that
+# are a stage's to answer (zb_stage_routed_v; #2677, ADR-077, ADR-068 §6).
 #
 # (SA1–SA6 retired, #2678: a stage answers records through its take, a not mine
 #  naming its kinds — test-author-reply-form-test.sh, build-reply-form-test.sh,
 #  design-records-test.sh DR6; zb_stage_answer_ops_v, which read the old answer
 #  lines, is gone.)
-# J1 [change] an answer to a finding of a stage that keeps no records yet is
-#             taken out of the reply with the kinds: line under it (#2679's
-#             bridge): the rest of the reply holds only the stage's own records
-# J2 [change] a not mine naming a kind reaches the stages that fix it: the
-#             answering stage's output on that kind's findings topic holds the
-#             finding, its text read from its stage's result, and the answer
-#             (as build's build-tests output did before records, ADR-068 §6)
-# J3 [change] a try whose answers hand nothing on leaves no such output from
-#             an earlier try
-# J4 [change] (#2678 review) the lines under an answer — why, accepted if,
-#             quote, kinds, in any case — go with it, never left in the reply
-#             with no record above them
-# J5 [change] a try that answers none of them leaves no hand-off of an earlier
-#             try either
+# (J1–J5 and J7 retired, #2679: the answers bridge they checked is gone —
+#  issue-acceptance and the lenses keep their findings as records, routed like
+#  every other stage's; record-call-take-test.sh C5.)
 # J6 [change] one records file that cannot be read hides no other stage's
 #             finding, and is named on stderr
-# J7 [change] one result that cannot be read hides no other result's finding ids
 # J8 [change] (ADR-065) records files that hold no finding are read with no jq
+# J11 [change] (#2679) a finding goes by the kinds it names, as the view's
+#             targets read them: one about a requirement that names change
+#             reaches build; one about a design part that names change reaches
+#             build, not design; one about a record of the stage's that names
+#             no kind reaches it
+# J10 [change] (ADR-065, #2679) another stage's findings that name none of the
+#             stage's kinds and are about none of its records cost no jq —
+#             each lens reads every other lens's records file
+# J9 [change] (#2679) a records file that holds another stage's answer to one
+#             of the stage's records is among its files, so the stage — and a
+#             validator above all — is shown every answer to what it raised
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -41,47 +40,7 @@ source "$REPO_ROOT/scripts/lib/record-render.sh"
 
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 
-# ── J1–J3: answers to findings of stages that keep no records yet ────────────
-# shellcheck source=../../scripts/lib/stage-result.sh
-source "$REPO_ROOT/scripts/lib/stage-result.sh"
-# shellcheck source=../../scripts/lib/stage-summary.sh
-source "$REPO_ROOT/scripts/lib/stage-summary.sh"
-J="$TEST_TEMP_DIR/j"; mkdir -p "$J"
-_jf="$(printf 'a missing config file is skipped\n' | stage_findings_json "$J" IAFND)"
-stage_result_write "$J/issue-acceptance-result.json" fail "unmet" "{\"findings\":$_jf}" > /dev/null
-_jid="$(jq -r '.data.findings[0].id' "$J/issue-acceptance-result.json")"
-_jr="$(zb_stage_judge_answers_take "$_jid: not-mine — the test must change: tests/cfg-test.sh expects the old message
-kinds: test
-
-BUSTEP: done — reads the config
-step: DSSTEP-1" "$_jid" "$J/build-judge-answers.txt")"
-assert_eq "[J1] the answer and its kinds: line are taken out; the stage's own record stays" $'BUSTEP: done — reads the config\nstep: DSSTEP-1' "$(sed '/^$/d' <<< "$_jr")"
-assert_contains "[J1] ...and the answer is kept" "$(cat "$J/build-judge-answers.txt")" "$_jid: not mine — the test must change"
-_jt="$(jq -r '[.data.findings[].text] | join("|")' "$J/build-test-result.json" 2>/dev/null)"
-assert_contains "[J2] a not mine naming the test reaches the test's findings: the finding" "$_jt" "a missing config file is skipped"
-assert_contains "[J2] ...and the answer" "$_jt" "build answered not mine: the test must change: tests/cfg-test.sh expects the old message"
-assert_eq "[J2] ...on no other topic" "no|no" "$([[ -e "$J/build-design-result.json" ]] && echo yes || echo no)|$([[ -e "$J/build-code-result.json" ]] && echo yes || echo no)"
-zb_stage_judge_answers_take "$_jid: fixed — the config is refused now" "$_jid" "$J/build-judge-answers.txt" > /dev/null
-assert_eq "[J3] a later try that hands nothing on leaves no test output" "no" "$([[ -e "$J/build-test-result.json" ]] && echo yes || echo no)"
-
-# ── J4 / J5 ──────────────────────────────────────────────────────────────────
-_jr="$(zb_stage_judge_answers_take "$_jid: fixed — the parser trims now
-quote: scripts/lib/x.sh | foo=1
-Why: it was not trimmed
-
-$_jid: not-mine — the test checks the old words
-Kinds: test
-
-BUSTEP: done — trims
-step: DSSTEP-1" "$_jid" "$J/b4-judge-answers.txt")"
-assert_eq "[J4] the lines under an answer go with it; the stage's own record stays" $'BUSTEP: done — trims\nstep: DSSTEP-1' "$(sed '/^$/d' <<< "$_jr")"
-assert_contains "[J4] ...the answer keeps its quote" "$(cat "$J/b4-judge-answers.txt")" "$_jid: done — the parser trims now — quote: scripts/lib/x.sh | foo=1"
-assert_eq "[J4] ...a Kinds: line in capitals hands the not mine on" "yes" "$([[ -s "$J/b4-test-result.json" ]] && echo yes || echo no)"
-zb_stage_judge_answers_take "BUSTEP: done — trims
-step: DSSTEP-1" "$_jid" "$J/b4-judge-answers.txt" > /dev/null
-assert_eq "[J5] a try that answers none of them leaves no earlier hand-off" "no" "$([[ -e "$J/b4-test-result.json" ]] && echo yes || echo no)"
-
-# ── J6 / J7 ──────────────────────────────────────────────────────────────────
+# ── J6 ──────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 K="$TEST_TEMP_DIR/k"; mkdir -p "$K"; _kf=""
@@ -91,9 +50,6 @@ _ki="" _ko=""; _kfs=()
 zb_stage_routed_v _ki _kfs "$K" build "change" BU _ko 2> "$TEST_TEMP_DIR/k.err"
 assert_eq "[J6] one records file that cannot be read hides no other stage's finding" "$_kf|$_kf" "$_ki|$_ko"
 assert_contains "[J6] ...and it is named" "$(cat "$TEST_TEMP_DIR/k.err")" "zbroken-records.json"
-printf '{"stage":"x","data":{"findings":[{"id":"ZZ' > "$J/zbroken-result.json"
-_kj=""; zb_stage_judge_ids_v _kj "$J" 2> /dev/null
-assert_contains "[J7] one result that cannot be read hides no other result's finding ids" " $_kj " " $_jid "
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
 L8="$TEST_TEMP_DIR/l8"; mkdir -p "$L8"; _l8=""
@@ -102,6 +58,43 @@ zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
     _i8="" _o8=""; _f8=(); zb_stage_routed_v _i8 _f8 "$L8" build "change" BU _o8; printf '%s|%s' "$_i8" "$_o8" )"
 assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
+
+# ── J9 ───────────────────────────────────────────────────────────────────────
+L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
+zb_rec_new_v _l9 "$L9/lens-x-records.json" review-lens-x finding LXWIPE "an empty name wipes the folder" '{"type":"finding","kinds":["change"]}'
+zb_rec_new_v _b9 "$L9/build-records.json" build change BDCHG "the name is checked" '{}' > /dev/null
+# build's answer, made as its take makes it: the reply read against the message, then written.
+# shellcheck source=../../scripts/lib/record-reply.sh
+source "$REPO_ROOT/scripts/lib/record-reply.sh"
+_m9b="$(zb_rec_message engine build "$_l9" "$_l9" "$L9/build-records.json" "$L9/lens-x-records.json")"
+_ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BD","creates":["change"]}' "$_l9: fixed — the name is checked first"
+zb_rec_apply "$L9/build-records.json" build "$_ops9" > /dev/null
+_i9="" _o9=""; _f9=("$L9/lens-x-records.json")
+zb_stage_routed_v _i9 _f9 "$L9" review-lens-x "finding" LX _o9
+assert_eq "[J9] (fixture) build's answer is in build's file" "fixed" "$(jq -r '.answers[0].state' "$L9/build-records.json")"
+assert_eq "[J9] the file holding an answer to the stage's record is among its files; nothing is routed" \
+    "$L9/lens-x-records.json $L9/build-records.json|" "${_f9[*]}|$_i9"
+_m9="$(zb_rec_message engine review-lens-x "$_l9" "" "${_f9[@]}")"
+assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_render_prompt "$_m9" "${_f9[@]}")" "the name is checked first"
+
+# ── J10 ──────────────────────────────────────────────────────────────────────
+L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
+zb_rec_new_v _l10 "$L10/lens-a-records.json" review-lens-a finding LAWIPE "a wipe" '{"type":"finding","kinds":["change"]}'
+: > "$TEST_TEMP_DIR/jqn10"
+_r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
+    _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" review-lens-b "finding" LB _o10 "$L10/lens-b-records.json"; printf '%s' "$_i10" )"
+assert_eq "[J10] another lens's finding for the code: none routed, no jq" "|0" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
+_r10b="$( _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" build "change" BU _o10; printf '%s' "$_i10" )"
+assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "$_l10" "$_r10b"
+
+# ── J11 ──────────────────────────────────────────────────────────────────────
+L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
+zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","about":["RQFLAG-1"],"kinds":["change"]}'
+zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","about":["DSFLAG-1"],"kinds":["change"]}'
+zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"about":["DSFLAG-1"]}'
+_r11() { local _i="" _o=""; local -a _f=(); zb_stage_routed_v _i _f "$L11" "$1" "$2" "$3" _o; printf '%s' "$_i"; }
+assert_eq "[J11] build is given both findings that name change" "$_a11 $_b11" "$(_r11 build "change finding" BU)"
+assert_eq "[J11] design is given only the one about its part that names no kind" "$_c11" "$(_r11 design "design-part finding" DS)"
 
 print_test_results
 exit $((FAIL > 0))

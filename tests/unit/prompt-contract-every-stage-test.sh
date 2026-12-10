@@ -163,8 +163,9 @@ _c_design_coverage() { ( ad="$(_fixture design-coverage)"; export ZBUILD_REPO_RO
 _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts}"
     zb_test_issue_output "$sd" "ISSUE-TEXT: make the stage write its result" >/dev/null
     printf 'diff --git a/foo.sh b/foo.sh\n' > "$ad/d.patch"
-    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design-records.json" --arg p "$ad/d.patch" \
-        '{schema_version:2, stage:"issue-acceptance", inputs:{a:$g, b:$d, c:$p}}' > "$sd/idx.json"
+    # #2679: it judges intake's requirements, from intake's records.
+    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design-records.json" --arg p "$ad/d.patch" --arg r "${sd%/state}/req/intake-records.json" \
+        '{schema_version:2, stage:"issue-acceptance", inputs:{a:$g, b:$d, c:$p, r:$r}}' > "$sd/idx.json"
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
     ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \

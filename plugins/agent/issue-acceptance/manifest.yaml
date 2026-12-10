@@ -23,8 +23,10 @@ description: |
   produces a run that is green all the way down and still not what was asked —
   #1849 run 36238164552 shipped exactly that. This stage closes the loop at the
   end, against the issue itself.
-  Each unmet requirement is a numbered finding; every stage answers it, and
-  who fixes it is never this stage's to say (#2271, ADR-068).
+  Its judgements are records (#2679, ADR-077): each requirement and limit it
+  is shown holds, or is a finding of its own about it by its id; every open
+  one is judged each run. A finding names the kinds that must change, and
+  goes to the stages that create them, who answer it.
 
 hooks:
   run: issue_acceptance_run
@@ -44,18 +46,6 @@ provides:
     - issue_acceptance.unsure
     - issue_acceptance.unreadable_issue
     - issue_acceptance.result.write_failed
-    # #2464, #2466 (ADR-072 §4): a kept answer saved, used instead of a call,
-    # or found stale and judged again — one event per item.
-    - judge.kept.saved
-    - judge.kept.used
-    - judge.kept.stale
-    # #2574 (ADR-072 §5): a part handed to another stage waits for it.
-    - judge.handoff.waiting
-    - judge.handoff.back
-    - judge.handoff.capped
-    # #2574 review: a pass judged again, refused on no line added since, stands.
-    - judge.held
-    - judge.held.no_baseline
 
 config:
   tier_default: T2
@@ -70,16 +60,57 @@ calls:
 personas:
   main: product-owner
 
+# #2679 R1 (ADR-077): it sees the requirements, so a requirement waits on its
+# status, and it creates findings about them and about the change.
+records:
+  creates: [finding]
+  sees: [requirement]
+  kinds:
+    finding:
+      description: "a requirement or limit of the issue the change does not meet, a part of the change no requirement asks for, or a question about the issue's words"
+      words:
+        open: "issue-acceptance finds the change does not meet it"
+        confirmed: "issue-acceptance finds it again"
+        overturned: "issue-acceptance found it was not so"
+        closed: "issue-acceptance judges it met now, or it is no longer asked"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      unmet:
+        description: "a requirement of the issue the change does not meet in full, judged against the issue's own words"
+        raise_when: "never: issue-acceptance raises it itself"
+        fields: [about, kinds, quote]
+      broken-limit:
+        description: "a limit of the issue (something the change must not do) that code the change adds or changes breaks"
+        raise_when: "never: issue-acceptance raises it itself"
+        fields: [about, kinds, quote]
+      unasked:
+        description: "a part of the change no requirement asks for; it is taken out of the change"
+        raise_when: "never: issue-acceptance raises it itself"
+        fields: [kinds, quote]
+      question:
+        description: "words of the issue that could be read two ways, with the reading the judgement assumed"
+        raise_when: "never: issue-acceptance raises it itself"
+        fields: [about, kinds, quote]
+
 outputs:
-  # #2556 (ADR-071 §1): its verdict and summary name no topic, so they reach no
-  # stage; its findings do, from the three outputs below — one per topic.
+  # Its result names no topic: its findings are records, and go to the stages
+  # that create the kinds they name (#2679, ADR-077).
   - id: issue_acceptance_result
-    description: "whether the change meets each of the issue's requirements; findings: each requirement not met, and each part of the change no requirement asks for — for the reports; stages read them from the outputs by topic"
+    description: "whether the change meets each of the issue's requirements and limits; its findings are its records"
     path: "${artifact_dir}/issue-acceptance-result.json"
-    type: issue-acceptance-result.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true
+  - id: issue_acceptance_records
+    description: "issue-acceptance's statuses on the requirements, and its findings: each requirement or limit not met, each part of the change no requirement asks for, each question about the issue's words"
+    path: "${artifact_dir}/issue-acceptance-records.json"
+    type: records.json@2
+    format: json
+    required: false
   - id: issue_acceptance_summary
     description: "issue-acceptance's summary of what is met and what is not"
     path: "${artifact_dir}/issue-acceptance-summary.md"
@@ -87,25 +118,3 @@ outputs:
     format: markdown
     required: true
     summary: true
-  # #2569: each output is named by what must change, its topic's word.
-  - id: issue_acceptance_design
-    topic: design-findings
-    description: "issue-acceptance's findings the design must fix: a requirement the design misses or gets wrong, one it is not sure is met"
-    path: "${artifact_dir}/issue-acceptance-design-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  - id: issue_acceptance_test
-    topic: test-findings
-    description: "issue-acceptance's findings a test must fix: a part of a test no requirement asks for"
-    path: "${artifact_dir}/issue-acceptance-test-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
-  - id: issue_acceptance_code
-    topic: code-findings
-    description: "issue-acceptance's findings the code must fix: a requirement the change does not meet yet, a part of the change outside the tests no requirement asks for"
-    path: "${artifact_dir}/issue-acceptance-code-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false

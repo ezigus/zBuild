@@ -45,9 +45,16 @@ PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 source "$REPO_ROOT/core/plugin-registry/registry.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
-_RL_CHECK_PROBLEM="unset"
-_rl_check_parse $'1: stands\n2: stands\n3: stands' 3 "$TEST_TEMP_DIR" "" 2>/dev/null
-assert_eq "[#2648/R1] the lens check reads every finding of an all-stands answer" "" "$_RL_CHECK_PROBLEM"
+# #2679: the check answers each finding on its record, one unit each.
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+_LRC="$TEST_TEMP_DIR/lens-x-records.json"; _ids=""
+for _n in A B C; do ZBUILD_RUN_ID=r1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$_LRC" review-lens-correctness finding "LCAN$_n" "f$_n" '{"type":"finding"}' >/dev/null 2>&1; _ids+=" $_i"; done
+_ops="" _pr=""
+_ans=""; for _i in $_ids; do _ans+="$_i: confirmed — it can happen"$'\n\n'; done
+zb_rec_reply_ops_v _ops _pr "$_LRC" "$(zb_rec_message engine review-lens-correctness "${_ids# }" "" "$_LRC")" \
+    '{"by":"review-lens-correctness","prefix":"LC","creates":["finding"],"closes":true}' "$_ans" 2>/dev/null
+_ZB_REC_HOLD_HARD="unset"; _RL_REC="$_LRC" _RL_OPEN="${_ids# }" _rl_check_hold "$_ops"
+assert_eq "[#2648/R1] the lens check reads every finding of an all-stands answer" "" "$_ZB_REC_HOLD_HARD"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 print_test_section "R2: a formatted block head keeps its fields"

@@ -89,15 +89,6 @@ provides:
     # #2543 (ADR-069): a [code] requirement the old code already meets, reported
     # and its quote checked there.
     - test_author.already_done
-    # #2464, #2466 (ADR-072 §4): a kept answer saved, used instead of a call,
-    # or found stale and judged again — one event per item.
-    - judge.kept.saved
-    - judge.kept.used
-    - judge.kept.stale
-    # #2574 (ADR-072 §5): a part handed to another stage waits for it.
-    - judge.handoff.waiting
-    - judge.handoff.back
-    - judge.handoff.capped
     - test_author.check.prompt_refused
 
 config:
@@ -146,16 +137,6 @@ outputs:
     format: json
     required: false
     handoff: true
-  # #2599 (ADR-068 §6, ADR-071 §1): a finding test-author answers "not mine"
-  # that is the code's to fix is handed to build, every try — #2677: one of a
-  # stage not yet moved to records (a record's is an answer in its records).
-  - id: test_author_code
-    topic: code-findings
-    description: "findings test-author answered not mine that are the code's to fix, with its answer"
-    path: "${artifact_dir}/test-author-code-result.json"
-    type: routed-findings.json@1
-    format: json
-    required: false
   # #2677 (ADR-077): what it raises (its check's findings, what only design
   # can fix) and its answers to other stages' records.
   - id: test_author_records

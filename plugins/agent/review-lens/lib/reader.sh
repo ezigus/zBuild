@@ -11,9 +11,8 @@ _ZB_REVIEW_LENS_RESULTS_READER_LOADED=1
 # shellcheck source=../../../../scripts/lib/earlier-output.sh
 declare -F earlier_output_with_text >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/earlier-output.sh"
 
-# Every review lens's result: its findings, each graded and saying whether the
-# change introduced it (#2433).
+# Every review lens's records: the records files its lenses write, each under
+# the lens's own name (by: review-lens-<lens>, #2679 R2), one path a line.
 earlier_review_findings() {
-    earlier_outputs_with_json '(.name | type) == "string" and (.findings | type) == "array"
-        and all(.findings[]; type == "object" and has("severity") and has("introduced"))' "$@"
+    earlier_outputs_with_json '(.schema == 2) and ((.by // "") | startswith("review-lens-")) and ((.records // []) | type == "array")' "$@"
 }

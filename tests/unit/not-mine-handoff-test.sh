@@ -18,6 +18,8 @@
 # N13 [change] a backslash or a [class] in the test folders list is read as
 #             bash reads it, and a list that cannot be read routes nothing
 # N14 [change] a fix: design finding about a test file goes to test-author too
+# (#2679: a lens's findings are records; one about a test file names the kind
+#  test, whatever kind the lens wrote, and so reaches test-author)
 # (N3-N6, N8-N12, N15: build's and test-author's answers are re-pointed by the
 #  kinds: line they write, not by their words — record-reply-test.sh,
 #  build-reply-form-test.sh BR2, test-author-reply-form-test.sh.)
@@ -46,12 +48,13 @@ print_test_section "N1-N2: a lens finding about a test file"
     source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
     zb_test_lens_jobs n1 >/dev/null 2>&1
     route_to_model() { zb_test_lens_check_answer "$2" && return 0
-        printf 'SCORE: 4\nFINDING\nseverity: medium\ncategory: logic\nfix: code\nintroduced: yes\nquote: tests/unit/guard-test.sh | guard line\nmessage: TEST-FILE-FINDING\ntrigger: t\naccepted if: a\nFINDING\nseverity: medium\ncategory: logic\nfix: code\nintroduced: yes\nquote: core/x.sh | one line\nmessage: CODE-FILE-FINDING\ntrigger: t\naccepted if: a\n'; }
+        zb_test_lens_lines '{"score":4,"findings":[{"severity":"medium","category":"logic","fix":"code","introduced":true,"file":"tests/unit/guard-test.sh","quote":"guard line","message":"TEST-FILE-FINDING","trigger":"a caller runs it","accepted_if":"a"},{"severity":"medium","category":"logic","fix":"code","introduced":true,"file":"core/x.sh","quote":"one line","message":"CODE-FILE-FINDING","trigger":"a caller runs it","accepted_if":"a"}]}' "$2"; }
     A="$TEST_TEMP_DIR/art1"; mkdir -p "$A"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$A/diff.patch"
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n1 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
-    echo "N1|$(cat "$A/lens-n1-test-result.json" 2>/dev/null | tr -d '\n')"
-    echo "N2|$(cat "$A/lens-n1-code-result.json" 2>/dev/null | tr -d '\n')"
+    _k() { jq -r --arg k "$1" '[.records[]? | select(.kind == "finding" and (.fields.kinds | index($k))) | .text] | join(" ")' "$A/lens-n1-records.json" 2>/dev/null; }
+    echo "N1|$(_k test)"
+    echo "N2|$(_k change)"
 ) > "$TEST_TEMP_DIR/n12.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
 assert_contains "[N1] the test file's finding goes to test-author" "$(_l N1 n12.out)" "TEST-FILE-FINDING"
@@ -83,11 +86,11 @@ assert_eq "[N13] read as bash reads them: ta yes, tc no, spec\\x matches specx" 
     source "$REPO_ROOT/core/plugin-registry/registry.sh"; source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
     zb_test_lens_jobs n14 >/dev/null 2>&1
     route_to_model() { zb_test_lens_check_answer "$2" && return 0
-        printf 'SCORE: 4\nFINDING\nseverity: medium\ncategory: logic\nfix: design\nintroduced: yes\nquote: tests/unit/guard-test.sh | guard line\nmessage: DESIGN-WORD-TEST-FILE\ntrigger: t\naccepted if: a\n'; }
+        zb_test_lens_lines '{"score":4,"findings":[{"severity":"medium","category":"logic","fix":"design","introduced":true,"file":"tests/unit/guard-test.sh","quote":"guard line","message":"DESIGN-WORD-TEST-FILE","trigger":"a caller runs it","accepted_if":"a"}]}' "$2"; }
     A="$TEST_TEMP_DIR/art14"; mkdir -p "$A"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$A/diff.patch"
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n14 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n14 "" "$A/diff.patch" "$A/lens-n14.json" "$A" ) >/dev/null 2>&1
-    echo "N14|$(cat "$A/lens-n14-test-result.json" 2>/dev/null | tr -d '\n')"
+    echo "N14|$(jq -r '[.records[]? | select(.kind == "finding" and (.fields.kinds | index("test"))) | .text] | join(" ")' "$A/lens-n14-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/n14.out" 2>/dev/null
 assert_contains "[N14] a fix: design finding about a test file goes to test-author" "$(_l N14 n14.out)" "DESIGN-WORD-TEST-FILE"
 

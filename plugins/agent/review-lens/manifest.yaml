@@ -1,8 +1,19 @@
 id: review-lens
 name: Review Lens (single, advisory)
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it.
+# #2482 (ADR-001): the ids this stage writes start with it. #2679 R3: each
+# lens writes under its own prefix (id_prefixes), so every lens is told apart
+# and the engine refuses a run where two stages share one; RL is the group's.
 id_prefix: RL
+id_prefixes:
+  correctness: LC
+  performance: LP
+  red-team: LR
+  rules: LU
+  scope: LS
+  security: LY
+  sre: LE
+  tests: LT
 version: 0.1.0
 # ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
 takes:
@@ -14,7 +25,7 @@ description: |
   A single advisory review lens as its OWN isolated LLM stage (ADR-040 §3,
   EPIC #1129 C1). One isolated, redacted route_to_model call asks ONE lens's
   question over evidence it is fed, then writes a normalized lens-<name>.json
-  ({name, score, findings[]}). Advisory only: it never recommends a merge
+  and its findings as records (#2679). Advisory only: it never recommends a merge
   action and never gates the pipeline — a failed or unparseable lens degrades
   to an empty result and the stage still returns 0.
 
@@ -87,18 +98,53 @@ personas:
 results:
   provides: [review-findings]
   reader: lib/reader.sh
+# #2679 R2 (ADR-077): each lens's findings are its records, under its prefix;
+# its check call is the validator that closes them.
+records:
+  creates: [finding]
+  sees: []
+  kinds:
+    finding:
+      description: "a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words"
+      words:
+        open: "the lens finds the problem"
+        confirmed: "the lens's check finds it can happen"
+        overturned: "the lens's check shows it cannot happen"
+        closed: "the lens's check finds it no longer happens"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      finding:
+        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (kinds)"
+        raise_when: "never: the lens raises it itself"
+        fields: [severity, category, introduced, trigger, kinds, quote]
+      suspicion:
+        description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
+        raise_when: "never: the lens raises it itself"
+        fields: [severity, category, introduced, trigger, kinds, quote, proven, confirm_by]
+      question:
+        description: "words of the issue that could be read two ways, with the reading the lens assumed"
+        raise_when: "never: the lens raises it itself"
+        fields: [kinds, quote]
+
 outputs:
-  # #2491 (ADR-071 §1): the verdict, summary and replies name no topic, so they
-  # reach no stage — their findings already do, numbered, from the two outputs
-  # below; on #1805 run 42439063480 each lens finding reached build three times.
-  # The run-status comment reads the summaries by path.
+  # #2679 (ADR-077): the result names no topic: the lens's findings are its
+  # records, and go to the stages that create the kinds they name.
   - id: lens_result
-    description: "one review lens's verdict on the change; findings: each problem the lens found in the code"
+    description: "one review lens's verdict on the change; its findings are its records"
     path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
-    type: review-lens.json@1
+    type: result.json@2
     format: json
     required: true
     primary: true
+  - id: lens_records
+    description: "the lens's findings, suspicions and questions, under its own prefix"
+    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-records.json"
+    type: records.json@2
+    format: json
+    required: false
   # ADR-055 §9: this stage's statement of what it DID. required:true —
   # written on every terminal verdict, so absence means something went wrong.
   - id: review_lens_summary
@@ -108,44 +154,9 @@ outputs:
     format: markdown
     required: true
     summary: true
-  # #2433 (ADR-071 §1): one output per topic the lens writes findings to —
-  # those that send the run back, numbered; each passes when it holds none.
-  # #2569: a finding's fix: word is its topic — fix: code goes to code-findings
-  # (build), fix: test to test-findings (test-author), fix: design to
-  # design-findings (design); each output is named by that word.
-  - id: review_lens_code
-    topic: code-findings
-    description: "the lens's findings that send the run back and that the code must fix"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-code-result.json"
-    type: review-lens-routed.json@1
-    format: json
-    required: false
-  - id: review_lens_test
-    topic: test-findings
-    description: "the lens's findings that send the run back and that a test must fix"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-test-result.json"
-    type: review-lens-routed.json@1
-    format: json
-    required: false
-  - id: review_lens_design
-    topic: design-findings
-    description: "the lens's findings that send the run back and that the design must fix, or that say the issue itself is wrong"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-design-result.json"
-    type: review-lens-routed.json@1
-    format: json
-    required: false
-  # ADR-060 §6: every reply the lens got, in order — a reply that could not be
-  # used is kept beside the one that was.
-  - id: review_lens_replies
-    description: "every reply the lens got, in order, including any that could not be used"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-reply.txt"
-    type: review-lens-reply.txt@1
-    format: text
-    required: false
 state:
   persisted:
     - last_lens
-    - last_score
   reconstructed: []
 
 # hooks.cleanup is intentionally absent: this plugin holds no live resources

@@ -57,7 +57,8 @@ zb_test_tag_ids_v() {
 # tool) declares `id_prefix:`, two capital letters, its own (#2482, ADR-001):
 # the ids a stage writes start with it, so no two stages' ids are the same. Each
 # stage without one, with one of another form, or sharing one, is an `error`
-# line; rc 1 when there is any. Read from the manifest index: no process.
+# line; rc 1 when there is any. A map stage's elements' prefixes (id_prefixes,
+# #2679) are checked with the rest. Read by the shell: no process.
 zb_id_prefixes_check() {
     local root="$1" d m kind px rc=0 _ml
     local -a dirs=()
@@ -77,6 +78,23 @@ zb_id_prefixes_check() {
         else
             owner[$px]="$m"
         fi
+        # #2679 R3: a map stage's elements each write under their own prefix
+        # (id_prefixes: <element>: <prefix>), checked with every other.
+        local _in=0 _el _epx
+        while IFS= read -r _ml || [[ -n "$_ml" ]]; do
+            if [[ "$_ml" == "id_prefixes:"* ]]; then _in=1; continue; fi
+            (( _in )) || continue
+            [[ "$_ml" =~ ^[[:space:]] ]] || break
+            [[ "$_ml" =~ ^[[:space:]]+\"?([A-Za-z0-9_-]+)\"?:[[:space:]]*\"?([^\"[:space:]]*)\"? ]] || continue
+            _el="${BASH_REMATCH[1]}"; _epx="${BASH_REMATCH[2]}"
+            if [[ ! "$_epx" =~ ^[A-Z][A-Z]$ ]]; then
+                error "$m: the id prefix '$_epx' of $_el is not two capital letters (ADR-001)"; rc=1
+            elif [[ -n "${owner[$_epx]:-}" ]]; then
+                error "id_prefix '$_epx' is declared by both ${owner[$_epx]} and $m ($_el) — each stage has its own (ADR-001)"; rc=1
+            else
+                owner[$_epx]="$m ($_el)"
+            fi
+        done < "$m"
     done
     return "$rc"
 }

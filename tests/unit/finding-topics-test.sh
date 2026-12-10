@@ -18,18 +18,13 @@
 #   F3 [change]: an output with no tag — its findings, summary and path — reaches
 #                no stage that declares takes:
 #   F4 [guard] : an output whose manifest quotes its tag goes by that tag
-#   F5 [change]: stage_findings_route writes each tag's findings, numbered, to an
-#                output of its own, removes one with none, and gives every
-#                finding, untagged, for the stage's own result
-#   F6 [change]: issue-acceptance writes one output per tag (#2569: named by
-#                what must change) — [fix-design] and an unmarked line to
-#                -design, [fix-code] and an unasked part outside the tests to
-#                -code, an unasked [fix-test] part to -test — none
-#                with a verdict of its own; its own result holds all three,
-#                untagged; its summary does not list them
-#   F7 [change]: with issue-acceptance's real manifest, design's Previous work
-#                holds no [fix-code] finding and no issue-acceptance path; build's
-#                holds the finding
+#   (F5 retired, #2679: no stage writes an output per tag; a finding is a
+#    record naming the kinds that must change)
+#   (F6 retired, #2679: issue-acceptance writes no output per tag; its findings
+#    are records naming the kinds that must change)
+#   F7 [change]: design's take is shown no finding the code must fix and no
+#                issue-acceptance path; build's is shown that finding (#2679:
+#                issue-acceptance's records, by the kinds they name)
 #   F8 [change]: (#2677) each acceptance problem is one of test's records,
 #                naming who fixes it: what the code must fix the code, what a
 #                test must fix the test (#2569)
@@ -150,74 +145,25 @@ assert_not_contains "[F3] ...nor its summary" "$_pwd$_pwc" "SUMMARY-OF-ft-own"
 assert_not_contains "[F3] ...nor a path to it" "$_pwd$_pwc" "$ART/ft-own-"
 assert_contains "[F4] a quoted tag is that tag" "$_pwd" "QUOTED-TOPIC-FINDING"
 
-# ── F5 ───────────────────────────────────────────────────────────────────────
-print_test_section "F5: stage_findings_route"
-R5="$TEST_TEMP_DIR/route"; mkdir -p "$R5"
-printf '{"stale":true}\n' > "$R5/x-test-result.json"
-_all="$(printf 'code-findings\tCODE-ONE\nREQ-DEFAULT\ncode-findings\tCODE-TWO\n' | stage_findings_route "$R5" x design-findings)"
-assert_eq "[F5] the code findings, numbered, in x-code-result.json" "1:CODE-ONE 2:CODE-TWO" \
-    "$(jq -r '[.data.findings[] | "\(.n):\(.text)"] | join(" ")' "$R5/x-code-result.json" 2>/dev/null)"
-assert_eq "[F5] an untagged line goes by the default tag" "1:REQ-DEFAULT" \
-    "$(jq -r '[.data.findings[] | "\(.n):\(.text)"] | join(" ")' "$R5/x-design-result.json" 2>/dev/null)"
-assert_file_not_exists "[F5] a tag with no findings has no output (an old one is removed)" "$R5/x-test-result.json"
-assert_eq "[F5] a routed output carries no verdict" "null" "$(jq -r '.outcome' "$R5/x-code-result.json" 2>/dev/null)"
-assert_eq "[F5] every finding, untagged, for the stage's own result" "1:CODE-ONE:null 2:REQ-DEFAULT:null 3:CODE-TWO:null" \
-    "$(jq -r '[.[] | "\(.n):\(.text):\(.topic)"] | join(" ")' <<< "$_all")"
-
-# ── F6 / F7 ──────────────────────────────────────────────────────────────────
-PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
-export ZBUILD_STAGE_BLOCKS="$TEST_TEMP_DIR/stage-blocks"
+# ── F7 ───────────────────────────────────────────────────────────────────────
+# #2679: issue-acceptance's findings are records, each naming the kinds that
+# must change (made here with the records writer; which kinds it names is its
+# own rule, tests/unit/issue-acceptance-test.sh SPEC-3, UT1); a stage is shown
+# them by its take.
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
-# shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
-set +e
-_IA_ANSWER=""
-route_to_model() { printf '%s\n' "$_IA_ANSWER"; return 0; }
-resolve_tier() { printf 'T2'; }
-_S="$TEST_TEMP_DIR/ia"; _A="$_S/artifacts"; _in="$_S/inputs"
-mkdir -p "$_A" "$_in"
-printf '{}' > "$_S/pipeline-state.json"
-zb_test_issue_output "$_in" "Do it. Acceptance: - [ ] resume skips done stages" >/dev/null
-printf '%s\n' '# Design' '```acceptance' 'SPEC-1[code]: resume skips' 'WIRING: none' '```' > "$_in/design.md"
-printf '%s\n' 'diff --git a/p.sh b/p.sh' '+x=1' 'diff --git a/tests/t.sh b/tests/t.sh' '+log_checked=1' > "$_in/diff.patch"
-zb_test_test_run_output "$_in" fail 1 1 >/dev/null
-mkdir -p "$_S/tests"; printf 'x=1\n' > "$_S/p.sh"; printf 'log_checked=1\n' > "$_S/tests/t.sh"
-jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design.md" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
-    '{inputs: {a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
-export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
-_IA_ANSWER=$'UNMET: [fix-code] resume | WHY: intake still runs on resume | ACCEPTED IF: it is accepted | QUOTE: "resume skips done stages"\nUNMET: [fix-design] the design | WHY: the design never says only on a resume | ACCEPTED IF: it is accepted | QUOTE: "resume skips done stages"\nUNASKED: [fix-test] tests/t.sh | WHY: the test also checks the log | ACCEPTED IF: the change without it | QUOTE: tests/t.sh | log_checked=1\nUNASKED: p.sh | WHY: it sets x | ACCEPTED IF: the change without it | QUOTE: p.sh | x=1'
-issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1
-unset ZBUILD_STAGE_INPUTS
-_txt() { jq -r '[.data.findings[]?.text] | join(" || ")' "$_A/issue-acceptance-$1-result.json" 2>/dev/null; }
-print_test_section "F6: issue-acceptance writes one output per tag"
-assert_contains "[F6] -design holds the [fix-design] finding" "$(_txt design)" "the design never says only on a resume"
-assert_not_contains "[F6] ...and not the [fix-code] one" "$(_txt design)" "intake still runs on resume"
-assert_contains "[F6] -code holds the [fix-code] finding" "$(_txt code)" "intake still runs on resume"
-assert_contains "[F6] ...and the unasked part outside the tests" "$(_txt code)" "it sets x"
-assert_contains "[F6] -test holds the unasked [fix-test] one" "$(_txt test)" "the test also checks the log"
-assert_contains "[F6] ...and the [fix-code] one: the code or its tests must change (#2569)" "$(_txt test)" "intake still runs on resume"
-assert_eq "[F6] its own result holds all four, untagged" "4 0" \
-    "$(jq -r '"\(.data.findings | length) \([.data.findings[] | select(has("topic"))] | length)"' "$_A/issue-acceptance-result.json" 2>/dev/null)"
-assert_eq "[F6] a routed output has no verdict, so no report counts it twice" "null" "$(jq -r '.outcome' "$_A/issue-acceptance-code-result.json" 2>/dev/null)"
-_sum="$(cat "$_A/issue-acceptance-summary.md" 2>/dev/null)"
-assert_not_contains "[F6] the summary does not list the unmet requirements" "$_sum" "intake still runs on resume"
-
-print_test_section "F7: design is not shown build's finding"
+# shellcheck source=../../plugins/agent/build/plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
 IAS="$TEST_TEMP_DIR/ia-state"; mkdir -p "$IAS/artifacts"
-init_state "$IAS/pipeline-state.json" run-2 7 >/dev/null 2>&1
-cp "$_A"/issue-acceptance-* "$IAS/artifacts/"
-_update_stage_status "$IAS/pipeline-state.json" issue-acceptance complete
-_zbuild_state_set_stage_verdict "$IAS/pipeline-state.json" issue-acceptance fail
-_TPL_STAGES=(issue-acceptance design build)
-_pwr() {
-    local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$IAS")"
-    _stage_block_previous_work "$1" "$IAS" "$REPO_ROOT/plugins" "$idx" "" "$REPO_ROOT/plugins/agent/$1/manifest.yaml"
-}
-_pd="$(_pwr design)"; _pb="$(_pwr build)"
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","about":["RQRSME-1"],"kinds":["change"],"quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","about":["RQRSME-2"],"kinds":["design-part"],"quote":"p.sh | x=1"}' >/dev/null
+print_test_section "F7: design is not shown build's finding"
+_pd="$(zb_test_stage_shown design "$IAS/artifacts")"; _pb="$(zb_test_stage_shown build "$IAS/artifacts")"
 assert_not_contains "[F7] design is not shown the [fix-code] finding" "$_pd" "intake still runs on resume"
-assert_not_contains "[F7] ...nor any issue-acceptance file it could open" "$_pd" "issue-acceptance-result.json"
+assert_not_contains "[F7] ...nor any issue-acceptance file it could open" "$_pd" "issue-acceptance-re"
 assert_contains "[F7] design is shown the [fix-design] finding" "$_pd" "the design never says only on a resume"
 assert_contains "[F7] build is shown the [fix-code] finding" "$_pb" "intake still runs on resume"
 
@@ -273,10 +219,6 @@ assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
 assert_contains "[F11] ...and the failing file: it is about the test and the change (#2677 step 4)" "$_pta" "OTHER-ONLY-CODE"
 _ppr="$(_pwt pr-delivery)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
-R13="$TEST_TEMP_DIR/r13"; mkdir -p "$R13"; chmod 500 "$R13"
-printf 'code-findings\tNEW\n' | stage_findings_route "$R13" t design-findings >/dev/null 2>&1
-chmod 700 "$R13"
-assert_eq "[F5] a routed output that cannot be written leaves no .tmp behind (review)" "" "$(ls "$R13")"
 
 cleanup_test_env
 print_test_results

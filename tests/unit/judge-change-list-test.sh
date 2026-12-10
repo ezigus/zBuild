@@ -9,8 +9,8 @@
 #
 # L1 [change] issue-acceptance's prompt names the starting commit and each
 #             changed file, and holds no diff
-# L2 [change] its kept answer is judged again when a changed file's content
-#             changes, and kept when nothing changed
+# L2 [change] (#2679) no answer is kept: it judges again each run, whether or
+#             not a changed file's content changed
 # L3 [change] a lens's prompt names the starting commit and each changed file,
 #             and holds no diff
 # L4 [change] (#2584) a lens keeps no report: called again whether or not a
@@ -22,8 +22,8 @@
 #             second ask, and the finding stands (since #2598 a lens quotes one
 #             line, as every judge does; #2545's quotes across lines, and the
 #             old L8 that checked their order, are gone)
-# L9 [change] a quote of several lines with a backslash, quote marks, `$` and
-#             a tab, as they are in the file, is found (#2545)
+# L9 [change] a quote of a line with a backslash, quote marks, `$` and a tab,
+#             as they are in the file, is found (#2545; one line since #2598)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -38,6 +38,10 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
@@ -62,7 +66,7 @@ export ZBUILD_REPO_ROOT="$G"
 
 PROMPT="$TEST_TEMP_DIR/prompt.txt"; CALLS="$TEST_TEMP_DIR/calls"
 ANSWER=""
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER"; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$PROMPT"; printf 'x\n' >> "$CALLS"; zb_test_lens_lines "$ANSWER" "$2"; }
 resolve_tier() { printf 'T2'; }
 stage_prompt_compose_parts() { printf '%s' "${@: -1}"; }
 _no_diff() {  # <label> <prompt>
@@ -77,14 +81,19 @@ _no_diff() {  # <label> <prompt>
 print_test_section "L1/L2: issue-acceptance"
 S="$TEST_TEMP_DIR/ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"
 printf '{}' > "$S/pipeline-state.json"
-zb_test_issue_output "$IN" "Print each line once." >/dev/null
-printf '%s\n' '# Design' '```acceptance' 'SPEC-1[change]: each line is printed once' 'TESTFILES:' 'SPEC-1: tests/a-test.sh' 'WIRING: none' '```' > "$IN/design.md"
+# #2679: the inputs as their writers make them — intake's requirements and result, design's records.
+_ia_inputs() {   # <dir>
+    zb_test_requirements "$1" '{"requirements":[{"id":"RQLINE-1","text":"each line is printed once"}]}' >/dev/null
+    zb_test_intake_result "$1" "Print each line once." >/dev/null
+    zb_test_design "$1" $'DSLINE: proposed — each line is printed once\ntype: spec\ntag: code\nrequirements: RQLINE-1\nparts: When: it prints\nparts: Then: each line once' >/dev/null
+}
+_ia_inputs "$IN"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg d "$IN/design.md" --arg t "$IN/test-results.json" \
-    '{inputs: {a: $i, b: $d, d: $t}}' > "$S/stage-inputs.json"
+jq -n --arg r "$IN/intake-records.json" --arg i "$IN/intake-result.json" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
+    '{inputs: {r: $r, a: $i, b: $d, d: $t}}' > "$S/stage-inputs.json"
 export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
 _ia() { : > "$PROMPT"; ( cd "$G" && issue_acceptance_run issue-acceptance "$S/pipeline-state.json" ) >/dev/null 2>&1; }
-ANSWER='MET: each line is printed once'
+ANSWER='RQLINE-1: holds — each line is printed once'
 : > "$CALLS"; _ia
 _p="$(cat "$PROMPT")"
 assert_contains "[L1] the prompt names the commit the branch started from" "$_p" "$BASE"
@@ -94,7 +103,7 @@ assert_contains "[L1] ...the deleted file" "$_p" "core/old.sh"
 assert_contains "[L1] ...and how to see a change" "$_p" "git diff $BASE HEAD"
 _no_diff "[L1] ...and holds no diff" "$_p"
 : > "$CALLS"; _ia
-assert_eq "[L2] nothing changed: the kept answer is used" "0" "$(grep -c . "$CALLS")"
+assert_eq "[L2] nothing changed: judged again (#2679: no answer is kept)" "1" "$(grep -c . "$CALLS")"
 ( cd "$G" && printf 'keep\nNEW_LINE_CHANGED_AGAIN\n' > core/a.sh && git commit -qam again ) >/dev/null 2>&1
 : > "$CALLS"; _ia
 assert_eq "[L2] a changed file's content changed: judged again" "1" "$(grep -c . "$CALLS")"
@@ -105,6 +114,8 @@ LS="$TEST_TEMP_DIR/lens"; LA="$LS/artifacts"; mkdir -p "$LA"
 printf '{}' > "$LS/pipeline-state.json"
 export ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STATE_DIR="$LS"
 unset ZBUILD_STAGE_INPUTS
+# The lens's findings that stand, by message (#2679: its records).
+_standing() { jq -r --arg m "$_MSG" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and (.text | contains($m)))] | length' "$LA/lens-correctness-records.json" 2>/dev/null; }
 _lens() {
     : > "$PROMPT"
     ( cd "$G" && export ZBUILD_MAP_ELEMENT=correctness ZBUILD_REVIEW_LENS_ID=correctness
@@ -126,34 +137,36 @@ assert_eq "[L4] nothing changed: called again (#2584: a lens keeps no report)" "
 : > "$CALLS"; _lens
 assert_eq "[L4] a changed file's content changed: judged again" "1" "$(grep -c . "$CALLS")"
 ANSWER='{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"core/a.sh","category":"logic","severity":"medium","line":2,"message":"the old guard is gone","quote":"OLD_LINE_REMOVED","introduced":true,"fix":"code"}]}'
+_MSG="the old guard is gone"
 ( cd "$G" && printf 'keep\nNEW_LINE_FOURTH\n' > core/a.sh && git commit -qam fourth ) >/dev/null 2>&1
 : > "$CALLS"; _lens
 assert_eq "[L5] a quote of a line the change removed is found: no second ask" "1" "$(grep -c . "$CALLS")"
-assert_eq "[L5] ...and the finding stands" "1" "$(jq -r '.findings | length' "$LA/lens-correctness.json" 2>/dev/null)"
+assert_eq "[L5] ...and the finding stands" "1" "$(_standing)"
 
 # ── L7 / L8 ──────────────────────────────────────────────────────────────────
 print_test_section "L7/L9: a lens's quote within a block of several lines"
 ( cd "$G" && printf 'keep\nFIRST_OF_TWO\n  SECOND_OF_TWO\n' > core/a.sh && git commit -qam fifth ) >/dev/null 2>&1
-ANSWER='{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"core/a.sh","category":"logic","severity":"medium","message":"two lines","quote":"FIRST_OF_TWO\n  SECOND_OF_TWO","introduced":true,"fix":"code"}]}'
+ANSWER='{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"core/a.sh","category":"logic","severity":"medium","message":"two lines","quote":"  SECOND_OF_TWO","introduced":true,"fix":"code"}]}'
+_MSG="two lines"
 : > "$CALLS"; _lens
-assert_eq "[L7] a quote of two lines of the file is found: no second ask" "1" "$(grep -c . "$CALLS")"
-assert_eq "[L7] ...and the finding stands" "1" "$(jq -r '.findings | length' "$LA/lens-correctness.json" 2>/dev/null)"
-( cd "$G" && printf 'keep\nassert_eq "[X] it passes" \\\n\t"0" "$((FAIL > 0))"\n' > core/a.sh && git commit -qam seventh ) >/dev/null 2>&1
-ANSWER='{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"core/a.sh","category":"logic","severity":"medium","message":"a tautology","quote":"assert_eq \"[X] it passes\" \\\\\n\t\"0\" \"$((FAIL > 0))\"","introduced":true,"fix":"test"}]}'
+assert_eq "[L7] a quote of one line of a block of two is found: no second ask" "1" "$(grep -c . "$CALLS")"
+assert_eq "[L7] ...and the finding stands" "1" "$(_standing)"
+( cd "$G" && printf 'keep\nassert_eq "[X] it passes"\t"$((FAIL > 0))" \\\n  "0"\n' > core/a.sh && git commit -qam seventh ) >/dev/null 2>&1
+ANSWER='{"score":4,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","file":"core/a.sh","category":"logic","severity":"medium","message":"a tautology","quote":"assert_eq \"[X] it passes\"\t\"$((FAIL > 0))\" \\\\","introduced":true,"fix":"test"}]}'
+_MSG="a tautology"
 : > "$CALLS"; _lens
-assert_eq "[L9] backslash, quote marks, \$ and a tab across two lines: no second ask" "1" "$(grep -c . "$CALLS")"
-assert_eq "[L9] ...and the finding stands" "1" "$(jq -r '.findings | length' "$LA/lens-correctness.json" 2>/dev/null)"
+assert_eq "[L9] backslash, quote marks, \$ and a tab in one line: no second ask" "1" "$(grep -c . "$CALLS")"
+assert_eq "[L9] ...and the finding stands" "1" "$(_standing)"
 
 # ── L6 ───────────────────────────────────────────────────────────────────────
 print_test_section "L6: no starting commit known"
 N="$TEST_TEMP_DIR/norepo"; NA="$N/artifacts"; NIN="$N/inputs"; mkdir -p "$NA" "$NIN"
 printf '{}' > "$N/pipeline-state.json"
-zb_test_issue_output "$NIN" "Print each line once." >/dev/null
-cp "$IN/design.md" "$NIN/design.md"
+_ia_inputs "$NIN"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"
-jq -n --arg i "$NIN/intake-result.json" --arg d "$NIN/design.md" --arg p "$NIN/diff.patch" \
-    '{inputs: {a: $i, b: $d, c: $p}}' > "$N/stage-inputs.json"
-ANSWER='MET: each line is printed once'
+jq -n --arg r "$NIN/intake-records.json" --arg i "$NIN/intake-result.json" --arg d "$NIN/design-records.json" --arg p "$NIN/diff.patch" \
+    '{inputs: {r: $r, a: $i, b: $d, c: $p}}' > "$N/stage-inputs.json"
+ANSWER='RQLINE-1: holds — each line is printed once'
 ( export ZBUILD_STAGE_INPUTS="$N/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$NA" ZBUILD_REPO_ROOT="$N"
   cd "$N" && issue_acceptance_run issue-acceptance "$N/pipeline-state.json" ) >/dev/null 2>&1
 _p="$(cat "$PROMPT")"

@@ -17,6 +17,8 @@
 #             already reach the stages as findings (#2491, ADR-071 §1)
 # M5 [change] the first member's findings are shown too: today none was, only
 #             its summary
+# (#2679: a lens's findings are records, routed by the kinds that must change;
+#  a stage is shown them by its take — zb_test_stage_shown — by their ids)
 # M6 [change] stage_summaries_count counts the group when only a later member
 #             wrote a summary
 set -uo pipefail
@@ -47,6 +49,10 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
+# shellcheck source=../../plugins/agent/build/plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/design/plugin.sh
+source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
 
 # The live template: review_lenses is a map over six lenses, security first.
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
@@ -62,7 +68,7 @@ printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _lens() {   # <lens> <code finding words> <design finding words>
     _FINDINGS="[{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"high\",\"line\":1,\"message\":\"$2\",\"introduced\":true,\"fix\":\"code\"},{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"medium\",\"line\":1,\"message\":\"$3\",\"introduced\":true,\"fix\":\"design\"}]"
-    route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
+    zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
     _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID="$1" \
         _review_lens_run_inner "$1" "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-$1.json" "$ART" >/dev/null 2>&1 || true
 }
@@ -78,14 +84,14 @@ _pw() {   # <stage> — its Previous work, from the index the engine writes for 
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }
-BUILD="$(_pw build)"
-DESIGN="$(_pw design)"
+BUILD="$(_pw build)$(zb_test_stage_shown build "$ART")"
+DESIGN="$(_pw design)$(zb_test_stage_shown design "$ART")"
 
 # ── M1 / M2 ──────────────────────────────────────────────────────────────────
 print_test_section "M1/M2: build is shown every lens's findings it takes"
 assert_contains "[M1] build is shown the correctness lens's code finding" "$BUILD" "CORR-CODE resume starts one round early"
-# #2574: by its id, the correctness lens's code (RLCORRECTNESS) and a number.
-assert_contains "[M1] …named by its id" "$BUILD" "RLCORRECTNESS-1 (opened by review_lenses)"
+# #2679: by its id, under the correctness lens's prefix (LC).
+assert_contains "[M1] …named by its id" "$BUILD" "LCF000-1: confirmed — CORR-CODE"
 assert_not_contains "[M2] build is not shown the correctness lens's design finding (#2569)" "$BUILD" "CORR-DESIGN"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
@@ -101,7 +107,7 @@ assert_not_contains "[M4] …nor the security lens's" "$BUILD" "review-lens-secu
 # ── M5 ───────────────────────────────────────────────────────────────────────
 print_test_section "M5: the first member too"
 assert_contains "[M5] build is shown the security lens's code finding as a finding" "$BUILD" \
-    "RLSECURITY-1 (opened by review_lenses): security lens, high: SEC-CODE the issue is read unchecked"
+    "LYF000-1: confirmed — SEC-CODE the issue is read unchecked"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
 print_test_section "M6: the summary count"

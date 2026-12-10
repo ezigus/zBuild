@@ -10,8 +10,17 @@
 # C2 [change] a reply file left empty: the final answer is the reply
 # C3 [change] with no reply file, the final answer is the reply
 # C4 [change] a call that fails is the call's rc, never a reply (take rc 4)
-# C5 [change] an answer to a finding of a stage that keeps no records yet goes
-#             to the answers file, out of the reply
+# C5 [change] (#2679) an answer to a lens's finding routed to the stage is an
+#             answer on that record, in the stage's own records file; no
+#             answers file is written
+# C6 [change] (#2679) a signal that lands during a call ends the take: it is
+#             not asked again, nothing is written, rc 4 with the call's 130 —
+#             a stage that stops on a signal never asks the model once more
+#             (the lens's own loop did this, L6; now the take does, for every stage)
+# C7 [change] (#2679) a reply whose only problems are soft is asked again once;
+#             a second reply that cannot be used leaves the first: it is
+#             written, with its soft problems as notes — a soft problem never
+#             costs the reply (the lens's own loop kept the first report, LU7)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -59,14 +68,49 @@ zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" 
 assert_eq "[C4] a call that fails is the call's: take rc 4, never a reply" "4|yes" "$_rc|$([[ "$_ZB_REC_TAKE_ASK_RC" != 0 ]] && echo yes || echo no)"
 _CALL_RC=0
 
-print_test_section "C5: answers to findings of stages that keep no records yet"
-_jf="$(printf 'a missing config file is skipped\n' | stage_findings_json "$A" IAFND)"
-stage_result_write "$A/issue-acceptance-result.json" fail "unmet" "{\"findings\":$_jf}" > /dev/null
-_jid="$(jq -r '.data.findings[0].id' "$A/issue-acceptance-result.json")"
+print_test_section "C5: an answer to another stage's routed finding (#2679)"
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+LREC="$A/lens-correctness-records.json"; _jid=""
+zb_rec_new_v _jid "$LREC" review-lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
+    '{"type":"finding","severity":"high","kinds":["design-part"],"quote":"core/x.sh | x=1"}' > /dev/null
 _FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: open — a finding of its own\ntype: gone'
-zb_rec_call_take "$REC" "$(zb_rec_message engine design "" "" "$REC")" "$ST" "" "the prompt" T1 "$RF" "$A" "$A/design-judge-answers.txt" > /dev/null 2>&1; _rc=$?
-assert_eq "[C5] the answer goes to the answers file; the stage's own record is written" "0|yes|yes" \
-    "$_rc|$(grep -q "$_jid: done — the config is read now" "$A/design-judge-answers.txt" 2>/dev/null && echo yes || echo no)|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
+zb_rec_call_take "$REC" "$(zb_rec_message engine design "$_jid" "$_jid" "$REC" "$LREC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?
+assert_eq "[C5] the answer is on the lens's record, in the stage's own records file; its own record is written" "0|fixed|yes" \
+    "$_rc|$(jq -r --arg i "$_jid" '[.answers[]? | select(.id == $i and .by == "design") | .state] | last // ""' "$REC")|$([[ "$(_texts)" == *"a finding of its own"* ]] && echo yes || echo no)"
+assert_eq "[C5] ...and no answers file is written" "no" "$(compgen -G "$A/*-judge-answers.txt" > /dev/null && echo yes || echo no)"
+
+print_test_section "C6: a signal during the call ends the take"
+# A real child shell: the signal is sent to it, and its trap runs there.
+_c6="$TEST_TEMP_DIR/c6.sh"; _c6n="$TEST_TEMP_DIR/c6-n"; printf '0' > "$_c6n"
+cat > "$_c6" <<'C6'
+set -uo pipefail
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+source "$REPO_ROOT/core/router/route.sh" >/dev/null 2>&1
+source "$REPO_ROOT/scripts/lib/record-takes.sh"
+source "$REPO_ROOT/scripts/lib/stage-signal.sh"
+_route_call_claude() { printf '%s' "$(( $(cat "$C6N") + 1 ))" > "$C6N"; kill -TERM $$; _ROUTE_RESPONSE="not in the form"; return 0; }
+_c6_cb() { :; }
+stage_signal_begin _c6_cb
+zb_rec_call_take "$C6REC" "$(zb_rec_message engine design "" "" "$C6REC")" '{"by":"design","prefix":"DS","creates":["finding"]}' "" "the prompt" T1 >/dev/null 2>&1
+printf '%s|%s' "$?" "$_ZB_REC_TAKE_ASK_RC"
+C6
+_c6r="$(REPO_ROOT="$REPO_ROOT" C6N="$_c6n" C6REC="$A/c6-records.json" ZBUILD_RUN_ID=c6 ZBUILD_STAGE_TRY=1 \
+    ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_JSONL" bash "$_c6" 2>/dev/null)"
+assert_eq "[C6] not asked again after a signal" "1" "$(cat "$_c6n")"
+assert_eq "[C6] ...the take ends rc 4, the call's 130" "4|130" "$_c6r"
+assert_eq "[C6] ...nothing written" "no" "$([[ -e "$A/c6-records.json" ]] && echo yes || echo no)"
+
+print_test_section "C7: a re-ask answered worse leaves the first reply"
+# The stage's hook: a soft problem on every reply it holds.
+_c7_hold() { _ZB_REC_HOLD_OPS="$1"; _ZB_REC_HOLD_HARD=""; _ZB_REC_HOLD_SOFT="DSSOFT is soft: say more"; }
+_n7="$TEST_TEMP_DIR/n7"; printf '0' > "$_n7"
+_route_call_claude() { local n; n=$(( $(cat "$_n7") + 1 )); printf '%s' "$n" > "$_n7"
+    if (( n == 1 )); then _ROUTE_RESPONSE=$'DSSOFT: open — the first reply\ntype: gone'; else _ROUTE_RESPONSE="prose, not the form"; fi; return 0; }
+REC7="$A/c7-records.json"
+zb_rec_call_take "$REC7" "$(zb_rec_message engine design "" "" "$REC7")" "$ST" _c7_hold "the prompt" T1 > /dev/null 2>&1; _rc=$?
+assert_eq "[C7] asked again once" "2" "$(cat "$_n7")"
+assert_eq "[C7] ...the first reply is written: rc 0" "0|the first reply" "$_rc|$(jq -r '[.records[]?.text] | join("|")' "$REC7" 2>/dev/null)"
+assert_contains "[C7] ...its soft problem a note" "$_ZB_REC_TAKE_NOTES" "DSSOFT is soft: say more"
 
 cleanup_test_env
 print_test_results

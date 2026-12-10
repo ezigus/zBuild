@@ -8,9 +8,8 @@
 # (ADR-077 §8, #2678): fixed, wrong, or not-mine with a kinds: line naming the
 # kind that must change, kept in the answering stage's own records file. Here:
 # the findings routed to a stage (zb_stage_routed_v), its check's findings
-# (zb_stage_findings_set, zb_stage_validator_close), and — until #2679 moves
-# issue-acceptance and the lenses — its answers to their findings, which keep
-# no records yet (zb_stage_judge_answers_take).
+# (zb_stage_findings_set, zb_stage_validator_close). Every stage that raises
+# findings keeps them as records since #2679, so there is no other path.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -42,41 +41,60 @@ zb_stage_is_record() {
 }
 
 # zb_stage_routed_v <ids-var> <files-array-var> <artifact_dir> <stage> <kinds>
-# <prefix> [owes-var] — the findings other stages raised that are <stage>'s to answer
+# <prefix> [owes-var] [own-file] — the findings other stages raised that are <stage>'s to answer
 # (ADR-077 §4, decided with the user 2026-12-05): open in another stage's
-# records file there, and about a record of <stage>'s (an id with its <prefix>)
-# or, when about none of its records, naming one of <kinds> (the kinds it
-# creates, space separated) among those that must change. <ids-var> gets their
+# records file there, naming one of <kinds> (the kinds it creates, space
+# separated) among those that must change, or, naming none, about a record of
+# <stage>'s (an id with its <prefix>) — as the view's targets read it (#2679: a
+# finding about a requirement or another stage's part that names change goes
+# to the stage that creates change, J11). <ids-var> gets their
 # ids, space separated; each file that holds one is added to <files-array-var>.
 # [owes-var] gets those <stage> owes an answer (ADR-068 §6): each with no answer
 # of <stage>'s that is current (given after the finding's latest change, in
-# <stage>'s own records file). One jq for every file; rc 0 always.
+# <stage>'s own records file). A file that holds another stage's answer to a
+# record of <stage>'s is added to <files-array-var> too, so <stage> — a
+# validator above all — is shown every answer to what it raised (#2679).
+# [own-file] is <stage>'s own records file when it is not <stage>-records.json
+# (a lens's is lens-<id>-records.json): never read as another stage's.
+# One jq for every file; rc 0 always.
 zb_stage_routed_v() {
     local -n _zsr_i="$1" _zsr_f="$2"; local art="${3%/}" st="$4" kinds="$5" px="$6" f out id fl lm own="{}"
-    local _zsr_dummy=""; [[ -n "${7:-}" ]] || set -- "$@" _zsr_dummy
+    local _zsr_dummy="" ownf="${8:-${3%/}/$4-records.json}"; [[ -n "${7:-}" ]] || set -- "${@:1:6}" _zsr_dummy "${@:8}"
     local -n _zsr_o="$7"
     local -a fs=()
     _zsr_i="" _zsr_o=""
     # Only a file that holds a finding can route one: read in bash, so a run
     # whose records hold none costs no jq (ADR-065; records files are compact JSON).
-    local _c
+    local _c _k
     for f in "$art"/*-records.json; do
-        [[ -f "$f" && "${f##*/}" != "$st-records.json" ]] || continue
+        [[ -f "$f" && "$f" != "$ownf" ]] || continue
         _c=""; IFS= read -r -d '' _c < "$f" || true
         _c="${_c%"${_c##*[![:space:]]}"}"
-        # A finding, or a file not whole (not a records object's start and end): jq reads it, and names a bad one.
-        [[ "$_c" == *'"kind":"finding"'* || "$_c" != '{"schema":'* || "$_c" != *'}' ]] && fs+=("$f")
+        # An answer to one of <stage>'s records (an answer names the record's
+        # id; no record of another stage's has <stage>'s prefix): read in bash.
+        [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
+        # A finding about one of <stage>'s records or naming a kind it creates,
+        # or a file not whole (not a records object's start and end): jq reads
+        # it, and names a bad one. Another stage's findings for others cost no jq.
+        if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
+        elif [[ "$_c" == *'"kind":"finding"'* ]]; then
+            [[ -n "$px" && "$_c" == *"\"about\":[\"$px"* ]] && { fs+=("$f"); continue; }
+            for _k in $kinds; do [[ "$_c" =~ \"kinds\":\[[^]]*\"$_k\" ]] && { fs+=("$f"); break; }; done
+        fi
     done
     (( ${#fs[@]} )) || return 0
     # <stage>'s latest answer to each record, with the change it saw.
-    [[ -s "$art/$st-records.json" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$art/$st-records.json" 2>/dev/null)"
+    [[ -s "$ownf" ]] && own="$(jq -c --arg st "$st" '[.answers[]? | select(.by == $st)] | group_by(.id) | map({key: .[0].id, value: (last | .after)}) | from_entries' "$ownf" 2>/dev/null)"
     [[ -n "$own" ]] || own="{}"
     local prog="$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            | select(((.fields.about // []) | any(startswith($px)))
-                     or (((.fields.about // []) | length) == 0 and ((.fields.kinds // []) | any(. as $x | $k | index($x)))))
+            # By the kinds it names (one this stage creates); naming none, by
+            # the records it is about (those of this stage, by their prefix).
+            | (.fields.kinds // []) as $fk
+            | select(if ($fk | length) > 0 then any($fk[]; . as $x | $k | index($x))
+                     else (.fields.about // []) | any(startswith($px)) end)
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).
@@ -174,122 +192,4 @@ zb_stage_validator_judged() {
             (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
-}
-
-# ─── Answers to the findings of stages that keep no records yet ──────────────
-# Issue-acceptance and the lenses keep their findings in their results until
-# #2679 makes them records. A stage answers one in the one reply form, by its
-# id (<id>: fixed|wrong|not-mine — why); the answer is not a record of the
-# answering stage's: it goes in its result's data.answers, where that stage's
-# check reads it (judge_answers_to, ADR-068 §6). Removed with #2679.
-
-# zb_stage_judge_ids_v <var> <artifact_dir> — the ids of the findings earlier
-# results hold (data.findings[].id), space separated. One jq.
-zb_stage_judge_ids_v() {
-    local -n _zsj="$1"; local -a fs=(); local f _b
-    _zsj=""
-    # Only a result that names findings and ids can hold one: the jq runs only
-    # when one does (ADR-065).
-    for f in "${2%/}"/*.json; do
-        [[ -f "$f" && "$f" != *-records.json ]] || continue
-        _b=""; IFS= read -r -d '' _b < "$f" || true
-        [[ "$_b" == *'"findings"'* && "$_b" == *'"id"'* ]] && fs+=("$f")
-    done
-    (( ${#fs[@]} )) || return 0
-    local prog='[inputs | (.data.findings // [])[]? | objects | .id? | strings] | unique | join(" ")' o1
-    if ! _zsj="$(jq -rn "$prog" "${fs[@]}" 2>/dev/null)"; then
-        _zsj=""
-        for f in "${fs[@]}"; do
-            if o1="$(jq -rn "$prog" "$f" 2>/dev/null)"; then _zsj+="${_zsj:+ }$o1"
-            else printf 'zb_stage_judge_ids_v: %s cannot be read: its findings are not shown\n' "$f" >&2; fi
-        done
-    fi
-    return 0
-}
-
-# zb_stage_judge_answers_take <reply> <ids> <file> — prints <reply> without its
-# answers to <ids>; each is appended to <file> as "<id>: done|wrong|not mine —
-# <why>" (its "| " lines joined), in the words that check reads. A kinds: line
-# under an answer is its own. A reply that held only such answers is printed as
-# LOOP_COMPLETE. A not mine naming a kind is handed to the stages that fix it
-# (_zb_stage_judge_route).
-zb_stage_judge_answers_take() {
-    local _zja_ids=" $2 " _zja_file="$3" _zja_l _zja_cur="" _zja_rest="" _zja_w _zja_n=0 _zja_id="" _zja_route="" _zja_k="" _zja_v
-    # A judge's id is <code>-<n>, its code 3 to 24 capitals or digits (zb_finding_code_v).
-    local _zja_re='^([A-Z][A-Z0-9]{2,23}-[0-9]+):[[:space:]]*(fixed|wrong|not-mine|not mine)[[:space:]]*(—|–|--?)[[:space:]]*(.*)$'
-    while IFS= read -r _zja_l || [[ -n "$_zja_l" ]]; do
-        if [[ -n "$_zja_cur" && "$_zja_l" == "| "* ]]; then _zja_cur+=" ${_zja_l#| }"; continue; fi
-        # The lines an answer may hold (ADR-077 §8), in any case: kinds: hands a
-        # not mine on; why, accepted if and quote are kept with the answer.
-        if [[ -n "$_zja_cur" && "${_zja_l,,}" =~ ^kinds:[[:space:]]*(.+)$ ]]; then
-            [[ "$_zja_cur" == *": not mine — "* ]] && _zja_k+="${BASH_REMATCH[1]}"
-            continue
-        fi
-        if [[ -n "$_zja_cur" && "${_zja_l,,}" =~ ^(why|accepted[\ _]if|quote):[[:space:]]*(.*)$ ]]; then
-            _zja_v="${_zja_l#*:}"; _zja_v="${_zja_v#"${_zja_v%%[![:space:]]*}"}"
-            _zja_cur+=" — ${BASH_REMATCH[1]}: $_zja_v"
-            continue
-        fi
-        if [[ -n "$_zja_cur" ]]; then
-            [[ -n "$_zja_k" ]] && _zja_route+="$_zja_id"$'\t'"$_zja_k"$'\t'"${_zja_cur#*: not mine — }"$'\n'
-            printf '%s\n' "$_zja_cur" >> "$_zja_file"
-        fi
-        _zja_cur=""; _zja_k=""
-        if [[ "$_zja_l" =~ $_zja_re && "$_zja_ids" == *" ${BASH_REMATCH[1]} "* ]]; then
-            _zja_w="${BASH_REMATCH[2]}"; [[ "$_zja_w" == fixed ]] && _zja_w="done"; [[ "$_zja_w" == not-mine ]] && _zja_w="not mine"
-            _zja_id="${BASH_REMATCH[1]}"; _zja_cur="$_zja_id: $_zja_w — ${BASH_REMATCH[4]}"; _zja_n=$((_zja_n + 1)); continue
-        fi
-        _zja_rest+="$_zja_l"$'\n'
-    done <<< "$1"
-    if [[ -n "$_zja_cur" ]]; then
-        [[ -n "$_zja_k" ]] && _zja_route+="$_zja_id"$'\t'"$_zja_k"$'\t'"${_zja_cur#*: not mine — }"$'\n'
-        printf '%s\n' "$_zja_cur" >> "$_zja_file"
-    fi
-    # A try that answers none of them hands nothing on: an earlier try's
-    # hand-off goes too (the engine clears them only before its first try).
-    _zb_stage_judge_route "$_zja_file" "$_zja_route"
-    # A reply that was only such answers raises nothing more; an empty one stays empty.
-    (( _zja_n == 0 )) && { printf '%s' "$1"; return 0; }
-    [[ -n "${_zja_rest//[[:space:]]/}" ]] || _zja_rest="LOOP_COMPLETE"
-    printf '%s' "$_zja_rest"
-}
-
-# _zb_stage_judge_route <answers-file> <routes> — the not mine answers of this
-# reply that name a kind ("<id><TAB><kinds><TAB><why>" a line), handed on as
-# build's build-tests output did before records (ADR-068 §6): each to the
-# answering stage's output on that kind's findings topic (test → test-findings,
-# change → code-findings, design-part → design-findings; stage_findings_route,
-# <dir>/<stage>-<word>-result.json beside <answers-file>), holding the finding,
-# its text read from its stage's result, and the answer. A reply with none
-# removes those of an earlier try. One jq for the texts.
-_zb_stage_judge_route() {
-    local dir="${1%/*}" name="${1##*/}" id k why lines="" t
-    name="${name%-judge-answers.txt}"
-    declare -F stage_findings_route >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stage-summary.sh" 2>/dev/null || return 0
-    local -A txt=()
-    if [[ -n "$2" ]]; then
-        local -a fs=(); local f
-        for f in "$dir"/*.json; do [[ -f "$f" && "$f" != *-records.json ]] && fs+=("$f"); done
-        while IFS=$'\t' read -r id t; do [[ -n "$id" ]] && txt[$id]="$t"; done < <(jq -rn \
-            '[inputs | (.stage // "") as $s | (.data.findings // [])[]? | objects | select(.id | type == "string")
-              | "\(.id)\t\(.text | tostring | gsub("[\\t\\n]"; " "))"] | .[]' ${fs[@]+"${fs[@]}"} 2>/dev/null)
-    fi
-    while IFS=$'\t' read -r id k why; do
-        [[ -n "$id" ]] || continue
-        for t in ${k//,/ }; do
-            case "$t" in
-                test) t="test-findings" ;; change) t="code-findings" ;; design-part) t="design-findings" ;; *) continue ;;
-            esac
-            lines+="$t"$'\t'"$id: ${txt[$id]:-(its text is not kept)} — $name answered not mine: $why"$'\n'
-        done
-    done <<< "$2"
-    stage_findings_route "$dir" "$name" code-findings <<< "$lines" > /dev/null
-}
-
-# zb_stage_judge_answers_json_v <var> <file> — the answers <file> holds as a
-# JSON array of strings, the latest for each id.
-zb_stage_judge_answers_json_v() {
-    local -n _zsjj="$1"; _zsjj="[]"
-    [[ -s "$2" ]] || return 0
-    _zsjj="$(jq -Rnc '[inputs | select(length > 0)] | reverse | unique_by(split(":")[0]) | sort' 2>/dev/null < "$2")" || _zsjj="[]"
 }

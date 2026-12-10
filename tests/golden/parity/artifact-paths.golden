@@ -29,11 +29,8 @@
 ./artifacts/attempts/release/iter-0-attempt-1/teardown-result.json
 ./artifacts/attempts/release/iter-0-attempt-1/teardown-summary.md
 ./artifacts/attempts/review_lenses/iter-0-attempt-1/attempt.json
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-code-result.json
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-design-result.json
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-reply.txt
+./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-records.json
 ./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-summary.md
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-test-result.json
 ./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness.json
 ./artifacts/attempts/test/iter-0-attempt-1/acceptance-gate-result.json
 ./artifacts/attempts/test/iter-0-attempt-1/acceptance-summary.txt
@@ -41,12 +38,10 @@
 ./artifacts/attempts/test/iter-0-attempt-1/test-failures-summary.md
 ./artifacts/attempts/test/iter-0-attempt-1/test-output.log
 ./artifacts/attempts/test/iter-0-attempt-1/test-results.json
-./artifacts/build-judge-answers.txt
 ./artifacts/build-prompt.txt
 ./artifacts/build-records.json
 ./artifacts/build-summary.json
 ./artifacts/build-summary.md
-./artifacts/design-judge-answers.txt
 ./artifacts/design-prompt.txt
 ./artifacts/design-records.json
 ./artifacts/design-summary.md
@@ -56,11 +51,8 @@
 ./artifacts/hydrate-summary.md
 ./artifacts/intake-result.json
 ./artifacts/intake-summary.md
-./artifacts/lens-correctness-code-result.json
-./artifacts/lens-correctness-design-result.json
-./artifacts/lens-correctness-reply.txt
+./artifacts/lens-correctness-records.json
 ./artifacts/lens-correctness-summary.md
-./artifacts/lens-correctness-test-result.json
 ./artifacts/lens-correctness.json
 ./artifacts/notes/build.asked
 ./artifacts/notes/review_lenses-correctness.asked
@@ -86,6 +78,7 @@
 ./platforms.json
 ./saved/build-records.json
 ./saved/design-records.json
+./saved/lens-correctness-records.json
 ./scope-manifest.md
 ./stage-inputs/build.json
 ./stage-inputs/design.json

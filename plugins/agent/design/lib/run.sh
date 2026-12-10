@@ -93,10 +93,10 @@ $_data
     printf '%s\n' "$_composed" > "$prompt_input_file"
 
     # 1. The writing call, through the one take.
-    local rc=0 _DESIGN_JUDGE_FILE="$artifact_dir/design-judge-answers.txt"
+    local rc=0
     _DESIGN_ISSUE="$_issue" _DESIGN_RECF="$rec"
     printf '0' > "$reply_copy.rc" 2>/dev/null || true
-    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" "$artifact_dir" "$_DESIGN_JUDGE_FILE" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
+    zb_rec_call_take "$rec" "$msg" "$(_design_stage_json)" _design_hold "$_composed" "${_DESIGN_TIER:-T2}" "$reply_copy" > /dev/null 2> "${ZBUILD_STAGE_SCRATCH:-$artifact_dir}/design-take.err" || rc=$?
     if (( rc == 4 )); then
         (( _ZB_REC_TAKE_ASK_RC == 130 )) && { warn "_design_stage_run_inner: the model call was interrupted (SIGINT) — propagating abort"; return 130; }
         _design_no_design "$artifact_dir" "$_ZB_REC_TAKE_ASK_RC"

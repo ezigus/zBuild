@@ -44,12 +44,15 @@ done
 # Build (Pattern 2) already wraps, since route_to_model_loop drives it.
 if grep -q "whether a finished CHANGE does what an ISSUE asked" <<< "$prompt"; then
     # issue-acceptance (#1849): the fixture's one-file change meets its issue.
-    # #2464 (ADR-072 §3): one line per requirement.
-    jq -n --arg r $'MET: RQPRTY-1' \
+    # #2679: in the record form, each requirement answered by its id.
+    jq -n --arg r $'RQPRTY-1: holds — the change adds the parity fixture' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: for each finding below, try to show that it cannot happen" <<< "$prompt"; then
-    # the check of a lens's findings (#2552): the one finding stands.
-    jq -n --arg r '1: stands' \
+    # the check of a lens's findings (#2552; #2679: by each finding's id): each stands.
+    r=""; while IFS= read -r l; do
+        [[ "$l" =~ ^(L[A-Z][A-Z0-9]+-[0-9]+):\ open ]] && r+="${BASH_REMATCH[1]}: confirmed — it can happen"$'\n\n'
+    done <<< "$prompt"
+    jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: for each design step below" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
@@ -64,8 +67,10 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     # production. #2552: one low finding the code already had, so the check of
     # a lens's findings runs — and is counted by the process budget — while
     # nothing is sent to another stage.
-    # #2598: a lens answers in plain lines.
-    jq -n --arg r $'SCORE: 9\nFINDING\nseverity: low\ncategory: logic\nfix: code\nintroduced: no\nquote: fixtures/parity-fixture.txt | parity-fixture\nmessage: the fixture file holds one fixed line\ntrigger: the build writes the fixture file\naccepted if: the change no longer does this' \
+    # #2679: in the record form, under the lens's own prefix (its prompt names it).
+    px="LC"; [[ "$prompt" =~ ([A-Z]{2})CODE:\ open\ — ]] && px="${BASH_REMATCH[1]}"
+    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"kinds: change"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
+    jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
     # design's validator (#2445: design is in the fixture now that plan is

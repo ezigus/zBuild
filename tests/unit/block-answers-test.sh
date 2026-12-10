@@ -110,7 +110,9 @@ for _form in "scripts/a.sh | $LN" \
 done
 
 print_test_section "B7: every prompt that asks for a quote asks for the block form"
-for _pf in plugins/agent/issue-acceptance/plugin.sh plugins/agent/review-lens/lib/check.sh scripts/lib/unclear.sh; do
+# #2679: issue-acceptance and the lenses ask for records: E7 covers them.
+_pfs=(scripts/lib/unclear.sh)   # the prompts that still ask for a quote outside the record form
+for _pf in "${_pfs[@]}"; do
     _pt="$(<"$REPO_ROOT/$_pf")"
     assert_contains "[B7] $_pf asks for the block form" "${_pt//$'\n'/ }" "A quote: line holds only the"
     _old_form=""; while IFS= read -r _pl; do

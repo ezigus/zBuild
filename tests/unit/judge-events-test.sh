@@ -9,11 +9,13 @@
 # V1 making the copy emits judge.base.created with its base commit; asking
 #    again emits nothing; no base commit emits judge.base.failed with why
 # V2 teardown removing it emits judge.base.released; with no copy, nothing
-# V4 issue-acceptance: saved, then used, then stale why=fingerprint once what it
-#    judges changes; a lens keeps nothing and emits none of them (#2584)
+# V4 issue-acceptance and a lens keep no verdict, so judge again each run and
+#    emit no judge.kept.* event (#2584; issue-acceptance since #2679)
 # (V3 and design's V4: design's and test-author's checks keep their verdicts as
 #  holds notes on their records, which are what shows them — #2678.)
-# V5 judge.kept is gone; every new event is declared by the plugins that emit it
+# V5 judge.kept.*, judge.handoff.* and judge.held* are gone: no code emits them
+#    and no stage declares them (#2679);
+#    the judge.base.* events are declared by the plugins that emit them
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -22,6 +24,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "the old-code copy and every kept answer leave events (#2466)"
 setup_test_env "judge-events"
 
@@ -83,23 +87,20 @@ _reset
     # shellcheck source=../../scripts/lib/stage-result.sh
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
     resolve_tier() { printf 'T2'; }
-    route_to_model() { printf 'MET: the flag\n'; }
+    _C="$TEST_TEMP_DIR/v4calls"; : > "$_C"
+    zb_test_model _t_model; _t_model() { printf 'x\n' >> "$_C"; printf 'RQFLAG-1: holds — the flag is read\n'; }
     S="$TEST_TEMP_DIR/v4ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
-    zb_test_issue_output "$IN" "Add a flag." >/dev/null
+    zb_test_requirements "$IN" '{"requirements":[{"id":"RQFLAG-1","text":"add a flag"}]}' >/dev/null
+    zb_test_intake_result "$IN" "Add a flag." >/dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=1' > "$IN/diff.patch"
-    jq -n --arg i "$IN/intake-result.json" --arg p "$IN/diff.patch" '{inputs: {a: $i, c: $p}}' > "$S/stage-inputs.json"
+    jq -n --arg r "$IN/intake-records.json" --arg i "$IN/intake-result.json" --arg p "$IN/diff.patch" '{inputs: {r: $r, a: $i, c: $p}}' > "$S/stage-inputs.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json"
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json"
-    printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=2' > "$IN/diff.patch"
-    issue_acceptance_run issue-acceptance "$S/pipeline-state.json"
 ) >/dev/null 2>&1
-# #2574 (ADR-072 §4): one verdict per item — with no requirement list, the
-# issue is one item, and the reverse question another.
-assert_eq "[V4] issue-acceptance: saved, used, stale" "2|1|1" \
-    "$(_ev judge.kept.saved '.check == "issue-acceptance" and .item == "issue"')|$(_ev judge.kept.used '.check == "issue-acceptance" and .item == "issue"')|$(_ev judge.kept.stale '.check == "issue-acceptance" and .item == "issue" and .why == "fingerprint"')"
-assert_eq "[V4] ...the reverse question too" "2|1|1" \
-    "$(_ev judge.kept.saved '.check == "issue-acceptance" and .item == "unasked"')|$(_ev judge.kept.used '.check == "issue-acceptance" and .item == "unasked"')|$(_ev judge.kept.stale '.check == "issue-acceptance" and .item == "unasked" and .why == "fingerprint"')"
+assert_eq "[V4] issue-acceptance judges again each run" "2" "$(grep -c . "$TEST_TEMP_DIR/v4calls")"
+assert_eq "[V4] ...and saves, uses and finds stale nothing" "0|0|0" \
+    "$(_ev judge.kept.saved)|$(_ev judge.kept.used)|$(_ev judge.kept.stale)"
 _reset
 (
     # shellcheck source=../../core/plugin-registry/registry.sh
@@ -127,18 +128,19 @@ _decl() { grep -c -- "- $2\$" "$REPO_ROOT/plugins/$1/manifest.yaml" || true; }
 for _e in judge.kept.saved judge.kept.used judge.kept.stale judge.held; do
     assert_eq "[V5] agent/review-lens does not declare $_e" "0" "$(_decl agent/review-lens "$_e")"
 done
-for _p in agent/design agent/test-author agent/issue-acceptance; do
-    for _e in judge.kept.saved judge.kept.used judge.kept.stale; do
-        assert_eq "[V5] $_p declares $_e" "1" "$(_decl "$_p" "$_e")"
+for _p in agent/design agent/test-author agent/build agent/issue-acceptance; do
+    for _e in judge.kept judge.kept.saved judge.kept.used judge.kept.stale judge.handoff.waiting judge.handoff.back judge.handoff.capped judge.held judge.held.no_baseline; do
+        assert_eq "[V5] $_p does not declare $_e" "0" "$(_decl "$_p" "$_e")"
     done
-    assert_eq "[V5] $_p no longer declares judge.kept" "0" "$(_decl "$_p" judge.kept)"
 done
 assert_eq "[V5] design declares judge.base.created" "1" "$(_decl agent/design judge.base.created)"
 assert_eq "[V5] design declares judge.base.failed" "1" "$(_decl agent/design judge.base.failed)"
 assert_eq "[V5] teardown declares judge.base.released" "1" "$(_decl tool/teardown judge.base.released)"
 assert_eq "[V5] ...and so does design, which replaces a copy for a new base commit" "1" "$(_decl agent/design judge.base.released)"
 assert_eq "[V5] no code emits judge.kept any more" "0" \
-    "$(grep -rn '"judge\.kept"' "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' | grep -c . || true)"
+    "$(grep -rn 'judge\.kept' "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' | grep -c . || true)"
+assert_eq "[V5] ...nor judge.handoff or judge.held: hand-offs and held passes are gone" "0" \
+    "$(grep -rnE 'judge\.(handoff|held)' "$REPO_ROOT/scripts" "$REPO_ROOT/plugins" --include='*.sh' | grep -v '/tests/' | grep -c . || true)"
 
 cleanup_test_env
 print_test_results

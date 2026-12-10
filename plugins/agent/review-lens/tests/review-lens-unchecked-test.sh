@@ -3,20 +3,25 @@
 # ADR-038, ADR-072 §3). #2532 run 45231040380: red-team's 8 findings were all
 # dropped, and the run stopped, for one finding whose quote was not in its file.
 #
-#   U1 [change]: a finding whose quote is not found is asked about again on its
-#                own; still not found, the other findings are kept, the lens
-#                fails, and the result says which finding could not be checked
+#   U1 [change]: a finding whose quote is not found is asked about again (#2679:
+#                the whole reply, naming that quote); still not found, the other
+#                findings are kept, the lens fails, and its record says why it
+#                could not be checked
 #   U2 [change]: a finding the re-ask corrects joins the others: none unchecked
 #   U3 [change]: an unchecked finding fails the lens even when it is low and
-#                the others would pass it, and its routed finding blocks
+#                the others would pass it
 #   U4 [guard] : an answer with no usable finding at all, twice, is unusable
-#   U5 [change]: a re-ask answered with only the FINDING block (no SCORE) is
-#                merged: the corrected finding counts (review on #2598)
+#   (U5 retired, #2679: the record take asks for the whole reply again, so a
+#    re-ask answered with one block is the whole answer; there is no merge.)
 #   U6 [change]: an unchecked fix: issue finding is an ordinary failure, never
 #                misconfigured
 #   U7 [guard] : a lens whose template lists no fail_on never fails, unchecked
 #                or not
 #   U8 [change]: the knock-down check is not shown an unchecked finding
+#   U9 [change]: an unchecked finding costs only the round it was raised in, as
+#                when each round started fresh: a later round that finds
+#                nothing passes (#2679: records outlive the round; nothing can
+#                close an unchecked finding, since the check is not shown it)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
@@ -51,69 +56,75 @@ export ZBUILD_REPO_ROOT="$R"
 artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope="$TEST_TEMP_DIR/scope.md"; printf '+ core/\n' > "$scope"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$evidence"
-_f() {  # <severity> <quote> <message>
-    printf 'FINDING\nseverity: %s\ncategory: logic\nfix: code\nintroduced: yes\nquote: core/x.sh | %s\nmessage: %s\ntrigger: a normal run\naccepted if: it is fixed\n' "$1" "$2" "$3"
+_f() {  # <severity> <quote> <message> — a finding record under the lens's prefix ($P)
+    local c="${3^^}"; c="${c//[^A-Z]/}"; c="${c:0:4}"; while (( ${#c} < 3 )); do c+=X; done
+    # A blank line before each block: $( ) keeps no trailing one.
+    printf '\n\n%s%s: open — %s — ACCEPTED IF: it is fixed\ntype: finding\nseverity: %s\ncategory: logic\nintroduced: true\ntrigger: a normal run\nkinds: change\nquote: core/x.sh | %s' "$P" "$c" "$3" "$1" "$2"
 }
+P=""
+_px() { _rl_prefix_v P "$1"; }
 FAIL_ON="medium high critical"
 _run() { : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID="$1" _TPL_STAGE_FAIL_ON_review_lenses="$FAIL_ON" \
         _review_lens_run_inner "$1" "$scope" "$evidence" "$artifact_dir/lens-$1.json" "$artifact_dir" ) >/dev/null 2>&1; }
-_msgs() { jq -r '[.findings[] | .message] | join(",")' "$artifact_dir/lens-$1.json" 2>/dev/null; }
+_msgs() { jq -r '[.records[] | select(.kind == "finding") | .text | split(" — ")[0]] | join(",")' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+_unc() { jq -r "$2" "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
 
 print_test_section "U1: one finding still not found"
-_reset "SCORE: 4"$'\n'"$(_f medium 'one line' first)"$'\n'"$(_f medium 'not in the file' second)"$'\n'"$(_f medium 'three line' third)" \
-       "SCORE: 4"$'\n'"$(_f medium 'still not in it' second)"
+_px u1
+_reset "$(_f medium 'one line' first)$(_f medium 'not in the file' second)$(_f medium 'three line' third)" \
+       "$(_f medium 'one line' first)$(_f medium 'still not in it' second)$(_f medium 'three line' third)"
 _run u1
 assert_eq "[U1] the lens was asked twice" "2" "$(_calls)"
-assert_contains "[U1] the re-ask is about finding 2 alone" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "Answer again only for finding 2"
+assert_contains "[U1] the re-ask names the finding whose quote is not there" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "${P}SECO's quote"
 assert_eq "[U1] the lens fails" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u1.json" 2>/dev/null)"
 assert_eq "[U1] the other findings are kept, with the one that could not be checked" "first,second,third" "$(_msgs u1)"
-assert_eq "[U1] ...which is marked unchecked" "1" "$(jq '[.findings[] | select(.unchecked)] | length' "$artifact_dir/lens-u1.json" 2>/dev/null)"
-assert_contains "[U1] ...saying why" "$(jq -r '.findings[1].unchecked // ""' "$artifact_dir/lens-u1.json" 2>/dev/null)" "is not in core/x.sh"
-assert_contains "[U1] the routed finding says it could not be checked" "$(cat "$artifact_dir"/lens-u1-code-result.json 2>/dev/null)" "could not be checked"
+assert_eq "[U1] ...which is marked unchecked" "1" "$(_unc u1 '[.records[] | select(.fields.unchecked)] | length')"
+assert_contains "[U1] ...saying why" "$(_unc u1 '[.records[] | select(.text | startswith("second"))][0].fields.unchecked // ""')" "not"
 
 print_test_section "U2: the re-ask corrects it"
-_reset "SCORE: 4"$'\n'"$(_f low 'one line' first)"$'\n'"$(_f low 'not in the file' second)" \
-       "SCORE: 4"$'\n'"$(_f low 'two line' second)"
+_px u2
+_reset "$(_f low 'one line' first)$(_f low 'not in the file' second)" \
+       "$(_f low 'one line' first)$(_f low 'two line' second)"
 _run u2
 assert_eq "[U2] both findings" "first,second" "$(_msgs u2)"
-assert_eq "[U2] none unchecked" "0" "$(jq '[.findings[] | select(.unchecked)] | length' "$artifact_dir/lens-u2.json" 2>/dev/null)"
+assert_eq "[U2] none unchecked" "0" "$(_unc u2 '[.records[] | select(.fields.unchecked)] | length')"
 assert_eq "[U2] low findings: the lens passes" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u2.json" 2>/dev/null)"
 
 print_test_section "U3: a low unchecked finding fails the lens"
-_reset "SCORE: 8"$'\n'"$(_f low 'one line' first)"$'\n'"$(_f low 'nowhere' second)" \
-       "SCORE: 8"$'\n'"$(_f low 'nowhere either' second)"
-_run u3
+_px u3
+_reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
+       "$(_f low 'one line' first)$(_f low 'nowhere either' second)"
+ZBUILD_STAGE_TRY=1 _run u3
 assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
-assert_eq "[U3] ...its routed finding blocks" "true" "$(jq -r '[.data.findings[] | select(.text | contains("could not be checked")) | .blocking] | first // empty' "$artifact_dir/lens-u3-code-result.json" 2>/dev/null)"
+_reset "LOOP_COMPLETE"; ZBUILD_STAGE_TRY=2 _run u3
+assert_eq "[U9] the next round finds nothing: the unchecked finding no longer fails the lens" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
+assert_eq "[U9] ...it stays in the records, marked, for a person" "1" "$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
 
 print_test_section "U4: nothing usable"
 _reset "not an answer" "still not one"
 _run u4
 assert_eq "[U4] unusable" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u4.json" 2>/dev/null)"
 
-print_test_section "U5: a re-ask with no SCORE line"
-_reset "SCORE: 4"$'\n'"$(_f low 'one line' first)"$'\n'"$(_f low 'not in the file' second)" "$(_f low 'two line' second)"
-_run u5
-assert_eq "[U5] the corrected finding counts: none unchecked" "0" "$(jq '[.findings[] | select(.unchecked)] | length' "$artifact_dir/lens-u5.json" 2>/dev/null)"
-assert_eq "[U5] ...both findings" "first,second" "$(_msgs u5)"
-
 print_test_section "U6: an unchecked fix: issue finding"
-_fi() { _f low "$1" "$2" | sed 's/^fix: code$/fix: issue/; s/^introduced: yes$/introduced: no/'; }
-_reset "SCORE: 4"$'\n'"$(_f low 'one line' first)"$'\n'"$(_fi 'nowhere' second)" "$(_fi 'nowhere again' second)"
+_fi() { _f low "$1" "$2" | sed 's/^kinds: change$/kinds: issue-text/; s/^introduced: true$/introduced: false/'; }
+_px u6
+_reset "$(_f low 'one line' first)$(_fi 'nowhere' second)" "$(_f low 'one line' first)$(_fi 'nowhere again' second)"
 _run u6
 assert_eq "[U6] an ordinary failure, not misconfigured" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u6.json" 2>/dev/null)"
 
 print_test_section "U7: no fail_on"
 FAIL_ON=""
-_reset "SCORE: 4"$'\n'"$(_f low 'one line' first)"$'\n'"$(_f low 'nowhere' second)" "$(_f low 'nowhere again' second)"
+_px u7
+_reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" "$(_f low 'one line' first)$(_f low 'nowhere again' second)"
 _run u7
 assert_eq "[U7] the lens never fails" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u7.json" 2>/dev/null)"
 FAIL_ON="medium high critical"
 
-print_test_section "U8: the knock-down check"
+print_test_section "U8: the check"
 rm -f "$_RQ/check-prompts"
-_reset "SCORE: 4"$'\n'"$(_f medium 'one line' first)"$'\n'"$(_f medium 'nowhere' UNCHECKED-ONE)" "$(_f medium 'nowhere again' UNCHECKED-ONE)"
+_px u8
+_reset "$(_f medium 'one line' first)$(_f medium 'nowhere' UNCHECKED-ONE)" "$(_f medium 'one line' first)$(_f medium 'nowhere again' UNCHECKED-ONE)"
 _run u8
 assert_contains "[U8] setup: the check ran" "$(cat "$_RQ/check-prompts" 2>/dev/null)" "first"
 _cp="$(cat "$_RQ/check-prompts" 2>/dev/null)"

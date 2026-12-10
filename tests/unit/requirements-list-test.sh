@@ -215,8 +215,8 @@ jq -n --arg i "$_S6/in/intake-result.json" --arg d "$_S6/in/design-records.json"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1
 _P6="$(cat "$_PROMPT")"
-assert_contains "[Q6] the issue-acceptance prompt lists RQITEM-1 with its text" "$_P6" "- RQITEM-1: the gate fails on a missing file"
-assert_contains "[Q6] and RQITEM-2" "$_P6" "- RQITEM-2: the SPEC-2 label still passes"
+assert_contains "[Q6] the issue-acceptance prompt shows RQITEM-1 as intake's record (#2679)" "$_P6" "RQITEM-1: open — the gate fails on a missing file"
+assert_contains "[Q6] and RQITEM-2" "$_P6" "RQITEM-2: open — the SPEC-2 label still passes"
 assert_contains "[Q6] and judges each one" "$_P6" "Judge every requirement in ISSUE REQUIREMENTS"
 
 cleanup_test_env

@@ -415,3 +415,35 @@ assert_event_emitted() {
     fi
 }
 
+
+# zb_test_stage_shown <build|test-author|design> <art> — the records the stage's
+# take is shown (#2679): its own and the findings other stages raised for it,
+# drawn as its prompt draws them, by the stage's own message builder. The
+# caller sources the stage's plugin first.
+zb_test_stage_shown() {
+    local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
+    case "$1" in
+        build) _build_msg_v m "$art" ;;
+        test-author) _ta_msg_v m "$art" ;;
+        design) _design_view_v m v "$art/design-records.json" "$art" "" ""; printf '%s' "$v"; return 0 ;;
+    esac || return 1
+    [[ -e "${fs[0]}" ]] || return 0
+    zb_rec_render_prompt "$m" "${fs[@]}" 2>/dev/null
+}
+
+# zb_test_model <fn> — the model, faked at the router's own wrapper
+# (_route_call_claude, config/test-fake-wrappers.txt) so the router runs for
+# real: each call's reply is what <fn> prints, given <tier> <prompt> as
+# route_to_model is; <fn>'s rc is the call's. The router's redaction check
+# reads the run's events, so a test with none is given its own.
+zb_test_model() {
+    _ZB_TEST_MODEL_FN="$1"
+    if [[ -z "${ZBUILD_EVENTS_JSONL:-}" ]]; then
+        export ZBUILD_EVENTS_DIR="${TEST_TEMP_DIR:?}/model-events"
+        export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"
+    fi
+    export ZBUILD_EVENT_SCHEMA="${ZBUILD_EVENT_SCHEMA:-$REPO_ROOT/config/event-schema.json}"
+    mkdir -p "${ZBUILD_EVENTS_JSONL%/*}"; [[ -e "$ZBUILD_EVENTS_JSONL" ]] || : > "$ZBUILD_EVENTS_JSONL"
+    export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-test-run}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}"
+    _route_call_claude() { local _r _rc=0; _r="$("$_ZB_TEST_MODEL_FN" "$@")" || _rc=$?; _ROUTE_RESPONSE="$_r"; return "$_rc"; }
+}

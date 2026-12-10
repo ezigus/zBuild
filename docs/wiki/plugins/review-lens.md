@@ -22,7 +22,7 @@ description: |
   A single advisory review lens as its OWN isolated LLM stage (ADR-040 §3,
   EPIC #1129 C1). One isolated, redacted route_to_model call asks ONE lens's
   question over evidence it is fed, then writes a normalized lens-<name>.json
-  ({name, score, findings[]}). Advisory only: it never recommends a merge
+  and its findings as records (#2679). Advisory only: it never recommends a merge
   action and never gates the pipeline — a failed or unparseable lens degrades
   to an empty result and the stage still returns 0.
 
@@ -80,7 +80,6 @@ outputs:
 state:
   persisted:
     - last_lens
-    - last_score
   reconstructed: []
 ```
 

@@ -77,7 +77,7 @@ RL_PROMPT="$TEST_TEMP_DIR/route-prompt.txt"
 # shellcheck disable=SC2329  # invoked indirectly by the sourced plugin
 apply_scope_redaction() { cp "$1" "$2"; return 0; }
 # shellcheck disable=SC2329
-route_to_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}'; return 0; }
+zb_test_model _t_model; _t_model() { printf 'call\n' >> "$RL_CALLS"; printf '%s' "$2" > "$RL_PROMPT"; zb_test_lens_lines '{"score":7,"findings":[]}' "$2"; return 0; }
 OUT="$ART/lens-security.json"
 set +e
 ( cd "$REPO" && ZBUILD_REPO_ROOT="$REPO" _review_lens_run_inner "security" "$SCOPE" "$ART/diff.patch" "$OUT" "$ART" )
@@ -90,8 +90,9 @@ else
     assert_fail "MB3 lens should have called route_to_model" "0 calls"
 fi
 assert_contains "MB3 ...with the branch's change named" "$(cat "$RL_PROMPT" 2>/dev/null)" "core/foo.sh"
-assert_eq "MB3 lens result carries the model score (proves it ran)" \
-    "7" "$(jq -r '.score' "$OUT" 2>/dev/null || echo MISSING)"
+# #2679: no score; a lens that ran and found nothing passes, its records reply taken.
+assert_eq "MB3 lens result says it ran and passed (proves it ran)" \
+    "pass" "$(jq -r '.outcome' "$OUT" 2>/dev/null || echo MISSING)"
 
 # ─── MB4: no resolvable base → pointed at diff.patch (no crash) ──────────────
 print_test_section "MB4: no merge-base → pointed at the diff.patch artifact"

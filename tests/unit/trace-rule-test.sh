@@ -33,9 +33,8 @@
 # T8 [change] §3 the scope lens judges by the rule
 # T10 [change] (ADR-065) build's trace check reads build's records from the
 #             step check's one read, when the step check ran first
-# T9 [change] §3 issue-acceptance's reader: a part nothing asks for is taken
-#             with the engine's ACCEPTED IF, the change without it, whatever
-#             the check wrote, and with none is not asked again
+# (T9 moved, #2679: issue-acceptance's findings are records — the engine's
+#  ACCEPTED IF for a part nothing asks for is issue-acceptance-test UT2.)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -251,9 +250,9 @@ assert_contains "[T6] the check is given the rule" "$_tp" "Everything here must 
 print_test_section "T7: issue-acceptance's reverse question"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-_ap="$(_flat "$(_ia_prompt "ISSUE-TEXT" "SPEC-TEXT" "DIFF-TEXT" "pass")")"
-assert_contains "[T7] the reverse question gives the rule" "$_ap" "Everything here must trace to a requirement of the issue."
-_rev="${_ap#*Then answer the reverse question}"; _rev="${_rev%%UNASKED: <what*}"
+_t7p="$(_flat "$(_ia_prompt "ISSUE-TEXT" "" "" "DIFF-TEXT" "pass" "")")"
+assert_contains "[T7] the reverse question gives the rule" "$_t7p" "Everything here must trace to a requirement of the issue."
+_rev="${_t7p#*Then answer the reverse question}"; _rev="${_rev%%type: unasked*}"
 # A sentence that says what a test needs is asked for — not the rule's own,
 # which says it is asked for only when a requirement asks for it.
 # Meaning, not one word: no sentence lets what a test needs, requires or uses
@@ -262,8 +261,8 @@ _t7s="$(tr '.' '\n' <<< "$_rev" | grep -iE "test" | grep -iE "\b(needs?|needed|r
 if [[ -n "$_t7s" ]]; then
     assert_fail "[T7] ...no sentence says what a test needs is asked for" "$_t7s"
 else assert_pass "[T7] ...no sentence says what a test needs is asked for"; fi
-assert_contains "[T7] each part it names is taken out: its one outcome" "$_ap" \
-    "Each part you name here is taken out of the change."
+assert_contains "[T7] each part it names is taken out: its one outcome" "$_t7p" \
+    "it is taken out of the change: IACODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it"
 
 # ── T8 ───────────────────────────────────────────────────────────────────────
 print_test_section "T8: the scope lens"
@@ -279,29 +278,6 @@ assert_contains "[T8] scope's own sentence on it reaches the built prompt" "$_ch
     "A file the change edits because a test needs it is not in scope for that reason"
 assert_contains "[T8] the scope lens judges by the rule" "$_ch" "Everything here must trace to a requirement of the issue."
 _lacks "[T8] ...its job names no placeholder" "$_ch" "@TRACE_RULE@"
-
-# ── T9 ───────────────────────────────────────────────────────────────────────
-print_test_section "T9: a part nothing asks for is taken out"
-_IA_REPO="$TEST_TEMP_DIR/t9"; mkdir -p "$_IA_REPO/scripts/lib"; printf 'if [[ $in_block -eq 1 ]]; then\n' > "$_IA_REPO/scripts/lib/acceptance-block.sh"
-# ADR-075 §3 (amended 2026-11-27): an UNASKED part has one outcome, the change
-# without it; its ACCEPTED IF is the engine's words, never a condition the
-# check makes up. The reply as the model writes it, joined as the stage joins it.
-_t9r=""; zb_reply_join_v _t9r "UNASKED: acceptance-block.sh refuses an unclosed block
-why: no requirement asks for it
-accepted if: the file stays under 500 lines
-quote: scripts/lib/acceptance-block.sh | if [[ \$in_block -eq 1 ]]; then"
-_IA_PROBLEM=""; _ia_parse "$_t9r" "" "the issue" "$_IA_REPO" "" "unasked" >/dev/null 2>&1
-_un="$(printf '%s\n' "${_IA_UNASKED[@]+"${_IA_UNASKED[@]}"}")"
-assert_contains "[T9] a part nothing asks for is taken, to be taken out: the change without it" "$_un" "ACCEPTED IF: the change without it"
-_lacks "[T9] ...never on a condition the check made up" "$_un" "500 lines"
-assert_eq "[T9] ...and the answer is not refused" "" "${_IA_PROBLEM:-}"
-_t9r=""; zb_reply_join_v _t9r "UNASKED: acceptance-block.sh refuses an unclosed block
-why: no requirement asks for it
-quote: scripts/lib/acceptance-block.sh | if [[ \$in_block -eq 1 ]]; then"
-_IA_PROBLEM=""; _ia_parse "$_t9r" "" "the issue" "$_IA_REPO" "" "unasked" >/dev/null 2>&1
-assert_contains "[T9] one with no accepted if is taken the same way" \
-    "$(printf '%s\n' "${_IA_UNASKED[@]+"${_IA_UNASKED[@]}"}")" "ACCEPTED IF: the change without it"
-assert_eq "[T9] ...and is not asked again" "" "${_IA_PROBLEM:-}"
 
 print_test_results
 exit $((FAIL > 0))

@@ -287,7 +287,6 @@ _build_write_build_summary() {
     local _sum_nr; _sum_nr="$(_build_not_reproduced "${artifact_dir:-}")" || _sum_nr=""
     if [[ -n "$_sum_nr" ]]; then _sum_nr="$(jq -Rsc 'split("\n") | map(select(length > 0))' <<< "$_sum_nr" 2>/dev/null)" || _sum_nr="[]"; else _sum_nr="[]"; fi
     [[ "$_sum_nr" == "["*"]" ]] || _sum_nr="[]"
-    local _sum_ja="[]"; zb_stage_judge_answers_json_v _sum_ja "${artifact_dir:-${output_summary_json%/*}}/build-judge-answers.txt"
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
     # -c: the summary is one line, and its findings after it, one line (#2677).
     _sum_out="$(jq -nc \
@@ -310,7 +309,7 @@ _build_write_build_summary() {
         --arg notes "Build stage completed. Diff written to artifact; not applied." \
         --arg build_data_kind "${build_data_kind:-}" \
         --arg step_findings "$_sum_step_f" \
-        --arg step_answers "$_sum_step_a" --argjson judge_answers "$_sum_ja" \
+        --arg step_answers "$_sum_step_a" \
         --argjson round "$(_build_round_json "${iterations:-0}" 2>/dev/null || printf 'null')" \
         '
         # #2508 (ADR-030 §8): its change to the test folders, or to a file that
@@ -356,7 +355,6 @@ _build_write_build_summary() {
             # received — a `wrong` sends that finding back to its judge.
             # #2565: the answer to each design step (its change records).
             + ($step_answers | split("\n") | map(select(length > 0)) | if length > 0 then {steps: .} else {} end)
-            + (if ($judge_answers | length) > 0 then {answers: $judge_answers} else {} end)
             + (if $build_reason == "design_steps_handed_on" then {ends_round: true} else {} end)
             ) as $d | if ($d | length) > 0 then {data: $d} else {} end )),
           $items

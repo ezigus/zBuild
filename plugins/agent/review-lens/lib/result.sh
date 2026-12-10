@@ -7,6 +7,8 @@
 
 [[ -n "${_ZBUILD_REVIEW_LENS_RESULT_LOADED:-}" ]] && return 0
 _ZBUILD_REVIEW_LENS_RESULT_LOADED=1
+# shellcheck source=../../../../scripts/lib/unclear.sh
+declare -F zb_unclear_from_records_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/unclear.sh"
 
 # ─── _review_lens_write_result <out> <verdict> <disposition> <reason> ────────
 # Write a v2-compliant lens result file atomically. The output path is derived
@@ -27,30 +29,32 @@ _review_lens_saved_notes() {
     head -c 4000 "$cp" 2>/dev/null || true
 }
 
-# #2366 (contract 3): a lens that reviewed nothing — score 0, no findings — with
-# the outcome saying how it ended; any partial notes under data.
+# The lens's primary output, lens-${ZBUILD_REVIEW_LENS_ID}.json, is written by
+# stage_result_write, which writes through atomic_write.
+# #2366 (contract 3): a lens that reviewed nothing, with the outcome saying how
+# it ended; any partial notes under data.
+# Its questions are kept in it too (#2679 LU6).
 _review_lens_write_result() {
-    local out="$1" outcome="$2" reason="$3" notes="${4:-}"
-    local _base _name
-    _base="$(basename "$out")"
-    _name="${_base%.json}"; _name="${_name#lens-}"
-    # Built beside the result and written to it ONCE: a signal that reaches the
-    # trap and the rc=130 branch must still leave exactly one write (#2165).
-    local _tmp="${out%/*}/.review-lens-result.$BASHPID.tmp"
-    # #2571 (ADR-038): a lens that ends before its call judged them keeps the
-    # questions it carried.
-    jq -nc \
-        --arg n "$_name" \
-        --arg pn "$notes" \
-        --argjson u "${_RL_UQ_JSON:-[]}" \
-        --argjson ss "${_RL_PRIOR_SENT:-[]}" \
-        '{schema_version:1, name:$n, score:0, findings:[]}
-         + (if ($ss | length) > 0 then {sent_suspicions: $ss} else {} end)
-         + (if $pn != "" or ($u | length) > 0 then {data:((if $pn != "" then {partial_notes:$pn} else {} end)
-             + (if ($u | length) > 0 then {unclear:$u} else {} end))} else {} end)' > "$_tmp" 2>/dev/null \
-        && stage_result_add "$_tmp" "$outcome" "$reason" 2>/dev/null \
-        && atomic_write "$out" 2>/dev/null < "$_tmp"
-    rm -f "$_tmp" 2>/dev/null || true
+    local out="$1" outcome="$2" reason="$3" notes="${4:-}" name uq
+    name="${out##*/}"; name="${name%.json}"; name="${name#lens-}"
+    _rl_unclear_data_v uq "${out%.json}-records.json"
+    stage_result_write "$out" "$outcome" "$reason" \
+        "$(jq -nc --arg n "$name" --arg pn "$notes" --argjson uq "$uq" '{name: $n, open_findings: 0} + (if $pn != "" then {partial_notes: $pn} else {} end) + $uq')" >/dev/null 2>&1 || true
+}
+
+# _rl_unclear_data_v <var> <records> — the lens's questions for its result, in
+# the shape every stage's has (zb_unclear_from_records_v): {unclear,
+# unclear_dropped}, each only when it holds one; {} — and no jq (ADR-065) —
+# when its records hold no question.
+_rl_unclear_data_v() {
+    local -n _rud="$1"; local _c="" _u="[]" _d="[]"
+    _rud="{}"
+    [[ -s "$2" ]] && IFS= read -r -d '' _c < "$2"
+    [[ "$_c" == *'"type":"question"'* ]] || return 0
+    zb_unclear_from_records_v _u _d "$2"
+    [[ "$_u" != "[]" ]] && _rud="{\"unclear\":$_u"
+    [[ "$_d" != "[]" ]] && { [[ "$_rud" == "{}" ]] && _rud="{\"unclear_dropped\":$_d" || _rud+=",\"unclear_dropped\":$_d"; }
+    [[ "$_rud" == "{}" ]] || _rud+="}"
 }
 
 # ─── _review_lens_interrupt_handler ──────────────────────────────────────────

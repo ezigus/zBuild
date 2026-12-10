@@ -15,7 +15,6 @@ hydrate-result.json@1
 hydrate-summary.md@1
 intake-summary.md@1
 intake.md@1
-issue-acceptance-result.json@1
 issue-acceptance-summary.md@1
 issue-check-summary.md@1
 lint-detail.md@1
@@ -35,10 +34,7 @@ pr-open-errors.log@1
 pr-open-summary.md@1
 pr-result.json@1
 report.md@1
-review-lens-reply.txt@1
-review-lens-routed.json@1
 review-lens-summary.md@1
-review-lens.json@1
 routed-findings.json@1
 scope-manifest.md@1
 teardown-result.json@1

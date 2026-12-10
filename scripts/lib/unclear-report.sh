@@ -132,7 +132,8 @@ zb_unclear_dropped_lines_v() {
 # one with the run start's own time, is not this run's.
 zb_unclear_result_ok() {
     local _zro_t
-    [[ "${1:-}" == *-result.json || "${1:-}" == *-verdict.json ]] || return 1
+    # A lens's result is lens-<id>.json, beside its records (#2679).
+    [[ "${1:-}" == *-result.json || "${1:-}" == *-verdict.json || ( "${1##*/}" == lens-*.json && "$1" != *-records.json ) ]] || return 1
     [[ -n "${2:-}" && -e "$2" && ! "$1" -nt "$2" ]] && return 1
     _zb_unclear_read_v _zro_t "$1" || return 1
     [[ "$_zro_t" == *'"unclear"'* || "$_zro_t" == *'"unclear_dropped"'* || "$_zro_t" == *'"suspected"'* ]]
@@ -144,7 +145,7 @@ zb_unclear_results_in_v() {
     local -n _zri="$1"; local _zri_f
     _zri=()
     [[ -n "${2:-}" && -d "$2" ]] || return 0
-    for _zri_f in "$2"/*-result.json "$2"/*-verdict.json; do
+    for _zri_f in "$2"/*-result.json "$2"/*-verdict.json "$2"/lens-*.json; do
         zb_unclear_result_ok "$_zri_f" "${3:-}" && _zri+=("$_zri_f")
     done
     return 0

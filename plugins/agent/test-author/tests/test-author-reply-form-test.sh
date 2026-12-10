@@ -41,9 +41,9 @@
 #             test changed: it is shown the finding and the answer
 # TR12 [change] (review on #2718) its check, shown test-author's answer, raises
 #             the same finding again: the one finding stays open, never a second
-# TR4 [change] a finding of a stage that keeps no records yet (a lens: #2679)
-#              is answered in the same form, by its id; the answer reaches
-#              test-author's result (data.answers), where that check reads it
+# TR4 [change] (#2679) a lens's finding, in its records, is answered by its id
+#              like any other: the answer is in test-author's records, where
+#              the lens's check reads it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -140,15 +140,11 @@ _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR6] ...and such a finding is taken" "validator:cleanup" "$(_rec '[.records[] | select(.fields.check == "validator:cleanup" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
-( source "$REPO_ROOT/scripts/lib/stage-result.sh"
-  stage_result_write "$A/lens-tests-result.json" fail "a test proves nothing" '{"findings":[{"id":"RLTST-1","text":"flag-test checks nothing"}]}' ) >/dev/null 2>&1
-_r="$(_take $'RLTST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","kinds":["test"]}' >/dev/null )
+_r="$(_take $'LTTEST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
 assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
-_ta_write_result "$A" pass "done" 1 >/dev/null 2>&1
-# shellcheck source=../../../../scripts/lib/judge-held.sh
-source "$REPO_ROOT/scripts/lib/judge-held.sh"
-_ja=""; judge_answers_to_v _ja "$A" RLTST
-assert_eq "[TR4] ...it reaches test-author's result, where the lens's check reads it" "RLTST-1: done — it checks the kept value now" "$_ja"
+assert_eq "[TR4] ...it is in test-author's records, where the lens's check reads it" "fixed|it checks the kept value now" \
+    "$(_rec '[.answers[]? | select(.id == "LTTEST-1")][-1] | "\(.state)|\(.text)"')"
 
 # ── TR5 ──────────────────────────────────────────────────────────────────────
 printf '#!/usr/bin/env bash\nassert_eq "[DSFLAG-1] the flag is kept twice" 7 "$flag"\n' > "$R/tests/unit/flag2-test.sh"

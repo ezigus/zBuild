@@ -26,10 +26,9 @@
 # BR8 [change] (#2472, ADR-072 §3) a bad line of its check call costs only its
 #              own item: the good verdicts are kept though the check ends
 #              unusable, and the next check asks only for what is missing
-# BR7 [change] a finding of a stage that keeps no records yet (issue-acceptance,
-#              a lens: #2679) is answered in the same form, by its id; the
-#              answer is not a record of build's — it reaches build's result
-#              (data.answers), where that stage's check reads it (ADR-068 §6)
+# BR7 [change] (#2679) issue-acceptance's finding, in its records, is answered
+#              by its id like any other: the answer, its carried-on line
+#              joined, is in build's records, where issue-acceptance reads it
 # BR6 [change] a change record carries the digest of its step's files, so a
 #              kept judgement stands only while they are unchanged: a step said
 #              not needed is judged again when its file changes, however its
@@ -122,17 +121,12 @@ assert_eq "[BR5] a file no step holds and no quote names is a finding; one a ste
     "${#_BUILD_STEP_FINDINGS[@]}|$([[ "${_BUILD_STEP_FINDINGS[0]:-}" == *scripts/other.sh* ]] && echo yes || echo no)"
 
 # ── BR7 ──────────────────────────────────────────────────────────────────────
-# issue-acceptance's finding, in its result (its own writer's form).
-( source "$REPO_ROOT/scripts/lib/stage-result.sh"
-  stage_result_write "$A/issue-acceptance-result.json" fail "a requirement is not met" '{"findings":[{"id":"IAFND-1","text":"the flag is never read"}]}' ) >/dev/null 2>&1
-_r="$(_take $'IAFND-1: wrong — main() reads the flag\n| it is read in the argument loop\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
+# issue-acceptance's finding, in its records (its own writer's code).
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/issue-acceptance-records.json" issue-acceptance finding IAFND "the flag is never read" '{"type":"finding","kinds":["change"]}' >/dev/null )
+_r="$(_take $'IAFND-1: fixed — main() reads the flag\n| it is read in the argument loop\nquote: scripts/zbuild | flag="$1"\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
-# shellcheck disable=SC2034  # read by build's summary writer, by dynamic scope
-( output_summary_json="$A/build-summary.json" artifact_dir="$A" terminated_reason=done_sentinel files_changed_count=1 files_changed_json='["scripts/zbuild"]' iterations=1 repo_root="$R"
-  scope_violations=(); scope_violations_created=()   # build sets them before it writes
-  _build_write_build_summary >/dev/null 2>&1 )
-_ja=""; judge_answers_to_v _ja "$A" IAFND
-assert_eq "[BR7] ...it reaches build's result, where issue-acceptance's check reads it" "IAFND-1: wrong — main() reads the flag it is read in the argument loop" "$_ja"
+assert_eq "[BR7] ...it is in build's records, its carried-on line joined" "fixed|main() reads the flag it is read in the argument loop" \
+    "$(_rec '[.answers[] | select(.id == "IAFND-1")][-1] | "\(.state)|\(.text)"')"
 
 # ── BR6 ──────────────────────────────────────────────────────────────────────
 ( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1

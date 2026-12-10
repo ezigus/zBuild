@@ -16,6 +16,8 @@
 # F2 [change] one a test must fix reaches test-author (#2569: and not build)
 # F3 [change] test-author and build are shown each lens finding once: the
 #             lens's summary, verdict file and replies reach no stage
+# (#2679: a lens's findings are records, routed by the kinds that must change;
+#  a stage is shown them by its take — zb_test_stage_shown — not Previous work)
 # F4 [change] (#2569, reverses #2491) test-author's check finding is a test's
 #             to fix: design is not shown it; one test-author cannot fix reaches
 #             design as its handoff (tests/unit/no-change-handoff-test.sh H7)
@@ -65,6 +67,10 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
+# shellcheck source=../../plugins/agent/build/plugin.sh
+source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
+# shellcheck source=../../plugins/agent/test-author/plugin.sh
+source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" 2>/dev/null
 
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
     || assert_fail "simple.yaml loads" "load_template failed"
@@ -79,7 +85,7 @@ printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"%s","introduced":true,"fix":"%s"}' "$1" "$2"; }
 _FINDINGS="[$(_f "CODE-FIX the read is unchecked" code),$(_f "TEST-FIX the test sets a value the engine never writes" test)]"
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}"; return 0; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
@@ -92,16 +98,16 @@ _pw() {   # <stage> — its Previous work, from the index the engine writes for 
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }
 _n() { grep -cF -- "$2" <<< "$1" || true; }
-TA="$(_pw test-author)"
-BUILD="$(_pw build)"
+TA="$(_pw test-author)$(zb_test_stage_shown test-author "$ART")"
+BUILD="$(_pw build)$(zb_test_stage_shown build "$ART")"
 
 # ── F1 / F2 ──────────────────────────────────────────────────────────────────
 print_test_section "F1/F2: each lens finding goes by what fixes it"
 assert_contains "[F1] build is shown the finding the code must fix" "$BUILD" "CODE-FIX the read is unchecked"
 assert_not_contains "[F1] ...and test-author is not" "$TA" "CODE-FIX"
-assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "correctness lens, high: TEST-FIX"
-# #2574: by the id of the correctness lens's code (RLCORRECTNESS).
-assert_contains "[F2] ...as the lens's test output's finding" "$TA" "RLCORRECTNESS-"
+assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "confirmed — TEST-FIX the test sets a value the engine never writes"
+# #2679: by its id, under the correctness lens's prefix (LC).
+assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "LCF001-1: confirmed"
 assert_not_contains "[F2] ...and build is not (#2569)" "$BUILD" "TEST-FIX"
 
 # ── F3 ───────────────────────────────────────────────────────────────────────
@@ -140,20 +146,16 @@ assert_contains "[F6] test-author is shown it" "$(_pw test-author)" "test-author
 
 # ── F7 ───────────────────────────────────────────────────────────────────────
 print_test_section "F7: an unasked part in a test file reaches test-author (#2523)"
-# shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
-_R7="$TEST_TEMP_DIR/repo7"; mkdir -p "$_R7/tests/unit" "$_R7/lib"
-printf 'assert_eq "UNASKED-TEST shown as code" x y\n' > "$_R7/tests/unit/r-test.sh"
-printf 'UNASKED_CODE=1\n' > "$_R7/lib/r.sh"
-bad=() _IA_UNASKED=() _IA_QUOTED=() _IA_ANSWERS=()
-_ia_parse_unasked 'it changes an old test | WHY: nobody asks | ACCEPTED IF: the change without it | QUOTE: tests/unit/r-test.sh | assert_eq "UNASKED-TEST shown as code" x y' "$_R7"
-_ia_parse_unasked 'it adds a flag | WHY: nobody asks | ACCEPTED IF: the change without it | QUOTE: lib/r.sh | UNASKED_CODE=1' "$_R7"
-_ia_write "$ART" fail "2 parts no requirement asks for" '[]' '[]' '' "$(_ia_json_list "${_IA_UNASKED[@]}")"
+# #2679: issue-acceptance's unasked findings, as its records writer keeps them;
+# the kind each names (test for one in a test file) is issue-acceptance's
+# own rule, tested in tests/unit/issue-acceptance-test.sh UT1.
+zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","kinds":["test"],"quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
+zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","kinds":["change"],"quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
-TA7="$(_pw test-author)"
+TA7="$(_pw test-author)$(zb_test_stage_shown test-author "$ART")"
 assert_contains "[F7] test-author is shown the unasked part in a test file" "$TA7" "UNASKED-TEST shown as code"
 assert_not_contains "[F7] ...and not the one in another file" "$TA7" "UNASKED_CODE=1"
-assert_contains "[F7] build is still shown the one in another file" "$(_pw build)" "UNASKED_CODE=1"
+assert_contains "[F7] build is still shown the one in another file" "$(_pw build)$(zb_test_stage_shown build "$ART")" "UNASKED_CODE=1"
 
 cleanup_test_env
 print_test_results

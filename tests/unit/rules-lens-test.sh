@@ -71,7 +71,7 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 REPLY=""
 _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
     if zb_test_lens_check_answer "$2" > "$TEST_TEMP_DIR/check-answer"; then _ROUTE_RESPONSE="$(cat "$TEST_TEMP_DIR/check-answer")"; return 0; fi
-    [[ -s "$TEST_TEMP_DIR/prompt" ]] || printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; _ROUTE_RESPONSE="$(zb_test_lens_lines "$REPLY")"; return 0
+    [[ -s "$TEST_TEMP_DIR/prompt" ]] || printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; _ROUTE_RESPONSE="$(zb_test_lens_lines "$REPLY" "$2")"; return 0
 }
 _fixture() {   # <dir> <with rules: yes|no> — a repository and a branch that pipes into head
     local r="$1"; mkdir -p "$r/docs/adr"
@@ -111,10 +111,11 @@ assert_contains "[RL4] ...said to be the default rules" "$_p" "has no .zbuild/ru
 print_test_section "RL5: a broken rule is kept as a quoted finding"
 REPLY='{"score":4,"findings":[{"severity":"medium","category":"rules","file":"a.sh","quote":"ls | head -1","message":"breaks the rule: Never pipe into a bare `head` in any .sh file.","trigger":"any run of a.sh whose ls output is longer than one line","accepted_if":"a.sh reads ls without a pipe into head"}]}'   # sigpipe-ok: the model's finding quotes the planted line
 _lens "$TEST_TEMP_DIR/with"
-_r="$TEST_TEMP_DIR/art-with/lens-rules.json"
-assert_eq "[RL5] one finding, checked (its quote is in the change)" "1 0" "$(jq -r '[(.findings | length), ([.findings[] | select(has("unchecked"))] | length)] | join(" ")' "$_r" 2>/dev/null)"
-assert_contains "[RL5] it names the rule it breaks" "$(jq -r '.findings[0].message' "$_r" 2>/dev/null)" "Never pipe into a bare \`head\`"
-assert_eq "[RL5] ...and keeps the line it quoted" "ls | head -1" "$(jq -r '.findings[0].quote' "$_r" 2>/dev/null)"   # sigpipe-ok: the line the fixture plants, compared as text
+_r="$TEST_TEMP_DIR/art-with/lens-rules-records.json"
+# #2679: its findings are records; one whose quote is not in the change is never written.
+assert_eq "[RL5] one finding, checked (its quote is in the change)" "1" "$(jq -r '[.records[] | select(.kind == "finding")] | length' "$_r" 2>/dev/null)"
+assert_contains "[RL5] it names the rule it breaks" "$(jq -r '.records[0].text' "$_r" 2>/dev/null)" "Never pipe into a bare \`head\`"
+assert_eq "[RL5] ...and keeps the line it quoted" "a.sh | ls | head -1" "$(jq -r '.records[0].fields.quote' "$_r" 2>/dev/null)"   # sigpipe-ok: the line the fixture plants, compared as text
 
 cleanup_test_env
 print_test_results

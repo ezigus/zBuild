@@ -170,7 +170,7 @@ _intake_run_inner() {
     fi
     # #2571, #2678 (ADR-070 §1): the questions intake goes on with are its
     # open question findings, read before this try writes: its check judges them.
-    local _uqd=""; _ireq_questions_result_v _IREQ_UQ_CARRIED_JSON _uqd "${_art:+$_art/intake-records.json}"
+    local _uqd=""; zb_unclear_from_records_v _IREQ_UQ_CARRIED_JSON _uqd "${_art:+$_art/intake-records.json}"
 
     # Support --issue mode: when goal text is absent, derive it from the issue number.
     # Runner exports ZBUILD_GOAL="" in --issue runs, so we fall back rather than hard-fail.
@@ -347,7 +347,7 @@ _intake_run_inner() {
     # pass that wrote no list — its check never judged them — keeps those it carried.
     local _uq_json="${_IREQ_UQ_CARRIED_JSON:-[]}"; _INTAKE_UQ_DROPPED="[]" _INTAKE_UQ_NOTES=""
     if [[ -n "$_req_written" ]]; then
-        _ireq_questions_result_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
+        zb_unclear_from_records_v _uq_json _INTAKE_UQ_DROPPED "$_art/intake-records.json"
     fi
     local _notes="${_req_written:+${_INTAKE_REQ_NOTES:-}${_INTAKE_UQ_NOTES:-}}" _n
     while IFS= read -r _n; do

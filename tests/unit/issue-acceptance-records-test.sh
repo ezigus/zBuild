@@ -1,0 +1,211 @@
+#!/usr/bin/env bash
+# Tests: issue-acceptance writes records (#2679 R1, ADR-077; decided with the
+# user 2026-12-07/08): it sees requirements and creates findings; its one call
+# judges every open requirement and limit each run, in the record reply form,
+# through the call take every stage uses. A requirement met gets its status,
+# holds; one not met is a finding about it by its id. Its findings go to the
+# creators of the kinds they name (routed by kinds and ids): no topic files.
+#
+#   IAR1 [change] its manifest: records creates [finding], sees [requirement];
+#                 its records file is an output (records.json@2), its result a
+#                 v2 result (result.json@2), and it writes no routed-findings file
+#   IAR2 [change] the prompt shows each requirement and limit as intake's records
+#                 and asks, in the record form, for holds or a finding of its type
+#                 (unmet, broken-limit, unasked, question) with a quote; the
+#                 judging rules stay (the issue's words, not the SPECs)
+#   IAR3 [change] every requirement and limit holds → pass, a holds answer each
+#   IAR4 [change] one not met → fail; a finding of type unmet about it by its id,
+#                 naming the kind that must change (change, or design-part), its
+#                 quote; the reason names it
+#   IAR5 [change] a broken limit → a broken-limit finding about it
+#   IAR6 [change] a part of the change nothing asks for → an unasked finding
+#                 about the change (kinds [change]), quoting the code
+#   IAR7 [change] a question is a finding of type question about a requirement
+#                 (kinds [issue-text]) and never stands for its verdict
+#   IAR8 [change] a requirement with no answer is asked again once; a finding whose
+#                 quote is not in its file is asked again once, then kept, marked
+#                 unchecked, and fails the stage — it costs only itself (#2598, #2679)
+#   IAR9 [change] every open requirement is judged each run: a requirement now
+#                 met closes its earlier unmet finding; one still unmet keeps its
+#                 finding (one id, not a new one)
+#   IAR10 [guard] a placeholder issue is never a pass
+#   IAR11 [change] with no requirement or limit left (a prose-only issue, every
+#                 one removed), the change is still judged against the issue's
+#                 own words: an unmet finding about the issue fails the stage, and
+#                 nothing raised passes it (decided with the user 2026-12-09)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
+
+print_test_header "issue-acceptance writes records (#2679)"
+setup_test_env "issue-acceptance-records"
+_test_cleanup_hook() { cleanup_test_env; }
+export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
+export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
+export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
+export ZBUILD_RUN_ID=iar ZBUILD_STAGE_TRY=1
+
+PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
+# shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
+set +e
+
+# The model is faked at the router's own wrapper; the answer for call N is
+# _IAR_ANSWER_N, else _IAR_ANSWER.
+_IAR_PROMPT="$TEST_TEMP_DIR/prompt.txt"; _IAR_CALLS="$TEST_TEMP_DIR/calls"
+_IAR_ANSWER="" _IAR_ANSWER_2=""
+_route_call_claude() {
+    printf 'x\n' >> "$_IAR_CALLS"; printf '%s' "${_ROUTE_PROMPT:-$*}" > "$_IAR_PROMPT"
+    local n; n="$(grep -c x "$_IAR_CALLS")"
+    if [[ "$n" -ge 2 && -n "$_IAR_ANSWER_2" ]]; then _ROUTE_RESPONSE="$_IAR_ANSWER_2"; else _ROUTE_RESPONSE="$_IAR_ANSWER"; fi
+    return 0
+}
+
+REQS='{"requirements":[{"id":"RQINDX-1","text":"the plugin reads its inputs from the index"},{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"},{"id":"RQPATH-1","text":"Do not name an artifact path in code","limit":true}]}'
+# _setup <name> — a run: intake's requirements and result, design's records,
+# the change and its test run, each made by its writer; the repository holds
+# the code the quotes name.
+_setup() {
+    _S="$TEST_TEMP_DIR/$1"; _A="$_S/artifacts"; local _in="$_S/inputs"
+    mkdir -p "$_A" "$_in"; : > "$_IAR_CALLS"
+    printf '{}' > "$_S/pipeline-state.json"
+    printf '%s\n' '#!/usr/bin/env bash' 'gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' 'printf "%s\n" "$gate" >> extra.log' > "$_S/p.sh"
+    zb_test_requirements "$_in" "$REQS" >/dev/null
+    zb_test_intake_result "$_in" "Migrate the plugin: it reads its inputs from the index; an interrupted push reports unavailable; no artifact path in code." >/dev/null
+    ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSINDX: proposed — the plugin reads its inputs from the index\ntype: spec\ntag: code\nrequirements: RQINDX-1\nparts: When: the plugin runs\nparts: Then: it reads the index' >/dev/null
+    printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
+    zb_test_test_run_output "$_in" pass 1 0 >/dev/null
+    jq -n --arg r "$_in/intake-records.json" --arg i "$_in/intake-result.json" --arg d "$_in/design-records.json" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
+        '{inputs: {r: $r, a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
+    export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
+}
+_run() { : > "$_IAR_PROMPT"; issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1; }
+_res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSING; }
+_recs() { jq -r "$1" "$_A/issue-acceptance-records.json" 2>/dev/null || echo MISSING; }
+HOLDS_ALL=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPUSH-1: holds — the push reports unavailable when interrupted\n\nRQPATH-1: holds — no artifact path is named'
+
+print_test_section "IAR1: its manifest"
+M="$PLUGIN_DIR/manifest.yaml"
+# shellcheck source=../../scripts/lib/manifest-records.sh
+source "$REPO_ROOT/scripts/lib/manifest-records.sh"
+_c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$M" sees
+assert_eq "[IAR1] it creates findings and sees requirements" "finding|requirement" "$_c|$_s"
+source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
+_rows=""; _registry_output_rows_v _rows "$M"
+assert_contains "[IAR1] its records file is an output" "$_rows" "issue-acceptance-records.json"$'\x1f'"records.json@2"
+assert_contains "[IAR1] its result is a v2 result" "$_rows" "result.json@2"$'\x1f'
+assert_eq "[IAR1] it writes no routed-findings file" "0" "$(grep -c 'routed-findings.json' "$M" || true)"
+
+print_test_section "IAR2: the prompt"
+_setup s2; _IAR_ANSWER="$HOLDS_ALL"; _run
+_p="$(cat "$_IAR_PROMPT")"
+assert_contains "[IAR2] each requirement shown as intake's record" "$_p" "RQINDX-1"
+assert_contains "[IAR2] ...the limit too" "$_p" "RQPATH-1"
+assert_contains "[IAR2] holds asked in the record form" "$_p" "<the requirement's id>: holds —"
+for _t in unmet broken-limit unasked question; do assert_contains "[IAR2] ...and a finding of type $_t" "$_p" "type: $_t"; done
+assert_contains "[IAR2] the judging rule: the issue's words, not the SPECs" "$_p" "Judge against the issue's own words, not the SPECs"
+assert_eq "[IAR2] no old verdict lines asked" "0" "$(grep -cE '^(MET|UNMET|UNASKED|KEPT|BROKEN):' <<< "$_p" || true)"
+
+print_test_section "IAR3: every requirement holds"
+assert_eq "[IAR3] → pass" "pass" "$(_res .outcome)"
+assert_eq "[IAR3] a holds answer for each requirement and limit" "RQINDX-1 RQPATH-1 RQPUSH-1" "$(_recs '[.answers[] | select(.state == "holds") | .id] | sort | join(" ")')"
+assert_eq "[IAR3] no finding" "0" "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")] | length')"
+
+print_test_section "IAR4: one not met"
+_setup s4
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nIAPUSH: open — an interrupted push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none named'
+_run
+assert_eq "[IAR4] → fail" "fail" "$(_res .outcome)"
+assert_eq "[IAR4] a finding of type unmet about the requirement, naming the change" "unmet|RQPUSH-1|change" \
+    "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"')"
+assert_contains "[IAR4] the reason names it" "$(_res .reason)" "RQPUSH-1"
+_setup s4b
+_IAR_ANSWER="${_IAR_ANSWER/kinds: change/kinds: design-part}"; _run
+assert_eq "[IAR4] ...or the design part, when the design must change" "design-part" "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds | join(",")')"
+
+print_test_section "IAR5: a broken limit"
+_setup s5
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nRQPUSH-1: holds — reported\n\nIAPATH: open — the change names a path — ACCEPTED IF: no artifact path in code\ntype: broken-limit\nabout: RQPATH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_run
+assert_eq "[IAR5] → fail, a broken-limit finding about the limit" "fail|broken-limit|RQPATH-1" \
+    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about | join(","))"')"
+
+print_test_section "IAR6: a part nothing asks for"
+_setup s6
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_run
+assert_eq "[IAR6] → fail, an unasked finding about the change" "fail|unasked|change" \
+    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.kinds | join(","))"')"
+
+print_test_section "IAR7: a question"
+_setup s7
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
+_run
+assert_eq "[IAR7] a question fails nothing: every requirement holds, so the stage passes" "pass" "$(_res .outcome)"
+assert_eq "[IAR7] a question finding about the requirement, for the issue's words" "question|RQINDX-1|issue-text" \
+    "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"')"
+_setup s7b
+_IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
+_IAR_ANSWER_2="$_IAR_ANSWER"; _run
+assert_eq "[IAR7] a question never stands for the requirement's verdict: unusable" "unusable" "$(_res .outcome)"
+_setup s7c
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: nde'
+_IAR_ANSWER_2="$_IAR_ANSWER"; _run
+assert_eq "[IAR7] a question's quote must be whole words of the issue, not part of a word: asked again, then unusable" "2|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+
+print_test_section "IAR8: asked again; a bad quote costs only its finding"
+_setup s8
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nRQPATH-1: holds — none'; _IAR_ANSWER_2="$HOLDS_ALL"; _run
+assert_eq "[IAR8] a requirement with no answer is asked again" "2|pass" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+_setup s8b
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_IAR_ANSWER_2="$_IAR_ANSWER"; _run
+assert_eq "[IAR8] a quote not in its file, twice → asked again, then fail" "2|fail" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
+assert_eq "[IAR8] ...the finding kept, marked unchecked" "1" "$(_recs '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length')"
+
+_setup s8c   # the take keeps the first reply when the re-ask is unusable: the stage reads that reply, not the rejected one
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_IAR_ANSWER_2=$'RQINDX-1: holds — read\n\nRQPUSH-1: holds — reported'; _run
+assert_eq "[IAR8] a kept first reply is the one the stage reads: its unmet finding stays open, the stage fails" "2|fail|open" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+
+print_test_section "IAR9: every open requirement judged each run"
+_setup s9
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
+_run; _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
+: > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
+assert_contains "[IAR9] the next run asks about every open requirement again" "$(cat "$_IAR_PROMPT")" "RQINDX-1"
+assert_eq "[IAR9] one still unmet keeps its finding, one id" "1|open" "$(_recs '[.records[] | select(.kind == "finding")] | length')|$(_recs ".records[] | select(.id == \"$_fid\") | .state")"
+_IAR_ANSWER="$HOLDS_ALL"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=3 _run
+assert_eq "[IAR9] one now met closes it" "closed|pass" "$(_recs ".records[] | select(.id == \"$_fid\") | .state")|$(_res .outcome)"
+
+print_test_section "IAR10: a placeholder issue"
+_setup s10; zb_test_intake_result "$_S/inputs" "GitHub issue #12" >/dev/null; _IAR_ANSWER="$HOLDS_ALL"; _run
+assert_eq "[IAR10] is never a pass" "fail" "$(_res .outcome)"
+
+print_test_section "IAR11: no requirement left"
+_setup s11; rm -f "$_S/inputs/intake-records.json"
+zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_contains "[IAR11] it is still asked, against the issue's own words" "$(cat "$_IAR_PROMPT")" "No requirement was drawn from the issue"
+assert_eq "[IAR11] an unmet finding about the issue itself fails the stage" "1|fail|open" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+_IAR_ANSWER="LOOP_COMPLETE"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
+assert_eq "[IAR11] judged again with nothing raised: it passes, the finding closed" "1|pass|closed" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))
