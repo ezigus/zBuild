@@ -127,7 +127,7 @@ rm -f "$P"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
+    zb_test_model _t_model; _t_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — read from the comments\n'; }
     resolve_tier() { printf 'T2'; }
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1
 )

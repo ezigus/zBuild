@@ -88,7 +88,7 @@ _reset
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
     resolve_tier() { printf 'T2'; }
     _C="$TEST_TEMP_DIR/v4calls"; : > "$_C"
-    route_to_model() { printf 'x\n' >> "$_C"; printf 'RQFLAG-1: holds — the flag is read\n'; }
+    zb_test_model _t_model; _t_model() { printf 'x\n' >> "$_C"; printf 'RQFLAG-1: holds — the flag is read\n'; }
     S="$TEST_TEMP_DIR/v4ia"; A="$S/artifacts"; IN="$S/inputs"; mkdir -p "$A" "$IN"; printf '{}' > "$S/pipeline-state.json"
     zb_test_requirements "$IN" '{"requirements":[{"id":"RQFLAG-1","text":"add a flag"}]}' >/dev/null
     zb_test_intake_result "$IN" "Add a flag." >/dev/null

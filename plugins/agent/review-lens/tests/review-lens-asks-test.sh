@@ -86,7 +86,7 @@ ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/a.sh b/a.sh\n+gh label add "$L"\ndiff --git a/b.sh b/b.sh\n+gh label add "$M"\n' > "$ART/diff.patch"
 
 REPLY=""
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY" "$2"; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY" "$2"; }
 _lens() {
     rm -f "$ART"/lens-red-team*.json; _TRY=1
     ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \

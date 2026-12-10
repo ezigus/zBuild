@@ -47,7 +47,7 @@ zb_test_lens_jobs r2a r2b r2c r3 r3b r7
 
 _RLL_REPLY=""
 # shellcheck disable=SC2329  # invoked by the sourced plugin
-route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "$_RLL_REPLY" "$2"; }
+zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "$_RLL_REPLY" "$2"; }
 
 artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
