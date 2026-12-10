@@ -23,15 +23,15 @@
 #              step for them
 # LM7 [change] design's coverage check is shown the limits, asks no line for
 #              them, and is told a SPEC that does what one forbids contradicts it
-# LM8 [change] issue-acceptance is shown the limits and answers KEPT or BROKEN
-#              for each; BROKEN is unmet, fix-code; a limit with no line makes
-#              the answer unusable
+# LM8 [change] issue-acceptance is shown the limits and answers each: holds, or
+#              a broken-limit finding about it, for the code to fix; a limit
+#              with no answer is asked again (#2679: records)
 # LM9  [change] intake's check cannot remove a limit (#2678: the record form): that
 #              line is refused and asked again (lens review on #2550)
 # LM10 [change] an id keeps its kind: a reply that sets a limit's limit field
 #              again is asked again
-# LM11 [change] a KEPT: or BROKEN: line with no id makes the answer unusable —
-#              it does not stop issue-acceptance
+# (LM11 retired, #2679: there are no KEPT:/BROKEN: lines; an answer must name
+#  its record — record-reply-test.sh.)
 # LM12 [change] intake's summary counts and lists limits apart from requirements
 set -uo pipefail
 
@@ -166,28 +166,19 @@ _ia() {
       # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
       source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
       route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf '%s\n' "$_IA_REPLY"; }
-      rm -f "$A/issue-acceptance-judged.json"
+      rm -f "$A/issue-acceptance-records.json"
       cd "$G" && issue_acceptance_run issue-acceptance "$S/pipeline-state.json" ) >/dev/null 2>&1
 }
-_ia 'MET: RQCLM-1
-KEPT: RQNCI-1
-KEPT: RQSTG-1
-UNASKED: none'
+_ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built\n\nRQSTG-1: holds — kept'
 _ip="$(cat "$TEST_TEMP_DIR/ia-prompt" 2>/dev/null)"
-assert_contains "[LM8] issue-acceptance is shown each limit" "$_ip" "- RQNCI-1: Do not build a check of a CI job status"
-assert_contains_lines "[LM8] ...and asked KEPT or BROKEN for each" "$_ip" $'BROKEN: <id>\nwhy:'
+assert_contains_lines "[LM8] issue-acceptance is shown each limit, as one" "$_ip" $'RQNCI-1: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true'
+assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and about: <the limit's id>"
 assert_eq "[LM8] every limit kept: it passes" "pass" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
-_ia 'MET: RQCLM-1
-BROKEN: RQNCI-1 | WHY: the change adds a CI status check | ACCEPTED IF: it is accepted | QUOTE: core/a.sh | ci_job_status_check() { :; }
-KEPT: RQSTG-1
-UNASKED: none'
+_ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nabout: RQNCI-1\nkinds: change\nquote: core/a.sh | ci_job_status_check() { :; }'
 assert_eq "[LM8] a broken limit fails it" "fail" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
-assert_contains "[LM8] ...as an unmet item" "$(jq -r '[.data.unmet[]?] | join("\n")' "$A/issue-acceptance-result.json" 2>/dev/null)" "RQNCI-1"
-assert_eq "[LM8] ...whose finding goes to the code's fixer (fix-code: the code output, #2556)" "1" \
-    "$(jq -r '[.data.findings[]? | select(.text | contains("RQNCI-1"))] | length' "$A/issue-acceptance-code-result.json" 2>/dev/null)"
-_ia 'MET: RQCLM-1
-KEPT: RQNCI-1
-UNASKED: none'
+assert_eq "[LM8] ...as a finding about the limit, for the code to fix" "RQNCI-1 change" \
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about[0]) \(.fields.kinds | join(","))"] | join(";")' "$A/issue-acceptance-records.json" 2>/dev/null)"
+_ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built'
 assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
 
 # ── LM9 ──────────────────────────────────────────────────────────────────────
@@ -213,19 +204,6 @@ print_test_section "LM10: an id keeps its kind"
   # A changed issue: an unchanged one keeps the records and asks no model.
   _intake_requirements_take "${ISSUE_JSON/first stage./first stage, every run.}" "$REQ/intake-records.json" ) >/dev/null 2>&1
 assert_contains "[LM10] a limit made a requirement is asked again" "$(cat "$TEST_TEMP_DIR/ip10-2" 2>/dev/null)" "limit of RQNCI-1 is set already"
-
-# ── LM11 ─────────────────────────────────────────────────────────────────────
-print_test_section "LM11: a limit line with no id"
-rm -f "$A/issue-acceptance-result.json"
-_ia 'MET: RQCLM-1
-KEPT:
-KEPT: RQNCI-1
-KEPT: RQSTG-1
-UNASKED: none'
-assert_eq "[LM11] a KEPT: line with no id: the answer cannot be used" "unusable" \
-    "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
-assert_contains "[LM11] ...and it says the line names no limit" \
-    "$(jq -r '.reason' "$A/issue-acceptance-result.json" 2>/dev/null)" "line names no limit"
 
 # ── LM12 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM12: intake's summary"
