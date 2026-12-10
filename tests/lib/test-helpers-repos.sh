@@ -442,7 +442,7 @@ zb_test_lens_lines() {
     [[ "${2:-}" =~ ([A-Z]{2})CODE:\ open\ — ]] && _px="${BASH_REMATCH[1]}"
     # Nothing found: the record form's word for no records.
     jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1 && { printf 'LOOP_COMPLETE\n'; return 0; }
-    jq -r --arg px "$_px" 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring);
+    jq -r --arg px "$_px" 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring | gsub("\n"; "\n| "));
         def kinds: {"code": "change", "test": "test", "design": "design-part", "issue": "issue-text"}[. // "code"] // .;
         def acc: if (.accepted_if // "") != "" then " — ACCEPTED IF: \(.accepted_if)" else "" end;
         ((.findings // []) | to_entries[] | .key as $i | .value | if type == "object" then
