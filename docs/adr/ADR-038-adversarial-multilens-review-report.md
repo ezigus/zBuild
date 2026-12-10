@@ -308,7 +308,7 @@ On #1764 run 44530053809 a check refused a step with advice the engine wrote ("m
 
 *Review, 2026-11-20 (#2569):* a finding with no `accepted_if` is asked again, as before, and then costs only itself: when the only thing wrong with a reply is findings with no `accepted_if`, the report without those findings is used if no reply can be used whole (`_rl_quote_problem_v` names them, `_RL_NO_ACC`). It is not kept for a later round. A lens's kept report still has every answer to its findings in its fingerprint (ADR-072 §4 §5, review).
 
-Enforced by: `tests/unit/checks-accepted-if-test.sh` A8 (no accepted_if: asked again, then only that finding is dropped, the report's others used; the routed finding shows it; the lens is told what it says, with #1764's example, and the field is in its schema); `tests/unit/checks-held-to-findings-test.sh` H4 (every answer reaches the lens); `tests/unit/finding-answers-test.sh` A2, C3.
+Enforced by: `tests/unit/checks-accepted-if-test.sh` A8 (no accepted_if: asked again, then only that finding is dropped, the report's others used; the routed finding shows it; the lens is told what it says, with #1764's example, and the field is in its schema); (was checks-held-to-findings-test.sh H4 — #2679: `tests/unit/stage-record-answers-test.sh` J9, every answer reaches the lens); `tests/unit/finding-answers-test.sh` C3 (was A2 too — #2679: retired).
 
 ## Amendment (2026-11-20, #2569): a finding's fix: word is its topic
 
@@ -317,7 +317,7 @@ The lens code translated a finding's `fix:` word into a topic of different words
 - **A finding's `fix:` word is its topic, `<fix>-findings`, and names its output, `lens-<id>-<fix>-result.json`:** `code` → `code-findings` (build), `test` → `test-findings` (test-author), `design` → `design-findings` (design). The FIX list a lens is given is unchanged. A word off the list is still read as `code`.
 - **`fix: issue` stays a run stop:** at the stage's fail rule's severity the lens's outcome is `misconfigured`; the finding is written with the design's, as before.
 
-Enforced by: `tests/unit/topic-vocabulary-test.sh` V3 (a lens finding's fix: word names its output and is that output's topic), V4 (each reaches only the stage that can fix it); `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R3 (one output per fix: word), R7 (`fix: issue` stops the run); `tests/unit/lens-check-test.sh` K17.
+Enforced by: (was topic-vocabulary-test.sh V3 — #2679: retired, a lens finding names its kinds itself) `tests/unit/topic-vocabulary-test.sh` V4 (each reaches only the stage that can fix it); `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R3 (one output per fix: word), R7 (`fix: issue` stops the run); `tests/unit/lens-check-test.sh` K17.
 
 ## Amendment (2026-11-20, #2571): an unclear issue is a question; a lens judges the questions it carried
 
@@ -342,7 +342,7 @@ A lens kept one report for the whole change, with every answer to its findings i
 
 - **Review, 2026-11-20 (#2574):** a file's report depends on every file the call read — the other changed files among them — and, when it found something, on every file of the change; a renamed file keeps the report of its old path (ADR-072 §4); a file a stage handed on waits for the stage it was handed to (ADR-072 §5), the summary saying so; a lens's findings' code is its whole name, so two lenses' codes are never the same; a clean file judged again because the code moved takes a finding only on a line added since (ADR-072 §4).
 
-Enforced by: the verdict per file was retired by #2584 (below), and its tests (lens-per-item-test.sh LP1–LP9, LP11–LP14) with it; a lens's findings' code, `tests/unit/lens-fresh-test.sh` LF7; `tests/unit/finding-goes-to-fixer-test.sh` F2, `tests/unit/map-findings-reach-stages-test.sh` M1, M5 (a lens finding shown by its id).
+Enforced by: the verdict per file was retired by #2584 (below), and its tests (lens-per-item-test.sh LP1–LP9, LP11–LP14) with it; a lens's findings' code (was lens-fresh-test.sh LF7 — #2679: its prefix is the manifest's, `tests/unit/template-resolvability-preflight-test.sh` LR3E); `tests/unit/finding-goes-to-fixer-test.sh` F2, `tests/unit/map-findings-reach-stages-test.sh` M1, M5 (a lens finding shown by its id).
 
 ## Amendment (2026-11-22, #2584): a lens reviews fresh, names every similar place, sees whole inputs, reports suspicions
 
@@ -354,7 +354,7 @@ On #1764 local reviewers found two high and five medium defects in the pipeline'
 - **A suspected problem is reported.** What a lens suspects but cannot confirm goes in its `unclear` list as an object — file, quote, suspicion, what would confirm it (`confirm_by`) and who can answer it (`fix`: code, test or design). It reaches that stage's findings topic as a question that blocks nothing ("A question: say whether it holds, and why."), so it never sends the change back *(amended by #2630: once a run, it does)*. *(Amended 2026-11-26, #2630, ADR-040: the first time, it blocks — the change goes round once, and the stage runs what would confirm it; sent already in the run, it blocks nothing.)* It is kept in the result (`suspected`). One that says nothing would confirm it is left out, and a note in the result says so. **A suspicion left open is listed for a person** (review of #2584: in a round that otherwise passes no stage reads the question): it is in the lens's summary (`lens-<id>-summary.md`, "suspected, not confirmed: … — what would confirm it: …") and in its routed result's `data.suspected`, which the run's open questions read (`zb_unclear_markdown_v`, `scripts/lib/unclear-report.sh`) — the live status comment, the completion comment and the PR body.
 - **Every assumption the change makes about something outside its own code is named and handled** — a service, a repository setting, an environment value, a data format, another program's output. Handled means the code creates it, or checks it and fails clearly (an event or a status line), or the design says why it is safe to assume. Design, build and the lenses are told the one rule (`ZB_OUTSIDE_ASSUMPTIONS_RULE`, `scripts/lib/outside-assumptions.sh`); a lens reports one not handled as a finding, and checks one about GitHub with the read-only lookup (`read-github`, ADR-017 §12, amended 2026-11-22) instead of guessing it. Design's check judges it as an item of the decisions (`Decision: unhandled`, ADR-073 §5, amended 2026-11-22), and issue-acceptance is told it beside the lookup: a requirement whose change rests on an outside assumption it does not handle is unmet (review of #2584: the rule had been prompt text only).
 
-Enforced by: `tests/unit/lens-fresh-test.sh` LF1–LF6, LF8 (fresh every round); `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S1, S2 (every place, and it reaches the fixer), S3–S5 (a suspicion — *amended by #2630: it blocks once a run, S4, S11–S15*; one with nothing to confirm it is left out, with a note), S7 (the outside-assumption rule and the lookup in the lens's prompt), S8 (a suspicion left open is in the summary and the run's open questions), S9 (each place held to the change; one not there left out, with a note); `plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh` W1–W4 (whole), W5, W6 (over the inline size: a file of the section, one path each; never cut), W7 (that file sanitised and redacted); `tests/unit/outside-assumptions-test.sh` OA1–OA4 (one rule, in design's, build's and the lens's prompts), OA5 (design's check judges it), OA6 (issue-acceptance is told it, beside the lookup); `tests/unit/read-github-tool-test.sh` RG7 (the lens's calls have the lookup).
+Enforced by: `tests/unit/lens-fresh-test.sh` LF1–LF6, LF8 (fresh every round); `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S1, S2 (every place, and it reaches the fixer), S3–S5 (a suspicion — *amended by #2630: it blocks once a run, S4, S11–S13; S14, S15 retired by #2679*; one with nothing to confirm it is left out, with a note), S7 (the outside-assumption rule and the lookup in the lens's prompt), S8 (a suspicion left open is in the summary and the run's open questions), (was S9 — #2679: retired, a finding names its other places in its words); `plugins/agent/review-lens/tests/review-lens-whole-inputs-test.sh` W1–W4 (whole), W5, W6 (over the inline size: a file of the section, one path each; never cut), W7 (that file sanitised and redacted); `tests/unit/outside-assumptions-test.sh` OA1–OA4 (one rule, in design's, build's and the lens's prompts), OA5 (design's check judges it), OA6 (issue-acceptance is told it, beside the lookup); `tests/unit/read-github-tool-test.sh` RG7 (the lens's calls have the lookup).
 
 ## Amendment (2026-11-23, #2598): a lens answers in plain lines
 
@@ -366,7 +366,7 @@ A lens's answer is lines, as every other check's is, read by `plugins/agent/revi
 
 A line with no key carries on the field above it, up to a blank line, and a list mark or bold around a key is set aside. An answer in another form, JSON included, is asked again and told the form. Lenses answered with one JSON object only for history (#767, #801). Its quotes had to escape what they quoted, and #2532 run 45231040380 was lost to one. A finding that still cannot be checked after its re-ask costs only itself (ADR-072 §3, amended).
 
-Enforced by: `tests/unit/lens-reply-lines-test.sh` L1–L7; `plugins/agent/review-lens/tests/review-lens-unchecked-test.sh` U1–U4.
+Enforced by: `tests/unit/lens-reply-lines-test.sh` L1 (L2–L7 retired by #2679: the record reader is record-reply's), [#2640/SPEC-3]; `plugins/agent/review-lens/tests/review-lens-unchecked-test.sh` U1–U4.
 
 ## Amendment (2026-11-24, #2603): a lens tries a new check against the forms of its problem
 
@@ -378,7 +378,7 @@ Enforced by: `tests/unit/lens-check-escapes-test.sh` CE1.
 
 - **A suspicion blocks the first time a lens raises it in a run**, and the stage its `fix:` names is asked to run what would confirm it (ADR-040 §3, amended 2026-11-26). It is the line it is about — its file and quote — and the lens keeps which it sent in its own result (`sent_suspicions`); sent already in the run, it blocks nothing and is listed for a person as before.
 
-Enforced by: `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4, S11–S15.
+Enforced by: `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4, S11–S13 (S14, S15 retired by #2679: the record's first history entry says when it was raised).
 
 ## Amendment 2026-11-29 (#2650) — a rules lens
 
@@ -395,9 +395,9 @@ Enforced by: `tests/unit/rules-lens-test.sh` RL1–RL5.
 
 ## Amendment 2026-12-09 (#2679) — each lens's findings are its records
 
-- **A lens writes its findings as records** in its own records file (ADR-077, amended 2026-12-09), in the record form every stage answers in: types `finding`, `suspicion` (`proven: false` and what would confirm it) and `question`; severity, category, whether the change introduced it, and its trigger are fields; `kinds:` names what must change (change, test, design-part, issue-text) in place of `fix:`. Its score is a field of its result. It writes under its own prefix (ADR-001, amended 2026-12-09).
+- **A lens writes its findings as records** in its own records file (ADR-077, amended 2026-12-09), in the record form every stage answers in: types `finding`, `suspicion` (`proven: false` and what would confirm it) and `question`; severity, category, whether the change introduced it, and its trigger are fields; `kinds:` names what must change (change, test, design-part, issue-text) in place of `fix:`. It keeps no score (decided with the user 2026-12-09: nothing decides on it). It writes under its own prefix (ADR-001, amended 2026-12-09).
 - **Its check is its validator**: it is shown the lens's open findings and confirms or knocks each down by its id, as #2552 asked; only it closes one. A confirm keeps the finding's words.
 - **What each stage is shown** is the lens's open findings that name a kind it creates, with every answer to them (ADR-071, amended 2026-12-09); the topic outputs and the replies file are gone.
 - **Its rules carry over:** a suspicion sends the change round once a run (2026-11-26); a finding about a test file is the tests' (#2599); a quote not in the change, or no ACCEPTED IF, costs only that finding (#2598); a question's words are the issue's (#2571).
 
-Enforced by: `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1–LR9; `tests/unit/lens-check-test.sh` K19; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4; `tests/unit/lens-unclear-test.sh` LU5; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/topic-vocabulary-test.sh` V3, V4.
+Enforced by: `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1–LR10; `tests/unit/lens-check-test.sh` K17, K19; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4; `tests/unit/lens-unclear-test.sh` LU5; `tests/unit/checks-accepted-if-test.sh` A8; `tests/unit/topic-vocabulary-test.sh` V3, V4.

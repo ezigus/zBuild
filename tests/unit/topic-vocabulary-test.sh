@@ -15,8 +15,9 @@
 #   V2 [change]: every shipped manifest's topics and takes come from them, and
 #                an output routed by topic is named by its topic's word
 #                (<name>-<word>-result.json for <word>-findings)
-#   V3 [change]: (#2679) a lens finding's fix: word is the kind its record
-#                names: code → change, test → test, design → design-part
+#   (V3 retired, #2679: the lens is written kinds: by the model and stores
+#    them as given — review-lens-records LR3; the fix: → kinds wording was the
+#    test helper's, so V3 checked the helper. Where each kind goes is V4.)
 #   V4 [change]: each lens finding reaches the stage that can fix it, and no
 #                other: code → build, test → test-author, design → design
 #                (#2679: in the records each stage's take is shown)
@@ -107,7 +108,7 @@ done <<< "$_routed"
 assert_gt "[V2] an output is routed by topic" "$_n" "0"
 assert_eq "[V2] each routed output's file is named by its topic's word" "" "$_bad"
 
-# ── V3 / V4 ──────────────────────────────────────────────────────────────────
+# ── V4 ───────────────────────────────────────────────────────────────────────
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 \
     || assert_fail "simple.yaml loads" "load_template failed"
 PROOT="$REPO_ROOT/plugins"
@@ -122,12 +123,6 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_line
 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
-
-print_test_section "V3: a lens finding's fix: word is the kind it names"
-_kind_of() { jq -r --arg m "$1" '[.records[]? | select(.kind == "finding" and (.text | contains($m))) | .fields.kinds | join(",")] | join(";")' "$ART/lens-correctness-records.json" 2>/dev/null; }
-assert_eq "[V3] fix: code names the change" "change" "$(_kind_of FIX-CODE)"
-assert_eq "[V3] fix: test names the test" "test" "$(_kind_of FIX-TEST)"
-assert_eq "[V3] fix: design names a design part" "design-part" "$(_kind_of FIX-DESIGN)"
 
 print_test_section "V4: each reaches the stage that can fix it, and no other"
 _pw() {   # <stage> — the records its take is shown, drawn by its own message builder

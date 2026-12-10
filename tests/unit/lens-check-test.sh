@@ -247,10 +247,13 @@ print_test_section "K17: one output per topic (#2556, #2569)"
 _tfind="$(_finding medium "an operator runs it" | jq -c '.fix = "test" | .message = "the test never checks the guard"')"
 LENS_REPLY="{\"score\":4,\"findings\":[$(_finding medium "an operator runs it"),$_tfind]}"; LENS_REPLY2=""; CHECK_REPLY=$'@1: confirmed — it can happen\n\n@2: confirmed — it can happen'
 _lens
-assert_eq "[K17] a finding the code must fix names the change" "change" \
-    "$(_recs '[.records[] | select(.text | startswith("guard_off turns"))][0].fields.kinds | join(",")')"
-assert_eq "[K17] one a test must fix names the test" "test" \
-    "$(_recs '[.records[] | select(.text | startswith("the test never checks"))][0].fields.kinds | join(",")')"
+# Each reaches its stage as that stage's own message builder draws it (#2679).
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || assert_fail "[K17] simple.yaml loads" "load_template failed"
+_k17() { ( source "$REPO_ROOT/plugins/agent/$1/plugin.sh" >/dev/null 2>&1; zb_test_stage_shown "$1" "$ART" ); }
+_kb="$(_k17 build)"; _kt="$(_k17 test-author)"
+assert_contains "[K17] a finding the code must fix reaches build" "$_kb" "guard_off turns"
+if [[ "$_kb" == *"the test never checks"* ]]; then assert_fail "[K17] ...and not the one a test must fix" "build was shown it"; else assert_pass "[K17] ...and not the one a test must fix"; fi
+assert_contains "[K17] one a test must fix reaches test-author" "$_kt" "the test never checks"
 
 # ── K18 ──────────────────────────────────────────────────────────────────────
 print_test_section "K18: a lens whose routing fails is not a pass (review on #2556)"
