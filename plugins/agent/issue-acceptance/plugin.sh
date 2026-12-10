@@ -106,7 +106,7 @@ Then answer the reverse question: each part of the change that no requirement
 asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace
 Each is a finding of yours, quoting the code that does it; it is taken out of
 the change:
-${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: <the change without it, or the requirement that asks for it>
+${P}CODE: open — <what the change does, and why no requirement asks for it> — ACCEPTED IF: the change without it
 type: unasked
 quote: <file> | <one line of the code that does it>
 When words of the ISSUE could be read as asking for it, it is not one of these:

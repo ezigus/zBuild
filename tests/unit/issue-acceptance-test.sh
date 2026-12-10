@@ -41,6 +41,10 @@
 #   UT1 [change]   (#2523, kept by #2679) a part nothing asks for in a test file
 #                  is the tests' to undo: its finding names the kind test; one
 #                  in any other file names change
+#   UT2 [change]   (ADR-075 §3, kept by #2679; was checks-accepted-if A6) a part
+#                  nothing asks for has one outcome, the change without it: its
+#                  ACCEPTED IF is the engine's words, never the check's; an unmet
+#                  finding keeps the check's, and one with none is used
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -236,7 +240,7 @@ print_test_section "SPEC-14: the findings it is given are answered (ADR-068 §6)
 _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
-ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BDDISP "the push is reported unavailable already" \
+_bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BDDISP "the push is reported unavailable already" \
     "{\"type\": \"handed\", \"about\": [\"$_fid\"], \"kinds\": [\"finding\"]}" >/dev/null 2>&1
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
@@ -257,6 +261,16 @@ _IA_ANSWER="$HOLDS"$'\n\nIATEST: open — it changes an old test — ACCEPTED IF
 _run
 assert_eq "[UT1] the part in a test file names the kind test; the other, change" "IACODE-1:change IATEST-1:test" \
     "$(_recs '[.records[] | select(.fields.type == "unasked") | "\(.id):\(.fields.kinds | join(","))"] | sort | join(" ")')"
+
+print_test_section "UT2: an unasked part's ACCEPTED IF is the engine's (ADR-075 §3)"
+_setup ut2; mkdir -p "$_S/lib"; printf 'resume_required=0 is set here\n' > "$_S/lib/r.sh"
+_IA_ANSWER=$'RQPATH-1: holds — none named\n\nIAPUSH: open — the push failure is reported as broken\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIARULE: open — it drops the rule — ACCEPTED IF: the change without dropping the rule that --from-stage needs\ntype: unasked\nquote: lib/r.sh | resume_required=0 is set here'
+_run
+assert_eq "[UT2] an unmet finding with no ACCEPTED IF is used" "fail" "$(_res .outcome)"
+assert_contains "[UT2] an unasked part's ACCEPTED IF is the engine's" "$(_recs '.records[] | select(.id == "IARULE-1") | .text')" "it drops the rule — ACCEPTED IF: the change without it"
+_ut2="$(_recs '.records[] | select(.id == "IARULE-1") | .text')"
+if [[ "$_ut2" == *"without dropping the rule"* ]]; then assert_fail "[UT2] ...not a condition the check wrote" "$_ut2"; else assert_pass "[UT2] ...not a condition the check wrote"; fi
+assert_eq "[UT2] the prompt asks for no other outcome" "0" "$(grep -c 'or the requirement that asks for it' "$_IA_PROMPT" || true)"
 
 print_test_results
 exit $((FAIL > 0))

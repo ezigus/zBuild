@@ -20,13 +20,12 @@
 #  then left out — design-check-instead-test.sh I3, design-validate prompt
 #  (design-coverage-test.sh), build-reply-form-test.sh BR8,
 #  test-author-reply-form-test.sh TR5.)
-# A6 [change] issue-acceptance: the same, for UNMET and UNSURE (the
-#             requirement is the line); UNASKED's is its one outcome, the
-#             change without it, in the engine's words (ADR-075 §3)
-# A8 [change] a lens finding carries accepted_if; the routed finding shows it;
-#             the lens is told what it says. (review) A finding without it is
-#             asked again, then costs only itself: the report's other findings
-#             are used
+# (A6 moved, #2679: issue-acceptance's findings are records —
+#  tests/unit/issue-acceptance-test.sh UT2)
+# A8 [change] a lens finding carries accepted_if; the stage that fixes it is
+#             shown it; the lens is told what it says. (review) A finding
+#             without it is asked again, then costs only itself: kept, marked
+#             unchecked, the report's other findings used (#2679: records)
 # A9 [change] a run's open items read a finding's ACCEPTED IF as what would
 #             settle it
 set -uo pipefail
@@ -43,9 +42,7 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
-ACC="the engine itself calls the claim coordinator's claim and release hooks through the plugin registry"
 NOT_THIS="runner.sh calls plugin_hook_call on the claim-coordinator folder"
-JUDGED="ACCEPTED IF names the line you judge against"
 
 # ── A1: the shared reader ────────────────────────────────────────────────────
 print_test_section "A1: ACCEPTED IF is read beside WHY and QUOTE"
@@ -67,55 +64,6 @@ _rf=""; judge_reply_field_v _rf "$(_rl 'X-1 Then: how | WHY: w | QUOTE: q | Acce
 assert_eq "[A1] the quote read from such a line is the quote alone" "q" "$_rf"
 
 # ── A6: issue-acceptance ─────────────────────────────────────────────────────
-print_test_section "A6: issue-acceptance"
-( PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
-  # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
-  source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
-  set +e
-  _IA_PROMPT="$TEST_TEMP_DIR/ia-prompt.txt"
-  route_to_model() { printf '%s' "$2" >> "$_IA_PROMPT"; printf '%s\n' "$_IA_ANSWER"; return 0; }
-  resolve_tier() { printf 'T2'; }
-  _ia_case() {
-      _S="$TEST_TEMP_DIR/ia-$1"; _A="$_S/artifacts"; local _in="$_S/inputs"; mkdir -p "$_A" "$_in"
-      printf '{}' > "$_S/pipeline-state.json"
-      zb_test_issue_output "$_in" "Add --from-stage. Acceptance: - [ ] --from-stage starts the run at that stage" >/dev/null
-      printf '%s\n' '# Design' '```acceptance' 'DSFSTG-1[code]: --from-stage starts the run at that stage' 'WIRING: none' '```' > "$_in/design.md"
-      printf '%s\n' 'from_stage="$1"' 'resume_required=0' > "$_S/runner.sh"
-      printf '%s\n' 'diff --git a/runner.sh b/runner.sh' '+from_stage="$1"' '+resume_required=0' > "$_in/diff.patch"
-      zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-      jq -n --arg i "$_in/intake-result.json" --arg d "$_in/design.md" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
-          '{inputs: {a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
-      ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S" \
-          issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1
-      printf '%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$_A/issue-acceptance-result.json")" \
-          "$(jq -r '[.data.findings[]?.text] | join(" || ")' "$_A/issue-acceptance-result.json")" "$(tr -s '[:space:]' ' ' < "$_IA_PROMPT")"
-      : > "$_IA_PROMPT"
-  }
-  _IA_ANSWER=$'UNMET: [fix-code] --from-stage starts the run at that stage | WHY: the run starts at stage one | QUOTE: --from-stage starts the run at that stage\nUNASKED: none'
-  _ia_case A6a
-  _IA_ANSWER=$'UNMET: [fix-code] --from-stage starts the run at that stage | WHY: the run starts at stage one | ACCEPTED IF: a run given --from-stage starts at that stage | QUOTE: --from-stage starts the run at that stage\nUNASKED: none'
-  _ia_case A6b
-  _IA_ANSWER=$'UNSURE: --from-stage starts the run at that stage | WHY: no test runs it | ACCEPTED IF: a test that runs --from-stage and sees the first stage skipped | QUOTE: --from-stage starts the run at that stage\nUNASKED: it drops the rule | WHY: nothing asks to drop it | ACCEPTED IF: the change without dropping the rule that --from-stage needs --resume | QUOTE: runner.sh | resume_required=0'
-  _ia_case A6c
-  _IA_ANSWER=$'MET: --from-stage starts the run at that stage\nUNASKED: it drops the rule | WHY: nothing asks to drop it | QUOTE: runner.sh | resume_required=0'
-  _ia_case A6d ) > "$TEST_TEMP_DIR/ia.out" 2>/dev/null
-_i() { /usr/bin/grep "^$1|" "$TEST_TEMP_DIR/ia.out"; }
-_lacks "[A6] an UNMET with no ACCEPTED IF is used" "$(_i A6a)" "A6a|unusable|"
-assert_contains "[A6] ...judged against the requirement it names" "$(_i A6a)" "ACCEPTED IF: --from-stage starts the run at that stage"
-_lacks "[A6] ...and not asked again" "$(_i A6a)" "has no ACCEPTED IF"
-# ADR-075 §3 (amended 2026-11-27): an UNASKED part's one outcome is the change
-# without it, so its ACCEPTED IF is the engine's, as a limit's line is.
-_lacks "[A6] an UNASKED with no ACCEPTED IF is used" "$(_i A6d)" "A6d|unusable|"
-assert_contains "[A6] ...taken out: the change without it" "$(_i A6d)" "ACCEPTED IF: the change without it"
-_lacks "[A6] ...and not asked again" "$(_i A6d)" "has no ACCEPTED IF"
-assert_contains "[A6] an unmet finding carries the check's ACCEPTED IF" "$(_i A6b)" "ACCEPTED IF: a run given --from-stage starts at that stage"
-_lacks "[A6] ...and not the engine's advice" "$(_i A6b)" "a change that meets this requirement in full"
-assert_contains "[A6] an unsure finding carries it" "$(_i A6c)" "ACCEPTED IF: a test that runs --from-stage and sees the first stage skipped"
-_lacks "[A6] ...and not the engine's advice" "$(_i A6c)" "a test that fails when this requirement is not met, or the code"
-assert_contains "[A6] an unasked finding carries its one outcome, in the engine's words" "$(_i A6c)" "ACCEPTED IF: the change without it"
-_lacks "[A6] ...not a condition the check wrote" "$(_i A6c)" "ACCEPTED IF: the change without dropping the rule"
-assert_contains "[A6] the check is told ACCEPTED IF names the requirement" "$(_i A6b)" "$JUDGED: the requirement"
-
 # ── A8: a lens ───────────────────────────────────────────────────────────────
 print_test_section "A8: a lens finding carries accepted_if"
 ( source "$REPO_ROOT/core/plugin-registry/registry.sh"
@@ -136,23 +84,24 @@ print_test_section "A8: a lens finding carries accepted_if"
   _lens() { : > "$TEST_TEMP_DIR/lens-prompt"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
       ( export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
         cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
-      printf '%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$ART/lens-red-team.json" 2>/dev/null)" \
-          "$(jq -r '[.data.findings[]?.text] | join(" || ")' "$ART/lens-red-team-code-result.json" 2>/dev/null)" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/lens-prompt")"; }
+      printf '%s|%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$ART/lens-red-team.json" 2>/dev/null)" \
+          "$(jq -r '[.records[]? | select(.kind == "finding") | .text] | join(" || ")' "$ART/lens-red-team-records.json" 2>/dev/null)" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/lens-prompt")" \
+          "$(jq -r '[.records[]? | select(.kind == "finding" and (.fields.unchecked // "") != "") | .text] | join(" || ")' "$ART/lens-red-team-records.json" 2>/dev/null)"; }
   LENS_REPLY="{\"score\":4,\"findings\":[$(_f "nothing a template sets can turn the safety check off" "GOOD-FINDING"),$(_f "" "NO-ACCEPTED-IF-FINDING")]}"; _lens A8a
   LENS_REPLY="{\"score\":4,\"findings\":[$(_f "nothing a template sets can turn the safety check off")]}"; _lens A8b
 ) > "$TEST_TEMP_DIR/lens.out" 2>/dev/null
 _l() { /usr/bin/grep "^$1|" "$TEST_TEMP_DIR/lens.out"; }
-assert_contains "[A8] a finding with no accepted_if is asked again" "$(_l A8a)" "finding 2 has no accepted_if"
+assert_contains "[A8] a finding with no accepted_if is asked again" "$(_l A8a)" "does not say what would be accepted"
 _lacks "[A8] ...then costs only itself: the report is used" "$(_l A8a)" "A8a|unusable|"
 _l3() { _l "$1" | awk -F'|' '{ print $3 }'; }
 assert_contains "[A8] ...its other finding reaches the stage" "$(_l3 A8a)" "GOOD-FINDING"
 # #2598: still none after the re-ask, it reaches the stage marked unchecked
 # and blocks: it costs only itself, and the lens never passes on it.
-assert_contains "[A8] ...and the one with no accepted_if reaches it marked unchecked" "$(_l A8a)" "this finding could not be checked"
-assert_contains "[A8] the routed finding shows the lens's ACCEPTED IF" "$(_l A8b)" "ACCEPTED IF: nothing a template sets can turn the safety check off"
-assert_contains "[A8] the lens is told what ACCEPTED IF says" "$(_l A8b)" "never how to build it: no file, function, command or change to make."
+assert_contains "[A8] ...and the one with no accepted_if is kept, marked unchecked" "$(_l A8a | awk -F'|' '{ print $5 }')" "NO-ACCEPTED-IF-FINDING"
+assert_contains "[A8] the finding keeps the lens's ACCEPTED IF, for the stage that fixes it" "$(_l3 A8b)" "ACCEPTED IF: nothing a template sets can turn the safety check off"
+assert_contains "[A8] the lens is told what ACCEPTED IF says" "$(_l A8b)" "never how to build it: no file, function, command or code."
 assert_contains "[A8] ...with #1764's example" "$(_l A8b)" "$NOT_THIS"
-assert_contains "[A8] ...and the field is in its schema" "$(_l A8b)" 'accepted if: <'
+assert_contains "[A8] ...and its record form asks for it" "$(_l A8b)" '— ACCEPTED IF: <'
 
 # ── A9: open items ───────────────────────────────────────────────────────────
 print_test_section "A9: a run's open items read ACCEPTED IF as what would settle it"

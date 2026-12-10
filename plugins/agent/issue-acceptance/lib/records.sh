@@ -70,6 +70,8 @@ _ia_hold() {
                   | (if $t == "question" then .said.questions += [$ab[0]] elif $t == "unasked" then .said.unasked += [$q] else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 end)
                   | .quotes += [{code: $o.code, type: $t, q: $q}]
                   | ($have[key($t; ($ab[0] // ""); $q)] // null) as $r
+                  # ADR-075 §3: a part nothing asks for has one outcome, in the engine words.
+                  | ($o | if $t == "unasked" then .text = ((.text | sub("\\s*—\\s*ACCEPTED IF:.*$"; ""; "s")) + " — ACCEPTED IF: the change without it") else . end) as $o
                   | if $r == null then .ops += [$o | .fields.kinds = $k]
                     elif $r.state == "closed" or $r.state == "overturned" then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end

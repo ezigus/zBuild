@@ -80,12 +80,15 @@ _rl_hold() {
                 elif $t != "question" and (($o.fields.severity // "") | IN("low", "medium", "high", "critical") | not) then .hard += ["line \($o.line): \($o.code) has no severity: low, medium, high or critical"]
                 elif $t != "question" and ($o.fields.introduced | type) != "boolean" then .hard += ["line \($o.line): \($o.code) does not say whether the change introduced it: introduced: true or false"]
                 elif $t == "suspicion" and ($o.fields.confirm_by | filler) then .soft += ["\($o.code) is a suspicion that says nothing would confirm it, so it was left out: confirm_by: <what would confirm or rule it out>"]
-                elif ($o.text | test("ACCEPTED IF:")) | not then .hard += ["line \($o.line): \($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the issue'"'"'s words>"]
                 elif $t != "question" and (($kd | length) == 0 or any($kd[]; IN("change", "test", "design-part", "issue-text") | not)) then .hard += ["line \($o.line): \($o.code) names the kinds \($kd | join(", ")): what must change is change, test, design-part or issue-text"]
                 else
                   (if $t != "question" and ($o.fields.trigger | filler) then .soft += ["\($o.code) has no trigger: say what makes it happen on a real run"] else . end)
+                  # #2598: one that does not say what would be accepted costs only itself: kept, unchecked.
+                  | ($o.text | test("ACCEPTED IF:")) as $acc
+                  | (if $acc then . else .soft += ["\($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the words of the issue>"] end)
                   | (if $t == "question" then ["issue-text"] else $kd end) as $k
-                  | (if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end) as $fl
+                  | ((if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end)
+                     | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
                   | ($have[$q] // null) as $r
                   | if $r == null then .ops += [$o | .fields = $fl]
