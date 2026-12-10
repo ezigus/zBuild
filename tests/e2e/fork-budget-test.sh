@@ -200,7 +200,7 @@ BUDGET_MARGIN_STARTUP=1
 # the records library finds its folder with no subshell: 2234, 1797.
 # #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
 # index, core requires read with no subshell: 2195, 1750. #2678 consistency: 2194, 1749; PR C (redaction counts in its awk, a format check added): 2160, 1715.
-FORK_BUDGET=$(( 1711 + BUDGET_MARGIN_TOTAL ))   # #2679: 1711 (a lens reads no other lens's findings; no jq for a count it already has)
+FORK_BUDGET=$(( 1710 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no other lens's findings; its outcome and result in one pass)
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
@@ -328,7 +328,7 @@ PROCESS_BUDGET=$(( 2160 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET
 # not through awk. Measured on macOS: 427 processes a dispatch.
 DISPATCH_PROCS_BUDGET=$(( 409 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status); PR C: 409 (redaction)
 DISPATCH_PROCS_FLOOR=20
-DISPATCH_EXECS_BUDGET=$(( 265 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281; #2678 PR C: 269; #2679: 265
+DISPATCH_EXECS_BUDGET=$(( 264 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281; #2678 PR C: 269; #2679: 264
 DISPATCH_EXECS_FLOOR=50
 STARTUP_PROCS_PER_PLUGIN_BUDGET=10   # #2677 steps 4–8: core requires read with no subshell
 STARTUP_PROCS_PER_PLUGIN_FLOOR=1

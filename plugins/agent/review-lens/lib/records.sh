@@ -184,32 +184,35 @@ _rl_check_hold() {
     return 0
 }
 
-# _rl_outcome_v <outcome-var> <reason-var> <records> <lens> <fail_on> <try-stamp>
-# — the lens's outcome from its open records: misconfigured when a finding at a
-# fail_on severity says the issue itself is wrong (no stage can fix it); fail
-# when a finding could not be checked (its quote; when the template lists any
-# fail_on, #2598 R2), when a finding the change introduced is at a fail_on severity, or a suspicion
-# is raised this round (it sends the change round once, ADR-038 #2630); pass
-# otherwise. A question fails nothing.
-_rl_outcome_v() {
-    local -n _rlo="$1" _rlr="$2"; local rec="$3" lens="$4" on="$5" now="$6" o
-    _rlo=pass; _rlr="the ${lens} lens found no ${on:+${on// / or } }problem the change introduced that fails it"
-    [[ -s "$rec" ]] || return 0
-    o="$(jq -r --arg on " $on " --arg now "$now" '
-        [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
-        | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
-        ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
-        | if $issue != null then "misconfigured\u001f\($issue.text)"
-          elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
-          elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
-          elif any($open[]; .fields.type == "suspicion" and ((.history[0] // {}) | "\(.run).\(.try)") == $now) then "fail\u001f"
-          else "pass\u001f" end' "$rec" 2>/dev/null)" || o="broken"$'\x1f'
+# rl_outcome($on; $now) — the lens's outcome from its records (jq; the
+# plugin reads it in the same pass as its result data, ADR-065): misconfigured
+# when a finding at a fail_on severity says the issue itself is wrong (no stage
+# can fix it); fail when a finding could not be checked (its quote; when the
+# template lists any fail_on, #2598 R2), when a finding the change introduced is
+# at a fail_on severity, or a suspicion is raised this round (it sends the
+# change round once, ADR-038 #2630); pass otherwise. A question fails nothing.
+# shellcheck disable=SC2016
+_RL_OUTCOME_JQ='def rl_outcome($on; $now):
+    [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+    | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
+    ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
+    | if $issue != null then "misconfigured\u001f\($issue.text | gsub("\n"; " "))"
+      elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
+      elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
+      elif any($open[]; .fields.type == "suspicion" and ((.history[0] // {}) | "\(.run).\(.try)") == $now) then "fail\u001f"
+      else "pass\u001f" end;'
+
+# _rl_outcome_words <outcome-var> <reason-var> <rl_outcome's line> <lens> <fail_on>
+_rl_outcome_words() {
+    local -n _rlo="$1" _rlr="$2"; local o="$3" lens="$4" on="$5"
     _rlo="${o%%$'\x1f'*}"
+    _rlr="the ${lens} lens found no ${on:+${on// / or } }problem the change introduced that fails it"
     case "$_rlo" in
+        pass) ;;
         unchecked) _rlo=fail; _rlr="the ${lens} lens has a finding whose quote could not be checked against the change" ;;
         fail) _rlr="the ${lens} lens found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
         misconfigured) _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
-        broken) _rlr="the ${lens} lens's records could not be read" ;;
+        *) _rlo=broken; _rlr="the ${lens} lens's records could not be read" ;;
     esac
     return 0
 }

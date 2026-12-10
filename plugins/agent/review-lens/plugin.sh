@@ -240,19 +240,24 @@ _review_lens_run_inner() {
     # #2366, #2368: when a lens fails is the template's to say — its group's
     # fail_on lists the severities of a problem the change introduced that fail it.
     local _rl_stage="${ZBUILD_CURRENT_STAGE:-}"; _rl_stage="${_rl_stage//[^A-Za-z0-9_]/_}"
-    local _rl_fail_var="_TPL_STAGE_FAIL_ON_${_rl_stage}" _rl_outcome _rl_reason
-    _rl_outcome_v _rl_outcome _rl_reason "$rec" "$lens" "${!_rl_fail_var:-}" "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}"
+    local _rl_fail_var="_TPL_STAGE_FAIL_ON_${_rl_stage}" _rl_outcome _rl_reason _rl_oc="pass"$'\x1f' _rl_all
     # Its open suspicions go in its result too, for the reports a person reads
     # (data.suspected, #2584); what its take left out, in data.notes.
     local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
     _rl_unclear_data_v _rl_uq "$rec"
-    _rl_data="$(jq -nc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" "$ZB_REC_JQ"'
-        [($d[0] // {}).records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed"))] as $o
+    # One pass gives the outcome (its first line) and the result's data.
+    _rl_all="$(jq -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
+        --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ"'
+        (($d[0] // {}) | rl_outcome($on; $now)),
+        ([($d[0] // {}).records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed"))] as $o
         | {name: $n, open_findings: ($o | length)} + $uq
         + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
             | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
            | if length > 0 then {suspected: .} else {} end)
-        + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end)' 2>/dev/null)"
+        + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end))' 2>/dev/null)"
+    if [[ -n "$_rl_all" ]]; then _rl_oc="${_rl_all%%$'\n'*}"; _rl_data="${_rl_all#*$'\n'}"
+    elif [[ -s "$rec" ]]; then _rl_oc="broken"; fi
+    _rl_outcome_words _rl_outcome _rl_reason "$_rl_oc" "$lens" "${!_rl_fail_var:-}"
     [[ -n "$_rl_data" ]] || _rl_data="$(jq -nc --arg n "$lens" '{name: $n, open_findings: 0}')"
     stage_result_write "$out" "$_rl_outcome" "$_rl_reason" "$_rl_data" >/dev/null 2>&1 \
         || emit_event "review_lens.failed" "lens=$lens" "reason=result_write_failed"
