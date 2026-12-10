@@ -18,6 +18,10 @@
 #   U7 [guard] : a lens whose template lists no fail_on never fails, unchecked
 #                or not
 #   U8 [change]: the knock-down check is not shown an unchecked finding
+#   U9 [change]: an unchecked finding costs only the round it was raised in, as
+#                when each round started fresh: a later round that finds
+#                nothing passes (#2679: records outlive the round; nothing can
+#                close an unchecked finding, since the check is not shown it)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
@@ -91,8 +95,11 @@ print_test_section "U3: a low unchecked finding fails the lens"
 _px u3
 _reset "$(_f low 'one line' first)$(_f low 'nowhere' second)" \
        "$(_f low 'one line' first)$(_f low 'nowhere either' second)"
-_run u3
+ZBUILD_STAGE_TRY=1 _run u3
 assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
+_reset "LOOP_COMPLETE"; ZBUILD_STAGE_TRY=2 _run u3
+assert_eq "[U9] the next round finds nothing: the unchecked finding no longer fails the lens" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
+assert_eq "[U9] ...it stays in the records, marked, for a person" "1" "$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
 
 print_test_section "U4: nothing usable"
 _reset "not an answer" "still not one"

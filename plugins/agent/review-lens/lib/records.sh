@@ -191,16 +191,21 @@ _rl_check_hold() {
 # can fix it); fail when a finding could not be checked (its quote; when the
 # template lists any fail_on, #2598 R2), when a finding the change introduced is
 # at a fail_on severity, or a suspicion is raised this round (it sends the
-# change round once, ADR-038 #2630); pass otherwise. A question fails nothing.
+# change round once, ADR-038 #2630); pass otherwise. A question fails nothing;
+# an unchecked finding, only in the round it was raised.
 # shellcheck disable=SC2016
 _RL_OUTCOME_JQ='def rl_outcome($on; $now):
-    [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+    def now: (.history[0] // {}) | "\(.run).\(.try)" == $now;
+    # An unchecked finding counts only the round it was raised in: nothing can
+    # close it (the check is not shown it), and each round once started fresh.
+    [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
+        and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
     ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
     | if $issue != null then "misconfigured\u001f\($issue.text | gsub("\n"; " "))"
       elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
-      elif any($open[]; .fields.type == "suspicion" and ((.history[0] // {}) | "\(.run).\(.try)") == $now) then "fail\u001f"
+      elif any($open[]; .fields.type == "suspicion" and now) then "fail\u001f"
       else "pass\u001f" end;'
 
 # _rl_outcome_words <outcome-var> <reason-var> <rl_outcome's line> <lens> <fail_on>
