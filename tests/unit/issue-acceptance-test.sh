@@ -44,7 +44,9 @@
 #   UT2 [change]   (ADR-075 §3, kept by #2679; was checks-accepted-if A6) a part
 #                  nothing asks for has one outcome, the change without it: its
 #                  ACCEPTED IF is the engine's words, never the check's; an unmet
-#                  finding keeps the check's, and one with none is used
+#                  finding keeps the check's, and one with none is used; an
+#                  unasked part with none is taken the same way, not asked
+#                  again (was trace-rule T9)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -271,6 +273,11 @@ assert_contains "[UT2] an unasked part's ACCEPTED IF is the engine's" "$(_recs '
 _ut2="$(_recs '.records[] | select(.id == "IARULE-1") | .text')"
 if [[ "$_ut2" == *"without dropping the rule"* ]]; then assert_fail "[UT2] ...not a condition the check wrote" "$_ut2"; else assert_pass "[UT2] ...not a condition the check wrote"; fi
 assert_eq "[UT2] the prompt asks for no other outcome" "0" "$(grep -c 'or the requirement that asks for it' "$_IA_PROMPT" || true)"
+_setup ut2b; mkdir -p "$_S/lib"; printf 'resume_required=0 is set here\n' > "$_S/lib/r.sh"
+_IA_ANSWER=$'RQPATH-1: holds — none named\n\nRQPUSH-1: holds — reported\n\nIARULE: open — it drops the rule\ntype: unasked\nquote: lib/r.sh | resume_required=0 is set here'
+_run
+assert_contains "[UT2] an unasked part with no ACCEPTED IF is taken the same way" "$(_recs '.records[] | select(.id == "IARULE-1") | .text')" "it drops the rule — ACCEPTED IF: the change without it"
+assert_eq "[UT2] ...and is not asked again" "1" "$(cat "$_IA_N")"
 
 print_test_results
 exit $((FAIL > 0))
