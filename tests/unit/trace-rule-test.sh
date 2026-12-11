@@ -31,6 +31,8 @@
 #             needs is no longer asked for by that — and each part it names
 #             is taken out (amended 2026-11-27)
 # T8 [change] §3 the scope lens judges by the rule
+# T11 [change] §3 (amended 2026-12-11) the scope lens sets each statement the
+#             change writes into a spec beside the code that carries it out
 # T10 [change] (ADR-065) build's trace check reads build's records from the
 #             step check's one read, when the step check ran first
 # (T9 moved, #2679: issue-acceptance's findings are records — the engine's
@@ -276,6 +278,17 @@ assert_contains "[T8] scope's own sentence on it reaches the built prompt" "$_ch
     "A file the change edits because a test needs it is not in scope for that reason"
 assert_contains "[T8] the scope lens judges by the rule" "$_ch" "Everything here must trace to a requirement of the issue."
 _lacks "[T8] ...its job names no placeholder" "$_ch" "@TRACE_RULE@"
+
+# ── T11 ──────────────────────────────────────────────────────────────────────
+print_test_section "T11: what the change says it does, it does"
+assert_contains "[T11] the scope lens sets each statement the change writes into a spec beside the code that carries it out" "$_ch" \
+    "a statement the change adds to a spec (an ADR, a design document) that no code carries out, neither the change nor code already there, or that code the change touches does otherwise"
+assert_contains "[T11] ...and the code it touches against the statements the change writes" "$_ch" \
+    "Set each statement the change writes into a spec beside the code that carries it out"
+assert_contains "[T11] ...a statement the spec itself marks as not yet built is not a finding" "$_ch" \
+    "a statement the spec itself marks as not yet built (a proposed ADR, a part it says a later change builds)"
+assert_contains "[T11] ...and such a finding is of medium severity" "$_ch" \
+    "- medium: it changes a file nothing asked it to touch in a way that alters behaviour, leaves out part of what the issue asked for, or writes into a spec a statement no code carries out, or one the code it touches does otherwise;"
 
 print_test_results
 exit $((FAIL > 0))
