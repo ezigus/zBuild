@@ -225,8 +225,7 @@ assert_eq "[BS33] refused again after build's answer: one open finding about the
     "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
 
 # ── BS34: refused again after it was overturned ─────────────────────────────
-# Audit A2 (F19): a refusal the check overturned is never raised again under
-# its id: refused again, it is a new record, the overturned one as it was.
+# Audit A2 (F19): an overturned refusal, refused again, is a new record.
 print_test_section "BS34: refused again after it was overturned"
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$AD/build-records.json" build "$_rid33" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
 JUDGE_REPLY="$(_chk x BUAMND-1 "the line still sources core/claim/claim.sh")"
