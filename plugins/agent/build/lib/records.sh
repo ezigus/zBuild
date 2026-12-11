@@ -23,13 +23,16 @@ declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # user 2026-12-10: never none): one naming a file ("<file>:" or "at <file>")
 # held by a change record, those change records; one naming a test file that a
 # test record holds ("<file> still fails"), that test record; any other, the
-# design steps of this try (_BUILD_STEP_IDS). One jq over the run's records;
+# design steps of this try (_BUILD_STEP_IDS). One jq over its own records and
+# the records files the input index names (F29);
 # a records file it cannot read is rc 1, named in _BUILD_REC_FAIL.
 _build_findings_about_v() {
     local -n _bfa="$1"; local art="${2%/}" f
     local -a rf=()
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
-    for f in "$art"/*-records.json; do [[ -f "$f" && -s "$f" ]] && rf+=("$f"); done
+    # Its own file it reads itself; others' only through the input index (F29).
+    local -a _bc=(); _eo_candidates_v _bc "$art"
+    zb_stage_records_only_v rf "$art/build-records.json" ${_bc[@]+"${_bc[@]}"}
     # Changes and tests read with their makers' readers (ADR-077).
     zb_reader_load change && zb_reader_load test || { _bfa="$3"; return 0; }
     _bfa="$(jq -rn --arg items "$3" --arg steps "${_BUILD_STEP_IDS:- }" "$ZB_CHANGE_JQ$ZB_TEST_JQ"'

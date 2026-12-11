@@ -18,6 +18,7 @@
 # BR20 [change] (audit D5/F22) a finding of build's that names a file is about
 #             the change records that changed it, read with build's reader: the
 #             files a record lists, or the file its quote names (step work)
+# BR22 [change] (F29) others' records only through the input index; its own file read itself
 # BR21 [change] a records file that cannot be read fails the write, named
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
 #              the record; found again later, the same record is reopened
@@ -149,6 +150,24 @@ printf '{"records": [' > "$A10/intake-records.json"
 _rc21=0; _build_findings_set "$A10" all $'\x1fyou changed core/z.sh: it was put back' || _rc21=$?
 assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|yes" \
     "$_rc21|$([[ "$_BUILD_REC_FAIL" == *intake-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
+
+# ── BR22 (F29) ───────────────────────────────────────────────────────────────
+# Others' records are found only through the input index; build's own file it
+# reads itself. A test record in the folder the index does not name is never read.
+A22="$TEST_TEMP_DIR/br22"; IN22="$TEST_TEMP_DIR/br22-in"; mkdir -p "$A22" "$IN22"
+_t22=""; zb_rec_new_v _t22 "$A22/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
+cp "$A22/test-author-records.json" "$IN22/test-author-records.json"
+_w22=""; ZBUILD_RUN_ID=b22 zb_rec_new_v _w22 "$A22/build-records.json" build change BUSTEP "adds the flag" \
+    '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
+_f22=$'\x1fsaid done: tests/unit/guard-test.sh still fails'
+jq -n '{inputs: {}}' > "$TEST_TEMP_DIR/br22-index.json"
+_v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v22 "$A22" "$_f22"
+assert_eq "[BR22] a records file the index does not name is not read: the try's steps" "DSSTEP-1" "${_v22%%$'\x1f'*}"
+jq -n --arg t "$IN22/test-author-records.json" '{inputs: {t: $t}}' > "$TEST_TEMP_DIR/br22-index.json"
+_v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v22 "$A22" "$_f22"
+assert_eq "[BR22] ...one it names is: that test's record" "$_t22" "${_v22%%$'\x1f'*}"
+_v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _build_findings_about_v _v22 "$A22" $'\x1fyou changed core/z.sh: it was put back'
+assert_eq "[BR22] build's own file it reads itself" "$_w22" "${_v22%%$'\x1f'*}"
 
 cleanup_test_env
 print_test_results
