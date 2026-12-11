@@ -204,7 +204,7 @@ zb_stage_about_load() {
     ZB_ABOUT_MAP_JQ="$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'def about_map: [.[] | objects | (.records // [])[]? | objects] as $all
         | {files: ([$all[] | select((ch or ts) and .state != "removed") | .id as $i | (if ch then ch_files else [ts_file | select(. != "")] end)[] | {f: ., i: $i}]
                     | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
-           itx: [$all[] | select(it_current) | .id]};'
+           itx: [$all[] | select(it_current) | .id], itr: [$all[] | select(it_current)]};'
 }
 
 # zb_stage_records_only_v <var> [file...] — the records files among <file>s,

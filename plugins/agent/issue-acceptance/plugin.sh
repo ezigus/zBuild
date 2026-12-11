@@ -6,7 +6,7 @@
 # judged parties cannot re-author). Its judgements are records (#2679 R1,
 # ADR-077): one call judges every open requirement and limit each run, in the
 # record reply form, through the call take every stage uses; each holds, or is
-# a finding of its own about it. Its findings name the kinds that must change
+# a finding of its own about it. Its findings name the kind that must change
 # and go to the stages that create them, who answer them.
 # Sourced library: no set -euo pipefail.
 
@@ -79,7 +79,7 @@ _ia_prompt() {
     [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
 THE CHANGE against the ISSUE's own words. If it does not do what the issue asks,
 in full, that is one finding of yours about the issue itself: the unmet block
-below with no kinds: line. A question then has no kinds: line either. With
+below with no about: line. With
 nothing to raise, answer LOOP_COMPLETE alone.
 
 "
@@ -98,16 +98,17 @@ One it does not meet is a finding of yours about it, its code $P, then 3 or 4
 capital letters or digits that say what it is about, with no number:
 ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requirement or limit, in its own words>
 type: unmet
-kinds: <what must change: change, design-part or test> <the requirement's id> — <what it must do>
+about: <the requirement's id>
+fix: <what must change: change, design-part or test>
 quote: <file> | <the line that shows it>
 
 - unmet — a requirement the change does not meet in full.
 - broken-limit — a LIMIT, something the change must not do, that code the
   change adds or changes does: its QUOTE is that code. Its block is the same,
-  with type: broken-limit and the limit's id on its kinds: line.
-kinds names what must change — change (the code), test (its tests) or
-design-part (the design misses the requirement or gets it wrong) — then the
-requirement's id, and what that kind must do: one kinds: line for each kind.
+  with type: broken-limit and the limit's id on its about: line.
+fix names the one kind that must change — change (the code), test (its tests)
+or design-part (the design misses the requirement or gets it wrong); with no
+fix: line, the code must change.
 
 Then answer the reverse question: each part of the change that no requirement
 asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace
@@ -121,9 +122,8 @@ ask about them instead.
 
 Words of the ISSUE that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
-${P}CODE: open — <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
+${P}CODE: open — <the requirement's id>: <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
-kinds: issue-text <the requirement's id> — <what the issue should say>
 quote: <the issue's words, as they are>
 A question is never a verdict: the requirement still gets its holds or its finding.
 
@@ -227,8 +227,8 @@ _ia_finish() {
         [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
         | [$open[] | select(.fields.type != "question")] as $p
         | [($p | length), ([$open[] | select(.fields.type == "question")] | length),
-           ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\([(.fields.kinds // [])[]?.about[]?][0] // .id) \(.fields.type)" end)] | join(", ")),
-           ([$open[] | "- \(.id) \(.fields.type)\(if [(.fields.kinds // [])[]?.about[]?] | length > 0 then " about \([(.fields.kinds // [])[]?.about[]?] | join(", "))" else "" end): \(rec_words)"] | join("\n"))]
+           ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\(.fields.about // .id) \(.fields.type)" end)] | join(", ")),
+           ([$open[] | "- \(.id) \(.fields.type)\(if (.fields.about // "") != "" then " about \(.fields.about)" else "" end): \(rec_words)"] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-acceptance-records.json" 2>/dev/null)" || o=""
     if [[ -n "$o" ]]; then
         n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; q="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; [[ "$q" == 0 ]] && q=""

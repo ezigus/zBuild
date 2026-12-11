@@ -136,17 +136,17 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     echo "Q4w|$([[ "$_p1" =~ \ [0-9]+\|\  ]] && echo window || echo nowindow)"
     echo "Q4w2|$([[ "$_p1" == *'scripts/cfg.sh | refuse_missing_config()'* ]] && echo named)"
 
-    _R1="$_H1"$'\n\nIACNFG: open — an unreadable file is not refused — ACCEPTED IF: a missing config file is refused\ntype: unmet\nkinds: change RQCNFG-1 — fix it\nquote: scripts/cfg.sh | refuse_missing_config() { [[ -r "$1" ]] || return 3; }'; _R2=""
-    echo "Q4b|$(_ia)|$(jq -r '[.records[] | select(.kind == "finding") | "\(([.fields.kinds[]?.about[]][0])) \(.text)"][0] // ""' "$A/issue-acceptance-records.json")"
+    _R1="$_H1"$'\n\nIACNFG: open — an unreadable file is not refused — ACCEPTED IF: a missing config file is refused\ntype: unmet\nabout: RQCNFG-1\nfix: change\nquote: scripts/cfg.sh | refuse_missing_config() { [[ -r "$1" ]] || return 3; }'; _R2=""
+    echo "Q4b|$(_ia)|$(jq -r '[.records[] | select(.kind == "finding") | "\(.fields.about) \(.text)"][0] // ""' "$A/issue-acceptance-records.json")"
 
     _R1="$_H1"; _R2="$_H1"$'\n\n'"$_H2"
     rm -f "$A/issue-acceptance-records.json"
     echo "Q4c|$(_ia)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
 
-    _R1="$_H1"$'\n\nIAQUOT: open — it returns the wrong code — ACCEPTED IF: a missing config file is refused\ntype: unmet\nkinds: change RQCNFG-1 — fix it\nquote: scripts/cfg.sh | it returns 9 here'; _R2=""
+    _R1="$_H1"$'\n\nIAQUOT: open — it returns the wrong code — ACCEPTED IF: a missing config file is refused\ntype: unmet\nabout: RQCNFG-1\nfix: change\nquote: scripts/cfg.sh | it returns 9 here'; _R2=""
     rm -f "$A/issue-acceptance-records.json"
     echo "Q4d|$(_ia)|$(cat "$_N")|$(tr -s '[:space:]' ' ' < "$_P.2" 2>/dev/null)"
-    echo "Q4u|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | ([.fields.kinds[]?.about[]][0])] | join(" ")' "$A/issue-acceptance-records.json" 2>/dev/null)"
+    echo "Q4u|$(jq -r '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "") | .fields.about] | join(" ")' "$A/issue-acceptance-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/q4.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/q4.out" | sed -n 1p | cut -d'|' -f2-; }
 assert_eq "[Q4] every requirement met: pass, in one call" "pass|1" "$(_l Q4a)"
