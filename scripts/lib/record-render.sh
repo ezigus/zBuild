@@ -74,8 +74,12 @@ def clean: mask | cleanc;
 # across its lines is still whole. Anything else is written out only if its keys
 # and strings, joined, hold no secret: an escaped quote would hide one, and a
 # per-string mask would miss one split across strings; else all of it is masked.
+# A finding entry reads as it is written: its kind, its ids, then — its text.
+def entry: "\(.kind) \(.about | join(" ")) — \(.text)";
+def isentry: type == "object" and (.about | type) == "array" and (.kind | type) == "string" and (.text | type) == "string";
 def val: if type == "string" then .
   elif type == "array" and all(.[]; type == "string") then join(", ")
+  elif type == "array" and length > 0 and all(.[]; isentry) and ((map(entry) | join("\n")) | hassecret | not) then map(entry) | join("; ")
   else (([.. | objects | keys_unsorted[]] + [.. | strings]) | join("\n")) as $flat
     | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
@@ -171,7 +175,7 @@ zb_rec_render_prompt() {
                 # A list its kind marks lines: one field line an item (#2678).
                 + ([$r.fields | to_entries[] | . as $f
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
-                      then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
+                      then ($f.value[] | "\n\($f.key | cleanc): \(if isentry then entry else tostring end | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
                 # Its latest three answers, each at most 500 characters, the
                 # earlier ones counted (ADR-072 §5'"'"'s caps; review on #2718).

@@ -15,11 +15,14 @@
 # J11 [change] (#2679) a finding goes by the kinds it names, as the view's
 #             targets read them: one about a requirement that names change
 #             reaches build; one about a design part that names change reaches
-#             build, not design; one about a record of the stage's that names
-#             no kind reaches it
+#             build, not design; one whose entry names design-part reaches
+#             design
 # J10 [change] (ADR-065, #2679) another stage's findings that name none of the
 #             stage's kinds and are about none of its records cost no jq —
 #             each lens reads every other lens's records file
+# J12 [change] (audit D5/F22, F29) what a finding whose writer names no record
+#             is about is worked out from the records files in the input index
+#             only: each file's change records, and the issue's current texts
 # J9 [change] (#2679) a records file that holds another stage's answer to one
 #             of the stage's records is among its files, so the stage — and a
 #             validator above all — is shown every answer to what it raised
@@ -31,6 +34,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a stage's answers to findings of stages that keep no records yet (#2678)"
 setup_test_env "stage-record-answers"
 # shellcheck source=../../scripts/lib/stage-record-answers.sh
@@ -44,7 +49,7 @@ export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 K="$TEST_TEMP_DIR/k"; mkdir -p "$K"; _kf=""
-zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"kinds":["change"],"about":["BU0001-1"]}'
+zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"kinds": [{"kind": "change", "about": ["BU0001-1"], "text": "fix it"}]}'
 printf '{"schema":2,' > "$K/zbroken-records.json"
 _ki="" _ko=""; _kfs=()
 zb_stage_routed_v _ki _kfs "$K" build "change" BU _ko 2> "$TEST_TEMP_DIR/k.err"
@@ -61,13 +66,13 @@ assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
 L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
-zb_rec_new_v _l9 "$L9/lens-x-records.json" review-lens-x finding LXWIPE "an empty name wipes the folder" '{"type":"finding","kinds":["change"]}'
-zb_rec_new_v _b9 "$L9/build-records.json" build change BDCHG "the name is checked" '{}' > /dev/null
+zb_rec_new_v _l9 "$L9/lens-x-records.json" review-lens-x finding LXWIPE "an empty name wipes the folder" '{"type":"finding","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _b9 "$L9/build-records.json" build change BUCHG "the name is checked" '{}' > /dev/null
 # build's answer, made as its take makes it: the reply read against the message, then written.
 # shellcheck source=../../scripts/lib/record-reply.sh
 source "$REPO_ROOT/scripts/lib/record-reply.sh"
 _m9b="$(zb_rec_message engine build "$_l9" "$_l9" "$L9/build-records.json" "$L9/lens-x-records.json")"
-_ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BD","creates":["change"]}' "$_l9: fixed — the name is checked first"
+_ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BU","creates":["change"]}' "$_l9: fixed — the name is checked first"
 zb_rec_apply "$L9/build-records.json" build "$_ops9" > /dev/null
 _i9="" _o9=""; _f9=("$L9/lens-x-records.json")
 zb_stage_routed_v _i9 _f9 "$L9" review-lens-x "finding" LX _o9
@@ -79,7 +84,7 @@ assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_rende
 
 # ── J10 ──────────────────────────────────────────────────────────────────────
 L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
-zb_rec_new_v _l10 "$L10/lens-a-records.json" review-lens-a finding LAWIPE "a wipe" '{"type":"finding","kinds":["change"]}'
+zb_rec_new_v _l10 "$L10/lens-a-records.json" review-lens-a finding LAWIPE "a wipe" '{"type":"finding","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
 : > "$TEST_TEMP_DIR/jqn10"
 _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
     _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" review-lens-b "finding" LB _o10 "$L10/lens-b-records.json"; printf '%s' "$_i10" )"
@@ -89,12 +94,26 @@ assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "
 
 # ── J11 ──────────────────────────────────────────────────────────────────────
 L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
-zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","about":["RQFLAG-1"],"kinds":["change"]}'
-zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","about":["DSFLAG-1"],"kinds":["change"]}'
-zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"about":["DSFLAG-1"]}'
+zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","kinds": [{"kind": "change", "about": ["RQFLAG-1"], "text": "fix it"}]}'
+zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","kinds": [{"kind": "change", "about": ["DSFLAG-1"], "text": "fix it"}]}'
+zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","kinds": [{"kind": "design-part", "about": ["DSFLAG-1"], "text": "say less"}]}'
 _r11() { local _i="" _o=""; local -a _f=(); zb_stage_routed_v _i _f "$L11" "$1" "$2" "$3" _o; printf '%s' "$_i"; }
 assert_eq "[J11] build is given both findings that name change" "$_a11 $_b11" "$(_r11 build "change finding" BU)"
-assert_eq "[J11] design is given only the one about its part that names no kind" "$_c11" "$(_r11 design "design-part finding" DS)"
+assert_eq "[J11] design is given only the one whose entry names design-part" "$_c11" "$(_r11 design "design-part finding" DS)"
+
+# ── J12 ──────────────────────────────────────────────────────────────────────
+L12="$TEST_TEMP_DIR/l12"; mkdir -p "$L12/in" "$L12/art"; _c12="" _x12=""
+_c12="$(zb_test_change_record "$L12/in" core/x.sh)"
+zb_test_requirements "$L12/in" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."}]}' > /dev/null
+_x12="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$L12/in/intake-records.json")"
+# A records file in the artifact folder that the index does not name is never read.
+zb_test_change_record "$L12/art" core/y.sh > /dev/null
+jq -n --arg b "$L12/in/build-records.json" --arg r "$L12/in/intake-records.json" \
+    '{inputs: {b: $b, r: $r}}' > "$L12/index.json"
+_m12="$(ZBUILD_STAGE_INPUTS="$L12/index.json" ZBUILD_ARTIFACT_DIR="$L12/art"; _m=""; zb_stage_about_map_v _m; printf '%s' "$_m")"
+assert_eq "[J12] a file's change records" "$_c12" "$(jq -r '.files["core/x.sh"] | join(" ")' <<< "$_m12" 2>/dev/null)"
+assert_eq "[J12] the issue's current texts" "$_x12" "$(jq -r '.itx | join(" ")' <<< "$_m12" 2>/dev/null)"
+assert_eq "[J12] a records file the index does not name is not read" "null" "$(jq -r '.files["core/y.sh"]' <<< "$_m12" 2>/dev/null)"
 
 print_test_results
 exit $((FAIL > 0))

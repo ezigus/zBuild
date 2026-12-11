@@ -16,6 +16,29 @@ _ZBUILD_BUILD_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_findings_set >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
+# _build_findings_about_v <var> <artifact_dir> <findings> — each finding that
+# names no record gets the records it is about (audit D5/F22, decided with the
+# user 2026-12-10: never none): one naming a file ("<file>:" or "at <file>")
+# held by a change record, those change records; one naming a test file that a
+# test record holds ("<file> still fails"), that test record; any other, the
+# design steps of this try (_BUILD_STEP_IDS). One jq over the run's records.
+_build_findings_about_v() {
+    local -n _bfa="$1"; local art="${2%/}" f
+    local -a rf=()
+    [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
+    for f in "$art"/*-records.json; do [[ -f "$f" && -s "$f" ]] && rf+=("$f"); done
+    _bfa="$(jq -rn --arg items "$3" --arg steps "${_BUILD_STEP_IDS:- }" '
+        ([inputs | objects | (.records // [])[]? | objects]) as $all
+        | ($steps | split(" ") | map(select(. != ""))) as $st
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | .[0] as $a | (.[1:] | join(" ")) as $t
+           | if $a != "" then "\($a)\u001f\($t)"
+             else ([$all[] | select(.kind == "change") | select(any((.fields.files // [])[]; . as $x | $t | contains(" at \($x)") or contains(" \($x):") or startswith("\($x)"))) | .id]) as $ch
+             | ([$all[] | select(.kind == "test") | select((.fields.file // "") as $x | $x != "" and ($t | contains("\($x) still fails"))) | .id]) as $ts
+             | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st end) as $ab
+             | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || _bfa="$3"
+    [[ -z "$_bfa" ]] || _bfa+=$'\n'
+}
+
 # _build_findings_set <artifact_dir> <all|add> <findings> [check] — a check's
 # findings this try (<findings>: one a line, "<about><US><text>"; [check]:
 # build-check, or secret) in build-records.json. `add`: none is closed (the
@@ -28,7 +51,9 @@ _build_findings_set() {
     [[ "$2" == all ]] || keep=1
     err="${art%/*}/runtime/build-records.err"
     [[ -d "${err%/*}" ]] || err=/dev/null
-    zb_stage_findings_set "$art/build-records.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "${3:-}" "$keep" 2> "$err" || rc=$?
+    local items="${3:-}"
+    [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items"
+    zb_stage_findings_set "$art/build-records.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "$items" "$keep" 2> "$err" || rc=$?
     (( rc == 0 )) && return 0
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }
     declare -F zb_rec_status_line >/dev/null 2>&1 || {

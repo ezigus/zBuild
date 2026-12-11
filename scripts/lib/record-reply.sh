@@ -56,10 +56,10 @@ def strs: type == "array" and all(.[]; type == "string");
 # One item of a list whose kind says what each item holds (items; audit D5/F22),
 # read from its line in the order the rules give: a kind is one word, ids the
 # record ids after it, and text the rest, after a dash. What it lacks is left
-# out, for the check of the field to name.
+# empty, for the check of the field to name.
 def itemline($items): ws as $l
   | ($l | capture("^(?<head>.*?)\\s+[—–-]+\\s+(?<tail>.*)$") // {head: $l, tail: null}) as $c
-  | reduce ($items | to_entries[]) as $e ({o: {}, w: ($c.head | split(" ") | map(select(. != "")))};
+  | reduce ($items | to_entries[]) as $e ({o: ($items | map_values(if . == "ids" then [] else "" end)), w: ($c.head | split(" ") | map(select(. != "")))};
       if $e.value == "kind" then (if (.w | length) > 0 then .o[$e.key] = .w[0] | .w = .w[1:] else . end)
       elif $e.value == "ids" then .o[$e.key] = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))]
         | .w = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$") | not)]
@@ -234,6 +234,11 @@ def fieldval($kn; $key; $val):
           then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
+            # A stage whose hook fills in what an entry is about (fills_about:
+            # the lens, from its quote) takes an entry that names no record.
+            | (if $fv.p != null and $S.fills_about == true and ($fv.p | contains("names the ids of the records it is about"))
+                 and $rules[$kn].fields[$f.key].items != null
+               then {v: [$f.val | itemline($rules[$kn].fields[$f.key].items)]} else $fv end) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)

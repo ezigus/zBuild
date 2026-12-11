@@ -68,7 +68,7 @@ _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
 LN="$T/records-lens.json"; IN="$T/records-intake.json"; BU="$T/records-build.json"
 zb_rec_new_v _id "$LN" review_lenses finding RLLOCK $'the lock is not released\non error' \
-    '{"severity":"high","about":["RQTIME-1","RQOPEN-1"],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+    '{"severity":"high","kinds":[{"kind":"change","about":["RQTIME-1","RQOPEN-1"],"text":"release the lock"}],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
 zb_rec_new_v _id "$LN" review_lenses finding RLDONE "an old finding"
 zb_rec_move "$LN" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
@@ -82,7 +82,7 @@ cp "$LN" "$IN" "$BU" "$SV/"
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
 _p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1, RQOPEN-1\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nkinds: change RQTIME-1 RQOPEN-1 — release the lock\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
 assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
 assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
@@ -184,7 +184,7 @@ assert_eq "[D11] a long text is drawn whole in markdown (48,000 characters, ever
 
 # ── D12 ──────────────────────────────────────────────────────────────────────
 zb_rec_new_v _idn "$LN" review_lenses finding RLNEWW "not saved yet, about RQOPEN-1 and RLLOCK-1"
-zb_rec_new_v _idq "$LN" review_lenses finding RLQUOT "points at $_idn" "{\"about\":[\"$_idn\"]}"
+zb_rec_new_v _idq "$LN" review_lenses finding RLQUOT "points at $_idn" "{\"kinds\":[{\"kind\":\"change\",\"about\":[\"$_idn\"],\"text\":\"fix it\"}]}"
 _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"

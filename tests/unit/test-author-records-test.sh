@@ -51,7 +51,9 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 R="$ART/test-author-records.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
-_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\((.fields.kinds // []) | join(","))"' "$R"; }
+# The contract's SPECs: what a finding of its own checks is about, with no test record of its file.
+_TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
+_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\([(.fields.kinds // [])[].kind] | unique | join(","))"' "$R"; }
 
 # ── TR1 ──────────────────────────────────────────────────────────────────────
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message" \

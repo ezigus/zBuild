@@ -117,7 +117,7 @@ _run() {
 
 # #2464 (ADR-072 §3): a verdict short of corresponds quotes the requirement.
 # #2467 (ADR-073 §6): a line per part of the SPEC, and one for the test's sections.
-MISMATCH=$'TACHCK: open — DSEMPT-1\'s Then is not tested: it checks the exit code of the wrong command — ACCEPTED IF: it is accepted\ncheck: corresponds\nabout: @TR@\nquote: tests/acc-test.sh | rc=0'
+MISMATCH=$'TACHCK: open — DSEMPT-1\'s Then is not tested: it checks the exit code of the wrong command — ACCEPTED IF: it is accepted\ncheck: corresponds\nkinds: test @TR@ — fix it\nquote: tests/acc-test.sh | rc=0'
 CORRESP='@TR@: written — holds'
 
 # ── A1 ───────────────────────────────────────────────────────────────────────

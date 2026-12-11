@@ -51,6 +51,8 @@ _test_write_result "$A/test-results.json" fail exited 1 950 1 "out" true "cmd" "
     '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"[C7] the claim is released","detail":"expected 0, got 1"}]}]' >/dev/null 2>&1
 # test's records, by test's writer; the run then saves its state (the saved copy).
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+# The change a test finding is about (audit D5/F22).
+zb_test_change_record "$A" core/x.sh > /dev/null
 ZBUILD_RUN_ID=r-2586 ZBUILD_STAGE_TRY=1 _test_records_write test "$A" "$A/test-results.json"
 # shellcheck source=../../core/state/artifact-persist.sh
 source "$REPO_ROOT/core/state/artifact-persist.sh"
@@ -71,7 +73,7 @@ assert_contains "[B2] ...with its why, escaped for GitHub" "$_md" "\\[C7\\] the 
 assert_contains "[B3] the lens's routed finding is listed" "$_md" "RLREDTEAM-4"
 assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRIMARY TEXT' <<< "$_md" || true)"
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"
-assert_eq "[B1-B3] three open items" "3" "$(open_items_count "$S")"
+assert_eq "[B1-B3] four open items: the change waits on the test finding about it" "4" "$(open_items_count "$S")"
 assert_eq "[B7] test's result adds no item beside its findings" "0" "$(grep -c '\*\*test\*\*' <<< "$_md" || true)"
 
 print_test_section "B5-B6: the header says why, and names the blocker"
@@ -86,7 +88,7 @@ eb_emit_event "pipeline.end" "status=failed" "cycle=delivery_loop" "reason=out_o
 _b="$(ZBUILD_STATUS_NOW=2026-11-22T13:00:00Z rsc_render_body "$ZBUILD_EVENTS_JSONL" "$S")"
 _meta="$(grep -m1 '^engine ' <<< "$_b")"
 assert_contains "[B5] the header line says why the run stopped" "$_meta" "stopped: build_test_cycle found no way forward in its tries"
-assert_contains "[B5] ...and names each blocker by its id, test's by its record's id (#2677 R6)" "$_meta" "blocked by BUFND-35 (build), RLREDTEAM-4 (lens-red-team-code), TECLAI-1 (test)"
+assert_contains "[B5] ...and names each blocker by its id, test's by its record's id (#2677 R6)" "$_meta" "blocked by BUFND-35 (build), RLREDTEAM-4 (lens-red-team-code), BUWORK-1 (build), TECLAI-1 (test)"
 
 # ── B10 ──────────────────────────────────────────────────────────────────────
 # B10 (#2677 R6): a record's text is shown whole whatever it holds: brackets

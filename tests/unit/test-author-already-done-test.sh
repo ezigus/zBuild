@@ -70,7 +70,7 @@ route_to_model() {
     printf 'x' >> "$TEST_TEMP_DIR/judge-calls"
     if [[ -n "${UNTESTABLE:-}" && "$2" == *"judge each of test-author's test records"* ]]; then
         # U1: the check finds a SPEC no test can prove, and holds each test record.
-        printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nabout: %s\n\n' "$UNTESTABLE" "$UNTESTABLE"
+        printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nkinds: design-part %s — fix it\n\n' "$UNTESTABLE" "$UNTESTABLE"
         grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: written — holds\n/'
         return 0
     fi
@@ -97,14 +97,14 @@ _run() {
     ENDS="$(jq -r '.data.ends_round // false' "$RES" 2>/dev/null || echo false)"
     # #2677: its findings are its own records, each naming who fixes it.
     FINDINGS="$(jq -r '.records[]? | select(.state == "open") | .text' "$A/test-author-records.json" 2>/dev/null || true)"
-    FIXES="$(jq -r '[.records[]? | select(.state == "open") | .fields.kinds | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
+    FIXES="$(jq -r '[.records[]? | select(.state == "open") | [.fields.kinds[]?.kind] | unique | join(",")] | unique | join(" ")' "$A/test-author-records.json" 2>/dev/null || true)"
     JUDGED="$(cat "$TEST_TEMP_DIR/judge-calls" 2>/dev/null || true)"
     COMMITTED="$(git -C "$R" log --format=%s -1 -- tests/b-test.sh 2>/dev/null || true)"
     judge_base_release "$d/state" "$R" test >/dev/null 2>&1 || true
 }
 
 # _report <SPEC> <quote> — test-author's finding for design: the SPEC is already met.
-_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
+_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nkinds: design-part %s — fix it\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
 REPORT_OK="$(_report DSMODE-1 'mode_of() { stat -f %Lp "$1" 2>/dev/null || stat -c %a "$1"; }')"
 REPORT_NEW="$(_report DSMODE-1 'added_by_this_branch=1')"
 

@@ -74,11 +74,11 @@ records:
       own-check:
         description: "a check of design's own found its design wrong (a script check, or its validator)"
         raise_when: "never: design raises it itself"
-        fields: [check, kinds, about, quote]
+        fields: [check, kinds, quote]
       question:
         description: "a part of the issue design could read more than one way, with the readings and the one it took"
         raise_when: "never: design raises it itself"
-        fields: [kinds, about, quote]
+        fields: [kinds, quote]
 
 hooks:
   run: design_stage_run

@@ -55,6 +55,7 @@ SCOPE="$TEST_TEMP_DIR/state/scope-manifest.md"
 printf '+ core/\n' > "$SCOPE"
 # The exact bug condition: the per-run incremental diff is EMPTY.
 : > "$ART/diff.patch"
+zb_test_change_record "$ART" core/foo.sh > /dev/null
 
 # ─── MB1 / MB2: the change named is the whole branch's ─────────────────────
 print_test_section "MB1/MB2: empty diff.patch → the lens is named the branch's change (the #952 fix)"
@@ -107,6 +108,7 @@ REPO2="$TEST_TEMP_DIR/repo2"; mkdir -p "$REPO2"
 )
 ART2="$TEST_TEMP_DIR/state2/artifacts"; mkdir -p "$ART2"
 printf 'diff --git a/core/bar.sh b/core/bar.sh\n+FALLBACK_DIFF_PATCH\n' > "$ART2/diff.patch"
+zb_test_change_record "$ART2" > /dev/null
 _cf2="$(cd "$REPO2" && zbuild_change_files_v _c _f "$ART2/diff.patch" && printf '%s' "$_c")"
 assert_contains "MB4 no base → the judge is pointed at diff.patch" "$_cf2" "$ART2/diff.patch"
 assert_contains "MB4 ...and the files in it" "$_cf2" "core/bar.sh"

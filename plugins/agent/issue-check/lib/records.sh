@@ -41,7 +41,7 @@ _ic_hold() {
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $say
         | ($f[0] // {records: [], answers: []}) as $doc
-        | ([$doc.records[]? | select(.kind == "finding" and .fields.type != "suggest") | {key: (.fields.about[0] // ""), value: .}] | from_entries) as $mine
+        | ([$doc.records[]? | select(.kind == "finding" and .fields.type != "suggest") | {key: ([(.fields.kinds // [])[]?.about[]?][0] // ""), value: .}] | from_entries) as $mine
         | ([$doc.records[]? | select(.kind == "finding" and .fields.type == "suggest" and .state == "open") | .text]) as $sugg
         | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], problems: 0, suggests: 0, stexts: []};
             if $o.op == "answer" then
@@ -50,16 +50,16 @@ _ic_hold() {
             elif $o.op == "new" and ($o.fields.type // "") == "suggest" then
               .suggests += 1 | .stexts += [$o.text] | if ($sugg | index($o.text)) != null then . else .ops += [$o] end
             elif $o.op == "new" then
-              ($o.fields.type // "") as $t | ($o.fields.about // []) as $ab
+              ($o.fields.type // "") as $t | [($o.fields.kinds // [])[]?.about[]?] as $ab
               | if ($t | IN("already-true", "contradicts-adr", "gone") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a requirement that does not hold is already-true, contradicts-adr or gone, and a better requirement is suggest"]
-                elif ($ab | length) != 1 or ($shown | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement you were shown, about: <its id>"]
+                elif ($ab | length) != 1 or ($shown | index($ab[0])) == null then .hard += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement you were shown: kinds: requirement <its id> — <what intake must change in it>"]
                 elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) has no quote: quote: <file> | <the line that shows it>"]
                 else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 | .problems += 1
                   | .quotes += [{code: $o.code, type: $t, q: $o.fields.quote}]
                   # Its text names the requirement and what is wrong, for any reader.
                   | "\($ab[0]) \($say[$t]): \($o.text)" as $txt
                   | ($mine[$ab[0]] // null) as $r
-                  | if $r == null then .ops += [$o | .fields.kinds = ["requirement"] | .text = $txt]
+                  | if $r == null then .ops += [$o | .fields.kinds = [.fields.kinds[0] | .kind = "requirement"] | .text = $txt]
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $txt}, line: $o.line}]
                     else . end end
             else .hard += ["line \($o.line): issue-check answers each requirement it is shown, holds or a finding about it, and suggests better ones; nothing else"] end)
@@ -67,6 +67,11 @@ _ic_hold() {
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
+        # A suggestion is about the requirements that do not hold (audit D5/F22:
+        # never none); with none that does not hold, it is left out.
+        | (.about | keys) as $bad
+        | .ops |= [.[] | if .op == "new" and (.fields.type // "") == "suggest"
+            then (if ($bad | length) > 0 then .fields.kinds = [{kind: "requirement", about: $bad, text: .text}] else empty end) else . end]
         | (if .problems > 0 and .suggests == 0 then .hard += ["a requirement does not hold, and there is no better set of requirements: suggest them, one record each of type suggest"] else . end)
         | holdout([({held: (.held | keys), problems, suggests: .stexts} | tojson),
             ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
@@ -102,7 +107,7 @@ _ic_records_close() {
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             | select(if .fields.type == "suggest" then $said.problems == 0 or (.text as $t | $said.suggests | index($t) | not)
-                     else (.fields.about[0] // "") as $a | ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null) end)
+                     else ([(.fields.kinds // [])[]?.about[]?][0] // "") as $a | ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null) end)
             | {op: "move", id, to: "closed", at: .state}]' "$rec" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" issue-check "$ops" > /dev/null

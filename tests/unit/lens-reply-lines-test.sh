@@ -27,6 +27,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a lens answers in the record form, read as written (#2598, #2679)"
 setup_test_env "lens-reply-lines"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -47,7 +49,10 @@ EOF
 export ZBUILD_REPO_ROOT="$R"
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
 printf 'diff --git a/tests/guard.sh b/tests/guard.sh\n+echo "second line"\n' > "$A/diff.patch"
+zb_test_change_record "$A" > /dev/null
 zb_test_issue_output "$A" "Guard the platform line. The host is the target." >/dev/null
+# The issue's texts a question is about (audit D5/F22), as intake writes them.
+zb_test_requirements "$A" '{"requirements":[{"id":"RQGARD-1","text":"Guard the platform line. The host is the target."}]}' > /dev/null
 out="$A/lens-rl.json"; rec="$A/lens-rl-records.json"
 PX=""; _rl_prefix_v PX rl
 _RQ="$TEST_TEMP_DIR/calls"

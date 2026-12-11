@@ -78,11 +78,11 @@ cp "$SD/artifacts/judge-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] every stage that sees it has stated its status since its latest change: done, no open item" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 # A finding another stage raises about RQFLAG-1 keeps it open until its raiser closes it.
-_tf=""; zb_rec_new_v _tf "$SD/artifacts/test-records.json" test finding TEFLAG "the flag's test fails" '{"about": ["RQFLAG-1"]}'
+_tf=""; zb_rec_new_v _tf "$SD/artifacts/test-records.json" test finding TEFLAG "the flag's test fails" '{"kinds": [{"kind": "requirement", "about": ["RQFLAG-1"], "text": "make its test pass"}]}'
 cp "$SD/artifacts/test-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] an open finding that names it makes it an open item again, beside the finding" "RQCODE-1 RQFLAG-1 TEFLAG-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
-_tn=""; zb_rec_new_v _tn "$SD/artifacts/test-records.json" test finding TEDSGN "no design part covers it" '{"kinds": ["design-part"]}'
+_tn=""; zb_rec_new_v _tn "$SD/artifacts/test-records.json" test finding TEDSGN "no design part covers it" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}'
 cp "$SD/artifacts/test-records.json" "$SD/saved/"
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a finding no stage of the run can take says so: no stage creates its kind (#2677 step 4)" "yes" \

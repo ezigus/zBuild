@@ -56,6 +56,7 @@ artifact_dir="$TEST_TEMP_DIR/artifacts"
 mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
+zb_test_change_record "$artifact_dir" core/x.sh core/a.sh core/b.sh core/c.sh core/y.sh core/z.sh b.sh > /dev/null
 cat > "$evidence" <<'EOF'
 diff --git a/core/y.sh b/core/y.sh
 + exec user input at line 10

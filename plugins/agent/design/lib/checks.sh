@@ -132,7 +132,7 @@ _design_checks() {
                 continue
             fi
             [[ "$_rk" == A ]] || continue
-            [[ "$_covered" == *" $_rid "* ]] || _dck_add "REQUIREMENT_NOT_COVERED $_rid ($_rtext)"
+            [[ "$_covered" == *" $_rid "* ]] || _dck_add "REQUIREMENT_NOT_COVERED $_rid ($_rtext)" "$_rid"
         done <<< "$_req_rows"
         # #2629 (ADR-075 §2): and every SPEC traces to what intake listed.
         local _n1=${#violations[@]} _tv

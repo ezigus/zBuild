@@ -88,6 +88,7 @@ _lens() {   # <repo> — run the rules lens once; its first prompt is in $TEST_T
     _stage_block_from_repo review_lenses "$r" > "$b/from-repo.md" 2>/dev/null
     _stage_blocks_write_pw_rules "$b" review_lenses "$b/state" "$b/no-manifest.yaml" "$b/plugins" "" "$r" 2>/dev/null
     printf 'diff --git a/a.sh b/a.sh\n+ls | head -1\n' > "$a/diff.patch"   # sigpipe-ok: the fixture's change, as text
+    zb_test_change_record "$a" > /dev/null
     ZBUILD_STAGE_BLOCKS="$b" ZBUILD_REPO_ROOT="$r" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=rules \
         _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner rules "" "$a/diff.patch" "$a/lens-rules.json" "$a" >/dev/null 2>&1

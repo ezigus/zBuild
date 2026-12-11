@@ -30,7 +30,7 @@ _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
 _build_trace_read() {
     jq -r '
         (.records // []) as $r
-        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.kinds // [])[]?.about[]?] as $a
            | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
            | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
           (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)

@@ -112,7 +112,7 @@ _setup() {
 _res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$1" "$_A/issue-acceptance-records.json" 2>/dev/null || echo MISSING; }
 _run() { : > "$_IA_PROMPT"; issue_acceptance_run "issue-acceptance" "$_S/pipeline-state.json" >/dev/null 2>&1; }
-UNMET_PUSH=$'IAPUSH: open — the push failure is reported as broken — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
+UNMET_PUSH=$'IAPUSH: open — the push failure is reported as broken — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 
 print_test_section "SPEC-1: the prompt carries everything the judgement needs"
 _setup s1; _IA_ANSWER="$HOLDS"; _run
@@ -130,7 +130,7 @@ assert_eq "[SPEC-2] outcome=fail" "fail" "$(_res .outcome)"
 assert_eq "[SPEC-2] contract 3 (#2366)" "3" "$(_res .result_contract)"
 assert_eq "[SPEC-2] no verdict or disposition field" "false" "$(_res 'has("verdict") or has("disposition")')"
 assert_eq "[SPEC-2] the unmet requirement is a finding about it, by its id" "unmet|RQPUSH-1" \
-    "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\(.fields.about | join(","))"')"
+    "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\([.fields.kinds[].about[] | select(. != "RQTEXT-1")] | unique | join(","))"')"
 assert_contains "[SPEC-2] ...saying why" "$(_recs '[.records[] | select(.kind == "finding")][0].text')" "the push failure is reported as broken"
 
 print_test_section "SPEC-3: no fault class — what must change is named by kind"
@@ -202,7 +202,7 @@ assert_contains "[SPEC-12] ...and it does not work out why the test fails" "$_p9
 
 print_test_section "SPEC-10: one finding per record, whole"
 _setup s10
-_IA_ANSWER=$'IAPATH: open — persist is not tested; only release is — ACCEPTED IF: no artifact paths in code\ntype: unmet\nabout: RQPATH-1\nkinds: test\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIAPUSH: open — lint fails (eight files use `set +e`; one sets `set -e` mid-file) — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
+_IA_ANSWER=$'IAPATH: open — persist is not tested; only release is — ACCEPTED IF: no artifact paths in code\ntype: unmet\nkinds: test RQPATH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIAPUSH: open — lint fails (eight files use `set +e`; one sets `set -e` mid-file) — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 _run
 assert_eq "[SPEC-10] two findings → two records" "2" "$(_recs '[.records[] | select(.kind == "finding")] | length')"
 assert_contains "[SPEC-10] a semicolon inside a finding does not split it" "$(_recs '[.records[] | select(.kind == "finding")][0].text')" "persist is not tested; only release is"
@@ -243,7 +243,7 @@ _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
 _bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BDDISP "the push is reported unavailable already" \
-    "{\"type\": \"handed\", \"about\": [\"$_fid\"], \"kinds\": [\"finding\"]}" >/dev/null 2>&1
+    "{\"type\": \"handed\", \"kinds\": [{\"kind\": \"finding\", \"about\": [\"$_fid\"], \"text\": \"fix it\"}]}" >/dev/null 2>&1
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run
@@ -262,11 +262,11 @@ printf 'UNASKED_CODE=1 is set here\n' > "$_S/lib/r.sh"
 _IA_ANSWER="$HOLDS"$'\n\nIATEST: open — it changes an old test — ACCEPTED IF: the change without it\ntype: unasked\nquote: tests/unit/r-test.sh | assert_eq "the old flag test is changed" x y\n\nIACODE: open — it adds a flag — ACCEPTED IF: the change without it\ntype: unasked\nquote: lib/r.sh | UNASKED_CODE=1 is set here'
 _run
 assert_eq "[UT1] the part in a test file names the kind test; the other, change" "IACODE-1:change IATEST-1:test" \
-    "$(_recs '[.records[] | select(.fields.type == "unasked") | "\(.id):\(.fields.kinds | join(","))"] | sort | join(" ")')"
+    "$(_recs '[.records[] | select(.fields.type == "unasked") | "\(.id):\([.fields.kinds[].kind] | unique | join(","))"] | sort | join(" ")')"
 
 print_test_section "UT2: an unasked part's ACCEPTED IF is the engine's (ADR-075 §3)"
 _setup ut2; mkdir -p "$_S/lib"; printf 'resume_required=0 is set here\n' > "$_S/lib/r.sh"
-_IA_ANSWER=$'RQPATH-1: holds — none named\n\nIAPUSH: open — the push failure is reported as broken\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIARULE: open — it drops the rule — ACCEPTED IF: the change without dropping the rule that --from-stage needs\ntype: unasked\nquote: lib/r.sh | resume_required=0 is set here'
+_IA_ANSWER=$'RQPATH-1: holds — none named\n\nIAPUSH: open — the push failure is reported as broken\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt\n\nIARULE: open — it drops the rule — ACCEPTED IF: the change without dropping the rule that --from-stage needs\ntype: unasked\nquote: lib/r.sh | resume_required=0 is set here'
 _run
 assert_eq "[UT2] an unmet finding with no ACCEPTED IF is used" "fail" "$(_res .outcome)"
 assert_contains "[UT2] an unasked part's ACCEPTED IF is the engine's" "$(_recs '.records[] | select(.id == "IARULE-1") | .text')" "it drops the rule — ACCEPTED IF: the change without it"

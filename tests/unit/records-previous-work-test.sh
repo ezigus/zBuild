@@ -82,6 +82,9 @@ init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""; }
 _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
+# The test and the change a failing check is about (audit D5/F22: never none).
+_tr=""; zb_rec_new_v _tr "$ART/test-author-records.json" test-author test TAGUAR "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh"}' > /dev/null
+zb_test_change_record "$ART" core/guard.sh > /dev/null
 # test's records, made by test itself: two failing checks, then one passes.
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 _res() {   # <checks-json> — test's result for one failing file, by test's writer
@@ -128,13 +131,13 @@ else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
 export ZBUILD_STAGE_TRY=6
 # The acceptance check's problems, as it writes them and test reads them.
 _TEST_AG=(); _TEST_AG_UNMEASURED=()
-_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:SPEC-2)" \
-    unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:SPEC-2
+_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:DSSPEC-2)" \
+    unclaimed_code:lib/x.sh inert_wiring:lib/w.sh untagged_spec:DSSPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$ART" "$ART/test-results.json"; _TEST_AG=(); _TEST_AG_RAN=0
 _DS="$(_pw design)"; _TA6="$(_pw test-author)"; _BU6="$(_pw build)"
 assert_contains "[W6] build is shown code no requirement covers (a change, and a design part)" "$_BU6" "lib/x.sh: unclaimed code"
-assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "SPEC-2: untagged spec"
-_no "[W6] build is not shown the test's" "$_BU6" "SPEC-2: untagged spec"
+assert_contains "[W6] test-author is shown the one for a test" "$_TA6" "DSSPEC-2: untagged spec"
+_no "[W6] build is not shown the test's" "$_BU6" "DSSPEC-2: untagged spec"
 _no "[W6] ...nor a WIRING file that is a design part's alone" "$_BU6" "lib/w.sh: inert wiring"
 assert_contains "[W6] design, which creates the design parts (#2678), is shown the one about a design part" "$_DS" "lib/w.sh: inert wiring"
 
@@ -142,18 +145,18 @@ assert_contains "[W6] design, which creates the design parts (#2678), is shown t
 # W7 (#2677 step 4): "not mine" is an answer kept in the answering stage's
 # records file, re-pointing the finding to a kind; that kind's creators are
 # then shown it, with the answer.
-_ta_id="$(jq -r '.records[] | select(.text | contains("SPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
+_ta_id="$(jq -r '.records[] | select(.text | contains("DSSPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
 _m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
 zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"kinds": ["change"]}'
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _BU7="$(_pw build)"
-assert_contains "[W7] build is shown a test's finding test-author answered not-mine for the change" "$_BU7" "SPEC-2: untagged spec"
+assert_contains "[W7] build is shown a test's finding test-author answered not-mine for the change" "$_BU7" "DSSPEC-2: untagged spec"
 assert_contains "[W7] ...with the answer, naming who gave it" "$_BU7" "test-author answered not-mine: the code must change: SPEC-2's output is never printed"
 
 # W7: the stage's latest answer is the one that counts: a later fixed takes the
 # finding back from the kind an earlier not mine named.
 zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" fixed "the test now tags SPEC-2"
-_no "[W7] a later answer from the same stage replaces its not mine: build is no longer shown it" "$(_pw build)" "SPEC-2: untagged spec"
+_no "[W7] a later answer from the same stage replaces its not mine: build is no longer shown it" "$(_pw build)" "DSSPEC-2: untagged spec"
 
 # ── W8 ───────────────────────────────────────────────────────────────────────
 # W8 (#2677): test-author's own findings, its records, reach its next try (it
@@ -161,7 +164,7 @@ _no "[W7] a later answer from the same stage replaces its not mine: build is no 
 # creates design parts yet); build is shown neither.
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
-_TA_ANSWERS=()
+_TA_ANSWERS=(); _TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
 _ta_records_set "$ART" all test "SPEC-1: the assertion checks the exit code, not the message"
 _ta_records_set "$ART" add design "SPEC-2 cannot be proven by any test: no output names the lock"
 assert_contains "[W8] test-author's next try is shown its own finding about a test" "$(_pw test-author)" "(opened by test-author): SPEC-1: the assertion checks the exit code"
@@ -218,7 +221,7 @@ assert_contains "[W10] with no makers to read, every open finding is shown" "$_F
 _F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 0 "$ART/test-records.json"
 _no "[W10] ...with makers, only the findings meant for it" "$_F10" "(opened by test)"
 # A group capped: 30 findings for build, the first 25 in full.
-for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"kinds": ["change"]}'; done
+for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'; done
 _B10b="$(_pw build)"
 assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"

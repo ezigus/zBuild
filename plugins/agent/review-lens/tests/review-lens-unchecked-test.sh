@@ -56,6 +56,7 @@ export ZBUILD_REPO_ROOT="$R"
 artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope="$TEST_TEMP_DIR/scope.md"; printf '+ core/\n' > "$scope"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$evidence"
+zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 _f() {  # <severity> <quote> <message> — a finding record under the lens's prefix ($P)
     local c="${3^^}"; c="${c//[^A-Z]/}"; c="${c:0:4}"; while (( ${#c} < 3 )); do c+=X; done
     # A blank line before each block: $( ) keeps no trailing one.

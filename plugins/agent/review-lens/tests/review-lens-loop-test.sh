@@ -52,6 +52,7 @@ zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0;
 artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
+zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 export ZBUILD_CURRENT_STAGE=review_lenses
 export _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
 _f() {   # _f <severity> <introduced> <fix> <message>
@@ -94,7 +95,7 @@ assert_eq "R2: a pre-existing finding does not" "pass" "$(_out r2c .outcome)"
 _lens r3 "$(_f medium true code "the code misses ne")" "$(_f high true test "the test proves nothing")" \
          "$(_f medium true design "the design leaves the empty op open")" "$(_f low true design "a design nit")"
 # #2679: each fix word is the kinds on the finding's record.
-_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | .fields.kinds | join(",")][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | [.fields.kinds[].kind] | join(",")][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
 assert_eq "R3: a code finding names the change" "change" "$(_k r3 "the code misses ne")"
 assert_eq "R3: a test finding names the test" "test" "$(_k r3 "the test proves nothing")"
 assert_eq "R3: a design finding names the design" "design-part" "$(_k r3 "the design leaves the empty op open")"

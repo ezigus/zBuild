@@ -40,6 +40,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "review-lens writes records (#2679)"
 setup_test_env "review-lens-records"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -70,9 +72,12 @@ _route_call_claude() {
 S="$TEST_TEMP_DIR/state"; A="$S/artifacts"
 _lens() {   # _lens <lens> [try] — one lens round
     mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"; printf '0' > "$_N"
+    [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
+    [[ -s "$A/intake-records.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
     ZBUILD_REVIEW_LENS_ID="$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "review-lens" "$S/pipeline-state.json" >/dev/null 2>&1
 }
+_dbg() { cat "$A/lens-$1.json"; ls "$A"; }
 _res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$2" "$A/lens-$1-records.json" 2>/dev/null || echo MISSING; }
 F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
@@ -111,7 +116,7 @@ assert_eq "[LR2] no old FINDING blocks asked" "0" "$(grep -cE '^(FINDING|SUSPICI
 
 print_test_section "LR3: a finding"
 assert_eq "[LR3] a record under the lens's own prefix, its fields kept" "LCWIPE-1|finding|high|logic|true|change" \
-    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\(.fields.kinds | join(","))"')"
+    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\([.fields.kinds[].kind] | join(","))"')"
 assert_eq "[LR3] introduced at a fail_on severity: the lens fails" "fail" "$(_res correctness .outcome)"
 rm -rf "$A"; _A1="${F_HIGH/severity: high/severity: low}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] a low one passes it" "pass" "$(_res correctness .outcome)"

@@ -72,10 +72,11 @@ DESIGN="$(zb_test_design "$ART" $'DSVALI: proposed — SPEC-TEXT-MARKER validate
 # The engine's scope_manifest is the redaction allow-list (#2302), as on #2035.
 printf '+ ./\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/plugin.sh\n+ changed\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" plugins/agent/validate/plugin.sh a.sh b.sh > /dev/null
 # #2364: the issue as intake hands it on — found by what it is, not its name.
 _ISSUE_RESULT="$(zb_test_issue_output "$TEST_TEMP_DIR/intake" "$(cat "$TEST_TEMP_DIR/intake.md")")"
-jq -n --arg i "$_ISSUE_RESULT" --arg d "$DESIGN" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" \
-    '{inputs:{intake_result:$i, design:$d, scope_manifest:$s, diff_patch:$p}}' > "$TEST_TEMP_DIR/stage-inputs/review-lens.json"
+jq -n --arg i "$_ISSUE_RESULT" --arg d "$DESIGN" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" --arg b "$ART/build-records.json" \
+    '{inputs:{intake_result:$i, design:$d, scope_manifest:$s, diff_patch:$p, build_records:$b}}' > "$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 
 # A restored previous review of this lens, which must NOT be shown to it (C6).

@@ -77,7 +77,8 @@ zb_stage_routed_v() {
         # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
         elif [[ "$_c" == *'"kind":"finding"'* ]]; then
-            for _k in $kinds; do [[ "$_c" == *"\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
+            # An entry opens with its kind; a record opens with its id.
+            for _k in $kinds; do [[ "$_c" == *"{\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -189,4 +190,22 @@ zb_stage_validator_judged() {
             (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
+}
+
+# zb_stage_about_map_v <var> [dir...] — what a finding whose writer names no
+# record is about (audit D5/F22, never none): the quoted file's records (its
+# changes, or its test), else the issue's current texts. From the records files the input index names
+# (F29; with no index, as _eo_candidates_v finds them in <dir>s): {files:
+# {<file>: ids}, itx: ids}. {} with none.
+zb_stage_about_map_v() {
+    local -n _zam="$1"; shift; local -a _zc=() _zr=(); local _f
+    _zam='{}'
+    declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
+    _eo_candidates_v _zc "$@"
+    for _f in ${_zc[@]+"${_zc[@]}"}; do [[ "$_f" == *-records.json && -s "$_f" ]] && _zr+=("$_f"); done
+    (( ${#_zr[@]} )) || return 0
+    _zam="$(jq -cn '[inputs | objects | (.records // [])[]? | objects] as $all
+        | {files: ([$all[] | select((.kind == "change" or .kind == "test") and .state != "removed") | .id as $i | ((.fields.files // []) + [.fields.file // empty])[] | {f: ., i: $i}]
+                    | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
+           itx: [$all[] | select(.kind == "issue-text" and .state == "current") | .id]}' "${_zr[@]}" 2>/dev/null)" || _zam='{}'
 }

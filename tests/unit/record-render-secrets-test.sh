@@ -77,7 +77,7 @@ T="$(cd "$TEST_TEMP_DIR" && pwd)"; _ops=""; _probs=""
 export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1
 S="$T/records.json"; _id=""; _svn=0
 zb_rec_new_v _id "$S" review_lenses finding RLLOCK $'the lock is not released\non error' \
-    '{"severity":"high","about":["RLTIME-1","RLOPEN-1"],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+    '{"severity":"high","kinds":[{"kind":"change","about":["RLTIME-1","RLOPEN-1"],"text":"release the lock"}],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
 zb_rec_new_v _id "$S" review_lenses finding RLDONE "an old finding"
 zb_rec_move "$S" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$S" review_lenses requirement RLOPEN "a requirement with a source" '{"source":{"part":"Goal","line":3}}'
@@ -94,7 +94,7 @@ _prm() { local _f="$1"; shift; zb_rec_render_prompt "$(zb_rec_message engine x "
 # ── D29 ──────────────────────────────────────────────────────────────────────
 _hdr="-----BEGIN RSA PRIVATE"" KEY-----"; _end="-----END RSA PRIVATE KEY-----"
 _SP="$T/split.json"
-_new "$_SP" finding RLSPLT "a key as lines" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{about: [$h, "FAKEBODYLINEONEfake", "FAKEBODYLINETWOfake", $e]}')"
+_new "$_SP" finding RLSPLT "a key as lines" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{files: [$h, "FAKEBODYLINEONEfake", "FAKEBODYLINETWOfake", $e]}')"
 _new "$_SP" requirement RLSPLO "a key as an object" "$(jq -cn --arg h "$_hdr" --arg e "$_end" '{source: {l1: $h, l2: "FAKEBODYOBJECTfake", l3: $e}}')"
 _new "$_SP" requirement RLKEYS "a credential in a key" '{"source":{"x":{"password=\"hunter2hunter2\"":1}}}'
 for _w in markdown terminal; do
@@ -111,11 +111,11 @@ _N="$T/n.json"; _NK="$T/n.keep"; _idold=""; _idnew=""
 zb_rec_new_v _idold "$_N" review_lenses finding RLOLDD "an old finding"
 cp "$_N" "$_NK"
 zb_rec_new_v _idnew "$_N" review_lenses requirement RLNEWW "a new requirement"
-zb_rec_new_v _idf "$_N" review_lenses finding RLNEWF "about $_idnew and $_idold" "{\"about\":[\"$_idnew\",\"$_idold\"]}"
+zb_rec_new_v _idf "$_N" review_lenses finding RLNEWF "about $_idnew and $_idold" "{\"kinds\":[{\"kind\":\"change\",\"about\":[\"$_idnew\",\"$_idold\"],\"text\":\"fix it\"}]}"
 for _w in markdown terminal; do
     _o="$(_ppl "$_N" "$_NK" "$_w")"
     assert_eq "[D30] an id the saved copy does not hold is shown nowhere; a saved one is ($_w)" "no|yes|yes" \
-        "$([[ "$_o" == *RLNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *"and RLOLDD-1"*"about: new requirement, RLOLDD-1"* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
+        "$([[ "$_o" == *RLNEWW* ]] && echo yes || echo no)|$([[ "$_o" == *"and RLOLDD-1"*"kinds: change new requirement RLOLDD-1 — fix it"* ]] && echo yes || echo no)|$([[ "$_o" == *"new requirement"*"new requirement"*"new requirement"* ]] && echo yes || echo no)"
 done
 
 # ── D31 ──────────────────────────────────────────────────────────────────────

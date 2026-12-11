@@ -158,8 +158,8 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
 IAS="$TEST_TEMP_DIR/ia-state"; mkdir -p "$IAS/artifacts"
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","about":["RQRSME-1"],"kinds":["change"],"quote":"p.sh | x=1"}' >/dev/null
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","about":["RQRSME-2"],"kinds":["design-part"],"quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","kinds": [{"kind": "change", "about": ["RQRSME-1"], "text": "fix it"}],"quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","kinds": [{"kind": "design-part", "about": ["RQRSME-2"], "text": "fix it"}],"quote":"p.sh | x=1"}' >/dev/null
 print_test_section "F7: design is not shown build's finding"
 _pd="$(zb_test_stage_shown design "$IAS/artifacts")"; _pb="$(zb_test_stage_shown build "$IAS/artifacts")"
 assert_not_contains "[F7] design is not shown the [fix-code] finding" "$_pd" "intake still runs on resume"
@@ -204,6 +204,8 @@ source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _test_write_result "$TS/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/a-test.sh A-SLOW")
+# The change a test finding is about (audit D5/F22).
+zb_test_change_record "$TS/artifacts" core/x.sh > /dev/null
 ZBUILD_RUN_ID=run-3 ZBUILD_STAGE_TRY=1 _test_records_write test "$TS/artifacts" "$TS/artifacts/test-results.json"
 _TEST_SLOW_FINDINGS=()
 printf '## test — fail\n\n## Failing files\n- lib/x.sh: OTHER-ONLY-CODE fails\n' > "$TS/artifacts/test-failures-summary.md"

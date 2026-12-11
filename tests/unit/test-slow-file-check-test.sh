@@ -94,6 +94,8 @@ assert_eq "[T5] ...and no file counts as timed, so no record closes (#2677)" "0"
 
 # ── T6 ───────────────────────────────────────────────────────────────────────
 A="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$A"
+# The test and change a slow-file finding is about (audit D5/F22).
+zb_test_change_record "$A" core/x.sh > /dev/null
 export ZBUILD_ARTIFACT_DIR="$A" ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 unset ZBUILD_STAGE_INPUTS
 _timing 210229 1000 72000; cp "$LOG" "$A/test-timing.log"

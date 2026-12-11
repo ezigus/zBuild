@@ -87,7 +87,7 @@ _design_hold() {
     fi
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
+    out="$(jq -r --argjson taken "$_taken" --arg itx "${_DESIGN_ITX:-}" "$_ZB_REC_HOLD_JQ"'        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
           ($f.type // "") as $t
@@ -114,7 +114,9 @@ _design_hold() {
           elif $o.op == "new" and $o.kind == "finding" then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
-            else .qs += [$o | .fields = (.fields + {type: "question", kinds: ["issue-text"], about: []})] end
+            # A question is about the issue'"'"'s text as it stands (audit D5/F22).
+            elif ($itx | test("\\S") | not) then .qsoft += ["line \($o.line): \($o.code) is a question, and no issue text is shown to be about: leave it out"]
+            else .qs += [$o | .fields = (.fields + {type: "question", kinds: [{kind: "issue-text", about: ($itx | split(" ") | map(select(. != ""))), text: "say which reading the issue means"}]})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
           else .ops += [$o] end)
         | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;

@@ -295,7 +295,7 @@ zb_rec_move "$IN7" intake "$_q1" rejudge
 assert_eq "[V7] a change starts it over" "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$IN7" intake "$_q1" open
 _ans "$DE7" design "$_q1" holds "checked again" '{}' "$IN7"; _ans "$TA7" test-author "$_q1" holds "checked again" '{}' "$IN7"
-zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{about: [$i, "tests/flag-test.sh"]}')"
+zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "requirement", about: [$i], text: "make its test pass"}]}')"
 assert_eq "[V7] an open finding that names it keeps it from done, and the finding is open itself" "|RQBOTH-1 design test-author" "$(_done7)"
 _ans "$DE7" design "$_fi" fixed "fixed" '{}' "$TE7"
 assert_eq "[V7] another stage's answer does not close a finding: still not done" "|RQBOTH-1 design test-author" "$(_done7)"
@@ -305,16 +305,12 @@ zb_records_seen_v SEEN7 "$PLG7" build
 assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 zb_records_seen_v SEEN7 "$PLG7"
 assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
-_fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" '{"kinds": ["requirement"], "about": ["tests/flag-test.sh"]}'
-assert_eq "[V7] an open finding that needs a kind changed, naming no record of it, keeps every record of that kind from done (#2677)" "|" "$(_done7)"
-zb_rec_field "$TE7" test "$_fk" about "$(jq -cn --arg i "$_q2" '[$i]')"
-assert_eq "[V7] ...naming one of it, only that one" "RQFLAG-1|" "$(_done7)"
+_fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" "$(jq -cn --arg i "$_q2" '{kinds: [{kind: "requirement", about: [$i], text: "fix it"}]}')"
+assert_eq "[V7] an open finding holds back only the records its entries are about (audit D5)" "RQFLAG-1|" "$(_done7)"
 zb_rec_move "$TE7" test "$_fk" closed
-_fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" '{"kinds": ["test"]}'
+_fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "test", about: [$i], text: "fix it"}]}')"
 _ans "$DE7" design "$_fn" not-mine "the requirement must change" '{"kinds": ["requirement"]}' "$TE7"
-assert_eq "[V7] a not-mine answer re-pointing it to a kind: every record of that kind kept from done, as it is routed" "|" "$(_done7)"
-_ans "$DE7" design "$_fn" not-mine "this requirement must change" "$(jq -cn --arg i "$_q2" '{about: [$i]}')" "$TE7"
-assert_eq "[V7] ...re-pointing it to a record: that one" "RQFLAG-1|" "$(_done7)"
+assert_eq "[V7] a not-mine answer re-points who acts, not what it holds back: only the record it is about (audit D5)" "RQBOTH-1|" "$(_done7)"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 PLG8="$T/plugins8"
@@ -324,9 +320,9 @@ for _s in test-author:TA:test build:BU:change test:TE:finding; do
 done
 MK8=""; zb_records_makers_v MK8 "$PLG8" test-author build test
 TE8="$T/r8-test.json"; _g1="" _g2="" _g3=""
-zb_rec_new_v _g1 "$TE8" test finding TEDSGN "no design part covers it" '{"kinds": ["design-part"]}'
-zb_rec_new_v _g2 "$TE8" test finding TETEST "no test proves it" '{"kinds": ["test"]}'
-zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": ["design-part"]}'; zb_rec_move "$TE8" test "$_g3" closed
+zb_rec_new_v _g1 "$TE8" test finding TEDSGN "no design part covers it" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _g2 "$TE8" test finding TETEST "no test proves it" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}'; zb_rec_move "$TE8" test "$_g3" closed
 _d8="" _w8="" _n8=""; zb_rec_done_v _d8 _w8 _n8 "" "$MK8" "$TE8"; _rc=$?
 assert_eq "[V8] an open finding whose kinds no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
     "0|$_g1 design-part" "$_rc|$_n8"
@@ -353,7 +349,7 @@ _c10="" _f10=""; BU10="$T/records-build-10.json"
 zb_rec_new_v _c10 "$BU10" build change BUSTEP "the lock released in the trap" '{"step":"DSSTEP-1"}'
 zb_rec_apply "$BU10" build '[{"op":"move","id":"'"$_c10"'","to":"done","at":"open"}]' > /dev/null
 _lm10="$(jq -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
-zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds":["change"],"about":["'"$_c10"'"]}'
+zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds": [{"kind": "change", "about": ["'"$_c10"'"], "text": "fix it"}]}'
 _held10() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
 _seen10() { zb_stage_validator_judged "$BU10" build "validator:" '[{"about":"'"$_c10"'","check":"validator:step"}]'; }
 _seen10   # the check judged the change and refused it, by the writer

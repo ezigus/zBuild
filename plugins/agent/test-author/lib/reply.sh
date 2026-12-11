@@ -52,7 +52,7 @@ no test can fail first: say so, as a finding for design, quoting the line of
 the code from before this change that already does it:
 ${px}DONE: open — <the SPEC's id> is already met by the code from before this change: <how>
 kind: finding
-about: <the SPEC's id>
+kinds: design-part <the SPEC's id> — <what design must change in it>
 quote: <file> | <the line of the code from before this change that does it>
 The quote is checked in that code. ${_rf}"
 }
@@ -81,11 +81,11 @@ _ta_hold() {
     out="$(jq -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" "$_ZB_REC_HOLD_JQ"'
         reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
-            (($o.fields.about // [])[0] // "") as $a
-            | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract, about: <its id>"]
+            ([($o.fields.kinds // [])[]?.about[]?][0] // "") as $a
+            | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: kinds: design-part <its id> — <what design must change>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", kinds: ["design-part"]})] | .quotes += [{code: $o.code, q: $o.fields.quote}] end
+              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", kinds: [.fields.kinds[] | .kind = "design-part"]})] | .quotes += [{code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
         | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
@@ -116,7 +116,7 @@ _ta_take() {
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
     [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tdo="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "already-done") | .fields.about[0] // empty] | unique | join(" ")' "${2%/}/test-author-records.json" 2>/dev/null)"
+    _tdo="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "already-done") | [(.fields.kinds // [])[]?.about[]?][0] // empty] | unique | join(" ")' "${2%/}/test-author-records.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets
@@ -179,7 +179,7 @@ _ta_check() {
 # open validator findings.
 _ta_check_count() {
     local o; o="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))]
-        | "\(length)\u001f\([.[] | select(.fields.check == "validator:untestable") | .fields.about[0] // empty] | join(" "))"' "$1" 2>/dev/null)"
+        | "\(length)\u001f\([.[] | select(.fields.check == "validator:untestable") | [(.fields.kinds // [])[]?.about[]?][0] // empty] | join(" "))"' "$1" 2>/dev/null)"
     _TA_CHECK_OPEN="${o%%$'\x1f'*}"; _TA_CHECK_UNTESTABLE="${o#*$'\x1f'}"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
 }
@@ -201,24 +201,25 @@ _tck_hold() {
     out="$(jq -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$_ZB_REC_HOLD_JQ"'
         # A finding it raised before, raised again, stays that one finding (review on #2718).
         ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))
-          | {key: "\(.fields.about[0] // "")|\(.fields.check)", value: .id}] | from_entries) as $have
+          | {key: "\([(.fields.kinds // [])[]?.about[]?][0] // "")|\(.fields.check)", value: .id}] | from_entries) as $have
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
-            ($o.fields.check // "") as $c | (($o.fields.about // [])[0] // "") as $a
+            ($o.fields.check // "") as $c | ([($o.fields.kinds // [])[]?.about[]?][0] // "") as $a
             | if ($c | IN("corresponds", "unasked", "untestable", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup or untestable"]
-              elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove, about: <its id>"]
-              elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown, about: <its id>"]
+              elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: kinds: design-part <its id> — <what the SPEC must say>"]
+              elif $c != "untestable" and ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the test records shown: kinds: test <its id> — <what must change in it>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for it to be accepted"]
               elif $c != "untestable" and (($o.fields.quote // "") == "") then .soft += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line>"]
               elif $have["\($a)|validator:\($c)"] != null then .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
                 | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [if $c == "untestable" then "design-part" else "test" end]})]
+              else .ops += [$o | (if $c == "untestable" then "design-part" else "test" end) as $kk
+                  | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [.fields.kinds[] | .kind = $kk]})]
                 | .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
                 | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
           else .hard += ["line \($o.line): the check notes a test record it finds right (holds) or raises a finding about one; nothing else"] end)
-        | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
+        | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or [(.fields.kinds // [])[]?.about[]?][0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
         holdout([([.raised[] | del(.line)] | tojson),
             ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops; .raised), (. | tojson)])
         ' <<< "$1" 2>/dev/null)" || return 2
@@ -236,7 +237,7 @@ _tck_hold() {
             [.ops[] | (" \(.line // "x") ") as $l | select($b | contains($l) | not)] as $ops
             | [.raised[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)] as $rz
             | ($ops | tojson), ($rz | tojson),
-              ([$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" "))' \
+              ([$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or [(.fields.kinds // [])[]?.about[]?][0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" "))' \
             <<< "${_ZB_REC_HOLD_X[3]}" 2>/dev/null)" || return 2
         { IFS= read -r _ZB_REC_HOLD_OPS; IFS= read -r _TA_CHECK_RAISED; IFS= read -r _TCK_LEFT; } <<< "$_f"
     fi
@@ -268,14 +269,14 @@ Answer each test record, by its id, one block each, a blank line after each:
 or, for each thing wrong with it, a finding about it:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>
-about: <its id>
+kinds: test <its id> — <what must change in it>
 quote: <the file> | <the line, copied as it is>
 
 When a SPEC is something no test could prove — no test could observe it — it is
 design's to rewrite:
 TACHCK: open — <the SPEC's id> cannot be proven by a test: <why> — ACCEPTED IF: <what the SPEC must say for a test to observe it>
 check: untestable
-about: <the SPEC's id>
+kinds: design-part <the SPEC's id> — <what the SPEC must say>
 EOF
     printf '\n%s\n\n%s\n' "$_rf" "$_tr"
 }

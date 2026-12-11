@@ -60,6 +60,7 @@ artifact_dir="$TEST_TEMP_DIR/artifacts"
 mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
+zb_test_change_record "$artifact_dir" core/x.sh core/a.sh > /dev/null
 printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
 
 # A reply in the lens's old form, not the record form (one line: replies are a line each).

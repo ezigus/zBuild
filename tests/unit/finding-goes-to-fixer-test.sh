@@ -82,6 +82,7 @@ init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 # The lens's files, written by the lens itself (#1799): its model answers with
 # one finding the code must fix and one a test must fix.
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"%s","introduced":true,"fix":"%s"}' "$1" "$2"; }
 _FINDINGS="[$(_f "CODE-FIX the read is unchecked" code),$(_f "TEST-FIX the test sets a value the engine never writes" test)]"
@@ -149,8 +150,8 @@ print_test_section "F7: an unasked part in a test file reaches test-author (#252
 # #2679: issue-acceptance's unasked findings, as its records writer keeps them;
 # the kind each names (test for one in a test file) is issue-acceptance's
 # own rule, tested in tests/unit/issue-acceptance-test.sh UT1.
-zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","kinds":["test"],"quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
-zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","kinds":["change"],"quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
+zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}],"quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
+zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}],"quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
 TA7="$(_pw test-author)$(zb_test_stage_shown test-author "$ART")"
 assert_contains "[F7] test-author is shown the unasked part in a test file" "$TA7" "UNASKED-TEST shown as code"

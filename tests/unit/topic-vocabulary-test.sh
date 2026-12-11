@@ -116,6 +116,7 @@ STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"; mkdir -p "$ART"
 export ZBUILD_STATE_DIR="$STATE" ZBUILD_ARTIFACT_DIR="$ART"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"%s","introduced":true,"fix":"%s"}' "$1" "$2"; }
 _FINDINGS="[$(_f "FIX-CODE the read is unchecked" code),$(_f "FIX-TEST the test sets a value nothing writes" test),$(_f "FIX-DESIGN the design never says when" design)]"

@@ -178,7 +178,7 @@ W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQASKQ: open �
 C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: RQTEXT-1:3')
 _r="$(_go "$A6")"
 assert_eq "[IR6] a question is a finding: intake fills its type, kinds and about; the check closed it" "question|issue-text|RQTEXT-1|closed" \
-    "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.kinds | join(","))|\(.fields.about | join(","))|\(.state)"' "$A6")"
+    "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\([.fields.kinds[].kind] | join(","))|\([.fields.kinds[].about[]] | join(","))|\(.state)"' "$A6")"
 assert_eq "[IR7] the check removes a requirement and makes one, through the same take" "removed|open RQTEXT-1:3" \
     "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | "\(.state) \(.fields.source | join(","))"' "$A6")"
 A6b="$TEST_TEMP_DIR/a6b"

@@ -29,6 +29,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../../../tests/lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "build keeps its answers to records (#2677)"
 setup_test_env "plugin-build-records"
 
@@ -68,8 +70,8 @@ export PATH="$TEST_TEMP_DIR/bin:$PATH" FAKE_RECORDS="$TEST_TEMP_DIR/records-repl
 A="$TEST_TEMP_DIR/artifacts"; mkdir -p "$A"
 # test's records, by the records library.
 _t1=""; _t2=""
-zb_rec_new_v _t1 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1" '{"kinds": ["test", "change"]}'
-zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2" '{"kinds": ["test", "change"]}'
+zb_rec_new_v _t1 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-1" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}, {"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _t2 "$A/test-records.json" test finding TELOCK "tests/lock-test.sh fails: LOCK-2" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}, {"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
 # Build's Previous work, as the engine writes it for a dispatch of build.
 # shellcheck source=../../../../core/state/resume.sh
 source "$REPO_ROOT/core/state/resume.sh"
@@ -90,7 +92,9 @@ _blocks() {
 _blocks
 set -e
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR" ZBUILD_ARTIFACT_DIR="$A"
-_run() { set +e; _build_stage_run_inner "" "" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1; set -e; }
+# The design build works from, as design writes it: a put-back edit is about its step (audit D5/F22).
+zb_test_design "$A" $'DSLOCK: proposed — the lock is released\ntype: spec\ntag: code\nrequirements: RQLOCK-1\nparts: When: it exits\nparts: Then: the lock is released\n\nDSSTEP: proposed — release the lock in core/x.sh\ntype: step\nareas: core/x.sh\nserves: DSLOCK-1' > /dev/null
+_run() { set +e; _build_stage_run_inner "" "$A/design-records.json" "$A/diff.patch" "$A/build-summary.json" "$A" >/dev/null 2>&1; set -e; }
 
 # ── BR0 ──────────────────────────────────────────────────────────────────────
 assert_contains "[BR0] build's Previous work shows test's record (the engine's own drawing)" "$(cat "$ZBUILD_STAGE_BLOCKS/previous-work.md" 2>/dev/null)" "$_t1 (opened by test)"
@@ -105,7 +109,7 @@ assert_eq "[BR1] a not mine naming the design is not-mine for the design" "not-m
 : > "$FAKE_RECORDS"
 
 # ── BR4 / BR6 ────────────────────────────────────────────────────────────────
-_own() { jq -r '.records[]? | select(.kind == "finding" and (.text | contains("in the test folders"))) | "\(.id)|\(.state)|\(.fields.kinds // [] | join(","))"' "$A/build-records.json" 2>/dev/null; }
+_own() { jq -r '.records[]? | select(.kind == "finding" and (.text | contains("in the test folders"))) | "\(.id)|\(.state)|\([.fields.kinds[]?.kind] | unique | join(","))"' "$A/build-records.json" 2>/dev/null; }
 FAKE_EDIT=tests/fixtures/seed.txt _run
 _o="$(_own)"; _own_id="${_o%%|*}"
 assert_eq "[BR4] its change to the test folders, put back, is an open record naming the code" "open|change" "${_o#*|}"

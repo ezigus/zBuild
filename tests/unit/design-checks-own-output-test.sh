@@ -89,7 +89,7 @@ assert_contains "[C1] the finding is kept for the next try" "$FINDINGS" "which e
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.
-JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nabout: RQWANT-1\nquote: the docs say so\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nkinds: design-part RQWANT-1 — fix it\nquote: the docs say so\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
 _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"
 assert_contains "[C2] the finding names what is uncovered" "$FINDINGS" 'RQWANT-1 is only half covered'

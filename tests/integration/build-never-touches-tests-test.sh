@@ -112,7 +112,7 @@ jq -n --arg sm "$STATE_DIR/scope-manifest.md" \
     '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm}}' > "$STAGE_INPUTS_DRIVER"
 
 # test-author's finding for build, by its own writer: build answers it.
-_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
 export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"

@@ -214,7 +214,7 @@ assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (ki
     "$(jq -r '.answers[-1] | "\(.state)|\(.kinds | join(","))"' "$B")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": ["TELOCK-1"]}'
 assert_eq "[F5] ...or to the records it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about | join(","))"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["the Design!"]}' 2> "$T/f5f.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": [{"kind": "the Design!", "about": ["DSSTEP-1"], "text": "fix it"}]}' 2> "$T/f5f.err"; _rc=$?
 assert_eq "[F5] kinds that are no kind of the rules are refused, said so" "1|yes" \
     "$_rc|$(_yes grep -q "an answer's kinds name kinds of the rules" "$T/f5f.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["not an id"]}' 2> "$T/f5a.err"; _rc=$?

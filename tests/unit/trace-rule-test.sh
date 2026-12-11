@@ -86,7 +86,7 @@ _t2_steps() {   # <step records> — design's steps, by design's own reply path,
     _build_steps_load "$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/t2d.XXXXXX")" $'DSEVNT: proposed — the event is emitted\ntype: spec\ntag: code\nrequirements: RQEVNT-1\nparts: When: it runs\nparts: Then: it is emitted'"$1")"
 }
 # test's finding for build, by its own writer; build's answer to it, by the records library.
-_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"kinds": ["change"]}' >/dev/null
+_tf=""; zb_rec_new_v _tf "$TEST_TEMP_DIR/t2-art/test-records.json" test finding TEFAIL "tests/unit/design-checks-test.sh fails" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
 _t2() {   # <files> [state] [quote] [text] — build's answer, then its trace check's findings, one a line
     local art; art="$(mktemp -d "$TEST_TEMP_DIR/t2a.XXXXXX")"; cp "$TEST_TEMP_DIR/t2-art/test-records.json" "$art/"
     [[ -n "${2:-}" ]] && zb_rec_answer "$art/build-records.json" build "$(zb_rec_message engine build "$_tf" "$_tf" "$art/test-records.json")" \

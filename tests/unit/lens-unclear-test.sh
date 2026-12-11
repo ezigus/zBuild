@@ -44,6 +44,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "a lens's unclear points, in the one form, judged when carried (#2571)"
 setup_test_env "lens-unclear"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
@@ -85,6 +87,9 @@ evidence="$artifact_dir/diff.patch"
 printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
 # The issue as intake gives it: data.issue_text of its result.
 zb_test_issue_output "$artifact_dir" "Add a flag. Refuse a missing config file. On a missing config file, exit with an error." >/dev/null
+# The run's change and the issue's texts: what a finding and a question are about (audit D5/F22).
+zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
+zb_test_requirements "$artifact_dir" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCNFG-1","text":"Refuse a missing config file. On a missing config file, exit with an error."}]}' > /dev/null
 out="$artifact_dir/lens-lu.json"
 _lens() { _review_lens_run_inner lu "$scope" "$evidence" "$out" "$artifact_dir" >/dev/null 2>&1; }
 _res() { jq -r "$1" "$out" 2>/dev/null || echo MISSING; }
@@ -111,7 +116,7 @@ assert_eq "[LU2] the lens passes" "pass" "$(_res .outcome)"
 assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
 assert_eq "[LU2] the question is in the lens's result, data.unclear" "$QL" "$(_unc)"
 assert_eq "[LU2] ...its record names the issue's text, so no stage that fixes code is sent it" "issue-text" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")][0].fields.kinds | join(",")' "${out%.json}-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | [.fields.kinds[]?.kind] | unique | join(",")' "${out%.json}-records.json" 2>/dev/null)"
 
 print_test_section "LU3: a bad question is asked again"
 _fresh; _reset "$(_q "" "")" "$(_q)"; _lens

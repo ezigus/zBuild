@@ -28,9 +28,9 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 export ZBUILD_RUN_ID="scope-evidence" ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
 _f1=""; _f2=""; _f3=""
-zb_rec_new_v _f1 "$A/test-author-records.json" test-author finding TAORDR "order-test.sh fails" '{"kinds": ["change"]}' >/dev/null
-zb_rec_new_v _f2 "$A/test-author-records.json" test-author finding TAORDR "a1.sh fails" '{"kinds": ["change"]}' >/dev/null
-zb_rec_new_v _f3 "$A/test-author-records.json" test-author finding TAORDR "a[1].sh fails" '{"kinds": ["change"]}' >/dev/null
+zb_rec_new_v _f1 "$A/test-author-records.json" test-author finding TAORDR "order-test.sh fails" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
+zb_rec_new_v _f2 "$A/test-author-records.json" test-author finding TAORDR "a1.sh fails" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
+zb_rec_new_v _f3 "$A/test-author-records.json" test-author finding TAORDR "a[1].sh fails" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
 printf '%s\n' "$_f1: wrong — not reproduced: tests/unit/order-test.sh" "" "$_f2: wrong — not reproduced: tests/a1.sh" "" "$_f3: wrong — not reproduced: tests/a[1].sh" > "$A/r.txt"
 printf 'p\n' > "$A/p.txt"
 _BUILD_REPLY_FILE="$A/r.txt" _build_take "$TEST_TEMP_DIR" "$A" "$A/p.txt" T2 >/dev/null 2>&1 || echo "fixture: build's take: ${_BUILD_TAKE_WHY:-}" >&2

@@ -733,7 +733,7 @@ own-code|tests/unit/design-names-no-files-test.sh|route_to_model() { printf '%s'
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: written — holds\n'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: done — holds\n'; }
-own-code|tests/unit/test-author-already-done-test.sh|_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nabout: %s\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
+own-code|tests/unit/test-author-already-done-test.sh|_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nkinds: design-part %s — fix it\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|route_to_model() { printf '%s' "$2" > "${_P_OUT:-$TEST_TEMP_DIR/design-prompt.txt}"; return 0; }
 own-code|tests/unit/design-prior-hypothesis-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/prompt.txt"; printf 'DSDECI: proposed — keep foo.sh as it is\ntype: decision\n'; return 0; }
 own-code|tests/unit/design-steps-code-only-test.sh|route_to_model_loop() { cp "$2" "$_P"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }

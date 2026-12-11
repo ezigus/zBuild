@@ -66,6 +66,7 @@ artifact_dir="$TEST_TEMP_DIR/artifacts"
 mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"
+zb_test_change_record "$artifact_dir" core/x.sh core/a.sh core/b.sh core/c.sh core/y.sh core/z.sh b.sh > /dev/null
 # No repository: the lens is pointed at the round's patch (#2507, ADR-072 §7),
 # whatever the checkout this test runs in holds.
 export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/no-repo"; mkdir -p "$ZBUILD_REPO_ROOT"

@@ -45,7 +45,7 @@ export ZBUILD_RUN_ID="writer-checks" ZBUILD_STAGE_TRY=1
 BU="$TEST_TEMP_DIR/build-records.json"
 _c1="" _f1=""
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap" '{"step":"DSSTEP-1"}'
-zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds":["change"],"about":["'"$_c1"'"]}'
+zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds": [{"kind": "change", "about": ["'"$_c1"'"], "text": "fix it"}]}'
 WR='{"by":"build","prefix":"BU","creates":["finding","change"],"edits":true}'
 CK='{"by":"build","prefix":"BU","creates":["finding","change"],"closes":true}'
 _ops="" _probs=""
@@ -96,7 +96,7 @@ _m6="$(zb_rec_message engine build "$_c1 $_f1" "" "$BU")"
 zb_rec_apply "$BU" build "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[W6] ...kept in its own file, the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f1" '[.answers[] | select(.id == $i)][-1].state' "$BU")|$(jq -r --arg i "$_f1" '.records[] | select(.id == $i) | .state' "$BU")"
-_g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"build-check","kinds":["change"]}'
+_g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"build-check","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
 _m6b="$(zb_rec_message engine build "$_c1 $_f1 $_g1" "" "$BU")"
 o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_g1: wrong — it belongs to a step"
 assert_contains "[W6] ...a finding of its script check (no check call reads answers) is not answered" "$p6" "line 1:"

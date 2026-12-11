@@ -55,9 +55,9 @@ print_test_section "B4: findings that did not send the change back (#2433/R9)"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" review-lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
-    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "kinds": ["change"], "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}], "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" review-lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
-    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "kinds": ["change"], "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}], "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 jq -n '{steps:[]}' > "$NOT"
 jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
 _found="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" earlier_review_findings 2>/dev/null | sort | tr '\n' ' ')"

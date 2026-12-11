@@ -134,7 +134,7 @@ assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_p
 # finding: the reason is one item, not one per line (#2428 review).
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" fail $'line one\nline two'; }
 _test_own_checks test "$S/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
-_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.quote)|\(.[0].fields.kinds | join(","))"' "$A/test-records.json" 2>/dev/null)"
+_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.quote)|\(.[0] | [.fields.kinds[]?.kind] | unique | join(","))"' "$A/test-records.json" 2>/dev/null)"
 # #2569 (review), #2677: nothing says what must change, so every stage that can is shown it.
 assert_eq "[R7] a two-line reason is one finding, holding both lines, for every stage that can fix" \
     "1|the acceptance check failed: line one line two|design-part,test,change" "$_r7"
