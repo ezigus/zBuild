@@ -316,6 +316,15 @@ zb_rec_move "$TE7" test "$_fk" closed
 _fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "test", about: [$i], text: "fix it"}]}')"
 _ans "$DE7" design "$_fn" not-mine "the requirement must change" '{"kinds": ["requirement"]}' "$TE7"
 assert_eq "[V7] a not-mine answer re-points who acts, not what it holds back: only the record it is about (audit D5)" "RQBOTH-1|" "$(_done7)"
+# (review on #2725) An entry's kind is who acts, not what it holds back: a
+# change entry about a requirement holds back that requirement, not every
+# change record of the run.
+zb_rec_move "$TE7" test "$_fn" closed
+BU7="$T/v7b"; mkdir -p "$BU7"; _ch7="$(zb_test_change_record "$BU7" core/flag.sh)"
+_fc=""; zb_rec_new_v _fc "$TE7" test finding TECHNG "the flag is not added" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "change", about: [$i], text: "add it"}]}')"
+_d7b=""; _w7b=""; _n7b=""; zb_rec_done_v _d7b _w7b _n7b "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" "$BU7/build-records.json"
+assert_eq "[V7] a change entry about a requirement holds back that requirement, not the run's change records (audit D5)" \
+    "$_ch7 RQBOTH-1" "$(printf '%s\n' $_d7b | sort | paste -sd' ' -)"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
 PLG8="$T/plugins8"

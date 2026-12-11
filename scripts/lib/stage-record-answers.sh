@@ -192,24 +192,39 @@ zb_stage_validator_judged() {
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
 
-# zb_stage_about_map_v <var> [dir...] — what a finding whose writer names no
-# record is about (audit D5/F22, never none): the quoted file's records (its
-# changes, or its test), else the issue's current texts. From the records files the input index names
-# (F29; with no index, as _eo_candidates_v finds them in <dir>s): {files:
-# {<file>: ids}, itx: ids}. {} with none.
-zb_stage_about_map_v() {
-    local -n _zam="$1"; shift; local -a _zc=() _zr=(); local _f
-    _zam='{}'
-    declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
-    _eo_candidates_v _zc "$@"
-    for _f in ${_zc[@]+"${_zc[@]}"}; do [[ "$_f" == *-records.json && -s "$_f" ]] && _zr+=("$_f"); done
-    (( ${#_zr[@]} )) || return 0
-    # Each kind read with its maker's reader (ADR-077): which files a change or
-    # a test is about, and which issue texts are current, are theirs to say.
+# What a finding whose writer names no record is about (audit D5/F22, never
+# none): the quoted file's records (its changes, or its test), else the issue's
+# current texts. zb_stage_about_load loads the readers that say so (ADR-077:
+# which files a change or a test is about, and which issue texts are current,
+# are their makers' to say) and sets ZB_ABOUT_MAP_JQ: `about_map` over a list
+# of records files' contents gives {files: {<file>: ids}, itx: ids}. A hook
+# computes it in the jq it already runs, the files given after its reply
+# (ADR-065: no process of its own).
+zb_stage_about_load() {
     declare -F zb_reader_load >/dev/null 2>&1 || source "$_SRA_DIR/stage-readers.sh"
-    zb_reader_load change && zb_reader_load test && zb_reader_load issue-text || return 0
-    _zam="$(jq -cn "$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'[inputs | objects | (.records // [])[]? | objects] as $all
+    zb_reader_load change && zb_reader_load test && zb_reader_load issue-text || return 1
+    # shellcheck disable=SC2034  # read by the hooks that take it
+    ZB_ABOUT_MAP_JQ="$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'def about_map: [.[] | objects | (.records // [])[]? | objects] as $all
         | {files: ([$all[] | select((ch or ts) and .state != "removed") | .id as $i | (if ch then ch_files else [ts_file | select(. != "")] end)[] | {f: ., i: $i}]
                     | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
-           itx: [$all[] | select(it_current) | .id]}' "${_zr[@]}" 2>/dev/null)" || _zam='{}'
+           itx: [$all[] | select(it_current) | .id]};'
+}
+
+# zb_stage_records_only_v <var> [file...] — the records files among <file>s,
+# each once (an index and a folder can name one twice). No process.
+zb_stage_records_only_v() {
+    local -n _zro="$1"; shift; local _f
+    _zro=()
+    for _f in "$@"; do
+        [[ "$_f" == *-records.json && -s "$_f" && " ${_zro[*]-} " != *" $_f "* ]] && _zro+=("$_f")
+    done
+    return 0
+}
+
+# zb_stage_records_bad <file...> — after a jq over records files failed: the
+# one it cannot read, named in _ZB_ABOUT_WHY, never read as "about nothing".
+zb_stage_records_bad() {
+    local _f
+    for _f in "$@"; do jq -e 'objects' "$_f" >/dev/null 2>&1 || { _ZB_ABOUT_WHY="the records file $_f cannot be read"; return 0; }; done
+    _ZB_ABOUT_WHY="the records files could not be read: $*"
 }

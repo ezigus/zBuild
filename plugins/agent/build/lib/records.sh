@@ -23,7 +23,8 @@ declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # user 2026-12-10: never none): one naming a file ("<file>:" or "at <file>")
 # held by a change record, those change records; one naming a test file that a
 # test record holds ("<file> still fails"), that test record; any other, the
-# design steps of this try (_BUILD_STEP_IDS). One jq over the run's records.
+# design steps of this try (_BUILD_STEP_IDS). One jq over the run's records;
+# a records file it cannot read is rc 1, named in _BUILD_REC_FAIL.
 _build_findings_about_v() {
     local -n _bfa="$1"; local art="${2%/}" f
     local -a rf=()
@@ -39,7 +40,11 @@ _build_findings_about_v() {
              else ([$all[] | select(ch) | select(any(ch_files[]; . as $x | $t | contains(" at \($x)") or contains(" \($x):") or startswith("\($x)"))) | .id]) as $ch
              | ([$all[] | select(ts) | select(ts_file as $x | $x != "" and ($t | contains("\($x) still fails"))) | .id]) as $ts
              | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st end) as $ab
-             | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || _bfa="$3"
+             | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || {
+        # A file it cannot read is named, never read as "about nothing".
+        _BUILD_REC_FAIL="build: the records files cannot be read: ${rf[*]-}"
+        for f in ${rf[@]+"${rf[@]}"}; do jq -e 'objects' "$f" >/dev/null 2>&1 || { _BUILD_REC_FAIL="build: the records file $f cannot be read"; break; }; done
+        return 1; }
     [[ -z "$_bfa" ]] || _bfa+=$'\n'
 }
 
@@ -56,7 +61,7 @@ _build_findings_set() {
     err="${art%/*}/runtime/build-records.err"
     [[ -d "${err%/*}" ]] || err=/dev/null
     local items="${3:-}"
-    [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items"
+    [[ -z "$items" ]] || _build_findings_about_v items "$art" "$items" || return 1
     zb_stage_findings_set "$art/build-records.json" build "${_BUILD_PX:-BU}CHCK" "${4:-build-check}" change "$items" "$keep" 2> "$err" || rc=$?
     (( rc == 0 )) && return 0
     [[ -r "$err" ]] && { IFS= read -r -d '' msg < "$err" || true; }

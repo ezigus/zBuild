@@ -43,8 +43,16 @@ _ia_hold() {
     # One jq (ADR-065): its ops and problems, then what the reply said (JSON)
     # and each quote, a line each.
     local _src=/dev/null; [[ -s "$_IA_REC" ]] && _src="$_IA_REC"
-    out="$(jq -r --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --argjson am "${_IA_ABOUT:-{\}}" --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
-        ($reqs | split(" ") | map(select(. != ""))) as $rq
+    # The records files among the inputs, for what an entry is about: listed
+    # only when the reply raises a finding, read after it by this one jq.
+    local -a _rf=()
+    if [[ "$1" == *'"op":"new"'* ]]; then
+        local -a _ic=(); _eo_candidates_v _ic "${_IA_ART:-}"; zb_stage_records_only_v _rf ${_ic[@]+"${_ic[@]}"}
+    fi
+    zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
+    out="$(jq -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --slurpfile f "$_src" "$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+        input as $in | ([inputs] | about_map) as $am | $in
+        | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
         | ($rq + $lm) as $shown
         | ($f[0] // {records: [], answers: []}) as $doc
@@ -81,7 +89,7 @@ _ia_hold() {
                   | (if $t == "question" then [{kind: "issue-text", about: ($it + $ab), text: ($o.fields.kinds[0].text // "say which reading the issue means")}]
                      elif $t == "unasked" then [{kind: "change", about: $cq, text: "take it out of the change"}]
                      elif ($ab | length) == 0 then [{kind: "change", about: $it, text: "do what the issue asks"}]
-                     else $o.fields.kinds end) as $k
+                     else [$o.fields.kinds[] | if (.about | length) == 0 then .about = $cq else . end] end) as $k
                   | (if $t == "question" then .said.questions += [$ab[0] // $q] elif $t == "unasked" then .said.unasked += [$q]
                      elif ($ab | length) == 0 then .said.issue = true else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 end)
                   | .quotes += [{code: $o.code, type: $t, q: $q}]
@@ -98,7 +106,7 @@ _ia_hold() {
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it (a question is never its verdict)"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
         | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions, issue: (.said.issue // false)} | tojson),
-            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"}; _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked. A question's that is not the issue's makes the
     # answer unusable; a finding's that is not there costs only it (#2598): a

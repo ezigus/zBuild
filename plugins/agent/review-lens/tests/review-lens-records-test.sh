@@ -187,6 +187,40 @@ rm -f "$_P".*; _A1="$F_HIGH"; _A2=$'LCWIPE-2: confirmed — the guard is gone'; 
 assert_contains "[LR10] an overturned finding raised again is shown to the check again" "$(cat "$_P.2" 2>/dev/null)" "an empty name wipes the whole folder"
 assert_eq "[LR10] ...and, confirmed, fails the lens" "fail" "$(_res correctness .outcome)"
 
+# LR11 (review on #2725): a field the finding's type does not list is a
+# problem the lens is asked again about, never a reply thrown away as broken.
+print_test_section "LR11–LR12: a field its type does not list; a question with no ACCEPTED IF"
+rm -rf "$A" "$_P".*; _A1="$F_HIGH"$'\nfiles: core/x.sh'; _A2="$F_HIGH"; _A3="$CHECK_OK"; _lens correctness
+assert_contains "[LR11] a field its type does not list is asked about again" "$(cat "$_P.2" 2>/dev/null)" "has no field files"
+assert_eq "[LR11] ...the answer kept: the finding stands and fails the lens" "LCWIPE-1|fail" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')|$(_res correctness .outcome)"
+# LR12: the lens marks a question with no ACCEPTED IF unchecked; its type lists it.
+_QNA=$'LCWORD: open — the artifact folder or the repository; ASSUMED: the artifact folder\ntype: question\nquote: Clean the folder'
+rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
+_A1="$_QNA"; _A2="$_QNA"; _A3=""; _lens correctness
+assert_eq "[LR12] a question with no ACCEPTED IF, twice, is kept, marked unchecked" "question|yes" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
+
+# LR13 (review on #2725): an entry naming no record is about the quoted file's
+# change records; with no change to that file, the issue's current texts.
+print_test_section "LR13: what a finding naming no record is about"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
+_chg="$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$A/build-records.json")"
+assert_eq "[LR13] quoting a changed file: that file's change records" "$_chg" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
+_A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
+_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id] | join(" ")' "$A/intake-records.json" 2>/dev/null)"
+assert_eq "[LR13] quoting a file no change touches: the issue's current texts" "yes|$_itx" \
+    "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+
+# LR14 (review on #2725): a records file that cannot be read stops the lens,
+# named — never read as "about nothing" and blamed on the reply.
+print_test_section "LR14: a records file that cannot be read"
+rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/other-records.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
+assert_eq "[LR14] the lens stops, naming the file, the model asked once" "broken|yes|1" \
+    "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *other-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

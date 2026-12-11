@@ -18,6 +18,7 @@
 # BR20 [change] (audit D5/F22) a finding of build's that names a file is about
 #             the change records that changed it, read with build's reader: the
 #             files a record lists, or the file its quote names (step work)
+# BR21 [change] a records file that cannot be read fails the write, named
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
 #              the record; found again later, the same record is reopened
 # (BR2, BR5, BR7-BR16: build-tests-result.json and build-design-result.json are
@@ -140,6 +141,14 @@ ZBUILD_RUN_ID=b10 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w10 "$A10/build-records.json"
 _v10=""; _build_findings_about_v _v10 "$A10" $'\x1fyou changed core/z.sh: it was put back'
 assert_eq "[BR20] a finding naming the file its step work quotes is about that change record" \
     "$_w10"$'\x1fyou changed core/z.sh: it was put back' "${_v10%$'\n'}"
+
+# ── BR21 (review on #2725) ───────────────────────────────────────────────────
+# A records file that cannot be read fails the write, named — never read as
+# "about nothing" and refused as the finding's shape.
+printf '{"records": [' > "$A10/intake-records.json"
+_rc21=0; _build_findings_set "$A10" all $'\x1fyou changed core/z.sh: it was put back' || _rc21=$?
+assert_eq "[BR21] a records file that cannot be read fails the write, named" "1|yes" \
+    "$_rc21|$([[ "$_BUILD_REC_FAIL" == *intake-records.json* ]] && echo yes || echo "no: $_BUILD_REC_FAIL")"
 
 cleanup_test_env
 print_test_results

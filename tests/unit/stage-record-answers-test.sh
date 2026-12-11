@@ -117,7 +117,9 @@ _w12=""; ZBUILD_RUN_ID=j12 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w12 "$L12/in/build-r
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
 jq -n --arg b "$L12/in/build-records.json" --arg r "$L12/in/intake-records.json" \
     '{inputs: {b: $b, r: $r}}' > "$L12/index.json"
-_m12="$(ZBUILD_STAGE_INPUTS="$L12/index.json" ZBUILD_ARTIFACT_DIR="$L12/art"; _m=""; zb_stage_about_map_v _m; printf '%s' "$_m")"
+_m12="$(ZBUILD_STAGE_INPUTS="$L12/index.json" ZBUILD_ARTIFACT_DIR="$L12/art"; source "$REPO_ROOT/scripts/lib/earlier-output.sh"
+    _c=(); _r=(); _eo_candidates_v _c; zb_stage_records_only_v _r "${_c[@]}" "${_c[@]}"; zb_stage_about_load
+    jq -cn "$ZB_ABOUT_MAP_JQ"'[inputs] | about_map' "${_r[@]}")"
 assert_eq "[J12] a file's change records" "$_c12" "$(jq -r '.files["core/x.sh"] | join(" ")' <<< "$_m12" 2>/dev/null)"
 assert_eq "[J12] ...and the file its quote names" "$_w12" "$(jq -r '.files["core/z.sh"] // [] | join(" ")' <<< "$_m12" 2>/dev/null)"
 assert_eq "[J12] the issue's current texts" "$_x12" "$(jq -r '.itx | join(" ")' <<< "$_m12" 2>/dev/null)"

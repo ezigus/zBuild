@@ -177,6 +177,10 @@ _BU9="$(_pw build)"
 assert_contains "[W9] the run's kinds, each with its creator and its description" "$_BU9" "- requirement, by intake: what the issue asks for"
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
     "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional)."
+# (review on #2725) An optional field is named as one, even where a file the
+# name would match is (quotes): a field name is never a file pattern.
+mkdir -p "$TEST_TEMP_DIR/glob9"; : > "$TEST_TEMP_DIR/glob9/quotes"
+assert_contains "[W9] ...an optional field named as one, wherever it runs" "$(cd "$TEST_TEMP_DIR/glob9" && _pw build)" "quote (optional)"
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
 assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R1)" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
 

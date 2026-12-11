@@ -177,7 +177,6 @@ _review_lens_run_inner() {
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
     local rc=0 st="{\"by\":\"review-lens-$lens\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"fills_about\":true}"
-    local _RL_ABOUT='{}'; zb_stage_about_map_v _RL_ABOUT "$artifact_dir"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
     # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"

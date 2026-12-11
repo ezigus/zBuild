@@ -42,8 +42,7 @@ zb_test_design() {
       # What a question is about (audit D5/F22): the issue's texts, from
       # intake's records (beside it, or ZB_TEST_INTAKE_RECORDS), as intake
       # writes them (zb_test_requirements).
-      _DESIGN_ITX=""; _zt_in="${ZB_TEST_INTAKE_RECORDS:-$dir/intake-records.json}"
-      [[ -s "$_zt_in" ]] && _DESIGN_ITX="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$_zt_in")"
+      _DESIGN_REQF="${ZB_TEST_INTAKE_RECORDS:-$dir/intake-records.json}"
       _zt_ids=""
       [[ -s "$_DESIGN_RECF" ]] && _zt_ids="$(jq -r '[.records[] | select(.state != "removed" and .state != "closed") | .id] | join(" ")' "$_DESIGN_RECF")"
       _zt_m="$(zb_rec_message engine design "$_zt_ids" "" "$_DESIGN_RECF")" || exit 1

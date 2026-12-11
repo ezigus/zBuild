@@ -56,8 +56,13 @@ _rl_prefix_v() {
 _rl_hold() {
     local out k f q w old t drop=""
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
-    out="$(jq -r --slurpfile f "$_src" --argjson ab "${_RL_ABOUT:-{\}}" "$_ZB_REC_HOLD_JQ"'
-        ($f[0] // {records: []}) as $doc
+    # The records files among the inputs the lens has read (context.sh), for
+    # what an entry is about: read after the reply by this one jq.
+    local -a _rf=(); zb_stage_records_only_v _rf ${_RL_CANDS[@]+"${_RL_CANDS[@]}"}
+    zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
+    out="$(jq -rn --slurpfile f "$_src" "$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+        input as $in | ([inputs] | about_map) as $ab | $in
+        | ($f[0] // {records: []}) as $doc
         # What an entry is about, from the quoted file (audit D5/F22).
         | def aboutof($q): ($ab.files[$q | split(" | ")[0]] // []) | if length > 0 then . else ($ab.itx // []) end; .
         # A finding is the same record only when it makes the same claim: its
@@ -103,7 +108,7 @@ _rl_hold() {
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end
             end)
-        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"}; _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One

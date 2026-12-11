@@ -206,6 +206,31 @@ _IAR_ANSWER="LOOP_COMPLETE"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
 assert_eq "[IAR11] judged again with nothing raised: it passes, the finding closed" "1|pass|closed" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
+# IAR12 (review on #2725): an entry that names no record is filled on its own,
+# even when another entry of the finding names its requirement.
+print_test_section "IAR12: one entry names no record"
+_setup s12
+_IAR_ANSWER=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPATH-1: holds — no artifact path is named\n\nIAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change RQPUSH-1 — report it\nkinds: test — test it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_eq "[IAR12] asked once, the finding kept, every entry about a record" "1|fail|0" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding") | .fields.kinds[] | select((.about | length) == 0)] | length')"
+
+# IAR13 (review on #2725): an unasked part is about the quoted file's change
+# records; a records file that cannot be read stops the stage, named.
+print_test_section "IAR13: what an unasked part is about; a file that cannot be read"
+_setup s13; zb_test_change_record "$_S/inputs" p.sh >/dev/null
+jq --arg b "$_S/inputs/build-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
+    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/build-records.json")" \
+    "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+_setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
+jq --arg b "$_S/inputs/other-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_run
+assert_eq "[IAR13] a records file that cannot be read stops the stage, named, asked once" "broken|yes|1" \
+    "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

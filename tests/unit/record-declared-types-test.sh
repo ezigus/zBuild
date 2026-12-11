@@ -22,6 +22,9 @@
 # D11 [change] setting a field its type does not list is refused
 # D12 [change] a field the kind lets every type carry (every_type: judged,
 #              answered, set by the shared check) is not refused
+# D14 [change] (review on #2725) a write the declarations refuse names the
+#             change it refuses (change N: ...), as every other refusal of a
+#             change does, so a reply's take asks the model again
 # D13 [change] an optional field is read as written, never as a file pattern:
 #              run where a file matches quote? (quotes), it stays quote
 set -uo pipefail
@@ -113,6 +116,16 @@ assert_contains "[D11] ...naming the field" "$_why" "severity"
 print_test_section "D12: a field every type of the kind may carry"
 _rc=0; _why="$(zb_rec_field "$A/maker-records.json" maker MKCHCK-1 judged '"r1.1"' 2>&1)" || _rc=$?
 assert_eq "[D12] judged, which every finding may carry, is set on a typed finding" "0|" "$_rc|$_why"
+
+print_test_section "D14: a refused change is named by its place"
+_ops14="$(jq -cn --argjson k "$K" '[{op: "new", kind: "finding", code: "MKOKAY", text: "fine", fields: {type: "checked", kinds: $k, check: "c"}},
+    {op: "new", kind: "finding", code: "MKXTRA", text: "an extra field", fields: {type: "checked", kinds: $k, check: "c", files: ["a"]}}]')"
+_o14="$(zb_rec_apply "$A/maker14-records.json" maker "$_ops14" 2>&1)"; _rc14=$?
+assert_eq "[D14] a field its type does not list is refused as the change that wrote it" "1|yes" \
+    "$_rc14|$([[ "$_o14" == *"change 2: MKXTRA-1: a checked has no field files"* ]] && echo yes || echo "no: $_o14")"
+_o14="$(zb_rec_apply "$A/maker14-records.json" maker "$(jq -cn '[{op: "new", kind: "finding", code: "MKMISS", text: "no check", fields: {type: "checked", kinds: []}}]' | jq -c --argjson k "$K" '.[0].fields.kinds = $k')" 2>&1)"; _rc14=$?
+assert_eq "[D14] ...and a missing required field too" "1|yes" \
+    "$_rc14|$([[ "$_o14" == *"change 1: MKMISS-1: a checked needs check"* ]] && echo yes || echo "no: $_o14")"
 
 print_test_section "D13: field names are never file patterns"
 mkdir -p "$TEST_TEMP_DIR/globdir"; : > "$TEST_TEMP_DIR/globdir/quotes"

@@ -313,7 +313,7 @@ issue_acceptance_run() {
     local rc=0
     # What a finding the reply names no record for is about (audit D5/F22,
     # never none): the issue's texts, and each changed file's change records.
-    local _IA_ABOUT='{}'; zb_stage_about_map_v _IA_ABOUT "$art"
+    local _IA_ART="$art"
     _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"],\"fills_about\":true}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?

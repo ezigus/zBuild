@@ -131,7 +131,7 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
 # stage (#2550) — so the next is past it; null takes none.
 # What the manifest of the stage does not let it write ($d from _zb_rec_decl_v):
 # another prefix, a kind it does not create, a type it does not declare, a
-# missing required field, a field its type does not list. Null when none.
+# missing required field, a field its type does not list: {id, msg}, or null.
 def declerr($d):
   first(.records[] as $r
     | (if $r.id[0:2] != $d.prefix then "\($r.id): \($by)'"'"'s ids start with \($d.prefix)"
@@ -145,7 +145,7 @@ def declerr($d):
              | if ($miss | length) > 0 then "\($r.id): a \($t) needs \($miss | join(", "))"
                elif ($extra | length) > 0 then "\($r.id): a \($t) has no field \($extra | join(", "))"
                else null end end end)
-    | select(. != null)) // null;
+    | select(. != null) | {id: $r.id, msg: .}) // null;
 def new($k; $code; $text; $fields; $num; $taken):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
@@ -299,7 +299,11 @@ _zb_rec_update() {
                 elif \$old.asked != null then .store.asked = \$old.asked else . end) end
         # A change never leaves the file one that cannot be used.
         | if .store != null and ((.store | sound) | not) then {error: \"the change would leave the file unusable; nothing written\"} else . end
-        | if .store != null and (.store | declerr(\$decl)) != null then {error: (.store | declerr(\$decl))} else . end
+        # Named by the change that wrote the record (its id is that change's
+        # out), as every refusal of a change is, so a take asks again.
+        | if .store == null then . else (.store | declerr(\$decl)) as \$de
+            | if \$de == null then . else ((.out // \"\" | tostring | split(\" \") | index(\$de.id)) as \$n
+                | {error: (if \$n != null then \"change \\(\$n + 1): \\(\$de.msg)\" else \$de.msg end)}) end end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
           else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
