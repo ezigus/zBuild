@@ -76,7 +76,7 @@ _ia_hold() {
                 elif $t != "unasked" and $t != "question" and ($shown | length) > 0 and ($shown | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is about \(if $ab == "" then "nothing" else $ab end): a finding is about one requirement or limit shown to you: about: <its id>"]
                 elif $t == "unmet" and ($lm | index($ab)) != null then .hard += ["line \($o.line): \($o.code) is unmet and about the limit \($ab): a limit the change breaks is broken-limit"]
                 elif $t == "broken-limit" and ($lm | index($ab)) == null then .hard += ["line \($o.line): \($o.code) is broken-limit and about \($ab), which is not a limit: a requirement not met is unmet"]
-                elif ($t | IN("unmet", "broken-limit")) and ($fx | IN("", "change", "design-part", "test") | not) then .hard += ["line \($o.line): \($o.code) has fix: \($fx): the kind that must change is change, design-part or test"]
+                elif ($t | IN("unmet", "broken-limit")) and ($fx | IN("", "change", "design-part", "test") | not) then .hard += ["line \($o.line): \($o.code) has fix: \($fx): what must change is change, design-part or test"]
                 elif $t == "question" and ($fx | IN("", "issue-text") | not) then .hard += ["line \($o.line): \($o.code) is a question: what must change is the issue'"'"'s text, with no fix: line"]
                 elif ($it | length) == 0 and ($t == "question" or $ab == "") then .hard += ["line \($o.line): \($o.code) is about the issue, and no issue text is shown to be about: leave it out"]
                 else

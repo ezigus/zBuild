@@ -70,7 +70,7 @@ _lens() { ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="m
 _calls() { cat "$_RQ/n"; }
 
 print_test_section "L1: a quote holding \\n"
-_reset "${PX}GRD: open — the guard misses a two-line form — ACCEPTED IF: a guard catches the two-line form\\ntype: finding\\nseverity: medium\\ncategory: coverage\\nintroduced: true\\ntrigger: a later change writes the value on one line\\nkinds: test\\nquote: tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\\\n' > \"\$_zbp_inject\""
+_reset "${PX}GRD: open — the guard misses a two-line form — ACCEPTED IF: a guard catches the two-line form\\ntype: finding\\nseverity: medium\\ncategory: coverage\\nintroduced: true\\ntrigger: a later change writes the value on one line\\nfix: test\\nquote: tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\\\n' > \"\$_zbp_inject\""
 _lens
 assert_eq "[L1] the quote is kept as written, its \\n two characters" \
     "tests/guard.sh | printf '    Darwin)  ZBUILD_PLATFORM=macos ;;\\n' > \"\$_zbp_inject\"" "$(jq -r '.records[0].fields.quote' "$rec" 2>/dev/null)"
@@ -100,7 +100,7 @@ assert_eq "[#2640/SPEC-3] ...and its answer read as one line, as the other check
 rm -f "$A"/lens-rl*.json
 _reset "${PX}ONEQ: open — first reading; ASSUMED: a — ACCEPTED IF: the issue says\\ntype: question\\nquote: Guard the platform line\\n\\n${PX}TWOQ: open — second reading; ASSUMED: b — ACCEPTED IF: the issue says\\ntype: question\\nquote: The host is the target"
 _lens
-_reset "${PX}ONEQ-1: open — not needed: the requirement is gone\\nquote: Guard the platform line\\n\\n${PX}TWOQ-1: open — still unclear\\n\\n${PX}AFTR: open — the guard misses a form — ACCEPTED IF: every form is guarded\\ntype: finding\\nseverity: low\\ncategory: logic\\nintroduced: true\\ntrigger: any run\\nkinds: change\\nquote: tests/guard.sh | echo \"second line\""
+_reset "${PX}ONEQ-1: open — not needed: the requirement is gone\\nquote: Guard the platform line\\n\\n${PX}TWOQ-1: open — still unclear\\n\\n${PX}AFTR: open — the guard misses a form — ACCEPTED IF: every form is guarded\\ntype: finding\\nseverity: low\\ncategory: logic\\nintroduced: true\\ntrigger: any run\\nfix: change\\nquote: tests/guard.sh | echo \"second line\""
 _lens
 assert_eq "[#2640/SPEC-3] a not-needed block, an open line and a finding after them" "closed|open|1" \
     "$(jq -r '[.records[] | select(.fields.type == "question")] | map(.state) | join("|")' "$rec" 2>/dev/null)|$(jq -r '[.records[] | select(.fields.type == "finding")] | length' "$rec" 2>/dev/null)"

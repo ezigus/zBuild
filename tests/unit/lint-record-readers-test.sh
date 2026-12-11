@@ -17,9 +17,10 @@
 #             function name); only the exact stand-in passes, never a comment
 # RR6 [change] kinds and result names are one key space: one declares each
 # RR7 [change] a stand-in names a key whose reader defines its function
-# RR8 [change] (audit D5/F22) a finding's entry naming a kind reads no record:
-#             built ({kind: "<kind>", about: ...}) or set (.kind = "<kind>")
-#             passes; a record selected by its kind still fails
+# RR8 [change] (audit D5/F22, A2) a finding's fix naming a kind reads no
+#             record: built (fix: "<kind>"), set (.fields.fix = "<kind>") or
+#             compared (.fields.fix == "<kind>") passes; a record selected
+#             by its kind still fails
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -64,10 +65,10 @@ _one "scripts/lib/a.sh" '{"kind": "thing"}'; assert_eq "[RR4] a space after the 
 _one "core/pipeline/sub/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] a file in a deeper folder fails" "1" "$_rc"
 _one "plugins/agent/user/lib/deep/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] ...in a plugin's deeper folder too" "1" "$_rc"
 _one "scripts/lib/a.sh" 'printf "thing done\n"; kind=x'; assert_eq "[RR4] the word alone, unquoted, passes" "0" "$_rc"
-_one "scripts/lib/a.sh" '.fields.kinds = ["thing"]'; assert_eq "[RR4] a finding naming the kind that must change (kinds) passes" "0" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'.fields.kinds = [{kind: "thing", about: $ids, text: "fix it"}]'"'"''; assert_eq "[RR8] a finding's entry built naming the kind passes" "0" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'.fields.kinds = [.fields.kinds[] | .kind = "thing"]'"'"''; assert_eq "[RR8] ...or set to it passes" "0" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'[.records[] | select(.kind == "thing")] | .fields.kinds = [{kind: "thing", about: $ids}]'"'"''; assert_eq "[RR8] a record selected by its kind beside an entry still fails" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing"} | .kind = "finding"'"'"''; assert_eq "[RR8] a finding's fix built naming the kind passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.fields.fix = "thing" | .kind'"'"''; assert_eq "[RR8] ...or set to it passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix == "thing") | .kind'"'"''; assert_eq "[RR8] ...or compared with it passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'[.records[] | select(.kind == "thing")] | .fields.fix = "thing"'"'"''; assert_eq "[RR8] a record selected by its kind beside a fix still fails" "1" "$_rc"
 mkdir -p "$R/plugins/agent/maker2/lib"; printf 'id: maker2\nrecords:\n  creates: [thing]\n  reader: lib/reader.sh\n' > "$R/plugins/agent/maker2/manifest.yaml"
 : > "$R/plugins/agent/maker2/lib/reader.sh"; _lint
 assert_eq "[RR4] two stages that create one kind fail" "1" "$_rc"

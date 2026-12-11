@@ -95,7 +95,7 @@ decision you can make yourself. It is shown to the people who can answer it."
 ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design means is the design's to settle, never yours. Never decide the issue's meaning yourself.
 Work to the design. Work to the reading a stage took in a question under Previous work: one you think wrong is a finding for the stage that raised it, never a silent override. When the design leaves something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
     <its id>: not-mine — design must <what design must settle>: <why>
-    kinds: design-part"
+    fix: design-part"
 
 # The old form (#2508): groups 1 id, 2 question, 3 assumed.
 _ZB_UNCLEAR_RE='^[[:space:]]*UNCLEAR:[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*(.*[^[:space:]])[[:space:]]*$'

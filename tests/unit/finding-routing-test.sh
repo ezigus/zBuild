@@ -19,7 +19,7 @@
 #              named, every creator of the kind; an id of a kind it does not
 #              name routes nowhere (it is what the finding is about, nothing
 #              more); a kind no stage of the run creates targets none ("-")
-# FR3 [change] a not-mine answer re-points it (its about or kinds) while it is
+# FR3 [change] a not-mine answer re-points it (its about or fix) while it is
 #              its stage's latest answer; a later answer takes it back
 # FR4 [change] a record that is not a finding has no targets: every stage that
 #              sees its kind is shown it
@@ -77,17 +77,19 @@ TA="$T/test-author-records.json"; BU="$T/build-records.json"; TE="$T/test-record
 _t="" _c="" _f1="" _f2="" _f3="" _f4="" _f5="" _f6=""
 zb_rec_new_v _t "$TA" test-author test TATSTA "the a test" '{"file": "tests/a-test.sh"}'
 zb_rec_new_v _c "$BU" build change BUCHNG "the change to a.sh" '{"files": ["a.sh"]}'
-zb_rec_new_v _f1 "$TE" test finding TEAAAA "a-test fails on a.sh" "$(jq -cn --arg t "$_t" --arg c "$_c" '{kinds: [{kind: "test", about: [$t], text: "fix it"}, {kind: "change", about: [$c], text: "fix it"}]}')"
+# A finding is about one record (audit A2): a failure two records may fix is two findings.
+zb_rec_new_v _f1 "$TE" test finding TEAAAA "a-test fails on a.sh" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test"}')"
+_f1b=""; zb_rec_new_v _f1b "$TE" test finding TEAAAA "a-test fails on a.sh" "$(jq -cn --arg c "$_c" '{about: $c, fix: "change"}')"
 zb_rec_new_v _f2 "$TE" test finding TEBBBB "no test proves it" '{"about": "DSSTEP-1", "fix": "test"}'
-zb_rec_new_v _f3 "$TE" test finding TECCCC "the code a-test runs is wrong" "$(jq -cn --arg t "$_t" '{kinds: [{kind: "change", about: [$t], text: "fix it"}]}')"
+zb_rec_new_v _f3 "$TE" test finding TECCCC "the code a-test runs is wrong" "$(jq -cn --arg t "$_t" '{about: $t, fix: "change"}')"
 zb_rec_new_v _f4 "$TE" test finding TEDDDD "the design part is missing" '{"about": "DSSTEP-1", "fix": "design-part"}'
 zb_rec_new_v _f5 "$TE" test finding TEEEEE "fixed long ago" '{"about": "DSSTEP-1", "fix": "change"}'; zb_rec_move "$TE" test "$_f5" closed
-zb_rec_new_v _f6 "$TE" test finding TEFFFF "a-test asserts the wrong value" "$(jq -cn --arg t "$_t" '{kinds: [{kind: "test", about: [$t], text: "fix it"}]}')"
+zb_rec_new_v _f6 "$TE" test finding TEFFFF "a-test asserts the wrong value" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test"}')"
 _targets() {   # <id> — the targets drawn with the finding's line
     local _o=""; zb_rec_render_lines_v _o "finding test change" "$MK" "$TA" "$BU" "$TE" || { echo "rc $?"; return; }
     awk -F'\037' -v id="- $1 " 'index($3, id) == 1 { print $2 }' <<< "$_o"
 }
-assert_eq "[FR2] named records of each kind it names: their creators" "test-author build" "$(_targets "$_f1")"
+assert_eq "[FR2] the record it is about, of the kind it names: its creator" "test-author|build" "$(_targets "$_f1")|$(_targets "$_f1b")"
 assert_eq "[FR2] a kind with none named: every creator of the kind" "test-author" "$(_targets "$_f2")"
 assert_eq "[FR2] an id of a kind it does not name routes nowhere; its kind's creators do" "build" "$(_targets "$_f3")"
 assert_eq "[FR2] a kind no stage of the run creates: no target" "-" "$(_targets "$_f4")"
@@ -104,11 +106,11 @@ assert_eq "[FR2] none named: every creator of the kind" "test-author design" "$(
 # ── FR3 ──────────────────────────────────────────────────────────────────────
 _ans() { zb_rec_answer "$TA" test-author "$(zb_rec_message engine test-author "$_f6" "" "$TE")" "$_f6" "$1" "$2" "${3:-{\}}" > /dev/null; }
 assert_eq "[FR3] before any answer: the test's creator" "test-author" "$(_targets "$_f6")"
-_ans not-mine "the code returns the wrong value" '{"kinds": ["change"]}'
+_ans not-mine "the code returns the wrong value" '{"fix": "change"}'
 assert_eq "[FR3] a not-mine answer re-points it to a kind: its creators too" "test-author build" "$(_targets "$_f6")"
 _ans fixed "the assertion was wrong after all; fixed"
 assert_eq "[FR3] a later answer from the same stage takes it back" "test-author" "$(_targets "$_f6")"
-_ans not-mine "BUCHNG-1 broke it" "$(jq -cn --arg c "$_c" '{about: [$c]}')"
+_ans not-mine "BUCHNG-1 broke it" "$(jq -cn --arg c "$_c" '{about: $c}')"
 assert_eq "[FR3] ...or re-points it to a named record: its creator" "test-author build" "$(_targets "$_f6")"
 
 # ── FR4 ──────────────────────────────────────────────────────────────────────
@@ -121,14 +123,14 @@ assert_eq "[FR5] a stage that stops the run on findings about its records is mar
     "change:build finding:test-author,build,test requirement:intake test:test-author @RQ:intake @TA:test-author @BU:build @TE:test !intake" "$MK5"
 IN5="$T/intake-records.json"; TE5="$T/test5-records.json"; _q="" _h="" _k=""
 zb_rec_new_v _q "$IN5" intake requirement RQFLAG "add a flag"
-zb_rec_new_v _h "$TE5" test finding TEREQQ "RQFLAG-1 contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{kinds: [{kind: "requirement", about: [$q], text: "fix it"}]}')"
+zb_rec_new_v _h "$TE5" test finding TEREQQ "RQFLAG-1 contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
 zb_rec_new_v _k "$TE5" test finding TETEST "no test proves it" '{"about": "DSSTEP-1", "fix": "test"}'
 _why=""; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"; _rc=$?
 assert_eq "[FR5] an open finding meant for that stage stops the run: its id and text" "0|$_h: RQFLAG-1 contradicts the code's exit codes" "$_rc|$_why"
 zb_rec_move "$TE5" test "$_h" closed
 _why="x"; zb_records_stop_reason_v _why "$TE5" "$MK5" "$IN5" "$TE5"
 assert_eq "[FR5] closed, and one meant for a stage that does not stop: none" "" "$_why"
-_s5=""; zb_rec_new_v _s5 "$IN5" intake finding RQASKQ "is the flag on by default?" "$(jq -cn --arg q "$_q" '{kinds: [{kind: "requirement", about: [$q], text: "fix it"}]}')"
+_s5=""; zb_rec_new_v _s5 "$IN5" intake finding RQASKQ "is the flag on by default?" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
 _why="x"; zb_records_stop_reason_v _why "$IN5" "$MK5" "$IN5" "$TE5"
 assert_eq "[FR5] a finding the stopping stage raises about its own records (its question) is no stop: it is meant for no other stage" "" "$_why"
 _why="x"
@@ -141,7 +143,7 @@ assert_eq "[FR5] no stage of the run stops on findings: none, and no program run
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 A6="$T/a6"; mkdir -p "$A6"; _h6=""
 zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
-zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{kinds: [{kind: "requirement", about: [$q], text: "fix it"}]}')"
+zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )
 assert_eq "[FR6] a try with an open finding a person must fix ends misconfigured, naming it" "misconfigured|yes" \

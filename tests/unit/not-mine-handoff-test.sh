@@ -21,7 +21,7 @@
 # (#2679: a lens's findings are records; one about a test file names the kind
 #  test, whatever kind the lens wrote, and so reaches test-author)
 # (N3-N6, N8-N12, N15: build's and test-author's answers are re-pointed by the
-#  kinds: line they write, not by their words — record-reply-test.sh,
+#  fix: line they write, not by their words — record-reply-test.sh,
 #  build-reply-form-test.sh BR2, test-author-reply-form-test.sh.)
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,7 +55,7 @@ print_test_section "N1-N2: a lens finding about a test file"
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n1 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
-    _k() { jq -r --arg k "$1" '[.records[]? | select(.kind == "finding" and any(.fields.kinds[]?; .kind == $k)) | .text] | join(" ")' "$A/lens-n1-records.json" 2>/dev/null; }
+    _k() { jq -r --arg k "$1" '[.records[]? | select(.kind == "finding" and .fields.fix == $k) | .text] | join(" ")' "$A/lens-n1-records.json" 2>/dev/null; }
     echo "N1|$(_k test)"
     echo "N2|$(_k change)"
 ) > "$TEST_TEMP_DIR/n12.out" 2>/dev/null
@@ -65,7 +65,7 @@ _n2="$(_l N2 n12.out)"
 assert_contains "[N2] the code file's goes to build" "$_n2" "CODE-FILE-FINDING"
 if [[ "$_n2" == *TEST-FILE-FINDING* ]]; then assert_fail "[N1] ...and not to build" "$_n2"; else assert_pass "[N1] ...and not to build"; fi
 
-print_test_section "N7: the kinds: form each is told"
+print_test_section "N7: the fix: form each is told"
 (
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
@@ -74,8 +74,8 @@ print_test_section "N7: the kinds: form each is told"
     source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
     _t=""; _ta_records_instructions_v _t "$TEST_TEMP_DIR/r.txt"; printf 'N7|%s\n' "${_t//$'\n'/ }"
 ) > "$TEST_TEMP_DIR/n7.out" 2>/dev/null
-assert_contains "[N7] build names the kind that must change: the test or design's part" "$(_l N7b n7.out)" "kinds: <the kind that must change: test for a test, design-part for the design>"
-assert_contains "[N7] test-author names the kind: the code or design's part" "$(_l N7 n7.out)" "kinds: <the kind that must change: change for the code, design-part for the design>"
+assert_contains "[N7] build names the kind that must change: the test or design's part" "$(_l N7b n7.out)" "fix: <the kind that must change: test for a test, design-part for the design>"
+assert_contains "[N7] test-author names the kind: the code or design's part" "$(_l N7 n7.out)" "fix: <the kind that must change: change for the code, design-part for the design>"
 
 print_test_section "N13-N14: the test folders list, and fix: design"
 (
@@ -96,7 +96,7 @@ assert_eq "[N13] read as bash reads them: ta yes, tc no, spec\\x matches specx" 
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n14 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n14 "" "$A/diff.patch" "$A/lens-n14.json" "$A" ) >/dev/null 2>&1
-    echo "N14|$(jq -r '[.records[]? | select(.kind == "finding" and any(.fields.kinds[]?; .kind == "test")) | .text] | join(" ")' "$A/lens-n14-records.json" 2>/dev/null)"
+    echo "N14|$(jq -r '[.records[]? | select(.kind == "finding" and .fields.fix == "test") | .text] | join(" ")' "$A/lens-n14-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/n14.out" 2>/dev/null
 assert_contains "[N14] a fix: design finding about a test file goes to test-author" "$(_l N14 n14.out)" "DESIGN-WORD-TEST-FILE"
 
