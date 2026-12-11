@@ -341,7 +341,7 @@ Test-author still answers every finding with `ANSWER <id>:` lines (decided with 
 
 ## Amendment 2026-12-09 (#2679) — §6: the answers bridge goes
 
-Issue-acceptance and the lenses keep records (ADR-077, amended 2026-12-09), so every stage answers another stage's finding on the record, in its own records file — fixed, wrong, or not mine with the `kinds:` that must change — told the one answer form. The answers bridge, and the outputs a not mine was handed on through (a stage's output on a kind's findings topic), go. A not mine re-points the finding to the stages that create the kind it names; the raiser is shown every answer, and only its validator closes the finding.
+Issue-acceptance and the lenses keep records (ADR-077, amended 2026-12-09), so every stage answers another stage's finding on the record, in its own records file — fixed, wrong, or not mine with the `fix:` naming the kind that must change (`kinds:` until ADR-077's audit A2 amendment, 2026-12-11) — told the one answer form. The answers bridge, and the outputs a not mine was handed on through (a stage's output on a kind's findings topic), go. A not mine re-points the finding to the stages that create the kind it names; the raiser is shown every answer, and only its validator closes the finding.
 
 ## Amendment 2026-12-10 (#2679 follow-up) — §6: no answer is read from a result
 

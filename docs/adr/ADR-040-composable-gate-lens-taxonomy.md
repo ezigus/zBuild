@@ -774,7 +774,7 @@ Enforced by: `tests/unit/tests-lens-and-rules-test.sh` O2 (the correctness chart
 
 ## Amendment 2026-12-09 (#2679) — §3: a lens finding names the kinds that must change
 
-A lens's finding or suspicion is a record whose `kinds:` names what must change (ADR-038, amended 2026-12-09): `change` for the code (build), `test` for its tests (test-author), `design-part` for the design, `issue-text` for the issue itself. It reaches only the stages that create those kinds. A finding about a test file names the test whatever it said (#2599).
+A lens's finding or suspicion is a record whose `fix:` names the one kind that must change (ADR-038, amended 2026-12-09; `fix:` in place of `kinds:`, ADR-077 audit A2, 2026-12-11): `change` for the code (build), `test` for its tests (test-author), `design-part` for the design, `issue-text` for the issue itself. It reaches only the stages that create those kinds. A finding about a test file names the test whatever it said (#2599).
 
 How a suspicion is sent once a run changes with it: the lens no longer keeps `sent_suspicions` in its result, reads no run-start marker, and has no `suspicions.sh`. A suspicion is a record; it fails the lens only in the round its record was raised (its first history entry's run and try), and raised again it is the same record (one claim, one record).
 

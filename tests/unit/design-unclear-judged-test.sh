@@ -25,6 +25,8 @@
 #              is not in the issue, is left out and noted; a good one is kept
 # DU7 [change] design's writer is told the one form and the rule
 # DU8 [change] a question is not one of the design's decisions
+# DU9 [change] (audit A2) a confirmed question goes back to open when the
+#              issue's text changes, and the check judges it again
 # (#2678: design's questions are its records, judged by its validator)
 set -uo pipefail
 
@@ -91,6 +93,16 @@ assert_eq "[DU2] the check retires the question, with the issue's words" "closed
 print_test_section "DU3: an open question"
 _fresh; _run "$OK"$'\n\nDSASKQ-1: confirmed — the issue still leaves it open'
 assert_eq "[DU3] taken, the question confirmed: it still stands" ":confirmed" "$_DESIGN_VAL_OUTCOME:${FX%%|*}"
+
+print_test_section "DU9: the issue's text changes"
+# The issue edited: intake's own writer supersedes its texts (a new paragraph).
+( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+  _t=""; _ireq_texts_v _t '{"title":"the issue","body":"The holder is in the run-status comment.\n\nIt names the run."}'
+  _ireq_texts_records_write "$RF" "$_t" ) >/dev/null 2>&1
+# Only the question is judged again: the requirement and the part still hold.
+_run 'DSASKQ-1: confirmed — the issue still leaves it open'
+assert_eq "[DU9] confirmed, the issue then changed: back to open, the check shown it and asked again" ":confirmed|1|yes" \
+    "$_DESIGN_VAL_OUTCOME:${FX%%|*}|$(_calls)|$(grep -qF "DSASKQ-1: open" "$_P_FILE" && echo yes || echo no)"
 
 print_test_section "DU4: asked again"
 _fresh; _run "$OK"
