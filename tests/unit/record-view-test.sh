@@ -28,10 +28,10 @@
 #             in a put-back never matches), kept apart, never merged; no record
 #             carries a verdict or a settled mark (decided with the user,
 #             2026-12-05: there are no verdicts)
-# V9 [change] (#2678) a stage's "holds" on a record (rec_held) stands while the
-#             record is as it was judged: a note that leaves its words as they
-#             are keeps it; a note that changes its words, a move or a field
-#             change does not
+# V9 [change] (#2678; audit A2: a status, no notes) a stage's "holds" on a
+#             record (rec_held) stands while the record is as it was judged:
+#             its words said again keep it; new words, a move or a field
+#             change do not
 # V10 [change] (ADR-072 §5, decided with the user 2026-12-07) a record its
 #             check refused counts as judged while it is unchanged — unless the
 #             stage answered that finding and the check has not seen the answer
@@ -345,14 +345,15 @@ assert_eq "[V8] an open finding whose kinds no stage of the run creates is named
 _c9=""; BU9="$T/records-build-9.json"; zb_rec_new_v _c9 "$BU9" build change BUSTEP "not needed: the old code reads it"
 zb_rec_apply "$BU9" build '[{"op":"move","id":"'"$_c9"'","to":"done","at":"open"}]' > /dev/null
 _held() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
-_note9() { zb_rec_apply "$BU9" build '[{"op":"note","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
-_note9 "holds"
-assert_eq "[V9] noted holds: held" "held" "$(_held)"
+_note9() { zb_rec_apply "$BU9" build '[{"op":"reword","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
+_hold9() { zb_rec_answer "$BU9" build "$(zb_rec_message engine build "$_c9" "" "$BU9")" "$_c9" holds "checked" > /dev/null; }
+_hold9
+assert_eq "[V9] its stage's holds: held" "held" "$(_held)"
 _note9 "not needed: the old code reads it"
-assert_eq "[V9] a note with the same words keeps it" "held" "$(_held)"
+assert_eq "[V9] its words said again keep it" "held" "$(_held)"
 _note9 "not needed: the tests pass"
-assert_eq "[V9] a note that changes its words does not" "not" "$(_held)"
-_note9 "holds"
+assert_eq "[V9] new words do not" "not" "$(_held)"
+_hold9
 zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"quote","value":"x | y"}]' > /dev/null
 assert_eq "[V9] ...nor does a field change" "not" "$(_held)"
 

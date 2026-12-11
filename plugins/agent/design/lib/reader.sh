@@ -127,9 +127,10 @@ _ZBD_JQ='def one: gsub("[\u0000-\u001f\u007f]"; " ");
               elif $f.type == "step" then ["P", .id, words, ($f.areas | list(", ")),
                   ([($f.serves // [])[] | strings | scan("[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]+")] | reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end) | join(" ")),
                   ([rec_lastmove] + [($f.serves // [])[] | $by[.] | select(. != null) | rec_lastmove] | join("+")),
-                  (. as $r | ($r | rec_chg) as $c
-                    | (([$r.history[0:([$c.i, 0] | max)][]? | select(rec_status | not) | .text // empty] | last) // $r.text) as $before
-                    | if $c.i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
+                  # Its words before its latest change, when that change gave new words.
+                  (. as $r | ((.history // []) | length - 1) as $i
+                    | (([$r.history[0:([$i, 0] | max)][]? | .text // empty] | last) // $r.text) as $before
+                    | if $i > 0 and $before != ($r | rec_words) then $before | one else "" end)]
               elif $f.type == "supersedes" then ["U", ($f.path // "" | one), ($f.tag // "" | one), words]
               elif $f.type == "title" then ["T", words]
               elif $f.type == "decision" then ["D", words]

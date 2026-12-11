@@ -6,12 +6,12 @@
 # Why: each stage read its model's reply with a parser of its own; an unknown
 # id or a missing owed answer was dropped by some and re-asked by others. A
 # model never writes JSON (ADR-060): it writes plain lines. Each stage keeps its
-# own records (#2677): a line on its own record moves or notes it, a line on
+# own records (#2677): a line on its own record moves or rewords it, a line on
 # another stage's record is an answer kept in its own file.
 #
 # P1 [change] a new record's line makes it in the stage's file, its kind from
 #             its kind: line or the stage's first kind, its fields below
-# P2 [change] a line on the stage's own record moves it, or notes it in its
+# P2 [change] a line on the stage's own record moves it, or rewords it in its
 #             state now; on another stage's record it is an answer, with the
 #             state the message showed, and why, accepted if and quote
 # P3 [change] a line starting "| " carries on, any other is a problem; a blank
@@ -29,7 +29,7 @@
 # P10 [change] a field its kind marks lines is written one item a line, in
 #             order, never split at a comma; drawn back one line an item
 # P11 [change] a stage whose spec says edits: true changes a set field of its
-#             own record under a move or a note (a change); any other only
+#             own record under a move or a rewording (a change); any other only
 #             fills an empty one
 # P12 [change] under a not-mine answer, kinds: names the kinds that must change
 #             (each a kind of the rules), kept with the answer: it re-points it
@@ -150,7 +150,7 @@ assert_eq "[P2] a line on another stage's record is an answer, with the state sh
 assert_eq "[P2] a line on the stage's own record moves it" '{"op":"move","id":"BUTRAP-1","at":"open","to":"done","note":{"text":"the trap is in"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _parse "$_f1: fixed — x
 $_c1: open — still working on it"
-assert_eq "[P2] naming its state now notes it" '{"op":"note","id":"BUTRAP-1","at":"open","note":{"text":"still working on it"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
+assert_eq "[P2] naming its state now rewords it (audit A2: no notes)" '{"op":"reword","id":"BUTRAP-1","at":"open","note":{"text":"still working on it"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _ask_ok() { printf '%s\n' "$_f1: fixed — released in the trap" "$_c1: done — the trap is in"; }
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok "the prompt")"; _rc=$?
 assert_eq "[P2] a take writes the answer in the stage's own file and moves its own record" "0|fixed|open|done" \

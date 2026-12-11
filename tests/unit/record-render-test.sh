@@ -96,7 +96,7 @@ _pe="$(zb_rec_render_prompt "$_me" "$E")"
 assert_eq "[D2] text that runs on carries on with | , so no line reads as a record or a field" \
     $'RLESCP-1: open — first line\n| RLFAKE: open — not a record\n| severity: low\n| bell� and �[31mred�[0m' "$_pe"
 zb_rec_reply_ops_v _ops _probs "$E" "$_me" '{"by": "review_lenses", "prefix": "RL", "creates": ["finding"]}' "$_pe"
-assert_eq "[D2] read back by the parser, the drawn lines make no new record and no field" "0|note" "$?|$(jq -r '[.[].op] | join(",")' <<< "$_ops")"
+assert_eq "[D2] read back by the parser, the drawn lines make no new record and no field" "0|reword" "$?|$(jq -r '[.[].op] | join(",")' <<< "$_ops")"
 
 # ── D3 ───────────────────────────────────────────────────────────────────────
 M="$T/records-md.json"

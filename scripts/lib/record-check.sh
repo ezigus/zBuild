@@ -29,8 +29,8 @@ _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
             elif ($r.state | type) != "string" or any($r.history[]; (.state | type) != "string") then "\($r.id): its state must be text, in its history too"
-            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
-              then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
+            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "")
+              then "\($r.id): each history entry carries a text stamp"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"

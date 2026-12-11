@@ -11,8 +11,9 @@
 # checks on a new record (a SPEC's tag, a requirement's limit) went unchecked,
 # and a control character in a field fooled a reader that splits on it.
 #
-# W1 [change] a holds note on a stage's own record is its check's status: a
-#             writing call's is a problem; the check's (closes) is a note
+# W1 [change] holds on a stage's own record is its check's status (audit A2:
+#             an answer, no notes): a writing call's is a problem; the check's
+#             (closes) is an answer; words that only mention holds are words
 # W2 [change] a finding's fields are its check's: a writing call that changes
 #             one is a problem; the check's change is kept
 # W3 [change] a new finding in a closed state is the check's: a writing call's
@@ -25,10 +26,10 @@
 # W6 [change] (decided with the user 2026-12-07: as on main, ADR-072 §5) a
 #             writing call answers a finding its own check raised — fixed, wrong
 #             or not mine, saying why — kept as an answer in its own file; the
-#             answer closes nothing; only a finding its check call raised
-#             (validator:) is answered, never a script check's, and with no
-#             kinds: (it goes to the check alone); any other record of its own
-#             is still moved or noted, never answered
+#             answer closes nothing; any finding of its own, whichever check
+#             raised it (audit A2, decided with the user 2026-12-11: no type
+#             marks it), with no kinds: (it goes to the check alone); any other
+#             record of its own is moved or reworded, never answered
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,12 +56,12 @@ _rd() {   # <stage> <reply> — the parser's ops and problems for build's file
 }
 
 print_test_section "W1: holds is the check's status"
-_rd "$WR" "$_c1: open — holds"
-assert_contains "[W1] a writing call's holds note on its own record is a problem" "$_probs" "line 1: holds is a check's status"
-_rd "$CK" "$_c1: open — holds: the step is done"
-assert_eq "[W1] ...the check's is a note" "|note" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
+_rd "$WR" "$_c1: holds — the step is done"
+assert_contains "[W1] a writing call's holds on its own record is a problem" "$_probs" "line 1: holds is a check's status"
+_rd "$CK" "$_c1: holds — the step is done"
+assert_eq "[W1] ...the check's is an answer" "|answer|holds" "$_probs|$(jq -r '.[0].op' <<< "$_ops")|$(jq -r '.[0].state' <<< "$_ops")"
 _rd "$WR" "$_c1: open — still on it: holds the lock now"
-assert_eq "[W1] ...words that only mention holds later are a writer's note" "|note" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
+assert_eq "[W1] ...words that only mention holds are new words" "|reword" "$_probs|$(jq -r '.[0].op' <<< "$_ops")"
 
 print_test_section "W2: a finding's fields are its check's"
 _rd "$WR" $'BUCHCK-1: open — I will look at it\ntype: note'
@@ -99,7 +100,7 @@ assert_eq "[W6] ...kept in its own file, the finding still open" "0|wrong|open" 
 _g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" '{"type":"own-check","check":"build-check","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
 _m6b="$(zb_rec_message engine build "$_c1 $_f1 $_g1" "" "$BU")"
 o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_g1: wrong — it belongs to a step"
-assert_contains "[W6] ...a finding of its script check (no check call reads answers) is not answered" "$p6" "line 1:"
+assert_eq "[W6] ...a finding of its script check is answered too: no type marks it" "|answer" "$p6|$(jq -r '.[0].op' <<< "$o6")"
 o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_f1: not-mine — the test is wrong"$'\n'"kinds: test"
 assert_contains "[W6] ...an answer to its own check's finding names no kinds: it goes to the check alone" "$p6" "line 2:"
 _rd "$WR" "$_c1: wrong — not my change"

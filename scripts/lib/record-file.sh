@@ -38,19 +38,16 @@ _ZB_REC_FIX="put back its saved copy (the run's state branch) once zb_rec_check 
 _zb_rec_broken() { _zb_rec_fail "$1 is not a records file ($2): zb_rec_check $1 names why; $_ZB_REC_FIX"; }
 
 # The shape of a records file, with no rules: a file not of it cannot be used.
-_ZB_REC_JQ_BASE='
+_ZB_REC_JQ_BASE="$ZB_REC_LASTMOVE_JQ"'
 def sound: type == "object" and .schema == 2 and (.by | type) == "string" and (.by | test("^[a-z][a-z0-9_-]*\\z"))
   and (.records | type) == "array" and (.answers | type) == "array" and ((.next // {}) | type) == "object"
   and all((.next // {})[]; type == "number" and . == floor and . >= 0 and . <= 1e15)
   and all((.next // {}) | keys[]; test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}\\z"))
   and all(.records[]; type == "object" and (.id | type) == "string" and (.id | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z")) and (.kind | type) == "string"
     and (.text | type) == "string" and (.born | type) == "string" and .born != "" and (.state | type) == "string" and (.fields | type) == "object" and all(.fields | keys[]; test("^[a-z][a-z_]*\\z")) and (.history | type) == "array"
-    and all(.history[]; type == "object" and (.stamp | type) == "string" and .stamp != "" and (.state | type) == "string")
-    and ([.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length == 0))
-  and (.by as $fb | ([.records[].id] | map({key: ., value: true}) | from_entries) as $own
-    # An answer to its own record only to a finding its own check raised (ADR-072 §5).
-    | ([.records[] | select(.fields.type == "own-check" and ((.fields.check // "") | startswith("validator:"))) | .id] | map({key: ., value: true}) | from_entries) as $oc
-    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb and (($own[.id] | not) or $oc[.id] == true)
+    and all(.history[]; type == "object" and (.stamp | type) == "string" and .stamp != "" and (.state | type) == "string"))
+  and (.by as $fb
+    | all(.answers[]; type == "object" and (.id | type) == "string" and (.kind | type) == "string" and .by == $fb
       and (.of | type) == "string" and (.after | type) == "string" and (.state | type) == "string" and (.seen | type) == "string"))
   and ([.records[].id] | length == (unique | length));
 def parsed($raw): [$raw | try fromjson catch empty];
@@ -59,10 +56,9 @@ def store($raw): parsed($raw) | if length == 1 and (.[0] | sound) then .[0] else
 # back from its saved copy may give again): the stamp it was made with, a short
 # mark of the writing process and a random number, so no other record shares it.
 def birth: .born;
-# The stamp of its raiser'"'"'s latest move (its making counts as one): a status
-# names it, and counts only while it is still the latest (§3). A stamp, not a
-# count, so a move lost when a file is put back is never matched again.
-def lastmove: ([.history[] | select(.noted != true)] | last | .stamp) // .born;
+# The stamp of its latest change (its making counts as one): the shared
+# reading every stage uses (rec_lastmove, audit A2: one definition).
+def lastmove: rec_lastmove;
 def idok($i): ($i | type) == "string" and ($i | test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}\\z"));
 # The prefix of a file: the first it was written with.
 def fprefix: (.records[0].id // first((.next // {}) | keys_unsorted[]) // null) | if . == null then null else .[0:2] end;
@@ -182,14 +178,17 @@ def move($id; $to; $note):
           then {error: "no move for \($id) from \($r.state) to \($to); \(movesfrom($K; $r.state))"}
         else {out: $id, store: (.records[$i].state = $to
           | .records[$i].history += [hist($to; "\($stamp).\($i).\(.records[$i].history | length)") + $note])} end end;
-# A note keeps the record in the state its writer read; what was said joins its history, marked.
-def note($id; $at; $note):
+# A record said again in the state it is in (audit A2, F3: there are no notes):
+# new words are a change — they join its history and start it over; the same
+# words change nothing.
+def reword($id; $at; $note):
   at($id) as $i
-  | if noteerr($note; "a note") != null then {error: noteerr($note; "a note")}
+  | if noteerr($note; "a rewording") != null then {error: noteerr($note; "a rewording")}
     elif $i == null then {error: "no record \($id)"}
-    elif ($note.text // "") == "" then {error: "a note needs its text"}
+    elif ($note.text // "") == "" then {error: "a rewording needs its text"}
     elif $at != .records[$i].state then {error: "\($id) is \(.records[$i].state) now, not \($at | tostring)"}
-    else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; "\($stamp).\($i).\(.records[$i].history | length)") + $note + {noted: true}])} end;
+    elif $note.text == (.records[$i] | rec_words) then {out: $id, store: .}
+    else {out: $id, store: (.records[$i].history += [hist(.records[$i].state; "\($stamp).\($i).\(.records[$i].history | length)") + $note])} end;
 def field($id; $f; $v):
   at($id) as $i
   | if $i == null then {error: "no record \($id)"}
@@ -198,16 +197,16 @@ def field($id; $f; $v):
       | if $e != null then {error: $e} elif $r.fields[$f] == $v then {out: $id, store: .}
         else {out: $id, store: (.records[$i].fields[$f] = $v
           | .records[$i].history += [hist($r.state; "\($stamp).\($i).\(.records[$i].history | length)") + {field: $f}])} end end;
-# An answer to another stage'"'"'s record, kept here: it never changes the record.
-# It starts with its stage, so no answer reads as a record ({"id":…,"kind":…}),
-# and names the record it answered ($of, birth above) besides its id.
+# An answer to a record, kept here: it never changes the record. It starts
+# with its stage, so no answer reads as a record ({"id":…,"kind":…}), and names
+# the record it answered ($of, birth above) besides its id. A stage answers its
+# own record too (audit A2): the status its check states, or its answer to a
+# finding of its own; never one of its prefix its file no longer holds.
 def answer($id; $k; $w; $seen; $of; $af; $text; $note):
   kind($k) as $K
   | if idok($id) | not then {error: "\($id | tojson) is not an id"}
-    # Its own record only when it is a finding its own check raised (ADR-072 §5).
-    elif (at($id) != null and (((.records[at($id)].fields.type // "") != "own-check") or (((.records[at($id)].fields.check // "") | startswith("validator:")) | not)))
-         or (at($id) == null and $id[0:2] == fprefix)
-      then {error: "\($id) is \($by)'"'"'s own record: move or note it"}
+    elif at($id) == null and $id[0:2] == fprefix
+      then {error: "\($id) is \($by)'"'"'s own record and its file no longer holds it"}
     elif $K == null then {error: "no kind \($k)"}
     elif ($seen // "") == "" then {error: "an answer names the state it saw"}
     elif ($K.states | index($seen)) == null then {error: "a \($k) has no state \($seen)"}
@@ -234,7 +233,7 @@ def change($o):
   elif $o.op == "move" then (at($o.id // "") as $i
     | if ($o | has("at")) and $i != null and .records[$i].state != $o.at then {error: "\($o.id) is \(.records[$i].state) now, not \($o.at)"}
       else move($o.id // ""; $o.to // ""; $o.note // {}) end)
-  elif $o.op == "note" then note($o.id // ""; $o.at; $o.note // {})
+  elif $o.op == "reword" then reword($o.id // ""; $o.at; $o.note // {})
   elif $o.op == "field" then (at($o.id // "") as $i
     # A field from a reply only fills an empty one.
     | if $o.fresh == true and $i != null and (.records[$i].fields | has($o.field // "")) then {error: "\($o.field) of \($o.id) is set already"}
@@ -371,7 +370,7 @@ zb_rec_answer() {
 # zb_rec_apply <file> <by> <changes-json> — several changes in one write, all or
 # none: a list of {op: "new", kind, code, text, fields, num (the number, given
 # by a raiser that numbers its own ids)} | {op: "move", id, to,
-# note} | {op: "note", id, at, note} | {op: "field", id, field, value} |
+# note} | {op: "reword", id, at, note} | {op: "field", id, field, value} |
 # {op: "answer", id, kind, state, seen, text, note}. Prints each change's id.
 zb_rec_apply() {
     _zb_rec_update "$1" "$2" '(parsed($ops[:-1])) as $o

@@ -135,18 +135,20 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # A holds note is the check'"'"'s status on the record (rec_held): a
-          # writing call never states it (#2678).
-          | if $hdr.state == $r.state and ($S.closes != true) and ($hdr.text | test("^\\s*holds\\b"; "i"))
-              then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
-            # A finding its own check raised is answered by its writing call, as
-            # another stage'"'"'s is (ADR-072 §5, decided with the user 2026-12-07):
-            # the check is shown the answer and decides; the answer closes nothing.
-            elif ($S.closes != true) and (($r.fields.type // "") == "own-check") and (($r.fields.check // "") | startswith("validator:"))
-                 and (($K.answers // []) | index($hdr.state)) != null
-              then .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
-              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
-            elif $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
+          # A word its kind answers with, not one of its states, is an answer
+          # to its own record (audit A2): holds is the status its check states
+          # (rec_held), never its writing call; a finding of its own is
+          # answered by its writing call, as one of another stage is (ADR-072 §5),
+          # and the check that raised it decides — the answer closes nothing.
+          | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
+              (if $K.fields.kinds.items == null and ($S.closes != true)
+                 then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
+               elif $K.fields.kinds.items != null and $S.closes == true
+                 then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
+               else .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
+                 | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end)
+            # Said again in the state it is in: new words are a change (no notes, F3).
+            elif $hdr.state == $r.state then .ops += [{op: "reword", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
