@@ -34,7 +34,8 @@
     },
     {
       "from": [
-        "closed"
+        "closed",
+        "confirmed"
       ],
       "to": "open"
     }

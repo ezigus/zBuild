@@ -111,7 +111,7 @@ assert_contains "[TM4] ...with each term as the issue wrote it" "$_dp" "the comm
 print_test_section "TM5: design's coverage check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   export ZBUILD_RUN_ID=tm5 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n'; }
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n'; }
   _t5=""; acceptance_terms_v _t5 "$IRF"
   _design_validate "$(zb_test_design "$TEST_TEMP_DIR/d5" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$REQR" "" "" "$_t5" T2 ) >/dev/null 2>&1
 _cp="$(cat "$TEST_TEMP_DIR/cov-prompt" 2>/dev/null)"

@@ -63,7 +63,7 @@ files: none
 DSASKQ: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one
 kind: finding
 quote: The holder is in the run-status comment.')"
-OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: proposed — holds'
+OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: holds — it holds'
 _run() {
     : > "$_P_FILE"; : > "$_C_FILE"; _REPLIES=("$@")
     ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "" T2
@@ -74,7 +74,7 @@ print_test_section "DR2: a question left unjudged"
 _run "$OK" "$OK"
 assert_eq "[DR2] no answer for the question after the re-ask: the check is not unusable" "" "$_DESIGN_VAL_OUTCOME"
 assert_eq "[DR2] ...asked once again, then left" "2" "$_CALLS"
-_run "DSASKQ-1: open — holds"
+_run "DSASKQ-1: confirmed — the issue still leaves it open"
 assert_eq "[DR2] the next try judges only the question: the others' verdicts were kept" "1|" "$_CALLS|$_DESIGN_VAL_OUTCOME"
 assert_eq "[DR2] ...the question alone is to judge" "DSASKQ-1" "$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")"
 
@@ -87,17 +87,18 @@ ISSUE='The holder is in the run-status comment, edited in place.'
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _t=""; _ireq_texts_v _t "$(jq -nc --arg b "$ISSUE" '{title: "the issue", body: $b}')"
   _ireq_texts_records_write "$RF" "$_t" ) || echo "fixture: the texts could not be written" >&2
-_run "DSASKQ-1: open — holds" "$OK"$'\n\nDSASKQ-1: open — holds'
+_run "DSASKQ-1: confirmed — the issue still leaves it open" "$OK"$'\n\nDSASKQ-1: confirmed — the issue still leaves it open'
 assert_contains "[DR1] the issue's text changed: the question is judged again" "$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")" "DSASKQ-1"
 assert_contains "[DR1] ...against its new words" "$(cat "$_P_FILE")" "edited in place"
 
 print_test_section "DR4: only the check retires a question"
+_st4="$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")"
 _c="$( ( source "$REPO_ROOT/scripts/lib/record-file.sh"; source "$REPO_ROOT/plugins/agent/design/lib/records.sh"
     _DESIGN_RECF="$REC" _DESIGN_ISSUE="$ISSUE"; _m="$(zb_rec_message engine design DSASKQ-1 "" "$REC")"
     _zt() { printf 'DSASKQ-1: closed — the issue answers it\n'; }
     zb_rec_reply_take "$REC" "$_m" "$(_design_stage_json)" _zt p _design_hold > /dev/null 2>&1 || printf '%s' "$_ZB_REC_TAKE_WHY" ) )"
 assert_contains "[DR4] design cannot close its question" "$_c" "only your stage's validator closes it"
-assert_eq "[DR4] ...it stays open" "open" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")"
+assert_eq "[DR4] ...it stays as it was, not closed" "$_st4|yes" "$(jq -r '.records[] | select(.id == "DSASKQ-1") | .state' "$REC")|$([[ "$_st4" != closed ]] && echo yes || echo no)"
 # The issue is edited to answer it.
 ISSUE='The holder is in the run-status comment, the one ADR-064 already posts.'
 ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1

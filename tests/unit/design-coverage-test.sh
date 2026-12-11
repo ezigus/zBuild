@@ -76,7 +76,7 @@ files: scripts/cfg.sh'
 DONE=$'\n\nDSCNFG: proposed — a missing config is refused\ntype: spec\ntag: done\nrequirements: RQSTEP-2\nevidence: scripts/cfg.sh | refuse_missing_config()\nparts: When: the config is missing\nparts: Then: it exits 2'
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQSTEP-1","text":"add a --dry-run flag"},{"id":"RQSTEP-2","text":"refuse a missing config"},{"id":"RQSTEP-3","text":"B"},{"id":"RQSTEP-4","text":"C"}]}')"
 _f() { printf '\n\nDSCOVR: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nkinds: design-part %s — fix it\nquote: %s' "$1" "$2" "$3" "$4"; }
-OK=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-2: holds — covered by DSCNFG-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSCNFG-1: proposed — holds'
+OK=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-2: holds — covered by DSCNFG-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'
 _cov() {   # [issue] — the validator on a fresh copy of the design; FX: its open findings
     : > "$_N"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN$DONE")"
     _design_validate "$REC" "$RF" "${1:-}" "" "" T2
@@ -98,7 +98,7 @@ _cov "$ISSUE"
 _P="$(cat "$_P_FILE")"
 assert_contains "[I1] the prompt carries the issue's own words" "$_P" "- **R2.** Refuse a missing config, even an unreadable one (a symlink counts)."
 assert_contains "[I1] ...and says that is the issue" "$_P" "ISSUE — the issue itself, in the requester's own words:"
-_REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSCNFG-1: proposed — holds'"$(_f "no SPEC refuses an unreadable one" uncovered RQSTEP-2 "even an unreadable one (a symlink counts)")"
+_REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'"$(_f "no SPEC refuses an unreadable one" uncovered RQSTEP-2 "even an unreadable one (a symlink counts)")"
 _cov "$ISSUE"
 assert_eq "[I2] an uncovered quote in the issue's words is a finding" "|RQSTEP-2|validator:uncovered" "$_DESIGN_VAL_OUTCOME|$(cut -d'|' -f1,2 <<< "$FX")"
 _REPLY="${_REPLY/even an unreadable one (a symlink counts)/words neither of them says}"
@@ -106,7 +106,7 @@ _cov "$ISSUE"
 assert_eq "[I2] guard: a quote in neither the requirement nor the issue cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 # ── SPEC-1 ───────────────────────────────────────────────────────────────────
-_REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSCNFG-1: proposed — holds'"$(_f "no SPEC refuses it" uncovered RQSTEP-2 "refuse a missing config")$(_f "nothing covers B" uncovered RQSTEP-3 "B")$(_f "nothing covers C" uncovered RQSTEP-4 "C")"
+_REPLY=$'RQSTEP-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSCNFG-1: holds — it holds'"$(_f "no SPEC refuses it" uncovered RQSTEP-2 "refuse a missing config")$(_f "nothing covers B" uncovered RQSTEP-3 "B")$(_f "nothing covers C" uncovered RQSTEP-4 "C")"
 _cov
 assert_eq "[SPEC-1] each uncovered requirement is one finding" "3" "$(grep -c 'validator:uncovered' <<< "$FX")"
 assert_contains "[SPEC-1] the finding names the requirement and why" "$FX" "RQSTEP-2|validator:uncovered|no SPEC refuses it"

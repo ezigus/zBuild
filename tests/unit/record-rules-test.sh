@@ -14,7 +14,8 @@
 #              finding's answers (fixed, wrong, not mine), and holds for every other kind, a stage's
 #              status that it checked the record (one that finds it wrong
 #              raises a finding; there are no verdicts, decided 2026-12-05)
-# RL2 [change] each kind's moves
+# RL2 [change] each kind's moves (audit A2: a confirmed finding goes back to
+#              open when what its check judged it against changes)
 # RL3 [change] each kind's fields and their JSON types; a finding holds one
 #              entry per kind that must change (kinds: each its kind, the
 #              records it is about, never none, and its own text; audit
@@ -74,7 +75,7 @@ kind finding initial=open states=open,confirmed,overturned,closed closed=overtur
 move finding open > confirmed
 move finding open > overturned
 move finding open,confirmed,overturned > closed
-move finding closed > open
+move finding closed,confirmed > open
 field finding check string
 field finding kinds array items=kind:kind,about:ids,text:text
 field finding files array

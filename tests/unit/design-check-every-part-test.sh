@@ -87,15 +87,15 @@ RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-
 ISSUE='ISSUE-WORDS-2567: claim through the coordinator'
 QCODE='plugins/claim/plugin.sh | claim_coordinator_claim() { gh issue edit "$1" --add-label "$2"; }'
 TERMS='- **Claim coordinator:** the ADR-005 plugin kind. The engine calls its claim and release hooks through the plugin registry. The label calls (gh issue edit) live in the plugin, not in core/.'
-OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: proposed — holds'
-OKS=$'\n\nDSBRDG-1: proposed — holds\n\nDSSHAP-1: proposed — holds'
+OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: holds — it holds'
+OKS=$'\n\nDSBRDG-1: holds — it holds\n\nDSSHAP-1: holds — it holds'
 _f() { printf '\n\nDSCHCK: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nkinds: design-part %s — fix it\nquote: %s' "$1" "$2" "$3" "$4"; }
 _fresh() { REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN${1-$DECI}")"; }
 _run() { : > "$_P_FILE"; _REPLY="$1"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "$TERMS" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.check // "" | startswith("validator:"))) | "\(([.fields.kinds[]?.about[]][0]))|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
 
 print_test_section "E1: one rule for every part"
-_fresh; _run "$OK$OKS"$'\n\nDSDECI-1: proposed — holds'
+_fresh; _run "$OK$OKS"$'\n\nDSDECI-1: holds — it holds'
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[E1] one rule: every part judged against everything intake gave" "$_P" \
     "Judge every part of the design — each SPEC line, the steps and the decisions — against everything the issue gives you: its REQUIREMENTS, its LIMITS, its TERMS and its own words."
@@ -107,23 +107,23 @@ assert_contains "[E1] ...shown the decisions" "$_P" "The claim lives in core/cla
 assert_contains "[E1] ...terms held against any part" "$_P" "Any part of the design that uses a term differently contradicts it."
 
 print_test_section "E2-E4: the steps"
-_fresh; _run "$OK"$'\n\nDSSHAP-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: the label calls belong in the plugin, not core/" contradicts DSBRDG-1 "Create core/claim/claim.sh: thin wiring bridge")"
+_fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: the label calls belong in the plugin, not core/" contradicts DSBRDG-1 "Create core/claim/claim.sh: thin wiring bridge")"
 assert_eq "[E2] a contradicting step is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E2] ...a finding about the step" "$FX" "DSBRDG-1|validator:contradicts|the step: the label calls belong in the plugin, not core/"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: no requirement asks for shape tests" not-asked DSSHAP-1 "to config/shape-change-paths.txt so future changes")"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: no requirement asks for shape tests" not-asked DSSHAP-1 "to config/shape-change-paths.txt so future changes")"
 assert_contains "[E3] a step no requirement needs is a finding about it" "$FX" "DSSHAP-1|validator:not-asked|the step: no requirement asks for shape tests"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
 assert_eq "[E4] a step quote not in the step cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E4] ...and the re-ask names the quote" "$(cat "$_P_FILE")" "quotes words that are not in DSSHAP-1"
 
 print_test_section "E11: a quote is three words"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "w" not-asked DSSHAP-1 "the")"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "the")"
 assert_eq "[E11] a one-word quote cannot be used" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "P1: a bad line costs only its own item"
-_fresh; _run "$OK"$'\n\nDSBRDG-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
+_fresh; _run "$OK"$'\n\nDSBRDG-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "w" not-asked DSSHAP-1 "no such step words")"
 assert_eq "[P1] one bad finding: the check ends unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
-_run $'DSSHAP-1: proposed — holds'
+_run $'DSSHAP-1: holds — it holds'
 assert_eq "[P1] the next try asks only for what is missing; its good verdicts were kept" "|DSSHAP-1" \
     "$_DESIGN_VAL_OUTCOME|$(awk '/^TO JUDGE/{getline; print; exit}' "$_P_FILE")"
 
@@ -137,10 +137,10 @@ assert_contains "[E6] ...and the re-ask names it" "$(cat "$_P_FILE")" "DSDECI-1 
 
 print_test_section "E7: a new owner where one exists"
 mkdir -p "$XR/core"; printf 'claim_now() { gh issue edit "$1"; }\n' > "$XR/core/new.sh"
-_fresh; _run "$OK"$'\n\nDSSHAP-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: the plugin already adds the label" new-owner DSBRDG-1 "$QCODE")"
+_fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: the plugin already adds the label" new-owner DSBRDG-1 "$QCODE")"
 assert_eq "[E7] a new-owner finding quoting the existing owner is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E7] ...a finding about the step" "$FX" "DSBRDG-1|validator:new-owner|the step: the plugin already adds the label"
-_fresh; _run "$OK"$'\n\nDSSHAP-1: proposed — holds\n\nDSDECI-1: proposed — holds'"$(_f "the step: core/new.sh already does it" new-owner DSBRDG-1 'core/new.sh | claim_now() { gh issue edit "$1"; }')"
+_fresh; _run "$OK"$'\n\nDSSHAP-1: holds — it holds\n\nDSDECI-1: holds — it holds'"$(_f "the step: core/new.sh already does it" new-owner DSBRDG-1 'core/new.sh | claim_now() { gh issue edit "$1"; }')"
 assert_eq "[E7] ...a quote of a file only the working copy has is refused" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "E8: no decisions"
@@ -148,11 +148,11 @@ _fresh ""; _run "$OK$OKS"
 assert_eq "[E8] no decisions: none is needed" "" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "E9: kept answers"
-_fresh; _run "$OK$OKS"$'\n\nDSDECI-1: proposed — holds'
+_fresh; _run "$OK$OKS"$'\n\nDSDECI-1: holds — it holds'
 # design rewords its decision (a field change: its words, as design edits its own).
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_apply "$REC" design '[{"op":"move","id":"DSDECI-1","to":"removed","at":"proposed","note":{"why":"reworded"}}]' > /dev/null )
 REC="$(zb_test_design "$(dirname "$REC")" $'DSDECI: proposed — The claim lives in the plugin, which calls the plugin hooks.\ntype: decision')"
-_run $'DSDECI-2: proposed — holds'
+_run $'DSDECI-2: holds — it holds'
 assert_eq "[E9] a decisions-only change: the kept answers stand" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[E9] ...only the decision is judged" "$(tr -s "[:space:]" " " < "$_P_FILE")" "TO JUDGE — the parts, questions and requirements you answer; the others are unchanged since you judged them: DSDECI-2 "
 assert_contains "[E9] ...shown the decision" "$(cat "$_P_FILE")" "which calls the plugin hooks"

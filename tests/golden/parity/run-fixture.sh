@@ -76,7 +76,7 @@ elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
     # design's validator (#2445: design is in the fixture now that plan is
     # gone — it is where build's scope comes from; #2678: in the record form):
     # the requirement is covered, and each part holds.
-    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSADDF-1: proposed — holds' \
+    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSADDF-1: holds — it holds' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: write the design" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.

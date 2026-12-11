@@ -75,7 +75,7 @@ print_test_section "G3–G5: design's check"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQPLAT-1","text":"the probe works on macOS"}]}')"
     _mk() { zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/g3.XXXXXX")" $'DSPROB: proposed — the probe gives a mode on macOS\ntype: spec\ntag: code\nrequirements: RQPLAT-1\nparts: Given: ZBUILD_PLATFORM=macos is exported before scripts/lib/compat.sh is sourced\nparts: When: the probe runs\nparts: Then: it gives the file mode'; }
     route_to_model() { printf '%s' "$2" > "$_P"; printf '%s\n' "$_R"; }
-    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSPROB-1: proposed — holds'
+    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSPROB-1: holds — it holds'
     D="$(_mk)"; _design_validate "$D" "$RF" "" "" "" T2
     echo "G3|$(tr -s '[:space:]' ' ' < "$_P")"
     _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSCHCK: open — Given: needs cleanup — ACCEPTED IF: x'$'\n''check: needs_cleanup'$'\n''kinds: change DSPROB-1 — fix it'$'\n''quote: is exported before'

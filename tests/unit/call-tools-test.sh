@@ -235,7 +235,7 @@ _C7="$(
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     export ZBUILD_RUN_ID=c7 ZBUILD_STAGE_TRY=1
-    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; }
+    route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; }
     D="$(zb_test_design "$TEST_TEMP_DIR/c7d" $'DSWORK: proposed — a flag is accepted\ntype: spec\ntag: code\nrequirements: RQWORK-1\nparts: When: run with it\nparts: Then: it is kept')"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/c7r" '{"requirements":[{"id":"RQWORK-1","text":"accept a flag"}]}')"
     _design_validate "$D" "$RF" "" "" "" T2 >/dev/null 2>&1

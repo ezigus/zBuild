@@ -14,7 +14,8 @@
 #              design carries, the forms it answers in, and the issue's words
 # DU2 [change] #1764's case: the issue answers it — the check retires the
 #              question, closing it with the issue's words that answer it
-# DU3 [change] a question still open: the validator notes it holds; no finding
+# DU3 [change] a question still open: the validator confirms it (its status,
+#              audit A2: no notes); no finding
 # DU4 [change] a question with no answer, or whose answer quotes words not in
 #              the issue, is asked again, naming it; still unjudged after that,
 #              it stays open and the check is not made unusable
@@ -70,7 +71,7 @@ files: none
 DSASKQ: open — a new comment, or the ADR-064 one?; ASSUMED: the ADR-064 one
 kind: finding
 quote: The holder is in the run-status comment.'
-OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: proposed — holds'
+OK=$'RQHOLD-1: holds — covered by DSHOLD-1\n\nDSHOLD-1: holds — it holds'
 ANSWERED='DSASKQ-1: closed — the comment ADR-064 already posts and edits for every run'
 N=0
 _fresh() { N=$((N + 1)); REC="$(zb_test_design "$TEST_TEMP_DIR/d$N" "$DESIGN")"; }
@@ -88,8 +89,8 @@ assert_eq "[DU2] the answer is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_eq "[DU2] the check retires the question, with the issue's words" "closed|the comment ADR-064 already posts and edits for every run" "$FX"
 
 print_test_section "DU3: an open question"
-_fresh; _run "$OK"$'\n\nDSASKQ-1: open — holds'
-assert_eq "[DU3] taken, the question still open" ":open" "$_DESIGN_VAL_OUTCOME:${FX%%|*}"
+_fresh; _run "$OK"$'\n\nDSASKQ-1: confirmed — the issue still leaves it open'
+assert_eq "[DU3] taken, the question confirmed: it still stands" ":confirmed" "$_DESIGN_VAL_OUTCOME:${FX%%|*}"
 
 print_test_section "DU4: asked again"
 _fresh; _run "$OK"

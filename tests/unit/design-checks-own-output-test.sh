@@ -81,7 +81,7 @@ _run() {
 }
 
 # ── C1 ───────────────────────────────────────────────────────────────────────
-DESIGNS=("$NO_WIRING" "$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+DESIGNS=("$NO_WIRING" "$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C1] one design call: a failed check is not sent back to the model" "1" "$CALLS"
 assert_eq "[C1] a design that fails a check is unusable" "unusable" "$OUTCOME"
@@ -91,7 +91,7 @@ assert_eq "[C1] ...about the requirements when it names no part (audit D5/F22, r
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.
-JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nkinds: design-part RQWANT-1 — fix it\nquote: the docs say so\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nkinds: design-part RQWANT-1 — fix it\nquote: the docs say so\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"
 assert_contains "[C2] the finding names what is uncovered" "$FINDINGS" 'RQWANT-1 is only half covered'
@@ -107,7 +107,7 @@ assert_eq "[C3] a rate-limited coverage call is design's outcome" "rate_limited"
 unset -f _router_rc_classify
 
 # ── C4 ───────────────────────────────────────────────────────────────────────
-DESIGNS=("$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: proposed — holds'); JUDGE_RC=0
+DESIGNS=("$GOOD"); JUDGE=($'RQWANT-1: holds — covered by DSDOCS-1\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C4] a design that passes both checks: pass" "pass" "$OUTCOME"
 assert_eq "[C4] one design call" "1" "$CALLS"

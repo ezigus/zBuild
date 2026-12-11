@@ -115,7 +115,7 @@ assert_contains "[DR4] ...naming the requirement" "$(_rec '[.records[] | select(
 
 export ZBUILD_STAGE_TRY=2
 W=("$PRNT"$'\n\nDSFLAG-1: proposed — the --flag option is read and kept\nparts: When: the CLI is run with --flag 7\nparts: Then: the value 7 is kept')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 _p1="$(_prompt 1)"
 assert_contains "[DR4] the next try is shown its design, in the record form" "$_p1" $'DSFLAG-1: proposed — the --flag option is read and kept'
@@ -123,7 +123,9 @@ assert_contains "[DR4] ...and the finding of its check" "$_p1" "requirement RQPR
 assert_eq "[DR4] a SPEC's fields changed by its reply (design edits its own); the finding closed; the design passes" \
     'pass|["When: the CLI is run with --flag 7","Then: the value 7 is kept"]|closed' \
     "$_o|$(_rec '.records[] | select(.id == "DSFLAG-1") | .fields.parts | tojson')|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "design-check")][0].state')"
-assert_eq "[DR5] the validator's holds on each requirement, kept in design's records" "RQFLAG-1 RQPRNT-1" "$(_rec '[.answers[] | select(.state == "holds") | .id] | unique | join(" ")')"
+assert_eq "[DR5] the validator's holds on each requirement, kept in design's records" "RQFLAG-1 RQPRNT-1" "$(_rec '[.answers[] | select(.state == "holds" and (.id | startswith("RQ"))) | .id] | unique | join(" ")')"
+assert_eq "[DR5] ...and on each part it finds right, its status on design's own record (audit A2: no notes)" "DSDECI-1 DSFLAG-1 DSPRNT-1 DSSTEP-1" \
+    "$(_rec '[.answers[] | select(.state == "holds" and .by == "design" and (.id | startswith("DS"))) | .id] | unique | join(" ")')"
 
 # ── DR2 / DR3 ────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=3
@@ -145,24 +147,24 @@ assert_eq "[DR10] ...a part's type edited to none of the six, still wrong: unusa
 # ── DR5 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 4')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 asks for the value printed; no SPEC says when — ACCEPTED IF: a SPEC says the value is printed after the banner\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 asks for the value printed; no SPEC says when — ACCEPTED IF: a SPEC says the value is printed after the banner\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a finding of the validator: open, of design's, about the requirement; the try unusable" "unusable|open|validator:uncovered|RQPRNT-1" \
     "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:uncovered")][0] | "\(.state)|\(.fields.check)|\([.fields.kinds[]?.about[]] | unique | join(","))"')"
 export ZBUILD_STAGE_TRY=5
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 5')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a finding it does not raise again is closed (the validator closes its own)" "pass|closed" \
     "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:uncovered")][0].state')"
 export ZBUILD_STAGE_TRY=6
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 6')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVNON: open — nothing a test could observe shows it — ACCEPTED IF: it says what is printed\ncheck: none\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVNON: open — nothing a test could observe shows it — ACCEPTED IF: it says what is printed\ncheck: none\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a requirement no test could observe stops the run for the issue's owner" "misconfigured" "$_o"
 export ZBUILD_STAGE_TRY=7
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 7')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: words the requirement never wrote\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: words the requirement never wrote\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a quote that is not in what it is about: asked again, then the check could not judge (unusable)" "unusable" "$_o"
 
@@ -171,7 +173,7 @@ export ZBUILD_STAGE_TRY=8
 # test-author raises a finding about DSFLAG-1, by its own writer.
 _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAFLAG "DSFLAG-1 cannot be tested as written" '{ "kinds": [{"kind": "design-part", "about": ["DSFLAG-1"], "text": "fix it"}]}' > /dev/null )
 W=('TAFLAG-1: fixed — DSFLAG-1 now says what a test sees')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: proposed — holds\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_contains "[DR6] the finding another stage raised about design's part is shown to it" "$(_prompt 1)" "TAFLAG-1: open — DSFLAG-1 cannot be tested as written"
 assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec '[.answers[] | select(.id == "TAFLAG-1")][0].state')"
@@ -205,7 +207,7 @@ assert_eq "[DR7] the wiring, and the steps' areas" "scripts/zbuild|scripts/zbuil
 
 # ── DR11 ─────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=20
-_hold11=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSPRNT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSDECI-1: proposed — holds'
+_hold11=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'
 W=('DSFLAG-1: proposed — the --flag option is read and kept for the run')
 V=("$_hold11"$'\n\nDSVNAK: open — DR11: nothing in the issue asks for the value to be kept — ACCEPTED IF: a requirement asks for it\ncheck: not-asked\nkinds: design-part DSFLAG-1 — fix it\nquote: option is read and kept')
 _o="$(_design)"
@@ -213,7 +215,7 @@ _f11="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (
 assert_eq "[DR11] (setup) the validator's finding about DSFLAG-1 is open" "yes" "$([[ -n "$_f11" && "$_f11" != null ]] && echo yes || echo no)"
 export ZBUILD_STAGE_TRY=21
 W=("$_f11: wrong — RQFLAG-1 asks for the flag to be read and kept, in its own words")
-V=("$_hold11"$'\n\nDSFLAG-1: proposed — holds')
+V=("$_hold11"$'\n\nDSFLAG-1: holds — it holds')
 _o="$(_design)"
 _v11="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/' )"
 assert_contains "[DR11] the part unchanged, the answer unseen: the validator is shown its finding" "$_v11" "DR11: nothing in the issue asks for the value to be kept"
@@ -229,7 +231,7 @@ _f12="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (
 assert_eq "[DR12] (setup) the validator's finding about RQPRNT-1 is open" "yes" "$([[ -n "$_f12" && "$_f12" != null ]] && echo yes || echo no)"
 export ZBUILD_STAGE_TRY=22
 W=("$_f12: wrong — DSPRNT-1 says the value is printed when the run starts")
-V=("$_hold11"$'\n\nDSFLAG-1: proposed — holds')
+V=("$_hold11"$'\n\nDSFLAG-1: holds — it holds')
 _o="$(_design)"
 _v12="$(tr -s '[:space:]' ' ' < "$P" | awk 'BEGIN{RS="\x1e"} /You are checking whether a DESIGN/')"
 assert_contains "[DR12] nothing changed, the answer unseen: the validator is shown its finding" "$_v12" "DR12: no SPEC says when the value is printed"

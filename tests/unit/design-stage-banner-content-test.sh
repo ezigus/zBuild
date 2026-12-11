@@ -56,7 +56,7 @@ stage_io_end() {
 # with a stdout summary, as claude does; the validator answers that it holds.
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     local _t; _t="$(grep -m1 -oE '/[^ ]*design-reply\.txt' <<< "$2")"
     printf '%s\n' "$MOCK_DESIGN_BODY" > "$_t"

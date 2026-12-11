@@ -78,7 +78,7 @@ print_test_section "CS1: design's check"
 (
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n'; }
     export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/cs1/repo"; _repo "$ZBUILD_REPO_ROOT"
     _design_validate "$(_design_rec "$TEST_TEMP_DIR/cs1/art")" "$RF" "$ISSUE" "" "" T2 >/dev/null 2>&1
 )

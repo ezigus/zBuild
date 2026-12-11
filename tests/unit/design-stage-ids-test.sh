@@ -44,7 +44,7 @@ DRAFT="" REPLY2=""
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
         printf '%s\n' "$2" > "$TEST_TEMP_DIR/judge-prompt"
-        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: proposed — holds\n\nDSNOTE-1: proposed — holds\n'; return 0
+        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: holds — it holds\n\nDSNOTE-1: holds — it holds\n'; return 0
     fi
     local n; n=$(( $(cat "$TEST_TEMP_DIR/dn" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$TEST_TEMP_DIR/dn"
     printf '%s\n' "$2" > "$TEST_TEMP_DIR/design-prompt.$n"

@@ -63,7 +63,7 @@ _f() { printf '\n\nDSCHCK: open — %s\ncheck: %s\nkinds: design-part %s — fix
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1'
 
 print_test_section "I1: the prompt asks what would be accepted"
-_run "$OK"$'\n\nDSCLAI-1: proposed — holds'
+_run "$OK"$'\n\nDSCLAI-1: holds — it holds'
 _P="$(tr -s '[:space:]' ' ' < "$_P_FILE")"
 assert_contains "[I1] an untestable or how finding names what a test could observe instead" "$_P" \
     "For untestable or how, ACCEPTED IF is what a test could observe after the When for the same requirement."
@@ -89,7 +89,7 @@ _run "$OK$(_f "Then: another SPEC has this action — ACCEPTED IF: one SPEC has 
 assert_eq "[I7] duplicate on a Then: asked again, then the check is unusable" "unusable" "$_DESIGN_VAL_OUTCOME"
 
 print_test_section "I4: none is read"
-_run $'DSCLAI-1: proposed — holds'"$(_f "nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see" none RQCLAM-1 "a refused claim is reported as an event")"
+_run $'DSCLAI-1: holds — it holds'"$(_f "nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see" none RQCLAM-1 "a refused claim is reported as an event")"
 assert_eq "[I4] a requirement found none is taken" "" "$_DESIGN_VAL_OUTCOME"
 assert_contains "[I4] ...kept as a finding about the requirement" "$FX" "validator:none|nothing anyone could observe"
 
@@ -103,7 +103,7 @@ DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() {
       if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-          printf '%s\n' 'DSCLAI-1: proposed — holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'kinds: design-part RQCLAM-1 — fix it' 'quote: a refused claim is reported as an event'
+          printf '%s\n' 'DSCLAI-1: holds — it holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'kinds: design-part RQCLAM-1 — fix it' 'quote: a refused claim is reported as an event'
           return 0
       fi
       printf '%s\n' "$DRAFT"; return 0

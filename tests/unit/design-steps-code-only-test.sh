@@ -85,7 +85,7 @@ assert_eq "[S2] a design whose steps name only code passes that check" "0" "$_si
 
 # ── S3: the steps design writes ──────────────────────────────────────────────
 route_to_model() {
-    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSGARD-1: proposed — holds\n\nDSEXPO-1: proposed — holds\n'; return 0; fi
+    if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n\nDSGARD-1: holds — it holds\n\nDSEXPO-1: holds — it holds\n'; return 0; fi
     printf '%s\n' 'DSWORK: proposed — works
 type: spec
 tag: no-code

@@ -86,7 +86,7 @@ files: none'; }
 DM="$(_mk d)"
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQTEST-1","text":"a guard test fails when code reads ZBUILD_PLATFORM to make a host decision"}]}')"
 _CP="$TEST_TEMP_DIR/check-prompt"; _CN="$TEST_TEMP_DIR/check-n"
-_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: proposed — holds\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nkinds: design-part DSGARD-1 — fix it\nquote: %s\n' "$1"; }
+_reply() { printf 'RQTEST-1: holds — covered by DSPLAT-1\n\nDSPLAT-1: holds — it holds\n\nDSCHCK: open — the step: it writes a guard test — ACCEPTED IF: no step'"'"'s work is writing a test\ncheck: test\nkinds: design-part DSGARD-1 — fix it\nquote: %s\n' "$1"; }
 REPLY="$(_reply "Add a guard test that scans core/")"
 route_to_model() {
     local n; n=$(( $(cat "$_CN" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$_CN"

@@ -5,7 +5,8 @@
 #
 # It states holds on each requirement the SPECs cover, or raises a finding
 # about it (uncovered; none: no test could observe it, the issue's owner's to
-# fix); it notes each SPEC, step and decision it finds right, or raises a
+# fix); it states holds on each SPEC, step and decision it finds right (its
+# status on design's own record, audit A2: no notes), or raises a
 # finding about it, naming the problem (check: not-asked, untestable, how,
 # contradicts, duplicate, new-owner, status, test, unhandled), with a quote.
 # Its findings are design's, kind design-part (a none finding: requirement);
@@ -55,9 +56,9 @@ cover it and the issue must be fixed by its owner: check: none, its kinds: line
 names requirement (kinds: requirement <its id> — <what it must say>), and
 ACCEPTED IF says what the requirement must say for a test to observe it.
 
-For every SPEC, step and decision under TO JUDGE: a note when nothing is
+For every SPEC, step and decision under TO JUDGE: your status when nothing is
 wrong with it —
-<its id>: proposed — holds
+<its id>: holds — <why it holds>
 — or, for each thing wrong with it, a finding about it:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
@@ -82,8 +83,8 @@ for the same requirement. ACCEPTED IF says what must be true, in the issue's
 words — never how to build it. A finding with no ACCEPTED IF cannot be used.
 
 For every question of design's under TO JUDGE (a finding of design's, its
-assumption after ASSUMED:): holds when the issue still leaves it open —
-<its id>: open — holds
+assumption after ASSUMED:): confirm it when the issue still leaves it open —
+<its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
 answer it, copied as they are (they are checked against the issue) —
 <its id>: closed — <the issue's words that answer it>
@@ -127,7 +128,7 @@ EOF2
 # (intake's records), _DVAL_REPO and _DVAL_BASE (the repository, and the code
 # from before the change: a new-owner quote must be in that code only, #2555
 # F7c; a status quote in either, a document's line being new). Each requirement holds or has a finding about
-# it; each part is noted or has a finding about it, never both; each finding
+# it; each part holds or has a finding about it, never both; each finding
 # names a problem, an ACCEPTED IF and a quote that is there. A finding already
 # open about the same thing for the same problem is kept, not made twice; a
 # closed one is reopened.
@@ -154,12 +155,13 @@ _dval_hold() {
         | ($shown | split(" ") | map(select(. != ""))) as $sh
         | ($checks | split(" ")) as $ck
         | ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine
-        | reduce .[] as $o ({ops: [], hard: [], soft: [], said: {}, about: {}, quotes: [], raised: [], notes: [], qclose: []};
+        | reduce .[] as $o ({ops: [], hard: [], soft: [], said: {}, about: {}, quotes: [], raised: [], qclose: []};
             if $o.op == "answer" then .said[$o.id] = true | .ops += [$o]
             elif $o.op == "move" and $o.to == "closed" and ($qq | index($o.id)) != null then
               .said[$o.id] = true | .qclose += [$o]
-            elif $o.op == "note" and ($o.note.text // "" | test("^\\s*holds"; "i") | not) then .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"]
-            elif $o.op == "note" then .said[$o.id] = true | .notes += [$o]
+            # A question that still stands: its status is its state (audit A2).
+            elif $o.op == "move" and $o.to == "confirmed" and ($qq | index($o.id)) != null then
+              .said[$o.id] = true | .ops += [$o]
             elif $o.op == "new" and $o.kind == "finding" then
               ($o.fields.check // "") as $c | [($o.fields.kinds // [])[]?.about[]?] as $ab
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
@@ -180,16 +182,15 @@ _dval_hold() {
                         | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [.fields.kinds[] | .kind = $kk]})]
                     elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: ($o.text + $x)}, line: $o.line}]
                     else . end end
-            else .hard += ["line \($o.line): the check states holds on a requirement, notes a part it finds right, or raises a finding about one; nothing else"] end)
+            else .hard += ["line \($o.line): the check states holds on a requirement or a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s
         | .hard += [($rq + $pt)[] | select(($s.said[.] // false) and ($s.about[.] // false)) | "\(.) is answered and has a finding about it: give it one"]
         # ADR-072 §3: an item with no answer costs only itself (asked again once,
         # then left to the next try); a question left unjudged stays open (ADR-073 §5).
         | .soft += [($rq + $pt)[] | select(($s.said[.] | not) and ($s.about[.] | not)) | "\(.) has no answer: holds, or a finding about it"]
-        | .ops += .notes
         | def one: tostring | gsub("[\n\u001f]"; " ");
         (.ops + .qclose) as $all | ([.raised[] | del(.line)]) as $rn
-        | ([$all[] | select(.op == "answer" or .op == "note") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
+        | ([$all[] | select(.op == "answer") | .id] + [$rn[] | .about] + ($qs | split(" "))) as $done
         | holdout([(.qclose | tojson),
             ([.qclose[] | "\(.id)\u001f\(.note.text // "" | one)"] | join("\n")),
             ([.quotes[] | "\(.code)\u001f\(.c)\u001f\(.about)\u001f\(.line)\u001f\(.q | one)\u001f\(wordsof(.about) | one)"] | join("\n")),
@@ -240,7 +241,7 @@ _dval_hold() {
     _DVAL_RAISED="$(jq -c --arg b " $_badl " '[.[] | (" \(.line) ") as $l | select($b | contains($l) | not) | del(.line)]' <<< "$_rw")"
     # What this answer leaves without a verdict (a question aside: it stays open).
     _DVAL_LEFT="$(jq -rn --arg ids "$_DVAL_PARTS $_DVAL_REQS" --arg qs " ${_DVAL_QS:-} " --argjson ops "$_ZB_REC_HOLD_OPS" --argjson r "$_DVAL_RAISED" \
-        '([$ops[] | select(.op == "answer" or .op == "note") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
+        '([$ops[] | select(.op == "answer") | .id] + [$r[] | .about] + ($qs | split(" "))) as $done
          | [$ids | split(" ")[] | select(. != "") | select(. as $i | $done | index($i) | not)] | join(" ")' 2>/dev/null)"
     return 0
 }
@@ -270,8 +271,9 @@ _design_validate() {
     # a change to it voids its kept verdict.
     if [[ -n "$rf" && -s "$rf" ]]; then
         itx="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current) | .id] | join(" ")' "$rf" 2>/dev/null)"
-        local _qops; _qops="$(jq -c --arg t "$itx" '[.records[]? | select(.kind == "finding" and .state == "open" and .fields.type == "question" and (.fields.issue // "") != $t)
-            | {op: "field", id, field: "issue", value: $t}]' "$rec" 2>/dev/null)"
+        # A question confirmed against other words goes back to open, to be judged again.
+        local _qops; _qops="$(jq -c --arg t "$itx" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "question" and (.fields.issue // "") != $t)
+            | {op: "field", id, field: "issue", value: $t}, (if .state == "confirmed" then {op: "move", id, at: "confirmed", to: "open"} else empty end)]' "$rec" 2>/dev/null)"
         [[ -n "$_qops" && "$_qops" != "[]" ]] && { zb_rec_apply "$rec" design "$_qops" > /dev/null || { _DESIGN_VAL_OUTCOME=broken; return 1; }; }
     fi
     sel="$(jq -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'

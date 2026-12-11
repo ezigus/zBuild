@@ -139,7 +139,7 @@ assert_contains "[LM6] ...and says to write no SPEC or step for one" "$_dp" "Wri
 print_test_section "LM7: design's coverage check"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   export ZBUILD_RUN_ID=lm7 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
-  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: proposed — holds\n'; }
+  route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: holds — it holds\n'; }
   _d7="$(zb_test_design "$TEST_TEMP_DIR/d7" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
   _design_validate "$_d7" "$REQR" "" "$(acceptance_limits_list "$REQR")" "" T2
   printf '%s|%s' "$_DESIGN_VAL_OUTCOME" "$(jq '[.records[] | select(.kind == "finding" and .state == "open")] | length' "$_d7")" > "$TEST_TEMP_DIR/cov-out" ) >/dev/null 2>&1
