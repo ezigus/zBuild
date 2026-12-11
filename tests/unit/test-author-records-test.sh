@@ -29,6 +29,9 @@
 # TR6 [change] its records take a code of their own (TAREC), never the one its
 #              routed outputs number from (TAFND): one id, one finding
 # TR7 [change] a finding written on several lines is kept on its lines
+# TR13 [audit A2] a finding is about one record: the test record of its file,
+#              else the SPEC its text names first, else the contract's first
+# TR14 [audit A2, F19] an overturned finding found again is a new record
 # TR10 [change] a before-run finding closes only when its file ran that try,
 #              or the file is no longer a test file of the contract
 # (TR8 retired, #2679: the answers bridge it checked is gone — every stage
@@ -53,7 +56,7 @@ R="$ART/test-author-records.json"
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # The contract's SPECs: what a finding of its own checks is about, with no test record of its file.
 _TA_SPEC_IDS=" DSSPEC-1 DSSPEC-2 "
-_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\([(.fields.kinds // [])[].kind] | unique | join(","))"' "$R"; }
+_rec() { jq -r --arg t "$1" '[.records[] | select(.text == $t)][0] | "\(.id)|\(.state)|\(.fields.fix)"' "$R"; }
 
 # ── TR1 ──────────────────────────────────────────────────────────────────────
 _TA_REC_LINES=("test"$'\x1f'"SPEC-1: the assertion checks the exit code, not the message" \
@@ -128,6 +131,22 @@ assert_eq "[TR10] a file still listed but not run this try keeps its before-run 
 _TA_BEFORE_LISTED=("tests/new-test.sh")
 _ta_records_set "$ART" all
 assert_eq "[TR10] ...one no longer a test file of the contract is closed" "closed" "$(jq -r --arg t "$_old" '.records[] | select(.text == $t) | .state' "$R")"
+
+# ── TR13 / TR14 ──────────────────────────────────────────────────────────────
+# Audit A2: a finding is about one record. With no test record of its file, it
+# is about the SPEC its text names first, else the contract's first SPEC.
+_TA_REC_FILE=(); _ta_records_set "$ART" add design "DSSPEC-2: no output shows the lock"
+assert_eq "[TR13] a finding with no file is about the one SPEC its text names, and names the kind to fix" "DSSPEC-2|design-part" \
+    "$(jq -r '.records[] | select(.text == "DSSPEC-2: no output shows the lock") | "\(.fields.about)|\(.fields.fix)"' "$R")"
+_ta_records_set "$ART" add test "the tests share one folder"
+assert_eq "[TR13] ...one naming no SPEC is about the contract's first" "DSSPEC-1|test" \
+    "$(jq -r '.records[] | select(.text == "the tests share one folder") | "\(.fields.about)|\(.fields.fix)"' "$R")"
+# F19: one overturned, found again, is a new record; the overturned one as it was.
+_ov="$(jq -r '.records[] | select(.text == "the tests share one folder") | .id' "$R")"
+zb_rec_move "$R" test-author "$_ov" overturned '{"text": "overturned"}' > /dev/null || echo "fixture: the move to overturned was refused" >&2
+_ta_records_set "$ART" add test "the tests share one folder"
+assert_eq "[TR14] an overturned finding found again is a new record; the overturned one as it was" "2|overturned|open" \
+    "$(jq -r '[.records[] | select(.text == "the tests share one folder")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$R")"
 
 # ── TR11 ─────────────────────────────────────────────────────────────────────
 # #2677 step 7: a test record for each test file of the acceptance contract,

@@ -37,7 +37,7 @@ _ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
 # take their own code (<prefix>REC), never the one its routed outputs number
 # from. A finding no record holds is new (matched by its text, a before-run
 # one without the log tail it ends with); one held keeps
-# its id, a closed one is reopened. `all`: its checks ran to the end, so each
+# its id, a closed one is reopened, one overturned is never raised again. `all`: its checks ran to the end, so each
 # open record it did not find again is closed — a before-run one only when its
 # file was run this try (_TA_BEFORE_RAN) or is no longer a test file of the
 # contract (_TA_BEFORE_LISTED); `add`: none is closed; `none`: its
@@ -89,18 +89,21 @@ _ta_records_write() {
                  | {fix: .[0], text: (.[1:-1] | join(" ")), file: .[-1]}
                  | . + (if .file != "" then {check: "before-run", files: [.file]} else {} end)) as $w
           ({k: {}, l: []}; ($w | key) as $kk | if .k[$kk] then . else .k[$kk] = true | .l += [$w] end)) as $want
-      | ($have | map({key: key, value: .}) | from_entries) as $by
+      | ([$have[] | select(.state != "overturned")] | map({key: key, value: .}) | from_entries) as $by
       | (if $scope == "none" then [] else
           [ ($want.l[] | . as $w | $by[$w | key] as $r
-              # What it is about (audit D5/F22, never none): the test record of
-              # its file, else the SPECs of the contract.
-              | ([$tst[] | select(.state == "written" and .fields.file == ($w.file // "") and $w.file != "") | .id]) as $ft
-              | (if ($ft | length) > 0 then $ft else ($specs | split(" ") | map(select(. != ""))) end) as $ab
-              | ([([.fix] | fixkinds)[] | {kind: ., about: $ab, text: $w.text}]) as $wk
+              # What it is about (audit D5/F22, A2: one record): the test record
+              # of its file, else the SPEC its text names first, else the first.
+              | ($specs | split(" ") | map(select(. != ""))) as $sl
+              | (([$tst[] | select(.state == "written" and .fields.file == ($w.file // "") and $w.file != "") | .id][0])
+                 // ([$w.text | scan("[A-Z][A-Z0-9]*-[0-9]+") | select(. as $i | $sl | index($i))][0]) // $sl[0]) as $ab
+              | (([.fix] | fixkinds)[0] // "test") as $fx
               | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({type: "own-check", kinds: $wk} + (if .check then {check: .check, files: .files} else {} end))}
-                else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                     (if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
+                                    fields: ({type: "own-check", fix: $fx} + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {} end))}
+                # A closed one reopens; one overturned is never raised again under its id (F19).
+                else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
+                     (if ($r.fields.fix // null) != $fx then {op: "field", id: $r.id, field: "fix", value: $fx} else empty end),
+                     (if $ab and ($r.fields.about // null) != $ab then {op: "field", id: $r.id, field: "about", value: $ab} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
               # A before-run one: only when its file ran, or is no longer a
               # test file of the contract (nothing will run it again).
