@@ -54,7 +54,7 @@ records:
       own-check:
         description: "one of build's own checks found its try wrong"
         raise_when: "never: build raises it itself"
-        fields: [kinds, check]
+        fields: [kinds, check, quote?]
       handed:
         description: "what build says design must settle about a design step it cannot do as written"
         raise_when: "never: build raises it itself"

@@ -131,18 +131,21 @@ zb_stage_findings_set() {
     fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" '
+    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" "$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
-        | ($have | map({key: .text, value: .}) | from_entries) as $by
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}] | unique_by(.text) as $want
-        | [ ($want[] | . as $w | $by[$w.text] as $r
-              | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
-                                    fields: {type: "own-check", check: $check, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}
-                elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
+        # What a check found is its quoted line: its words are what it saw
+        # (audit A2: one same-claim key, f_same).
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}
+           | . as $w | {op: "new", kind: "finding", code: $code, text: .text,
+                        fields: {type: "own-check", check: $check, quote: .text, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}]
+          | unique_by(f_claim) as $want
+        | [ ($want[] | f_same($have) as $r
+              | if $r == null then .
+                elif $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"}
                 else empty end),
             (if $keep != "" then empty else
-              $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; .text == $r.text) | not)
+              $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; f_same([$r]) != null) | not)
               | {op: "move", id: .id, to: "closed", at: .state} end) ]' 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
