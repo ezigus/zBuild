@@ -83,6 +83,7 @@ field finding about string holds=id
 field finding fix string holds=kind
 field finding files array
 field finding quote string
+field finding failure string
 field finding severity string
 field finding score number
 field finding proven boolean

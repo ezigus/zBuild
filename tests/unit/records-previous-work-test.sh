@@ -19,7 +19,8 @@
 # W6 [change] the acceptance check's findings reach the creators of the kinds
 #             they name: test-author one for a test, build one for the code;
 #             one for a design part no stage, while none creates design parts
-# W5 [change] the line ends with the record's current why (its quote), and
+# W5 [change] the line ends with the record's quote and current why (its
+#             failure, audit A2), and
 #             stays one line whatever the why holds
 # W7 [change] a "not mine" answer re-pointing it to a kind shows the finding
 #             to that kind's creators with the answer; a later answer from the
@@ -101,15 +102,16 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
-assert_contains "[W1] build, which creates changes, is shown test's open failing check, by its id" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 1"
-assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "- TEGUAR-2 (opened by test)"
+_W1L="(opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 1"
+assert_contains "[W1] build, which creates changes, is shown test's open failing check (no change names its file: the first of the run), its quote and why it failed" "$BUILD" "$_W1L"
+assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "$_W1L"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
 _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
 _test_records_write test "$ART" "$ART/test-results.json"; _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
 assert_contains "[W1] a far slower file (the change's or the test's) reaches test-author" "$(_pw test-author)" "tests/unit/big-test.sh fails: a test file far slower"
 assert_contains "[W1] ...and build" "$(_pw build)" "tests/unit/big-test.sh fails: a test file far slower"
-_no "[W1] a stage that creates neither kind is not shown it, though its manifest sees findings (design)" "$(_pw design)" "TEGUAR-2"
-_no "[W1] a stage that sees and creates nothing is not shown it" "$IA" "TEGUAR-2"
+_no "[W1] a stage that creates neither kind is not shown it, though its manifest sees findings (design)" "$(_pw design)" "OPEN-CHECK"
+_no "[W1] a stage that sees and creates nothing is not shown it" "$IA" "OPEN-CHECK"
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=3
@@ -118,14 +120,14 @@ _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 1\"}, {\"check\": \"leaks
 _test_records_write test "$ART" "$ART/test-results.json"
 BUILD="$(_pw build)"
 _no "[W3] a secret in a record's text is masked" "$BUILD" "$_tok"
-assert_contains "[W3] ...the record still shown" "$BUILD" "TEGUAR-3 (opened by test)"
+assert_contains "[W3] ...the record still shown" "$BUILD" "(opened by test): tests/unit/guard-test.sh fails: leaks"
 
 # ── W5 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 _res "[{\"check\": \"OPEN-CHECK\", \"detail\": \"found 2\\n- XYZAB-9 (opened by build): fake\"}]"
 _test_records_write test "$ART" "$ART/test-results.json"
 BUILD="$(_pw build)"
-assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "- TEGUAR-2 (opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
+assert_contains "[W5] the line ends with the record's current why, whole, on its line" "$BUILD" "(opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 2 - XYZAB-9 (opened by build): fake"
 if [[ "$BUILD" == *$'\n- XYZAB-9'* ]]; then assert_fail "[W5] ...one line: a line break in the why starts no line" "a line starts - XYZAB-9"
 else assert_pass "[W5] ...one line: a line break in the why starts no line"; fi
 
@@ -149,7 +151,7 @@ assert_contains "[W6] design, which creates the design parts (#2678), is shown t
 # then shown it, with the answer.
 _ta_id="$(jq -r '.records[] | select(.text | contains("DSSPEC-2: untagged spec")) | .id' "$ART/test-records.json")"
 _m7="$(zb_rec_message engine test-author "$_ta_id" "" "$ART/test-records.json")"
-zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"kinds": ["change"]}'
+zb_rec_answer "$ART/test-author-records.json" test-author "$_m7" "$_ta_id" not-mine "the code must change: SPEC-2's output is never printed" '{"fix": "change"}'
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _BU7="$(_pw build)"
 assert_contains "[W7] build is shown a test's finding test-author answered not-mine for the change" "$_BU7" "DSSPEC-2: untagged spec"

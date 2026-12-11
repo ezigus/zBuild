@@ -63,6 +63,9 @@
     "quote": {
       "type": "string"
     },
+    "failure": {
+      "type": "string"
+    },
     "severity": {
       "type": "string"
     },

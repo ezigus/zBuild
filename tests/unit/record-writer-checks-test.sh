@@ -28,7 +28,7 @@
 #             or not mine, saying why — kept as an answer in its own file; the
 #             answer closes nothing; any finding of its own, whichever check
 #             raised it (audit A2, decided with the user 2026-12-11: no type
-#             marks it), with no kinds: (it goes to the check alone); any other
+#             marks it), with no fix: (it goes to the check alone); any other
 #             record of its own is moved or reworded, never answered
 set -uo pipefail
 
@@ -46,7 +46,7 @@ export ZBUILD_RUN_ID="writer-checks" ZBUILD_STAGE_TRY=1
 BU="$TEST_TEMP_DIR/build-records.json"
 _c1="" _f1=""
 zb_rec_new_v _c1 "$BU" build change BUTRAP "release the lock in the trap" '{"step":"DSSTEP-1"}'
-zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds": [{"kind": "change", "about": ["'"$_c1"'"], "text": "fix it"}]}'
+zb_rec_new_v _f1 "$BU" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","about": "'"$_c1"'", "fix": "change"}'
 WR='{"by":"build","prefix":"BU","creates":["finding","change"],"edits":true}'
 CK='{"by":"build","prefix":"BU","creates":["finding","change"],"closes":true}'
 _ops="" _probs=""
@@ -101,8 +101,8 @@ _g1=""; zb_rec_new_v _g1 "$BU" build finding BUSCRP "a file outside every step" 
 _m6b="$(zb_rec_message engine build "$_c1 $_f1 $_g1" "" "$BU")"
 o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_g1: wrong — it belongs to a step"
 assert_eq "[W6] ...a finding of its script check is answered too: no type marks it" "|answer" "$p6|$(jq -r '.[0].op' <<< "$o6")"
-o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_f1: not-mine — the test is wrong"$'\n'"kinds: test"
-assert_contains "[W6] ...an answer to its own check's finding names no kinds: it goes to the check alone" "$p6" "line 2:"
+o6="" p6=""; zb_rec_reply_ops_v o6 p6 "$BU" "$_m6b" "$WR" "$_f1: not-mine — the test is wrong"$'\n'"fix: test"
+assert_contains "[W6] ...an answer to its own check's finding names no kind to fix: it goes to the check alone" "$p6" "line 2:"
 _rd "$WR" "$_c1: wrong — not my change"
 assert_eq "[W6] ...a record of its own that is no finding of its check is moved, never answered" "move" "$(jq -r '.[0].op' <<< "$_ops")"
 

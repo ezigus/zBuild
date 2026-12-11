@@ -366,7 +366,8 @@ zb_rec_apply "$BU10" build '[{"op":"move","id":"'"$_c10"'","to":"done","at":"ope
 _lm10="$(jq -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
 zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","about": "'"$_c10"'", "fix": "change"}'
 _held10() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
-_seen10() { zb_stage_validator_judged "$BU10" build "validator:" '[{"about":"'"$_c10"'","check":"validator:step"}]'; }
+# What the step check raised: the finding's claim, by the library's own f_claim (audit A2).
+_seen10() { zb_stage_validator_judged "$BU10" build "validator:" "$(jq -c "$ZB_REC_JQ"'[.records[] | select(.kind == "finding") | {about: .fields.about, check: .fields.check, claim: f_claim}]' "$BU10")"; }
 _seen10   # the check judged the change and refused it, by the writer
 assert_eq "[V10] refused and unchanged: judged" "held" "$(_held10)"
 zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "the step is done: the trap releases it" '{}' "$BU10" > /dev/null

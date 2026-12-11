@@ -97,11 +97,11 @@ DSWIRE: proposed — core/pipeline/runner.sh
 type: wiring
 files: core/pipeline/runner.sh')"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/oa5r" '{"requirements":[{"id":"RQCLA-1","text":"the run claims the issue"}]}')"
-    _REPLY=$'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSCHCK: open — the decision: the zbuild:claimed label is assumed to exist in the repository — ACCEPTED IF: the design names the label and how a missing one is handled\ncheck: unhandled\nkinds: change DSDECI-1 — fix it\nquote: adding the zbuild:claimed label with gh issue edit'
+    _REPLY=$'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSCHCK: open — the decision: the zbuild:claimed label is assumed to exist in the repository — ACCEPTED IF: the design names the label and how a missing one is handled\ncheck: unhandled\nabout: DSDECI-1\nquote: adding the zbuild:claimed label with gh issue edit'
     : > "$_P_FILE"
     ZBUILD_REPO_ROOT="$XR" _design_validate "$D" "$RF" "" "" "" T2 >/dev/null >/dev/null 2>&1
     printf '%s' "$_DESIGN_VAL_OUTCOME" > "$TEST_TEMP_DIR/oa5-outcome"
-    jq -r '.records[] | select(.fields.check == "validator:unhandled" and .state == "open") | "\(([.fields.kinds[]?.about[]][0]))|\(.text)"' "$D" > "$TEST_TEMP_DIR/oa5-findings"
+    jq -r '.records[] | select(.fields.check == "validator:unhandled" and .state == "open") | "\(.fields.about)|\(.text)"' "$D" > "$TEST_TEMP_DIR/oa5-findings"
 )
 C="$(_flat "$(cat "$TEST_TEMP_DIR/check-prompt.txt" 2>/dev/null)")"
 assert_contains "[OA5] the check's prompt carries the rule" "$C" "$RULE"

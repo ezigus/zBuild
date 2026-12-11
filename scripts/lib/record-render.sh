@@ -186,7 +186,7 @@ zb_rec_render_prompt() {
 # kinds (space-separated) not in one of its kind's closed states, as the line a
 # stage answers by id until it moves to the reply form (#2677, decided
 # 2026-12-04): `<raiser>` US `<targets>` US `- <id> (opened by <raiser>):
-# <text> — <quote>`, masked and on one line, in the files' order; left in
+# <text> — <quote> — <failure>`, masked and on one line, in the files' order; left in
 # <var>, no subshell. rc 2 or 3, nothing drawn, as the view's.
 # <makers> is the run's (zb_records_makers_run_v). A finding's targets (#2677
 # step 4) are the stages to show it: for each kind it names (kinds, and those a
@@ -200,6 +200,7 @@ zb_rec_render_lines_v() {
     _zrl=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
+      def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
       def viewtail: ($kinds | split(" ") | map(select(. != "")) | map({key: ., value: true}) | from_entries) as $k
         | makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
@@ -209,6 +210,7 @@ zb_rec_render_lines_v() {
                else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
             | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
               + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+              + ($r | failtail)
               + ([$nm[] | "; \(.by | word | cleanc) answered not-mine: \(.text | word | cleanc)"] | join(""))] | join("\n");' \
         "${_ZB_REC_PATS[@]}" --arg kinds "$_kinds" --arg makers "$_makers" -- "$@" || return
     _zrl="$_ZB_REC_VIEW_OUT"
@@ -219,7 +221,7 @@ zb_rec_render_lines_v() {
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
 # headed by that stage's description of the kind (from <kinds-text>,
 # zb_records_kinds_text_run_v). In full, `- <id> (opened by <stage>): <text>`
-# with its quote, type, about, fix and each stage's latest answer: its own
+# with its quote, why it failed, type, about, fix and each stage's latest answer: its own
 # open records, the findings meant for it (their targets), and records of the
 # kinds it sees (<sees>) it has not stated its status on since their latest
 # change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
@@ -234,9 +236,11 @@ zb_rec_render_sections_v() {
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
       def short: .text | word | cleanc | if length > 100 then .[0:100] + "…" else . end;
+      def failtail: ((.fields | objects | .failure | strings) // "") | if . != "" then " — \(word | cleanc)" else "" end;
       def fullline: . as $r | (($r.fields | objects | .quote | strings) // "") as $q
         | "- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
           + (if $q != "" then " — \($q | word | cleanc)" else "" end)
+          + ($r | failtail)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
           # The record it is about and the kind that must change (audit A2).
           + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))

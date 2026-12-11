@@ -35,15 +35,15 @@ records:
       failing-check:
         description: "a check of a test file that failed when the suite ran"
         raise_when: "when a test fails for a reason the test stage does not name"
-        fields: [check, about, fix, files, log, quote?]
+        fields: [check, about, fix, files, log, quote?, failure?]
       own-check:
         description: "one of the test stage's own checks found a test file wrong: its assertions changed after its tests were written, or it is far slower than the rest"
         raise_when: "never: the test stage raises it itself"
-        fields: [check, about, fix, files, log, quote?]
+        fields: [check, about, fix, files, log, quote?, failure?]
       acceptance:
         description: "the acceptance check found a requirement or a SPEC its tests do not hold"
         raise_when: "never: the test stage raises it itself"
-        fields: [check, about, fix, log, quote?, source?]
+        fields: [check, about, fix, log, quote?, failure?, source?]
 
 hooks:
   run: test_run
