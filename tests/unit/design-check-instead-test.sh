@@ -59,7 +59,7 @@ RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQCLAM-
 _run() { : > "$_P_FILE"; _REPLY="$1"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN")"
     ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "" "" "" T2
     FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
-_f() { printf '\n\nDSCHCK: open — %s\ncheck: %s\nkinds: design-part %s — fix it\nquote: %s' "$1" "$2" "$3" "$4"; }
+_f() { printf '\n\nDSCHCK: open — %s\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1'
 
 print_test_section "I1: the prompt asks what would be accepted"
@@ -103,7 +103,7 @@ DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() {
       if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-          printf '%s\n' 'DSCLAI-1: holds — it holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'kinds: design-part RQCLAM-1 — fix it' 'quote: a refused claim is reported as an event'
+          printf '%s\n' 'DSCLAI-1: holds — it holds' '' 'DSCHCK: open — nothing anyone could observe shows an event is reported well — ACCEPTED IF: the requirement names the event a test can see' 'check: none' 'about: RQCLAM-1' 'quote: a refused claim is reported as an event'
           return 0
       fi
       printf '%s\n' "$DRAFT"; return 0

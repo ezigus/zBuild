@@ -87,11 +87,11 @@ assert_eq "[C1] one design call: a failed check is not sent back to the model" "
 assert_eq "[C1] a design that fails a check is unusable" "unusable" "$OUTCOME"
 assert_contains "[C1] the finding is kept for the next try" "$FINDINGS" "which existing file calls the new code"
 assert_eq "[C1] ...about the requirements when it names no part (audit D5/F22, review on #2725)" "RQWANT-1" \
-    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.kinds[].about[]] | unique | join(" ")' "$_F_ART/design-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$_F_ART/design-records.json" 2>/dev/null)"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.
-JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nkinds: design-part RQWANT-1 — fix it\nquote: the docs say so\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
+JUDGE=($'DSCOVR: open — RQWANT-1 is only half covered — ACCEPTED IF: it is accepted\ncheck: uncovered\nabout: RQWANT-1\nquote: the docs say so\n\nDSDOCS-1: holds — it holds'); JUDGE_RC=0
 _run
 assert_eq "[C2] an uncovered requirement: unusable" "unusable" "$OUTCOME"
 assert_contains "[C2] the finding names what is uncovered" "$FINDINGS" 'RQWANT-1 is only half covered'

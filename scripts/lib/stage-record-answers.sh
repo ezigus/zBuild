@@ -137,10 +137,7 @@ zb_stage_findings_set() {
            | ((.[0] | split(" ") | map(select(. != ""))) | if length == 0 then [""] else . end)[]
            | {op: "new", kind: "finding", code: $code, text: $t, fields: {type: "own-check", check: $check, quote: $t, about: ., fix: $fix}}]
           | unique_by(f_claim) as $want
-        | [ ($want[] | f_same($have) as $r
-              | if $r == null then .
-                elif $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"}
-                else empty end),
+        | [ ($want[] | rec_raise($have)),
             (if $keep != "" then empty else
               $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; f_same([$r]) != null) | not)
               | {op: "move", id: .id, to: "closed", at: .state} end) ]' 2>/dev/null)" || return 3
@@ -151,8 +148,8 @@ zb_stage_findings_set() {
 # zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] —
 # after a validator's take (#2678; the same for every stage): each open finding
 # of the stage whose check starts with <check-prefix>, about a record it judged
-# ([judged]: their ids; all when none is given), and that the validator did not
-# raise again (<raised-json>: [{about, check}]) is closed — the validator closes
+# ([judged]: their ids; all when none is given), and whose claim the validator
+# did not raise again (<raised-json>: [{about, check, claim}]; f_claim) is closed — the validator closes
 # its own (ADR-077 step 8). Rc of the write; 0 with nothing to change.
 zb_stage_validator_close() {
     local ops _zvc=""
@@ -161,7 +158,7 @@ zb_stage_validator_close() {
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
     ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-        | . as $r | ($r | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $r.fields.check) | not)
+        | . as $r | ($r | f_about[0] // "") as $ab | ($r | f_claim) as $cl | select(any($raised[]; .claim == $cl) | not)
         | select($judged == "  " or ($judged | contains(" \($ab) ")))
         | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
@@ -170,8 +167,8 @@ zb_stage_validator_close() {
 
 # zb_stage_validator_judged <records> <stage> <check-prefix> <raised-json> <about-file>… —
 # after a validator's take (#2678; the same for every stage): each open finding
-# of the stage whose check starts with <check-prefix> and that the validator
-# raised this take (<raised-json>: [{about, check}]) records, in its judged
+# of the stage whose check starts with <check-prefix> and whose claim the
+# validator raised this take (<raised-json>: [{about, check, claim}]) records, in its judged
 # field, the stamp of the latest change of the record it is about (found in
 # <records> or an <about-file>), so it stands as that record's judgement until
 # the record changes (rec_held). Rc of the write; 0 with nothing to change.
@@ -182,7 +179,7 @@ zb_stage_validator_judged() {
     ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
         | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-          | . as $f | ($f | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $f.fields.check))
+          | . as $f | ($f | f_about[0] // "") as $ab | ($f | f_claim) as $cl | select(any($raised[]; .claim == $cl))
           | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
           | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak

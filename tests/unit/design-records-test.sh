@@ -25,6 +25,11 @@
 # DR12 [change] (review on #2718) an answer to the validator's finding about a
 #             requirement brings the validator back though nothing changed and
 #             the requirement held before: it is shown the finding and the answer
+# DR13 [change] (audit A2, F19/F20) the validator's finding raised again is
+#              the same claim (its type, the record it is about, the kind to
+#              fix and its quoted line): a closed one is reopened under its id;
+#              one overturned is never raised again under its id, it is a new
+#              record and the overturned one stays as it was
 # DR4 [change] design's script check reads the records: what it finds (a
 #              requirement no SPEC covers) is an open finding of design's
 #              (check: design-check), and the try is unusable; the next try is
@@ -147,10 +152,10 @@ assert_eq "[DR10] ...a part's type edited to none of the six, still wrong: unusa
 # ── DR5 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 4')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 asks for the value printed; no SPEC says when — ACCEPTED IF: a SPEC says the value is printed after the banner\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 asks for the value printed; no SPEC says when — ACCEPTED IF: a SPEC says the value is printed after the banner\ncheck: uncovered\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a finding of the validator: open, of design's, about the requirement; the try unusable" "unusable|open|validator:uncovered|RQPRNT-1" \
-    "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:uncovered")][0] | "\(.state)|\(.fields.check)|\([.fields.kinds[]?.about[]] | unique | join(","))"')"
+    "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:uncovered")][0] | "\(.state)|\(.fields.check)|\(.fields.about)"')"
 export ZBUILD_STAGE_TRY=5
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 5')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
@@ -159,12 +164,12 @@ assert_eq "[DR5] a finding it does not raise again is closed (the validator clos
     "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:uncovered")][0].state')"
 export ZBUILD_STAGE_TRY=6
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 6')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVNON: open — nothing a test could observe shows it — ACCEPTED IF: it says what is printed\ncheck: none\nkinds: design-part RQPRNT-1 — fix it\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVNON: open — nothing a test could observe shows it — ACCEPTED IF: it says what is printed\ncheck: none\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a requirement no test could observe stops the run for the issue's owner" "misconfigured" "$_o"
 export ZBUILD_STAGE_TRY=7
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 7')
-V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nkinds: design-part RQPRNT-1 — fix it\nquote: words the requirement never wrote\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
+V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nabout: RQPRNT-1\nquote: words the requirement never wrote\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
 assert_eq "[DR5] a quote that is not in what it is about: asked again, then the check could not judge (unusable)" "unusable" "$_o"
 
@@ -209,7 +214,7 @@ assert_eq "[DR7] the wiring, and the steps' areas" "scripts/zbuild|scripts/zbuil
 export ZBUILD_STAGE_TRY=20
 _hold11=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'
 W=('DSFLAG-1: proposed — the --flag option is read and kept for the run')
-V=("$_hold11"$'\n\nDSVNAK: open — DR11: nothing in the issue asks for the value to be kept — ACCEPTED IF: a requirement asks for it\ncheck: not-asked\nkinds: design-part DSFLAG-1 — fix it\nquote: option is read and kept')
+V=("$_hold11"$'\n\nDSVNAK: open — DR11: nothing in the issue asks for the value to be kept — ACCEPTED IF: a requirement asks for it\ncheck: not-asked\nabout: DSFLAG-1\nquote: option is read and kept')
 _o="$(_design)"
 _f11="$(_rec '[.records[] | select(.kind == "finding" and .state == "open" and (.text | contains("DR11")))][0].id')"
 assert_eq "[DR11] (setup) the validator's finding about DSFLAG-1 is open" "yes" "$([[ -n "$_f11" && "$_f11" != null ]] && echo yes || echo no)"
@@ -270,6 +275,22 @@ _D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/ba
 _e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/bad-intake-records.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
     zb_test_design "$_D10" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1' 2>&1 >/dev/null)"
 assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "bad-intake-records.json cannot be read"
+
+# ── DR13 ─────────────────────────────────────────────────────────────────────
+_v13=$'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — RQPRNT-1 is not covered — ACCEPTED IF: a SPEC says the value is printed\ncheck: uncovered\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds'
+_q13='select(.kind == "finding" and .fields.check == "validator:uncovered" and .fields.quote == "Print its value when set.")'
+_unc() { _rec "[.records[] | $_q13 | \"\\(.id)=\\(.state)\"] | join(\" \")"; }
+_u0="$(_rec "[.records[] | $_q13][0].id")"
+export ZBUILD_STAGE_TRY=30
+W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 30'); V=("$_v13")
+_design > /dev/null
+assert_eq "[DR13] the closed finding raised again (the same claim, in other words): reopened under its id" "$_u0=open" "$(_unc)"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$REC" design "$_u0" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
+export ZBUILD_STAGE_TRY=31
+W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 31'); V=("$_v13")
+_design > /dev/null
+assert_eq "[DR13] raised again after it was overturned: a new record, the overturned one as it was" "2|overturned|open" \
+    "$(_rec "[.records[] | $_q13] | length")|$(_rec '.records[] | select(.id == "'"$_u0"'") | .state')|$(_rec "[.records[] | $_q13 | select(.id != \"$_u0\")][0].state")"
 
 print_test_results
 exit $((FAIL > 0))

@@ -49,12 +49,11 @@ naming them —
 — or a finding about it:
 ${_px}COVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
-kinds: design-part <the requirement's id> — <what the SPECs must demand>
+about: <the requirement's id>
 quote: <the requirement's own words that no SPEC covers>
 When nothing a test could observe would show a requirement met, no SPEC can
-cover it and the issue must be fixed by its owner: check: none, its kinds: line
-names requirement (kinds: requirement <its id> — <what it must say>), and
-ACCEPTED IF says what the requirement must say for a test to observe it.
+cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
+says what the requirement must say for a test to observe it.
 
 For every SPEC, step and decision under TO JUDGE: your status when nothing is
 wrong with it —
@@ -62,7 +61,7 @@ wrong with it —
 — or, for each thing wrong with it, a finding about it:
 ${_px}CHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
-kinds: design-part <its id> — <what must change in it>
+about: <its id>
 quote: <words from that line>
 
 <the line> is Title (its words), Given, When, Then, And, or the step or the
@@ -163,10 +162,10 @@ _dval_hold() {
             elif $o.op == "move" and $o.to == "confirmed" and ($qq | index($o.id)) != null then
               .said[$o.id] = true | .ops += [$o]
             elif $o.op == "new" and $o.kind == "finding" then
-              ($o.fields.check // "") as $c | [($o.fields.kinds // [])[]?.about[]?] as $ab
+              ($o.fields.check // "") as $c | ($o | f_about) as $ab
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
                 elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
-                elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown: kinds: design-part <its id> — <what must change>"]
+                elif ($ab | length) != 1 or (($rq + $sh) | index($ab[0])) == null then .soft += ["line \($o.line): \($o.code) is about \($ab | join(", ") | if . == "" then "nothing" else . end): a finding is about one requirement or part you were shown: about: <its id>"]
                 # #2467 (ADR-073 §5): untestable is for a Then or an And, duplicate for a When.
                 elif $c == "untestable" and ($o.text | test("^\\s*(Then|And)\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): untestable is only for a Then or an And: start the finding with the line, Then: or And:"]
                 elif $c == "duplicate" and ($o.text | test("^\\s*When\\b"; "i") | not) then .soft += ["line \($o.line): \($o.code): duplicate is only for the When: start the finding with When:"]
@@ -176,12 +175,11 @@ _dval_hold() {
                 elif $c == "status" and (status($o.fields) == tagof($ab[0])) then .soft += ["line \($o.line): \($o.code)'"'"'s facts give [\(status($o.fields))], the tag \($ab[0]) has: a status finding is only for a SPEC whose tag is wrong"]
                 else (if $c == "status" then .x = " — it is [\(status($o.fields))], not [\(tagof($ab[0]))]" else .x = "" end) as $s
                   | ($s.x) as $x | $s | del(.x) | .about[$ab[0]] = true | .quotes += [{code: $o.code, c: $c, about: $ab[0], q: $o.fields.quote, line: $o.line}]
-                  | .raised += [{about: $ab[0], check: "validator:\($c)", line: $o.line}]
-                  | ([$mine[] | select([(.fields.kinds // [])[]?.about[]?][0] == $ab[0] and .fields.check == "validator:\($c)")][0]) as $r
-                  | if $r == null then .ops += [$o | .text += $x | (if $c == "none" then "requirement" else "design-part" end) as $kk
-                        | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [.fields.kinds[] | .kind = $kk]})]
-                    elif ($r.state == "closed" or $r.state == "overturned") then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: ($o.text + $x)}, line: $o.line}]
-                    else . end end
+                  # The kind to fix: the requirement for check none, else the design.
+                  | ($o | .text += $x | .fields = (.fields + {type: "own-check", check: "validator:\($c)", fix: (if $c == "none" then "requirement" else "design-part" end)})) as $n
+                  | .raised += [{about: $ab[0], check: "validator:\($c)", claim: ($n | f_claim), line: $o.line}]
+                  # The same claim (audit A2): kept, reopened when closed, else new.
+                  | .ops += [$n | rec_raise($mine) | if .op == "move" then . + {line: $o.line} else . end] end
             else .hard += ["line \($o.line): the check states holds on a requirement or a part it finds right, or raises a finding about one; nothing else"] end)
         | . as $s
         | .hard += [($rq + $pt)[] | select(($s.said[.] // false) and ($s.about[.] // false)) | "\(.) is answered and has a finding about it: give it one"]

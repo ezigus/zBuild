@@ -158,7 +158,7 @@ $_data
     local _open="" _none=""
     _design_open_findings_v _open "$rec"
     # Each requirement no test could observe, with why (the validator's words).
-    _none="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:none") | "\([(.fields.kinds // [])[]?.about[]?][0] // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
+    _none="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:none") | "\(.fields.about // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
     if [[ -n "$_none" ]]; then
         # #2565 (ADR-073 §5): a requirement no test could observe is the issue's
         # to fix, not design's: the run stops for the issue's owner.

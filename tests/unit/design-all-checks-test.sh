@@ -86,7 +86,7 @@ RQHLD-1: holds — no SPEC needed
 
 DSCOVR: open — the label is added, but nothing says by whom — ACCEPTED IF: the SPEC says who adds the label
 check: how
-kinds: design-part DSCLM-1 — fix it
+about: DSCLM-1
 quote: the label is added
 
 DSSTEP-1: holds — it holds'

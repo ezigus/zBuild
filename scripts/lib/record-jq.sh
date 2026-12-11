@@ -22,6 +22,10 @@ _ZB_RECORD_JQ_LOADED=1
 #   f_same($recs)     (a finding) the record of $recs that makes the same
 #                     claim; one the check overturned never is (F19: raised
 #                     again, it is a new record)
+#   rec_raise($have)  (a new finding op) the changes raising it makes, by its
+#                     claim among $have: none when one stands, a move back to
+#                     open when one is closed, else the op itself (F19: one
+#                     overturned is never raised again under its id)
 #   rec_answer_unseen($d)  (a finding) the stage answered it, and its check
 #                     has not yet judged with that answer before it
 #   rec_unseen_about($d; $cp)  the records the open findings of a check ($cp)
@@ -43,6 +47,8 @@ ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ"'def f_about: [.fields.about | strings | select(.
 def f_claim: [(.fields.type // ""), (.fields.about // ""), (.fields.fix // ""),
   ((.fields.quote // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; ""))];
 def f_same($recs): f_claim as $k | [$recs[]? | objects | select(.kind == "finding" and .state != "overturned" and f_claim == $k)][0];
+def rec_raise($have): f_same($have) as $r
+  | if $r == null then . elif $r.state == "closed" then {op: "move", id: $r.id, at: "closed", to: "open"} else empty end;
 def f_kinds: [.fields.fix | strings | select(. != "")];
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a

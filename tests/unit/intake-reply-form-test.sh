@@ -38,8 +38,10 @@
 # IR6 [change] a question is a finding the call writes in the reply form
 #              (kind: finding, quote: the issue's words); its quote is held to
 #              the issue — asked again once, then left out and noted, never
-#              stopping intake; intake fills its type, kinds and about; the
-#              check alone closes it
+#              stopping intake; intake fills its type, fix (issue-text) and
+#              about: the one current issue text holding its quote, else the
+#              first (it_about, intake's reader, read by every stage that
+#              raises a question; audit A2); the check alone closes it
 # IR7 [change] the check replies in the same form through the same take: it
 #              may make a requirement, remove one that is no limit, or close a
 #              question, and nothing else
@@ -180,8 +182,16 @@ A6="$TEST_TEMP_DIR/a6"
 W=($'RQFLAG: open — Add a --flag option.\nsource: RQTEXT-1:2\n\nRQASKQ: open — a number or a name; ASSUMED: a number\nkind: finding\nquote: Add a --flag option.')
 C=($'RQFLAG-1: removed — the check removes it\n\nRQASKQ-1: closed — not needed: the flag takes a number\n\nRQEXTR: open — Print its value when set.\nsource: RQTEXT-1:3')
 _r="$(_go "$A6")"
-assert_eq "[IR6] a question is a finding: intake fills its type, kinds and about; the check closed it" "question|issue-text|RQTEXT-1|closed" \
-    "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\([.fields.kinds[].kind] | join(","))|\([.fields.kinds[].about[]] | join(","))|\(.state)"' "$A6")"
+assert_eq "[IR6] a question is a finding: intake fills its type, fix and about; the check closed it" "question|issue-text|RQTEXT-1|closed" \
+    "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.state)"' "$A6")"
+_itab() {   # <quote> — it_about over two current issue texts and a superseded one
+    ( source "$REPO_ROOT/plugins/agent/intake/lib/reader.sh"
+      jq -rn --arg q "$1" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ"'[{id: "RQTEXT-1", kind: "issue-text", state: "superseded", text: "Print the flag.", history: []},
+          {id: "RQTEXT-2", kind: "issue-text", state: "current", text: "Add a flag", history: []},
+          {id: "RQTEXT-3", kind: "issue-text", state: "current", text: "x", history: [{text: "Print   its value\nwhen set."}]}] | it_about($q)' )
+}
+assert_eq "[IR6] it_about: the current issue text holding the quote (its latest words, spaces aside)" "RQTEXT-3" "$(_itab 'its value when set')"
+assert_eq "[IR6] ...a superseded one never; none holding it: the first current" "RQTEXT-2" "$(_itab 'Print the flag.')"
 assert_eq "[IR7] the check removes a requirement and makes one, through the same take" "removed|open RQTEXT-1:3" \
     "$(_rec '.records[] | select(.id == "RQFLAG-1") | .state' "$A6")|$(_rec '.records[] | select(.id == "RQEXTR-1") | "\(.state) \(.fields.source | join(","))"' "$A6")"
 A6b="$TEST_TEMP_DIR/a6b"

@@ -66,7 +66,7 @@ _design_view_v() {
 # tag (code, no-code, doc, done) and the requirements it covers; a step its
 # areas and the SPECs it serves; the wiring its files (none for none); a check
 # it supersedes its path and tag. A question quotes the issue's words; design
-# fills its type, kinds and about. A part removed keeps its why.
+# fills its type, fix and about (the issue text holding its quote). A part removed keeps its why.
 _design_hold() {
     local out code q _qi=0 _all=1 _qok=""
     # A new part's number is past every one its code has in the repository's
@@ -120,7 +120,7 @@ _design_hold() {
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
             # A question is about the issue'"'"'s text as it stands (audit D5/F22).
             elif (itxs | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and no issue text is shown to be about: leave it out"]
-            else .qs += [$o | .fields = (.fields + {type: "question", kinds: [{kind: "issue-text", about: itxs, text: "say which reading the issue means"}]})] end
+            else .qs += [$o | .fields = (.fields + {type: "question", fix: "issue-text", about: ([$rq[]? | objects | .records[]?] | it_about($o.fields.quote // ""))})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
           else .ops += [$o] end)
         | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
