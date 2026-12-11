@@ -75,7 +75,7 @@ zb_stage_routed_v() {
         # and end): jq reads it, and names a bad one. Another stage's findings
         # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
-        elif [[ "$_c" == *'"kind":"finding"'* ]]; then
+        elif [[ "$_c" == *"\"kind\":\"$_ZB_REC_FINDKIND\""* ]]; then
             for _k in $kinds; do [[ "$_c" == *"\"fix\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
         fi
     done
@@ -86,7 +86,7 @@ zb_stage_routed_v() {
     local prog="$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
-        | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
+        | [.records[]? | objects | select(rec_isfinding and rec_live)
             # By the kind that must change (fix): one this stage creates.
             | select(any(f_kinds[]; . as $x | $k | index($x)))
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
@@ -130,17 +130,17 @@ zb_stage_findings_set() {
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
     ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
-        ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
+        ([($cur // [null])[0].records[]? | objects | select(rec_isfinding and .fields.check == $check)]) as $have
         # What a check found is its quoted line: its words are what it saw
         # (audit A2: one same-claim key, f_same).
         | [$items | split("\n")[] | select(. != "") | split("\u001f") | (.[1:] | join(" ")) as $t
            | ((.[0] | split(" ") | map(select(. != ""))) | if length == 0 then [""] else . end)[]
-           | {op: "new", kind: "finding", code: $code, text: $t, fields: {type: "own-check", check: $check, quote: $t, about: ., fix: $fix}}]
+           | {op: "new", kind: rec_findkind, code: $code, text: $t, fields: {type: "own-check", check: $check, quote: $t, about: ., fix: $fix}}]
           | unique_by(f_claim) as $want
         | [ ($want[] | rec_raise($have)),
             (if $keep != "" then empty else
-              $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; f_same([$r]) != null) | not)
-              | {op: "move", id: .id, to: "closed", at: .state} end) ]' 2>/dev/null)" || return 3
+              $have[] | select(rec_live) | . as $r | select(any($want[]; f_same([$r]) != null) | not)
+              | {op: "move", id: .id, to: rec_closeto, at: .state} end) ]' 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
@@ -157,10 +157,10 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
         | . as $r | ($r | f_about[0] // "") as $ab | ($r | f_claim) as $cl | select(any($raised[]; .claim == $cl) | not)
         | select($judged == "  " or ($judged | contains(" \($ab) ")))
-        | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
+        | {op: "move", id, to: rec_closeto, at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null
 }
@@ -178,7 +178,7 @@ zb_stage_validator_judged() {
     [[ -s "$rec" && "$raised" != "[]" ]] || return 0
     ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
-        | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+        | [.[0].records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
           | . as $f | ($f | f_about[0] // "") as $ab | ($f | f_claim) as $cl | select(any($raised[]; .claim == $cl))
           | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
