@@ -73,7 +73,7 @@ ${_IC_PREFIX:-IC}, then 3 or 4 capital letters or digits that say what it is
 about, with no number:
 ${_IC_PREFIX:-IC}CODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>
-kinds: requirement <the requirement's id> — <what intake must change in it>
+about: <the requirement's id>
 quote: <file> | <the line that shows it>
 
 - already-true — the system already does what it asks.
@@ -144,7 +144,7 @@ _ic_finish() {
         | ([$rq[0].records[]? | select(rq) | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(rq_open)] | length) as $total
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
-        | [$open[] | select(.fields.type != "suggest") | ([(.fields.kinds // [])[]?.about[]?][0] // "") as $a
+        | [$open[] | select(.fields.type != "suggest") | (.fields.about // "") as $a
             # Its latest words name the requirement first (_ic_hold): the
             # words of the requirement follow its id.
             | (rec_words | ltrimstr($a + " ")) as $t

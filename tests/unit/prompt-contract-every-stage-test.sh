@@ -35,7 +35,7 @@
 #                rule the block-form prompts state (#2609), kept for records
 #   E11 [change]: (#2678 review) every stage that answers findings is shown the
 #                answer lines in one wording (zb_record_answer_form_v), its
-#                kinds: line naming the kinds that are not its own
+#                fix: line naming the kinds that are not its own
 #   E12 [change]: (ADR-072 §5, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides
@@ -49,7 +49,7 @@
 #   E9 [change]: (#2678 review) a stage that keeps records is not also shown the
 #                engine's ANSWER line form, which its take refuses
 #   E8 [change]: every stage that answers other stages' findings shows its
-#                not mine with the kinds: line that names what must change
+#                not mine with the fix: line that names what must change
 #                (ADR-077 §6) — design as build and test-author do
 #   M1-M6 [change] (#2548, ADR-051 §9 amended): each rule a persona held about
 #                one kind of job is in the prompt of the call that does it —
@@ -341,9 +341,9 @@ assert_eq "[E7] every call that asks for records states the record form in the s
 _bad8=""
 for _s in design build test-author; do
     _t8="$(tr -s '[:space:]' ' ' < "$RAW/$_s.txt" 2>/dev/null)"
-    [[ "$_t8" =~ \<its\ id\>:\ not-mine\ —\ [^:]*\ kinds:\ \<the\ kind\ that\ must\ change ]] || _bad8+="$_s "
+    [[ "$_t8" =~ \<its\ id\>:\ not-mine\ —\ [^:]*\ fix:\ \<the\ kind\ that\ must\ change ]] || _bad8+="$_s "
 done
-assert_eq "[E8] every stage that answers findings shows a not mine with its kinds: line" "" "$_bad8"
+assert_eq "[E8] every stage that answers findings shows a not mine with its fix: line" "" "$_bad8"
 
 # ─── E9: one answer form ───────────────────────────────────────────────────
 # The engine's rules, as it builds them for each stage's working call.
@@ -370,7 +370,7 @@ for _sk in "design:design-part" "build:change" "test-author:test"; do
 done
 assert_eq "[E11] every stage that answers findings shows the answer lines in the one wording" "" "$_bad11"
 _k11=""; zb_record_answer_form_v _k11 design-part 2>/dev/null
-assert_contains "[E11] ...its kinds: line names the kinds that are not its own" "$_k11" "kinds: <the kind that must change: change for the code, test for a test>"
+assert_contains "[E11] ...its fix: line names the kinds that are not its own" "$_k11" "fix: <the kind that must change: change for the code, test for a test>"
 
 # ─── E12: its own check's findings ─────────────────────────────────────────
 _bad12=""
