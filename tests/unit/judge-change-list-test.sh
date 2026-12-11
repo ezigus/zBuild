@@ -114,6 +114,8 @@ LS="$TEST_TEMP_DIR/lens"; LA="$LS/artifacts"; mkdir -p "$LA"
 printf '{}' > "$LS/pipeline-state.json"
 export ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STATE_DIR="$LS"
 unset ZBUILD_STAGE_INPUTS
+# The change a lens finding is about (audit D5/F22).
+zb_test_change_record "$LA" core/a.sh > /dev/null
 # The lens's findings that stand, by message (#2679: its records).
 _standing() { jq -r --arg m "$_MSG" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and (.text | contains($m)))] | length' "$LA/lens-correctness-records.json" 2>/dev/null; }
 _lens() {
@@ -164,6 +166,7 @@ N="$TEST_TEMP_DIR/norepo"; NA="$N/artifacts"; NIN="$N/inputs"; mkdir -p "$NA" "$
 printf '{}' > "$N/pipeline-state.json"
 _ia_inputs "$NIN"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"
+zb_test_change_record "$NIN" > /dev/null
 jq -n --arg r "$NIN/intake-records.json" --arg i "$NIN/intake-result.json" --arg d "$NIN/design-records.json" --arg p "$NIN/diff.patch" \
     '{inputs: {r: $r, a: $i, b: $d, c: $p}}' > "$N/stage-inputs.json"
 ANSWER='RQLINE-1: holds — each line is printed once'

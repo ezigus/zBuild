@@ -49,7 +49,7 @@ records:
       spec:
         description: "a behaviour the change must show, with its tag (code, no-code, doc, done), the requirements it covers, its parts (Given, When, Then) and, when done, its evidence"
         raise_when: "when no test can show it, it misses or contradicts a requirement, or it is already true"
-        fields: [tag, requirements, parts, evidence]
+        fields: [tag, requirements, parts?, evidence?]
       step:
         description: "one piece of work build does, with the one file it changes (areas) and the SPECs it serves"
         raise_when: "when it touches the wrong code, serves no SPEC, or cannot be done as written"
@@ -74,11 +74,11 @@ records:
       own-check:
         description: "a check of design's own found its design wrong (a script check, or its validator)"
         raise_when: "never: design raises it itself"
-        fields: [check, kinds, about, quote]
+        fields: [check, kinds, quote?, doc?, before?, work?]
       question:
         description: "a part of the issue design could read more than one way, with the readings and the one it took"
         raise_when: "never: design raises it itself"
-        fields: [kinds, about, quote]
+        fields: [kinds, quote, issue?]
 
 hooks:
   run: design_stage_run

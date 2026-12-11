@@ -48,7 +48,7 @@ source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # #2679: the check answers each finding on its record, one unit each.
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 _LRC="$TEST_TEMP_DIR/lens-x-records.json"; _ids=""
-for _n in A B C; do ZBUILD_RUN_ID=r1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$_LRC" review-lens-correctness finding "LCAN$_n" "f$_n" '{"type":"finding"}' >/dev/null 2>&1; _ids+=" $_i"; done
+for _n in A B C; do ZBUILD_RUN_ID=r1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$_LRC" review-lens-correctness finding "LCAN$_n" "f$_n" '{"type":"finding","severity":"medium","introduced":true,"kinds":[{"kind":"change","about":["BUWORK-1"],"text":"fix it"}]}' >/dev/null 2>&1; _ids+=" $_i"; done
 _ops="" _pr=""
 _ans=""; for _i in $_ids; do _ans+="$_i: confirmed — it can happen"$'\n\n'; done
 zb_rec_reply_ops_v _ops _pr "$_LRC" "$(zb_rec_message engine review-lens-correctness "${_ids# }" "" "$_LRC")" \

@@ -120,6 +120,7 @@ rm -f "$P"
     ) >/dev/null 2>&1
     _design_md "$IN/design.md"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
+    zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
     jq -n --arg i "$IN/intake-result.json" --arg r "$IN/intake-records.json" --arg d "$IN/design.md" \
         --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
@@ -143,6 +144,7 @@ rm -f "$P" "$P.check"
     ART="$TEST_TEMP_DIR/cs4/art"; mkdir -p "$ART"
     zb_test_issue_output "$ART" "$ISSUE" >/dev/null
     printf 'diff --git a/h.sh b/h.sh\n+body="$(list_any)"\n' > "$ART/diff.patch"
+    zb_test_change_record "$ART" > /dev/null
     printf 'scope: all\n' > "$TEST_TEMP_DIR/cs4/scope.md"
     # shellcheck source=../../core/plugin-registry/registry.sh
     source "$REPO_ROOT/core/plugin-registry/registry.sh"

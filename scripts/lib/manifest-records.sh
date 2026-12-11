@@ -100,7 +100,7 @@ zb_manifest_readers_v() {
 # creates records: findings about them stop the run, #2677 step 4). Prints each problem, naming the manifest; rc 1 when
 # there is one.
 zb_manifest_records_check() {
-    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f
+    local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
     for _m in "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
@@ -198,7 +198,9 @@ zb_manifest_records_check() {
                 [[ -n "${_dv[type.$_w.$_t.raise_when]:-}" ]] || { printf '%s: records: type %s has no raise_when\n' "$_rel" "$_t"; _bad=1; }
                 [[ -n "${_dv[type.$_w.$_t.fields]+x}" ]] || { printf '%s: records: type %s has no fields\n' "$_rel" "$_t"; _bad=1; }
                 _fields="$(jq -r '.fields | keys | join(" ")' "$_kf" 2>/dev/null)"
-                for _f in ${_dv[type.$_w.$_t.fields]:-}; do
+                read -r -a _fs <<< "${_dv[type.$_w.$_t.fields]:-}"
+                for _f in ${_fs[@]+"${_fs[@]}"}; do
+                    _f="${_f%\?}"   # field? is optional (audit F16/D11)
                     [[ " $_fields " == *" $_f "* ]] || { printf '%s: records: type %s: %s is not a field of %s\n' "$_rel" "$_t" "$_f" "$_w"; _bad=1; }
                 done
             elif [[ "$_k" =~ ^type\.([a-z-]+)\.([a-z0-9-]+)\.(raise_when|fields)$ && -z "${_dv[type.${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.description]:-}" ]]; then

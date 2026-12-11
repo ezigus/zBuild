@@ -56,8 +56,15 @@ _rl_prefix_v() {
 _rl_hold() {
     local out k f q w old t drop=""
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
-    out="$(jq -r --slurpfile f "$_src" "$_ZB_REC_HOLD_JQ"'
-        ($f[0] // {records: []}) as $doc
+    # The records files among the inputs the lens has read (context.sh), for
+    # what an entry is about: read after the reply by this one jq.
+    local -a _rf=(); zb_stage_records_only_v _rf ${_RL_CANDS[@]+"${_RL_CANDS[@]}"}
+    zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
+    out="$(jq -rn --slurpfile f "$_src" "$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+        input as $in | ([inputs] | about_map) as $ab | $in
+        | ($f[0] // {records: []}) as $doc
+        # What an entry is about, from the quoted file (audit D5/F22).
+        | def aboutof($q): ($ab.files[$q | split(" | ")[0]] // []) | if length > 0 then . else ($ab.itx // []) end; .
         # A finding is the same record only when it makes the same claim: its
         # quote, type, category and severity. One the check overturned is not
         # kept against: raised again, it is a new record the check sees.
@@ -76,7 +83,7 @@ _rl_hold() {
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
-              | ($o.fields.type // "") as $t | ($o.fields.kinds // []) as $kd | ($o.fields.quote // "") as $q
+              | ($o.fields.type // "") as $t | [($o.fields.kinds // [])[]?.kind] as $kd | ($o.fields.quote // "") as $q
               | if ($t | IN("finding", "suspicion", "question") | not) then .hard += ["line \($o.line): \($o.code) is of type \($t | if . == "" then "none" else . end): a lens reports a finding, a suspicion or a question"]
                 elif $t == "question" and ($q | said | not) then .soft += ["\($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
                 elif $t == "question" and ($o.text | test("ASSUMED:"; "i") | not) then .soft += ["\($o.code) is a question and has no ASSUMED: give the readings you see and the one you judged by, ASSUMED: <the reading>"]
@@ -90,7 +97,9 @@ _rl_hold() {
                   # #2598: one that does not say what would be accepted costs only itself: kept, unchecked.
                   | ($o.text | test("ACCEPTED IF:")) as $acc
                   | (if $acc then . else .soft += ["\($o.code) does not say what would be accepted: — ACCEPTED IF: <what must be true, in the words of the issue>"] end)
-                  | (if $t == "question" then ["issue-text"] else $kd end) as $k
+                  | (if $t == "question" then [{kind: "issue-text", about: ($ab.itx // []), text: "say which reading the issue means"}]
+                     else [($o.fields.kinds // [])[] | .about = (if (.about | length) > 0 then .about else aboutof($q) end)
+                           | .text = (if (.text // "") != "" then .text else "resolve it" end)] end) as $k
                   | ((if $t == "suspicion" then ($o.fields + {proven: false, kinds: $k}) else ($o.fields + {kinds: $k}) end)
                      | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
@@ -99,7 +108,7 @@ _rl_hold() {
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end
             end)
-        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One
@@ -132,7 +141,7 @@ _rl_hold() {
         ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
             | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
-            | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.kinds = ["test"] else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
+            | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.kinds = [.fields.kinds[]? | .kind = "test"] | .fields.kinds |= unique_by(.kind, .about) else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
@@ -205,7 +214,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
     [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
         and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
-    ([$open[] | select(.fields.type == "finding" and failing and ((.fields.kinds // []) | index("issue-text")))] | first // null) as $issue
+    ([$open[] | select(.fields.type == "finding" and failing and (f_kinds | index(["issue-text"])) != null)] | first // null) as $issue
     | if $issue != null then "misconfigured\u001f\($issue.text | gsub("\n"; " "))"
       elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"

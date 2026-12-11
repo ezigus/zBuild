@@ -172,12 +172,12 @@ _ia() {
 _ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built\n\nRQSTG-1: holds — kept'
 _ip="$(cat "$TEST_TEMP_DIR/ia-prompt" 2>/dev/null)"
 assert_contains_lines "[LM8] issue-acceptance is shown each limit, as one" "$_ip" $'RQNCI-1: open — Do not build a check of a CI job status through the GitHub Actions API\nsource: RQTEXT-1:4\nlimit: true'
-assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and about: <the limit's id>"
+assert_contains "[LM8] ...and asked whether the change breaks it" "$_ip" "with type: broken-limit and the limit's id on its kinds: line"
 assert_eq "[LM8] every limit kept: it passes" "pass" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
-_ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nabout: RQNCI-1\nkinds: change\nquote: core/a.sh | ci_job_status_check() { :; }'
+_ia $'RQCLM-1: holds — the label is added\n\nRQSTG-1: holds — kept\n\nIACICK: open — the change adds a CI status check — ACCEPTED IF: no check of a CI job status is built\ntype: broken-limit\nkinds: change RQNCI-1 — fix it\nquote: core/a.sh | ci_job_status_check() { :; }'
 assert_eq "[LM8] a broken limit fails it" "fail" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
 assert_eq "[LM8] ...as a finding about the limit, for the code to fix" "RQNCI-1 change" \
-    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about[0]) \(.fields.kinds | join(","))"] | join(";")' "$A/issue-acceptance-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(([.fields.kinds[]?.about[]][0])) \([.fields.kinds[]?.kind] | unique | join(","))"] | join(";")' "$A/issue-acceptance-records.json" 2>/dev/null)"
 _ia $'RQCLM-1: holds — the label is added\n\nRQNCI-1: holds — no CI check is built'
 assert_eq "[LM8] a limit with no line: the answer cannot be used" "unusable" "$(jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null)"
 

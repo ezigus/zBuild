@@ -119,15 +119,15 @@ records:
       finding:
         description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (kinds)"
         raise_when: "never: the lens raises it itself"
-        fields: [severity, category, introduced, trigger, kinds, quote]
+        fields: [severity, introduced, kinds, category?, trigger?, quote?, unchecked?]
       suspicion:
         description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
         raise_when: "never: the lens raises it itself"
-        fields: [severity, category, introduced, trigger, kinds, quote, proven, confirm_by]
+        fields: [severity, introduced, kinds, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
       question:
         description: "words of the issue that could be read two ways, with the reading the lens assumed"
         raise_when: "never: the lens raises it itself"
-        fields: [kinds, quote]
+        fields: [kinds, quote, unchecked?]
 
 outputs:
   # #2679 (ADR-077): the result names no topic: the lens's findings are its

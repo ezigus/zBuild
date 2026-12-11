@@ -73,9 +73,9 @@ printf 'assert_eq "[DSTHNG-1] thing holds" "1" "$(thing --empty; echo $?)"\n' > 
 _ta_records_set "$A" add > /dev/null 2>&1
 _check "TACHCK: open — DSTHNG-1's second Then is missing: it checks the exit code, never that nothing is printed — ACCEPTED IF: an assertion checks the output is empty
 check: corresponds
-about: $TR
+kinds: test $TR — fix it
 quote: tests/acc-test.sh | assert_eq \"[DSTHNG-1] thing holds\" \"1\" \"\$(thing --empty; echo \$?)\""
-_f3="$(jq -r '.records[] | select(.kind == "finding" and .fields.check == "validator:corresponds") | "\(.state)|\(.fields.about[0])|\(.text)"' "$A/test-author-records.json" 2>/dev/null)"
+_f3="$(jq -r '.records[] | select(.kind == "finding" and .fields.check == "validator:corresponds") | "\(.state)|\(([.fields.kinds[]?.about[]][0]))|\(.text)"' "$A/test-author-records.json" 2>/dev/null)"
 assert_contains "[SPEC-3] a part short of its SPEC is one finding" "$_f3" "open|$TR|"
 assert_contains "[SPEC-3] ...headed with the SPEC, the part and why (#2480)" "$_f3" "DSTHNG-1's second Then is missing: it checks the exit code"
 assert_contains "[SPEC-3] ...marking the part with why and what to do" "$_f3" "ACCEPTED IF: an assertion checks the output is empty"

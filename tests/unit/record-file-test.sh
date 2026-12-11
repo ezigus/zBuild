@@ -49,6 +49,10 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 
 print_test_header "each stage keeps its own records (#2677, ADR-077)"
 setup_test_env "record-file"
+# The library tests write as the test stage, two kinds in one file (F2): its
+# manifest, copied, creates both (audit F6: a stage writes what it declares).
+sed 's/^  creates: \[finding\]$/  creates: [finding, test]/' "$REPO_ROOT/plugins/tool/test/manifest.yaml" > "$TEST_TEMP_DIR/test-manifest.yaml"
+zb_test_plugin_manifest tool/test "$TEST_TEMP_DIR/test-manifest.yaml"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 F="$T/records-test.json"
@@ -171,12 +175,12 @@ zb_rec_field "$F" test TELOCK-2 score '"high"' 2> "$T/f4f.err"; _rc=$?
 assert_eq "[F4] a value of the wrong type is refused, named" "1|yes" "$_rc|$(_yes grep -q 'finding field score takes a number, not a string' "$T/f4f.err")"
 zb_rec_field "$F" test TELOCK-2 score 'not json' 2> "$T/f4g.err"; _rc=$?
 assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc|$(_yes grep -q 'the value of score is not JSON' "$T/f4g.err")"
-zb_rec_field "$F" test TELOCK-2 about '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
+zb_rec_field "$F" test TELOCK-2 files '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
 assert_eq "[F4] a field shaped like a record is refused" "1" "$_rc"
 zb_rec_field "$F" test TELOCK-2 score 'NaN' 2> "$T/f4i.err"; _rc=$?
 assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.score')"
 _deep="$(jq -cn 'reduce range(65) as $i ("x"; [.])')"
-zb_rec_field "$F" test TELOCK-2 about "$_deep" 2> "$T/f4j.err"; _rc=$?
+zb_rec_field "$F" test TELOCK-2 files "$_deep" 2> "$T/f4j.err"; _rc=$?
 assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes grep -q 'nested more than 64 levels' "$T/f4j.err")"
 
 # ── F5 ───────────────────────────────────────────────────────────────────────
@@ -209,7 +213,7 @@ assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (ki
     "$(jq -r '.answers[-1] | "\(.state)|\(.kinds | join(","))"' "$B")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": ["TELOCK-1"]}'
 assert_eq "[F5] ...or to the records it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about | join(","))"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["the Design!"]}' 2> "$T/f5f.err"; _rc=$?
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": [{"kind": "the Design!", "about": ["DSSTEP-1"], "text": "fix it"}]}' 2> "$T/f5f.err"; _rc=$?
 assert_eq "[F5] kinds that are no kind of the rules are refused, said so" "1|yes" \
     "$_rc|$(_yes grep -q "an answer's kinds name kinds of the rules" "$T/f5f.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["not an id"]}' 2> "$T/f5a.err"; _rc=$?
@@ -457,8 +461,8 @@ _ask() { jq -r '.asked // ""' "$F8" 2>/dev/null; }
 zb_rec_new_v _id "$F8" design design-part DSASKD "it works" '{"type": "decision"}'; _a1="$(_ask)"
 assert_eq "[F8] a new record sets it" "yes" "$([[ -n "$_a1" ]] && echo yes || echo no)"
 zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "holds — checked"}}]' > /dev/null || echo "fixture: the status note was refused" >&2
-_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": ["design-part"], "about": ["DSASKD-1"]}'
-_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": ["design-part"]}'
+_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "say what it does"}]}'
+_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "the design must say it"}]}'
 zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-records.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
 assert_eq "[F8] a status note, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
 zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the note was refused" >&2; _a2="$(_ask)"

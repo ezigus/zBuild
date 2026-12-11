@@ -71,13 +71,14 @@ zb_stage_routed_v() {
         # An answer to one of <stage>'s records (an answer names the record's
         # id; no record of another stage's has <stage>'s prefix): read in bash.
         [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
-        # A finding about one of <stage>'s records or naming a kind it creates,
-        # or a file not whole (not a records object's start and end): jq reads
-        # it, and names a bad one. Another stage's findings for others cost no jq.
+        # A finding with an entry naming a kind it creates (the file names that
+        # kind somewhere), or a file not whole (not a records object's start
+        # and end): jq reads it, and names a bad one. Another stage's findings
+        # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
         elif [[ "$_c" == *'"kind":"finding"'* ]]; then
-            [[ -n "$px" && "$_c" == *"\"about\":[\"$px"* ]] && { fs+=("$f"); continue; }
-            for _k in $kinds; do [[ "$_c" =~ \"kinds\":\[[^]]*\"$_k\" ]] && { fs+=("$f"); break; }; done
+            # An entry opens with its kind; a record opens with its id.
+            for _k in $kinds; do [[ "$_c" == *"{\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -88,11 +89,8 @@ zb_stage_routed_v() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            # By the kinds it names (one this stage creates); naming none, by
-            # the records it is about (those of this stage, by their prefix).
-            | (.fields.kinds // []) as $fk
-            | select(if ($fk | length) > 0 then any($fk[]; . as $x | $k | index($x))
-                     else (.fields.about // []) | any(startswith($px)) end)
+            # By the kinds its entries name: one this stage creates (audit D5/F22).
+            | select(any(f_kinds[]; . as $x | $k | index($x)))
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).
@@ -114,9 +112,11 @@ zb_stage_routed_v() {
 
 # zb_stage_findings_set <records> <stage> <code> <check> <kinds> <findings> [keep] —
 # one write of a check's findings this try (#2678; the same for every stage):
-# <findings> one a line, "<about id or empty><US><text>". A finding no record
-# of that check holds (by its text) is made under <code>, of type own-check,
-# naming <kinds> (space separated) and the record it is about; a closed one is
+# <findings> one a line, "<about ids, space separated><US><text>". A finding no
+# record of that check holds (by its text) is made under <code>, of type
+# own-check, with one entry for each of <kinds> (space separated): that kind,
+# the records it is about (never none: audit D5/F22, a line naming none is
+# refused by the record library, rc 1) and its text; a closed one is
 # reopened; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
@@ -135,10 +135,10 @@ zb_stage_findings_set() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
         | ($have | map({key: .text, value: .}) | from_entries) as $by
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: .[0], text: (.[1:] | join(" "))}] | unique_by(.text) as $want
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}] | unique_by(.text) as $want
         | [ ($want[] | . as $w | $by[$w.text] as $r
               | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
-                                    fields: ({type: "own-check", check: $check, kinds: $k} + (if $w.about != "" then {about: [$w.about]} else {} end))}
+                                    fields: {type: "own-check", check: $check, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}
                 elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
                 else empty end),
             (if $keep != "" then empty else
@@ -160,9 +160,9 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-        | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
-        | select($judged == "  " or ($judged | contains(" \($r.fields.about[0] // "") ")))
+    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+        | . as $r | ($r | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $r.fields.check) | not)
+        | select($judged == "  " or ($judged | contains(" \($ab) ")))
         | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null
@@ -182,12 +182,68 @@ zb_stage_validator_judged() {
     ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
         | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-          | . as $f | select(any($raised[]; .about == ($f.fields.about[0] // "") and .check == $f.fields.check))
-          | ([$all[] | select(.id == ($f.fields.about[0] // "")) | rec_lastmove][0] // "") as $lm
+          | . as $f | ($f | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $f.fields.check))
+          | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
           | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak
           | (if $lm != "" and ($f.fields.judged // "") != $lm then {op: "field", id: .id, field: "judged", value: $lm} else empty end),
             (if $ak != "" and ($f.fields.answered // "") != $ak then {op: "field", id: .id, field: "answered", value: $ak} else empty end)]' "$rec" "$@" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" || -z "$ops" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
+}
+
+# What a finding whose writer names no record is about (audit D5/F22, never
+# none): the quoted file's records (its changes, or its test), else the issue's
+# current texts. zb_stage_about_load loads the readers that say so (ADR-077:
+# which files a change or a test is about, and which issue texts are current,
+# are their makers' to say) and sets ZB_ABOUT_MAP_JQ: `about_map` over a list
+# of records files' contents gives {files: {<file>: ids}, itx: ids}. A hook
+# computes it in the jq it already runs, the files given after its reply
+# (ADR-065: no process of its own).
+zb_stage_about_load() {
+    declare -F zb_reader_load >/dev/null 2>&1 || source "$_SRA_DIR/stage-readers.sh"
+    zb_reader_load change && zb_reader_load test && zb_reader_load issue-text || return 1
+    # shellcheck disable=SC2034  # read by the hooks that take it
+    ZB_ABOUT_MAP_JQ="$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'def about_map: [.[] | objects | (.records // [])[]? | objects] as $all
+        | {files: ([$all[] | select((ch or ts) and .state != "removed") | .id as $i | (if ch then ch_files else [ts_file | select(. != "")] end)[] | {f: ., i: $i}]
+                    | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
+           itx: [$all[] | select(it_current) | .id]};'
+}
+
+# zb_stage_records_only_v <var> [file...] — the records files among <file>s,
+# each once (an index and a folder can name one twice). No process.
+zb_stage_records_only_v() {
+    local -n _zro="$1"; shift; local _f
+    _zro=()
+    for _f in "$@"; do
+        [[ "$_f" == *-records.json && -s "$_f" && " ${_zro[*]-} " != *" $_f "* ]] && _zro+=("$_f")
+    done
+    return 0
+}
+
+# zb_stage_index_records_v <var> [dir...] — the records files the input index
+# names, each once; with no index, those in <dir>s (_eo_candidates_v). The
+# index is the engine's JSON, its paths plain strings: read in the shell, no
+# process (ADR-065).
+zb_stage_index_records_v() {
+    local -n _zir="$1"; shift; local _c="" _re='"([^"\\]*-records\.json)"'
+    local -a _zic=()
+    if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "$ZBUILD_STAGE_INPUTS" ]]; then
+        IFS= read -r -d '' _c < "$ZBUILD_STAGE_INPUTS" || true
+        while [[ "$_c" =~ $_re ]]; do _zic+=("${BASH_REMATCH[1]}"); _c="${_c#*"${BASH_REMATCH[0]}"}"; done
+    else
+        declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
+        _eo_candidates_v _zic "$@"
+    fi
+    zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
+}
+
+# zb_stage_records_bad <file...> — after a jq over records files failed: the
+# one it cannot read, named in _ZB_ABOUT_WHY, never read as "about nothing".
+# rc 1, _ZB_ABOUT_WHY empty, when each reads: the failure was not theirs.
+zb_stage_records_bad() {
+    local _f
+    _ZB_ABOUT_WHY=""
+    for _f in "$@"; do jq -e 'objects' "$_f" >/dev/null 2>&1 || { _ZB_ABOUT_WHY="the records file $_f cannot be read"; return 0; }; done
+    return 1
 }

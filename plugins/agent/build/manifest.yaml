@@ -58,12 +58,12 @@ records:
       handed:
         description: "what build says design must settle about a design step it cannot do as written"
         raise_when: "never: build raises it itself"
-        fields: [kinds, about]
+        fields: [kinds]
     change:
       step-work:
         description: "build's answer to one design step: done, quoting the line this change added that does it (or saying why it is not needed), or not-mine"
         raise_when: "when the change does not do what its step asks, or breaks a test"
-        fields: [step, quote, files]
+        fields: [step, quote?, files?, digest?]
 
 hooks:
   run: build_stage_run

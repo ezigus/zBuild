@@ -9,7 +9,7 @@
 # none when it meets the record standard (ADR-077 §2, §5). Needs the rules'
 # kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
 # check of every output after a stage (core/plugin-registry/output-format.sh).
-_ZB_REC_JQ_CHECK='def rec_problems: . as $st
+_ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
   | ([$st.records | arrays | .[] | objects | .id | strings | {key: ., value: true}] | from_entries) as $own
   | $st
       | (if .schema != 2 then "its schema is not 2" else empty end),
@@ -38,7 +38,8 @@ _ZB_REC_JQ_CHECK='def rec_problems: . as $st
             elif $r.id[0:2] != $p then "\($r.id): this file'"'"'s records start with \($p)"
             elif ($r.id | split("-")) as [$c, $nn] | ($nn | tonumber?) as $n | $n != null and $n >= ((($st.next // {}) | objects | .[$c]) // 1)
               then "\($r.id): at or above its counter, so it could be given again"
-            else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]) end end),
+            else ([$r.fields | keys[] | select($K.fields[.] == null) | "\($r.id): a \($r.kind) has no field \(.)"][]),
+              ([$r.fields | to_entries[] | select($K.fields[.key] != null) | itemserr($K.fields[.key]; $r.kind; .key; .value) | select(. != null) | "\($r.id): \(.)"][]) end end),
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
@@ -102,7 +103,10 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields", "every_type") | not) | "\($k): \(.) is not a key of the rules"),
+              # every_type (optional): fields any type of the kind may carry (audit F16).
+              (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
+                 else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),
               # Every key the code reads is there (a list may be empty): no reader needs a default.
               (("initial", "states", "closed", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"
@@ -120,7 +124,13 @@ zb_rec_rules_check() {
                else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
-                 (to_entries[] | (.value | keys[] | select(. != "type" and . != "lines")) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "items") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 # What each item of a list holds (audit D5/F22): a kind of the rules, the
+                 # ids of records (never none), or text; on a list field only.
+                 (to_entries[] | select(.value | has("items")) as $e
+                  | if $e.value.type != "array" or ($e.value.items | type) != "object" then "\($k): field \($e.key) says what its items hold, and only a list (array) field does"
+                    elif ($e.value.items | length) == 0 then "\($k): field \($e.key) says what its items hold, and names nothing"
+                    else $e.value.items | to_entries[] | select(.value | IN("kind", "ids", "text") | not) | "\($k): field \($e.key) item \(.key) holds no kind, ids or text" end),
                  # A list written one item a line (#2678): on a list field, and only true.
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),

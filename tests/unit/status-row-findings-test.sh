@@ -223,6 +223,8 @@ stage_dispatch_mark "$S13/pipeline-state.json" test
 _test_write_result "$A13/test-results.json" fail exited 1 0 2 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-OPEN","detail":"found 1"},{"check":"ROW-GONE","detail":""}]}]' >/dev/null 2>&1
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
+# The change a test finding is about (audit D5/F22).
+zb_test_change_record "$A13" core/x.sh > /dev/null
 ZBUILD_RUN_ID=r13 ZBUILD_STAGE_TRY=1 _test_records_write test "$A13" "$A13/test-results.json"
 # shellcheck source=../../core/state/artifact-persist.sh
 source "$REPO_ROOT/core/state/artifact-persist.sh"
@@ -244,6 +246,7 @@ S14="$TEST_TEMP_DIR/state14"; A14="$S14/artifacts"; mkdir -p "$A14"
 stage_dispatch_mark "$S14/pipeline-state.json" test
 _test_write_result "$A14/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/unit/g-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"ROW-LATE","detail":"found 1"}]}]' >/dev/null 2>&1
+zb_test_change_record "$A14" core/x.sh > /dev/null
 ZBUILD_RUN_ID=r14 ZBUILD_STAGE_TRY=1 _test_records_write test "$A14" "$A14/test-results.json"
 _rsc_snapshot_load "$S14" r14
 # Drawn in this shell (no subshell), as the comment draws each tick, so the

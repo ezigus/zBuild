@@ -85,6 +85,7 @@ STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"; mkdir -p "$ART"
 export ZBUILD_STATE_DIR="$STATE" ZBUILD_ARTIFACT_DIR="$ART"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 # A model that still sends a line: the line is not passed on.
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;

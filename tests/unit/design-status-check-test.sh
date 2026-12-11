@@ -95,7 +95,7 @@ RQSTAT-2: holds — covered by DSMODE-2'
     printf '%s' "$out"
 }
 _status() {   # <SPEC id> <doc> <before> <work> <why> <quote>
-    printf '%s\n\nDSCHCK: open — Title: status: %s — ACCEPTED IF: it has the status its facts give\ncheck: status\nabout: %s\ndoc: %s\nbefore: %s\nwork: %s\nquote: %s\n' \
+    printf '%s\n\nDSCHCK: open — Title: status: %s — ACCEPTED IF: it has the status its facts give\ncheck: status\nkinds: design-part %s — fix it\ndoc: %s\nbefore: %s\nwork: %s\nquote: %s\n' \
         "$(_ok "$1")" "$5" "$1" "$2" "$3" "$4" "$6"
 }
 N=0

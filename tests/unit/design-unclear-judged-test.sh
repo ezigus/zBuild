@@ -55,6 +55,7 @@ ISSUE='## Terms
 - **R2.** The holder is in the run-status comment.'
 export ZB_TEST_ISSUE="$ISSUE"
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQHOLD-1","text":"The holder is in the run-status comment."}]}')"
+export ZB_TEST_INTAKE_RECORDS="$RF"
 DESIGN='DSHOLD: proposed — the holder is shown in the run-status comment
 type: spec
 tag: code

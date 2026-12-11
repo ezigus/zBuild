@@ -465,3 +465,5 @@ source "${BASH_SOURCE[0]%/*}/test-helpers-mocks.sh"
 source "${BASH_SOURCE[0]%/*}/test-helpers-run.sh"
 # shellcheck source=./test-helpers-repos.sh
 source "${BASH_SOURCE[0]%/*}/test-helpers-repos.sh"
+# shellcheck source=./record-fixtures.sh
+source "${BASH_SOURCE[0]%/*}/record-fixtures.sh"

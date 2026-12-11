@@ -43,6 +43,7 @@ print_test_section "J3: a lens's problem keeps a quote's ;;"
     R="$TEST_TEMP_DIR/repo"; mkdir -p "$R"; printf 'case x in a) : ;; esac\n' > "$R/a.sh"
     export ZBUILD_REPO_ROOT="$R"; ART="$TEST_TEMP_DIR/j3"; mkdir -p "$ART"
     printf '%s\n' 'diff --git a/a.sh b/a.sh' '+case x in a) : ;; esac' > "$ART/diff.patch"
+    zb_test_change_record "$ART" > /dev/null
     printf 'scope: all\n' > "$TEST_TEMP_DIR/j3-scope.md"
     _N="$TEST_TEMP_DIR/j3-n"; printf 0 > "$_N"
     export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json" ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/j3-events" ZBUILD_RUN_ID=j3 ZBUILD_STAGE_TRY=1

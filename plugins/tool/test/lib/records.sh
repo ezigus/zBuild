@@ -86,10 +86,18 @@ _test_records_write() {
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
-      # The test records of its file, and the change records of the files it points at.
-      | def about($fs): ($fs[0] // "") as $f
-          | [($oth[] | select(ts and (.fields.file // "") == $f) | .id),
-             ($oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id)];
+      # What each kind that must change is about (audit D5/F22, never none):
+      # the records of that kind for its files, else every live test and
+      # change of the run. With none at all, the write is refused: a failure
+      # is never dropped.
+      | def aboutx($k; $fs): if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f))) | .id]
+            else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
+        # A name that is a record id (the acceptance check names design
+        # parts) is itself; a file, its records.
+        def entries($ks; $fs; $text):
+          [$oth[] | select((ts or ch) and (.state | IN("removed", "done") | not)) | .id] as $all
+          | [$fs[] | select(test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$"))] as $ids
+          | [$ks[] as $k | ($ids + aboutx($k; $fs)) as $n | {kind: $k, about: (if ($n | length) > 0 then $n else $all end), text: $text}];
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -121,7 +129,7 @@ _test_records_write() {
       | ($cur | fromjson? // null) as $doc
       | ($read == "1" and ($doc == null or ($doc | type) != "object" or ($doc.records | type) != "array")) as $bad
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
-      | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .about | arrays | .[0])) // "";
+      | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .kinds | arrays | .[0].about[0]?)) // "";
         def checkof: (.fields | objects | .check) // "";
         def key: [fileof, checkof] | tojson;
       ($have | map({key: key, value: .}) | from_entries) as $by
@@ -134,15 +142,14 @@ _test_records_write() {
             elif $x == null then $whole
             else ($x.finished == true) end;
       [ ($want[] | . as $w | $by[[.file, .check] | tojson] as $r
-          | (.fix | fixkinds) as $wk | (if .ids then .ids else about(.files // []) end) as $wa
-          | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)),
-                                 text: (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)"),
-                                 fields: ({type: .type, check: .check, kinds: $wk, about: $wa, log: $log} + (if .files then {files: .files} else {} end)
+          | (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)") as $tx
+          | entries(.fix | fixkinds; .files // .ids // []; "make \(.file) pass") as $we
+          | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)), text: $tx,
+                                 fields: ({type: .type, check: .check, kinds: $we, log: $log} + (if .files then {files: .files} else {} end)
                                           + (if .quote != "" then {quote: .quote} else {} end) + (if .source then {source: .source} else {} end))}
             else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
                  (if ($r.fields.quote // "") != $w.quote then {op: "field", id: $r.id, field: "quote", value: $w.quote} else empty end),
-                 (if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end),
-                 (if ($r.fields.about // null) != $wa then {op: "field", id: $r.id, field: "about", value: $wa} else empty end) end),
+                 (if ($r.fields.kinds // null) != $we then {op: "field", id: $r.id, field: "kinds", value: $we} else empty end) end),
         ($have[] | select(.state != "closed" and .state != "overturned") | select($wanted[key] | not) | select(seenpass)
           | {op: "move", id: .id, to: "closed", at: .state}),
         # Its status on each open test and change once the suite ran to its
@@ -150,7 +157,7 @@ _test_records_write() {
         # finding is its status); once for each move of it.
         (if $done and $whole and ($bad | not) then
            ({test: $kt[0].closed, change: $kc[0].closed}) as $closed
-           | [$want[] | (if .ids then .ids else about(.files // []) end)[]] as $abouted
+           | [$want[] | (.files // .ids // []) as $fs | (aboutx("test"; $fs) + aboutx("change"; $fs))[]] as $abouted
            | (($doc // {}).answers // []) as $ans
            | $oth[] | select(ts or ch) | . as $r
            | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)

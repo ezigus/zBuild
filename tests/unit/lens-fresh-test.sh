@@ -62,6 +62,7 @@ source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/a.sh b/a.sh\n+read_cfg "$1"\ndiff --git a/b.sh b/b.sh\n+b=1\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope.md"
 
 FA='{"accepted_if":"a missing config is refused","trigger":"a run with no config file","quote":"read_cfg \"$1\"","file":"a.sh","severity":"high","message":"the config is read unchecked","introduced":true,"fix":"code"}'
@@ -114,7 +115,7 @@ LREC="$ART/lens-red-team-records.json"; BREC="$ART/build-records.json"
 FID="$(jq -r '[.records[] | select(.text | contains("set twice")) | .id][0]' "$LREC")"
 _build_answers() {   # <answer line>
     BUILD_ANSWER="$1" zb_rec_call_take "$BREC" "$(zb_rec_message engine build "$FID" "$FID" "$BREC" "$LREC")" \
-        '{"by":"build","prefix":"BD","creates":["change"]}' "" "the prompt" T1 >/dev/null 2>&1
+        '{"by":"build","prefix":"BU","creates":["change"]}' "" "the prompt" T1 >/dev/null 2>&1
 }
 _build_answers "$FID: fixed — b is set once now"
 assert_eq "[LF3] (fixture) build's answer is in its own records file" "fixed" "$(jq -r --arg i "$FID" '[.answers[]? | select(.id == $i)][-1].state' "$BREC" 2>/dev/null)"

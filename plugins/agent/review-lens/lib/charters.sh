@@ -102,8 +102,10 @@ severity: <low, medium, high or critical>
 category: <a short category, e.g. logic, injection, coverage>
 introduced: <true if this change introduced or worsened it, or did not do what the issue or design asked of it; false if the code before the change already did this and nothing asked this change to change it>
 trigger: <what makes it happen on a real run>
-kinds: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong>
+kinds: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong> — <what it must do>
 quote: <file> | <the exact line that shows it, copied from the file as it is now, or a line the change removed>
+- Give one kinds: line for each kind that must change, each saying what that
+  kind must do; the records it is about are filled in from the quote.
 - The quote is checked against its file and the change: a finding whose quote is
   not there is asked about again. Copy it exactly, on one line; nothing in your
   answer is escaped.

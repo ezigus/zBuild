@@ -48,6 +48,8 @@ _build_stage_run_inner() {
     printf '%s\n' "${PASSES[$((n - 1))]:-${PASSES[${#PASSES[@]}-1]}}" > "$R/src/app.sh"
     git -C "$R" add -A >/dev/null 2>&1; git -C "$R" commit -qm "pass $n" >/dev/null 2>&1
     printf '{"schema_version":4,"files_changed_count":1}' > "$4"
+    # As build does: a change record for the file it changed (what a finding about it is about).
+    [[ -s "$5/build-records.json" ]] || zb_test_change_record "$5" src/app.sh > /dev/null
     # A records write that failed (as the summary's would): broken, and why.
     if [[ -n "${FAKE_REC_FAIL:-}" ]]; then _BUILD_REC_FAIL="$FAKE_REC_FAIL"; stage_result_add "$4" broken "$FAKE_REC_FAIL" >/dev/null 2>&1
     else _BUILD_REC_FAIL=""; stage_result_add "$4" pass "built" >/dev/null 2>&1; fi
@@ -81,7 +83,7 @@ assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/bu
 assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-records.json" || true)"
 
 # ── K6 / K7 ──────────────────────────────────────────────────────────────────
-_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.kinds // [] | join(","))"' "$A/build-records.json" 2>/dev/null; }
+_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\([.fields.kinds[]?.kind] | unique | join(","))"' "$A/build-records.json" 2>/dev/null; }
 assert_eq "[K6] the secret is an open record of build's naming the code" "open|change" "$(_sec)"
 assert_eq "[K6] ...never a findings list in build-summary.json" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
 _build_records_set "$A" all "[]" >/dev/null 2>&1

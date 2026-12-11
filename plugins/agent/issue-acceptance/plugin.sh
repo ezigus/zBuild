@@ -79,7 +79,7 @@ _ia_prompt() {
     [[ -n "${_IA_NONE:-}" ]] && _none="No requirement was drawn from the issue, so ISSUE REQUIREMENTS is empty: judge
 THE CHANGE against the ISSUE's own words. If it does not do what the issue asks,
 in full, that is one finding of yours about the issue itself: the unmet block
-below with no about: line. A question then has no about: line either. With
+below with no kinds: line. A question then has no kinds: line either. With
 nothing to raise, answer LOOP_COMPLETE alone.
 
 "
@@ -98,16 +98,16 @@ One it does not meet is a finding of yours about it, its code $P, then 3 or 4
 capital letters or digits that say what it is about, with no number:
 ${P}CODE: open — <what the change does not do> — ACCEPTED IF: <the requirement or limit, in its own words>
 type: unmet
-about: <the requirement's id>
-kinds: <what must change: change, design-part or test>
+kinds: <what must change: change, design-part or test> <the requirement's id> — <what it must do>
 quote: <file> | <the line that shows it>
 
 - unmet — a requirement the change does not meet in full.
 - broken-limit — a LIMIT, something the change must not do, that code the
   change adds or changes does: its QUOTE is that code. Its block is the same,
-  with type: broken-limit and about: <the limit's id>.
-kinds names what must change: change (the code), test (its tests) or
-design-part (the design misses the requirement or gets it wrong).
+  with type: broken-limit and the limit's id on its kinds: line.
+kinds names what must change — change (the code), test (its tests) or
+design-part (the design misses the requirement or gets it wrong) — then the
+requirement's id, and what that kind must do: one kinds: line for each kind.
 
 Then answer the reverse question: each part of the change that no requirement
 asks for — not the ISSUE, not ISSUE REQUIREMENTS, not REQUIREMENTS. $_trace
@@ -123,7 +123,7 @@ Words of the ISSUE that could be read two ways are a question, quoting them;
 judge the requirement by the reading you assumed, and say which in the finding:
 ${P}CODE: open — <the question, and the reading you assumed> — ACCEPTED IF: <what the issue should say>
 type: question
-about: <the requirement's id>
+kinds: issue-text <the requirement's id> — <what the issue should say>
 quote: <the issue's words, as they are>
 A question is never a verdict: the requirement still gets its holds or its finding.
 
@@ -227,8 +227,8 @@ _ia_finish() {
         [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
         | [$open[] | select(.fields.type != "question")] as $p
         | [($p | length), ([$open[] | select(.fields.type == "question")] | length),
-           ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\(.fields.about[0] // .id) \(.fields.type)" end)] | join(", ")),
-           ([$open[] | "- \(.id) \(.fields.type)\(if (.fields.about // []) | length > 0 then " about \(.fields.about | join(", "))" else "" end): \(rec_words)"] | join("\n"))]
+           ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\([(.fields.kinds // [])[]?.about[]?][0] // .id) \(.fields.type)" end)] | join(", ")),
+           ([$open[] | "- \(.id) \(.fields.type)\(if [(.fields.kinds // [])[]?.about[]?] | length > 0 then " about \([(.fields.kinds // [])[]?.about[]?] | join(", "))" else "" end): \(rec_words)"] | join("\n"))]
         | map(tostring | gsub("\u001e"; " ")) | join("\u001e")' "$dir/issue-acceptance-records.json" 2>/dev/null)" || o=""
     if [[ -n "$o" ]]; then
         n="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; q="${o%%$'\x1e'*}"; o="${o#*$'\x1e'}"; [[ "$q" == 0 ]] && q=""
@@ -311,8 +311,11 @@ issue_acceptance_run() {
     # ADR-060 §6, ADR-077 §8: the reply in the record form, through the one
     # take: an answer that cannot be used is asked again once; a failed call is not.
     local rc=0
+    # What a finding the reply names no record for is about (audit D5/F22,
+    # never none): the issue's texts, and each changed file's change records.
+    local _IA_ART="$art"
     _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root"
-    zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
+    zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"],\"fills_about\":true}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in
         0) ;;

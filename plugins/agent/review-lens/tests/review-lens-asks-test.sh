@@ -84,6 +84,7 @@ PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 source "$PLUGIN_DIR/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/a.sh b/a.sh\n+gh label add "$L"\ndiff --git a/b.sh b/b.sh\n+gh label add "$M"\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" a.sh b.sh > /dev/null
 
 REPLY=""
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY" "$2"; }
@@ -117,7 +118,7 @@ _lens
 assert_eq "[S4] a suspicion sends the change round, the first time" "fail" "$OUT"
 assert_contains "[S4] it is a record of type suspicion" "$(_texts)" \
     "suspicion a SIGTERM between the claim and its trap leaves the label behind"
-assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.kinds | join(",")')"
+assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0] | [.fields.kinds[].kind] | join(",")')"
 assert_eq "[S4] ...saying what would confirm it" "how bash runs a TERM trap set after a builtin has started" \
     "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.confirm_by')"
 assert_eq "[S4] ...not proven" "false" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.proven | tostring')"

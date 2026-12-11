@@ -75,10 +75,10 @@ _build_steps_check() {
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]? | "H\u001f\(.)"),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\(.fields.about[0] // "")"),
+            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.kinds // [])[]?.about[]? | "H\u001f\(.)"),
+            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\([(.fields.kinds // [])[]?.about[]?][0] // "")"),
             ((.records // []) as $r
-             | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | .fields.about[]?] as $a
+             | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.kinds // [])[]?.about[]?] as $a
                 | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
                 | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " "))),
                (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
@@ -353,20 +353,21 @@ _bsj_hold() {
     out="$(jq -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$_ZB_REC_HOLD_JQ"'
         # A refusal of a step it refused before stays that one finding (review on #2718).
         ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")
-          | {key: (.fields.about[0] // ""), value: .id}] | from_entries) as $have
+          | {key: ([(.fields.kinds // [])[]?.about[]?][0] // ""), value: .id}] | from_entries) as $have
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
             if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
             else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
           elif $o.op == "new" and $o.kind == "finding" then
-            (($o.fields.about // [])[0] // "") as $a
-            | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, about: <its id>"]
+            ([($o.fields.kinds // [])[]?.about[]?][0] // "") as $a
+            | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, kinds: change <its id> — <what the change must do>"]
+              elif any(($o.fields.kinds // [])[]?; .kind != "change") then .soft += ["line \($o.line): \($o.code): a finding of the check is for the change: kinds: change <its id> — <what the change must do>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
               elif $have[$a] != null then .raised += [{about: $a, check: "validator:step"}]
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step", kinds: ["change"]})] | .raised += [{about: $a, check: "validator:step"}] end
+              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step"})] | .raised += [{about: $a, check: "validator:step"}] end
           else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
         # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
-        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or (.fields.about // [])[0] == $i)) or ($s.raised | any(.about == $i))) | not)]
+        | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or [(.fields.kinds // [])[]?.about[]?][0] == $i)) or ($s.raised | any(.about == $i))) | not)]
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
         | holdout([(.raised | tojson), (.left | join(" "))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
@@ -395,7 +396,7 @@ each, a blank line after each:
 <its id>: done — holds
 or a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
-about: <its id>
+kinds: change <its id> — <what the change must do>
 EOF
     local _rf=""; zb_record_form_v _rf; printf '%s\n%s\n' "$_t" "$_rf"
 }

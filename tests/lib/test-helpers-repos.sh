@@ -427,6 +427,7 @@ zb_test_lens_jobs() {
     done
     printf '%s\n' "$_m" > "$_d/manifest.yaml"
     _RL_LENSES_DIR="$_d" _RL_MANIFEST="$_d/manifest.yaml"
+    zb_test_plugin_manifest agent/review-lens "$_d/manifest.yaml"
 }
 
 # zb_test_lens_lines <answer> [prompt] — a lens answer written as the JSON object

@@ -100,6 +100,7 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh"
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 ART="$TEST_TEMP_DIR/artifacts"; mkdir -p "$ART"
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"; printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
+zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json>
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
     rm -f "$ART/lens-performance.json" "$ART/lens-performance-judged.json"

@@ -87,7 +87,11 @@ _design_hold() {
     fi
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    out="$(jq -r --argjson taken "$_taken" "$_ZB_REC_HOLD_JQ"'        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
+    local _rqf=/dev/null; [[ -s "${_DESIGN_REQF:-}" ]] && _rqf="$_DESIGN_REQF"
+    declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="intake's issue-text reader cannot be loaded"; return 2; }
+    out="$(jq -r --argjson taken "$_taken" --slurpfile rq "$_rqf" "$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
+        # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
           ($f.type // "") as $t
@@ -114,12 +118,15 @@ _design_hold() {
           elif $o.op == "new" and $o.kind == "finding" then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
-            else .qs += [$o | .fields = (.fields + {type: "question", kinds: ["issue-text"], about: []})] end
+            # A question is about the issue'"'"'s text as it stands (audit D5/F22).
+            elif (itxs | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and no issue text is shown to be about: leave it out"]
+            else .qs += [$o | .fields = (.fields + {type: "question", kinds: [{kind: "issue-text", about: itxs, text: "say which reading the issue means"}]})] end
           elif $o.op == "move" and $o.to == "removed" then .ops += [$o | .note = {why: ($o.note.text // "")}]
           else .ops += [$o] end)
         | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
         .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
-        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || {
+        [[ "$_rqf" == /dev/null ]] || { zb_stage_records_bad "$_rqf" && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; }; return 2; }
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # A question's words are the issue's (#2571): one that quotes others is left out.

@@ -33,6 +33,8 @@ source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 print_test_header "every output in the engine's standard format (#2678)"
 setup_test_env "output-format"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages out:OU:finding
 LINT="$REPO_ROOT/scripts/lib/lint-output-types.sh"
 
 # A repository: the engine's standard types, the list, one plugin.
@@ -114,7 +116,7 @@ outputs:
 EOF
 _good() {
     rm -f "$A/out-records.json"
-    ZBUILD_RUN_ID=of ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$A/out-records.json" out finding OUTONE "a finding" '{"type": "own-check"}' >/dev/null 2>&1
+    ZBUILD_RUN_ID=of ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$A/out-records.json" out finding OUTONE "a finding" '{}' >/dev/null 2>&1
     printf 'https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"
     printf '{"data":{"deployed":false}}\n' > "$A/deploy-result.json"
     rm -f "$S/runtime/artifact-contract-violated"

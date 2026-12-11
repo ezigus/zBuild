@@ -89,10 +89,10 @@ QCODE='plugins/claim/plugin.sh | claim_coordinator_claim() { gh issue edit "$1" 
 TERMS='- **Claim coordinator:** the ADR-005 plugin kind. The engine calls its claim and release hooks through the plugin registry. The label calls (gh issue edit) live in the plugin, not in core/.'
 OK=$'RQCLAM-1: holds — covered by DSCLAI-1\n\nDSCLAI-1: proposed — holds'
 OKS=$'\n\nDSBRDG-1: proposed — holds\n\nDSSHAP-1: proposed — holds'
-_f() { printf '\n\nDSCHCK: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
+_f() { printf '\n\nDSCHCK: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nkinds: design-part %s — fix it\nquote: %s' "$1" "$2" "$3" "$4"; }
 _fresh() { REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN${1-$DECI}")"; }
 _run() { : > "$_P_FILE"; _REPLY="$1"; ZBUILD_REPO_ROOT="$XR" _design_validate "$REC" "$RF" "$ISSUE" "" "$TERMS" T2
-    FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.check // "" | startswith("validator:"))) | "\(.fields.about[0])|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
+    FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and (.fields.check // "" | startswith("validator:"))) | "\(([.fields.kinds[]?.about[]][0]))|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"; }
 
 print_test_section "E1: one rule for every part"
 _fresh; _run "$OK$OKS"$'\n\nDSDECI-1: proposed — holds'

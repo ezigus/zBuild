@@ -65,6 +65,7 @@ init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 # Each lens's files written by the lens itself (#1799): its model answers with
 # one finding the code must fix and one the design must.
 printf 'diff --git a/a.sh b/a.sh\n+x=1\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _lens() {   # <lens> <code finding words> <design finding words>
     _FINDINGS="[{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"high\",\"line\":1,\"message\":\"$2\",\"introduced\":true,\"fix\":\"code\"},{\"accepted_if\":\"the change no longer does this\",\"trigger\":\"a caller passes this on a normal run\",\"quote\":\"x=1\",\"file\":\"a.sh\",\"category\":\"x\",\"severity\":\"medium\",\"line\":1,\"message\":\"$3\",\"introduced\":true,\"fix\":\"design\"}]"

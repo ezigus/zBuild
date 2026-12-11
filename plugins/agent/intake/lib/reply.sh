@@ -150,8 +150,10 @@ _ireq_hold() {
             elif $o.op == "new" and $o.kind == "finding" then
               if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
-              else .qs += [$o | .fields = (.fields + {type: "question", kinds: ["issue-text"],
-                      about: [([$tx[] | select(.fields.parts | join("\n") | contains($o.fields.quote)) | .id] | first) // ($tx[0].id // empty)]})] end
+              else ([([$tx[] | select(.fields.parts | join("\n") | contains($o.fields.quote)) | .id] | first) // ($tx[0].id // empty)]) as $ab
+                # A question is about the issue text it quotes (audit D5/F22: never none).
+                | if ($ab | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and there is no issue text for it to be about: leave it out"]
+                  else .qs += [$o | .fields = (.fields + {type: "question", kinds: [{kind: "issue-text", about: $ab, text: "say which reading the issue means"}]})] end end
             elif $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "removed" then
               if $call == "check" and $r.fields.limit == true then .hard += ["line \($o.line): \($o.id) is a limit — something the change must not do — and the check never removes one"]
               else .ops += [$o | .note = {why: ($o.note.text // "")}]

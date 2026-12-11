@@ -42,6 +42,8 @@ _rids() { jq -r '[.records[]? | select(.state == "open") | .id] | join(" ")' "$1
     source "$REPO_ROOT/plugins/agent/build/lib/summary.sh"
     export ZBUILD_RUN_ID="w1-$$"
     D="$TEST_TEMP_DIR/w1"; mkdir -p "$D"; artifact_dir="$D"
+    # The try's design step, as build loads it: what a put-back finding is about (audit D5/F22).
+    _BUILD_STEP_IDS=" DSSTEP-1 "
     output_summary_json="$D/build-summary.json"; build_verdict=fail; build_reason=x; scope_violation=true
     scope_violations=(tests/a-test.sh); _build_write_build_summary >/dev/null 2>&1
     echo "try1=$(_rids "$D")"

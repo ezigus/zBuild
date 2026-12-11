@@ -39,6 +39,10 @@ zb_test_design() {
       source "$root/scripts/lib/unclear.sh" >/dev/null 2>&1 || exit 1
       source "$root/plugins/agent/design/lib/records.sh" >/dev/null 2>&1 || exit 1
       _DCK_ID_PREFIX=DS _DESIGN_RECF="$dir/design-records.json" _DESIGN_ISSUE="${ZB_TEST_ISSUE:-}"
+      # What a question is about (audit D5/F22): the issue's texts, from
+      # intake's records (beside it, or ZB_TEST_INTAKE_RECORDS), as intake
+      # writes them (zb_test_requirements).
+      _DESIGN_REQF="${ZB_TEST_INTAKE_RECORDS:-$dir/intake-records.json}"
       _zt_ids=""
       [[ -s "$_DESIGN_RECF" ]] && _zt_ids="$(jq -r '[.records[] | select(.state != "removed" and .state != "closed") | .id] | join(" ")' "$_DESIGN_RECF")"
       _zt_m="$(zb_rec_message engine design "$_zt_ids" "" "$_DESIGN_RECF")" || exit 1

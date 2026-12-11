@@ -432,7 +432,7 @@ assert_eq "[P7] a take is four programs: the check before the ask, the parse, th
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
-_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": ["change"]}'
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "do the step"}]}'
 _m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
 assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \

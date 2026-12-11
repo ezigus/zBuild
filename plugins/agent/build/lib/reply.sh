@@ -59,10 +59,9 @@ or the step or a SPEC it serves changes.
 
 When a step cannot be done as written, say so as a finding for design, and move
 its change record to not-mine:
-${px}FIND: open — <what design must settle, and why>
+${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
-about: <the step's id>
-kinds: design-part
+kinds: design-part <the step's id> — <what design must settle>
 
 "
     _bri="### Your records: each design step, and each finding for you
@@ -101,7 +100,7 @@ _build_msg_v() {
 _build_hold() {
     local out _rf="$_BUILD_RECF"
     [[ -s "$_rf" ]] || _rf=/dev/null
-    out="$(jq -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$_ZB_REC_HOLD_JQ"'
+    out="$(jq -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
@@ -121,9 +120,13 @@ _build_hold() {
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
             .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
           elif $o.op == "new" and $o.kind == "finding" then
-            if ((($o.fields.about // []) | length) == 0) or (($o.fields.about // []) | all(isstep(.) or untraced(.)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is about a design step, or a file of yours that traces to no step, for design: about: <the step id, or that finding'"'"'s id>, kinds: design-part"]
-            else .ops += [$o | .fields = (.fields + {type: "handed", kinds: ["design-part"]})] end
+            # Its entries (audit D5/F22): each for design, about a design step
+            # or a file of build'"'"'s that traces to no step.
+            ([($o.fields.kinds // [])[]? | objects]) as $en
+            | if ($en | length) == 0 or ($o | f_kinds) != ["design-part"] or ([$en[].about[]?] | length) == 0
+                 or ([$en[].about[]?] | all(isstep(.) or untraced(.)) | not) then
+              .hard += ["line \($o.line): \($o.code): a finding of yours is for design, about a design step, or a file of yours that traces to no step: kinds: design-part <the step id, or that finding'"'"'s id> — <what design must settle>"]
+            else .ops += [$o | .fields.type = "handed"] end
           else .ops += [$o] end) | holdout([])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     return 0

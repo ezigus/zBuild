@@ -75,12 +75,12 @@ type: wiring
 files: scripts/cfg.sh'
 DONE=$'\n\nDSCNFG: proposed — a missing config is refused\ntype: spec\ntag: done\nrequirements: RQSTEP-2\nevidence: scripts/cfg.sh | refuse_missing_config()\nparts: When: the config is missing\nparts: Then: it exits 2'
 RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQSTEP-1","text":"add a --dry-run flag"},{"id":"RQSTEP-2","text":"refuse a missing config"},{"id":"RQSTEP-3","text":"B"},{"id":"RQSTEP-4","text":"C"}]}')"
-_f() { printf '\n\nDSCOVR: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nabout: %s\nquote: %s' "$1" "$2" "$3" "$4"; }
+_f() { printf '\n\nDSCOVR: open — %s — ACCEPTED IF: it is accepted\ncheck: %s\nkinds: design-part %s — fix it\nquote: %s' "$1" "$2" "$3" "$4"; }
 OK=$'RQSTEP-1: holds — covered by DSWORK-1\n\nRQSTEP-2: holds — covered by DSCNFG-1\n\nRQSTEP-3: holds — covered by DSWORK-1\n\nRQSTEP-4: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n\nDSCNFG-1: proposed — holds'
 _cov() {   # [issue] — the validator on a fresh copy of the design; FX: its open findings
     : > "$_N"; REC="$(zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/d.XXXXXX")" "$DESIGN$DONE")"
     _design_validate "$REC" "$RF" "${1:-}" "" "" T2
-    FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(.fields.about[0])|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"
+    FX="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open") | "\(([.fields.kinds[]?.about[]][0]))|\(.fields.check)|\(.text)"] | join("\n")' "$REC" 2>/dev/null)"
 }
 
 # ── SPEC-2 / SPEC-4 ──────────────────────────────────────────────────────────

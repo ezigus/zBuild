@@ -64,7 +64,7 @@ _ta_records_write() {
     # #2677 step 7: a test record for each test file of the contract.
     local tests=""; [[ "$scope" != none ]] && _ta_test_items_v tests "$art"
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
+    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" --arg specs "${_TA_SPEC_IDS:- }" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       # The findings of its check are closed by that validator, never by this writer (ADR-077).
@@ -92,10 +92,15 @@ _ta_records_write() {
       | ($have | map({key: key, value: .}) | from_entries) as $by
       | (if $scope == "none" then [] else
           [ ($want.l[] | . as $w | $by[$w | key] as $r
+              # What it is about (audit D5/F22, never none): the test record of
+              # its file, else the SPECs of the contract.
+              | ([$tst[] | select(.state == "written" and .fields.file == ($w.file // "") and $w.file != "") | .id]) as $ft
+              | (if ($ft | length) > 0 then $ft else ($specs | split(" ") | map(select(. != ""))) end) as $ab
+              | ([([.fix] | fixkinds)[] | {kind: ., about: $ab, text: $w.text}]) as $wk
               | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({type: "own-check", kinds: ([.fix] | fixkinds)} + (if .check then {check: .check, files: .files} else {} end))}
+                                    fields: ({type: "own-check", kinds: $wk} + (if .check then {check: .check, files: .files} else {} end))}
                 else (if $r.state == "closed" or $r.state == "overturned" then {op: "move", id: $r.id, to: "open", at: $r.state} else empty end),
-                     (([$w.fix] | fixkinds) as $wk | if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
+                     (if ($r.fields.kinds // null) != $wk then {op: "field", id: $r.id, field: "kinds", value: $wk} else empty end) end),
             (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
               # A before-run one: only when its file ran, or is no longer a
               # test file of the contract (nothing will run it again).

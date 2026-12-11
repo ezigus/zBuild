@@ -124,43 +124,43 @@ assert_eq "[IAR3] no finding" "0" "$(_recs '[.records[] | select(.kind == "findi
 
 print_test_section "IAR4: one not met"
 _setup s4
-_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nIAPUSH: open — an interrupted push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none named'
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nIAPUSH: open — an interrupted push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none named'
 _run
 assert_eq "[IAR4] → fail" "fail" "$(_res .outcome)"
 assert_eq "[IAR4] a finding of type unmet about the requirement, naming the change" "unmet|RQPUSH-1|change" \
-    "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"')"
+    "$(_recs '[.records[] | select(.kind == "finding" and .state == "open")][0] | "\(.fields.type)|\([.fields.kinds[].about[] | select(. != "RQTEXT-1")] | unique | join(","))|\([.fields.kinds[].kind] | unique | join(","))"')"
 assert_contains "[IAR4] the reason names it" "$(_res .reason)" "RQPUSH-1"
 _setup s4b
 _IAR_ANSWER="${_IAR_ANSWER/kinds: change/kinds: design-part}"; _run
-assert_eq "[IAR4] ...or the design part, when the design must change" "design-part" "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds | join(",")')"
+assert_eq "[IAR4] ...or the design part, when the design must change" "design-part" "$(_recs '[.records[] | select(.kind == "finding")][0] | [.fields.kinds[].kind] | unique | join(",")')"
 
 print_test_section "IAR5: a broken limit"
 _setup s5
-_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nRQPUSH-1: holds — reported\n\nIAPATH: open — the change names a path — ACCEPTED IF: no artifact path in code\ntype: broken-limit\nabout: RQPATH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER=$'RQINDX-1: holds — read from the index\n\nRQPUSH-1: holds — reported\n\nIAPATH: open — the change names a path — ACCEPTED IF: no artifact path in code\ntype: broken-limit\nkinds: change RQPATH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _run
 assert_eq "[IAR5] → fail, a broken-limit finding about the limit" "fail|broken-limit|RQPATH-1" \
-    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about | join(","))"')"
+    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\([.fields.kinds[].about[] | select(. != "RQTEXT-1")] | unique | join(","))"')"
 
 print_test_section "IAR6: a part nothing asks for"
 _setup s6
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _run
 assert_eq "[IAR6] → fail, an unasked finding about the change" "fail|unasked|change" \
-    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.kinds | join(","))"')"
+    "$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\([.fields.kinds[].kind] | unique | join(","))"')"
 
 print_test_section "IAR7: a question"
 _setup s7
-_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — does "the index" mean the stage input index? — ACCEPTED IF: the issue says which index\ntype: question\nkinds: issue-text RQINDX-1 — fix it\nquote: it reads its inputs from the index'
 _run
 assert_eq "[IAR7] a question fails nothing: every requirement holds, so the stage passes" "pass" "$(_res .outcome)"
 assert_eq "[IAR7] a question finding about the requirement, for the issue's words" "question|RQINDX-1|issue-text" \
-    "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.about | join(","))|\(.fields.kinds | join(","))"')"
+    "$(_recs '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\([.fields.kinds[].about[] | select(. != "RQTEXT-1")] | unique | join(","))|\([.fields.kinds[].kind] | unique | join(","))"')"
 _setup s7b
-_IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: it reads its inputs from the index'
+_IAR_ANSWER=$'RQPUSH-1: holds — reported\n\nRQPATH-1: holds — none\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nkinds: issue-text RQINDX-1 — fix it\nquote: it reads its inputs from the index'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR7] a question never stands for the requirement's verdict: unusable" "unusable" "$(_res .outcome)"
 _setup s7c
-_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nabout: RQINDX-1\nquote: nde'
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAWORD: open — which index? — ACCEPTED IF: the issue says\ntype: question\nkinds: issue-text RQINDX-1 — fix it\nquote: nde'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR7] a question's quote must be whole words of the issue, not part of a word: asked again, then unusable" "2|unusable" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 
@@ -169,20 +169,20 @@ _setup s8
 _IAR_ANSWER=$'RQINDX-1: holds — read\n\nRQPATH-1: holds — none'; _IAR_ANSWER_2="$HOLDS_ALL"; _run
 assert_eq "[IAR8] a requirement with no answer is asked again" "2|pass" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 _setup s8b
-_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2="$_IAR_ANSWER"; _run
 assert_eq "[IAR8] a quote not in its file, twice → asked again, then fail" "2|fail" "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)"
 assert_eq "[IAR8] ...the finding kept, marked unchecked" "1" "$(_recs '[.records[] | select(.kind == "finding" and (.fields.unchecked // "") != "")] | length')"
 
 _setup s8c   # the take keeps the first reply when the re-ask is unusable: the stage reads that reply, not the rejected one
-_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | this line is not in the file at all\n\nRQPATH-1: holds — none'
 _IAR_ANSWER_2=$'RQINDX-1: holds — read\n\nRQPUSH-1: holds — reported'; _run
 assert_eq "[IAR8] a kept first reply is the one the stage reads: its unmet finding stays open, the stage fails" "2|fail|open" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
 
 print_test_section "IAR9: every open requirement judged each run"
 _setup s9
-_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nabout: RQPUSH-1\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
+_IAR_ANSWER=$'RQINDX-1: holds — read\n\nIAPUSH: open — not reported — ACCEPTED IF: reported\ntype: unmet\nkinds: change RQPUSH-1 — fix it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log\n\nRQPATH-1: holds — none'
 _run; _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
 assert_contains "[IAR9] the next run asks about every open requirement again" "$(cat "$_IAR_PROMPT")" "RQINDX-1"
@@ -205,6 +205,42 @@ assert_eq "[IAR11] an unmet finding about the issue itself fails the stage" "1|f
 _IAR_ANSWER="LOOP_COMPLETE"; : > "$_IAR_CALLS"; ZBUILD_STAGE_TRY=2 _run
 assert_eq "[IAR11] judged again with nothing raised: it passes, the finding closed" "1|pass|closed" \
     "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding")][0].state')"
+
+# IAR12 (review on #2725): an entry that names no record is filled on its own,
+# even when another entry of the finding names its requirement.
+print_test_section "IAR12: one entry names no record"
+_setup s12
+_IAR_ANSWER=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPATH-1: holds — no artifact path is named\n\nIAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change RQPUSH-1 — report it\nkinds: test — test it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_eq "[IAR12] asked once, the finding kept, every entry about a record" "1|fail|0" \
+    "$(grep -c x "$_IAR_CALLS")|$(_res .outcome)|$(_recs '[.records[] | select(.kind == "finding") | .fields.kinds[] | select((.about | length) == 0)] | length')"
+
+# IAR13 (review on #2725): an unasked part is about the quoted file's change
+# records; a records file that cannot be read stops the stage, named.
+print_test_section "IAR13: what an unasked part is about; a file that cannot be read"
+_setup s13; zb_test_change_record "$_S/inputs" p.sh >/dev/null
+jq --arg b "$_S/inputs/build-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nkinds: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
+    "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/build-records.json")" \
+    "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+_setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
+jq --arg b "$_S/inputs/other-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_run
+assert_eq "[IAR13] a records file that cannot be read stops the stage, named, asked once" "broken|yes|1" \
+    "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
+
+# IAR14 (review on #2725): with no requirement left, each entry is kept, its
+# kind and text, and is about the issue's current texts.
+print_test_section "IAR14: no requirement left, two entries"
+_setup s14; rm -f "$_S/inputs/intake-records.json"
+zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change — report it\nkinds: test — test it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$_S/inputs/intake-records.json")"
+assert_eq "[IAR14] each entry kept, its kind and text, about the issue's texts" "change|report it|$_it14;test|test it|$_it14" \
+    "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds | map("\(.kind)|\(.text)|\(.about | join(" "))") | join(";")')"
 
 cleanup_test_env
 print_test_results

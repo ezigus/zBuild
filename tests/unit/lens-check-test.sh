@@ -71,6 +71,7 @@ export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=review_lenses
 export _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
 ART="$TEST_TEMP_DIR/art"; mkdir -p "$ART"
 printf 'diff --git a/core/x.sh b/core/x.sh\n+guard_off() { :; }\n' > "$ART/diff.patch"
+zb_test_change_record "$ART" > /dev/null
 
 # The model: a lens call answers $LENS_REPLY (then $LENS_REPLY2 when asked
 # again); the check call answers $CHECK_REPLY, its @1 @2 the ids of the

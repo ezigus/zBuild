@@ -108,11 +108,16 @@ printf 'scope: all\n' > "$STATE_DIR/scope-manifest.md"
 STATE_FILE="$STATE_DIR/state.json"
 printf '{"issue":%s,"branch":"feat/2508"}' "$_ZB_ID" > "$STATE_FILE"
 STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
-jq -n --arg sm "$STATE_DIR/scope-manifest.md" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm}}' > "$STAGE_INPUTS_DRIVER"
+# Design's step for the try, by design's own writer, as a run has before build:
+# what build's put-back finding is about (audit D5/F22).
+# shellcheck source=../lib/design-records-fixture.sh
+source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1' > /dev/null
+jq -n --arg sm "$STATE_DIR/scope-manifest.md" --arg d "$STATE_DIR/artifacts/design-records.json" \
+    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"design":$d}}' > "$STAGE_INPUTS_DRIVER"
 
 # test-author's finding for build, by its own writer: build answers it.
-_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": ["change"]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
 export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"

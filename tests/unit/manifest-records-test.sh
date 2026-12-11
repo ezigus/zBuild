@@ -139,6 +139,16 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#  
 assert_eq "[M4] a type with no raise_when fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file has no raise_when")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a type field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
+# Audit F16/D11: a field ending in ? is optional, and is still a field of its kind.
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field (quote?) of its kind passes" "0" "$_rc"
+# (review on #2725) ...run where a file the name would match is (quotes): a
+# field name is never a file pattern.
+mkdir -p "$TEST_TEMP_DIR/glob4"; : > "$TEST_TEMP_DIR/glob4/quotes"
+_rc4=0; (cd "$TEST_TEMP_DIR/glob4" && _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"; exit "$_rc") || _rc4=$?
+assert_eq "[M4] ...and where a file the name would match is" "0" "$_rc4"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
 
 print_test_results
 exit $((FAIL > 0))

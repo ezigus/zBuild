@@ -61,6 +61,8 @@ source "$REPO_ROOT/plugins/agent/design/lib/reader.sh"
 
 print_test_header "old notes are marked as written for an earlier version (#2575)"
 setup_test_env "notes-earlier-version"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages nv-lens:LN:finding
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
 PROOT="$TEST_TEMP_DIR/plugins"; STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"
@@ -200,10 +202,10 @@ _notes nv-build "notes for v5"; _pw nv-build >/dev/null
 # #2678: what design keeps beside its parts — its answers to other stages'
 # findings, the findings its own check raised, a record's history — is not
 # what it asks.
-_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"kinds": ["design-part"]}' >/dev/null
+_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
 _v9m="$(zb_rec_message engine design "$_v9f" "" "$ART/nv-lens-records.json")"
 zb_rec_answer "$ART/design-records.json" design "$_v9m" "$_v9f" fixed "DSCLAM-1 now says it" >/dev/null || echo "fixture: the answer was not written" >&2
-_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "kinds": ["design-part"], "check": "validator:cover", "about": ["DSCLAM-1"]}' >/dev/null || echo "fixture: the finding was not written" >&2
+_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "kinds": [{"kind": "design-part", "about": ["DSCLAM-1"], "text": "fix it"}], "check": "validator:cover"}' >/dev/null || echo "fixture: the finding was not written" >&2
 printf 'scratch draft\n' > "$ART/design-draft.md"
 printf 'The issue, edited.\n' > "$ART/intake.md"
 _o9a="$(_pw nv-build)"
