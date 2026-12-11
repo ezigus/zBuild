@@ -99,7 +99,7 @@ _ia_hold() {
                   | if $r == null then .ops += [$o | .fields.kinds = $k]
                     elif $r.state == "closed" or $r.state == "overturned" then .ops += [{op: "move", id: $r.id, at: $r.state, to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end
-            elif ($o.op == "move" or $o.op == "note") and any($mine[]; .id == $o.id) then .ops += [$o]
+            elif ($o.op == "move" or $o.op == "reword") and any($mine[]; .id == $o.id) then .ops += [$o]
             else .hard += ["line \($o.line): issue-acceptance answers each requirement and limit it is shown, holds or a finding about it; names the parts of the change nothing asks for; asks about words of the issue; nothing else"] end)
         | . as $st
         | .hard += [$shown[] | select(($st.held[.] // false) and (($st.about[.] // 0) > 0)) | "\(.) is answered holds and has a finding about it: give it one"]

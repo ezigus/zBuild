@@ -384,7 +384,7 @@ zb_test_check_ok() {
     # #2678: test-author's check in the record form — each test record holds.
     if [[ "$1" == *"judge each of test-author's test records"* ]]; then
         while IFS= read -r l; do
-            [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: written — holds\n\n' "${BASH_REMATCH[1]}"
+            [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: holds — it holds\n\n' "${BASH_REMATCH[1]}"
         done <<< "$1"
         return 0
     fi

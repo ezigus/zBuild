@@ -60,7 +60,7 @@ areas: core/holder.sh
 serves: DSCLAI-1")"
 RF="$TEST_TEMP_DIR/reply.txt"; PF="$TEST_TEMP_DIR/p.txt"; printf 'p\n' > "$PF"
 : > "$TEST_TEMP_DIR/judged"
-route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: done — holds\n'; }
+route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: holds — it holds\n'; }
 _check() { : > "$TEST_TEMP_DIR/judged"; _build_steps_load "$D"; _build_steps_check "$R" "$A" T2; grep -c x "$TEST_TEMP_DIR/judged"; }
 _design_note() { zb_test_design "$A" "$1" > /dev/null || echo "fixture: design refused the change" >&2; }
 _build_steps_load "$D"

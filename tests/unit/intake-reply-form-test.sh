@@ -27,7 +27,8 @@
 #              the limit's rule — asked again once, naming it, then unusable
 # IR4 [change] a removal moves a record to removed with its why; a limit is
 #              removed only once the issue no longer states its words; new
-#              words for a held requirement start it over (ADR-077 §7)
+#              words for a held requirement are a change that starts it over
+#              (ADR-077 §7; audit A2)
 # IR5 [change] an edited issue: a changed body is a new text record and the
 #              old one superseded; a requirement whose words are still in the
 #              issue is left as it is (its statuses still count), one whose
@@ -166,11 +167,13 @@ assert_contains "[IR5] one whose words are gone is owed a move: left alone, aske
 assert_eq "[IR5] ...moved back to open with its new words" "open|Print its value in hex when set." \
     "$(_rec '.records[] | select(.id == "RQPRNT-1") | "\(.state)|\(([.history[] | .text // empty] | last) // .text)"' "$A5")"
 
-# New words for a held requirement start it over: moved to rejudge and back.
+# New words for a held requirement start it over: a change of their own
+# (audit A2: a rewording is a change), its latest.
+_n4="$(_rec '.records[] | select(.id == "RQFLAG-1") | .history | length' "$A5")"
 W=('RQFLAG-1: open — Some context first.') C=('LOOP_COMPLETE')
 _r="$(_go "$A5" "$ISSUE5")"
-assert_eq "[IR4] new words for a held requirement are a change: moved to rejudge and back to open, the words with the move" "0||open|Some context first.|rejudge open" \
-    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | "\(.state)|\(([.history[] | .text // empty] | last) // .text)|\([.history[-2:][] | .state] | join(" "))"' "$A5")"
+assert_eq "[IR4] new words for a held requirement are a change, its latest, the state kept" "0||open|Some context first.|open Some context first.|$((_n4 + 1))" \
+    "$_r|$(_rec '.records[] | select(.id == "RQFLAG-1") | "\(.state)|\(([.history[] | .text // empty] | last) // .text)|\(.history[-1] | "\(.state) \(.text)")|\(.history | length)"' "$A5")"
 
 # ── IR6 / IR7 ────────────────────────────────────────────────────────────────
 A6="$TEST_TEMP_DIR/a6"

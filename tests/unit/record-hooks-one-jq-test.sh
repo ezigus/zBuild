@@ -58,7 +58,7 @@ assert_eq "[H1] test-author's writing hook: one jq, no cat" "j|" \
 print_test_section "H2: test-author's check hook"
 _t1=""; zb_rec_new_v _t1 "$A/test-author-records.json" test-author test TATEST "tests/unit/flag-test.sh" '{"files":["tests/unit/flag-test.sh"]}' >/dev/null
 _O2="$(_ops "$A/test-author-records.json" '{"by":"test-author","prefix":"TA","creates":["finding","test"],"closes":true}' "$_t1" \
-    "$_t1: written — holds")"
+    "$_t1: holds — it holds")"
 assert_eq "[H2] test-author's check hook: one jq, no cat" "j|" \
     "$(_TCK_IDS=" $_t1 " _TCK_SPECS=" DSFLAG-1 " _TCK_REPO="$R" _n _tck_hold "$_O2")"
 

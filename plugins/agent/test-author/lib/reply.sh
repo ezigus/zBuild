@@ -12,7 +12,7 @@
 #
 # Its check call (_ta_check) is its validator: shown its test records — each
 # test file, the SPECs it proves, its tagged assertions and the checks that
-# carry no tag — it notes each (holds) or raises a finding about it: an
+# carry no tag — it states holds on each or raises a finding about it: an
 # assertion that does not test what its SPEC demands (corresponds), a check no
 # SPEC and no step asks for (unasked), or, about a SPEC of design's, one no test
 # can prove (untestable, for design). It judges a test record only when it has
@@ -203,8 +203,8 @@ _tck_hold() {
         ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))
           | {key: "\([(.fields.kinds // [])[]?.about[]?][0] // "")|\(.fields.check)", value: .id}] | from_entries) as $have
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
-          if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
-            if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o] else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
+          # Its status on a test record it finds right (audit A2: no notes).
+          if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
           elif $o.op == "new" and $o.kind == "finding" then
             ($o.fields.check // "") as $c | ([($o.fields.kinds // [])[]?.about[]?][0] // "") as $a
             | if ($c | IN("corresponds", "unasked", "untestable", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup or untestable"]
@@ -218,7 +218,7 @@ _tck_hold() {
                   | .fields = (.fields + {type: "own-check", check: "validator:\($c)", kinds: [.fields.kinds[] | .kind = $kk]})]
                 | .raised += [{about: $a, check: "validator:\($c)", line: $o.line}]
                 | if $c != "untestable" then .quotes += [{code: $o.code, q: $o.fields.quote, line: $o.line}] else . end end
-          else .hard += ["line \($o.line): the check notes a test record it finds right (holds) or raises a finding about one; nothing else"] end)
+          else .hard += ["line \($o.line): the check states holds on a test record it finds right or raises a finding about one; nothing else"] end)
         | def left($ops; $rz): [$ids | split(" ")[] | select(. != "") | select(. as $i | (($ops | any(.id == $i or [(.fields.kinds // [])[]?.about[]?][0] == $i)) or ($rz | any(.about == $i))) | not)] | join(" ");
         holdout([([.raised[] | del(.line)] | tojson),
             ([.quotes[] | "\(.code)\u001f\(.line)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n")), left(.ops; .raised), (. | tojson)])
@@ -265,7 +265,7 @@ cases, a weaker check — does not do that part: it does not correspond, and the
 finding says what it leaves out.
 
 Answer each test record, by its id, one block each, a blank line after each:
-<its id>: written — holds
+<its id>: holds — <why it holds>
 or, for each thing wrong with it, a finding about it:
 TACHCK: open — <what is wrong> — ACCEPTED IF: <what must be true for it to be accepted>
 check: <corresponds for an assertion that does not test what its SPEC demands, unasked for a check no SPEC and no step asks for, sections for a test not laid out in its sections (# Given, # When, # Then), cleanup for a test that changes something outside its own sandbox and does not put it back>

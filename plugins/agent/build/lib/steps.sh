@@ -8,8 +8,8 @@
 #   - a done one's quote must be a line this branch added, in a file in the
 #     step's areas; a not-needed one gives its reason;
 #   - each done one build's check call has not judged since its latest change
-#     is judged by that call, as its own persona, in the record form: it notes
-#     the change record (holds) or raises a finding about it (check:
+#     is judged by that call, as its own persona, in the record form: it states
+#     holds on the change record or raises a finding about it (check:
 #     validator:step); a finding of the check it does not raise again is closed;
 #   - one moved to not-mine waits on design: build's finding about the step is
 #     the hand-off, and the step is not judged until build changes it again.
@@ -279,7 +279,7 @@ _build_change_digests() {
 
 # _build_steps_judge <repo> <art> <tier> <n…> — build's check call on the
 # change records of steps <n…>, in the record form through the one take. Its
-# note (holds) or finding stands on each; one of its findings it does not raise
+# status (holds) or finding stands on each; one of its findings it does not raise
 # again is closed.
 _build_steps_judge() {
     local repo="$1" ad="${2%/}" tier="$3" rec="${2%/}/build-records.json" n sid ids="" list="" msg view framed rc=0 w l capped="" changed=""
@@ -344,8 +344,8 @@ _build_steps_judge() {
 }
 
 
-# _bsj_hold <ops> — the check call's rules (the take's hook): a note on each
-# change record it was shown (holds), or a finding about it naming why and an
+# _bsj_hold <ops> — the check call's rules (the take's hook): its status on
+# each change record it was shown (holds), or a finding about it naming why and an
 # ACCEPTED IF; nothing else.
 _bsj_hold() {
     local out
@@ -355,9 +355,8 @@ _bsj_hold() {
         ([($f[0] // {}).records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")
           | {key: ([(.fields.kinds // [])[]?.about[]?][0] // ""), value: .id}] | from_entries) as $have
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
-          if $o.op == "note" and ($ids | contains(" \($o.id) ")) then
-            if ($o.note.text // "" | test("^\\s*holds"; "i")) then .ops += [$o]
-            else .soft += ["line \($o.line): \($o.id): a note says holds — or raise a finding about it"] end
+          # Its status on a change record it finds right (audit A2: no notes).
+          if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
           elif $o.op == "new" and $o.kind == "finding" then
             ([($o.fields.kinds // [])[]?.about[]?][0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown, kinds: change <its id> — <what the change must do>"]
@@ -365,7 +364,7 @@ _bsj_hold() {
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]
               elif $have[$a] != null then .raised += [{about: $a, check: "validator:step"}]
               else .ops += [$o | .fields = (.fields + {type: "own-check", check: "validator:step"})] | .raised += [{about: $a, check: "validator:step"}] end
-          else .hard += ["line \($o.line): the check notes an answer it finds right (holds) or raises a finding about it; nothing else"] end)
+          else .hard += ["line \($o.line): the check states holds on an answer it finds right or raises a finding about it; nothing else"] end)
         # ADR-072 §3: a bad line, or an answer with no verdict, costs only its own item.
         | . as $s | .left = [$ids | split(" ")[] | select(. != "") | select(. as $i | (($s.ops | any(.id == $i or [(.fields.kinds // [])[]?.about[]?][0] == $i)) or ($s.raised | any(.about == $i))) | not)]
         | .soft += [.left[] | "\(.) has no answer: holds, or a finding about it"]
@@ -393,7 +392,7 @@ what the step says but breaks one of those SPECs does not hold.
 
 Answer each of build's answers (its change records, by their ids), one block
 each, a blank line after each:
-<its id>: done — holds
+<its id>: holds — <why it holds>
 or a finding about it:
 BUCHCK: open — <what the step asks that the line or the reason does not show> — ACCEPTED IF: <the step, in its own words>
 kinds: change <its id> — <what the change must do>

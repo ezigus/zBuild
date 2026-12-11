@@ -52,7 +52,8 @@ _rl_prefix_v() {
 # is asked about again, then left out with a note. A question of its own the
 # lens closes quotes the issue's words that answer it; one that does not stays
 # open, a note saying why — the rest of the reply is kept. It closes one by a
-# note on it (answered: or not needed:), which this hook makes the close.
+# line on it in its state (answered: or not needed:), which this hook makes
+# the close.
 _rl_hold() {
     local out k f q w old t drop=""
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
@@ -77,9 +78,9 @@ _rl_hold() {
               ([$doc.records[]? | select(.id == $o.id)][0] // null) as $r
               # Its question the issue answers: closed, here, once its words are
               # found in the issue (only a validator closes by its reply, ADR-077).
-              | if $o.op == "note" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
+              | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
                   .ops += [{op: "move", id: $o.id, at: $r.state, to: "closed", note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
-                elif ($o.op == "move" or $o.op == "note") and $r != null then .ops += [$o]
+                elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
@@ -170,8 +171,8 @@ _rl_check_hold() {
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
                 else .ops += [$o | .at = $now | if .to == "confirmed" then .note = {} else . end] end
-            # A confirmed one confirmed again reads as a note on its record: it stays as it is.
-            elif $o.op == "note" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == "confirmed" then .seen[$o.id] = true
+            # A confirmed one confirmed again reads as its words said again: it stays as it is.
+            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == "confirmed" then .seen[$o.id] = true
             else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: confirmed, overturned or closed"] end)
         | . as $s
         | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: confirmed, overturned or closed"]

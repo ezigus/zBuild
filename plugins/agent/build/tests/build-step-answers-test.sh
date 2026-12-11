@@ -172,7 +172,7 @@ _chk() {   # <code> <about> <why> — a finding of the check call's
 
 DONE1=$'BUAMND: done — the claim plugin\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $SRC_LINE"
 DONE2=$'BURELS: done — the release helper\nstep: DSRELS-1\nquote: '"$P/release.sh | claim_release() {"
-OK2=$'BURELS-1: done — holds'
+OK2=$'BURELS-1: holds — it holds'
 # A try again changes nothing it already has: its records stand (the prompt says so).
 AGAIN=LOOP_COMPLETE
 
@@ -203,7 +203,7 @@ assert_contains "[BS28] ...the step shown refused in build's summary, never held
 # ── BS32: build answers its check's refusal ─────────────────────────────────
 print_test_section "BS32: build answers its own check's refusal"
 _rid="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step")][0].id' "$TEST_TEMP_DIR/bs1/build-records.json")"
-JUDGE_REPLY=$'BUAMND-1: done — holds'
+JUDGE_REPLY=$'BUAMND-1: holds — it holds'
 _run bs1 "$_rid: wrong — the source line loads claim.sh as the plugin pattern does; the step forbids only the claim logic in plugin.sh" reuse
 assert_eq "[BS32] build's answer to its check's refusal: the step judged again, in one call" "1" "$(_ncalls)"
 _jp32="$(cat "$JPROMPT" 2>/dev/null)"
@@ -246,7 +246,7 @@ assert_contains "[BS4] the finding names the step's area" "$(_findings)" "outsid
 # ── BS5: not needed ──────────────────────────────────────────────────────────
 print_test_section "BS5: a step answered not needed, with its reason, is passed on"
 NN1=$'BUAMND: done — not needed: claim_coordinator_claim already adds zbuild:claimed on the base\nstep: DSAMND-1'
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs5 "$NN1"$'\n\nBURELS: done — not needed: release.sh already removes the label\nstep: DSRELS-1'
 assert_eq "[BS5] reasons the check accepts: build passes, with no finding, after one call for both" "pass||1" "$(_outcome)|$(_findings)|$(_ncalls)"
 assert_contains "[BS5] the check is shown the reason" "$(cat "$JPROMPT" 2>/dev/null)" "release.sh already removes the label"
@@ -266,7 +266,7 @@ assert_contains "[BS15] the check is shown step 1's reason" "$_jp" "used by lega
 assert_contains "[BS15] ...and step 2's line" "$_jp" "claim_release() {"
 assert_contains "[BS15] the finding is about step 1's answer, saying why" "$(_findings)" "BUAMND-1|the step says to change claim_coordinator_claim"
 print_test_section "BS16: an accepted not needed is kept"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs16 "$NN1"$'\n\n'"$DONE2"
 assert_eq "[BS16] accepted: build passes" "pass" "$(_outcome)"
 _run bs16 "$AGAIN" reuse
@@ -278,18 +278,18 @@ assert_eq "[BS17] asked again once, then build's try is unusable" "unusable|2" "
 
 # ── BS18 / BS19 ──────────────────────────────────────────────────────────────
 print_test_section "BS18: a kept not needed is judged again when its area's code changes"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs18 "$NN1"$'\n\n'"$DONE2"
 _run bs18 "$AGAIN" reuse
 assert_eq "[BS18] nothing changed: the check is not asked" "0" "$(_ncalls)"
 printf '%s\n' '# the label is set here' >> "$R/$P/plugin.sh"; git -C "$R" commit -qam "plugin.sh changed" >/dev/null 2>&1
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs18 "$AGAIN" reuse
 assert_eq "[BS18] step 1's area changed (step 2's folder holds it too): the check is asked again, in one call" "1" "$(_ncalls)"
 assert_contains "[BS18] ...about step 1's reason" "$(cat "$JPROMPT" 2>/dev/null)" "claim_coordinator_claim already adds zbuild:claimed"
 print_test_section "BS19: a not-needed reason is capped and is a claim to check"
 _long="$(printf 'x%.0s' {1..3000})"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs19 $'BUAMND: done — not needed: the code already does it '"$_long"$'\nstep: DSAMND-1\n\n'"$DONE2"
 _jp="$(cat "$JPROMPT" 2>/dev/null)"
 _lacks "[BS19] the reason reaches the check cut short" "$_jp" "$(printf 'x%.0s' {1..1100})"
@@ -301,7 +301,7 @@ print_test_section "BS6: every step done and accepted passes; BS7: the answers a
 _ok_line='    gh issue edit "$1" --add-label zbuild:claimed'
 printf '%s\n' "$_ok_line" >> "$R/$P/plugin.sh"; git -C "$R" commit -qam "step 1" >/dev/null 2>&1
 DONE1_OK=$'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $_ok_line"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs6 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS6] build passes, with no finding, after one call" "pass||1" "$(_outcome)|$(_findings)|$(_ncalls)"
 _run bs6 "$AGAIN" reuse
@@ -317,7 +317,7 @@ _lacks "[BS7] ...and not step 1, whose answer still holds" "$_jp" "plugin.sh mus
 # ── BS23–BS27 (#2629, ADR-075 §2) ────────────────────────────────────────────
 print_test_section "BS23: a file the try changed in no step's areas sends build round again"
 printf '%s\n' '# a change no step asks for' >> "$R/core/claim/claim.sh"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs23 "$DONE1_OK"$'\n\n'"$DONE2"
 assert_eq "[BS23] every step accepted, a file outside them changed: unusable, untraced_change" "unusable|untraced_change" \
     "$(_outcome)|$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
@@ -364,7 +364,7 @@ JUDGE_RC=0
 
 # ── BS12 / BS20 / BS22: the quote ────────────────────────────────────────────
 print_test_section "BS12: a done quote is a whole line this branch added, or a piece of one"
-JUDGE_REPLY=$'BUAMND-1: done — holds\n\n'"$OK2"
+JUDGE_REPLY=$'BUAMND-1: holds — it holds\n\n'"$OK2"
 _run bs12 $'BUAMND: done — the label\nstep: DSAMND-1\nquote: '"$P/plugin.sh | --add-label zbuild:claimed"$'\n\n'"$DONE2"
 assert_eq "[BS12] a piece of one added line is taken" "pass" "$(_outcome)"
 assert_contains "[BS12] ...and judged as the whole line" "$(cat "$JPROMPT" 2>/dev/null)" "the line: $P/plugin.sh | $_ok_line"

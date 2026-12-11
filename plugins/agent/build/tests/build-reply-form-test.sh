@@ -94,7 +94,7 @@ _take $'BUSTEP-1: done — read the flag, kept in flag\nquote: scripts/zbuild | 
 # ── BR4 ──────────────────────────────────────────────────────────────────────
 : > "$TEST_TEMP_DIR/judged"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/judge-prompt"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE='BUSTEP-1: done — holds'
+_JUDGE='BUSTEP-1: holds — it holds'
 _build_steps_check "$R" "$A" T2
 assert_contains "[BR4] the check call is shown build's change record it judges" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'BUSTEP-1: done — read the flag, kept in flag'
 assert_contains "[BR4] ...with its quote" "$(cat "$TEST_TEMP_DIR/judge-prompt")" 'quote: scripts/zbuild | flag="$1"'
@@ -130,10 +130,10 @@ assert_eq "[BR7] ...it is in build's records, its carried-on line joined" "fixed
 
 # ── BR6 ──────────────────────────────────────────────────────────────────────
 ( cd "$R" && git add -A && git commit -qm change ) >/dev/null 2>&1
-# The check call notes holds on each change record it is shown.
+# The check call states holds on each change record it is shown.
 _route_call_claude() {
     local i; printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE=""
-    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do _ROUTE_RESPONSE+="$i: done — holds"$'\n\n'; done
+    for i in $(grep -oE 'BUSTP[0-9]-1: done' <<< "$2" | cut -d: -f1 | sort -u); do _ROUTE_RESPONSE+="$i: holds — it holds"$'\n\n'; done
     return 0
 }
 _br6() {   # <label> <area>… — design with one step per area; build says each not needed
@@ -162,17 +162,17 @@ for _x in "':^scripts/zbuild'" "../x" "/etc/passwd" "''"; do
     _br6 x "scripts/zbuild" "$_x"
     _judged > /dev/null
     printf 'other="$3"\n' >> "$R/scripts/other.sh"; ( cd "$R" && git add -A && git commit -qm other ) >/dev/null 2>&1
-    _got6="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '[.records[] | select(.kind == "change") | select(([.history[] | select(.noted == true)] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
+    _got6="$(: > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2; jq -r '. as $d | [.records[] | select(.kind == "change") | . as $r | select(([$d.answers[] | select(.id == $r.id and .by == "build" and .state == "holds")] | length) == 2) | .fields.step] | join(" ")' "$B6/build-records.json")"
     assert_eq "[BR6] a step whose area $_x names no path watches the whole repository; the file step is not asked again" "${_BSL[2]}" "$_got6"
 done
 
 # ── BR8 ──────────────────────────────────────────────────────────────────────
 _br6 p "scripts/zbuild" "scripts/other.sh"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE=$'BUSTP1-1: done — holds\n\nBUCHCK: open — it does not read the flag\nkinds: change BUSTP2-1 — fix it'
+_JUDGE=$'BUSTP1-1: holds — it holds\n\nBUCHCK: open — it does not read the flag\nkinds: change BUSTP2-1 — fix it'
 : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
 assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"
-_JUDGE='BUSTP2-1: done — holds'
+_JUDGE='BUSTP2-1: holds — it holds'
 : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
 assert_eq "[BR8] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
     "$_BUILD_STEP_DISP|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q 'BUSTP1-1: done' "$TEST_TEMP_DIR/jp" && echo yes || echo no)"

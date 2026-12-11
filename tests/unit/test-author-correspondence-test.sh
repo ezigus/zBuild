@@ -57,7 +57,7 @@ route_to_model() { cat >/dev/null; printf '%s' "$2" > "$P"; printf '%s\n' "$REPL
 _check() { REPLY="$1"; : > "$P"; _ta_check "$D" "$R" T2 "$A" > /dev/null 2>&1; }
 
 # ── SPEC-1 / SPEC-2 ──────────────────────────────────────────────────────────
-_check "$TR: written — holds"
+_check "$TR: holds — it holds"
 _p="$(tr -s '[:space:]' ' ' < "$P")"
 assert_contains "[SPEC-1] the prompt carries the requirement TEXT" "$_p" "the thing holds on an empty input"
 assert_contains "[SPEC-1] and the test file to open" "$_p" "tests/acc-test.sh"
@@ -65,7 +65,7 @@ assert_eq "[SPEC-2] the prompt carries NO diff" "0" "$(grep -c 'diff --git' "$P"
 assert_eq "[SPEC-2] ...nor the build summary" "0" "$(grep -c 'files_changed_count' "$P" || true)"
 assert_eq "[SPEC-2] a corresponding assertion: no finding" "0|" "$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"
 assert_eq "[SPEC-2] ...and the check was judged" "holds" \
-    "$(jq -r --arg i "$TR" '.records[] | select(.id == $i) | [.history[] | select(.noted == true) | .text][-1] // "" | split(" ")[0]' "$A/test-author-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$TR" '[.answers[] | select(.id == $i and .by == "test-author")][-1].state // ""' "$A/test-author-records.json" 2>/dev/null)"
 
 # ── SPEC-3 ───────────────────────────────────────────────────────────────────
 # The file changes: its record moves, and the check judges it again.

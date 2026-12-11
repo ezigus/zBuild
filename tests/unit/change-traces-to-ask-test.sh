@@ -96,7 +96,7 @@ route_to_model() {
         [[ "$l" == "## "* ]] && break
         if [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+)\ \( ]]; then
             rid="${BASH_REMATCH[1]}"
-            [[ "$VERDICT" == holds ]] && printf '%s: written — holds\n\n' "$rid"
+            [[ "$VERDICT" == holds ]] && printf '%s: holds — it holds\n\n' "$rid"
         elif [[ "$l" =~ ^\ \ ((tests/[^ ]+)\ line\ [0-9]+):\ (.*)$ ]]; then
             printf '%s\n' "${BASH_REMATCH[1]}" >> "$TEST_TEMP_DIR/unasked-keys"
             [[ "$VERDICT" == unasked ]] && printf 'TACHCK: open — %s: no SPEC or step asks for it — ACCEPTED IF: the line is taken out\ncheck: unasked\nkinds: test %s — fix it\nquote: %s | %s\n\n' \

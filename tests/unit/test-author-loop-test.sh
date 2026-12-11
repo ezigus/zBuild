@@ -88,7 +88,7 @@ _in="$(cat)"
 if [[ "$_in" == *"judge each of test-author's test records"* ]]; then
     # #2678: the check in the record form — each test record holds.
     _r=""; while IFS= read -r _l; do
-        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: written — holds"$'\n\n'
+        [[ "$_l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && _r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
     done <<< "$_in"
     jq -n --arg r "$_r" '{type:"result",result:$r,usage:{input_tokens:1,output_tokens:1}}'
     exit 0

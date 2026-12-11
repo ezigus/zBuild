@@ -162,12 +162,9 @@ _ireq_hold() {
               .hard += ["line \($o.line): \($o.id): intake moves a requirement to rejudge itself, when the issue'"'"'s words for it change"]
             elif $call == "write" and $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "open" then .ops += [$o]
             # New words for a held requirement: a change, which starts it over
-            # (ADR-077 §7) — moved to rejudge and back to open, the words with
-            # the move; the same words change nothing.
-            elif $call == "write" and $o.op == "note" and $r != null and $r.kind == "requirement" then
-              if ($o.note.text // "") == words($r) then .
-              elif $r.state == "open" then .ops += [{op: "move", id: $o.id, at: "open", to: "rejudge", line: $o.line}, {op: "move", id: $o.id, at: "rejudge", to: "open", note: $o.note, line: $o.line}]
-              else .ops += [{op: "move", id: $o.id, at: "rejudge", to: "open", note: $o.note, line: $o.line}] end
+            # (ADR-077 §7; audit A2: a rewording is a change of its own); the
+            # same words change nothing.
+            elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             elif $call == "check" and $o.op == "move" and $r != null and $r.kind == "finding" and $o.to == "closed" then
               (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
               | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then

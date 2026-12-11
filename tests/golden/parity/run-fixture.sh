@@ -58,7 +58,7 @@ elif grep -q "Your job: for each design step below" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
     # build's change records, by its id): the line build quoted does it.
     r=""; while IFS= read -r l; do
-        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: done — holds"$'\n\n'
+        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
     done <<< "$prompt"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'

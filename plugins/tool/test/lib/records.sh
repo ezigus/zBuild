@@ -84,7 +84,7 @@ _test_records_write() {
     # their closed states, from the kinds' rules.
     ops="$(jq -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_LASTMOVE_JQ$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
       # What each kind that must change is about (audit D5/F22, never none):
       # the records of that kind for its files, else every live test and
@@ -161,7 +161,7 @@ _test_records_write() {
            | (($doc // {}).answers // []) as $ans
            | $oth[] | select(ts or ch) | . as $r
            | select(($closed[.kind] | index($r.state)) == null and ($abouted | index($r.id)) == null)
-           | (([.history[]? | select(.noted != true)] | last | .stamp) // .born) as $lm
+           | rec_lastmove as $lm
            | select(any($ans[]; .id == $r.id and .of == $r.born and .after == $lm and .state == "holds") | not)
            | {op: "answer", id: .id, kind: .kind, state: "holds", seen: .state, of: .born, after: $lm,
               text: "the suite ran to its end and no check about it failed"}

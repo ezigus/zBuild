@@ -115,7 +115,7 @@ _build_hold() {
               elif .seen[$s] then .hard += ["line \($o.line): step \($s) has two change records in this reply: one a step"]
               elif ($o.to // $o.state) == "done" and (doneok($o.text; $o.fields.quote) | not) then .hard += ["line \($o.line): \($o.code) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
               else .seen[$s] = true | .ops += [$o | .fields.type = "step-work"] end
-          elif ($o.op == "move" or $o.op == "note") and ($by[$o.id].kind // "") == "change"
+          elif ($o.op == "move" or $o.op == "reword") and ($by[$o.id].kind // "") == "change"
                and (($o.to // $by[$o.id].state) == "done")
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
             .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]

@@ -71,7 +71,7 @@ route_to_model() {
     if [[ -n "${UNTESTABLE:-}" && "$2" == *"judge each of test-author's test records"* ]]; then
         # U1: the check finds a SPEC no test can prove, and holds each test record.
         printf 'TACHCK: open — %s cannot be proven: nothing a test sees shows it — ACCEPTED IF: it names what a test can see\ncheck: untestable\nkinds: design-part %s — fix it\n\n' "$UNTESTABLE" "$UNTESTABLE"
-        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: written — holds\n/'
+        grep -oE '^TA[A-Z0-9]+-[0-9]+: written' <<< "$2" | sed 's/: written$/: holds — it holds\n/'
         return 0
     fi
     zb_test_check_ok "$2"

@@ -175,7 +175,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     export ZBUILD_RUN_ID=l7 ZBUILD_STAGE_TRY=1
     # The check call notes holds on build's answer.
-    route_to_model() { printf 'BUAMND-1: done — holds\n'; }
+    route_to_model() { printf 'BUAMND-1: holds — it holds\n'; }
     # The judging call's prompt needs the engine's blocks, present and not empty.
     export ZBUILD_STAGE_BLOCKS="$TEST_TEMP_DIR/l7/blocks"; mkdir -p "$ZBUILD_STAGE_BLOCKS"
     for _b in from-repo previous-work-fresh rules-fresh; do printf '# %s\n' "$_b" > "$ZBUILD_STAGE_BLOCKS/$_b.md"; done
