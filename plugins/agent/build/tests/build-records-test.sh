@@ -19,6 +19,8 @@
 #             the change records that changed it, read with build's reader: the
 #             files a record lists, or the file its quote names (step work)
 # BR22 [change] (F29) others' records only through the input index; its own file read itself
+# BR23 [guard] with no records file to read, stdin is never read as one
+# BR24 [guard] a records reader that cannot be loaded fails the lookup, named
 # BR21 [change] a records file that cannot be read fails the write, named
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
 #              the record; found again later, the same record is reopened
@@ -168,6 +170,22 @@ _v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _BUILD_STEP_IDS=" 
 assert_eq "[BR22] ...one it names is: that test's record" "$_t22" "${_v22%%$'\x1f'*}"
 _v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _build_findings_about_v _v22 "$A22" $'\x1fyou changed core/z.sh: it was put back'
 assert_eq "[BR22] build's own file it reads itself" "$_w22" "${_v22%%$'\x1f'*}"
+
+# ── BR23 (review on #2725) ───────────────────────────────────────────────────
+# With no records file to read, what comes in on stdin is never read as one.
+A23="$TEST_TEMP_DIR/br23"; mkdir -p "$A23"; jq -n '{inputs: {}}' > "$TEST_TEMP_DIR/br23-index.json"
+_v23=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br23-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v23 "$A23" $'\x1fyou changed src/a.sh: it was put back' \
+    <<< '{"records":[{"id":"XXSTDN-1","kind":"change","state":"open","fields":{"files":["src/a.sh"]}}]}'
+assert_eq "[BR23] stdin is never read as a records file: the try's steps" "DSSTEP-1" "${_v23%%$'\x1f'*}"
+
+# ── BR24 (review on #2725) ───────────────────────────────────────────────────
+# A records reader that cannot be loaded fails the lookup, named — findings
+# are never left about nothing.
+mkdir -p "$TEST_TEMP_DIR/no-plugins"
+_o24="$( unset _ZB_READER_DONE _ZB_READER_MAP; declare -A _ZB_READER_DONE=() _ZB_READER_MAP=()
+    export ZBUILD_STAGE_READERS="" ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/no-plugins"
+    _v=""; _build_findings_about_v _v "$A23" $'\x1fyou changed src/a.sh: it was put back'; printf '%s|%s' "$?" "$_BUILD_REC_FAIL")"
+assert_eq "[BR24] a reader that cannot be loaded fails the lookup, named" "1|build: a records reader cannot be loaded" "$_o24"
 
 cleanup_test_env
 print_test_results

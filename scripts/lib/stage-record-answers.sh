@@ -221,10 +221,29 @@ zb_stage_records_only_v() {
     return 0
 }
 
+# zb_stage_index_records_v <var> [dir...] — the records files the input index
+# names, each once; with no index, those in <dir>s (_eo_candidates_v). The
+# index is the engine's JSON, its paths plain strings: read in the shell, no
+# process (ADR-065).
+zb_stage_index_records_v() {
+    local -n _zir="$1"; shift; local _c="" _re='"([^"\\]*-records\.json)"'
+    local -a _zic=()
+    if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "$ZBUILD_STAGE_INPUTS" ]]; then
+        IFS= read -r -d '' _c < "$ZBUILD_STAGE_INPUTS" || true
+        while [[ "$_c" =~ $_re ]]; do _zic+=("${BASH_REMATCH[1]}"); _c="${_c#*"${BASH_REMATCH[0]}"}"; done
+    else
+        declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
+        _eo_candidates_v _zic "$@"
+    fi
+    zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
+}
+
 # zb_stage_records_bad <file...> — after a jq over records files failed: the
 # one it cannot read, named in _ZB_ABOUT_WHY, never read as "about nothing".
+# rc 1, _ZB_ABOUT_WHY empty, when each reads: the failure was not theirs.
 zb_stage_records_bad() {
     local _f
+    _ZB_ABOUT_WHY=""
     for _f in "$@"; do jq -e 'objects' "$_f" >/dev/null 2>&1 || { _ZB_ABOUT_WHY="the records file $_f cannot be read"; return 0; }; done
-    _ZB_ABOUT_WHY="the records files could not be read: $*"
+    return 1
 }

@@ -108,7 +108,7 @@ _rl_hold() {
                     elif $r.state == "closed" then .ops += [{op: "move", id: $r.id, at: "closed", to: "open", note: {text: $o.text}, line: $o.line}]
                     else . end end
             end)
-        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"}; _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
+        | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
     # the change removed), or in the change's patch (#2507, ADR-072 §7). One

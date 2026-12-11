@@ -125,7 +125,8 @@ _design_hold() {
           else .ops += [$o] end)
         | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
         .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
-        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
+        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || {
+        [[ "$_rqf" == /dev/null ]] || { zb_stage_records_bad "$_rqf" && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; }; return 2; }
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
     # A question's words are the issue's (#2571): one that quotes others is left out.

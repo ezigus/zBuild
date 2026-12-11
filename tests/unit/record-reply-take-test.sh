@@ -177,4 +177,18 @@ assert_eq "[P15] with fills_about, an entry naming no record is kept for the hoo
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$_STF" $'BUMISS: open — x\nkind: finding\nkinds: change CHLOCK-3 — check it'; _rc=$?
 assert_eq "[P15] ...and one naming its records keeps them" '0|["CHLOCK-3"]' "$_rc|$(jq -c '.[0].fields.kinds[0].about' <<< "$_ops")"
 
+# ── P16 (review on #2725): a refusal names the line of the change refused ───
+# The hook drops the first change; the library refuses the second, now first:
+# the model is told the second's own line, not the first's.
+_B16="$T/records-b16.json"; cp "$BU" "$_B16"; : > "$T/asks16"
+_ask16() { printf 'ask\n' >> "$T/asks16"; printf '%s\n' "$1" > "$T/p16-prompt.$(wc -l < "$T/asks16" | tr -d ' ')"
+    printf '%s\n' "BUDROP: open — dropped by the hook" "" "BUKEEP: open — kept"; }
+_hold16() { _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT=""
+    if [[ ! -s "$T/held16" ]]; then : > "$T/held16"; printf x > "$T/held16"
+        _ZB_REC_HOLD_OPS="$(jq -c '[.[1] | .kind = "nokind"]' <<< "$1")"
+    else _ZB_REC_HOLD_OPS="$(jq -c '[.[1]]' <<< "$1")"; fi; }
+zb_rec_reply_take "$_B16" "$_m9" "$ST" _ask16 "p16" _hold16 > /dev/null 2>&1; _rc=$?
+assert_eq "[P16] asked again naming the refused change's own line" "0|yes|no" \
+    "$_rc|$(_yes grep -qE '^line 3: ' "$T/p16-prompt.2")|$(_yes grep -qE '^line 1: ' "$T/p16-prompt.2")"
+
 print_test_results

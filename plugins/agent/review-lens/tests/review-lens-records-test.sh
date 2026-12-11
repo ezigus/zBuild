@@ -221,6 +221,17 @@ rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/other-records.json"; _A
 assert_eq "[LR14] the lens stops, naming the file, the model asked once" "broken|yes|1" \
     "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *other-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
 
+# LR15 (review on #2725, F29): records are found only through the input index:
+# a change record in the folder the index does not name is never read.
+print_test_section "LR15: only through the input index"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # writes the folder's files
+rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/diff.patch" "$S/in15/"
+jq -n --arg r "$S/in15/intake-records.json" --arg d "$S/in15/diff.patch" '{inputs: {r: $r, d: $d}}' > "$S/index15.json"
+rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
+_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id] | join(" ")' "$S/in15/intake-records.json")"
+assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's texts" "$_itx15" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

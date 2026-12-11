@@ -231,6 +231,17 @@ _run
 assert_eq "[IAR13] a records file that cannot be read stops the stage, named, asked once" "broken|yes|1" \
     "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
 
+# IAR14 (review on #2725): with no requirement left, each entry is kept, its
+# kind and text, and is about the issue's current texts.
+print_test_section "IAR14: no requirement left, two entries"
+_setup s14; rm -f "$_S/inputs/intake-records.json"
+zb_test_requirements "$_S/inputs" '{"requirements":[],"removed":[{"id":"RQPUSH-1","text":"an interrupted push reports unavailable"}]}' >/dev/null
+_IAR_ANSWER=$'IAPUSH: open — the push is not reported — ACCEPTED IF: an interrupted push reports unavailable\ntype: unmet\nkinds: change — report it\nkinds: test — test it\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
+_IAR_ANSWER_2=""; _run
+_it14="$(jq -r '[.records[] | select(.kind == "issue-text" and .state == "current") | .id] | join(" ")' "$_S/inputs/intake-records.json")"
+assert_eq "[IAR14] each entry kept, its kind and text, about the issue's texts" "change|report it|$_it14;test|test it|$_it14" \
+    "$(_recs '[.records[] | select(.kind == "finding")][0].fields.kinds | map("\(.kind)|\(.text)|\(.about | join(" "))") | join(";")')"
+
 cleanup_test_env
 print_test_results
 exit $((FAIL > 0))

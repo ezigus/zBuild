@@ -27,14 +27,16 @@ declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../
 # the records files the input index names (F29);
 # a records file it cannot read is rc 1, named in _BUILD_REC_FAIL.
 _build_findings_about_v() {
-    local -n _bfa="$1"; local art="${2%/}" f
+    local -n _bfa="$1"; local art="${2%/}"
     local -a rf=()
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
     # Its own file it reads itself; others' only through the input index (F29).
-    local -a _bc=(); _eo_candidates_v _bc "$art"
+    local -a _bc=(); zb_stage_index_records_v _bc "$art"
     zb_stage_records_only_v rf "$art/build-records.json" ${_bc[@]+"${_bc[@]}"}
+    # With none, jq reads /dev/null: never stdin.
+    (( ${#rf[@]} )) || rf=(/dev/null)
     # Changes and tests read with their makers' readers (ADR-077).
-    zb_reader_load change && zb_reader_load test || { _bfa="$3"; return 0; }
+    zb_reader_load change && zb_reader_load test || { _BUILD_REC_FAIL="build: a records reader cannot be loaded"; return 1; }
     _bfa="$(jq -rn --arg items "$3" --arg steps "${_BUILD_STEP_IDS:- }" "$ZB_CHANGE_JQ$ZB_TEST_JQ"'
         ([inputs | objects | (.records // [])[]? | objects]) as $all
         | ($steps | split(" ") | map(select(. != ""))) as $st
@@ -45,8 +47,8 @@ _build_findings_about_v() {
              | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st end) as $ab
              | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || {
         # A file it cannot read is named, never read as "about nothing".
-        _BUILD_REC_FAIL="build: the records files cannot be read: ${rf[*]-}"
-        for f in ${rf[@]+"${rf[@]}"}; do jq -e 'objects' "$f" >/dev/null 2>&1 || { _BUILD_REC_FAIL="build: the records file $f cannot be read"; break; }; done
+        _BUILD_REC_FAIL="build: what a finding is about could not be read"
+        zb_stage_records_bad ${rf[@]+"${rf[@]}"} && _BUILD_REC_FAIL="build: $_ZB_ABOUT_WHY"
         return 1; }
     [[ -z "$_bfa" ]] || _bfa+=$'\n'
 }

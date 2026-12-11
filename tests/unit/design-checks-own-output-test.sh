@@ -86,6 +86,8 @@ _run
 assert_eq "[C1] one design call: a failed check is not sent back to the model" "1" "$CALLS"
 assert_eq "[C1] a design that fails a check is unusable" "unusable" "$OUTCOME"
 assert_contains "[C1] the finding is kept for the next try" "$FINDINGS" "which existing file calls the new code"
+assert_eq "[C1] ...about the requirements when it names no part (audit D5/F22, review on #2725)" "RQWANT-1" \
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.kinds[].about[]] | unique | join(" ")' "$_F_ART/design-records.json" 2>/dev/null)"
 
 # ── C2 ───────────────────────────────────────────────────────────────────────
 DESIGNS=("$GOOD"); # #2464 (ADR-072 §3): one line per item, the complaint quoted.

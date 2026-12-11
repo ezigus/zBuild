@@ -125,5 +125,20 @@ assert_eq "[J12] ...and the file its quote names" "$_w12" "$(jq -r '.files["core
 assert_eq "[J12] the issue's current texts" "$_x12" "$(jq -r '.itx | join(" ")' <<< "$_m12" 2>/dev/null)"
 assert_eq "[J12] a records file the index does not name is not read" "null" "$(jq -r '.files["core/y.sh"]' <<< "$_m12" 2>/dev/null)"
 
+# J13 (review on #2725): after a hook's jq failed, only a file that cannot be
+# read is blamed; with none, nothing is blamed and the caller says its own why.
+printf '{"records": [' > "$L12/bad-records.json"
+_ZB_ABOUT_WHY=""; zb_stage_records_bad "$L12/in/intake-records.json" "$L12/bad-records.json"; _rc13=$?
+assert_eq "[J13] the file that cannot be read is named" "0|the records file $L12/bad-records.json cannot be read" "$_rc13|$_ZB_ABOUT_WHY"
+_ZB_ABOUT_WHY=""; zb_stage_records_bad "$L12/in/intake-records.json"; _rc13=$?
+assert_eq "[J13] ...with every file read, none is blamed" "1|" "$_rc13|$_ZB_ABOUT_WHY"
+
+# J14 (review on #2725, ADR-065): the records files the index names, each once,
+# read in the shell: with no program on PATH it still finds them.
+jq -n --arg b "$L12/in/build-records.json" --arg r "$L12/in/intake-records.json" --arg d "$L12/in/diff.patch" \
+    '{inputs: {b: $b, r: [$r, $b], d: $d}}' > "$L12/index14.json"
+_r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" PATH="" zb_stage_index_records_v _r14 "$L12/art"
+assert_eq "[J14] the index's records files, each once, with no process" "$L12/in/build-records.json $L12/in/intake-records.json" "${_r14[*]-}"
+
 print_test_results
 exit $((FAIL > 0))

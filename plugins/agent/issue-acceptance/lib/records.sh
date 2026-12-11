@@ -88,7 +88,7 @@ _ia_hold() {
                   (($q | split(" | ")[0]) as $qf | ($am.files[$qf] // []) | if length > 0 then . else $it end) as $cq
                   | (if $t == "question" then [{kind: "issue-text", about: ($it + $ab), text: ($o.fields.kinds[0].text // "say which reading the issue means")}]
                      elif $t == "unasked" then [{kind: "change", about: $cq, text: "take it out of the change"}]
-                     elif ($ab | length) == 0 then [{kind: "change", about: $it, text: "do what the issue asks"}]
+                     elif ($ab | length) == 0 then ([($o.fields.kinds // [])[] | .about = $it | if (.text // "") == "" then .text = "do what the issue asks" else . end] | if length > 0 then . else [{kind: "change", about: $it, text: "do what the issue asks"}] end)
                      else [$o.fields.kinds[] | if (.about | length) == 0 then .about = $cq else . end] end) as $k
                   | (if $t == "question" then .said.questions += [$ab[0] // $q] elif $t == "unasked" then .said.unasked += [$q]
                      elif ($ab | length) == 0 then .said.issue = true else .about[$ab[0]] = (.about[$ab[0]] // 0) + 1 end)
@@ -106,7 +106,7 @@ _ia_hold() {
         | .hard += [$shown[] | select(($st.held[.] | not) and (($st.about[.] // 0) == 0)) | "\(.) has no answer: holds, or a finding about it (a question is never its verdict)"]
         | .hard += [$shown[] | select(($st.about[.] // 0) > 1) | "\(.) has more than one finding about it"]
         | holdout([({held: (.held | keys), about: (.about | keys), unasked: .said.unasked, questions: .said.questions, issue: (.said.issue // false)} | tojson),
-            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"}; _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
+            ([.quotes[] | "\(.code)\u001f\(.type)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked. A question's that is not the issue's makes the
     # answer unusable; a finding's that is not there costs only it (#2598): a

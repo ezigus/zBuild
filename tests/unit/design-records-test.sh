@@ -261,5 +261,13 @@ _r9b() { : > "$_D9/calls"
 _r9b "$_REC9B" > /dev/null
 assert_eq "[DR9] ...a large design too: no program at all (no cksum for its key)" "$(( $(wc -c < "$_REC9B") > 16384 ))|0|60" "1|$(_r9b "$_REC9B")"
 
+# ── DR10 (review on #2725) ───────────────────────────────────────────────────
+# Intake's records file that cannot be read stops design's take, named: never
+# blamed on design's own records.
+_D10="$TEST_TEMP_DIR/dr10"; mkdir -p "$_D10"; printf '{"records": [' > "$_D10/bad-intake-records.json"
+_e10="$(ZB_TEST_INTAKE_RECORDS="$_D10/bad-intake-records.json" ZBUILD_RUN_ID=dr10 ZBUILD_STAGE_TRY=1 \
+    zb_test_design "$_D10" $'DSONE: proposed — one\ntype: spec\ntag: doc\nrequirements: RQONE-1' 2>&1 >/dev/null)"
+assert_contains "[DR10] a records file design reads that cannot be read is named" "$_e10" "bad-intake-records.json cannot be read"
+
 print_test_results
 exit $((FAIL > 0))
