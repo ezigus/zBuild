@@ -60,7 +60,7 @@ zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
 _f() {  # <severity> <quote> <message> — a finding record under the lens's prefix ($P)
     local c="${3^^}"; c="${c//[^A-Z]/}"; c="${c:0:4}"; while (( ${#c} < 3 )); do c+=X; done
     # A blank line before each block: $( ) keeps no trailing one.
-    printf '\n\n%s%s: open — %s — ACCEPTED IF: it is fixed\ntype: finding\nseverity: %s\ncategory: logic\nintroduced: true\ntrigger: a normal run\nkinds: change\nquote: core/x.sh | %s' "$P" "$c" "$3" "$1" "$2"
+    printf '\n\n%s%s: open — %s — ACCEPTED IF: it is fixed\ntype: finding\nseverity: %s\ncategory: logic\nintroduced: true\ntrigger: a normal run\nfix: change\nquote: core/x.sh | %s' "$P" "$c" "$3" "$1" "$2"
 }
 P=""
 _px() { _rl_prefix_v P "$1"; }
@@ -108,7 +108,7 @@ _run u4
 assert_eq "[U4] unusable" "unusable" "$(jq -r '.outcome' "$artifact_dir/lens-u4.json" 2>/dev/null)"
 
 print_test_section "U6: an unchecked fix: issue finding"
-_fi() { _f low "$1" "$2" | sed 's/^kinds: change$/kinds: issue-text/; s/^introduced: true$/introduced: false/'; }
+_fi() { _f low "$1" "$2" | sed 's/^fix: change$/fix: issue-text/; s/^introduced: true$/introduced: false/'; }
 _px u6
 _reset "$(_f low 'one line' first)$(_fi 'nowhere' second)" "$(_f low 'one line' first)$(_fi 'nowhere again' second)"
 _run u6

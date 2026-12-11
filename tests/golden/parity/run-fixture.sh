@@ -69,7 +69,7 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     # nothing is sent to another stage.
     # #2679: in the record form, under the lens's own prefix (its prompt names it).
     px="LC"; [[ "$prompt" =~ ([A-Z]{2})CODE:\ open\ — ]] && px="${BASH_REMATCH[1]}"
-    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"kinds: change — write the line the issue names"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
+    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"fix: change"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
