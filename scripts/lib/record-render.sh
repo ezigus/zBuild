@@ -205,7 +205,7 @@ zb_rec_render_lines_v() {
         | [.[] | . as $r | select($k[$r.kind] and ((($rules[$r.kind].closed // []) | index($r.state)) | not))
             | (($r.fields | objects | .quote | strings) // "") as $q
             | ($r | notmine) as $nm
-            | (if $rules[$r.kind].fields.about == null then ""
+            | (if ($r | isfinding | not) then ""
                else ($r | targets($m; $kindof)) | if length == 0 then "-" else join(" ") end end) as $tg
             | "\($r.by | word | cleanc)\u001f\($tg)\u001f- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
               + (if $q != "" then " — \($q | word | cleanc)" else "" end)
@@ -238,8 +238,9 @@ zb_rec_render_sections_v() {
         | "- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
           + (if $q != "" then " — \($q | word | cleanc)" else "" end)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
-          + (if (($r.fields.kinds // []) | length) > 0 then "; kinds: \($r.fields.kinds | map(word | cleanc) | join(", "))" else "" end)
-          + (if (($r.fields.about // []) | length) > 0 then "; about: \($r.fields.about | map(tostring | word | cleanc) | join(", "))" else "" end)
+          # Each entry: the kind that must change, what it is about, and what it must do (audit D5/F22).
+          + ([($r.fields.kinds // [])[]? | objects
+              | "; \(.kind | tostring | word | cleanc) must change (about \((.about // []) | map(tostring | word | cleanc) | join(", "))): \(.text | tostring | word | cleanc)"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
       def viewtail: . as $v | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof

@@ -72,7 +72,22 @@ def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding 
 # every write is made of: a change applied to a file (.) yields {store, out} or {error}.
 _ZB_REC_JQ_RULES='(reduce inputs as $r ({}; .[input_filename | split("/") | last | rtrimstr(".json")] = $r)) as $rules
 | def kind($k): $rules[$k];'
-_ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE"'
+# What each item of a list field holds, as its kind's rules say (items; audit
+# D5/F22, 2026-12-10): a kind of the rules, the ids of records — never none —
+# or text. Needs the rules' kind(); used by every write and by the check.
+_ZB_REC_JQ_ITEMS='
+def itemserr($spec; $kname; $f; $v):
+  if ($spec.items | type) != "object" or ($v | type) != "array" then null
+  else first($v[] | . as $it
+    | if ($it | type) != "object" then "each \($kname) \($f) item is an object of \($spec.items | keys | join(", "))"
+      elif ($it | keys) != ($spec.items | keys) then "each \($kname) \($f) item holds \($spec.items | keys | join(", ")), no more and no less"
+      else first($spec.items | to_entries[] | . as $e | $it[$e.key] as $x
+        | if $e.value == "kind" and (($x | type) != "string" or kind($x) == null) then "a \($kname) \($f) item'"'"'s \($e.key) names a kind of the rules"
+          elif $e.value == "ids" and (($x | type) != "array" or ($x | length) == 0 or any($x[]; idok(.) | not))
+            then "a \($kname) \($f) item'"'"'s \($e.key) names the ids of the records it is about, one at least"
+          elif $e.value == "text" and (($x | type) != "string" or ($x | test("\\S") | not)) then "a \($kname) \($f) item'"'"'s \($e.key) is its text"
+          else empty end) end) // null end;'
+_ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE$_ZB_REC_JQ_ITEMS"'
 # What a file asks of its readers: its records as they stand — each one'"'"'s id,
 # kind, state, fields and words — its findings and its answers aside (#2678).
 # "asked" is the stamp of the write that last changed it.
@@ -96,7 +111,7 @@ def fielderr($K; $kname; $f; $v):
     elif any($v | ..; type == "object" and has("id") and has("kind")) then "\($kname) field \($f) holds an object with an id and a kind, the shape of a record"
     elif any($v | ..; type == "number" and (isnan or isinfinite)) then "\($kname) field \($f) holds a number JSON cannot keep (NaN or infinite)"
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
-    else null end;
+    else itemserr($spec; $kname; $f; $v) end;
 def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | .to] | if length == 0 then "none" else join(", ") end);
 # A not-mine answer re-points its finding (#2677 step 4): to the records it
 # names (about, their ids) or, with none, to the kinds that must change (kinds).

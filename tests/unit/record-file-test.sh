@@ -38,6 +38,11 @@
 # F9 [change] (#2550, #2678) a new record given the highest number its code
 #             has taken elsewhere ("taken": the repository's test tags) is
 #             numbered past it, and its counter goes on from there
+# F10 [change] (audit D5/F22, 2026-12-10) a finding holds one entry per kind
+#             that must change: its kind (one of the rules'), the records it
+#             is about (their ids, never none) and its own text, nothing more;
+#             a finding has no about of its own; a file holding a bad entry
+#             fails zb_rec_check, named
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -171,12 +176,12 @@ zb_rec_field "$F" test TELOCK-2 score '"high"' 2> "$T/f4f.err"; _rc=$?
 assert_eq "[F4] a value of the wrong type is refused, named" "1|yes" "$_rc|$(_yes grep -q 'finding field score takes a number, not a string' "$T/f4f.err")"
 zb_rec_field "$F" test TELOCK-2 score 'not json' 2> "$T/f4g.err"; _rc=$?
 assert_eq "[F4] a value that is not JSON is refused, said plainly" "1|yes" "$_rc|$(_yes grep -q 'the value of score is not JSON' "$T/f4g.err")"
-zb_rec_field "$F" test TELOCK-2 about '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
+zb_rec_field "$F" test TELOCK-2 files '{"id": "X", "kind": "finding"}' 2> "$T/f4h.err"; _rc=$?
 assert_eq "[F4] a field shaped like a record is refused" "1" "$_rc"
 zb_rec_field "$F" test TELOCK-2 score 'NaN' 2> "$T/f4i.err"; _rc=$?
 assert_eq "[F4] a number JSON cannot keep is refused, never stored as null" "1|null" "$_rc|$(_get "$F" TELOCK-2 '.fields.score')"
 _deep="$(jq -cn 'reduce range(65) as $i ("x"; [.])')"
-zb_rec_field "$F" test TELOCK-2 about "$_deep" 2> "$T/f4j.err"; _rc=$?
+zb_rec_field "$F" test TELOCK-2 files "$_deep" 2> "$T/f4j.err"; _rc=$?
 assert_eq "[F4] a value nested past 64 levels is refused" "1|yes" "$_rc|$(_yes grep -q 'nested more than 64 levels' "$T/f4j.err")"
 
 # ── F5 ───────────────────────────────────────────────────────────────────────
@@ -457,8 +462,8 @@ _ask() { jq -r '.asked // ""' "$F8" 2>/dev/null; }
 zb_rec_new_v _id "$F8" design design-part DSASKD "it works" '{"type": "decision"}'; _a1="$(_ask)"
 assert_eq "[F8] a new record sets it" "yes" "$([[ -n "$_a1" ]] && echo yes || echo no)"
 zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "holds — checked"}}]' > /dev/null || echo "fixture: the status note was refused" >&2
-_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": ["design-part"], "about": ["DSASKD-1"]}'
-_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": ["design-part"]}'
+_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "say what it does"}]}'
+_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "the design must say it"}]}'
 zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-records.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
 assert_eq "[F8] a status note, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
 zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the note was refused" >&2; _a2="$(_ask)"
@@ -474,5 +479,30 @@ zb_rec_new_v _id "$F9" design design-part DSCLM "two" '{"type": "decision"}'
 assert_eq "[F9] ...and the next one goes on from it" "DSCLM-7" "$_id"
 _f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "three", "fields": {"type": "decision"}, "taken": 2}]' 2>&1)"
 assert_eq "[F9] a taken number below the next changes nothing" "DSCLM-8" "$_f9"
+
+# ── F10 ──────────────────────────────────────────────────────────────────────
+F10="$T/f10/test-records.json"; mkdir -p "$T/f10"
+_e1='{"kind": "test", "about": ["TSLOCK-2"], "text": "TS-2 checks the exit code only"}'
+_e2='{"kind": "change", "about": ["CHLOCK-3"], "text": "CH-3 never prints the message"}'
+zb_rec_new_v _id "$F10" test finding TEENTR "the message is not checked" "{\"kinds\": [$_e1, $_e2]}"
+assert_eq "[F10] a finding with an entry per kind is kept, each its kind, about and text" \
+    'test|TSLOCK-2|TS-2 checks the exit code only;change|CHLOCK-3|CH-3 never prints the message' \
+    "$(_get "$F10" TEENTR-1 '[.fields.kinds[] | "\(.kind)|\(.about | join(","))|\(.text)"] | join(";")')"
+_f10() {   # <label> <entry json> <expected error part>
+    local _o; _o="$(zb_rec_new_v _id "$F10" test finding TEENTR "bad" "{\"kinds\": [$2]}" 2>&1)"
+    assert_eq "[F10] $1: refused, named" "1|yes" "$?|$([[ "$_o" == *"$3"* ]] && echo yes || echo "no: $_o")"
+}
+_f10 "an entry about no record" '{"kind": "test", "about": [], "text": "x"}' "names the ids of the records it is about, one at least"
+_f10 "an entry with no about" '{"kind": "test", "text": "x"}' "holds about, kind, text, no more and no less"
+_f10 "an entry about something that is no id" '{"kind": "test", "about": ["the lock"], "text": "x"}' "names the ids of the records it is about"
+_f10 "an entry naming no kind of the rules" '{"kind": "code", "about": ["CHLOCK-3"], "text": "x"}' "names a kind of the rules"
+_f10 "an entry with no text" '{"kind": "test", "about": ["TSLOCK-2"], "text": " "}' "is its text"
+_f10 "an entry with more" '{"kind": "test", "about": ["TSLOCK-2"], "text": "x", "who": "build"}' "no more and no less"
+_f10 "an entry that is no object" '"test"' "is an object of about, kind, text"
+_o="$(zb_rec_new_v _id "$F10" test finding TEENTR "bad" '{"about": ["TSLOCK-2"]}' 2>&1)"
+assert_eq "[F10] a finding's own about is refused: its entries say what it is about" "1|yes" "$?|$([[ "$_o" == *"a finding has no field about"* ]] && echo yes || echo "no: $_o")"
+jq '.records[0].fields.kinds[0].about = []' "$F10" > "$T/f10/bad.json"
+_o="$(zb_rec_check "$T/f10/bad.json")"
+assert_eq "[F10] a file holding an entry about no record fails the check, named" "1|yes" "$?|$([[ "$_o" == *"TEENTR-1: a finding kinds item's about names the ids of the records it is about, one at least"* ]] && echo yes || echo "no: $_o")"
 
 print_test_results

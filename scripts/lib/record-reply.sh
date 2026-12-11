@@ -53,12 +53,25 @@ def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[
 def allfields: [$rules[].fields | keys[]] | unique;
 def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique;
 def strs: type == "array" and all(.[]; type == "string");
+# One item of a list whose kind says what each item holds (items; audit D5/F22),
+# read from its line in the order the rules give: a kind is one word, ids the
+# record ids after it, and text the rest, after a dash. What it lacks is left
+# out, for the check of the field to name.
+def itemline($items): ws as $l
+  | ($l | capture("^(?<head>.*?)\\s+[—–-]+\\s+(?<tail>.*)$") // {head: $l, tail: null}) as $c
+  | reduce ($items | to_entries[]) as $e ({o: {}, w: ($c.head | split(" ") | map(select(. != "")))};
+      if $e.value == "kind" then (if (.w | length) > 0 then .o[$e.key] = .w[0] | .w = .w[1:] else . end)
+      elif $e.value == "ids" then .o[$e.key] = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))]
+        | .w = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$") | not)]
+      else (if $c.tail != null then .o[$e.key] = ($c.tail | ws) elif (.w | length) > 0 then .o[$e.key] = (.w | join(" ")) | .w = [] else . end) end)
+  | .o;
 # A field value checked as its kind types it: a problem, or {v}.
 def fieldval($kn; $key; $val):
   $rules[$kn].fields[$key] as $spec
   | if $spec == null then {p: "a \($kn) has no field \($key)"}
     # A list its kind marks lines is one item a line (#2678): never split.
-    else (if $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
+    else (if $spec.lines == true and ($spec.items | type) == "object" then {v: [$val | itemline($spec.items)]}
+          elif $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
@@ -138,7 +151,7 @@ def fieldval($kn; $key; $val):
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
             # #2677 step 8: only the stage'"'"'s validator closes its findings.
-            elif $K.fields.about != null and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
+            elif $K.fields.kinds.items != null and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
               then bad("\($id) is a finding: only your stage'"'"'s validator closes it, once it sees the problem gone") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
@@ -186,7 +199,7 @@ def fieldval($kn; $key; $val):
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
-          elif $rules[$mine[$op.id].kind].fields.about != null and ($S.closes != true)
+          elif $rules[$mine[$op.id].kind].fields.kinds.items != null and ($S.closes != true)
             then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
@@ -217,7 +230,7 @@ def fieldval($kn; $key; $val):
         elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
           then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         # A finding made closed was never open for its check to judge.
-        elif $rules[$kn].fields.about != null and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
+        elif $rules[$kn].fields.kinds.items != null and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
           then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
@@ -230,8 +243,10 @@ def fieldval($kn; $key; $val):
 | reduce range(0; .ops | length) as $i (.;
     .ops[$i] as $o
     | if $o.op != "field" then . else
-      (if $rules[$mine[$o.id].kind].fields[$o.field].lines == true
-       then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
+      ($rules[$mine[$o.id].kind].fields[$o.field]) as $fs
+      | (if $fs.lines == true and ($fs.items | type) == "object"
+         then {v: [$o.items[] | itemline($fs.items)]} | (fielderr($rules[$mine[$o.id].kind]; $mine[$o.id].kind; $o.field; .v) as $e | if $e != null then {p: $e} else . end)
+       elif $fs.lines == true then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
       # The record as it will be, for the stage'"'"'s hold to check as a new one.
       | ((.acc[$o.id] // $mine[$o.id].fields) + {($o.field): $fv.v}) as $nf
       | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"]

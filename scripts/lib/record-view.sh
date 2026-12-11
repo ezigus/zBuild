@@ -55,27 +55,25 @@ def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(
 # What a finding points at: the ids and kinds it names, and those its stages'"'"'
 # latest not-mine answers re-point it to (the kinds of the records they name too).
 def pointing($kindof): . as $r | ($r | notmine) as $nm
-  | {ids: [($r.fields | objects | .about | arrays | .[] | strings), ($nm[] | (.about // [])[] | strings)],
-     kinds: ([($r.fields | objects | .kinds | arrays | .[] | strings), ($nm[] | (.kinds // [])[] | strings),
+  | {ids: [($r | f_about[] | strings), ($nm[] | (.about // [])[] | strings)],
+     kinds: ([($r | f_kinds[]), ($nm[] | (.kinds // [])[] | strings),
               ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach)};
 def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids | $p.kinds as $ks
   | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
       | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
-def isfinding: $rules[.kind].fields.about != null;
+# A kind whose records say, entry by entry, which kinds must change: a finding.
+def isfinding: $rules[.kind].fields.kinds.items != null;
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record.
 def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-  # What each open finding points at, as routing reads it (pointing): the
-  # records it names, and each kind it names no record of, whose every record
-  # it names (#2677).
-  | [$v[] | select(isfinding and isopen) | pointing($kindof)] as $pts
-  | ([$pts[].ids[] | {key: ., value: true}] | from_entries) as $named
-  | ([$pts[] | . as $p | $p.kinds[] | . as $k | select(any($p.ids[]; $kindof[.] == $k) | not) | {key: ., value: true}] | from_entries) as $kindneed
+  # An open finding holds back only the records its entries are about (audit
+  # D5/F22, 2026-12-10): never every record of a kind it names.
+  | ([$v[] | select(isfinding and isopen) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
   | [$v[] | select(isopen) | . as $r
-      | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r.fields.kinds // []) else null end)}}
+      | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r | f_kinds) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
-        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not) and ($kindneed[.kind] | not)), waits: $w, nobody: null}} end] | from_entries;'
+        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
@@ -169,7 +167,7 @@ zb_records_stop_reason_v() {
     [[ "$_c" =~ \"by\":\"([a-z][a-z0-9_-]*)\" ]] && _by="${BASH_REMATCH[1]}"
     _zb_rec_view_run 'def viewtail: makermaps($makers) as $m | (map({key: .id, value: .kind}) | from_entries) as $kindof
       | ([$makers | split(" ")[] | select(startswith("!")) | ltrimstr("!")]) as $stop
-      | [.[] | select(.by == $owner and $rules[.kind].fields.about != null) | select(.state as $st | ($rules[.kind].closed | index($st)) == null)
+      | [.[] | select(.by == $owner and isfinding) | select(.state as $st | ($rules[.kind].closed | index($st)) == null)
           | select(any(targets($m; $kindof)[]; . as $t | $t != $owner and ($stop | index($t)))) | "\(.id): \(.text)"] | first // "";' \
         --arg makers "$_mk" --arg owner "$_by" -- "$@" || return
     _zsr="$_ZB_REC_VIEW_OUT"

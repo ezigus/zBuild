@@ -71,13 +71,13 @@ zb_stage_routed_v() {
         # An answer to one of <stage>'s records (an answer names the record's
         # id; no record of another stage's has <stage>'s prefix): read in bash.
         [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
-        # A finding about one of <stage>'s records or naming a kind it creates,
-        # or a file not whole (not a records object's start and end): jq reads
-        # it, and names a bad one. Another stage's findings for others cost no jq.
+        # A finding with an entry naming a kind it creates (the file names that
+        # kind somewhere), or a file not whole (not a records object's start
+        # and end): jq reads it, and names a bad one. Another stage's findings
+        # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
         elif [[ "$_c" == *'"kind":"finding"'* ]]; then
-            [[ -n "$px" && "$_c" == *"\"about\":[\"$px"* ]] && { fs+=("$f"); continue; }
-            for _k in $kinds; do [[ "$_c" =~ \"kinds\":\[[^]]*\"$_k\" ]] && { fs+=("$f"); break; }; done
+            for _k in $kinds; do [[ "$_c" == *"\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -88,11 +88,8 @@ zb_stage_routed_v() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            # By the kinds it names (one this stage creates); naming none, by
-            # the records it is about (those of this stage, by their prefix).
-            | (.fields.kinds // []) as $fk
-            | select(if ($fk | length) > 0 then any($fk[]; . as $x | $k | index($x))
-                     else (.fields.about // []) | any(startswith($px)) end)
+            # By the kinds its entries name: one this stage creates (audit D5/F22).
+            | select(any(f_kinds[]; . as $x | $k | index($x)))
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).
@@ -114,9 +111,11 @@ zb_stage_routed_v() {
 
 # zb_stage_findings_set <records> <stage> <code> <check> <kinds> <findings> [keep] —
 # one write of a check's findings this try (#2678; the same for every stage):
-# <findings> one a line, "<about id or empty><US><text>". A finding no record
-# of that check holds (by its text) is made under <code>, of type own-check,
-# naming <kinds> (space separated) and the record it is about; a closed one is
+# <findings> one a line, "<about ids, space separated><US><text>". A finding no
+# record of that check holds (by its text) is made under <code>, of type
+# own-check, with one entry for each of <kinds> (space separated): that kind,
+# the records it is about (never none: audit D5/F22, a line naming none is
+# refused by the record library, rc 1) and its text; a closed one is
 # reopened; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
@@ -135,10 +134,10 @@ zb_stage_findings_set() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
         | ($have | map({key: .text, value: .}) | from_entries) as $by
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: .[0], text: (.[1:] | join(" "))}] | unique_by(.text) as $want
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}] | unique_by(.text) as $want
         | [ ($want[] | . as $w | $by[$w.text] as $r
               | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
-                                    fields: ({type: "own-check", check: $check, kinds: $k} + (if $w.about != "" then {about: [$w.about]} else {} end))}
+                                    fields: {type: "own-check", check: $check, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}
                 elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
                 else empty end),
             (if $keep != "" then empty else
@@ -160,9 +159,9 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-        | . as $r | select(any($raised[]; .about == ($r.fields.about[0] // "") and .check == $r.fields.check) | not)
-        | select($judged == "  " or ($judged | contains(" \($r.fields.about[0] // "") ")))
+    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
+        | . as $r | ($r | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $r.fields.check) | not)
+        | select($judged == "  " or ($judged | contains(" \($ab) ")))
         | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null
@@ -182,8 +181,8 @@ zb_stage_validator_judged() {
     ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
         | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-          | . as $f | select(any($raised[]; .about == ($f.fields.about[0] // "") and .check == $f.fields.check))
-          | ([$all[] | select(.id == ($f.fields.about[0] // "")) | rec_lastmove][0] // "") as $lm
+          | . as $f | ($f | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $f.fields.check))
+          | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
           | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak
           | (if $lm != "" and ($f.fields.judged // "") != $lm then {op: "field", id: .id, field: "judged", value: $lm} else empty end),

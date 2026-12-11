@@ -1,5 +1,5 @@
 {
-  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It names the kinds that must change (kinds), the records it is about (about, their ids) and the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
+  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It holds one entry per kind that must change (kinds: each its kind, the records it is about — never none — and its own text; audit D5/F22, 2026-12-10) and the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
   "initial": "open",
   "states": [
     "open",
@@ -48,11 +48,14 @@
     "check": {
       "type": "string"
     },
-    "about": {
-      "type": "array"
-    },
     "kinds": {
-      "type": "array"
+      "type": "array",
+      "lines": true,
+      "items": {
+        "kind": "kind",
+        "about": "ids",
+        "text": "text"
+      }
     },
     "files": {
       "type": "array"

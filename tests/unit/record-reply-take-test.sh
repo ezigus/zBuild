@@ -35,6 +35,10 @@
 #             (each a kind of the rules), kept with the answer: it re-points it
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
+# P14 [change] (audit D5/F22, 2026-12-10) a finding is written with one
+#              kinds: line per kind that must change, "<kind> <id…> — <text>",
+#              each an entry; one about no record, or naming no kind, is a
+#              problem on its line
 # P7 [change] a reply's field fills only an empty one (quote too, when the
 #             kind has it); a take is at most
 #             four programs and the ids alone reach stdout
@@ -151,5 +155,16 @@ assert_eq "[P13] ...written in one write: the record in that state, its first st
     "$(jq -r '.records[] | select(.id == "BUDONE-1") | .state' "$_B13")|$(jq -r '.records[] | select(.id == "BUDONE-1") | [.history[].state] | join(" ")' "$_B13")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUDONX: shut — a state the kind lacks\nkind: finding'; _rc=$?
 assert_eq "[P13] ...a state its first state does not move to is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'a new finding starts open, not shut' <<< "$_probs")"
+
+# ── P14: a finding's entries, one kinds: line each ──────────────────────────
+_r14=$'BUMISS: open — the message is not checked\nkind: finding\nkinds: test TSLOCK-2 — TSLOCK-2 checks the exit code only\nkinds: change CHLOCK-3 CHLOCK-4 — print the message the spec asks for'
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" "$_r14"; _rc=$?
+assert_eq "[P14] each kinds: line is one entry: its kind, the records it is about, its text" \
+    '0|[{"kind":"test","about":["TSLOCK-2"],"text":"TSLOCK-2 checks the exit code only"},{"kind":"change","about":["CHLOCK-3","CHLOCK-4"],"text":"print the message the spec asks for"}]' \
+    "$_rc|$(jq -c '.[0].fields.kinds' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: test — no record named'; _rc=$?
+assert_eq "[P14] an entry about no record is a problem on its line" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding kinds item's about names the ids of the records it is about, one at least" <<< "$_probs")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: code CHLOCK-3 — no such kind'; _rc=$?
+assert_eq "[P14] an entry naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "names a kind of the rules" <<< "$_probs")"
 
 print_test_results
