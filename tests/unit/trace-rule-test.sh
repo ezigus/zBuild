@@ -282,9 +282,13 @@ _lacks "[T8] ...its job names no placeholder" "$_ch" "@TRACE_RULE@"
 # ── T11 ──────────────────────────────────────────────────────────────────────
 print_test_section "T11: what the change says it does, it does"
 assert_contains "[T11] the scope lens sets each statement the change writes into a spec beside the code that carries it out" "$_ch" \
-    "a statement the change adds to a spec (an ADR, a design document) that no line of the change carries out, or that code the change touches does otherwise"
+    "a statement the change adds to a spec (an ADR, a design document) that no code carries out, neither the change nor code already there, or that code the change touches does otherwise"
 assert_contains "[T11] ...and the code it touches against the statements the change writes" "$_ch" \
     "Set each statement the change writes into a spec beside the code that carries it out"
+assert_contains "[T11] ...a statement the spec itself marks as not yet built is not a finding" "$_ch" \
+    "a statement the spec itself marks as not yet built (a proposed ADR, a part it says a later change builds)"
+assert_contains "[T11] ...and such a finding is of medium severity" "$_ch" \
+    "- medium: it changes a file nothing asked it to touch in a way that alters behaviour, leaves out part of what the issue asked for, or writes into a spec a statement no code carries out, or one the code it touches does otherwise;"
 
 print_test_results
 exit $((FAIL > 0))
