@@ -71,27 +71,20 @@ def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding 
 # every write is made of: a change applied to a file (.) yields {store, out} or {error}.
 _ZB_REC_JQ_RULES='(reduce inputs as $r ({}; .[input_filename | split("/") | last | rtrimstr(".json")] = $r)) as $rules
 | def kind($k): $rules[$k];'
-# What each item of a list field holds, as its kind's rules say (items; audit
-# D5/F22, 2026-12-10): a kind of the rules, the ids of records — never none —
-# or text. Needs the rules' kind(); used by every write and by the check.
+# What a text field holds, as its kind's rules say (holds; audit A2,
+# 2026-12-11): the id of one record (id) or a kind of the rules (kind). Needs
+# the rules' kind(); used by every write and by the check.
 _ZB_REC_JQ_ITEMS='
 def itemserr($spec; $kname; $f; $v):
-  if ($spec.items | type) != "object" or ($v | type) != "array" then null
-  else first($v[] | . as $it
-    | if ($it | type) != "object" then "each \($kname) \($f) item is an object of \($spec.items | keys | join(", "))"
-      elif ($it | keys) != ($spec.items | keys) then "each \($kname) \($f) item holds \($spec.items | keys | join(", ")), no more and no less"
-      else first($spec.items | to_entries[] | . as $e | $it[$e.key] as $x
-        | if $e.value == "kind" and (($x | type) != "string" or kind($x) == null) then "a \($kname) \($f) item'"'"'s \($e.key) names a kind of the rules"
-          elif $e.value == "ids" and (($x | type) != "array" or ($x | length) == 0 or any($x[]; idok(.) | not))
-            then "a \($kname) \($f) item'"'"'s \($e.key) names the ids of the records it is about, one at least"
-          elif $e.value == "text" and (($x | type) != "string" or ($x | test("\\S") | not)) then "a \($kname) \($f) item'"'"'s \($e.key) is its text"
-          else empty end) end) // null end;'
+  if $spec.holds == "id" and (($v | type) != "string" or (idok($v) | not)) then "a \($kname)'"'"'s \($f) is the id of one record"
+  elif $spec.holds == "kind" and (($v | type) != "string" or kind($v) == null) then "a \($kname)'"'"'s \($f) is a kind of the rules"
+  else null end;'
 _ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE$_ZB_REC_JQ_ITEMS"'
 # What a file asks of its readers: its records as they stand — each one'"'"'s id,
 # kind, state, fields and words — its findings and its answers aside (#2678).
 # "asked" is the stamp of the write that last changed it.
-# What is asked: every record but those whose kind holds entries (findings), by the kind file.
-def askview: [.records[] | select((kind(.kind).fields.kinds.items // null) == null) | {id, kind, state, fields, w: rec_words}];
+# What is asked: every record but those about another record (findings), by the kind file.
+def askview: [.records[] | select((kind(.kind).fields.about.holds // null) != "id") | {id, kind, state, fields, w: rec_words}];
 def at($id): (.records | map(.id == $id) | index(true));
 def hist($s): {state: $s, by: $by, run: $run, try: $try};
 def hist($s; $st): hist($s) + {stamp: $st};
@@ -107,19 +100,21 @@ def fielderr($K; $kname; $f; $v):
   $K.fields[$f] as $spec
   | if $K == null then "the rules have no kind \($kname)"
     elif $spec == null then "a \($kname) has no field \($f)"
+    elif itemserr($spec; $kname; $f; $v) != null then itemserr($spec; $kname; $f; $v)
     elif deep($v) then "\($kname) field \($f) is nested more than 64 levels"
     elif any($v | ..; type == "object" and has("id") and has("kind")) then "\($kname) field \($f) holds an object with an id and a kind, the shape of a record"
     elif any($v | ..; type == "number" and (isnan or isinfinite)) then "\($kname) field \($f) holds a number JSON cannot keep (NaN or infinite)"
     elif ($v | type) != $spec.type then "\($kname) field \($f) takes a \($spec.type), not a \($v | type)"
-    else itemserr($spec; $kname; $f; $v) end;
+    else null end;
 def movesfrom($K; $s): "moves from \($s): " + ([$K.moves[] | select(.from | index($s)) | .to] | if length == 0 then "none" else join(", ") end);
 # A not-mine answer re-points its finding (#2677 step 4): to the records it
-# names (about, their ids) or, with none, to the kinds that must change (kinds).
+# names (about, its id) or, with none, to the kind that must change (fix):
+# one each (audit A2: each id a finding names is its own finding).
 def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an object"
-  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "about", "kinds") | not) then "\($what) keeps only text, why, accepted_if, quote, about and kinds"
-  elif any($n | to_entries[] | select(.key | IN("about", "kinds") | not) | .value; type != "string") then "\($what) keeps text only"
-  elif ($n.about // []) as $a | ($a | type) != "array" or any($a[]; idok(.) | not) then "an answer'"'"'s about names record ids"
-  elif ($n.kinds // []) as $k | ($k | type) != "array" or any($k[]; type != "string" or kind(.) == null) then "an answer'"'"'s kinds name kinds of the rules"
+  elif any($n | keys[]; IN("text", "why", "accepted_if", "quote", "about", "fix") | not) then "\($what) keeps only text, why, accepted_if, quote, about and fix"
+  elif any($n | to_entries[] | select(.key | IN("about", "fix") | not) | .value; type != "string") then "\($what) keeps text only"
+  elif $n | has("about") and (idok($n.about) | not) then "an answer'"'"'s about is the id of one record"
+  elif $n | has("fix") and (($n.fix | type) != "string" or kind($n.fix) == null) then "an answer'"'"'s fix is a kind of the rules"
   else null end;
 # $num: the number a raiser that numbers its own ids gives (#2678): exactly the
 # next one; null takes the next. $taken: the highest number the code has taken

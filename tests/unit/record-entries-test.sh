@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# tests/unit/record-entries-test.sh — a finding's entries (audit D5/F22,
-# ADR-077 amendment 2026-12-11); split from record-file-test.sh to keep each
+# tests/unit/record-entries-test.sh — what a finding is about (audit D5/F22,
+# A2; ADR-077 amendment 2026-12-11); split from record-file-test.sh to keep each
 # file under 500 lines (ADR-076).
 #
-# F10 [change] (audit D5/F22, 2026-12-10) a finding holds one entry per kind
-#             that must change: its kind (one of the rules'), the records it
-#             is about (their ids, never none) and its own text, nothing more;
-#             a finding has no about of its own; a file holding a bad entry
-#             fails zb_rec_check, named
+# F10 [change] (audit A2, 2026-12-11) a finding is about one record: about
+#             holds its id, fix the one kind that must change (a kind of the
+#             rules), each text; a finding naming two ids is two findings —
+#             a list of ids, a list of kinds, or the entries list (kinds) is
+#             refused; a file holding a bad one fails zb_rec_check, named
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -27,27 +27,23 @@ _id=""
 
 # ── F10 ──────────────────────────────────────────────────────────────────────
 F10="$T/f10/test-records.json"; mkdir -p "$T/f10"
-_e1='{"kind": "test", "about": ["TSLOCK-2"], "text": "TS-2 checks the exit code only"}'
-_e2='{"kind": "change", "about": ["CHLOCK-3"], "text": "CH-3 never prints the message"}'
-zb_rec_new_v _id "$F10" test finding TEENTR "the message is not checked" "{\"kinds\": [$_e1, $_e2]}"
-assert_eq "[F10] a finding with an entry per kind is kept, each its kind, about and text" \
-    'test|TSLOCK-2|TS-2 checks the exit code only;change|CHLOCK-3|CH-3 never prints the message' \
-    "$(_get "$F10" TEENTR-1 '[.fields.kinds[] | "\(.kind)|\(.about | join(","))|\(.text)"] | join(";")')"
-_f10() {   # <label> <entry json> <expected error part>
-    local _o; _o="$(zb_rec_new_v _id "$F10" test finding TEENTR "bad" "{\"kinds\": [$2]}" 2>&1)"
+zb_rec_new_v _id "$F10" test finding TEENTR "TS-2 checks the exit code only" '{"about": "TSLOCK-2", "fix": "test"}'
+zb_rec_new_v _id "$F10" test finding TEENTR "CH-3 never prints the message" '{"about": "CHLOCK-3", "fix": "change"}'
+assert_eq "[F10] each finding is about one record, with the kind that must change" \
+    'TSLOCK-2|test;CHLOCK-3|change' \
+    "$(jq -r '[.records[] | "\(.fields.about)|\(.fields.fix)"] | join(";")' "$F10")"
+_f10() {   # <label> <fields json> <expected error part>
+    local _o; _o="$(zb_rec_new_v _id "$F10" test finding TEENTR "bad" "$2" 2>&1)"
     assert_eq "[F10] $1: refused, named" "1|yes" "$?|$([[ "$_o" == *"$3"* ]] && echo yes || echo "no: $_o")"
 }
-_f10 "an entry about no record" '{"kind": "test", "about": [], "text": "x"}' "names the ids of the records it is about, one at least"
-_f10 "an entry with no about" '{"kind": "test", "text": "x"}' "holds about, kind, text, no more and no less"
-_f10 "an entry about something that is no id" '{"kind": "test", "about": ["the lock"], "text": "x"}' "names the ids of the records it is about"
-_f10 "an entry naming no kind of the rules" '{"kind": "code", "about": ["CHLOCK-3"], "text": "x"}' "names a kind of the rules"
-_f10 "an entry with no text" '{"kind": "test", "about": ["TSLOCK-2"], "text": " "}' "is its text"
-_f10 "an entry with more" '{"kind": "test", "about": ["TSLOCK-2"], "text": "x", "who": "build"}' "no more and no less"
-_f10 "an entry that is no object" '"test"' "is an object of about, kind, text"
-_o="$(zb_rec_new_v _id "$F10" test finding TEENTR "bad" '{"about": ["TSLOCK-2"]}' 2>&1)"
-assert_eq "[F10] a finding's own about is refused: its entries say what it is about" "1|yes" "$?|$([[ "$_o" == *"a finding has no field about"* ]] && echo yes || echo "no: $_o")"
-jq '.records[0].fields.kinds[0].about = []' "$F10" > "$T/f10/bad.json"
+_f10 "about two records (a list)" '{"about": ["TSLOCK-2", "CHLOCK-3"], "fix": "test"}' "about is the id of one record"
+_f10 "about something that is no id" '{"about": "the lock", "fix": "test"}' "about is the id of one record"
+_f10 "an empty about" '{"about": "", "fix": "test"}' "about is the id of one record"
+_f10 "a fix naming no kind of the rules" '{"about": "CHLOCK-3", "fix": "code"}' "fix is a kind of the rules"
+_f10 "a fix naming two kinds (a list)" '{"about": "CHLOCK-3", "fix": ["test", "change"]}' "fix is a kind of the rules"
+_f10 "the entries list (kinds)" '{"kinds": [{"kind": "test", "about": ["TSLOCK-2"], "text": "x"}]}' "a finding has no field kinds"
+jq '.records[0].fields.about = "two ids"' "$F10" > "$T/f10/bad.json"
 _o="$(zb_rec_check "$T/f10/bad.json")"
-assert_eq "[F10] a file holding an entry about no record fails the check, named" "1|yes" "$?|$([[ "$_o" == *"TEENTR-1: a finding kinds item's about names the ids of the records it is about, one at least"* ]] && echo yes || echo "no: $_o")"
+assert_eq "[F10] a file holding a finding about no one record fails the check, named" "1|yes" "$?|$([[ "$_o" == *"TEENTR-1: a finding's about is the id of one record"* ]] && echo yes || echo "no: $_o")"
 
 print_test_results

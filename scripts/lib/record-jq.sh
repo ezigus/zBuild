@@ -8,16 +8,17 @@
 [[ -n "${_ZB_RECORD_JQ_LOADED:-}" ]] && return 0
 _ZB_RECORD_JQ_LOADED=1
 
-#   f_about           (a finding) the records its entries are about, each once,
-#                     in order (audit D5/F22: a finding holds back only these)
-#   f_kinds           (a finding) the kinds its entries say must change
+#   f_about           (a finding) the record it is about, as a list of its one
+#                     id (none when it names none; audit A2: each id a finding
+#                     names is its own finding)
+#   f_kinds           (a finding) the kind that must change (fix), as a list
 #   rec_lastmove      the stamp of its latest change: every history entry is
 #                     one — its making, a move, a field change, new words (audit
 #                     A2, F3: there are no notes; the library reads it too)
 #   rec_words         its words: the latest its history gives, else its own
 #   f_claim           (a finding) the claim it makes (audit A2, F20/D10): its
-#                     type, its entries (each kind and what it is about) and
-#                     its quoted line — never its words
+#                     type, the record it is about, the kind that must change
+#                     and its quoted line — never its words
 #   f_same($recs)     (a finding) the record of $recs that makes the same
 #                     claim; one the check overturned never is (F19: raised
 #                     again, it is a new record)
@@ -38,11 +39,11 @@ _ZB_RECORD_JQ_LOADED=1
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
 ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
 # shellcheck disable=SC2016,SC2034
-ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ"'def f_about: reduce ((.fields.kinds // [])[]? | objects | (.about // [])[]?) as $i ([]; if index([$i]) then . else . + [$i] end);
-def f_claim: [(.fields.type // ""), ([(.fields.kinds // [])[]? | objects | [(.kind // ""), ((.about // []) | sort)]] | sort),
+ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ"'def f_about: [.fields.about | strings | select(. != "")];
+def f_claim: [(.fields.type // ""), (.fields.about // ""), (.fields.fix // ""),
   ((.fields.quote // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; ""))];
 def f_same($recs): f_claim as $k | [$recs[]? | objects | select(.kind == "finding" and .state != "overturned" and f_claim == $k)][0];
-def f_kinds: reduce ((.fields.kinds // [])[]? | objects | .kind | strings) as $k ([]; if index([$k]) then . else . + [$k] end);
+def f_kinds: [.fields.fix | strings | select(. != "")];
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));

@@ -243,7 +243,7 @@ _setup s14; _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"; _run
 _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
 _bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BUDISP "the push is reported unavailable already" \
-    "{\"type\": \"handed\", \"kinds\": [{\"kind\": \"finding\", \"about\": [\"$_fid\"], \"text\": \"fix it\"}]}" >/dev/null 2>&1
+    "{\"type\": \"handed\", \"about\":\"$_fid\",\"fix\":\"finding\"}" >/dev/null 2>&1
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run

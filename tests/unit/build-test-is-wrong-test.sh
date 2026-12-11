@@ -128,7 +128,7 @@ printf '## build — pass\nBUILD-SECRET-SUMMARY-MD\n' > "$ART/build-summary.md"
 # test-author's finding for build, and build's answer, each by its writer.
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
+_tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-records.json" build \
     "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-records.json")" "$_tf" not-mine \
     "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"kinds": ["test"]}' "$ART/test-author-records.json" >/dev/null

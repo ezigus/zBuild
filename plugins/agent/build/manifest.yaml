@@ -54,11 +54,11 @@ records:
       own-check:
         description: "one of build's own checks found its try wrong"
         raise_when: "never: build raises it itself"
-        fields: [kinds, check, quote?]
+        fields: [about, fix, check, quote?]
       handed:
         description: "what build says design must settle about a design step it cannot do as written"
         raise_when: "never: build raises it itself"
-        fields: [kinds]
+        fields: [about, fix]
     change:
       step-work:
         description: "build's answer to one design step: done, quoting the line this change added that does it (or saying why it is not needed), or not-mine"

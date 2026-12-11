@@ -158,8 +158,8 @@ source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
 IAS="$TEST_TEMP_DIR/ia-state"; mkdir -p "$IAS/artifacts"
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","kinds": [{"kind": "change", "about": ["RQRSME-1"], "text": "fix it"}],"quote":"p.sh | x=1"}' >/dev/null
-zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","kinds": [{"kind": "design-part", "about": ["RQRSME-2"], "text": "fix it"}],"quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IACODE "intake still runs on resume" '{"type":"unmet","about": "RQRSME-1", "fix": "change","quote":"p.sh | x=1"}' >/dev/null
+zb_rec_new_v _f7 "$IAS/artifacts/issue-acceptance-records.json" issue-acceptance finding IADSGN "the design never says only on a resume" '{"type":"unmet","about": "RQRSME-2", "fix": "design-part","quote":"p.sh | x=1"}' >/dev/null
 print_test_section "F7: design is not shown build's finding"
 _pd="$(zb_test_stage_shown design "$IAS/artifacts")"; _pb="$(zb_test_stage_shown build "$IAS/artifacts")"
 assert_not_contains "[F7] design is not shown the [fix-code] finding" "$_pd" "intake still runs on resume"

@@ -44,7 +44,7 @@ TA="$TEST_TEMP_DIR/test-author-records.json"
 _p="" _f=""
 zb_rec_new_v _p "$DS" design design-part DSSTEP "release the lock in the trap" '{"type":"decision"}'
 zb_rec_new_v _f "$DS" design finding DSCHCK "the step names no file" \
-    '{"type":"own-check","check":"script","kinds":[{"kind":"design-part","about":["'"$_p"'"],"text":"name the file"}]}'
+    '{"type":"own-check","check":"script","about":"'"$_p"'","fix":"design-part"}'
 WR='{"by":"design","prefix":"DS","creates":["design-part","finding"],"edits":true}'
 CK='{"by":"design","prefix":"DS","creates":["design-part","finding"],"closes":true}'
 _ops="" _probs=""

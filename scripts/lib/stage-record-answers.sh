@@ -5,7 +5,7 @@
 # helper for every stage that answers records.
 #
 # A stage answers another stage's record through its take, in the record form
-# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a kinds: line naming the
+# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a fix: line naming the
 # kind that must change, kept in the answering stage's own records file. Here:
 # the findings routed to a stage (zb_stage_routed_v), its check's findings
 # (zb_stage_findings_set, zb_stage_validator_close). Every stage that raises
@@ -22,7 +22,7 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "$_SRA_DIR/record-file.sh"
 declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 
 # The kind a stage's word for who must act names (#2677 step 4): what a finding
-# or a not-mine answer keeps in its kinds.
+# or a not-mine answer keeps in its fix.
 _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
 # zb_stage_is_record <artifact_dir> <stage> <id> — rc 0 when another stage's
@@ -71,14 +71,12 @@ zb_stage_routed_v() {
         # An answer to one of <stage>'s records (an answer names the record's
         # id; no record of another stage's has <stage>'s prefix): read in bash.
         [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
-        # A finding with an entry naming a kind it creates (the file names that
-        # kind somewhere), or a file not whole (not a records object's start
+        # A finding whose fix is a kind it creates, or a file not whole (not a records object's start
         # and end): jq reads it, and names a bad one. Another stage's findings
         # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
         elif [[ "$_c" == *'"kind":"finding"'* ]]; then
-            # An entry opens with its kind; a record opens with its id.
-            for _k in $kinds; do [[ "$_c" == *"{\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
+            for _k in $kinds; do [[ "$_c" == *"\"fix\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -89,7 +87,7 @@ zb_stage_routed_v() {
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
         | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            # By the kinds its entries name: one this stage creates (audit D5/F22).
+            # By the kind that must change (fix): one this stage creates.
             | select(any(f_kinds[]; . as $x | $k | index($x)))
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
@@ -110,18 +108,18 @@ zb_stage_routed_v() {
     return 0
 }
 
-# zb_stage_findings_set <records> <stage> <code> <check> <kinds> <findings> [keep] —
+# zb_stage_findings_set <records> <stage> <code> <check> <fix> <findings> [keep] —
 # one write of a check's findings this try (#2678; the same for every stage):
-# <findings> one a line, "<about ids, space separated><US><text>". A finding no
-# record of that check holds (by its text) is made under <code>, of type
-# own-check, with one entry for each of <kinds> (space separated): that kind,
-# the records it is about (never none: audit D5/F22, a line naming none is
-# refused by the record library, rc 1) and its text; a closed one is
+# <findings> one a line, "<about ids, space separated><US><text>". Each id a
+# line names is its own finding (audit A2, 2026-12-11): one no record of that
+# check holds (the same claim, f_same) is made under <code>, of type own-check,
+# about that id, with <fix> the kind that must change and the text its quoted
+# line (a line naming no id is refused by the record library, rc 1); a closed one is
 # reopened; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
 zb_stage_findings_set() {
-    local rec="$1" st="$2" code="$3" check="$4" kinds="$5" items="${6:-}" keep="${7:-}" ops
+    local rec="$1" st="$2" code="$3" check="$4" fix="$5" items="${6:-}" keep="${7:-}" ops
     [[ -z "$items" && ! -s "$rec" ]] && return 0
     # Nothing to raise, and no finding of this check to close (the writer's
     # compact line names each as "check":"<check>"): no jq (ADR-065).
@@ -131,14 +129,13 @@ zb_stage_findings_set() {
     fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" "$ZB_REC_JQ"'
-        ($kinds | split(" ") | map(select(. != ""))) as $k
-        | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
+    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
+        ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
         # What a check found is its quoted line: its words are what it saw
         # (audit A2: one same-claim key, f_same).
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}
-           | . as $w | {op: "new", kind: "finding", code: $code, text: .text,
-                        fields: {type: "own-check", check: $check, quote: .text, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}]
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | (.[1:] | join(" ")) as $t
+           | ((.[0] | split(" ") | map(select(. != ""))) | if length == 0 then [""] else . end)[]
+           | {op: "new", kind: "finding", code: $code, text: $t, fields: {type: "own-check", check: $check, quote: $t, about: ., fix: $fix}}]
           | unique_by(f_claim) as $want
         | [ ($want[] | f_same($have) as $r
               | if $r == null then .

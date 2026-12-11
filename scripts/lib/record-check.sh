@@ -122,13 +122,12 @@ zb_rec_rules_check() {
                else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
-                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "items") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
-                 # What each item of a list holds (audit D5/F22): a kind of the rules, the
-                 # ids of records (never none), or text; on a list field only.
-                 (to_entries[] | select(.value | has("items")) as $e
-                  | if $e.value.type != "array" or ($e.value.items | type) != "object" then "\($k): field \($e.key) says what its items hold, and only a list (array) field does"
-                    elif ($e.value.items | length) == 0 then "\($k): field \($e.key) says what its items hold, and names nothing"
-                    else $e.value.items | to_entries[] | select(.value | IN("kind", "ids", "text") | not) | "\($k): field \($e.key) item \(.key) holds no kind, ids or text" end),
+                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "holds") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 # What a text field holds (audit A2): the id of one record, or a kind of the rules.
+                 (to_entries[] | select(.value | has("holds")) as $e
+                  | if $e.value.type != "string" then "\($k): field \($e.key) says what it holds, and only a text (string) field does"
+                    elif ($e.value.holds | IN("id", "kind") | not) then "\($k): field \($e.key) holds \($e.value.holds | tostring): it holds an id or a kind"
+                    else empty end),
                  # A list written one item a line (#2678): on a list field, and only true.
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),

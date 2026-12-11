@@ -67,7 +67,7 @@ R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests
 export ZBUILD_REPO_ROOT="$R"
 D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
 REC="$A/test-author-records.json"; RF="$TEST_TEMP_DIR/ta-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
-_bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUWRNG "the flag test cannot pass" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+_bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUWRNG "the flag test cannot pass" '{"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
@@ -82,7 +82,7 @@ _r="$(_take 'ANSWER BUWRNG-1: done — fixed' 'BUWRNG-1: fixed — the test read
 assert_eq "[TR1] an ANSWER line: the call run again once; its answer in the record form kept" "0||1|fixed" \
     "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.answers[] | select(.id == "BUWRNG-1")][0].state')"
 
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUOWED "the test reads the wrong value" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUOWED "the test reads the wrong value" '{"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _take 'LOOP_COMPLETE' 'BUOWED-1: fixed — it reads the kept value' > /dev/null
 assert_contains "[TR1] a finding raised for it and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" "BUOWED-1 is owed an answer and has none"
 
@@ -140,7 +140,7 @@ _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR6] ...and such a finding is taken" "validator:cleanup" "$(_rec '[.records[] | select(.fields.check == "validator:cleanup" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _r="$(_take $'LTTEST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
 assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
 assert_eq "[TR4] ...it is in test-author's records, where the lens's check reads it" "fixed|it checks the kept value now" \

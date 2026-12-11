@@ -70,7 +70,7 @@ _has() { [[ "$1" == *"$2"* ]] && echo yes || echo no; }
 SV="$T/saved"; mkdir -p "$SV"
 LN="$T/records-lens.json"; IN="$T/records-intake.json"; BU="$T/records-build.json"
 zb_rec_new_v _id "$LN" review_lenses finding RLLOCK $'the lock is not released\non error' \
-    '{"severity":"high","kinds":[{"kind":"change","about":["RQTIME-1","RQOPEN-1"],"text":"release the lock"}],"quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
+    '{"severity":"high","about":"RQTIME-1","fix":"change","quote":"scripts/a.sh | trap \"flock -u 9\" EXIT","score":3,"proven":true}'
 zb_rec_new_v _id "$LN" review_lenses finding RLDONE "an old finding"
 zb_rec_move "$LN" review_lenses RLDONE-1 closed
 zb_rec_new_v _id "$IN" intake requirement RQTIME "the run stops at 345 minutes"
@@ -84,7 +84,7 @@ cp "$LN" "$IN" "$BU" "$SV/"
 # ── D1 ───────────────────────────────────────────────────────────────────────
 _m="$(zb_rec_message engine build "RQOPEN-1 RLLOCK-1 RLDONE-1 RQTIME-1" "RLLOCK-1" "$LN" "$IN" "$BU")"
 _p="$(zb_rec_render_prompt "$_m" "$LN" "$IN" "$BU")"; _rc=$?
-_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nkinds: change RQTIME-1 RQOPEN-1 — release the lock\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
+_want=$'RQOPEN-1: open — a requirement with a source\nsource: {"part":"Goal","line":3}\n\nRLLOCK-1: open — the lock is not released\n| on error\nseverity: high\nabout: RQTIME-1\nfix: change\nquote: scripts/a.sh | trap "flock -u 9" EXIT\nscore: 3\nproven: true\nanswer from build: fixed (seen open) — released in the trap\n| see a.sh'
 assert_eq "[D1] the open records it carries, in the reply form, in the message's order, each answer below" "0|$_want" "$_rc|$_p"
 assert_eq "[D1] closed records are not shown (a closed finding, a removed requirement)" "no|no" "$(_has "$_p" RLDONE-1)|$(_has "$_p" "RQTIME-1:")"
 
@@ -186,7 +186,7 @@ assert_eq "[D11] a long text is drawn whole in markdown (48,000 characters, ever
 
 # ── D12 ──────────────────────────────────────────────────────────────────────
 zb_rec_new_v _idn "$LN" review_lenses finding RLNEWW "not saved yet, about RQOPEN-1 and RLLOCK-1"
-zb_rec_new_v _idq "$LN" review_lenses finding RLQUOT "points at $_idn" "{\"kinds\":[{\"kind\":\"change\",\"about\":[\"$_idn\"],\"text\":\"fix it\"}]}"
+zb_rec_new_v _idq "$LN" review_lenses finding RLQUOT "points at $_idn" "{\"about\":\"$_idn\",\"fix\":\"change\"}"
 _mp="$(zb_rec_render_people "$SV" markdown "$LN" "$IN")"
 assert_eq "[D12] a saved id is named; an unsaved one is shown as new, wherever it is written" "yes|no|yes|yes" \
     "$(_has "$_mp" '**RLLOCK-1**')|$(_has "$_mp" "$_idn")|$(_has "$_mp" '**new finding** (open): not saved yet, about RQOPEN-1 and RLLOCK-1')|$(_has "$_mp" 'points at new finding')"
@@ -366,14 +366,13 @@ assert_eq "[D18] ...each at most 500 characters" "yes" \
     "$(awk '/long long/ { if (length($0) <= 620) ok = 1 } END { print ok ? "yes" : "no" }' <<< "$_p18")"
 
 # ── D19 ──────────────────────────────────────────────────────────────────────
-# D19 (audit D5/F22): a finding's entries are drawn as the reply form writes
-# them in a prompt — one kinds: line each, its kind, the records it is about,
-# its text — never as JSON.
+# D19 (audit D5/F22, A2): what a finding is about and the kind that must
+# change are drawn as the reply form writes them in a prompt — an about: line
+# and a fix: line — never as JSON.
 E19="$T/d19/dasher-records.json"; mkdir -p "$T/d19"
-zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" \
-    '{"kinds":[{"kind":"change","about":["BUWORK-1"],"text":"check the name first"},{"kind":"test","about":["TAGARD-1","TAGARD-2"],"text":"cover the empty name"}]}' > /dev/null
+zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" '{"about":"BUWORK-1","fix":"change"}' > /dev/null
 _p19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f19" "" "$E19")" "$E19")"
-assert_contains "[D19] in a prompt each entry is its own kinds: line" "$_p19" $'kinds: change BUWORK-1 — check the name first\nkinds: test TAGARD-1 TAGARD-2 — cover the empty name'
+assert_contains "[D19] in a prompt a finding names the record it is about and the kind that must change" "$_p19" $'about: BUWORK-1\nfix: change'
 if [[ "$_p19" == *'"about"'* ]]; then assert_fail "[D19] ...never JSON" "$_p19"; else assert_pass "[D19] ...never JSON"; fi
 
 print_test_results

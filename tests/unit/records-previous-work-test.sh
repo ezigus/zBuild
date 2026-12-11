@@ -44,6 +44,8 @@
 # W12 [change] a judging call is shown none of the records: they are its
 #             stage's own work (#2470), taken out with its own section; it is
 #             shown the run's kinds, which are no stage's work (#2677 R1)
+# W13 [change] (audit A2) a finding shown in full names the record it is about
+#             and the kind that must change, after its type
 # W4 [change] records that cannot be read are said so in their place, with why,
 #             and an event says so (stage.records.unreadable)
 set -uo pipefail
@@ -225,10 +227,17 @@ assert_contains "[W10] with no makers to read, every open finding is shown" "$_F
 _F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 0 "$ART/test-records.json"
 _no "[W10] ...with makers, only the findings meant for it" "$_F10" "(opened by test)"
 # A group capped: 30 findings for build, the first 25 in full.
-for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'; done
+for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
 assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
+
+# ── W13 ──────────────────────────────────────────────────────────────────────
+_W13="$TEST_TEMP_DIR/w13/test-records.json"; mkdir -p "${_W13%/*}"
+zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
+_F13=""; zb_rec_render_sections_v _F13 build "" "" "" "" 1 "$_W13"
+assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
+    "- $_x (opened by test): the flag is never read; about BUSTEP-4; change must change"
 
 # ── W11 ──────────────────────────────────────────────────────────────────────
 assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \

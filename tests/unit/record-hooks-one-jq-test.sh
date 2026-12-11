@@ -94,8 +94,8 @@ assert_eq "[H4] ...and every quote held" "" "$(command cat "$TEST_TEMP_DIR/soft4
 print_test_section "H5: issue-check's finish"
 I5="$TEST_TEMP_DIR/ic5"; mkdir -p "$I5"
 _RF5="$(zb_test_requirements "$TEST_TEMP_DIR/r5" '{"requirements":[{"id":"RQFLAG-1","text":"The CLI reads the flag option"}]}')"
-_f5=""; zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICTRUE "RQFLAG-1 is already true today: the flag is read" '{"type":"already-true","kinds": [{"kind": "requirement", "about": ["RQFLAG-1"], "text": "fix it"}],"quote":"scripts/zbuild | read_flag"}' >/dev/null
-zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICSUGG "read the flag from the config too" '{"type":"suggest","kinds": [{"kind": "requirement", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
+_f5=""; zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICTRUE "RQFLAG-1 is already true today: the flag is read" '{"type":"already-true","about": "RQFLAG-1", "fix": "requirement","quote":"scripts/zbuild | read_flag"}' >/dev/null
+zb_rec_new_v _f5 "$I5/issue-check-records.json" issue-check finding ICSUGG "read the flag from the config too" '{"type":"suggest","about": "DSSTEP-1", "fix": "requirement"}' >/dev/null
 _c5() { : > "$TEST_TEMP_DIR/n"; ( jq() { printf 'j' >> "$TEST_TEMP_DIR/n"; command jq "$@"; }; "$@" >/dev/null 2>&1 ); local c; c="$(command cat "$TEST_TEMP_DIR/n")"; printf '%s' "${#c}"; }
 _wr5() { _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=1"; _ic_write "$I5" misconfigured "x" '{"findings":[],"suggested":["s"],"problems":1}' "y"; }
 _wr="$(_c5 _wr5)"

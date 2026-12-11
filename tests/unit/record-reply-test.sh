@@ -31,7 +31,7 @@
 # P11 [change] a stage whose spec says edits: true changes a set field of its
 #             own record under a move or a rewording (a change); any other only
 #             fills an empty one
-# P12 [change] under a not-mine answer, kinds: names the kinds that must change
+# P12 [change] under a not-mine answer, fix: names the kind that must change
 #             (each a kind of the rules), kept with the answer: it re-points it
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
@@ -81,7 +81,7 @@ for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
 done
 _parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
-    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and kinds" <<< "$_probs")"
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
 assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -287,7 +287,7 @@ assert_eq "[P4] a record shown but not owed may be answered (decided with the us
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
-assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and kinds")"
+assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and fix")"
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: fixed — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
@@ -432,7 +432,7 @@ assert_eq "[P7] a take is four programs: the check before the ask, the parse, th
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
-_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "do the step"}]}'
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"about": "DSSTEP-1", "fix": "change"}'
 _m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
 assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \

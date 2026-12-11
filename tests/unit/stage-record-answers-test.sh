@@ -53,7 +53,7 @@ export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 K="$TEST_TEMP_DIR/k"; mkdir -p "$K"; _kf=""
-zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"kinds": [{"kind": "change", "about": ["BU0001-1"], "text": "fix it"}]}'
+zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"about": "BU0001-1", "fix": "change"}'
 printf '{"schema":2,' > "$K/zbroken-records.json"
 _ki="" _ko=""; _kfs=()
 zb_stage_routed_v _ki _kfs "$K" build "change" BU _ko 2> "$TEST_TEMP_DIR/k.err"
@@ -70,7 +70,7 @@ assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
 L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
-zb_rec_new_v _l9 "$L9/lens-correctness-records.json" review-lens-correctness finding LCWIPE "an empty name wipes the folder" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _l9 "$L9/lens-correctness-records.json" review-lens-correctness finding LCWIPE "an empty name wipes the folder" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
 zb_rec_new_v _b9 "$L9/build-records.json" build change BUCHG "the name is checked" '{}' > /dev/null
 # build's answer, made as its take makes it: the reply read against the message, then written.
 # shellcheck source=../../scripts/lib/record-reply.sh
@@ -88,7 +88,7 @@ assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_rende
 
 # ── J10 ──────────────────────────────────────────────────────────────────────
 L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
-zb_rec_new_v _l10 "$L10/lens-scope-records.json" review-lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}'
+zb_rec_new_v _l10 "$L10/lens-scope-records.json" review-lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
 : > "$TEST_TEMP_DIR/jqn10"
 _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
     _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" review-lens-b "finding" LB _o10 "$L10/lens-b-records.json"; printf '%s' "$_i10" )"
@@ -98,9 +98,9 @@ assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "
 
 # ── J11 ──────────────────────────────────────────────────────────────────────
 L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
-zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","quote":"core/flag.sh | flag=1","kinds": [{"kind": "change", "about": ["RQFLAG-1"], "text": "fix it"}]}'
-zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","quote":"core/flag.sh | flag=1","kinds": [{"kind": "change", "about": ["DSFLAG-1"], "text": "fix it"}]}'
-zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","quote":"core/flag.sh | flag=1","kinds": [{"kind": "design-part", "about": ["DSFLAG-1"], "text": "say less"}]}'
+zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "RQFLAG-1", "fix": "change"}'
+zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "change"}'
+zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "design-part"}'
 _r11() { local _i="" _o=""; local -a _f=(); zb_stage_routed_v _i _f "$L11" "$1" "$2" "$3" _o; printf '%s' "$_i"; }
 assert_eq "[J11] build is given both findings that name change" "$_a11 $_b11" "$(_r11 build "change finding" BU)"
 assert_eq "[J11] design is given only the one whose entry names design-part" "$_c11" "$(_r11 design "design-part finding" DS)"

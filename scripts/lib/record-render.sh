@@ -74,12 +74,8 @@ def clean: mask | cleanc;
 # across its lines is still whole. Anything else is written out only if its keys
 # and strings, joined, hold no secret: an escaped quote would hide one, and a
 # per-string mask would miss one split across strings; else all of it is masked.
-# A finding entry reads as it is written: its kind, its ids, then — its text.
-def entry: "\(.kind) \(.about | join(" ")) — \(.text)";
-def isentry: type == "object" and (.about | type) == "array" and (.kind | type) == "string" and (.text | type) == "string";
 def val: if type == "string" then .
   elif type == "array" and all(.[]; type == "string") then join(", ")
-  elif type == "array" and length > 0 and all(.[]; isentry) and ((map(entry) | join("\n")) | hassecret | not) then map(entry) | join("; ")
   else (([.. | objects | keys_unsorted[]] + [.. | strings]) | join("\n")) as $flat
     | if ($flat | hassecret) then "<secret>"
       elif type == "array" then map(if type == "string" then . else tojson end) | join(", ") else tojson end end;
@@ -175,7 +171,7 @@ zb_rec_render_prompt() {
                 # A list its kind marks lines: one field line an item (#2678).
                 + ([$r.fields | to_entries[] | . as $f
                     | if ($rules[$r.kind].fields[$f.key].lines == true) and ($f.value | type) == "array"
-                      then ($f.value[] | "\n\($f.key | cleanc): \(if isentry then entry else tostring end | onprompt)")
+                      then ($f.value[] | "\n\($f.key | cleanc): \(tostring | onprompt)")
                       else "\n\($f.key | cleanc): \($f.value | val | onprompt)" end] | join(""))
                 # Its latest three answers, each at most 500 characters, the
                 # earlier ones counted (ADR-072 §5'"'"'s caps; review on #2718).
@@ -223,7 +219,7 @@ zb_rec_render_lines_v() {
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
 # headed by that stage's description of the kind (from <kinds-text>,
 # zb_records_kinds_text_run_v). In full, `- <id> (opened by <stage>): <text>`
-# with its quote, type, kinds, about and each stage's latest answer: its own
+# with its quote, type, about, fix and each stage's latest answer: its own
 # open records, the findings meant for it (their targets), and records of the
 # kinds it sees (<sees>) it has not stated its status on since their latest
 # change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
@@ -242,9 +238,9 @@ zb_rec_render_sections_v() {
         | "- \($r.id) (opened by \($r.by | word | cleanc)): \($r.text | word | cleanc)"
           + (if $q != "" then " — \($q | word | cleanc)" else "" end)
           + (if ($r.fields.type // "") != "" then "; type: \($r.fields.type | word | cleanc)" else "" end)
-          # Each entry: the kind that must change, what it is about, and what it must do (audit D5/F22).
-          + ([($r.fields.kinds // [])[]? | objects
-              | "; \(.kind | tostring | word | cleanc) must change (about \((.about // []) | map(tostring | word | cleanc) | join(", "))): \(.text | tostring | word | cleanc)"] | join(""))
+          # The record it is about and the kind that must change (audit A2).
+          + ([$r | f_about[] | "; about \(tostring | word | cleanc)"] | join(""))
+          + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
       def viewtail: . as $v | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof

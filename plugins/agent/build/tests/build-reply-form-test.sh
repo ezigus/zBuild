@@ -62,7 +62,7 @@ ZBUILD_RUN_START_COMMIT="$(git -C "$R" rev-parse main)"; export ZBUILD_REPO_ROOT
 D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is read\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSSTEP: proposed — read --flag in the argument loop\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
 REC="$A/build-records.json"; RF="$TEST_TEMP_DIR/build-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
 # test-author raises a finding for build, by its own writer.
-_tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAFAIL "the flag test fails on the new code" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+_tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAFAIL "the flag test fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {   # <reply> [re-ask reply] — the call already ran and wrote <reply>; a re-ask writes the second
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"
@@ -84,7 +84,7 @@ assert_eq "[BR2] an ANSWER line is a form problem: the call is run again once; t
 assert_eq "[BR2] a change record of build's for the step, its quote" 'BUSTEP-1|done|DSSTEP-1|scripts/zbuild | flag="$1"' \
     "$(_rec '.records[] | select(.kind == "change") | "\(.id)|\(.state)|\(.fields.step)|\(.fields.quote)"')"
 assert_eq "[BR2] its answer to the finding raised for it, with its quote" 'fixed|scripts/zbuild | flag="$1"' "$(_rec '[.answers[] | select(.id == "TAFAIL-1")][0] | "\(.state)|\(.quote)"')"
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAOWED "the flag test reads the wrong file" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/test-author-records.json" test-author finding TAOWED "the flag test reads the wrong file" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _take 'BUSTEP-1: done — read the flag' 'TAOWED-1: fixed — it reads scripts/zbuild now' > /dev/null
 assert_contains "[BR2] a finding raised for build and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/build-prompt-2" 2>/dev/null)" "TAOWED-1 is owed an answer and has none"
 _r="$(_take $'BUSTEP: done — again\nstep: DSSTEP-1\nquote: scripts/zbuild | flag="$1"' $'BUNOPE: done — nothing\nstep: DSNONE-1')"
@@ -122,7 +122,7 @@ assert_eq "[BR5] a file no step holds and no quote names is a finding; one a ste
 
 # ── BR7 ──────────────────────────────────────────────────────────────────────
 # issue-acceptance's finding, in its records (its own writer's code).
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/issue-acceptance-records.json" issue-acceptance finding IAFND "the flag is never read" '{"type":"unmet","quote":"scripts/zbuild | flag","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/issue-acceptance-records.json" issue-acceptance finding IAFND "the flag is never read" '{"type":"unmet","quote":"scripts/zbuild | flag","about": "DSSTEP-1", "fix": "change"}' >/dev/null )
 _r="$(_take $'IAFND-1: fixed — main() reads the flag\n| it is read in the argument loop\nquote: scripts/zbuild | flag="$1"\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
 assert_eq "[BR7] ...it is in build's records, its carried-on line joined" "fixed|main() reads the flag it is read in the argument loop" \

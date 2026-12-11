@@ -117,21 +117,21 @@ records:
   types:
     finding:
       finding:
-        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (kinds)"
+        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
         raise_when: "never: the lens raises it itself"
-        fields: [severity, introduced, kinds, category?, trigger?, quote?, unchecked?]
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
       suspicion:
         description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
         raise_when: "never: the lens raises it itself"
-        fields: [severity, introduced, kinds, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
       question:
         description: "words of the issue that could be read two ways, with the reading the lens assumed"
         raise_when: "never: the lens raises it itself"
-        fields: [kinds, quote, unchecked?]
+        fields: [about, fix, quote, unchecked?]
 
 outputs:
   # #2679 (ADR-077): the result names no topic: the lens's findings are its
-  # records, and go to the stages that create the kinds they name.
+  # records, and go to the stage that creates the kind each names.
   - id: lens_result
     description: "one review lens's verdict on the change; its findings are its records"
     path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
