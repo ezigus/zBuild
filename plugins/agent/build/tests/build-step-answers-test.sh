@@ -49,8 +49,10 @@
 #          no quote names: unusable (untraced_change), named in the rule's words
 # BS24 a second pass that changed nothing: the first pass's file is untraced
 # BS25 build raises a finding for design about its untraced-file finding: it
-#          reaches design (kinds: design-part), the file waits on design, and
+#          reaches design (fix: design-part), the file waits on design, and
 #          the try fails so the round ends
+# BS34 [audit A2, F19] a refusal raised again after it was overturned is a
+#          new record; the overturned one stays as it was
 # BS27 build cannot move its own untraced-file finding elsewhere: it stays
 #          build's, open
 # BS11 [ADR-072 §3] a check call that fails (rc 1, rc 124) is no pass: build's
@@ -163,11 +165,11 @@ _run() {   # <case> <build reply> [reuse] — one build try; reuse keeps the cas
 }
 _outcome() { jq -r '.outcome // "none"' "$AD/build-summary.json" 2>/dev/null || echo none; }
 # Build's open findings: "<about>|<text>", one a line.
-_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\([.fields.kinds[]?.about[]?] | unique | join(","))|\(.text)"] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
+_findings() { jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | "\(.fields.about // "")|\(.text)"] | join("\n")' "$AD/build-records.json" 2>/dev/null; }
 _ncalls() { local n=0 l; while IFS= read -r l; do [[ -n "$l" ]] && n=$((n + 1)); done < "$CALLS"; printf '%s' "$n"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 _chk() {   # <code> <about> <why> — a finding of the check call's
-    printf 'BUCHCK: open — %s — ACCEPTED IF: the step, in its own words\nkinds: change %s — fix it' "$3" "$2"
+    printf 'BUCHCK: open — %s — ACCEPTED IF: the step, in its own words\nabout: %s' "$3" "$2"
 }
 
 DONE1=$'BUAMND: done — the claim plugin\nstep: DSAMND-1\nquote: '"$P/plugin.sh | $SRC_LINE"
@@ -220,7 +222,17 @@ _rid33="$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" an
 JUDGE_REPLY="$(_chk x BUAMND-1 "still: the line sources core/claim/claim.sh")"
 _run bs33 "$_rid33: wrong — the step forbids only the claim logic" reuse
 assert_eq "[BS33] refused again after build's answer: one open finding about the step, the same one" "1|$_rid33" \
-    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and ([.fields.kinds[]?.about[]][0]) == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
+    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(.[0].id)"' "$AD/build-records.json")"
+
+# ── BS34: refused again after it was overturned ─────────────────────────────
+# Audit A2 (F19): a refusal the check overturned is never raised again under
+# its id: refused again, it is a new record, the overturned one as it was.
+print_test_section "BS34: refused again after it was overturned"
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$AD/build-records.json" build "$_rid33" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
+JUDGE_REPLY="$(_chk x BUAMND-1 "the line still sources core/claim/claim.sh")"
+_run bs33 "BUAMND-1: done — the claim plugin, said again" reuse
+assert_eq "[BS34] refused again after it was overturned: a new record about the step; the overturned one as it was" "1|yes|overturned" \
+    "$(jq -r '[.records[] | select(.kind == "finding" and .state == "open" and .fields.check == "validator:step" and .fields.about == "BUAMND-1")] | "\(length)|\(if .[0].id != "'"$_rid33"'" then "yes" else "no" end)"' "$AD/build-records.json")|$(jq -r --arg i "$_rid33" '.records[] | select(.id == $i) | .state' "$AD/build-records.json")"
 
 # ── BS2: a step with no answer ───────────────────────────────────────────────
 print_test_section "BS2: a step with no answer is named"
@@ -337,18 +349,18 @@ assert_eq "[BS24] a second pass that changed nothing: the first pass's file is s
     "$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
 _uid() { jq -r --arg n "$1" '[.records[]? | select(.state == "open" and (.text | startswith($n + " traces to no design step"))) | .id][0] // ""' "$AD/build-records.json" 2>/dev/null; }
 _u="$(_uid core/claim/claim.sh)"
-_run bs24 $'BUFIND: open — design must add a step whose areas hold core/claim/claim.sh\nkind: finding\nkinds: design-part '"$_u"$' — add a step for it' reuse
+_run bs24 $'BUFIND: open — design must add a step whose areas hold core/claim/claim.sh\nkind: finding\nabout: '"$_u"$'\nfix: design-part' reuse
 assert_eq "[BS25] build's finding about its untraced-file finding reaches design" "open|design-part|$_u" \
-    "$(jq -r '.records[] | select(.id == "BUFIND-1") | "\(.state)|\([.fields.kinds[]?.kind] | unique | join(","))|\(([.fields.kinds[]?.about[]][0]))"' "$AD/build-records.json" 2>/dev/null)"
+    "$(jq -r '.records[] | select(.id == "BUFIND-1") | "\(.state)|\(.fields.fix)|\(.fields.about)"' "$AD/build-records.json" 2>/dev/null)"
 assert_eq "[BS25] ...the file waits on design: the try fails and the round ends, so design runs" "fail|design_steps_handed_on" \
     "$(_outcome)|$(jq -r '.reason // ""' "$AD/build-summary.json" 2>/dev/null)"
 git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 printf 'x\n' > "${R:?}/core/claim/stray.sh"
 _run bs27 "$DONE1_OK"$'\n\n'"$DONE2"
 _u="$(_uid core/claim/stray.sh)"
-_run bs27 "$_u: not-mine — the test must change: tests/claim-test.sh pins the old file"$'\nkinds: test' reuse
+_run bs27 "$_u: not-mine — the test must change: tests/claim-test.sh pins the old file"$'\nfix: test' reuse
 assert_eq "[BS27] build cannot move its own untraced-file finding to the test: it stays build's, open" "open|change" \
-    "$(jq -r --arg i "$_u" '.records[]? | select(.id == $i) | "\(.state)|\([.fields.kinds[]?.kind] | unique | join(","))"' "$AD/build-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$_u" '.records[]? | select(.id == $i) | "\(.state)|\(.fields.fix)"' "$AD/build-records.json" 2>/dev/null)"
 rm -f "${R:?}/core/claim/stray.sh"; git -C "${R:?}" reset -q --hard "$_bs24_head" >/dev/null 2>&1 || true
 
 # ── BS11: a check call that fails ────────────────────────────────────────────

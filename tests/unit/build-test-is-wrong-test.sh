@@ -38,7 +38,7 @@
 #             on it, to see whether it still fails. "Red RIGHT NOW" was false at
 #             the start of every rerun and after a test was changed.
 # (W9, a not-mine's "the test is wrong:" read in any marks, is obsolete: in the
-#  record form a not mine is re-pointed by its kinds: line, not its words —
+#  record form a not mine is re-pointed by its fix: line, not its words —
 #  build-reply-form-test.sh BR2.)
 set -uo pipefail
 
@@ -131,7 +131,7 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 _tf=""; ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAXTST "tests/x-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null
 ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1 zb_rec_answer "$ART/build-records.json" build \
     "$(zb_rec_message engine build "$_tf" "$_tf" "$ART/test-author-records.json")" "$_tf" not-mine \
-    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"kinds": ["test"]}' "$ART/test-author-records.json" >/dev/null
+    "the test is wrong: tests/x-test.sh: TEST-IS-WRONG-BECAUSE" '{"fix": "test"}' "$ART/test-author-records.json" >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" build pass
 _TPL_STAGES=(build test-author)

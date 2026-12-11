@@ -8,7 +8,7 @@
 #              each by its id, with its areas
 # BR2 [change] build's reply file in the record form makes a change record of
 #              build's for a step (step:, quote:), and answers a finding another
-#              stage raised for it (fixed, with its quote; not-mine with kinds:,
+#              stage raised for it (fixed, with its quote; not-mine with fix:,
 #              which re-points it); no ANSWER line is read
 #              a finding raised for build with no current answer is owed one: a
 #              reply that leaves it unanswered is asked again, naming it
@@ -106,10 +106,10 @@ _take $'BUSTEP-1: done — read it again\nquote: scripts/zbuild | main() { :; }'
 _build_steps_check "$R" "$A" T2
 assert_contains "[BR4] a quote that is no line this branch added is a finding of build's" "${_BUILD_STEP_FINDINGS[*]:-}" "BUSTEP-1's quote is part of a line that was there before this change"
 _take $'BUSTEP-1: done — read it once more\nquote: scripts/zbuild | flag="$1"' > /dev/null
-_JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the argument loop — ACCEPTED IF: the flag is read in the argument loop\nkinds: change BUSTEP-1 — fix it'
+_JUDGE=$'BUCHCK: open — the line keeps the flag but the step reads it in the argument loop — ACCEPTED IF: the flag is read in the argument loop\nabout: BUSTEP-1\nfix: change'
 _build_steps_check "$R" "$A" T2
 assert_eq "[BR4] the check call's finding about it keeps the try from passing" "1|open|validator:step|BUSTEP-1" \
-    "$_BUILD_STEP_VAL|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:step")][0] | "\(.state)|\(.fields.check)|\(([.fields.kinds[]?.about[]][0]))"')"
+    "$_BUILD_STEP_VAL|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:step")][0] | "\(.state)|\(.fields.check)|\(.fields.about)"')"
 D2="$(zb_test_design "$A" $'DSSEC: proposed — print it\ntype: step\nareas: scripts/zbuild\nserves: DSFLAG-1')"
 _build_steps_load "$D2"; _build_steps_check "$R" "$A" T2
 assert_contains "[BR4] a step with no change record of build's is a finding" "${_BUILD_STEP_FINDINGS[*]:-}" "step DSSEC-1 has no change record of yours"
@@ -169,7 +169,7 @@ done
 # ── BR8 ──────────────────────────────────────────────────────────────────────
 _br6 p "scripts/zbuild" "scripts/other.sh"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE=$'BUSTP1-1: holds — it holds\n\nBUCHCK: open — it does not read the flag\nkinds: change BUSTP2-1 — fix it'
+_JUDGE=$'BUSTP1-1: holds — it holds\n\nBUCHCK: open — it does not read the flag\nabout: BUSTP2-1\nfix: change'
 : > "$TEST_TEMP_DIR/judged"; _build_steps_check "$R" "$B6" T2
 assert_eq "[BR8] one bad finding (no ACCEPTED IF): the check ends unusable" "unusable" "$_BUILD_STEP_DISP"
 _JUDGE='BUSTP2-1: holds — it holds'

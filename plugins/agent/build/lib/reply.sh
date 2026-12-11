@@ -8,7 +8,7 @@
 # step's id): done, quoting the line this change added that does it (quote:
 # <file> | <line>), or done saying "not needed: <why>"; not-mine, raising a
 # finding about the step for design. It answers each finding another stage
-# raised for it (fixed / wrong / not-mine, kinds: what must change). Its tool
+# raised for it (fixed / wrong / not-mine, fix: what must change). Its tool
 # calls write the records to a reply file as it goes (build-reply.txt); the
 # take reads that file, and asks again once by running the call again.
 #
@@ -61,7 +61,8 @@ When a step cannot be done as written, say so as a finding for design, and move
 its change record to not-mine:
 ${px}FIND: open — <what is wrong with the step, and why>
 kind: finding
-kinds: design-part <the step's id> — <what design must settle>
+about: <the step's id>
+fix: design-part
 
 "
     _bri="### Your records: each design step, and each finding for you
@@ -73,7 +74,7 @@ when your time runs out still counts:
 ${_bri_steps}Answer each finding shown under FINDINGS FOR YOU, by its id:
 ${_bri_ans}
 A test that cannot pass on code that already does what its requirement says is
-not yours to change: answer not-mine, kinds: test, saying why. A finding with no
+not yours to change: answer not-mine, fix: test, saying why. A finding with no
 answer stays open, and is shown to you again.
 ${_rf}"
 }
@@ -120,12 +121,11 @@ _build_hold() {
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
             .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
           elif $o.op == "new" and $o.kind == "finding" then
-            # Its entries (audit D5/F22): each for design, about a design step
-            # or a file of build'"'"'s that traces to no step.
-            ([($o.fields.kinds // [])[]? | objects]) as $en
-            | if ($en | length) == 0 or ($o | f_kinds) != ["design-part"] or ([$en[].about[]?] | length) == 0
-                 or ([$en[].about[]?] | all(isstep(.) or untraced(.)) | not) then
-              .hard += ["line \($o.line): \($o.code): a finding of yours is for design, about a design step, or a file of yours that traces to no step: kinds: design-part <the step id, or that finding'"'"'s id> — <what design must settle>"]
+            # For design (audit D5/F22, A2): about one design step, or one
+            # finding of build'"'"'s about a file that traces to no step.
+            ($o | f_about[0] // "") as $a
+            | if ($o | f_kinds) != ["design-part"] or $a == "" or ((isstep($a) or untraced($a)) | not) then
+              .hard += ["line \($o.line): \($o.code): a finding of yours is for design, about a design step, or a file of yours that traces to no step: about: <the step id, or that finding'"'"'s id>, fix: design-part"]
             else .ops += [$o | .fields.type = "handed"] end
           else .ops += [$o] end) | holdout([])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
