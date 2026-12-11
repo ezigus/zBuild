@@ -727,22 +727,22 @@ own-code|plugins/tool/health-check/tests/health-check-test.sh|emit_event() { ret
 own-code|tests/unit/design-prior-gate-feedback-test.sh|route_to_model() { printf '%s' "$2" > "${_AD:-$TEST_TEMP_DIR}/design-prompt.txt"; return 0; }
 own-code|tests/unit/gwt-situation-not-setup-test.sh|route_to_model() { printf '%s' "$2" > "$_P"; printf '%s\n' "$_R"; }
 own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
-own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: proposed — holds\n'; }
+own-code|tests/unit/limits-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: holds — it holds\n'; }
 own-code|tests/unit/design-behaviour-not-tests-test.sh|route_to_model() { [[ -s "$_DP" ]] || printf '%s' "$2" > "$_DP"; printf 'LOOP_COMPLETE\n'; return 0; }
 own-code|tests/unit/design-names-no-files-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; return 0; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: written — holds\n'; }
-own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: done — holds\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: holds — it holds\n'; }
+own-code|tests/unit/checks-see-source-test.sh|route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: holds — it holds\n'; }
 own-code|tests/unit/test-author-already-done-test.sh|_report() { printf 'TADONE: open — %s is already met by the code from before this change: when the first stat form fails it runs the other\nkind: finding\nkinds: design-part %s — fix it\nquote: scripts/x.sh | %s' "$1" "$1" "$2"; }
 own-code|tests/unit/design-prompt-scope-charter-test.sh|route_to_model() { printf '%s' "$2" > "${_P_OUT:-$TEST_TEMP_DIR/design-prompt.txt}"; return 0; }
 own-code|tests/unit/design-prior-hypothesis-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/prompt.txt"; printf 'DSDECI: proposed — keep foo.sh as it is\ntype: decision\n'; return 0; }
 own-code|tests/unit/design-steps-code-only-test.sh|route_to_model_loop() { cp "$2" "$_P"; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; return 0; }
-own-code|tests/unit/call-tools-test.sh|route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; }
-own-code|tests/unit/call-tools-test.sh|route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: written — holds\n'; }
+own-code|tests/unit/call-tools-test.sh|route_to_model() { printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-design"; printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; }
+own-code|tests/unit/call-tools-test.sh|route_to_model() { cat >/dev/null; printf '%s' "${ZBUILD_ROUTE_CALL:-main}" > "$TEST_TEMP_DIR/c7-ta"; printf 'TATEST-1: holds — it holds\n'; }
 own-code|tests/unit/design-steps-serve-specs-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; return 0; }
-own-code|tests/unit/lens-task-test.sh|route_to_model() { printf 'BUAMND-1: done — holds\n'; }
+own-code|tests/unit/lens-task-test.sh|route_to_model() { printf 'BUAMND-1: holds — it holds\n'; }
 own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
-own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n'; }
+own-code|tests/unit/issue-terms-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n'; }
 own-code|tests/unit/outside-assumptions-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
 own-code|tests/unit/no-line-numbers-test.sh|_check() {   # <design's records> — sets V (violations) and FB (what design reads)
 own-code|tests/unit/design-one-call-test.sh|route_to_model() {
@@ -751,8 +751,8 @@ own-code|tests/unit/shared-readers-test.sh|_build_trace_check() { :; }
 own-code|tests/unit/unclear-not-yours-test.sh|route_to_model() { zb_test_check_ok "$2"; }
 own-code|tests/unit/design-unclear-judged-test.sh|route_to_model() { printf 'x\n' >> "$_CN"; printf '%s\n\x1e\n' "$2" >> "$_P_FILE"; printf '%s' "$_REPLY"; return 0; }
 own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/q4-prompt"; return 1; }
-own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0; }
-own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'RQRSLT-1: holds — covered by DSRSLT-1\n\nDSRSLT-1: proposed — holds\n'; }
+own-code|tests/unit/requirements-list-test.sh|route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0; }
+own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/design-coverage.txt"; printf 'RQRSLT-1: holds — covered by DSRSLT-1\n\nDSRSLT-1: holds — it holds\n'; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/test-author-check.txt"; return 1; }
 own-code|tests/unit/prompt-contract-every-stage-test.sh|route_to_model() { printf '%s' "$2" > "$RAW/build-check.txt"; return 1; }
 own-code|tests/unit/test-author-correspondence-test.sh|route_to_model() { cat >/dev/null; printf '%s' "$2" > "$P"; printf '%s\n' "$REPLY"; return 0; }
@@ -764,8 +764,8 @@ own-code|tests/unit/design-coverage-test.sh|route_to_model() { printf '%s' "$2" 
 own-code|tests/unit/design-wiring-guidance-test.sh|route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt.txt"; printf 'LOOP_COMPLETE\n'; return 0; }
 own-code|tests/integration/acceptance-gate-summary-test.sh|( cd "$repo" && source "$REPO_ROOT/plugins/tool/test/plugin.sh" \
 own-code|plugins/agent/issue-check/tests/issue-check-test.sh|_IR="$2"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
-own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done; }
+own-code|plugins/agent/build/tests/build-stage-fixture.sh|route_to_model() { local i; for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|apply_scope_redaction() { cp "$1" "$2"; }
 own-code|plugins/agent/build/tests/build-test-is-wrong-run-test.sh|_route_loop_close_final_banner() { return 0; }
-own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: done — holds\n'; }
+own-code|plugins/agent/build/tests/build-step-specs-test.sh|route_to_model() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/jp"; printf 'BUSTEP-1: holds — it holds\n'; }
 own-code|plugins/agent/build/tests/build-step-specs-test.sh|_check() { : > "$TEST_TEMP_DIR/judged"; _build_steps_load "$D"; _build_steps_check "$R" "$A" T2; grep -c x "$TEST_TEMP_DIR/judged"; }

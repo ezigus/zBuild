@@ -10,7 +10,6 @@
 # kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
 # check of every output after a stage (core/plugin-registry/output-format.sh).
 _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
-  | ([$st.records | arrays | .[] | objects | .id | strings | {key: ., value: true}] | from_entries) as $own
   | $st
       | (if .schema != 2 then "its schema is not 2" else empty end),
         (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
@@ -43,7 +42,6 @@ _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
-            elif $own[$a.id] then "an answer to \($a.id): the file'"'"'s own record"
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"

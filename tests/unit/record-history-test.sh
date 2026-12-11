@@ -19,7 +19,8 @@
 # H5 [change] a check states holds on its own stage's record as a status — an
 #             answer, in the words every stage uses; a writing call's holds is
 #             a problem; rec_held reads that status, and it counts only while
-#             the record is unchanged since
+#             the record is unchanged since; the file with it passes the
+#             file check
 # H6 [change] a stage answers any finding of its own (no type marks it): the
 #             answer closes nothing; another of its own records is moved,
 #             never answered with a word its kind lacks
@@ -113,6 +114,7 @@ assert_eq "[H5] ...kept as its stage's answer" "0|holds|design" \
     "$_rc5|$(jq -r --arg i "$_p" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_p" '[.answers[] | select(.id == $i)][-1].by' "$DS")"
 _held() { jq -r --arg i "$_p" "$ZB_REC_JQ"'. as $d | .records[] | select(.id == $i) | rec_held($d; "validator:")' "$DS"; }
 assert_eq "[H5] ...rec_held reads that status" "true" "$(_held)"
+assert_eq "[H5] ...and the file with it passes the file check the engine runs on every output" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
 _rd "$WR" "$_p: proposed — release the lock in the trap only"
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1
 assert_eq "[H5] ...and once the record is reworded it no longer counts" "false" "$(_held)"
@@ -124,6 +126,7 @@ assert_eq "[H6] its answer to a finding of its own (no type marks it) is an answ
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc6=$?
 assert_eq "[H6] ...kept in its own file; the finding still open" "0|wrong|open" \
     "$_rc6|$(jq -r --arg i "$_f" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_f" '.records[] | select(.id == $i) | .state' "$DS")"
+assert_eq "[H6] ...and the file passes the file check" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
 _rd "$WR" "$_p: wrong — not my part"
 assert_contains "[H6] ...another record of its own is moved, never answered with a word its kind lacks" "$_probs" "line 1:"
 
