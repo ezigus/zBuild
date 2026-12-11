@@ -178,7 +178,7 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" review-lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" review-lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
 W=('LSSCOP-1: wrong — the issue asks for the value printed')
 _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"

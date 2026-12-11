@@ -209,7 +209,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
     [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
         and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
-    ([$open[] | select(.fields.type == "finding" and failing and any((.fields.kinds // [])[]?; .kind == "issue-text"))] | first // null) as $issue
+    ([$open[] | select(.fields.type == "finding" and failing and (f_kinds | index(["issue-text"])) != null)] | first // null) as $issue
     | if $issue != null then "misconfigured\u001f\($issue.text | gsub("\n"; " "))"
       elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"

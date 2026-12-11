@@ -61,6 +61,8 @@ source "$REPO_ROOT/plugins/agent/design/lib/reader.sh"
 
 print_test_header "old notes are marked as written for an earlier version (#2575)"
 setup_test_env "notes-earlier-version"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages nv-lens:LN:finding
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT 2>/dev/null || true
 
 PROOT="$TEST_TEMP_DIR/plugins"; STATE="$TEST_TEMP_DIR/state"; ART="$STATE/artifacts"

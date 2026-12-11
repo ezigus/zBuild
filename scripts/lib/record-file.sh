@@ -19,6 +19,9 @@ _ZB_RECORD_FILE_LOADED=1
 # The shared readings of a record, for every stage's jq (#2678).
 # shellcheck source=record-jq.sh
 source "${BASH_SOURCE[0]%/*}/record-jq.sh"
+# What each stage's manifest lets it write (audit F6, F16).
+# shellcheck source=record-decl.sh
+source "${BASH_SOURCE[0]%/*}/record-decl.sh"
 
 # Its own folder, made absolute by the shell: no subshell each time it loads
 # (ADR-065; every stage that keeps records loads it).
@@ -91,7 +94,8 @@ _ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE$_ZB_REC_JQ_ITEMS"'
 # What a file asks of its readers: its records as they stand — each one'"'"'s id,
 # kind, state, fields and words — its findings and its answers aside (#2678).
 # "asked" is the stamp of the write that last changed it.
-def askview: [.records[] | select(.kind != "finding") | {id, kind, state, fields, w: rec_words}];
+# What is asked: every record but those whose kind holds entries (findings), by the kind file.
+def askview: [.records[] | select((kind(.kind).fields.kinds.items // null) == null) | {id, kind, state, fields, w: rec_words}];
 def at($id): (.records | map(.id == $id) | index(true));
 def hist($s): {state: $s, by: $by, run: $run, try: $try};
 def hist($s; $st): hist($s) + {stamp: $st};
@@ -125,6 +129,23 @@ def noteerr($n; $what): if ($n | type) != "object" then "\($what) must be an obj
 # next one; null takes the next. $taken: the highest number the code has taken
 # elsewhere — the tags in the tests of the repository, given by the take of the
 # stage (#2550) — so the next is past it; null takes none.
+# What the manifest of the stage does not let it write ($d from _zb_rec_decl_v):
+# another prefix, a kind it does not create, a type it does not declare, a
+# missing required field, a field its type does not list. Null when none.
+def declerr($d):
+  first(.records[] as $r
+    | (if $r.id[0:2] != $d.prefix then "\($r.id): \($by)'"'"'s ids start with \($d.prefix)"
+       elif ($d.creates | index($r.kind)) == null then "\($by) does not create \($r.kind) records: its manifest creates \($d.creates | join(", "))"
+       else ($d.types[$r.kind] // {}) as $T | ($r.fields.type // null) as $t
+         | if $t == null then null
+           elif $T[$t] == null then "\($r.id): \($by) declares no \($r.kind) type \($t)"
+           else ($r.fields | keys - ["type"]) as $have
+             | [$T[$t].req[] | . as $f | select(($have | index($f)) == null)] as $miss
+             | [$have[] | . as $f | select((($T[$t].req + $T[$t].opt + (kind($r.kind).every_type // [])) | index($f)) == null)] as $extra
+             | if ($miss | length) > 0 then "\($r.id): a \($t) needs \($miss | join(", "))"
+               elif ($extra | length) > 0 then "\($r.id): a \($t) has no field \($extra | join(", "))"
+               else null end end end)
+    | select(. != null)) // null;
 def new($k; $code; $text; $fields; $num; $taken):
   kind($k) as $K | fprefix as $fp
   | if $K == null then {error: "no kind \($k)"}
@@ -256,6 +277,10 @@ _zb_rec_update() {
     if [[ -L "$_file.tmp" || ( -e "$_file.tmp" && ! -f "$_file.tmp" ) || "$_file.tmp" -ef "$_file" ]]; then
         _zb_rec_fail "$_file.tmp is a link, a folder or another name for $_file: move it aside; nothing written"; return 3
     fi
+    # What its manifest lets the stage write; with none, the reason, said after
+    # the name itself is checked.
+    local _decl _dwhy=""
+    _zb_rec_decl_v _decl "$_by" "${ZBUILD_PLUGINS_ROOT:-$_ZB_REC_DIR/../../plugins}" || { _dwhy="$_decl: nothing written"; _decl=null; }
     local -a _rf=("$_ZB_REC_RULES"/*.json)
     [[ -f "${_rf[0]}" ]] || { _zb_rec_fail "no record rules in $_ZB_REC_RULES: nothing written"; return 3; }
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
@@ -263,16 +288,18 @@ _zb_rec_update() {
     # buffers) and parsed once; the rules are read as inputs.
     _res="$(jq -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
-        --argjson absent "$_absent" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
+        --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
         (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)
         | if . == null then {broken: true}
           elif notstage(\$by) != null then {error: notstage(\$by)}
+          elif \$decl == null then {error: \$dwhy}
           elif .by != \$by then {error: \"\(\$file) holds \(.by)'s records, not \(\$by)'s: a stage writes only its own\"}
           else (. as \$old | fixnext | $_prog
               | if .store == null then . elif (.store | askview) != (\$old | askview) then .store.asked = \$stamp
                 elif \$old.asked != null then .store.asked = \$old.asked else . end) end
         # A change never leaves the file one that cannot be used.
         | if .store != null and ((.store | sound) | not) then {error: \"the change would leave the file unusable; nothing written\"} else . end
+        | if .store != null and (.store | declerr(\$decl)) != null then {error: (.store | declerr(\$decl))} else . end
         | if .broken then \"BROKEN\" elif .error then \"ERR \" + (.error | tostring | gsub(\"\\n\"; \" \"))
           else (\"OK \" + (.out // \"\" | tostring | gsub(\"\\n\"; \" \"))), (.store | tojson) end" "$@" "${_rf[@]}" 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }

@@ -44,11 +44,11 @@ def rec_lastmove: (rec_chg | .s) // .born;
 def rec_words: (([.history[]? | select(rec_status | not) | .text // empty] | last) // .text);
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));
-def rec_unseen_about($d; $cp): [$d.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
+def rec_unseen_about($d; $cp): [$d.records[]? | select((.state == "open" or .state == "confirmed")
   and ((.fields.check // "") | startswith($cp)) and rec_answer_unseen($d)) | f_about[0] // empty];
 def rec_held($d; $cp): . as $r | ($r | rec_chg) as $c | ($c.s // $r.born) as $lm
   | ([.history // [] | to_entries[] | select(.value | rec_status) | .key] | last // -1) as $hi
-  | ($hi > $c.i) or any($d.records[]?; .kind == "finding" and (.state == "open" or .state == "confirmed")
+  | ($hi > $c.i) or any($d.records[]?; (.state == "open" or .state == "confirmed")
       and ((.fields.check // "") | startswith($cp)) and (f_about[0] // "") == $r.id and (.fields.judged // "") == $lm
       # ADR-072 §5: the stage answered the refusal and its check has not seen it.
       and (rec_answer_unseen($d) | not));'

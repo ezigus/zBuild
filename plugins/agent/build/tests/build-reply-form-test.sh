@@ -122,7 +122,7 @@ assert_eq "[BR5] a file no step holds and no quote names is a finding; one a ste
 
 # ── BR7 ──────────────────────────────────────────────────────────────────────
 # issue-acceptance's finding, in its records (its own writer's code).
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/issue-acceptance-records.json" issue-acceptance finding IAFND "the flag is never read" '{"type":"finding","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/issue-acceptance-records.json" issue-acceptance finding IAFND "the flag is never read" '{"type":"unmet","quote":"scripts/zbuild | flag","kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
 _r="$(_take $'IAFND-1: fixed — main() reads the flag\n| it is read in the argument loop\nquote: scripts/zbuild | flag="$1"\n\nBUSTEP-1: done — read the flag\nquote: scripts/zbuild | flag="$1"')"
 assert_eq "[BR7] an answer to issue-acceptance's finding does not stop the take" "0|" "$_r"
 assert_eq "[BR7] ...it is in build's records, its carried-on line joined" "fixed|main() reads the flag it is read in the argument loop" \

@@ -116,7 +116,7 @@ assert_eq "[P10] a lines field: each line one item, in order, a comma kept" '0|[
     "$_rc|$(jq -c '.[0].fields.parts' <<< "$_ops")"
 zb_rec_reply_ops_v _ops _probs "$DS" "$_md" "$SD" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntype: step'; _rc=$?
 assert_eq "[P10] ...any other field given twice is still a problem" "1|yes" "$_rc|$(_yes grep -qF 'type of DSFLAG is given twice' <<< "$_probs")"
-_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\nparts: Given: a shell\nparts: Then: the value is kept'; }
+_ask10() { printf '%s\n' $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: Given: a shell\nparts: Then: the value is kept'; }
 zb_rec_reply_take "$DS" "$_md" "$SD" _ask10 p > /dev/null 2>&1
 _md2="$(zb_rec_message engine design "DSFLAG-1" "" "$DS")"
 assert_contains "[P10] drawn back one line an item, in the reply form" "$(zb_rec_render_prompt "$_md2" "$DS")" $'parts: Given: a shell\nparts: Then: the value is kept'
@@ -166,5 +166,15 @@ zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: f
 assert_eq "[P14] an entry about no record is a problem on its line" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding kinds item's about names the ids of the records it is about, one at least" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: code CHLOCK-3 — no such kind'; _rc=$?
 assert_eq "[P14] an entry naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "names a kind of the rules" <<< "$_probs")"
+
+# ── P15: a stage whose hook fills in what an entry is about ─────────────────
+# Audit D5/F22: the lens and issue-acceptance name only the kind; their hook
+# fills the records in from the quoted file (fills_about), never left empty.
+_STF="${ST%\}}, \"fills_about\": true}"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$_STF" $'BUMISS: open — x\nkind: finding\nkinds: change — check the name first'; _rc=$?
+assert_eq "[P15] with fills_about, an entry naming no record is kept for the hook to fill" \
+    '0|[{"kind":"change","about":[],"text":"check the name first"}]' "$_rc|$(jq -c '.[0].fields.kinds' <<< "$_ops")"
+zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$_STF" $'BUMISS: open — x\nkind: finding\nkinds: change CHLOCK-3 — check it'; _rc=$?
+assert_eq "[P15] ...and one naming its records keeps them" '0|["CHLOCK-3"]' "$_rc|$(jq -c '.[0].fields.kinds[0].about' <<< "$_ops")"
 
 print_test_results

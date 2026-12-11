@@ -103,7 +103,10 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields", "every_type") | not) | "\($k): \(.) is not a key of the rules"),
+              # every_type (optional): fields any type of the kind may carry (audit F16).
+              (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
+                 else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),
               # Every key the code reads is there (a list may be empty): no reader needs a default.
               (("initial", "states", "closed", "moves", "answers", "fields") | select(. as $x | $K | has($x) | not) | "\($k): it has no \(.)"),
               (if ($K.states | words | not) or ($K.states | length) == 0 then "\($k): its states must be a list of words (lower-case letters, joined by -)"

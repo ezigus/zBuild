@@ -64,9 +64,16 @@ source "$impl"; my_feature' > tests/feature-test.sh
 # writer (design's take knows no spec2, as the installed grammar does not).
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
+# The change that adds spec2 declares it in design's manifest too, as the
+# record library requires of every type it writes (audit F16).
+awk '{ print } /^      spec:$/ { s = 1 } s && /^        fields:/ { print "      spec2:"; print "        description: \"a SPEC of the new type\""; print "        raise_when: \"as a spec\""; print; s = 0 }' \
+    "$REPO_ROOT/plugins/agent/design/manifest.yaml" > "$TEST_TEMP_DIR/design-manifest.yaml"
+zb_test_plugin_manifest agent/design "$TEST_TEMP_DIR/design-manifest.yaml"
+# Only the write reads it: the gate finds design's reader in the run's tree.
+_DPR="$ZBUILD_PLUGINS_ROOT"; unset ZBUILD_PLUGINS_ROOT
 _write_design() {
     local _i=""; mkdir -p "$1/design-out"
-    ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
+    ZBUILD_PLUGINS_ROOT="$_DPR" ZBUILD_RUN_ID=redirect ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$1/design-out/design-records.json" design design-part DSFEAT "feature is implemented" \
         '{"type": "spec2", "tag": "code", "requirements": ["RQFEAT-1"], "parts": ["When: the feature runs", "Then: it is implemented"]}'
 }
 

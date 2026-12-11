@@ -83,7 +83,7 @@ _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage
 _no() { if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 
 # The test and the change a failing check is about (audit D5/F22: never none).
-_tr=""; zb_rec_new_v _tr "$ART/test-author-records.json" test-author test TAGUAR "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh"}' > /dev/null
+_tr=""; zb_rec_new_v _tr "$ART/test-author-records.json" test-author test TAGUAR "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
 zb_test_change_record "$ART" core/guard.sh > /dev/null
 # test's records, made by test itself: two failing checks, then one passes.
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
@@ -176,7 +176,7 @@ _no "[W8] build is shown neither" "$(_pw build)" "(opened by test-author)"
 _BU9="$(_pw build)"
 assert_contains "[W9] the run's kinds, each with its creator and its description" "$_BU9" "- requirement, by intake: what the issue asks for"
 assert_contains "[W9] ...each type with what it is, when to raise a finding about it, and its fields" "$_BU9" \
-    "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest."
+    "  - type test-file: one test file, the requirements it proves, and the digest of its content (it moves when the file changes). Raise a finding about one when the test does not prove what it claims, or fails for a reason in the test itself. Fields: file, requirements, digest (optional)."
 assert_contains "[W9] ...the stage's own kinds too" "$_BU9" "- change, by build: the work build did for one design step"
 assert_contains "[W9] ...and every stage, though it keeps and sees none (#2677 R1)" "$(_pw issue-acceptance)" "- requirement, by intake: what the issue asks for"
 

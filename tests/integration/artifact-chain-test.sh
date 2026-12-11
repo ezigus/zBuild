@@ -86,6 +86,9 @@ jq -cn \
 source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/router/route.sh"
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
+# Build's change to the quoted file, as a run has before the lenses: what the
+# lens finding is about (audit D5/F22).
+zb_test_change_record "$ARTIFACTS_DIR" scripts/lib/helpers.sh > /dev/null
 
 set +e
 ( export ZBUILD_MAP_ELEMENT=security ZBUILD_REVIEW_LENS_ID=security ZBUILD_REPO_ROOT="$REPO_ROOT"

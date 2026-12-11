@@ -81,7 +81,7 @@ zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 # with what it is, when to raise a finding about one, and its fields; empty
 # when no stage creates records. In bash, from the manifests' declarations.
 zb_records_kinds_text_v() {
-    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _t _l _cr _rw _out=""; shift 2
+    local -n _zrk="$1"; local _proot="$2" _st _m _id _k _t _l _cr _rw _f _out=""; local -a _fs=(); shift 2
     local -A _done=() _dv=()
     _zrk=""
     for _st in "$@"; do
@@ -102,8 +102,13 @@ zb_records_kinds_text_v() {
                 [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
                 _t="${BASH_REMATCH[1]}"; _rw="${_dv[type.$_k.$_t.raise_when]:-}"
                 if [[ "$_rw" == never* ]]; then _rw="Only $_id raises one."; else _rw="Raise a finding about one $_rw."; fi
-                _l="${_dv[type.$_k.$_t.fields]:-}"
-                _out+="  - type $_t: ${_dv[type.$_k.$_t.description]:-}. $_rw Fields: ${_l// /, }."$'\n'
+                _l=""
+                read -r -a _fs <<< "${_dv[type.$_k.$_t.fields]:-}"
+                for _f in ${_fs[@]+"${_fs[@]}"}; do
+                    [[ "$_f" == *\? ]] && _f="${_f%\?} (optional)"
+                    _l+="${_l:+, }$_f"
+                done
+                _out+="  - type $_t: ${_dv[type.$_k.$_t.description]:-}. $_rw Fields: $_l."$'\n'
             done
         done
     done

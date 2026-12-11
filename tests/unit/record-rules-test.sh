@@ -134,9 +134,10 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 
 # ── RL4: no stage named; the lint ────────────────────────────────────────────
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
-# Each file's keys; design-part's fields mark one list lines (#2678).
+# Each file's keys; design-part's fields mark one list lines (#2678); a finding's
+# every_type names the fields the shared library sets on any type (audit F16).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,fields,from,initial,items,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,every_type,fields,from,initial,items,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -155,6 +156,12 @@ _lintwith test '.moves += [{"from": ["written"], "to": "gone"}]'
 assert_eq "[RL4] a move to a state not the kind's fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"test: a move names unknown state gone"* ]] && echo yes || echo no)"
 _lintwith requirement '.moves[0].by = ["intake"]'
 assert_eq "[RL4] a move naming a stage fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: a move holds by, not a key of the rules"* ]] && echo yes || echo no)"
+# Audit F16: every_type names the fields any type of the kind may carry (set by
+# the shared library, never by one stage), each a field of the kind.
+_lintwith finding '.every_type = ["judged", "answered"]'
+assert_eq "[RL4] every_type naming fields of the kind passes" "0" "$_rc"
+_lintwith finding '.every_type = ["judged", "colour"]'
+assert_eq "[RL4] every_type naming a field the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: every_type names colour, not a field"* ]] && echo yes || echo no)"
 _lintwith requirement '.create = ["intake"]'
 assert_eq "[RL4] a kind naming who creates it fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: create is not a key of the rules"* ]] && echo yes || echo no)"
 _lintwith finding '.fields.check.by = ["any"]'

@@ -55,7 +55,7 @@ records:
       suggest:
         description: "a requirement the issue could state instead, given the system as it is: one of a better set, made when a requirement does not hold"
         raise_when: "never: issue-check raises it itself"
-        fields: []
+        fields: [kinds]
 
 hooks:
   run: issue_check_run

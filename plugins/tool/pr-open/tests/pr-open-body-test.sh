@@ -26,6 +26,8 @@ assert_not_contains() {
     if grep -qF -- "$3" <<< "$2"; then assert_fail "$1" "found: $3"; else assert_pass "$1"; fi
 }
 setup_test_env "pr-open-body"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages review:RV:finding
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/tool/pr-open/plugin.sh" >/dev/null 2>&1
 

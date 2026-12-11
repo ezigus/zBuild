@@ -51,7 +51,7 @@ print_test_section "N1-N2: a lens finding about a test file"
         zb_test_lens_lines '{"score":4,"findings":[{"severity":"medium","category":"logic","fix":"code","introduced":true,"file":"tests/unit/guard-test.sh","quote":"guard line","message":"TEST-FILE-FINDING","trigger":"a caller runs it","accepted_if":"a"},{"severity":"medium","category":"logic","fix":"code","introduced":true,"file":"core/x.sh","quote":"one line","message":"CODE-FILE-FINDING","trigger":"a caller runs it","accepted_if":"a"}]}' "$2"; }
     A="$TEST_TEMP_DIR/art1"; mkdir -p "$A"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$A/diff.patch"
     # What a finding about the quoted test file is about (audit D5/F22): its test record.
-    zb_rec_new_v _nt "$A/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh"}' > /dev/null
+    zb_rec_new_v _nt "$A/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n1 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
@@ -92,7 +92,7 @@ assert_eq "[N13] read as bash reads them: ta yes, tc no, spec\\x matches specx" 
         zb_test_lens_lines '{"score":4,"findings":[{"severity":"medium","category":"logic","fix":"design","introduced":true,"file":"tests/unit/guard-test.sh","quote":"guard line","message":"DESIGN-WORD-TEST-FILE","trigger":"a caller runs it","accepted_if":"a"}]}' "$2"; }
     A="$TEST_TEMP_DIR/art14"; mkdir -p "$A"; printf 'diff --git a/core/x.sh b/core/x.sh\n+one line\n' > "$A/diff.patch"
     # What a finding about the quoted test file is about (audit D5/F22): its test record.
-    zb_rec_new_v _nt "$A/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh"}' > /dev/null
+    zb_rec_new_v _nt "$A/test-author-records.json" test-author test TAGARD "the guard test" '{"type":"test-file","file":"tests/unit/guard-test.sh","requirements":[]}' > /dev/null
     zb_test_change_record "$A" > /dev/null
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n14 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n14 "" "$A/diff.patch" "$A/lens-n14.json" "$A" ) >/dev/null 2>&1

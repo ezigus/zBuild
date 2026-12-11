@@ -53,6 +53,8 @@ source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
 print_test_header "records drawn for a prompt and for people (#2676, #2677, ADR-077 §9)"
 setup_test_env "record-render"
+# The test stages it writes as, declared as a manifest declares a stage (audit F6).
+zb_test_record_stages clocker:CL:finding dasher:DA:finding fiver:FV:finding hcer:HC:finding proser:PR:finding review_lenses:RL:finding,requirement
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"; zb_test_rules_object_source   # a field of every JSON type
 # shellcheck source=../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"
@@ -362,5 +364,16 @@ assert_eq "[D18] a record's answers in a prompt: its latest three, the earlier o
     "$(grep -c 'answer number 1' <<< "$_p18")|$(grep -c 'answer number 2' <<< "$_p18")|$(grep -c 'answer number 3' <<< "$_p18")|$(grep -c 'answer number 4' <<< "$_p18")|$(_has "$_p18" "2 earlier answers not shown")"
 assert_eq "[D18] ...each at most 500 characters" "yes" \
     "$(awk '/long long/ { if (length($0) <= 620) ok = 1 } END { print ok ? "yes" : "no" }' <<< "$_p18")"
+
+# ── D19 ──────────────────────────────────────────────────────────────────────
+# D19 (audit D5/F22): a finding's entries are drawn as the reply form writes
+# them in a prompt — one kinds: line each, its kind, the records it is about,
+# its text — never as JSON.
+E19="$T/d19/dasher-records.json"; mkdir -p "$T/d19"
+zb_rec_new_v _f19 "$E19" dasher finding DAENTR "the name is not checked" \
+    '{"kinds":[{"kind":"change","about":["BUWORK-1"],"text":"check the name first"},{"kind":"test","about":["TAGARD-1","TAGARD-2"],"text":"cover the empty name"}]}' > /dev/null
+_p19="$(zb_rec_render_prompt "$(zb_rec_message engine build "$_f19" "" "$E19")" "$E19")"
+assert_contains "[D19] in a prompt each entry is its own kinds: line" "$_p19" $'kinds: change BUWORK-1 — check the name first\nkinds: test TAGARD-1 TAGARD-2 — cover the empty name'
+if [[ "$_p19" == *'"about"'* ]]; then assert_fail "[D19] ...never JSON" "$_p19"; else assert_pass "[D19] ...never JSON"; fi
 
 print_test_results

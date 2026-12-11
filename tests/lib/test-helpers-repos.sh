@@ -427,6 +427,7 @@ zb_test_lens_jobs() {
     done
     printf '%s\n' "$_m" > "$_d/manifest.yaml"
     _RL_LENSES_DIR="$_d" _RL_MANIFEST="$_d/manifest.yaml"
+    zb_test_plugin_manifest agent/review-lens "$_d/manifest.yaml"
 }
 
 # zb_test_lens_lines <answer> [prompt] — a lens answer written as the JSON object
@@ -482,22 +483,4 @@ zb_test_lens_check_answer() {
         _seen+="${BASH_REMATCH[1]} "; printf '%s: confirmed — it can happen\n\n' "${BASH_REMATCH[1]}"
     done <<< "$1"
     return 0
-}
-
-# zb_test_change_record <artifact_dir> [file…] — a change record for <file>s
-# (with none, the files <artifact_dir>/diff.patch changes) in the run, written
-# by the records library as build writes one: what a finding about those files
-# is about (audit D5/F22: a finding is about records, never none). Its id on
-# stdout.
-zb_test_change_record() {
-    local _d="${1%/}" _id="" _l; shift
-    if (( $# == 0 )) && [[ -s "$_d/diff.patch" ]]; then
-        while IFS= read -r _l; do [[ "$_l" == "diff --git a/"* ]] && { _l="${_l#diff --git a/}"; set -- "$@" "${_l%% b/*}"; }; done < "$_d/diff.patch"
-    fi
-    (( $# )) || return 1
-    declare -F zb_rec_new_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-file.sh"
-    mkdir -p "$_d"
-    zb_rec_new_v _id "$_d/build-records.json" build change BUWORK "the change to $*" \
-        "$(jq -cn '{files: $ARGS.positional}' --args "$@")" > /dev/null 2>&1 || return 1
-    printf '%s\n' "$_id"
 }

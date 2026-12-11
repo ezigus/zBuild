@@ -204,8 +204,12 @@ zb_stage_about_map_v() {
     _eo_candidates_v _zc "$@"
     for _f in ${_zc[@]+"${_zc[@]}"}; do [[ "$_f" == *-records.json && -s "$_f" ]] && _zr+=("$_f"); done
     (( ${#_zr[@]} )) || return 0
-    _zam="$(jq -cn '[inputs | objects | (.records // [])[]? | objects] as $all
-        | {files: ([$all[] | select((.kind == "change" or .kind == "test") and .state != "removed") | .id as $i | ((.fields.files // []) + [.fields.file // empty])[] | {f: ., i: $i}]
+    # Each kind read with its maker's reader (ADR-077): which files a change or
+    # a test is about, and which issue texts are current, are theirs to say.
+    declare -F zb_reader_load >/dev/null 2>&1 || source "$_SRA_DIR/stage-readers.sh"
+    zb_reader_load change && zb_reader_load test && zb_reader_load issue-text || return 0
+    _zam="$(jq -cn "$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'[inputs | objects | (.records // [])[]? | objects] as $all
+        | {files: ([$all[] | select((ch or ts) and .state != "removed") | .id as $i | (if ch then ch_files else [ts_file | select(. != "")] end)[] | {f: ., i: $i}]
                     | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
-           itx: [$all[] | select(.kind == "issue-text" and .state == "current") | .id]}' "${_zr[@]}" 2>/dev/null)" || _zam='{}'
+           itx: [$all[] | select(it_current) | .id]}' "${_zr[@]}" 2>/dev/null)" || _zam='{}'
 }

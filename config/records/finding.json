@@ -117,5 +117,9 @@
     "unchecked": {
       "type": "string"
     }
-  }
+  },
+  "every_type": [
+    "judged",
+    "answered"
+  ]
 }

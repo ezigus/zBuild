@@ -15,6 +15,8 @@
 _ZBUILD_BUILD_RECORDS_LOADED=1
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
 declare -F zb_stage_findings_set >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+# shellcheck source=../../../../scripts/lib/stage-readers.sh
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
 
 # _build_findings_about_v <var> <artifact_dir> <findings> — each finding that
 # names no record gets the records it is about (audit D5/F22, decided with the
@@ -27,13 +29,15 @@ _build_findings_about_v() {
     local -a rf=()
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
     for f in "$art"/*-records.json; do [[ -f "$f" && -s "$f" ]] && rf+=("$f"); done
-    _bfa="$(jq -rn --arg items "$3" --arg steps "${_BUILD_STEP_IDS:- }" '
+    # Changes and tests read with their makers' readers (ADR-077).
+    zb_reader_load change && zb_reader_load test || { _bfa="$3"; return 0; }
+    _bfa="$(jq -rn --arg items "$3" --arg steps "${_BUILD_STEP_IDS:- }" "$ZB_CHANGE_JQ$ZB_TEST_JQ"'
         ([inputs | objects | (.records // [])[]? | objects]) as $all
         | ($steps | split(" ") | map(select(. != ""))) as $st
         | [$items | split("\n")[] | select(. != "") | split("\u001f") | .[0] as $a | (.[1:] | join(" ")) as $t
            | if $a != "" then "\($a)\u001f\($t)"
-             else ([$all[] | select(.kind == "change") | select(any((.fields.files // [])[]; . as $x | $t | contains(" at \($x)") or contains(" \($x):") or startswith("\($x)"))) | .id]) as $ch
-             | ([$all[] | select(.kind == "test") | select((.fields.file // "") as $x | $x != "" and ($t | contains("\($x) still fails"))) | .id]) as $ts
+             else ([$all[] | select(ch) | select(any(ch_files[]; . as $x | $t | contains(" at \($x)") or contains(" \($x):") or startswith("\($x)"))) | .id]) as $ch
+             | ([$all[] | select(ts) | select(ts_file as $x | $x != "" and ($t | contains("\($x) still fails"))) | .id]) as $ts
              | (if ($ts | length) > 0 then $ts elif ($ch | length) > 0 then $ch else $st end) as $ab
              | "\($ab | join(" "))\u001f\($t)" end] | join("\n")' ${rf[@]+"${rf[@]}"} 2>/dev/null)" || _bfa="$3"
     [[ -z "$_bfa" ]] || _bfa+=$'\n'

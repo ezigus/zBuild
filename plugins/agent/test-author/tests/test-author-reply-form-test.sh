@@ -140,7 +140,7 @@ _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR6] ...and such a finding is taken" "validator:cleanup" "$(_rec '[.records[] | select(.fields.check == "validator:cleanup" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
 _r="$(_take $'LTTEST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
 assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
 assert_eq "[TR4] ...it is in test-author's records, where the lens's check reads it" "fixed|it checks the kept value now" \

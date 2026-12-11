@@ -15,6 +15,9 @@
 #              back) are records in build-records.json naming who fixes it (the
 #              code), never a findings list in build-summary.json, and build is
 #              shown them next try
+# BR20 [change] (audit D5/F22) a finding of build's that names a file is about
+#             the change records that changed it, read with build's reader: the
+#             files a record lists, or the file its quote names (step work)
 # BR6 [change] a try whose checks ran to the end and no longer find it closes
 #              the record; found again later, the same record is reopened
 # (BR2, BR5, BR7-BR16: build-tests-result.json and build-design-result.json are
@@ -129,6 +132,14 @@ mkdir -p "$A/build-records.json/x"
 FAKE_EDIT=plugins/seed.sh _run
 assert_eq "[BR3] a records file build cannot write ends the try broken" "broken" "$(jq -r '.outcome' "$A/build-summary.json" 2>/dev/null)"
 assert_contains "[BR3] ...saying why, in the records library's words" "$(jq -r '.reason' "$A/build-summary.json" 2>/dev/null)" "build-records.json"
+
+# ── BR20 ─────────────────────────────────────────────────────────────────────
+A10="$TEST_TEMP_DIR/br10"; mkdir -p "$A10"; _w10=""
+ZBUILD_RUN_ID=b10 ZBUILD_STAGE_TRY=1 zb_rec_new_v _w10 "$A10/build-records.json" build change BUSTEP "adds the flag" \
+    '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
+_v10=""; _build_findings_about_v _v10 "$A10" $'\x1fyou changed core/z.sh: it was put back'
+assert_eq "[BR20] a finding naming the file its step work quotes is about that change record" \
+    "$_w10"$'\x1fyou changed core/z.sh: it was put back' "${_v10%$'\n'}"
 
 cleanup_test_env
 print_test_results

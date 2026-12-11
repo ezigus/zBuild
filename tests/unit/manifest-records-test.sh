@@ -139,6 +139,11 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#  
 assert_eq "[M4] a type with no raise_when fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file has no raise_when")"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M4] a type field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
+# Audit F16/D11: a field ending in ? is optional, and is still a field of its kind.
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, quote?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field (quote?) of its kind passes" "0" "$_rc"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' "${_decl[@]/#        fields:*/        fields: [check, colour?]}" 'outputs:' "$_out" "$_pth" "$_typ"
+assert_eq "[M4] an optional field its kind lacks fails, named" "1|yes" "$_rc|$(_has "$_o" "records: type slow-file: colour is not a field of finding")"
 
 print_test_results
 exit $((FAIL > 0))

@@ -217,6 +217,9 @@ stage_summary_write "$T6_ART_DIR/test-failures-summary.md" "suite" "fail" \
 _test_write_result "$T6_ART_DIR/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/sigpipe-antipattern-guard-test.sh", "reason": "x", "points_at": [],
        "checks": [{"check": "all tiers free of the forbidden-pipe antipattern", "detail": "found 1 occurrence(s)"}]}]' >/dev/null 2>&1
+# Build's change record, as a run has before test: what test's findings are
+# about (audit D5/F22).
+zb_test_change_record "$T6_ART_DIR" scripts/lib/helpers.sh > /dev/null
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh is a test file far slower than the rest")
 ZBUILD_RUN_ID=t6 ZBUILD_STAGE_TRY=1 _test_records_write test "$T6_ART_DIR" "$T6_ART_DIR/test-results.json"
 _TEST_SLOW_FINDINGS=()
