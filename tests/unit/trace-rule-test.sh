@@ -68,7 +68,7 @@ assert_contains "[T1] ...what nothing asks for is taken out, or who adds to it a
 assert_contains "[T1] ...never kept on a condition about how it is done" "$_rule" "never kept on a condition about how it is done"
 _f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design" 2>/dev/null
 assert_eq "[T1] the finding: take it out, or not mine naming who adds" \
-    "your change to x.sh traces to no design step — take it out, or, when it must stay, answer not mine: design must add what asks for it" "$_f"
+    "your change to x.sh traces to no design step — take it out, or, when it must stay, answer not-mine: design must add what asks for it" "$_f"
 
 # ── T2 ───────────────────────────────────────────────────────────────────────
 print_test_section "T2: build's round traces to its steps and its answers"

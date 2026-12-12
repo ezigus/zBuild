@@ -7,7 +7,7 @@
 #   - by meaning, judged by a model (§3): intake's list against the issue,
 #     a test line against the SPECs and steps, the change against the
 #     requirements, a lens against the issue — each check is given the rule.
-# What traces to nothing is taken out, or the stage answers not mine and names
+# What traces to nothing is taken out, or the stage answers not-mine and names
 # the stage that must add what asks for it. It is never kept on a condition
 # about how it is done.
 #
@@ -69,5 +69,5 @@ zb_trace_list_rule_v() {
 # zb_trace_finding_v <var> <piece> <what was handed> <who adds to it> — the
 # finding for a piece that traces to nothing, in the rule's words.
 zb_trace_finding_v() {
-    printf -v "$1" '%s traces to no %s — take it out, or, when it must stay, answer not mine: %s must add what asks for it' "$2" "$3" "$4"
+    printf -v "$1" '%s traces to no %s — take it out, or, when it must stay, answer not-mine: %s must add what asks for it' "$2" "$3" "$4"
 }

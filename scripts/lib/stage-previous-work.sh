@@ -271,7 +271,7 @@ _stage_block_previous_work() {
     [[ -n "$_pw_kt" ]] && printf '%s\n\n' "$_pw_kt"
     # The stage's own work: a judging call is shown none of it (#2470).
     [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_BEGIN"
-    [[ -n "$_pw_rec" ]] && printf 'Records:\nAnswer each record shown in full by its id, with an answer word its group names (each word'"'"'s meaning is under its kind above): a wrong or not-mine with your evidence, a not-mine naming the kind that must change.\n\n%s\n\n' "$_pw_rec"
+    [[ -n "$_pw_rec" ]] && printf 'Records:\nAnswer each record shown in full by its id, with an answer word its group names (each word'"'"'s meaning is under its kind above), giving your evidence for any answer that disputes it.\n\n%s\n\n' "$_pw_rec"
     [[ -n "$_pw_rec" && -n "${_ZB_SP_MARK_OWN:-}" ]] && printf '%s' "$_ZB_SP_OWN_END"
 
     # #2575 (ADR-068 §8): what the stage is asked now, against what its notes

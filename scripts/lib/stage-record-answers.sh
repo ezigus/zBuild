@@ -72,9 +72,12 @@ zb_stage_msg_v() {
             _zc=""; IFS= read -r -d '' _zc < "$_zf" || true
             _zx="${_zc%"${_zc##*[![:space:]]}"}"
             [[ "$_zx" == '{"schema":'*'}' ]] || { _zany=1; break; }
-            _zr="$_zc"
-            while [[ "$_zr" == *'"fix":"'* ]]; do
-                _zr="${_zr#*\"fix\":\"}"
+            [[ "$_zc" == *'"fix":"'* ]] || continue
+            # Split once on each fix (one pass, no process): each part after
+            # the first begins with that fix's kinds.
+            local -a _zp=()
+            IFS=$'\x1f' read -r -d '' -a _zp <<< "${_zc//\"fix\":\"/$'\x1f'}" || true
+            for _zr in "${_zp[@]:1}"; do
                 for _zk in ${_zr%%\"*}; do
                     [[ " $_cr " == *" $_zk "* || " $_mk " != *" $_zk:"* ]] && { _zany=1; break 3; }
                 done
@@ -85,9 +88,11 @@ zb_stage_msg_v() {
             return 0
         fi
     fi
+    _ZB_REC_ERR=""
     zb_stage_message_v _zsm_m "$_by" "${_self:-$_by}" "$_sees" "$_mk" "$_seen" "${6:-}" "${_zsm_fl[@]}" 2>/dev/null && return 0
-    # Which file it could not read, for the stage to name (_ZB_ABOUT_WHY).
-    zb_stage_records_bad "${_zsm_fl[@]}" || _ZB_ABOUT_WHY="the records files ${_zsm_fl[*]} cannot be read together"
+    # The view names the file it could not read and why (_ZB_REC_ERR).
+    _ZB_ABOUT_WHY="${_ZB_REC_ERR#record-file: }"
+    [[ -n "$_ZB_ABOUT_WHY" ]] || zb_stage_records_bad "${_zsm_fl[@]}" || _ZB_ABOUT_WHY="the records files ${_zsm_fl[*]} cannot be read together"
     return 1
 }
 

@@ -269,7 +269,7 @@ zb_rec_render_sections_v() {
             | "### \($bk[0] | word | cleanc) — \($bk[1]): \($dd)"
               + (if $bk[0] != $by and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
               + ($fu | map("\n" + fullline) | join(""))
-              + (if $fm > 0 then "\n(\($fm) more not shown)" else "" end)
+              + (if $fm > 0 then "\n(\($fm) more not shown yet: they come once these are answered)" else "" end)
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
               + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)

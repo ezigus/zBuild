@@ -118,6 +118,10 @@ assert_eq "[J14] a truncated records file stops a stage with nothing to carry, n
 : > "$L14/build-records.json"
 _rc14=0; zb_stage_msg_v _m14 _f14 design "$MKS/design/manifest.yaml" "$L14/design-records.json" || _rc14=$?
 assert_eq "[J14] ...and an empty one" "1|yes" "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)"
+printf '%s\n' '{"schema":1,"by":"build","records":[],"answers":[]}' > "$L14/build-records.json"
+_rc14=0; zb_stage_msg_v _m14 _f14 design "$MKS/design/manifest.yaml" "$L14/design-records.json" || _rc14=$?
+assert_eq "[J14] ...and one that is JSON but no records file, named, not the stage's own not yet written" "1|yes|no" \
+    "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)|$([[ "$_ZB_ABOUT_WHY" == *"design-records.json"* ]] && echo yes || echo no)"
 
 # ── J15 ──────────────────────────────────────────────────────────────────────
 L15="$TEST_TEMP_DIR/l15"; mkdir -p "$L15"; _q15=""

@@ -141,7 +141,7 @@ _bo="$(_owes build agent/build)"; _bf="$(_drawn_full_others build | tr ' ' '\n' 
 assert_eq "[SR4] what build is shown in full of test's findings, but the one it answered, is what it owes" "$_bf" "$_bo"
 assert_gt "[SR4] ...fewer than all 30 (the group is capped)" 30 "$(wc -w <<< "$_bo" | tr -d ' ')"
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")" "more not shown"
+assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")" "more not shown yet: they come once these are answered"
 
 # ── SR5 ──────────────────────────────────────────────────────────────────────
 # A file the input index does not name: no manifest declares it as an output.

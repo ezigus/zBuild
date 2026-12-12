@@ -246,7 +246,7 @@ _no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
 # A group capped: 30 findings for build, the first 25 in full.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
-assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
+assert_contains "[W10] a group past its limit says how many more are not shown, and that they come once these are answered" "$_B10b" "more not shown yet: they come once these are answered"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 
 # ── W13 ──────────────────────────────────────────────────────────────────────
@@ -265,6 +265,10 @@ assert_contains_lines "[W11] ...a group of another kind by holds, or a finding a
     "$(printf '### test-author — test: %s\nAnswer each by its id: holds, or raise a finding about it' "$(sed -n 's/^- test, by test-author: //p' <<< "$_BU11")")"
 _no "[W11] no answer word the kinds lack" "$_BU11" "with done, wrong"
 _no "[W11] ...nor not mine" "$_BU11" "or not mine ("
+
+_rl="$(grep -A1 '^Records:$' <<< "$(_pw build)" | tail -n 1)"
+assert_contains "[W11] the Records line sends the stage to its groups' words" "$_rl" "with an answer word its group names"
+_no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl" "not-mine"
 
 # ── W15 ──────────────────────────────────────────────────────────────────────
 _l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" review-lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
