@@ -39,11 +39,6 @@ verify_cycle:
   flow:
     - design
     - impact
-  exit_when:
-    stage: impact
-    field: verdict
-    op: eq
-    value: complete
   max_iterations: 3
   on_max: continue
 
@@ -56,11 +51,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - acceptance-gate
-  exit_when:
-    stage: acceptance-gate
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -71,11 +61,6 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
   velocity_plateau:

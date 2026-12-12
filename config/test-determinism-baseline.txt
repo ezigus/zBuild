@@ -93,7 +93,6 @@ own-code|tests/unit/layout-writer-test.sh|runner_read_stage_verdict() { echo "pa
 own-code|tests/unit/layout-writer-test.sh|runner_read_stage_reason() { echo ""; }
 own-code|tests/unit/layout-writer-test.sh|zbuild_claim_acquire() { return 0; }
 own-code|tests/unit/layout-writer-test.sh|plugin_hook_call() { return 0; }
-own-code|tests/unit/cycle-history-multi-exit-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/design-prior-gate-feedback-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
 own-code|tests/unit/design-writes-steps-test.sh|route_to_model() {
 own-code|tests/unit/design-writes-steps-test.sh|apply_scope_redaction() { cp "$1" "$2"; return 0; }
@@ -164,7 +163,6 @@ own-code|tests/unit/checks-see-source-test.sh|resolve_tier() { printf 'T2'; }
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
 own-code|tests/unit/checks-see-source-test.sh|route_to_model() {
-own-code|tests/unit/design-timeout-exhaustion-halt-1261-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/lens-fresh-test.sh|route_to_model() {
 own-code|tests/unit/route-banner-cycle-context-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/route-banner-cycle-context-test.sh|_cycle_install_traps() { :; }
@@ -429,8 +427,6 @@ own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_dests()      { 
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/unit/stage-io-seq-label-test.sh|template_stage_io_redact()     { printf ''; }
 own-code|tests/unit/clock-dirname-cost-test.sh|_cycle_emit() { :; }
-own-code|tests/unit/convergence-timeouts-never-fatal-1208-test.sh|cycle_dispatch_stage() {
-own-code|tests/unit/convergence-timeouts-never-fatal-1208-test.sh|cycle_dispatch_stage() {
 own-code|tests/unit/intake-missing-quote-test.sh|route_to_model() {
 own-code|tests/unit/prior-work-reuse-contract-test.sh|( cd "$_R6" && emit_event() { :; } && ZBUILD_ISSUE_NUMBER="$_ZB_ID2" ZBUILD_STATE_DIR="$_S6" \
 own-code|tests/unit/design-stage-ids-test.sh|route_to_model() {
@@ -520,12 +516,9 @@ own-code|tests/integration/cycle-orchestrator-sigint-test.sh|_runner_signal_trap
 own-code|tests/integration/build-empty-diff-done-sentinel-test.sh|route_to_model_loop() { _ROUTE_LOOP_ITERATIONS=1; _ROUTE_LOOP_TERMINATED_REASON="done_sentinel"; _ROUTE_LOOP_INPUT_TOKENS=0; _ROUTE_LOOP_OUTPUT_TOKENS=0; _ROUTE_LOOP_LAST_RESPONSE="LOOP_COMPLETE"; return 0; }
 own-code|tests/integration/build-empty-diff-done-sentinel-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/integration/build-empty-diff-done-sentinel-test.sh|apply_scope_redaction() { local in="$1" out="$2"; [[ -f "$in" ]] && cp "$in" "$out"; return 0; }
-own-code|tests/integration/cycle-member-unfinished-no-convergence-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|emit_event() { :; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|verify_plugin_for_source() { return 0; }
 own-code|tests/integration/stage-errors-log-per-dispatch-test.sh|scan_plugin_outputs() { return 0; }
-own-code|tests/integration/cycle-abort-when-no-match-converges-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-abort-when-no-match-converges-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/llm-cli-fail-fast-test.sh|emit_event() { return 0; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|_find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
 own-code|tests/integration/build-test-cycle-fallthrough-to-review-test.sh|runner_read_stage_reason() { echo ""; }
@@ -556,23 +549,14 @@ own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage
 own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/parallel-orchestrator-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/parallel-orchestrator-test.sh|parallel_member_complete_hook() {
-own-code|tests/integration/core-pipeline-cycle-blocked-integration-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/review-lenses-output-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/review-lenses-output-test.sh|parallel_member_complete_hook() {
-own-code|tests/integration/cycle-predicate-event-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-predicate-event-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-predicate-event-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/cycle-parallel-member-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/cycle-parallel-member-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/template-constructs-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/template-constructs-test.sh|parallel_dispatch_stage() {
 own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { return 1; }
 own-code|tests/integration/state-corruption-failclosed-b-test.sh|zbuild_has_flock() { command -v flock >/dev/null 2>&1; }
-own-code|tests/integration/cycle-multi-exit-when-e2e-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-multi-exit-when-e2e-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-multi-exit-when-e2e-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-multi-exit-when-e2e-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-multi-exit-when-e2e-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/artifacts-write-ownership-test.sh|emit_event() { :; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|verify_plugin_for_source() { return 0; }
 own-code|tests/integration/artifacts-write-ownership-test.sh|scan_plugin_outputs() { return 0; }
@@ -581,12 +565,9 @@ own-code|tests/integration/cleanup-release-test.sh|resolve_stage_plugin() { echo
 own-code|tests/integration/cleanup-release-test.sh|resolve_stage_plugin() { echo "$_spec4_plugin"; }
 own-code|tests/integration/cleanup-release-test.sh|resolve_stage_plugin() { echo "$_spec5_plugin"; }
 own-code|tests/integration/cleanup-release-test.sh|resolve_stage_plugin() { echo "$_spec6_plugin"; }
-own-code|tests/integration/cycle-no-committed-changes-fail-fast-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-no-committed-changes-fail-fast-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/stop-run-on-fail-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/stop-run-on-fail-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/cycle-orchestrator-nested-cycle-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-blocked-real-artifact-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/cycle-member-ends-round-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/full-pipeline-cycle-seq-3level-test.sh|resolve_template_file() { echo "$_FIXTURE_TPL"; }
 own-code|tests/integration/cycle-map-member-test.sh|cycle_dispatch_stage() {
@@ -599,7 +580,6 @@ own-code|tests/integration/write-boundary-ownership-test.sh|scan_plugin_outputs(
 own-code|tests/integration/cycle-stage-seq-labels-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/test-plugin-tmpdir-cleanup-test.sh|emit_event() { :; }
 own-code|tests/integration/cycle-inner-iter-resets-per-outer-iter-test.sh|cycle_dispatch_stage() {
-own-code|tests/integration/cycle-exit-when-success-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/build-test-cycle-targeted-rerun-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/stage-scratch-dispatch-test.sh|emit_event() { :; }
 own-code|tests/integration/stage-scratch-dispatch-test.sh|verify_plugin_for_source() { return 0; }
@@ -618,7 +598,6 @@ own-code|tests/integration/test-checks-own-run-test.sh|acceptance_gate_run() { s
 own-code|tests/integration/runner-cycle-on-max-halt-test.sh|_find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
 own-code|tests/integration/runner-cycle-on-max-halt-test.sh|runner_read_stage_verdict() { echo "pass"; }
 own-code|tests/integration/runner-cycle-on-max-halt-test.sh|zbuild_claim_acquire() { return 0; }
-own-code|tests/integration/cycle-velocity-plateau-early-exit-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/build-commit-msg-multi-inner-iter-test.sh|_route_loop_close_final_banner() { return 0; }
 own-code|tests/integration/build-commit-msg-multi-inner-iter-test.sh|apply_scope_redaction() {
 own-code|tests/integration/build-commit-msg-multi-inner-iter-test.sh|route_to_model_loop() {
@@ -637,7 +616,6 @@ own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage
 own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage_io_tail_lines() { printf ''; }
 own-code|tests/integration/stage-io-gh-comment-ansi-strip-test.sh|template_stage_io_redact()     { printf 'false'; }
 own-code|tests/integration/teardown-pgroup-kill-test.sh|emit_event() { :; }
-own-code|tests/integration/cycle-orchestrator-abort-when-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/core-pipeline-cycle-orchestrator-test.sh|cycle_dispatch_stage() {
 own-code|tests/integration/core-pipeline-cycle-orchestrator-test.sh|cycle_iter_begin_hook() {
 own-code|tests/integration/core-pipeline-cycle-orchestrator-test.sh|cycle_iter_complete_hook() {

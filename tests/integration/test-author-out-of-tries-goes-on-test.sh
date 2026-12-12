@@ -44,15 +44,20 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
+    # A loop ends by its records (audit C1): a test-author that ran out of tries
+    # leaves its finding (the tests not written) open; one that passes closes it.
     if [[ " $FAILS " == *" $stage@$iter "* ]]; then
+        [[ "$stage" == test-author ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test-author test open
         _CYCLE_DISPATCH_VERDICT="fail"; return 1
     fi
+    [[ "$stage" == test-author ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test-author test close
     return 0
 }
 _run() {
     : > "$LOG"; : > "$ZBUILD_EVENTS_JSONL"
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }

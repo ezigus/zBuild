@@ -87,6 +87,10 @@ assert_contains "[SPEC-1] and it is framed as findings to answer, not passive co
     "$_SUMMARY_BLOCK" "(verdict: fail)"
 
 print_test_section "SPEC-3: empty_diff + gate!=pass ⇒ runs ALL iters → rc=1, outcome unconverged (no early stall-break, #1208)"
+# The run's stages again (SPEC-1 narrowed them): the loop reads its records by
+# them (audit C1).
+_TPL_STAGES=(); _TPL_CYCLES=(); load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
+unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 _GATE_VERDICT="fail"
 _run_cycle "stall"
 # #1850 (ADR-054 §4): was rc=2. The loop returns 1 and names the end.

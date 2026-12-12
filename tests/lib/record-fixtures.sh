@@ -21,6 +21,58 @@ zb_test_change_record() {
     printf '%s\n' "$_id"
 }
 
+# zb_test_hold_loop <artifact_dir> <raiser> <fix-kind> <open|close> — the
+# finding <raiser> keeps while a test holds its loop open: open, it waits on
+# the run's stages that create <fix-kind> (change: build; design-part: design;
+# test: test-author), so a loop holding one of them goes another round
+# (audit C1); close, it is closed. Written by the records library, in the
+# raiser's own records file, as a stage writes it.
+zb_test_hold_loop() {
+    local _f="${1%/}/$2-records.json" _id="" _px="" _m
+    for _m in "${BASH_SOURCE[0]%/*}"/../../plugins/*/"$2"/manifest.yaml ${ZBUILD_PLUGINS_ROOT:+"$ZBUILD_PLUGINS_ROOT"/*/"$2"/manifest.yaml}; do
+        [[ -f "$_m" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_m")"
+    done
+    declare -F zb_rec_new_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-file.sh"
+    mkdir -p "${1%/}"
+    [[ -s "$_f" ]] && _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_f")"
+    if [[ "$4" == open ]]; then
+        [[ -n "$_id" ]] || zb_rec_new_v _id "$_f" "$2" finding "${_px}HOLD" "a test holds the loop open" "$(jq -cn --arg k "$3" '{fix: $k}')" > /dev/null
+    elif [[ -n "$_id" ]]; then
+        zb_rec_move "$_f" "$2" "$_id" closed > /dev/null
+    fi
+}
+
+# zb_test_answer_hold <artifact_dir> <answerer> <raiser> [word] — <answerer>
+# answers <raiser>'s open test finding (zb_test_hold_loop's) in its own records
+# file, as a stage the finding is meant for does (word: fixed by default); then
+# the finding waits on its raiser. Nothing when none is open.
+zb_test_answer_hold() {
+    local _rf="${1%/}/$3-records.json" _af="${1%/}/$2-records.json" _id=""
+    [[ -s "$_rf" ]] || return 0
+    _id="$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open" and .text == "a test holds the loop open") | .id][0] // ""' "$_rf")"
+    [[ -n "$_id" ]] || return 0
+    zb_rec_answer "$_af" "$2" "$(zb_rec_message engine "$2" "$_id" "$_id" "$_rf")" "$_id" "${4:-fixed}" "a test answers it" '{}' "$_rf" > /dev/null
+}
+
+# zb_test_hold_stage <id>:<PX>:<kind,kind>[:<role>] … — test stages
+# (zb_test_record_stages) that also declare their records file,
+# <id>-records.json, so the engine reads it, and the role a template names
+# them by: a stage of a test's loop that zb_test_hold_loop can hold open or
+# wait on. Exports ZBUILD_PLUGINS_ROOT.
+zb_test_hold_stage() {
+    local _s _id _role _m
+    local -a _st=()
+    for _s in "$@"; do _st+=("$(cut -d: -f1-3 <<< "$_s")"); done
+    zb_test_record_stages "${_st[@]}"
+    for _s in "$@"; do
+        _id="${_s%%:*}"; _role="$(cut -d: -f4 <<< "$_s")"; _m="$ZBUILD_PLUGINS_ROOT/fixture/$_id/manifest.yaml"
+        [[ -n "$_role" ]] && printf 'provides:\n  role: %s\n' "$_role" >> "$_m"
+        # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
+        printf 'outputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-records.json"\n    type: records.json@2\n    format: json\n    required: false\n' \
+            "${_id//-/_}" "$_id" >> "$_m"
+    done
+}
+
 # _zb_test_rec_root — the test's plugins root for the records library: each
 # real plugin linked in, one folder per category. Exports ZBUILD_PLUGINS_ROOT.
 _zb_test_rec_root() {

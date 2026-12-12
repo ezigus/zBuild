@@ -101,7 +101,9 @@ elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # #2565: and answers the design's one step with the line it added (#2678:
     # its change record, written to the reply file its prompt names).
     rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' <<< "$prompt")"
-    [[ -n "$rf" ]] && printf 'BUSTEP: done — adds the parity fixture file\nstep: DSSTEP-1\nquote: fixtures/parity-fixture.txt | parity-fixture\n' > "$rf"
+    # Audit C1: and states its status on each design part it is shown, as its
+    # prompt asks (a record waits on each stage that sees its kind).
+    [[ -n "$rf" ]] && printf 'BUSTEP: done — adds the parity fixture file\nstep: DSSTEP-1\nquote: fixtures/parity-fixture.txt | parity-fixture\n\nDSADDF-1: holds — the file is added\n\nDSFIXT-1: holds — the build adds it\n\nDSSTEP-1: holds — done\n\nDSWIRE-1: holds — nothing to wire\n' > "$rf"
     jq -n --arg r $'Created fixture file.\nLOOP_COMPLETE' \
        '{result:$r, total_cost_usd:0.001, usage:{input_tokens:5, output_tokens:3}}'
 else

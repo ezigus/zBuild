@@ -181,8 +181,6 @@ if [[ -n "$_ia_pos" && "$_ia_pos" -gt "$_t_pos" ]]; then
 else
     assert_fail "[SPEC-8] issue-acceptance runs after test" "flow: $_flow"
 fi
-assert_contains "[SPEC-8] build_test_cycle must pass it" \
-    "$(awk '/^build_test_cycle:/{f=1} f&&/exit_when:/{e=1} e&&/max_iterations:/{exit} e' "$_tpl")" "stage: issue-acceptance,"
 
 # #2303: on #2035 this stage passed PR #2298 while the issue's "the tests must
 # catch X" requirements were unmet. The prompt is built by the plugin's own

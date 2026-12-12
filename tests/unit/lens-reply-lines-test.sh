@@ -102,10 +102,11 @@ _reset "${PX}ONEQ: open — first reading; ASSUMED: a — ACCEPTED IF: the issue
 _lens
 _reset "${PX}ONEQ-1: open — not needed: the requirement is gone\\nquote: Guard the platform line\\n\\n${PX}TWOQ-1: open — still unclear\\n\\n${PX}AFTR: open — the guard misses a form — ACCEPTED IF: every form is guarded\\ntype: finding\\nseverity: low\\ncategory: logic\\nintroduced: true\\ntrigger: any run\\nfix: change\\nquote: tests/guard.sh | echo \"second line\""
 _lens
+# Audit C1: a low finding with no fail_on is written as a note.
 assert_eq "[#2640/SPEC-3] a not-needed block, an open line and a finding after them" "closed|open|1" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")] | map(.state) | join("|")' "$rec" 2>/dev/null)|$(jq -r '[.records[] | select(.fields.type == "finding")] | length' "$rec" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type == "question")] | map(.state) | join("|")' "$rec" 2>/dev/null)|$(jq -r '[.records[] | select(.fields.type | IN("finding", "note"))] | length' "$rec" 2>/dev/null)"
 assert_eq "[#2640/SPEC-3] ...and the finding keeps its own quote" 'tests/guard.sh | echo "second line"' \
-    "$(jq -r '[.records[] | select(.fields.type == "finding")][0].fields.quote' "$rec" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type | IN("finding", "note"))][0].fields.quote' "$rec" 2>/dev/null)"
 _reset "severity: medium\\n\\n${PX}LATE: open — a finding after a stray field — ACCEPTED IF: x" "LOOP_COMPLETE"
 _lens
 assert_contains "[#2640/SPEC-3] a stray field is no answer, and the reason names its line" "$(cat "$_RQ/prompt-2.txt" 2>/dev/null)" "line 1: a field line under no record"

@@ -14,6 +14,8 @@
 # E4 [guard] a blocking stage that fails without ends_round still ends the run
 # E5 [guard] ends_round on a stage that passes changes nothing
 # E6 [code]  the report is read as JSON, not as one way of writing it (review)
+# E7 [change] (audit C1) records that cannot be read at the loop's check are
+#            never taken as nothing waiting: the loop fails, naming the file
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -67,11 +69,6 @@ build_loop:
     - design
     - writer
     - build
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: writer, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: halt
@@ -86,6 +83,10 @@ build:
 EOF
 
 LOG="$TEST_TEMP_DIR/dispatch.log"
+ART="$ZBUILD_STATE_DIR/artifacts"
+# A loop ends by its records (audit C1): the writer (test-author's manifest)
+# keeps a finding for design open while it fails, and closes it when it passes;
+# design answers it, as the real design does.
 # WRITER: one word a round — ends (fail, ends_round), fail (fail), pass, or
 # ends_pass (pass, with ends_round).
 # shellcheck disable=SC2329  # called by the orchestrator
@@ -93,13 +94,19 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2" w
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
+    [[ "$stage" == design ]] && zb_test_answer_hold "$ART" design test-author
     [[ "$stage" == writer ]] || return 0
     w="$(cut -d, -f"$iter" <<< "$WRITER")"
+    case "$w" in
+        pass|ends_pass) zb_test_hold_loop "$ART" test-author design-part close ;;
+        *)              zb_test_hold_loop "$ART" test-author design-part open ;;
+    esac
     case "$w" in
         ends)      _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT='{"ends_round":true}'; return 1 ;;
         fail)      _CYCLE_DISPATCH_VERDICT="fail"; return 1 ;;
         ends_pass) _CYCLE_DISPATCH_REPORT='{"ends_round":true}' ;;
         ends_spaced) _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT=$'{\n  "ends_round": true\n}'; return 1 ;;
+        damage)    printf '{not json' > "$ART/test-author-records.json" ;;
     esac
     return 0
 }
@@ -108,6 +115,7 @@ _run() {
     : > "$LOG"; : > "$ZBUILD_EVENTS_JSONL"
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
+    rm -rf "$ART"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$TPL" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }
@@ -149,6 +157,12 @@ assert_eq "[E5] ...and the run converges in one round" "1" "$(_count design)"
 WRITER=ends_spaced,pass _run
 assert_eq "[E6] a report written with spaces still ends the round" "2" "$(_count design)"
 assert_eq "[E6] ...and the run converges" "0" "$RUN_RC"
+
+# ── E7 ───────────────────────────────────────────────────────────────────────
+WRITER=damage _run
+assert_eq "[E7] records that cannot be read: one round, the loop failed" "1|1" "$(_count design)|$RUN_RC"
+assert_contains "[E7] ...records_unreadable, naming the file" "${_CYCLE_LAST_TERMINATED_REASON:-}" "records_unreadable: the records file"
+assert_contains "[E7] ...the file" "${_CYCLE_LAST_TERMINATED_REASON:-}" "test-author-records.json"
 
 cleanup_test_env
 print_test_results

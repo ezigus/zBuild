@@ -101,7 +101,9 @@ zb_rec_rules_check() {
       range(0; $n) as $i | $ARGS.named["k\($i)"] as $k | parsed($ARGS.named["r\($i)"]) as $p
           | if ($p | length) != 1 or ($p[0] | type) != "object" then "\($k): the rules file is not one JSON object"
             else $p[0] as $K
-            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields", "every_type") | not) | "\($k): \(.) is not a key of the rules"),
+            | ($K | keys[] | select(IN("_doc", "initial", "states", "closed", "moves", "answers", "fields", "every_type", "reported") | not) | "\($k): \(.) is not a key of the rules"),
+              # reported (optional): the types of a finding that wait on no one (audit C1).
+              (if ($K | has("reported")) and (($K.reported | type) != "array" or any($K.reported[]; type != "string")) then "\($k): reported is a list of type names" else empty end),
               # every_type (optional): fields any type of the kind may carry (audit F16).
               (if ($K | has("every_type")) and (($K.fields | type) == "object") then ($K.every_type | if type != "array" then "\($k): every_type is a list of fields"
                  else .[] | select((type != "string") or ($K.fields[.] == null)) | "\($k): every_type names \(.), not a field" end) else empty end),

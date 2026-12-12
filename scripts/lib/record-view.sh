@@ -66,13 +66,24 @@ def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding: $rules[.kind].fields.about.holds == "id";
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
-# The done rule over the view: id -> {done, waits, nobody} for each open record.
+# The done rule over the view: id -> {done, waits, nobody} for each open record;
+# an open finding waits on the stages it is meant for (targets; audit C1).
 def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
   # An open finding holds back only the record it is about (audit D5/F22,
   # A2): never every record of the kind that must change.
-  | ([$v[] | select(isfinding and isopen) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
+  # A question or a note (the reported types of the kind) waits on no one and holds
+  # nothing back: it is for a person (audit C1, decided with the user 2026-12-12).
+  | def reported: ((.fields | objects | .type) // "") as $t | ($rules[.kind].reported // []) | index([$t]) != null;
+  ([$v[] | select(isfinding and isopen and (reported | not)) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
   | [$v[] | select(isopen) | . as $r
-      | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r | f_kinds) else null end)}}
+      # An open finding waits on the stages it is meant for until one of them
+      # answers it (since its raiser last moved it), then on its raiser (audit C1):
+      # the stage its id prefix names, as a loop names its stages (a map stage
+      # element writes under its own name).
+      | if isfinding and ($r | reported) then {key: .id, value: {done: false, waits: [], nobody: null}}
+        elif isfinding then ($r | targets($m; $kindof)) as $t
+          | (if any($r.statuses[]; .by as $b | $t | index([$b])) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
+          | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | f_kinds) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
@@ -167,7 +178,9 @@ zb_rec_view() {
 # aside, has stated its status on it since its latest change, and no open
 # finding names it. A closed record is neither. <done-var>: the done ids,
 # space-padded; <waits-var>: one line for each record not done that waits on a
-# stage, "<id> <stage> <stage>…"; <nobody-var>: one line for each open finding
+# stage (an open finding: the stages it is meant for, until one of them answers
+# it; then its raiser), "<id> <stage> <stage>…";
+# <nobody-var>: one line for each open finding
 # no stage of the run can take (#2677 step 4), "<id> <kind,kind>". One jq. Rc as
 # zb_rec_view's.
 zb_rec_done_v() {

@@ -109,6 +109,9 @@ cycle_dispatch_stage() {
     # sibling subshell catching SIGINT while we were running.
     if [[ "$stage" == "test" && "$iter" == "1" ]]; then
         : > "$ZBUILD_STATE_DIR/.abort.signal"
+        # Its finding for build stays open, so the loop would go round (audit
+        # C1: a loop ends by its records).
+        zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
     fi
     # Always succeed so the cycle would naturally continue if pre-flight
     # didn't trip.

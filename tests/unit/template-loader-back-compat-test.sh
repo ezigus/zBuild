@@ -40,11 +40,6 @@ stages:
   - id: build_test_cycle
     type: cycle
     stages: [build, test]
-    until:
-      stage: test
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 3
     on_max: continue
   - id: review

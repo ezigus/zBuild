@@ -60,10 +60,6 @@ assert_eq "cycle-converges-iter2: cycle id" "build-test" "${_TPL_CYCLES[0]}"
 assert_eq "cycle-converges-iter2: 1 dispatch unit (cycle:build-test)" "1" "${#_TPL_DISPATCH_UNITS[@]}"
 assert_eq "cycle-converges-iter2: dispatch unit is cycle:build-test" "cycle:build-test" "${_TPL_DISPATCH_UNITS[0]}"
 assert_eq "cycle-converges-iter2: max_iterations=5" "5" "${_TPL_CYCLE_MAX_build_test:-}"
-assert_eq "cycle-converges-iter2: until.stage=test" "test" "${_TPL_CYCLE_UNTIL_STAGE_build_test:-}"
-assert_eq "cycle-converges-iter2: until.field=verdict" "verdict" "${_TPL_CYCLE_UNTIL_FIELD_build_test:-}"
-assert_eq "cycle-converges-iter2: until.op=eq" "eq" "${_TPL_CYCLE_UNTIL_OP_build_test:-}"
-assert_eq "cycle-converges-iter2: until.value=pass" "pass" "${_TPL_CYCLE_UNTIL_VALUE_build_test:-}"
 
 # T3: a cycle `feedback:` wire is retired (ADR-055 §4, amended 2026-10-12) —
 # every stage gets every stage's latest output, so load_template refuses one.
@@ -82,7 +78,6 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 11
 stage_definitions:
   build:
@@ -103,7 +98,6 @@ stages:
   - id: just-build
     type: cycle
     stages: [build]
-    until: { stage: build, field: verdict, op: eq, value: pass }
 stage_definitions:
   build:
     roles: [builder]
@@ -111,55 +105,6 @@ EOF
 set +e; err="$(load_template "$NO_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "no-max: load_template rc != 0" "1" "$rc"
 assert_contains "no-max: error mentions max_iterations" "$err" "max_iterations"
-
-# T6: until.stage outside cycle → rc=1
-BAD_UNTIL_TPL="$TEST_TEMP_DIR/bad-until.yaml"
-cat > "$BAD_UNTIL_TPL" <<'EOF'
-id: bad-until
-defaults: {strategy: fanout}
-stages:
-  - id: just-build
-    type: cycle
-    stages: [build]
-    until: { stage: test, field: verdict, op: eq, value: pass }
-    max_iterations: 3
-stage_definitions:
-  build:
-    roles: [builder]
-  test:
-    roles: [tester]
-EOF
-set +e; err="$(load_template "$BAD_UNTIL_TPL" 2>&1)"; rc=$?; set -e
-assert_eq "bad-until: load_template rc != 0" "1" "$rc"
-assert_contains "bad-until: error mentions until.stage" "$err" "until.stage"
-
-# T7: non-contiguous subsequence → rc=1
-NON_CONTIG_TPL="$TEST_TEMP_DIR/non-contig.yaml"
-cat > "$NON_CONTIG_TPL" <<'EOF'
-id: non-contig
-defaults: {strategy: fanout}
-stages:
-  - id: skip-cycle
-    type: cycle
-    stages: [plan, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
-    max_iterations: 2
-stage_definitions:
-  plan:
-    roles: [planner]
-  build:
-    roles: [builder]
-  test:
-    roles: [tester]
-EOF
-set +e; err="$(load_template "$NON_CONTIG_TPL" 2>&1)"; rc=$?; set -e
-assert_eq "non-contig: load_template rc != 0" "1" "$rc"
-# #585 v2: legacy "non-contiguous subsequence" rule no longer applies because
-# v2 has no top-level flat stages list — cycle.stages IS the cycle. This
-# fixture now fails earlier (inline-flow until: { … } isn't parsed → until.stage
-# unset → "until.stage required"). The intent of T7 (reject a malformed cycle
-# declaration) is preserved by the rc != 0 assertion above.
-assert_contains "non-contig: error fires before/at validation" "$err" "until.stage"
 
 # T8: overlapping cycles → rc=1 (#585: inline form makes structural overlap
 # very tricky to express; emulate by repeating a member id across two cycles.)
@@ -171,12 +116,10 @@ stages:
   - id: c1
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 2
   - id: c2
     type: cycle
     stages: [test, review]
-    until: { stage: review, field: verdict, op: eq, value: pass }
     max_iterations: 2
 stage_definitions:
   build:
@@ -211,7 +154,6 @@ stages:
 cycles:
   - id: build-test
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 3
 EOF
 set +e; err="$(load_template "$LEGACY_TPL" 2>&1)"; rc=$?; set -e
@@ -262,7 +204,6 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test]
-    until: { stage: test, field: verdict, op: eq, value: pass }
     max_iterations: 2
 stage_definitions:
   build:

@@ -154,7 +154,7 @@ done
 # producer) went with declared inputs (ADR-055 §1, amended 2026-10-12).
 
 # #2368: the ADR-040 §5 convergence-path guard is gone with the `convergence:`
-# marker it read; a loop's exit_when names its must-pass members.
+# marker it read; a loop ends by its records (audit C1).
 
 if [[ $_offences -gt 0 ]]; then
     printf '\nlint-contract: %d violation(s). See docs/adr/ADR-020-inter-stage-data-contract.md.\n' "$_offences" >&2

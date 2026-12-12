@@ -43,6 +43,7 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
     OBSERVED_OVERRIDES=()
 }
@@ -68,6 +69,10 @@ cycle_dispatch_stage() {
             break
         fi
     done
+    # A failing test keeps a finding for build open; a pass closes it (audit
+    # C1: the loop ends by its records).
+    if [[ "$stage" == test && "$v" == fail ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+    elif [[ "$stage" == test ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change close; fi
     case "$v" in
         timeout)
             _CYCLE_DISPATCH_VERDICT="error"
@@ -114,8 +119,8 @@ load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_PLAN="build:timeout,timeout,timeout;test:fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 unset ZBUILD_ROUTER_MAX_TURNS
-assert_eq "T1: exhausted with failing tests → rc=1, outcome failed (G2 abandon removed, #1208)" \
-    "1 failed" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "T1: exhausted with failing tests → rc=1, outcome unconverged (G2 abandon removed, #1208)" \
+    "1 unconverged" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
 
 # Find the build:2:... record — iter 2's dispatch must have seen OVERRIDE=37.
 build_iter2=""

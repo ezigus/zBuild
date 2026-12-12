@@ -20,6 +20,16 @@
 #                it; it fails the lens the round it is raised, not after
 #   LR5 [change] a finding that the issue itself is wrong (fix: issue-text) at a
 #                fail_on severity stops the run: misconfigured
+#   LR3b [change] one the lens does not hold against the change (a low one, one
+#                not introduced, or any when the template names no fail_on) is a
+#                note: it waits on no one and goes to a person (audit C1, decided
+#                with the user 2026-12-12); one it holds stays a finding; the same
+#                claim on the next round is the same record
+#   LR3c [change] (review) an unchecked finding is one the lens does not hold
+#                (its outcome counts it only the round it is raised, and nothing
+#                closes it): a note, whether its quote failed the check or it
+#                does not say what would be accepted — never a finding that
+#                waits for ever
 #   LR6 [change] a question is a record about the issue's words, failing nothing
 #   LR7 [change] the check is the lens's validator: it is shown the lens's open
 #                findings and confirms, overturns or closes each; an overturned or
@@ -120,10 +130,21 @@ print_test_section "LR3: a finding"
 assert_eq "[LR3] a record under the lens's own prefix, its fields kept" "LCWIPE-1|finding|high|logic|true|change" \
     "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\(.fields.fix)"')"
 assert_eq "[LR3] introduced at a fail_on severity: the lens fails" "fail" "$(_res correctness .outcome)"
+assert_eq "[LR3b] one the lens holds stays a finding" "finding" "$(_recs correctness '.records[0].fields.type')"
 rm -rf "$A"; _A1="${F_HIGH/severity: high/severity: low}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] a low one passes it" "pass" "$(_res correctness .outcome)"
+assert_eq "[LR3b] ...a note" "note" "$(_recs correctness '.records[0].fields.type')"
+_lens correctness 2
+assert_eq "[LR3b] the same claim next round: the same record, still a note" "LCWIPE-1 note" \
+    "$(_recs correctness '[.records[] | "\(.id) \(.fields.type)"] | join(";")')"
 rm -rf "$A"; _A1="${F_HIGH/introduced: true/introduced: false}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] one not introduced passes it" "pass" "$(_res correctness .outcome)"
+assert_eq "[LR3b] ...a note" "note" "$(_recs correctness '.records[0].fields.type')"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _TPL_STAGE_FAIL_ON_review_lenses="" _lens correctness
+assert_eq "[LR3b] no fail_on: a note" "note" "$(_recs correctness '.records[0].fields.type')"
+_A1="${F_HIGH/LCWIPE: open — an empty name wipes the whole folder/LCSPLT: open — a name with a space is split in two}"; _A2="$CHECK_OK"; _lens correctness 2
+assert_eq "[LR3b] once fail_on holds it: the stored note, raised again in other words, is a finding again" "LCWIPE-1 finding" \
+    "$(_recs correctness '[.records[] | "\(.id) \(.fields.type)"] | join(";")')"
 
 print_test_section "LR4: a suspicion"
 rm -rf "$A"
@@ -158,6 +179,13 @@ rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens co
 assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
 assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
 assert_contains "[LR8] the unchecked one is kept, marked, saying why" "$(_recs correctness '[.records[] | select(.text | startswith("a low thing"))][0].fields.unchecked')" "not"
+_HBAD="${F_HIGH/rm -rf \"\$dir\/\$name\"/this line is nowhere at all}"
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_eq "[LR3c] high, introduced, its quote unchecked: a note" "note|yes" \
+    "$(_recs correctness '.records[0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
+rm -rf "$A"; _A1="${F_HIGH/ — ACCEPTED IF: the name is checked before the rm/}"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
+assert_eq "[LR3c] high, introduced, not saying what would be accepted: a note" "note|yes" \
+    "$(_recs correctness '.records[0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
 # ADR-065: a bad quote starts no process of its own — three cost what one does.
 _jqn() {   # _jqn <reply> — the jq calls one lens round makes
     : > "$TEST_TEMP_DIR/jqn"; rm -rf "$A"; _A1="$1"; _A2="$1"; _A3="$CHECK_OK"

@@ -212,11 +212,6 @@ bt:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
 grp:
   type: parallel

@@ -47,8 +47,8 @@
 #
 # Name collision, for the record: ADR-021's member-disposition contract already
 # writes `.disposition` on plugin primaries with an unrelated vocabulary
-# (terminal|recoverable|advisory|none — see `_cycle_member_terminal_failure` in
-# cycle-orchestrator.sh). The two axes are genuinely different: ADR-021 asks
+# (terminal|recoverable|advisory|none), which the loop no longer reads: it ends
+# by its records (audit C1). The two axes are genuinely different: ADR-021 asks
 # "this stage's verdict was fail — does that stop the cycle?", ADR-054 asks "did
 # the stage get far enough to produce a verdict worth reading?". They chain; they
 # do not overlap. #2161: the collision stopped being inert when the acceptance

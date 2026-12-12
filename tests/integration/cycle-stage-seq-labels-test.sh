@@ -42,11 +42,12 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     printf 'iter=%s stage=%s label=%s\n' "$iter" "$stage" \
         "${ZBUILD_STAGE_IO_SEQ_LABEL:-MISSING}" >> "$LABEL_LOG"
-    # Force convergence on iter 2 so the loop runs exactly 2 iters.
-    if [[ "$stage" == "test_assessment" && "$iter" -ge 2 ]]; then
-        _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
-    else
-        _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"
+    _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
+    # test's finding for build is open after round 1 and closed in round 2, so
+    # the loop runs exactly 2 rounds (audit C1: a loop ends by its records).
+    if [[ "$stage" == "test" ]]; then
+        if (( iter < 2 )); then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+        else zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change close; fi
     fi
     return 0
 }
@@ -62,11 +63,6 @@ stages:
   - id: build-test
     type: cycle
     stages: [build, test, test_assessment]
-    until:
-      stage: test_assessment
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 5
     on_max: continue
 stage_definitions:

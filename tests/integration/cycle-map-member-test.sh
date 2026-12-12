@@ -42,6 +42,7 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -60,10 +61,6 @@ delivery_loop:
   flow:
     - build
     - lenses
-  exit_when:
-    all:
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: lenses, field: verdict, op: eq, value: pass }
   max_iterations: 2
   on_max: halt
 
@@ -82,6 +79,22 @@ build:
   roles: [builder]
 EOF
 
+# The stages keep records (audit C1: a loop ends by its records): a lens's
+# finding for build holds the loop open until the lens closes it. Each lens
+# keeps its own file, as review-lens's manifest names it.
+zb_test_hold_stage lens:LN:finding:review_lens
+sed -i.bak 's|/lens-records.json|/lens-${ZBUILD_REVIEW_LENS_ID}-records.json|' "$ZBUILD_PLUGINS_ROOT/fixture/lens/manifest.yaml"
+ART="$ZBUILD_STATE_DIR/artifacts"
+# _hold <open|close> — the correctness lens's finding for build.
+_hold() {
+    local _id=""
+    [[ -s "$ART/lens-correctness-records.json" ]] && _id="$(jq -r '[.records[] | select(.state == "open") | .id][0] // ""' "$ART/lens-correctness-records.json")"
+    if [[ "$1" == open && -z "$_id" ]]; then
+        mkdir -p "$ART"; zb_rec_new_v _id "$ART/lens-correctness-records.json" lens finding LNHOLD "a test holds the loop open" '{"fix": "change"}' > /dev/null
+    elif [[ "$1" == close && -n "$_id" ]]; then
+        zb_rec_move "$ART/lens-correctness-records.json" lens "$_id" closed > /dev/null
+    fi
+}
 RAN="$TEST_TEMP_DIR/ran"
 # The leaf member always passes.
 cycle_dispatch_stage() {
@@ -91,11 +104,13 @@ cycle_dispatch_stage() {
     return 0
 }
 # The map group's run: how each round ends is $SCENARIO's word for that round
-# (pass | fail | unfinished | halted), set the way _map_write_summary sets it.
+# (pass | fail | unfinished | halted), set the way _map_write_summary sets it;
+# any word but pass leaves the lens's finding open.
 map_group_run() {
     local round="${ZBUILD_CYCLE_ITER:-1}" word
     printf '%s\n' "$1" >> "$RAN"
     word="$(cut -d, -f"$round" <<< "$SCENARIO")"
+    _hold "$([[ "$word" == pass ]] && echo close || echo open)"
     _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED=""; _ZB_MAP_HALTED=""
     case "$word" in
         fail)       _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: correctness (fail)" ;;

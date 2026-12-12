@@ -386,9 +386,8 @@ runner_read_stage_verdict_v() {
     _verdict_read_result "$state_dir" "$manifest" "$stage" "$rc" _r
 
     # ADR-054 (#1821): a contract violation is a STRUCTURAL failure, not a warn.
-    # It returns raw `error` — already in the #550 pass-through set, so
-    # _cycle_detect_blocked halts on it with no predicate or template change —
-    # and carries its detail on the .reason channel. #1850: leaving no readable
+    # It returns raw `error` — in the #550 pass-through set — and carries its
+    # detail on the .reason channel. #1850: leaving no readable
     # result at rc 0 is one too.
     [[ -n "$_r_viol" ]] || _verdict_unreadable_violation_v _r_viol "$_r_state"
     if [[ -n "$_r_viol" ]]; then
@@ -403,14 +402,9 @@ runner_read_stage_verdict_v() {
 
     local cls
     case "$raw_verdict" in pass) cls=pass ;; fail|error) cls=fail ;; *) cls=unknown ;; esac   # verdict_classify
-    # #550: preserve structural-failure raw verdicts so the cycle blocked
-    # predicate (_cycle_detect_blocked) can distinguish them from generic
-    # "fail" (which means "test ran and failed — keep iterating").
-    # `error` means "the stage could not complete its work" and the cycle must
-    # abort early. Without this pass-through, verdict_classify collapses it to
-    # "fail" and _cycle_detect_blocked never fires. (#2366: the reader maps
-    # every outcome that is not pass or fail to `error`; corrupt_diff and block
-    # can no longer occur.)
+    # #550: preserve the structural-failure raw verdict `error` ("the stage
+    # could not complete its work") apart from a generic "fail". (#2366: the
+    # reader maps every outcome that is not pass or fail to `error`.)
     if [[ "$raw_verdict" == error ]]; then
         _rsvo="$raw_verdict"; return 0
     fi
@@ -477,13 +471,8 @@ runner_read_stage_reason_v() {
 #
 # Why a sibling of runner_read_stage_verdict: the original function returns
 # the CLASSIFIED verdict (pass|warn|fail|unknown + structural-failure
-# pass-through) which is correct for the operator-facing indicator glyph,
-# but the cycle orchestrator's exit_when/abort_when/until predicates compare
-# against the RAW value declared in the template (e.g. `value: approve`).
-# Without the raw read, exit_when on review.verdict==approve never matches
-# because the dispatch blob stores "pass" not "approve" — the dogfood
-# 20260605055348-2232 symptom: review approved, but pipeline ran to
-# max_iterations instead of converging via exit_when.
+# pass-through) for the operator-facing indicator glyph; a leaf stage's halt
+# rule reads the raw one. A loop never reads a verdict (audit C1).
 #
 # Side-effects: NONE here (no events). Callers are expected to ALSO call
 # runner_read_stage_verdict in the same dispatch pass (which is what

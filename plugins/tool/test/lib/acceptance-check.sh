@@ -398,11 +398,10 @@ acceptance_gate_run() {
         }
 
     # ── Classify + compose operator reason ───────────────────────────────────
-    # `disposition` is the GENERIC contract the cycle engine reads (ADR-021): the
-    # engine no longer knows this gate's failure vocabulary — it only halts on an
-    # explicit disposition==terminal. `reason` (#1220) is the human-readable
-    # message that NAMES the offending SPEC ids + class, replacing the opaque
-    # member_terminal_failure the cycle otherwise surfaces.
+    # `disposition` is the GENERIC ADR-021 word; the loop no longer reads it —
+    # it ends by its records (audit C1), and this stage's findings keep it
+    # going. `reason` (#1220) is the human-readable message that NAMES the
+    # offending SPEC ids + class.
     local failures_json="[]" disposition reason_msg=""
     # The diagnosis reaches the next prompts as this stage's numbered findings
     # and `summary: true` output (ADR-055 §9, #2271).

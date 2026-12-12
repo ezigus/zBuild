@@ -589,3 +589,7 @@ design turns it into `design-steps.json` (`{title, steps:[{id, description, area
 already finds as the work plan by what it contains (`earlier_work_plan`, a `steps` list) — build and pr-open
 read it unchanged. Build no longer refuses to run without a work plan: its scope is the design's.
 Enforced by `tests/unit/design-writes-steps-test.sh` S1–S5.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — cycle attributes
+
+Superseded: a cycle's `until.stage` rule (4.) and the `exit_when:` / `abort_when:` cycle attributes. A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).

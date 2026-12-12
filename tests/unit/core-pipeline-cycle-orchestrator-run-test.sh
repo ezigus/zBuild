@@ -33,6 +33,7 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -51,6 +52,10 @@ cycle_dispatch_stage() {
             local idx=$(( iter - 1 ))
             [[ $idx -ge ${#vs[@]} ]] && idx=$(( ${#vs[@]} - 1 ))
             _CYCLE_DISPATCH_VERDICT="${vs[$idx]}"
+            # A failing test keeps a finding for build open; a pass closes it
+            # (audit C1: the loop ends by its records).
+            [[ "$stage" == test ]] && zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change \
+                "$([[ "${vs[$idx]}" == fail ]] && echo open || echo close)"
             [[ "${vs[$idx]}" == "fail" ]] && _CYCLE_DISPATCH_STATUS="failed" || _CYCLE_DISPATCH_STATUS="complete"
             [[ "${vs[$idx]}" == "fail" ]] && return 1
             return 0
@@ -92,16 +97,16 @@ assert_eq "state.cycle_iterations.status=complete" "complete" "$ci_status"
 iter_len="$(jq -r '.cycle_iterations["build-test"].iter | length' "$STATE_FILE")"
 assert_eq "1 iter recorded in state" "1" "$iter_len"
 
-# T4: max_iterations exhausted with FAILING tests → failed (#1208 by-severity) +
-# history populated. (#1208: exhaustion is the single fatal condition; failing
-# tests → hard fail. Early plateau/divergence terminators were removed.)
+# T4: out of rounds with the failing test's finding still open → unconverged,
+# reason max_iterations (audit C1: the runner applies on_max) + history
+# populated. Early plateau/divergence terminators were removed (#1208).
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 MOCK_VERDICTS="build:pass,pass,pass;test:fail,fail,fail"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?; set -e
 assert_eq "exhausted with failing tests → rc=1" "1" "$rc"
-assert_eq "exhausted with failing tests → outcome failed (by-severity halt)" "failed" "${_CYCLE_LAST_OUTCOME:-}"
-assert_eq "exhausted with failing tests → reason names it" "max_iterations_tests_failing" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_eq "exhausted with failing tests → outcome unconverged" "unconverged" "${_CYCLE_LAST_OUTCOME:-}"
+assert_eq "exhausted with failing tests → reason max_iterations" "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 hist="$ZBUILD_STATE_DIR/cycle-build-test-history.jsonl"
 assert_file_exists "history file written" "$hist"
 hl="$(wc -l < "$hist" | tr -d ' ')"
@@ -219,11 +224,6 @@ outer:
   type: cycle
   flow:
     - inner
-  exit_when:
-    stage: inner
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 inner:
@@ -231,11 +231,6 @@ inner:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 build:
@@ -247,7 +242,7 @@ _seed
 _TPL_STAGES=(); _TPL_CYCLES=()
 set +e; load_template "$NESTED_RB_TPL"; rc=$?; set -e
 assert_eq "N2: nested template LOADS rc=0" "0" "$rc"
-MOCK_VERDICTS="build:pass;test:retry"
+MOCK_VERDICTS="build:pass;test:fail"
 set +e; cycle_orchestrator_run "outer" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc_n2=$?; set -e
 if [[ "$rc_n2" -ne 0 ]]; then
     assert_pass "N2: the outer loop does not converge (rc=$rc_n2)"
@@ -345,7 +340,10 @@ assert_eq "[SPEC-8] no reason recorded still reports error" "error" "$(_t15_reas
 _seed
 load_template "$FIXT/cycle-max-iter.yaml"
 cycle_dispatch_stage() {
-    if [[ "$1" == "test" ]]; then _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"; return 1; fi
+    if [[ "$1" == "test" ]]; then
+        zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+        _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_STATUS="failed"; return 1
+    fi
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0
 }
 eval "_t16_saved_$(declare -f _cycle_apply_feedback)"

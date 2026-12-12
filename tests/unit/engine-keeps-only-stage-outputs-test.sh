@@ -53,21 +53,11 @@ outer:
   type: cycle
   flow:
     - inner
-  exit_when:
-    stage: inner
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
 inner:
   type: cycle
   flow:
     - build
-  exit_when:
-    stage: build
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   unowned: yield
 build:

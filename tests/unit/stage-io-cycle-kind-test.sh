@@ -155,19 +155,28 @@ assert_contains "[SPEC-3b] digest iter1 → no feedback" "$dig1" "no feedback"
 dig2="$(_cycle_render_feedback_digest 2 "$ZBUILD_STATE_DIR" 2>/dev/null)"
 assert_contains "[SPEC-3b] digest iterN → the stage summaries count" "$dig2" "stage summaries"
 
-# ─── [SPEC-4b] _cycle_render_predicate_result formats predicate + health score ───
-_CYCLE_LAST_PREDICATE_KIND="exit_when"
-_CYCLE_LAST_PREDICATE_STAGE="test_assessment"
-_CYCLE_LAST_PREDICATE_FIELD="verdict"
-_CYCLE_LAST_PREDICATE_OP="eq"
-_CYCLE_LAST_PREDICATE_EXPECTED="pass"
-_CYCLE_LAST_PREDICATE_ACTUAL="fail"
-_CYCLE_LAST_PREDICATE_MATCH="false"
+# ─── [SPEC-4b] _cycle_render_predicate_result: what waits + health score ───
+# Audit C1: the loop ends by its records; the banner says what still waits on
+# its stages, or that nothing does, or that the records cannot be read.
+_CYCLE_LAST_WAITS=$'TEFAIL-1 build\nDSSTEP-2 design, build'
+_CYCLE_LAST_WAITS_WHY=""
 _CYCLE_LAST_FAILURE_COUNT=3
 # No state_dir → no build-summary → progress axis reads zero ("no progress").
 pr_out="$(_cycle_render_predicate_result 3 2>/dev/null)"
-assert_contains "[SPEC-4b] predicate result restates exit_when" "$pr_out" "exit_when stage=test_assessment field=verdict op=eq value=pass"
-assert_contains "[SPEC-4b] predicate result shows NOT MATCHED (got=fail)" "$pr_out" "NOT MATCHED (got=fail)"
+assert_contains "[SPEC-4b] each record that waits, and the stages it waits on" "$pr_out" "waiting: TEFAIL-1 (waits on build); DSSTEP-2 (waits on design, build);"
+_CYCLE_LAST_WAITS=""
+assert_contains "[SPEC-4b] nothing waiting is said so" "$(_cycle_render_predicate_result 3 2>/dev/null)" "nothing waits on this loop's stages"
+# [SPEC-4f] records that cannot be read are never shown as nothing waiting.
+_CYCLE_LAST_WAITS_WHY="the records file /x/test-records.json cannot be read"
+pr_unr="$(_cycle_render_predicate_result 3 2>/dev/null)"
+assert_contains "[SPEC-4f] unreadable records are said, with why" "$pr_unr" "the records cannot be read: the records file /x/test-records.json cannot be read"
+if grep -q "nothing waits" <<< "$pr_unr"; then
+    assert_fail "[SPEC-4f] ...never as nothing waiting" "got: $pr_unr"
+else
+    assert_pass "[SPEC-4f] ...never as nothing waiting"
+fi
+_CYCLE_LAST_WAITS_WHY=""
+_CYCLE_LAST_WAITS=$'TEFAIL-1 build\nDSSTEP-2 design, build'
 # #1243: multi-axis human-readable health, calculation shown (progress − defects → score).
 assert_contains "[SPEC-4b] health line shows defects (accurate count)" "$pr_out" "defects=3"
 assert_contains "[SPEC-4b] health line shows combined score" "$pr_out" "score=-3"
@@ -212,52 +221,6 @@ pr_absent="$(_cycle_render_predicate_result 2 "$_1243_sde" 2>/dev/null)"
 assert_contains "[SPEC-4e] missing build-summary reads 'no progress'" "$pr_absent" "no progress"
 assert_contains "[SPEC-4e] missing build-summary score = 0 − defects" "$pr_absent" "score=-2"
 
-# ─── [SPEC-11 #1241] banner names the failing gate + reason from aggregator ──
-# When the exit_when stage reported failed items this iteration (#2189), a NOT
-# MATCHED cycle OUTPUT banner appends "failed gates: <list>" so the
-# operator sees WHICH gate blocked, not just "NOT MATCHED (got=fail)".
-_CYCLE_LAST_PREDICATE_KIND="exit_when"
-_CYCLE_LAST_PREDICATE_STAGE="gate-aggregator"
-_CYCLE_LAST_PREDICATE_FIELD="verdict"
-_CYCLE_LAST_PREDICATE_OP="eq"
-_CYCLE_LAST_PREDICATE_EXPECTED="pass"
-_CYCLE_LAST_PREDICATE_ACTUAL="fail"
-_CYCLE_LAST_PREDICATE_MATCH="false"
-_CYCLE_LAST_FAILURE_COUNT=10
-_sd11="$ZBUILD_STATE_DIR/s11"
-mkdir -p "$_sd11/artifacts"
-# #2189: what the exit_when stage REPORTED this iteration, not its file by path.
-_CYCLE_LAST_VERDICTS_BLOB='{"gate-aggregator":{"verdict":"fail","report":{"failed_items":["test"]}}}'
-pr11="$(_cycle_render_predicate_result 2 "$_sd11" 2>/dev/null)"
-assert_contains "[SPEC-11] banner names the failing gate (failed gates: test)" "$pr11" "failed gates: test"
-assert_contains "[SPEC-11] banner still restates exit_when predicate" "$pr11" "exit_when stage=gate-aggregator"
-
-# [SPEC-11b] no state_dir arg → no failed-gates line (back-compat; renderer with
-# only <iter> behaves exactly as before).
-pr11b="$(_cycle_render_predicate_result 2 2>/dev/null)"
-if grep -q "failed gates" <<< "$pr11b"; then
-    assert_fail "[SPEC-11b] no state_dir → must NOT append failed-gates line" "got: $pr11b"
-else
-    assert_pass "[SPEC-11b] no state_dir → no failed-gates line"
-fi
-
-# [SPEC-11c] MATCHED (converged) → no failed-gates line even if a stale artifact
-# lingers (a pass must never be annotated with failures).
-_CYCLE_LAST_PREDICATE_MATCH="true"
-_CYCLE_LAST_PREDICATE_ACTUAL="pass"
-pr11c="$(_cycle_render_predicate_result 2 "$_sd11" 2>/dev/null)"
-if grep -q "failed gates" <<< "$pr11c"; then
-    assert_fail "[SPEC-11c] MATCHED must NOT append failed-gates line" "got: $pr11c"
-else
-    assert_pass "[SPEC-11c] MATCHED → no failed-gates line"
-fi
-# Restore the NOT-MATCHED stash for the specs that follow.
-_CYCLE_LAST_PREDICATE_KIND="exit_when"
-_CYCLE_LAST_PREDICATE_STAGE="test_assessment"
-_CYCLE_LAST_PREDICATE_ACTUAL="fail"
-_CYCLE_LAST_PREDICATE_MATCH="false"
-_CYCLE_LAST_FAILURE_COUNT=3
-
 # ─── [SPEC-8] orphaned kind=cycle begin → finalizer writes NO .partial.json ──
 # Sourcing stage-io into the runner's MAIN process arms _stage_io_orphan_finalizer
 # for ALL kinds. A cycle that aborts BETWEEN the INPUT begin and the OUTPUT end
@@ -284,43 +247,6 @@ assert_event_emitted "[SPEC-8] orphan finalizer still emits stage.io.error" \
     "$ZBUILD_EVENTS_JSONL" "stage.io.error"
 # Clean the now-stale pending key so a later end-without-begin error can't leak.
 unset '_STAGE_IO_PENDING[build_test_cycle:'"$spec8_seq"']' 2>/dev/null || true
-
-# ─── [SPEC-9] non-matching abort_when leaves exit_when in the OUTPUT stash ────
-# NOTE #2: on a normal/converged iter of a cycle with abort_when configured,
-# the OUTPUT banner must show the exit_when evaluation, not abort_when's
-# NOT MATCHED. _cycle_check_abort_when must only overwrite the stash on a match.
-_CYCLE_TRAP_CYCLE_ID="build_test_cycle"
-_CYCLE_TRAP_ITER=2
-# Configure an abort_when that will NOT match this iter's verdicts.
-export _TPL_CYCLE_ABORT_WHEN_STAGE_build_test_cycle="test_assessment"
-export _TPL_CYCLE_ABORT_WHEN_FIELD_build_test_cycle="verdict"
-export _TPL_CYCLE_ABORT_WHEN_OP_build_test_cycle="eq"
-export _TPL_CYCLE_ABORT_WHEN_VALUE_build_test_cycle="corrupt_diff"
-# Configure exit_when (the predicate that actually drives the iter).
-_CYCLE_UNTIL_STAGE="test_assessment"
-_CYCLE_UNTIL_FIELD="verdict"
-_CYCLE_UNTIL_OP="eq"
-_CYCLE_UNTIL_VALUE="pass"
-spec9_blob='{"test_assessment":{"verdict":"fail","status":"failed"}}'
-# Evaluate exit_when first (stashes exit_when NOT MATCHED got=fail), then
-# abort_when (verdict=fail != corrupt_diff → NOT MATCHED → must NOT overwrite).
-set +e
-_cycle_check_until "$spec9_blob" >/dev/null 2>&1
-_cycle_check_abort_when "$spec9_blob" >/dev/null 2>&1
-set -e
-assert_eq "[SPEC-9] non-matching abort_when leaves exit_when as stashed kind" \
-    "exit_when" "$_CYCLE_LAST_PREDICATE_KIND"
-assert_eq "[SPEC-9] stashed actual is exit_when's got=fail" \
-    "fail" "$_CYCLE_LAST_PREDICATE_ACTUAL"
-spec9_out="$(_cycle_render_predicate_result 2 2>/dev/null)"
-assert_contains "[SPEC-9] OUTPUT renders exit_when (not abort_when)" "$spec9_out" "exit_when stage=test_assessment"
-if grep -q "abort_when" <<< "$spec9_out"; then
-    assert_fail "[SPEC-9] OUTPUT must NOT show abort_when on non-aborting iter" "got: $spec9_out"
-else
-    assert_pass "[SPEC-9] OUTPUT must NOT show abort_when on non-aborting iter"
-fi
-unset _TPL_CYCLE_ABORT_WHEN_STAGE_build_test_cycle _TPL_CYCLE_ABORT_WHEN_FIELD_build_test_cycle \
-      _TPL_CYCLE_ABORT_WHEN_OP_build_test_cycle _TPL_CYCLE_ABORT_WHEN_VALUE_build_test_cycle
 
 # ─── [SPEC-10] orchestrator call-site fd contract — banner survives stdout-only
 # This is the production call-site simulation: ZBUILD_STAGE_IO_FD UNSET (so the

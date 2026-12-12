@@ -13,10 +13,6 @@
 #
 # L3 [change] the build loop runs out of rounds with tests failing: the run is
 #             not halted at once — the outer loop goes round from design
-# L6 [guard]  a build loop that is blocked (a structural failure) stops the run
-#             — the outer loop does not go round to repeat it (written after
-#             the fix, with the rate-limit case covered by
-#             cycle-rate-limit-aborts-run-test.sh)
 # L7 [change] a member that halts the run (broken) inside the build loop stops
 #             the run there, naming what it said (ADR-068 §3, amended 2026-10-26)
 set -uo pipefail
@@ -42,14 +38,6 @@ if [[ "$rc" -ne 0 ]]; then
 else
     assert_fail "[L3] when the outer rounds are spent the run does not succeed" "rc=0"
 fi
-
-print_test_section "L6: a blocked build loop stops the run"
-DESIGN_GATE=pass TEST=fail BUILD=blocked _run; rc=$?
-assert_eq "[L6] the outer loop does not go round" "1" "$(_count design 1)"
-# #1850 (ADR-054 §4): was rc=5. Blocked and a config error both return 1 and
-# both end interrupted, so the reason word is what tells them apart.
-assert_eq "[L6] the run stops as blocked (rc=1, interrupted, reason blocked), not as a config error" \
-    "1 interrupted blocked" "$rc ${_CYCLE_LAST_OUTCOME:-unset} ${_CYCLE_LAST_TERMINATED_REASON:-unset}"
 
 print_test_section "L7: a member that halts the run inside the build loop stops the run"
 # #1801 run 40390919951: test was broken (it changed the repository twice), the

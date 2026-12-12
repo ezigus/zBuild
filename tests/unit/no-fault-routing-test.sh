@@ -44,13 +44,11 @@ design_loop:
   type: cycle
   flow:
     - design
-  exit_when: { stage: design, field: verdict, op: eq, value: pass }
   max_iterations: 2
 build_loop:
   type: cycle
   flow:
     - build
-  exit_when: { stage: build, field: verdict, op: eq, value: pass }
   max_iterations: 2
   route_back:
     to: design_loop

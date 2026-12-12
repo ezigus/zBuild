@@ -251,8 +251,8 @@ _contract_validate_pipeline() {
     # retired too, so is the mirror check (an input naming no producer).
 
     # #2368: the typed-aggregator preflight is gone with the `convergence:`
-    # marker it read. A loop's exit_when names its must-pass members, and the
-    # engine combines them; no aggregator stage is required.
+    # marker it read. A loop ends by its records (audit C1); no aggregator
+    # stage is required.
 
     # No violations → success
     if [[ $fail_count -eq 0 ]]; then

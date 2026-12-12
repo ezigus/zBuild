@@ -2,7 +2,7 @@ id: cycle-fallthrough-minimal
 name: Cycle fall-through minimal (#1868)
 extends: simple
 
-# build-test-cycle-fallthrough-to-review-test.sh drives main() SEVEN times, once
+# build-test-cycle-fallthrough-to-review-test.sh drives main() six times, once
 # per terminal cycle rc. It stubs cycle_orchestrator_run, _find_plugin_for_stage,
 # runner_read_stage_verdict and plugin_hook_call — so nothing in the roster is
 # actually exercised — yet it booted simple.yaml's full eight-unit flow (two
@@ -19,11 +19,6 @@ stages:
   - id: build_test_cycle
     type: cycle
     stages: [build, test]
-    until:
-      stage: test
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 3
     on_max: continue
   - id: review

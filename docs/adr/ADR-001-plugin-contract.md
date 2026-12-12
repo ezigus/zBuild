@@ -100,7 +100,7 @@ discriminator for the convergence-path invariant (ADR-040 §5/§7), independent 
 - `convergence: gate` — mechanical, **blocks** convergence (included in the gate-aggregator's
   roster-driven must-pass set). Allowed for `kind: tool` OR `kind: agent` (e.g. `acceptance-gate` is
   `kind: agent` yet mechanical — it makes no `model.route` call).
-- `convergence: advisory` — **never** blocks; must not appear on a must-pass / `exit_when` path
+- `convergence: advisory` — **never** blocks; must not appear on a must-pass path (a loop ends by its records, ADR-077 amendment C1)
   (lenses, review-aggregator).
 - *absent* — not a convergence gate; excluded from the must-pass set (work stages, the
   gate-aggregator itself).

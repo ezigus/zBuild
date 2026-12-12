@@ -3,10 +3,8 @@
 #
 # test-results.json declares result_contract: 3. Since #1821 the reader treats a
 # missing/empty `reason` as a STRUCTURAL failure and returns raw `error`
-# (core/pipeline/verdict.sh:382-388,423) — which _cycle_detect_blocked halts on.
-# So a red suite that omits `reason` is reported as a broken stage rather than a
-# failing one, and build_test_cycle terminates `blocked` on iteration 1 instead
-# of handing the failures back to build (run 33720837199).
+# (core/pipeline/verdict.sh). So a red suite that omits `reason` is reported as
+# a broken stage rather than a failing one (run 33720837199).
 #
 # These SPECs drive the REAL writer into the REAL reader: whatever
 # _test_write_result puts on disk is what runner_read_stage_verdict classifies,
@@ -36,11 +34,6 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/pipeline/verdict.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
-# SPEC-8 drives the halt decision itself, so the predicate that ended run
-# 33720837199 is the real one, not a restatement of it.
-# shellcheck source=../../core/pipeline/cycle-orchestrator.sh
-source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
-
 STATE_DIR="$TEST_TEMP_DIR/state"
 ART_DIR="$STATE_DIR/artifacts"
 RESULT="$ART_DIR/test-results.json"
@@ -224,41 +217,6 @@ done
 
 assert_eq "[SPEC-6 guard] result_contract is 3 (#2366)" \
     "3" "$(jq -r '.result_contract // ""' "$RESULT" 2>/dev/null || true)"
-
-# ─── [SPEC-8] the whole chain: writer → reader → halt decision ───────────────
-# The bug's consequence was never the JSON — it was build_test_cycle giving up
-# on iteration 1. Run the real writer into the real reader into the real
-# predicate and assert the cycle keeps iterating on a red suite. Both arms are
-# asserted so the pass cannot come from a predicate that never fires.
-print_test_section "SPEC-8 — a red suite lets the cycle iterate"
-
-_CYCLE_TRAP_CYCLE_ID="test-2050"
-_CYCLE_TRAP_ITER=1
-_CYCLE_STAGES=(build test)
-_CYCLE_UNTIL_VALUE="pass"
-
-# rc 0 = blocked (terminate now), rc 1 = not blocked (keep iterating).
-_blocked_rc_for() {
-    local verdict="$1" rc
-    set +e
-    _cycle_detect_blocked \
-        "{\"build\":{\"verdict\":\"pass\"},\"test\":{\"verdict\":\"$verdict\"}}" 1
-    rc=$?
-    set +e
-    printf '%s' "$rc"
-}
-
-rm -f "$RESULT"
-_test_write_result "$RESULT" "fail" "complete" 1 670 1 \
-    "unit 400/400 · e2e 7/8 · FAIL: e2e (exit 1)" "false" "npm test" "" "full"
-assert_eq "[SPEC-8] a red suite does NOT block the cycle (rc=1, keep iterating)" \
-    "1" "$(_blocked_rc_for "$(_classify)")"
-
-# Negative control — the production failure, reproduced. Strip the field the
-# writer now guarantees and the same chain terminates the cycle.
-jq 'del(.reason)' "$RESULT" > "$RESULT.stripped" && mv "$RESULT.stripped" "$RESULT"
-assert_eq "[SPEC-8] with no reason the same chain blocks (rc=0, run 33720837199)" \
-    "0" "$(_blocked_rc_for "$(_classify)")"
 
 # ─── [#1754/SPEC-2] the reader never sees the earlier round's result ────────
 # R1 seen from the reader: after a failed result write over an earlier round's

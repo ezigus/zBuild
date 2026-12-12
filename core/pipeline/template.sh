@@ -231,12 +231,12 @@ load_template() {
                 ;;
             IC)
                 # Inline cycle entry. Format:
-                # <cid>|<cstages>|<cmax>|<conmax>|<custage>|<cufield>|<cuop>|<cuvalue>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
+                # <cid>|<cstages>|<cmax>|<conmax>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
                 # #831: cdesc is the optional operator-facing description.
                 # #2508: a cycle has no scope_policy (ADR-030 §8) — build has no
                 # file list to widen.
-                local cid cstages cmax conmax custage cufield cuop cuvalue cplateau cdiverg cvelopl cdesc
-                IFS='|' read -r cid cstages cmax conmax custage cufield cuop cuvalue cplateau cdiverg cvelopl cdesc <<< "$payload"
+                local cid cstages cmax conmax cplateau cdiverg cvelopl cdesc
+                IFS='|' read -r cid cstages cmax conmax cplateau cdiverg cvelopl cdesc <<< "$payload"
                 [[ -z "$cid" ]] && continue
                 _TPL_CYCLES+=("$cid")
                 local safe="${cid//-/_}"
@@ -244,18 +244,12 @@ load_template() {
                 printf -v "_TPL_CYCLE_MAX_${safe}"           '%s' "$cmax"
                 printf -v "_TPL_CYCLE_ON_MAX_${safe}"        '%s' "${conmax:-continue}"
                 printf -v "_TPL_CYCLE_UNOWNED_${safe}"       '%s' ""
-                printf -v "_TPL_CYCLE_UNTIL_STAGE_${safe}"   '%s' "$custage"
-                printf -v "_TPL_CYCLE_UNTIL_FIELD_${safe}"   '%s' "$cufield"
-                printf -v "_TPL_CYCLE_UNTIL_OP_${safe}"      '%s' "$cuop"
-                printf -v "_TPL_CYCLE_UNTIL_VALUE_${safe}"   '%s' "$cuvalue"
                 printf -v "_TPL_CYCLE_PLATEAU_W_${safe}"            '%s' "$cplateau"
                 printf -v "_TPL_CYCLE_DIVERGENCE_W_${safe}"         '%s' "$cdiverg"
                 printf -v "_TPL_CYCLE_VELOCITY_PLATEAU_W_${safe}"   '%s' "$cvelopl"
                 printf -v "_TPL_CYCLE_DESCRIPTION_${safe}"          '%s' "${cdesc:-}"
                 export "_TPL_CYCLE_STAGES_${safe}" "_TPL_CYCLE_MAX_${safe}" \
-                       "_TPL_CYCLE_ON_MAX_${safe}" "_TPL_CYCLE_UNTIL_STAGE_${safe}" \
-                       "_TPL_CYCLE_UNTIL_FIELD_${safe}" "_TPL_CYCLE_UNTIL_OP_${safe}" \
-                       "_TPL_CYCLE_UNTIL_VALUE_${safe}" "_TPL_CYCLE_PLATEAU_W_${safe}" \
+                       "_TPL_CYCLE_ON_MAX_${safe}" "_TPL_CYCLE_PLATEAU_W_${safe}" \
                        "_TPL_CYCLE_DIVERGENCE_W_${safe}" "_TPL_CYCLE_VELOCITY_PLATEAU_W_${safe}" \
                        "_TPL_CYCLE_DESCRIPTION_${safe}"
                 # Expand cycle members in order into the flat stage list.
@@ -496,20 +490,12 @@ load_template() {
                 collected_router_max_iterations+=("$im_rmi")
                 collected_router_retries+=("$im_rre")
                 ;;
-            AW)
-                # ADR-027 (Wave 17-B): abort_when predicate for a cycle.
-                # Format: <cid>|<stage>|<field>|<op>|<value>
-                local aw_cid aw_stage aw_field aw_op aw_value
-                IFS='|' read -r aw_cid aw_stage aw_field aw_op aw_value <<< "$payload"
-                local aw_safe="${aw_cid//-/_}"
-                printf -v "_TPL_CYCLE_ABORT_WHEN_STAGE_${aw_safe}" '%s' "$aw_stage"
-                printf -v "_TPL_CYCLE_ABORT_WHEN_FIELD_${aw_safe}" '%s' "$aw_field"
-                printf -v "_TPL_CYCLE_ABORT_WHEN_OP_${aw_safe}"    '%s' "$aw_op"
-                printf -v "_TPL_CYCLE_ABORT_WHEN_VALUE_${aw_safe}" '%s' "$aw_value"
-                export "_TPL_CYCLE_ABORT_WHEN_STAGE_${aw_safe}" \
-                       "_TPL_CYCLE_ABORT_WHEN_FIELD_${aw_safe}" \
-                       "_TPL_CYCLE_ABORT_WHEN_OP_${aw_safe}" \
-                       "_TPL_CYCLE_ABORT_WHEN_VALUE_${aw_safe}"
+            XW)
+                # Audit C1 (ADR-077): a loop ends when nothing open waits on a
+                # stage in it. Refused, not ignored: a template relying on its
+                # own exit condition would otherwise run without it silently.
+                error "load_template: loop '${payload%%|*}' declares ${payload#*|}, which was removed (audit C1, ADR-077): a loop ends when nothing open waits on a stage in it — delete it"
+                return 1
                 ;;
             RB)
                 # #2271 (ADR-068): the backward jump is gone. Refused, not ignored:
@@ -522,63 +508,6 @@ load_template() {
                 # answers, so there is nothing to count. Refused, not ignored.
                 error "load_template: cycle '${payload%%|*}' declares unowned, which was removed (ADR-068 §8): a loop goes round until it passes or its rounds run out — delete the line"
                 return 1
-                ;;
-            EW)
-                # #1284 (ADR-047): multi-condition exit_when for cycles.
-                # Format: <cid>|<combinator>|<n>|s1|f1|o1|v1|...|sN|fN|oN|vN
-                # combinator = all|any; n = number of conditions.
-                # Single-condition form is unchanged (no EW row emitted).
-                local ew_cid ew_comb ew_n ew_rest
-                ew_cid="${payload%%|*}"; ew_rest="${payload#*|}"
-                ew_comb="${ew_rest%%|*}"; ew_rest="${ew_rest#*|}"
-                ew_n="${ew_rest%%|*}";   ew_rest="${ew_rest#*|}"
-                if ! [[ "$ew_n" =~ ^[0-9]+$ ]] || [[ "$ew_n" -lt 1 ]]; then
-                    error "load_template: EW row for cycle '${ew_cid}': invalid condition count '${ew_n}'"
-                    return 1
-                fi
-                local ew_safe="${ew_cid//-/_}"
-                printf -v "_TPL_CYCLE_EXIT_COMBINATOR_${ew_safe}" '%s' "$ew_comb"
-                printf -v "_TPL_CYCLE_EXIT_COUNT_${ew_safe}"       '%s' "$ew_n"
-                export "_TPL_CYCLE_EXIT_COMBINATOR_${ew_safe}" "_TPL_CYCLE_EXIT_COUNT_${ew_safe}"
-                # Consume exactly n conditions of 4 pipe-delimited fields each.
-                # Values never contain '|' in this grammar, so the final field is
-                # read with the same %%|* semantics and any leftover payload (a
-                # stray trailing '|' or a value containing '|') is a malformed row
-                # — fail loudly rather than silently absorb it into the last value.
-                local ew_i ew_more
-                for (( ew_i=1; ew_i<=ew_n; ew_i++ )); do
-                    local ew_s ew_f ew_o ew_v
-                    if [[ "$ew_rest" != *"|"* ]] && [[ "$ew_i" -lt "$ew_n" ]]; then
-                        error "load_template: EW row for cycle '${ew_cid}': truncated at condition ${ew_i} of ${ew_n}"
-                        return 1
-                    fi
-                    ew_s="${ew_rest%%|*}"; ew_rest="${ew_rest#*|}"
-                    ew_f="${ew_rest%%|*}"; ew_rest="${ew_rest#*|}"
-                    ew_o="${ew_rest%%|*}"; ew_rest="${ew_rest#*|}"
-                    if [[ "$ew_i" -eq "$ew_n" ]]; then
-                        # Final field: no more separators expected after the value.
-                        ew_v="${ew_rest%%|*}"
-                        ew_more="${ew_rest#"$ew_v"}"
-                        if [[ -n "$ew_more" ]]; then
-                            error "load_template: EW row for cycle '${ew_cid}': trailing data after ${ew_n} condition(s) — malformed row (extra '|' or value contains '|')"
-                            return 1
-                        fi
-                    else
-                        ew_v="${ew_rest%%|*}"; ew_rest="${ew_rest#*|}"
-                    fi
-                    if [[ -z "$ew_s" || -z "$ew_f" || -z "$ew_o" || -z "$ew_v" ]]; then
-                        error "load_template: EW row for cycle '${ew_cid}': condition ${ew_i} has an empty field (stage/field/op/value all required)"
-                        return 1
-                    fi
-                    printf -v "_TPL_CYCLE_EXIT_${ew_i}_STAGE_${ew_safe}" '%s' "$ew_s"
-                    printf -v "_TPL_CYCLE_EXIT_${ew_i}_FIELD_${ew_safe}" '%s' "$ew_f"
-                    printf -v "_TPL_CYCLE_EXIT_${ew_i}_OP_${ew_safe}"    '%s' "$ew_o"
-                    printf -v "_TPL_CYCLE_EXIT_${ew_i}_VALUE_${ew_safe}" '%s' "$ew_v"
-                    export "_TPL_CYCLE_EXIT_${ew_i}_STAGE_${ew_safe}" \
-                           "_TPL_CYCLE_EXIT_${ew_i}_FIELD_${ew_safe}" \
-                           "_TPL_CYCLE_EXIT_${ew_i}_OP_${ew_safe}"    \
-                           "_TPL_CYCLE_EXIT_${ew_i}_VALUE_${ew_safe}"
-                done
                 ;;
             SR)
                 # ADR-068 §3: the loop members whose failure ends the run.
@@ -748,7 +677,8 @@ load_template() {
 #   S|<id>|<roles>|<strategy>|<io_dests>|<io_tail>|<io_redact>|<rt>|<rmt>|<rmi>
 #     for regular `- id:` stage entries (full attr payload, same shape as the
 #     legacy _tpl_parse_stage_data output)
-#   IC|<cid>|<cstages_csv>|<cmax>|<conmax>|<custage>|<cufield>|<cuop>|<cuvalue>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
+#   IC|<cid>|<cstages_csv>|<cmax>|<conmax>|<cplateau>|<cdiverg>|<cvelopl>|<cdesc>
+#   XW|<cid>|<key> for a loop that declares its own exit condition (refused)
 #     for `- id: …; type: cycle` entries. <cdesc> is the optional operator-
 #     facing description (#831); empty when the YAML omits `description:`.
 # Caller distinguishes by leading tag; preserves declaration order.
@@ -766,7 +696,8 @@ _tpl_parse_stages_v2() {
     function flush_entry(   k) {
         if (current_id == "") return
         if (entry_kind == "cycle") {
-            print "IC|" current_id "|" cstages "|" cmax "|" conmax "|" custage "|" cufield "|" cuop "|" cuvalue "|" cplateau "|" cdiverg "|" cvelopl "|" cdesc
+            print "IC|" current_id "|" cstages "|" cmax "|" conmax "|" cplateau "|" cdiverg "|" cvelopl "|" cdesc
+            if (cgone != "") print "XW|" current_id "|" cgone
         } else {
             print "S|" current_id "|" current_roles "|" current_strategy "|" current_io_dests "|" current_io_tail "|" current_io_redact "|" current_router_timeout "|" current_router_max_turns "|" current_router_max_iterations "|" current_router_retries
         }
@@ -776,8 +707,8 @@ _tpl_parse_stages_v2() {
         current_roles = ""; current_strategy = ""; current_io_dests = ""
         current_io_tail = ""; current_io_redact = ""; current_router_timeout = ""
         current_router_max_turns = ""; current_router_max_iterations = ""; current_router_retries = ""
-        cstages = ""; cmax = ""; conmax = ""; custage = ""; cufield = ""
-        cuop = ""; cuvalue = ""; cplateau = ""; cdiverg = ""; cvelopl = ""; cdesc = ""
+        cstages = ""; cmax = ""; conmax = ""; cgone = ""
+        cplateau = ""; cdiverg = ""; cvelopl = ""; cdesc = ""
         nfb = 0
         in_roles = 0; in_io_dests = 0; in_io_block = 0; in_router_block = 0
         in_stages_list = 0; in_until = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
@@ -833,21 +764,14 @@ _tpl_parse_stages_v2() {
         gsub(/^"|"$/, "", v); gsub(/^'\''|'\''$/, "", v)
         cdesc = v; next
     }
-    in_stages && entry_kind == "cycle" && /^[[:space:]]+until:[[:space:]]*$/ {
+    # Audit C1 (ADR-077): a loop ends by the records; its own exit condition
+    # is refused at load (XW row), its lines skipped.
+    in_stages && entry_kind == "cycle" && /^[[:space:]]+(until|exit_when|abort_when):/ {
+        v = $0; sub(/^[[:space:]]+/, "", v); sub(/:.*$/, "", v)
+        if (cgone == "") cgone = v
         in_until = 1; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
     }
-    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+stage:/ {
-        v = $0; sub(/^[[:space:]]+stage:[[:space:]]*/, "", v); custage = trim(v); next
-    }
-    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+field:/ {
-        v = $0; sub(/^[[:space:]]+field:[[:space:]]*/, "", v); cufield = trim(v); next
-    }
-    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+op:/ {
-        v = $0; sub(/^[[:space:]]+op:[[:space:]]*/, "", v); cuop = trim(v); next
-    }
-    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+value:/ {
-        v = $0; sub(/^[[:space:]]+value:[[:space:]]*/, "", v); cuvalue = trim(v); next
-    }
+    in_stages && entry_kind == "cycle" && in_until && /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:)/ { next }
     in_stages && entry_kind == "cycle" && /^[[:space:]]+plateau:[[:space:]]*$/ { in_plateau = 1; in_until = 0; in_diverg = 0; in_velopl = 0; next }
     in_stages && entry_kind == "cycle" && in_plateau && /^[[:space:]]+window:/ {
         v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cplateau = trim(v); next
@@ -1041,7 +965,6 @@ _tpl_parse_stage_definitions() {
 # ─── _tpl_validate_cycles — enforce ADR-021 invariants ───────────────────────
 # - stages[] is contiguous subsequence of canonical (_TPL_STAGES) order
 # - max_iterations integer 1..10 (REQUIRED)
-# - until.stage MUST be in cycle.stages
 # - cycles MUST NOT overlap each other
 _tpl_validate_cycles() {
     [[ ${#_TPL_CYCLES[@]} -eq 0 ]] && return 0
@@ -1087,8 +1010,8 @@ _tpl_validate_cycles() {
             seen_stage[$s]=1
         done
         local first_pos=-1 last_pos=-1 pos i
-        while IFS= read -r s; do
-            [[ -n "$s" ]] || continue
+        local -a _cl=(); _tpl_flow_leaves_v _cl "$cid"
+        for s in "${_cl[@]}"; do
             pos=-1
             for i in "${!_TPL_STAGES[@]}"; do
                 [[ "${_TPL_STAGES[$i]}" == "$s" ]] && { pos=$i; break; }
@@ -1103,7 +1026,7 @@ _tpl_validate_cycles() {
             fi
             [[ $first_pos -eq -1 ]] && first_pos=$pos
             last_pos=$pos
-        done < <(_tpl_flow_leaves "$cid")
+        done
 
         # Top-level loops must not overlap each other; a nested loop lies inside
         # its outer loop's range by construction.
@@ -1127,118 +1050,7 @@ _tpl_validate_cycles() {
             error "cycle '$cid': max_iterations required integer in 1..10, got: ${max:-<unset>}"
             return 1
         fi
-
-        # #1284 (ADR-047): multi-condition exit_when replaces the single-condition
-        # UNTIL vars. When a combinator is present, validate the N conditions at
-        # this preflight layer (mirroring the runtime check in cycle-orchestrator.sh
-        # _cycle_load_template); otherwise validate the single-condition until.stage.
-        local ew_comb_check_var="_TPL_CYCLE_EXIT_COMBINATOR_${safe}"
-        local ew_comb="${!ew_comb_check_var:-}"
-        if [[ -n "$ew_comb" ]]; then
-            case "$ew_comb" in
-                all|any) : ;;
-                *) error "cycle '$cid': exit_when combinator must be all|any, got: $ew_comb"; return 1 ;;
-            esac
-            local ew_count_var="_TPL_CYCLE_EXIT_COUNT_${safe}"
-            local ew_count="${!ew_count_var:-}"
-            if [[ -z "$ew_count" ]] || ! [[ "$ew_count" =~ ^[0-9]+$ ]] || [[ "$ew_count" -lt 1 ]]; then
-                error "cycle '$cid': exit_when multi-condition count must be integer >=1, got: ${ew_count:-<unset>}"
-                return 1
-            fi
-            local ew_i
-            for (( ew_i=1; ew_i<=ew_count; ew_i++ )); do
-                local _sv="_TPL_CYCLE_EXIT_${ew_i}_STAGE_${safe}"
-                local _fv="_TPL_CYCLE_EXIT_${ew_i}_FIELD_${safe}"
-                local _ov="_TPL_CYCLE_EXIT_${ew_i}_OP_${safe}"
-                local _vv="_TPL_CYCLE_EXIT_${ew_i}_VALUE_${safe}"
-                local ew_s="${!_sv:-}" ew_f="${!_fv:-}" ew_o="${!_ov:-}" ew_v="${!_vv:-}"
-                if [[ -z "$ew_s" || -z "$ew_f" || -z "$ew_o" || -z "$ew_v" ]]; then
-                    error "cycle '$cid': exit_when condition $ew_i: {stage,field,op,value} all required"
-                    return 1
-                fi
-                case "$ew_f" in
-                    verdict|status) : ;;
-                    *) error "cycle '$cid': exit_when condition $ew_i: field must be verdict|status, got: $ew_f"; return 1 ;;
-                esac
-                local _pp; _pp="$(_tpl_predicate_problem "$ew_o" "$ew_v")"
-                if [[ -n "$_pp" ]]; then
-                    error "cycle '$cid': exit_when condition $ew_i (field '$ew_f'): $_pp"; return 1
-                fi
-                local found=0
-                for s in "${cs[@]}"; do
-                    [[ "$s" == "$ew_s" ]] && found=1 && break
-                done
-                if [[ $found -ne 1 ]]; then
-                    error "cycle '$cid': exit_when condition $ew_i: stage '$ew_s' is not in cycle stages (${cs[*]})"
-                    return 1
-                fi
-            done
-        else
-            # Single-condition: until.stage must be set and in cs[].
-            local us_var="_TPL_CYCLE_UNTIL_STAGE_${safe}"
-            local us="${!us_var:-}"
-            if [[ -z "$us" ]]; then
-                error "cycle '$cid': until.stage required"
-                return 1
-            fi
-            local found=0
-            for s in "${cs[@]}"; do
-                [[ "$s" == "$us" ]] && found=1 && break
-            done
-            if [[ $found -ne 1 ]]; then
-                error "cycle '$cid': until.stage '$us' is not in cycle stages (${cs[*]})"
-                return 1
-            fi
-            # [#1760] ADR-027 §5: the until condition's op and value, at load.
-            local uo_var="_TPL_CYCLE_UNTIL_OP_${safe}" uf_var="_TPL_CYCLE_UNTIL_FIELD_${safe}"
-            local uv_var="_TPL_CYCLE_UNTIL_VALUE_${safe}" _up
-            _up="$(_tpl_predicate_problem "${!uo_var:-}" "${!uv_var:-}")"
-            if [[ -n "$_up" ]]; then
-                error "cycle '$cid': until (field '${!uf_var:-}'): $_up"; return 1
-            fi
-        fi
-
-        # [#1760] an abort_when that is declared at all is checked whole: a
-        # missing op once disabled the safety switch silently.
-        local aw_s_var="_TPL_CYCLE_ABORT_WHEN_STAGE_${safe}" aw_f_var="_TPL_CYCLE_ABORT_WHEN_FIELD_${safe}"
-        local aw_o_var="_TPL_CYCLE_ABORT_WHEN_OP_${safe}" aw_v_var="_TPL_CYCLE_ABORT_WHEN_VALUE_${safe}"
-        if [[ -n "${!aw_s_var:-}${!aw_f_var:-}${!aw_o_var:-}${!aw_v_var:-}" ]]; then
-            local _ap; _ap="$(_tpl_predicate_problem "${!aw_o_var:-}" "${!aw_v_var:-}")"
-            if [[ -z "${!aw_s_var:-}" || -z "${!aw_f_var:-}" || -z "${!aw_v_var:-}" ]]; then
-                error "cycle '$cid': abort_when: {stage,field,op,value} all required"; return 1
-            fi
-            if [[ -n "$_ap" ]]; then
-                error "cycle '$cid': abort_when (field '${!aw_f_var:-}'): $_ap"; return 1
-            fi
-        fi
     done
-    return 0
-}
-
-# ADR-027 §5: the eight ops a loop condition may use, spelled as the ADR does.
-_TPL_PREDICATE_OPS="eq neq gt gte lt lte contains matches"
-
-# _tpl_predicate_problem <op> <value> — what is wrong with a loop condition's op
-# and value, in plain words; nothing when they are fine (#1760). Also used by
-# the loop's own check and its evaluators, so the rule is written once.
-_tpl_predicate_problem() {
-    local op="${1:-}" v="${2:-}" set="${_TPL_PREDICATE_OPS// /|}" rc=0
-    if [[ -z "$op" ]]; then
-        printf 'has no op: one of %s is required' "$set"; return 0
-    fi
-    case " $_TPL_PREDICATE_OPS " in
-        *" $op "*) ;;
-        *) printf "op '%s' is not one of %s" "$op" "$set"; return 0 ;;
-    esac
-    case "$op" in
-        gt|gte|lt|lte)
-            [[ "$v" =~ ^-?[0-9]+$ ]] || printf "value '%s' must be a whole number for op '%s'" "$v" "$op" ;;
-        matches)
-            # [[ =~ ]] returns 2 for a pattern that does not compile.
-            # shellcheck disable=SC2319  # that 2 is the condition's own status
-            if [[ "" =~ $v ]]; then rc=0; else rc=$?; fi
-            [[ $rc -eq 2 ]] && printf "value '%s' is not a valid pattern for op 'matches'" "$v" ;;
-    esac
     return 0
 }
 
@@ -1336,7 +1148,7 @@ _tpl_validate_parallel() {
 # Without this folding, a leaf member of an inner cycle that is also the
 # first member of the outer cycle would be absorbed into `cycle:<inner>`
 # and the OUTER cycle would never appear in dispatch, silently dropping
-# the outer-cycle semantics (exit_when, abort_when).
+# the outer loop (its rounds).
 _tpl_build_dispatch_units() {
     _TPL_DISPATCH_UNITS=()
     # Map: stage → immediate enclosing cycle id (if any)
@@ -1796,24 +1608,19 @@ _tpl_translate_new_shape() {
         sec_io_redact = ""; sec_rt = ""; sec_rmt = ""; sec_rmi = ""; sec_rre = ""; sec_blocking = ""; sec_fail_on = ""; sec_requires = ""
         # cycle accumulators
         cyc_flow = ""; cyc_max = ""; cyc_on_max = "continue"
-        cyc_us = ""; cyc_uf = ""; cyc_uo = ""; cyc_uv = ""
-        cyc_as = ""; cyc_af = ""; cyc_ao = ""; cyc_av = ""
+        cyc_gone = ""
         # #2271: a backward-jump key is refused at load (cyc_rb_declared).
         cyc_rb_declared = 0
         cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # #1284 (ADR-047): multi-condition exit_when accumulators.
-        cyc_ew_comb = ""; cyc_ew_n = 0; cyc_ew_cur_s = ""; cyc_ew_cur_f = ""; cyc_ew_cur_o = ""; cyc_ew_cur_v = ""
-        delete cyc_ew_cond_s; delete cyc_ew_cond_f; delete cyc_ew_cond_o; delete cyc_ew_cond_v
-        in_ew_cond = 0
         # ADR-039 (#1130): parallel-group accumulators.
         par_flow = ""; par_max = ""; par_onerr = "continue"; par_agg = ""; in_pflow = 0
         # issue #1295 (ADR-047 §2): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
-        in_cflow = 0; in_exit_when = 0; in_abort_when = 0
+        in_cflow = 0; in_gone = 0
         in_plateau = 0; in_diverg = 0; in_velopl = 0
     }
     function reset_section(    i) {
@@ -1821,42 +1628,23 @@ _tpl_translate_new_shape() {
         sec_roles = ""; sec_strategy = ""; sec_io_dests = ""; sec_io_tail = ""
         sec_io_redact = ""; sec_rt = ""; sec_rmt = ""; sec_rmi = ""; sec_rre = ""; sec_blocking = ""; sec_fail_on = ""; sec_requires = ""
         cyc_flow = ""; cyc_max = ""; cyc_on_max = "continue"
-        cyc_us = ""; cyc_uf = ""; cyc_uo = ""; cyc_uv = ""
-        cyc_as = ""; cyc_af = ""; cyc_ao = ""; cyc_av = ""
+        cyc_gone = ""
         # #2271: a backward-jump key is refused at load (cyc_rb_declared).
         cyc_rb_declared = 0
         cyc_plateau = ""; cyc_diverg = ""; cyc_velopl = ""
         cyc_desc = ""
         cyc_unowned = ""; cyc_stop = ""
-        # #1284 (ADR-047): multi-condition exit_when accumulators.
-        cyc_ew_comb = ""; cyc_ew_n = 0; cyc_ew_cur_s = ""; cyc_ew_cur_f = ""; cyc_ew_cur_o = ""; cyc_ew_cur_v = ""
-        delete cyc_ew_cond_s; delete cyc_ew_cond_f; delete cyc_ew_cond_o; delete cyc_ew_cond_v
-        in_ew_cond = 0
         # ADR-039 (#1130): parallel-group accumulators.
         par_flow = ""; par_max = ""; par_onerr = "continue"; par_agg = ""; in_pflow = 0
         # issue #1295 (ADR-047 §2): map-group accumulators.
         map_over = ""; map_elements = ""; map_max = ""; map_onerr = "continue"; map_agg = ""; map_as = ""; in_map_elems = 0
         nfb = 0
         in_roles = 0; in_io_block = 0; in_io_dests = 0; in_router_block = 0
-        in_cflow = 0; in_exit_when = 0; in_abort_when = 0
+        in_cflow = 0; in_gone = 0
         in_plateau = 0; in_diverg = 0; in_velopl = 0
-    }
-    # #1284 (ADR-047): flush in-flight multi-condition exit_when item.
-    function flush_ew_cond() {
-        if (in_ew_cond && cyc_ew_cur_s != "") {
-            cyc_ew_n++
-            cyc_ew_cond_s[cyc_ew_n] = cyc_ew_cur_s
-            cyc_ew_cond_f[cyc_ew_n] = cyc_ew_cur_f
-            cyc_ew_cond_o[cyc_ew_n] = cyc_ew_cur_o
-            cyc_ew_cond_v[cyc_ew_n] = cyc_ew_cur_v
-            cyc_ew_cur_s = ""; cyc_ew_cur_f = ""; cyc_ew_cur_o = ""; cyc_ew_cur_v = ""
-            in_ew_cond = 0
-        }
     }
     function flush_section(   k) {
         if (cur_key == "" || is_reserved(cur_key)) return
-        # #1284 (ADR-047): finalize in-flight multi-condition exit_when item.
-        flush_ew_cond()
         # Always emit a defs-style row carrying the attr payload — downstream
         # code already merges this into stage_def_row[].
         defs_out = defs_out cur_key "|" sec_roles "|" sec_strategy "|" \
@@ -1873,23 +1661,11 @@ _tpl_translate_new_shape() {
         sec_requires_val[cur_key] = sec_requires
         if (sec_type == "cycle") {
             cyc_data[cur_key] = cyc_flow "|" cyc_max "|" cyc_on_max "|" \
-                                cyc_us "|" cyc_uf "|" cyc_uo "|" cyc_uv "|" \
                                 cyc_plateau "|" cyc_diverg "|" cyc_velopl "|" cyc_desc
-            cyc_abort[cur_key] = cyc_as "|" cyc_af "|" cyc_ao "|" cyc_av
+            if (cyc_gone != "") cyc_gone_v[cur_key] = cyc_gone
             if (cyc_unowned != "") cyc_unowned_v[cur_key] = cyc_unowned
             if (cyc_stop != "") cyc_stop_v[cur_key] = cyc_stop
             if (cyc_rb_declared) cyc_rb_seen[cur_key] = 1
-            # #1284 (ADR-047): stash multi-condition exit_when data.
-            if (cyc_ew_comb != "" && cyc_ew_n > 0) {
-                cyc_ew_combinator[cur_key] = cyc_ew_comb
-                cyc_ew_count[cur_key] = cyc_ew_n
-                for (k = 1; k <= cyc_ew_n; k++) {
-                    cyc_ew_s[cur_key, k] = cyc_ew_cond_s[k]
-                    cyc_ew_f[cur_key, k] = cyc_ew_cond_f[k]
-                    cyc_ew_o[cur_key, k] = cyc_ew_cond_o[k]
-                    cyc_ew_v[cur_key, k] = cyc_ew_cond_v[k]
-                }
-            }
         }
         # ADR-039 (#1130): stash parallel-group data for IP| emission.
         # Phase 1 (ADR-040 §3): par_agg carries the `aggregate:` declaration so the
@@ -2045,7 +1821,7 @@ _tpl_translate_new_shape() {
                 if ($0 ~ /\[/) {
                     cyc_flow = strip_inline_list($0); in_cflow = 0
                 } else { in_cflow = 1 }
-                in_exit_when = 0; in_abort_when = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
+                in_gone = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0
                 next
             }
             if (in_cflow && $0 ~ /^[[:space:]]+-[[:space:]]/) {
@@ -2079,97 +1855,34 @@ _tpl_translate_new_shape() {
                 cyc_desc = v; next
             }
             if ($0 ~ /^[[:space:]]+plateau:[[:space:]]*$/) {
-                in_plateau = 1; in_exit_when = 0; in_abort_when = 0; in_cflow = 0; in_velopl = 0; next
+                in_plateau = 1; in_gone = 0; in_cflow = 0; in_velopl = 0; next
             }
             if (in_plateau && $0 ~ /^[[:space:]]+window:/) {
                 v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_plateau = trim(v); next
             }
             if ($0 ~ /^[[:space:]]+divergence:[[:space:]]*$/) {
-                in_diverg = 1; in_exit_when = 0; in_abort_when = 0; in_cflow = 0; in_plateau = 0; in_velopl = 0; next
+                in_diverg = 1; in_gone = 0; in_cflow = 0; in_plateau = 0; in_velopl = 0; next
             }
             if (in_diverg && $0 ~ /^[[:space:]]+window:/) {
                 v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_diverg = trim(v); next
             }
             if ($0 ~ /^[[:space:]]+velocity_plateau:[[:space:]]*$/) {
-                in_velopl = 1; in_exit_when = 0; in_abort_when = 0; in_cflow = 0; in_plateau = 0; in_diverg = 0; next
+                in_velopl = 1; in_gone = 0; in_cflow = 0; in_plateau = 0; in_diverg = 0; next
             }
             if (in_velopl && $0 ~ /^[[:space:]]+window:/) {
                 v = $0; sub(/^[[:space:]]+window:[[:space:]]*/, "", v); cyc_velopl = trim(v); next
             }
-            if ($0 ~ /^[[:space:]]+exit_when:[[:space:]]*$/) {
-                in_exit_when = 1; in_abort_when = 0; in_cflow = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
-            }
-            if ($0 ~ /^[[:space:]]+abort_when:[[:space:]]*$/) {
-                in_abort_when = 1; in_exit_when = 0; in_cflow = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
-            }
             # #2271 (ADR-068): the key is refused at load — nested loops replace it.
             if ($0 ~ /^[[:space:]]+route_back:/) { cyc_rb_declared = 1; next }   # #2271 refusal
-            # #1284 (ADR-047): single-condition handlers must NOT fire once an
-            # all:/any: combinator has been seen (cyc_ew_comb != ""), otherwise a
-            # a block-form condition field:/op:/value: continuation line would be
-            # consumed here — corrupting cyc_uf/cyc_uo/cyc_uv and losing the row.
-            if (in_exit_when && cyc_ew_comb == "" && $0 ~ /^[[:space:]]+stage:/) {
-                v = $0; sub(/^[[:space:]]+stage:[[:space:]]*/, "", v); cyc_us = trim(v); next
+            # Audit C1 (ADR-077): a loop ends by the records; its own exit
+            # condition is refused at load (XW row), its lines skipped.
+            if ($0 ~ /^[[:space:]]+(exit_when|until|abort_when):/) {
+                v = $0; sub(/^[[:space:]]+/, "", v); sub(/:.*$/, "", v)
+                if (cyc_gone == "") cyc_gone = v
+                in_gone = 1; in_cflow = 0; in_plateau = 0; in_diverg = 0; in_velopl = 0; next
             }
-            if (in_exit_when && cyc_ew_comb == "" && $0 ~ /^[[:space:]]+field:/) {
-                v = $0; sub(/^[[:space:]]+field:[[:space:]]*/, "", v); cyc_uf = trim(v); next
-            }
-            if (in_exit_when && cyc_ew_comb == "" && $0 ~ /^[[:space:]]+op:/) {
-                v = $0; sub(/^[[:space:]]+op:[[:space:]]*/, "", v); cyc_uo = trim(v); next
-            }
-            if (in_exit_when && cyc_ew_comb == "" && $0 ~ /^[[:space:]]+value:/) {
-                v = $0; sub(/^[[:space:]]+value:[[:space:]]*/, "", v); cyc_uv = trim(v); next
-            }
-            # #1284 (ADR-047): multi-condition exit_when — combinator line.
-            if (in_exit_when && $0 ~ /^[[:space:]]+(all|any):[[:space:]]*$/) {
-                v = $0; sub(/^[[:space:]]+/, "", v); sub(/:[[:space:]]*$/, "", v)
-                cyc_ew_comb = v; in_ew_cond = 0; next
-            }
-            # Inline list item: - { stage: X, field: Y, op: Z, value: W }
-            if (in_exit_when && cyc_ew_comb != "" && $0 ~ /^[[:space:]]+-[[:space:]]*\{/) {
-                flush_ew_cond()
-                line = $0; sub(/^[[:space:]]+-[[:space:]]*\{?/, "", line); sub(/\}.*$/, "", line)
-                n = split(line, kv, /,[[:space:]]*/)
-                for (i = 1; i <= n; i++) {
-                    split(kv[i], pair, /:[[:space:]]*/); key = trim(pair[1]); val = trim(pair[2])
-                    if (key == "stage") cyc_ew_cur_s = val
-                    if (key == "field") cyc_ew_cur_f = val
-                    if (key == "op")    cyc_ew_cur_o = val
-                    if (key == "value") cyc_ew_cur_v = val
-                }
-                in_ew_cond = 1; next
-            }
-            # Block-form list item: `- stage: X` (next line after `- `)
-            if (in_exit_when && cyc_ew_comb != "" && $0 ~ /^[[:space:]]+-[[:space:]]+stage:/) {
-                flush_ew_cond()
-                v = $0; sub(/^[[:space:]]+-[[:space:]]+stage:[[:space:]]*/, "", v); cyc_ew_cur_s = trim(v)
-                in_ew_cond = 1; next
-            }
-            # Continuation fields within a block-form condition item.
-            if (in_exit_when && in_ew_cond && $0 ~ /^[[:space:]]+stage:/) {
-                v = $0; sub(/^[[:space:]]+stage:[[:space:]]*/, "", v); cyc_ew_cur_s = trim(v); next
-            }
-            if (in_exit_when && in_ew_cond && $0 ~ /^[[:space:]]+field:/) {
-                v = $0; sub(/^[[:space:]]+field:[[:space:]]*/, "", v); cyc_ew_cur_f = trim(v); next
-            }
-            if (in_exit_when && in_ew_cond && $0 ~ /^[[:space:]]+op:/) {
-                v = $0; sub(/^[[:space:]]+op:[[:space:]]*/, "", v); cyc_ew_cur_o = trim(v); next
-            }
-            if (in_exit_when && in_ew_cond && $0 ~ /^[[:space:]]+value:/) {
-                v = $0; sub(/^[[:space:]]+value:[[:space:]]*/, "", v); cyc_ew_cur_v = trim(v); next
-            }
-            if (in_abort_when && $0 ~ /^[[:space:]]+stage:/) {
-                v = $0; sub(/^[[:space:]]+stage:[[:space:]]*/, "", v); cyc_as = trim(v); next
-            }
-            if (in_abort_when && $0 ~ /^[[:space:]]+field:/) {
-                v = $0; sub(/^[[:space:]]+field:[[:space:]]*/, "", v); cyc_af = trim(v); next
-            }
-            if (in_abort_when && $0 ~ /^[[:space:]]+op:/) {
-                v = $0; sub(/^[[:space:]]+op:[[:space:]]*/, "", v); cyc_ao = trim(v); next
-            }
-            if (in_abort_when && $0 ~ /^[[:space:]]+value:/) {
-                v = $0; sub(/^[[:space:]]+value:[[:space:]]*/, "", v); cyc_av = trim(v); next
-            }
+            if (in_gone && $0 ~ /^[[:space:]]+(-|stage:|field:|op:|value:|all:|any:)/) next
+            in_gone = 0
         }
 
         # ── parallel-only (ADR-039 #1130) ────────────────────────────────────
@@ -2326,22 +2039,13 @@ _tpl_translate_new_shape() {
         }
         d = cyc_data[k]
         print "IC|" k "|" d
-        aw = cyc_abort[k]
-        if (aw != "" && aw != "|||") print "AW|" k "|" aw
         if (cyc_rb_seen[k]) print "RB|" k   # #2271 refusal
-        # #1284 (ADR-047): multi-condition exit_when row.
-        if (cyc_ew_combinator[k] != "" && cyc_ew_count[k] + 0 > 0) {
-            ew_row = k "|" cyc_ew_combinator[k] "|" cyc_ew_count[k]
-            for (j = 1; j <= cyc_ew_count[k]; j++) {
-                ew_row = ew_row "|" cyc_ew_s[k, j] "|" cyc_ew_f[k, j] "|" cyc_ew_o[k, j] "|" cyc_ew_v[k, j]
-            }
-            print "EW|" ew_row
-        }
+        if (cyc_gone_v[k] != "") print "XW|" k "|" cyc_gone_v[k]   # audit C1 refusal
         # A removed key, emitted so the loader refuses it.
         if (cyc_unowned_v[k] != "") print "UO|" k "|" cyc_unowned_v[k]
     }
     function extract_cyc_flow(k,    d) {
-        # cyc_data[k] = cyc_flow|cmax|conmax|cus|cuf|cuo|cuv|cplateau|cdiverg|cyc_velopl
+        # cyc_data[k] = cyc_flow|cmax|conmax|cplateau|cdiverg|cyc_velopl|cdesc
         d = cyc_data[k]
         sub(/\|.*$/, "", d)
         return d
@@ -2349,10 +2053,10 @@ _tpl_translate_new_shape() {
     ' "$file"
 }
 
-# _tpl_flow_leaves <cycle_id> — the leaf stages of a loop in the order they
+# _tpl_flow_leaves_v <array> <cycle_id> — appends to <array> the leaf stages of a loop in the order they
 # run: inner loops and parallel groups expanded where they sit in its flow.
-_tpl_flow_leaves() {
-    local c="$1" v m c2 is_cyc
+_tpl_flow_leaves_v() {
+    local -n _tfl="$1"; local c="$2" v m c2 is_cyc; local -a ms2=()
     v="_TPL_CYCLE_STAGES_${c//-/_}"
     local -a ms=()
     IFS=',' read -r -a ms <<< "${!v:-}"
@@ -2361,15 +2065,15 @@ _tpl_flow_leaves() {
         is_cyc=0
         for c2 in "${_TPL_CYCLES[@]}"; do [[ "$c2" == "$m" ]] && { is_cyc=1; break; }; done
         if [[ $is_cyc -eq 1 ]]; then
-            _tpl_flow_leaves "$m"
+            _tpl_flow_leaves_v "$1" "$m"
             continue
         fi
         v="_TPL_PARALLEL_FLOW_${m//-/_}"
         if [[ -n "${!v:-}" ]]; then
-            printf '%s\n' ${!v//,/ }
+            IFS=',' read -r -a ms2 <<< "${!v}"; _tfl+=("${ms2[@]}")
             continue
         fi
-        printf '%s\n' "$m"
+        _tfl+=("$m")
     done
 }
 
@@ -2388,11 +2092,11 @@ _tpl_order_by_flow() {
     done
     for c in "${_TPL_CYCLES[@]}"; do
         [[ -n "${_nested[$c]:-}" ]] && continue
-        i=0
-        while IFS= read -r m; do
-            [[ -n "$m" && -z "${_top[$m]:-}" ]] || continue
+        i=0; local -a _cl=(); _tpl_flow_leaves_v _cl "$c"
+        for m in "${_cl[@]}"; do
+            [[ -z "${_top[$m]:-}" ]] || continue
             _top[$m]="$c"; _rank[$m]=$i; i=$((i + 1))
-        done < <(_tpl_flow_leaves "$c")
+        done
     done
     local -a out=() block=()
     local row id cur="" r

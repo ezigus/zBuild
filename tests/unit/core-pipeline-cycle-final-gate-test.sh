@@ -113,11 +113,6 @@ verify_loop:
   flow:
     - design
     - checker
-  exit_when:
-    stage: checker
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: halt
 design:

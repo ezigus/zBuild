@@ -17,11 +17,13 @@
 #
 # Scenario:
 #   outer max=2 / inner max=2
-#   inner ALWAYS fails (build verdict=fail, hits max_iter, returns rc=1)
-#   outer iter 1: inner runs → max_iter, then review verdict=request_changes
+#   inner: test's finding for build is open after inner round 1 and closed
+#          in inner round 2, so each inner run takes both its rounds (audit
+#          C1: a loop ends by its records)
+#   outer iter 1: inner runs 2 rounds, then review keeps its own finding open
 #                 → outer doesn't converge, no abort, continues to iter 2
 #   outer iter 2: inner runs AGAIN — must start at iter=1, history truncated
-#                 then review verdict=approve → outer converges
+#                 then review closes its finding → outer converges
 #
 # Assertions:
 #   - inner cycle.start fires TWICE (once per outer iter)
@@ -72,11 +74,6 @@ build_review_cycle:
   flow:
     - build_test_cycle
     - review
-  exit_when:
-    stage: review
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 2
   on_max: continue
 
@@ -85,11 +82,6 @@ build_test_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 2
   on_max: continue
 
@@ -114,23 +106,22 @@ EOF
 # #944 anti-pattern of advisory-review-rescuing failing tests.
 # Outer's review flips: outer iter 1 → request_changes (forces outer iter 2),
 # outer iter 2 → approve (forces convergence).
+# review: a test stage of the outer loop that keeps records (audit C1).
+zb_test_hold_stage review:RV:finding,issue-text:reviewer
+ART="$ZBUILD_STATE_DIR/artifacts"
 _OUTER_ITER_OBSERVED=0
 cycle_dispatch_stage() {
-    local stage="$1"
+    local stage="$1" iter="$2"
+    _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_VERDICT_RAW="pass"
     case "$stage" in
-        build|test)
-            _CYCLE_DISPATCH_VERDICT="pass"
-            _CYCLE_DISPATCH_VERDICT_RAW="pass"
+        test)
+            if (( iter < 2 )); then zb_test_hold_loop "$ART" test change open
+            else zb_test_hold_loop "$ART" test change close; fi
             ;;
         review)
             _OUTER_ITER_OBSERVED=$(( _OUTER_ITER_OBSERVED + 1 ))
-            if [[ $_OUTER_ITER_OBSERVED -eq 1 ]]; then
-                _CYCLE_DISPATCH_VERDICT="fail"
-                _CYCLE_DISPATCH_VERDICT_RAW="request_changes"
-            else
-                _CYCLE_DISPATCH_VERDICT="pass"
-                _CYCLE_DISPATCH_VERDICT_RAW="approve"
-            fi
+            if [[ $_OUTER_ITER_OBSERVED -eq 1 ]]; then zb_test_hold_loop "$ART" review issue-text open
+            else zb_test_hold_loop "$ART" review issue-text close; fi
             ;;
     esac
     _CYCLE_DISPATCH_STATUS="complete"
@@ -146,7 +137,7 @@ set +e; cycle_orchestrator_run "build_review_cycle" "$ZBUILD_STATE_DIR" "$STATE_
 
 print_test_section "outer iter 2 entered and converges"
 
-assert_eq "T1: outer cycle converges rc=0 (review approve on iter 2)" "0" "$rc"
+assert_eq "T1: outer cycle converges rc=0 (review closes its finding on iter 2)" "0" "$rc"
 assert_eq "T2: review was called twice (one per outer iter)" "2" "$_OUTER_ITER_OBSERVED"
 
 print_test_section "inner cycle resets across outer iters"
@@ -164,7 +155,7 @@ inner_complete_count=$(jq -c 'select(.type=="cycle.complete" and .data.cycle_id=
 assert_eq "T5: inner cycle.complete emitted twice" "2" "$inner_complete_count"
 
 inner_reasons=$(jq -r 'select(.type=="cycle.complete" and .data.cycle_id=="build_test_cycle") | .data.reason' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sort -u)
-assert_eq "T6: both inner runs terminated reason=max_iterations" "max_iterations" "$inner_reasons"
+assert_eq "T6: both inner runs ended converged, in their round 2" "converged" "$inner_reasons"
 
 # T7: inner cycle.iteration.complete events — should be 4 total (2 iters × 2 outer iters).
 inner_iter_complete_count=$(jq -c 'select(.type=="cycle.iteration.complete" and .data.cycle_id=="build_test_cycle")' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')
@@ -208,7 +199,7 @@ assert_eq "T14: outer member dispatch order is build_test_cycle,review,build_tes
 
 # Inner cycle's dispatch.complete on iter 1 (after inner returns rc=1) records verdict=fail.
 inner_member_complete_verdicts=$(jq -r 'select(.type=="cycle.member.dispatch.complete" and .data.cycle_id=="build_review_cycle" and .data.member=="build_test_cycle") | .data.verdict' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | sort -u)
-assert_eq "T15: inner_cycle dispatch.complete verdict=fail (max_iter mapping)" "fail" "$inner_member_complete_verdicts"
+assert_eq "T15: inner_cycle dispatch.complete verdict=pass (it converged)" "pass" "$inner_member_complete_verdicts"
 
 print_test_results
 cleanup_test_env

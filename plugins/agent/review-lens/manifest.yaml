@@ -124,6 +124,10 @@ records:
         description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
         raise_when: "never: the lens raises it itself"
         fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
+      note:
+        description: "a problem the lens does not hold against the change: the code before the change already did it, or it is below the severity the template fails on; it waits on no one and goes on the pull request and the issue for a person"
+        raise_when: "never: the lens makes a finding a note itself"
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
       question:
         description: "words of the issue that could be read two ways, with the reading the lens assumed"
         raise_when: "never: the lens raises it itself"

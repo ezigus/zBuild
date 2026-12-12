@@ -936,7 +936,6 @@ _pipeline_status_glyph() {
     local status="${1:-}"
     case "$status" in
         complete|success)                        verdict_glyph "pass" ;;
-        complete_unconverged)                    verdict_glyph "warn" ;;
         failed|interrupted|aborted|timed_out)    verdict_glyph "fail" ;;
         preflight_failed)                        verdict_glyph "warn" ;;
         *)                                       printf '%s' "?" ;;
@@ -950,7 +949,6 @@ _pipeline_status_color() {
     local status="${1:-}"
     case "$status" in
         complete|success)                        verdict_color "pass" ;;
-        complete_unconverged)                    verdict_color "warn" ;;
         failed|interrupted|aborted|timed_out)    verdict_color "fail" ;;
         preflight_failed)                        verdict_color "warn" ;;
         *)                                       printf '%s' "${YELLOW:-}" ;;
@@ -1026,7 +1024,6 @@ _render_pipeline_end() {
     local word
     case "$status" in
         success|complete)        word="complete" ;;
-        complete_unconverged)    word="complete_unconverged" ;;
         failed)                  word="failed" ;;
         interrupted)             word="interrupted" ;;
         aborted)                 word="aborted" ;;
@@ -3111,7 +3108,7 @@ main() {
             *)
                 _set_pipeline_status "$_ea_state" "interrupted"
                 # #612 / Wave 15-F (#686): the postmortem event stream answers
-                # "was this Ctrl-C / kill / an abort_when?" from the reason.
+                # "was this Ctrl-C / kill?" from the reason.
                 _RUNNER_SIGINT_RECEIVED=1
                 _RUNNER_ABORT_REASON="$_ea_word"
                 eb_emit_event "pipeline.aborted" "$_ea_unit" \
@@ -3214,18 +3211,9 @@ main() {
         runner_read_stage_verdict_v _CYCLE_DISPATCH_VERDICT "$state_dir" "$_cd_manifest" "$_cd_stage" "$_cd_rc" 2>/dev/null \
             || _CYCLE_DISPATCH_VERDICT="missing"
         # Wave 19-A (#717): _CYCLE_DISPATCH_VERDICT_RAW is the parallel RAW
-        # verdict (e.g. "approve", "request_changes", "block") consumed by the
-        # cycle orchestrator's exit_when / abort_when / until predicates which
-        # compare against the RAW template-declared value. Without this
-        # separate channel, exit_when on review.verdict==approve never matches
-        # (the classifier collapses approve→pass) and build_review_cycle runs to
-        # max_iterations instead of converging cleanly (dogfood
-        # 20260605055348-2232 symptom: pipeline ran ~10m, review approved,
-        # then external interruption — but the cycle was structurally
-        # unconvergeable regardless of the interrupt). Diagnostic events
-        # (stage.verdict.missing, pipeline.indicator.unknown_verdict) are
-        # emitted by the CLASSIFIED runner_read_stage_verdict call above —
-        # the raw call here is side-effect-free and won't duplicate them.
+        # verdict, read by a leaf stage's halt rule (_runner_leaf_verdict_halt);
+        # a loop never reads a verdict (audit C1). Side-effect-free: the
+        # classified call above emits the diagnostic events.
         runner_read_stage_verdict_raw_v _CYCLE_DISPATCH_VERDICT_RAW "$state_dir" "$_cd_manifest" "$_cd_stage" "$_cd_rc" 2>/dev/null \
             || _CYCLE_DISPATCH_VERDICT_RAW="missing"
         [[ -z "$_CYCLE_DISPATCH_VERDICT_RAW" ]] && _CYCLE_DISPATCH_VERDICT_RAW="missing"
@@ -3590,14 +3578,13 @@ main() {
                     fi
                     # #511 Pin 7 / #527 / #528 — halt-vs-continue, by outcome:
                     # converged   → CONTINUE; happy path.
-                    # unconverged → CONTINUE; review gate runs;
-                    #               mark _RUNNER_CYCLE_UNCONVERGED=1 (max_iterations,
-                    #               plateau, divergence). `on_max: halt` stops (#2241).
-                    # interrupted → HALT; status=interrupted. Config invalid, blocked
-                    #               (#528: upstream input structurally broken, review
-                    #               does NOT run).
-                    # failed      → HALT; status=failed. ADR-013: a blocking member
-                    #               failed, or the loop ran out with tests failing.
+                    # unconverged → CONTINUE; out of rounds with something still
+                    #               waiting: mark _RUNNER_CYCLE_UNCONVERGED=1.
+                    #               `on_max: halt` stops (#2241).
+                    # interrupted → HALT; status=interrupted (config invalid).
+                    # failed      → HALT; status=failed. ADR-013: a member that
+                    #               stops the run failed, or the records cannot
+                    #               be read (audit C1).
                     # aborted     → HALT on the recorded abort word (ADR-025):
                     #               sigint/sigterm/cycle_abort → interrupted;
                     #               llm_unavailable/llm_rate_limited/scope_too_large
@@ -3633,29 +3620,15 @@ main() {
                         # populated by the template parser.
                         local _on_max_var="_TPL_CYCLE_ON_MAX_${_cyc_id//-/_}"
                         _RUNNER_CYCLE_UNCONVERGED_ON_MAX="${!_on_max_var:-abort}"
-                        # Propagate the cycle's unconverged signal as the until-stage
-                        # failure (typically `test`) so review's `_review_derive_test_status`
-                        # sees an unambiguous failure. Without this, review's #485
-                        # coercion may default to "unknown" depending on whether the
-                        # test plugin wrote test-results.json before the cycle bailed.
-                        # ADR-021 amendment (#527): runner sets stage_statuses[<until>]=failed
-                        # so review's ADR-019 fail-closed gate has a clean signal.
-                        local _until_stage_var="_TPL_CYCLE_UNTIL_STAGE_${_cyc_id//-/_}"
-                        local _until_stage="${!_until_stage_var:-test}"
-                        # #766: _update_stage_status may fail when the until-stage
-                        # isn't yet in stage_statuses (e.g., it's a cycle member).
-                        # Best-effort; the cycle.unconverged event below is the
-                        # durable signal.
-                        _update_stage_status "$state_file" "$_until_stage" "failed" || true
                         eb_emit_event "cycle.unconverged" \
                             "cycle_id=$_cyc_id" \
                             "iter=${_CYCLE_LAST_ITERATIONS:-0}" \
                             "reason=$_CYCLE_LAST_TERMINATED_REASON" \
                             "run_id=$_runner_run_id" "issue=$_runner_issue" \
                             2>/dev/null || true
-                        # #938: gate the message on on_max so it matches the
-                        # status _runner_compute_final_status computes (continue
-                        # + downstream approve → complete, not failed).
+                        # #938: the message matches what happens next: with
+                        # on_max: continue the run's outcome is what is still
+                        # open at its end (audit C1).
                         # #2241: `on_max: halt` STOPS the run here. Until now every
                         # unconverged cycle fell through to the next unit and halt
                         # only changed the final label — #1842's design never passed
@@ -3923,47 +3896,24 @@ main() {
                     ;;
             esac
         done
-        # #527: when any cycle terminated unconverged (rc∈{1,2,3}), the pipeline
-        # outcome USED TO BE always `failed`. #796 / ADR-021 v3 R1 amends this:
-        # on_max=continue MUST NOT propagate to terminal failure. The
-        # aggregator now honors per-cycle on_max semantics + downstream
-        # success. The cycle.unconverged event still fires for forensics.
-        #
-        # #2368: an unconverged loop is a run that did not pass. The `approve`
-        # rescue is gone — no stage can write `approve` since #2366.
-        local _downstream_success=1
-        [[ "${_RUNNER_CYCLE_UNCONVERGED:-0}" -eq 1 ]] && _downstream_success=0
-
-        local _final_status=""
-        _runner_compute_final_status \
-            "${_RUNNER_CYCLE_UNCONVERGED:-0}" \
-            "$_RUNNER_CYCLE_UNCONVERGED_ON_MAX" \
-            "$_downstream_success" \
-            _final_status
-
+        # Audit C1 (ADR-077; decided with the user 2026-12-12): the run succeeds
+        # when every record is done, and otherwise fails listing what is open
+        # and which stage each waits on. A loop out of rounds is no failure by
+        # itself; records that cannot be read are never taken as done.
+        local _run_open="" _final_status=""
+        if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
+            _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
+        fi
+        _runner_compute_final_status "$_run_open" _final_status
         if [[ "$_final_status" == "failed" ]]; then
             _set_pipeline_status "$state_file" "failed"
             eb_emit_event "pipeline.end" "status=failed" \
-                "cycle=$_RUNNER_CYCLE_UNCONVERGED_ID" \
-                "reason=$_RUNNER_CYCLE_UNCONVERGED_REASON" \
+                "reason=open: ${_run_open//$'\n'/; }" \
                 "run_id=$_runner_run_id" "issue=$_runner_issue"
+            _render_pipeline_end "failed"
             _runner_ended=true
-            error "Pipeline failed — cycle '$_RUNNER_CYCLE_UNCONVERGED_ID' did not pass: the run $(run_end_words "$_RUNNER_CYCLE_UNCONVERGED_REASON" 0); run_id=$_runner_run_id"
+            error "Pipeline failed — still open at the run's end: ${_run_open//$'\n'/; }; run_id=$_runner_run_id"
             return 1
-        fi
-
-        # #1479: distinguish complete vs complete_unconverged for the final stamp.
-        if [[ "$_final_status" == "complete_unconverged" ]]; then
-            _set_pipeline_status "$state_file" "complete_unconverged"
-            eb_emit_event "pipeline.end" "status=complete_unconverged" \
-                "cycle=$_RUNNER_CYCLE_UNCONVERGED_ID" \
-                "reason=$_RUNNER_CYCLE_UNCONVERGED_REASON" \
-                "run_id=$_runner_run_id" "issue=$_runner_issue"
-            _render_pipeline_end "complete_unconverged"
-            _runner_ended=true
-            warn "Pipeline complete_unconverged — cycle '$_RUNNER_CYCLE_UNCONVERGED_ID' did not converge (reason=$_RUNNER_CYCLE_UNCONVERGED_REASON), on_max=continue allowed fall-through"
-            success "Pipeline complete_unconverged — run_id=$_runner_run_id"
-            return 0
         fi
 
         _set_pipeline_status "$state_file" "complete"

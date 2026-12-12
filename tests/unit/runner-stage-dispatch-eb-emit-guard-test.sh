@@ -155,8 +155,10 @@ _got_stage="$(jq -r '.stage_statuses.intake // "absent"' "$_state" 2>/dev/null)"
 assert_eq "S2 #547: stage.start fail — intake dispatched (max_iterations) [#746]" \
     "complete" "$_got_stage"
 _got_status="$(jq -r '.status' "$_state" 2>/dev/null)"
-assert_eq "S2 #547: stage.start fail — pipeline_status=failed" \
-    "failed" "$_got_status"
+# Audit C1: a loop out of rounds is no failure by itself; nothing is open at
+# the run's end, so the run is complete.
+assert_eq "S2 #547: stage.start fail — pipeline_status=complete (nothing open)" \
+    "complete" "$_got_status"
 _assert_warn_and_no_abort "S2 #547" "$_dir" "stage.start"
 
 # ─── S3: eb_emit_event stage.complete fails — must warn, pipeline completes ──

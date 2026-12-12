@@ -122,7 +122,7 @@ cycles:               # NEW overlay
 *Amended 2026-10-15:* a loop that ends on several conditions (`exit_when` `all:`/`any:`) has no single
 "until" stage, so each history row's `verdict` and `status` name every condition's stage and its
 outcome — `"verdict":"design-gate=fail spec-coverage=pass"` — instead of `missing` (#1801 run
-38554963653). Enforced by `tests/unit/cycle-history-multi-exit-test.sh` H1.
+38554963653). (Its test went with the predicate, audit C1.)
 
 Older state files without `.cycle_iterations` are upgraded in-place by the
 defensive `(.cycle_iterations //= {})` init in every mutator.
@@ -407,7 +407,7 @@ emitted between `cycle.iteration.complete` and `cycle.complete reason=blocked`.
 
 **State enum extension:** `cycle_iterations[X].status ∈ {..., blocked}`.
 
-**Amended 2026-11-07 (#2487): an unusable member does not block.** A member whose verdict is `error` because its output could not be used (disposition `unusable`), after its own retry (ADR-054 §6a), is run again the next round, within `max_iterations`. It is not a stage that cannot recover. On #1805 run 42397891946 issue-acceptance's one unusable reply blocked the build loop after round 1, so build never got the round that fixes the two tests it broke. Enforced by `tests/integration/cycle-blocked-real-artifact-test.sh` C1–C3 (B1–B9 still block on `broken`).
+**Amended 2026-11-07 (#2487): an unusable member does not block.** A member whose verdict is `error` because its output could not be used (disposition `unusable`), after its own retry (ADR-054 §6a), is run again the next round, within `max_iterations`. It is not a stage that cannot recover. On #1805 run 42397891946 issue-acceptance's one unusable reply blocked the build loop after round 1, so build never got the round that fixes the two tests it broke. (Superseded by audit C1: no verdict blocks a loop; its test went with the blocked stop.)
 
 **Fail-CLOSED handling:** jq parse failure on verdicts blob → emit
 `cycle.metric.invalid metric=blocked_eval reason=jq_failed`, treat as
@@ -1017,3 +1017,7 @@ ADR-068 supersedes the rc 11 `route_back` row of this ADR's terminal table. An i
 ## Amendment 2026-11-09 (#2508) — no `blocked_on_scope`
 
 Build has no file list (ADR-030 §8): it may change any file outside the test folders, and a change inside them is put back. So a cycle has no scope request to resolve, and `blocked_on_scope` is no longer a terminal reason; the precedence list above reads `until > cycle_abort > velocity_plateau > max_iterations > plateau (tuple) > divergence > blocked > signal`. Build no longer derives a write scope from design.md.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
+
+Superseded: a loop's `until:` predicate (§2), its history row's verdict and status read from the until stage, the termination priority list, the blocked stop on a verdict, the mid-flight and member-unfinished convergence suppression (#1208, #2032), the out-of-rounds split on test verdicts, the member `terminal` disposition stop and the no-committed-changes guard (#1265). A loop ends when nothing open waits on a stage in it, read from the records; out of rounds with something still waiting it is `unconverged`, naming what waits, and `on_max` says whether the run goes on. The run succeeds when every record is done (`complete_unconverged` is gone). See ADR-077, amendment 2026-12-12 (PR C1), and its Enforced by.

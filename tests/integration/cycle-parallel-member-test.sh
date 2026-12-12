@@ -52,11 +52,6 @@ build_gate_cycle:
   type: cycle
   flow:
     - gates
-  exit_when:
-    stage: gates
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -92,6 +87,12 @@ RAN_DIR="$TEST_TEMP_DIR/ran"; rm -rf "$RAN_DIR"; mkdir -p "$RAN_DIR"
 parallel_dispatch_stage() {
     local member="$1"
     : > "$RAN_DIR/${member}.iter${ZBUILD_CYCLE_ITER:-0}"
+    # test's finding for build is open after round 1, closed in round 2 (audit
+    # C1: the loop ends by its records).
+    if [[ "$member" == "test" ]]; then
+        zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change \
+            "$([[ "${ZBUILD_CYCLE_ITER:-1}" == "1" ]] && echo open || echo close)"
+    fi
     if [[ "$member" == "build" && "${ZBUILD_CYCLE_ITER:-1}" == "1" ]]; then
         _PARALLEL_DISPATCH_VERDICT="fail"; _PARALLEL_DISPATCH_STATUS="failed"
         return 1
@@ -122,11 +123,11 @@ assert_contains "T1: _TPL_STAGES includes test" "${_TPL_STAGES[*]}" "test"
 assert_eq "T1: _TPL_STAGE_TYPE_gates=parallel" "parallel" "${_TPL_STAGE_TYPE_gates:-}"
 
 # ── T2: run the cycle. Group runs each iter; verdict drives exit_when.
-print_test_section "T2: cycle runs the group; group verdict drives exit_when"
+print_test_section "T2: cycle runs the group; the records end the loop"
 set +e
 cycle_orchestrator_run "build_gate_cycle" "$ZBUILD_STATE_DIR" "$STATE_FILE"; rc=$?
 set -e
-assert_eq "T2: cycle rc=0 (converged via group verdict)" "0" "$rc"
+assert_eq "T2: cycle rc=0 (converged: nothing waits after round 2)" "0" "$rc"
 assert_eq "T2: terminated reason=converged" "converged" "$_CYCLE_LAST_TERMINATED_REASON"
 assert_eq "T2: converged on iteration 2" "2" "$_CYCLE_LAST_ITERATIONS"
 

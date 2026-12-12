@@ -219,11 +219,10 @@ assert_eq "[A15] ...and is no longer told to run nothing at all" "0" "$(grep -c 
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
-_req=""
-for (( i = 1; i <= ${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-0}; i++ )); do
-    v="_TPL_CYCLE_EXIT_${i}_STAGE_build_test_cycle"; _req+="${!v} "
-done
-assert_contains "[A5] the build loop requires test-author to pass" "$_req" "test-author "
+_req=" "
+_lv0=(); _tpl_flow_leaves_v _lv0 build_test_cycle; _req+="${_lv0[*]} "
+# Audit C1: what waits on test-author holds the loop while it is a stage of it.
+assert_contains "[A5] test-author is a stage of the build loop" "$_req" " test-author "
 assert_eq "[A5] spec-correspondence is no longer a stage" "" "${_TPL_STAGE_ROLES_spec_correspondence:-}"
 assert_eq "[A5] ...nor a plugin" "absent" "$([[ -d "$REPO_ROOT/plugins/agent/spec-correspondence" ]] && echo present || echo absent)"
 

@@ -21,11 +21,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - probe
-  exit_when:
-    stage: probe
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -35,11 +30,6 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 

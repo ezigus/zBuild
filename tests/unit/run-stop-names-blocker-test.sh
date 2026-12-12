@@ -21,6 +21,8 @@
 # B5 [change] the status header of a run that ended says why — the end words —
 #             and names each blocker by its id, with no aborted event
 # B6 [guard]  a running run's header names no blocker
+# B8 [change] (audit C1) with the run's template known, the status comment's
+#             line for an open finding names the stages it waits on
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,7 +67,7 @@ stage_result_write "$A/design-verdict.json" pass "the design holds" \
     '{"findings":[{"n":1,"text":"PASSING DESIGN TEXT"}]}' >/dev/null
 
 _md="$(open_items_markdown "$S")"
-print_test_section "B1-B4: every stage's failed checks"
+print_test_section "B1-B4, B8: every stage's failed checks"
 assert_contains "[B1] build's unfinished step is an open item, by its id" "$_md" "**BUFND-35** (opened by build)"
 assert_contains "[B2] test's open finding is an item, by its record's id once saved" "$_md" \
     "**TECLAI-1** (opened by test): tests/integration/claim-release-on-exit-test.sh fails:"
@@ -76,6 +78,15 @@ assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRI
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"
 assert_eq "[B1-B3] four open items: the change waits on the test finding about it" "4" "$(open_items_count "$S")"
 assert_eq "[B7] test's result adds no item beside its findings" "0" "$(grep -c '\*\*test\*\*' <<< "$_md" || true)"
+
+# B8 (audit C1): with the run's template known, the status comment's line for
+# an open finding names the stages it waits on: the ones it is meant for, by
+# the done rule.
+_md8="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS _RSC_DONE_SD
+    export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
+    source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
+    _l8=""; rsc_records_v _l8 "$S" test; printf '%s' "$_l8" )"
+assert_contains "[B8] the status comment's line for the open finding names the stage it waits on" "$(grep 'TECLAI-1' <<< "$_md8" || true)" "(waits on test-author, build)"
 
 print_test_section "B5-B6: the header says why, and names the blocker"
 export ZBUILD_EVENTS_JSONL="$S/events.jsonl" ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"

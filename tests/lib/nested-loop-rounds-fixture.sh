@@ -34,10 +34,6 @@ outer_loop:
     - design_loop
     - impact
     - build_loop
-  exit_when:
-    all:
-      - { stage: design_loop, field: verdict, op: eq, value: pass }
-      - { stage: build_loop, field: verdict, op: eq, value: pass }
   max_iterations: 2
   on_max: halt
 
@@ -46,11 +42,6 @@ design_loop:
   flow:
     - design
     - design_gate
-  exit_when:
-    stage: design_gate
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: halt
 
@@ -59,11 +50,6 @@ build_loop:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 
@@ -80,6 +66,11 @@ test:
 EOF
 
 LOG="$TEST_TEMP_DIR/dispatch.log"
+ART="$ZBUILD_STATE_DIR/artifacts"
+# A loop ends by its records (audit C1): a design_gate or test that fails keeps
+# its finding open (for design, for build), and closes it when it passes; the
+# stage the finding is meant for answers it, as the real stages do.
+zb_test_hold_stage design_gate:DG:finding:design_gate
 OUTER_ROUND_FILE="$TEST_TEMP_DIR/outer-round"
 # The stub: DESIGN_GATE=pass|fail|fail-first-round, TEST=pass|fail|broken.
 # shellcheck disable=SC2329  # called by the orchestrator
@@ -91,15 +82,18 @@ cycle_dispatch_stage() {
     case "$stage" in
         design)
             # Count outer rounds by design's own round-1 dispatches.
-            [[ "$iter" == "1" ]] && printf 'x' >> "$OUTER_ROUND_FILE" ;;
+            [[ "$iter" == "1" ]] && printf 'x' >> "$OUTER_ROUND_FILE"
+            zb_test_answer_hold "$ART" design design_gate ;;
         design_gate)
             case "${DESIGN_GATE:-pass}" in
                 fail) _CYCLE_DISPATCH_VERDICT="fail" ;;
                 fail-first-round)
                     [[ "$(wc -c < "$OUTER_ROUND_FILE" | tr -d ' ')" == "1" ]] && _CYCLE_DISPATCH_VERDICT="fail" ;;
-            esac ;;
+            esac
+            zb_test_hold_loop "$ART" design_gate design-part \
+                "$([[ "$_CYCLE_DISPATCH_VERDICT" == fail ]] && echo open || echo close)" ;;
         build)
-            [[ "${BUILD:-ok}" == "blocked" ]] && { _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_VERDICT_RAW="error"; } ;;
+            zb_test_answer_hold "$ART" build test ;;
         test)
             if [[ "${TEST:-pass}" == "broken" ]]; then
                 # ADR-068 §3 (amended 2026-10-26): a result that halts the run.
@@ -109,7 +103,9 @@ cycle_dispatch_stage() {
             elif [[ "${TEST:-pass}" == "fail" ]]; then
                 _CYCLE_DISPATCH_VERDICT="fail"
                 _CYCLE_DISPATCH_REPORT='{"tests":{"total":3,"failed":1}}'
-            fi ;;
+            fi
+            zb_test_hold_loop "$ART" test change \
+                "$([[ "$_CYCLE_DISPATCH_VERDICT" == fail ]] && echo open || echo close)" ;;
     esac
     return 0
 }
@@ -118,6 +114,7 @@ _run() {   # _run → rc of the outer loop; the dispatch log is left in $LOG
     : > "$LOG"; : > "$OUTER_ROUND_FILE"; : > "$ZBUILD_EVENTS_JSONL"
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
+    rm -rf "$ART"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$TPL" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }

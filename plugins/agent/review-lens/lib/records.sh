@@ -62,7 +62,9 @@ _rl_hold() {
     # this one jq.
     local -a _rf=(); zb_stage_records_only_v _rf ${_RL_FILES[@]+"${_RL_FILES[@]}"}
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+    # The template's fail_on, for which findings the lens holds (rl_held).
+    local _fo="${ZBUILD_CURRENT_STAGE:-}"; _fo="_TPL_STAGE_FAIL_ON_${_fo//[^A-Za-z0-9_]/_}"
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted
@@ -99,7 +101,9 @@ _rl_hold() {
                   | (if $t == "question" then {about: ($ab.itr | it_about($q)), fix: "issue-text"}
                      else {about: (($o | f_about[0]) // aboutof($q)), fix: $fx} end) as $k
                   | (($o.fields + $k + (if $t == "suspicion" then {proven: false} else {} end))
-                     | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end) as $fl
+                     | if $acc then . else . + {unchecked: "it does not say what would be accepted"} end
+                     # One the lens does not hold against the change is a note (audit C1).
+                     | if $t == "finding" and (rl_held($on) | not) then . + {type: "note"} else . end) as $fl
                   | .quotes += [{t: (if $t == "question" then "Q" else "N" end), code: $o.code, q: $q}]
                   # The same claim (its type, record, kind to fix and quote; never
                   # its words, category or severity) stands; a closed one reopens;
@@ -141,7 +145,8 @@ _rl_hold() {
         ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
         | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
-            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
+            | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code]
+                | if .fields.type == "finding" then .fields.type = "note" else . end else . end
             | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
@@ -221,6 +226,25 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
       elif any($open[]; .fields.type == "suspicion" and now) then "fail\u001f"
       else "pass\u001f" end;'
+
+# rl_held($on) — a finding's fields the lens holds against the change: at a
+# fail_on severity, introduced by it or saying the issue is wrong, and checked
+# (an unchecked one counts only the round it is raised, and nothing closes it) (jq).
+# shellcheck disable=SC2016
+_RL_HELD_JQ='def rl_held($on): ((.severity // "") as $s | $on | contains(" \($s) ")) and (.introduced == true or .fix == "issue-text") and (.unchecked // "") == "";'
+
+# rl_notes($on) — the changes that give each of the lens's live findings the
+# type it holds it to be, one JSON list for zb_rec_apply (jq; "" when none): a
+# finding of the change at a fail_on severity, the change introduced, or one
+# saying the issue is wrong, is a finding; any other is a note (audit C1,
+# decided with the user 2026-12-12): it waits on no one and goes to a person.
+# shellcheck disable=SC2016
+_RL_NOTES_JQ='def rl_notes($on):
+    [.records[]? | select(rec_isfinding and rec_live and (.fields.type | IN("finding", "note")))
+      | (.fields | rl_held($on)) as $held
+      | (if $held then "finding" else "note" end) as $t
+      | select(.fields.type != $t) | {op: "field", id: .id, field: "type", value: $t}]
+    | if length > 0 then tojson else "" end;'
 
 # _rl_outcome_words <outcome-var> <reason-var> <rl_outcome's line> <lens> <fail_on>
 _rl_outcome_words() {

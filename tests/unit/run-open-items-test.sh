@@ -124,8 +124,8 @@ assert_eq "[R3] ...capped at 300 characters" "stopped: $(printf 'x%.0s' {1..300}
 assert_eq "[R3] no reason at all: stopped before finishing" "stopped before finishing" "$(run_end_words "" 0)"
 # R4 (review of #2607): a code the engine writes gets words — never shown raw;
 # a reason it has no words for is one line, masked, and blank is no reason.
-for _k in max_iterations max_iterations_tests_failing design_timeout_exhausted blocking_member_failure \
-          member_terminal_failure blocked no_committed_changes cycle_abort timed_out sigterm sigint \
+for _k in max_iterations blocking_member_failure "records_unreadable: the records file x cannot be read" \
+          cycle_abort timed_out sigterm sigint \
           github_login_rejected aborted llm_rate_limited llm_unavailable scope_too_large out_of_tries:design \
           stage_stopped:pr:merge-refused stage_failed:fail converged complete success config_invalid \
           contract_violation:missing_result contract_violation:malformed_json; do
@@ -161,9 +161,9 @@ _S5="$TEST_TEMP_DIR/s5"; mkdir -p "$_S5"
 assert_eq "[#2534/SPEC-1] a run refused by the run cap is not said to be refused for a claim" "" "$(run_end_reason "$_S5")"
 # Every reason the engine writes (blocked_on_scope is no longer one: ADR-021,
 # #2508); a reason with no words is shown as written (R3).
-for _r in stage_failed:fail max_iterations_tests_failing blocking_member_failure member_terminal_failure \
-          blocked cycle_abort sigint sigterm llm_rate_limited llm_unavailable \
-          scope_too_large design_timeout_exhausted no_committed_changes ""; do
+for _r in stage_failed:fail max_iterations blocking_member_failure "records_unreadable: x" \
+          cycle_abort sigint sigterm llm_rate_limited llm_unavailable \
+          scope_too_large ""; do
     _guard "$(run_end_words "$_r" 1)"
     _guard "$(run_end_words "$_r" 0)"
 done
@@ -253,8 +253,11 @@ _rn="$(grep -E '^[[:space:]]*error "(Cycle|Pipeline failed|\$\{_ea_unit)' "$REPO
 assert_eq "[O9] the runner's six loop-ending lines are found" "6" "$(grep -c . <<< "$_rn" || true)"
 assert_eq "[O9] no such line prints rc=N or the reason code" "" \
     "$(grep -E 'rc=\$_rc|reason=\$_(CYCLE_LAST_TERMINATED|RUNNER_CYCLE_UNCONVERGED)_REASON|: scope_too_large' <<< "$_rn" || true)"
-assert_eq "[O9] each says why through run_end_words" "$(grep -c . <<< "$_rn")" \
+# Audit C1: the run's own end says why by what is still open, each record and
+# the stage it waits on (zb_run_open_v); every loop's line says it in words.
+assert_eq "[O9] each loop's line says why through run_end_words" "$(grep -vc 'still open at the run' <<< "$_rn")" \
     "$(grep -c 'run_end_words' <<< "$_rn" || true)"
+assert_contains "[O9] the run's end names what is still open" "$_rn" 'still open at the run'"'"'s end: ${_run_open'
 
 print_test_section "O10 (#2378): only results this run wrote are open items"
 # On a rerun hydrate restores the earlier run's results, keeping each file's

@@ -161,14 +161,12 @@ run_end_words() {
     [[ "$n" =~ ^[0-9]+$ ]] || n=0
     [[ "$n" -gt 0 ]] && with=" with $(_open_items_n "$n" "open item")"
     case "$reason" in
-        max_iterations|max_iterations_tests_failing)
+        max_iterations)
             printf 'ran out of rounds%s' "$with" ;;
-        design_timeout_exhausted)
-            printf 'ran out of rounds: the design step did not finish in time%s' "$with" ;;
-        blocking_member_failure|member_terminal_failure)
+        blocking_member_failure)
             printf 'stopped: a check that must pass failed%s' "$with" ;;
-        blocked|no_committed_changes)
-            printf 'stopped: the work could not go further%s' "$with" ;;
+        records_unreadable*)
+            printf 'stopped: the records cannot be read%s' "$with" ;;
         cycle_abort)
             printf 'stopped: a check asked for the run to stop%s' "$with" ;;
         timed_out)

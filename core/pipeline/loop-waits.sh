@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# core/pipeline/loop-waits.sh — what keeps a loop going (audit C1, ADR-077;
+# decided with the user 2026-12-12): a loop ends when nothing open waits on a
+# stage in it — no open finding meant for one of its stages, and no record
+# waiting for one of its stages to state its status. Read from the records, by
+# the done rule (zb_rec_done_v), never from a verdict.
+#
+# Sourced library: no set -euo pipefail.
+[[ -n "${_ZBUILD_LOOP_WAITS_LOADED:-}" ]] && return 0
+_ZBUILD_LOOP_WAITS_LOADED=1
+_ZB_LW_ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
+declare -F _inputs_build_producer_index >/dev/null 2>&1 || source "$_ZB_LW_ROOT/core/pipeline/input-resolve.sh"
+declare -F zb_records_seen_run_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/records-seen.sh"
+# record-file.sh loads record-view.sh and the shapes and helpers it uses.
+declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/record-file.sh"
+
+# _zb_lw_done <plugins_root> <state_dir> — the done rule over the run's
+# records files: _ZB_LW_WAITS, a line for each open record that waits on a
+# stage, "<id> <stage> <stage>…" (an open finding: the stages it is meant for),
+# and _ZB_LW_NOBODY, a line for each open finding no stage of the run can take,
+# "<id> <kind,kind>". The records files are the run's outputs whose manifest
+# declares records.json@2, as the input index lists them. Rc 1, why in
+# _ZB_LOOP_WAITS_WHY, when the run's stages are unknown (no template) or a file
+# cannot be read — never taken as nothing open.
+_zb_lw_done() {
+    local _zld_root="$1" _zld_sd="$2" _zld_id _zld_p _zld_seen="" _zld_mk="" _zld_done
+    _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""
+    # The run's stages first: with none known, nothing is taken as done.
+    if ! zb_records_seen_run_v _zld_seen || ! zb_records_makers_run_v _zld_mk; then
+        _ZB_LOOP_WAITS_WHY="the run's stages cannot be read (no template)"; return 1
+    fi
+    _inputs_build_producer_index "$_zld_root" "$_zld_sd"
+    local -a _zld_files=()
+    for _zld_id in "${!_IR_TYPE[@]}"; do
+        [[ "${_IR_TYPE[$_zld_id]}" == records.json@2 ]] || continue
+        while IFS= read -r _zld_p; do [[ -n "$_zld_p" && -e "$_zld_p" ]] && _zld_files+=("$_zld_p"); done <<< "${_IR_PATHS[$_zld_id]:-}"
+    done
+    (( ${#_zld_files[@]} )) || return 0
+    # The same records as the last read (the run's end right after its last
+    # loop's check): its answer, no jq (ADR-065). Read by the shell, no process.
+    # Every byte, NULs included (each piece apart), and never a link: the
+    # view refuses both, so neither may come from the memo.
+    local _zld_key="$_zld_seen|$_zld_mk"; local -a _zld_c=()
+    for _zld_p in "${_zld_files[@]}"; do
+        [[ -L "$_zld_p" ]] && { _zld_key=""; break; }
+        mapfile -d '' _zld_c < "$_zld_p"; _zld_key+=$'\x1f'"$_zld_p"$'\x1f'"${#_zld_c[@]}"$'\x1f'"${_zld_c[*]}"
+    done
+    if [[ -n "$_zld_key" && "$_zld_key" == "${_ZB_LW_MEMO_KEY:-}" ]]; then
+        _ZB_LW_WAITS="$_ZB_LW_MEMO_WAITS"; _ZB_LW_NOBODY="$_ZB_LW_MEMO_NOBODY"; return 0
+    fi
+    if ! zb_rec_done_v _zld_done _ZB_LW_WAITS _ZB_LW_NOBODY "$_zld_seen" "$_zld_mk" "${_zld_files[@]}" 2>/dev/null; then
+        _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""
+        for _zld_p in "${_zld_files[@]}"; do
+            jq -e 'type == "object"' "$_zld_p" >/dev/null 2>&1 || { _ZB_LOOP_WAITS_WHY="the records file $_zld_p cannot be read"; return 1; }
+        done
+        _ZB_LOOP_WAITS_WHY="the run's records files cannot be read together"; return 1
+    fi
+    _ZB_LW_MEMO_KEY="$_zld_key"; _ZB_LW_MEMO_WAITS="$_ZB_LW_WAITS"; _ZB_LW_MEMO_NOBODY="$_ZB_LW_NOBODY"
+    return 0
+}
+
+# zb_loop_waits_v <var> <plugins_root> <state_dir> <stage…> — one line for each
+# open record that waits on one of the <stage>s (a loop's leaf stages), "<id>
+# <stage> <stage>…" naming those it waits on; empty when nothing does: the loop
+# is done. Rc as _zb_lw_done's.
+zb_loop_waits_v() {
+    local -n _zlw="$1"; local _zlw_root="$2" _zlw_sd="$3" _zlw_st _zlw_m _zlw_l _zlw_w _zlw_hit
+    shift 3
+    _zlw=""
+    _zb_lw_done "$_zlw_root" "$_zlw_sd" || return 1
+    [[ -n "$_ZB_LW_WAITS" ]] || return 0
+    # The loop's stages by their manifest ids, the names the done rule uses.
+    local _zlw_ids=" "
+    for _zlw_st in "$@"; do
+        _zlw_m=""; _inputs_stage_manifest_v _zlw_m "$_zlw_st" "$_zlw_root" 2>/dev/null || continue
+        while IFS= read -r _zlw_l || [[ -n "$_zlw_l" ]]; do
+            [[ "$_zlw_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _zlw_ids+="${BASH_REMATCH[1]} "; break; }
+        done < "$_zlw_m"
+    done
+    while IFS= read -r _zlw_l; do
+        [[ -n "$_zlw_l" ]] || continue
+        _zlw_hit=""
+        for _zlw_w in ${_zlw_l#* }; do [[ "$_zlw_ids" == *" $_zlw_w "* ]] && _zlw_hit+=" $_zlw_w"; done
+        [[ -n "$_zlw_hit" ]] && _zlw+="${_zlw:+$'\n'}${_zlw_l%% *}$_zlw_hit"
+    done <<< "$_ZB_LW_WAITS"
+    return 0
+}
+
+# zb_run_open_v <var> <plugins_root> <state_dir> — what is open at the run's
+# end, a line each: "<id> waits on <stage>, <stage>", or for a finding no stage
+# of the run can take, "<id> needs <kind> or <kind>, which no stage in this run
+# creates". Empty: every record is done. Rc as _zb_lw_done's.
+zb_run_open_v() {
+    local -n _zro="$1"; local _zro_l _zro_w
+    _zro=""
+    _zb_lw_done "$2" "$3" || return 1
+    while IFS= read -r _zro_l; do
+        [[ -n "$_zro_l" ]] || continue
+        _zro_w="${_zro_l#* }"
+        _zro+="${_zro:+$'\n'}${_zro_l%% *} waits on ${_zro_w// /, }"
+    done <<< "$_ZB_LW_WAITS"
+    while IFS= read -r _zro_l; do
+        [[ -n "$_zro_l" ]] || continue
+        _zro_w="${_zro_l#* }"
+        _zro+="${_zro:+$'\n'}${_zro_l%% *} needs ${_zro_w//,/ or }, which no stage in this run creates"
+    done <<< "$_ZB_LW_NOBODY"
+    return 0
+}

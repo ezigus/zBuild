@@ -25,11 +25,6 @@ design_impact_cycle:
   flow:
     - design
     - impact
-  exit_when:
-    stage: impact
-    field: verdict
-    op: eq
-    value: complete
   max_iterations: 3
   on_max: continue
 
@@ -39,11 +34,6 @@ build_review_cycle:
   flow:
     - build
     - review-aggregator
-  exit_when:
-    stage: review-aggregator
-    field: verdict
-    op: eq
-    value: approve
   max_iterations: 3
   on_max: continue
 

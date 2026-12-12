@@ -9,15 +9,15 @@ mechanics:
     adr: ADR-049
 
   - name: aggregators
-    summary: The engine combines a group — a loop by its exit_when, a map into a summary that names each member that did not pass (#2368, #2611).
+    summary: The engine combines a group — a map into a summary that names each member that did not pass (#2368, #2611); a loop ends by its records (audit C1).
     defined_in: core/pipeline/verdict.sh
 
   - name: convergence
-    summary: exit_when, all/any conditions, and on_max behavior for cycles.
+    summary: A loop ends when nothing open waits on a stage in it, read from the records (audit C1); on_max when it runs out of rounds.
     defined_in: core/pipeline/cycle-orchestrator.sh
 
   - name: cycle
-    summary: Repeat a group of members until an exit condition (bounded).
+    summary: Repeat a group of members until nothing open waits on them (bounded).
     defined_in: core/pipeline/cycle-orchestrator.sh
 
   - name: event-bus

@@ -82,7 +82,7 @@ if [[ -n "$_lm1" && "$_lm1" != "$_lm0" ]]; then assert_pass "[H2] ...its latest 
 else assert_fail "[H2] ...its latest change moved" "before $_lm0, after $_lm1"; fi
 _st="$(zb_rec_view "$DS" "$TA" 2>/dev/null | jq -r --arg i "$_p" '.[] | select(.id == $i) | [.statuses[].state] | join(",")')"
 assert_eq "[H2] ...the status given before it no longer counts" "" "$_st"
-_dn="" _wt="" _nb=""; zb_rec_done_v _dn _wt _nb "design-part=test-author" "" "$DS" "$TA"
+_dn="" _wt="" _nb=""; zb_rec_done_v _dn _wt _nb "design-part:test-author" "" "$DS" "$TA"
 if [[ "$_dn" != *" $_p "* ]]; then assert_pass "[H2] ...it is not done: it starts over"
 else assert_fail "[H2] ...it is not done: it starts over" "done: $_dn"; fi
 

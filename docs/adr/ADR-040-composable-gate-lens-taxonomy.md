@@ -779,3 +779,7 @@ A lens's finding or suspicion is a record whose `fix:` names the one kind that m
 How a suspicion is sent once a run changes with it: the lens no longer keeps `sent_suspicions` in its result, reads no run-start marker, and has no `suspicions.sh`. A suspicion is a record; it fails the lens only in the round its record was raised (its first history entry's run and try), and raised again it is the same record (one claim, one record), unless it was overturned: then it is a new one (ADR-077, audit A2).
 
 Enforced by: `tests/unit/topic-vocabulary-test.sh` V4 (each reaches only the stage that fixes it); `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR10 (overturned, raised again: a new record, shown to the check again); `tests/unit/lens-check-test.sh` K17 (change to build, test to test-author); `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR3 (the kinds kept on the record), LR4 (a suspicion fails the round it is raised, not after); `tests/unit/map-findings-reach-stages-test.sh` M1, M3, M5; `plugins/agent/review-lens/tests/review-lens-asks-test.sh` S4.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — no exit_when
+
+Superseded: every statement that a loop's `exit_when` names its must-pass members or that a stage may or may not appear in one (§2, §5, and the amendments that list build_test_cycle's `exit_when`). A loop ends when nothing open waits on a stage in it, read from the records: a gate or a lens that finds something wrong raises a finding, routed to the stage that can fix it. See ADR-077, amendment 2026-12-12 (PR C1).

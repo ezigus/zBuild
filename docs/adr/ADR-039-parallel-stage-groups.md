@@ -302,3 +302,7 @@ output itself. Guarded by `tests/integration/parallel-orchestrator-test.sh`
 (hook invoked once per member in declaration order) and
 `tests/integration/review-lenses-output-test.sh` (one human-readable line per
 lens; no raw JSON on the terminal).
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — a group's verdict ends no loop
+
+Superseded: a parallel group's aggregated verdict feeding a loop's `exit_when` / `abort_when`. Those keys are gone, refused at load (ADR-077, amendment C1): a loop ends when nothing open waits on a stage in it, read from the records. A group's members raise findings as any stage does. Enforced by `tests/integration/loop-ends-by-records-test.sh` LR4, LR6.
