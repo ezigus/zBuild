@@ -176,7 +176,7 @@ _ta_test_items_v() {
 _ta_records_open_files_v() {
     local -n _tof="$1"; _tof=""
     [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tof="$(jq -r '[.records[]? | select(.state == "open" and .fields.check == "before-run") | .fields.files[0] // empty] | unique | .[]' \
+    _tof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == rec_initial and .fields.check == "before-run") | .fields.files[0] // empty] | unique | .[]' \
         "${2%/}/test-author-records.json" 2>/dev/null)"$'\n'
 }
 
