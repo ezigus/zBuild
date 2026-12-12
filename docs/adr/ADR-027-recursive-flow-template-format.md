@@ -454,24 +454,14 @@ A loop condition's `op` (in `until`/`exit_when`, each multi-condition `exit_when
 
 A condition that cannot be evaluated at run time (a number op on a word, or an op that reached evaluation anyway) is never a silent no-match: it is said in the log and as a `cycle.config.invalid` event (`reason=predicate_error`). An `exit_when` that cannot be evaluated does not converge; an `abort_when` that cannot be evaluated stops the loop (it fails closed). Evaluators keep rc 0/1 (ADR-054 §4); why rides `_CYCLE_OP_ERROR`.
 
-Enforced by: `tests/unit/cycle-predicate-ops-test.sh` P1–P7.
+(The predicate and its test went with audit C1.)
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — no loop conditions
+
+Superseded: §4's break-out contract and §5's loop conditions. A loop has no `exit_when`, `until` or `abort_when`: the loader refuses each, naming it. A loop ends when nothing open waits on a stage in it, read from the records, or when its rounds run out (`max_iterations`, `on_max`). The eight condition ops and their checks at load and at run time are gone with the conditions. See ADR-077, amendment 2026-12-12 (PR C1).
 
 ## Enforced by
 
-§5 (supported op set: `eq|neq|gt|gte|lt|lte|contains|matches`, validated at template load and
-in every runtime evaluator) is enforced by:
+§5's op set went with the loop conditions (amendment 2026-12-12, audit C1).
 
-- `tests/unit/template-loader-recursive-flow-test.sh` — SPEC-1 (abort_when.op refused at load),
-  SPEC-2 (single-condition until.op refused at load), SPEC-3 (multi-condition exit_when op
-  refused at load), SPEC-9 (ADR enforcement metadata)
-- `tests/integration/cycle-abort-when-no-match-converges-test.sh` — SPEC-4 (eight ops in
-  _cycle_check_until single-condition), SPEC-5 (eight ops in _cycle_eval_one_condition
-  multi-condition)
-- `tests/integration/cycle-orchestrator-abort-when-test.sh` — SPEC-6 (eight ops in
-  _cycle_check_abort_when)
-- `tests/unit/core-pipeline-cycle-events-test.sh` — SPEC-7 (numeric ops reject non-numeric
-  operands with error), SPEC-8 (*) branch: an unrecognized op never matches an exit_when, and
-  stops the loop as an abort_when)
-- `tests/unit/cycle-predicate-ops-test.sh` — P1 (`ne` refused everywhere), P2 (a malformed
-  pattern), P3 (a declared until/abort_when with no op), P4 (a number op's value), P5 (abort_when
-  fails closed), P6 (the loop's own checks), P7 (until's errors say until)
+- Amendment 2026-12-12 (audit C1: no loop conditions) → `tests/integration/loop-ends-by-records-test.sh` LR6 (exit_when, until and abort_when are each refused at load, naming the key); `tests/unit/template-loader-recursive-flow-test.sh` SPEC-9 (ADR enforcement metadata)

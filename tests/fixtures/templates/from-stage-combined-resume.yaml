@@ -16,11 +16,6 @@ stages:
   - id: cyc
     type: cycle
     stages: [cycled]
-    until:
-      stage: cycled
-      field: verdict
-      op: eq
-      value: pass
     max_iterations: 1
     on_max: continue
   - id: verify

@@ -60,7 +60,8 @@ _make_plugin() {
 # _fill_writer <plugin.sh> — point the stub at the engine's result writer. The
 # stub bodies are quoted heredocs, so the path is filled in afterwards.
 _fill_writer() {
-    sed "s|@STAGE_RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
+    sed -e "s|@STAGE_RESULT_LIB@|$REPO_ROOT/scripts/lib/stage-result.sh|" \
+        -e "s|@RECORD_FIXTURES@|$REPO_ROOT/tests/lib/record-fixtures.sh|" "$1" > "$1.tmp" && mv "$1.tmp" "$1"
 }
 
 # Override design to produce design.md with a scope block (so impact's input contract holds)
@@ -104,9 +105,11 @@ PLUG
     _fill_writer "$dir/plugin.sh"
 }
 
-# A test stage that ALWAYS reports fail (outcome fail, rc 0), so build_test_cycle
-# never converges and runs out of rounds with on_max=continue — the exhaustion
-# under test. (A stub that returned non-zero would be `broken`, which halts.)
+# A test stage that ALWAYS reports fail (outcome fail, rc 0) and keeps a finding
+# for build open in its records file, so build_test_cycle never converges (audit
+# C1: a loop ends by its records) and runs out of rounds with on_max=continue —
+# the exhaustion under test. (A stub that returned non-zero would be `broken`,
+# which halts.)
 _make_failing_test_plugin() {
     local dir="$PLUGINS_ROOT/agent/test"
     mkdir -p "$dir"
@@ -115,6 +118,9 @@ id: test
 name: Test test (always fails)
 kind: agent
 version: 0.0.1
+id_prefix: TE
+records:
+  creates: [finding]
 hooks:
   run: test_stage_run
 requires:
@@ -129,6 +135,11 @@ outputs:
     type: json
     required: true
     primary: true
+  - id: test_records
+    path: ${artifact_dir}/test-records.json
+    type: records.json@2
+    format: json
+    required: false
 EOF
     cat > "$dir/plugin.sh" <<'PLUG'
 test_stage_run() {
@@ -137,6 +148,8 @@ test_stage_run() {
     source "@STAGE_RESULT_LIB@"
     stage_result_write "$state_dir/artifacts/test-results.json" fail stub \
         '{"summary":"forced fail to test max_iterations"}'
+    source "@RECORD_FIXTURES@"
+    zb_test_hold_loop "$state_dir/artifacts" test change open
     return 0
 }
 PLUG
@@ -235,6 +248,8 @@ _make_plugin "test-author"         "test_author"
 _make_plugin "assertion-integrity" "assertion_integrity"
 _make_plugin "issue-acceptance"    "issue_acceptance"   # #1849
 _make_plugin "build"           "builder"
+# build makes the kind test's finding names (audit C1: the finding waits on it).
+printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$PLUGINS_ROOT/agent/build/manifest.yaml"
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
 # Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"
@@ -305,22 +320,13 @@ assert_eq "T1.3: pipeline.abort MUST NOT fire on on_max=continue cycle exhaustio
 end_count="$(jq -c 'select(.type=="pipeline.end")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq "T1.4: pipeline.end emitted exactly once" "1" "$end_count"
 
-# T1.5 (#979 COUPLING FINDING): under the retired standard.yaml this asserted
-# status=success — #796/ADR-021 v3 R1 "rescued" an unconverged on_max=continue run
-# to success when the terminal `review` stage approved. That rescue path is engine
-# code (core/pipeline/runner.sh) that hardcodes reading artifacts/review.json:
-#     _review_json="$(dirname "$state_file")/artifacts/review.json"
-#     case "$_review_verdict" in approve|pass) _downstream_success=1 ;; ...
-# simple.yaml has NO `review` stage (its advisory review_lenses group writes no
-# review.json), so no review.json exists → _downstream_success=0 → status=failed.
-# This test does NOT edit core/pipeline (EPIC #1277 / #979 guardrail); it asserts
-# the ACTUAL current engine behavior. The review.json-rescue branch is now dead
-# code coupled to the retired lattice — reported as a #979 coupling finding for a
-# follow-up (generalize the rescue to the template's terminal-stage verdict, or
-# drop it). The #766 mechanic under test (unconverged on_max=continue → NO
-# pipeline.abort, runner CONTINUES past the cycle) is fully proven by T1.1–T2.1; T2.2 is pr's requires: (#2611).
+# T1.5: the run fails — the test's finding is still open at the run's end
+# (audit C1: the run succeeds only when every record is done). The #766
+# mechanic under test (unconverged on_max=continue → NO pipeline.abort, the
+# runner CONTINUES past the cycle) is proven by T1.1–T2.1; T2.2 is pr's
+# requires: (#2611).
 end_status="$(jq -r 'select(.type=="pipeline.end") | .data.status' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_eq "T1.5 (#979): pipeline.end status=failed (no review.json rescue under simple.yaml; see coupling note)" "failed" "$end_status"
+assert_eq "T1.5: pipeline.end status=failed (a finding is still open)" "failed" "$end_status"
 
 print_test_section "T2: build ran; the runner reached pr, which requires every stage before it (#2611)"
 

@@ -213,6 +213,80 @@ fi
 unset -f git
 unset -f gh
 
+print_test_section "4b. A lens's notes: a comment on the PR and on the issue (audit C1)"
+# The stage, run whole: a lens note in its input index (written by the records
+# writer, as the lens writes one) reaches a comment on the PR and the issue.
+# shellcheck source=../../../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+rm -f "$PR_RESULT_JSON"
+NOTE_REC="$ARTIFACTS_DIR/lens-sre-records.json"
+ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" review-lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
+    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+jq --arg n "$NOTE_REC" '.inputs.lens_sre = $n' "$ZBUILD_STAGE_INPUTS" > "$STATE_DIR/stage-inputs-4b.json"
+GH4B_LOG="$TEST_TEMP_DIR/gh-4b.log"; : > "$GH4B_LOG"; export GH4B_LOG
+git() {
+    if [[ "${1:-} ${2:-}" == "rev-parse --abbrev-ref" ]]; then echo "zbuild/issue-999"; else return 0; fi
+}
+export -f git
+# gh is the outside service: the stand-in keeps each call.
+gh() {
+    printf '%s\n' "$*" >> "$GH4B_LOG"
+    [[ "${2:-}" == comment ]] && printf '%s\n' "$*" >> "$GH4B_LOG.comments"
+    case "${1:-} ${2:-}" in
+        "pr list") echo "" ;;
+        *) echo "https://github.com/ezigus/zBuild/pull/999" ;;
+    esac
+    return 0
+}
+export -f gh
+set +e
+ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs-4b.json" _pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999" >/dev/null 2>&1
+rc=$?
+set -e
+assert_exit_code "[4b] the PR opens" "0" "$rc"
+_gh4b="$(cat "$GH4B_LOG")"
+assert_contains "[4b] a comment on the PR it opened" "$_gh4b" "pr comment https://github.com/ezigus/zBuild/pull/999 --body"
+assert_contains "[4b] ...and on the issue" "$_gh4b" "issue comment 999 --body"
+assert_contains "[4b] ...naming the note, already there before the change" "$(cat "$GH4B_LOG.comments" 2>/dev/null)" "already there before the change: no event on failure"
+# The same PR updated on a later run: the comment is not posted again.
+: > "$GH4B_LOG"; : > "$GH4B_LOG.comments"
+gh() {
+    printf '%s\n' "$*" >> "$GH4B_LOG"
+    [[ "${2:-}" == comment ]] && printf '%s\n' "$*" >> "$GH4B_LOG.comments"
+    case "${1:-} ${2:-}" in
+        "pr list") echo "999" ;;
+        *) echo "https://github.com/ezigus/zBuild/pull/999" ;;
+    esac
+    return 0
+}
+export -f gh
+set +e
+ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs-4b.json" _pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999" >/dev/null 2>&1
+set -e
+assert_eq "[4b] a PR updated on a later run: no comment again" "" "$(cat "$GH4B_LOG.comments" 2>/dev/null)"
+# A comment GitHub refuses: the PR still opens, and its result says so.
+: > "$GH4B_LOG"; : > "$GH4B_LOG.comments"
+gh() {
+    printf '%s\n' "$*" >> "$GH4B_LOG"
+    case "${1:-} ${2:-}" in
+        "pr list") echo "" ;;
+        "pr comment"|"issue comment") return 1 ;;
+        *) echo "https://github.com/ezigus/zBuild/pull/999" ;;
+    esac
+    return 0
+}
+export -f gh
+set +e
+ZBUILD_STAGE_INPUTS="$STATE_DIR/stage-inputs-4b.json" _pr_open_run_inner "$REVIEW_JSON" "$STATE_FILE" "$PR_RESULT_JSON" "999" >/dev/null 2>&1
+rc=$?
+set -e
+assert_exit_code "[4b] a refused comment: the PR still opens" "0" "$rc"
+assert_contains "[4b] ...and its result says the comments were refused" \
+    "$(jq -r '.data.comments_refused // ""' "$PR_RESULT_JSON" 2>/dev/null)" "issue #999"
+unset -f git
+unset -f gh
+rm -f "$NOTE_REC"
+
 # Test 6 removed in #2001 (ADR-062 §3): pr_open_cleanup's entire body was
 # `return 0`. The engine now reclaims by reading the process group recorded
 # at dispatch, so a no-op per-stage hook has nothing left to assert.

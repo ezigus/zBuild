@@ -1177,3 +1177,7 @@ which declare `io:`, did. Two causes, both fixed:
 
 Every stage, map group and always-run stage in a shipped template, as loaded (inherited stages too),
 declares `io.destinations`, in inline or block form. Enforced by: `tests/unit/template-every-stage-io-test.sh` S1, S2.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — the loop banner names what waits
+
+Superseded: §G's predicate line (`<exit_when|abort_when> … → MATCHED|NOT MATCHED`), `_cycle_check_until`, `_cycle_check_abort_when` and the `_CYCLE_LAST_PREDICATE_*` stash. A loop has no predicate: it ends when nothing open waits on a stage in it (ADR-077, amendment C1). Its output banner says "nothing waits on this loop's stages", or "waiting:" followed by each record that waits and the stages it waits on. Enforced by `tests/unit/stage-io-cycle-kind-test.sh` SPEC-4b.

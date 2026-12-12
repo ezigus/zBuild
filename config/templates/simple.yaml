@@ -22,8 +22,9 @@ defaults:
 # B6 (#1138, ADR-040 — amends ADR-013/ADR-021/ADR-019; executes ADR-037 §6) CUT
 # OVER convergence from the retired monolithic objective-gate to the composable
 # mechanical gates; the objective-gate plugin was then removed in B7 (#1139).
-# #2368: the engine combines the gates by build_test_cycle's exit_when, which
-# names every member that must pass; gate-aggregator is retired.
+# Audit C1 (ADR-077): a loop ends when nothing open waits on a stage in it —
+# no open finding meant for one, no record waiting for its status; a loop has
+# no exit condition of its own. gate-aggregator is retired.
 #
 # C3 (#1142, ADR-040 §3 — supersedes ADR-038's single-stage fan-out; ADR-039
 # parallel group; follows ADR-030 scope governance) CUTS OVER the lens side: the
@@ -34,9 +35,9 @@ defaults:
 # (review_lenses-summary.md), naming each lens that did not pass (#2611: a
 # lens that did not pass sends the loop round; `pr` requires delivery_loop to
 # have passed); review-aggregator is retired. The lens group is
-# ADVISORY: it NEVER feeds the cycle's
-# exit_when/convergence (build_test_cycle's exit_when, ADR-040 §5) and never
-# blocks merge. The B5 no-LLM-on-convergence-path invariant therefore holds.
+# ADVISORY: what a lens finds is a finding, routed to the stage that can fix
+# it, and the loop goes round until nothing waits (audit C1); it never blocks
+# merge by itself.
 flow:
   - hydrate
   - intake
@@ -88,10 +89,6 @@ delivery_loop:
   flow:
     - build_test_cycle
     - review_lenses
-  exit_when:
-    all:
-      - { stage: build_test_cycle, field: verdict, op: eq, value: pass }
-      - { stage: review_lenses, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [build_test_cycle]
   max_iterations: 4
   on_max: halt
@@ -152,11 +149,11 @@ issue-acceptance:
 #     each run starts from the last good design and the last try's failures
 #     (ADR-068 §8). A design that still fails ends the run — stop_run_on_fail:
 #     build never runs on it.
-# #2368: the engine combines the members — exit_when names every member that
-# must pass this round; one with no outcome this round counts as failed (the
-# ADR-019 fail-closed contract). lint and mutation run in the test suite, so a
-# regression there fails `test`; coverage stays with the CI `coverage` job
-# (ADR-012). max_iterations: 3.
+# Audit C1 (ADR-077): the loop ends when nothing open waits on one of its
+# stages — each stage that finds something wrong raises a finding (a failing
+# test is one), so the loop goes round until each is closed. lint and mutation
+# run in the test suite, so a regression there fails `test`; coverage stays
+# with the CI `coverage` job (ADR-012). max_iterations: 3.
 build_test_cycle:
   type: cycle
   description: Design, write the tests, build, test and check against the issue until every one passes
@@ -176,15 +173,6 @@ build_test_cycle:
     # only check after design's own coverage check that reads the issue; each unmet
     # requirement is a numbered finding.
     - issue-acceptance
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: test-author, field: verdict, op: eq, value: pass }
-      # #2371: build must pass — it scans its own change for secrets, and a
-      # build that broke scope or did not finish is not done either.
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: test, field: verdict, op: eq, value: pass }
-      - { stage: issue-acceptance, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: continue
@@ -287,8 +275,8 @@ test:
 # lens-<element>.json artifact names (ADR-038 §2 isolated-call discipline).
 #
 # aggregate: advisory — this group is NEVER on a merge-blocking path (ADR-040 §4).
-# Convergence is owned by build_test_cycle's exit_when above;
-# the B5 (#1137) no-LLM-on-convergence-path invariant therefore holds.
+# What a lens finds is a finding; the loop that holds it goes round until
+# nothing waits (audit C1).
 review_lenses:
   type: map
   # #2368: a lens fails on a problem the change introduced of these severities

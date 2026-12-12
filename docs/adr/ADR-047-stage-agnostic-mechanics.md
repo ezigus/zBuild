@@ -220,3 +220,7 @@ not: `all N <dimension> finished`, or `K of N <dimension> did not finish: <eleme
 The runner logs that line and the group's row says `incomplete`. On #1801 and #1944 five of six
 lenses did not finish and nothing said so. Enforced by
 `tests/integration/map-members-reported-test.sh`.
+
+## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
+
+Superseded: `exit_when` convergence as a flow decision (§1) and as a mechanic consuming a stage's verdict (§2), and the multi-condition `exit_when` of the implementation notes (G, #1284). A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).

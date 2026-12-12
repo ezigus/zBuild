@@ -38,7 +38,8 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # ─── SPEC-3 / SPEC-4 (stall-break vs converge) ───────────────────────────────
 # Drive the REAL cycle_orchestrator_run with a stubbed dispatch hook. build always
 # emits empty_diff; every member passes but issue-acceptance, whose verdict
-# is parameterized (#2368: the loop's exit_when names every must-pass member).
+# is parameterized; a failing one keeps a finding for build open (audit C1:
+# the loop ends by its records).
 _GATE_VERDICT="fail"
 # shellcheck disable=SC2317
 cycle_dispatch_stage() {
@@ -73,6 +74,7 @@ cycle_dispatch_stage() {
                 '{"exit_code":0,"passed":1,"failed":0}'
             _CYCLE_DISPATCH_VERDICT="${_TEST_VERDICT:-pass}"
             _CYCLE_DISPATCH_VERDICT_RAW="${_TEST_VERDICT:-pass}"
+            zb_test_hold_loop "$_art" test change "$([[ "${_TEST_VERDICT:-pass}" == fail ]] && echo open || echo close)"
             # a failing suite is outcome=fail with rc 0 (rc 1 = broken).
             ;;
         acceptance-gate)
@@ -83,6 +85,7 @@ cycle_dispatch_stage() {
             stage_result_write "$_art/issue-acceptance-result.json" "$_GATE_VERDICT" x
             _CYCLE_DISPATCH_VERDICT="$_GATE_VERDICT"
             _CYCLE_DISPATCH_VERDICT_RAW="$_GATE_VERDICT"
+            zb_test_hold_loop "$_art" issue-acceptance change "$([[ "$_GATE_VERDICT" == fail ]] && echo open || echo close)"
             ;;
         *)
             # shape-floor and the rest: pass (verdict defaults set above).

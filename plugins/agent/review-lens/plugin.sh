@@ -247,18 +247,25 @@ _review_lens_run_inner() {
     # (data.suspected, #2584); what its take left out, in data.notes.
     local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
     _rl_unclear_data_v _rl_uq "$rec"
-    # One pass gives the outcome (its first line) and the result's data.
+    # One pass gives the outcome (its first line), the findings whose type
+    # changes (its second: rl_notes) and the result's data.
     _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
-        --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ"'
+        --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ$_RL_HELD_JQ$_RL_NOTES_JQ"'
         (($d[0] // {}) | rl_outcome($on; $now)),
+        (($d[0] // {}) | rl_notes($on)),
         ([($d[0] // {}).records[]? | select(rec_isfinding and .fields.type != "question" and rec_live)] as $o
         | {name: $n, open_findings: ($o | length)} + $uq
         + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
             | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
            | if length > 0 then {suspected: .} else {} end)
         + ($notes | split("\n") | map(select(length > 0)) | if length > 0 then {notes: .} else {} end))' 2>/dev/null)"
-    if [[ -n "$_rl_all" ]]; then _rl_oc="${_rl_all%%$'\n'*}"; _rl_data="${_rl_all#*$'\n'}"
+    local _rl_nt=""
+    if [[ -n "$_rl_all" ]]; then _rl_oc="${_rl_all%%$'\n'*}"; _rl_data="${_rl_all#*$'\n'}"; _rl_nt="${_rl_data%%$'\n'*}"; _rl_data="${_rl_data#*$'\n'}"
     elif [[ -s "$rec" ]]; then _rl_oc="broken"; fi
+    # A finding the lens does not hold against the change is a note, and one it
+    # holds a finding (audit C1): a note waits on no one and goes to a person.
+    [[ -z "$_rl_nt" ]] || zb_rec_apply "$rec" "review-lens-$lens" "$_rl_nt" > /dev/null 2>&1 \
+        || emit_event "review_lens.failed" "lens=$lens" "reason=note_write_failed"
     _rl_outcome_words _rl_outcome _rl_reason "$_rl_oc" "$lens" "${!_rl_fail_var:-}"
     [[ -n "$_rl_data" ]] || _rl_data="$(jq -nc --arg n "$lens" '{name: $n, open_findings: 0}')"
     stage_result_write "$out" "$_rl_outcome" "$_rl_reason" "$_rl_data" >/dev/null 2>&1 \

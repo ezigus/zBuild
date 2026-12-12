@@ -45,11 +45,6 @@ outer_cycle:
   flow:
     - inner_cycle
     - test_assessment
-  exit_when:
-    stage: test_assessment
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 
@@ -58,11 +53,6 @@ inner_cycle:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 

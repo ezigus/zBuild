@@ -64,12 +64,6 @@ build_loop:
     - writer
     - build
     - check
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: writer, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: check, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: halt
@@ -158,11 +152,20 @@ cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
     path: ${artifact_dir}/test-author-work.txt
     type: text
     required: false
+  - id: test_author_records
+    path: ${artifact_dir}/test-author-records.json
+    type: records.json@2
+    required: false
+records:
+  creates: [finding, test]
 MF
+sed -i.bak 's/^id_prefix: .*/id_prefix: TA/' "$PLUGINS_ROOT/agent/test-author/manifest.yaml"
+# A loop ends by its records (audit C1): a round test-author does not pass
+# leaves its finding (tests not written) open; one it passes closes it.
 cat > "$PLUGINS_ROOT/agent/test-author/plugin.sh" <<'PLUG'
 test_author_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
-    source "$STAGE_RESULT_LIB"
+    source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     # TA_MOVES: the first try is cut off having changed something (its result
     # names its try), so the engine runs it again; the second passes.
     if [[ " ${TA_MOVES:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* && "${ZBUILD_STAGE_TRY:-1}" == 1 ]]; then
@@ -176,9 +179,11 @@ test_author_run() {
         return 1
     fi
     if [[ " ${TA_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
+        zb_test_hold_loop "$art" test-author test open
         stage_result_write "$art/test-author-result.json" fail "no tests written this round"
         return 1
     fi
+    zb_test_hold_loop "$art" test-author test close
     stage_result_write "$art/test-author-result.json" pass "tests written"
 }
 PLUG
@@ -208,11 +213,6 @@ req_loop:
     - design
     - test-author
     - build
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: test-author, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: halt
@@ -308,11 +308,6 @@ outer_loop:
     - design
     - inner_loop
     - build
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: inner_loop, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 1
   on_max: halt
@@ -321,9 +316,6 @@ inner_loop:
   description: Write the tests
   flow:
     - test-author
-  exit_when:
-    all:
-      - { stage: test-author, field: verdict, op: eq, value: pass }
   max_iterations: 1
   on_max: halt
 design:
@@ -349,19 +341,44 @@ print_test_section "a member reused from the last round"
 # is iteration-aware, so it is never reused itself.
 mock_plugin_factory "lint" agent 0 "" "linter" >/dev/null
 mock_plugin_factory "check" agent 0 "" "checker" >/dev/null
-printf 'capabilities:\n  iteration_aware: true\n' >> "$PLUGINS_ROOT/agent/check/manifest.yaml"
+cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
+  - id: check_records
+    path: ${artifact_dir}/check-records.json
+    type: records.json@2
+    required: false
+capabilities:
+  iteration_aware: true
+records:
+  creates: [finding]
+MF
+sed -i.bak 's/^id_prefix: .*/id_prefix: CK/' "$PLUGINS_ROOT/agent/check/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/check/plugin.sh" <<'PLUG'
 check_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
-    source "$STAGE_RESULT_LIB"
-    if [[ "${ZBUILD_CYCLE_ITER:-0}" == 1 ]]; then stage_result_write "$art/check-result.json" fail "not yet"; return 1; fi
+    source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
+    if [[ "${ZBUILD_CYCLE_ITER:-0}" == 1 ]]; then
+        zb_test_hold_loop "$art" check change open
+        stage_result_write "$art/check-result.json" fail "not yet"; return 1
+    fi
+    zb_test_hold_loop "$art" check change close
     stage_result_write "$art/check-result.json" pass "checked"
 }
 PLUG
+# build makes changes: check's finding waits on it, and build answers it.
+sed -i.bak 's/^id_prefix: .*/id_prefix: BU/' "$PLUGINS_ROOT/agent/build/manifest.yaml"
+cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
+  - id: build_records
+    path: ${artifact_dir}/build-records.json
+    type: records.json@2
+    required: false
+records:
+  creates: [finding, change]
+MF
 cat > "$PLUGINS_ROOT/agent/build/plugin.sh" <<'PLUG'
 build_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
-    source "$STAGE_RESULT_LIB"
+    source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
+    zb_test_answer_hold "$art" build check
     if [[ "${ZBUILD_CYCLE_ITER:-0}" -ge 2 ]]; then
         stage_result_write "$art/build-result.json" pass "nothing to change" '{"build_kind":"empty_diff"}'
         return 0
@@ -383,12 +400,6 @@ reuse_loop:
     - build
     - lint
     - check
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: lint, field: verdict, op: eq, value: pass }
-      - { stage: check, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 2
   on_max: halt

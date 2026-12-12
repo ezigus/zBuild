@@ -64,10 +64,6 @@ delivery_loop:
   flow:
     - build_test_cycle
     - review_lenses
-  exit_when:
-    all:
-      - { stage: build_test_cycle, field: verdict, op: eq, value: pass }
-      - { stage: review_lenses, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [build_test_cycle]
   max_iterations: 4
   on_max: halt
@@ -84,13 +80,6 @@ build_test_cycle:
     # #2371: build scans its own change for secrets (was a stage of its own).
     - build
     - test
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      # #2371: build must pass — it scans its own change for secrets, and a
-      # build that broke scope or did not finish is not done either.
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: test, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: continue

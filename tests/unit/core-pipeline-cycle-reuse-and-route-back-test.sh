@@ -14,8 +14,8 @@
 #         verdict!=pass ⇒ cycle terminates reason=stalled within <=2 iterations
 #         (NOT max_iterations=5), emitting cycle.stalled.
 # SPEC-4: empty_diff + every gate pass ⇒ converged (no false stall).
-# B6 (#1138, ADR-040): build_test_cycle converges when every gate named by exit_when passes (#2368)
-# — the stub drives the decomposed gate roster.
+# B6 (#1138, ADR-040): build_test_cycle converges when nothing open waits on
+# its stages (audit C1) — the stub drives the decomposed gate roster.
 # #2191: split from core-pipeline-cycle-stall-break-test.sh (SPEC-5/6/7), which
 # ran past the 480s per-file timeout on loaded CI runners.
 set -uo pipefail
@@ -49,11 +49,12 @@ assert_eq "[SPEC-5] …and reused on each of the other two" "2" "$_n_reused"
 # #2372: the acceptance check runs inside test, so its failure is test's,
 # reused with it (SPEC-5 above).
 _AG_VERDICT="pass"
-# #2271: no jump back. Exhausted with the suite failing is a failed end (rc 1,
-# outcome failed — rc 8 before #1850, ADR-054 §4); nested in the outer loop,
-# that ends the round and the outer loop goes round from design.
-assert_eq "[SPEC-5] exhausted with tests failing ⇒ rc=1, outcome failed" "1 failed" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
-assert_eq "[SPEC-5] …with reason max_iterations_tests_failing" "max_iterations_tests_failing" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+# #2271: no jump back. Audit C1: out of rounds with the failing test's finding
+# still open is unconverged (rc 1), naming what waits; the runner applies
+# on_max.
+assert_eq "[SPEC-5] out of rounds with the test's finding open ⇒ rc=1, outcome unconverged" "1 unconverged" "$_RUN_RC ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "[SPEC-5] …with reason max_iterations" "max_iterations" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_contains "[SPEC-5] …naming the finding that waits on build" "${_CYCLE_LAST_WAITS:-}" " build"
 _TEST_VERDICT="pass"
 
 # ─── SPEC-7 (#2183): a finding that did not reproduce is re-verified ───────

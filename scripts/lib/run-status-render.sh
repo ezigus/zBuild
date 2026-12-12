@@ -322,7 +322,7 @@ rsc_render_header() {
         local _route=""; declare -F zb_ci_handed_v >/dev/null 2>&1 && zb_ci_handed_v _route "$state_dir" && _held=1
     fi
     if (( _held )) && [[ -z "$override" ]]; then
-        case "$status" in complete|success|complete_unconverged) status="delivering" ;; esac
+        case "$status" in complete|success) status="delivering" ;; esac
     fi
     # ZBUILD_STATUS_NOW: tests pin "now"; production reads the clock.
     updated="${ZBUILD_STATUS_NOW:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
@@ -375,7 +375,7 @@ rsc_render_header() {
     # #2330 (ADR-068 §8): once the run has ended without passing, each open
     # item, with what would settle it.
     local items="" _ended=0
-    case "$status" in running|delivering|complete|success|complete_unconverged) ;; *) _ended=1 ;; esac
+    case "$status" in running|delivering|complete|success) ;; *) _ended=1 ;; esac
     (( _ended )) && items="$(open_items_markdown "$state_dir")"
     # #2330: the reason in words; the events keep the engine's code. #2586
     # (ADR-064 §4): a run that ended always says why — the end's reason when
@@ -406,7 +406,7 @@ rsc_render_header() {
         fi
     fi
     case "$status" in
-        running|delivering|complete|success|complete_unconverged) ;;
+        running|delivering|complete|success) ;;
         *)
             if [[ -n "$items" ]]; then
                 local words; words="$(run_end_words "${end_reason:-$reason}" "$(grep -c '^[0-9][0-9]*\. ' <<< "$items" || true)")"

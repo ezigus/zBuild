@@ -36,6 +36,7 @@ STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 _seed() {
     : > "$ZBUILD_EVENTS_JSONL"
     rm -f "$STATE_FILE" "${STATE_FILE}.bak" "${STATE_FILE}.lock"
+    rm -rf "$ZBUILD_STATE_DIR/artifacts"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 }
 
@@ -56,6 +57,10 @@ cycle_dispatch_stage() {
             break
         fi
     done
+    # A failing test keeps a finding for build open; a pass closes it (audit
+    # C1: the loop ends by its records).
+    if [[ "$stage" == test && "$v" == fail ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change open
+    elif [[ "$stage" == test ]]; then zb_test_hold_loop "$ZBUILD_STATE_DIR/artifacts" test change close; fi
     case "$v" in
         timeout)
             _CYCLE_DISPATCH_VERDICT="error"; _CYCLE_DISPATCH_VERDICT_RAW="error"
@@ -110,8 +115,8 @@ _p2="$(_persist_build)"; [[ "$_p2" =~ ^[0-9]+$ ]] || _p2=0
     || assert_fail "[persist] counter did not persist across re-entry" "persist=$_p2"
 # #1850: was rc=8 (not 4). Now rc=1 and the word says failed (exhausted with
 # failing tests), not interrupted (the old abandon).
-assert_eq "[no-abandon] second invocation does NOT abandon on timeout (rc=1, outcome failed by-severity, not interrupted)" \
-    "1 failed" "$rc2 ${_CYCLE_LAST_OUTCOME:-unset}"
+assert_eq "[no-abandon] second invocation does NOT abandon on timeout (rc=1, outcome unconverged, not interrupted)" \
+    "1 unconverged" "$rc2 ${_CYCLE_LAST_OUTCOME:-unset}"
 if [[ "$_CYCLE_LAST_TERMINATED_REASON" == "timeout_abandoned" ]]; then
     assert_fail "[no-abandon] reason is not timeout_abandoned" "$_CYCLE_LAST_TERMINATED_REASON"
 else

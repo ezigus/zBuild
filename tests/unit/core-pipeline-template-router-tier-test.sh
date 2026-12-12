@@ -126,11 +126,6 @@ stages:
     stages: [build, design]
     max_iterations: 3
     on_max: continue
-    until:
-      stage: design
-      field: verdict
-      op: eq
-      value: approved
 stage_definitions:
   build:
     roles: [builder]
@@ -187,11 +182,6 @@ stages:
     stages: [build, review]
     max_iterations: 3
     on_max: continue
-    until:
-      stage: review
-      field: verdict
-      op: eq
-      value: approved
 stage_definitions:
   build:
     roles: [builder]

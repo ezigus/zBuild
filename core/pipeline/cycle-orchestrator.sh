@@ -19,7 +19,7 @@
 # Internal helpers (prefix `_cycle_`):
 #   _cycle_load_template / _cycle_iter_dispatch / _cycle_install_traps /
 #   _cycle_clear_traps   / _cycle_on_signal     / _cycle_record_iter_outcome /
-#   _cycle_check_until   / _cycle_check_max_iterations /
+#   _cycle_check_max_iterations / (the loop ends by its records: loop-waits.sh) /
 #   _cycle_detect_plateau / _cycle_detect_divergence /
 #   _cycle_apply_feedback / _cycle_handle_terminal
 #
@@ -46,6 +46,8 @@ source "$_CYCLE_ORCH_ROOT/core/state/resume.sh"
 source "$_CYCLE_ORCH_ROOT/core/event-bus/event-bus.sh"
 # shellcheck source=./template.sh
 source "$_CYCLE_ORCH_ROOT/core/pipeline/template.sh"
+# shellcheck source=./loop-waits.sh
+source "$_CYCLE_ORCH_ROOT/core/pipeline/loop-waits.sh"   # audit C1: a loop ends by its records
 # shellcheck source=../output/event-banners.sh
 # #526: operator-visible WARN banner for HIGH-severity cycle events.
 source "$_CYCLE_ORCH_ROOT/core/output/event-banners.sh"
@@ -86,10 +88,10 @@ _CYCLE_LAST_MEMBER_HALT=""
 _CYCLE_VELOCITY_PLATEAU_WINDOW=0  # 0 = disabled until template sets velocity_plateau.window
 _CYCLE_LAST_PLATEAU_EVIDENCE=""
 
-# #1284 (ADR-047): multi-condition exit_when state — populated by _cycle_load_template.
-# Empty combinator means single-condition mode (byte-identical behavior).
-_CYCLE_EXIT_COMBINATOR=""
-_CYCLE_EXIT_CONDITIONS=()
+# Audit C1 (ADR-077): what waits on the loop's stages after its latest round,
+# "<id> <stage>…" a line (zb_loop_waits_v); empty when nothing does.
+_CYCLE_LAST_WAITS=""
+_CYCLE_LAST_WAITS_WHY=""
 
 # #2325 (ADR-063 §5): how many loops this one is nested inside. Only the
 # outermost loop (depth 0) publishes ZBUILD_OUTER_ROUND, so a stage knows which
@@ -98,17 +100,6 @@ _CYCLE_EXIT_CONDITIONS=()
 # withdrawn, ADR-063 §5 amended 2026-10-12; it stays published for the run's
 # own record.)
 _CYCLE_NEST_DEPTH=0
-
-# #833: last-evaluated termination predicate, stashed by _cycle_check_until /
-# _cycle_check_abort_when, read by _cycle_render_predicate_result for the
-# cycle OUTPUT banner. kind = exit_when | abort_when.
-_CYCLE_LAST_PREDICATE_KIND=""
-_CYCLE_LAST_PREDICATE_STAGE=""
-_CYCLE_LAST_PREDICATE_FIELD=""
-_CYCLE_LAST_PREDICATE_OP=""
-_CYCLE_LAST_PREDICATE_EXPECTED=""
-_CYCLE_LAST_PREDICATE_ACTUAL=""
-_CYCLE_LAST_PREDICATE_MATCH=""
 
 # #833: per-iter cycle-banner seq counters, keyed by iter. Holds the reserved
 # seq from stage_io_begin so the matching stage_io_end can pair correctly.
@@ -155,22 +146,6 @@ _cycle_emit() {
     # Banner intentionally writes to stderr — do NOT redirect 2>/dev/null here.
     # The helper itself wraps its body in best-effort guards.
     _emit_high_event_banner "$type" "$@" || true
-}
-
-# Wave 19-C-1 (#725): always-on predicate-evaluation instrumentation. Emitted
-# from _cycle_check_until (kind=exit_when) and _cycle_check_abort_when
-# (kind=abort_when) after each evaluation. Lets operators see exactly what
-# the predicate compared and whether it matched — answering the "did the
-# predicate even fire?" / "what verdict did it actually see?" forensic
-# questions without instrumenting the orchestrator post-hoc.
-_cycle_emit_predicate() {
-    local kind="$1" stage="$2" field="$3" op="$4" expected="$5" actual="$6" match="$7"
-    eb_emit_event "cycle.predicate.evaluated" \
-        "cycle_id=${_CYCLE_TRAP_CYCLE_ID:-unknown}" \
-        "iter=${_CYCLE_TRAP_ITER:-0}" \
-        "kind=$kind" "stage=$stage" "field=$field" "op=$op" \
-        "expected=$expected" "actual=$actual" "match=$match" \
-        2>/dev/null || true
 }
 
 # Wave 19-D-1 (#731): per-member dispatch instrumentation. Emitted by
@@ -276,10 +251,6 @@ _cycle_member_is_blocking() {
 #   _CYCLE_STAGES[]     (contiguous subsequence of canonical stages)
 #   _CYCLE_MAX_ITER     (integer 1.._CYCLE_ABSOLUTE_MAX)
 #   _CYCLE_ON_MAX       (continue|halt)
-#   _CYCLE_UNTIL_STAGE  (id within _CYCLE_STAGES)
-#   _CYCLE_UNTIL_FIELD  (verdict|status)
-#   _CYCLE_UNTIL_OP     (one of _TPL_PREDICATE_OPS, ADR-027 §5)
-#   _CYCLE_UNTIL_VALUE  (string)
 #   _CYCLE_PLATEAU_WINDOW / _CYCLE_DIVERGENCE_WINDOW / _CYCLE_VELOCITY_PLATEAU_WINDOW
 # Returns: 0 valid; 1 invalid (emits cycle.config.invalid).
 _cycle_load_template() {
@@ -289,13 +260,6 @@ _cycle_load_template() {
     _CYCLE_STAGES=()
     _CYCLE_MAX_ITER=""
     _CYCLE_ON_MAX="continue"
-    _CYCLE_UNTIL_STAGE=""
-    _CYCLE_UNTIL_FIELD=""
-    _CYCLE_UNTIL_OP=""
-    _CYCLE_UNTIL_VALUE=""
-    # #1284 (ADR-047): multi-condition exit_when state.
-    _CYCLE_EXIT_COMBINATOR=""
-    _CYCLE_EXIT_CONDITIONS=()
     _CYCLE_PLATEAU_WINDOW="$_CYCLE_DEFAULT_PLATEAU_WINDOW"
     _CYCLE_DIVERGENCE_WINDOW="$_CYCLE_DEFAULT_DIVERGENCE_WINDOW"
     _CYCLE_VELOCITY_PLATEAU_WINDOW=0  # 0 = disabled; only set when template has velocity_plateau.window
@@ -304,10 +268,6 @@ _cycle_load_template() {
     local stages_var="_TPL_CYCLE_STAGES_${safe}"
     local max_var="_TPL_CYCLE_MAX_${safe}"
     local on_max_var="_TPL_CYCLE_ON_MAX_${safe}"
-    local us_var="_TPL_CYCLE_UNTIL_STAGE_${safe}"
-    local uf_var="_TPL_CYCLE_UNTIL_FIELD_${safe}"
-    local uo_var="_TPL_CYCLE_UNTIL_OP_${safe}"
-    local uv_var="_TPL_CYCLE_UNTIL_VALUE_${safe}"
     local pw_var="_TPL_CYCLE_PLATEAU_W_${safe}"
     local dw_var="_TPL_CYCLE_DIVERGENCE_W_${safe}"
 
@@ -342,107 +302,6 @@ _cycle_load_template() {
         _cycle_emit "cycle.config.invalid" "reason=on_max_invalid" \
             "value=$_CYCLE_ON_MAX"
         return 1
-    fi
-
-    # #1284 (ADR-047): check for multi-condition exit_when first. When present,
-    # the single-condition _TPL_CYCLE_UNTIL_* vars are empty — skip their validation.
-    local ew_comb_var="_TPL_CYCLE_EXIT_COMBINATOR_${safe}"
-    local ew_count_var="_TPL_CYCLE_EXIT_COUNT_${safe}"
-    _CYCLE_EXIT_COMBINATOR="${!ew_comb_var:-}"
-    if [[ -n "$_CYCLE_EXIT_COMBINATOR" ]]; then
-        case "$_CYCLE_EXIT_COMBINATOR" in
-            all|any) ;;
-            *)
-                error "cycle '$cycle_id': exit_when combinator must be all|any, got: $_CYCLE_EXIT_COMBINATOR"
-                _cycle_emit "cycle.config.invalid" "reason=exit_when_combinator_invalid" \
-                    "value=$_CYCLE_EXIT_COMBINATOR"
-                return 1
-                ;;
-        esac
-        local ew_count="${!ew_count_var:-0}"
-        if ! [[ "$ew_count" =~ ^[0-9]+$ ]] || [[ "$ew_count" -lt 1 ]]; then
-            error "cycle '$cycle_id': exit_when multi-condition count must be >=1, got: $ew_count"
-            _cycle_emit "cycle.config.invalid" "reason=exit_when_count_invalid"
-            return 1
-        fi
-        local ew_i ew_s ew_f ew_o ew_v
-        for (( ew_i=1; ew_i<=ew_count; ew_i++ )); do
-            local _sv="_TPL_CYCLE_EXIT_${ew_i}_STAGE_${safe}"
-            local _fv="_TPL_CYCLE_EXIT_${ew_i}_FIELD_${safe}"
-            local _ov="_TPL_CYCLE_EXIT_${ew_i}_OP_${safe}"
-            local _vv="_TPL_CYCLE_EXIT_${ew_i}_VALUE_${safe}"
-            ew_s="${!_sv:-}"; ew_f="${!_fv:-}"; ew_o="${!_ov:-}"; ew_v="${!_vv:-}"
-            if [[ -z "$ew_s" || -z "$ew_f" || -z "$ew_o" || -z "$ew_v" ]]; then
-                error "cycle '$cycle_id': exit_when condition $ew_i: {stage,field,op,value} all required"
-                _cycle_emit "cycle.config.invalid" "reason=exit_when_condition_incomplete" "index=$ew_i"
-                return 1
-            fi
-            case "$ew_f" in
-                verdict|status) ;;
-                *)
-                    error "cycle '$cycle_id': exit_when condition $ew_i: field must be verdict|status, got: $ew_f"
-                    _cycle_emit "cycle.config.invalid" "reason=exit_when_field_invalid" "value=$ew_f"
-                    return 1
-                    ;;
-            esac
-            # ADR-027 §5 (#1760): the same rule the template loader applies.
-            local _ew_pp; _ew_pp="$(_tpl_predicate_problem "$ew_o" "$ew_v")"
-            if [[ -n "$_ew_pp" ]]; then
-                error "cycle '$cycle_id': exit_when condition $ew_i (field '$ew_f'): $_ew_pp"
-                _cycle_emit "cycle.config.invalid" "reason=exit_when_op_invalid" "value=$ew_o"
-                return 1
-            fi
-            local _cs_ok=0 _cs
-            for _cs in "${_CYCLE_STAGES[@]}"; do
-                [[ "$_cs" == "$ew_s" ]] && _cs_ok=1 && break
-            done
-            if [[ $_cs_ok -ne 1 ]]; then
-                error "cycle '$cycle_id': exit_when condition $ew_i: stage '$ew_s' is not in cycle stages (${_CYCLE_STAGES[*]})"
-                _cycle_emit "cycle.config.invalid" "reason=exit_when_stage_outside_cycle" "value=$ew_s"
-                return 1
-            fi
-            _CYCLE_EXIT_CONDITIONS+=("${ew_s}|${ew_f}|${ew_o}|${ew_v}")
-        done
-    else
-        _CYCLE_UNTIL_STAGE="${!us_var:-}"
-        _CYCLE_UNTIL_FIELD="${!uf_var:-}"
-        _CYCLE_UNTIL_OP="${!uo_var:-}"
-        _CYCLE_UNTIL_VALUE="${!uv_var:-}"
-
-        if [[ -z "$_CYCLE_UNTIL_STAGE" || -z "$_CYCLE_UNTIL_FIELD" \
-              || -z "$_CYCLE_UNTIL_OP" || -z "$_CYCLE_UNTIL_VALUE" ]]; then
-            error "cycle '$cycle_id': until.{stage,field,op,value} all required"
-            _cycle_emit "cycle.config.invalid" "reason=until_incomplete"
-            return 1
-        fi
-        # v1 whitelist
-        case "$_CYCLE_UNTIL_FIELD" in
-            verdict|status) ;;
-            *)
-                error "cycle '$cycle_id': until.field must be verdict|status, got: $_CYCLE_UNTIL_FIELD"
-                _cycle_emit "cycle.config.invalid" "reason=until_field_invalid" \
-                    "value=$_CYCLE_UNTIL_FIELD"
-                return 1
-                ;;
-        esac
-        local _u_pp; _u_pp="$(_tpl_predicate_problem "$_CYCLE_UNTIL_OP" "$_CYCLE_UNTIL_VALUE")"
-        if [[ -n "$_u_pp" ]]; then
-            error "cycle '$cycle_id': until (field '$_CYCLE_UNTIL_FIELD'): $_u_pp"
-            _cycle_emit "cycle.config.invalid" "reason=until_op_invalid" \
-                "value=$_CYCLE_UNTIL_OP"
-            return 1
-        fi
-        # until.stage must be in cycle.stages
-        local _us_ok=0 s
-        for s in "${_CYCLE_STAGES[@]}"; do
-            [[ "$s" == "$_CYCLE_UNTIL_STAGE" ]] && _us_ok=1 && break
-        done
-        if [[ $_us_ok -ne 1 ]]; then
-            error "cycle '$cycle_id': until.stage '$_CYCLE_UNTIL_STAGE' is not in cycle stages (${_CYCLE_STAGES[*]})"
-            _cycle_emit "cycle.config.invalid" "reason=until_stage_outside_cycle" \
-                "value=$_CYCLE_UNTIL_STAGE"
-            return 1
-        fi
     fi
 
     local pw="${!pw_var:-}"; [[ -n "$pw" && "$pw" =~ ^[0-9]+$ ]] && _CYCLE_PLATEAU_WINDOW="$pw"
@@ -482,130 +341,6 @@ _cycle_record_iter_outcome() {
     return 0
 }
 
-# _cycle_op_match <where> <op> <actual> <expected> — one condition, by ADR-027
-# §5's eight ops: rc 0 match, 1 no match. A condition that cannot be evaluated
-# (an op off the list, a number op on a word, a malformed pattern) is no match
-# and sets _CYCLE_OP_ERROR, said in the log and as an event — never a silent
-# no-match (#1760). The op and value are checked by the loader's own rule.
-_cycle_op_match() {
-    local where="$1" op="$2" actual="$3" expected="$4"
-    _CYCLE_OP_ERROR="$(_tpl_predicate_problem "$op" "$expected")"
-    if [[ -z "$_CYCLE_OP_ERROR" ]]; then
-        case "$op" in
-            gt|gte|lt|lte)
-                [[ "$actual" =~ ^-?[0-9]+$ ]] \
-                    || _CYCLE_OP_ERROR="op '$op' needs a whole number; the $where field is '$actual'" ;;
-        esac
-    fi
-    if [[ -n "$_CYCLE_OP_ERROR" ]]; then
-        error "cycle $where: $_CYCLE_OP_ERROR"
-        _cycle_emit "cycle.config.invalid" "reason=predicate_error" "where=$where" "op=$op" "detail=$_CYCLE_OP_ERROR"
-        return 1
-    fi
-    case "$op" in
-        eq)       [[ "$actual" == "$expected" ]] ;;
-        neq)      [[ "$actual" != "$expected" ]] ;;
-        gt)       (( actual >  expected )) ;;
-        gte)      (( actual >= expected )) ;;
-        lt)       (( actual <  expected )) ;;
-        lte)      (( actual <= expected )) ;;
-        contains) [[ "$actual" == *"$expected"* ]] ;;
-        matches)  [[ "$actual" =~ $expected ]] ;;
-    esac
-}
-
-# ─── _cycle_eval_one_condition <blob> <stage> <field> <op> <expected> ─────────
-# Evaluate a single predicate against the blob. Returns 0 (match) or 1 (no match).
-# Emits cycle.iteration.verdict_missing when the field is absent.
-# Does NOT stash the predicate (caller decides which one to stash for the banner).
-_cycle_eval_one_condition() {
-    local blob="$1" stage="$2" field="$3" op="$4" expected="$5"
-    local actual
-    actual="$(jq -r --arg s "$stage" --arg f "$field" \
-        '.[$s][$f] // empty' <<< "$blob" 2>/dev/null || true)"
-    if [[ -z "$actual" || "$actual" == "null" ]]; then
-        _cycle_emit "cycle.iteration.verdict_missing" \
-            "iter=$_CYCLE_TRAP_ITER" "stage=$stage" "field=$field"
-        _cycle_emit_predicate "exit_when" "$stage" "$field" "$op" "$expected" "" "false"
-        return 1
-    fi
-    local _match="false"
-    local _rc=1
-    _cycle_op_match exit_when "$op" "$actual" "$expected"; _rc=$?
-    [[ $_rc -eq 0 ]] && _match="true"
-    _cycle_emit_predicate "exit_when" "$stage" "$field" "$op" "$expected" "$actual" "$_match"
-    return $_rc
-}
-
-# ─── _cycle_check_until <stage_verdicts_jsonblob> ────────────────────────────
-# Returns 0 if predicate satisfied (converged), 1 otherwise.
-# Stage-verdicts blob is JSON: {"<stage>":{"verdict":"pass","status":"complete"}}.
-# Field-missing → 1 (NEVER falsely converge). Emits verdict_missing once.
-# #1284 (ADR-047): when _CYCLE_EXIT_COMBINATOR is set, evaluates N conditions
-# with all/any logic. Single-condition path is BYTE-IDENTICAL to prior behavior.
-_cycle_check_until() {
-    local blob="$1"
-
-    # #1284: multi-condition path.
-    if [[ -n "${_CYCLE_EXIT_COMBINATOR:-}" && ${#_CYCLE_EXIT_CONDITIONS[@]} -gt 0 ]]; then
-        # all: start converged, fail on first miss. any: start diverged, pass on first hit.
-        local _ew_overall_rc _ew_cond _ew_s _ew_f _ew_o _ew_v _ew_rc _ew_rest
-        local _ew_last_stage="" _ew_last_field="" _ew_last_op="" _ew_last_expected="" _ew_last_match="false"
-        [[ "$_CYCLE_EXIT_COMBINATOR" == "all" ]] && _ew_overall_rc=0 || _ew_overall_rc=1
-        # Save errexit state before loop — toggling set -e/+e per-iteration leaks the
-        # restored set -e to our caller when we return rc=1, triggering their errexit.
-        local _ew_had_e=0; [[ "$-" == *e* ]] && _ew_had_e=1; set +e
-        for _ew_cond in "${_CYCLE_EXIT_CONDITIONS[@]}"; do
-            _ew_s="${_ew_cond%%|*}"; _ew_rest="${_ew_cond#*|}"
-            _ew_f="${_ew_rest%%|*}"; _ew_rest="${_ew_rest#*|}"
-            _ew_o="${_ew_rest%%|*}"; _ew_v="${_ew_rest#*|}"
-            _cycle_eval_one_condition "$blob" "$_ew_s" "$_ew_f" "$_ew_o" "$_ew_v"; _ew_rc=$?
-            _ew_last_stage="$_ew_s"; _ew_last_field="$_ew_f"
-            _ew_last_op="$_ew_o"; _ew_last_expected="$_ew_v"
-            if [[ "$_ew_rc" -eq 0 ]]; then
-                _ew_last_match="true"
-                [[ "$_CYCLE_EXIT_COMBINATOR" == "any" ]] && { _ew_overall_rc=0; break; }
-            else
-                _ew_last_match="false"
-                [[ "$_CYCLE_EXIT_COMBINATOR" == "all" ]] && { _ew_overall_rc=1; break; }
-            fi
-        done
-        [[ $_ew_had_e -eq 1 ]] && set -e
-        local _ew_actual
-        _ew_actual="$(jq -r --arg s "$_ew_last_stage" --arg f "$_ew_last_field" \
-            '.[$s][$f] // empty' <<< "$blob" 2>/dev/null || true)"
-        _cycle_stash_predicate "exit_when" "$_ew_last_stage" "$_ew_last_field" \
-            "$_ew_last_op" "$_ew_last_expected" "$_ew_actual" "$_ew_last_match"
-        return $_ew_overall_rc
-    fi
-
-    # Single-condition path — byte-identical to pre-#1284 behavior.
-    local stage="$_CYCLE_UNTIL_STAGE"
-    local field="$_CYCLE_UNTIL_FIELD"
-    local op="$_CYCLE_UNTIL_OP"
-    local expected="$_CYCLE_UNTIL_VALUE"
-    local actual
-    actual="$(jq -r --arg s "$stage" --arg f "$field" \
-        '.[$s][$f] // empty' <<< "$blob" 2>/dev/null || true)"
-    if [[ -z "$actual" || "$actual" == "null" ]]; then
-        _cycle_emit "cycle.iteration.verdict_missing" \
-            "iter=$_CYCLE_TRAP_ITER" "stage=$stage" "field=$field"
-        _cycle_emit_predicate "exit_when" "$stage" "$field" "$op" "$expected" "" "false"
-        # #833: stash for the cycle OUTPUT banner (missing → empty actual).
-        _cycle_stash_predicate "exit_when" "$stage" "$field" "$op" "$expected" "" "false"
-        return 1
-    fi
-    local _match="false"
-    local _rc=1
-    _cycle_op_match until "$op" "$actual" "$expected"; _rc=$?
-    [[ $_rc -eq 0 ]] && _match="true"
-    _cycle_emit_predicate "exit_when" "$stage" "$field" "$op" "$expected" "$actual" "$_match"
-    # #833: stash the just-evaluated predicate so _cycle_render_predicate_result
-    # can restate it on the cycle OUTPUT banner.
-    _cycle_stash_predicate "exit_when" "$stage" "$field" "$op" "$expected" "$actual" "$_match"
-    return $_rc
-}
-
 # ─── _cycle_write_round_summary <state_file> <iter> <blob> (#2368) ──────────
 # The loop's summary of what happened this round: every member, its outcome and
 # its one-line reason, in artifacts/<loop>-summary.md. Rewritten each round, so
@@ -621,21 +356,6 @@ _cycle_write_round_summary() {
     mkdir -p "$art" 2>/dev/null || true
     printf '## %s — round %s\n\n%s' "$cid" "$2" "$body" > "$art/${cid//[^A-Za-z0-9_.-]/_}-summary.md" 2>/dev/null || true
     return 0
-}
-
-# ─── _cycle_stash_predicate — record last predicate eval for OUTPUT banner ───
-# #833: the cycle OUTPUT banner restates the most-recently evaluated
-# termination predicate. Both _cycle_check_until and _cycle_check_abort_when
-# already compute kind/stage/field/op/expected/actual/match; stash them here so
-# _cycle_render_predicate_result can format them without recomputation.
-_cycle_stash_predicate() {
-    _CYCLE_LAST_PREDICATE_KIND="$1"
-    _CYCLE_LAST_PREDICATE_STAGE="$2"
-    _CYCLE_LAST_PREDICATE_FIELD="$3"
-    _CYCLE_LAST_PREDICATE_OP="$4"
-    _CYCLE_LAST_PREDICATE_EXPECTED="$5"
-    _CYCLE_LAST_PREDICATE_ACTUAL="$6"
-    _CYCLE_LAST_PREDICATE_MATCH="$7"
 }
 
 # ─── _cycle_render_feedback_digest <iter> <state_dir> (#833) ─────────────────
@@ -710,19 +430,6 @@ _cycle_commit_member() {
     return 0
 }
 
-# ─── _cycle_tests_reported <blob> / _cycle_tests_failing <blob> (#2189) ──────
-# Whether any member of the iteration reported a test count, and whether any such
-# member reported failures (a count > 0, or its own verdict fail). Decided from
-# the reports — no member named `test`, no test-results.json read by path.
-_cycle_tests_reported() {
-    jq -e '[ .[]? | select(.report.tests? != null) ] | length > 0' <<< "${1:-\{\}}" >/dev/null 2>&1
-}
-_cycle_tests_failing() {
-    jq -e '[ .[]? | select(.report.tests? != null)
-             | select((.report.tests.failed // 0) > 0 or .verdict == "fail") ] | length > 0' \
-        <<< "${1:-\{\}}" >/dev/null 2>&1
-}
-
 # ─── _cycle_reported_changed_files <blob> (#2189) ────────────────────────────
 # Comma-separated union of the files the members of one iteration reported
 # changing. Empty when none did.
@@ -731,111 +438,33 @@ _cycle_reported_changed_files() {
         <<< "${1:-\{\}}" 2>/dev/null || true
 }
 
-# ─── _cycle_render_predicate_result <iter> [state_dir] (#833, #1241, #1243) ───
-# Builds the cycle OUTPUT-banner body from the last-stashed predicate eval:
-#   line1: <kind> stage=<s> field=<f> op=<op> value=<v> → MATCHED|NOT MATCHED (got=<actual>)
-#   line2 (#1243): multi-axis health score, human-readable, calculation shown.
-#   line3 (#1241, NOT MATCHED only): failed gates: <list>[ — <reason>]
-# #1243: the old single-axis `velocity=0-fc` was misleading — an iteration that
-# applied ZERO code read only as "more defects". The health line now combines
-# two axes into one total with the arithmetic visible:
-#   code-change PROGRESS (lines_added+lines_removed this iter) − DEFECTS (fc)
-#     → SCORE. A zero-diff iter explicitly reads "no progress" (distinct from a
-#   regression).
-# #1241: the optional <state_dir> lets the banner name what blocked (not just
-# "NOT MATCHED (got=fail)"); omitted → no failed-gates line. Pure/read-only; no errexit hazard.
+# ─── _cycle_render_predicate_result <iter> [state_dir] (#833, #1243) ────────
+# The cycle OUTPUT-banner body. Line 1 (audit C1): what the loop's end reads —
+# "nothing waits on this loop's stages", or each open record still waiting and
+# the stages it waits on (_CYCLE_LAST_WAITS). Line 2 (#1243): the health score,
+# the code-change progress this round less its defects, with the arithmetic
+# shown. Pure/read-only; no errexit hazard.
 _cycle_render_predicate_result() {
-    local iter="$1"
-    local state_dir="${2:-}"
-    local kind="${_CYCLE_LAST_PREDICATE_KIND:-exit_when}"
-    local stage="${_CYCLE_LAST_PREDICATE_STAGE:-}"
-    local field="${_CYCLE_LAST_PREDICATE_FIELD:-}"
-    local op="${_CYCLE_LAST_PREDICATE_OP:-}"
-    local expected="${_CYCLE_LAST_PREDICATE_EXPECTED:-}"
-    local actual="${_CYCLE_LAST_PREDICATE_ACTUAL:-}"
-    local match="${_CYCLE_LAST_PREDICATE_MATCH:-false}"
-    local fc="${_CYCLE_LAST_FAILURE_COUNT:-0}"
+    local fc="${_CYCLE_LAST_FAILURE_COUNT:-0}" files add del progress score w
     [[ "$fc" =~ ^[0-9]+$ ]] || fc=0
-    local matched_str="NOT MATCHED (got=${actual})"
-    [[ "$match" == "true" ]] && matched_str="MATCHED (got=${actual})"
-
-    local files add del
     read -r files add del <<< "$(_cycle_read_progress "${_CYCLE_LAST_VERDICTS_BLOB:-}")"
-    local progress=$(( add + del ))
-    local score=$(( progress - fc ))
-    local health_line
-    if [[ "$progress" -eq 0 ]]; then
-        # Zero forward code change — surface it as a distinct signal from defects.
-        health_line="$(printf 'health: progress=0 (no progress) - defects=%s → score=%s' "$fc" "$score")"
+    progress=$(( add + del )); score=$(( progress - fc ))
+    if [[ -n "${_CYCLE_LAST_WAITS_WHY:-}" ]]; then
+        printf 'the records cannot be read: %s\n' "$_CYCLE_LAST_WAITS_WHY"
+    elif [[ -z "${_CYCLE_LAST_WAITS:-}" ]]; then
+        printf "nothing waits on this loop's stages\n"
     else
-        health_line="$(printf 'health: progress=%s (%s files, +%s/-%s) - defects=%s → score=%s' \
-            "$progress" "$files" "$add" "$del" "$fc" "$score")"
+        printf 'waiting:'
+        while IFS= read -r w; do [[ -n "$w" ]] && printf ' %s (waits on %s);' "${w%% *}" "${w#* }"; done <<< "$_CYCLE_LAST_WAITS"
+        printf '\n'
     fi
-    printf '%s stage=%s field=%s op=%s value=%s → %s\n%s' \
-        "$kind" "$stage" "$field" "$op" "$expected" "$matched_str" \
-        "$health_line"
-    # #1241: on a NOT-MATCHED terminating iter, name the failing gate(s) + reason
-    # so the operator sees the cause. A pass
-    # (MATCHED) is never annotated with failures. Best-effort/read-only.
-    # #2189: what the cycle's own exit_when stage reported this iteration.
-    local _u_stage="${_CYCLE_LAST_PREDICATE_STAGE:-${_CYCLE_UNTIL_STAGE:-}}"
-    if [[ "$match" != "true" && -n "$state_dir" && -n "$_u_stage" ]]; then
-        local _failed _reason
-        _failed="$(jq -r --arg u "$_u_stage" '(.[$u].report.failed_items // []) | join(", ")' <<< "${_CYCLE_LAST_VERDICTS_BLOB:-\{\}}" 2>/dev/null || true)"
-        _reason="$(jq -r --arg u "$_u_stage" '.[$u].report.reason // empty' <<< "${_CYCLE_LAST_VERDICTS_BLOB:-\{\}}" 2>/dev/null || true)"
-        if [[ -n "$_failed" ]]; then
-            printf '\nfailed gates: %s' "$_failed"
-            [[ -n "$_reason" ]] && printf ' — %s' "$_reason"
-        fi
+    if [[ "$progress" -eq 0 ]]; then
+        printf 'health: progress=0 (no progress) - defects=%s → score=%s' "$fc" "$score"
+    else
+        printf 'health: progress=%s (%s files, +%s/-%s) - defects=%s → score=%s' \
+            "$progress" "$files" "$add" "$del" "$fc" "$score"
     fi
     return 0
-}
-
-# ─── _cycle_check_abort_when <verdicts_blob> ─────────────────────────────────
-# ADR-027 (Wave 17-B #703). Mirrors _cycle_check_until against the per-cycle
-# _TPL_CYCLE_ABORT_WHEN_* fields. Returns 0 if predicate fired (abort), else 1.
-# Missing field → 1 (NEVER spuriously abort). No event-emit here — the caller
-# in cycle_orchestrator_run emits cycle.complete reason=cycle_abort via the
-# terminal fan-in.
-_cycle_check_abort_when() {
-    local blob="$1"
-    local safe="${_CYCLE_TRAP_CYCLE_ID//-/_}"
-    local stage_var="_TPL_CYCLE_ABORT_WHEN_STAGE_${safe}"
-    local stage="${!stage_var:-}"
-    local field_var="_TPL_CYCLE_ABORT_WHEN_FIELD_${safe}"
-    local field="${!field_var:-}"
-    local op_var="_TPL_CYCLE_ABORT_WHEN_OP_${safe}"
-    local op="${!op_var:-}"
-    local val_var="_TPL_CYCLE_ABORT_WHEN_VALUE_${safe}"
-    local expected="${!val_var:-}"
-    [[ -z "$stage" || -z "$field" || -z "$op" || -z "$expected" ]] && return 1
-    local actual
-    actual="$(jq -r --arg s "$stage" --arg f "$field" \
-        '.[$s][$f] // empty' <<< "$blob" 2>/dev/null || true)"
-    if [[ -z "$actual" || "$actual" == "null" ]]; then
-        _cycle_emit_predicate "abort_when" "$stage" "$field" "$op" "$expected" "" "false"
-        # #833 NOTE #2: do NOT overwrite the predicate stash here — abort_when
-        # did not fire (missing actual), so the cycle OUTPUT banner must keep
-        # showing the exit_when evaluation _cycle_check_until already stashed.
-        return 1
-    fi
-    local _match="false"
-    local _rc=1
-    _cycle_op_match abort_when "$op" "$actual" "$expected"; _rc=$?
-    # The safety switch fails closed: an abort_when that cannot be evaluated
-    # stops the loop (#1760), and _cycle_op_match has said why.
-    [[ -n "$_CYCLE_OP_ERROR" ]] && _rc=0
-    [[ $_rc -eq 0 ]] && _match="true"
-    _cycle_emit_predicate "abort_when" "$stage" "$field" "$op" "$expected" "$actual" "$_match"
-    # #833 NOTE #2: only let abort_when overwrite the OUTPUT-banner predicate
-    # stash when it ACTUALLY matched (the terminating predicate). On a normal /
-    # converged iter, abort_when evaluates to NOT MATCHED — leaving its eval in
-    # the stash would mis-render the banner as `abort_when ... NOT MATCHED`
-    # instead of the exit_when evaluation that actually drove the iteration.
-    if [[ "$_match" == "true" ]]; then
-        _cycle_stash_predicate "abort_when" "$stage" "$field" "$op" "$expected" "$actual" "$_match"
-    fi
-    return $_rc
 }
 
 # ─── _cycle_check_max_iterations <iter> <max> ────────────────────────────────
@@ -943,87 +572,6 @@ _cycle_stage_max_turns_v() {
     _csmt="$(unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE; ZBUILD_CURRENT_STAGE="$_st" ZBUILD_PLUGIN_DIR="$_pd" \
         _route_resolve_max_turns 2>/dev/null || true)"
     [[ "$_csmt" =~ ^[0-9]+$ ]] || _csmt=0
-}
-
-# ─── _cycle_detect_blocked <verdicts_blob> <iter> ────────────────────────────
-# #528 — early-abort when any stage in _CYCLE_STAGES[] this iter has raw
-# verdict ∈ {error, corrupt_diff, block} (the "cannot-recover" class).
-#
-# Returns: 0 = blocked (terminate-now), 1 = not blocked.
-#
-# Pin (silent-failure CRITICAL #1): blocked = verdict-PRESENT + value-in-set.
-#   verdict=missing is handled exclusively by cycle.iteration.verdict_missing
-#   emitted from _cycle_check_until — DO NOT double-emit.
-# Pin (silent-failure CRITICAL #2).
-#   Blocked fires on verdict; feedback.missing fires on missing-artifact.
-# Pin (silent-failure HIGH #5): no debounce — these are structural failures
-#   (corrupt patch, dispatch error) and retry doesn't help. EXCEPT: bypass
-#   blocked when _CYCLE_UNTIL_VALUE == "error" (operator template explicitly
-#   converging on error).
-# Pin (silent-failure HIGH #6): jq parse failure OR empty blob → fail-CLOSED,
-#   treat as terminate-now (mirrors _cycle_check_max_iterations non-numeric).
-# Pin (HIGH #7): read from $1 (caller passes _CYCLE_LAST_VERDICTS_BLOB), NEVER
-#   from history — resume-safe by construction.
-_cycle_detect_blocked() {
-    local blob="$1" iter="$2"
-    # Operator-bypass: if until-value is explicitly "error", the template is
-    # converging ON error — let until fire, don't shadow it.
-    # #1284: for multi-condition, bypass if ANY condition targets "error".
-    if [[ "${_CYCLE_UNTIL_VALUE:-}" == "error" ]]; then
-        return 1
-    fi
-    if [[ -n "${_CYCLE_EXIT_COMBINATOR:-}" ]]; then
-        local _ew_c
-        for _ew_c in "${_CYCLE_EXIT_CONDITIONS[@]}"; do
-            [[ "${_ew_c##*|}" == "error" ]] && return 1
-        done
-    fi
-    # Fail-CLOSED: empty / unset blob.
-    if [[ -z "$blob" || "$blob" == "{}" ]]; then
-        _cycle_emit "cycle.metric.invalid" "metric=verdicts_blob_empty" \
-            "iter=$iter"
-        return 0
-    fi
-    # Every member's verdict and disposition in one jq (ADR-065 §5); a blob jq
-    # cannot parse fails CLOSED.
-    local s v d _row _rows
-    if ! _rows="$(jq -r '. as $b | $ARGS.positional[] | "\(.)|\($b[.].verdict // "")|\($b[.].disposition // "")"' \
-            --args "${_CYCLE_STAGES[@]}" <<< "$blob" 2>/dev/null)"; then
-        _cycle_emit "cycle.metric.invalid" "metric=blocked_eval" \
-            "iter=$iter" "reason=jq_failed"
-        return 0
-    fi
-    while IFS= read -r _row; do
-        [[ -n "$_row" ]] || continue
-        s="${_row%%|*}"; _row="${_row#*|}"; v="${_row%%|*}"; d="${_row#*|}"
-        # #2487: a member whose output could not be used, after its own retry,
-        # is run again next round — it is not a stage that cannot recover.
-        [[ "$v" == error && "$d" == unusable ]] && continue
-        case "$v" in
-            error|corrupt_diff|block)
-                # ADR-029 G2 (#810): a verdict=error from this iter that
-                # came from a router timeout/OOM — or, #2458, from running out
-                # of turns — is recoverable — the
-                # member loop's G2 logic owns the abandon decision and
-                # already terminated rc=4 if it hit threshold. If we
-                # reached _cycle_detect_blocked, the counter is still
-                # under threshold, so let the cycle iterate once more.
-                # Without this skip, the first verdict=error would
-                # always shadow G2's count-to-2 rule.
-                if [[ "$v" == "error" ]] && \
-                   [[ -n "${_CYCLE_TIMEOUT_RUN[$s]:-}" ]] && \
-                   [[ "${_CYCLE_TIMEOUT_RUN[$s]}" -ge 1 ]]; then
-                    continue
-                fi
-                # Stash matched stage/verdict so caller can emit cycle.blocked
-                # with the originating context (event ordering MED #9).
-                _CYCLE_BLOCKED_STAGE="$s"
-                _CYCLE_BLOCKED_VERDICT="$v"
-                return 0
-                ;;
-        esac
-    done <<< "$_rows"
-    return 1
 }
 
 # ─── _cycle_detect_divergence <history_file> <K> ─────────────────────────────
@@ -1209,7 +757,7 @@ _cycle_first_leaf_v() {
 
 # _cycle_member_from_state <s> <state_file> — a member not dispatched this
 # round counts with its verdict from the run's state, added to the caller's
-# `blob` so exit_when/abort_when/until can read it.
+# `blob` (the round's summary and requires: read it).
 _cycle_member_from_state() {
     local _cms_v _cms_st _cms_new
     _cms_v="$(jq -r --arg s "$1" '.stage_verdicts[$s] // "pass"' "$2" 2>/dev/null || echo pass)"
@@ -1217,7 +765,7 @@ _cycle_member_from_state() {
     _cms_new="$(jq -c --arg s "$1" --arg v "$_cms_v" --arg st "$_cms_st" \
         '. + {($s): {verdict: $v, status: $st}}' <<< "$blob" 2>/dev/null)" \
         && blob="$_cms_new" \
-        || warn "cycle-orchestrator: failed to update verdict blob for skipped member '$1'; cycle predicates (exit_when/abort_when/until) may evaluate incorrectly"
+        || warn "cycle-orchestrator: failed to update verdict blob for skipped member '$1'; the round's summary may name it wrongly"
     _cycle_round_note "$1" "$_cms_v"
 }
 
@@ -1623,10 +1171,6 @@ _cycle_iter_dispatch() {
             local _outer_iter="$_CYCLE_TRAP_ITER"
             local _outer_max="$_CYCLE_MAX_ITER"
             local _outer_on_max="$_CYCLE_ON_MAX"
-            local _outer_until_stage="$_CYCLE_UNTIL_STAGE"
-            local _outer_until_field="$_CYCLE_UNTIL_FIELD"
-            local _outer_until_op="$_CYCLE_UNTIL_OP"
-            local _outer_until_value="$_CYCLE_UNTIL_VALUE"
             local -a _outer_stages=( "${_CYCLE_STAGES[@]}" )
             # #845: the termination-window globals are per-cycle config and the
             # nested run reloads them from the INNER cycle's template. They must
@@ -1641,11 +1185,6 @@ _cycle_iter_dispatch() {
             local _outer_plateau_w="$_CYCLE_PLATEAU_WINDOW"
             local _outer_diverg_w="$_CYCLE_DIVERGENCE_WINDOW"
             local _outer_velopl_w="$_CYCLE_VELOCITY_PLATEAU_WINDOW"
-            # #2271: the outer's multi-condition exit_when too — the inner run
-            # reloads both from its own template, and an outer `all:` would
-            # otherwise be judged against the inner's leftovers.
-            local _outer_exit_comb="$_CYCLE_EXIT_COMBINATOR"
-            local -a _outer_exit_conds=( ${_CYCLE_EXIT_CONDITIONS[@]+"${_CYCLE_EXIT_CONDITIONS[@]}"} )
             # #2271 (ADR-068): what the inner loop does when it runs out of
             # rounds decides whether this outer round may carry on past it.
             local _inner_on_max_var="_TPL_CYCLE_ON_MAX_${s//-/_}"
@@ -1671,27 +1210,18 @@ _cycle_iter_dispatch() {
             else
                 unset ZBUILD_SEQ_PREFIX
             fi
-            # Restore outer state for verdict bookkeeping, exit/abort
-            # predicate evaluation, AND outer feedback wiring (so the
-            # outer's _cycle_apply_feedback at iter end sees its own edges,
-            # not the inner cycle's, and _cycle_check_until evaluates the
-            # OUTER's exit_when stage/field/op/value, not the inner's
-            # clobbered residue).
+            # Restore outer state for verdict bookkeeping and outer feedback
+            # wiring (so the outer's _cycle_apply_feedback at iter end sees
+            # its own edges, not the inner cycle's).
             _CYCLE_TRAP_CYCLE_ID="$_outer_cid"
             _CYCLE_TRAP_ITER="$_outer_iter"
             _CYCLE_MAX_ITER="$_outer_max"
             _CYCLE_ON_MAX="$_outer_on_max"
-            _CYCLE_UNTIL_STAGE="$_outer_until_stage"
-            _CYCLE_UNTIL_FIELD="$_outer_until_field"
-            _CYCLE_UNTIL_OP="$_outer_until_op"
-            _CYCLE_UNTIL_VALUE="$_outer_until_value"
             _CYCLE_STAGES=( "${_outer_stages[@]}" )
             _CYCLE_PLATEAU_WINDOW="$_outer_plateau_w"
             _CYCLE_DIVERGENCE_WINDOW="$_outer_diverg_w"
             _CYCLE_VELOCITY_PLATEAU_WINDOW="$_outer_velopl_w"
-            _CYCLE_EXIT_COMBINATOR="$_outer_exit_comb"
             local _inner_reason="${_CYCLE_LAST_TERMINATED_REASON:-}"
-            _CYCLE_EXIT_CONDITIONS=( ${_outer_exit_conds[@]+"${_outer_exit_conds[@]}"} )
             # #2271 (ADR-068): an inner loop that ends without converging ends
             # this outer round when it may not be carried past — it declares
             # `on_max: halt`, or it ran out with tests failing (`failed`). The
@@ -1699,17 +1229,13 @@ _cycle_iter_dispatch() {
             # fresh counter. With no outer rounds left, `failed` still stops the
             # run.
             # #1850: which inner endings stop the run is read from the inner
-            # loop's outcome and reason, not an rc: an abort; a block
-            # (blocked / no_committed_changes); `failed` on the last round.
+            # loop's outcome and reason, not an rc: an abort; `failed` on the
+            # last round.
             local _end_round=0 _inner_stops=""
             case "$_inner_outcome" in
                 converged) ;;
                 aborted) _inner_stops="aborted" ;;
-                interrupted)
-                    case "$_inner_reason" in
-                        blocked|no_committed_changes) _inner_stops="blocked" ;;
-                        *) [[ "$_inner_on_max" == "halt" ]] && _end_round=1 ;;
-                    esac ;;
+                interrupted) [[ "$_inner_on_max" == "halt" ]] && _end_round=1 ;;
                 failed)
                     # A member that halts the run (broken, misconfigured) stops
                     # it here: going round would only repeat it, and the next
@@ -1835,8 +1361,7 @@ _cycle_iter_dispatch() {
         # If this member is a `type: parallel` group, run it concurrently via
         # A2's parallel_group_run and map the group's aggregate rc onto this
         # member's verdict blob EXACTLY like the nested-cycle branch above —
-        # the group id keys the blob so the cycle's exit_when/abort_when can
-        # reference it (e.g. `stage: <gid>, field: verdict, value: pass`).
+        # the group id keys the blob.
         if [[ "$_member_type" == "parallel" ]]; then
             if ! declare -F parallel_group_run >/dev/null 2>&1; then
                 error "cycle_orchestrator: parallel member '$s' but parallel-orchestrator not loaded"
@@ -2029,9 +1554,7 @@ _cycle_iter_dispatch() {
             _CYCLE_ITER_OUTCOME="aborted"
             return 1
         fi
-        # Wave 19-A (#717): prefer the RAW verdict for cycle predicate
-        # evaluation (exit_when / abort_when / until compare against the raw
-        # template-declared value, e.g. `value: approve`). Fall back to the
+        # Wave 19-A (#717): prefer the RAW verdict in the round's blob. Fall back to the
         # classified _CYCLE_DISPATCH_VERDICT for back-compat with dispatch
         # hooks (test stubs, future strategies) that have not yet been
         # updated to publish the raw channel. The classified value remains
@@ -2140,7 +1663,7 @@ _cycle_iter_dispatch() {
         # error-class router_timeout/oom so G3 escalation continues to work.
         local _g2_reason="${_CYCLE_DISPATCH_REASON:-}"
         # #2458: running out of turns is a budget running out, as a timeout is —
-        # it neither stops the loop (_cycle_detect_blocked) nor goes uncounted.
+        # it is counted as one.
         if [[ "$verdict" == "error" ]] && \
            [[ "$_g2_reason" == "router_timeout" || "$_g2_reason" == "router_oom_kill" \
               || "$_g2_reason" == "router_out_of_turns" ]]; then
@@ -2264,61 +1787,6 @@ _cycle_member_halt_reason() {
     printf '%s: %s' "$d" "${_CYCLE_DISPATCH_REASON:-no reason given}"
 }
 
-# ─── _cycle_member_terminal_failure <state_dir> (#1044, #1188, Phase 2) ───────
-# GENERIC member-disposition contract (ADR-021). Replaces the acceptance-gate-
-# specific check: the engine no longer knows ANY plugin id, artifact filename, or
-# failure-class vocabulary. It iterates THIS cycle's member roster (_CYCLE_STAGES,
-# == _TPL_CYCLE_STAGES_<id>) and, for each member whose recorded result artifact
-# declares verdict==fail, reads the generic `disposition` field:
-#   terminal    → HALT (this function returns 0, echoing the member id so the
-#                 caller carries it in event data).
-#   recoverable → NON-terminal (fed back to build via the #951 edge — the cycle
-#                 loops but the pipeline does not hard-fail).
-#   advisory    → NON-terminal (infra flake / non-blocking).
-#   absent      → NON-terminal (fail-safe: only an EXPLICIT terminal halts, so a
-#                 disposition-unaware plugin never hard-fails the pipeline).
-# Member→manifest→artifact resolution reuses the SHARED roster mechanism
-# (manifest_graph_resolve_member / manifest_graph_result_filename). jq absence / missing artifact / parse failure on a member
-# is skipped (never falsely blocks). rc 1 when no member is terminal.
-# #1220: on a terminal member, exposes its id and its GENERIC human `reason`
-# string via globals so the caller can surface a specific operator message
-# instead of the opaque "member_terminal_failure". The reason field is read
-# verbatim (still no plugin vocabulary in the engine — any plugin may provide it).
-# Globals are set even under command substitution's stdout-capture; the caller
-# reads them directly (no subshell) so they survive.
-_CYCLE_TERMINAL_MEMBER_ID=""
-_CYCLE_TERMINAL_MEMBER_REASON=""
-_cycle_member_terminal_failure() {
-    local state_dir="$1"
-    _CYCLE_TERMINAL_MEMBER_ID=""
-    _CYCLE_TERMINAL_MEMBER_REASON=""
-    command -v jq >/dev/null 2>&1 || return 1
-    local plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}"
-    local artifacts_dir="$state_dir/artifacts"
-    local member manifest file result disp
-    for member in "${_CYCLE_STAGES[@]}"; do
-        [[ -z "$member" ]] && continue
-        manifest="$(manifest_graph_resolve_member "$plugins_root" "$member" 2>/dev/null)" || continue
-        file="$(manifest_graph_result_filename "$manifest" 2>/dev/null)" || continue
-        [[ -z "$file" ]] && continue
-        result="$artifacts_dir/$file"
-        [[ -s "$result" ]] || continue
-        # #2366: a contract-3 result says `outcome`, a contract-2 one `verdict`.
-        jq -e '(.outcome) == "fail"' "$result" >/dev/null 2>&1 || continue
-        # #2161: the cycle-policy word is `severity`; `disposition` is ADR-054's
-        # "how did the stage stop" and never holds it. #1850 removed the v1
-        # fallback that read the word from disposition.
-        disp="$(jq -r '.severity // ""' "$result" 2>/dev/null || echo "")"
-        if [[ "$disp" == "terminal" ]]; then
-            _CYCLE_TERMINAL_MEMBER_ID="$member"
-            _CYCLE_TERMINAL_MEMBER_REASON="$(jq -r '.reason // ""' "$result" 2>/dev/null || echo "")"
-            printf '%s' "$member"
-            return 0
-        fi
-    done
-    return 1
-}
-
 # ─── _cycle_handle_terminal <cycle_id> — runner-facing helper ────────────────
 # The loop's reason → (a) cycle.complete event (durable, fd-event) and
 # (b) operator-fd-2 exit banner via registered `cycle_exit_hook`.
@@ -2370,24 +1838,12 @@ _cycle_abort_reason_word() {
     esac
 }
 
-# ─── _cycle_no_commits_ahead <state_dir> (#1265) ────────────────────────────
-# True (rc=0) when the branch HEAD is EQUAL to (0 commits ahead of) the commit
-# the run started from (ZBUILD_RUN_START_COMMIT, set by the engine, #2367) — i.e.
-# this run committed nothing. Fail-soft: no starting commit, or any git failure
-# → rc=1 (cannot assert → do NOT fire the guard).
-_cycle_no_commits_ahead() {
-    local baseline="${ZBUILD_RUN_START_COMMIT:-}"
-    [[ -n "$baseline" ]] || return 1
-    local ahead
-    ahead="$(git rev-list --count "${baseline}..HEAD" 2>/dev/null || echo -1)"
-    [[ "$ahead" == "0" ]]
-}
-
 # ─── cycle_orchestrator_run <cycle_id> <state_dir> <state_file> ──────────────
 # Returns 0 when the loop converged, else 1 (#1850, ADR-054 §4). How it ended is
 # in words: _CYCLE_LAST_OUTCOME — converged | unconverged (out of rounds, the
-# run may carry on) | interrupted (it could not go on: config, blocked, scope) |
-# failed (it must not go on: a blocking member, tests failing at the end) |
+# run may carry on, what still waits in _CYCLE_LAST_WAITS) | interrupted (it
+# could not go on: config, scope) | failed (it must not go on: a member that
+# stops the run, records that cannot be read) |
 # aborted (an abort word is recorded, ADR-025) — and _CYCLE_LAST_TERMINATED_REASON.
 # #2325: the outermost loop's round (ZBUILD_OUTER_ROUND) is cleared on EVERY way
 # out, not only the normal end, so no stage after the loop sees a stale round.
@@ -2534,6 +1990,11 @@ _cycle_orchestrator_run_body() {
         "max=$_CYCLE_MAX_ITER" \
         "stages=${_CYCLE_STAGES[*]}" 2>/dev/null || true
 
+    # Audit C1 (ADR-077): the loop's leaf stages, what its records may wait on.
+    local -a _lw_leaves=(); _tpl_flow_leaves_v _lw_leaves "$cycle_id"
+    (( ${#_lw_leaves[@]} )) || _lw_leaves=("${_CYCLE_STAGES[@]}")
+    _CYCLE_LAST_WAITS=""
+
     local iter
     for (( iter=_start_iter; iter <= _CYCLE_MAX_ITER; iter++ )); do
         _CYCLE_TRAP_ITER="$iter"
@@ -2650,203 +2111,26 @@ _cycle_orchestrator_run_body() {
 
         local verdicts_blob="$_CYCLE_LAST_VERDICTS_BLOB"
         local failure_count="$_CYCLE_LAST_FAILURE_COUNT"
-        # Pull verdict/status of the until-stage for the history row.
-        local h_verdict h_status
-        h_verdict="$(jq -r --arg s "$_CYCLE_UNTIL_STAGE" \
-            '.[$s].verdict // "missing"' <<< "$verdicts_blob" 2>/dev/null)"
-        h_status="$(jq -r --arg s "$_CYCLE_UNTIL_STAGE" \
-            '.[$s].status // "missing"' <<< "$verdicts_blob" 2>/dev/null)"
-        # A loop that ends on several conditions has no single until-stage:
-        # the row names each condition's stage and outcome instead of
-        # "missing" (#1801/#1944 runs, design_verify_cycle).
-        if [[ -n "${_CYCLE_EXIT_COMBINATOR:-}" && ${#_CYCLE_EXIT_CONDITIONS[@]} -gt 0 ]]; then
-            local _hc _hs _hv _hst; h_verdict=""; h_status=""
-            for _hc in "${_CYCLE_EXIT_CONDITIONS[@]}"; do
-                _hs="${_hc%%|*}"
-                _hv="$(jq -r --arg s "$_hs" '.[$s].verdict // "missing"' <<< "$verdicts_blob" 2>/dev/null)"
-                _hst="$(jq -r --arg s "$_hs" '.[$s].status // "missing"' <<< "$verdicts_blob" 2>/dev/null)"
-                h_verdict+="${h_verdict:+ }$_hs=$_hv"; h_status+="${h_status:+ }$_hs=$_hst"
-            done
+        # Audit C1 (ADR-077; decided with the user 2026-12-12): the loop ends
+        # when nothing open waits on a stage in it — read from the records
+        # (zb_loop_waits_v), never from a verdict or a stage's own words. The
+        # history row says which: done, or waiting.
+        local h_verdict="waiting" h_status="complete" converged=1 _lw_ok=1
+        _CYCLE_LAST_WAITS_WHY=""
+        if ! zb_loop_waits_v _CYCLE_LAST_WAITS "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$state_dir" ${_lw_leaves[@]+"${_lw_leaves[@]}"}; then
+            _lw_ok=0; h_verdict="unreadable"
+            _CYCLE_LAST_WAITS_WHY="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
+        elif [[ -z "$_CYCLE_LAST_WAITS" ]]; then
+            converged=0; h_verdict="done"
         fi
-        # #1117: the build member's raw verdict, for the no-progress stall-break
-        # below. Empty for cycles without a `build` member (naturally disables
-        # the stall-break there).
-        # #2189: the committing member is found by its declared capability, not
-        # by the name `build`.
-        local _build_verdict _build_disposition _build_kind _commit_member
-        _commit_member="$(_cycle_commit_member)"
-        _build_verdict="$(jq -r --arg m "$_commit_member" '.[$m].verdict // ""' <<< "$verdicts_blob" 2>/dev/null || true)"
-        _build_disposition="$(jq -r --arg m "$_commit_member" '.[$m].disposition // ""' <<< "$verdicts_blob" 2>/dev/null || true)"
-        _build_kind="$(jq -r --arg m "$_commit_member" '.[$m].kind // ""' <<< "$verdicts_blob" 2>/dev/null || true)"
-        # #1261: generic timeout-tail signal — did ANY member of THIS iteration
-        # surface the repo-neutral `interrupted` disposition (a router-timeout /
-        # dispatch-interrupt mid-flight resting point: build's #1208 verdict,
-        # design's #1261 verdict)? Read from the blob disposition field — no plugin
-        # id / language / path. Consumed ONLY by the reason-aware exhaustion halt
-        # below; keying on the TERMINATING iteration is correct because a timed-out
-        # design either publishes no design.md or keeps one its gate then judged
-        # (#2186) — at exhaustion, neither is a design the gate accepted.
-        local _iter_did_not_finish=0
-        # #2187: "did not finish" is a predicate over the words, not one word.
-        local _unf_d
-        while IFS= read -r _unf_d; do
-            if [[ -n "$_unf_d" ]] && disposition_unfinished "$_unf_d"; then
-                _iter_did_not_finish=1
-            fi
-        done < <(jq -r '.[] | .disposition // empty' <<< "$verdicts_blob" 2>/dev/null)
-
-        # Termination evaluation (priority order — see ADR-021, #1208):
-        #   1) until satisfied (converged) — UNLESS the build is mid-flight
-        #   2) max_iterations (the SINGLE fatal condition) → by-severity
-        #   3) blocked (genuine structural error/corrupt/block)
-        # (#1208 removed the early velocity_plateau/plateau/divergence terminators
-        # and the empty-diff stall-break: the cycle runs ALL its tries; plateau
-        # signals only classify the exhaustion outcome, they never stop early.)
-        local converged=1
-        local _ce=0; case $- in *e*) _ce=1 ;; esac
-        set +e; _cycle_check_until "$verdicts_blob"; converged=$?
-        [[ $_ce -eq 1 ]] && set -e
-
-        # #1208 — mid-flight build convergence suppression. The test stage ALWAYS
-        # runs to verify (the build never short-circuits the cycle), but an
-        # iteration may declare `complete` ONLY when the build reached a CLEAN
-        # RESTING POINT (LOOP_COMPLETE, or a legitimate empty-diff stall). A build
-        # that did NOT finish (router_timeout / dispatch error → verdict
-        # did_not_finish) is mid-flight: even if a stale/partial tree spuriously
-        # satisfies the loop's exit rule, the iteration must NOT converge. This is
-        # NON-FATAL — the cycle iterates (or, at exhaustion, the by-severity
-        # cascade routes passing→review / failing→failed). A clean empty_diff
-        # stall (nothing-to-do via LOOP_COMPLETE) is a resting point and is NOT
-        # suppressed → it converges when the gate verification is green (a done
-        # re-run passes on iter 1). GENERIC: keys only on the build member's
-        # repo-neutral did_not_finish verdict — no runner/language/path/plugin.
-        if [[ "$converged" -eq 0 ]] && disposition_unfinished "$_build_disposition"; then
-            converged=1  # suppress: mid-flight build is not a clean resting point
-            _cycle_emit "cycle.build_unfinished.suppressed_convergence" \
-                "iter=$iter" "build_verdict=$_build_verdict" \
-                "reason=build_mid_flight_not_a_resting_point"
-        fi
-
-        # #2032 — generic member-unfinished convergence suppression. When ANY
-        # iteration member carries an unfinished disposition (timed_out,
-        # out_of_turns, interrupted), the exit_when predicate matching is not
-        # a clean resting point — the member did not produce a consumable result.
-        # converged==0 guard prevents double-fire when the build block above
-        # already set converged=1 for the same iter.
-        if [[ "$converged" -eq 0 && "$_iter_did_not_finish" -eq 1 ]]; then
-            converged=1
-            _cycle_emit "cycle.member_unfinished.suppressed_convergence" \
-                "iter=$iter" \
-                "reason=member_did_not_finish"
-        fi
-
-        # #1265 — no-committed-changes fail-fast. A convergence that would fire
-        # with ZERO commits ahead of the intake baseline (the tree was never
-        # committed) is a FALSE
-        # convergence: the branch has nothing to ship, so review passes on an
-        # uncommitted tree and `pr` aborts ~38 min later with "No commits between
-        # main and branch" (#1214 dogfood). Suppress it here (mirror the
-        # did_not_finish pattern) and terminate no_committed_changes below
-        # (blocked-class).
-        # EXEMPT the legit empty_diff resting point (#1208/#895): "nothing to do"
-        # with green gates genuinely converges and has nothing to commit by design.
-        #
-        # ONLY commit-PRODUCING cycles are subject to this guard: it fires solely
-        # when THIS cycle has a commit-producing member in its roster. A build-LESS
-        # cycle (design_verify_cycle, or any review/verify cycle) makes no code
-        # commits by design — a legitimately-converged such cycle sits at 0 commits
-        # ahead of intake and MUST converge normally, never be flagged
-        # no_committed_changes. ADR-047 §4: detect commit-producing member via
-        # capabilities.produces_commits (manifest-declared, no stage name literal).
-        local _has_build_member=0
-        local _cm _cm_manifest _pc_val
-        local _pcap_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}"
-        _manifest_graph_ensure_yaml_get 2>/dev/null || true
-        for _cm in "${_CYCLE_STAGES[@]}"; do
-            _cm_manifest="$(manifest_graph_resolve_member "$_pcap_plugins_root" "$_cm" 2>/dev/null)" || continue
-            yaml_get_v _pc_val "$_cm_manifest" "capabilities.produces_commits" 2>/dev/null || true
-            if [[ "$_pc_val" == "true" ]]; then
-                _has_build_member=1
-                break
-            fi
-        done
-        local _no_committed_changes=0
-        if [[ "$converged" -eq 0 && "$_has_build_member" -eq 1 \
-              && "$_build_kind" != "empty_diff" ]] \
-           && _cycle_no_commits_ahead "$state_dir"; then
-            _no_committed_changes=1
-            converged=1  # suppress: an empty branch is not a clean resting point
-            _cycle_emit "cycle.no_committed_changes.suppressed_convergence" \
-                "iter=$iter" "build_verdict=$_build_verdict" \
-                "reason=would_converge_with_zero_commits_ahead_of_baseline"
-        fi
-
-        # #2144: ADR-034's full-suite gate no longer lives here. A targeted test
-        # pass is confirmed by the test stage in the same invocation
-        # (run_mode=targeted+full), so the verdict above is already the full
-        # suite's — and this cycle never reads another stage's artifact to
-        # decide whether its own predicate counts.
-
         # Record the history row FIRST — termination checks need durable data.
         _cycle_record_iter_outcome "$history_file" "$iter" \
             "$h_verdict" "$h_status" "$failure_count" || true
-
-        # ADR-027 (Wave 17-B #703): abort_when predicate. If matched, the
-        # cycle ends aborted and records the word cycle_abort, which every
-        # enclosing cycle and the runner read (ADR-025, #1850). Evaluated
-        # AFTER exit_when so converged-via-exit_when takes priority on tie.
-        # Wave 19-E (#737): defensive set +e dance around the abort_when call,
-        # mirroring the symmetric guard around the exit_when predicate above.
-        # The orchestrator runs with set +e internally so the bare call
-        # should not trigger errexit, but symmetric handling eliminates a
-        # class of fragility (e.g. set -e accidentally re-armed by an earlier
-        # path that forgets the _ce sentinel). Dogfood 20260607140638-60666
-        # exhibited the orchestrator emitting the abort_when predicate event
-        # and then never reaching cycle.iteration.complete — symptoms
-        # consistent with an unexpected errexit termination here.
-        # The synthetic test in cycle-abort-when-no-match-converges-test.sh
-        # locks the contract that abort_when-defined-but-not-matching
-        # converges cleanly.
-        local abort_matched=1
-        local _aw_stage_var="_TPL_CYCLE_ABORT_WHEN_STAGE_${cycle_id//-/_}"
-        if [[ -n "${!_aw_stage_var:-}" ]]; then
-            local _ce2=0; case $- in *e*) _ce2=1 ;; esac
-            set +e; _cycle_check_abort_when "$verdicts_blob"; abort_matched=$?
-            [[ $_ce2 -eq 1 ]] && set -e
-        fi
-
         # Decide overall status for the SINGLE atomic write (ADR-021: never
         # split state writes within an iter boundary).
         local overall_status="in_progress"
         local term_outcome=""
-        local _term_member _term_reason
-        # Call directly (not via $()) so the member id + reason globals survive
-        # (a command-substitution subshell would drop them, #1220); stdout is
-        # suppressed since the id is now read from the global.
-        if _cycle_member_terminal_failure "$state_dir" >/dev/null; then
-            # Phase 2 (ADR-021): a cycle member declared disposition=terminal in
-            # its result artifact — outranks review.verdict==approve so the
-            # member's contract is load-bearing and the pipeline halts (failed)
-            # instead of converging to complete. recoverable (e.g. untagged_spec,
-            # the #951 feedback loop) and advisory (infra flake) are NON-terminal.
-            # GENERIC: the engine carries the member id, not any plugin identity.
-            _term_member="$_CYCLE_TERMINAL_MEMBER_ID"
-            # #1220: prefer the member's specific human reason (names SPEC ids +
-            # violation class) over the opaque token; fall back when absent.
-            _term_reason="${_CYCLE_TERMINAL_MEMBER_REASON:-}"
-            # #2607: named and cleaned like any stage's stop.
-            if [[ -n "$_term_reason" ]] && declare -F _runner_stage_stop_word_v >/dev/null 2>&1; then
-                local _term_raw="$_term_reason"
-                _runner_stage_stop_word_v _term_reason "$_term_member" "$_term_raw"
-            fi
-            _CYCLE_LAST_TERMINATED_REASON="${_term_reason:-member_terminal_failure}"
-            overall_status="member_terminal_failure"; term_outcome="failed"
-            eb_emit_event "cycle.member.terminal_failure" \
-                "cycle_id=$cycle_id" "member=$_term_member" \
-                "reason=member_terminal_failure" \
-                "detail=${_term_reason}" \
-                2>/dev/null || true
-        elif [[ -n "${_CYCLE_STOP_RUN_MEMBER:-}" ]]; then
+        if [[ -n "${_CYCLE_STOP_RUN_MEMBER:-}" ]]; then
             _CYCLE_LAST_TERMINATED_REASON="out_of_tries:$_CYCLE_STOP_RUN_MEMBER"
             # #2611 (ADR-064 §4): a member that stopped the run with its own
             # reason is named with it; only a member out of its tries is that.
@@ -2856,107 +2140,26 @@ _cycle_orchestrator_run_body() {
             overall_status="stopped_on_fail"; term_outcome="failed"
             _cycle_emit "cycle.run.stopped_on_fail" "iter=$iter" \
                 "stage=$_CYCLE_STOP_RUN_MEMBER" "reason=member_failed" 2>/dev/null || true
+        elif [[ "$_lw_ok" -eq 0 ]]; then
+            # The records cannot be read: never taken as nothing waiting.
+            _CYCLE_LAST_TERMINATED_REASON="records_unreadable: $_CYCLE_LAST_WAITS_WHY"
+            overall_status="records_unreadable"; term_outcome="failed"
         elif [[ "$converged" -eq 0 ]]; then
             _CYCLE_LAST_TERMINATED_REASON="converged"
             overall_status="complete"; term_outcome="converged"
-        elif [[ "$abort_matched" -eq 0 ]]; then
-            _CYCLE_LAST_TERMINATED_REASON="cycle_abort"
-            overall_status="cycle_abort"; term_outcome="aborted"
         elif _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
-            # #1208 — THE single fatal condition: the cycle exhausted its
-            # iteration budget WITHOUT a clean, passing convergence. Split
-            # BY-SEVERITY using only GENERIC, repo-neutral signals (roster-driven
-            # test verdict + failure_count — no plugin id / language / path /
-            # test-format), so this works identically for an iOS/Swift, Go, or
-            # Python target:
-            #   tests FAILING (test.verdict==fail OR failure_count>0) → hard-fail
-            #     `failed` → runner status=failed, HALT (never ship an
-            #     incomplete/failing tree — the #944 false-`complete` cure).
-            #   tests PASSING but not cleanly converged → `unconverged`
-            #     (unconverged→review; on_max is honored at the runner). Never a
-            #     silent `complete` on an unfinished build (mid-flight suppression
-            #     above already blocked that this iter).
-            # (#1208 removed the early velocity_plateau / plateau / divergence
-            # terminators and the #1117 empty-diff stall-break: the cycle runs ALL
-            # its tries. Each attempt is cheap — the build self-yields on an empty
-            # diff — and plateau signal now only classifies THIS exhaustion
-            # outcome, it never stops the cycle early.)
-            # "Tests failing" is the AUTHORITATIVE verifier signal of the `test`
-            # member — and ONLY that member: (a) test.verdict==fail, OR (b) the
-            # roster's test-results artifact reports a positive failed count. We
-            # read `.failed` DIRECTLY from test-results.json (not the generic
-            # failure_count), so a non-test gate flagging a NON-terminal condition
-            # (acceptance untagged_spec / negctl-timeout infra, a non-blocking cq
-            # member) can NEVER inflate a hard-fail. This closes a residual
-            # false-fatal: the generic failure_count is contaminated by non-test
-            # gate failures whenever the #511 Pin-10 test-results override did NOT
-            # apply (results absent/malformed) — keying on the artifact avoids that
-            # entirely. Results absent/malformed while tests pass → NOT a hard-fail
-            # → unconverged->review. A cycle with no test-results cannot
-            # assert test failure via clause (b). GENERIC: test-results.json is the
-            # roster's test artifact (ADR-044 count contract feeds it) — no plugin
-            # id / language / path assumption beyond the canonical `test` member.
-            # #2189: from the members' reported test counts, not a member named
-            # `test` or test-results.json by path.
-            local _exh_tests_reported=0 _exh_tests_failing=0
-            _cycle_tests_reported "$verdicts_blob" && _exh_tests_reported=1
-            _cycle_tests_failing "$verdicts_blob" && _exh_tests_failing=1
-            # #1261: reason-aware exhaustion (timeout-exhaustion exception to the
-            # ADR-019 on_max=continue fall-through). When the TERMINATING iteration
-            # was interrupted by a router timeout (a member surfaced the repo-neutral
-            # did_not_finish verdict) AND the cycle has NO authoritative verifier
-            # signal (no `test` member verdict AND no test-results.json), the final
-            # iteration published no design (or one its gate rejected, #2186) —
-            # there is nothing to certify and nothing for a downstream stage to
-            # consume. Continuing
-            # under on_max=continue would carry that empty artifact forward (design
-            # → build implements from nothing, the #1261 bug). HALT with a distinct
-            # terminal reason instead (`failed` → runner status=failed). This is NOT
-            # on_max:halt (too blunt — it would also hard-fail a genuine CONTENT
-            # non-convergence): a content non-convergence has no did_not_finish tail
-            # and keeps the ADR-019 continue below. GENERIC/repo-neutral: keys only
-            # on the did_not_finish tail + absence of a test signal (NOT the stage
-            # id) — build_test_cycle ALWAYS runs `test`, so it has a signal and is
-            # unaffected (scope: design-only for now, #1261); a future verifier-less
-            # cycle inherits the same fail-fast.
+            # Out of rounds with something still waiting: unconverged, naming
+            # what waits (_CYCLE_LAST_WAITS); on_max is honoured by the runner.
             # #2640 (ADR-068 §3): the last round ended because a member did not
-            # run — one it requires never passed. Said as that, not as a timeout
-            # or tests that failed: the member never ran at all.
+            # run — one it requires never passed — and is said as that.
             if [[ -n "${_CYCLE_ITER_NOT_RUN:-}" ]]; then
                 _CYCLE_LAST_TERMINATED_REASON="not_run:${_CYCLE_ITER_NOT_RUN}"
-                overall_status="max_iterations"; term_outcome="failed"
-            elif [[ "$_iter_did_not_finish" -eq 1 && "$_exh_tests_reported" -eq 0 ]]; then
-                eb_emit_event "cycle.timeout_exhausted" \
-                    "cycle_id=$cycle_id" "iter=$iter" \
-                    "reason=design_timeout_exhausted" 2>/dev/null || true
-                _CYCLE_LAST_TERMINATED_REASON="design_timeout_exhausted"
-                overall_status="max_iterations"; term_outcome="failed"
-            elif [[ "$_exh_tests_failing" -eq 1 ]]; then
-                _CYCLE_LAST_TERMINATED_REASON="max_iterations_tests_failing"
                 overall_status="max_iterations"; term_outcome="failed"
             else
                 _CYCLE_LAST_TERMINATED_REASON="max_iterations"
                 overall_status="max_iterations"; term_outcome="unconverged"
             fi
-        elif [[ "$_no_committed_changes" -eq 1 ]]; then
-            # #1265: the iteration would have converged on ZERO committed changes
-            # (nothing was ever committed). Halt terminally (blocked-class → the
-            # pipeline stops before review/pr) instead of shipping an empty
-            # branch to a confusing `pr` abort.
-            _CYCLE_LAST_TERMINATED_REASON="no_committed_changes"
-            overall_status="no_committed_changes"; term_outcome="interrupted"
-            _cycle_emit "cycle.no_committed_changes" \
-                "iter=$iter" "build_verdict=$_build_verdict" \
-                "reason=zero_commits_ahead_of_intake_baseline"
-        elif _cycle_detect_blocked "$verdicts_blob" "$iter"; then
-            # #528: structural cannot-progress class (raw verdict error/corrupt_diff/
-            # block — NOT a timeout, which iterates). It halts the pipeline.
-            # #1208: retained as the ONLY early terminator besides converge/abort
-            # — genuine structural failures still halt fast.
-            _CYCLE_LAST_TERMINATED_REASON="blocked"
-            overall_status="blocked"; term_outcome="interrupted"
         fi
-
         # Single atomic state write per iter boundary.
         _cycle_state_write_iter_atomic "$state_file" "$cycle_id" "$iter" \
             "$h_verdict" "$h_status" "$failure_count" "$overall_status" || true
@@ -3009,26 +2212,8 @@ _cycle_orchestrator_run_body() {
             # event + operator exit banner. The blocked diagnostic (cycle.blocked)
             # stays inline since it carries termination-specific evidence the
             # central helper doesn't know about.
-            # #1208: the stalled/plateau and divergence early terminators were
-            # removed — `unconverged` here means only
-            # "exhausted, tests passing → unconverged→review" (reason
-            # max_iterations), which needs no extra diagnostic event beyond
-            # cycle.complete. The plateau/velocity/divergence DETECTOR functions
-            # remain defined (dormant, for reuse) but are no longer invoked.
-            case "$overall_status" in
-                blocked|no_committed_changes)
-                   # #528: emit cycle.blocked between cycle.iteration.complete
-                   # (already emitted above) and cycle.complete reason=blocked
-                   # — strict event ordering per MED #9. cycle.complete itself
-                   # is emitted by _cycle_handle_terminal below (#524 fan-in).
-                   eb_emit_event "cycle.blocked" "cycle_id=$cycle_id" "iter=$iter" \
-                       "stage=${_CYCLE_BLOCKED_STAGE:-unknown}" \
-                       "verdict=${_CYCLE_BLOCKED_VERDICT:-unknown}" \
-                       "feedback_missing=false" 2>/dev/null || true ;;
-            esac
-            # ADR-027: an abort_when match is an abort — recorded as the word so
-            # every enclosing loop and the runner see it (#1850).
-            [[ "$term_outcome" == "aborted" ]] && { _zbuild_abort cycle_abort || true; }
+            # `unconverged` means only out of rounds with something still
+            # waiting (reason max_iterations, the waits in _CYCLE_LAST_WAITS).
             _cycle_handle_terminal "$cycle_id" "$state_file"
             _cycle_clear_traps
             # The wrapper returns 0 or 1 from the outcome; a test here would trip

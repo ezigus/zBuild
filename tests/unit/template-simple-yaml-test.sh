@@ -217,9 +217,6 @@ assert_eq "[SPEC-11] dispatch[4] stage:pr"             "stage:pr"             "$
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
 assert_eq "[SPEC-18] [#2433/R4] delivery_loop holds the design-build-test loop, then the lenses (ADR-068 §1)" \
     "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
-assert_eq "[#2433/R4] delivery_loop exits only when the design-build-test loop and the lenses pass" \
-    "all:build_test_cycle=pass,review_lenses=pass" \
-    "$(_c=delivery_loop; n="_TPL_CYCLE_EXIT_COUNT_$_c"; out="all:"; for (( i=1; i<=${!n:-0}; i++ )); do s="_TPL_CYCLE_EXIT_${i}_STAGE_$_c"; v="_TPL_CYCLE_EXIT_${i}_VALUE_$_c"; out+="${!s}=${!v},"; done; c="_TPL_CYCLE_EXIT_COMBINATOR_$_c"; [[ "${!c:-}" == all ]] || out="not-all:"; printf '%s' "${out%,}")"
 assert_eq "[#2433/R2] the lenses fail on a medium or worse problem the change introduced" \
     "medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
 assert_eq "[SPEC-18] a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
@@ -253,15 +250,6 @@ assert_eq "[SPEC-14] _TPL_CYCLE_STAGES_build_test_cycle: design runs every round
     "$_TPL_CYCLE_STAGES_build_test_cycle"
 assert_eq "[SPEC-5] [SPEC-14] _TPL_CYCLE_MAX_build_test_cycle is 3 (#2271)" \
     "3" "$_TPL_CYCLE_MAX_build_test_cycle"
-
-# ─── SPEC-15: build_test_cycle exit_when predicate fields are set correctly ───
-# CHANGE (I10-A #976): the exit_when block must parse into UNTIL_* vars so the
-# cycle validator and runner can resolve the break-out condition.
-
-# #2368: exit_when names every must-pass gate (all:), not one aggregator.
-assert_eq "[SPEC-15] build_test_cycle exit_when combines with all" \
-    "all" "${_TPL_CYCLE_EXIT_COMBINATOR_build_test_cycle:-}"
-assert_eq "[SPEC-15] ...over its five must-pass members, design first (ADR-068 §1)" "5" "${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-}"
 
 # ─── SPEC-12: shape-floor is at index 7 in _TPL_STAGES (after build/test) ─────
 # CHANGE (#1218, ADR-046): design-gate + impact inserted at indices 3,4 shift the

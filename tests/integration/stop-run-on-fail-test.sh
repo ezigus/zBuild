@@ -59,10 +59,6 @@ outer_loop:
   flow:
     - design
     - build_loop
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: build_loop, field: verdict, op: eq, value: pass }
   max_iterations: 2
   on_max: halt
 $2
@@ -72,11 +68,6 @@ build_loop:
   flow:
     - build
     - test
-  exit_when:
-    stage: test
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 1
   on_max: continue
 
@@ -92,12 +83,22 @@ TPL_NAMED="$TEST_TEMP_DIR/named.yaml";   _write_tpl "$TPL_NAMED" "  stop_run_on_
 TPL_PLAIN="$TEST_TEMP_DIR/plain.yaml";   _write_tpl "$TPL_PLAIN" ""
 
 LOG="$TEST_TEMP_DIR/dispatch.log"
+ART="$ZBUILD_STATE_DIR/artifacts"
+# A loop ends by its records (audit C1): a stage that fails here keeps a
+# finding open for the stage that can fix it; one that passes closes its own.
+# review is a test stage with records (a role no real plugin takes).
+zb_test_hold_stage review:RV:finding:reviewer
+_hold() {   # _hold <stage> <word> <fix-kind>
+    if [[ "$2" == pass ]]; then zb_test_hold_loop "$ART" "$1" "$3" close
+    else zb_test_hold_loop "$ART" "$1" "$3" open; fi
+}
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     [[ "$stage" == design && "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+    [[ "$stage" == design ]] && _hold design "${DESIGN:-pass}" design-part
     return 0
 }
 
@@ -105,6 +106,7 @@ _run() {   # _run <template>
     : > "$LOG"; : > "$ZBUILD_EVENTS_JSONL"
     local sf="$ZBUILD_STATE_DIR/pipeline-state.json"
     rm -f "$sf" "$sf.bak" "$sf.lock"
+    rm -rf "$ART"
     jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$sf"
     _TPL_STAGES=(); _TPL_CYCLES=()
     load_template "$1" >/dev/null 2>&1 || { echo "load_template failed" >&2; return 99; }
@@ -162,10 +164,6 @@ outer_loop:
   flow:
     - build_loop
     - review
-  exit_when:
-    all:
-      - { stage: build_loop, field: verdict, op: eq, value: pass }
-      - { stage: review, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [build_loop]
   max_iterations: 2
   on_max: halt
@@ -176,11 +174,6 @@ build_loop:
     - design
     - build
     - test
-  exit_when:
-    all:
-      - { stage: design, field: verdict, op: eq, value: pass }
-      - { stage: build, field: verdict, op: eq, value: pass }
-      - { stage: test, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: continue
@@ -192,7 +185,7 @@ build:
 test:
   roles: [tester]
 review:
-  roles: [review_lens]
+  roles: [reviewer]
 EOF
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
@@ -201,13 +194,22 @@ cycle_dispatch_stage() {
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     n="$(grep -c "^$stage|" "$LOG")"
     case "$stage" in
-        design) [[ "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail" ;;
-        test)   [[ "${TEST:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail" ;;
-        build)  case "$(cut -d, -f"$n" <<< "${BUILD:-pass}")" in
-                    ends) _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT='{"ends_round":true}' ;;
-                    fail) _CYCLE_DISPATCH_VERDICT="fail" ;;
+        design) [[ "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+                _hold design "${DESIGN:-pass}" design-part ;;
+        test)   [[ "${TEST:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+                _hold test "${TEST:-pass}" change ;;
+        build)  local _bw; _bw="$(cut -d, -f"$n" <<< "${BUILD:-pass}")"
+                case "$_bw" in
+                    ends) _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_REPORT='{"ends_round":true}'
+                          _hold build open design-part ;;
+                    fail) _CYCLE_DISPATCH_VERDICT="fail"; _hold build open change ;;
+                    *)    _hold build pass change
+                          # build answers what is meant for it, as the real build does.
+                          zb_test_answer_hold "$ART" build review; zb_test_answer_hold "$ART" build test ;;
                 esac ;;
-        review) [[ "$(cut -d, -f"$n" <<< "${REVIEW:-pass,pass}")" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail" ;;
+        review) local _rw; _rw="$(cut -d, -f"$n" <<< "${REVIEW:-pass,pass}")"
+                [[ "$_rw" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+                _hold review "$_rw" change ;;
     esac
     return 0
 }

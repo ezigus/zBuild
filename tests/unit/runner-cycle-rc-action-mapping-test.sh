@@ -8,8 +8,9 @@
 #
 #   outcome       reason                    abort word        → action, status
 #   converged     converged                                   → continue, complete
-#   unconverged   max_iterations|plateau|…                    → continue, failed
-#   interrupted   config_invalid|blocked                      → halt, interrupted
+#   unconverged   max_iterations|plateau|…                    → continue, and the
+#                 run's end decides: complete when nothing is open (audit C1)
+#   interrupted   config_invalid                              → halt, interrupted
 #   failed        blocking_member_failure                     → halt, failed
 #   aborted       aborted                   sigint            → halt, interrupted
 #   aborted       cycle_abort               cycle_abort       → halt, interrupted
@@ -93,11 +94,10 @@ _drive() {
 # rc | outcome | reason | abort word | expected status | review ran (1/0)
 _cases=(
     "0|converged|converged||complete|1"
-    "1|unconverged|max_iterations||failed|1"
-    "1|unconverged|plateau||failed|1"
-    "1|unconverged|divergence||failed|1"
+    "1|unconverged|max_iterations||complete|1"
+    "1|unconverged|plateau||complete|1"
+    "1|unconverged|divergence||complete|1"
     "1|interrupted|config_invalid||interrupted|0"
-    "1|interrupted|blocked||interrupted|0"
     "1|failed|blocking_member_failure||failed|0"
     "1|aborted|aborted|sigint|interrupted|0"
     "1|aborted|cycle_abort|cycle_abort|interrupted|0"

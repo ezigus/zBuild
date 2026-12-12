@@ -53,15 +53,13 @@ jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
 # Hand-build _TPL_* state for the 3 nested cycles. (Bypasses load_template's
 # 1-level cycle-member expansion — see file header.)
 _TPL_CYCLES=(level1_cycle level2_cycle level3_cycle)
+# The run's stages: the loop reads its records by them (audit C1).
+_TPL_STAGES=(level1_cycle level2_cycle level3_cycle build test test_assessment)
 
 # level1_cycle: members=[level2_cycle], exit_when=level2_cycle/verdict/eq/pass
 _TPL_CYCLE_STAGES_level1_cycle="level2_cycle"
 _TPL_CYCLE_MAX_level1_cycle=2
 _TPL_CYCLE_ON_MAX_level1_cycle="continue"
-_TPL_CYCLE_UNTIL_STAGE_level1_cycle="level2_cycle"
-_TPL_CYCLE_UNTIL_FIELD_level1_cycle="verdict"
-_TPL_CYCLE_UNTIL_OP_level1_cycle="eq"
-_TPL_CYCLE_UNTIL_VALUE_level1_cycle="pass"
 _TPL_CYCLE_PLATEAU_W_level1_cycle=""
 _TPL_CYCLE_DIVERGENCE_W_level1_cycle=""
 _TPL_STAGE_TYPE_level1_cycle="cycle"
@@ -70,10 +68,6 @@ _TPL_STAGE_TYPE_level1_cycle="cycle"
 _TPL_CYCLE_STAGES_level2_cycle="level3_cycle"
 _TPL_CYCLE_MAX_level2_cycle=2
 _TPL_CYCLE_ON_MAX_level2_cycle="continue"
-_TPL_CYCLE_UNTIL_STAGE_level2_cycle="level3_cycle"
-_TPL_CYCLE_UNTIL_FIELD_level2_cycle="verdict"
-_TPL_CYCLE_UNTIL_OP_level2_cycle="eq"
-_TPL_CYCLE_UNTIL_VALUE_level2_cycle="pass"
 _TPL_CYCLE_PLATEAU_W_level2_cycle=""
 _TPL_CYCLE_DIVERGENCE_W_level2_cycle=""
 _TPL_STAGE_TYPE_level2_cycle="cycle"
@@ -82,10 +76,6 @@ _TPL_STAGE_TYPE_level2_cycle="cycle"
 _TPL_CYCLE_STAGES_level3_cycle="build,test,test_assessment"
 _TPL_CYCLE_MAX_level3_cycle=2
 _TPL_CYCLE_ON_MAX_level3_cycle="continue"
-_TPL_CYCLE_UNTIL_STAGE_level3_cycle="test_assessment"
-_TPL_CYCLE_UNTIL_FIELD_level3_cycle="verdict"
-_TPL_CYCLE_UNTIL_OP_level3_cycle="eq"
-_TPL_CYCLE_UNTIL_VALUE_level3_cycle="pass"
 _TPL_CYCLE_PLATEAU_W_level3_cycle=""
 _TPL_CYCLE_DIVERGENCE_W_level3_cycle=""
 _TPL_STAGE_TYPE_level3_cycle="cycle"

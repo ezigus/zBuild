@@ -1,0 +1,172 @@
+#!/usr/bin/env bash
+# tests/unit/loop-waits-test.sh — a loop ends by the records, never by a verdict
+# (audit C1, ADR-077; decided with the user 2026-12-12).
+#
+# Why: a loop ends when nothing open waits on a stage in it — no open finding
+# meant for one of its stages, and no record waiting for one of its stages to
+# state its status. zb_loop_waits_v says what waits, read from the run's records
+# files as the input index lists them (by declared type). Files are made by the
+# library's writers, as the real stages write them.
+#
+# LW1 [change] no records files: nothing waits
+# LW2 [change] a record no stage has stated its status on waits on the loop's
+#              stages that see its kind; a loop without them has nothing waiting
+# LW3 [change] once each stage that sees it has stated its status: nothing waits
+# LW4 [change] an open finding waits on the stage it is meant for (the creator
+#              of the kind it names) until its raiser closes it
+# LW5 [change] a record that waits only on a stage outside the loop does not
+#              keep the loop going
+# LW6 [change] a records file that cannot be read: rc 1, naming it — never
+#              read as nothing waiting
+# LW7 [change] the run's stages cannot be known (no template): rc 1 — never
+#              read as nothing waiting
+# LW9 [change] once a stage it is meant for has answered it, an open finding
+#              waits on its raiser, not on that stage: a finding a stage of an
+#              outer loop raised does not keep an inner loop that answered it
+#              going round
+# LW12 [change] (review) the raiser is the stage that raised it, by its id's
+#              prefix: a review lens's finding build answered waits on the
+#              review-lens stage, not on its records file's writer name
+# LW11 [change] the same records read again (the run's end right after its
+#              last loop's check) cost no jq: the answer is the last one;
+#              a file that changed is read again (ADR-065: budgets only go down);
+#              bytes after a NUL, or a link, are never the same records
+# LW8 [change] the library loads what it reads the records with: in a shell
+#              that has sourced only it, an open finding is found waiting
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../core/pipeline/loop-waits.sh
+source "$REPO_ROOT/core/pipeline/loop-waits.sh"
+
+print_test_header "a loop ends by the records (audit C1, ADR-077)"
+setup_test_env "loop-waits"
+
+T="$(cd "$TEST_TEMP_DIR" && pwd)"
+export ZBUILD_RUN_ID="run-a" ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
+# The run's stages, as the runner's loaded template holds them.
+# shellcheck disable=SC2034
+_TPL_STAGES=(intake design test-author build test issue-acceptance)
+SD="$T/state"; A="$SD/artifacts"; mkdir -p "$A"
+_tr="" _fi="" _rq="" _ch=""
+_waits() { local _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$SD" "$@"; local _rc=$?; printf '%s|%s' "$_rc" "${_w//$'\n'/;}"; }
+_ans() { zb_rec_answer "$1" "$2" "$(zb_rec_message engine "$2" "$3" "$3" "$5")" "$3" "$4" "checked" '{}' "$5" > /dev/null; }
+
+# ── LW1 ──────────────────────────────────────────────────────────────────────
+assert_eq "[LW1] no records files: nothing waits" "0|" "$(_waits build test)"
+
+# ── LW2 ──────────────────────────────────────────────────────────────────────
+zb_rec_new_v _tr "$A/test-author-records.json" test-author test TAFLAG "the flag prints its value" > /dev/null
+assert_eq "[LW2] a test no stage has stated its status on waits on the loop's stages that see it" \
+    "0|$_tr build test" "$(_waits design test-author build test)"
+assert_eq "[LW2] a loop without those stages has nothing waiting" "0|" "$(_waits design)"
+
+# ── LW3 ──────────────────────────────────────────────────────────────────────
+_ans "$A/build-records.json" build "$_tr" holds "$A/test-author-records.json"
+assert_eq "[LW3] one stage has stated it: it waits on the other" "0|$_tr test" "$(_waits design test-author build test)"
+_ans "$A/test-records.json" test "$_tr" holds "$A/test-author-records.json"
+assert_eq "[LW3] every stage that sees it has stated it: nothing waits" "0|" "$(_waits design test-author build test)"
+
+# ── LW4 ──────────────────────────────────────────────────────────────────────
+_ch="$(zb_test_change_record "$A" core/flag.sh)"
+_ans "$A/test-records.json" test "$_ch" holds "$A/build-records.json"
+zb_rec_new_v _fi "$A/test-records.json" test finding TEFAIL "the flag's test fails" \
+    "$(jq -cn --arg i "$_ch" '{about: $i, fix: "change"}')" > /dev/null
+assert_eq "[LW4] an open finding waits on the stage it is meant for" "0|$_fi build" "$(_waits design test-author build test)"
+assert_eq "[LW4] a loop without that stage: it does not wait on it" "0|" "$(_waits design test-author)"
+zb_rec_move "$A/test-records.json" test "$_fi" closed
+assert_eq "[LW4] closed by its raiser: nothing waits" "0|" "$(_waits design test-author build test)"
+
+# ── LW5 ──────────────────────────────────────────────────────────────────────
+zb_rec_new_v _rq "$A/intake-records.json" intake requirement RQFLAG "print the flag's value" > /dev/null
+for _s in design test-author; do _ans "$A/$_s-records.json" "$_s" "$_rq" holds "$A/intake-records.json"; done
+assert_eq "[LW5] a requirement waiting only on a stage outside the loop does not keep it going" \
+    "0|" "$(_waits design test-author build test)"
+assert_eq "[LW5] ...and waits on that stage in a loop that holds it" \
+    "0|$_rq issue-acceptance" "$(_waits test-author build test issue-acceptance)"
+
+# ── LW9 ──────────────────────────────────────────────────────────────────────
+_fi9=""; _ch9="$(zb_test_change_record "$A" core/other.sh)"
+zb_rec_new_v _fi9 "$A/test-records.json" test finding TEOTH "the other test fails" \
+    "$(jq -cn --arg i "$_ch9" '{about: $i, fix: "change"}')" > /dev/null
+assert_eq "[LW9] open, not answered: it waits on build" "0|$_fi9 build" "$(_waits design test-author build)"
+_ans "$A/build-records.json" build "$_fi9" fixed "$A/test-records.json"
+assert_eq "[LW9] build answered it: a loop without its raiser has nothing waiting" "0|" "$(_waits design test-author build)"
+_w9="$(_waits design test-author build test)"
+assert_contains "[LW9] ...it waits on its raiser, test" "$_w9" "$_fi9 test"
+grep -qF -- "$_fi9 build" <<< "$_w9" && assert_fail "[LW9] ...and no longer on build" "$_w9" || assert_pass "[LW9] ...and no longer on build"
+zb_rec_move "$A/test-records.json" test "$_fi9" closed
+
+# ── LW12 ─────────────────────────────────────────────────────────────────────
+_lr12="$A/lens-correctness-records.json"; _fi12=""
+zb_rec_new_v _fi12 "$_lr12" review-lens-correctness finding LCWIPE "an empty name wipes the folder" \
+    "$(jq -cn --arg i "$_ch9" '{type: "finding", severity: "high", category: "logic", introduced: true, trigger: "an empty name", about: $i, fix: "change", quote: "core/other.sh | x"}')" > /dev/null
+# The shipped template's map group names each lens's records file.
+_w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
+    source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
+    _ans "$A/build-records.json" build "$_fi12" fixed "$_lr12"
+    _waits build review_lenses )"
+assert_eq "[LW12] build answered a lens's finding: it waits on the review-lens stage" "0|$_fi12 review-lens" "$_w12"
+zb_rec_move "$_lr12" review-lens-correctness "$_fi12" closed
+
+# ── LW11 ─────────────────────────────────────────────────────────────────────
+_jqn11() { : > "$T/jqn"; ( jq() { printf 'x\n' >> "$T/jqn"; command jq "$@"; }; _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$SD" "$@"; printf '%s' "$_w" > "$T/w11" ); grep -c x "$T/jqn" || true; }
+_fi11=""; zb_rec_new_v _fi11 "$A/test-records.json" test finding TEELEV "the eleventh test fails" \
+    "$(jq -cn --arg i "$_ch9" '{about: $i, fix: "change"}')" > /dev/null
+_n1="$(_jqn11 design test-author build)"
+zb_loop_waits_v _w11 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build > /dev/null
+_n2="$(_jqn11 design test-author build)"
+assert_eq "[LW11] the same records again: no jq" "0" "$_n2"
+assert_contains "[LW11] ...the same answer" "$(cat "$T/w11")" "$_fi11 build"
+zb_rec_move "$A/test-records.json" test "$_fi11" closed
+_n3="$(_jqn11 design test-author build)"
+assert_eq "[LW11] a file changed: read again" "yes" "$([[ "$_n3" -gt 0 ]] && echo yes || echo no)"
+assert_eq "[LW11] ...and the answer is the new one" "no" "$(grep -q "$_fi11" "$T/w11" && echo yes || echo no)"
+# (C1 review) bytes after a NUL, or a link in the file's place, are never the
+# same records: the file is read again, and cannot be used.
+zb_loop_waits_v _w11 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build > /dev/null
+cp "$A/test-records.json" "$T/tr11"; printf '\0{"garbage":' >> "$A/test-records.json"
+_rc11=0; zb_loop_waits_v _w11 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build > /dev/null 2>&1 || _rc11=$?
+assert_eq "[LW11] a NUL and more after the last check: not the same records, cannot be used" "1" "$_rc11"
+cp "$T/tr11" "$A/test-records.json"
+zb_loop_waits_v _w11 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build > /dev/null
+mv "$A/test-records.json" "$T/tr11b"; ln -s "$T/tr11b" "$A/test-records.json"
+_rc11=0; zb_loop_waits_v _w11 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build > /dev/null 2>&1 || _rc11=$?
+assert_eq "[LW11] a link in the file's place: cannot be used" "1" "$_rc11"
+rm -f "$A/test-records.json"; mv "$T/tr11b" "$A/test-records.json"
+
+# ── LW6 ──────────────────────────────────────────────────────────────────────
+printf '{not json' > "$A/test-records.json"
+_w6=""; zb_loop_waits_v _w6 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build test; _rc6=$?
+assert_eq "[LW6] a records file that cannot be read: rc 1, nothing taken as waiting on no one" "1|" "$_rc6|$_w6"
+assert_contains "[LW6] ...naming it" "${_ZB_LOOP_WAITS_WHY:-}" "test-records.json"
+
+# ── LW7 ──────────────────────────────────────────────────────────────────────
+zb_rec_new_v _fi "$A/build-records.json" build finding BUOPEN "an open finding for test" \
+    "$(jq -cn --arg i "$_tr" '{about: $i, fix: "test"}')" > /dev/null
+# LW6 left test's file unreadable: gone, so only sound records (made by the
+# writer) remain, and the template alone decides.
+rm -f "$A/test-records.json"
+_w7=""; ( zb_loop_waits_v _w7 "$ZBUILD_PLUGINS_ROOT" "$SD" test-author build test; printf '%s|%s' "$?" "$_w7" ) > "$T/lw7c.out"
+assert_eq "[LW7] control: with the template known, the same records read (rc 0)" "0" "$(_c="$(cat "$T/lw7c.out")"; printf '%s' "${_c%%|*}")"
+_w7=""; ( unset _TPL_STAGES ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS; _TPL_SOURCE_FILE="$T/no-template.yaml"
+    zb_loop_waits_v _w7 "$ZBUILD_PLUGINS_ROOT" "$SD" test-author build test; printf '%s|%s' "$?" "$_w7" ) > "$T/lw7.out"
+assert_eq "[LW7] the run's stages cannot be known: rc 1, never nothing waiting" "1|" "$(cat "$T/lw7.out")"
+
+# ── LW8 ──────────────────────────────────────────────────────────────────────
+mkdir -p "$T/lw8/artifacts"
+zb_rec_new_v _fi "$T/lw8/artifacts/test-records.json" test finding TEOPEN "an open finding for build" \
+    '{"fix": "change"}' > /dev/null
+_lw8="$(env -i PATH="$PATH" HOME="$HOME" ZBUILD_PLUGINS_ROOT="$ZBUILD_PLUGINS_ROOT" bash -c '
+    source "$1/core/pipeline/loop-waits.sh"; _TPL_STAGES=(build test)
+    _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$2" build test; printf "%s|%s" "$?" "$_w"' _ "$REPO_ROOT" "$T/lw8" 2>&1)"
+assert_eq "[LW8] loop-waits.sh alone reads the records: the open finding waits on build" "0|TEOPEN-1 build" "$_lw8"
+
+print_test_results

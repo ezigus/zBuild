@@ -35,16 +35,6 @@ assert_contains "cycle.config.invalid JSONL event recorded" "$jsonl" "cycle.conf
 assert_contains "cycle.config.invalid stderr banner emitted" "$err" "⚠"
 assert_contains "stderr banner names event type" "$err" "cycle.config.invalid"
 
-# ─── S2: cycle.iteration.verdict_missing → both emitted ──────────────────────
-: > "$ZBUILD_EVENTS_JSONL"
-_CYCLE_UNTIL_STAGE="test"; _CYCLE_UNTIL_FIELD="verdict"
-_CYCLE_UNTIL_OP="eq"; _CYCLE_UNTIL_VALUE="pass"
-err2="$(_cycle_check_until '{}' 2>&1 >/dev/null || true)"
-jsonl2="$(cat "$ZBUILD_EVENTS_JSONL")"
-assert_contains "cycle.iteration.verdict_missing JSONL event" "$jsonl2" "cycle.iteration.verdict_missing"
-assert_contains "cycle.iteration.verdict_missing stderr banner" "$err2" "cycle.iteration.verdict_missing"
-assert_contains "verdict_missing banner has ⚠" "$err2" "⚠"
-
 # ─── S3: cycle.metric.invalid → both emitted ─────────────────────────────────
 : > "$ZBUILD_EVENTS_JSONL"
 err3="$(_cycle_detect_plateau "$STATE_DIR/none.jsonl" "bogus" 2>&1 >/dev/null || true)"

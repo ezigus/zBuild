@@ -38,11 +38,6 @@ outer_loop:
   flow:
     - design_loop
     - impact
-  exit_when:
-    stage: impact
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 4
   on_max: halt
 
@@ -50,11 +45,6 @@ design_loop:
   type: cycle
   flow:
     - design
-  exit_when:
-    stage: design
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: halt
 

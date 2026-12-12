@@ -134,7 +134,7 @@ _pr_open_run_inner() {
     local output_pr_result_json="$3"
     local issue_num="$4"
 
-    local artifacts_dir; artifacts_dir="$(dirname "$output_pr_result_json")"
+    local artifacts_dir="."; [[ "$output_pr_result_json" == */* ]] && artifacts_dir="${output_pr_result_json%/*}"
     mkdir -p "$artifacts_dir"
 
     # Normalize to a strict JSON boolean literal: only "true" stays true; any
@@ -339,9 +339,9 @@ _pr_open_run_inner() {
     while IFS= read -r _lens_f; do [[ -n "$_lens_f" ]] && _lens_files+=("$_lens_f"); done \
         < <(earlier_review_findings "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null)
     [[ ${#_lens_files[@]} -gt 0 ]] && _review_lines="$(_pr_open_review_findings "${_lens_files[@]}")"
-    local pr_body
+    local pr_body _questions; _questions="$(_pr_open_questions)"
     pr_body="$(_pr_open_compose_body "$issue_num" "$plan_json" "$test_verdict" "$files_changed" \
-        "$_unsettled_block" "$_forced_draft" "$_review_lines" "$(_pr_open_questions)")"
+        "$_unsettled_block" "$_forced_draft" "$_review_lines" "$_questions")"
 
     local -a _gh_args=()
     [[ "${_draft_bool}" == "true" ]] && _gh_args+=("--draft")
@@ -435,12 +435,15 @@ _pr_open_run_inner() {
     else
         pr_status="opened"
     fi
+    # What the run left for a person, once: when the PR is opened (audit C1).
+    _PR_OPEN_COMMENTS_REFUSED=""
+    [[ "$pr_status" == opened ]] && _pr_open_person_comment "$pr_url" "$issue_num" "$_review_lines" "$_questions"
 
     # ── Write pr-result.json ──────────────────────────────────────────────────
     # Write canonical pr-url.txt (ADR-013 artifact) and richer pr-result.json.
     # #507: pr-url.txt is the manifest-declared primary output — written via
     # atomic_write to satisfy the primary-output atomicity guard test.
-    zb_pr_url_write "$pr_url" "$(dirname "$output_pr_result_json")/pr-url.txt" || true
+    zb_pr_url_write "$pr_url" "$artifacts_dir/pr-url.txt" || true
 
     stage_result_write "$output_pr_result_json" pass "PR $pr_status" \
         "$(jq -nc \
@@ -451,12 +454,14 @@ _pr_open_run_inner() {
             --arg branch "$target_branch" \
             --argjson issue "${issue_num:-0}" \
             --arg draft_reason "$_draft_reason" \
+            --arg refused "$_PR_OPEN_COMMENTS_REFUSED" \
             '{"status":$status,"pr_url":$pr_url,"pr_number":$pr_number,"draft":$draft,"branch":$branch,"issue":$issue}
-             + (if $draft_reason != "" then {draft_reason:$draft_reason} else {} end)')"
+             + (if $draft_reason != "" then {draft_reason:$draft_reason} else {} end)
+             + (if $refused != "" then {comments_refused:$refused} else {} end)')"
 
     stage_summary_write "$artifacts_dir/pr-open-summary.md" "pr-open" "pass" \
         "opened PR ${pr_number}${_draft_reason:+ as a draft: the run did not settle}" \
-        "$(printf -- '- pr: %s' "${pr_url}")${_draft_reason:+$'\n'"- draft because: ${_draft_reason}"}${_draft_note:+$'\n'"- note: ${_draft_note}"}"
+        "$(printf -- '- pr: %s' "${pr_url}")${_draft_reason:+$'\n'"- draft because: ${_draft_reason}"}${_draft_note:+$'\n'"- note: ${_draft_note}"}${_PR_OPEN_COMMENTS_REFUSED:+$'\n'"- the comment for a person was refused on: ${_PR_OPEN_COMMENTS_REFUSED}"}"
     emit_event "plugin.result" "plugin=pr-open" \
         "stage=pr" "pr_url=${pr_url}" "pr_number=${pr_number}" "action=${pr_status}" \
         "draft=${_draft_bool}" ${_draft_reason:+"draft_reason=${_draft_reason}"}

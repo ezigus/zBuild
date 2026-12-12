@@ -72,9 +72,6 @@ check_loop:
   description: One round of the test stage
   flow:
     - test
-  exit_when:
-    all:
-      - { stage: test, field: verdict, op: eq, value: pass }
   stop_run_on_fail: [test]
   max_iterations: 1
   on_max: halt

@@ -38,11 +38,6 @@ foo_cycle:
   type: cycle
   description: Refine until verdict pass
   flow: [a, b]
-  exit_when:
-    stage: b
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 3
   on_max: continue
 a:
@@ -64,11 +59,6 @@ flow:
 bare_cycle:
   type: cycle
   flow: [x, y]
-  exit_when:
-    stage: y
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 x:
@@ -91,11 +81,6 @@ quoted_cycle:
   type: cycle
   description: "Quoted description string"
   flow: [u, v]
-  exit_when:
-    stage: v
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 u:
@@ -119,21 +104,11 @@ cycle_with_desc:
   type: cycle
   description: First cycle description
   flow: [a, b]
-  exit_when:
-    stage: b
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 cycle_no_desc:
   type: cycle
   flow: [c, d]
-  exit_when:
-    stage: d
-    field: verdict
-    op: eq
-    value: pass
   max_iterations: 2
   on_max: continue
 a:

@@ -117,11 +117,11 @@ assert_eq "[K5] secret-scan is no longer a plugin" "absent" \
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
-_req=""
-for (( i = 1; i <= ${_TPL_CYCLE_EXIT_COUNT_build_test_cycle:-0}; i++ )); do
-    v="_TPL_CYCLE_EXIT_${i}_STAGE_build_test_cycle"; _req+="${!v} "
-done
-assert_contains "[K5] the build loop requires build to pass" " $_req" " build "
+_req=" "
+_lv0=(); _tpl_flow_leaves_v _lv0 build_test_cycle; _req+="${_lv0[*]} "
+# Audit C1: the loop ends when nothing open waits on a stage in it, so build's
+# open findings hold it while build is one of its stages.
+assert_contains "[K5] build is a stage of the build loop" "$_req" " build "
 assert_eq "[K5] ...nor in a template" "0" "$(grep -c 'secret-scan' "$REPO_ROOT"/config/templates/*.yaml | awk -F: '{s+=$2} END {print s+0}')"
 
 cleanup_test_env

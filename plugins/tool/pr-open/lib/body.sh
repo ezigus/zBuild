@@ -7,30 +7,61 @@
 # review findings that did not — low ones, and ones already there before the
 # change — are listed, each with its lens (#2433).
 
-# Text from the design is LLM-authored and lands in a GitHub PR body: strip ANSI,
-# flatten control chars, and escape \ [ ] < > — the characters that inject
-# (a link, raw HTML). Backticks, _ and * are left alone: they are prose.
+# Text from the design is LLM-authored and lands in a GitHub PR body and
+# comments: strip ANSI, flatten control chars, escape \ [ ] < > — the characters
+# that inject (a link, raw HTML) — and stop mentions, issue links and bare links.
+# Backticks, _ and * are left alone: they are prose.
 _PR_OPEN_FINDING_JQ_DEFS='
     def esc: tostring
         | gsub("\\e\\[[0-9;?]*[A-Za-z~]"; "")
         | gsub("\\p{Cntrl}"; " ")
-        | gsub("(?<c>[\\\\\\[\\]<>])"; "\\" + .c);
+        | gsub("(?<c>[\\\\\\[\\]<>])"; "\\" + .c)
+        # As md-text.sh stops them: an @ mentions no one, a # or GH- before a
+        # digit links no issue, :// makes no link (a zero-width space after each).
+        | gsub("@"; "@\u200b") | gsub("(?<h>#|[Gg][Hh]-)(?<d>[0-9])"; .h + "\u200b" + .d) | gsub("://"; ":\u200b//");
 '
 
 # _pr_open_review_findings <lens-result>... — one line per finding in the lens
 # results, escaped like plan text.
+# shellcheck source=../../../../scripts/lib/secret-patterns.sh
+declare -F zbuild_mask_secrets_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/secret-patterns.sh"
 # shellcheck source=../../../../scripts/lib/record-jq.sh
 declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-jq.sh"
 _pr_open_review_findings() {
     local f
     for f in "$@"; do
         [[ -s "$f" ]] || continue
-        # #2679: a lens's open findings and suspicions, from its records.
+        # #2679: a lens's open findings, notes (audit C1) and suspicions, from its records.
         jq "${ZB_REC_RULES_ARGS[@]}" -r "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'((.by // "") | ltrimstr("review-lens-")) as $n
-            | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "suspicion")) and rec_live)
+            | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "note", "suspicion")) and rec_live)
             | "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end)\(if .fields.introduced == false then ", already there before the change" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"' \
             "$f" 2>/dev/null || true
     done
+}
+
+# _pr_open_person_comment <pr_url> <issue> <review_lines> <questions> — what
+# the run left for a person (audit C1, decided with the user 2026-12-12): the
+# review notes no stage of the run fixes (problems not held against the change,
+# such as ones already there before it) and the questions, as a comment on the
+# PR and on the issue. Nothing left: no comment. A refused comment is warned and
+# named in _PR_OPEN_COMMENTS_REFUSED for the stage's result, never the stage's
+# failure: the PR body holds the same.
+_pr_open_person_comment() {
+    local url="$1" issue="$2" lines="$3" qs="$4" body
+    _PR_OPEN_COMMENTS_REFUSED=""
+    [[ -n "$lines" || -n "$qs" ]] || return 0
+    body="**For a person to assess:** the review findings this run left open, and its questions. Some were already broken before the PR ran."
+    [[ -n "$lines" ]] && body+=$'\n\n'"$lines"
+    [[ -n "$qs" ]] && body+=$'\n\n'"$qs"
+    # A secret a lens repeats never leaves the machine (secret-patterns.sh).
+    zbuild_mask_secrets_v body "$body"; body="${body//<secret>/\\<secret\\>}"
+    if [[ -n "$url" ]] && ! gh pr comment "$url" --body "$body" >/dev/null 2>&1; then
+        warn "pr_open: the comment on $url was refused"; _PR_OPEN_COMMENTS_REFUSED+="${_PR_OPEN_COMMENTS_REFUSED:+, }$url"
+    fi
+    if [[ "$issue" =~ ^[1-9][0-9]*$ ]] && ! gh issue comment "$issue" --body "$body" >/dev/null 2>&1; then
+        warn "pr_open: the comment on issue #$issue was refused"; _PR_OPEN_COMMENTS_REFUSED+="${_PR_OPEN_COMMENTS_REFUSED:+, }issue #$issue"
+    fi
+    return 0
 }
 
 # The questions the run could not settle (#2508, #2571, ADR-040, ADR-069

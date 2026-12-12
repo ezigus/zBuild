@@ -214,9 +214,6 @@ loop:
   type: cycle
   flow:
     - build
-  exit_when:
-    all:
-      - { stage: build, field: verdict, op: eq, value: pass }
   max_iterations: 1
   on_max: halt
 intake:

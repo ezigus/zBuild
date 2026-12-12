@@ -200,7 +200,7 @@ BUDGET_MARGIN_STARTUP=1
 # the records library finds its folder with no subshell: 2234, 1797.
 # #2677 steps 4–8: atomic_write with no cat, saved copies not rewritten, one manifest
 # index, core requires read with no subshell: 2195, 1750. #2678 consistency: 2194, 1749; PR C (redaction counts in its awk, a format check added): 2160, 1715.
-FORK_BUDGET=$(( 1710 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no other lens's findings; its outcome and result in one pass)
+FORK_BUDGET=$(( 1712 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no other lens's findings; its outcome and result in one pass); audit C1: 1712 — new work the user asked for: pr-open comments for a person on the PR and the issue when it opens one (two gh), less one the rest of C1 saves (pr-open finds its folder by the shell); main measures 1712–1713 here, C1 1714
 # PROCESS_BUDGET (ADR-065 §1, amended 2026-10-24): every process bash ran in —
 # the programs above plus each `$( )` subshell, a copy of the whole engine shell
 # that FORK_BUDGET cannot see. Ratchets down only, like FORK_BUDGET. History:
@@ -263,7 +263,7 @@ FORK_BUDGET=$(( 1710 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no o
 # #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237, then 2236, then 2234 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 2146 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read)
+PROCESS_BUDGET=$(( 2149 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read); audit C1: 2149 — the two comments for a person (see FORK_BUDGET); main measures 2145 here, C1 2148
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —

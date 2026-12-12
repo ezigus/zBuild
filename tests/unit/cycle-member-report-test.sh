@@ -19,10 +19,6 @@
 #   and the member's reason, whichever member it is.
 # SPEC-7 [change]: "the member that commits" is the one whose manifest declares
 #   capabilities.produces_commits — found by declaration, never by the name build.
-# SPEC-8 [change]: "tests failing" at exhaustion is decided from the members'
-#   reported test counts — no member named `test`, no test-results.json by path.
-# SPEC-9 [change]: the failed-gates banner names what the cycle's own exit_when
-#   stage reported — not gate-aggregator-result.json by path.
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -125,30 +121,6 @@ assert_eq "[SPEC-7] the member declaring produces_commits" "maker" \
 _CYCLE_STAGES=(checker)
 assert_eq "[SPEC-7] none declares it → none" "" \
     "$(ZBUILD_PLUGINS_ROOT="$PR7" _cycle_commit_member 2>/dev/null)"
-
-# ─── SPEC-8 ──────────────────────────────────────────────────────────────────
-print_test_section "SPEC-8: tests failing is decided from reported counts"
-printf '{"result_contract":3,"outcome":"pass","data":{"failed":0}}' > "$ART/test-results.json"
-_b8='{"verify":{"verdict":"pass","report":{"tests":{"failed":3}}}}'
-if _cycle_tests_failing "$_b8"; then assert_pass "[SPEC-8] a member reporting 3 failures → failing (whatever its name, whatever is on disk)"
-else assert_fail "[SPEC-8] a member reporting 3 failures → failing"; fi
-_b8b='{"verify":{"verdict":"fail","report":{"tests":{"failed":0}}}}'
-if _cycle_tests_failing "$_b8b"; then assert_pass "[SPEC-8] a test-reporting member whose verdict is fail → failing"
-else assert_fail "[SPEC-8] a test-reporting member whose verdict is fail → failing"; fi
-if _cycle_tests_failing '{"x":{"verdict":"fail","report":{}}}'; then assert_fail "[SPEC-8] a member that reports no tests says nothing about tests"
-else assert_pass "[SPEC-8] a member that reports no tests says nothing about tests"; fi
-if _cycle_tests_reported '{"x":{"report":{}}}'; then assert_fail "[SPEC-8] no test report → none reported"
-else assert_pass "[SPEC-8] no test report → none reported"; fi
-
-# ─── SPEC-9 ──────────────────────────────────────────────────────────────────
-print_test_section "SPEC-9: the banner names what the exit_when stage reported"
-printf '{"failed":["stale-gate"],"reason":"stale"}' > "$ART/gate-aggregator-result.json"
-_CYCLE_UNTIL_STAGE="roll-up"
-_CYCLE_LAST_VERDICTS_BLOB='{"roll-up":{"verdict":"fail","report":{"failed_items":["lint"],"reason":"gates failed: lint"}}}'
-_CYCLE_LAST_FAILURE_COUNT=1
-_b9="$(_cycle_render_predicate_result 1 "$STATE" 2>/dev/null)"
-assert_contains "[SPEC-9] names the reported failed gate" "$_b9" "failed gates: lint"
-assert_eq "[SPEC-9] the stale file on disk is not read" "0" "$(grep -c stale-gate <<< "$_b9" || true)"
 
 print_test_results
 exit $((FAIL > 0))
