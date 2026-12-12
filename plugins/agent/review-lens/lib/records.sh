@@ -157,7 +157,7 @@ _rl_hold() {
 # the finding standing. One with no quote is asked again.
 _rl_check_hold() {
     local out mv q own qn on qp body line whole w
-    out="$(jq -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ($open | split(" ") | map(select(. != ""))) as $shown
         | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
         | reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
