@@ -126,8 +126,18 @@ assert_eq "[J14] ...and one that is JSON but no records file, named, not the sta
 # ── J15 ──────────────────────────────────────────────────────────────────────
 L15="$TEST_TEMP_DIR/l15"; mkdir -p "$L15"; _q15=""
 zb_rec_new_v _q15 "$L15/intake-records.json" intake requirement RQFLAG "add a flag" > /dev/null
-_m15="" _f15=(); zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance/manifest.yaml" "$L15/issue-acceptance-records.json" "$_q15"
-assert_eq "[J15] a requirement issue-acceptance judges: carried, owed nothing" "yes|" \
+# Every stage that sees requirements states holds on it, so it is done: no
+# longer shown to them. issue-acceptance judges it each run all the same.
+_m15="" _f15=()
+for _s15 in issue-check design test-author issue-acceptance; do
+    zb_stage_msg_v _m15 _f15 "$_s15" "$MKS/$_s15/manifest.yaml" "$L15/$_s15-records.json"
+    zb_rec_answer "$L15/$_s15-records.json" "$_s15" "$_m15" "$_q15" holds "it holds" > /dev/null 2>&1
+done
+_m15=""; zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance/manifest.yaml" "$L15/issue-acceptance-records.json"
+assert_eq "[J15] (setup) held by every stage that sees it: done, not carried by itself" "no" \
+    "$(jq -r --arg q "$_q15" 'if (.carries | index($q)) then "yes" else "no" end' <<< "$_m15")"
+_m15=""; zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance/manifest.yaml" "$L15/issue-acceptance-records.json" "$_q15"
+assert_eq "[J15] a requirement issue-acceptance judges besides: carried, owed nothing" "yes|" \
     "$(jq -r --arg q "$_q15" '"\(if (.carries | index($q)) then "yes" else "no" end)|\(.owes | join(" "))"' <<< "$_m15")"
 
 # ── J12 ──────────────────────────────────────────────────────────────────────

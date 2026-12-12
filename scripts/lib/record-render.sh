@@ -254,6 +254,7 @@ zb_rec_render_sections_v() {
       # words, from the kind'"'"'s rules (audit B: F9): any kind but a finding may
       # also be answered by a finding about it.
       def answerline($k): ($rules[$k].answers // []) as $w
+        | if ($w | length) == 0 then error("the kind \($k) has no answer words: its rules file must name them") else . end
         | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
           + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
       def viewtail: . as $v | makermaps($makers) as $m

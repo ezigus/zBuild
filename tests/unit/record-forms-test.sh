@@ -20,6 +20,8 @@
 # RF4 [change] with the finding kind's answer word renamed in a copy of the
 #              definitions, the answer form is refused: the forms are read
 #              against the definitions
+# RF5 [change] a kind with no answer words draws no group heading of its
+#              own: drawing it fails, named, never "Answer each by its id: " and no word
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -95,5 +97,13 @@ _r4="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.
     m="$(zb_rec_message engine build "$2" "" "$3/test-records.json" "$3/build-records.json")"
     o="" p=""; zb_rec_reply_ops_v o p "$3/build-records.json" "$m" "$4" "$5"; printf "%s" "$p"' _ "$REPO_ROOT" "$_f" "$A" "$BU" "$_fixed")"
 assert_contains "[RF4] a definition changed without its form: the form's answer is refused" "$_r4" "answered settled, wrong or not-mine, not fixed"
+
+# ── RF5 ──────────────────────────────────────────────────────────────────────
+jq '.answers = []' "$REPO_ROOT/config/records/finding.json" > "$RULES/finding.json"
+_r5="$(ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-render.sh"
+    v=""; zb_rec_render_sections_v v build "" "change:build @BU:build @TE:test" "" "" "" "$2/test-records.json" 2>&1; printf "|%s|%s" "$?" "$v"' _ "$REPO_ROOT" "$A")"
+assert_eq "[RF5] a kind with no answer words: drawing fails, never a heading with no word" "no|yes" \
+    "$([[ "$_r5" =~ by\ its\ id:\ ([^a-z]|$) ]] && echo yes || echo no)|$([[ "$_r5" == *"|0|"* ]] && echo no || echo yes)"
+assert_contains "[RF5] ...naming the kind" "$_r5" "the kind finding has no answer words"
 
 print_test_results

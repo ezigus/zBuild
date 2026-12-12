@@ -107,7 +107,11 @@ zb_rec_new_v _f3 "$TE" test finding TECCCC "the step is wrong" "$(jq -cn --arg p
 for _s in design:agent/design test-author:agent/test-author build:agent/build; do
     _st="${_s%%:*}"
     assert_eq "[SR1] $_st: what Previous work draws is what its message carries" "$(_drawn "$_st")" "$(_carries "$_st" "${_s#*:}")"
-    assert_eq "[SR1] $_st: it owes the findings meant for it drawn in full" "$(_drawn_full_others "$_st" | tr ' ' '\n' | grep -E '^TE' | tr '\n' ' ')" "$(_owes "$_st" "${_s#*:}")"
+    # Of another stage's records drawn in full, the findings (by kind, as the
+    # records say), whoever raised them.
+    _fk="$(jq -rs '[.[].records[] | select(.kind == "finding") | .id] | join(" ")' "$ART"/*-records.json)"
+    _df=""; for _i in $(_drawn_full_others "$_st"); do [[ " $_fk " == *" $_i "* ]] && _df+="$_i "; done
+    assert_eq "[SR1] $_st: it owes the findings meant for it drawn in full" "$_df" "$(_owes "$_st" "${_s#*:}")"
 done
 assert_contains "[SR1] build owes the failing test (test change) and the finding about its change" "$(_owes build agent/build)" "$_f1 $_f2"
 _m=""; _m="$(_owes design agent/design)"
