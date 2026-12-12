@@ -18,9 +18,12 @@
 #              of its about ids of each kind it names; for a kind with no id
 #              named, every creator of the kind; an id of a kind it does not
 #              name routes nowhere (it is what the finding is about, nothing
-#              more); a kind no stage of the run creates targets none ("-")
-# FR3 [change] a not-mine answer re-points it (its about or fix) while it is
-#              its stage's latest answer; a later answer takes it back
+#              more); a kind no stage of the run creates goes to the creator
+#              of the record it is about, and with none, to no stage ("-": a
+#              person; audit D1)
+# FR3 [change] a not-mine answer re-points it by kind (its fix; audit D1)
+#              while it is its stage's latest answer; a later answer takes it
+#              back; one naming a record instead is refused
 # FR4 [change] a record that is not a finding has no targets: every stage that
 #              sees its kind is shown it
 # FR5 [change] a stage whose manifest says stops_run is marked in the makers
@@ -94,7 +97,9 @@ assert_eq "[FR2] a kind with none named: every creator of the kind" "test-author
 _f7=""; zb_rec_new_v _f7 "$TE" test finding TEGGGG "a-test fails" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test change"}')"
 assert_eq "[FR2] a failing test naming both kinds (decided with the user 2026-12-11): the test's creator and the change's" "test-author build" "$(_targets "$_f7")"
 assert_eq "[FR2] an id of a kind it does not name routes nowhere; its kind's creators do" "build" "$(_targets "$_f3")"
-assert_eq "[FR2] a kind no stage of the run creates: no target" "-" "$(_targets "$_f4")"
+assert_eq "[FR2] a kind no stage of the run creates, about a record no stage of the run creates: no target (a person)" "-" "$(_targets "$_f4")"
+_f8=""; zb_rec_new_v _f8 "$TE" test finding TEHHHH "the test needs a design part" "$(jq -cn --arg t "$_t" '{about: $t, fix: "design-part"}')"
+assert_eq "[FR2] (audit D1) a kind no stage of the run creates: the creator of the record it is about" "test-author" "$(_targets "$_f8")"
 assert_eq "[FR2] a closed finding is not drawn" "" "$(_targets "$_f5")"
 
 # Two stages create tests: a finding naming one of its records goes to that
@@ -112,8 +117,8 @@ _ans not-mine "the code returns the wrong value" '{"fix": "change"}'
 assert_eq "[FR3] a not-mine answer re-points it to a kind: its creators too" "test-author build" "$(_targets "$_f6")"
 _ans fixed "the assertion was wrong after all; fixed"
 assert_eq "[FR3] a later answer from the same stage takes it back" "test-author" "$(_targets "$_f6")"
-_ans not-mine "BUCHNG-1 broke it" "$(jq -cn --arg c "$_c" '{about: $c}')"
-assert_eq "[FR3] ...or re-points it to a named record: its creator" "test-author build" "$(_targets "$_f6")"
+_ans not-mine "BUCHNG-1 broke it" "$(jq -cn --arg c "$_c" '{about: $c}')" 2>/dev/null; _rc=$?
+assert_eq "[FR3] (audit D1) a not-mine re-points by kind only: one naming a record instead is refused" "1|test-author" "$_rc|$(_targets "$_f6")"
 
 # ── FR4 ──────────────────────────────────────────────────────────────────────
 assert_eq "[FR4] a test record has no targets" "" "$(_targets "$_t")"

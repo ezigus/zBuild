@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# tests/unit/stage-record-answers-test.sh — the findings other stages raise that
-# are a stage's to answer (zb_stage_routed_v; #2677, ADR-077, ADR-068 §6).
+# tests/unit/stage-record-answers-test.sh — what a stage reads of other
+# stages' records (#2677, ADR-077, ADR-068 §6).
 #
 # (SA1–SA6 retired, #2678: a stage answers records through its take, a not mine
 #  naming its kinds — test-author-reply-form-test.sh, build-reply-form-test.sh,
@@ -9,25 +9,27 @@
 # (J1–J5 and J7 retired, #2679: the answers bridge they checked is gone —
 #  issue-acceptance and the lenses keep their findings as records, routed like
 #  every other stage's; record-call-take-test.sh C5.)
-# J6 [change] one records file that cannot be read hides no other stage's
-#             finding, and is named on stderr
-# J8 [change] (ADR-065) records files that hold no finding are read with no jq
+# (J6 retired, audit B: zb_stage_routed_v is gone; a file that cannot be read
+#  stops the stage, named — review-lens-records-test.sh LR14,
+#  issue-acceptance-records-test.sh IAR13. J8–J11 now read the one router,
+#  zb_stage_msg_v — stage-router-test.sh SR1–SR5.)
+# J9 [change] (#2679) a records file that holds another stage's answer to one
+#             of the stage's records is among its files, so the stage — and a
+#             validator above all — is shown every answer to what it raised
 # J11 [change] (#2679) a finding goes by the kinds it names, as the view's
 #             targets read them: one about a requirement that names change
 #             reaches build; one about a design part that names change reaches
-#             build, not design; one whose entry names design-part reaches
-#             design
-# J10 [change] (ADR-065, #2679) another stage's findings that name none of the
-#             stage's kinds and are about none of its records cost no jq —
-#             each lens reads every other lens's records file
+#             build, not design; one that names design-part reaches design
+# J8 [change] (ADR-065) with no records file holding a finding and none of its
+#             own, a stage that sees no kind reads its message with no jq
+# J10 [change] (ADR-065, #2679) each lens reads every other lens's records
+#             file: one there costs the router one jq, which routes it to the
+#             stage that creates its kind, not to the lens
 # J12 [change] (audit D5/F22, F29) what a finding whose writer names no record
 #             is about is worked out from the records files in the input index
 #             only: each file's change records (the files it lists, or the
 #             file its quote names, as build's step work keeps it), and the
 #             issue's current texts
-# J9 [change] (#2679) a records file that holds another stage's answer to one
-#             of the stage's records is among its files, so the stage — and a
-#             validator above all — is shown every answer to what it raised
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -49,24 +51,30 @@ source "$REPO_ROOT/scripts/lib/record-render.sh"
 
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 
-# ── J6 ──────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-K="$TEST_TEMP_DIR/k"; mkdir -p "$K"; _kf=""
-zb_rec_new_v _kf "$K/review-records.json" review finding RVSRE "no event on failure" '{"about": "BU0001-1", "fix": "change"}'
-printf '{"schema":2,' > "$K/zbroken-records.json"
-_ki="" _ko=""; _kfs=()
-zb_stage_routed_v _ki _kfs "$K" build "change" BU _ko 2> "$TEST_TEMP_DIR/k.err"
-assert_eq "[J6] one records file that cannot be read hides no other stage's finding" "$_kf|$_kf" "$_ki|$_ko"
-assert_contains "[J6] ...and it is named" "$(cat "$TEST_TEMP_DIR/k.err")" "zbroken-records.json"
+MKS="$REPO_ROOT/plugins/agent"
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
 L8="$TEST_TEMP_DIR/l8"; mkdir -p "$L8"; _l8=""
 zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{"type":"decision"}'
 : > "$TEST_TEMP_DIR/jqn"
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
-    _i8="" _o8=""; _f8=(); zb_stage_routed_v _i8 _f8 "$L8" build "change" BU _o8; printf '%s|%s' "$_i8" "$_o8" )"
-assert_eq "[J8] records files that hold no finding: none routed, no jq" "||0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
+    _m8="" _f8=(); ZBUILD_RECORDS_MAKERS="design-part:design finding:review-lens @DS:design" ZBUILD_RECORDS_SEEN="" \
+        zb_stage_msg_v _m8 _f8 review-lens-b "$MKS/review-lens/manifest.yaml" "$L8/lens-b-records.json"; printf '%s' "$_m8" | command jq -c '[.carries, .owes]' )"
+assert_eq "[J8] a records file that holds no finding: nothing carried, no jq" "[[],[]]|0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
+
+# ── J10 ──────────────────────────────────────────────────────────────────────
+L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
+zb_rec_new_v _l10 "$L10/lens-scope-records.json" review-lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
+export ZBUILD_RECORDS_MAKERS="change:build finding:review-lens,build @BU:build @LS:review-lens @LB:review-lens" ZBUILD_RECORDS_SEEN=""
+: > "$TEST_TEMP_DIR/jqn10"
+_r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
+    _m10="" _f10=(); zb_stage_msg_v _m10 _f10 review-lens-b "$MKS/review-lens/manifest.yaml" "$L10/lens-b-records.json"; printf '%s' "$_m10" | command jq -r '.carries | join(" ")' )"
+assert_eq "[J10] another lens's finding for the code: none for the lens, one jq" "|1" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
+_m10b="" _f10b=(); zb_stage_msg_v _m10b _f10b build "$MKS/build/manifest.yaml" "$L10/build-records.json"
+assert_eq "[J10] ...and it is owed by the stage that creates its kind" "$_l10" "$(jq -r '.owes | join(" ")' <<< "$_m10b")"
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
 L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
@@ -78,32 +86,21 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 _m9b="$(zb_rec_message engine build "$_l9" "$_l9" "$L9/build-records.json" "$L9/lens-correctness-records.json")"
 _ops9="" _pr9=""; zb_rec_reply_ops_v _ops9 _pr9 "$L9/build-records.json" "$_m9b" '{"by":"build","prefix":"BU","creates":["change"]}' "$_l9: fixed — the name is checked first"
 zb_rec_apply "$L9/build-records.json" build "$_ops9" > /dev/null
-_i9="" _o9=""; _f9=("$L9/lens-correctness-records.json")
-zb_stage_routed_v _i9 _f9 "$L9" review-lens-correctness "finding" LC _o9
 assert_eq "[J9] (fixture) build's answer is in build's file" "fixed" "$(jq -r '.answers[0].state' "$L9/build-records.json")"
-assert_eq "[J9] the file holding an answer to the stage's record is among its files; nothing is routed" \
-    "$L9/lens-correctness-records.json $L9/build-records.json|" "${_f9[*]}|$_i9"
-_m9="$(zb_rec_message engine review-lens-correctness "$_l9" "" "${_f9[@]}")"
+_m9="" _f9=(); zb_stage_msg_v _m9 _f9 review-lens-correctness "$MKS/review-lens/manifest.yaml" "$L9/lens-correctness-records.json"
+assert_contains "[J9] the file holding an answer to the stage's record is among its files" " ${_f9[*]} " " $L9/build-records.json "
 assert_contains "[J9] ...so the answer is shown with the record" "$(zb_rec_render_prompt "$_m9" "${_f9[@]}")" "the name is checked first"
-
-# ── J10 ──────────────────────────────────────────────────────────────────────
-L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
-zb_rec_new_v _l10 "$L10/lens-scope-records.json" review-lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
-: > "$TEST_TEMP_DIR/jqn10"
-_r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
-    _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" review-lens-b "finding" LB _o10 "$L10/lens-b-records.json"; printf '%s' "$_i10" )"
-assert_eq "[J10] another lens's finding for the code: none routed, no jq" "|0" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
-_r10b="$( _i10="" _o10=""; _f10=(); zb_stage_routed_v _i10 _f10 "$L10" build "change" BU _o10; printf '%s' "$_i10" )"
-assert_eq "[J10] ...and it is still routed to the stage that creates its kind" "$_l10" "$_r10b"
 
 # ── J11 ──────────────────────────────────────────────────────────────────────
 L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
 zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "RQFLAG-1", "fix": "change"}'
 zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "change"}'
 zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "design-part"}'
-_r11() { local _i="" _o=""; local -a _f=(); zb_stage_routed_v _i _f "$L11" "$1" "$2" "$3" _o; printf '%s' "$_i"; }
-assert_eq "[J11] build is given both findings that name change" "$_a11 $_b11" "$(_r11 build "change finding" BU)"
-assert_eq "[J11] design is given only the one whose entry names design-part" "$_c11" "$(_r11 design "design-part finding" DS)"
+export ZBUILD_RECORDS_MAKERS="change:build design-part:design finding:build,design,issue-acceptance @BU:build @DS:design @IA:issue-acceptance" ZBUILD_RECORDS_SEEN=""
+_r11() { local _m11="" _f=(); zb_stage_msg_v _m11 _f "$1" "$MKS/$1/manifest.yaml" "$L11/$1-records.json"; jq -r '.owes | join(" ")' <<< "$_m11"; }
+assert_eq "[J11] build owes both findings that name change" "$_a11 $_b11" "$(_r11 build)"
+assert_eq "[J11] design owes only the one that names design-part" "$_c11" "$(_r11 design)"
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
 
 # ── J12 ──────────────────────────────────────────────────────────────────────
 L12="$TEST_TEMP_DIR/l12"; mkdir -p "$L12/in" "$L12/art"; _c12="" _x12=""

@@ -241,7 +241,7 @@ assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
 _setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
 jq --arg b "$_S/inputs/other-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
 _run
-assert_eq "[IAR13] a records file that cannot be read stops the stage, named, asked once" "broken|yes|1" \
+assert_eq "[IAR13] a records file that cannot be read stops the stage, named, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
     "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"
 
 # IAR14 (audit A2): with no requirement left, a finding is about the issue's

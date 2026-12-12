@@ -220,7 +220,9 @@ zb_rec_render_lines_v() {
 # — the records a stage (<self>, its manifest id) is shown in Previous work
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
 # headed by that stage's description of the kind (from <kinds-text>,
-# zb_records_kinds_text_run_v). In full, `- <id> (opened by <stage>): <text>`
+# zb_records_kinds_text_run_v) and, for another stage's, its kind's answer
+# words. What is drawn is the one router's (stagesel, record-view.sh), so the
+# stage's message carries the same. In full, `- <id> (opened by <stage>): <text>`
 # with its quote, why it failed, type, about, fix and each stage's latest answer: its own
 # open records, the findings meant for it (their targets), and records of the
 # kinds it sees (<sees>) it has not stated its status on since their latest
@@ -247,25 +249,24 @@ zb_rec_render_sections_v() {
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
-      def viewtail: . as $v | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-        | ($v | donemap(seenmap($seen); $m)) as $dm
-        | ($sees | split(" ") | map(select(. != ""))) as $sv
+      # A group of another stage'"'"'s records is headed by its kind'"'"'s answer
+      # words, from the kind'"'"'s rules (audit B: F9): any kind but a finding may
+      # also be answered by a finding about it.
+      def answerline($k): ($rules[$k].answers // []) as $w
+        | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
+          + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
+      def viewtail: . as $v | makermaps($makers) as $m
+        | ($v | stagesel($self; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)); $all)) as $items
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+), by (?<b>[a-z0-9_-]+): (?<d>.*)$")? | {key: "\(.b)|\(.k)", value: .d}] | from_entries) as $desc
-        | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
-            | (if $f then ($r | targets($m; $kindof)) else [] end) as $tg
-            | (if $r.by == $self then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
-               elif $f then (if $op and ($all == "1" or ($tg | index([$self]))) then "full" else null end)
-               elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
-                   elif any($r.statuses[]; .by == $self) then "index" else "full" end)
-               else null end) as $how
-            | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
+            | ([$gi[] | select(.how == "more")] | length) as $fm | ([$gi[] | select(.how == "ixmore")] | length) as $im
             | "### \($bk[0] | word | cleanc) — \($bk[1]): \($desc[$g] // "")"
-              + ($fu[:25] | map("\n" + fullline) | join(""))
-              + (if ($fu | length) > 25 then "\n(\(($fu | length) - 25) more not shown)" else "" end)
-              + ($ix[:40] | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
-              + (if ($ix | length) > 40 then "\n(\(($ix | length) - 40) more not shown)" else "" end)
+              + (if $bk[0] != $self and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
+              + ($fu | map("\n" + fullline) | join(""))
+              + (if $fm > 0 then "\n(\($fm) more not shown)" else "" end)
+              + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
+              + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)
               + ([$gi[] | select(.how == "closed") | .r.id] | if length > 0 then "\nClosed, never bring back: " + join(", ") else "" end)]
         | join("\n\n");' \

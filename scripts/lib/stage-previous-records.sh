@@ -17,8 +17,8 @@ source "${BASH_SOURCE[0]%/*}/records-seen.sh"
 # _sp_records_v <out-var> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage>
 # — <out-var> = the records this stage is shown (#2677 step 6), grouped by the
 # stage that made them and their kind (zb_rec_render_sections_v): its own, the
-# findings meant for it (their targets, from the run's makers; every open
-# finding when the makers cannot be worked out) and those of the kinds its
+# findings meant for it (their targets, from the run's makers; from its own
+# manifest when they cannot be worked out) and those of the kinds its
 # manifest sees; or, when the records cannot be read, one line saying so and
 # why. Nothing when it neither creates nor sees a kind, or no earlier stage
 # keeps records. One jq for all the files.
@@ -33,7 +33,9 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    zb_records_makers_run_v _mk || _all=1
+    # The run's makers; not known (no template), the stage's own: it is meant
+    # what it creates, as its message is (zb_stage_msg_v).
+    zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     zb_records_kinds_text_run_v _kt || _kt=""
     for _s in ${_spo[@]+"${_spo[@]}"}; do
@@ -42,8 +44,11 @@ _sp_records_v() {
         zb_manifest_records_outputs_v _ids "$_m" 2>/dev/null || continue
         for _id in $_ids; do
             [[ " ${_spout[$_s]} " == *" $_id "* ]] || continue
-            _p="${_sppath[$_id]:-}"; [[ -n "$_p" && "$_p" != *$'\n'* && -e "$_p" ]] || continue
-            _files+=("$_p")
+            # A map group's output is one file a member (a lens's records,
+            # audit B: F1): each is read, as a single file is.
+            while IFS= read -r _p; do
+                [[ -n "$_p" && -e "$_p" ]] && _files+=("$_p")
+            done <<< "${_sppath[$_id]:-}"
         done
     done
     (( ${#_files[@]} )) || return 0

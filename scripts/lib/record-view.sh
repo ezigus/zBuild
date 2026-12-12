@@ -39,28 +39,29 @@ _ZB_REC_VIEW_JQ='
       end
   end'
 
-# Where a finding goes (#2677 step 4), shared by the prompt lines and the done
-# rule. makermaps: the run's makers ("kind:id,id … @PX:id"; zb_records_makers_v)
-# as {mk: kind → stages, px: prefix → stage}. targets: a finding's stages, in
-# order, each once: for the kind that must change (fix, and the one a not-mine
-# answer re-points to, its stage's latest answer), the creator of the record of
-# that kind it is about (about, by its prefix), or with none named, every
-# creator of the kind.
+# Where a finding goes (#2677 step 4; audit D1), shared by what a stage is
+# shown, what its reply may answer and owes, and the done rule. makermaps: the
+# run's makers ("kind:id,id … @PX:id"; zb_records_makers_v) as {mk: kind →
+# stages, px: prefix → stage}. targets: a finding's stages, in order, each once:
+# kinds first — for each kind that must change (fix, and those its stages'
+# latest not-mine answers re-point it to, by kind), the creator of the record
+# it is about when that record is of the kind (by its prefix), else every
+# creator of the kind; with none in the run, the creator of the record it is
+# about; with none, no stage: a person.
 _ZB_REC_TARGETS_JQ='
 def onceeach: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
 def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
   | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
      px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
 def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
-# What a finding points at: the id and kind it names, and those its stages'"'"'
-# latest not-mine answers re-point it to (the kind of the record they name too).
+# What a finding points at: the id it is about, and the kinds that must change,
+# its own and those its stages'"'"' latest not-mine answers re-point it to.
 def pointing($kindof): . as $r | ($r | notmine) as $nm
-  | {ids: [($r | f_about[] | strings), ($nm[] | .about | strings)],
-     kinds: ([($r | f_kinds[]), ($nm[] | .fix | strings),
-              ($nm[] | .about | strings | $kindof[.] // empty)] | onceeach)};
-def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids | $p.kinds as $ks
-  | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
-      | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
+  | {ids: [$r | f_about[] | strings], kinds: ([($r | f_kinds[]), ($nm[] | .fix | strings | splits(" +") | select(. != ""))] | onceeach)};
+def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids
+  | [$p.kinds[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
+      | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach
+  | if length > 0 then . else [$ids[] | $m.px[.[0:2]] // empty] | onceeach end;
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
 # A kind whose records are about another record (about holds an id): a finding.
 def isfinding: $rules[.kind].fields.about.holds == "id";
@@ -73,7 +74,40 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
   | [$v[] | select(isopen) | . as $r
       | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r | f_kinds) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
-        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;'
+        | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;
+# The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
+# manifest id $self) is shown, over the view, each {r, how, g} (g: the group,
+# the record'"'"'s stage and kind, in the view'"'"'s order). how: "full", its own
+# open records, the findings meant for it (targets; every open finding when
+# $all is "1": the makers are not known) and the records of the kinds it sees
+# ($sv) it has not stated its status on since their latest change; "index",
+# those it has; "done" and "closed", its own done and closed records; "more" and
+# "ixmore", those past a group'"'"'s cap (25 in full, 40 one line each): shown
+# next time, and neither carried nor owed now. Previous work draws it; the
+# stage'"'"'s message carries every record it draws and owes an answer to each
+# finding of another stage'"'"'s drawn in full with no current answer of its own.
+def stagesel($by; $self; $sv; $m; $dm; $all): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+  | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
+      | (if $r.by == $by then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
+         elif $f then (if $op and ($all == "1" or ($r | targets($m; $kindof) | index([$self]))) then "full" else null end)
+         elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
+             elif any($r.statuses[]; .by == $by) then "index" else "full" end)
+         else null end) as $how
+      | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
+  | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
+      | ([$gi[] | select(.how == "full")] | to_entries[] | .value + (if .key >= 25 then {how: "more"} else {} end)),
+        ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
+        ($gi[] | select(.how == "done" or .how == "closed"))];
+def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
+def selcarries: [.[] | select(.how | IN("full", "index", "done", "closed")) | .r.id];
+# A message over the view (§6): from, to, the records it carries and owes, and
+# each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.
+def msgof($from; $to; $c; $o): (map({key: .id, value: .}) | from_entries) as $ix
+  | {from: $from, to: $to, carries: $c, owes: $o,
+     seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
+     kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
+     of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries),
+     after: ($c | map({key: ., value: ($ix[.] | lastmove)}) | from_entries)};'
 
 # _zb_rec_view_run <defs> [jq args…] -- <file…> — the view program, with
 # <defs> defining `viewtail`, applied to the view; its output is left in
@@ -209,13 +243,30 @@ zb_rec_message() {
         elif $nk != null then "SETUP the rules have no kind \($ix[$nk].kind) (\($nk)): put the kind back in the rules (\($rules | keys | join(", ")) are there)"
         elif $ns != null then "SETUP \($ns)"
         elif $x != null then "ERR a reply may owe only what the message carries: \($x)"
-        else {from: $from, to: $to, carries: $c, owes: $o,
-              seen: ($c | map({key: ., value: $ix[.].state}) | from_entries),
-              kinds: ($c | map({key: ., value: $ix[.].kind}) | from_entries),
-              of: ($c | map({key: ., value: ($ix[.] | birth)}) | from_entries),
-              after: ($c | map({key: ., value: ($ix[.] | lastmove)}) | from_entries)} end;' \
+        else msgof($from; $to; $c; $o) end;' \
         --arg from "$_from" --arg to "$_to" --arg cs "$_cs" --arg os "$_os" -- "$@" || return
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
+}
+
+# zb_stage_message_v <var> <by> <self> <sees> <makers> <seen> <all> <extra> <file…> —
+# the message the stage writing as <by> (its manifest id <self>) reads its
+# reply against, made by the one router (stagesel): it carries every record
+# Previous work draws for it and owes an answer to each finding of another
+# stage's drawn in full with no current answer of its own. <sees>: the kinds its
+# manifest sees; <makers>, <seen>: the run's (zb_records_makers_run_v,
+# zb_records_seen_run_v); <all> 1 when the makers are not known; <extra>: ids
+# the stage's own job has it judge besides (issue-acceptance: every open
+# requirement, each run), carried too, owed nothing. One jq; left in <var>, no
+# subshell. Rc as zb_rec_view's.
+zb_stage_message_v() {
+    local -n _zsm="$1"; local _by="$2" _self="$3" _sees="$4" _mk="$5" _seen="$6" _all="$7" _ex="$8"; shift 8
+    _zsm=""
+    _zb_rec_view_run 'def viewtail: . as $v | makermaps($makers) as $m
+      | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)); $all) as $sel
+      | ($v | map({key: .id, value: true}) | from_entries) as $has
+      | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by))) | tojson;' \
+        --arg by "$_by" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg all "$_all" --arg extra "$_ex" -- "$@" || return
+    _zsm="$_ZB_REC_VIEW_OUT"
 }
 
 # zb_rec_unanswered <message> <reply> — the owed ids the reply ({answers:[{id}]})

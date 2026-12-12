@@ -280,24 +280,20 @@ issue_acceptance_run() {
     declare -F acceptance_terms_v >/dev/null 2>&1 && acceptance_terms_v terms "$ir_f"
     # #2679 R1: every open requirement and limit, as intake's records, with the
     # stage's own open findings and every answer to them.
-    local rec="$art/issue-acceptance-records.json" reqs="" lims="" own="" msg="" shown=""
+    local rec="$art/issue-acceptance-records.json" reqs="" lims="" msg="" shown=""
     if [[ -n "$req_f" && -s "$req_f" ]]; then
         reqs="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$req_f" 2>/dev/null)"
         lims="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_open and .fields.limit == true) | .id] | join(" ")' "$req_f" 2>/dev/null)"
     fi
     # With none left, the change is still judged, against the issue's own words
-    # (decided with the user 2026-12-09): nothing passes unjudged.
-    local -a files=("$req_f")
-    if [[ -s "$rec" ]]; then
-        own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
-        files+=("$rec")
-    fi
-    # ADR-068 §6: the findings other stages raise about its records, each owed an answer.
-    local routed="" owed=""
-    zb_stage_routed_v routed files "$art" issue-acceptance "finding" "${_IA_PREFIX:-IA}" owed || routed=""
-    msg="$(zb_rec_message engine issue-acceptance "${own:+$own }$reqs${lims:+ $lims}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" \
+    # (decided with the user 2026-12-09): nothing passes unjudged. What it is
+    # shown, may answer and owes is the one router's (zb_stage_msg_v: its own
+    # findings, those meant for it, the requirements it sees), with every open
+    # requirement and limit besides: it judges each, each run.
+    local -a files=()
+    zb_stage_msg_v msg files issue-acceptance "${BASH_SOURCE[0]%/*}/manifest.yaml" "$rec" "$reqs $lims" \
         && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
-        || { _ia_write "$art" broken "issue-acceptance could not read intake's requirement records ($req_f)"; return 1; }
+        || { _ia_write "$art" broken "issue-acceptance could not read the records it is shown: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
     local tier="T2"
     declare -f resolve_tier >/dev/null 2>&1 \
         && tier="$(resolve_tier issue-acceptance "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null || printf 'T2')"
@@ -314,7 +310,7 @@ issue_acceptance_run() {
     # What a finding the reply names no record for is about (audit D5/F22,
     # never none): the issue's texts, and each changed file's change records.
     local _IA_ART="$art"
-    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ROUTED="$routed" _IA_ISSUE="$issue" _IA_REPO="$root"
+    _IA_REC="$rec" _IA_REQS="$reqs" _IA_LIMS="$lims" _IA_ISSUE="$issue" _IA_REPO="$root"
     zb_rec_call_take "$rec" "$msg" "{\"by\":\"issue-acceptance\",\"prefix\":\"${_IA_PREFIX:-IA}\",\"creates\":[\"finding\"]}" \
         _ia_hold "$framed" "$tier" > /dev/null 2>&1 || rc=$?
     case "$rc" in

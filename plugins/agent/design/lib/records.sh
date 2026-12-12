@@ -24,7 +24,7 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
-declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 
 # _design_stage_json [validator] — design as the take is given it.
 # The validator makes findings (its first kind, so a new record of its is one).
@@ -34,27 +34,28 @@ _design_stage_json() {
 }
 
 # _design_view_v <msg-var> <view-var> <records> <artifact_dir> <requirements> [validator]
-# — what a call is shown of design's records: its parts and its open findings,
-# drawn by the shared renderer; for the writing call, the findings other stages
-# raise for design (zb_stage_routed_v), which it answers; for the validator,
-# intake's requirements, on which it states holds. rc 1 when the records cannot
-# be read.
+# — what a call is shown of records, drawn by the shared renderer: for the
+# writing call, the one router's (zb_stage_msg_v: its parts, its open findings,
+# the findings meant for it, the requirements it sees), which it answers; for
+# the validator, its parts and open findings and intake's requirements, on
+# which it states holds. rc 1 when the records cannot be read.
 _design_view_v() {
-    local -n _dvm="$1" _dvv="$2"; local rec="$3" art="$4" rf="$5" val="${6:-}" own="" other="" ids owed=""
+    local -n _dvm="$1" _dvv="$2"; local rec="$3" rf="$5" val="${6:-}" own="" other="" ids
     local -a files=()
     _dvm=""; _dvv=""
+    if [[ -z "$val" ]]; then
+        zb_stage_msg_v _dvm files design "${BASH_SOURCE[0]%/*}/../manifest.yaml" "$rec" || return 1
+        [[ "$_dvm" == *'"carries":[]'* ]] && return 0
+        _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
+        return 0
+    fi
     [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed")
             or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    if [[ -n "$val" ]]; then
-        [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
-    else
-        zb_stage_routed_v other files "$art" design "design-part finding" "${_DCK_ID_PREFIX:-DS}" owed || other=""
-    fi
+    [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
     ids="$own${other:+ $other}"
     # No records yet: a message that carries none (the take still needs one).
     (( ${#files[@]} )) || files=("$rec")
-    # ADR-068 §6: each finding raised for design with no current answer is owed one.
-    _dvm="$(zb_rec_message engine design "$ids" "$owed" "${files[@]}" 2>/dev/null)" || return 1
+    _dvm="$(zb_rec_message engine design "$ids" "" "${files[@]}" 2>/dev/null)" || return 1
     [[ -n "${ids// }" ]] || return 0
     _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
     return 0

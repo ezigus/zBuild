@@ -146,20 +146,21 @@ _review_lens_run_inner() {
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
-    # What it is shown of records: its own open findings (it keeps or reopens
-    # them, never makes them again) and the findings other stages raise about
-    # them, each owed an answer (ADR-068 §6).
-    local own="" routed="" owed="" msg="" shown=""
+    # What it is shown of records, may answer and owes: the one router's
+    # (zb_stage_msg_v): its own findings and those meant for it, each owed an
+    # answer (ADR-068 §6).
+    local msg="" shown=""
     local -a files=()
-    if [[ -s "$rec" ]]; then
-        own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
-        files+=("$rec")
+    if ! zb_stage_msg_v msg files "review-lens-$lens" "$_RL_DIR/manifest.yaml" "$rec"; then
+        # A records file that cannot be read stops the lens, named, before any
+        # call: never read as "nothing to answer".
+        _review_lens_write_result "$out" broken "the ${lens} lens could not read the records it is shown: ${_ZB_ABOUT_WHY:-a records file cannot be read}"
+        stage_summary_write "$summary" "review-lens-${lens}" "skip" "the lens could not read the records it is shown" \
+            "No findings were produced. Absence here is not evidence of a clean change."
+        return 0
     fi
-    zb_stage_routed_v routed files "$artifact_dir" "review-lens-$lens" "finding" "$px" owed "$rec" || routed=""
-    (( ${#files[@]} )) || files=("$rec")
     _RL_FILES=("${files[@]}")
-    msg="$(zb_rec_message engine "review-lens-$lens" "${own}${routed:+ $routed}" "$owed" "${files[@]}" 2>/dev/null)" || msg=""
-    [[ -n "${own}${routed}" && -n "$msg" ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
+    [[ "$msg" != *'"carries":[]'* ]] && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)"
     local prompt _rl_ctx=""; _RL_ISSUE=""; _rl_context_v _rl_ctx
     prompt="$(_rl_build_lens_prompt "$lens" "$_rl_change" "$_rl_ctx" "$px" "$shown")"
     local _composed

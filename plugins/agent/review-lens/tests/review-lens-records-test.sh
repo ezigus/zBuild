@@ -225,7 +225,7 @@ assert_eq "[LR13] quoting a file no change touches: the issue's current text" "y
 # named — never read as "about nothing" and blamed on the reply.
 print_test_section "LR14: a records file that cannot be read"
 rm -rf "$A"; mkdir -p "$A"; printf '{"records": [' > "$A/other-records.json"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
-assert_eq "[LR14] the lens stops, naming the file, the model asked once" "broken|yes|1" \
+assert_eq "[LR14] the lens stops, naming the file, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
     "$(_res correctness .outcome)|$([[ "$(_res correctness .reason)" == *other-records.json* ]] && echo yes || _res correctness .reason)|$(cat "$_N")"
 
 # LR15 (review on #2725, F29): records are found only through the input index:
