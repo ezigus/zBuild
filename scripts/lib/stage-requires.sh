@@ -10,8 +10,14 @@
 [[ -n "${_ZBUILD_STAGE_REQUIRES_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_REQUIRES_LOADED=1
 
-_ZB_SRQ_ROOT="$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)"
-declare -F zb_stage_failed >/dev/null 2>&1 || source "$_ZB_SRQ_ROOT/core/pipeline/loop-waits.sh"
+# The repo root, without a process (ADR-065), made absolute.
+# Spelled as the runner spells it, so the plugins root keys the same memos.
+_ZB_SRQ_ROOT="${BASH_SOURCE[0]}"; [[ "$_ZB_SRQ_ROOT" == /* ]] || _ZB_SRQ_ROOT="$PWD/$_ZB_SRQ_ROOT"
+_ZB_SRQ_ROOT="${_ZB_SRQ_ROOT%/scripts/lib/*}"
+# The records rule (loop-waits.sh) loads when first asked, never at source time:
+# it sources the event bus, which the runner must source only after it has
+# seen whether the events location was pinned (#887).
+_srq_load() { declare -F zb_stage_failed >/dev/null 2>&1 || source "$_ZB_SRQ_ROOT/core/pipeline/loop-waits.sh"; }
 
 # stage_requires_gate <state_file> <stage> — rc 0 when no stage <stage>
 # requires failed, exporting ZBUILD_STAGE_REQUIRES_MET=yes when it requires
@@ -27,7 +33,7 @@ _STAGE_REQUIRES_UNMET=""; _STAGE_REQUIRES_WHY=""
 _stage_requires_unmet_v() {
     local -n _sru="$1"; local _n _st _vd _ask="" _row _sd="." _root="${ZBUILD_PLUGINS_ROOT:-$_ZB_SRQ_ROOT/plugins}"
     local -A _sts=() _vds=()
-    _sru=""; _STAGE_REQUIRES_WHY=""
+    _sru=""; _STAGE_REQUIRES_WHY=""; _srq_load
     [[ "$2" == */* ]] && _sd="${2%/*}"
     # A unit this shell recorded is read from memory (_ZB_STATE_MEMO, the state
     # writers'); only the rest are read from the file, in one jq.
@@ -62,6 +68,7 @@ stage_requires_gate() {
     # `requires: all` (audit C2): nothing open in the run either — a finding no
     # stage of the run can take waits on no stage, and still holds it.
     if [[ -n "${!all:-}" ]]; then
+        _srq_load
         local sd="."; [[ "$sf" == */* ]] && sd="${sf%/*}"
         zb_run_open_v open "${ZBUILD_PLUGINS_ROOT:-$_ZB_SRQ_ROOT/plugins}" "$sd" || open="${_ZB_LOOP_WAITS_WHY:-the records of the run cannot be read}"
         [[ -z "$open" ]] || { _STAGE_REQUIRES_UNMET+="${_STAGE_REQUIRES_UNMET:+ }all"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }open in the run: ${open//$'\n'/; }"; }

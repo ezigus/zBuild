@@ -110,7 +110,7 @@ zb_run_open_v() {
 # zb_stage_failed <plugins_root> <state_dir> <status> <verdict> <stage…> — rc 0
 # when the stage failed (audit C2, decided with the user 2026-12-12): it broke
 # — it did not finish (<status> not complete) or its output could not be used
-# (<verdict> error, or a word no stage judges with) — or something open waits
+# (<verdict> error, the verdict reader's one word for it) — or something open waits
 # on it, or on a stage in it when it is a loop. Its pass or fail is never
 # read. Why in _ZB_STAGE_FAILED_WHY; rc 1, empty, when it did not fail. One
 # rule for requires:, a stage outside any loop and stop_run_on_fail.
@@ -121,10 +121,9 @@ zb_stage_failed() {
     if [[ "$_zsf_st" != complete ]]; then
         _ZB_STAGE_FAILED_WHY="it did not finish${_zsf_st:+ ($_zsf_st)}"; return 0
     fi
-    case "${_zsf_v:-pass}" in
-        pass|fail|warn|complete) ;;
-        *) _ZB_STAGE_FAILED_WHY="its output could not be used ($_zsf_v)"; return 0 ;;
-    esac
+    if [[ "$_zsf_v" == error ]]; then
+        _ZB_STAGE_FAILED_WHY="its output could not be used ($_zsf_v)"; return 0
+    fi
     local -a _zsf_leaves=()
     for _zsf_s in "$@"; do
         local -a _zsf_l=()

@@ -53,6 +53,10 @@ assert_contains "[SF3] ...saying so" "$_r" "did not finish"
 _r="$(_failed complete error issue-check)"
 assert_eq "[SF4] its output could not be used: failed" "0" "${_r%%|*}"
 assert_contains "[SF4] ...saying so" "$_r" "could not be used"
+# The verdict reader (runner_read_stage_verdict) says `error` for an output
+# that could not be used, and nothing else: any other word is the stage's own
+# judgement, which is not read.
+assert_eq "[SF7] a word other than error is not taken as broken" "1|" "$(_failed complete request_changes design)"
 
 _r="$(_failed complete pass build_test_cycle)"
 assert_eq "[SF6] a loop: what waits on a stage in it" "0" "${_r%%|*}"

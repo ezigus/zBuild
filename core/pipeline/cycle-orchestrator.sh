@@ -772,7 +772,7 @@ _cycle_member_from_state() {
 # round without breaking (audit C2: its pass or fail is not read), for
 # `requires:` (ADR-068 §3). No process.
 _cycle_round_note() {
-    [[ "${3:-complete}" == complete ]] && case "$2" in pass|fail|warn|complete) _CYCLE_ROUND_PASSED+="$1 " ;; esac
+    [[ "${3:-complete}" == complete && "$2" != error ]] && _CYCLE_ROUND_PASSED+="$1 "
     return 0
 }
 # _cycle_failed <status> <verdict> <stage> — zb_stage_failed for this loop's run.
@@ -1554,13 +1554,9 @@ _cycle_iter_dispatch() {
             _CYCLE_ITER_OUTCOME="aborted"
             return 1
         fi
-        # Wave 19-A (#717): prefer the RAW verdict in the round's blob. Fall back to the
-        # classified _CYCLE_DISPATCH_VERDICT for back-compat with dispatch
-        # hooks (test stubs, future strategies) that have not yet been
-        # updated to publish the raw channel. The classified value remains
-        # authoritative for state_helpers.sh's .stage_verdicts contract and
-        # the operator-facing stage.complete event — only the in-cycle
-        # predicate-evaluation blob switches to raw.
+        # Wave 19-A (#717): the round's blob holds the RAW verdict, else the
+        # classified one (a dispatch that publishes no raw channel); the
+        # classified value stays what .stage_verdicts and stage.complete carry.
         verdict="${_CYCLE_DISPATCH_VERDICT_RAW:-${_CYCLE_DISPATCH_VERDICT:-}}"
         status="${_CYCLE_DISPATCH_STATUS:-}"
         if [[ -z "$verdict" ]]; then
@@ -1709,9 +1705,10 @@ _cycle_iter_dispatch() {
         # ADR-068 §3: the template names the members whose failure ends the run.
         # The later members do not run on what it failed to produce, and the
         # loop does not go round: the engine has already re-run the member as
-        # often as the template allows (ADR-068 §8). Failed by the records (C2).
-        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}"
-        if [[ " ${!_sr_var:-} " == *" $s "* ]] && _cycle_failed "${_CYCLE_DISPATCH_STATUS:-}" "${_CYCLE_DISPATCH_VERDICT:-}" "$s"; then
+        # often as the template allows (ADR-068 §8). Failed by the records (C2;
+        # a non-zero exit did not finish).
+        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}" _sr_st="${_CYCLE_DISPATCH_STATUS:-}"; (( rc == 0 )) || _sr_st=failed
+        if [[ " ${!_sr_var:-} " == *" $s "* ]] && _cycle_failed "$_sr_st" "${_CYCLE_DISPATCH_VERDICT:-}" "$s"; then
             _CYCLE_STOP_RUN_MEMBER="$s"
             break
         fi

@@ -211,12 +211,9 @@ _runner_leaf_verdict_halt() {
     zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "${sf%/*}" complete "$v" "$st" || return 1
     [[ "$(template_stage_blocking "$st" 2>/dev/null)" == "false" ]] && return 1
     [[ -n "$raw" && "$raw" != "missing" ]] || raw="$v"
-    case "$v" in
-        pass|fail|warn|complete)
-            if [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]]; then why="stage_open:$st"
-            else why="records_unreadable: $_ZB_STAGE_FAILED_WHY"; fi ;;
-        *) why="stage_failed:$raw" ;;
-    esac
+    if [[ "$v" == error ]]; then why="stage_failed:$raw"
+    elif [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]]; then why="stage_open:$st"
+    else why="records_unreadable: $_ZB_STAGE_FAILED_WHY"; fi
     _update_stage_status "$sf" "$st" "failed"
     _zbuild_state_set_stage_verdict "$sf" "$st" "$v"
     _set_pipeline_status "$sf" "failed"
@@ -4156,7 +4153,7 @@ main() {
             fi
             # Its own word is read only when it broke (ADR-065 fork budget).
             local _vraw=""
-            [[ "$_verdict_class" =~ ^(pass|fail|warn|complete)$ ]] \
+            [[ "$_verdict_class" != error ]] \
                 || _vraw="$(runner_read_stage_verdict_raw "$state_dir" "$_verdict_manifest" "$stage" 0 2>/dev/null || true)"
             if _runner_leaf_verdict_halt "$state_file" "$stage" "$_verdict_class" "$_vraw"; then
                 return 1
