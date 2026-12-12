@@ -28,9 +28,9 @@ _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
 # _build_trace_read <records> — "H<TAB><file>" for each file whose untraced
 # finding build handed to design, "N<TAB><quote>" for each quote of build's. One jq.
 _build_trace_read() {
-    jq -r '
+    jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         (.records // []) as $r
-        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.about | strings)] as $a
+        | ([$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
            | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
            | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
           (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)

@@ -54,7 +54,7 @@ _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
     _ivm=""; _ivv=""; _ivo=""
     _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
-                    or (.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")))] as $c
+                    or (rec_isfinding and (.fields.type // "") == "question" and rec_live))] as $c
         | [($c | map(.id) | join(" ")),
            ([$c[] | select(.state == "rejudge") | .id] | join(" ")),
            ([.records[]? | select(.kind == "requirement" and .state == "removed")
@@ -149,7 +149,7 @@ _ireq_hold() {
                 else .ops += [$o] | if $o.fields.limit == true then . else .words += [{code: $o.code, text: $o.text}] end end
             # A question in the wrong form is left out, and asked again once
             # (soft): a bad question never stops intake (#2571).
-            elif $o.op == "new" and $o.kind == "finding" then
+            elif $o.op == "new" and ($o | rec_isfinding) then
               if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
               else ($tx | it_about($o.fields.quote)) as $ab
@@ -167,7 +167,7 @@ _ireq_hold() {
             # (ADR-077 §7; audit A2: a rewording is a change of its own); the
             # same words change nothing.
             elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
-            elif $call == "check" and $o.op == "move" and $r != null and $r.kind == "finding" and $o.to == "closed" then
+            elif $call == "check" and $o.op == "move" and $r != null and ($r | rec_isfinding) and $o.to == rec_closeto then
               (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
               | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then
                   .hard += ["line \($o.line): \($o.id) is closed saying answered: <the issue'"'"'s words that answer it>, or not needed: <why>"]

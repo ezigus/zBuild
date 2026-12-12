@@ -131,6 +131,17 @@ EOF2
 # names a problem, an ACCEPTED IF and a quote that is there. A finding already
 # open about the same thing for the same problem is kept, not made twice; a
 # closed one is reopened.
+# _dval_questions_rejudge <records> <issue texts> — a live question judged
+# against other words of the issue takes the new ones, and one that stands
+# goes back to the first state, to be judged again. Rc 1 if the write fails.
+_dval_questions_rejudge() {
+    local _qops
+    _qops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg t "$2" "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.type == "question" and (.fields.issue // "") != $t)
+        | {op: "field", id, field: "issue", value: $t}, (if .state != rec_initial then {op: "move", id, at: .state, to: rec_initial} else empty end)]' "$1" 2>/dev/null)"
+    [[ -n "$_qops" && "$_qops" != "[]" ]] || return 0
+    zb_rec_apply "$1" design "$_qops" > /dev/null
+}
+
 _dval_hold() {
     local out k t q a ok ln wds _rf="$_DESIGN_RECF" _rqf="${_DVAL_RF:-}"
     local -a _qw=()
@@ -153,15 +164,15 @@ _dval_hold() {
         | ($qs | split(" ") | map(select(. != ""))) as $qq
         | ($shown | split(" ") | map(select(. != ""))) as $sh
         | ($checks | split(" ")) as $ck
-        | ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine
+        | ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], said: {}, about: {}, quotes: [], raised: [], qclose: []};
             if $o.op == "answer" then .said[$o.id] = true | .ops += [$o]
-            elif $o.op == "move" and $o.to == "closed" and ($qq | index($o.id)) != null then
+            elif $o.op == "move" and $o.to == rec_closeto and ($qq | index($o.id)) != null then
               .said[$o.id] = true | .qclose += [$o]
             # A question that still stands: its status is its state (audit A2).
             elif $o.op == "move" and $o.to == "confirmed" and ($qq | index($o.id)) != null then
               .said[$o.id] = true | .ops += [$o]
-            elif $o.op == "new" and $o.kind == "finding" then
+            elif $o.op == "new" and ($o | rec_isfinding) then
               ($o.fields.check // "") as $c | ($o | f_about) as $ab
               | if ($ck | index($c)) == null then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: one of \($ck | join(", "))"]
                 elif ($ab | length) == 1 and ($qq | index($ab[0])) != null then .soft += ["line \($o.line): \($o.code) is about a question: a question holds, or you retire it: <its id>: closed — <the words of the issue that answer it>"]
@@ -269,13 +280,10 @@ _design_validate() {
     # a change to it voids its kept verdict.
     if [[ -n "$rf" && -s "$rf" ]]; then
         itx="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current) | .id] | join(" ")' "$rf" 2>/dev/null)"
-        # A question confirmed against other words goes back to open, to be judged again.
-        local _qops; _qops="$(jq -c --arg t "$itx" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "question" and (.fields.issue // "") != $t)
-            | {op: "field", id, field: "issue", value: $t}, (if .state == "confirmed" then {op: "move", id, at: "confirmed", to: "open"} else empty end)]' "$rec" 2>/dev/null)"
-        [[ -n "$_qops" && "$_qops" != "[]" ]] && { zb_rec_apply "$rec" design "$_qops" > /dev/null || { _DESIGN_VAL_OUTCOME=broken; return 1; }; }
+        _dval_questions_rejudge "$rec" "$itx" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     fi
     sel="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
-        def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (.kind == "finding" and .state == "open" and .fields.type == "question");
+        def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (rec_isfinding and .state == rec_initial and .fields.type == "question");
         . as $d
         | [.records[]? | select(part)] as $ps
         | [$ps[] | select(rec_held($d; "validator:") | not) | .id] as $pj
@@ -287,13 +295,13 @@ _design_validate() {
         # The requirements are judged again when a SPEC changed (what covers
         # them), or one has no verdict since its own change.
         | [(if any($ps[]; .fields.type == "spec" and (.id | IN($pj[]))) or ($rv | length) > 0 then $rq[] | .id else empty end)] as $rj
-        | [($pj | join(" ")), ($rj | join(" ")), ([$ps[] | .id] | join(" ")), ([$ps[] | select(.kind == "finding" and (rec_held($d; "validator:") | not)) | .id] | join(" "))] | join("\u001f")' "$rec" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
+        | [($pj | join(" ")), ($rj | join(" ")), ([$ps[] | .id] | join(" ")), ([$ps[] | select(rec_isfinding and (rec_held($d; "validator:") | not)) | .id] | join(" "))] | join("\u001f")' "$rec" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     IFS=$'\x1f' read -r pids rids shown qs <<< "$sel"
     [[ -n "$rf" && -s "$rf" ]] && files+=("$rf")
     if [[ -z "$pids" && -z "$rids" ]]; then
         return 0
     fi
-    ids="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed") or (.kind == "finding" and .state == "open" and .fields.type == "question") or (.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    ids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed") or (rec_isfinding and .state == rec_initial and .fields.type == "question") or (rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     msg="$(zb_rec_message engine design "$ids${rids:+ $rids}" "" "${files[@]}" 2>/dev/null)" || { _DESIGN_VAL_OUTCOME=broken; return 1; }
     # The requirements are always shown: a part is judged against them.
     local _allr=""; [[ -n "$rf" && -s "$rf" ]] && _allr="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"

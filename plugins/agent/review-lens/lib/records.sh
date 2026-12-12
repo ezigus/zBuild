@@ -67,7 +67,7 @@ _rl_hold() {
         # The one record a finding is about (audit D5/F22, A2): the quoted
         # file: its first change record, else the issue text.
         | def aboutof($q): (($ab.files[$q | split(" | ")[0]] // [])[0]) // (($ab.itx // [])[0]);
-          [$doc.records[]? | select(.kind == "finding")] as $mine
+          [$doc.records[]? | select(rec_isfinding)] as $mine
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
         reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
@@ -76,7 +76,7 @@ _rl_hold() {
               # Its question the issue answers: closed, here, once its words are
               # found in the issue (only a validator closes by its reply, ADR-077).
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
-                  .ops += [{op: "move", id: $o.id, at: $r.state, to: "closed", note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
+                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
@@ -157,16 +157,16 @@ _rl_hold() {
 # the finding standing. One with no quote is asked again.
 _rl_check_hold() {
     local out mv q own qn on qp body line whole w
-    out="$(jq -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg open "$_RL_OPEN" --slurpfile f "$_RL_REC" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ($open | split(" ") | map(select(. != ""))) as $shown
         | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
         | reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
             if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN("confirmed", "overturned", "closed")) then
               .seen[$o.id] = true
-              | ($rc[$o.id].state // "open") as $now
+              | ($rc[$o.id].state // rec_initial) as $now
               | if $o.to == "confirmed" and $now == "confirmed" then .
                 elif $o.to == "overturned" and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is overturned with no quote: quote: <file> | <the line that shows it cannot happen>"]
-                elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != "open" then .to = "closed" else . end
+                elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
                 else .ops += [$o | .at = $now | if .to == "confirmed" then .note = {} else . end] end
@@ -211,7 +211,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
     def now: (.history[0] // {}) | "\(.run).\(.try)" == $now;
     # An unchecked finding counts only the round it was raised in: nothing can
     # close it (the check is not shown it), and each round once started fresh.
-    [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
+    [.records[]? | select(rec_isfinding and rec_live
         and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
     ([$open[] | select(.fields.type == "finding" and failing and .fields.fix == "issue-text")] | first // null) as $issue

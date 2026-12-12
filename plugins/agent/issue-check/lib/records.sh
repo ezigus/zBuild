@@ -41,8 +41,8 @@ _ic_hold() {
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $say
         | ($f[0] // {records: [], answers: []}) as $doc
-        | ([$doc.records[]? | select(.kind == "finding" and .fields.type != "suggest")]) as $mine
-        | ([$doc.records[]? | select(.kind == "finding" and .fields.type == "suggest" and .state == "open") | .text]) as $sugg
+        | ([$doc.records[]? | select(rec_isfinding and .fields.type != "suggest")]) as $mine
+        | ([$doc.records[]? | select(rec_isfinding and .fields.type == "suggest" and .state == rec_initial) | .text]) as $sugg
         | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], problems: 0, suggests: 0, stexts: [], claims: []};
             if $o.op == "answer" then
               .held[$o.id] = true
@@ -106,13 +106,13 @@ _ic_records_close() {
     [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
-        | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
+        | [.records[]? | select(rec_isfinding and rec_live)
             | select(if .fields.type == "suggest" then $said.problems == 0 or (.text as $t | $said.suggests | index($t) | not)
                      # Or a claim about a requirement it raised again otherwise (audit A2).
                      else (.fields.about // "") as $a | f_claim as $k
                        | ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null)
                          or (any(($said.claims // [])[]; .[1] == $a) and (($said.claims // []) | index([$k]) | not)) end)
-            | {op: "move", id, to: "closed", at: .state}]' "$rec" 2>/dev/null)" || return 3
+            | {op: "move", id, to: rec_closeto, at: .state}]' "$rec" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" issue-check "$ops" > /dev/null
 }

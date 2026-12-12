@@ -143,7 +143,7 @@ _ic_finish() {
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
         | ([$rq[0].records[]? | select(rq) | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(rq_open)] | length) as $total
-        | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+        | [.records[]? | select(rec_isfinding and rec_live)] as $open
         | [$open[] | select(.fields.type != "suggest") | (.fields.about // "") as $a
             # Its latest words name the requirement first (_ic_hold): the
             # words of the requirement follow its id.

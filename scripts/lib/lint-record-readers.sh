@@ -41,6 +41,41 @@ for m in "$ROOT"/plugins/*/*/manifest.yaml; do
         if [[ "$w" == result ]]; then towner[$k]="$d"; else owner[$k]="$d"; fi
     done <<< "$rs"
 done
+# A finding's fix field: .fix set or compared, or the key fix: in an object;
+# never a variable ($fix) or a function (fix ==) of that name.
+entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
+keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
+# A finding's type: .type compared, or the key type: in an object.
+typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]]*\\?"[a-z-]+\\?")'
+# The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
+# its name and states are the kinds' definitions' (audit A2, ADR-077). Its
+# name is the definition whose about holds an id.
+fk=""
+for f in "$ROOT"/config/records/*.json; do
+    [[ -f "$f" ]] || continue
+    [[ "$(jq -r '.fields.about.holds // ""' "$f" 2>/dev/null)" == id ]] && { fk="${f##*/}"; fk="${fk%.json}"; break; }
+done
+if [[ -n "$fk" ]]; then
+    fq="\\\\?\"${fk//./\\.}\\\\?\""
+    # Any line naming kind (not kinds) and the finding kind quoted, as for the
+    # stages' own kinds above; a finding's fix or type naming it is no kind.
+    fhits="$(grep -rnE --include='*.sh' "kind[^s].*$fq|${fq}.*kind([^s]|\$)" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+    declare -A fseen=()
+    while IFS= read -r h; do
+        [[ -n "$h" ]] || continue
+        rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+        [[ "$rel" == */tests/* || -n "${fseen[$rel]:-}" ]] && continue
+        line="${h#*:}"; line="${line#*:}"
+        while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+        while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
+        while [[ "$line" =~ $typre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+        [[ "$line" =~ \\?\"$fk\\?\" ]] || continue
+        fseen[$rel]=1
+        printf 'lint-record-readers: %s names the finding kind: read it with rec_isfinding (and its states with rec_live, rec_closeto; ZB_REC_JQ)\n' "$rel" >&2
+        bad=$((bad + 1))
+    done <<< "$fhits"
+fi
+
 if (( ${#owner[@]} == 0 )); then
     (( bad > 0 )) && exit 1
     printf 'lint-record-readers: no stage declares a records reader\n'; exit 0
@@ -54,10 +89,6 @@ alt=""; for k in "${!owner[@]}"; do alt+="${alt:+|}${k//./\\.}"; done
 q="\\\\?\"($alt)\\\\?\""
 hits="$(grep -rnE --include='*.sh' "kind[^s].*$q|$q.*kind([^s]|\$)" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
 declare -A seen=()
-# A finding's fix field: .fix set or compared, or the key fix: in an object;
-# never a variable ($fix) or a function (fix ==) of that name.
-entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
-keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
 while IFS= read -r h; do
     [[ -n "$h" ]] || continue
     f="${h%%:*}"; rel="${f#"$ROOT"/}"; line="${h#*:}"; line="${line#*:}"

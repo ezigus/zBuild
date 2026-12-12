@@ -20,6 +20,13 @@
 # K5 [change] the questions a lens keeps (zb_unclear_from_records_v): a live
 #             one is open, one closed this try is dropped
 # K7 [change] the definitions' folder is kept whole (absolute), as the writer keeps it
+# K8 [change] (audit A2, the CI review on #2727) a lens's outcome counts a live
+#    finding of the renamed kind
+# K9 [change] issue-acceptance closes a finding of the renamed kind no longer
+#    raised, to the closed state the definitions name
+# K10 [change] (lenses on the follow-up) design's question judged against other
+#    words goes back to the first state the definitions name
+# K11 [change] test-author's open before-run findings are read by the first state
 # K6 [change] the readings take the kinds' definitions from jq's inputs, as
 #             the engine's writer does (ZB_REC_RULES_ARGS): a jq not given
 #             them stops, saying so, never reads a finding as live or not
@@ -124,6 +131,48 @@ assert_eq "[K7] loaded by a relative path, the definitions are still found from 
 _k6="$(jq -c "$ZB_REC_JQ"'.records[1] | rec_live' "$BU" 2>&1)"; _rc=$?
 assert_eq "[K6] a jq not given the kinds' definitions stops, saying so" "5|yes" \
     "$_rc|$([[ "$_k6" == *"the kinds' definitions were not given"* ]] && echo yes || echo "no: $_k6")"
+
+# ── K8 ───────────────────────────────────────────────────────────────────────
+_mf agent lensk8 LK "flag" finding "severity?, introduced?"
+K8F="$TEST_TEMP_DIR/k8/lens-records.json"; mkdir -p "${K8F%/*}"
+zb_rec_new_v _f "$K8F" lensk8 flag LKBUG "the flag is never read" '{"type":"finding","severity":"high","introduced":true}'
+# shellcheck source=../../plugins/agent/review-lens/lib/records.sh
+source "$REPO_ROOT/plugins/agent/review-lens/lib/records.sh" 2>/dev/null
+_k8="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg now "names.1" "$ZB_REC_JQ$_RL_OUTCOME_JQ"'rl_outcome(" high "; $now)' "$K8F" 2>&1)"
+assert_eq "[K8 setup] the finding is written, raised" "flag|raised" "$(jq -r '.records[0] | "\(.kind)|\(.state)"' "$K8F" 2>&1)"
+assert_eq "[K8] a live finding of the renamed kind fails the lens" "fail" "${_k8%%$'\x1f'*}"
+
+# ── K9 ───────────────────────────────────────────────────────────────────────
+_mf agent issue-acceptance IA "flag" unasked "quote"
+IA="$TEST_TEMP_DIR/k9/issue-acceptance-records.json"; mkdir -p "${IA%/*}"
+zb_rec_new_v _f "$IA" issue-acceptance flag IAXTRA "an unasked flag" '{"type":"unasked","quote":"src/flag.sh | x"}'
+# shellcheck source=../../plugins/agent/issue-acceptance/lib/records.sh
+source "$REPO_ROOT/plugins/agent/issue-acceptance/lib/records.sh" 2>/dev/null
+assert_eq "[K9 setup] the finding is written, raised" "flag|raised" "$(jq -r '.records[0] | "\(.kind)|\(.state)"' "$IA" 2>&1)"
+# shellcheck source=../../plugins/agent/intake/lib/reader.sh
+source "$REPO_ROOT/plugins/agent/intake/lib/reader.sh"   # intake's reader, as the stage loads it
+_ia_records_close "$IA" "" >/dev/null 2>&1
+assert_eq "[K9] a finding of the renamed kind not raised again is closed, to its closed state" "shut" "$(jq -r '.records[0].state' "$IA")"
+
+# ── K10 ──────────────────────────────────────────────────────────────────────
+_mf agent design DS "flag" question "quote, issue?"
+DQ="$TEST_TEMP_DIR/k10/design-records.json"; mkdir -p "${DQ%/*}"
+zb_rec_new_v _f "$DQ" design flag DSASKQ "a or b; ASSUMED: a" '{"type":"question","quote":"x","issue":"RQTEXT-1"}'
+zb_rec_move "$DQ" design "$_f" standing
+# shellcheck source=../../plugins/agent/design/lib/validate.sh
+source "$REPO_ROOT/plugins/agent/design/lib/validate.sh" 2>/dev/null
+_dval_questions_rejudge "$DQ" "RQTEXT-2" >/dev/null 2>&1
+assert_eq "[K10] a standing question judged against other words goes back to raised, its texts the new ones" "raised|RQTEXT-2" \
+    "$(jq -r '.records[0] | "\(.state)|\(.fields.issue)"' "$DQ" 2>&1)"
+
+# ── K11 ──────────────────────────────────────────────────────────────────────
+_mf agent test-author TA "flag" own-check "check, files?, about?, fix?"
+TF="$TEST_TEMP_DIR/k11/test-author-records.json"; mkdir -p "${TF%/*}"
+zb_rec_new_v _f "$TF" test-author flag TABFOR "the test did not run" '{"type":"own-check","check":"before-run","files":["tests/a-test.sh"]}'
+# shellcheck source=../../plugins/agent/test-author/lib/records.sh
+source "$REPO_ROOT/plugins/agent/test-author/lib/records.sh" 2>/dev/null
+_k11=""; _ta_records_open_files_v _k11 "${TF%/*}"
+assert_eq "[K11] a raised before-run finding's file is read" "tests/a-test.sh" "${_k11%$'\n'}"
 
 cleanup_test_env
 print_test_results

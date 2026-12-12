@@ -63,7 +63,7 @@ _ta_msg_v() {
     local -n _tvm="$1"; local art="${2%/}" rec="${2%/}/test-author-records.json" own="" other="" owed=""
     local -a files=()
     _tvm=""
-    [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "test" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
+    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "test" or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
     zb_stage_routed_v other files "$art" test-author "test finding" "$(_ta_px)" owed || other=""
     (( ${#files[@]} )) || files=("$rec")
     # ADR-068 §6: each finding raised for test-author with no current answer is owed one.
@@ -83,7 +83,7 @@ _ta_hold() {
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: [], quotes: []};
-          if $o.op == "new" and $o.kind == "finding" then
+          if $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
@@ -121,7 +121,7 @@ _ta_take() {
 _ta_done_open_v() {
     local -n _tdo="$1"; _tdo=""
     [[ -s "${2%/}/test-author-records.json" ]] || return 0
-    _tdo="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-records.json" 2>/dev/null)"
+    _tdo="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "already-done") | .fields.about // empty] | unique | join(" ")' "${2%/}/test-author-records.json" 2>/dev/null)"
 }
 
 # _ta_check <design> <repo> <tier> <art> — the validator above. Sets
@@ -140,7 +140,7 @@ _ta_check() {
         | ([.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")),
           (rec_unseen_about($d; "validator:") | join(" "))' "$rec" 2>/dev/null)
     [[ -n "$ids" || -n "$_ua" ]] || { _ta_check_count "$rec"; return 0; }
-    vids="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    vids="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:"))) | .id] | join(" ")' "$rec" 2>/dev/null)"
     # The check owes a status on each record it judges (as build's: owed, shown in any state).
     # Its own open findings come too, each with test-author's answer to it: the
     # check says whether the answer settles it (ADR-072 §5).
@@ -183,7 +183,7 @@ _ta_check() {
 # _ta_check_count <records> — _TA_CHECK_OPEN and _TA_CHECK_UNTESTABLE from its
 # open validator findings.
 _ta_check_count() {
-    local o; o="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith("validator:")))]
+    local o; o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith("validator:")))]
         | "\(length)\u001f\([.[] | select(.fields.check == "validator:untestable") | .fields.about // empty] | join(" "))"' "$1" 2>/dev/null)"
     _TA_CHECK_OPEN="${o%%$'\x1f'*}"; _TA_CHECK_UNTESTABLE="${o#*$'\x1f'}"
     [[ "$_TA_CHECK_OPEN" =~ ^[0-9]+$ ]] || _TA_CHECK_OPEN=0
@@ -206,11 +206,11 @@ _tck_hold() {
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # The same claim raised again (audit A2): it stands, a closed one
         # reopens, one overturned is never raised again under its id.
-        ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine
+        ([($f[0] // {}).records[]? | select(rec_isfinding and ((.fields.check // "") | startswith("validator:")))]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: [], quotes: []};
           # Its status on a test record it finds right (audit A2: no notes).
           if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
-          elif $o.op == "new" and $o.kind == "finding" then
+          elif $o.op == "new" and ($o | rec_isfinding) then
             ($o.fields.check // "") as $c | ($o | f_about[0] // "") as $a
             | if ($c | IN("corresponds", "unasked", "untestable", "sections", "cleanup") | not) then .soft += ["line \($o.line): \($o.code) names no problem the check knows: check: corresponds, unasked, sections, cleanup or untestable"]
               elif $c == "untestable" and ($specs | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is untestable: about the SPEC no test can prove: about: <its id>"]

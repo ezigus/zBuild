@@ -21,6 +21,9 @@
 #             record: built (fix: "<kind>"), set (.fields.fix = "<kind>") or
 #             compared (.fields.fix == "<kind>") passes; a record selected
 #             by its kind still fails
+# RR9 [change] (audit A2, ADR-077: names from the kinds' definitions) a line
+#             that names the finding kind (read from config/records: the kind
+#             whose about holds an id) fails, saying rec_isfinding; tests aside
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -37,12 +40,13 @@ printf 'id: maker\nid_prefix: MK\nrecords:\n  creates: [thing, finding]\n  reade
 printf 'id: user\n' > "$R/plugins/agent/user/manifest.yaml"
 printf 'jq %s\n' "'.records[] | select(.kind == \"thing\")'" > "$R/plugins/agent/maker/lib/reader.sh"
 printf 'jq %s\n' "'.records[] | select(.kind == \"thing\")'" > "$R/plugins/agent/maker/lib/other.sh"
-printf 'jq %s\n' "'.records[] | select(.kind == \"finding\")'" > "$R/plugins/agent/user/lib/ok.sh"
+mkdir -p "$R/config/records"; cp "$REPO_ROOT/config/records/finding.json" "$R/config/records/"
+printf 'jq %s\n' "'.records[] | select(rec_isfinding)'" > "$R/plugins/agent/user/lib/ok.sh"
 _lint() { _o="$(bash "$LINT" "$R" 2>&1)"; _rc=$?; }
 
 print_test_section "RR1–RR2"
 _lint
-assert_eq "[RR2] its own plugin may, and finding is read anywhere: pass" "0" "$_rc"
+assert_eq "[RR2] its own plugin may, and a finding is read anywhere (rec_isfinding): pass" "0" "$_rc"
 printf 'jq %s\n' "'.records[] | select(.kind == \"thing\") | .fields.x'" > "$R/plugins/agent/user/lib/copy.sh"
 printf 'x="$(jq %s f)"\n' "'[.records[] | select(.kind==\"thing\")]'" > "$R/scripts/lib/shared.sh"
 _lint
@@ -65,14 +69,27 @@ _one "scripts/lib/a.sh" '{"kind": "thing"}'; assert_eq "[RR4] a space after the 
 _one "core/pipeline/sub/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] a file in a deeper folder fails" "1" "$_rc"
 _one "plugins/agent/user/lib/deep/a.sh" 'jq '"'"'select(.kind == "thing")'"'"''; assert_eq "[RR4] ...in a plugin's deeper folder too" "1" "$_rc"
 _one "scripts/lib/a.sh" 'printf "thing done\n"; kind=x'; assert_eq "[RR4] the word alone, unquoted, passes" "0" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing"} | .kind = "finding"'"'"''; assert_eq "[RR8] a finding's fix built naming the kind passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing"} | .kind = rec_findkind'"'"''; assert_eq "[RR8] a finding's fix built naming the kind passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.fields.fix = "thing" | .kind'"'"''; assert_eq "[RR8] ...or set to it passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix == "thing") | .kind'"'"''; assert_eq "[RR8] ...or compared with it passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'select(.kind) | {prefix: "thing"}'"'"''; assert_eq "[RR8] a word ending in fix is no fix: a kind quoted in it still fails" "1" "$_rc"
-_one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing thing"} | .kind = "finding"'"'"''; assert_eq "[RR8] a fix naming kinds as words passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing thing"} | .kind = rec_findkind'"'"''; assert_eq "[RR8] a fix naming kinds as words passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.kind as $fix | select($fix == "thing")'"'"''; assert_eq "[RR8] a variable named fix is no fix: a kind read through it fails" "1" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'def fix: .kind; select(fix == "thing")'"'"''; assert_eq "[RR8] ...nor a function named fix" "1" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'[.records[] | select(.kind == "thing")] | .fields.fix = "thing"'"'"''; assert_eq "[RR8] a record selected by its kind beside a fix still fails" "1" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.kind == "finding" and rec_live)'"'"''; assert_eq "[RR9] the finding kind named fails" "1" "$_rc"
+assert_contains "[RR9] ...saying what to use" "$_o" "plugins/agent/user/lib/a.sh names the finding kind: read it with rec_isfinding"
+_one "plugins/agent/maker/lib/a.sh" 'jq '"'"'select($o.kind != "finding")'"'"''; assert_eq "[RR9] ...in any spelling, even in the plugin that creates it" "1" "$_rc"
+_one "core/a.sh" '{"kind": "finding"}'; assert_eq "[RR9] ...a JSON form too" "1" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.kind | IN("finding", "test"))'"'"''; assert_eq "[RR9] ...IN(...)" "1" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(."kind" == ("finding"))'"'"''; assert_eq "[RR9] ...a quoted key, a bracketed name" "1" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'.kind as $k | select($k == "finding")'"'"''; assert_eq "[RR9] ...through a variable" "1" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.fields.type == "finding")'"'"''; assert_eq "[RR9] a finding type is no kind: passes" "0" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.kind == "test" or .fields.type == "finding")'"'"''; assert_eq "[RR9] ...on a line that also says kind" "0" "$_rc"
+R0="$TEST_TEMP_DIR/r0"; mkdir -p "$R0/config/records" "$R0/plugins/agent/u/lib" "$R0/scripts/lib" "$R0/core"
+cp "$REPO_ROOT/config/records/finding.json" "$R0/config/records/"; printf 'id: u\n' > "$R0/plugins/agent/u/manifest.yaml"
+printf 'jq %s\n' "'select(.kind == \"finding\")'" > "$R0/plugins/agent/u/lib/a.sh"
+bash "$LINT" "$R0" >/dev/null 2>&1; assert_eq "[RR9] ...in a tree where no stage declares a reader too" "1" "$?"
 mkdir -p "$R/plugins/agent/maker2/lib"; printf 'id: maker2\nrecords:\n  creates: [thing]\n  reader: lib/reader.sh\n' > "$R/plugins/agent/maker2/manifest.yaml"
 : > "$R/plugins/agent/maker2/lib/reader.sh"; _lint
 assert_eq "[RR4] two stages that create one kind fail" "1" "$_rc"

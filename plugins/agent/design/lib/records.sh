@@ -43,8 +43,8 @@ _design_view_v() {
     local -n _dvm="$1" _dvv="$2"; local rec="$3" art="$4" rf="$5" val="${6:-}" own="" other="" ids owed=""
     local -a files=()
     _dvm=""; _dvv=""
-    [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select((.kind == "design-part" and .state == "proposed")
-            or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
+    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "design-part" and .state == "proposed")
+            or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
     if [[ -n "$val" ]]; then
         [[ -n "$rf" && -s "$rf" ]] && { other="$(jq -r "$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq_listed) | .id] | join(" ")' "$rf" 2>/dev/null)"; files+=("$rf"); }
     else
@@ -116,7 +116,7 @@ _design_hold() {
           elif $o.op == "field" and $o.after.kind == "design-part" then
             partbad($o.id; $o.after.fields) as $b
             | if $b != null then .hard += ["line \($o.line): \($b)"] else .ops += [$o] end
-          elif $o.op == "new" and $o.kind == "finding" then
+          elif $o.op == "new" and ($o | rec_isfinding) then
             if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
             elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
             # A question is about the issue'"'"'s text as it stands (audit D5/F22).
@@ -161,6 +161,6 @@ _design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS
 _design_open_findings_v() {
     local -n _dof="$1"; _dof=""
     [[ -s "$2" ]] || return 0
-    _dof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "own-check")
+    _dof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(rec_isfinding and rec_live and .fields.type == "own-check")
         | "\(.id): \(rec_words)"' "$2" 2>/dev/null)"
 }
