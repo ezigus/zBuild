@@ -91,6 +91,8 @@ _targets() {   # <id> — the targets drawn with the finding's line
 }
 assert_eq "[FR2] the record it is about, of the kind it names: its creator" "test-author|build" "$(_targets "$_f1")|$(_targets "$_f1b")"
 assert_eq "[FR2] a kind with none named: every creator of the kind" "test-author" "$(_targets "$_f2")"
+_f7=""; zb_rec_new_v _f7 "$TE" test finding TEGGGG "a-test fails" "$(jq -cn --arg t "$_t" '{about: $t, fix: "test change"}')"
+assert_eq "[FR2] a failing test naming both kinds (decided with the user 2026-12-11): the test's creator and the change's" "test-author build" "$(_targets "$_f7")"
 assert_eq "[FR2] an id of a kind it does not name routes nowhere; its kind's creators do" "build" "$(_targets "$_f3")"
 assert_eq "[FR2] a kind no stage of the run creates: no target" "-" "$(_targets "$_f4")"
 assert_eq "[FR2] a closed finding is not drawn" "" "$(_targets "$_f5")"

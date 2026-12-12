@@ -72,12 +72,14 @@ def answered($k; $w): "a \($k) is answered \(words), not \($w): raise a finding 
 _ZB_REC_JQ_RULES='(reduce inputs as $r ({}; .[input_filename | split("/") | last | rtrimstr(".json")] = $r)) as $rules
 | def kind($k): $rules[$k];'
 # What a text field holds, as its kind's rules say (holds; audit A2,
-# 2026-12-11): the id of one record (id) or a kind of the rules (kind). Needs
+# 2026-12-11): the id of one record (id) or kinds of the rules, one or more
+# words (kind; a failing test: test change, decided with the user). Needs
 # the rules' kind(); used by every write and by the check.
 _ZB_REC_JQ_ITEMS='
 def itemserr($spec; $kname; $f; $v):
   if $spec.holds == "id" and (($v | type) != "string" or (idok($v) | not)) then "a \($kname)'"'"'s \($f) is the id of one record"
-  elif $spec.holds == "kind" and (($v | type) != "string" or kind($v) == null) then "a \($kname)'"'"'s \($f) is a kind of the rules"
+  elif $spec.holds == "kind" and (($v | type) != "string" or ([$v | splits(" +") | select(. != "")] | length == 0 or any(.[]; kind(.) == null)))
+  then "a \($kname)'"'"'s \($f) names kinds of the rules, as words"
   else null end;'
 _ZB_REC_JQ_DEFS="$_ZB_REC_JQ_BASE$_ZB_REC_JQ_ITEMS"'
 # What a file asks of its readers: its records as they stand — each one'"'"'s id,

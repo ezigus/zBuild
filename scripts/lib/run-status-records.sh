@@ -102,11 +102,11 @@ rsc_records_v() {
 
 # rsc_records_items_v <var> <stages-var> <state_dir> — every open record of
 # the run's own records files as open items, a JSON list [{ref, opener,
-# text}]: its id once saved, else what it is ("new finding"); its text and why
-# (its quote), as drawn for GitHub. <stages-var>: the stages that gave any,
+# text}]: its id once saved, else what it is ("new finding"); its text, its
+# quote and why it failed (failure; audit A2), as drawn for GitHub. <stages-var>: the stages that gave any,
 # space-padded.
 rsc_records_items_v() {
-    local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" items="" j1 j2 j3
+    local -n _rri="$1" _rrs="$2"; local sd="$3" f c st lines l ref="" txt="" q="" fl="" items="" j1 j2 j3
     _rri="[]"; _rrs=" "; local _RSC_IN_ITEMS=1 _RSC_DONE_SD=""
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
@@ -119,8 +119,9 @@ rsc_records_items_v() {
         _rrs+="$st "
         while IFS= read -r l; do
             if _rsc_record_head "$l"; then
-                _rsc_item_add; ref="$_RSC_REF"; txt="$_RSC_TEXT"; q=""
-            elif [[ "$l" == "  - quote: "* ]]; then q="${l#  - quote: }"; fi
+                _rsc_item_add; ref="$_RSC_REF"; txt="$_RSC_TEXT"; q="" fl=""
+            elif [[ "$l" == "  - quote: "* ]]; then q="${l#  - quote: }"
+            elif [[ "$l" == "  - failure: "* ]]; then fl="${l#  - failure: }"; fi
         done <<< "$lines"
         _rsc_item_add
     done
@@ -130,7 +131,7 @@ rsc_records_items_v() {
 # _rsc_item_add — adds the record read so far (ref, txt, q, st) to items.
 _rsc_item_add() {
     [[ -n "$ref" ]] || return 0
-    zb_json_str_v j1 "$ref"; zb_json_str_v j2 "$st"; zb_json_str_v j3 "$txt${q:+ — $q}"
+    zb_json_str_v j1 "$ref"; zb_json_str_v j2 "$st"; zb_json_str_v j3 "$txt${q:+ — $q}${fl:+ — $fl}"
     items+="${items:+,}{\"ref\":$j1,\"opener\":$j2,\"text\":$j3}"
     ref=""
 }

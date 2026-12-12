@@ -174,7 +174,7 @@ assert_eq "[P14] about: names the record, fix: the kind that must change" '0|"TS
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: TSLOCK-2, CHLOCK-3\nfix: test'; _rc=$?
 assert_eq "[P14] two records on the about: line is a problem on its line: each is its own finding" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding's about is the id of one record" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nabout: CHLOCK-3\nfix: code'; _rc=$?
-assert_eq "[P14] a fix naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 4: a finding's fix is a kind of the rules" <<< "$_probs")"
+assert_eq "[P14] a fix naming no kind of the rules is a problem" "1|yes" "$_rc|$(_yes grep -qF "line 4: a finding's fix names kinds of the rules" <<< "$_probs")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m13" "$ST" $'BUMISS: open — x\nkind: finding\nkinds: test TSLOCK-2 — x'; _rc=$?
 assert_eq "[P14] the kinds: list line is gone" "1|yes" "$_rc|$(_yes grep -qF "line 3: a finding has no field kinds" <<< "$_probs")"
 

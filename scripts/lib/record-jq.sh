@@ -11,13 +11,15 @@ _ZB_RECORD_JQ_LOADED=1
 #   f_about           (a finding) the record it is about, as a list of its one
 #                     id (none when it names none; audit A2: each id a finding
 #                     names is its own finding)
-#   f_kinds           (a finding) the kind that must change (fix), as a list
+#   f_kinds           (a finding) the kinds that must change (fix: one or
+#                     more words; a failing test names test and change)
 #   rec_lastmove      the stamp of its latest change: every history entry is
 #                     one — its making, a move, a field change, new words (audit
 #                     A2, F3: there are no notes; the library reads it too)
 #   rec_words         its words: the latest its history gives, else its own
 #   f_claim           (a finding) the claim it makes (audit A2, F20/D10): its
-#                     type, the record it is about, the kind that must change
+#                     type, the record it is about, the kinds that must change
+#                     (in any order)
 #                     and its quoted line — never its words
 #   f_same($recs)     (a finding) the record of $recs that makes the same
 #                     claim; one the check overturned never is (F19: raised
@@ -81,12 +83,12 @@ _zb_rec_names_jq
 ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
 # shellcheck disable=SC2016,SC2034
 ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | strings | select(. != "")];
-def f_claim: [(.fields.type // ""), (.fields.about // ""), (.fields.fix // ""),
+def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
+def f_claim: [(.fields.type // ""), (.fields.about // ""), (f_kinds | unique | join(" ")),
   ((.fields.quote // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; ""))];
 def f_same($recs): f_claim as $k | [$recs[]? | objects | select(rec_isfinding and (rec_live or rec_reopens) and f_claim == $k)][0];
 def rec_raise($have): f_same($have) as $r
   | if $r == null then . elif ($r | rec_reopens) then {op: "move", id: $r.id, at: $r.state, to: rec_initial} else empty end;
-def f_kinds: [.fields.fix | strings | select(. != "")];
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
 def rec_answer_unseen($d): . as $f | ([$d.answers[]? | select(.id == $f.id and .by == $d.by)] | last) as $a
   | $a != null and ("\($a.state)|\($a.text)" != ($f.fields.answered // ""));

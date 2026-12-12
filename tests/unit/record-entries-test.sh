@@ -8,6 +8,10 @@
 #             rules), each text; a finding naming two ids is two findings —
 #             a list of ids, a list of kinds, or the entries list (kinds) is
 #             refused; a file holding a bad one fails zb_rec_check, named
+# F11 [change] (decided with the user 2026-12-11) fix may name more than one
+#             kind, as words (a failing test: test change): each word a kind
+#             of the rules, else refused, named; f_kinds gives each; the
+#             claim does not hang on their order
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,11 +43,21 @@ _f10() {   # <label> <fields json> <expected error part>
 _f10 "about two records (a list)" '{"about": ["TSLOCK-2", "CHLOCK-3"], "fix": "test"}' "about is the id of one record"
 _f10 "about something that is no id" '{"about": "the lock", "fix": "test"}' "about is the id of one record"
 _f10 "an empty about" '{"about": "", "fix": "test"}' "about is the id of one record"
-_f10 "a fix naming no kind of the rules" '{"about": "CHLOCK-3", "fix": "code"}' "fix is a kind of the rules"
-_f10 "a fix naming two kinds (a list)" '{"about": "CHLOCK-3", "fix": ["test", "change"]}' "fix is a kind of the rules"
+_f10 "a fix naming no kind of the rules" '{"about": "CHLOCK-3", "fix": "code"}' "fix names kinds of the rules"
+_f10 "a fix given as a JSON list" '{"about": "CHLOCK-3", "fix": ["test", "change"]}' "fix names kinds of the rules"
 _f10 "the entries list (kinds)" '{"kinds": [{"kind": "test", "about": ["TSLOCK-2"], "text": "x"}]}' "a finding has no field kinds"
 jq '.records[0].fields.about = "two ids"' "$F10" > "$T/f10/bad.json"
 _o="$(zb_rec_check "$T/f10/bad.json")"
 assert_eq "[F10] a file holding a finding about no one record fails the check, named" "1|yes" "$?|$([[ "$_o" == *"TEENTR-1: a finding's about is the id of one record"* ]] && echo yes || echo "no: $_o")"
+
+# ── F11 ──────────────────────────────────────────────────────────────────────
+F11="$T/f11/test-records.json"; mkdir -p "$T/f11"
+zb_rec_new_v _id "$F11" test finding TEFAIL "a-test fails" '{"about": "TSLOCK-2", "fix": "test change"}'
+assert_eq "[F11] a fix naming two kinds is kept, each a kind: f_kinds gives both" '["test","change"]' \
+    "$(jq -c "$ZB_REC_JQ"'.records[0] | f_kinds' "$F11")"
+_o="$(zb_rec_new_v _id "$F11" test finding TEFAIL "bad" '{"about": "TSLOCK-2", "fix": "test code"}' 2>&1)"
+assert_eq "[F11] one word that is no kind: refused, named" "1|yes" "$?|$([[ "$_o" == *"fix names kinds of the rules"* ]] && echo yes || echo "no: $_o")"
+assert_eq "[F11] the claim does not hang on the order of its kinds" "true" \
+    "$(jq -n "$ZB_REC_JQ"'({fields: {about: "TSLOCK-2", fix: "test change"}} | f_claim) == ({fields: {about: "TSLOCK-2", fix: "change  test"}} | f_claim)')"
 
 print_test_results

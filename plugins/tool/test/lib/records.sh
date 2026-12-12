@@ -36,12 +36,12 @@ zb_reader_load change; zb_reader_load test
 # fail) closes any, and an own check's record only when that check measured its
 # file (_TEST_FP_CHECKED, _TEST_SLOW_TIMED). A file failing with no failing check is one
 # record (the check "the file"), whatever its reason says. Each names the
-# kinds that must change and the records it is about (#2677 step 4): a failing
-# check is about the test (the test records of its file) and the change (the
-# change records of the files it points at), so their creators are shown it; a
-# far slower file the test or the change; its files are the file and those it
-# points at. Each problem the acceptance check reports (_TEST_AG: who fixes it,
-# its id, its kind, why) is one record about that id,
+# kinds that may fix it (#2677 step 4; audit A2): a failing check and a far
+# slower file test and change, so both creators are shown it; it is about one
+# record, the test record of its file, else the change record of a file it
+# points at, else none. Its files are the file and those it points at. Each
+# problem the acceptance check reports (_TEST_AG: who fixes it, its id, its
+# kind, why) is one record about that id (a file name: its change record),
 # closed only on a try the check ran on (_TEST_AG_RAN=1). Rc of the write; a
 # try with nothing to change writes nothing.
 _test_records_write() {
@@ -86,23 +86,15 @@ _test_records_write() {
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_LASTMOVE_JQ$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
-      # The records a failure is about (audit D5/F22, A2: one finding each,
-      # never none): for each kind that may fix it, the records of that kind
-      # for its files, else the first live one of the run of that kind, else
-      # the first live record of the run, that kind still the one to fix
-      # (#2677 step 4: every kind that may fix it is shown it). With none at
-      # all, the write is refused: a failure is never dropped.
+      # The one record a failure is about (audit A2): the id the acceptance
+      # check names, else the test record of its file, else the change record
+      # of what it points at, else none: never one guessed. It names every
+      # kind that may fix it (fix: test change for a failing check; decided
+      # with the user 2026-12-11), so each kind'"'"'s creators are shown it.
       | def aboutx($k; $fs): if $k == "test" then [$oth[] | select(ts and ((.fields.file // "") as $f | $fs | index($f))) | .id]
             else [$oth[] | select(ch and any((.fields.files // [])[]; . as $x | $fs | index($x))) | .id] end;
-        # A name that is a record id (the acceptance check names design
-        # parts) is itself; a file, its records.
-        def entries($ks; $fs):
-          [$oth[] | select((ts or ch) and (.state | IN("removed", "done") | not)) | {about: .id, fix: (if ts then "test" else "change" end)}] as $live
-          | [$fs[] | select(test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$"))] as $ids
-          | reduce ($ks[] as $k | ($ids + aboutx($k; $fs)) as $a
-                | if ($a | length) > 0 then $a[] | {about: ., fix: $k}
-                  else {about: (([$live[] | select(.fix == $k)][0] // $live[0]).about), fix: $k} end) as $e
-              ([]; if index([$e]) then . else . + [$e] end);
+        def isid: test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$");
+        def aboutof: ([(.ids // [])[] | select(isid)][0]) // aboutx("test"; [.file])[0] // aboutx("change"; .files // [])[0];
       def code: split("/") | last | sub("\\.[^.]*$"; "") | sub("-test$"; "") | ascii_upcase | gsub("[^A-Z0-9]"; "")
         | (if test("^[A-Z]") then . else "T" + . end) | length as $n | (. + "XX")[0:([$n, 3] | max | [., 4] | min)];
       ["an assertion file changed after its tests were written", "a test file far slower than the rest"] as $owncheck
@@ -122,16 +114,17 @@ _test_records_write() {
              else {type: "failing-check", file: .file, check: "the file", files: ([.file] + (.points_at // [])), quote: (.reason // ""), fix: ["test", "code"]} end),
           ($own | split("\n")[] | select(. != "") | split("\u001f")
            | {type: "own-check", file: .[1], check: $owncheck[(.[0] | tonumber) - 1], files: [.[1]], quote: .[2],
-              fix: (if .[0] == "2" then ["code", "test"] else ["code"] end)}),
+              fix: (if .[0] == "2" then ["test", "code"] else ["code"] end)}),
           ($ag | split("\n")[] | select(. != "") | split("\u001f")
-           | {type: "acceptance", file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", ids: [.[1]], quote: (.[3] // ""),
+           | {type: "acceptance", file: .[1], check: "acceptance: \(.[2])", text: "\(.[1]): \(.[2] | gsub("_"; " "))", ids: [.[1]],
+              # A name that is no record id is a file: kept as its files.
+              files: (if (.[1] | test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$")) then null else [.[1]] end), quote: (.[3] // ""),
               fix: (.[0] | split(" ") | map(select(. != ""))), source: "acceptance"}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
-      # One finding for each record a failure is about: its claim, the file,
-      # the check, the record and the kind to fix (never why it failed).
-      | [$want[] | . as $w | entries(.fix | fixkinds; .files // .ids // [])[] | $w + {about, fixk: .fix}] as $wantx
-      | ($wantx | map({key: ([.file, .check, .about, .fixk] | tojson), value: true}) | from_entries) as $wanted
+      # One finding per failure, matched by its file and its check (never why it failed).
+      | [$want[] | . + {about: aboutof, fixk: (.fix | fixkinds | join(" "))}] as $wantx
+      | ($wantx | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
@@ -139,7 +132,7 @@ _test_records_write() {
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .about)) // "";
         def checkof: (.fields | objects | .check) // "";
-        def key: [fileof, checkof, ((.fields | objects | .about) // null), ((.fields | objects | .fix) // null)] | tojson;
+        def key: [fileof, checkof] | tojson;
       ([$have[] | select(.state != "overturned")] | map({key: key, value: .}) | from_entries) as $by
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
           | if ((.fields | objects | .source) // "") == "acceptance"
@@ -149,7 +142,7 @@ _test_records_write() {
             elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
             elif $x == null then $whole
             else ($x.finished == true) end;
-      [ ($wantx[] | . as $w | $by[[.file, .check, .about, .fixk] | tojson] as $r
+      [ ($wantx[] | . as $w | $by[[.file, .check] | tojson] as $r
           | (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)") as $tx
           # Its quote is the file and the check; why it failed is its failure.
           | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)), text: $tx,

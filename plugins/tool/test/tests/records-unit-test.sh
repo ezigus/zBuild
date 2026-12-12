@@ -32,9 +32,12 @@
 #             closes only on a try the check ran on, measured it and no
 #             longer reports it; a suite check that happens to be named like
 #             one is still the suite's
-# R12 [audit A2] a failing check is one finding for each record it is about,
-#             each quoting <file> | <check>; why it failed is its failure, so a
-#             new why is never a new record
+# R12 [audit A2] a failing check is one finding, naming both kinds that may
+#             fix it (fix: test change; decided with the user 2026-12-11),
+#             about the test record of its file, else the change record of
+#             what it points at, else no record; it quotes <file> | <check>,
+#             and why it failed is its failure, so a new why is never a new
+#             record
 # R9 [change] a records file test cannot use stops the run (severity
 #             terminal), never a round sent back to build; it is refused
 #             even on a try with nothing to change, whatever is wrong with it
@@ -73,8 +76,7 @@ _failures() {   # <failures-json> — test's result, written by test's writer
     else _test_write_result "$OUT" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" "$1" >/dev/null 2>&1; fi
 }
 _open() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)"] | join("|")' "$REC"; }
-# A finding is about records, never none (audit D5/F22): the run has a
-# change, written by its writer, for every failure to be about.
+# A change, written by its writer, for a failure that points at its file to be about.
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 _withchange() { local _x=""; zb_rec_new_v _x "$1/build-records.json" build change BUWORK "the change under test" '{"files": ["plugins/x/a.sh"]}'; }
 _withchange "$ART"
@@ -87,17 +89,17 @@ _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["p
              "checks": [{"check": "no forbidden pipe", "detail": "found 1"}, {"check": "no bare head", "detail": ""}]},
             {"file": "tests/unit/state-test.sh", "reason": "timed out before finishing", "points_at": [], "checks": []}]'
 _test_records_write test "$ART" "$OUT"; _rc=$?
-assert_eq "[R1] one record for each kind that may fix a failing check (the test, the change; audit A2), and for a file that failed with none" "0|6" "$_rc|$(jq '.records | length' "$REC")"
-assert_eq "[R1] ids: test's prefix, a code from the file, a number" "TEGUAR-1 TEGUAR-2 TEGUAR-3 TEGUAR-4 TESTAT-1 TESTAT-2" "$(jq -r '[.records[].id] | join(" ")' "$REC")"
-assert_eq "[R1] its type, as test's manifest declares it (#2677 step 5): a failing check" "failing-check|failing-check|failing-check|failing-check|failing-check|failing-check" "$(jq -r '[.records[].fields.type] | join("|")' "$REC")"
+assert_eq "[R1] one record per failing check, and one for a file that failed with none" "0|3" "$_rc|$(jq '.records | length' "$REC")"
+assert_eq "[R1] ids: test's prefix, a code from the file, a number" "TEGUAR-1 TEGUAR-2 TESTAT-1" "$(jq -r '[.records[].id] | join(" ")' "$REC")"
+assert_eq "[R1] its type, as test's manifest declares it (#2677 step 5): a failing check" "failing-check|failing-check|failing-check" "$(jq -r '[.records[].fields.type] | join("|")' "$REC")"
 assert_eq "[R1] its text names the file and the check" "tests/unit/guard-test.sh fails: no forbidden pipe" "$(jq -r '.records[0].text' "$REC")"
-assert_eq "[R1] its fields: the check, the files (the test file and what it points at), its quote (the file and the check), why it failed, the log, the one record it is about (the change it points at: no test record holds the file) and its kind" \
-    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|tests/unit/guard-test.sh | no forbidden pipe|found 1|$ART/test-output.log|BUWORK-1|change" \
-    "$(jq -r '.records[1].fields | "\(.check)|\(.files | join(","))|\(.quote)|\(.failure)|\(.log)|\(.about)|\(.fix)"' "$REC")"
-assert_eq "[R1] ...and one for the test to fix: with no test record in the run, about the run's first record" "test|BUWORK-1|tests/unit/guard-test.sh | no forbidden pipe" \
-    "$(jq -r '.records[0].fields | "\(.fix)|\(.about)|\(.quote)"' "$REC")"
+assert_eq "[R1] its fields: the check, the files (the test file and what it points at), its quote (the file and the check), why it failed, the log, the record it is about (no test record holds the file: the change it points at) and both kinds that may fix it" \
+    "no forbidden pipe|tests/unit/guard-test.sh,plugins/x/a.sh|tests/unit/guard-test.sh | no forbidden pipe|found 1|$ART/test-output.log|BUWORK-1|test change" \
+    "$(jq -r '.records[0].fields | "\(.check)|\(.files | join(","))|\(.quote)|\(.failure)|\(.log)|\(.about)|\(.fix)"' "$REC")"
+assert_eq "[R1] no record of its file and nothing it points at: about no record, never one guessed" "null|test change" \
+    "$(jq -r '.records[2].fields | "\(.about)|\(.fix)"' "$REC")"
 assert_eq "[R1] a file with no failing check: one record for the file, its reason why" "tests/unit/state-test.sh fails|the file|timed out before finishing" \
-    "$(jq -r '.records[4] | "\(.text)|\(.fields.check)|\(.fields.failure)"' "$REC")"
+    "$(jq -r '.records[2] | "\(.text)|\(.fields.check)|\(.fields.failure)"' "$REC")"
 assert_eq "[R1] the file is sound by the rules" "0" "$(zb_rec_check "$REC" >/dev/null 2>&1; echo $?)"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
@@ -106,20 +108,20 @@ _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [],
              "checks": [{"check": "no bare head", "detail": ""}, {"check": "no sleep", "detail": "a sleep"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] still failing keeps its id; a new failure is new; passing ones are closed" \
-    "TEGUAR-3 no bare head|TEGUAR-4 no bare head|TEGUAR-5 no sleep|TEGUAR-6 no sleep" "$(_open)"
+    "TEGUAR-2 no bare head|TEGUAR-3 no sleep" "$(_open)"
 assert_eq "[R2] ...closed, not removed" "closed closed" "$(jq -r '[.records[] | select(.id == "TEGUAR-1" or .id == "TESTAT-1") | .state] | join(" ")' "$REC")"
 export ZBUILD_STAGE_TRY=3
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true,
              "checks": [{"check": "no forbidden pipe", "detail": "found 2"}]}]'
 _test_records_write test "$ART" "$OUT"
-assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe|TEGUAR-2 no forbidden pipe" "$(_open)"
+assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe" "$(_open)"
 assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-1") | .fields.failure' "$REC")"
 export ZBUILD_STAGE_TRY=31
 _failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
 _test_records_write test "$ART" "$OUT"
-assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3 TEGUAR-2 no forbidden pipe|found 3" \
+assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3" \
     "$(jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)|\(.fields.failure)"] | join(" ")' "$REC")"
-assert_eq "[R2] ...never given a second id" "8" "$(jq '.records | length' "$REC")"
+assert_eq "[R2] ...never given a second id" "4" "$(jq '.records | length' "$REC")"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=4
@@ -128,18 +130,18 @@ _TEST_FP_FINDINGS=("tests/unit/fp-test.sh was changed after its tests were writt
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — more than 5 times the slowest test file this change did not touch (a-test.sh, 2 s): make it, or the code it runs, faster")
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] test's own checks are records, each naming its file" \
-    "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest|TESLOW-2 a test file far slower than the rest" "$(_open)"
+    "TEFPX-1 an assertion file changed after its tests were written|TESLOW-1 a test file far slower than the rest" "$(_open)"
 assert_eq "[R3] ...the check's words their why" "tests/unit/slow-test.sh took 90 s" "$(jq -r '.records[] | select(.id == "TESLOW-1") | .fields.failure' "$REC" | cut -c1-33)"
 assert_eq "[R3] each own check's finding is of type own-check" "own-check|own-check" \
     "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | .fields.type), (.records[] | select(.id == "TEFPX-1") | .fields.type)] | join("|")' "$REC")"
-assert_eq "[R3] with no record of its file, each is about one record of the run, of a kind that may fix it" "BUWORK-1 change|BUWORK-1 change" \
+assert_eq "[R3] with no record of its file, about no record; a slow file the test or the change to fix, a changed assertion file the change" "null test change|null change" \
     "$(jq -r '[(.records[] | select(.id == "TESLOW-1") | "\(.fields.about) \(.fields.fix)"), (.records[] | select(.id == "TEFPX-1") | "\(.fields.about) \(.fields.fix)")] | join("|")' "$REC")"
 _TEST_SLOW_FINDINGS=("tests/unit/slow-test.sh took 90 s — x" "tests/unit/also-test.sh took 80 s — x")
 _TEST_FP_FINDINGS=(); _TEST_FP_CHECKED=("tests/unit/fp-test.sh")
 export ZBUILD_STAGE_TRY=41
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R3] a record is matched by its file and its check: two slow files are two records" \
-    "TESLOW-1 a test file far slower than the rest|TESLOW-2 a test file far slower than the rest|TEALSO-1 a test file far slower than the rest|TEALSO-2 a test file far slower than the rest" "$(_open)"
+    "TESLOW-1 a test file far slower than the rest|TEALSO-1 a test file far slower than the rest" "$(_open)"
 _TEST_FP_CHECKED=()
 _TEST_FP_FINDINGS=(); _TEST_SLOW_FINDINGS=()
 
@@ -148,8 +150,7 @@ A6="$TEST_TEMP_DIR/r6a"; mkdir -p "$A6"; _withchange "$A6"; O6="$A6/test-results
 _w6() {   # <run_mode> <failures-json>
     _test_write_result "$O6" fail exited 1 0 1 "out" true "cmd" "" "$1" "" "" "" "" "" "" "$2" >/dev/null 2>&1
     _test_records_write test "$A6" "$O6"; }
-# One finding for each kind that may fix a failure: those for the change.
-_o6() { jq -r '[.records[] | select(.state == "open" and .fields.fix == "change") | .fields.check] | join("|")' "$R6F"; }
+_o6() { jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R6F"; }
 export ZBUILD_STAGE_TRY=61
 _w6 full '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]},
            {"file": "tests/unit/b-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "b1", "detail": ""}]}]'
@@ -161,7 +162,7 @@ export ZBUILD_STAGE_TRY=63
 _w6 full '[{"file": "tests/unit/a-test.sh", "reason": "timed out before finishing (last check that passed: c00)", "timed_out": true, "points_at": [], "checks": []},
            {"file": "tests/unit/b-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "b1", "detail": ""}]}]'
 assert_eq "[R6] ...the same record whatever its reason says, its why the current one" "1|timed out before finishing (last check that passed: c00)" \
-    "$(jq -r '[.records[] | select(.fields.check == "the file" and .fields.fix == "change")] | "\(length)|\(.[0].fields.failure)"' "$R6F")"
+    "$(jq -r '[.records[] | select(.fields.check == "the file")] | "\(length)|\(.[0].fields.failure)"' "$R6F")"
 export ZBUILD_STAGE_TRY=64
 _w6 targeted '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c1", "detail": ""}]}]'
 assert_eq "[R6] a narrowed run closes nothing of a file it did not run; a file it ran that finished closes what passed" "c1|b1" "$(_o6)"
@@ -186,12 +187,12 @@ _test_write_result "$O7" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" 
 _TEST_SLOW_FINDINGS=("tests/x 1-test.sh took 9 s" "tests/x 2-test.sh took 8 s"); _TEST_SLOW_FILES=("tests/x 1-test.sh" "tests/x 2-test.sh")
 _test_records_write test "$A7" "$O7"
 _TEST_SLOW_FINDINGS=(); _TEST_SLOW_FILES=()
-assert_eq "[R7] six failures, six records for the change: a check failing twice, a | in a name, a path with a space" "6" "$(jq '[.records[] | select(.fields.fix == "change")] | length' "$A7/test-records.json")"
-assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest" and .fields.fix == "change") | .fields.files[0]] | join("|")' "$A7/test-records.json")"
+assert_eq "[R7] six failures, six records: a check failing twice, a | in a name, a path with a space" "6" "$(jq '.records | length' "$A7/test-records.json")"
+assert_eq "[R7] ...each slow file named whole" "tests/x 1-test.sh|tests/x 2-test.sh" "$(jq -r '[.records[] | select(.fields.check == "a test file far slower than the rest") | .fields.files[0]] | join("|")' "$A7/test-records.json")"
 
 # ── R8 ───────────────────────────────────────────────────────────────────────
 A8="$TEST_TEMP_DIR/r8"; mkdir -p "$A8"; _withchange "$A8"; O8="$A8/test-results.json"; R8F="$A8/test-records.json"
-_o8() { jq -r '[.records[] | select(.state == "open" and .fields.fix == "change") | .fields.check] | join("|")' "$R8F"; }
+_o8() { jq -r '[.records[] | select(.state == "open") | .fields.check] | join("|")' "$R8F"; }
 export ZBUILD_STAGE_TRY=81
 _test_write_result "$O8" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/a-test.sh", "reason": "x", "points_at": [], "checks": [{"check": "c1", "detail": ""}]}]' >/dev/null 2>&1
@@ -244,24 +245,24 @@ export ZBUILD_STAGE_TRY=101
 _TEST_AG=(); _TEST_AG_UNMEASURED=()
 _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json tautology:DSSPEC-1 untagged_spec:DSSPEC-2)" tautology:DSSPEC-1 untagged_spec:DSSPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"
-assert_eq "[R10] each problem the acceptance check reports is a record about its id, one for each kind that must change" \
-    "DSSPEC-1: tautology|design-part|DSSPEC-1|DSSPEC-1: tautology|test|DSSPEC-1|DSSPEC-2: untagged spec|test|DSSPEC-2" \
+assert_eq "[R10] each problem the acceptance check reports is one record about its id, naming every kind the check says must change" \
+    "DSSPEC-1: tautology|design-part test|DSSPEC-1|DSSPEC-2: untagged spec|test|DSSPEC-2" \
     "$(jq -r '[.records[] | "\(.text)|\(.fields.fix)|\(.fields.about)"] | join("|")' "$A10/test-records.json")"
-assert_eq "[R10] ...of type acceptance" "acceptance|acceptance|acceptance" "$(jq -r '[.records[].fields.type] | join("|")' "$A10/test-records.json")"
+assert_eq "[R10] ...of type acceptance" "acceptance|acceptance" "$(jq -r '[.records[].fields.type] | join("|")' "$A10/test-records.json")"
 assert_contains "[R10] ...why, the check's own words" "$(jq -r '.records[] | select(.fields.about == "DSSPEC-2") | .fields.failure' "$A10/test-records.json")" "DSSPEC-2: no assertion in the test files carries its tag"
 export ZBUILD_STAGE_TRY=102
 _TEST_AG=(); _TEST_AG_RAN=0; _test_records_write test "$A10" "$O10"
-assert_eq "[R10] a try the check did not run on closes none of its records" "open open open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+assert_eq "[R10] a try the check did not run on closes none of its records" "open open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 export ZBUILD_STAGE_TRY=103
 _TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json untagged_spec:DSSPEC-2)" untagged_spec:DSSPEC-2
 _TEST_AG_RAN=1; _test_records_write test "$A10" "$O10"; _TEST_AG=(); _TEST_AG_RAN=0
-assert_eq "[R10] ...one it ran on and no longer reports closes" "closed closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+assert_eq "[R10] ...one it ran on and no longer reports closes" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 export ZBUILD_STAGE_TRY=104
 _TEST_AG=(); _TEST_AG_RAN=1; _TEST_AG_UNMEASURED=("DSSPEC-2"); _test_records_write test "$A10" "$O10"
-assert_eq "[R10] a problem the check reported but could not measure keeps its record open" "closed closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+assert_eq "[R10] a problem the check reported but could not measure keeps its record open" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 export ZBUILD_STAGE_TRY=105
 _TEST_AG_UNMEASURED=("*"); _test_records_write test "$A10" "$O10"
-assert_eq "[R10] ...and when it measured nothing it names, every record stays open" "closed closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
+assert_eq "[R10] ...and when it measured nothing it names, every record stays open" "closed open" "$(jq -r '[.records[].state] | join(" ")' "$A10/test-records.json")"
 _TEST_AG_UNMEASURED=(); _TEST_AG_RAN=0
 A11="$TEST_TEMP_DIR/r10b"; mkdir -p "$A11"; _withchange "$A11"
 _test_write_result "$A11/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
@@ -271,13 +272,12 @@ _test_write_result "$A11/test-results.json" fail exited 1 0 1 "out" true "cmd" "
     '[{"file": "tests/unit/y-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "c", "detail": ""}]}]' >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=107; _TEST_AG_RAN=1; _test_records_write test "$A11" "$A11/test-results.json"; _TEST_AG_RAN=0
 assert_eq "[R10] a suite check named like an acceptance one is the suite's: a narrowed run that did not run it keeps it open" "open" \
-    "$(jq -r '[.records[] | select(.fields.check == "acceptance: gate writes result") | .state] | unique | join(" ")' "$A11/test-records.json")"
+    "$(jq -r '.records[] | select(.fields.check == "acceptance: gate writes result") | .state' "$A11/test-records.json")"
 
 # ── R12 ──────────────────────────────────────────────────────────────────────
-# Audit A2: a failing check is one finding for each record it is about — the
-# test record of its file (fix: test), the change record of what it points at
-# (fix: change) — each quoting the file and the check; why it failed is its
-# failure, so a new why is the same claim, never a new record.
+# Audit A2: a failing check is one finding naming both kinds that may fix it,
+# about the test record of its file; it quotes the file and the check, and
+# why it failed is its failure, so a new why is the same claim, never a new record.
 A12b="$TEST_TEMP_DIR/r12"; mkdir -p "$A12b"; _withchange "$A12b"; _t12=""
 zb_rec_new_v _t12 "$A12b/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
 export ZBUILD_STAGE_TRY=121
@@ -285,14 +285,14 @@ _test_write_result "$A12b/test-results.json" fail exited 1 0 1 "out" true "cmd" 
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
 _test_records_write test "$A12b" "$A12b/test-results.json"
 _r12() { jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.about) \(.fields.fix) \(.fields.quote) \(.fields.failure)"] | join("|")' "$A12b/test-records.json"; }
-assert_eq "[R12] one finding for each record it is about, each quoting the file and the check, why in its failure" \
-    "TEKXX-1 $_t12 test tests/unit/k-test.sh | k1 got 2|TEKXX-2 BUWORK-1 change tests/unit/k-test.sh | k1 got 2" "$(_r12)"
+assert_eq "[R12] one finding, about the test record of its file (before the change it points at), both kinds to fix, quoting the file and the check, why in its failure" \
+    "TEKXX-1 $_t12 test change tests/unit/k-test.sh | k1 got 2" "$(_r12)"
 export ZBUILD_STAGE_TRY=122
 _test_write_result "$A12b/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 3"}]}]' >/dev/null 2>&1
 _test_records_write test "$A12b" "$A12b/test-results.json"
 assert_eq "[R12] failing for another why: the same records, their failure the current one" \
-    "TEKXX-1 $_t12 test tests/unit/k-test.sh | k1 got 3|TEKXX-2 BUWORK-1 change tests/unit/k-test.sh | k1 got 3" "$(_r12)"
+    "TEKXX-1 $_t12 test change tests/unit/k-test.sh | k1 got 3" "$(_r12)"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5

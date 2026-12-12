@@ -1,5 +1,5 @@
 {
-  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It is about one record (about: its id) and names the one kind that must change (fix); each id a finding names is its own finding (audit A2, 2026-12-11); the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
+  "_doc": "A finding: a failing check, a test-stage check, the acceptance check, a secret found, a lens finding or suspicion, a question about the issue's words (ADR-077 §2). It is about one record (about: its id) and names the kinds that must change (fix: one kind, or several as words when no one can tell which, as for a failing test: test change); each id a finding names is its own finding (audit A2, 2026-12-11); the files (files); only its raiser closes it; another stage answers it fixed, wrong or not-mine.",
   "initial": "open",
   "states": [
     "open",

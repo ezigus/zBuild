@@ -103,7 +103,7 @@ _update_stage_status "$STATE/pipeline-state.json" test complete
 # ── W1 ───────────────────────────────────────────────────────────────────────
 BUILD="$(_pw build)"; TA="$(_pw test-author)"; IA="$(_pw issue-acceptance)"
 _W1L="(opened by test): tests/unit/guard-test.sh fails: OPEN-CHECK — tests/unit/guard-test.sh | OPEN-CHECK — found 1"
-assert_contains "[W1] build, which creates changes, is shown test's open failing check (no change names its file: the first of the run), its quote and why it failed" "$BUILD" "$_W1L"
+assert_contains "[W1] build, which creates changes, is shown test's open failing check (it names test and change), its quote and why it failed" "$BUILD" "$_W1L"
 assert_contains "[W1] ...and test-author, which creates tests: a failing check is about the test and the change" "$TA" "$_W1L"
 _no "[W1] a closed record is not shown" "$BUILD" "GONE-CHECK"
 _TEST_SLOW_FINDINGS=("tests/unit/big-test.sh took 99 s"); _TEST_SLOW_FILES=("tests/unit/big-test.sh")
