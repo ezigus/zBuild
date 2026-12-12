@@ -3,14 +3,14 @@
 # its findings as records (#2679 R2 R3, ADR-077; decided with the user
 # 2026-12-07/08): under its own id prefix, declared per lens in the manifest;
 # types declared in the manifest; its check call is the validator that closes
-# them; findings name the kinds that must change and go to their creators.
+# them; findings name the kind that must change and go to its creators.
 #
 #   LR1 [change] its manifest: creates findings; one prefix per lens, each its
 #                own and none another stage's; its records file an output
 #                (records.json@2), its result a v2 result (result.json@2); no
 #                routed-findings or reply file
 #   LR2 [change] the prompt asks, in the record form, for findings of type
-#                finding (severity, category, introduced, trigger, kinds, quote),
+#                finding (severity, category, introduced, trigger, fix, quote),
 #                suspicion (what would confirm it) and question; the severity
 #                scale and the lens's job stay
 #   LR3 [change] a finding is a record under the lens's own prefix, its fields
@@ -18,7 +18,7 @@
 #                lens, a low one passes it, one not introduced passes it
 #   LR4 [change] a suspicion is a record, proven false, saying what would confirm
 #                it; it fails the lens the round it is raised, not after
-#   LR5 [change] a finding that the issue itself is wrong (kinds issue-text) at a
+#   LR5 [change] a finding that the issue itself is wrong (fix: issue-text) at a
 #                fail_on severity stops the run: misconfigured
 #   LR6 [change] a question is a record about the issue's words, failing nothing
 #   LR7 [change] the check is the lens's validator: it is shown the lens's open
@@ -30,8 +30,10 @@
 #                even when it is low, and the check is not shown it
 #   LR9 [change] a finding already open is kept on the next round, one id
 #   LR10 [change] a finding is the same record only when it makes the same
-#                claim: another claim on an already-quoted line is its own
-#                record; one the check overturned, raised again, is checked again
+#                claim — its type, record, kind to fix and quoted line (audit
+#                A2: never its words, category or severity): another kind to fix
+#                on a quoted line is its own record; one the check overturned,
+#                raised again, is a new record, checked again
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,7 +82,7 @@ _lens() {   # _lens <lens> [try] — one lens round
 _dbg() { cat "$A/lens-$1.json"; ls "$A"; }
 _res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
 _recs() { jq -r "$2" "$A/lens-$1-records.json" 2>/dev/null || echo MISSING; }
-F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
 
 print_test_section "LR1: its manifest"
@@ -110,13 +112,13 @@ _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
 _p="$(cat "$_P.1")"
 assert_contains "[LR2] the record form, under the lens's own prefix" "$_p" "LCCODE: open —"
 for _t in finding suspicion question; do assert_contains "[LR2] ...a finding of type $_t" "$_p" "type: $_t"; done
-for _f in severity category introduced trigger kinds quote confirm_by; do assert_contains "[LR2] ...its field $_f" "$_p" "$_f:"; done
+for _f in severity category introduced trigger fix quote confirm_by; do assert_contains "[LR2] ...its field $_f" "$_p" "$_f:"; done
 assert_contains "[LR2] the severity scale stays" "$_p" '`high`: the change is wrong on a path the issue cares about'
 assert_eq "[LR2] no old FINDING blocks asked" "0" "$(grep -cE '^(FINDING|SUSPICION|SCORE:)' <<< "$_p" || true)"
 
 print_test_section "LR3: a finding"
 assert_eq "[LR3] a record under the lens's own prefix, its fields kept" "LCWIPE-1|finding|high|logic|true|change" \
-    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\([.fields.kinds[].kind] | join(","))"')"
+    "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.id)|\(.fields.type)|\(.fields.severity)|\(.fields.category)|\(.fields.introduced)|\(.fields.fix)"')"
 assert_eq "[LR3] introduced at a fail_on severity: the lens fails" "fail" "$(_res correctness .outcome)"
 rm -rf "$A"; _A1="${F_HIGH/severity: high/severity: low}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] a low one passes it" "pass" "$(_res correctness .outcome)"
@@ -125,7 +127,7 @@ assert_eq "[LR3] one not introduced passes it" "pass" "$(_res correctness .outco
 
 print_test_section "LR4: a suspicion"
 rm -rf "$A"
-SUS=$'LCNAME: open — the name may come from the issue text — ACCEPTED IF: it is read from the index only\ntype: suspicion\nseverity: medium\ncategory: input\nintroduced: true\ntrigger: an issue body holding a slash\nkinds: test\nconfirm_by: a test that passes a name with a slash\nquote: core/x.sh | rm -rf "$dir/$name"'
+SUS=$'LCNAME: open — the name may come from the issue text — ACCEPTED IF: it is read from the index only\ntype: suspicion\nseverity: medium\ncategory: input\nintroduced: true\ntrigger: an issue body holding a slash\nfix: test\nconfirm_by: a test that passes a name with a slash\nquote: core/x.sh | rm -rf "$dir/$name"'
 _A1="$SUS"; _A2=$'LCNAME-1: confirmed — it is not proven either way'; _lens correctness 1
 assert_eq "[LR4] a record, proven false, saying what would confirm it" "suspicion|false|a test that passes a name with a slash" \
     "$(_recs correctness '.records[] | select(.kind == "finding") | "\(.fields.type)|\(.fields.proven)|\(.fields.confirm_by)"')"
@@ -134,7 +136,7 @@ _lens correctness 2
 assert_eq "[LR4] ...not the next" "pass" "$(_res correctness .outcome)"
 
 print_test_section "LR5: the issue itself is wrong"
-rm -rf "$A"; _A1="${F_HIGH/kinds: change/kinds: issue-text}"; _A2="$CHECK_OK"; _lens correctness
+rm -rf "$A"; _A1="${F_HIGH/fix: change/fix: issue-text}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR5] misconfigured: the run stops" "misconfigured" "$(_res correctness .outcome)"
 
 print_test_section "LR6: a question"
@@ -151,7 +153,7 @@ _A1="$F_HIGH"; _A2=$'LCWIPE-1: closed — the change now checks the name'; _lens
 assert_eq "[LR7] a finding the check closes fails nothing" "closed|pass" "$(_recs correctness '.records[] | select(.id == "LCWIPE-1") | .state')|$(_res correctness .outcome)"
 
 print_test_section "LR8: a quote not in the change"
-F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nkinds: change\nquote: core/x.sh | this line is nowhere at all'
+F_BAD=$'LCLOW: open — a low thing — ACCEPTED IF: it is gone\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: any run\nfix: change\nquote: core/x.sh | this line is nowhere at all'
 rm -rf "$A"; _A1="$F_HIGH"$'\n\n'"$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
 assert_contains "[LR8] asked again once, naming the quote" "$(cat "$_P.2")" "LCLOW's quote"
 assert_eq "[LR8] the other finding is kept (and checked)" "confirmed" "$(_recs correctness '[.records[] | select(.text | startswith("an empty name"))][0].state')"
@@ -176,11 +178,15 @@ rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctn
 assert_eq "[LR9] one finding, one id" "1|LCWIPE-1" "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')"
 
 print_test_section "LR10: the same line, another claim"
-F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
-F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nkinds: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_LOW=$'LCNAME: open — the name is not trimmed — ACCEPTED IF: the name is trimmed\ntype: finding\nseverity: low\ncategory: logic\nintroduced: true\ntrigger: a name with spaces\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
+F_SEC=$'LCPATH: open — a name with ../ deletes outside the folder — ACCEPTED IF: the name cannot leave the folder\ntype: finding\nseverity: critical\ncategory: security\nintroduced: true\ntrigger: a caller passes ../x\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
 rm -rf "$A"; _A1="$F_LOW"; _A2=$'LCNAME-1: confirmed — it can happen'; _lens correctness 1
 _A1="$F_SEC"; _A2=$'LCPATH-1: confirmed — it can happen'; _lens correctness 2
-assert_eq "[LR10] another claim on a quoted line is its own record, and fails the lens" "2|fail" \
+assert_eq "[LR10] the same line, record and kind to fix is the same claim, whatever its words or severity (audit A2): one record" "1|LCNAME-1" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_recs correctness '[.records[] | select(.kind == "finding")][0].id')"
+rm -rf "$A"; _A1="$F_LOW"; _A2=$'LCNAME-1: confirmed — it can happen'; _lens correctness 1
+_A1="${F_SEC/fix: change/fix: test}"; _A2=$'LCPATH-1: confirmed — it can happen'; _lens correctness 2
+assert_eq "[LR10] another kind to fix on a quoted line is another claim: its own record, and fails the lens" "2|fail" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")] | length')|$(_res correctness .outcome)"
 rm -rf "$A"; _A1="$F_HIGH"; _A2=$'LCWIPE-1: overturned — the script ends before an empty name reaches it\nquote: core/x.sh | printf done'; _lens correctness 1
 rm -f "$_P".*; _A1="$F_HIGH"; _A2=$'LCWIPE-2: confirmed — the guard is gone'; _lens correctness 2
@@ -201,18 +207,19 @@ _A1="$_QNA"; _A2="$_QNA"; _A3=""; _lens correctness
 assert_eq "[LR12] a question with no ACCEPTED IF, twice, is kept, marked unchecked" "question|yes" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(if (.fields.unchecked // "") != "" then "yes" else "no" end)"')"
 
-# LR13 (review on #2725): an entry naming no record is about the quoted file's
-# change records; with no change to that file, the issue's current texts.
+# LR13 (review on #2725, audit A2): a finding naming no record is about one:
+# the quoted file's first change record; with no change to that file, the
+# issue's current text.
 print_test_section "LR13: what a finding naming no record is about"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
 _chg="$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$A/build-records.json")"
-assert_eq "[LR13] quoting a changed file: that file's change records" "$_chg" \
-    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+assert_eq "[LR13] quoting a changed file: that file's first change record" "${_chg%% *}" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
-_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id] | join(" ")' "$A/intake-records.json" 2>/dev/null)"
-assert_eq "[LR13] quoting a file no change touches: the issue's current texts" "yes|$_itx" \
-    "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0] // ""' "$A/intake-records.json" 2>/dev/null)"
+assert_eq "[LR13] quoting a file no change touches: the issue's current text" "yes|$_itx" \
+    "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
 # LR14 (review on #2725): a records file that cannot be read stops the lens,
 # named — never read as "about nothing" and blamed on the reply.
@@ -228,9 +235,9 @@ rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # write
 rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/diff.patch" "$S/in15/"
 jq -n --arg r "$S/in15/intake-records.json" --arg d "$S/in15/diff.patch" '{inputs: {r: $r, d: $d}}' > "$S/index15.json"
 rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
-_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id] | join(" ")' "$S/in15/intake-records.json")"
-assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's texts" "$_itx15" \
-    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.kinds[0].about | join(" ")')"
+_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/intake-records.json")"
+assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
 cleanup_test_env
 print_test_results

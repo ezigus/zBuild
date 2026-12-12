@@ -254,7 +254,7 @@ _build_stage_run_inner() {
 
 
     # #2678: build's records, from its reply file, through the one take; a test
-    # that is wrong reaches its stage as build's not-mine answer (kinds: test).
+    # that is wrong reaches its stage as build's not-mine answer (fix: test).
     _BUILD_TAKE_FAIL=""
     if (( router_rc < 2 )); then
         local -x _BUILD_REPLY_FILE="$_build_reply_file"

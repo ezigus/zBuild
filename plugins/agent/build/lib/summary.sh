@@ -319,7 +319,7 @@ _build_write_build_summary() {
         ( ($offl | split("\n") | map(select(length > 0))) as $fl
           | ($scope_violations - $fl) as $tv
           | ( (if ($tv | length) > 0 then [
-                "you changed \($tv | join(", ")) in the test folders, which only the stage that writes the tests may change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, kinds: test, saying why"] else [] end)
+                "you changed \($tv | join(", ")) in the test folders, which only the stage that writes the tests may change; it was put back — change the code instead, or, if a test should change, answer its finding: not-mine, fix: test, saying why"] else [] end)
             + (if ($fl | length) > 0 then [
                 "you changed \($fl | join(", ")), which no stage may change (outside the repository, inside .git/, or listed in .zbuild/private-paths); it was put back — do the work without it"] else [] end)
             + (if $failing_acceptance_testfile != "" then [

@@ -16,7 +16,7 @@
 # B5 build's prompt has no scope list; it says it may change any file outside
 #    the test folders and none inside them
 # B6 build may answer a test that should change "not mine", and that answer is
-#    re-pointed to the stage that owns the tests (#2677: kinds: test)
+#    re-pointed to the stage that owns the tests (#2677: fix: test)
 # B7 build asks for no more files: its result carries no request to widen a
 #    file list, and its next try is told the test-folder change was put back
 # B8 what the repository defines as off limits is put back the same way: a
@@ -72,7 +72,7 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 cat > "${ZB_PROMPT_COPY}"
 # Build's records go to the reply file its prompt names (#2678).
 rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' "${ZB_PROMPT_COPY}")"
-[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nkinds: test\n' "$FAKE_FID" > "$rf"
+[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nfix: test\n' "$FAKE_FID" > "$rf"
 printf 'assert new\n' > "$PWD/tests/a-test.sh"
 printf 'helper\n' > "$PWD/tests/new-helper.sh"
 printf 'echo app v2\n' > "$PWD/src/app.sh"
@@ -117,7 +117,7 @@ jq -n --arg sm "$STATE_DIR/scope-manifest.md" --arg d "$STATE_DIR/artifacts/desi
     '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"design":$d}}' > "$STAGE_INPUTS_DRIVER"
 
 # test-author's finding for build, by its own writer: build answers it.
-_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
+_fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
 export FAKE_FID; FAKE_FID="$(cat "$TEST_TEMP_DIR/fid")"
 PRE_HEAD="$(git -C "$REPO" rev-parse HEAD)"
 DRIVER="$TEST_TEMP_DIR/driver.sh"
@@ -179,11 +179,11 @@ fi
 assert_contains "[B5] build may change any file outside the test folders, and none inside" "$_p" \
     "You may change any file outside the test folders (tests/*, plugins/*/*/tests/*), and none inside them"
 assert_contains "[B5] build is told how to answer a test that should change" "$_p" \
-    "answer not-mine, kinds: test, saying why"
+    "answer not-mine, fix: test, saying why"
 
 # ── B6 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B6] build's \"not mine\" about a test is re-pointed to the stage that owns the tests" "not-mine|test|yes" \
-    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.kinds // [] | join(","))|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
+    "$(jq -r --arg i "$FAKE_FID" '[.answers[]? | select(.id == $i)][0] | "\(.state)|\(.fix // "")|\(if (.text | contains("tests/a-test.sh: it pins the old output")) then "yes" else "no" end)"' "$STATE_DIR/artifacts/build-records.json" 2>/dev/null)"
 
 # ── B7 ─────────────────────────────────────────────────────────────────────
 assert_eq "[B7] build's result carries no request for more files" "false" \

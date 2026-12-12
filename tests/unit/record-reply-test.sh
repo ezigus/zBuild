@@ -6,12 +6,12 @@
 # Why: each stage read its model's reply with a parser of its own; an unknown
 # id or a missing owed answer was dropped by some and re-asked by others. A
 # model never writes JSON (ADR-060): it writes plain lines. Each stage keeps its
-# own records (#2677): a line on its own record moves or notes it, a line on
+# own records (#2677): a line on its own record moves or rewords it, a line on
 # another stage's record is an answer kept in its own file.
 #
 # P1 [change] a new record's line makes it in the stage's file, its kind from
 #             its kind: line or the stage's first kind, its fields below
-# P2 [change] a line on the stage's own record moves it, or notes it in its
+# P2 [change] a line on the stage's own record moves it, or rewords it in its
 #             state now; on another stage's record it is an answer, with the
 #             state the message showed, and why, accepted if and quote
 # P3 [change] a line starting "| " carries on, any other is a problem; a blank
@@ -29,9 +29,9 @@
 # P10 [change] a field its kind marks lines is written one item a line, in
 #             order, never split at a comma; drawn back one line an item
 # P11 [change] a stage whose spec says edits: true changes a set field of its
-#             own record under a move or a note (a change); any other only
+#             own record under a move or a rewording (a change); any other only
 #             fills an empty one
-# P12 [change] under a not-mine answer, kinds: names the kinds that must change
+# P12 [change] under a not-mine answer, fix: names the kind that must change
 #             (each a kind of the rules), kept with the answer: it re-points it
 # P13 [change] a new record may name a state its kind's first state moves to:
 #             made in its first state and moved, in one write
@@ -81,7 +81,7 @@ for _sw in "LOOP_COMPLETE." "**LOOP_COMPLETE**" "Loop complete!"; do
 done
 _parse "$_f1: repaired — released"$'\n'"The trap runs on every exit."$'\n'"files: a.sh"; _rc=$?
 assert_eq "[P4] under a record line that is wrong, every other wrong line is named on the first try" "1|yes|yes|yes" \
-    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and kinds" <<< "$_probs")"
+    "$_rc|$(_yes grep -qF 'line 1:' <<< "$_probs")|$(_yes grep -qF 'line 2: not in the form' <<< "$_probs")|$(_yes grep -qF "line 3: under an answer to another stage's record, only why, accepted if, quote and fix" <<< "$_probs")"
 _mt="$(zb_rec_message engine test "$_c1" "" "$TE" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$TE" "$_mt" '{"by": "test", "prefix": "TE", "creates": ["finding"]}' "$_c1: wrong — the trap is set after the lock"; _rc=$?
 assert_eq "[P4] a change is answered holds only: wrong is a problem sending the stage to a finding (no verdicts, decided 2026-12-05)" "1|yes" \
@@ -150,7 +150,7 @@ assert_eq "[P2] a line on another stage's record is an answer, with the state sh
 assert_eq "[P2] a line on the stage's own record moves it" '{"op":"move","id":"BUTRAP-1","at":"open","to":"done","note":{"text":"the trap is in"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _parse "$_f1: fixed — x
 $_c1: open — still working on it"
-assert_eq "[P2] naming its state now notes it" '{"op":"note","id":"BUTRAP-1","at":"open","note":{"text":"still working on it"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
+assert_eq "[P2] naming its state now rewords it (audit A2: no notes)" '{"op":"reword","id":"BUTRAP-1","at":"open","note":{"text":"still working on it"}}' "$(jq -c '.[1] | del(.line)' <<< "$_ops")"
 _ask_ok() { printf '%s\n' "$_f1: fixed — released in the trap" "$_c1: done — the trap is in"; }
 _out="$(zb_rec_reply_take "$BU" "$_msg" "$ST" _ask_ok "the prompt")"; _rc=$?
 assert_eq "[P2] a take writes the answer in the stage's own file and moves its own record" "0|fixed|open|done" \
@@ -287,7 +287,7 @@ assert_eq "[P4] a record shown but not owed may be answered (decided with the us
 assert_eq "[P4] a code of another stage's prefix is not a record line" "yes" "$(_w4 'line 24: not in the form')"
 _parse "$_f1: fixed — x
 severity: high"; _rc=$?
-assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and kinds")"
+assert_eq "[P4] a field other than why, accepted if or quote under another stage's record" "1|yes" "$_rc|$(_w "line 2: under an answer to another stage's record, only why, accepted if, quote and fix")"
 _many=""; for _i in $(seq 1 30); do _many+="nonsense $_i"$'\n'; done
 _parse "$_f1: fixed — x"$'\n\n'"$_many$(printf 'x%.0s' $(seq 1 300)):"; _rc=$?
 assert_eq "[P4] the problems are capped at 20, the rest counted" "yes" "$(_w '… and 11 more')"
@@ -432,7 +432,7 @@ assert_eq "[P7] a take is four programs: the check before the ask, the parse, th
 assert_eq "[P7] the ids alone reach stdout" "TELOCK-1" "$_out"
 
 # ── P8 ───────────────────────────────────────────────────────────────────────
-_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"kinds": [{"kind": "change", "about": ["DSSTEP-1"], "text": "do the step"}]}'
+_bf=""; zb_rec_new_v _bf "$BU" build finding BUFIND "build's own finding" '{"about": "DSSTEP-1", "fix": "change"}'
 _m8="$(zb_rec_message engine build "$_bf" "" "$BU")"
 zb_rec_reply_ops_v _ops _probs "$BU" "$_m8" "$ST" "$_bf: closed — no longer found"; _rc=$?
 assert_eq "[P8] the step that raised a finding cannot close it: a problem, nothing written" "1|yes" \

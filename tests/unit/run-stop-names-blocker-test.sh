@@ -69,7 +69,8 @@ print_test_section "B1-B4: every stage's failed checks"
 assert_contains "[B1] build's unfinished step is an open item, by its id" "$_md" "**BUFND-35** (opened by build)"
 assert_contains "[B2] test's open finding is an item, by its record's id once saved" "$_md" \
     "**TECLAI-1** (opened by test): tests/integration/claim-release-on-exit-test.sh fails:"
-assert_contains "[B2] ...with its why, escaped for GitHub" "$_md" "\\[C7\\] the claim is released — expected 0, got 1"
+assert_contains "[B2] ...its quote (the file and the check), then why it failed, escaped for GitHub (audit A2)" "$_md" \
+    "tests/integration/claim-release-on-exit-test.sh \\| \\[C7\\] the claim is released — expected 0, got 1"
 assert_contains "[B3] the lens's routed finding is listed" "$_md" "RLREDTEAM-4"
 assert_eq "[B3] ...its own lens-<id>.json adds nothing" "0" "$(grep -c 'LENS PRIMARY TEXT' <<< "$_md" || true)"
 assert_eq "[B4] a passing result named otherwise is no item" "0" "$(grep -c 'PASSING DESIGN TEXT' <<< "$_md" || true)"

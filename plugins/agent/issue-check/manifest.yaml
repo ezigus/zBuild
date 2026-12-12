@@ -43,19 +43,19 @@ records:
       already-true:
         description: "the system already does what the requirement asks"
         raise_when: "never: issue-check raises it itself"
-        fields: [kinds, quote]
+        fields: [about, fix, quote]
       contradicts-adr:
         description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
         raise_when: "never: issue-check raises it itself"
-        fields: [kinds, quote]
+        fields: [about, fix, quote]
       gone:
         description: "the requirement is about code, a check, an event or a file that was removed or replaced"
         raise_when: "never: issue-check raises it itself"
-        fields: [kinds, quote]
+        fields: [about, fix, quote]
       suggest:
         description: "a requirement the issue could state instead, given the system as it is: one of a better set, made when a requirement does not hold"
         raise_when: "never: issue-check raises it itself"
-        fields: [kinds]
+        fields: [about, fix]
 
 hooks:
   run: issue_check_run

@@ -30,7 +30,7 @@ _BUILD_TRACE_OWN="traces to no design step and no finding you answered fixed"
 _build_trace_read() {
     jq -r '
         (.records // []) as $r
-        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.kinds // [])[]?.about[]?] as $a
+        | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.about | strings)] as $a
            | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
            | "H\t" + (.text | split(" traces to no design step")[0] | gsub("[\t\n]"; " "))),
           (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
@@ -68,7 +68,7 @@ _build_trace_check() {
         [[ -n "${handed[$f]+x}" ]] && { _BUILD_STEP_LINES+=("$f: (waits on design)"); continue; }
         # This finding is build's own: it cannot answer it, so it hands it to
         # design with a finding about it (ADR-077; build-step-answers BS25).
-        msg="$f traces to no design step and no finding you answered fixed — take it out, or, when it must stay, raise a finding for design about this one (about: its id, kinds: design-part) asking for a step whose areas hold it"
+        msg="$f traces to no design step and no finding you answered fixed — take it out, or, when it must stay, raise a finding for design about this one (about: its id, fix: design-part) asking for a step whose areas hold it"
         _BUILD_STEP_FINDINGS+=("$msg (an answer fixed to a finding names a file it changed under it: quote: <file> | <a line you added>)"); _BUILD_STEP_ABOUT+=("")
     done <<< "$files"
     return 0

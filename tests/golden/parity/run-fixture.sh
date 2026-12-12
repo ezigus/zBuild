@@ -58,7 +58,7 @@ elif grep -q "Your job: for each design step below" <<< "$prompt"; then
     # the check of build's answers to the design's steps (#2565; #2678: each of
     # build's change records, by its id): the line build quoted does it.
     r=""; while IFS= read -r l; do
-        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: done — holds"$'\n\n'
+        [[ "$l" =~ ^(BU[A-Z0-9]+-[0-9]+):\ done ]] && r+="${BASH_REMATCH[1]}: holds — it holds"$'\n\n'
     done <<< "$prompt"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
@@ -69,14 +69,14 @@ elif grep -q 'A report for the ' <<< "$prompt"; then
     # nothing is sent to another stage.
     # #2679: in the record form, under the lens's own prefix (its prompt names it).
     px="LC"; [[ "$prompt" =~ ([A-Z]{2})CODE:\ open\ — ]] && px="${BASH_REMATCH[1]}"
-    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"kinds: change — write the line the issue names"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
+    r="${px}FIXT: open — the fixture file holds one fixed line — ACCEPTED IF: the fixture file holds the line the issue names"$'\n'"type: finding"$'\n'"severity: low"$'\n'"category: logic"$'\n'"introduced: false"$'\n'"trigger: the build writes the fixture file"$'\n'"fix: change"$'\n'"quote: fixtures/parity-fixture.txt | parity-fixture"
     jq -n --arg r "$r" \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "You are checking whether a DESIGN" <<< "$prompt"; then
     # design's validator (#2445: design is in the fixture now that plan is
     # gone — it is where build's scope comes from; #2678: in the record form):
     # the requirement is covered, and each part holds.
-    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n\nDSADDF-1: proposed — holds' \
+    jq -n --arg r $'RQPRTY-1: holds — covered by DSFIXT-1\n\nDSFIXT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSADDF-1: holds — it holds' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "Your job: write the design" <<< "$prompt"; then
     # design (#2678): its records, in the record form, as its reply.

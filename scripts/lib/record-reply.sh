@@ -16,8 +16,8 @@
 #                                    changes a set one); a field its kind marks
 #                                    lines is given once an item, in order;
 #                                    under any answer, why / accepted if /
-#                                    quote are kept with it, and kinds: (the
-#                                    kinds that must change) re-points it
+#                                    quote are kept with it, and fix: (the
+#                                    kind that must change) re-points it
 # Every other line is text that carries on, starting "| "; a blank line ends
 # the item; the stop word is the engine's (read as the router reads it); an
 # empty reply is a problem. Anything else, an
@@ -53,25 +53,14 @@ def hastext: (. // "") | explode | any(.[]; . as $c | ([$c] | implode | test("^[
 def allfields: [$rules[].fields | keys[]] | unique;
 def linesfields: [$rules[].fields | to_entries[] | select(.value.lines == true) | .key] | unique;
 def strs: type == "array" and all(.[]; type == "string");
-# One item of a list whose kind says what each item holds (items; audit D5/F22),
-# read from its line in the order the rules give: a kind is one word, ids the
-# record ids after it, and text the rest, after a dash. What it lacks is left
-# empty, for the check of the field to name.
-def itemline($items): ws as $l
-  | ($l | capture("^(?<head>.*?)\\s+[—–-]+\\s+(?<tail>.*)$") // {head: $l, tail: null}) as $c
-  | reduce ($items | to_entries[]) as $e ({o: ($items | map_values(if . == "ids" then [] else "" end)), w: ($c.head | split(" ") | map(select(. != "")))};
-      if $e.value == "kind" then (if (.w | length) > 0 then .o[$e.key] = .w[0] | .w = .w[1:] else . end)
-      elif $e.value == "ids" then .o[$e.key] = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))]
-        | .w = [.w[] | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$") | not)]
-      else (if $c.tail != null then .o[$e.key] = ($c.tail | ws) elif (.w | length) > 0 then .o[$e.key] = (.w | join(" ")) | .w = [] else . end) end)
-  | .o;
+# A kind whose records are about another record (about holds an id): a finding.
+def isfinding($K): ($K.fields.about.holds // null) == "id";
 # A field value checked as its kind types it: a problem, or {v}.
 def fieldval($kn; $key; $val):
   $rules[$kn].fields[$key] as $spec
   | if $spec == null then {p: "a \($kn) has no field \($key)"}
     # A list its kind marks lines is one item a line (#2678): never split.
-    else (if $spec.lines == true and ($spec.items | type) == "object" then {v: [$val | itemline($spec.items)]}
-          elif $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
+    else (if $spec.lines == true then {v: [$val | ws]} else typed($spec.type; $val) end) as $tv
     | if $tv != null and deep($tv.v) then {p: "\($key) is nested more than 64 levels"}
       elif $tv == null and $spec.type == "object" and ($val | test("^\\s*\\{")) then {p: "\($key) is not JSON, or is nested more than 64 levels"}
       elif $tv == null then {p: "\($key) takes a \($spec.type)"}
@@ -135,23 +124,25 @@ def fieldval($kn; $key; $val):
         elif .ans[$id] then bad(if $mine[$id] != null then "\($id) is moved once a reply" else "\($id) is answered once a reply" end)
         elif ($hdr.text | hastext | not) then bad(if $mine[$id] != null then "a move needs its text" else "an answer needs its text" end)
         elif $mine[$id] != null then $mine[$id] as $r | $rules[$r.kind] as $K
-          # A holds note is the check'"'"'s status on the record (rec_held): a
-          # writing call never states it (#2678).
-          | if $hdr.state == $r.state and ($S.closes != true) and ($hdr.text | test("^\\s*holds\\b"; "i"))
-              then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
-            # A finding its own check raised is answered by its writing call, as
-            # another stage'"'"'s is (ADR-072 §5, decided with the user 2026-12-07):
-            # the check is shown the answer and decides; the answer closes nothing.
-            elif ($S.closes != true) and (($r.fields.type // "") == "own-check") and (($r.fields.check // "") | startswith("validator:"))
-                 and (($K.answers // []) | index($hdr.state)) != null
-              then .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
-              | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
-            elif $hdr.state == $r.state then .ops += [{op: "note", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
+          # A word its kind answers with, not one of its states, is an answer
+          # to its own record (audit A2): holds is the status its check states
+          # (rec_held), never its writing call; a finding of its own is
+          # answered by its writing call, as one of another stage is (ADR-072 §5),
+          # and the check that raised it decides — the answer closes nothing.
+          | if (($K.answers // []) | index($hdr.state)) != null and ($K.states | index($hdr.state)) == null then
+              (if (isfinding($K) | not) and ($S.closes != true)
+                 then bad("holds is a check'"'"'s status: only your stage'"'"'s check states it, once it judges \($id)") | .ans[$id] = true
+               elif isfinding($K) and $S.closes == true
+                 then bad("\($id) is a finding of your stage: your check closes it or keeps it, never answers it") | .ans[$id] = true
+               else .ops += [{op: "answer", id: $id, kind: $r.kind, state: $hdr.state, seen: $r.state, of: $m.of[$id], after: $m.after[$id], text: $hdr.text, note: {}, line: $k}]
+                 | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end)
+            # Said again in the state it is in: new words are a change (no notes, F3).
+            elif $hdr.state == $r.state then .ops += [{op: "reword", id: $id, at: $r.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"}
             elif ([$K.moves[] | select(.to == $hdr.state and (.from | index($r.state)) != null)] | length) == 0
               then bad("no move for \($id) from \($r.state) to \($hdr.state); \(movesfrom($K; $r.state))") | .ans[$id] = true
             # #2677 step 8: only the stage'"'"'s validator closes its findings.
-            elif $K.fields.kinds.items != null and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
+            elif isfinding($K) and ($K.closed | index($hdr.state)) != null and ($S.closes != true)
               then bad("\($id) is a finding: only your stage'"'"'s validator closes it, once it sees the problem gone") | .ans[$id] = true
             else .ops += [{op: "move", id: $id, at: $r.state, to: $hdr.state, note: {text: $hdr.text}, line: $k}]
               | .ans[$id] = true | .cur = (.ops | length - 1) | .last = {at: "text"} end
@@ -169,7 +160,7 @@ def fieldval($kn; $key; $val):
     elif .skip then
       (if $cont then .
        elif $isfield then
-         (if .skipans and (notekeys + ["kinds"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"]
+         (if .skipans and (notekeys + ["fix"] | index($fkey)) == null then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"]
           elif (notekeys + allfields + ["kind"] | index($fkey)) == null then .probs += ["line \($k): no kind has a field \($fkey)"]
           else . end)
        else .probs += ["line \($k): not in the form: a record line is <id or code>: <state> — <text>; a field, <field>: <value>; text that carries on starts with a bar and a space, a blank one is a lone bar"] end)
@@ -181,25 +172,24 @@ def fieldval($kn; $key; $val):
         | if $op.op == "new" then
             if $fkey == "kind" then .ops[.cur].kindline = {kind: ($fc.val | ws), line: $k} | .last = null
             else .ops[.cur].rawf += [{key: $fkey, val: $fc.val, line: $k}] | .last = {at: "rawf", j: (.ops[.cur].rawf | length - 1)} end
-          # Under an answer, kinds: names the kinds that must change (a not-mine
-          # re-points its finding, #2677 step 4): each a kind of the rules.
+          # Under an answer, fix: names the one kind that must change (a not-mine
+          # re-points its finding, #2677 step 4; audit A2): a kind of the rules.
           # An answer to its own check'"'"'s finding goes to that check alone.
-          elif $op.op == "answer" and $fkey == "kinds" and $mine[$op.id] != null then
-            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no kinds"] | .last = null
-          elif $op.op == "answer" and $fkey == "kinds" then
-            ($fc.val | split(",") | map(ws) | map(select(. != ""))) as $ks
-            | ([$ks[] | select($rules[.] == null)]) as $bad
-            | if ($bad | length) > 0 then .probs += ["line \($k): kinds names no kind of the rules: \($bad | join(", "))"] | .last = null
-              else .ops[.cur].note.kinds = $ks | .last = null end
+          elif $op.op == "answer" and $fkey == "fix" and $mine[$op.id] != null then
+            .probs += ["line \($k): \($op.id) is your own check'"'"'s finding: your answer goes to your check alone, with no fix"] | .last = null
+          elif $op.op == "answer" and $fkey == "fix" then
+            ($fc.val | ws) as $fx
+            | if $rules[$fx] == null then .probs += ["line \($k): an answer'"'"'s fix is a kind of the rules"] | .last = null
+              else .ops[.cur].note.fix = $fx | .last = null end
           # Under a move of the stage'"'"'s own record, a note key the kind has as an empty field fills it.
           elif (notekeys | index($fkey)) != null and ($op.op == "answer" or $rules[$mine[$op.id].kind].fields[$fkey] == null
                   or (($mine[$op.id].set | index($fkey)) != null and ($S.edits != true)))
             then .ops[.cur].note[$fkey] = $fc.val | .last = {at: "note", key: $fkey}
-          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and kinds"] | .last = null
+          elif $op.op == "answer" then .probs += ["line \($k): under an answer to another stage'"'"'s record, only why, accepted if, quote and fix"] | .last = null
           # Kept raw and typed once the reply is read, as a new record'"'"'s are, so a
           # wrapped list or object joins first.
           # A finding'"'"'s fields are what its check counts on: the check'"'"'s alone.
-          elif $rules[$mine[$op.id].kind].fields.kinds.items != null and ($S.closes != true)
+          elif isfinding($rules[$mine[$op.id].kind]) and ($S.closes != true)
             then .probs += ["line \($k): \($fkey) of \($op.id) is a finding'"'"'s field: only your stage'"'"'s check changes it"] | .last = null
           elif ($mine[$op.id].set | index($fkey)) != null and ($S.edits != true) then .probs += ["line \($k): \($fkey) of \($op.id) is set already"] | .last = null
           # A lines field given again under the same move: one more item.
@@ -230,15 +220,10 @@ def fieldval($kn; $key; $val):
         elif $o.state != $rules[$kn].initial and ([$rules[$kn].moves[] | select(.to == $o.state and (.from | index($rules[$kn].initial)) != null)] | length) == 0
           then .probs += ["line \($o.line): a new \($kn) starts \($rules[$kn].initial), not \($o.state)"]
         # A finding made closed was never open for its check to judge.
-        elif $rules[$kn].fields.kinds.items != null and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
+        elif isfinding($rules[$kn]) and ($rules[$kn].closed | index($o.state)) != null and ($S.closes != true)
           then .probs += ["line \($o.line): a new \($kn) closed is your stage'"'"'s check'"'"'s: raise it \($rules[$kn].initial)"]
         else reduce $o.rawf[] as $f (.ops[$i].fields = {};
             fieldval($kn; $f.key; $f.val) as $fv
-            # A stage whose hook fills in what an entry is about (fills_about:
-            # the lens, from its quote) takes an entry that names no record.
-            | (if $fv.p != null and $S.fills_about == true and ($fv.p | contains("names the ids of the records it is about"))
-                 and $rules[$kn].fields[$f.key].items != null
-               then {v: [$f.val | itemline($rules[$kn].fields[$f.key].items)]} else $fv end) as $fv
             | if $fv.p != null then .probs += ["line \($f.line): \($fv.p)"]
               elif $rules[$kn].fields[$f.key].lines == true then .ops[$i].fields[$f.key] = ((.ops[$i].fields[$f.key] // []) + $fv.v)
               else .ops[$i].fields[$f.key] = $fv.v end)
@@ -249,9 +234,7 @@ def fieldval($kn; $key; $val):
     .ops[$i] as $o
     | if $o.op != "field" then . else
       ($rules[$mine[$o.id].kind].fields[$o.field]) as $fs
-      | (if $fs.lines == true and ($fs.items | type) == "object"
-         then {v: [$o.items[] | itemline($fs.items)]} | (fielderr($rules[$mine[$o.id].kind]; $mine[$o.id].kind; $o.field; .v) as $e | if $e != null then {p: $e} else . end)
-       elif $fs.lines == true then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
+      | (if $fs.lines == true then {v: [$o.items[] | ws]} else fieldval($mine[$o.id].kind; $o.field; $o.raw) end) as $fv
       # The record as it will be, for the stage'"'"'s hold to check as a new one.
       | ((.acc[$o.id] // $mine[$o.id].fields) + {($o.field): $fv.v}) as $nf
       | if $fv.p != null then .probs += ["line \($o.line): \($fv.p)"]
@@ -286,7 +269,7 @@ zb_record_form_v() {
 
 # zb_record_answer_form_v <var> <own kinds> [line under fixed] — the answer
 # lines every stage that answers findings is shown, in one wording (#2678): the
-# three answer words, and the kinds: line under a not mine naming the kinds that
+# three answer words, and the fix: line under a not mine naming the kind that
 # must change — those of the stages that fix code, tests and the design, the
 # answering stage's own (space separated) left out — and that a finding its own
 # check raised is answered the same way (ADR-072 §5).
@@ -298,7 +281,7 @@ zb_record_answer_form_v() {
     _zraf="<its id>: fixed — <what you changed>${3:+$'\n'$3}
 <its id>: wrong — <why it does not hold>
 <its id>: not-mine — <why your job cannot fix it>
-kinds: <the kind that must change: $ks>
+fix: <the kind that must change: $ks>
 A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
 }
 
@@ -316,7 +299,7 @@ zb_rec_reply_ops_v() {
     fi
     local -a _rf=("$_ZB_REC_RULES"/*.json)
     [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
-    _res="$(jq -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
+    _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
         --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
         "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }

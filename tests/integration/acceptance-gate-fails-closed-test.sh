@@ -43,7 +43,7 @@ _lib_without() {
     local name="$1" missing="$2"
     local dir="$TEST_TEMP_DIR/lib-$name"
     mkdir -p "$dir"
-    cp "$REPO_ROOT"/scripts/lib/*.sh "$dir/"
+    cp "$REPO_ROOT"/scripts/lib/*.sh "$dir/"; mkdir -p "$dir/records"; cp "$REPO_ROOT"/config/records/*.json "$dir/records/"   # as the snapshot is made
     [[ -n "$missing" ]] && rm -f "$dir/$missing"
     printf '%s' "$dir"
 }

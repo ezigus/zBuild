@@ -10,7 +10,6 @@
 # kind() (_ZB_REC_JQ_RULES). One definition for zb_rec_check and the engine's
 # check of every output after a stage (core/plugin-registry/output-format.sh).
 _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
-  | ([$st.records | arrays | .[] | objects | .id | strings | {key: ., value: true}] | from_entries) as $own
   | $st
       | (if .schema != 2 then "its schema is not 2" else empty end),
         (if (.by | type) != "string" then "it names no stage (by)" elif (.by | test("^[a-z][a-z0-9_-]*\\z") | not) then "its by is not a stage name" else empty end),
@@ -29,8 +28,8 @@ _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
             elif ($r.text | type) != "string" or any($r.history[]; type != "object")
               then "\($r.id): its text must be text and each history entry an object"
             elif ($r.state | type) != "string" or any($r.history[]; (.state | type) != "string") then "\($r.id): its state must be text, in its history too"
-            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "") or ([$r.history | range(1; length) as $j | select(.[$j].noted == true and .[$j].state != .[$j - 1].state)] | length > 0)
-              then "\($r.id): each history entry carries a text stamp, and a note keeps the state before it"
+            elif any($r.history[]; (.stamp | type) != "string" or .stamp == "")
+              then "\($r.id): each history entry carries a text stamp"
             else kind($r.kind) as $K
           | if $K == null then "\($r.id): unknown kind \($r.kind)"
             elif ($K.states | index($r.state)) == null then "\($r.id): a \($r.kind) has no state \($r.state)"
@@ -43,7 +42,6 @@ _ZB_REC_JQ_CHECK="$_ZB_REC_JQ_ITEMS"'def rec_problems: . as $st
         (.answers | arrays | .[] | . as $a
           | if ($a | type) != "object" or ($a.id | type) != "string" then "an answer: it must be an object with a text id"
             elif $a.by != $st.by then "an answer to \($a.id): by \($a.by), not this file'"'"'s \($st.by)"
-            elif $own[$a.id] then "an answer to \($a.id): the file'"'"'s own record"
             elif ($a.of | type) != "string" or ($a.after | type) != "string" then "an answer to \($a.id): it names no record it answered (of, after)"
             else (if ($a.kind | type) == "string" then kind($a.kind) else null end) as $K
             | if $K == null then "an answer to \($a.id): unknown kind \($a.kind)"
@@ -124,13 +122,12 @@ zb_rec_rules_check() {
                else $K.answers | group_by(.)[] | select(length > 1) | "\($k): answer \(.[0]) is given twice" end),
               ($K.fields | if type != "object" or any(.[]; type != "object") then "\($k): its fields must be an object of {type}"
                else (keys[] | select(isfield | not) | "\($k): field \(.) is not a word"),
-                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "items") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
-                 # What each item of a list holds (audit D5/F22): a kind of the rules, the
-                 # ids of records (never none), or text; on a list field only.
-                 (to_entries[] | select(.value | has("items")) as $e
-                  | if $e.value.type != "array" or ($e.value.items | type) != "object" then "\($k): field \($e.key) says what its items hold, and only a list (array) field does"
-                    elif ($e.value.items | length) == 0 then "\($k): field \($e.key) says what its items hold, and names nothing"
-                    else $e.value.items | to_entries[] | select(.value | IN("kind", "ids", "text") | not) | "\($k): field \($e.key) item \(.key) holds no kind, ids or text" end),
+                 (to_entries[] | (.value | keys[] | select(IN("type", "lines", "holds") | not)) as $x | "\($k): field \(.key) holds \($x), not a key of the rules"),
+                 # What a text field holds (audit A2): the id of one record, or a kind of the rules.
+                 (to_entries[] | select(.value | has("holds")) as $e
+                  | if $e.value.type != "string" then "\($k): field \($e.key) says what it holds, and only a text (string) field does"
+                    elif ($e.value.holds | IN("id", "kind") | not) then "\($k): field \($e.key) holds \($e.value.holds | tostring): it holds an id or a kind"
+                    else empty end),
                  # A list written one item a line (#2678): on a list field, and only true.
                  (to_entries[] | select(.value | has("lines")) | select(.value.lines != true or .value.type != "array")
                   | "\($k): field \(.key) is marked lines, and only a list (array) field is"),

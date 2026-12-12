@@ -25,8 +25,8 @@ description: |
   end, against the issue itself.
   Its judgements are records (#2679, ADR-077): each requirement and limit it
   is shown holds, or is a finding of its own about it by its id; every open
-  one is judged each run. A finding names the kinds that must change, and
-  goes to the stages that create them, who answer it.
+  one is judged each run. A finding names the kind that must change, and
+  goes to the stage that creates it, who answers it.
 
 hooks:
   run: issue_acceptance_run
@@ -81,19 +81,19 @@ records:
       unmet:
         description: "a requirement of the issue the change does not meet in full, judged against the issue's own words"
         raise_when: "never: issue-acceptance raises it itself"
-        fields: [kinds, quote, unchecked?]
+        fields: [about, fix, quote, unchecked?]
       broken-limit:
         description: "a limit of the issue (something the change must not do) that code the change adds or changes breaks"
         raise_when: "never: issue-acceptance raises it itself"
-        fields: [kinds, quote, unchecked?]
+        fields: [about, fix, quote, unchecked?]
       unasked:
         description: "a part of the change no requirement asks for; it is taken out of the change"
         raise_when: "never: issue-acceptance raises it itself"
-        fields: [kinds, quote, unchecked?]
+        fields: [about, fix, quote, unchecked?]
       question:
         description: "words of the issue that could be read two ways, with the reading the judgement assumed"
         raise_when: "never: issue-acceptance raises it itself"
-        fields: [kinds, quote, unchecked?]
+        fields: [about, fix, quote, unchecked?]
 
 outputs:
   # Its result names no topic: its findings are records, and go to the stages

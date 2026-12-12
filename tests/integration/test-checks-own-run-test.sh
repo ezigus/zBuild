@@ -67,7 +67,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$A/test-results.json" 2>/dev/null || echo MISSING)"
-    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.quote // "") != "" then " — \(.fields.quote)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
+    FINDINGS="$(jq -r '.records[]? | select(.state == "open") | "\(.text)\(if (.fields.failure // "") != "" then " — \(.fields.failure)" else "" end)"' "$A/test-records.json" 2>/dev/null || true)"
 }
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -137,9 +137,9 @@ assert_eq "[R6] build is not shown it" "0" "$(grep -cF -- "${_ap:0:40}" <<< "$_p
 # finding: the reason is one item, not one per line (#2428 review).
 acceptance_gate_run() { stage_result_write "$ZBUILD_ARTIFACT_DIR/acceptance-gate-result.json" fail $'line one\nline two'; }
 _test_own_checks test "$S/pipeline-state.json" "$A/test-results.json" "$R" >/dev/null 2>&1
-_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.quote)|\(.[0] | [.fields.kinds[]?.kind] | unique | join(","))"' "$A/test-records.json" 2>/dev/null)"
+_r7="$(jq -r '[.records[] | select(.fields.check == "acceptance: failed")] | "\(length)|\(.[0].fields.failure)|\([.[].fields.fix | splits(" +")] | unique | join(","))"' "$A/test-records.json" 2>/dev/null)"
 # #2569 (review), #2677: nothing says what must change, so every stage that can is shown it.
-assert_eq "[R7] a two-line reason is one finding, holding both lines, for every stage that can fix" \
+assert_eq "[R7] a two-line reason is one finding, naming every kind that can fix it, holding both lines" \
     "1|the acceptance check failed: line one line two|change,design-part,test" "$_r7"
 
 # ── R5 ───────────────────────────────────────────────────────────────────────

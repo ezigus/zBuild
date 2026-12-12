@@ -75,14 +75,14 @@ print_test_section "G3–G5: design's check"
     RF="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQPLAT-1","text":"the probe works on macOS"}]}')"
     _mk() { zb_test_design "$(mktemp -d "$TEST_TEMP_DIR/g3.XXXXXX")" $'DSPROB: proposed — the probe gives a mode on macOS\ntype: spec\ntag: code\nrequirements: RQPLAT-1\nparts: Given: ZBUILD_PLATFORM=macos is exported before scripts/lib/compat.sh is sourced\nparts: When: the probe runs\nparts: Then: it gives the file mode'; }
     route_to_model() { printf '%s' "$2" > "$_P"; printf '%s\n' "$_R"; }
-    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSPROB-1: proposed — holds'
+    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSPROB-1: holds — it holds'
     D="$(_mk)"; _design_validate "$D" "$RF" "" "" "" T2
     echo "G3|$(tr -s '[:space:]' ' ' < "$_P")"
-    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSCHCK: open — Given: needs cleanup — ACCEPTED IF: x'$'\n''check: needs_cleanup'$'\n''kinds: change DSPROB-1 — fix it'$'\n''quote: is exported before'
+    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSCHCK: open — Given: needs cleanup — ACCEPTED IF: x'$'\n''check: needs_cleanup'$'\n''about: DSPROB-1'$'\n''quote: is exported before'
     D="$(_mk)"; _design_validate "$D" "$RF" "" "" "" T2; echo "G4|${_DESIGN_VAL_OUTCOME:-}"
-    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSCHCK: open — Given: it says how a test sets the platform — ACCEPTED IF: the platform is macOS when the library loads'$'\n''check: how'$'\n''kinds: change DSPROB-1 — fix it'$'\n''quote: ZBUILD_PLATFORM=macos is exported before scripts/lib/compat.sh is sourced'
+    _R='RQPLAT-1: holds — covered by DSPROB-1'$'\n\n''DSCHCK: open — Given: it says how a test sets the platform — ACCEPTED IF: the platform is macOS when the library loads'$'\n''check: how'$'\n''about: DSPROB-1'$'\n''quote: ZBUILD_PLATFORM=macos is exported before scripts/lib/compat.sh is sourced'
     D="$(_mk)"; _design_validate "$D" "$RF" "" "" "" T2
-    echo "G5|$(jq -r '[.records[] | select(.fields.check == "validator:how")][0] | "\(([.fields.kinds[]?.about[]][0]))|\(.text)"' "$D")"
+    echo "G5|$(jq -r '[.records[] | select(.fields.check == "validator:how")][0] | "\(.fields.about)|\(.text)"' "$D")"
 ) > "$TEST_TEMP_DIR/g3.out" 2>/dev/null
 J="$TEST_TEMP_DIR/g3.out"
 if [[ "$(_l "$J" G3)" == *needs_cleanup* ]]; then assert_fail "[G3] the check no longer asks needs_cleanup" "it still does"

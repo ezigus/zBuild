@@ -15,7 +15,10 @@ declare -p ZB_REC_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../..
 # its own program (no process of its own), named by kind (a stage names no
 # other stage, ADR-055 §1): rq a requirement (a limit too), rq_open one still
 # to be met (open, or to be judged again), rq_listed one of those that is not a
-# limit; it_current the issue text in force.
+# limit; it_current the issue text in force; it_about($q), of a list of
+# records, the id of the current issue text whose latest words or parts hold
+# $q (spaces aside), else the first current one: what a question quoting $q is about
+# (audit A2: a finding is about one record).
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_REQUIREMENT_JQ='def rq: .kind == "requirement";
 def rq_open: rq and (.state == "open" or .state == "rejudge");
@@ -23,6 +26,9 @@ def rq_listed: rq_open and .fields.limit != true;
 '
 # shellcheck disable=SC2034  # read by other stages, after zb_reader_load
 ZB_ISSUE_TEXT_JQ='def it_current: .kind == "issue-text" and .state == "current";
+def it_about($q): ($q | tostring | gsub("\\s+"; " ")) as $w | [.[]? | objects | select(it_current)] as $c
+  | (([$c[] | select(((([.history[]? | .text // empty] | last) // .text | tostring) + " " + ((.fields.parts // []) | map(tostring) | join(" ")))
+        | gsub("\\s+"; " ") | contains($w))][0]) // $c[0]) | .id;
 '
 
 # acceptance_requirements_list <intake-records.json>  (#2306, ADR-070 §4; #2678)
@@ -34,7 +40,7 @@ acceptance_requirements_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
     # #2550 (ADR-070 §1): a limit is not a requirement — acceptance_limits_list.
-    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
+    jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit != true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_limits_list <intake-records.json>  (#2550, ADR-070 §1; #2678)
@@ -43,7 +49,7 @@ acceptance_requirements_list() {
 acceptance_limits_list() {
     local f="${1:-}"
     [[ -n "$f" && -s "$f" ]] || return 0
-    jq -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
+    jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(.kind == "requirement" and .state != "removed" and .fields.limit == true) | "- \(.id): \(rec_words)"' "$f" 2>/dev/null || true
 }
 
 # acceptance_terms_v <var> <intake result> — the issue's ## Terms, word for word (#2555, ADR-070; #2678: in intake's result, data.terms); no fork without them.

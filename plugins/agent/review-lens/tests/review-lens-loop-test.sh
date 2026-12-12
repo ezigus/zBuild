@@ -3,13 +3,13 @@
 # (#2433, ADR-038, ADR-040, ADR-071 §1).
 #
 #   R1 [change]: the lens charter defines the four severity levels, once, and
-#                asks each finding what must change (#2679: its kinds — change,
+#                asks each finding what must change (#2679: its fix — change,
 #                test, design-part, issue-text)
 #   R1b [change]: each lens's own job text gives an example of each level for
 #                 that lens (#2548: no longer its persona's)
 #   R2 [change]: with fail_on [medium, high, critical], an introduced medium
 #                finding fails the lens; a low one, or a pre-existing one, does not
-#   R3 [change]: (#2679) each finding is a record naming the kinds that must
+#   R3 [change]: (#2679) each finding is a record naming the kind that must
 #                change — the code (change), a test, or the design (design-part)
 #                — so it goes to the stage that creates that kind; one that does
 #                not send the run back is kept too; the lens has no findings
@@ -71,7 +71,7 @@ assert_contains "R1: critical is defined" "$_p" '`critical`: the change makes th
 assert_contains "R1: high is defined" "$_p" '`high`: the change is wrong on a path the issue cares about, or breaks something it should not touch.'
 assert_contains "R1: medium is defined" "$_p" '`medium`: the change works, but a realistic case gets it wrong, a test does not prove what it claims, or the design leaves a gap that will cause the next bug.'
 assert_contains "R1: low is defined" "$_p" '`low`: style, wording, a small inefficiency, or hardening against an unlikely case.'
-assert_contains "R1: each finding says what must change" "$_p" 'kinds: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong>'
+assert_contains "R1: each finding says what must change" "$_p" 'fix: <what must change: change (the code), test, design-part, or issue-text when the issue itself is wrong>'
 assert_contains "R1: issue-text means the issue itself is wrong" "$_p" '`issue-text`: the issue itself is wrong'
 assert_eq "R1: the prompt no longer calls the report advisory" "0" "$(grep -ci 'advisory' <<< "$_p" || true)"
 
@@ -94,8 +94,8 @@ assert_eq "R2: a pre-existing finding does not" "pass" "$(_out r2c .outcome)"
 # ─── R3 ──────────────────────────────────────────────────────────────────────
 _lens r3 "$(_f medium true code "the code misses ne")" "$(_f high true test "the test proves nothing")" \
          "$(_f medium true design "the design leaves the empty op open")" "$(_f low true design "a design nit")"
-# #2679: each fix word is the kinds on the finding's record.
-_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | [.fields.kinds[].kind] | join(",")][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
+# #2679: each fix word is the fix on the finding's record.
+_k() { jq -r --arg m "$2" '[.records[] | select(.text | startswith($m)) | .fields.fix][0] // ""' "$artifact_dir/lens-$1-records.json" 2>/dev/null; }
 assert_eq "R3: a code finding names the change" "change" "$(_k r3 "the code misses ne")"
 assert_eq "R3: a test finding names the test" "test" "$(_k r3 "the test proves nothing")"
 assert_eq "R3: a design finding names the design" "design-part" "$(_k r3 "the design leaves the empty op open")"

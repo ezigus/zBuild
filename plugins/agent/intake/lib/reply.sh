@@ -11,7 +11,7 @@
 #     "Do not" or "Never", none names one of the issue's own items (R1); not
 #     the issue's own words is asked again once, then kept and noted;
 #   - a question is a finding with the issue's words quoted (quote:) and the
-#     reading it took (ASSUMED:); intake fills its type, kinds and about; one
+#     reading it took (ASSUMED:); intake fills its type, fix and about; one
 #     in the wrong form is asked again once, then left out and noted;
 #   - a requirement is removed with its why; a limit only once the issue no
 #     longer states its words; only intake's edit check moves one to rejudge;
@@ -30,6 +30,8 @@ _ZBUILD_INTAKE_REPLY_LOADED=1
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
+# shellcheck source=./reader.sh
+declare -p ZB_ISSUE_TEXT_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/reader.sh"
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 
@@ -51,7 +53,7 @@ _ireq_shown_v() {
 _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
     _ivm=""; _ivv=""; _ivo=""
-    _o="$(jq -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
+    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                     or (.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")))] as $c
         | [($c | map(.id) | join(" ")),
            ([$c[] | select(.state == "rejudge") | .id] | join(" ")),
@@ -126,7 +128,7 @@ _ireq_hold() {
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each question's quote, each limit's words, each answer's quote
     # and each requirement's words.
-    out="$(jq -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$recs[] | select(.kind == "issue-text" and .state == "current")]) as $tx
@@ -150,10 +152,10 @@ _ireq_hold() {
             elif $o.op == "new" and $o.kind == "finding" then
               if ($o.fields.quote // "") == "" then .qsoft += ["line \($o.line): \($o.code) is a question: quote the issue'"'"'s unclear words under it, quote: <the words>"]
               elif ($o.text | test("ASSUMED:"; "i") | not) then .qsoft += ["line \($o.line): \($o.code) is a question and has no ASSUMED: give the readings you see and the one you act on, ASSUMED: <the reading>"]
-              else ([([$tx[] | select(.fields.parts | join("\n") | contains($o.fields.quote)) | .id] | first) // ($tx[0].id // empty)]) as $ab
-                # A question is about the issue text it quotes (audit D5/F22: never none).
-                | if ($ab | length) == 0 then .qsoft += ["line \($o.line): \($o.code) is a question, and there is no issue text for it to be about: leave it out"]
-                  else .qs += [$o | .fields = (.fields + {type: "question", kinds: [{kind: "issue-text", about: $ab, text: "say which reading the issue means"}]})] end end
+              else ($tx | it_about($o.fields.quote)) as $ab
+                # A question is about the issue text it quotes (audit D5/F22, A2: one, never none).
+                | if $ab == null then .qsoft += ["line \($o.line): \($o.code) is a question, and there is no issue text for it to be about: leave it out"]
+                  else .qs += [$o | .fields = (.fields + {type: "question", fix: "issue-text", about: $ab})] end end
             elif $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "removed" then
               if $call == "check" and $r.fields.limit == true then .hard += ["line \($o.line): \($o.id) is a limit — something the change must not do — and the check never removes one"]
               else .ops += [$o | .note = {why: ($o.note.text // "")}]
@@ -162,12 +164,9 @@ _ireq_hold() {
               .hard += ["line \($o.line): \($o.id): intake moves a requirement to rejudge itself, when the issue'"'"'s words for it change"]
             elif $call == "write" and $o.op == "move" and $r != null and $r.kind == "requirement" and $o.to == "open" then .ops += [$o]
             # New words for a held requirement: a change, which starts it over
-            # (ADR-077 §7) — moved to rejudge and back to open, the words with
-            # the move; the same words change nothing.
-            elif $call == "write" and $o.op == "note" and $r != null and $r.kind == "requirement" then
-              if ($o.note.text // "") == words($r) then .
-              elif $r.state == "open" then .ops += [{op: "move", id: $o.id, at: "open", to: "rejudge", line: $o.line}, {op: "move", id: $o.id, at: "rejudge", to: "open", note: $o.note, line: $o.line}]
-              else .ops += [{op: "move", id: $o.id, at: "rejudge", to: "open", note: $o.note, line: $o.line}] end
+            # (ADR-077 §7; audit A2: a rewording is a change of its own); the
+            # same words change nothing.
+            elif $call == "write" and $o.op == "reword" and $r != null and $r.kind == "requirement" then .ops += [$o]
             elif $call == "check" and $o.op == "move" and $r != null and $r.kind == "finding" and $o.to == "closed" then
               (($o.note.text // "") | capture("^\\s*answered\\s*:\\s*(?<q>.*)$"; "i").q // null) as $q
               | if $q == null and (($o.note.text // "") | test("^\\s*not needed\\s*:"; "i") | not) then

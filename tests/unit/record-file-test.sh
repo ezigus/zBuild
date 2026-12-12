@@ -17,14 +17,16 @@
 #             missing or behind is not believed, 15 digits and no more; a code
 #             of another prefix than the file's, or not of the form, is refused
 # F3 [change] a file holds one stage's records: a write by another is refused
-# F4 [change] the raiser moves, notes and sets fields by its kind's rules; a
+# F4 [change] the raiser moves, rewords and sets fields by its kind's rules; a
 #             refused change is named, lists the moves there are, and leaves
 #             the file as it was
 # F5 [change] an answer to another stage's record, made from the message that
 #             carried it: one of its kind's words, the state seen, the record it
 #             answered (raised when, its text) and the text kept, with run and
-#             try; an answer to one's own record, to a record not carried, a word
-#             the kind lacks, or a message zb_rec_message did not make is refused
+#             try; an answer to an id of its own prefix its file no longer
+#             holds, to a record not carried, a word the kind lacks, or a message
+#             zb_rec_message did not make is refused (its own record it may
+#             answer: audit A2, record-history-test H5, H6)
 # F6 [change] a batch is all or none, naming the change refused; a write is one
 #             jq and one mv (mkdir once for a new folder); text of any length
 #             and markdown are stored as written
@@ -34,7 +36,7 @@
 #             empty file is such a file; zb_rec_check names each fault
 # F8 [change] (#2678) the file says when what it asks last changed ("asked":
 #             the stamp of that write): a record's words, state or fields; never
-#             an answer, a finding, or a note that leaves the words as they were
+#             an answer (a status among them), a finding, or its words said again
 # F9 [change] (#2550, #2678) a new record given the highest number its code
 #             has taken elsewhere ("taken": the repository's test tags) is
 #             numbered past it, and its counter goes on from there
@@ -162,11 +164,11 @@ assert_eq "[F4] a move the kind does not have is refused" "1" "$_rc"
 assert_contains "[F4] naming the moves there are from that state" "$(cat "$T/f4b.err")" "no move for TELOCK-1 from closed to confirmed; moves from closed: open"
 zb_rec_move "$F" test TENONE-1 closed 2> "$T/f4c.err"; _rc=$?
 assert_eq "[F4] an unknown record is refused, named" "1|yes" "$_rc|$(_yes grep -q 'no record TENONE-1' "$T/f4c.err")"
-zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "open", "note": {"text": "still open: no trap yet"}}]' > /dev/null
-assert_eq "[F4] a note keeps the state and joins the history, marked and stamped" "open|true|still open: no trap yet|string" \
+zb_rec_apply "$F" test '[{"op": "reword", "id": "TELOCK-2", "at": "open", "note": {"text": "still open: no trap yet"}}]' > /dev/null
+assert_eq "[F4] new words keep the state and join the history, stamped, unmarked" "open|null|still open: no trap yet|string" \
     "$(_get "$F" TELOCK-2 '"\(.state)|\(.history[-1].noted)|\(.history[-1].text)|\(.history[-1].stamp | type)"')"
-zb_rec_apply "$F" test '[{"op": "note", "id": "TELOCK-2", "at": "closed", "note": {"text": "x"}}]' 2> "$T/f4d.err"; _rc=$?
-assert_eq "[F4] a note on a state the record has left is refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-2 is open now, not closed' "$T/f4d.err")"
+zb_rec_apply "$F" test '[{"op": "reword", "id": "TELOCK-2", "at": "closed", "note": {"text": "x"}}]' 2> "$T/f4d.err"; _rc=$?
+assert_eq "[F4] new words on a state the record has left are refused" "1|yes" "$_rc|$(_yes grep -q 'TELOCK-2 is open now, not closed' "$T/f4d.err")"
 zb_rec_field "$F" test TELOCK-2 severity '"medium"'
 assert_eq "[F4] the raiser sets a field of its kind" "medium" "$(_get "$F" TELOCK-2 .fields.severity)"
 zb_rec_field "$F" test TELOCK-2 colour '"red"' 2> "$T/f4e.err"; _rc=$?
@@ -195,33 +197,36 @@ assert_eq "[F5] it names the record it answered by the record's stamp, never its
 assert_eq "[F5] the answered record is untouched: only its raiser changes it" "open" "$(_get "$F" TELOCK-2 .state)"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "and again, a later try"
 assert_eq "[F5] a stage may answer the same record again" "2" "$(jq '.answers | length' "$B")"
-zb_rec_answer "$F" test "$_m5" TELOCK-2 fixed "my own" 2> "$T/f5.err"; _rc=$?
-assert_eq "[F5] an answer to one's own record is refused" "1|yes" "$_rc|$(_yes grep -q "TELOCK-2 is test's own record: move or note it" "$T/f5.err")"
 # A file put back from a copy older than a message: its stage still answers none of its own.
 _pb="$T/putback.json"; zb_rec_new_v _id "$_pb" test finding TEFIND "one"; zb_rec_new_v _id "$_pb" test finding TEFIND "two"
 _mpb="$(zb_rec_message engine test "TEFIND-2" "" "$_pb")"; jq -c 'del(.records[1]) | .next.TEFIND = 2' "$_pb" > "$_pb.x" && mv "$_pb.x" "$_pb"
 zb_rec_answer "$_pb" test "$_mpb" TEFIND-2 fixed "mine once" 2> "$T/f5p.err"; _rc=$?
 assert_eq "[F5] an id of the stage's own prefix is never answered, though its file no longer holds it" "1|yes" \
-    "$_rc|$(_yes grep -q "TEFIND-2 is test's own record: move or note it" "$T/f5p.err")"
+    "$_rc|$(_yes grep -q "TEFIND-2 is test's own record and its file no longer holds it" "$T/f5p.err")"
 _id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 fixed "a new file knows no prefix yet" > /dev/null
 zb_rec_new_v _id "$_pn" test finding TEFIND "a"; zb_rec_new_v _id2 "$_pn" test finding TEFIND "b"; _rc=$?
 assert_eq "[F5] a new record never takes an id the file already holds an answer to" "0|TEFIND-3 TEFIND-4" "$_rc|$_id $_id2"
-# #2677 step 4: "not mine" re-points a finding: to the records it names
-# (about, their ids) or, with none, to the kinds that must change (kinds).
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "the design must change: no test can see the lock" '{"kinds": ["design-part"]}'
-assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (kinds)" "not-mine|design-part" \
-    "$(jq -r '.answers[-1] | "\(.state)|\(.kinds | join(","))"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": ["TELOCK-1"]}'
-assert_eq "[F5] ...or to the records it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about | join(","))"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": [{"kind": "the Design!", "about": ["DSSTEP-1"], "text": "fix it"}]}' 2> "$T/f5f.err"; _rc=$?
-assert_eq "[F5] kinds that are no kind of the rules are refused, said so" "1|yes" \
-    "$_rc|$(_yes grep -q "an answer's kinds name kinds of the rules" "$T/f5f.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["not an id"]}' 2> "$T/f5a.err"; _rc=$?
+# #2677 step 4, audit A2: "not mine" re-points a finding: to the one record it
+# names (about, its id) or, with none, to the one kind that must change (fix).
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "the design must change: no test can see the lock" '{"fix": "design-part"}'
+assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (fix)" "not-mine|design-part" \
+    "$(jq -r '.answers[-1] | "\(.state)|\(.fix)"' "$B")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": "TELOCK-1"}'
+assert_eq "[F5] ...or to the record it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about)"' "$B")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "the Design!"}' 2> "$T/f5f.err"; _rc=$?
+assert_eq "[F5] a fix that is no kind of the rules is refused, said so" "1|yes" \
+    "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5f.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": ["test", "change"]}' 2> "$T/f5k.err"; _rc=$?
+assert_eq "[F5] a fix naming two kinds is refused" "1|yes" "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5k.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": "not an id"}' 2> "$T/f5a.err"; _rc=$?
 assert_eq "[F5] about that names no record id is refused, said so" "1|yes" \
-    "$_rc|$(_yes grep -q "an answer's about names record ids" "$T/f5a.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "design"}' 2> "$T/f5x.err"; _rc=$?
-assert_eq "[F5] who fixes it (fix) is no longer kept: refused as a note key" "1|yes" \
-    "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote, about and kinds" "$T/f5x.err")"
+    "$_rc|$(_yes grep -q "an answer's about is the id of one record" "$T/f5a.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["TELOCK-1", "TELOCK-3"]}' 2> "$T/f5l.err"; _rc=$?
+assert_eq "[F5] about naming two records is refused: each is its own finding" "1|yes" \
+    "$_rc|$(_yes grep -q "an answer's about is the id of one record" "$T/f5l.err")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["design-part"]}' 2> "$T/f5x.err"; _rc=$?
+assert_eq "[F5] the kinds list is no longer kept: refused as a note key" "1|yes" \
+    "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote, about and fix" "$T/f5x.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
     "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong or not-mine, not closed' "$T/f5b.err")"
@@ -241,8 +246,8 @@ assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "" 2> "$T/f5e.err"; _rc=$?
 assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
-assert_eq "[F5] an answer keeps only why, accepted if, quote, about and kinds besides its text" "1|yes" \
-    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote, about and kinds' "$T/f5g.err")"
+assert_eq "[F5] an answer keeps only why, accepted if, quote, about and fix besides its text" "1|yes" \
+    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote, about and fix' "$T/f5g.err")"
 _before="$(cat "$B")"
 for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "no of"}' \
            '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "no after"}' \
@@ -308,7 +313,8 @@ done <<'ROWS'
 [{"op":"new","kind":"finding","code":"TEREFS","text":"x","fields":{"nosuch":1}}]|a finding has no field nosuch
 [{"op":"move","id":"TEREFS-1","at":"confirmed","to":"closed"}]|TEREFS-1 is open now, not confirmed
 [{"op":"field","id":"TEREFS-1","field":"severity","value":"low","fresh":true}]|severity of TEREFS-1 is set already
-[{"op":"note","id":"TEGONE-1","at":"open","note":{"text":"x"}}]|no record TEGONE-1
+[{"op":"reword","id":"TEGONE-1","at":"open","note":{"text":"x"}}]|no record TEGONE-1
+[{"op":"note","id":"TEREFS-1","at":"open","note":{"text":"x"}}]|no change note
 [{"op":"field","id":"TEGONE-1","field":"severity","value":"low"}]|no record TEGONE-1
 [{"op":"answer","id":"BUOTHR-1","state":"answered","seen":"open","of":"x","after":"x","text":"t"}]|no kind
 [{"op":"answer","id":"BUOTHR-1","kind":"finding","state":"answered","of":"x","after":"x","text":"t"}]|an answer names the state it saw
@@ -350,7 +356,6 @@ _bad noid "$(jq -c '.records[0] |= del(.id)' <<< "$_good")" "a record: its field
 _bad dupid "$(jq -c '.records += [.records[0]]' <<< "$_good")" "TELOCK-1: a duplicate id"
 _bad counter "$(jq -c '.next.TELOCK = 1.5' <<< "$_good")" "counter TELOCK is not a whole number of at most 10^15"
 _bad ansby "$(jq -c '.answers = [{"by": "build", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: by build, not this file's test"
-_bad ansown "$(jq -c '.answers = [{"by": "test", "id": "TELOCK-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to TELOCK-1: the file's own record"
 _bad ansof "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, after)"
 _bad ansafter "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: it names no record it answered (of, after)"
 _bad anskind "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "state": "answered", "seen": "open", "of": "x", "after": "x", "text": "t"}]' <<< "$_good")" "an answer to BUXXXX-1: unknown kind null"
@@ -370,8 +375,7 @@ _bad ansseen "$(jq -c '.answers = [{"by": "test", "id": "BUXXXX-1", "kind": "fin
 _bad bynl "$(jq -c '.by = "test\n"' <<< "$_good")" "its by is not a stage name"
 _bad byform "$(jq -c '.by = "te\u001b]8;;x"' <<< "$_good")" "its by is not a stage name"
 _bad nextkey "$(jq -c '.next["T\u001b]0;X"] = 1' <<< "$_good")" "a counter's name is not a code"
-_bad histstamp "$(jq -c '.records[0].history[-1] |= del(.stamp)' <<< "$_good")" "TELOCK-1: each history entry carries a text stamp, and a note keeps the state before it"
-_bad histnoted "$(jq -c '.records[0].history[-1] as $h | .records[0].history += [$h + {state: (if $h.state == "open" then "confirmed" else "open" end), stamp: "s9", noted: true}]' <<< "$_good")" "TELOCK-1: each history entry carries a text stamp, and a note keeps the state before it"
+_bad histstamp "$(jq -c '.records[0].history[-1] |= del(.stamp)' <<< "$_good")" "TELOCK-1: each history entry carries a text stamp"
 _ctl="$T/ctl.json"; jq -c '.records[0].id = "T\u001b]0;X\u0007E-1"' <<< "$_good" > "$_ctl"
 jq -c '.records[0].id = "T\u001b]0;X\u0007\r\u007f\u009b31mE-1"' <<< "$_good" > "$_ctl"
 _o="$(zb_rec_check "$_ctl" 2>&1)"
@@ -382,7 +386,7 @@ _bad fieldlower "$(jq -c '.records[0].fields["files-touched"] = "v"' <<< "$_good
 _bad statelist "$(jq -c '.records[0].state = ["open"]' <<< "$_good")" "TELOCK-1: its state must be text"
 _bad histstatelist "$(jq -c '.records[0].history[0].state = ["open"]' <<< "$_good")" "TELOCK-1: its state must be text"
 _bad emptyborn "$(jq -c '.records[0].born = ""' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
-_bad emptystamp "$(jq -c '.records[0].history[0].stamp = ""' <<< "$_good")" "TELOCK-1: each history entry carries a text stamp, and a note keeps the state before it"
+_bad emptystamp "$(jq -c '.records[0].history[0].stamp = ""' <<< "$_good")" "TELOCK-1: each history entry carries a text stamp"
 _bad noborn "$(jq -c '.records[0] |= del(.born)' <<< "$_good")" "TELOCK-1: it carries no stamp (born)"
 _bad notext "$(jq -c '.records[0].text = 5' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
 _bad badhist "$(jq -c '.records[0].history = [1]' <<< "$_good")" "TELOCK-1: its text must be text and each history entry an object"
@@ -460,13 +464,13 @@ F8="$T/f8/design-records.json"; mkdir -p "$T/f8"
 _ask() { jq -r '.asked // ""' "$F8" 2>/dev/null; }
 zb_rec_new_v _id "$F8" design design-part DSASKD "it works" '{"type": "decision"}'; _a1="$(_ask)"
 assert_eq "[F8] a new record sets it" "yes" "$([[ -n "$_a1" ]] && echo yes || echo no)"
-zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "holds — checked"}}]' > /dev/null || echo "fixture: the status note was refused" >&2
-_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "say what it does"}]}'
-_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"kinds": [{"kind": "design-part", "about": ["DSASKD-1"], "text": "the design must say it"}]}'
+zb_rec_answer "$F8" design "$(zb_rec_message engine design DSASKD-1 "" "$F8")" DSASKD-1 holds "checked" > /dev/null || echo "fixture: the status was refused" >&2
+_f8f=""; zb_rec_new_v _f8f "$F8" design finding DSCHCK "DSASKD-1 is vague" '{"type": "own-check", "check": "validator:vague", "about": "DSASKD-1", "fix": "design-part"}' || echo "fixture: the finding was refused" >&2
+_f8t=""; zb_rec_new_v _f8t "$T/f8/test-records.json" test finding TEASKD "it fails" '{"about": "DSASKD-1", "fix": "design-part"}' || echo "fixture: the test finding was refused" >&2
 zb_rec_answer "$F8" design "$(zb_rec_message engine design "$_f8t" "" "$T/f8/test-records.json")" "$_f8t" fixed "DSASKD-1 says it now" > /dev/null
-assert_eq "[F8] a status note, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
-zb_rec_apply "$F8" design '[{"op": "note", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the note was refused" >&2; _a2="$(_ask)"
-assert_eq "[F8] a note that changes the words moves it" "moved" "$([[ -n "$_a2" && "$_a2" != "$_a1" ]] && echo moved || echo "same: $_a2")"
+assert_eq "[F8] a status, a finding and an answer leave it as it was" "$_a1" "$(_ask)"
+zb_rec_apply "$F8" design '[{"op": "reword", "id": "DSASKD-1", "at": "proposed", "note": {"text": "it works, and says how"}}]' > /dev/null || echo "fixture: the rewording was refused" >&2; _a2="$(_ask)"
+assert_eq "[F8] new words move it" "moved" "$([[ -n "$_a2" && "$_a2" != "$_a1" ]] && echo moved || echo "same: $_a2")"
 zb_rec_move "$F8" design DSASKD-1 removed '{"text": "folded"}' > /dev/null || echo "fixture: the move was refused" >&2
 assert_eq "[F8] ...and so does a move" "moved" "$([[ "$(_ask)" != "$_a2" ]] && echo moved || echo same)"
 

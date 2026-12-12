@@ -83,7 +83,7 @@ assert_eq "[K1] ...never the value" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/bu
 assert_eq "[K1] ...never the value, in the records either" "0" "$(grep -c 'AKIAABCDEFGHIJKLMNOP' "$A/build-records.json" || true)"
 
 # ── K6 / K7 ──────────────────────────────────────────────────────────────────
-_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\([.fields.kinds[]?.kind] | unique | join(","))"' "$A/build-records.json" 2>/dev/null; }
+_sec() { jq -r '[.records[]? | select(.text | contains("src/app.sh:1"))][0] | "\(.state)|\(.fields.fix // "")"' "$A/build-records.json" 2>/dev/null; }
 assert_eq "[K6] the secret is an open record of build's naming the code" "open|change" "$(_sec)"
 assert_eq "[K6] ...never a findings list in build-summary.json" "null" "$(jq -c '.data.findings' "$A/build-summary.json" 2>/dev/null)"
 _build_records_set "$A" all "[]" >/dev/null 2>&1

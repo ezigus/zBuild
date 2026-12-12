@@ -36,6 +36,9 @@
 #             test-author answers its check's finding (wrong, saying why) with
 #             the test unchanged: its check judges the test again, shown the
 #             finding and the answer; accepting it, it closes the finding
+# TR17 [audit A2] an already-done finding raised again is the same record (rec_raise)
+# TR13 [audit A2, F19] a finding its check overturned, raised again, is a new
+#             record; the overturned one stays as it was
 # TR11 [change] (review on #2718) an answer to its check's untestable finding
 #             (about a SPEC, not a test record) brings the check back though no
 #             test changed: it is shown the finding and the answer
@@ -67,7 +70,7 @@ R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests
 export ZBUILD_REPO_ROOT="$R"
 D="$(zb_test_design "$A" $'DSFLAG: proposed — the flag is kept\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --flag 7\nparts: Then: 7 is kept\n\nDSWIRE: proposed — the CLI\ntype: wiring\nfiles: scripts/zbuild')"
 REC="$A/test-author-records.json"; RF="$TEST_TEMP_DIR/ta-reply.txt"; PF="$TEST_TEMP_DIR/prompt.txt"
-_bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUWRNG "the flag test cannot pass" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+_bf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUWRNG "the flag test cannot pass" '{"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _rec() { jq -r "$1" "$REC" 2>/dev/null; }
 _take() {
     printf '%s\n' "$1" > "$RF"; printf 'the prompt\n' > "$PF"; : > "$TEST_TEMP_DIR/reasks"
@@ -82,15 +85,18 @@ _r="$(_take 'ANSWER BUWRNG-1: done — fixed' 'BUWRNG-1: fixed — the test read
 assert_eq "[TR1] an ANSWER line: the call run again once; its answer in the record form kept" "0||1|fixed" \
     "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")|$(_rec '[.answers[] | select(.id == "BUWRNG-1")][0].state')"
 
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUOWED "the test reads the wrong value" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _bf "$A/build-records.json" build finding BUOWED "the test reads the wrong value" '{"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _take 'LOOP_COMPLETE' 'BUOWED-1: fixed — it reads the kept value' > /dev/null
 assert_contains "[TR1] a finding raised for it and left unanswered is asked for, naming it" "$(cat "$TEST_TEMP_DIR/ta-prompt-2" 2>/dev/null)" "BUOWED-1 is owed an answer and has none"
 
 # ── TR2 ──────────────────────────────────────────────────────────────────────
-_r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nkinds: test DSFLAG-1 — fix it\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
+_r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
 assert_eq "[TR2] a SPEC already met: a finding of its for design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
-    "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.kinds[0].kind)|\(([.fields.kinds[]?.about[]][0]))"')"
-_r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nkinds: test DSFLAG-1 — fix it\nquote: scripts/zbuild | a line that is not there')"
+    "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.fix)|\(.fields.about)"')"
+_take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
+assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
+    "$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
+_r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
 assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|unusable" "$_r"
 
 # ── TR3 ──────────────────────────────────────────────────────────────────────
@@ -98,19 +104,19 @@ _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _tid="$(_rec '[.records[] | select(.kind == "test")][0].id')"
 : > "$TEST_TEMP_DIR/judged"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE="$_tid: written — holds"
+_JUDGE="$_tid: holds — it holds"
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a test record for the test file; the check notes it holds; nothing open" "TATEST-1|1|0|" "$_tid|$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$_TA_CHECK_OUTCOME"
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] ...not judged again while its file is the same" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 printf 'assert_eq "[DSFLAG-1] the flag is printed" 7 "$out"\n' >> "$R/tests/unit/flag-test.sh"
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_JUDGE=$'TACHCK: open — the assertion checks the printed value, not the kept one — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nkinds: test '"$_tid"$' — fix it\nquote: tests/unit/flag-test.sh | assert_eq "[DSFLAG-1] the flag is printed" 7 "$out"'
+_JUDGE=$'TACHCK: open — the assertion checks the printed value, not the kept one — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | assert_eq "[DSFLAG-1] the flag is printed" 7 "$out"'
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] its file changed: judged again; a finding about it (corresponds), open" "2|1|validator:corresponds" \
     "$(grep -c x "$TEST_TEMP_DIR/judged")|$_TA_CHECK_OPEN|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].fields.check')"
 # A SPEC it proves changes (design edits its own part): judged again.
-_JUDGE="$_tid: written — holds"
+_JUDGE="$_tid: holds — it holds"
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_apply "$D" design '[{"op":"field","id":"DSFLAG-1","field":"parts","value":["When: run with --flag 8","Then: 8 is kept"]}]' > /dev/null )
 : > "$TEST_TEMP_DIR/judged"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a SPEC it proves changed: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
@@ -121,7 +127,7 @@ assert_eq "[TR3] a file the design wires changed: judged again" "1" "$(grep -c x
 : > "$TEST_TEMP_DIR/judged"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] ...and kept once judged" "0" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 printf '# changed\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept — ACCEPTED IF: it says what is printed\ncheck: untestable\nkinds: test DSFLAG-1 — fix it\n\n'"$_tid: written — holds"
+_JUDGE=$'TACHCK: open — DSFLAG-1 cannot be proven: nothing shows the flag kept — ACCEPTED IF: it says what is printed\ncheck: untestable\nabout: DSFLAG-1\n\n'"$_tid: holds — it holds"
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding not raised again is closed" "DSFLAG-1|closed" \
     "$_TA_CHECK_UNTESTABLE|$(_rec '[.records[] | select(.fields.check == "validator:corresponds")][0].state')"
@@ -129,18 +135,18 @@ assert_eq "[TR3] a SPEC no test can prove, for design; the corresponds finding n
 # ── TR6 ──────────────────────────────────────────────────────────────────────
 printf '# no sections\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE=$'TACHCK: open — the test has no Given, When and Then sections — ACCEPTED IF: it is laid out in its sections\ncheck: sections\nkinds: test '"$_tid"$' — fix it\nquote: tests/unit/flag-test.sh | # no sections'
+_JUDGE=$'TACHCK: open — the test has no Given, When and Then sections — ACCEPTED IF: it is laid out in its sections\ncheck: sections\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # no sections'
 _ta_check "$D" "$R" T2 "$A"
 assert_contains "[TR6] the check is told it may raise a test not in its sections" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "sections for a test not laid out in its sections"
 assert_eq "[TR6] ...and such a finding is taken" "validator:sections" "$(_rec '[.records[] | select(.fields.check == "validator:sections" and .state == "open")][0].fields.check')"
 assert_contains "[TR6] the check is told it may raise a test that leaves something changed" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp")" "cleanup for a test that changes something outside its own sandbox and does not put it back"
 printf 'export ZB_ROUND=2\n' >> "$R/tests/unit/flag-test.sh"; _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_JUDGE=$'TACHCK: open — it exports ZB_ROUND and never unsets it — ACCEPTED IF: the test unsets ZB_ROUND at its end\ncheck: cleanup\nkinds: test '"$_tid"$' — fix it\nquote: tests/unit/flag-test.sh | export ZB_ROUND=2'
+_JUDGE=$'TACHCK: open — it exports ZB_ROUND and never unsets it — ACCEPTED IF: the test unsets ZB_ROUND at its end\ncheck: cleanup\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | export ZB_ROUND=2'
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR6] ...and such a finding is taken" "validator:cleanup" "$(_rec '[.records[] | select(.fields.check == "validator:cleanup" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _r="$(_take $'LTTEST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
 assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
 assert_eq "[TR4] ...it is in test-author's records, where the lens's check reads it" "fixed|it checks the kept value now" \
@@ -153,10 +159,10 @@ printf '# again\n' >> "$R/tests/unit/flag-test.sh"
 _TA_SPEC_KEY="" _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _t2="$(_rec '[.records[] | select(.kind == "test" and .fields.file == "tests/unit/flag2-test.sh")][0].id')"
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE="$_tid: written — holds"$'\n\nTACHCK: open — it checks nothing — ACCEPTED IF: it checks the value\ncheck: corresponds\nkinds: test '"$_t2"$' — fix it\nquote: tests/unit/flag2-test.sh | a line that is not there'
+_JUDGE="$_tid: holds — it holds"$'\n\nTACHCK: open — it checks nothing — ACCEPTED IF: it checks the value\ncheck: corresponds\nabout: '"$_t2"$'\nquote: tests/unit/flag2-test.sh | a line that is not there'
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR5] one bad finding (its quote not in the file): the check ends unusable" "unusable" "$_TA_CHECK_OUTCOME"
-_JUDGE="$_t2: written — holds"
+_JUDGE="$_t2: holds — it holds"
 : > "$TEST_TEMP_DIR/judged"; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR5] the next check asks only for what is missing; the good verdict was kept" "|1|no" \
     "$_TA_CHECK_OUTCOME|$(grep -c x "$TEST_TEMP_DIR/judged")|$(grep -q "^$_tid: written" "$TEST_TEMP_DIR/tp" && echo yes || echo no)"
@@ -182,12 +188,12 @@ assert_eq "[TR9] ...a wired path outside the repository is never read" "$_w2" "$
 # ── TR10 ─────────────────────────────────────────────────────────────────────
 printf '# TR10\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _route_call_claude() { printf 'x\n' >> "$TEST_TEMP_DIR/judged"; printf '%s' "$2" > "$TEST_TEMP_DIR/tp10"; _ROUTE_RESPONSE="$_JUDGE"; return 0; }
-_JUDGE=$'TACHCK: open — the TR10 assertion checks nothing the SPEC says — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nkinds: test '"$_tid"$' — fix it\nquote: tests/unit/flag-test.sh | # TR10'
+_JUDGE=$'TACHCK: open — the TR10 assertion checks nothing the SPEC says — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # TR10'
 _ta_check "$D" "$R" T2 "$A"
 _f10="$(_rec '[.records[] | select(.fields.check == "validator:corresponds" and .state == "open" and (.text | contains("TR10")))][0].id')"
 _r="$(_take "$_f10: wrong — that line is a comment marking the case; the assertion above it checks the kept value")"
 assert_eq "[TR10] its answer to its own check's finding is taken" "0|" "$_r"
-: > "$TEST_TEMP_DIR/judged"; _JUDGE="$_tid: written — holds"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
+: > "$TEST_TEMP_DIR/judged"; _JUDGE="$_tid: holds — it holds"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
 _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR10] the test unchanged, the answer unseen: judged again" "1" "$(grep -c x "$TEST_TEMP_DIR/judged")"
 _tp10="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/tp10")"
@@ -210,13 +216,20 @@ assert_eq "[TR11] not raised again, the finding is closed" "closed" "$(jq -r --a
 
 # ── TR12 ─────────────────────────────────────────────────────────────────────
 printf '# TR12\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1
-_JUDGE=$'TACHCK: open — TR12: the comment line proves nothing — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nkinds: test '"$_tid"$' — fix it\nquote: tests/unit/flag-test.sh | # TR12'
+_JUDGE=$'TACHCK: open — TR12: the comment line proves nothing — ACCEPTED IF: it checks the value is kept\ncheck: corresponds\nabout: '"$_tid"$'\nquote: tests/unit/flag-test.sh | # TR12'
 _ta_check "$D" "$R" T2 "$A"
 _f12="$(jq -r '[.records[] | select(.state == "open" and (.text | contains("TR12")))][0].id' "$REC")"
 _take "$_f12: wrong — the comment marks the case" > /dev/null
 _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR12] raised again after its answer: one open finding, the same one" "1|$_f12" \
     "$(jq -r '[.records[] | select(.state == "open" and (.text | contains("TR12")))] | "\(length)|\(.[0].id)"' "$REC")"
+
+# ── TR13 ─────────────────────────────────────────────────────────────────────
+# Audit A2 (F19): one its check overturned, raised again, is a new record.
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_move "$REC" test-author "$_f12" overturned '{"text": "overturned"}' > /dev/null ) || echo "fixture: the move to overturned was refused" >&2
+printf '# TR13\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
+assert_eq "[TR13] raised again after it was overturned: a new open record; the overturned one as it was" "1|yes|overturned" \
+    "$(jq -r --arg i "$_f12" '[.records[] | select(.state == "open" and (.text | contains("TR12")))] | "\(length)|\(if .[0].id != $i then "yes" else "no" end)"' "$REC")|$(jq -r --arg i "$_f12" '.records[] | select(.id == $i) | .state' "$REC")"
 
 print_test_results
 exit $((FAIL > 0))

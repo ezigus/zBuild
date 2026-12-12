@@ -116,7 +116,7 @@ assert_eq "[LU2] the lens passes" "pass" "$(_res .outcome)"
 assert_eq "[LU2] ...on the first answer" "1" "$(_calls)"
 assert_eq "[LU2] the question is in the lens's result, data.unclear" "$QL" "$(_unc)"
 assert_eq "[LU2] ...its record names the issue's text, so no stage that fixes code is sent it" "issue-text" \
-    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | [.fields.kinds[]?.kind] | unique | join(",")' "${out%.json}-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[] | select(.fields.type == "question")][0] | .fields.fix' "${out%.json}-records.json" 2>/dev/null)"
 
 print_test_section "LU3: a bad question is asked again"
 _fresh; _reset "$(_q "" "")" "$(_q)"; _lens

@@ -43,7 +43,7 @@ GOOD=$'DSWORK: proposed — works\ntype: spec\ntag: no-code\nrequirements: RQWOR
 _MOCK_REPLY="$GOOD"
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0
     fi
     printf '%s' "$_MOCK_REPLY"
     return "$_MOCK_ROUTER_RC"

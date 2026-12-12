@@ -42,33 +42,33 @@ _ZB_REC_VIEW_JQ='
 # Where a finding goes (#2677 step 4), shared by the prompt lines and the done
 # rule. makermaps: the run's makers ("kind:id,id … @PX:id"; zb_records_makers_v)
 # as {mk: kind → stages, px: prefix → stage}. targets: a finding's stages, in
-# order, each once: for each kind it names (kinds, and those a not-mine answer
-# re-points to, its stage's latest answer), the creators of the records of that
-# kind it names (about, by their prefix), or with none named, every creator of
-# the kind.
+# order, each once: for the kind that must change (fix, and the one a not-mine
+# answer re-points to, its stage's latest answer), the creator of the record of
+# that kind it is about (about, by its prefix), or with none named, every
+# creator of the kind.
 _ZB_REC_TARGETS_JQ='
 def onceeach: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
 def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
   | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
      px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
 def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
-# What a finding points at: the ids and kinds it names, and those its stages'"'"'
-# latest not-mine answers re-point it to (the kinds of the records they name too).
+# What a finding points at: the id and kind it names, and those its stages'"'"'
+# latest not-mine answers re-point it to (the kind of the record they name too).
 def pointing($kindof): . as $r | ($r | notmine) as $nm
-  | {ids: [($r | f_about[] | strings), ($nm[] | (.about // [])[] | strings)],
-     kinds: ([($r | f_kinds[]), ($nm[] | (.kinds // [])[] | strings),
-              ($nm[] | (.about // [])[] | strings | $kindof[.] // empty)] | onceeach)};
+  | {ids: [($r | f_about[] | strings), ($nm[] | .about | strings)],
+     kinds: ([($r | f_kinds[]), ($nm[] | .fix | strings),
+              ($nm[] | .about | strings | $kindof[.] // empty)] | onceeach)};
 def targets($m; $kindof): pointing($kindof) as $p | $p.ids as $ids | $p.kinds as $ks
   | [$ks[] as $kk | [$ids[] | select($kindof[.] == $kk)] as $named
       | if ($named | length) > 0 then $named[] | $m.px[.[0:2]] // empty else ($m.mk[$kk] // [])[] end] | onceeach;
 def isopen: .state as $st | ($rules[.kind].closed | index($st)) == null;
-# A kind whose records say, entry by entry, which kinds must change: a finding.
-def isfinding: $rules[.kind].fields.kinds.items != null;
+# A kind whose records are about another record (about holds an id): a finding.
+def isfinding: $rules[.kind].fields.about.holds == "id";
 def seenmap($seen): [$seen | splits(" +") | select(test("^[^:]+:")) | split(":") | {key: .[0], value: [.[1] | splits(",") | select(. != "")]}] | from_entries;
 # The done rule over the view: id -> {done, waits, nobody} for each open record.
 def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-  # An open finding holds back only the records its entries are about (audit
-  # D5/F22, 2026-12-10): never every record of a kind it names.
+  # An open finding holds back only the record it is about (audit D5/F22,
+  # A2): never every record of the kind that must change.
   | ([$v[] | select(isfinding and isopen) | pointing($kindof) | .ids[] | {key: ., value: true}] | from_entries) as $named
   | [$v[] | select(isopen) | . as $r
       | if isfinding then {key: .id, value: {done: false, waits: [], nobody: (if ($r | targets($m; $kindof) | length) == 0 then ($r | f_kinds) else null end)}}
@@ -97,7 +97,7 @@ _zb_rec_view_run() {
         _raws+=(--arg "p$_i" "$_f")
         _i=$((_i + 1))
     done
-    _res="$(jq -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
+    _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --arg fix "$_ZB_REC_FIX" --argjson nf "$_i" "${_raws[@]+"${_raws[@]}"}" "${_jargs[@]+"${_jargs[@]}"}" \
         "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_BASE $_ZB_REC_TARGETS_JQ $_defs $_ZB_REC_VIEW_JQ" "$_ZB_REC_RULES"/*.json 2>&1)" \
         || { _zb_rec_fail "jq: ${_res//$'\n'/ }"; return 3; }
     case "$_res" in

@@ -384,7 +384,7 @@ zb_test_check_ok() {
     # #2678: test-author's check in the record form — each test record holds.
     if [[ "$1" == *"judge each of test-author's test records"* ]]; then
         while IFS= read -r l; do
-            [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: written — holds\n\n' "${BASH_REMATCH[1]}"
+            [[ "$l" =~ ^(TA[A-Z0-9]+-[0-9]+):\ written\ — ]] && printf '%s: holds — it holds\n\n' "${BASH_REMATCH[1]}"
         done <<< "$1"
         return 0
     fi
@@ -433,7 +433,7 @@ zb_test_lens_jobs() {
 # zb_test_lens_lines <answer> [prompt] — a lens answer written as the JSON object
 # the lens used to give, as the records it gives now (#2679): each finding a
 # record of type finding (severity, category, introduced — true unless it says
-# false —, trigger, kinds from its fix word, quote), each suspicion one of type
+# false —, trigger, its kind to fix from its fix word, quote), each suspicion one of type
 # suspicion; under the lens's prefix, read from [prompt] (its "<P>CODE: open —"
 # line); one with nothing, LOOP_COMPLETE. An answer that is not a JSON object is printed as it is, so a test of a
 # bad answer stays one.
@@ -444,7 +444,7 @@ zb_test_lens_lines() {
     # Nothing found: the record form's word for no records.
     jq -e '((.findings // []) + (.unclear // []) + (.unclear_answers // [])) | length == 0' <<< "$_j" >/dev/null 2>&1 && { printf 'LOOP_COMPLETE\n'; return 0; }
     jq -r --arg px "$_px" 'def q: (if (.file // "") != "" then "\(.file) | " else "" end) + ((.quote // "") | tostring | gsub("\n"; "\n| "));
-        def kinds: {"code": "change", "test": "test", "design": "design-part", "issue": "issue-text"}[. // "code"] // .;
+        def fixkind: {"code": "change", "test": "test", "design": "design-part", "issue": "issue-text"}[. // "code"] // .;
         def acc: if (.accepted_if // "") != "" then " — ACCEPTED IF: \(.accepted_if)" else "" end;
         ((.findings // []) | to_entries[] | .key as $i | .value | if type == "object" then
             "\($px)F\(1000 + $i | tostring | .[1:]): open — \(.message // "")\((.also_at // []) | map(" — also at: " + .) | join(""))\(acc)",
@@ -453,7 +453,7 @@ zb_test_lens_lines() {
             (if .category then "category: \(.category)" else empty end),
             "introduced: \(if .introduced == false then "false" else "true" end)",
             (if .trigger then "trigger: \(.trigger)" else empty end),
-            "kinds: \(.fix | kinds)",
+            "fix: \(.fix | fixkind)",
             (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
             ""
           else "\($px)F\(1000 + $i | tostring | .[1:]): open — \(.)", "type: finding", "" end),
@@ -463,7 +463,7 @@ zb_test_lens_lines() {
             "severity: \(.severity // "medium")",
             "introduced: true",
             "trigger: \(.suspicion // "")",
-            "kinds: \(.fix | kinds)",
+            "fix: \(.fix | fixkind)",
             (if .confirm_by then "confirm_by: \(.confirm_by)" else empty end),
             (if (.quote // "") != "" or (.file // "") != "" then "quote: \(q)" else empty end),
             ""

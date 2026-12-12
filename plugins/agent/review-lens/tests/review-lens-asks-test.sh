@@ -118,7 +118,7 @@ _lens
 assert_eq "[S4] a suspicion sends the change round, the first time" "fail" "$OUT"
 assert_contains "[S4] it is a record of type suspicion" "$(_texts)" \
     "suspicion a SIGTERM between the claim and its trap leaves the label behind"
-assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0] | [.fields.kinds[].kind] | join(",")')"
+assert_eq "[S4] ...naming the code's kind, so it reaches build" "change" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0] | .fields.fix')"
 assert_eq "[S4] ...saying what would confirm it" "how bash runs a TERM trap set after a builtin has started" \
     "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.confirm_by')"
 assert_eq "[S4] ...not proven" "false" "$(_recs '[.records[] | select(.fields.type == "suspicion")][0].fields.proven | tostring')"

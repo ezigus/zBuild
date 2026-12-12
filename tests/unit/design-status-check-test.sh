@@ -91,11 +91,11 @@ _ok() {   # every requirement holds, every SPEC ok, but <SPEC id>
     local l out='RQSTAT-1: holds — covered by DSMODE-1
 
 RQSTAT-2: holds — covered by DSMODE-2'
-    for l in DSMODE-1 DSMODE-2 DSMODE-3; do [[ "$l" == "$1" ]] || out+=$'\n\n'"$l: proposed — holds"; done
+    for l in DSMODE-1 DSMODE-2 DSMODE-3; do [[ "$l" == "$1" ]] || out+=$'\n\n'"$l: holds — it holds"; done
     printf '%s' "$out"
 }
 _status() {   # <SPEC id> <doc> <before> <work> <why> <quote>
-    printf '%s\n\nDSCHCK: open — Title: status: %s — ACCEPTED IF: it has the status its facts give\ncheck: status\nkinds: design-part %s — fix it\ndoc: %s\nbefore: %s\nwork: %s\nquote: %s\n' \
+    printf '%s\n\nDSCHCK: open — Title: status: %s — ACCEPTED IF: it has the status its facts give\ncheck: status\nabout: %s\ndoc: %s\nbefore: %s\nwork: %s\nquote: %s\n' \
         "$(_ok "$1")" "$5" "$1" "$2" "$3" "$4" "$6"
 }
 N=0
@@ -115,7 +115,7 @@ assert_contains "[S1] the facts are the finding's fields, yes or no" "$_P" "doc:
 if [[ "$_P" == *done_wrong* ]]; then assert_fail "[S1] done_wrong is gone" "the prompt still asks for done_wrong"
 else assert_pass "[S1] done_wrong is gone"; fi
 REC2="$(_spec "$TEST_TEMP_DIR/nodone" no)"
-_REPLY=$'RQSTAT-1: holds — covered by DSMODE-1\n\nRQSTAT-2: holds — covered by DSMODE-2\n\nDSMODE-1: proposed — holds\n\nDSMODE-2: proposed — holds'
+_REPLY=$'RQSTAT-1: holds — covered by DSMODE-1\n\nRQSTAT-2: holds — covered by DSMODE-2\n\nDSMODE-1: holds — it holds\n\nDSMODE-2: holds — it holds'
 ZBUILD_REPO_ROOT="$XR" _design_validate "$REC2" "$RF" "" "" "" T2
 assert_contains "[S2] told where the code from before the change is, with no [done] SPEC" \
     "$(tr -s '[:space:]' ' ' < "$_P_FILE")" "The code from before this change is a copy at $BASE"

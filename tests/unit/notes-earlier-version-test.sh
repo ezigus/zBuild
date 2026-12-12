@@ -202,10 +202,10 @@ _notes nv-build "notes for v5"; _pw nv-build >/dev/null
 # #2678: what design keeps beside its parts — its answers to other stages'
 # findings, the findings its own check raised, a record's history — is not
 # what it asks.
-_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}' >/dev/null
+_v9f=""; zb_rec_new_v _v9f "$ART/nv-lens-records.json" nv-lens finding LNCLAM "claim.sh has no test" '{"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null
 _v9m="$(zb_rec_message engine design "$_v9f" "" "$ART/nv-lens-records.json")"
 zb_rec_answer "$ART/design-records.json" design "$_v9m" "$_v9f" fixed "DSCLAM-1 now says it" >/dev/null || echo "fixture: the answer was not written" >&2
-_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "kinds": [{"kind": "design-part", "about": ["DSCLAM-1"], "text": "fix it"}], "check": "validator:cover"}' >/dev/null || echo "fixture: the finding was not written" >&2
+_v9c=""; zb_rec_new_v _v9c "$ART/design-records.json" design finding DSCHCK "DSCLAM-1 covers nothing" '{"type": "own-check", "about": "DSCLAM-1", "fix": "design-part", "check": "validator:cover"}' >/dev/null || echo "fixture: the finding was not written" >&2
 printf 'scratch draft\n' > "$ART/design-draft.md"
 printf 'The issue, edited.\n' > "$ART/intake.md"
 _o9a="$(_pw nv-build)"

@@ -73,7 +73,7 @@ ${_IC_PREFIX:-IC}, then 3 or 4 capital letters or digits that say what it is
 about, with no number:
 ${_IC_PREFIX:-IC}CODE: open — <what is wrong> — ACCEPTED IF: <what the issue could ask instead, or: the requirement is dropped>
 type: <already-true, contradicts-adr or gone>
-kinds: requirement <the requirement's id> — <what intake must change in it>
+about: <the requirement's id>
 quote: <file> | <the line that shows it>
 
 - already-true — the system already does what it asks.
@@ -139,12 +139,12 @@ _ic_finish() {
     local dir="$1" rf="$2" o n=0 total=0 body="" ids="" data=""
     # One jq (ADR-065): the total, the count, the names, the result's data and
     # the report, split in the shell.
-    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    o="$(jq "${ZB_REC_RULES_ARGS[@]}" -j --slurpfile rq "$rf" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
         | ([$rq[0].records[]? | select(rq) | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(rq_open)] | length) as $total
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
-        | [$open[] | select(.fields.type != "suggest") | ([(.fields.kinds // [])[]?.about[]?][0] // "") as $a
+        | [$open[] | select(.fields.type != "suggest") | (.fields.about // "") as $a
             # Its latest words name the requirement first (_ic_hold): the
             # words of the requirement follow its id.
             | (rec_words | ltrimstr($a + " ")) as $t

@@ -158,7 +158,7 @@ assert_eq "[SPEC-7] inert_build summary: outcome=unusable (#2460)" "unusable" "$
 assert_contains "[SPEC-7] ...with a finding naming the test that still fails (#2460)" \
     "$(jq -r '.records[]? | select(.state == "open") | .text' "$artifact_dir/build-records.json" 2>/dev/null)" "tests/unit/failing-test.sh"
 assert_eq "[SPEC-7] ...about that test's record (audit D5/F22, review on #2725)" "$_tfr" \
-    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.kinds[].about[]] | unique | join(" ")' "$artifact_dir/build-records.json" 2>/dev/null)"
+    "$(jq -r '[.records[]? | select(.kind == "finding" and .state == "open") | .fields.about] | unique | join(" ")' "$artifact_dir/build-records.json" 2>/dev/null)"
 assert_eq "[SPEC-7] inert_build summary: data.build_kind=inert_build (#1832)" "inert_build" "$_s7_kind"
 assert_eq "[SPEC-7] inert_build summary: no verdict or disposition field (#2366)" "false" \
     "$(jq 'has("verdict") or has("disposition")' "$_spec7_summary" 2>/dev/null)"

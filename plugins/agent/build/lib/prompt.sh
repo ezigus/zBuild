@@ -108,7 +108,7 @@ test. Answer that finding as soon as you are sure, in your records file, and
 stop working on that test:
 
     <its id>: not-mine — the test is wrong: <test file>: <why>
-    kinds: test
+    fix: test
 
 Say exactly why it cannot pass. The stage that writes the tests is given this
 answer, and fixes the test.
@@ -119,12 +119,12 @@ output, value or rule — the test must change, and the stage that writes the
 tests changes it. Answer its finding in your records file:
 
     <its id>: not-mine — the test must change: <test file>: <why>
-    kinds: test
+    fix: test
 
 or, when design must settle it:
 
     <its id>: not-mine — design must <what design must settle>: <why>
-    kinds: design-part
+    fix: design-part
 
 Say what the test pins and what the change makes it.
 
@@ -142,10 +142,10 @@ is decides what you do:
    not change the test. Answer, in your records file:
 
     <its id>: not-mine — the test is wrong: <test file>: needs cleanup of <what>
-    kinds: test
+    fix: test
 
 3. Every test needs the same guard: it belongs in the shared test helpers,
-   which are in the test folders — answer the finding not-mine, kinds: test,
+   which are in the test folders — answer the finding not-mine, fix: test,
    saying the test must change: <helper file>: needs <the guard>.
 
 ### Running tests

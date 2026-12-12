@@ -124,7 +124,7 @@ $_data
     # A violation that names no part is about the requirements the design
     # must cover (audit D5/F22, decided with the user 2026-12-10: never none).
     (( ${#_DESIGN_VIOLATIONS[@]} )) && [[ -s "$_req_f" ]] \
-        && _rqs="$(jq -r "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq and .state != "removed") | .id] | join(" ")' "$_req_f" 2>/dev/null)"
+        && _rqs="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'[.records[]? | select(rq and .state != "removed") | .id] | join(" ")' "$_req_f" 2>/dev/null)"
     for _i in "${!_DESIGN_VIOLATIONS[@]}"; do
         _items+="${_DESIGN_VIOLATION_ABOUT[_i]:-$_rqs}"$'\x1f'"$(_dck_plain "${_DESIGN_VIOLATIONS[_i]}")"$'\n'
     done
@@ -158,7 +158,7 @@ $_data
     local _open="" _none=""
     _design_open_findings_v _open "$rec"
     # Each requirement no test could observe, with why (the validator's words).
-    _none="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:none") | "\([(.fields.kinds // [])[]?.about[]?][0] // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
+    _none="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:none") | "\(.fields.about // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
     if [[ -n "$_none" ]]; then
         # #2565 (ADR-073 §5): a requirement no test could observe is the issue's
         # to fix, not design's: the run stops for the issue's owner.

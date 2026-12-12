@@ -28,10 +28,10 @@
 #             in a put-back never matches), kept apart, never merged; no record
 #             carries a verdict or a settled mark (decided with the user,
 #             2026-12-05: there are no verdicts)
-# V9 [change] (#2678) a stage's "holds" on a record (rec_held) stands while the
-#             record is as it was judged: a note that leaves its words as they
-#             are keeps it; a note that changes its words, a move or a field
-#             change does not
+# V9 [change] (#2678; audit A2: a status, no notes) a stage's "holds" on a
+#             record (rec_held) stands while the record is as it was judged:
+#             its words said again keep it; new words, a move or a field
+#             change do not
 # V10 [change] (ADR-072 §5, decided with the user 2026-12-07) a record its
 #             check refused counts as judged while it is unchanged — unless the
 #             stage answered that finding and the check has not seen the answer
@@ -40,8 +40,8 @@
 #             is told apart by what it says, never by its run and try (a try
 #             starts at 1 on each dispatch), so the same answer again is seen
 # V8 [change] the open findings no stage of the run can take (zb_rec_done_v's
-#             third list): a finding whose kinds no stage of the run creates,
-#             with those kinds (#2677 step 4); one a stage takes is not there,
+#             third list): a finding whose kind to fix no stage of the run
+#             creates, with that kind (#2677 step 4); one a stage takes is not there,
 #             nor a closed one
 # V7 [change] the done rule (zb_rec_done_v): a record is done when every stage
 #             that sees its kind, its raiser aside, has stated its status on it
@@ -300,7 +300,7 @@ zb_rec_move "$IN7" intake "$_q1" rejudge
 assert_eq "[V7] a change starts it over" "|RQFLAG-1 design test-author;RQBOTH-1 design test-author" "$(_done7)"
 zb_rec_move "$IN7" intake "$_q1" open
 _ans "$DE7" design "$_q1" holds "checked again" '{}' "$IN7"; _ans "$TA7" test-author "$_q1" holds "checked again" '{}' "$IN7"
-zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "requirement", about: [$i], text: "make its test pass"}]}')"
+zb_rec_new_v _fi "$TE7" test finding TEFLAG "the flag's test fails" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "requirement"}')"
 assert_eq "[V7] an open finding that names it keeps it from done, and the finding is open itself" "|RQBOTH-1 design test-author" "$(_done7)"
 _ans "$DE7" design "$_fi" fixed "fixed" '{}' "$TE7"
 assert_eq "[V7] another stage's answer does not close a finding: still not done" "|RQBOTH-1 design test-author" "$(_done7)"
@@ -310,20 +310,20 @@ zb_records_seen_v SEEN7 "$PLG7" build
 assert_eq "[V7] a kind no stage of the run sees waits on none: done once no open finding names it" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
 zb_records_seen_v SEEN7 "$PLG7"
 assert_eq "[V7] nothing seen by any stage: the same" "RQFLAG-1 RQBOTH-1|" "$(_done7)"
-_fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" "$(jq -cn --arg i "$_q2" '{kinds: [{kind: "requirement", about: [$i], text: "fix it"}]}')"
-assert_eq "[V7] an open finding holds back only the records its entries are about (audit D5)" "RQFLAG-1|" "$(_done7)"
+_fk=""; zb_rec_new_v _fk "$TE7" test finding TEKIND "a requirement must change" "$(jq -cn --arg i "$_q2" '{about: $i, fix: "requirement"}')"
+assert_eq "[V7] an open finding holds back only the record it is about (audit D5, A2)" "RQFLAG-1|" "$(_done7)"
 zb_rec_move "$TE7" test "$_fk" closed
-_fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "test", about: [$i], text: "fix it"}]}')"
-_ans "$DE7" design "$_fn" not-mine "the requirement must change" '{"kinds": ["requirement"]}' "$TE7"
+_fn=""; zb_rec_new_v _fn "$TE7" test finding TENMIN "the flag's test cannot pass" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "test"}')"
+_ans "$DE7" design "$_fn" not-mine "the requirement must change" '{"fix": "requirement"}' "$TE7"
 assert_eq "[V7] a not-mine answer re-points who acts, not what it holds back: only the record it is about (audit D5)" "RQBOTH-1|" "$(_done7)"
 # (review on #2725) An entry's kind is who acts, not what it holds back: a
 # change entry about a requirement holds back that requirement, not every
 # change record of the run.
 zb_rec_move "$TE7" test "$_fn" closed
 BU7="$T/v7b"; mkdir -p "$BU7"; _ch7="$(zb_test_change_record "$BU7" core/flag.sh)"
-_fc=""; zb_rec_new_v _fc "$TE7" test finding TECHNG "the flag is not added" "$(jq -cn --arg i "$_q1" '{kinds: [{kind: "change", about: [$i], text: "add it"}]}')"
+_fc=""; zb_rec_new_v _fc "$TE7" test finding TECHNG "the flag is not added" "$(jq -cn --arg i "$_q1" '{about: $i, fix: "change"}')"
 _d7b=""; _w7b=""; _n7b=""; zb_rec_done_v _d7b _w7b _n7b "$SEEN7" "" "$IN7" "$DE7" "$TA7" "$TE7" "$BU7/build-records.json"
-assert_eq "[V7] a change entry about a requirement holds back that requirement, not the run's change records (audit D5)" \
+assert_eq "[V7] a finding about a requirement, the change to fix, holds back that requirement, not the run's change records (audit D5)" \
     "$_ch7 RQBOTH-1" "$(printf '%s\n' $_d7b | sort | paste -sd' ' -)"
 
 # ── V8 ───────────────────────────────────────────────────────────────────────
@@ -334,25 +334,26 @@ for _s in test-author:TA:test build:BU:change test:TE:finding; do
 done
 MK8=""; zb_records_makers_v MK8 "$PLG8" test-author build test
 TE8="$T/r8-test.json"; _g1="" _g2="" _g3=""
-zb_rec_new_v _g1 "$TE8" test finding TEDSGN "no design part covers it" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}'
-zb_rec_new_v _g2 "$TE8" test finding TETEST "no test proves it" '{"kinds": [{"kind": "test", "about": ["DSSTEP-1"], "text": "fix it"}]}'
-zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"kinds": [{"kind": "design-part", "about": ["DSSTEP-1"], "text": "fix it"}]}'; zb_rec_move "$TE8" test "$_g3" closed
+zb_rec_new_v _g1 "$TE8" test finding TEDSGN "no design part covers it" '{"about": "DSSTEP-1", "fix": "design-part"}'
+zb_rec_new_v _g2 "$TE8" test finding TETEST "no test proves it" '{"about": "DSSTEP-1", "fix": "test"}'
+zb_rec_new_v _g3 "$TE8" test finding TEGONE "closed, no design part" '{"about": "DSSTEP-1", "fix": "design-part"}'; zb_rec_move "$TE8" test "$_g3" closed
 _d8="" _w8="" _n8=""; zb_rec_done_v _d8 _w8 _n8 "" "$MK8" "$TE8"; _rc=$?
-assert_eq "[V8] an open finding whose kinds no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
+assert_eq "[V8] an open finding whose fix no stage of the run creates is named, with them; one a stage takes is not, nor a closed one" \
     "0|$_g1 design-part" "$_rc|$_n8"
 
 # ── V9 ───────────────────────────────────────────────────────────────────────
 _c9=""; BU9="$T/records-build-9.json"; zb_rec_new_v _c9 "$BU9" build change BUSTEP "not needed: the old code reads it"
 zb_rec_apply "$BU9" build '[{"op":"move","id":"'"$_c9"'","to":"done","at":"open"}]' > /dev/null
-_held() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
-_note9() { zb_rec_apply "$BU9" build '[{"op":"note","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
-_note9 "holds"
-assert_eq "[V9] noted holds: held" "held" "$(_held)"
+_held() { jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
+_note9() { zb_rec_apply "$BU9" build '[{"op":"reword","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
+_hold9() { zb_rec_answer "$BU9" build "$(zb_rec_message engine build "$_c9" "" "$BU9")" "$_c9" holds "checked" > /dev/null; }
+_hold9
+assert_eq "[V9] its stage's holds: held" "held" "$(_held)"
 _note9 "not needed: the old code reads it"
-assert_eq "[V9] a note with the same words keeps it" "held" "$(_held)"
+assert_eq "[V9] its words said again keep it" "held" "$(_held)"
 _note9 "not needed: the tests pass"
-assert_eq "[V9] a note that changes its words does not" "not" "$(_held)"
-_note9 "holds"
+assert_eq "[V9] new words do not" "not" "$(_held)"
+_hold9
 zb_rec_apply "$BU9" build '[{"op":"field","id":"'"$_c9"'","field":"quote","value":"x | y"}]' > /dev/null
 assert_eq "[V9] ...nor does a field change" "not" "$(_held)"
 
@@ -362,10 +363,11 @@ source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
 _c10="" _f10=""; BU10="$T/records-build-10.json"
 zb_rec_new_v _c10 "$BU10" build change BUSTEP "the lock released in the trap" '{"step":"DSSTEP-1"}'
 zb_rec_apply "$BU10" build '[{"op":"move","id":"'"$_c10"'","to":"done","at":"open"}]' > /dev/null
-_lm10="$(jq -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
-zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","kinds": [{"kind": "change", "about": ["'"$_c10"'"], "text": "fix it"}]}'
-_held10() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
-_seen10() { zb_stage_validator_judged "$BU10" build "validator:" '[{"about":"'"$_c10"'","check":"validator:step"}]'; }
+_lm10="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
+zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","about": "'"$_c10"'", "fix": "change"}'
+_held10() { jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
+# What the step check raised: the finding's claim, by the library's own f_claim (audit A2).
+_seen10() { zb_stage_validator_judged "$BU10" build "validator:" "$(jq "${ZB_REC_RULES_ARGS[@]}" -c "$ZB_REC_JQ"'[.records[] | select(.kind == "finding") | {about: .fields.about, check: .fields.check, claim: f_claim}]' "$BU10")"; }
 _seen10   # the check judged the change and refused it, by the writer
 assert_eq "[V10] refused and unchanged: judged" "held" "$(_held10)"
 zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "the step is done: the trap releases it" '{}' "$BU10" > /dev/null

@@ -82,7 +82,7 @@ CALLS="$TEST_TEMP_DIR/calls"; JPROMPT="$TEST_TEMP_DIR/judge-prompt"
 # The check notes holds on each change record it is shown.
 route_to_model() {
     local i; printf 'x\n' >> "$CALLS"; printf '%s' "$2" > "$JPROMPT"
-    for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: done — holds\n\n' "$i"; done
+    for i in $(grep -oE '^BU[A-Z0-9]+-[0-9]+: done' <<< "$2" | cut -d: -f1 | sort -u); do printf '%s: holds — it holds\n\n' "$i"; done
 }
 AD=""
 _run() {   # <case> <build reply> [reuse]

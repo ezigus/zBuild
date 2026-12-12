@@ -78,7 +78,7 @@ print_test_section "CS1: design's check"
 (
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: proposed — holds\n\nDSSTEP-1: proposed — holds\n'; }
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'RQCLA-1: holds — covered by DSCLA-1\n\nDSCLA-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n'; }
     export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR/cs1/repo"; _repo "$ZBUILD_REPO_ROOT"
     _design_validate "$(_design_rec "$TEST_TEMP_DIR/cs1/art")" "$RF" "$ISSUE" "" "" T2 >/dev/null 2>&1
 )
@@ -96,7 +96,7 @@ rm -f "$P"
     jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
     _ta_records_set "$A" add >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: written — holds\n'; }
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: holds — it holds\n'; }
     _ta_check "$D" "$R" T2 "$A" >/dev/null 2>&1
 )
 assert_contains "[CS2][CS7] the SPEC it judges the test against" "$(_against)" "DSCLA-1 [code]: $SPEC_TEXT"
@@ -175,7 +175,7 @@ rm -f "$P"
     _build_steps_load "$D"
     printf 'BUSTEP: done — read by the actor\nstep: DSSTEP-1\nquote: h.sh | body="$(by_actor)"\n' > "$AD/r.txt"; printf 'p\n' > "$AD/p.txt"
     _BUILD_REPLY_FILE="$AD/r.txt" _build_take "$R" "$AD" "$AD/p.txt" T2 >/dev/null 2>&1
-    route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: done — holds\n'; }
+    route_to_model() { printf '%s' "$2" > "$P"; printf 'BUSTEP-1: holds — it holds\n'; }
     _build_steps_check "$R" "$AD" T2 >/dev/null 2>&1
 )
 assert_contains "[CS5] the SPEC the step serves" "$(_against)" "DSCLA-1: $SPEC_TEXT"

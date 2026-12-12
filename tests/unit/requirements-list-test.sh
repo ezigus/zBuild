@@ -188,7 +188,7 @@ assert_contains "[Q4] and asks each SPEC to say which it covers" "$_P4" "require
 # ─── Q5: design's coverage call (#2369; was the spec-coverage stage) ─────────
 print_test_section "Q5: design's coverage call judges the list"
 _PROMPT="$TEST_TEMP_DIR/prompt.txt"
-route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: proposed — holds\n'; return 0; }
+route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'RQITEM-1: holds — covered by DSWORK-1\n\nRQITEM-2: holds — covered by DSWORK-1\n\nDSWORK-1: holds — it holds\n'; return 0; }
 _S5="$TEST_TEMP_DIR/q5"; mkdir -p "$_S5/artifacts"
 _S5D="$(zb_test_design "$_S5/artifacts" $'DSWORK: proposed — the gate fails\ntype: spec\ntag: code\nrequirements: RQITEM-1\nparts: When: it runs\nparts: Then: it is done\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
 _S5R="$(zb_test_requirements "$_S5/req" '{"requirements":[{"id":"RQITEM-1","text":"the gate fails on a missing file"},{"id":"RQITEM-2","text":"the SPEC-2 label still passes"}]}')"

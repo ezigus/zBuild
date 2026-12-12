@@ -31,20 +31,19 @@ naming them —
 — or a finding about it:
 DSCOVR: open — <what no SPEC covers> — ACCEPTED IF: <what the SPECs must demand for it to be covered>
 check: uncovered
-kinds: design-part <the requirement's id> — <what the SPECs must demand>
+about: <the requirement's id>
 quote: <the requirement's own words that no SPEC covers>
 When nothing a test could observe would show a requirement met, no SPEC can
-cover it and the issue must be fixed by its owner: check: none, its kinds: line
-names requirement (kinds: requirement <its id> — <what it must say>), and
-ACCEPTED IF says what the requirement must say for a test to observe it.
+cover it and the issue must be fixed by its owner: check: none, and ACCEPTED IF
+says what the requirement must say for a test to observe it.
 
-For every SPEC, step and decision under TO JUDGE: a note when nothing is
+For every SPEC, step and decision under TO JUDGE: your status when nothing is
 wrong with it —
-<its id>: proposed — holds
+<its id>: holds — <why it holds>
 — or, for each thing wrong with it, a finding about it:
 DSCHCK: open — <the line>: <the problem>: <why> — ACCEPTED IF: <what must be true of it to be accepted>
 check: <the problem>
-kinds: design-part <its id> — <what must change in it>
+about: <its id>
 quote: <words from that line>
 
 <the line> is Title (its words), Given, When, Then, And, or the step or the
@@ -79,8 +78,8 @@ for the same requirement. ACCEPTED IF says what must be true, in the issue's
 words — never how to build it. A finding with no ACCEPTED IF cannot be used.
 
 For every question of design's under TO JUDGE (a finding of design's, its
-assumption after ASSUMED:): holds when the issue still leaves it open —
-<its id>: open — holds
+assumption after ASSUMED:): confirm it when the issue still leaves it open —
+<its id>: confirmed — <why the issue still leaves it open>
 — or retire it, when the issue answers it, quoting the issue's words that
 answer it, copied as they are (they are checked against the issue) —
 <its id>: closed — <the issue's words that answer it>

@@ -60,7 +60,8 @@ _runner_contract_lib_closure() {
 # be a self-contained root whatever form the `source` line takes. #1752 run
 # 37920468204 copied only the closure: a new sibling loaded via `$(cd …)` was
 # left out, the gates failed to load, and the acceptance check passed having
-# checked nothing. The subdirectories (signing/, versioning/) are not copied:
+# checked nothing. The kinds' definitions (config/records) go in records/. The
+# subdirectories (signing/, versioning/) are not copied:
 # only release-tarball.sh and version.sh load them, and no reader loads those.
 # The installed engine tree is never written to, so ADR-023 holds.
 #
@@ -81,6 +82,11 @@ _runner_snapshot_contract_libs() {
         fi
     done
     (( _copied > 0 )) || return 1
+    # The kinds' definitions the record libraries read (audit A2), as the tree has them.
+    local _rules="$src_lib/../../config/records"
+    if [[ -d "$_rules" ]]; then
+        { [[ -d "$snapshot_dir/records" ]] || mkdir "$snapshot_dir/records"; } && cp -f "$_rules"/*.json "$snapshot_dir/records/" 2>/dev/null || return 1
+    fi
     return 0
 }
 

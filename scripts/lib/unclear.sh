@@ -52,6 +52,9 @@ declare -F zb_reply_join_v >/dev/null 2>&1 \
 # shellcheck source=judge-quotes.sh
 declare -F judge_quote_check_v >/dev/null 2>&1 \
     || source "${BASH_SOURCE[0]%/*}/judge-quotes.sh"
+# The finding kind and its states, from the kind files (audit F27, A2).
+# shellcheck source=record-jq.sh
+source "${BASH_SOURCE[0]%/*}/record-jq.sh"
 
 # shellcheck disable=SC2016  # the form is text, not an expansion
 ZB_UNCLEAR_FORM='UNCLEAR <id> | "<the issue'"'"'s unclear words, quoted>" | <the readings> | ASSUMED: <the reading chosen and acted on>'
@@ -95,7 +98,7 @@ decision you can make yourself. It is shown to the people who can answer it."
 ZB_UNCLEAR_NOT_YOURS="What is unclear to you about what the issue or the design means is the design's to settle, never yours. Never decide the issue's meaning yourself.
 Work to the design. Work to the reading a stage took in a question under Previous work: one you think wrong is a finding for the stage that raised it, never a silent override. When the design leaves something unclear, or a reading taken looks wrong to you, answer the finding it bears on, in your records:
     <its id>: not-mine — design must <what design must settle>: <why>
-    kinds: design-part"
+    fix: design-part"
 
 # The old form (#2508): groups 1 id, 2 question, 3 assumed.
 _ZB_UNCLEAR_RE='^[[:space:]]*UNCLEAR:[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*([^|]*[^|[:space:]])[[:space:]]*\|[[:space:]]*(.*[^[:space:]])[[:space:]]*$'
@@ -403,14 +406,14 @@ zb_unclear_from_records_v() {
     local -n _iqr_u="$1" _iqr_d="$2"; local _o
     _iqr_u="[]"; _iqr_d="[]"
     [[ -s "$3" ]] || return 0
-    _o="$(jq -c --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '
-        [.records[]? | select(.kind == "finding" and (.fields.type // "") == "question")] as $q
+    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ"'
+        [.records[]? | select(rec_isfinding and (.fields.type // "") == "question")] as $q
         # The one form people read (scripts/lib/unclear.sh), from the record:
         # its quote, its readings and the reading it took.
         | def line: (.text | sub("\\s+—\\s+ACCEPTED IF:.*$"; "") | capture("^(?<r>.*?)[;,]?\\s*ASSUMED:\\s*(?<a>.*)$"; "i") // {r: .text, a: ""}) as $p
             | "UNCLEAR \(.id) | \"\(.fields.quote // "")\" | \($p.r) | ASSUMED: \($p.a)";
-        ([$q[] | select(.state == "open" or .state == "confirmed") | line]),
-          ([$q[] | select(.state == "closed") | (.history | last) as $h | select(($h.run // "") == $run and ($h.try // 0) == $try)
+        ([$q[] | select(rec_live) | line]),
+          ([$q[] | select(.state == rec_closeto) | (.history | last) as $h | select(($h.run // "") == $run and ($h.try // 0) == $try)
             | ($h.text // "") as $w
             | {id, verdict: (if ($w | ascii_downcase | startswith("not needed")) then "not needed" else "answered" end),
                why: ($w | sub("^(answered|not needed)\\s*:\\s*"; ""; "i")), quote: ($h.quote // .fields.quote // ""), question: line}])' "$3" 2>/dev/null)" || return 0

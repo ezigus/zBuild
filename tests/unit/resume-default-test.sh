@@ -103,7 +103,7 @@ DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
 # reaches its success path; its validator call answers that all holds.
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
-        printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: proposed — holds\n'; return 0
+        printf 'RQWORK-1: holds — covered by DSFRSH-1\n\nDSFRSH-1: holds — it holds\n'; return 0
     fi
     echo call >> "$MODEL_CALLS"
     printf '%s\n' "$2" > "$MOCK_PROMPT_COPY" 2>/dev/null || true

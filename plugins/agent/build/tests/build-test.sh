@@ -31,7 +31,7 @@ assert_contains "prompt mentions LOOP_COMPLETE sentinel"      "$_captured_prompt
 assert_contains "prompt says which files build may change"    "$_captured_prompt" "You may change any file outside the test folders"
 assert_contains "prompt lists design's step, with its area"   "$_captured_prompt" "areas: fixtures/build-test-dummy.txt"
 assert_contains "prompt forbids edits in the test folders"    "$_captured_prompt" "and none inside them"
-assert_contains "prompt says how to answer a test that should change" "$_captured_prompt" "answer not-mine, kinds: test"
+assert_contains "prompt says how to answer a test that should change" "$_captured_prompt" "answer not-mine, fix: test"
 
 # ─── T_PROMPT_2: Real edit produces non-empty diff.patch ─────────────────────
 print_test_section "T_PROMPT_2: agent edit → non-empty diff.patch"

@@ -44,7 +44,7 @@ DRAFT="" REPLY2=""
 route_to_model() {
     if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then
         printf '%s\n' "$2" > "$TEST_TEMP_DIR/judge-prompt"
-        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: proposed — holds\n\nDSNOTE-1: proposed — holds\n'; return 0
+        printf 'RQDOCS-1: holds — covered by DSDOCW-1\n\nDSDOCW-1: holds — it holds\n\nDSNOTE-1: holds — it holds\n'; return 0
     fi
     local n; n=$(( $(cat "$TEST_TEMP_DIR/dn" 2>/dev/null || echo 0) + 1 )); printf '%s' "$n" > "$TEST_TEMP_DIR/dn"
     printf '%s\n' "$2" > "$TEST_TEMP_DIR/design-prompt.$n"
@@ -88,7 +88,7 @@ assert_eq "[E4] ...and is not told the ids are R-1, R-2" "0" "$_num"
 
 # ── E6 ───────────────────────────────────────────────────────────────────────
 # test-author raises a finding about design's part, by its own writer.
-_ta() { ( source "$REPO_ROOT/scripts/lib/record-file.sh"; _x=""; zb_rec_new_v _x "$_F_ART/test-author-records.json" test-author finding TADOCS "DSDOCW-1 cannot be tested" '{ "kinds": [{"kind": "design-part", "about": ["DSDOCW-1"], "text": "fix it"}]}' > /dev/null ) ; }
+_ta() { ( source "$REPO_ROOT/scripts/lib/record-file.sh"; _x=""; zb_rec_new_v _x "$_F_ART/test-author-records.json" test-author finding TADOCS "DSDOCW-1 cannot be tested" '{ "about": "DSDOCW-1", "fix": "design-part"}' > /dev/null ) ; }
 _pre() { zb_test_design "$_F_ART" "$DOCS" > /dev/null; _ta; }
 PRE_RUN=_pre
 DRAFT='LOOP_COMPLETE'; REPLY2='TADOCS-1: fixed — DSDOCW-1 now says what a test sees'

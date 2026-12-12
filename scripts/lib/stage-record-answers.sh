@@ -5,7 +5,7 @@
 # helper for every stage that answers records.
 #
 # A stage answers another stage's record through its take, in the record form
-# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a kinds: line naming the
+# (ADR-077 §8, #2678): fixed, wrong, or not-mine with a fix: line naming the
 # kind that must change, kept in the answering stage's own records file. Here:
 # the findings routed to a stage (zb_stage_routed_v), its check's findings
 # (zb_stage_findings_set, zb_stage_validator_close). Every stage that raises
@@ -22,7 +22,7 @@ declare -F zb_rec_apply >/dev/null 2>&1 || source "$_SRA_DIR/record-file.sh"
 declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 
 # The kind a stage's word for who must act names (#2677 step 4): what a finding
-# or a not-mine answer keeps in its kinds.
+# or a not-mine answer keeps in its fix.
 _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
 # zb_stage_is_record <artifact_dir> <stage> <id> — rc 0 when another stage's
@@ -71,14 +71,13 @@ zb_stage_routed_v() {
         # An answer to one of <stage>'s records (an answer names the record's
         # id; no record of another stage's has <stage>'s prefix): read in bash.
         [[ -n "$px" && "$_c" == *'"answers":[{'* && "$_c" == *"\"id\":\"$px"* && " ${_zsr_f[*]-} " != *" $f "* ]] && _zsr_f+=("$f")
-        # A finding with an entry naming a kind it creates (the file names that
-        # kind somewhere), or a file not whole (not a records object's start
+        # A finding whose fix is a kind it creates, or a file not whole (not a records object's start
         # and end): jq reads it, and names a bad one. Another stage's findings
         # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
-        elif [[ "$_c" == *'"kind":"finding"'* ]]; then
-            # An entry opens with its kind; a record opens with its id.
-            for _k in $kinds; do [[ "$_c" == *"{\"kind\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
+        elif [[ "$_c" == *'"fix":"'* ]]; then
+            # Only a finding has a fix (the kinds that must change, as words).
+            for _k in $kinds; do [[ "$_c" == *'"fix":"'*"$_k"* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -88,16 +87,16 @@ zb_stage_routed_v() {
     local prog="$ZB_REC_JQ"'
         ($kinds | split(" ") | map(select(. != ""))) as $k
         | input_filename as $fn
-        | [.records[]? | objects | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
-            # By the kinds its entries name: one this stage creates (audit D5/F22).
+        | [.records[]? | objects | select(rec_isfinding and rec_live)
+            # By the kind that must change (fix): one this stage creates.
             | select(any(f_kinds[]; . as $x | $k | index($x)))
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).
-    if ! out="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "${fs[@]}" 2>/dev/null)"; then
+    if ! out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "${fs[@]}" 2>/dev/null)"; then
         local o1; out=""
         for f in "${fs[@]}"; do
-            if o1="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "$f" 2>/dev/null)"; then out+="$o1"$'\n'
+            if o1="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "$f" 2>/dev/null)"; then out+="$o1"$'\n'
             else printf 'zb_stage_routed_v: %s is not a records file: its findings are not shown\n' "$f" >&2; fi
         done
     fi
@@ -110,18 +109,18 @@ zb_stage_routed_v() {
     return 0
 }
 
-# zb_stage_findings_set <records> <stage> <code> <check> <kinds> <findings> [keep] —
+# zb_stage_findings_set <records> <stage> <code> <check> <fix> <findings> [keep] —
 # one write of a check's findings this try (#2678; the same for every stage):
-# <findings> one a line, "<about ids, space separated><US><text>". A finding no
-# record of that check holds (by its text) is made under <code>, of type
-# own-check, with one entry for each of <kinds> (space separated): that kind,
-# the records it is about (never none: audit D5/F22, a line naming none is
-# refused by the record library, rc 1) and its text; a closed one is
+# <findings> one a line, "<about ids, space separated><US><text>". Each id a
+# line names is its own finding (audit A2, 2026-12-11): one no record of that
+# check holds (the same claim, f_same) is made under <code>, of type own-check,
+# about that id, with <fix> the kind that must change and the text its quoted
+# line (a line naming no id is refused by the record library, rc 1); a closed one is
 # reopened; each open one of that check not found again is closed — unless
 # [keep] (a try whose check did not run to the end: what it did not find, it did
 # not look for). Rc of the write; 0 with nothing to change.
 zb_stage_findings_set() {
-    local rec="$1" st="$2" code="$3" check="$4" kinds="$5" items="${6:-}" keep="${7:-}" ops
+    local rec="$1" st="$2" code="$3" check="$4" fix="$5" items="${6:-}" keep="${7:-}" ops
     [[ -z "$items" && ! -s "$rec" ]] && return 0
     # Nothing to raise, and no finding of this check to close (the writer's
     # compact line names each as "check":"<check>"): no jq (ADR-065).
@@ -131,19 +130,18 @@ zb_stage_findings_set() {
     fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg kinds "$kinds" --arg keep "$keep" '
-        ($kinds | split(" ") | map(select(. != ""))) as $k
-        | ([($cur // [null])[0].records[]? | objects | select(.kind == "finding" and .fields.check == $check)]) as $have
-        | ($have | map({key: .text, value: .}) | from_entries) as $by
-        | [$items | split("\n")[] | select(. != "") | split("\u001f") | {about: (.[0] | split(" ") | map(select(. != ""))), text: (.[1:] | join(" "))}] | unique_by(.text) as $want
-        | [ ($want[] | . as $w | $by[$w.text] as $r
-              | if $r == null then {op: "new", kind: "finding", code: $code, text: $w.text,
-                                    fields: {type: "own-check", check: $check, kinds: [$k[] | {kind: ., about: $w.about, text: $w.text}]}}
-                elif ($r.state == "closed" or $r.state == "overturned") then {op: "move", id: $r.id, to: "open", at: $r.state}
-                else empty end),
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
+        ([($cur // [null])[0].records[]? | objects | select(rec_isfinding and .fields.check == $check)]) as $have
+        # What a check found is its quoted line: its words are what it saw
+        # (audit A2: one same-claim key, f_same).
+        | [$items | split("\n")[] | select(. != "") | split("\u001f") | (.[1:] | join(" ")) as $t
+           | ((.[0] | split(" ") | map(select(. != ""))) | if length == 0 then [""] else . end)[]
+           | {op: "new", kind: rec_findkind, code: $code, text: $t, fields: {type: "own-check", check: $check, quote: $t, about: ., fix: $fix}}]
+          | unique_by(f_claim) as $want
+        | [ ($want[] | rec_raise($have)),
             (if $keep != "" then empty else
-              $have[] | select(.state == "open" or .state == "confirmed") | . as $r | select(any($want[]; .text == $r.text) | not)
-              | {op: "move", id: .id, to: "closed", at: .state} end) ]' 2>/dev/null)" || return 3
+              $have[] | select(rec_live) | . as $r | select(any($want[]; f_same([$r]) != null) | not)
+              | {op: "move", id: .id, to: rec_closeto, at: .state} end) ]' 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$rec" "$st" "$ops" > /dev/null
 }
@@ -151,8 +149,8 @@ zb_stage_findings_set() {
 # zb_stage_validator_close <records> <stage> <check-prefix> <raised-json> [judged] —
 # after a validator's take (#2678; the same for every stage): each open finding
 # of the stage whose check starts with <check-prefix>, about a record it judged
-# ([judged]: their ids; all when none is given), and that the validator did not
-# raise again (<raised-json>: [{about, check}]) is closed — the validator closes
+# ([judged]: their ids; all when none is given), and whose claim the validator
+# did not raise again (<raised-json>: [{about, check, claim}]; f_claim) is closed — the validator closes
 # its own (ADR-077 step 8). Rc of the write; 0 with nothing to change.
 zb_stage_validator_close() {
     local ops _zvc=""
@@ -160,18 +158,18 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-        | . as $r | ($r | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $r.fields.check) | not)
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
+        | . as $r | ($r | f_about[0] // "") as $ab | ($r | f_claim) as $cl | select(any($raised[]; .claim == $cl) | not)
         | select($judged == "  " or ($judged | contains(" \($ab) ")))
-        | {op: "move", id, to: "closed", at: .state}]' "$1" 2>/dev/null)" || return 3
+        | {op: "move", id, to: rec_closeto, at: .state}]' "$1" 2>/dev/null)" || return 3
     [[ "$ops" == "[]" ]] && return 0
     zb_rec_apply "$1" "$2" "$ops" > /dev/null
 }
 
 # zb_stage_validator_judged <records> <stage> <check-prefix> <raised-json> <about-file>… —
 # after a validator's take (#2678; the same for every stage): each open finding
-# of the stage whose check starts with <check-prefix> and that the validator
-# raised this take (<raised-json>: [{about, check}]) records, in its judged
+# of the stage whose check starts with <check-prefix> and whose claim the
+# validator raised this take (<raised-json>: [{about, check, claim}]) records, in its judged
 # field, the stamp of the latest change of the record it is about (found in
 # <records> or an <about-file>), so it stands as that record's judgement until
 # the record changes (rec_held). Rc of the write; 0 with nothing to change.
@@ -179,10 +177,10 @@ zb_stage_validator_judged() {
     local rec="$1" st="$2" cp="$3" raised="${4:-[]}" ops
     shift 4
     [[ -s "$rec" && "$raised" != "[]" ]] || return 0
-    ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
-        | [.[0].records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and ((.fields.check // "") | startswith($cp)))
-          | . as $f | ($f | f_about[0] // "") as $ab | select(any($raised[]; .about == $ab and .check == $f.fields.check))
+        | [.[0].records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
+          | . as $f | ($f | f_about[0] // "") as $ab | ($f | f_claim) as $cl | select(any($raised[]; .claim == $cl))
           | ([$all[] | select(.id == $ab) | rec_lastmove][0] // "") as $lm
           # The stage'"'"'s latest answer to it, which this check was shown (ADR-072 §5).
           | (([$d0.answers[]? | select(.id == $f.id and .by == $d0.by)] | last) | if . == null then "" else "\(.state)|\(.text)" end) as $ak
@@ -207,7 +205,7 @@ zb_stage_about_load() {
     ZB_ABOUT_MAP_JQ="$ZB_CHANGE_JQ$ZB_TEST_JQ$ZB_ISSUE_TEXT_JQ"'def about_map: [.[] | objects | (.records // [])[]? | objects] as $all
         | {files: ([$all[] | select((ch or ts) and .state != "removed") | .id as $i | (if ch then ch_files else [ts_file | select(. != "")] end)[] | {f: ., i: $i}]
                     | group_by(.f) | map({key: .[0].f, value: (map(.i) | unique)}) | from_entries),
-           itx: [$all[] | select(it_current) | .id]};'
+           itx: [$all[] | select(it_current) | .id], itr: [$all[] | select(it_current)]};'
 }
 
 # zb_stage_records_only_v <var> [file...] — the records files among <file>s,
