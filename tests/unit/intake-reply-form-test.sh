@@ -186,7 +186,7 @@ assert_eq "[IR6] a question is a finding: intake fills its type, fix and about; 
     "$(_rec '.records[] | select(.id == "RQASKQ-1") | "\(.fields.type)|\(.fields.fix)|\(.fields.about)|\(.state)"' "$A6")"
 _itab() {   # <quote> — it_about over two current issue texts and a superseded one
     ( source "$REPO_ROOT/plugins/agent/intake/lib/reader.sh"
-      jq -rn --arg q "$1" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ"'[{id: "RQTEXT-1", kind: "issue-text", state: "superseded", text: "Print the flag.", history: []},
+      jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg q "$1" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ"'[{id: "RQTEXT-1", kind: "issue-text", state: "superseded", text: "Print the flag.", history: []},
           {id: "RQTEXT-2", kind: "issue-text", state: "current", text: "Add a flag", history: []},
           {id: "RQTEXT-3", kind: "issue-text", state: "current", text: "x", history: [{text: "Print   its value\nwhen set."}]}] | it_about($q)' )
 }

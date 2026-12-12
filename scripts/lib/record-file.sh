@@ -282,7 +282,7 @@ _zb_rec_update() {
     [[ -d "$_dir" ]] || { _res="$(mkdir -p "$_dir" 2>&1)" || { _zb_rec_fail "could not make $_dir: ${_res//$'\n'/ }"; return 3; }; }
     # The file is read whole (--rawfile; -R would split a character across its
     # buffers) and parsed once; the rules are read as inputs.
-    _res="$(jq -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
+    _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -rc --rawfile zbraw "$_in" --arg by "$_by" --arg file "$_file" --arg run "${ZBUILD_RUN_ID:-}" --argjson try "$_try" \
         --arg stamp "$$.$BASHPID.$RANDOM$RANDOM$RANDOM" \
         --argjson absent "$_absent" --argjson decl "$_decl" --arg dwhy "$_dwhy" "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS
         (if \$absent then {schema: 2, by: \$by, next: {}, records: [], answers: []} else store(\$zbraw) end)

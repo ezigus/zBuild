@@ -54,10 +54,10 @@ assert_eq "[F10] a file holding a finding about no one record fails the check, n
 F11="$T/f11/test-records.json"; mkdir -p "$T/f11"
 zb_rec_new_v _id "$F11" test finding TEFAIL "a-test fails" '{"about": "TSLOCK-2", "fix": "test change"}'
 assert_eq "[F11] a fix naming two kinds is kept, each a kind: f_kinds gives both" '["test","change"]' \
-    "$(jq -c "$ZB_REC_JQ"'.records[0] | f_kinds' "$F11")"
+    "$(jq "${ZB_REC_RULES_ARGS[@]}" -c "$ZB_REC_JQ"'.records[0] | f_kinds' "$F11")"
 _o="$(zb_rec_new_v _id "$F11" test finding TEFAIL "bad" '{"about": "TSLOCK-2", "fix": "test code"}' 2>&1)"
 assert_eq "[F11] one word that is no kind: refused, named" "1|yes" "$?|$([[ "$_o" == *"fix names kinds of the rules"* ]] && echo yes || echo "no: $_o")"
 assert_eq "[F11] the claim does not hang on the order of its kinds" "true" \
-    "$(jq -n "$ZB_REC_JQ"'({fields: {about: "TSLOCK-2", fix: "test change"}} | f_claim) == ({fields: {about: "TSLOCK-2", fix: "change  test"}} | f_claim)')"
+    "$(jq "${ZB_REC_RULES_ARGS[@]}" -n "$ZB_REC_JQ"'({fields: {about: "TSLOCK-2", fix: "test change"}} | f_claim) == ({fields: {about: "TSLOCK-2", fix: "change  test"}} | f_claim)')"
 
 print_test_results

@@ -78,7 +78,7 @@ _ta_msg_v() {
 _ta_hold() {
     local out k q w
     # One jq (ADR-065): its ops and problems, then each quote, a line each.
-    out="$(jq -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
             ($o | f_about[0] // "") as $a
@@ -131,7 +131,7 @@ _ta_check() {
     # An answer to one of its findings it has not seen brings it back too, though
     # no test changed (an untestable finding is about a SPEC, ADR-072 §5).
     local _ua=""
-    { IFS= read -r ids; IFS= read -r _ua; } < <(jq -r "$ZB_REC_JQ"'. as $d
+    { IFS= read -r ids; IFS= read -r _ua; } < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d
         | ([.records[]? | select(.kind == "test" and .state == "written" and (rec_held($d; "validator:") | not)) | .id] | join(" ")),
           (rec_unseen_about($d; "validator:") | join(" "))' "$rec" 2>/dev/null)
     [[ -n "$ids" || -n "$_ua" ]] || { _ta_check_count "$rec"; return 0; }
@@ -198,7 +198,7 @@ _tck_hold() {
     # One jq (ADR-065): its ops and problems, then what it raised (JSON), each
     # quote and what it leaves unanswered; a second jq only when a quote is bad.
     local _tf=/dev/null; [[ -s "${_TCK_REC:-}" ]] && _tf="$_TCK_REC"
-    out="$(jq -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_TCK_IDS" --arg specs "$_TCK_SPECS" --slurpfile f "$_tf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # The same claim raised again (audit A2): it stands, a closed one
         # reopens, one overturned is never raised again under its id.
         ([($f[0] // {}).records[]? | select(.kind == "finding" and ((.fields.check // "") | startswith("validator:")))]) as $mine

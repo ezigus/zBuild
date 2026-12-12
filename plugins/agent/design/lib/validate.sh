@@ -139,7 +139,7 @@ _dval_hold() {
     # One jq on the usual path (ADR-065): its ops with the questions it retires
     # and what it leaves unjudged worked out as if every quote holds; a jq more
     # only when a question's words or a quote do not.
-    out="$(jq -r --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_DVAL_REQS" --arg parts "$_DVAL_PARTS" --arg checks "$_DVAL_CHECKS" --arg qs "${_DVAL_QS:-}" --arg shown "${_DVAL_SHOWN:-$_DVAL_PARTS}" \
             --slurpfile f "$_rf" --slurpfile rqf "$_rqf" "$ZB_REC_JQ $_ZB_REC_HOLD_JQ"'
         # The words of a record the validator was shown (a design part: its words,
         # fields and parts; or a requirement of intake), for its quote checks.
@@ -274,7 +274,7 @@ _design_validate() {
             | {op: "field", id, field: "issue", value: $t}, (if .state == "confirmed" then {op: "move", id, at: "confirmed", to: "open"} else empty end)]' "$rec" 2>/dev/null)"
         [[ -n "$_qops" && "$_qops" != "[]" ]] && { zb_rec_apply "$rec" design "$_qops" > /dev/null || { _DESIGN_VAL_OUTCOME=broken; return 1; }; }
     fi
-    sel="$(jq -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    sel="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile q <(if [[ -n "$rf" && -s "$rf" ]]; then cat "$rf"; else printf '{}'; fi) "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         def part: (.kind == "design-part" and .state == "proposed" and (.fields.type | IN("spec", "step", "decision"))) or (.kind == "finding" and .state == "open" and .fields.type == "question");
         . as $d
         | [.records[]? | select(part)] as $ps

@@ -70,7 +70,7 @@ _build_steps_check() {
                 TH) _BUILD_TRACE_PRE+="H"$'\t'"$_a"$'\n' ;;
                 TN) _BUILD_TRACE_PRE+="N"$'\t'"$_a"$'\n' ;;
             esac
-        done < <(jq -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
+        done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def one: gsub("[\u0000-\u001f]"; " ");
             . as $d
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
@@ -350,7 +350,7 @@ _build_steps_judge() {
 _bsj_hold() {
     local out
     local _bf=/dev/null; [[ -s "${_BSJ_REC:-}" ]] && _bf="$_BSJ_REC"
-    out="$(jq -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # A refusal is the same claim raised again (audit A2): it stands, a
         # closed one reopens, one overturned is never raised again under its id.
         ([($f[0] // {}).records[]? | select(.kind == "finding" and .fields.check == "validator:step")]) as $mine

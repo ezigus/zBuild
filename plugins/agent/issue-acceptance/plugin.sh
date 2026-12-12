@@ -223,7 +223,7 @@ _ia_write() {
 # question alone is no failure.
 _ia_finish() {
     local dir="$1" o n=0 names="" body="" q=""
-    o="$(jq -r "$ZB_REC_JQ"'
+    o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
         [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
         | [$open[] | select(.fields.type != "question")] as $p
         | [($p | length), ([$open[] | select(.fields.type == "question")] | length),

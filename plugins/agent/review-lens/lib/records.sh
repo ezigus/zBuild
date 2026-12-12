@@ -61,7 +61,7 @@ _rl_hold() {
     # what an entry is about: read after the reply by this one jq.
     local -a _rf=(); zb_stage_records_only_v _rf ${_RL_CANDS[@]+"${_RL_CANDS[@]}"}
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq -rn --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted

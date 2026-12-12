@@ -37,7 +37,7 @@ _ic_hold() {
     # One jq (ADR-065), no cat: its ops and problems, then what the reply said
     # (JSON) and each quote, a line each.
     local _src=/dev/null; [[ -s "$_IC_REC" ]] && _src="$_IC_REC"
-    out="$(jq -r --arg reqs "$_IC_REQS" --slurpfile f "$_src" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg reqs "$_IC_REQS" --slurpfile f "$_src" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ($reqs | split(" ") | map(select(. != ""))) as $shown
         | {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $say
         | ($f[0] // {records: [], answers: []}) as $doc
@@ -104,7 +104,7 @@ _ic_records_close() {
     [[ -n "$said" ]] || said='{"held":[],"problems":0,"suggests":[],"claims":[]}'
     local -a lst=(--argjson reqs 'null')
     [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
-    ops="$(jq -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             | select(if .fields.type == "suggest" then $said.problems == 0 or (.text as $t | $said.suggests | index($t) | not)

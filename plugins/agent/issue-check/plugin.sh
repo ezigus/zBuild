@@ -139,7 +139,7 @@ _ic_finish() {
     local dir="$1" rf="$2" o n=0 total=0 body="" ids="" data=""
     # One jq (ADR-065): the total, the count, the names, the result's data and
     # the report, split in the shell.
-    o="$(jq -j --slurpfile rq "$rf" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    o="$(jq "${ZB_REC_RULES_ARGS[@]}" -j --slurpfile rq "$rf" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         {"already-true": "is already true today", "contradicts-adr": "contradicts an ADR", "gone": "is about something that no longer exists"} as $w
         | ([$rq[0].records[]? | select(rq) | {key: .id, value: rec_words}] | from_entries) as $words
         | ([$rq[0].records[]? | select(rq_open)] | length) as $total

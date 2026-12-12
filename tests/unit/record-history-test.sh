@@ -53,7 +53,7 @@ _rd() {   # <stage> <reply> — the parser's changes and problems for design's f
     zb_rec_reply_ops_v _ops _probs "$DS" "$m" "$1" "$2"
 }
 _lm() {   # <id> — the stages' shared reading of its latest change
-    jq -r --arg i "$1" "$ZB_REC_JQ"'.records[] | select(.id == $i) | rec_lastmove' "$DS"
+    jq "${ZB_REC_RULES_ARGS[@]}" -r --arg i "$1" "$ZB_REC_JQ"'.records[] | select(.id == $i) | rec_lastmove' "$DS"
 }
 _after() {   # <id> — the library's: the message's after
     zb_rec_message engine test-author "$1" "" "$DS" | jq -r --arg i "$1" '.after[$i]'
@@ -73,7 +73,7 @@ assert_eq "[H2] the reply's line is a rewording, no problem" "|reword" "$_probs|
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc2=$?
 assert_eq "[H2] ...written" "0" "$_rc2"
 assert_eq "[H2] ...its words are the new ones" "release the lock in the trap and on exit" \
-    "$(jq -r --arg i "$_p" "$ZB_REC_JQ"'.records[] | select(.id == $i) | rec_words' "$DS")"
+    "$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg i "$_p" "$ZB_REC_JQ"'.records[] | select(.id == $i) | rec_words' "$DS")"
 assert_eq "[H2] ...the old words stay in its history" "1" \
     "$(jq -r --arg i "$_p" '[.records[] | select(.id == $i) | .history[] | select(.text == "release the lock in the trap and on exit")] | length' "$DS")"
 _lm1="$(_lm "$_p")"
@@ -112,7 +112,7 @@ assert_eq "[H5] a check's holds on its stage's record is an answer, no problem" 
 zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc5=$?
 assert_eq "[H5] ...kept as its stage's answer" "0|holds|design" \
     "$_rc5|$(jq -r --arg i "$_p" '[.answers[] | select(.id == $i)][-1].state' "$DS")|$(jq -r --arg i "$_p" '[.answers[] | select(.id == $i)][-1].by' "$DS")"
-_held() { jq -r --arg i "$_p" "$ZB_REC_JQ"'. as $d | .records[] | select(.id == $i) | rec_held($d; "validator:")' "$DS"; }
+_held() { jq "${ZB_REC_RULES_ARGS[@]}" -r --arg i "$_p" "$ZB_REC_JQ"'. as $d | .records[] | select(.id == $i) | rec_held($d; "validator:")' "$DS"; }
 assert_eq "[H5] ...rec_held reads that status" "true" "$(_held)"
 assert_eq "[H5] ...and the file with it passes the file check the engine runs on every output" "0" "$(zb_rec_check "$DS" > /dev/null 2>&1; echo $?)"
 _rd "$WR" "$_p: proposed — release the lock in the trap only"

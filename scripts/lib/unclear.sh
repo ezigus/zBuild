@@ -406,7 +406,7 @@ zb_unclear_from_records_v() {
     local -n _iqr_u="$1" _iqr_d="$2"; local _o
     _iqr_u="[]"; _iqr_d="[]"
     [[ -s "$3" ]] || return 0
-    _o="$(jq -c --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ"'
+    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ"'
         [.records[]? | select(rec_isfinding and (.fields.type // "") == "question")] as $q
         # The one form people read (scripts/lib/unclear.sh), from the record:
         # its quote, its readings and the reading it took.

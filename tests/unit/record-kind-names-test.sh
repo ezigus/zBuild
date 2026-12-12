@@ -19,6 +19,9 @@
 #             creates (zb_stage_routed_v)
 # K5 [change] the questions a lens keeps (zb_unclear_from_records_v): a live
 #             one is open, one closed this try is dropped
+# K6 [change] the readings take the kinds' definitions from jq's inputs, as
+#             the engine's writer does (ZB_REC_RULES_ARGS): a jq not given
+#             them stops, saying so, never reads a finding as live or not
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +67,7 @@ assert_eq "[setup] a finding of the renamed kind is made, raised" "BUCHCK-1|flag
     "$_f|$(jq -r '.records[1] | "\(.kind)|\(.state)"' "$BU")"
 
 # ── K1 ───────────────────────────────────────────────────────────────────────
-_j() { jq -c "$ZB_REC_JQ"'.records as $have | .records[1] as $r | '"$1" "$BU"; }
+_j() { jq "${ZB_REC_RULES_ARGS[@]}" -c "$ZB_REC_JQ"'.records as $have | .records[1] as $r | '"$1" "$BU"; }
 assert_eq "[K1] a raised finding is live" "true" "$(_j '$r | rec_live')"
 zb_rec_move "$BU" build "$_f" standing
 assert_eq "[K1] ...and a standing one" "true" "$(_j '$r | rec_live')"
@@ -111,6 +114,11 @@ zb_rec_move "$L5" review-lens "$_q2" shut '{"text": "answered: the issue says"}'
 _u="" _d=""; zb_unclear_from_records_v _u _d "$L5"
 assert_eq "[K5] a standing question is open; a shut one is dropped this try" "$_q1|$_q2" \
     "$(jq -r '.[0] | split(" ")[1]' <<< "$_u")|$(jq -r '.[0].id' <<< "$_d")"
+
+# ── K6 ───────────────────────────────────────────────────────────────────────
+_k6="$(jq -c "$ZB_REC_JQ"'.records[1] | rec_live' "$BU" 2>&1)"; _rc=$?
+assert_eq "[K6] a jq not given the kinds' definitions stops, saying so" "5|yes" \
+    "$_rc|$([[ "$_k6" == *"the kinds' definitions were not given"* ]] && echo yes || echo "no: $_k6")"
 
 cleanup_test_env
 print_test_results

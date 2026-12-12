@@ -83,7 +83,7 @@ zb_design_load() {
         fi
     fi
     if [[ -z "$_zbd_lines" ]]; then
-        _zbd_lines="$(jq -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
+        _zbd_lines="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ$_ZBD_JQ" "$f" 2>/dev/null)"
         [[ -n "$_zbd_cf" && -n "$_zbd_lines" ]] && { printf '%s\x1d%s\x1dZ' "$c" "$_zbd_lines" > "$_zbd_cf"; } 2>/dev/null
     fi
     while IFS=$'\x1f' read -r k a b d e g h; do

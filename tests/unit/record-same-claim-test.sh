@@ -44,7 +44,7 @@ zb_rec_new_v _o "$BU" build finding BUCHCK "the flag is never read" \
 assert_eq "[setup] build's finding is made, with its quote" "BUCHCK-1" "$_o"
 
 # _same <new op JSON> — the id of the record of build's file the op makes the same claim as
-_same() { jq -r --argjson o "$1" "$ZB_REC_JQ"'. as $d | $o | f_same($d.records) | .id // "none"' "$BU"; }
+_same() { jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson o "$1" "$ZB_REC_JQ"'. as $d | $o | f_same($d.records) | .id // "none"' "$BU"; }
 _op() {   # <type> <fix> <about> <quote> [text]
     printf '{"op":"new","kind":"finding","text":"%s","fields":{"type":"%s","check":"build-check","quote":"%s","fix":"%s","about":"%s"}}' \
         "${5:-other words}" "$1" "$4" "$2" "$3"
@@ -110,8 +110,8 @@ B6="$TEST_TEMP_DIR/build-c5.json"
 zb_rec_new_v _x "$B6" build change BUSTEP "adds the flag" '{"step":"DSSTEP-1"}'
 _v1=""; zb_rec_new_v _v1 "$B6" build finding BUCHCK "vague" '{"type":"own-check","check":"validator:step","about":"'"$_x"'","fix":"change","quote":"adds the flag"}'
 _vop() { printf '{"op":"new","kind":"finding","code":"BUCHCK","text":"t","fields":{"type":"own-check","check":"validator:step","about":"%s","fix":"change","quote":"%s"}}' "$_x" "$1"; }
-_raised() { jq -cn --argjson o "$(_vop "$1")" "$ZB_REC_JQ"'[$o | {about: .fields.about, check: .fields.check, claim: f_claim}]'; }
-_rr() { jq -c --argjson o "$(_vop "$1")" "$ZB_REC_JQ"'. as $d | [$o | rec_raise([$d.records[] | select(.kind == "finding")]) | .op]' "$B6"; }
+_raised() { jq "${ZB_REC_RULES_ARGS[@]}" -cn --argjson o "$(_vop "$1")" "$ZB_REC_JQ"'[$o | {about: .fields.about, check: .fields.check, claim: f_claim}]'; }
+_rr() { jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson o "$(_vop "$1")" "$ZB_REC_JQ"'. as $d | [$o | rec_raise([$d.records[] | select(.kind == "finding")]) | .op]' "$B6"; }
 assert_eq "[C5] rec_raise: raised again the same (spaced otherwise), nothing to change" "[]" "$(_rr '  adds  the flag ')"
 assert_eq "[C5] rec_raise: another quoted line, a new record" '["new"]' "$(_rr 'reads the flag')"
 zb_stage_validator_close "$B6" build "validator:" "$(_raised '  adds  the flag ')" "$_x"
@@ -122,7 +122,7 @@ assert_eq "[C5] ...and judged against the record it is about" "yes" \
 zb_stage_validator_close "$B6" build "validator:" "$(_raised 'reads the flag')" "$_x"
 assert_eq "[C5] the same record and check, another quoted line: another claim, so the one not raised again is closed" "closed" \
     "$(jq -r '.records[] | select(.id == "'"$_v1"'") | .state' "$B6")"
-_rr2="$(jq -c --argjson o "$(_vop 'adds the flag')" "$ZB_REC_JQ"'. as $d | [$o | rec_raise([$d.records[] | select(.kind == "finding")]) | "\(.op) \(.id // "") \(.to // "")"]' "$B6")"
+_rr2="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --argjson o "$(_vop 'adds the flag')" "$ZB_REC_JQ"'. as $d | [$o | rec_raise([$d.records[] | select(.kind == "finding")]) | "\(.op) \(.id // "") \(.to // "")"]' "$B6")"
 assert_eq "[C5] rec_raise: a closed one raised again is reopened under its id" "[\"move $_v1 open\"]" "$_rr2"
 
 cleanup_test_env

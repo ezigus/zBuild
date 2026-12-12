@@ -45,40 +45,36 @@ _ZB_RECORD_JQ_LOADED=1
 #   rec_findkind      the finding kind's name; rec_isfinding: a record of it
 #   rec_live          a finding in a state its kind does not close
 #   rec_reopens       a finding in a closed state a move takes back to the
-#                     kind's first state (rec_initial); rec_closeto: those
-#                     states (one in the kinds as decided), the one its raiser
-#                     closes it in
-# These four are read from the kind files when this file is loaded (audit F27,
-# A2): the kind whose about holds a record's id, its first state, its closed
-# states and the moves back to its first state. Read with bash, no process
-# (ADR-065); a name that is not a plain word is not read. _ZB_REC_FINDKIND:
-# the kind's name, for a reader that looks in bash first.
-_zb_rec_names_jq() {
-    local d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}" f c k="" ini="" st="" cl="" back="" n live="" re="" w='^"[a-z][a-z-]*"(,"[a-z][a-z-]*")*$'
+#                     kind's first state (rec_initial); rec_closeto: the first
+#                     of those, the state its raiser closes it in
+# These read the finding kind and its states from the kinds' definitions in
+# config/records (audit F27, A2), the standard the record writer checks every
+# write against (ADR-077 §2): the kind whose about holds a record's id, its
+# first state, its states not closed, and its closed states a move takes back
+# to the first. jq is given each definition as a named input, as the writer is
+# given them: pass "${ZB_REC_RULES_ARGS[@]}" to every jq that uses them. One
+# not given them stops, saying so. The list is made by globbing the folder:
+# no process (ADR-065).
+ZB_REC_RULES_ARGS=()
+_zb_rec_rules_args() {
+    local f k d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}"
     for f in "$d"/*.json; do
         [[ -f "$f" ]] || continue
-        c=""; IFS= read -r -d '' c < "$f" || true
-        c="${c//[$' \t\n\r']/}"
-        [[ "$c" =~ \"about\":\{[^}]*\"holds\":\"id\" ]] || continue
-        k="${f##*/}"; k="${k%.json}"
-        [[ "$c" =~ \"initial\":\"([a-z][a-z-]*)\" ]] && ini="${BASH_REMATCH[1]}"
-        [[ "$c" =~ \"states\":\[([^]]*)\] ]] && st="${BASH_REMATCH[1]}"
-        [[ "$st" =~ $w ]] || st=""
-        [[ "$c" =~ \"closed\":\[([^]]*)\] ]] && cl="${BASH_REMATCH[1]}"
-        [[ "$cl" =~ $w ]] || cl=""
-        [[ -n "$ini" && "$c" =~ \{\"from\":\[([^]]*)\],\"to\":\"$ini\"\} ]] && back="${BASH_REMATCH[1]}"
-        break
+        k="${f##*/}"; ZB_REC_RULES_ARGS+=(--slurpfile "zbr_${k%.json}" "$f")
     done
-    [[ "$k" =~ ^[a-z][a-z-]*$ ]] || k=""
-    _ZB_REC_FINDKIND="$k"
-    for n in ${st//,/ } ; do [[ ",$cl," == *",$n,"* ]] || live+="${live:+,}$n"; done
-    for n in ${cl//,/ }; do [[ ",$back," == *",$n,"* ]] && re+="${re:+,}$n"; done
-    printf -v ZB_REC_NAMES_JQ 'def rec_findkind: "%s"; def rec_isfinding: .kind == rec_findkind;
-def rec_live: (.state | IN(%s)); def rec_reopens: (.state | IN(%s));
-def rec_initial: "%s"; def rec_closeto: %s;' \
-        "$k" "${live:-empty}" "${re:-empty}" "$ini" "${re:-empty}"
 }
-_zb_rec_names_jq
+_zb_rec_rules_args
+# shellcheck disable=SC2016,SC2034  # jq, not shell
+ZB_REC_NAMES_JQ='def rec_rules: ([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries)
+  | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end;
+def rec_findkind: [rec_rules | to_entries[] | select(.value.fields.about.holds == "id") | .key][0];
+def rec_isfinding: .kind == rec_findkind;
+def rec_findrule: rec_rules[rec_findkind];
+def rec_initial: rec_findrule.initial;
+def rec_backs: rec_findrule | .initial as $i | [.closed[] as $c | select(any(.moves[]; .to == $i and (.from | index($c)) != null)) | $c];
+def rec_live: .state as $s | rec_findrule | ((.states - .closed) | index($s)) != null;
+def rec_reopens: .state as $s | (rec_backs | index($s)) != null;
+def rec_closeto: rec_backs[0];'
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
 ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
 # shellcheck disable=SC2016,SC2034

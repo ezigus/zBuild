@@ -50,7 +50,7 @@ _ia_hold() {
         local -a _ic=(); _eo_candidates_v _ic "${_IA_ART:-}"; zb_stage_records_only_v _rf ${_ic[@]+"${_ic[@]}"}
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
         input as $in | ([inputs] | about_map) as $am | $in
         | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
@@ -147,7 +147,7 @@ _ia_records_close() {
     [[ -n "$said" ]] || said='{"held":[],"about":[],"unasked":[],"questions":[],"claims":[]}'
     local -a lst=(--argjson reqs 'null')
     [[ -s "$rf" ]] && lst=(--slurpfile reqs "$rf")
-    ops="$(jq -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c "${lst[@]}" --argjson said "$said" "$ZB_REC_JQ$ZB_REQUIREMENT_JQ"'
         (if $reqs == null then null else [$reqs[0].records[]? | select(rq_open) | .id] end) as $listed
         | [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
             # The requirement or limit it is about, when it is one (not an

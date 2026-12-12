@@ -46,7 +46,7 @@ _intake_pass_summary_write() {
     if [[ -n "$rec" && -s "$rec" ]]; then
         # #2550 (ADR-070 §1): a limit is counted and listed apart.
         local _o
-        _o="$(jq -r "$ZB_REC_JQ"'def words: rec_words;
+        _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'def words: rec_words;
             [.records[]? | select(.kind == "requirement" and .state != "removed")] as $r
             | ($r | map(select(.fields.limit != true)) | "\(length) requirement(s): \(map(.id) | join(", "))")
               + ($r | map(select(.fields.limit == true)) | if length > 0 then "; \(length) limit(s): \(map(.id) | join(", "))" else "" end),

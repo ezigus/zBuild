@@ -344,7 +344,7 @@ assert_eq "[V8] an open finding whose fix no stage of the run creates is named, 
 # ── V9 ───────────────────────────────────────────────────────────────────────
 _c9=""; BU9="$T/records-build-9.json"; zb_rec_new_v _c9 "$BU9" build change BUSTEP "not needed: the old code reads it"
 zb_rec_apply "$BU9" build '[{"op":"move","id":"'"$_c9"'","to":"done","at":"open"}]' > /dev/null
-_held() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
+_held() { jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU9"; }
 _note9() { zb_rec_apply "$BU9" build '[{"op":"reword","id":"'"$_c9"'","at":"done","note":{"text":"'"$1"'"}}]' > /dev/null; }
 _hold9() { zb_rec_answer "$BU9" build "$(zb_rec_message engine build "$_c9" "" "$BU9")" "$_c9" holds "checked" > /dev/null; }
 _hold9
@@ -363,11 +363,11 @@ source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
 _c10="" _f10=""; BU10="$T/records-build-10.json"
 zb_rec_new_v _c10 "$BU10" build change BUSTEP "the lock released in the trap" '{"step":"DSSTEP-1"}'
 zb_rec_apply "$BU10" build '[{"op":"move","id":"'"$_c10"'","to":"done","at":"open"}]' > /dev/null
-_lm10="$(jq -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
+_lm10="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[0] | rec_lastmove' "$BU10")"
 zb_rec_new_v _f10 "$BU10" build finding BUCHCK "step DSSTEP-1 is not done" '{"type":"own-check","check":"validator:step","about": "'"$_c10"'", "fix": "change"}'
-_held10() { jq -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
+_held10() { jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'. as $d | .records[0] | if rec_held($d; "validator:") then "held" else "not" end' "$BU10"; }
 # What the step check raised: the finding's claim, by the library's own f_claim (audit A2).
-_seen10() { zb_stage_validator_judged "$BU10" build "validator:" "$(jq -c "$ZB_REC_JQ"'[.records[] | select(.kind == "finding") | {about: .fields.about, check: .fields.check, claim: f_claim}]' "$BU10")"; }
+_seen10() { zb_stage_validator_judged "$BU10" build "validator:" "$(jq "${ZB_REC_RULES_ARGS[@]}" -c "$ZB_REC_JQ"'[.records[] | select(.kind == "finding") | {about: .fields.about, check: .fields.check, claim: f_claim}]' "$BU10")"; }
 _seen10   # the check judged the change and refused it, by the writer
 assert_eq "[V10] refused and unchanged: judged" "held" "$(_held10)"
 zb_rec_answer "$BU10" build "$(zb_rec_message engine build "$_c10 $_f10" "" "$BU10")" "$_f10" wrong "the step is done: the trap releases it" '{}' "$BU10" > /dev/null

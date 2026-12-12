@@ -247,7 +247,7 @@ _review_lens_run_inner() {
     local _rl_data _rl_uq _rl_src=/dev/null; [[ -s "$rec" ]] && _rl_src="$rec"
     _rl_unclear_data_v _rl_uq "$rec"
     # One pass gives the outcome (its first line) and the result's data.
-    _rl_all="$(jq -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
+    _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
         --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ"'
         (($d[0] // {}) | rl_outcome($on; $now)),
         ([($d[0] // {}).records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed"))] as $o
@@ -265,7 +265,7 @@ _review_lens_run_inner() {
     local body="" n=0; [[ "$_rl_data" =~ \"open_findings\":([0-9]+) ]] && n="${BASH_REMATCH[1]}"
     # A finding the check knocked down is named, with why: a person sees what
     # no stage is sent (#2552 K10).
-    [[ -s "$rec" ]] && body="$(jq -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and .state == "overturned")
+    [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and .state == "overturned")
         | "- knocked down: \(.text | split(" — ACCEPTED IF:")[0]) — \(.history[-1].text // "")"]
         + [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
         | if .fields.type == "suspicion" then (.fields.quote // "") as $q

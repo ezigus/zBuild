@@ -75,8 +75,9 @@ zb_stage_routed_v() {
         # and end): jq reads it, and names a bad one. Another stage's findings
         # for others cost no jq.
         if [[ "$_c" != '{"schema":'* || "$_c" != *'}' ]]; then fs+=("$f")
-        elif [[ "$_c" == *"\"kind\":\"$_ZB_REC_FINDKIND\""* ]]; then
-            for _k in $kinds; do [[ "$_c" == *"\"fix\":\"$_k\""* ]] && { fs+=("$f"); break; }; done
+        elif [[ "$_c" == *'"fix":"'* ]]; then
+            # Only a finding has a fix (the kinds that must change, as words).
+            for _k in $kinds; do [[ "$_c" == *'"fix":"'*"$_k"* ]] && { fs+=("$f"); break; }; done
         fi
     done
     (( ${#fs[@]} )) || return 0
@@ -92,10 +93,10 @@ zb_stage_routed_v() {
             | "\($fn)\u001f\(.id)\u001f\(if ($own[.id] // "") == rec_lastmove then "" else "owed" end)"] | .[]'
     # One jq for every file; one that cannot be read hides no other's findings:
     # each is read alone, and the bad one named (only when one is bad).
-    if ! out="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "${fs[@]}" 2>/dev/null)"; then
+    if ! out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "${fs[@]}" 2>/dev/null)"; then
         local o1; out=""
         for f in "${fs[@]}"; do
-            if o1="$(jq -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "$f" 2>/dev/null)"; then out+="$o1"$'\n'
+            if o1="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg px "$px" --arg kinds "$kinds" --argjson own "$own" "$prog" "$f" 2>/dev/null)"; then out+="$o1"$'\n'
             else printf 'zb_stage_routed_v: %s is not a records file: its findings are not shown\n' "$f" >&2; fi
         done
     fi
@@ -129,7 +130,7 @@ zb_stage_findings_set() {
     fi
     local -a cur=(--argjson cur 'null')
     [[ -s "$rec" ]] && cur=(--slurpfile cur "$rec")
-    ops="$(jq -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nc "${cur[@]}" --arg items "$items" --arg check "$check" --arg code "$code" --arg fix "$fix" --arg keep "$keep" "$ZB_REC_JQ"'
         ([($cur // [null])[0].records[]? | objects | select(rec_isfinding and .fields.check == $check)]) as $have
         # What a check found is its quoted line: its words are what it saw
         # (audit A2: one same-claim key, f_same).
@@ -157,7 +158,7 @@ zb_stage_validator_close() {
     # A file that names no check of this prefix holds none of its findings: no jq (ADR-065).
     IFS= read -r -d '' _zvc < "$1" || true
     [[ "$_zvc" == *"\"check\":\"$3"* ]] || return 0
-    ops="$(jq -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --arg cp "$3" --argjson raised "${4:-[]}" --arg judged " ${5:-} " "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
         | . as $r | ($r | f_about[0] // "") as $ab | ($r | f_claim) as $cl | select(any($raised[]; .claim == $cl) | not)
         | select($judged == "  " or ($judged | contains(" \($ab) ")))
         | {op: "move", id, to: rec_closeto, at: .state}]' "$1" 2>/dev/null)" || return 3
@@ -176,7 +177,7 @@ zb_stage_validator_judged() {
     local rec="$1" st="$2" cp="$3" raised="${4:-[]}" ops
     shift 4
     [[ -s "$rec" && "$raised" != "[]" ]] || return 0
-    ops="$(jq -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -sc --arg cp "$cp" --argjson raised "$raised" "$ZB_REC_JQ"'
         .[0] as $d0 | ([.[1:][] | .records[]?] + .[0].records) as $all
         | [.[0].records[]? | select(rec_isfinding and rec_live and ((.fields.check // "") | startswith($cp)))
           | . as $f | ($f | f_about[0] // "") as $ab | ($f | f_claim) as $cl | select(any($raised[]; .claim == $cl))

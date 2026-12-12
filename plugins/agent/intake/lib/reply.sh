@@ -53,7 +53,7 @@ _ireq_shown_v() {
 _ireq_view_v() {
     local -n _ivm="$1" _ivv="$2" _ivo="$4"; local _o _carry _rm
     _ivm=""; _ivv=""; _ivo=""
-    _o="$(jq -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
+    _o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select((.kind == "requirement" and (.state == "open" or .state == "rejudge"))
                     or (.kind == "finding" and (.fields.type // "") == "question" and (.state == "open" or .state == "confirmed")))] as $c
         | [($c | map(.id) | join(" ")),
            ([$c[] | select(.state == "rejudge") | .id] | join(" ")),
@@ -128,7 +128,7 @@ _ireq_hold() {
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each question's quote, each limit's words, each answer's quote
     # and each requirement's words.
-    out="$(jq -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
         | ([$recs[] | select(.kind == "issue-text" and .state == "current")]) as $tx

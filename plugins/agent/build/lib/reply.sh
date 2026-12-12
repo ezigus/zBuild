@@ -101,7 +101,7 @@ _build_msg_v() {
 _build_hold() {
     local out _rf="$_BUILD_RECF"
     [[ -s "$_rf" ]] || _rf=/dev/null
-    out="$(jq -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg steps "${_BUILD_STEP_IDS:- }" --slurpfile f "$_rf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         ([($f[0] // {}).records[]? | select(.kind == "change") | {key: (.fields.step // ""), value: .id}] | from_entries) as $have
         | ([($f[0] // {}).records[]? | {key: .id, value: .}] | from_entries) as $by
         | ([.[] | select(.op == "field" and .field == "quote") | {key: .id, value: .value}] | from_entries) as $qf
