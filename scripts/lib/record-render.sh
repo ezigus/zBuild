@@ -216,22 +216,25 @@ zb_rec_render_lines_v() {
     _zrl="$_ZB_REC_VIEW_OUT"
 }
 
-# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <all> <file…>
+# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <by> <file…>
 # — the records a stage (<self>, its manifest id) is shown in Previous work
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
 # headed by that stage's description of the kind (from <kinds-text>,
-# zb_records_kinds_text_run_v). In full, `- <id> (opened by <stage>): <text>`
+# zb_records_kinds_text_run_v) and, for another stage's, its kind's answer
+# words. What is drawn is the one router's (stagesel, record-view.sh), so the
+# stage's message carries the same. In full, `- <id> (opened by <stage>): <text>`
 # with its quote, why it failed, type, about, fix and each stage's latest answer: its own
 # open records, the findings meant for it (their targets), and records of the
 # kinds it sees (<sees>) it has not stated its status on since their latest
 # change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
 # Never a record that is done or closed, except its own, as a short list. Each
 # group shows 25 in full and 40 lines at most, saying how many more are not
-# shown. <all> 1: the run's makers could not be worked out, so every open
-# finding is shown. Left in <var>, no subshell; rc 2 or 3, nothing drawn, as
-# the view's.
+# shown; of another stage's, those it has answered last; its own, all. <by>:
+# the name its records carry, <self> when empty (a map stage's element writes
+# under its own, review-lens-correctness). Left in <var>, no subshell; rc 2 or
+# 3, nothing drawn, as the view's.
 zb_rec_render_sections_v() {
-    local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _all="$7"; shift 7
+    local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _by="${7:-$2}"; shift 7
     _zrs=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
@@ -247,29 +250,33 @@ zb_rec_render_sections_v() {
           + ([$r | f_kinds[] | "; \(tostring | word | cleanc) must change"] | join(""))
           + ([($r.answers // []) | map(objects) | group_by(.by)[] | last
               | "; \(.by | word | cleanc) answered \(.state | word | cleanc): \(.text | word | cleanc)"] | join(""));
-      def viewtail: . as $v | makermaps($makers) as $m | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
-        | ($v | donemap(seenmap($seen); $m)) as $dm
-        | ($sees | split(" ") | map(select(. != ""))) as $sv
+      # A group of another stage'"'"'s records is headed by its kind'"'"'s answer
+      # words, from the kind'"'"'s rules (audit B: F9): any kind but a finding may
+      # also be answered by a finding about it.
+      def answerline($k): ($rules[$k].answers // []) as $w
+        | if ($w | length) == 0 then error("the kind \($k) has no answer words: its rules file must name them") else . end
+        | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
+          + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
+      def viewtail: . as $v | makermaps($makers) as $m
+        | ($v | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)))) as $items
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+), by (?<b>[a-z0-9_-]+): (?<d>.*)$")? | {key: "\(.b)|\(.k)", value: .d}] | from_entries) as $desc
-        | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
-            | (if $f then ($r | targets($m; $kindof)) else [] end) as $tg
-            | (if $r.by == $self then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
-               elif $f then (if $op and ($all == "1" or ($tg | index([$self]))) then "full" else null end)
-               elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
-                   elif any($r.statuses[]; .by == $self) then "index" else "full" end)
-               else null end) as $how
-            | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
-            | "### \($bk[0] | word | cleanc) — \($bk[1]): \($desc[$g] // "")"
-              + ($fu[:25] | map("\n" + fullline) | join(""))
-              + (if ($fu | length) > 25 then "\n(\(($fu | length) - 25) more not shown)" else "" end)
-              + ($ix[:40] | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
-              + (if ($ix | length) > 40 then "\n(\(($ix | length) - 40) more not shown)" else "" end)
+            | ([$gi[] | select(.how == "more")] | length) as $fm | ([$gi[] | select(.how == "ixmore")] | length) as $im
+            # A member of a map group (review-lens-security) is described under
+            # the name of its group (review-lens): the longest it begins with.
+            | ($desc[$g] // ([$desc | to_entries[] | (.key | split("|")) as $dk
+                  | select($dk[1] == $bk[1] and ($bk[0] | startswith($dk[0] + "-")))] | max_by(.key | length) | .value) // "") as $dd
+            | "### \($bk[0] | word | cleanc) — \($bk[1]): \($dd)"
+              + (if $bk[0] != $by and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
+              + ($fu | map("\n" + fullline) | join(""))
+              + (if $fm > 0 then "\n(\($fm) more not shown yet: they come once these are answered)" else "" end)
+              + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
+              + (if $im > 0 then "\n(\($im) more not shown)" else "" end)
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)
               + ([$gi[] | select(.how == "closed") | .r.id] | if length > 0 then "\nClosed, never bring back: " + join(", ") else "" end)]
         | join("\n\n");' \
-        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg all "$_all" -- "$@" || return
+        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" -- "$@" || return
     _zrs="$_ZB_REC_VIEW_OUT"
 }
 

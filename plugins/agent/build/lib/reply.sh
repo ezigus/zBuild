@@ -27,7 +27,7 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
-declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
@@ -80,18 +80,12 @@ ${_rf}"
 }
 
 # _build_msg_v <msg-var> <art> — the message build's take reads its reply
-# against: its own records (its change records, its open findings) and the
-# findings other stages raised for it (zb_stage_routed_v) — what the engine's
-# Previous work shows it. rc 1 when they cannot be read.
+# against, made by the one router (zb_stage_msg_v): what the engine's Previous
+# work shows it — its own records, the findings meant for it and the design
+# parts and tests it sees. rc 1 when they cannot be read.
 _build_msg_v() {
-    local -n _bvm="$1"; local art="${2%/}" rec="${2%/}/build-records.json" own="" other="" owed=""
-    local -a files=()
-    _bvm=""
-    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "change" or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    zb_stage_routed_v other files "$art" build "change finding" "${_BUILD_PX:-BU}" owed || other=""
-    (( ${#files[@]} )) || files=("$rec")
-    # ADR-068 §6: each finding raised for build with no current answer is owed one.
-    _bvm="$(zb_rec_message engine build "$own${other:+ $other}" "$owed" "${files[@]}" 2>/dev/null)" || return 1
+    local -a _bmf=()
+    zb_stage_msg_v "$1" _bmf build "${BASH_SOURCE[0]%/*}/../manifest.yaml" "${2%/}/build-records.json"
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change
@@ -138,7 +132,8 @@ _build_hold() {
 _build_take() {
     local repo="$1" art="${2%/}" msg
     _BUILD_TAKE_FAIL="" _BUILD_TAKE_WHY=""
-    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read its records file $art/build-records.json: move it aside if it is not one"; return 1; }
+    _ZB_ABOUT_WHY=""
+    _build_msg_v msg "$art" || { _BUILD_TAKE_FAIL=broken; _BUILD_TAKE_WHY="build could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/build-records.json}"; return 1; }
     local -x _BUILD_RECF="$art/build-records.json"
     zb_rec_loop_take "$art/build-records.json" "$msg" "{\"by\":\"build\",\"prefix\":\"${_BUILD_PX:-BU}\",\"creates\":[\"change\",\"finding\"],\"edits\":true}" \
         _build_hold "$repo" "$art" "$3" "$4" "$_BUILD_REPLY_FILE" && return 0

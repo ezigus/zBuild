@@ -214,6 +214,7 @@ zb_manifest_records_check() {
 # zb_manifest_records_decl_v <assoc-var> <manifest> — what the stage declares
 # about the kinds and types it creates (#2677 step 5), read in bash with no
 # process: kind.<k>.description, kind.<k>.word.<w> (each word's meaning),
+# kind.<k>.words (the words, in the manifest's order),
 # type.<k>.<t>.description, type.<k>.<t>.raise_when and type.<k>.<t>.fields
 # (space-separated). Its `records:` block:
 #
@@ -254,7 +255,7 @@ zb_manifest_records_decl_v() {
         if [[ "$_l" =~ ^\ {8}([a-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
             _key="${BASH_REMATCH[1]}"; _v="${BASH_REMATCH[2]}"
             if [[ "$_sec" == kinds && "$_sub" == words ]]; then
-                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"
+                _v="${_v#\"}"; _v="${_v%\"}"; _zmd[kind.$_k.word.$_key]="$_v"; _zmd[kind.$_k.words]+="${_zmd[kind.$_k.words]:+ }$_key"
             elif [[ "$_sec" == types && -n "$_t" ]]; then
                 if [[ "$_key" == fields ]]; then _v="${_v#[}"; _v="${_v%]}"; _v="${_v//,/ }"; read -r -a _zmd_f <<< "$_v"; _v="${_zmd_f[*]}"
                 else _v="${_v#\"}"; _v="${_v%\"}"; fi

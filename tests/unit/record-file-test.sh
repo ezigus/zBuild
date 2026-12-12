@@ -206,27 +206,22 @@ assert_eq "[F5] an id of the stage's own prefix is never answered, though its fi
 _id2=""; _pn="$T/putback-new.json"; zb_rec_answer "$_pn" test "$_mpb" TEFIND-2 fixed "a new file knows no prefix yet" > /dev/null
 zb_rec_new_v _id "$_pn" test finding TEFIND "a"; zb_rec_new_v _id2 "$_pn" test finding TEFIND "b"; _rc=$?
 assert_eq "[F5] a new record never takes an id the file already holds an answer to" "0|TEFIND-3 TEFIND-4" "$_rc|$_id $_id2"
-# #2677 step 4, audit A2: "not mine" re-points a finding: to the one record it
-# names (about, its id) or, with none, to the one kind that must change (fix).
+# #2677 step 4, audit A2, audit B (D1): "not mine" re-points a finding to the
+# one kind that must change (fix); an answer names no record (about).
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "the design must change: no test can see the lock" '{"fix": "design-part"}'
 assert_eq "[F5] a finding may be answered not-mine, re-pointing it to a kind (fix)" "not-mine|design-part" \
     "$(jq -r '.answers[-1] | "\(.state)|\(.fix)"' "$B")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": "TELOCK-1"}'
-assert_eq "[F5] ...or to the record it names (about)" "not-mine|TELOCK-1" "$(jq -r '.answers[-1] | "\(.state)|\(.about)"' "$B")"
+zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "TELOCK-1's test is the one to change" '{"about": "TELOCK-1"}' 2> "$T/f5r.err"; _rc=$?
+assert_eq "[F5] ...never to a record it names (about): refused, said so (audit B: D1)" "1|yes" \
+    "$_rc|$(_yes grep -q "an answer keeps only text, why, accepted_if, quote and fix" "$T/f5r.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": "the Design!"}' 2> "$T/f5f.err"; _rc=$?
 assert_eq "[F5] a fix that is no kind of the rules is refused, said so" "1|yes" \
     "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5f.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"fix": ["test", "change"]}' 2> "$T/f5k.err"; _rc=$?
 assert_eq "[F5] a fix naming two kinds is refused" "1|yes" "$_rc|$(_yes grep -q "an answer's fix is a kind of the rules" "$T/f5k.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": "not an id"}' 2> "$T/f5a.err"; _rc=$?
-assert_eq "[F5] about that names no record id is refused, said so" "1|yes" \
-    "$_rc|$(_yes grep -q "an answer's about is the id of one record" "$T/f5a.err")"
-zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"about": ["TELOCK-1", "TELOCK-3"]}' 2> "$T/f5l.err"; _rc=$?
-assert_eq "[F5] about naming two records is refused: each is its own finding" "1|yes" \
-    "$_rc|$(_yes grep -q "an answer's about is the id of one record" "$T/f5l.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 not-mine "x" '{"kinds": ["design-part"]}' 2> "$T/f5x.err"; _rc=$?
 assert_eq "[F5] the kinds list is no longer kept: refused as a note key" "1|yes" \
-    "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote, about and fix" "$T/f5x.err")"
+    "$_rc|$(_yes grep -q "keeps only text, why, accepted_if, quote and fix" "$T/f5x.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 closed "not a word" 2> "$T/f5b.err"; _rc=$?
 assert_eq "[F5] a word the kind does not answer with is refused, naming its words" "1|yes" \
     "$_rc|$(_yes grep -q 'a finding is answered fixed, wrong or not-mine, not closed' "$T/f5b.err")"
@@ -246,8 +241,8 @@ assert_eq "[F5] a message zb_rec_message did not make is refused" "1|yes" "$_rc|
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "" 2> "$T/f5e.err"; _rc=$?
 assert_eq "[F5] an answer needs its text" "1|yes" "$_rc|$(_yes grep -q 'an answer needs its text' "$T/f5e.err")"
 zb_rec_answer "$B" build "$_m5" TELOCK-2 fixed "a note key it does not keep" '{"colour": "red"}' 2> "$T/f5g.err"; _rc=$?
-assert_eq "[F5] an answer keeps only why, accepted if, quote, about and fix besides its text" "1|yes" \
-    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote, about and fix' "$T/f5g.err")"
+assert_eq "[F5] an answer keeps only why, accepted if, quote and fix besides its text" "1|yes" \
+    "$_rc|$(_yes grep -q 'an answer keeps only text, why, accepted_if, quote and fix' "$T/f5g.err")"
 _before="$(cat "$B")"
 for _op in '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "after": "x", "text": "no of"}' \
            '{"op": "answer", "id": "TELOCK-2", "kind": "finding", "state": "answered", "seen": "open", "of": "x", "text": "no after"}' \

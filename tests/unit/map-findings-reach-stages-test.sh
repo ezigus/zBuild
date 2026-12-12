@@ -18,7 +18,8 @@
 # M5 [change] the first member's findings are shown too: today none was, only
 #             its summary
 # (#2679: a lens's findings are records, routed by the kinds that must change;
-#  a stage is shown them by its take — zb_test_stage_shown — by their ids)
+#  audit B: a stage is shown them in Previous work, by their ids, as its
+#  take reads them — one router)
 # M6 [change] stage_summaries_count counts the group when only a later member
 #             wrote a summary
 set -uo pipefail
@@ -81,18 +82,22 @@ jq '.stage_verdicts.review_lenses = "fail"' "$STATE/pipeline-state.json" > "$STA
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2" 2>/dev/null; then assert_fail "$1" "output unexpectedly has: $3"; else assert_pass "$1"; fi
 }
+# A stage summary's own heading line: "## <stage> — <verdict>" (stage_summary_write).
+assert_no_summary() {
+    if grep -qE -- "^## $3 — " <<< "$2" 2>/dev/null; then assert_fail "$1" "a summary heading for $3 is shown"; else assert_pass "$1"; fi
+}
 _pw() {   # <stage> — its Previous work, from the index the engine writes for it
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }
-BUILD="$(_pw build)$(zb_test_stage_shown build "$ART")"
-DESIGN="$(_pw design)$(zb_test_stage_shown design "$ART")"
+BUILD="$(_pw build)"
+DESIGN="$(_pw design)"
 
 # ── M1 / M2 ──────────────────────────────────────────────────────────────────
 print_test_section "M1/M2: build is shown every lens's findings it takes"
 assert_contains "[M1] build is shown the correctness lens's code finding" "$BUILD" "CORR-CODE resume starts one round early"
 # #2679: by its id, under the correctness lens's prefix (LC).
-assert_contains "[M1] …named by its id" "$BUILD" "LCF000-1: confirmed — CORR-CODE"
+assert_contains "[M1] …named by its id" "$BUILD" "- LCF000-1 (opened by review-lens-correctness): CORR-CODE"
 assert_not_contains "[M2] build is not shown the correctness lens's design finding (#2569)" "$BUILD" "CORR-DESIGN"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
@@ -102,13 +107,13 @@ assert_not_contains "[M3] …and no code finding: design does not take code-find
 
 # ── M4 ───────────────────────────────────────────────────────────────────────
 print_test_section "M4: no lens summary"
-assert_not_contains "[M4] the correctness lens's summary is not shown" "$BUILD" "review-lens-correctness"
-assert_not_contains "[M4] …nor the security lens's" "$BUILD" "review-lens-security"
+assert_no_summary "[M4] the correctness lens's summary is not shown" "$BUILD" "review-lens-correctness"
+assert_no_summary "[M4] …nor the security lens's" "$BUILD" "review-lens-security"
 
 # ── M5 ───────────────────────────────────────────────────────────────────────
 print_test_section "M5: the first member too"
 assert_contains "[M5] build is shown the security lens's code finding as a finding" "$BUILD" \
-    "LYF000-1: confirmed — SEC-CODE the issue is read unchecked"
+    "- LYF000-1 (opened by review-lens-security): SEC-CODE the issue is read unchecked"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
 print_test_section "M6: the summary count"

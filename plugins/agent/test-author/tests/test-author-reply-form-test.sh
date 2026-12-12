@@ -44,6 +44,8 @@
 #             test changed: it is shown the finding and the answer
 # TR12 [change] (review on #2718) its check, shown test-author's answer, raises
 #             the same finding again: the one finding stays open, never a second
+# TR14 [change] (audit B) another stage's records file test-author cannot
+#             read stops its take, naming that file
 # TR4 [change] (#2679) a lens's finding, in its records, is answered by its id
 #              like any other: the answer is in test-author's records, where
 #              the lens's check reads it
@@ -230,6 +232,15 @@ assert_eq "[TR12] raised again after its answer: one open finding, the same one"
 printf '# TR13\n' >> "$R/tests/unit/flag-test.sh"; _TA_CONTRACT_DIR=""; _ta_records_set "$A" add >/dev/null 2>&1; _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR13] raised again after it was overturned: a new open record; the overturned one as it was" "1|yes|overturned" \
     "$(jq -r --arg i "$_f12" '[.records[] | select(.state == "open" and (.text | contains("TR12")))] | "\(length)|\(if .[0].id != $i then "yes" else "no" end)"' "$REC")|$(jq -r --arg i "$_f12" '.records[] | select(.id == $i) | .state' "$REC")"
+
+# ── TR14 ─────────────────────────────────────────────────────────────────────
+cp "$A/build-records.json" "$TEST_TEMP_DIR/bu.keep"
+printf '%s' '{"schema":2,"by":"build","records":[' > "$A/build-records.json"
+printf 'TAFLAG-1: written — the flag test\n' > "$RF"
+_TA_TAKE_WHY=""; _TA_REPLY_FILE="$RF" _TA_BASE="$R" _TA_SPEC_IDS=" DSFLAG-1 " _ta_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_TA_TAKE_FAIL:-}"
+assert_eq "[TR14] a records file of build's test-author cannot read: its take is broken" "1|broken" "$_r"
+assert_contains "[TR14] ...naming that file" "${_TA_TAKE_WHY:-}" "$A/build-records.json"
+cp "$TEST_TEMP_DIR/bu.keep" "$A/build-records.json"
 
 print_test_results
 exit $((FAIL > 0))

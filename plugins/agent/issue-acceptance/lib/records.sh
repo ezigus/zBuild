@@ -25,9 +25,9 @@ declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../.
 
 # _ia_hold <ops> — issue-acceptance's rules on its reply (the take's hook).
 # Reads _IA_REC (its records file), _IA_REQS and _IA_LIMS (the requirement and
-# limit ids shown, space-separated), _IA_ROUTED (the findings other stages
-# raised about its records, which it answers fixed, wrong or not mine), _IA_ISSUE
-# (the issue's words) and _IA_REPO. Each requirement and limit shown is answered holds or is the one
+# limit ids shown, space-separated), _IA_ISSUE
+# (the issue's words) and _IA_REPO. Another stage's finding it was shown it
+# answers fixed, wrong or not mine. Each requirement and limit shown is answered holds or is the one
 # record an unmet (a requirement) or broken-limit (a limit) finding is about,
 # never both; that finding names the one kind that must change (change, design-
 # part or test; change when it names none). An unasked finding is about the
@@ -47,10 +47,10 @@ _ia_hold() {
     # only when the reply raises a finding, read after it by this one jq.
     local -a _rf=()
     if [[ "$1" == *'"op":"new"'* ]]; then
-        local -a _ic=(); _eo_candidates_v _ic "${_IA_ART:-}"; zb_stage_records_only_v _rf ${_ic[@]+"${_ic[@]}"}
+        zb_stage_index_records_v _rf "${_IA_ART:-}"
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --arg routed "${_IA_ROUTED:-}" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
         input as $in | ([inputs] | about_map) as $am | $in
         | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
@@ -58,7 +58,7 @@ _ia_hold() {
         | ($f[0] // {records: [], answers: []}) as $doc
         | [$doc.records[]? | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], claims: [], said: {unasked: [], questions: []}};
-            if $o.op == "answer" and (($routed | split(" ") | index($o.id)) != null) then .ops += [$o]
+            if $o.op == "answer" and ($o | rec_isfinding) then .ops += [$o]
             elif $o.op == "answer" then
               if ($shown | index($o.id)) == null then .hard += ["line \($o.line): \($o.id) is not a requirement or limit shown to you: answer only those, holds or a finding about it"]
               elif $o.state != "holds" then .hard += ["line \($o.line): \($o.id) is answered \($o.state): a requirement or limit the change meets is holds; one it does not is a finding of yours about it"]

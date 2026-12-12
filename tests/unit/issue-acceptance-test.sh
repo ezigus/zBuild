@@ -244,6 +244,8 @@ _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 # Build disputes it, in build's own records file among the run's outputs, by its writer.
 _bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BUDISP "the push is reported unavailable already" \
     "{\"type\": \"handed\", \"about\":\"$_fid\",\"fix\":\"finding\"}" >/dev/null 2>&1
+# Records reach a stage only through the input index (audit B: F29).
+jq --arg b "$_A/build-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run

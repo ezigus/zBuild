@@ -17,14 +17,14 @@ source "${BASH_SOURCE[0]%/*}/records-seen.sh"
 # _sp_records_v <out-var> <self-manifest> <plugins_root> <state_dir> <order-arr> <outs-assoc> <outpath-assoc> <stage>
 # — <out-var> = the records this stage is shown (#2677 step 6), grouped by the
 # stage that made them and their kind (zb_rec_render_sections_v): its own, the
-# findings meant for it (their targets, from the run's makers; every open
-# finding when the makers cannot be worked out) and those of the kinds its
+# findings meant for it (their targets, from the run's makers; from its own
+# manifest when they cannot be worked out) and those of the kinds its
 # manifest sees; or, when the records cannot be read, one line saying so and
 # why. Nothing when it neither creates nor sees a kind, or no earlier stage
 # keeps records. One jq for all the files.
 _sp_records_v() {
     local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
-    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _err="" _l _self="" _mk="" _all=0 _seen="" _kt=""
+    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _err="" _l _self="" _mk="" _seen="" _kt=""
     local -a _files=()
     _spr=""
     zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
@@ -33,7 +33,10 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    zb_records_makers_run_v _mk || _all=1
+    # A map stage's element writes its records under its own name, the stage's
+    # and the element's (review-lens-correctness): those are its own.
+    local _by="$_self${ZBUILD_MAP_ELEMENT:+-$ZBUILD_MAP_ELEMENT}"
+    zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     zb_records_kinds_text_run_v _kt || _kt=""
     for _s in ${_spo[@]+"${_spo[@]}"}; do
@@ -42,8 +45,11 @@ _sp_records_v() {
         zb_manifest_records_outputs_v _ids "$_m" 2>/dev/null || continue
         for _id in $_ids; do
             [[ " ${_spout[$_s]} " == *" $_id "* ]] || continue
-            _p="${_sppath[$_id]:-}"; [[ -n "$_p" && "$_p" != *$'\n'* && -e "$_p" ]] || continue
-            _files+=("$_p")
+            # A map group's output is one file a member (a lens's records,
+            # audit B: F1): each is read, as a single file is.
+            while IFS= read -r _p; do
+                [[ -n "$_p" && -e "$_p" ]] && _files+=("$_p")
+            done <<< "${_sppath[$_id]:-}"
         done
     done
     (( ${#_files[@]} )) || return 0
@@ -57,7 +63,7 @@ _sp_records_v() {
     # at once never read each other's, and none piles up.
     local _ef="$_sd/runtime/previous-records-${_me:-stage}.err"
     [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
-    if ! zb_rec_render_sections_v _spr "$_self" "$_sees" "$_mk" "$_seen" "$_kt" "$_all" "${_files[@]}" 2> "$_ef"; then
+    if ! zb_rec_render_sections_v _spr "$_self" "$_sees" "$_mk" "$_seen" "$_kt" "$_by" "${_files[@]}" 2> "$_ef"; then
         IFS= read -r _err < "$_ef" || true
         _spr="Records could not be read: ${_err#record-file: }"
         # Said where people look too, not only in the prompt.

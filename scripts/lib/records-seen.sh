@@ -16,14 +16,16 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # order, with the manifest ids of those stages in the order given, each once;
 # with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order,
 # and each such stage whose manifest says stops_run: true, "!id" (#2677 step 4).
-# A stage no manifest serves (a loop's own name) adds nothing. In this shell.
+# A stage no manifest serves (a loop's own name) adds nothing; a manifest's
+# path (…/manifest.yaml) stands for its stage. In this shell.
 _zb_records_map_v() {
     local -n _zrs="$1"; local _key="$2" _wpx="$3" _proot="$4" _st _m _id _px _k _l _zrs_kinds _zrs_px="" _zrs_stop="" _sr; shift 4
     local -A _by=() _done=()
     local -a _kinds=()
     _zrs=""
     for _st in "$@"; do
-        _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue
+        # A stage, or a manifest's own path (a stage alone, its run not known).
+        _m="$_st"; [[ "$_st" == */manifest.yaml ]] || { _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue; }
         [[ -r "$_m" ]] || continue
         _id=""; _px=""; _sr=0
         while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -77,7 +79,8 @@ zb_records_makers_v() { _zb_records_map_v "$1" creates 1 "${@:2}"; }
 
 # zb_records_kinds_text_v <var> <plugins_root> <stage…> — the run's record
 # kinds and types as a stage's prompt lists them (#2677 step 5): each kind each
-# stage creates, with that stage and its description, then each of its types
+# stage creates, with that stage and its description, its words and what each
+# means, then each of its types
 # with what it is, when to raise a finding about one, and its fields; empty
 # when no stage creates records. In bash, from the manifests' declarations.
 zb_records_kinds_text_v() {
@@ -98,6 +101,10 @@ zb_records_kinds_text_v() {
         _dv=(); zb_manifest_records_decl_v _dv "$_m" || continue
         for _k in $_cr; do
             _out+="- $_k, by $_id: ${_dv[kind.$_k.description]:-}"$'\n'
+            # Each word and what it means (audit B: F17), in the manifest's order.
+            _l=""
+            for _t in ${_dv[kind.$_k.words]:-}; do _l+="${_l:+, }$_t (${_dv[kind.$_k.word.$_t]})"; done
+            [[ -n "$_l" ]] && _out+="  - words: $_l"$'\n'
             for _t in "${!_dv[@]}"; do
                 [[ "$_t" =~ ^type\.$_k\.([a-z0-9-]+)\.description$ ]] || continue
                 _t="${BASH_REMATCH[1]}"; _rw="${_dv[type.$_k.$_t.raise_when]:-}"

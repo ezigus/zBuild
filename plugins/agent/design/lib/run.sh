@@ -54,8 +54,9 @@ _design_stage_run_inner() {
     # design's own records (its parts, its open findings) with the findings
     # other stages raised for it.
     local msg="" view="" reqv=""
+    _ZB_ABOUT_WHY=""
     if ! _design_view_v msg view "$rec" "$artifact_dir" "$_req_f"; then
-        _design_write_outcome "$artifact_dir" broken "design could not read its own records ($rec)"
+        _design_write_outcome "$artifact_dir" broken "design could not read the records it is shown: ${_ZB_ABOUT_WHY:-$rec}"
         return 1
     fi
     if [[ -n "$_req_f" && -s "$_req_f" ]]; then

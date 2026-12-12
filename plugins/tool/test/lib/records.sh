@@ -75,9 +75,11 @@ _test_records_write() {
     done
     # The other stages' records (test records name their file, change records
     # theirs): what a failure is about. Read by the same jq.
-    local -a oth=(); local _o _n=0
-    for _o in "$art"/*-records.json; do
-        [[ -f "$_o" && -r "$_o" && -s "$_o" && "$_o" != "$rec" ]] || continue
+    # Only those the input index names (audit B: F29).
+    local -a oth=() _ofs=(); local _o _n=0
+    zb_stage_index_records_v _ofs "$art"
+    for _o in ${_ofs[@]+"${_ofs[@]}"}; do
+        [[ -r "$_o" && "$_o" != "$rec" ]] || continue
         oth+=(--rawfile "o$_n" "$_o"); _n=$((_n + 1))
     done
     # #2677 R2: the kinds test states its status on (its manifest's sees:), and

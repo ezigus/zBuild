@@ -15,8 +15,8 @@
 #             state that moves back; found again, it moves back
 # K3 [change] a validator's take (zb_stage_validator_close) closes a live one
 #             it did not raise again, in the closed state that moves back
-# K4 [change] a stage is routed a live finding whose fix is a kind it
-#             creates (zb_stage_routed_v)
+# K4 [change] a stage owes an answer to a live finding whose fix is a kind it
+#             creates (the one router, zb_stage_message_v; audit B)
 # K5 [change] the questions a lens keeps (zb_unclear_from_records_v): a live
 #             one is open, one closed this try is dropped
 # K7 [change] the definitions' folder is kept whole (absolute), as the writer keeps it
@@ -109,9 +109,9 @@ assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" 
 # ── K4 ───────────────────────────────────────────────────────────────────────
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4"; _g=""
 zb_rec_new_v _g "$A4/test-records.json" test flag TEFAIL "a-test fails" '{"type":"failing-check","about":"BUSTEP-1","fix":"change"}'
-_ids="" _fs=() _ow=""
-zb_stage_routed_v _ids _fs "$A4" build "change" BU _ow
-assert_eq "[K4] build is routed the raised finding whose fix is change" "$_g" "$_ids"
+_m4=""
+zb_stage_message_v _m4 build build "" "change:build flag:test @BU:build @TE:test" "" "" "$A4/build-records.json" "$A4/test-records.json"
+assert_eq "[K4] build owes the raised finding whose fix is change" "$_g" "$(jq -r '.owes | join(" ")' <<< "$_m4")"
 
 # ── K5 ───────────────────────────────────────────────────────────────────────
 L5="$TEST_TEMP_DIR/lens-records.json"; _q1="" _q2=""

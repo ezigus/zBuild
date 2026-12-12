@@ -39,9 +39,15 @@
 #             on since; never a record that is done or closed, except to its
 #             creator, as a short list; each group capped, saying how many
 #             more are not shown
-# W11 [change] the records are headed by how to answer them: a finding done,
-#             wrong or not mine; any other record holds, or a finding about it
-#             (#2677 step 7)
+# W11 [change] (audit B: F9) each group of another stage's records is headed
+#             by its kind's answer words, read from the kind's rules: a
+#             finding fixed, wrong or not-mine; any other kind holds, or a
+#             finding about it — never a word the kinds lack (done, not mine)
+# W15 [change] (audit B: F1) a lens's findings, each lens's records file one
+#             member of the lens group's output, are shown to the stage that
+#             creates the kind each names
+# W14 [change] (audit B: F17) each kind's words reach the stage with what each
+#             means, as its creator's manifest says, in that order
 # W12 [change] a judging call is shown none of the records: they are its
 #             stage's own work (#2470), taken out with its own section; it is
 #             shown the run's kinds, which are no stage's work (#2677 R1)
@@ -223,27 +229,56 @@ _nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/
 _I10="$(ZBUILD_RECORDS_SEEN="$_seen10b"; export ZBUILD_RECORDS_SEEN; _pwm intake "$_nti")"
 assert_contains "[W10] its creator is shown its done records as a short list" "$_I10" "Done, leave as is: RQAAAA-1"
 _no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
-# The run's makers cannot be worked out (no template): every open finding is shown.
-_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 1 "$ART/test-records.json"
-assert_contains "[W10] with no makers to read, every open finding is shown" "$_F10" "(opened by test)"
-_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 0 "$ART/test-records.json"
-_no "[W10] ...with makers, only the findings meant for it" "$_F10" "(opened by test)"
+# The run's makers cannot be worked out (no template; a stage run on its own,
+# with no stage order Previous work draws nothing): its message is meant what
+# its own manifest creates (audit B).
+_nomk() {   # <stage> <manifest> — what it owes with no template
+    local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
+    ( unset _TPL_STAGES _TPL_SOURCE_FILE ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS
+      _m="" _f=(); ZBUILD_STAGE_INPUTS="$idx" zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-records.json" >/dev/null 2>&1
+      jq -r '.owes | join(" ")' <<< "$_m" 2>/dev/null )
+}
+_tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-records.json")"
+_n10b="$(_nomk build "$PROOT/agent/build/manifest.yaml")"
+assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
+_n10d="$(_nomk design "$PROOT/agent/design/manifest.yaml")"
+_no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
 # A group capped: 30 findings for build, the first 25 in full.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
-assert_contains "[W10] a group past its limit says how many more are not shown" "$_B10b" "more not shown"
+assert_contains "[W10] a group past its limit says how many more are not shown, and that they come once these are answered" "$_B10b" "more not shown yet: they come once these are answered"
 _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 
 # ── W13 ──────────────────────────────────────────────────────────────────────
 _W13="$TEST_TEMP_DIR/w13/test-records.json"; mkdir -p "${_W13%/*}"
 _x=""; zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
-_F13=""; zb_rec_render_sections_v _F13 build "" "" "" "" 1 "$_W13"
+_F13=""; zb_rec_render_sections_v _F13 build "" "change:build @BU:build @TE:test" "" "" "" "$_W13"
 assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
     "- $_x (opened by test): the flag is never read; about BUSTEP-4; change must change"
 
 # ── W11 ──────────────────────────────────────────────────────────────────────
-assert_contains "[W11] how to answer each record shown in full" "$(_pw build)" \
-    "Answer each record shown in full by its id: a finding with done, wrong (with your evidence) or not mine (naming the kind that must change); any other record with holds (you checked it and it is right as it stands), or raise a finding about it."
+_t11=""; zb_rec_new_v _t11 "$ART/test-author-records.json" test-author test TAELEV "the flag test" '{"type":"test-file","file":"tests/unit/flag-test.sh","requirements":[]}' > /dev/null
+_BU11="$(_pw build)"
+assert_contains_lines "[W11] a group of another stage's findings is headed by the finding kind's answer words" "$_BU11" \
+    "$(printf '### test — finding: %s\nAnswer each by its id: fixed, wrong or not-mine' "$(sed -n 's/^- finding, by test: //p' <<< "$_BU11")")"
+assert_contains_lines "[W11] ...a group of another kind by holds, or a finding about it" "$_BU11" \
+    "$(printf '### test-author — test: %s\nAnswer each by its id: holds, or raise a finding about it' "$(sed -n 's/^- test, by test-author: //p' <<< "$_BU11")")"
+_no "[W11] no answer word the kinds lack" "$_BU11" "with done, wrong"
+_no "[W11] ...nor not mine" "$_BU11" "or not mine ("
+
+_rl="$(grep -A1 '^Records:$' <<< "$(_pw build)" | tail -n 1)"
+assert_contains "[W11] the Records line sends the stage to its groups' words" "$_rl" "with an answer word its group names"
+_no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl" "not-mine"
+
+# ── W15 ──────────────────────────────────────────────────────────────────────
+_l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" review-lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
+    '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
+assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by review-lens-security): a path from the issue reaches rm unchecked"
+assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### review-lens-security — finding: a problem a review lens found in the change"
+
+# ── W14 ──────────────────────────────────────────────────────────────────────
+assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \
+    "$(printf -- '- finding, by build: %s\n  - words: open (build found it), confirmed (build found it again), overturned (build found it was not so), closed (build no longer finds it), fixed (the stage answering made the change that settles it), wrong (the stage answering says it is not so, with its evidence), not-mine (the stage answering says another kind must change, naming it)' "$(sed -n 's/^- finding, by build: //p' <<< "$_BU11")")"
 
 # ── W12 ──────────────────────────────────────────────────────────────────────
 _J12="$(_ZB_SP_MARK_OWN=1; _pw build)"; _jo=""; _jf=""

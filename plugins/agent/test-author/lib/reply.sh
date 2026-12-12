@@ -28,7 +28,7 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 # shellcheck source=../../../../scripts/lib/stage-record-answers.sh
-declare -F zb_stage_routed_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
+declare -F zb_stage_msg_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_loop_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
@@ -58,16 +58,11 @@ The quote is checked in that code. ${_rf}"
 }
 
 # _ta_msg_v <msg-var> <art> — the message test-author's take reads its reply
-# against: its records and the findings other stages raised for it.
+# against, made by the one router (zb_stage_msg_v): its records, the findings
+# meant for it and the records it sees.
 _ta_msg_v() {
-    local -n _tvm="$1"; local art="${2%/}" rec="${2%/}/test-author-records.json" own="" other="" owed=""
-    local -a files=()
-    _tvm=""
-    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "test" or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
-    zb_stage_routed_v other files "$art" test-author "test finding" "$(_ta_px)" owed || other=""
-    (( ${#files[@]} )) || files=("$rec")
-    # ADR-068 §6: each finding raised for test-author with no current answer is owed one.
-    _tvm="$(zb_rec_message engine test-author "$own${other:+ $other}" "$owed" "${files[@]}" 2>/dev/null)" || return 1
+    local -a _tmf=()
+    zb_stage_msg_v "$1" _tmf test-author "${BASH_SOURCE[0]%/*}/../manifest.yaml" "${2%/}/test-author-records.json"
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its
@@ -108,7 +103,8 @@ _ta_hold() {
 _ta_take() {
     local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
-    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
+    _ZB_ABOUT_WHY=""
+    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-records.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-records.json"
     zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && return 0

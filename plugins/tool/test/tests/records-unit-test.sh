@@ -42,6 +42,9 @@
 #             what it points at, else no record; it quotes <file> | <check>,
 #             and why it failed is its failure, so a new why is never a new
 #             record
+# R16 [audit B] (F29) the other stages' records are read only through the
+#             input index: a test record in a file the index does not name is
+#             not what a failure is about
 # R9 [change] a records file test cannot use stops the run (severity
 #             terminal), never a round sent back to build; it is refused
 #             even on a try with nothing to change, whatever is wrong with it
@@ -411,6 +414,18 @@ assert_eq "[R11] a suite that did not run to its end states nothing" "" \
     "$(jq -r '[(.answers // [])[] | .id] | join(" ")' "$A12/test-records.json" 2>/dev/null)"
 assert_eq "[R11] test's manifest sees tests and changes" "change test" \
     "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/plugins/tool/test/manifest.yaml" sees; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
+
+# ── R16 ──────────────────────────────────────────────────────────────────────
+A16="$TEST_TEMP_DIR/r16"; mkdir -p "$A16"; _withchange "$A16"; _t16=""
+zb_rec_new_v _t16 "$A16/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
+jq -n --arg b "$A16/build-records.json" '{inputs: {build: $b}}' > "$A16/index.json"
+export ZBUILD_STAGE_TRY=161
+_test_write_result "$A16/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+ZBUILD_STAGE_INPUTS="$A16/index.json" _test_records_write test "$A16" "$A16/test-results.json"
+_b16="$(jq -r '.records[0].id' "$A16/build-records.json")"
+assert_eq "[R16] a test record in a file the index does not name is not what the failure is about: the change record is" \
+    "$_b16" "$(jq -r '[.records[] | select(.state == "open")][0].fields.about' "$A16/test-records.json")"
 
 print_test_results
 exit $((FAIL > 0))
