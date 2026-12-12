@@ -87,6 +87,18 @@ fi
 _BUILD_NOT_REPRODUCED=""
 _TEST_VERDICT="pass"; _AG_VERDICT="pass"
 
+# ─── [C2] SPEC-8 (audit C2, ADR-077): reuse reads whether it broke, never its word ─
+print_test_section "[C2] SPEC-8: an unchanged tree reuses a member that finished, whatever it judged"
+_GATE_VERDICT="fail"; _AG_VERDICT="fail"; _TEST_VERDICT="warn"; _TEST_HOLD=open
+_run_cycle "warn"
+assert_eq "[C2] SPEC-8 a test that judged warn, its finding open, is dispatched once and reused after" "1" \
+    "$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
+_TEST_VERDICT="error"
+_run_cycle "broke"
+assert_eq "[C2] SPEC-8 (guard) one that broke is run again every round" "3" \
+    "$(grep -c '"cycle.member.dispatch.complete".*"member":"test"' "$ZBUILD_EVENTS_JSONL" || true)"
+unset _TEST_HOLD; _TEST_VERDICT="pass"; _AG_VERDICT="pass"
+
 # SPEC-6 (#2178: a denied scope request ended the loop blocked_on_scope) is
 # retired with the scope request itself (#2508, ADR-030 §8): build has no file
 # list, so there is nothing to deny.

@@ -263,7 +263,7 @@ FORK_BUDGET=$(( 1710 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no o
 # #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237, then 2236, then 2234 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 2147 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read); audit C1: 2149 — the two comments for a person (see FORK_BUDGET); main measures 2145 here, C1 2148; audit C2: 2147 (two processes fewer: 2148 → 2146; a dispatch one more each, 402/265 within its 403/266: the retry asks the records whether a finding waits on a finished try)
+PROCESS_BUDGET=$(( 2147 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read); audit C1: 2149 — the two comments for a person (see FORK_BUDGET); main measures 2145 here, C1 2148; audit C2: 2147 (two processes fewer: 2148 → 2146; a dispatch one more each, 402/265 within its 403/266: the retry asks the records whether a finding waits on a finished try — new work the design asks for, which the user had this PR build)
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —

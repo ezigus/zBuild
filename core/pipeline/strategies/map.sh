@@ -132,7 +132,7 @@ source "${BASH_SOURCE[0]%/*}/map-summary.sh"
 
 # map_group_run <gid> <state_file> <plugins_root> — one map group's run (ADR-047
 # §2): each element dispatched, then the group summed up by _map_write_summary
-# (_ZB_MAP_UNFINISHED, _ZB_MAP_NOT_PASSED, _ZB_MAP_HALTED). The runner calls
+# (_ZB_MAP_UNFINISHED, _ZB_MAP_HALTED). The runner calls
 # it for a group in the top-level flow, the loop for a group among its members
 # (#2433). rc 1, with _ZB_MAP_ERROR saying why, when the group could not run.
 map_group_run() {

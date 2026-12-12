@@ -74,7 +74,7 @@ cycle_dispatch_stage() {
                 '{"exit_code":0,"passed":1,"failed":0}'
             _CYCLE_DISPATCH_VERDICT="${_TEST_VERDICT:-pass}"
             _CYCLE_DISPATCH_VERDICT_RAW="${_TEST_VERDICT:-pass}"
-            zb_test_hold_loop "$_art" test change "$([[ "${_TEST_VERDICT:-pass}" == fail ]] && echo open || echo close)"
+            zb_test_hold_loop "$_art" test change "${_TEST_HOLD:-$([[ "${_TEST_VERDICT:-pass}" == fail ]] && echo open || echo close)}"
             # a failing suite is outcome=fail with rc 0 (rc 1 = broken).
             ;;
         acceptance-gate)

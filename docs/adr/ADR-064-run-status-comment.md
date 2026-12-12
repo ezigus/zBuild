@@ -352,7 +352,7 @@ Rows are kept in the order they started, and the comment shows the newest first.
   - `config_invalid`: the run's template is not valid.
   - `error`: a loop could not keep its own state.
   - `contract_violation:<what>`: a stage's result could not be used, and why (e.g. "it left no result").
-- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. Before, they read the loop's last reason and could say "The run finished".
+- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. *(Audit C2, 2026-12-12: a stage that broke — "stopped: a stage's output could not be used (<word>)" — or one something open still waits on — "stopped: <stage> left work open that still waits on it"; `tests/unit/run-open-items-test.sh` O3, C2.)* Before, they read the loop's last reason and could say "The run finished".
 - **The end-of-run steps (`always_run:` — release, persist) carry no step number.** They are no stage of the run, so the status comment takes none of them for a stage. The last stage's row keeps its end and how it ended.
 
 On #2533 run 45403848593 the engine stopped the run because the test stage changed files it may not change (`broken: test changed files in the repository that it may not change: …`). That reason had no words, so both comments said only "stopped before finishing", above 13 open items left over from earlier rounds. Release and persist then ran with the test stage's number (3.1.1.2.4), and the test stage's row read "→ running" on a finished run.

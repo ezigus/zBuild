@@ -831,55 +831,31 @@ _cycle_tree_fingerprint() {
     st="$(git status --porcelain 2>/dev/null | LC_ALL=C sort | cksum)"
     printf '%s-%s' "$h" "${st%% *}"
 }
-# _cycle_member_reusable <member> — the previous verified iteration's entry
-# for <member> was a completed verdict the same tree would give again. A
-# PASS is always reusable (#2117). A FAILURE is reusable too (#2170) — the
-# members after build are deterministic given the tree, and re-running a
-# 25-minute suite to fail identically bought nothing on #1841 — EXCEPT for a
-# member whose manifest declares `capabilities.iteration_aware: true`: its
-# answer depends on ZBUILD_CYCLE_ITER (spec-acceptance escalates a tautology
-# or an inert wiring at iter >= 2, #2097/#2157) and must see the iteration
-# advance. Broken/error/missing (infrastructure) outcomes always re-run.
+# _cycle_member_reusable <member> — the previous verified iteration's entry for
+# <member> is one the same tree would give again: it finished without breaking
+# (#2117, #2170: pass or fail alike; audit C2: its word is never read). A member
+# whose manifest declares `capabilities.iteration_aware: true` (#2097) or whose
+# finding a later report did not reproduce (#2183) runs again; one that broke always does.
 _cycle_member_reusable() {
     local s="$1" e st v
     e="$(jq -c --arg s "$s" '.[$s] // empty' <<< "${_CYCLE_VERIFIED_BLOB:-{}}" 2>/dev/null || true)"
     [[ -n "$e" ]] || return 1
     st="$(jq -r '.status // ""' <<< "$e" 2>/dev/null || true)"
     v="$(jq -r '.verdict // ""' <<< "$e" 2>/dev/null || true)"
-    [[ "$st" == "complete" ]] || return 1
-    case "$v" in
-        pass|complete|skip|approve) return 0 ;;
-        fail|failed|request_changes)
-            _cycle_member_iteration_aware "$s" && return 1
-            # #2183: …and a FAILING member whose finding a later member reported
-            # as NOT REPRODUCING is re-run, on the same tree, deliberately. That
-            # is the only way to tell a real intermittent failure from a stale
-            # one — #1841 run 35802918016 had the suite fail, then pass, on a
-            # tree nothing had touched. Reusing the stale failure there would
-            # have hidden the only evidence that it was not the branch.
-            _cycle_member_not_reproduced "$s" && return 1
-            return 0 ;;
-        *) return 1 ;;
-    esac
+    [[ "$st" == "complete" && -n "$v" && "$v" != error ]] || return 1
+    _cycle_member_iteration_aware "$s" && return 1
+    _cycle_member_not_reproduced "$s" && return 1
+    return 0
 }
 
-# _cycle_member_not_reproduced <member> — a member of THIS cycle reported that
-# it re-checked this member's finding and it did not reproduce (#2183). The
-# report names paths; the engine does not read them, it only re-verifies the
-# member that raised the finding. Emits once per decision so the log says why a
-# member ran again on an unchanged tree.
-# The flag does NOT carry which member raised the finding, and deliberately: it
-# re-runs the FIRST failing member the next reuse scan reaches (review #2184).
-# A member that passed has no finding to re-check, and the failing member IS the
-# one that raised it — in a build→test flow that is `test`. Naming the member
-# would make the engine read a path out of a plugin's report to match it against
-# a member id, which is exactly the coupling the report avoids.
+# _cycle_member_not_reproduced <member> — a member of this cycle reported that a
+# finding did not reproduce (#2183): the next member the reuse scan reaches —
+# reuse starts right after the reporter, so the one after it in the flow, which
+# checked its work and raised the finding — runs again on the same tree, once. The report's paths are never read; neither is any member's word (C2).
 _cycle_member_not_reproduced() {
     local s="$1"
-    [[ "${_CYCLE_NOT_REPRODUCED:-0}" == "1" ]] || return 1
-    # Consumed once. The member that raised the finding re-runs; a second
-    # iteration of forcing it would be the engine disbelieving its own re-run.
-    _CYCLE_NOT_REPRODUCED=0
+    [[ -n "${_CYCLE_NOT_REPRODUCED:-}" && "$_CYCLE_NOT_REPRODUCED" != "$s" ]] || return 1
+    _CYCLE_NOT_REPRODUCED=""   # consumed once
     _cycle_emit "cycle.member.not_reproduced" "member=$s"
     return 0
 }
@@ -900,7 +876,7 @@ _cycle_member_iteration_aware() {
 }
 # #2183: set when a member reported a finding that did not reproduce; consumed
 # by the next iteration's reuse decision, which re-runs the member that raised it.
-_CYCLE_NOT_REPRODUCED=0
+_CYCLE_NOT_REPRODUCED=""
 _CYCLE_VERIFIED_FP=""
 _CYCLE_VERIFIED_ITER=""
 _CYCLE_VERIFIED_BLOB=""
@@ -1471,8 +1447,7 @@ _cycle_iter_dispatch() {
             fi
             # Audit C2: the group failed only when a lens broke (did not finish);
             # what the lenses found is records, which keep the loop going.
-            _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"
-            [[ -n "${_ZB_MAP_NOT_PASSED:-}" ]] && _CYCLE_DISPATCH_VERDICT="fail"
+            _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"   # the lenses' words not read
             if [[ -n "$_mg_stop" || -n "${_ZB_MAP_UNFINISHED:-}" ]]; then
                 _CYCLE_DISPATCH_VERDICT="error"; _CYCLE_DISPATCH_STATUS="failed"; fail=$(( fail + 1 ))
             fi
@@ -1577,7 +1552,7 @@ _cycle_iter_dispatch() {
         # #2189: read off the member just dispatched, not a stage's file.
         local _nr_n
         _nr_n="$(jq -r '((.not_reproduced // []) | length)' <<< "${_CYCLE_DISPATCH_REPORT:-{\}}" 2>/dev/null || echo 0)"
-        [[ "$_nr_n" =~ ^[0-9]+$ && "$_nr_n" -gt 0 ]] && _CYCLE_NOT_REPRODUCED=1
+        [[ "$_nr_n" =~ ^[0-9]+$ && "$_nr_n" -gt 0 ]] && _CYCLE_NOT_REPRODUCED="$s"
         # #2117: nothing changed and the previous iteration verified this exact
         # tree → reuse what passed. (A test pass is always full-suite confirmed
         # by the stage itself since #2144, so nothing here reads a run mode.)
@@ -1884,7 +1859,7 @@ _cycle_orchestrator_run_body() {
     _CYCLE_LAST_ITERATIONS=0
     # #2117: a reusable verification belongs to THIS cycle run only.
     _CYCLE_VERIFIED_FP=""; _CYCLE_VERIFIED_ITER=""; _CYCLE_VERIFIED_BLOB=""
-    _CYCLE_NOT_REPRODUCED=0   # #2183: per-cycle, never inherited from the last one
+    _CYCLE_NOT_REPRODUCED=""   # #2183: per-cycle, never inherited from the last one
     # #524: reset exit-banner idempotency flag for this cycle run.
     _CYCLE_EXIT_BANNER_EMITTED=0
     _CYCLE_COMPLETE_EMITTED[$cycle_id]=""

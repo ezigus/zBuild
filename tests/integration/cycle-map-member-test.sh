@@ -115,15 +115,12 @@ map_group_run() {
     printf '%s\n' "$1" >> "$RAN"
     word="$(cut -d, -f"$round" <<< "$SCENARIO")"
     _hold "$([[ "$word" == pass || "$word" == broke ]] && echo close || echo open)"
-    _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED=""; _ZB_MAP_HALTED=""
+    _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""
     case "$word" in
-        fail)       _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: correctness (fail)" ;;
-        broke)      _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: red-team (timed_out)"
-                    _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: red-team (timed_out)" ;;
-        unfinished) _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: scope (timed_out)"
-                    _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: scope (timed_out)" ;;
+        fail)       : ;;   # a lens that judged fail finished: nothing named (audit C2)
+        broke)      _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: red-team (timed_out)" ;;
+        unfinished) _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: scope (timed_out)" ;;
         halted)     _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: scope (misconfigured)"
-                    _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: scope (misconfigured)"
                     _ZB_MAP_HALTED="scope (misconfigured): the issue's R2 contradicts R4" ;;
     esac
     return 0
@@ -160,7 +157,9 @@ if [[ "${_CYCLE_LAST_TERMINATED_REASON:-}" == converged ]]; then
 else
     assert_pass "M2: not converged"
 fi
-assert_eq "M2: the group is recorded failed" "fail" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
+# Audit C2: the lenses' own pass or fail is not read, even as the group's word —
+# what they found is their records (it was: the group recorded "fail").
+assert_eq "[C2] M2: the group's word is not taken from its lenses' fail" "pass" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
 # Audit C2 (ADR-077): every lens finished — the group did not break; what the
 # lenses found is records, and keeps the loop going by itself.
 assert_eq "[C2] M2: ...yet every lens finished: the group is complete, not failed" "complete" "$(jq -r '.stage_statuses.lenses // "missing"' "$STATE_FILE")"

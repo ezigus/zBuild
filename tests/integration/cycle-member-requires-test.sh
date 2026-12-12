@@ -463,6 +463,7 @@ assert_eq "[C2] a member saved as passing, with an open finding waiting on it, d
 # records read once, not once a member. Counted by calling through the real one.
 _TPL_STAGES=(); _TPL_CYCLES=(); _tpl "requires: [design, writer]"; _load
 _cycle_state_write_member_atomic "$SF" design complete pass
+# shellcheck disable=SC2034  # blob is read by _cycle_member_from_state
 blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state design "$SF"; _cycle_member_from_state writer "$SF"
 eval "_c2_real_$(declare -f zb_loop_waits_v)"; C2_N=0
 # shellcheck disable=SC2329  # called by _cycle_requires_unmet_v

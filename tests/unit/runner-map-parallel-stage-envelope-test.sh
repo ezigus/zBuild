@@ -20,7 +20,7 @@
 #   SPEC-8          map: arm writes stage_statuses[id]=complete
 #   SPEC-9          map: arm writes stage_verdicts[id]=pass
 #   SPEC-10         map: arm exports ZBUILD_CURRENT_STAGE=id
-#   #1753/SPEC-4    map: arm checks _ZB_MAP_NOT_PASSED and returns 1 before _update_stage_status
+#   #1753/SPEC-4    map: arm checks _ZB_MAP_UNFINISHED (audit C2) and returns 1 before _update_stage_status
 #                   (#2611 R5: ZBUILD_RUN_FLAGGED is retired; `blocking: false` opts out)
 set -euo pipefail
 
@@ -95,7 +95,7 @@ assert_eq "[SPEC-10] map: dispatch arm exports ZBUILD_CURRENT_STAGE=id" "1" "$mg
 
 print_test_section "map: #1753 stop block"
 
-# [#1753/SPEC-4]: when a member did not pass (_ZB_MAP_NOT_PASSED, #2611) after
+# [#1753/SPEC-4]: when a member did not finish (_ZB_MAP_UNFINISHED; audit C2) after
 # _strategy_run_map, the map arm returns 1 before calling _update_stage_status
 # for the group, as a failed leaf ends the run. Three assertions:
 #   (a) static: the check appears before _update_stage_status in source
@@ -151,7 +151,6 @@ _spec4_runtime() {
     _runner_issue="1753"
     _runner_ended=false
     _ZB_MAP_UNFINISHED="1 of 6 lenses did not finish: correctness (timed_out)"
-    _ZB_MAP_NOT_PASSED="1 of 6 lenses did not pass: correctness (timed_out)"
     _ZB_STRATEGY_OUTCOME="failed"
     _rc=0
     eval "$_spec4_rc_onward"
@@ -182,7 +181,7 @@ _spec4_run() {   # _spec4_run <blocking> <not_passed> [unfinished]
         _update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }
         state_file="$TEST_TEMP_DIR/state.json"; _mg_id="review_lenses"
         _runner_run_id="run-001"; _runner_issue="1753"; _runner_ended=false
-        _ZB_MAP_UNFINISHED="${3:-}"; _ZB_MAP_NOT_PASSED="$2"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
+        _ZB_MAP_UNFINISHED="${3:-}"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
         template_stage_blocking()        { printf '%s' "$_spec4_blocking"; }
         _spec4_blocking="$1"
         eval "$_spec4_rc_onward"

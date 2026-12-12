@@ -199,7 +199,7 @@ run_end_words() {
             # Audit C2 (ADR-077): something open still waits on the stage.
             printf 'stopped: %s left work open that still waits on it%s' "${reason#stage_open:}" "$with" ;;
         stage_failed:*)
-            printf 'stopped: a stage reported that it failed (%s)%s' "${reason#stage_failed:}" "$with" ;;
+            printf 'stopped: a stage'\''s output could not be used (%s)%s' "${reason#stage_failed:}" "$with" ;;
         converged|complete|success)
             printf 'finished%s' "$with" ;;
         claimed)
