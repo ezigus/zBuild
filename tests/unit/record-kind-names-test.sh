@@ -110,7 +110,7 @@ assert_eq "[K3] a standing finding the take did not raise again is shut" "shut" 
 A4="$TEST_TEMP_DIR/a4"; mkdir -p "$A4"; _g=""
 zb_rec_new_v _g "$A4/test-records.json" test flag TEFAIL "a-test fails" '{"type":"failing-check","about":"BUSTEP-1","fix":"change"}'
 _m4=""
-zb_stage_message_v _m4 build build "" "change:build flag:test @BU:build @TE:test" "" 0 "" "$A4/build-records.json" "$A4/test-records.json"
+zb_stage_message_v _m4 build build "" "change:build flag:test @BU:build @TE:test" "" "" "$A4/build-records.json" "$A4/test-records.json"
 assert_eq "[K4] build owes the raised finding whose fix is change" "$_g" "$(jq -r '.owes | join(" ")' <<< "$_m4")"
 
 # ── K5 ───────────────────────────────────────────────────────────────────────

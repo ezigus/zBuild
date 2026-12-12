@@ -216,7 +216,7 @@ zb_rec_render_lines_v() {
     _zrl="$_ZB_REC_VIEW_OUT"
 }
 
-# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <all> <file…>
+# zb_rec_render_sections_v <var> <self> <sees> <makers> <seen> <kinds-text> <by> <file…>
 # — the records a stage (<self>, its manifest id) is shown in Previous work
 # (#2677 step 6), grouped by the stage that made them and their kind, each group
 # headed by that stage's description of the kind (from <kinds-text>,
@@ -229,11 +229,12 @@ zb_rec_render_lines_v() {
 # change; one line each, `  · <id> (<kind>[, <type>]): <text>`, those it has.
 # Never a record that is done or closed, except its own, as a short list. Each
 # group shows 25 in full and 40 lines at most, saying how many more are not
-# shown. <all> 1: the run's makers could not be worked out, so every open
-# finding is shown. Left in <var>, no subshell; rc 2 or 3, nothing drawn, as
-# the view's.
+# shown; of another stage's, those it has answered last; its own, all. <by>:
+# the name its records carry, <self> when empty (a map stage's element writes
+# under its own, review-lens-correctness). Left in <var>, no subshell; rc 2 or
+# 3, nothing drawn, as the view's.
 zb_rec_render_sections_v() {
-    local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _all="$7"; shift 7
+    local -n _zrs="$1"; local _self="$2" _sees="$3" _mk="$4" _seen="$5" _kt="$6" _by="${7:-$2}"; shift 7
     _zrs=""
     _zb_rec_render_pats
     _zb_rec_view_run "$_ZB_REC_RENDER_JQ"'
@@ -256,7 +257,7 @@ zb_rec_render_sections_v() {
         | "Answer each by its id: " + (if ($w | length) > 1 then ($w[:-1] | join(", ")) + " or " + $w[-1] else ($w | join("")) end)
           + (if $rules[$k].fields.about.holds == "id" then "" else ", or raise a finding about it" end);
       def viewtail: . as $v | makermaps($makers) as $m
-        | ($v | stagesel($self; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)); $all)) as $items
+        | ($v | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)))) as $items
         | ([$kt | split("\n")[] | capture("^- (?<k>[a-z-]+), by (?<b>[a-z0-9_-]+): (?<d>.*)$")? | {key: "\(.b)|\(.k)", value: .d}] | from_entries) as $desc
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
@@ -266,7 +267,7 @@ zb_rec_render_sections_v() {
             | ($desc[$g] // ([$desc | to_entries[] | (.key | split("|")) as $dk
                   | select($dk[1] == $bk[1] and ($bk[0] | startswith($dk[0] + "-")))] | max_by(.key | length) | .value) // "") as $dd
             | "### \($bk[0] | word | cleanc) — \($bk[1]): \($dd)"
-              + (if $bk[0] != $self and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
+              + (if $bk[0] != $by and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
               + ($fu | map("\n" + fullline) | join(""))
               + (if $fm > 0 then "\n(\($fm) more not shown)" else "" end)
               + ($ix | map("\n  · \(.id) (\(.kind)\(if (.fields.type // "") != "" then ", \(.fields.type | word | cleanc)" else "" end)): \(short)") | join(""))
@@ -274,7 +275,7 @@ zb_rec_render_sections_v() {
               + ([$gi[] | select(.how == "done") | .r.id] | if length > 0 then "\nDone, leave as is: " + join(", ") else "" end)
               + ([$gi[] | select(.how == "closed") | .r.id] | if length > 0 then "\nClosed, never bring back: " + join(", ") else "" end)]
         | join("\n\n");' \
-        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg all "$_all" -- "$@" || return
+        "${_ZB_REC_PATS[@]}" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg kt "$_kt" --arg by "$_by" -- "$@" || return
     _zrs="$_ZB_REC_VIEW_OUT"
 }
 

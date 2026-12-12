@@ -26,10 +26,6 @@ source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=reply.sh
 source "${BASH_SOURCE[0]%/*}/reply.sh"
 
-# _ta_is_record <artifact_dir> <id> — rc 0 when another stage's records file
-# there holds <id> (zb_stage_is_record).
-_ta_is_record() { zb_stage_is_record "$1" test-author "$2"; }
-
 # _ta_records_write <artifact_dir> <all|add|none> — the try's own findings
 # (_TA_REC_LINES, each `<who fixes> US <text>`; a before-run one names its file
 # in _TA_REC_FILE[<text>])

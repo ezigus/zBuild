@@ -44,6 +44,8 @@
 # DR9 [change] (ADR-065) a run's later stage reads a design another stage of
 #             the run already read with no jq; a design that changed is read
 #             afresh, never served from what was kept
+# DR10 [change] (audit B) another stage's records file design cannot read
+#             stops it before its writing call, naming that file
 # DR8 [change] (#2679) a lens's finding, in its records, is answered by its id
 #              like any other: the answer is in design's records, where the
 #              lens's check reads it
@@ -195,6 +197,14 @@ _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
 assert_eq "[DR8] ...it is in design's records, where the lens's check reads it" "wrong|the issue asks for the value printed" \
     "$(_rec '[.answers[]? | select(.id == "LSSCOP-1")][-1] | "\(.state)|\(.text)"')"
+
+# ── DR10 ─────────────────────────────────────────────────────────────────────
+cp "$ART/lens-scope-records.json" "$TEST_TEMP_DIR/ls.keep"
+printf '%s' '{"schema":2,"by":"review-lens-scope","records":[' > "$ART/lens-scope-records.json"
+_o="$(_design)"
+assert_eq "[DR10] a records file of a lens's design cannot read: broken, no writing call" "broken|0" "$_o|$(grep -c 'Your job: write the design' "$P")"
+assert_contains "[DR10] ...naming that file" "$(jq -r '.reason // ""' "$ART/design-verdict.json" 2>/dev/null)" "$ART/lens-scope-records.json"
+cp "$TEST_TEMP_DIR/ls.keep" "$ART/lens-scope-records.json"
 
 # ── DR7 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/acceptance-block.sh

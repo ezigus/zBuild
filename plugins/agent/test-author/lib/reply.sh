@@ -103,7 +103,8 @@ _ta_hold() {
 _ta_take() {
     local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
-    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
+    _ZB_ABOUT_WHY=""
+    _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read the records it is shown: ${_ZB_ABOUT_WHY:-$art/test-author-records.json}"; return 1; }
     _TA_HOLD_REC="$art/test-author-records.json"
     zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && return 0

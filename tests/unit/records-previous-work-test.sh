@@ -229,11 +229,20 @@ _nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/
 _I10="$(ZBUILD_RECORDS_SEEN="$_seen10b"; export ZBUILD_RECORDS_SEEN; _pwm intake "$_nti")"
 assert_contains "[W10] its creator is shown its done records as a short list" "$_I10" "Done, leave as is: RQAAAA-1"
 _no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
-# The run's makers cannot be worked out (no template): every open finding is shown.
-_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 1 "$ART/test-records.json"
-assert_contains "[W10] with no makers to read, every open finding is shown" "$_F10" "(opened by test)"
-_F10=""; zb_rec_render_sections_v _F10 issue-acceptance "" "" "" "" 0 "$ART/test-records.json"
-_no "[W10] ...with makers, only the findings meant for it" "$_F10" "(opened by test)"
+# The run's makers cannot be worked out (no template; a stage run on its own,
+# with no stage order Previous work draws nothing): its message is meant what
+# its own manifest creates (audit B).
+_nomk() {   # <stage> <manifest> — what it owes with no template
+    local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
+    ( unset _TPL_STAGES _TPL_SOURCE_FILE ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS
+      _m="" _f=(); ZBUILD_STAGE_INPUTS="$idx" zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-records.json" >/dev/null 2>&1
+      jq -r '.owes | join(" ")' <<< "$_m" 2>/dev/null )
+}
+_tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-records.json")"
+_n10b="$(_nomk build "$PROOT/agent/build/manifest.yaml")"
+assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
+_n10d="$(_nomk design "$PROOT/agent/design/manifest.yaml")"
+_no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
 # A group capped: 30 findings for build, the first 25 in full.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
 _B10b="$(_pw build)"
@@ -243,7 +252,7 @@ _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 # ── W13 ──────────────────────────────────────────────────────────────────────
 _W13="$TEST_TEMP_DIR/w13/test-records.json"; mkdir -p "${_W13%/*}"
 _x=""; zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
-_F13=""; zb_rec_render_sections_v _F13 build "" "" "" "" 1 "$_W13"
+_F13=""; zb_rec_render_sections_v _F13 build "" "change:build @BU:build @TE:test" "" "" "" "$_W13"
 assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
     "- $_x (opened by test): the flag is never read; about BUSTEP-4; change must change"
 

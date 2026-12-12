@@ -26,20 +26,6 @@ declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 # or a not-mine answer keeps in its fix.
 _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
-# zb_stage_is_record <artifact_dir> <stage> <id> — rc 0 when another stage's
-# records file the input index names (with no index, one in <artifact_dir>)
-# holds <id> (read by the shell; the library writes them compact).
-zb_stage_is_record() {
-    local f c; local -a fs=()
-    zb_stage_index_records_v fs "${1%/}"
-    for f in ${fs[@]+"${fs[@]}"}; do
-        [[ "${f##*/}" != "$2-records.json" ]] || continue
-        c=""; IFS= read -r -d '' c < "$f" || true
-        [[ "$c" == *"\"id\":\"$3\""* ]] && return 0
-    done
-    return 1
-}
-
 # zb_stage_msg_v <msg-var> <files-var> <by> <manifest> <own-file> [extra] — the message
 # a stage's take reads its reply against, made by the one router (audit B: F1,
 # F2, F29; zb_stage_message_v): what Previous work draws for it, every finding
@@ -73,22 +59,33 @@ zb_stage_msg_v() {
     [[ " ${_zsm_fl[*]-} " == *" $_own "* ]] || _zsm_fl+=("$_own")
     _zsm_f=("${_zsm_fl[@]}")
     _ZB_ABOUT_WHY=""
-    # Nothing of its own, no kind it sees, nothing besides, and no file holding
-    # a finding (only a finding has a fix; compact JSON): nothing to carry or
-    # owe, made here with no jq (ADR-065).
+    # Nothing of its own, no kind it sees, nothing besides, and no finding or
+    # answer in any file naming a kind it creates (compact JSON: "fix":"<kinds>")
+    # or one no stage of the run creates (that goes by what it is about): nothing
+    # to carry or owe, made here with no jq (ADR-065). A file that is not whole
+    # JSON — empty, or not ending as it began — goes to the view, which names it.
     if [[ ! -s "$_own" && -z "${_sees// }" && -z "${6:-}" && "$_by" =~ ^[a-z0-9_-]+$ ]]; then
-        local _zc _zf _zany=0
+        local _zc _zf _zr _zk _zx _zany=0 _cr=""
+        zb_manifest_records_v _cr "$_man" creates 2>/dev/null || _cr=""
         for _zf in "${_zsm_fl[@]}"; do
-            [[ -s "$_zf" ]] || continue
+            [[ "$_zf" == "$_own" ]] && continue
             _zc=""; IFS= read -r -d '' _zc < "$_zf" || true
-            [[ "$_zc" == '{"schema":'*'}'* && "$_zc" != *'"fix":"'* ]] || { _zany=1; break; }
+            _zx="${_zc%"${_zc##*[![:space:]]}"}"
+            [[ "$_zx" == '{"schema":'*'}' ]] || { _zany=1; break; }
+            _zr="$_zc"
+            while [[ "$_zr" == *'"fix":"'* ]]; do
+                _zr="${_zr#*\"fix\":\"}"
+                for _zk in ${_zr%%\"*}; do
+                    [[ " $_cr " == *" $_zk "* || " $_mk " != *" $_zk:"* ]] && { _zany=1; break 3; }
+                done
+            done
         done
         if (( ! _zany )); then
             _zsm_m='{"from":"engine","to":"'"$_by"'","carries":[],"owes":[],"seen":{},"kinds":{},"of":{},"after":{}}'
             return 0
         fi
     fi
-    zb_stage_message_v _zsm_m "$_by" "${_self:-$_by}" "$_sees" "$_mk" "$_seen" 0 "${6:-}" "${_zsm_fl[@]}" 2>/dev/null && return 0
+    zb_stage_message_v _zsm_m "$_by" "${_self:-$_by}" "$_sees" "$_mk" "$_seen" "${6:-}" "${_zsm_fl[@]}" 2>/dev/null && return 0
     # Which file it could not read, for the stage to name (_ZB_ABOUT_WHY).
     zb_stage_records_bad "${_zsm_fl[@]}" || _ZB_ABOUT_WHY="the records files ${_zsm_fl[*]} cannot be read together"
     return 1
@@ -199,7 +196,7 @@ zb_stage_records_only_v() {
     local -n _zro="$1"; shift; local _f
     _zro=()
     for _f in "$@"; do
-        [[ "$_f" == *-records.json && -s "$_f" && " ${_zro[*]-} " != *" $_f "* ]] && _zro+=("$_f")
+        [[ "$_f" == *-records.json && -e "$_f" && " ${_zro[*]-} " != *" $_f "* ]] && _zro+=("$_f")
     done
     return 0
 }

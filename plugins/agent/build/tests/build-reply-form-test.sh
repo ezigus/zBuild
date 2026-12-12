@@ -40,6 +40,8 @@ set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
+# BR10 [change] (audit B) another stage's records file build cannot read
+#             stops its take, naming that file, not build's own
 # BR9 [change] build's reply is its reply file: a file it left empty is no
 #              answer (LOOP_COMPLETE) — the call's last words, prose, are never
 #              read as records
@@ -184,6 +186,15 @@ printf '%s\n' 'printf "x\n" >> "$TEST_TEMP_DIR/reasks"' > "$TEST_TEMP_DIR/loop-h
 _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null; _r="$?|${_BUILD_TAKE_FAIL:-}"
 assert_eq "[BR9] an empty reply file with prose last words: taken as no answer, not asked again" "0||0" "$_r|$(grep -c x "$TEST_TEMP_DIR/reasks")"
 unset _ROUTE_LOOP_LAST_RESPONSE
+
+# ── BR10 ─────────────────────────────────────────────────────────────────────
+cp "$A/test-author-records.json" "$TEST_TEMP_DIR/ta.keep"
+printf '%s' '{"schema":2,"by":"test-author","records":[' > "$A/test-author-records.json"
+printf 'BUSTEP-1: done — read the flag\n' > "$RF"
+_BUILD_TAKE_WHY=""; _BUILD_REPLY_FILE="$RF" _build_take "$R" "$A" "$PF" T2 > /dev/null 2>&1; _r="$?|${_BUILD_TAKE_FAIL:-}"
+assert_eq "[BR10] a records file of test-author's build cannot read: its take is broken" "1|broken" "$_r"
+assert_contains "[BR10] ...naming that file" "${_BUILD_TAKE_WHY:-}" "$A/test-author-records.json"
+cp "$TEST_TEMP_DIR/ta.keep" "$A/test-author-records.json"
 
 print_test_results
 exit $((FAIL > 0))

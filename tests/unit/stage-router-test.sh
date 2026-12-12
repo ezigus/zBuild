@@ -24,6 +24,14 @@
 #              those carried and owed; the rest wait, said so
 # SR5 [change] (F29) records are read only through the input index: a records
 #              file in the folder that the index does not name routes nothing
+# SR6 [change] the cap holds back only what a stage has answered: with the
+#              findings it was shown answered and still open, the ones that
+#              waited are shown and owed next
+# SR7 [change] a stage's own records are never capped: each stays in its
+#              message, so its reply can move any of them
+# SR8 [change] SR1 for a lens, a map stage's element: its records, written
+#              under the element's name (review-lens-correctness), are its own
+#              in Previous work as in its message
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -143,5 +151,36 @@ if [[ -s "$ART/stray-records.json" ]]; then
 else
     assert_fail "[SR5] the stray file is written" "zb_rec_new_v wrote nothing"
 fi
+
+# ── SR6 ──────────────────────────────────────────────────────────────────────
+_bm="$(_msg build agent/build)"
+for _o in $_bo; do
+    zb_rec_answer "$ART/build-records.json" build "$_bm" "$_o" wrong "the parser reads it" > /dev/null || assert_fail "[SR6] build answers $_o" "zb_rec_answer failed"
+done
+_bo6="$(_owes build agent/build)"; _w6=""
+for _o in $_bo6; do [[ " $_bo " == *" $_o "* ]] || _w6+="$_o "; done
+_left=""; for _i in $(seq 1 30); do [[ " $_bo $_bo6 " == *" TEMANY-$_i "* ]] || _left+="TEMANY-$_i "; done
+assert_eq "[SR6] with the ones it was shown answered and still open, build owes those that waited: each of the 30 answered or owed" "" "$_left"
+assert_gt "[SR6] ...some waited (the cap held them the first time)" "$(wc -w <<< "$_w6" | tr -d ' ')" 0
+assert_contains "[SR6] ...and Previous work draws them" "$(_drawn build)" "${_w6%% *}"
+
+# ── SR7 ──────────────────────────────────────────────────────────────────────
+for _i in $(seq 1 30); do
+    zb_rec_new_v _x "$ART/build-records.json" build change BUMORE "the change for part $_i" '{"step": "'"$_p"'"}' > /dev/null
+done
+assert_eq "[SR7] all 31 of build's own changes are in its message" "31" \
+    "$(_msg build agent/build | jq '[.carries[] | select(startswith("BU"))] | length')"
+
+# ── SR8 ──────────────────────────────────────────────────────────────────────
+LZ="$ART/lens-correctness-records.json"; _l8=""
+ZBUILD_MAP_ELEMENT=correctness zb_rec_new_v _l8 "$LZ" review-lens-correctness finding LCWIPE "an empty name wipes the folder" \
+    "$(jq -cn --arg c "$_c" '{type: "finding", severity: "high", introduced: true, about: $c, fix: "change"}')" > /dev/null
+_update_stage_status "$STATE/pipeline-state.json" review_lenses complete >/dev/null 2>&1
+_lidx="$(_inputs_resolve_stage review_lenses "$PROOT" "$STATE")"
+_lpw="$(ZBUILD_MAP_ELEMENT=correctness _stage_block_previous_work review_lenses "$STATE" "$PROOT" "$_lidx" "")"
+_lm="" _lf=(); ZBUILD_MAP_ELEMENT=correctness ZBUILD_STAGE_INPUTS="$_lidx" zb_stage_msg_v _lm _lf review-lens-correctness "$PROOT/agent/review-lens/manifest.yaml" "$LZ"
+assert_contains "[SR8] the lens's message carries its own finding" "$(jq -r '.carries | join(" ")' <<< "$_lm")" "$_l8"
+assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### review-lens-correctness — finding: "
+assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by review-lens-correctness)"
 
 print_test_results

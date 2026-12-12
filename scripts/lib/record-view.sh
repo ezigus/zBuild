@@ -78,24 +78,26 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
 # The one router (audit B: F1, D1, F2, F31): what the stage writing as $by (its
 # manifest id $self) is shown, over the view, each {r, how, g} (g: the group,
 # the record'"'"'s stage and kind, in the view'"'"'s order). how: "full", its own
-# open records, the findings meant for it (targets; every open finding when
-# $all is "1": the makers are not known) and the records of the kinds it sees
-# ($sv) it has not stated its status on since their latest change; "index",
-# those it has; "done" and "closed", its own done and closed records; "more" and
-# "ixmore", those past a group'"'"'s cap (25 in full, 40 one line each): shown
-# next time, and neither carried nor owed now. Previous work draws it; the
+# open records, the findings meant for it (targets) and the records of the
+# kinds it sees ($sv) it has not stated its status on since their latest
+# change; "index", those it has; "done" and "closed", its own done and closed
+# records; "more" and "ixmore", those past a group'"'"'s cap (25 in full, 40 one
+# line each) of another stage'"'"'s records, those it has answered last: shown
+# next time, and neither carried nor owed now. Its own are never capped. Previous work draws it; the
 # stage'"'"'s message carries every record it draws and owes an answer to each
 # finding of another stage'"'"'s drawn in full with no current answer of its own.
-def stagesel($by; $self; $sv; $m; $dm; $all): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
+def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .kind}) | from_entries) as $kindof
   | [$v[] | . as $r | ($r | isopen) as $op | ($r | isfinding) as $f
       | (if $r.by == $by then (if ($op | not) then "closed" elif ($f | not) and ($dm[$r.id].done // false) then "done" else "full" end)
-         elif $f then (if $op and ($all == "1" or ($r | targets($m; $kindof) | index([$self]))) then "full" else null end)
+         elif $f then (if $op and ($r | targets($m; $kindof) | index([$self])) then "full" else null end)
          elif ($sv | index([$r.kind])) then (if ($op | not) or ($dm[$r.id].done // false) then null
              elif any($r.statuses[]; .by == $by) then "index" else "full" end)
          else null end) as $how
       | select($how != null) | {r: $r, how: $how, g: "\($r.by)|\($r.kind)"}] as $items
   | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi
-      | ([$gi[] | select(.how == "full")] | to_entries[] | .value + (if .key >= 25 then {how: "more"} else {} end)),
+      | ($gi[0].r.by == $by) as $mine
+      | ([$gi[] | select(.how == "full")] | (map(select(any(.r.statuses[]; .by == $by) | not)) + map(select(any(.r.statuses[]; .by == $by))))
+         | to_entries[] | .value + (if .key >= 25 and ($mine | not) then {how: "more"} else {} end)),
         ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
         ($gi[] | select(.how == "done" or .how == "closed"))];
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
@@ -254,18 +256,18 @@ zb_rec_message() {
 # Previous work draws for it and owes an answer to each finding of another
 # stage's drawn in full with no current answer of its own. <sees>: the kinds its
 # manifest sees; <makers>, <seen>: the run's (zb_records_makers_run_v,
-# zb_records_seen_run_v); <all> 1 when the makers are not known; <extra>: ids
+# zb_records_seen_run_v); <extra>: ids
 # the stage's own job has it judge besides (issue-acceptance: every open
 # requirement, each run), carried too, owed nothing. One jq; left in <var>, no
 # subshell. Rc as zb_rec_view's.
 zb_stage_message_v() {
-    local -n _zsm="$1"; local _by="$2" _self="$3" _sees="$4" _mk="$5" _seen="$6" _all="$7" _ex="$8"; shift 8
+    local -n _zsm="$1"; local _by="$2" _self="$3" _sees="$4" _mk="$5" _seen="$6" _ex="$7"; shift 7
     _zsm=""
     _zb_rec_view_run 'def viewtail: . as $v | makermaps($makers) as $m
-      | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m)); $all) as $sel
+      | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m))) as $sel
       | ($v | map({key: .id, value: true}) | from_entries) as $has
       | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by))) | tojson;' \
-        --arg by "$_by" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg all "$_all" --arg extra "$_ex" -- "$@" || return
+        --arg by "$_by" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg extra "$_ex" -- "$@" || return
     _zsm="$_ZB_REC_VIEW_OUT"
 }
 

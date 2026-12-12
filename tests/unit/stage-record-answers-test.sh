@@ -16,6 +16,10 @@
 # J9 [change] (#2679) a records file that holds another stage's answer to one
 #             of the stage's records is among its files, so the stage — and a
 #             validator above all — is shown every answer to what it raised
+# J14 [change] (audit B) a records file the router cannot read — truncated,
+#             where no jq would run, or empty — stops the stage, naming it
+# J15 [change] (audit B) the ids a stage's own job has it judge besides
+#             (issue-acceptance: each open requirement) are carried, owed nothing
 # J11 [change] (#2679) a finding goes by the kinds it names, as the view's
 #             targets read them: one about a requirement that names change
 #             reaches build; one about a design part that names change reaches
@@ -54,27 +58,30 @@ export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 MKS="$REPO_ROOT/plugins/agent"
+# The run's makers, as the engine works them out from its template (the
+# writer's own code, records-seen.sh), never written by hand.
+# shellcheck source=../../core/pipeline/template.sh
+source "$REPO_ROOT/core/pipeline/template.sh"
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1 || assert_fail "simple.yaml loads" "load_template failed"
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS 2>/dev/null || true
 
 # ── J8 ───────────────────────────────────────────────────────────────────────
 L8="$TEST_TEMP_DIR/l8"; mkdir -p "$L8"; _l8=""
 zb_rec_new_v _l8 "$L8/design-records.json" design design-part DSPART "a part" '{"type":"decision"}'
 : > "$TEST_TEMP_DIR/jqn"
 _r8="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn"; command jq "$@"; }
-    _m8="" _f8=(); ZBUILD_RECORDS_MAKERS="design-part:design finding:review-lens @DS:design" ZBUILD_RECORDS_SEEN="" \
-        zb_stage_msg_v _m8 _f8 review-lens-b "$MKS/review-lens/manifest.yaml" "$L8/lens-b-records.json"; printf '%s' "$_m8" | command jq -c '[.carries, .owes]' )"
+    _m8="" _f8=(); zb_stage_msg_v _m8 _f8 review-lens-b "$MKS/review-lens/manifest.yaml" "$L8/lens-b-records.json"; printf '%s' "$_m8" | command jq -c '[.carries, .owes]' )"
 assert_eq "[J8] a records file that holds no finding: nothing carried, no jq" "[[],[]]|0" "$_r8|$(wc -c < "$TEST_TEMP_DIR/jqn" | tr -d ' ')"
 
 # ── J10 ──────────────────────────────────────────────────────────────────────
 L10="$TEST_TEMP_DIR/l10"; mkdir -p "$L10"; _l10=""
 zb_rec_new_v _l10 "$L10/lens-scope-records.json" review-lens-scope finding LSWIPE "a wipe" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "change"}'
-export ZBUILD_RECORDS_MAKERS="change:build finding:review-lens,build @BU:build @LS:review-lens @LB:review-lens" ZBUILD_RECORDS_SEEN=""
 : > "$TEST_TEMP_DIR/jqn10"
 _r10="$( jq() { printf x >> "$TEST_TEMP_DIR/jqn10"; command jq "$@"; }
     _m10="" _f10=(); zb_stage_msg_v _m10 _f10 review-lens-b "$MKS/review-lens/manifest.yaml" "$L10/lens-b-records.json"; printf '%s' "$_m10" | command jq -r '.carries | join(" ")' )"
-assert_eq "[J10] another lens's finding for the code: none for the lens, one jq" "|1" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
+assert_eq "[J10] another lens's finding for the code: none for the lens, no jq" "|0" "$_r10|$(wc -c < "$TEST_TEMP_DIR/jqn10" | tr -d ' ')"
 _m10b="" _f10b=(); zb_stage_msg_v _m10b _f10b build "$MKS/build/manifest.yaml" "$L10/build-records.json"
 assert_eq "[J10] ...and it is owed by the stage that creates its kind" "$_l10" "$(jq -r '.owes | join(" ")' <<< "$_m10b")"
-unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
 
 # ── J9 ───────────────────────────────────────────────────────────────────────
 L9="$TEST_TEMP_DIR/l9"; mkdir -p "$L9"; _l9=""
@@ -96,11 +103,28 @@ L11="$TEST_TEMP_DIR/l11"; mkdir -p "$L11"; _a11="" _b11="" _c11=""
 zb_rec_new_v _a11 "$L11/issue-acceptance-records.json" issue-acceptance finding IAUNMT "a requirement is not met" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "RQFLAG-1", "fix": "change"}'
 zb_rec_new_v _b11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSPT "the code does not do the part" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "change"}'
 zb_rec_new_v _c11 "$L11/issue-acceptance-records.json" issue-acceptance finding IADSNK "the part says too much" '{"type":"unmet","quote":"core/flag.sh | flag=1","about": "DSFLAG-1", "fix": "design-part"}'
-export ZBUILD_RECORDS_MAKERS="change:build design-part:design finding:build,design,issue-acceptance @BU:build @DS:design @IA:issue-acceptance" ZBUILD_RECORDS_SEEN=""
 _r11() { local _m11="" _f=(); zb_stage_msg_v _m11 _f "$1" "$MKS/$1/manifest.yaml" "$L11/$1-records.json"; jq -r '.owes | join(" ")' <<< "$_m11"; }
 assert_eq "[J11] build owes both findings that name change" "$_a11 $_b11" "$(_r11 build)"
 assert_eq "[J11] design owes only the one that names design-part" "$_c11" "$(_r11 design)"
-unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
+
+# ── J14 ──────────────────────────────────────────────────────────────────────
+# A records file the router cannot read stops the stage, named, on every path:
+# a truncated one where no jq would run, and an empty one.
+L14="$TEST_TEMP_DIR/l14"; mkdir -p "$L14"
+printf '%s' '{"schema":2,"by":"build","next":{},"records":[{"id":"BUCHG-1","kind":"change"' > "$L14/build-records.json"
+_m14="" _f14=(); _rc14=0; zb_stage_msg_v _m14 _f14 review-lens-b "$MKS/review-lens/manifest.yaml" "$L14/lens-b-records.json" || _rc14=$?
+assert_eq "[J14] a truncated records file stops a stage with nothing to carry, naming the file" "1|yes" \
+    "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)"
+: > "$L14/build-records.json"
+_rc14=0; zb_stage_msg_v _m14 _f14 design "$MKS/design/manifest.yaml" "$L14/design-records.json" || _rc14=$?
+assert_eq "[J14] ...and an empty one" "1|yes" "$_rc14|$([[ "$_ZB_ABOUT_WHY" == *"$L14/build-records.json"* ]] && echo yes || echo no)"
+
+# ── J15 ──────────────────────────────────────────────────────────────────────
+L15="$TEST_TEMP_DIR/l15"; mkdir -p "$L15"; _q15=""
+zb_rec_new_v _q15 "$L15/intake-records.json" intake requirement RQFLAG "add a flag" > /dev/null
+_m15="" _f15=(); zb_stage_msg_v _m15 _f15 issue-acceptance "$MKS/issue-acceptance/manifest.yaml" "$L15/issue-acceptance-records.json" "$_q15"
+assert_eq "[J15] a requirement issue-acceptance judges: carried, owed nothing" "yes|" \
+    "$(jq -r --arg q "$_q15" '"\(if (.carries | index($q)) then "yes" else "no" end)|\(.owes | join(" "))"' <<< "$_m15")"
 
 # ── J12 ──────────────────────────────────────────────────────────────────────
 L12="$TEST_TEMP_DIR/l12"; mkdir -p "$L12/in" "$L12/art"; _c12="" _x12=""

@@ -24,7 +24,7 @@ source "${BASH_SOURCE[0]%/*}/records-seen.sh"
 # keeps records. One jq for all the files.
 _sp_records_v() {
     local -n _spr="$1" _spo="$5" _spout="$6" _sppath="$7"
-    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _err="" _l _self="" _mk="" _all=0 _seen="" _kt=""
+    local _man="$2" _proot="$3" _sd="$4" _me="${8:-}" _sees="" _s _m _ids _id _p _err="" _l _self="" _mk="" _seen="" _kt=""
     local -a _files=()
     _spr=""
     zb_manifest_records_v _sees "$_man" sees 2>/dev/null || return 0
@@ -33,8 +33,9 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    # The run's makers; not known (no template), the stage's own: it is meant
-    # what it creates, as its message is (zb_stage_msg_v).
+    # A map stage's element writes its records under its own name, the stage's
+    # and the element's (review-lens-correctness): those are its own.
+    local _by="$_self${ZBUILD_MAP_ELEMENT:+-$ZBUILD_MAP_ELEMENT}"
     zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     zb_records_kinds_text_run_v _kt || _kt=""
@@ -62,7 +63,7 @@ _sp_records_v() {
     # at once never read each other's, and none piles up.
     local _ef="$_sd/runtime/previous-records-${_me:-stage}.err"
     [[ -d "$_sd/runtime" ]] || mkdir -p "$_sd/runtime" 2>/dev/null || true
-    if ! zb_rec_render_sections_v _spr "$_self" "$_sees" "$_mk" "$_seen" "$_kt" "$_all" "${_files[@]}" 2> "$_ef"; then
+    if ! zb_rec_render_sections_v _spr "$_self" "$_sees" "$_mk" "$_seen" "$_kt" "$_by" "${_files[@]}" 2> "$_ef"; then
         IFS= read -r _err < "$_ef" || true
         _spr="Records could not be read: ${_err#record-file: }"
         # Said where people look too, not only in the prompt.
