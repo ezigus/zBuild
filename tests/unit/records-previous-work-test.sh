@@ -261,6 +261,7 @@ _no "[W11] ...nor not mine" "$_BU11" "or not mine ("
 _l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" review-lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
 assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by review-lens-security): a path from the issue reaches rm unchecked"
+assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### review-lens-security — finding: a problem a review lens found in the change"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \

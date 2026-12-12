@@ -261,7 +261,11 @@ zb_rec_render_sections_v() {
         | [($items | map(.g) | onceeach)[] as $g | [$items[] | select(.g == $g)] as $gi | ($g | split("|")) as $bk
             | [$gi[] | select(.how == "full") | .r] as $fu | [$gi[] | select(.how == "index") | .r] as $ix
             | ([$gi[] | select(.how == "more")] | length) as $fm | ([$gi[] | select(.how == "ixmore")] | length) as $im
-            | "### \($bk[0] | word | cleanc) — \($bk[1]): \($desc[$g] // "")"
+            # A member of a map group (review-lens-security) is described under
+            # the name of its group (review-lens): the longest it begins with.
+            | ($desc[$g] // ([$desc | to_entries[] | (.key | split("|")) as $dk
+                  | select($dk[1] == $bk[1] and ($bk[0] | startswith($dk[0] + "-")))] | max_by(.key | length) | .value) // "") as $dd
+            | "### \($bk[0] | word | cleanc) — \($bk[1]): \($dd)"
               + (if $bk[0] != $self and (($fu | length) + ($ix | length)) > 0 then "\n" + answerline($bk[1]) else "" end)
               + ($fu | map("\n" + fullline) | join(""))
               + (if $fm > 0 then "\n(\($fm) more not shown)" else "" end)

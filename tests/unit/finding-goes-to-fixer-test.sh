@@ -17,7 +17,8 @@
 # F3 [change] test-author and build are shown each lens finding once: the
 #             lens's summary, verdict file and replies reach no stage
 # (#2679: a lens's findings are records, routed by the kinds that must change;
-#  a stage is shown them by its take — zb_test_stage_shown — not Previous work)
+#  audit B: a stage is shown them in Previous work, by their ids, as its
+#  take reads them — one router)
 # F4 [change] (#2569, reverses #2491) test-author's check finding is a test's
 #             to fix: design is not shown it; one test-author cannot fix is
 #             raised as a record about design's (ADR-077; the hand-off is gone)
@@ -94,28 +95,32 @@ _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
 assert_not_contains() {
     if grep -qF -- "$3" <<< "$2" 2>/dev/null; then assert_fail "$1" "output unexpectedly has: $3"; else assert_pass "$1"; fi
 }
+# A stage summary's own heading line: "## <stage> — <verdict>" (stage_summary_write).
+assert_no_summary() {
+    if grep -qE -- "^## $3 — " <<< "$2" 2>/dev/null; then assert_fail "$1" "a summary heading for $3 is shown"; else assert_pass "$1"; fi
+}
 _pw() {   # <stage> — its Previous work, from the index the engine writes for it
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
     _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" ""
 }
 _n() { grep -cF -- "$2" <<< "$1" || true; }
-TA="$(_pw test-author)$(zb_test_stage_shown test-author "$ART")"
-BUILD="$(_pw build)$(zb_test_stage_shown build "$ART")"
+TA="$(_pw test-author)"
+BUILD="$(_pw build)"
 
 # ── F1 / F2 ──────────────────────────────────────────────────────────────────
 print_test_section "F1/F2: each lens finding goes by what fixes it"
 assert_contains "[F1] build is shown the finding the code must fix" "$BUILD" "CODE-FIX the read is unchecked"
 assert_not_contains "[F1] ...and test-author is not" "$TA" "CODE-FIX"
-assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "confirmed — TEST-FIX the test sets a value the engine never writes"
+assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "(opened by review-lens-correctness): TEST-FIX the test sets a value the engine never writes"
 # #2679: by its id, under the correctness lens's prefix (LC).
-assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "LCF001-1: confirmed"
+assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "- LCF001-1 (opened by review-lens-correctness)"
 assert_not_contains "[F2] ...and build is not (#2569)" "$BUILD" "TEST-FIX"
 
 # ── F3 ───────────────────────────────────────────────────────────────────────
 print_test_section "F3: once each"
 assert_eq "[F3] test-author is shown the test finding once" "1" "$(_n "$TA" "TEST-FIX")"
 assert_eq "[F3] build is shown the code finding once" "1" "$(_n "$BUILD" "CODE-FIX")"
-assert_not_contains "[F3] the lens's summary reaches no stage" "$BUILD" "review-lens-correctness"
+assert_no_summary "[F3] the lens's summary reaches no stage" "$BUILD" "review-lens-correctness"
 assert_not_contains "[F3] ...nor its replies" "$BUILD" "lens-correctness-reply.txt"
 
 # ── F4 ───────────────────────────────────────────────────────────────────────
@@ -153,10 +158,10 @@ print_test_section "F7: an unasked part in a test file reaches test-author (#252
 zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IATEST "UNASKED-TEST shown as code" '{"type":"unasked","about": "DSSTEP-1", "fix": "test","quote":"tests/unit/r-test.sh | assert_eq x y"}' >/dev/null
 zb_rec_new_v _f7 "$ART/issue-acceptance-records.json" issue-acceptance finding IACODE "UNASKED_CODE=1" '{"type":"unasked","about": "DSSTEP-1", "fix": "change","quote":"lib/r.sh | UNASKED_CODE=1"}' >/dev/null
 _update_stage_status "$STATE/pipeline-state.json" issue-acceptance complete
-TA7="$(_pw test-author)$(zb_test_stage_shown test-author "$ART")"
+TA7="$(_pw test-author)"
 assert_contains "[F7] test-author is shown the unasked part in a test file" "$TA7" "UNASKED-TEST shown as code"
 assert_not_contains "[F7] ...and not the one in another file" "$TA7" "UNASKED_CODE=1"
-assert_contains "[F7] build is still shown the one in another file" "$(_pw build)$(zb_test_stage_shown build "$ART")" "UNASKED_CODE=1"
+assert_contains "[F7] build is still shown the one in another file" "$(_pw build)" "UNASKED_CODE=1"
 
 cleanup_test_env
 print_test_results

@@ -177,6 +177,8 @@ assert_eq "[DR5] a quote that is not in what it is about: asked again, then the 
 export ZBUILD_STAGE_TRY=8
 # test-author raises a finding about DSFLAG-1, by its own writer.
 _tf=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/test-author-records.json" test-author finding TAFLAG "DSFLAG-1 cannot be tested as written" '{ "about": "DSFLAG-1", "fix": "design-part"}' > /dev/null )
+# Records reach a stage only through the input index (audit B: F29).
+jq --arg f "$ART/test-author-records.json" '.inputs.c = $f' "$FIX/state/stage-inputs.json" > "$FIX/state/si.json" && mv "$FIX/state/si.json" "$FIX/state/stage-inputs.json"
 W=('TAFLAG-1: fixed — DSFLAG-1 now says what a test sees')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nRQPRNT-1: holds — covered by DSPRNT-1\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
@@ -186,6 +188,8 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
 ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" review-lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
+# Records reach a stage only through the input index (audit B: F29).
+jq --arg f "$ART/lens-scope-records.json" '.inputs.e = $f' "$FIX/state/stage-inputs.json" > "$FIX/state/si.json" && mv "$FIX/state/si.json" "$FIX/state/stage-inputs.json"
 W=('LSSCOP-1: wrong — the issue asks for the value printed')
 _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
