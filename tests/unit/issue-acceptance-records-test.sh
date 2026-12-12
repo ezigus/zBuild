@@ -88,8 +88,10 @@ _setup() {
     ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSINDX: proposed — the plugin reads its inputs from the index\ntype: spec\ntag: code\nrequirements: RQINDX-1\nparts: When: the plugin runs\nparts: Then: it reads the index' >/dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-    jq -n --arg r "$_in/intake-records.json" --arg i "$_in/intake-result.json" --arg d "$_in/design-records.json" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
-        '{inputs: {r: $r, a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
+    # The index as the dispatch hands it: its records files by declared type.
+    _IX=("intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
+        "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
+    zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
 }
 _run() { : > "$_IAR_PROMPT"; issue_acceptance_run issue-acceptance "$_S/pipeline-state.json" >/dev/null 2>&1; }
@@ -232,14 +234,14 @@ assert_eq "[IAR12] asked once, the finding kept, about its requirement, the chan
 # records; a records file that cannot be read stops the stage, named.
 print_test_section "IAR13: what an unasked part is about; a file that cannot be read"
 _setup s13; zb_test_change_record "$_S/inputs" p.sh >/dev/null
-jq --arg b "$_S/inputs/build-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_IX+=("build_records=$_S/inputs/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nIAXTRA: open — the change writes extra.log, which no requirement asks for — ACCEPTED IF: it is taken out\ntype: unasked\nfix: change\nquote: p.sh | printf "%s\\n" "$gate" >> extra.log'
 _IAR_ANSWER_2=""; _run
 assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
     "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/build-records.json")" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.about')"
 _setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
-jq --arg b "$_S/inputs/other-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_IX+=("lens_records=$_S/inputs/other-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _run
 assert_eq "[IAR13] a records file that cannot be read stops the stage, named, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
     "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"

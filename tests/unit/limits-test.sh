@@ -125,7 +125,7 @@ assert_contains "[LM5] a SPEC that covers a limit is refused" "$(cat "$TEST_TEMP
 print_test_section "LM6: design's prompt"
 FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/state/artifacts"
 git -C "$FIX" init -q >/dev/null 2>&1
-jq -n --arg r "$REQR" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$REQR"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
@@ -159,8 +159,7 @@ printf '{}' > "$S/pipeline-state.json"
 zb_test_issue_output "$IN" "Add the claimed label. Do not build a check of a CI job status." >/dev/null
 ZBUILD_RUN_ID=lm8 ZBUILD_STAGE_TRY=1 zb_test_design "$IN" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
-    '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
+zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$REQR" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
       # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh

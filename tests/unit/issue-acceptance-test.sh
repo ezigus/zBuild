@@ -104,8 +104,10 @@ _setup() {
     ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_test_design "$_in" $'DSINDX: proposed — the plugin reads its inputs from the index\ntype: spec\ntag: code\nrequirements: RQPATH-1\nparts: When: the plugin runs\nparts: Then: it reads the index' >/dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+gate="$(jq -r .inputs.gate "$ZBUILD_STAGE_INPUTS")"' > "$_in/diff.patch"
     zb_test_test_run_output "$_in" pass 1 0 >/dev/null
-    jq -n --arg r "$_in/intake-records.json" --arg i "$_in/intake-result.json" --arg d "$_in/design-records.json" --arg p "$_in/diff.patch" --arg t "$_in/test-results.json" \
-        '{inputs: {r: $r, a: $i, b: $d, c: $p, d: $t}}' > "$_S/stage-inputs.json"
+    # The index as the dispatch hands it: its records files by declared type.
+    _IX=("intake_records=$_in/intake-records.json" "intake_result=$_in/intake-result.json" "design_records=$_in/design-records.json" \
+        "diff_patch=$_in/diff.patch" "test_results=$_in/test-results.json")
+    zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
     # #2482: no git repository, so no branch diff — the index's diff.patch is the change.
     export ZBUILD_STAGE_INPUTS="$_S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_A" ZBUILD_REPO_ROOT="$_S"
 }
@@ -159,7 +161,7 @@ assert_eq "[SPEC-6] outcome=unusable (the engine retries it)" "unusable" "$(_res
 
 print_test_section "SPEC-7: inputs from the index only"
 _setup s7
-printf '{"inputs":{}}\n' > "$_S/stage-inputs.json"
+_IX=(); zb_test_stage_index "$_S/stage-inputs.json"
 # Real-looking outputs on disk, but not in the index: they are not read.
 zb_test_intake_result "$_A" "on-disk issue" >/dev/null
 _IA_ANSWER="$HOLDS"; _run
@@ -245,7 +247,7 @@ _fid="$(_recs '[.records[] | select(.kind == "finding")][0].id')"
 _bf=""; ZBUILD_RUN_ID=ia ZBUILD_STAGE_TRY=1 zb_rec_new_v _bf "$_A/build-records.json" build finding BUDISP "the push is reported unavailable already" \
     "{\"type\": \"handed\", \"about\":\"$_fid\",\"fix\":\"finding\"}" >/dev/null 2>&1
 # Records reach a stage only through the input index (audit B: F29).
-jq --arg b "$_A/build-records.json" '.inputs.e = $b' "$_S/stage-inputs.json" > "$_S/si.json" && mv "$_S/si.json" "$_S/stage-inputs.json"
+_IX+=("build_records=$_A/build-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 printf '0' > "$_IA_N"
 _IA_ANSWER=$'RQPATH-1: holds — none named\n\n'"$UNMET_PUSH"$'\n\n'"${_bf}"$': wrong — the push failure is still reported as broken\nquote: p.sh | printf "%s\\n" "$gate" >> out/report.txt'
 ZBUILD_STAGE_TRY=2 _run

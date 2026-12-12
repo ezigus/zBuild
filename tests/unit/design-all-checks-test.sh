@@ -43,7 +43,7 @@ rm -f "$TEST_TEMP_DIR/req/intake-records.json"; zb_test_requirements "$TEST_TEMP
 FIX="$TEST_TEMP_DIR/fix"; ART="$FIX/state/artifacts"; mkdir -p "$ART"
 git -C "$FIX" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-jq -n --arg r "$TEST_TEMP_DIR/req/intake-records.json" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$TEST_TEMP_DIR/req/intake-records.json"
 
 # _design <reply> <coverage reply|FAIL> — one design try: the design call
 # answers <reply>; the coverage call answers <coverage reply>, or fails.

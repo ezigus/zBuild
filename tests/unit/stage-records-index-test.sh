@@ -1,0 +1,170 @@
+#!/usr/bin/env bash
+# tests/unit/stage-records-index-test.sh — a stage finds the records files
+# only through its input index, by the type their stage declares, never by a
+# file name or by reading the index's JSON with a pattern (audit B follow-up:
+# F29; ADR-077; ADR-065).
+#
+# Why: the router read the index's JSON with a regex and kept the paths
+# ending -records.json, while Previous work read the declared outputs of type
+# records.json@2: two ways to decide one thing, which could disagree.
+#
+# RI1 [change] the engine's index lists the records files: each output its
+#              stage declares records.json@2, whatever its name (a map group's
+#              members each); another output named *-records.json is not one
+# RI2 [change] the dispatch hands that list on (ZBUILD_STAGE_RECORDS), one
+#              path a line
+# RI3 [change] zb_stage_index_records_v gives exactly the handed list, with no
+#              process: a path with a quote or a space whole, a records file
+#              the index does not list never, even in the stage's folder
+# RI4 [change] a stage's message carries a record from a records file whose
+#              name does not end -records.json
+# RI5 [change] a records file cut short is still listed, so the stage that
+#              reads it stops naming it — never read as no records (the index
+#              leaves a damaged input out; a records file is not left out)
+# RI6 [change] a dispatched stage whose index could not be written reads no
+#              folder: it stops, saying the index was not written (a stage
+#              run by hand, with no list handed on, reads its folders)
+set -uo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=../../scripts/lib/helpers.sh
+source "$REPO_ROOT/scripts/lib/helpers.sh"
+# shellcheck source=../../tests/lib/test-helpers.sh
+source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../../core/plugin-registry/registry.sh
+source "$REPO_ROOT/core/plugin-registry/registry.sh" >/dev/null 2>&1
+# shellcheck source=../../core/pipeline/input-resolve.sh
+source "$REPO_ROOT/core/pipeline/input-resolve.sh"
+# shellcheck source=../../scripts/lib/stage-record-answers.sh
+source "$REPO_ROOT/scripts/lib/stage-record-answers.sh"
+print_test_header "records files only through the input index, by declared type (audit B)"
+setup_test_env "stage-records-index"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_INPUTS_FLOW 2>/dev/null || true
+export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
+
+# A plugin tree: a maker whose records file has a name of its own, a map
+# group whose members each write one, and a user with a result named like a
+# records file.
+PR="$TEST_TEMP_DIR/plugins"; mkdir -p "$PR/agent/maker" "$PR/agent/lens" "$PR/agent/user"
+cat > "$PR/agent/maker/manifest.yaml" <<'EOF'
+id: maker
+name: maker
+kind: agent
+id_prefix: MK
+version: 1.0.0
+hooks:
+  run: maker_run
+records:
+  creates: [design-part]
+outputs:
+  - id: maker_notes
+    path: ${artifact_dir}/maker "notes".json
+    format: json
+    type: records.json@2
+    required: true
+EOF
+cat > "$PR/agent/lens/manifest.yaml" <<'EOF'
+id: lens
+name: lens
+kind: agent
+version: 1.0.0
+hooks:
+  run: lens_run
+outputs:
+  - id: lens_records
+    path: ${artifact_dir}/lens-${el}-records.json
+    format: json
+    type: records.json@2
+    required: true
+EOF
+cat > "$PR/agent/user/manifest.yaml" <<'EOF'
+id: user
+name: user
+kind: agent
+version: 1.0.0
+hooks:
+  run: user_run
+records:
+  sees: [design-part]
+outputs:
+  - id: user_result
+    path: ${artifact_dir}/user-records.json
+    format: json
+    type: result.json@2
+    required: true
+EOF
+
+STATE="$TEST_TEMP_DIR/state"; A="$STATE/artifacts"; mkdir -p "$A"
+_TPL_STAGES=(maker lens user)
+_TPL_STAGE_TYPE_lens=map _TPL_MAP_AS_lens=el _TPL_MAP_ELEMENTS_lens="a,b"
+# Made by the writer: the maker's design part, the lens members' files.
+# Written as the repository's stages write them: the file's name is the
+# index's business, the writer checks the stage.
+_p=""; zb_rec_new_v _p "$A/maker \"notes\".json" design design-part DSSTEP "add the flag" > /dev/null
+_la=""; zb_rec_new_v _la "$A/lens-a-records.json" review-lens-tests finding LTTEST "a finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "design-part"}')" > /dev/null
+printf '{"result_contract":2,"verdict":"pass"}' > "$A/user-records.json"
+_rp="$A"
+
+print_test_section "RI1: the index lists the records files by declared type"
+_idx=""; _inputs_resolve_stage_v _idx user "$PR" "$STATE"
+assert_eq "[RI1] each records.json@2 output, whatever its name; a member that is there" \
+    "$_rp/lens-a-records.json|$_rp/maker \"notes\".json" \
+    "$(jq -r '[.records[]?] | sort | join("|")' "$_idx" 2>/dev/null)"
+
+print_test_section "RI2: the dispatch hands the list on"
+printf 'user_run() { printf "%%s" "${ZBUILD_STAGE_RECORDS-<unset>}" > "%s"; }\n' "$TEST_TEMP_DIR/seen.txt" > "$PR/agent/user/plugin.sh"
+ZBUILD_STATE_DIR="$STATE" ZBUILD_CURRENT_STAGE=user ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" \
+    plugin_hook_call "$PR/agent/user" run user "$STATE/pipeline-state.json" >/dev/null 2>&1
+assert_eq "[RI2] ZBUILD_STAGE_RECORDS: the records files, a line each" \
+    "$_rp/lens-a-records.json"$'\n'"$_rp/maker \"notes\".json" "$(sort "$TEST_TEMP_DIR/seen.txt" 2>/dev/null)"
+
+print_test_section "RI3: zb_stage_index_records_v reads the handed list"
+_HL="$(cat "$TEST_TEMP_DIR/seen.txt" 2>/dev/null)"
+# A records file in the stage's folder the index does not list.
+_z=""; zb_rec_new_v _z "$A/stray-records.json" build finding BUFIND "not listed" "$(jq -cn --arg p "$_p" '{about: $p, fix: "design-part"}')" > /dev/null
+_r3=(); ZBUILD_STAGE_INPUTS="$_idx" ZBUILD_STAGE_RECORDS="$_HL" PATH="" zb_stage_index_records_v _r3 "$A"
+assert_eq "[RI3] exactly the handed list, a quote and a space kept, no process" \
+    "$_rp/lens-a-records.json|$_rp/maker \"notes\".json" \
+    "$(printf '%s\n' "${_r3[@]}" | sort | paste -sd '|' -)"
+_r3b=(); ZBUILD_STAGE_INPUTS="$_idx" ZBUILD_STAGE_RECORDS="" PATH="" zb_stage_index_records_v _r3b "$A"
+assert_eq "[RI3] an index listing none: none, the folder's file never" "0" "${#_r3b[@]}"
+
+print_test_section "RI4: the message carries a record from a file of its own name"
+_m4=""; _f4=()
+ZBUILD_STAGE_INPUTS="$_idx" ZBUILD_STAGE_RECORDS="$_HL" zb_stage_msg_v _m4 _f4 user "$PR/agent/user/manifest.yaml" "$A/user-own-records.json" > /dev/null 2>&1
+assert_contains "[RI4] the message carries the design part the user sees" "$(jq -c '.carries // .' <<< "$_m4" 2>/dev/null)" "$_p"
+
+print_test_section "RI5: a records file cut short is listed, and stops the stage"
+printf '{"schema":2,"by":"review-lens-tests","records":[' > "$A/lens-b-records.json"
+_r5i="" _r5r=""
+_inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1; _r5i="$ZBUILD_STAGE_INPUTS"; _r5r="$ZBUILD_STAGE_RECORDS"
+assert_contains "[RI5] the dispatch's list holds the file cut short" "$_r5r" "$_rp/lens-b-records.json"
+_m5=""; _f5=(); _ZB_ABOUT_WHY=""
+ZBUILD_STAGE_INPUTS="$_r5i" ZBUILD_STAGE_RECORDS="$_r5r" zb_stage_msg_v _m5 _f5 user "$PR/agent/user/manifest.yaml" "$A/user-own-records.json" > /dev/null 2>"$TEST_TEMP_DIR/e5"; _rc5=$?
+assert_eq "[RI5] the stage's message is refused" "1" "$(( _rc5 != 0 ))"
+assert_contains "[RI5] ...naming the file" "${_ZB_ABOUT_WHY}$(cat "$TEST_TEMP_DIR/e5")" "lens-b-records.json"
+# An empty one: a records file is never empty, so it too is listed and named.
+: > "$A/lens-b-records.json"
+_inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
+assert_contains "[RI5] an empty records file is listed too" "$ZBUILD_STAGE_RECORDS" "$_rp/lens-b-records.json"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
+
+print_test_section "RI6: no index written at dispatch: the stage stops, said so"
+# The index cannot be written: its folder's place is taken by a file.
+S6="$TEST_TEMP_DIR/state6"; mkdir -p "$S6/artifacts"; : > "$S6/stage-inputs"
+cp "$A/lens-a-records.json" "$S6/artifacts/"
+printf 'user_run() { printf "%%s|%%s" "${ZBUILD_STAGE_RECORDS-<unset>}" "${ZBUILD_STAGE_INPUTS-<unset>}" > "%s"; }\n' "$TEST_TEMP_DIR/seen6.txt" > "$PR/agent/user/plugin.sh"
+ZBUILD_STATE_DIR="$S6" ZBUILD_CURRENT_STAGE=user ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev6.jsonl" \
+    plugin_hook_call "$PR/agent/user" run user "$S6/pipeline-state.json" >/dev/null 2>&1
+assert_eq "[RI6] the dispatch hands on an empty list and no index" "|" "$(cat "$TEST_TEMP_DIR/seen6.txt" 2>/dev/null)"
+_r6=(); _ZB_ABOUT_WHY=""
+ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_RECORDS="" zb_stage_index_records_v _r6 "$S6/artifacts"; _rc6=$?
+assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0" "$_rc6|${#_r6[@]}"
+assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index"
+_r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
+assert_eq "[RI6] run by hand (no list handed on): its folders' records files" "0|1" "$(cat "$TEST_TEMP_DIR/r6b")"
+
+cleanup_test_env
+print_test_results
+exit $((FAIL > 0))

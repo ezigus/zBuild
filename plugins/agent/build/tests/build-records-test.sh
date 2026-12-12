@@ -162,10 +162,10 @@ cp "$A22/test-author-records.json" "$IN22/test-author-records.json"
 _w22=""; ZBUILD_RUN_ID=b22 zb_rec_new_v _w22 "$A22/build-records.json" build change BUSTEP "adds the flag" \
     '{"type": "step-work", "step": "DSSTEP-1", "quote": "core/z.sh | flag=1"}' > /dev/null
 _f22=$'\x1fsaid done: tests/unit/guard-test.sh still fails'
-jq -n '{inputs: {}}' > "$TEST_TEMP_DIR/br22-index.json"
+zb_test_stage_index "$TEST_TEMP_DIR/br22-index.json"
 _v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v22 "$A22" "$_f22"
 assert_eq "[BR22] a records file the index does not name is not read: the try's steps" "DSSTEP-1" "${_v22%%$'\x1f'*}"
-jq -n --arg t "$IN22/test-author-records.json" '{inputs: {t: $t}}' > "$TEST_TEMP_DIR/br22-index.json"
+zb_test_stage_index "$TEST_TEMP_DIR/br22-index.json" "test_author_records=$IN22/test-author-records.json"
 _v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v22 "$A22" "$_f22"
 assert_eq "[BR22] ...one it names is: that test's record" "$_t22" "${_v22%%$'\x1f'*}"
 _v22=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br22-index.json" _build_findings_about_v _v22 "$A22" $'\x1fyou changed core/z.sh: it was put back'
@@ -173,10 +173,11 @@ assert_eq "[BR22] build's own file it reads itself" "$_w22" "${_v22%%$'\x1f'*}"
 
 # ── BR23 (review on #2725) ───────────────────────────────────────────────────
 # With no records file to read, what comes in on stdin is never read as one.
-A23="$TEST_TEMP_DIR/br23"; mkdir -p "$A23"; jq -n '{inputs: {}}' > "$TEST_TEMP_DIR/br23-index.json"
+A23="$TEST_TEMP_DIR/br23"; mkdir -p "$A23"; zb_test_stage_index "$TEST_TEMP_DIR/br23-index.json"
 _v23=""; ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/br23-index.json" _BUILD_STEP_IDS=" DSSTEP-1 " _build_findings_about_v _v23 "$A23" $'\x1fyou changed src/a.sh: it was put back' \
     <<< '{"records":[{"id":"XXSTDN-1","kind":"change","state":"open","fields":{"files":["src/a.sh"]}}]}'
 assert_eq "[BR23] stdin is never read as a records file: the try's steps" "DSSTEP-1" "${_v23%%$'\x1f'*}"
+unset ZBUILD_STAGE_RECORDS
 
 # ── BR24 (review on #2725) ───────────────────────────────────────────────────
 # A records reader that cannot be loaded fails the lookup, named — findings

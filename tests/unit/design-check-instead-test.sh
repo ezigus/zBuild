@@ -98,7 +98,7 @@ print_test_section "I5: none stops design misconfigured"
 FIX="$TEST_TEMP_DIR/fix"; ART="$FIX/state/artifacts"; mkdir -p "$ART"
 git -C "$FIX" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-jq -n --arg r "$RF" '{inputs: {a: $r}}' > "$FIX/state/stage-inputs.json"
+zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$RF"
 DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() {

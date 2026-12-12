@@ -87,6 +87,15 @@ _old_inputs_manifest_formats() {
         END { flush() }' "$1" 2>/dev/null
 }
 
+# The producer index reads each output's format from the output rows now
+# (audit B follow-up: one read for its format and its type).
+_new_formats() {
+    local _r="" _i _f
+    _registry_output_rows_v _r "$1" || return
+    while IFS=$'\x1f' read -r _i _ _ _ _ _f; do [[ -n "$_i" ]] && printf '%s\t%s\n' "$_i" "$_f"; done <<< "$_r"
+    return 0
+}
+
 # core/plugin-registry/output-paths.sh at main e77c1653, verbatim
 _old_registry_output_path_rows() {
     local manifest="$1"
@@ -278,7 +287,7 @@ for _m in "${MANIFESTS[@]}"; do
     for _k in "" timeout_s max_turns retries retry_on_exhaustion deep bogus; do
         same router _old_manifest_router_block _manifest_router_block "$_m" "$_k"
     done
-    same formats _old_inputs_manifest_formats _inputs_manifest_formats "$_m"
+    same formats _old_inputs_manifest_formats _new_formats "$_m"
     same outrows _old_registry_output_path_rows _registry_output_path_rows "$_m"
     same ownpaths _old_lc_manifest_output_paths _lc_manifest_output_paths "$_m"
     same facts _old_attempt_facts_v _new_attempt_facts "$_m"
@@ -308,7 +317,7 @@ _unwrap() { unset -f "${_PROGS[@]}"; }
 M="$E/quoted.yaml"
 : > "$CALLS"; _wrap
 _manifest_router_block "$M" >/dev/null; _manifest_router_block "$M" timeout_s >/dev/null
-_inputs_manifest_formats "$M" >/dev/null; _registry_output_path_rows "$M" >/dev/null
+_new_formats "$M" >/dev/null; _registry_output_path_rows "$M" >/dev/null
 _lc_manifest_output_paths "$M" >/dev/null; _new_attempt_facts "$M" >/dev/null
 _sp_manifest_scalar "$M" capabilities writes_repository >/dev/null
 _yaml_get_uncached "$M" hooks.run >/dev/null; _yaml_get_uncached "$M" id >/dev/null

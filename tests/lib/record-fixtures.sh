@@ -62,3 +62,36 @@ zb_test_plugin_manifest() {
     fi
     cp "$2" "$_d/manifest.yaml"
 }
+
+# zb_test_stage_index <index-file> <output-id>=<path>… — an input index as the
+# dispatch hands it (core/pipeline/input-resolve.sh): each <output-id> one of
+# the repository's declared outputs (an id given twice is a map group's
+# members), and its records files those whose output its manifest declares
+# records.json@2, read with the engine's own reader of a manifest's outputs
+# (_registry_output_rows_v). Exports ZBUILD_STAGE_RECORDS, the list the
+# dispatch hands on with it; the caller sets ZBUILD_STAGE_INPUTS to the index
+# where the stage runs (a stage reads the list only with an index). For a test
+# whose inputs sit at paths no manifest names; stage-records-index-test.sh
+# RI1–RI2 test the engine's own writer.
+zb_test_stage_index() {
+    local _ix="$1" _a _id _p _m _rows _oi _op _ot _recs="" _root="${REPO_ROOT:?}/plugins"; shift
+    declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
+    local -A _typ=()
+    for _m in "$_root"/*/*/manifest.yaml; do
+        _rows=""; _registry_output_rows_v _rows "$_m" 2>/dev/null || continue
+        while IFS=$'\x1f' read -r _oi _op _ot _; do [[ -n "$_oi" ]] && _typ[$_oi]="$_ot"; done <<< "$_rows"
+    done
+    local -a _args=()
+    for _a in "$@"; do
+        _id="${_a%%=*}"; _p="${_a#*=}"
+        [[ -n "${_typ[$_id]+x}" ]] || { echo "zb_test_stage_index: no manifest declares the output $_id" >&2; return 1; }
+        _args+=("$_id" "$_p")
+        # As the engine's writer: a records file that is there, empty or not.
+        [[ "${_typ[$_id]}" == records.json@2 && -e "$_p" ]] && _recs+="${_recs:+$'\n'}$_p"
+    done
+    jq -n --arg recs "$_recs" '$ARGS.positional as $a | [range(0; ($a | length) - 1; 2) as $i | {key: $a[$i], value: $a[$i + 1]}]
+        | group_by(.key) | map({key: .[0].key, value: (if length > 1 then map(.value) else .[0].value end)}) | from_entries
+        | {schema_version: 2, inputs: ., records: ($recs | split("\n") | map(select(length > 0)))}' \
+        --args ${_args[@]+"${_args[@]}"} > "$_ix" || return 1
+    export ZBUILD_STAGE_RECORDS="$_recs"
+}

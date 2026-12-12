@@ -31,7 +31,7 @@ output_format_problems_v() {
     local -a _rec=() _dep=() _args=()
     _ofp=""
     _registry_output_rows_v _rows "$_m" || return 0
-    while IFS=$'\x1f' read -r _id _p _t _rq _pr; do
+    while IFS=$'\x1f' read -r _id _p _t _rq _pr _; do
         case "$_t" in records.json@2|pr-url.txt@1|deploy-result.json@1) ;; *) continue ;; esac
         [[ -n "$_p" ]] || continue
         _registry_resolve_output_path_v _r "$_p" "$_sd" "$_ad"

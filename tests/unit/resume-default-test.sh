@@ -130,7 +130,7 @@ _design_case() {
     mkdir -p "$ad"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
     printf '%s\n' "$goal" > "$d/state/intake.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req" "$(jq -nc --arg g "$goal" '{requirements: [{id: "RQWORK-1", text: $g}]}')")"
     # The prior run's design: its records, where hydrate puts them (#2678).
     ZBUILD_RUN_ID=prior ZBUILD_STAGE_TRY=1 zb_test_design "$ad" $'DSPRIO: proposed — Design (prior): the empty input is refused\ntype: spec\ntag: no-code\nrequirements: RQWORK-1' > /dev/null
     local _sha; _sha="$(git hash-object "$ad/design-records.json")"

@@ -45,6 +45,9 @@
 # R16 [audit B] (F29) the other stages' records are read only through the
 #             input index: a test record in a file the index does not name is
 #             not what a failure is about
+# R17 [audit B] another stage's records file the index names that cannot be
+#             read stops the write, naming it; so does an index without its
+#             records files
 # R9 [change] a records file test cannot use stops the run (severity
 #             terminal), never a round sent back to build; it is refused
 #             even on a try with nothing to change, whatever is wrong with it
@@ -418,7 +421,7 @@ assert_eq "[R11] test's manifest sees tests and changes" "change test" \
 # ── R16 ──────────────────────────────────────────────────────────────────────
 A16="$TEST_TEMP_DIR/r16"; mkdir -p "$A16"; _withchange "$A16"; _t16=""
 zb_rec_new_v _t16 "$A16/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
-jq -n --arg b "$A16/build-records.json" '{inputs: {build: $b}}' > "$A16/index.json"
+zb_test_stage_index "$A16/index.json" "build_records=$A16/build-records.json"
 export ZBUILD_STAGE_TRY=161
 _test_write_result "$A16/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
@@ -426,6 +429,41 @@ ZBUILD_STAGE_INPUTS="$A16/index.json" _test_records_write test "$A16" "$A16/test
 _b16="$(jq -r '.records[0].id' "$A16/build-records.json")"
 assert_eq "[R16] a test record in a file the index does not name is not what the failure is about: the change record is" \
     "$_b16" "$(jq -r '[.records[] | select(.state == "open")][0].fields.about' "$A16/test-records.json")"
+
+unset ZBUILD_STAGE_RECORDS
+
+# ── R17 ──────────────────────────────────────────────────────────────────────
+# Another stage's records file the index names that cannot be read (cut
+# short) stops the write, naming that file: never read as no records, so a
+# failure is never written as about nothing (audit B). An index handed on
+# without its records files is refused the same way.
+A17="$TEST_TEMP_DIR/r17"; mkdir -p "$A17"; _withchange "$A17"
+printf '{"schema":2,"by":"test-author","records":[' > "$A17/test-author-records.json"
+zb_test_stage_index "$A17/index.json" "build_records=$A17/build-records.json" "test_author_records=$A17/test-author-records.json"
+export ZBUILD_STAGE_TRY=171
+_test_write_result "$A17/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+_e17="$(ZBUILD_STAGE_INPUTS="$A17/index.json" _test_records_write test "$A17" "$A17/test-results.json" 2>&1)"; _r17=$?
+assert_eq "[R17] a records file of another stage cut short: the write fails as a file it cannot use (rc 2), nothing written" "2|no" \
+    "$_r17|$([[ -s "$A17/test-records.json" ]] && echo yes || echo no)"
+assert_contains "[R17] ...naming that file" "$_e17" "$A17/test-author-records.json"
+A17b="$TEST_TEMP_DIR/r17b"; mkdir -p "$A17b"; _withchange "$A17b"; cp "$A17/test-results.json" "$A17b/"
+zb_test_stage_index "$A17b/index.json" "build_records=$A17b/build-records.json"; unset ZBUILD_STAGE_RECORDS
+_e17="$(ZBUILD_STAGE_INPUTS="$A17b/index.json" _test_records_write test "$A17b" "$A17b/test-results.json" 2>&1)"; _r17=$?
+assert_eq "[R17] an index without its records files: refused the same way" "2|no" \
+    "$_r17|$([[ -s "$A17b/test-records.json" ]] && echo yes || echo no)"
+assert_contains "[R17] ...saying so" "$_e17" "without its records files"
+# JSON that is no records file — a result, an object with no records — is
+# refused the same way, as every other stage's reader refuses it.
+for _bad in '{"result_contract":2,"verdict":"pass"}' '{}' '{"schema":2,"by":"test-author","records":null}'; do
+    rm -f "$A17/test-records.json"; printf '%s' "$_bad" > "$A17/test-author-records.json"
+    zb_test_stage_index "$A17/index.json" "build_records=$A17/build-records.json" "test_author_records=$A17/test-author-records.json"
+    _e17="$(ZBUILD_STAGE_INPUTS="$A17/index.json" _test_records_write test "$A17" "$A17/test-results.json" 2>&1)"; _r17=$?
+    assert_eq "[R17] JSON that is no records file ($_bad): refused, nothing written" "2|no" \
+        "$_r17|$([[ -s "$A17/test-records.json" ]] && echo yes || echo no)"
+    assert_contains "[R17] ...naming that file" "$_e17" "$A17/test-author-records.json"
+done
+unset ZBUILD_STAGE_RECORDS
 
 print_test_results
 exit $((FAIL > 0))

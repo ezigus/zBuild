@@ -75,8 +75,8 @@ printf 'diff --git a/plugins/agent/validate/plugin.sh b/plugins/agent/validate/p
 zb_test_change_record "$ART" plugins/agent/validate/plugin.sh a.sh b.sh > /dev/null
 # #2364: the issue as intake hands it on — found by what it is, not its name.
 _ISSUE_RESULT="$(zb_test_issue_output "$TEST_TEMP_DIR/intake" "$(cat "$TEST_TEMP_DIR/intake.md")")"
-jq -n --arg i "$_ISSUE_RESULT" --arg d "$DESIGN" --arg s "$TEST_TEMP_DIR/scope-manifest.md" --arg p "$ART/diff.patch" --arg b "$ART/build-records.json" \
-    '{inputs:{intake_result:$i, design:$d, scope_manifest:$s, diff_patch:$p, build_records:$b}}' > "$TEST_TEMP_DIR/stage-inputs/review-lens.json"
+zb_test_stage_index "$TEST_TEMP_DIR/stage-inputs/review-lens.json" "intake_result=$_ISSUE_RESULT" "design_records=$DESIGN" \
+    "scope_manifest=$TEST_TEMP_DIR/scope-manifest.md" "diff_patch=$ART/diff.patch" "build_records=$ART/build-records.json"
 export ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/stage-inputs/review-lens.json"
 
 # A restored previous review of this lens, which must NOT be shown to it (C6).

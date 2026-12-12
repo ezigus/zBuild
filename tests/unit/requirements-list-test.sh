@@ -177,7 +177,7 @@ _Q4="$TEST_TEMP_DIR/q4"; _Q4A="$_Q4/state/artifacts"; mkdir -p "$_Q4A"
 /usr/bin/git -C "$_Q4" init -q >/dev/null 2>&1
 printf 'scope: all\n' > "$_Q4/state/scope-manifest.md"
 _Q4R="$(zb_test_requirements "$_Q4/req" '{"requirements":[{"id":"RQITEM-1","text":"fail on a missing file"},{"id":"RQITEM-2","text":"name the missing file"}]}')"
-jq -n --arg r "$_Q4R" '{inputs: {r: $r}}' > "$_Q4/state/stage-inputs.json"
+zb_test_stage_index "$_Q4/state/stage-inputs.json" "intake_records=$_Q4R"
 ZBUILD_REPO_ROOT="$_Q4" ZBUILD_EVENTS_JSONL="$_Q4/events.jsonl" ZBUILD_STAGE_INPUTS="$_Q4/state/stage-inputs.json" \
     _design_stage_run_inner "$_Q4/state/scope-manifest.md" "$_Q4A" >/dev/null 2>&1
 _P4="$(cat "$TEST_TEMP_DIR/q4-prompt" 2>/dev/null || true)"
@@ -209,8 +209,7 @@ _S6="$TEST_TEMP_DIR/q6"; mkdir -p "$_S6/artifacts" "$_S6/in"; printf '{}' > "$_S
 zb_test_issue_output "$_S6/in" "Make the gate fail." >/dev/null
 cp "$_S5D" "$_S6/in/design-records.json"
 cp "$_S5R" "$_S6/in/intake-records.json"
-jq -n --arg i "$_S6/in/intake-result.json" --arg d "$_S6/in/design-records.json" --arg r "$_S6/in/intake-records.json" \
-    '{inputs: {a: $i, b: $d, c: $r}}' > "$_S6/stage-inputs.json"
+zb_test_stage_index "$_S6/stage-inputs.json" "intake_result=$_S6/in/intake-result.json" "design_records=$_S6/in/design-records.json" "intake_records=$_S6/in/intake-records.json"
 : > "$_PROMPT"
 ZBUILD_STAGE_INPUTS="$_S6/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$_S6/artifacts" ZBUILD_REPO_ROOT="$_Q4" \
     issue_acceptance_run issue-acceptance "$_S6/pipeline-state.json" >/dev/null 2>&1

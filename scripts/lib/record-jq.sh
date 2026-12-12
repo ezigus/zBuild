@@ -72,20 +72,26 @@ _zb_rec_rules_args() {
 _zb_rec_rules_args
 # shellcheck disable=SC2016,SC2034  # jq, not shell
 # The definitions are read once per jq program, bound to $__zbf (the
-# finding kind: its name, first state, live states, states it reopens from),
+# finding kind: its name, first state, live states, states it reopens from,
+# and the words a check moves it with: the live state past its first — it
+# stands — and the closed state it never reopens from — it was knocked down),
 # never on each call: a reading runs for every record compared.
 ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries
   | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end
   # No finding kind: nothing is a finding; the writer names the rules.
   | ([to_entries[] | select(.value.fields.about.holds == "id") | .key][0]) as $k | (if $k == null then {} else .[$k] end) as $f
   | {kind: $k, initial: $f.initial, live: (($f.states // []) - ($f.closed // [])),
-     backs: [($f.closed // [])[] as $c | select(any(($f.moves // [])[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}) as $__zbf
+     backs: [($f.closed // [])[] as $c | select(any(($f.moves // [])[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}
+  | .stands = ((.live - [.initial])[0]) | .knocked = ((($f.closed // []) - .backs)[0])) as $__zbf
 | def rec_findkind: $__zbf.kind;
 def rec_isfinding: .kind == $__zbf.kind;
 def rec_initial: $__zbf.initial;
 def rec_live: .state as $s | $__zbf.live | index($s) != null;
 def rec_reopens: .state as $s | $__zbf.backs | index($s) != null;
-def rec_closeto: $__zbf.backs[0];'
+def rec_closeto: $__zbf.backs[0];
+def rec_standsto: $__zbf.stands;
+def rec_knockedto: $__zbf.knocked;
+def rec_checkwords: "\(rec_standsto), \(rec_knockedto) or \(rec_closeto)";'
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
 ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
 # shellcheck disable=SC2016,SC2034

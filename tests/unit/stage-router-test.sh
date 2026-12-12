@@ -32,6 +32,8 @@
 # SR8 [change] SR1 for a lens, a map stage's element: its records, written
 #              under the element's name (review-lens-correctness), are its own
 #              in Previous work as in its message
+# SR9 [guard] the one-line cap: a group shows 40 of the records a stage has
+#              stated its status on; the rest are not carried, and said so
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -84,8 +86,10 @@ _drawn_full_others() {
 }
 # <stage>'s message, as its take reads its reply against (the one router).
 _msg() {
-    local idx _m="" _fs=(); idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
-    ZBUILD_STAGE_INPUTS="$idx" zb_stage_msg_v _m _fs "$1" "$PROOT/$2/manifest.yaml" "$ART/$1-records.json" || { echo "rc $?"; return; }
+    # shellcheck disable=SC2034  # read by zb_stage_msg_v
+    local _m="" _fs=() ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
+    _inputs_stage_env "$1" "$PROOT" "$STATE"
+    zb_stage_msg_v _m _fs "$1" "$PROOT/$2/manifest.yaml" "$ART/$1-records.json" || { echo "rc $?"; return; }
     printf '%s\n' "$_m"
 }
 _carries() { _msg "$1" "$2" | jq -r '.carries | sort | join(" ")' | sed 's/$/ /;s/^ $//'; }
@@ -143,7 +147,10 @@ for _i in $(seq 1 30); do
 done
 _bo="$(_owes build agent/build)"; _bf="$(_drawn_full_others build | tr ' ' '\n' | grep -E '^TE' | grep -vxF "$_f2" | tr '\n' ' ')"
 assert_eq "[SR4] what build is shown in full of test's findings, but the one it answered, is what it owes" "$_bf" "$_bo"
-assert_gt "[SR4] ...fewer than all 30 (the group is capped)" 30 "$(wc -w <<< "$_bo" | tr -d ' ')"
+# The group: test's findings for build, those it has not answered first; 25
+# of them in full.
+_tu="$(jq --arg a "$_f2" '[.records[] | select(.kind == "finding" and .id != $a)] | length' "$TE")"
+assert_eq "[SR4] ...25 of test's $_tu unanswered findings (the group is capped at 25 in full)" 25 "$(wc -w <<< "$_bo" | tr -d ' ')"
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
 assert_contains "[SR4] the rest are said to wait" "$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "")" "more not shown yet: they come once these are answered"
 
@@ -182,9 +189,35 @@ ZBUILD_MAP_ELEMENT=correctness zb_rec_new_v _l8 "$LZ" review-lens-correctness fi
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete >/dev/null 2>&1
 _lidx="$(_inputs_resolve_stage review_lenses "$PROOT" "$STATE")"
 _lpw="$(ZBUILD_MAP_ELEMENT=correctness _stage_block_previous_work review_lenses "$STATE" "$PROOT" "$_lidx" "")"
-_lm="" _lf=(); ZBUILD_MAP_ELEMENT=correctness ZBUILD_STAGE_INPUTS="$_lidx" zb_stage_msg_v _lm _lf review-lens-correctness "$PROOT/agent/review-lens/manifest.yaml" "$LZ"
+_lm="" _lf=(); _inputs_stage_env review_lenses "$PROOT" "$STATE"
+ZBUILD_MAP_ELEMENT=correctness zb_stage_msg_v _lm _lf review-lens-correctness "$PROOT/agent/review-lens/manifest.yaml" "$LZ"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
 assert_contains "[SR8] the lens's message carries its own finding" "$(jq -r '.carries | join(" ")' <<< "$_lm")" "$_l8"
 assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### review-lens-correctness — finding: "
 assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by review-lens-correctness)"
+
+# ── SR9 ──────────────────────────────────────────────────────────────────────
+# The one-line cap: of another stage's records a stage has stated its status
+# on, a group shows 40, one line each; the rest are neither carried nor owed,
+# said so. Build answers holds on each design part as it is shown in full,
+# round by round, until it has answered all of them.
+for _i in $(seq 1 45); do
+    zb_rec_new_v _x "$ART/design-records.json" design design-part DSMANY "part $_i of the parser" > /dev/null
+done
+for _r in 1 2 3 4; do
+    _bm="$(_msg build agent/build)"
+    _full="$(jq -r '[.carries[] as $i | select(.kinds[$i] == "design-part") | $i] | join(" ")' <<< "$_bm")"
+    _n=0
+    for _i in $_full; do
+        jq -e --arg i "$_i" '[.answers[]? | select(.id == $i and .by == "build")] | length > 0' "$ART/build-records.json" > /dev/null 2>&1 && continue
+        zb_rec_answer "$ART/build-records.json" build "$_bm" "$_i" holds "it says what the change does" > /dev/null && _n=$((_n + 1))
+    done
+    (( _n == 0 )) && break
+done
+_dp="$(jq '[.records[] | select(.kind == "design-part" and .state != "removed")] | length' "$ART/design-records.json")"
+assert_eq "[SR9] with every design part answered, build's message carries 40 of them" "40" \
+    "$(_msg build agent/build | jq '[.carries[] as $i | select(.kinds[$i] == "design-part")] | length')"
+assert_contains "[SR9] ...and Previous work says the rest are not shown" \
+    "$(_stage_block_previous_work build "$STATE" "$PROOT" "$(_inputs_resolve_stage build "$PROOT" "$STATE")" "")" "($(( _dp - 40 )) more not shown)"
 
 print_test_results

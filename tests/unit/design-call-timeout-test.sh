@@ -78,7 +78,7 @@ _setup_fixture() {
     local artifact_dir="$state_dir/artifacts"
     mkdir -p "$artifact_dir"
     printf 'scope: all\n' > "$state_dir/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$state_dir/stage-inputs.json"
+    zb_test_stage_index "$state_dir/stage-inputs.json" "intake_records=$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_STAGE_INPUTS="$state_dir/stage-inputs.json"
     export ZBUILD_REPO_ROOT="$dir"
     export ZBUILD_EVENTS_JSONL="$state_dir/events.jsonl"

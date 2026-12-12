@@ -75,6 +75,35 @@ if [[ -n "$fk" ]]; then
         bad=$((bad + 1))
     done <<< "$fhits"
 fi
+# The finding kind's own states (those no other kind has: the words a check
+# moves a finding with) are read from its definition too — rec_standsto,
+# rec_knockedto, rec_closeto — never compared by name in a stage's code (audit
+# B, ADR-077). Definitions it cannot read fail the lint, said so.
+fst="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".json")), value: .}] | from_entries
+    | . as $d | (keys[]) as $k | select($d[$k].fields.about.holds == "id")
+    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique)
+    | map(gsub("(?<c>[][.+*?^$(){}|\\\\])"; "\\\(.c)")) | join("|")' \
+    "$ROOT"/config/records/*.json 2>/dev/null)" || {
+    printf "lint-record-readers: cannot read the kinds' definitions (%s/config/records): every file must be JSON\n" "$ROOT" >&2
+    bad=$((bad + 1)); fst=""; }
+sre=""
+if [[ -n "$fst" ]]; then
+    q="\\\\?\"(${fst})\\\\?\""
+    sre="(\\.to|\\.state|\\\$now)[[:space:]]*(==|!=)[[:space:]]*${q}|${q}[[:space:]]*(==|!=)|(\\.to|\\.state)[[:space:]]*\\|[[:space:]]*IN\\([^)]*${q}"
+fi
+if [[ -n "$sre" ]]; then
+    shits="$(grep -rnoE --include='*.sh' "$sre" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+    declare -A sseen=()
+    while IFS= read -r h; do
+        [[ -n "$h" ]] || continue
+        rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+        [[ "$rel" == */tests/* || -n "${sseen[$rel]:-}" ]] && continue
+        st="${h#*:}"; st="${st#*:}"; st="${st#*\"}"; st="${st%%\"*}"; st="${st%\\}"
+        sseen[$rel]=1
+        printf 'lint-record-readers: %s names the finding state %s: read it with rec_standsto, rec_knockedto or rec_closeto (ZB_REC_JQ)\n' "$rel" "$st" >&2
+        bad=$((bad + 1))
+    done <<< "$shits"
+fi
 
 if (( ${#owner[@]} == 0 )); then
     (( bad > 0 )) && exit 1

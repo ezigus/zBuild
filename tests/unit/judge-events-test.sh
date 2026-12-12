@@ -94,7 +94,7 @@ _reset
     zb_test_intake_result "$IN" "Add a flag." >/dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+flag=1' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
-    jq -n --arg r "$IN/intake-records.json" --arg i "$IN/intake-result.json" --arg p "$IN/diff.patch" '{inputs: {r: $r, a: $i, c: $p}}' > "$S/stage-inputs.json"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_records=$IN/intake-records.json" "intake_result=$IN/intake-result.json" "diff_patch=$IN/diff.patch"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json"
     issue_acceptance_run issue-acceptance "$S/pipeline-state.json"

@@ -49,14 +49,16 @@ zb_stage_msg_v() {
     zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     local -a _ix=()
-    zb_stage_index_records_v _ix "${_own%/*}"
+    zb_stage_index_records_v _ix "${_own%/*}" || return 1
     # Its own file always, though not written yet: what it writes this try is
     # read against the same files.
     # Built in a name of its own, then handed over: a caller's array of any
     # name (one a helper's local shadows) gets the list.
     local -a _zsm_fl=()
     zb_stage_records_only_v _zsm_fl ${_ix[@]+"${_ix[@]}"}
-    [[ " ${_zsm_fl[*]-} " == *" $_own "* ]] || _zsm_fl+=("$_own")
+    local _zo=0 _zx1
+    for _zx1 in ${_zsm_fl[@]+"${_zsm_fl[@]}"}; do [[ "$_zx1" == "$_own" ]] && _zo=1; done
+    (( _zo )) || _zsm_fl+=("$_own")
     _zsm_f=("${_zsm_fl[@]}")
     _ZB_ABOUT_WHY=""
     # Nothing of its own, no kind it sees, nothing besides, and no finding or
@@ -195,30 +197,41 @@ zb_stage_about_load() {
            itx: [$all[] | select(it_current) | .id], itr: [$all[] | select(it_current)]};'
 }
 
-# zb_stage_records_only_v <var> [file...] — the records files among <file>s,
-# each once (an index and a folder can name one twice). No process.
+# zb_stage_records_only_v <var> [file...] — the <file>s that are there, each
+# once (an index and a folder can name one twice). No process.
 zb_stage_records_only_v() {
-    local -n _zro="$1"; shift; local _f
+    local -n _zro="$1"; shift; local _f; local -A _zrs=()
     _zro=()
     for _f in "$@"; do
-        [[ "$_f" == *-records.json && -e "$_f" && " ${_zro[*]-} " != *" $_f "* ]] && _zro+=("$_f")
+        [[ -n "$_f" && -e "$_f" && -z "${_zrs[$_f]:-}" ]] && { _zrs[$_f]=1; _zro+=("$_f"); }
     done
     return 0
 }
 
 # zb_stage_index_records_v <var> [dir...] — the records files the input index
-# names, each once; with no index, those in <dir>s (_eo_candidates_v). The
-# index is the engine's JSON, its paths plain strings: read in the shell, no
-# process (ADR-065).
+# names: the outputs their stages declare records.json@2, handed on by the
+# dispatch a path a line (ZBUILD_STAGE_RECORDS), each once; a file the index
+# does not list does not exist for the stage. With no index and no list (a
+# stage run by hand), the files in <dir>s (_eo_candidates_v) named
+# *-records.json. An index handed on without its list, or a list with no
+# index (the engine could not write it), is rc 1, _ZB_ABOUT_WHY saying so:
+# never read as no records, nor from the folders. No process (ADR-065).
 zb_stage_index_records_v() {
-    local -n _zir="$1"; shift; local _c="" _re='"([^"\\]*-records\.json)"'
+    local -n _zir="$1"; shift; local _l
     local -a _zic=()
+    _zir=()
     if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "$ZBUILD_STAGE_INPUTS" ]]; then
-        IFS= read -r -d '' _c < "$ZBUILD_STAGE_INPUTS" || true
-        while [[ "$_c" =~ $_re ]]; do _zic+=("${BASH_REMATCH[1]}"); _c="${_c#*"${BASH_REMATCH[0]}"}"; done
+        [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]] || { _ZB_ABOUT_WHY="the input index came without its records files (ZBUILD_STAGE_RECORDS)"; return 1; }
+        while IFS= read -r _l; do [[ -n "$_l" ]] && _zic+=("$_l"); done <<< "${ZBUILD_STAGE_RECORDS:-}"
+    elif [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]]; then
+        # Dispatched (the list is handed on, empty or not) with no index: the
+        # engine could not write it. Never the folders: a file the index does
+        # not list does not exist for the stage.
+        _ZB_ABOUT_WHY="the engine wrote no input index for this stage (ZBUILD_STAGE_INPUTS): its records files cannot be known"; return 1
     else
         declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
-        _eo_candidates_v _zic "$@"
+        local -a _zia=(); _eo_candidates_v _zia "$@"
+        for _l in ${_zia[@]+"${_zia[@]}"}; do [[ "$_l" == *-records.json ]] && _zic+=("$_l"); done
     fi
     zb_stage_records_only_v _zir ${_zic[@]+"${_zic[@]}"}
 }

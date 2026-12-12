@@ -263,7 +263,7 @@ FORK_BUDGET=$(( 1710 + BUDGET_MARGIN_TOTAL ))   # #2679: 1710 (a lens reads no o
 # #2573, #2575, #2574, #1764, #2584: see FORK_BUDGET — 2394, 2391, 2387, 2381, 2325 processes, plus the margin.
 # #2629: see FORK_BUDGET — 2265 processes, plus the margin.
 # json-text: 2258; #2649: 2242; #2677 (test's findings are records): 2237, then 2236, then 2234 — see FORK_BUDGET, plus the margin.
-PROCESS_BUDGET=$(( 2160 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET
+PROCESS_BUDGET=$(( 2146 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET; audit B follow-up: 2146 (a manifest's formats and types in one read)
 # The run's cost in two parts (ADR-065 §6, #2472). Each budget ratchets down
 # like the totals; each floor is the goal, an estimate, measured again when
 # reached. History: 505 / 298 a dispatch, 12 / 7 a plugin at start-up (#2472 —
@@ -326,7 +326,7 @@ PROCESS_BUDGET=$(( 2160 + BUDGET_MARGIN_TOTAL ))   # #2678 PR C: see FORK_BUDGET
 # #2584: see FORK_BUDGET — 437 and 289 a dispatch.
 # #2611: a map group reads each element's primary output path in the shell,
 # not through awk. Measured on macOS: 427 processes a dispatch.
-DISPATCH_PROCS_BUDGET=$(( 409 + BUDGET_MARGIN_DISPATCH ))  # #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status); PR C: 409 (redaction)
+DISPATCH_PROCS_BUDGET=$(( 401 + BUDGET_MARGIN_DISPATCH ))  # audit B follow-up: 401 (formats and types in one read); #2677: 426 (the records library loads with no subshell); steps 4–8: 425; #2678 consistency: 421 (no subshell for a prefix, a status or a SPEC's status); PR C: 409 (redaction)
 DISPATCH_PROCS_FLOOR=20
 DISPATCH_EXECS_BUDGET=$(( 264 + BUDGET_MARGIN_DISPATCH ))   # #2677 steps 4–8: 281; #2678 PR C: 269; #2679: 264
 DISPATCH_EXECS_FLOOR=50
@@ -334,7 +334,7 @@ STARTUP_PROCS_PER_PLUGIN_BUDGET=10   # #2677 steps 4–8: core requires read wit
 STARTUP_PROCS_PER_PLUGIN_FLOOR=1
 STARTUP_EXECS_PER_PLUGIN_BUDGET=6
 # #1764: see FORK_BUDGET — 421 and 226 at start-up.
-STARTUP_PROCS_BUDGET=$(( 381 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221
+STARTUP_PROCS_BUDGET=$(( 374 + BUDGET_MARGIN_STARTUP ))   # #2677 steps 4–8: 381 and 221; audit B follow-up: 374
 STARTUP_EXECS_BUDGET=$(( 221 + BUDGET_MARGIN_STARTUP ))
 STARTUP_EXECS_PER_PLUGIN_FLOOR=1
 

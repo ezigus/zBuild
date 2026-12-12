@@ -97,7 +97,7 @@ assert_eq "[TM7] a ## Terms inside a code fence is not the section" "" "$(_terms
 print_test_section "TM4: design's prompt"
 FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/state/artifacts"
 git -C "$FIX" init -q >/dev/null 2>&1
-jq -n --arg r "$REQR" --arg i "$IRF" '{inputs: {a: $r, b: $i}}' > "$FIX/state/stage-inputs.json"
+zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$REQR" "intake_result=$IRF"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
 ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
@@ -145,8 +145,7 @@ printf '{}' > "$S/pipeline-state.json"
 zb_test_intake_result "$IN" "Claim an issue." "$(cat "$REQ/meta.json")" >/dev/null
 zb_test_design "$IN" $'DSCLA: proposed — the run-status comment names the holder\ntype: spec\ntag: code\nrequirements: RQCLA-1\nparts: When: a run claims the issue\nparts: Then: the comment names the holder\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg i "$IN/intake-result.json" --arg r "$REQR" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
-    '{inputs: {a: $i, b: $r, c: $d, d: $t}}' > "$S/stage-inputs.json"
+zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$REQR" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G"
   # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
   source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1

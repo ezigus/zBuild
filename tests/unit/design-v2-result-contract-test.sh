@@ -56,7 +56,7 @@ _setup_fixture() {
     _F_DIR="$dir" _F_STATE="$dir/state" _F_ARTIFACTS="$dir/state/artifacts"
     _F_SCOPE="$dir/state/scope-manifest.md" _F_SIDECAR="$dir/state/artifacts/design-verdict.json"
     printf 'scope: all\n' > "$_F_SCOPE"
-    jq -n --arg r "$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')" '{inputs: {r: $r}}' > "$_F_STATE/stage-inputs.json"
+    zb_test_stage_index "$_F_STATE/stage-inputs.json" "intake_records=$(zb_test_requirements "$dir/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
     export ZBUILD_REPO_ROOT="$dir" ZBUILD_STAGE_INPUTS="$_F_STATE/stage-inputs.json"
     export ZBUILD_EVENTS_JSONL="$_F_STATE/events.jsonl" ZBUILD_EVENTS_DIR="$_F_STATE"
     : > "$ZBUILD_EVENTS_JSONL"
