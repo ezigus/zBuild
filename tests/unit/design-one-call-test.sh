@@ -63,7 +63,7 @@ _fresh() {
     export ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWORK-1","text":"the docs say so"}]}')"
     export ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json"
 }
 _run() {

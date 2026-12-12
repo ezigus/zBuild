@@ -70,7 +70,7 @@ _run() {
     export ZBUILD_EVENTS_JSONL="$d/state/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     _F_ART="$d/state/artifacts"
     printf 'scope: all\n' > "$d/state/scope-manifest.md"
-    jq -n --arg r "$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}')" '{inputs: {r: $r}}' > "$d/state/stage-inputs.json"
+    zb_test_stage_index "$d/state/stage-inputs.json" "intake_records=$(zb_test_requirements "$d/req" '{"requirements":[{"id":"RQWANT-1","text":"the docs say so"}]}')"
     ZBUILD_STAGE_INPUTS="$d/state/stage-inputs.json" _design_stage_run_inner "$d/state/scope-manifest.md" "$_F_ART" >/dev/null 2>&1
     RC=$?
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_F_ART/design-verdict.json" 2>/dev/null || echo MISSING)"

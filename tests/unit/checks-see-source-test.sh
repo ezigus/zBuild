@@ -93,7 +93,7 @@ rm -f "$P"
     printf '# Given\nh=a\n# When\nread_holder\n# Then\nassert_eq "[DSCLA-1] actor" "a" "$h"\n' > "$R/tests/h-test.sh"
     ( cd "$R" && git add -A && git commit -qm tests ) >/dev/null 2>&1
     A="$TEST_TEMP_DIR/cs2/art"; D="$(_design_rec "$A")"
-    jq -n --arg d "$D" '{inputs: {d: $d}}' > "$A/idx.json"
+    zb_test_stage_index "$A/idx.json" "design_records=$D"
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$A/idx.json"
     _ta_records_set "$A" add >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$P"; printf 'TATEST-1: holds — it holds\n'; }
@@ -122,9 +122,7 @@ rm -f "$P"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
     zb_test_change_record "$IN" > /dev/null
     zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-    jq -n --arg i "$IN/intake-result.json" --arg r "$IN/intake-records.json" --arg d "$IN/design.md" \
-        --arg p "$IN/diff.patch" --arg t "$IN/test-results.json" \
-        '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$IN/intake-records.json" "design_summary=$IN/design.md" "diff_patch=$IN/diff.patch" "test_results=$IN/test-results.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1

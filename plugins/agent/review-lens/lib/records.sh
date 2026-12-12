@@ -57,9 +57,10 @@ _rl_prefix_v() {
 _rl_hold() {
     local out k f q w old t drop=""
     local _src=/dev/null; [[ -s "$_RL_REC" ]] && _src="$_RL_REC"
-    # The records files among the inputs the lens has read (context.sh), for
-    # what an entry is about: read after the reply by this one jq.
-    local -a _rf=(); zb_stage_records_only_v _rf ${_RL_CANDS[@]+"${_RL_CANDS[@]}"}
+    # The records files the router read for the lens (the input index's, its
+    # own beside them), for what an entry is about: read after the reply by
+    # this one jq.
+    local -a _rf=(); zb_stage_records_only_v _rf ${_RL_FILES[@]+"${_RL_FILES[@]}"}
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
@@ -161,20 +162,20 @@ _rl_check_hold() {
         ($open | split(" ") | map(select(. != ""))) as $shown
         | ([$f[0].records[]? | {key: .id, value: .}] | from_entries) as $rc
         | reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
-            if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN("confirmed", "overturned", "closed")) then
+            if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN(rec_standsto, rec_knockedto, rec_closeto)) then
               .seen[$o.id] = true
               | ($rc[$o.id].state // rec_initial) as $now
-              | if $o.to == "confirmed" and $now == "confirmed" then .
-                elif $o.to == "overturned" and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is overturned with no quote: quote: <file> | <the line that shows it cannot happen>"]
-                elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
+              | if $o.to == rec_standsto and $now == rec_standsto then .
+                elif $o.to == rec_knockedto and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \(rec_knockedto) with no quote: quote: <file> | <the line that shows it cannot happen>"]
+                elif $o.to == rec_knockedto then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
-                else .ops += [$o | .at = $now | if .to == "confirmed" then .note = {} else . end] end
+                else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end
             # A confirmed one confirmed again reads as its words said again: it stays as it is.
-            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == "confirmed" then .seen[$o.id] = true
-            else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: confirmed, overturned or closed"] end)
+            elif $o.op == "reword" and (($shown | index($o.id)) != null) and ($rc[$o.id].state // "") == rec_standsto then .seen[$o.id] = true
+            else .hard += ["line \($o.line): the check answers each finding it is shown, by its id: \(rec_checkwords)"] end)
         | . as $s
-        | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: confirmed, overturned or closed"]
+        | .hard += [$shown[] | select(($s.seen[.] // false) | not) | "\(.) has no answer: \(rec_checkwords)"]
         | holdout([([.over[] | "\(.m | tojson)\u001f\(.q | gsub("[\n\u001f]"; " "))\u001f\(.own | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
     _zb_rec_hold_split "$out"
     while IFS=$'\x1f' read -r mv q own; do

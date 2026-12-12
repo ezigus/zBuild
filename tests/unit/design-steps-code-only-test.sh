@@ -114,7 +114,7 @@ printf 'scope: all\n' > "$ST/scope-manifest.md"
 export ZBUILD_REPO_ROOT="$D" ZBUILD_EVENTS_JSONL="$ST/events.jsonl" ZBUILD_EVENTS_DIR="$ST"
 : > "$ZBUILD_EVENTS_JSONL"
 RQ="$(zb_test_requirements "$TEST_TEMP_DIR/req" '{"requirements":[{"id":"RQWORK-1","text":"It works."}]}')"
-jq -n --arg r "$RQ" '{inputs: {r: $r}}' > "$ST/stage-inputs.json"
+zb_test_stage_index "$ST/stage-inputs.json" "intake_records=$RQ"
 ZBUILD_STAGE_INPUTS="$ST/stage-inputs.json" _design_stage_run_inner "$ST/scope-manifest.md" "$AD" >/dev/null 2>&1
 STEPS="$AD/design-records.json"
 assert_eq "[S3] design keeps each step's words and areas as its step records, in order" \
@@ -154,7 +154,7 @@ _lacks "[T5] ...and names no test file" "$_bp" "tests/acc-test.sh"
 # no step of the design is.
 TAD="$(_draft "set the flag in the test|tests/acc-test.sh")"
 cp "$TAD" "$AD/design-records.json"
-jq -n --arg d "$AD/design-records.json" --arg i "$AD/intake-result.json" '{inputs: {d: $d, i: $i}}' > "$ST/stage-inputs.json"
+zb_test_stage_index "$ST/stage-inputs.json" "design_records=$AD/design-records.json" "intake_result=$AD/intake-result.json"
 printf '%s\n' '{"result_contract":3,"outcome":"pass","data":{"issue_text":"ISSUE-WORDS-1769: the tests go in tests/unit/acc-test.sh"}}' \
     > "$AD/intake-result.json"
 (

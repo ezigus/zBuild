@@ -20,6 +20,8 @@
 #             where no jq would run, or empty — stops the stage, naming it
 # J15 [change] (audit B) the ids a stage's own job has it judge besides
 #             (issue-acceptance: each open requirement) are carried, owed nothing
+# J16 [change] (#2725, audit B) the records files the dispatch hands on from
+#             the index, each once, read with no process
 # J11 [change] (#2679) a finding goes by the kinds it names, as the view's
 #             targets read them: one about a requirement that names change
 #             reaches build; one about a design part that names change reaches
@@ -168,12 +170,13 @@ assert_eq "[J13] the file that cannot be read is named" "0|the records file $L12
 _ZB_ABOUT_WHY=""; zb_stage_records_bad "$L12/in/intake-records.json"; _rc13=$?
 assert_eq "[J13] ...with every file read, none is blamed" "1|" "$_rc13|$_ZB_ABOUT_WHY"
 
-# J14 (review on #2725, ADR-065): the records files the index names, each once,
-# read in the shell: with no program on PATH it still finds them.
-jq -n --arg b "$L12/in/build-records.json" --arg r "$L12/in/intake-records.json" --arg d "$L12/in/diff.patch" \
-    '{inputs: {b: $b, r: [$r, $b], d: $d}}' > "$L12/index14.json"
-_r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" PATH="" zb_stage_index_records_v _r14 "$L12/art"
-assert_eq "[J14] the index's records files, each once, with no process" "$L12/in/build-records.json $L12/in/intake-records.json" "${_r14[*]-}"
+# J16 (review on #2725, ADR-065): the records files the dispatch hands on
+# from the index (stage-records-index-test RI1–RI3 make them with the engine's
+# writer), each once, read in the shell: with no program on PATH.
+printf '{"inputs": {}}' > "$L12/index14.json"
+_r14=(); ZBUILD_STAGE_INPUTS="$L12/index14.json" ZBUILD_STAGE_RECORDS="$L12/in/build-records.json"$'\n'"$L12/in/intake-records.json"$'\n'"$L12/in/build-records.json" \
+    PATH="" zb_stage_index_records_v _r14 "$L12/art"
+assert_eq "[J16] the index's records files, each once, with no process" "$L12/in/build-records.json $L12/in/intake-records.json" "${_r14[*]-}"
 
 print_test_results
 exit $((FAIL > 0))

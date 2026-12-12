@@ -66,9 +66,14 @@ assert_contains "[T1] the rule names what was handed" "$_rule" "Everything here 
 assert_contains "[T1] ...a change only a test would pass with is asked for by nothing" "$_rule" "never by a test that would pass with it: such a test asks for more than it was given, and neither is asked for"
 assert_contains "[T1] ...what nothing asks for is taken out, or who adds to it adds it" "$_rule" "What nothing asks for is taken out, or intake adds what asks for it"
 assert_contains "[T1] ...never kept on a condition about how it is done" "$_rule" "never kept on a condition about how it is done"
-_f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design" 2>/dev/null
-assert_eq "[T1] the finding: take it out, or not mine naming who adds" \
-    "your change to x.sh traces to no design step — take it out, or, when it must stay, answer not-mine: design must add what asks for it" "$_f"
+_f=""; zb_trace_finding_v _f "your change to x.sh" "design step" "design-part" 2>/dev/null
+assert_contains "[T1] the finding: take it out, or keep it" "$_f" "your change to x.sh traces to no design step — take it out, or, when it must stay, answer "
+# The answer it tells a stage to give is the finding kind's word for not
+# mine, naming a kind, as the definitions have them (audit B: a not-mine
+# re-points by kind, never names a stage).
+_fw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
+assert_contains "[T1] ...answer the definitions' not-mine word, naming the kind that must add what asks for it" "$_f" "answer $_fw with fix: design-part"
+assert_eq "[T1] ...design-part is a kind the definitions hold" "yes" "$([[ -f "$REPO_ROOT/config/records/design-part.json" ]] && echo yes)"
 
 # ── T2 ───────────────────────────────────────────────────────────────────────
 print_test_section "T2: build's round traces to its steps and its answers"

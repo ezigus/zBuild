@@ -31,7 +31,7 @@ _build_findings_about_v() {
     local -a rf=()
     [[ "$3" == *$'\n\x1f'* || "$3" == $'\x1f'* ]] || { _bfa="$3"; return 0; }
     # Its own file it reads itself; others' only through the input index (F29).
-    local -a _bc=(); zb_stage_index_records_v _bc "$art"
+    local -a _bc=(); zb_stage_index_records_v _bc "$art" || { _BUILD_REC_FAIL="build: $_ZB_ABOUT_WHY"; return 1; }
     zb_stage_records_only_v rf "$art/build-records.json" ${_bc[@]+"${_bc[@]}"}
     # With none, jq reads /dev/null: never stdin.
     (( ${#rf[@]} )) || rf=(/dev/null)

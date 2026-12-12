@@ -56,13 +56,13 @@ _run() {
     # Build's change record for the diff, as a run has before test: what test's
     # findings are about (audit D5/F22).
     zb_test_change_record "$A" > /dev/null
-    local idx="$S/stage-inputs.json" inputs='{}'
+    local idx="$S/stage-inputs.json"; local -a ins=()
     if [[ -n "$2" ]]; then
         ZBUILD_RUN_ID="own-$1" ZBUILD_STAGE_TRY=1 zb_test_design "$A" "$2" > /dev/null
-        inputs="$(jq -c --arg p "$A/design-records.json" '. + {design: $p}' <<< "$inputs")"
+        ins+=("design_records=$A/design-records.json")
     fi
-    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/author-result.json"; inputs="$(jq -c --arg p "$A/author-result.json" '. + {author_result: $p}' <<< "$inputs")"; fi
-    jq -n --argjson i "$inputs" '{schema_version:2, stage:"test", inputs:$i}' > "$idx"
+    if [[ -n "$3" ]]; then printf '%s' "$3" > "$A/author-result.json"; ins+=("test_author_result=$A/author-result.json"); fi
+    zb_test_stage_index "$idx" ${ins[@]+"${ins[@]}"}
     export ZBUILD_REPO_ROOT="$R" ZBUILD_STAGE_INPUTS="$idx" ZBUILD_ARTIFACT_DIR="$A"
     export ZBUILD_EVENTS_JSONL="$d/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
     ( cd "$R" && test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1

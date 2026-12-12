@@ -233,9 +233,9 @@ _no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
 # with no stage order Previous work draws nothing): its message is meant what
 # its own manifest creates (audit B).
 _nomk() {   # <stage> <manifest> — what it owes with no template
-    local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
-    ( unset _TPL_STAGES _TPL_SOURCE_FILE ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS
-      _m="" _f=(); ZBUILD_STAGE_INPUTS="$idx" zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-records.json" >/dev/null 2>&1
+    ( _inputs_stage_env "$1" "$PROOT" "$STATE"
+      unset _TPL_STAGES _TPL_SOURCE_FILE ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_KINDS
+      _m="" _f=(); zb_stage_msg_v _m _f "$1" "$2" "$ART/$1-records.json" >/dev/null 2>&1
       jq -r '.owes | join(" ")' <<< "$_m" 2>/dev/null )
 }
 _tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-records.json")"

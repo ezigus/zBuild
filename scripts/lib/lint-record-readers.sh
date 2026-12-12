@@ -75,6 +75,30 @@ if [[ -n "$fk" ]]; then
         bad=$((bad + 1))
     done <<< "$fhits"
 fi
+# The finding kind's own states (those no other kind has: the words a check
+# moves a finding with) are read from its definition too — rec_standsto,
+# rec_knockedto, rec_closeto — never compared by name in a stage's code (audit
+# B, ADR-077).
+if [[ -n "$fk" ]]; then
+    fst="$(jq -r --arg k "$fk" -n '[inputs | {(input_filename | split("/")[-1] | rtrimstr(".json")): (.states // [])}] | add
+        | (.[$k] // []) - ([to_entries[] | select(.key != $k) | .value[]] | unique) | join("|")' "$ROOT"/config/records/*.json 2>/dev/null)" || fst=""
+    if [[ -n "$fst" ]]; then
+        sre="((\\.to|\\.state|\\\$now)[[:space:]]*(==|!=)[[:space:]]*\\\\?\"($fst)\\\\?\"|(\\.to|\\.state)[[:space:]]*\\|[[:space:]]*IN\\([^)]*\\\\?\"($fst)\\\\?\")"
+        shits="$(grep -rnE --include='*.sh' "$sre" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+        declare -A sseen=()
+        while IFS= read -r h; do
+            [[ -n "$h" ]] || continue
+            rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+            [[ "$rel" == */tests/* || -n "${sseen[$rel]:-}" ]] && continue
+            line="${h#*:}"; line="${line#*:}"
+            [[ "$line" =~ $sre ]] || continue
+            st="${BASH_REMATCH[4]:-${BASH_REMATCH[6]}}"
+            sseen[$rel]=1
+            printf 'lint-record-readers: %s names the finding state %s: read it with rec_standsto, rec_knockedto or rec_closeto (ZB_REC_JQ)\n' "$rel" "$st" >&2
+            bad=$((bad + 1))
+        done <<< "$shits"
+    fi
+fi
 
 if (( ${#owner[@]} == 0 )); then
     (( bad > 0 )) && exit 1

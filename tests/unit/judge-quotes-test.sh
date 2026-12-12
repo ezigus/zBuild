@@ -122,9 +122,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     resolve_tier() { printf 'T2'; }
     S="$TEST_TEMP_DIR/q4"; A="$S/artifacts"; mkdir -p "$A"; printf '{}' > "$S/pipeline-state.json"
     _mk_inputs "$S/inputs"
-    jq -n --arg i "$S/inputs/intake-result.json" --arg r "$S/inputs/intake-records.json" --arg d "$S/inputs/design-records.json" \
-        --arg p "$S/inputs/diff.patch" --arg t "$S/inputs/test-results.json" \
-        '{inputs: {a: $i, r: $r, b: $d, c: $p, d: $t}}' > "$S/stage-inputs.json"
+    zb_test_stage_index "$S/stage-inputs.json" "intake_result=$S/inputs/intake-result.json" "intake_records=$S/inputs/intake-records.json" "design_records=$S/inputs/design-records.json" "diff_patch=$S/inputs/diff.patch" "test_results=$S/inputs/test-results.json"
     export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
     # Each case is a new answer to the same inputs: the kept one is cleared (ADR-072 §4).
     _ia() { printf 0 > "$_N"; rm -f "$A/issue-acceptance-result.json" "$A/issue-acceptance-judged.json"; issue_acceptance_run issue-acceptance "$S/pipeline-state.json" >/dev/null 2>&1; jq -r '.outcome' "$A/issue-acceptance-result.json" 2>/dev/null; }

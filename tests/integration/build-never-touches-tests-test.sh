@@ -114,8 +114,8 @@ STAGE_INPUTS_DRIVER="$TEST_TEMP_DIR/stage-inputs-driver.json"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 ZBUILD_RUN_ID=d ZBUILD_STAGE_TRY=1 zb_test_design "$STATE_DIR/artifacts" $'DSAPP: proposed — the app greets\ntype: spec\ntag: code\nrequirements: RQAPP-1\nparts: When: the app runs\nparts: Then: it greets\n\nDSSTEP: proposed — change the app\ntype: step\nareas: src/app.sh\nserves: DSAPP-1' > /dev/null
 # Records reach build only through its input index (audit B: F29).
-jq -n --arg sm "$STATE_DIR/scope-manifest.md" --arg d "$STATE_DIR/artifacts/design-records.json" --arg t "$STATE_DIR/artifacts/test-author-records.json" \
-    '{"schema_version":1,"stage":"build","inputs":{"scope_manifest":$sm,"design":$d,"tests":$t}}' > "$STAGE_INPUTS_DRIVER"
+zb_test_stage_index "$STAGE_INPUTS_DRIVER" "scope_manifest=$STATE_DIR/scope-manifest.md" \
+    "design_records=$STATE_DIR/artifacts/design-records.json" "test_author_records=$STATE_DIR/artifacts/test-author-records.json"
 
 # test-author's finding for build, by its own writer: build answers it.
 _fid=""; ( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _fid "$STATE_DIR/artifacts/test-author-records.json" test-author finding TAFAIL "tests/a-test.sh fails on the new code" '{"about": "DSSTEP-1", "fix": "change"}' >/dev/null; printf '%s' "$_fid" > "$TEST_TEMP_DIR/fid" )
@@ -133,7 +133,7 @@ export ZBUILD_EVENTS_DIR="$ZBUILD_EVENTS_DIR" ZBUILD_EVENTS_JSONL="$ZBUILD_EVENT
 export ZBUILD_EVENT_SCHEMA="$ZBUILD_EVENT_SCHEMA" ZBUILD_STATE_DIR="$ZBUILD_STATE_DIR"
 export ZBUILD_MODELS_FILE="$ZBUILD_MODELS_FILE" ZBUILD_RUN_ID="$ZBUILD_RUN_ID" ZBUILD_ISSUE="$ZBUILD_ISSUE"
 export ZBUILD_REPO_ROOT="$REPO" HOME="$HOME" PATH="$PATH" ZB_PROMPT_COPY="$ZB_PROMPT_COPY" FAKE_FID="$FAKE_FID" ZBUILD_STAGE_TRY=1
-export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER"
+export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER" ZBUILD_STAGE_RECORDS="$ZBUILD_STAGE_RECORDS"
 load_template "$TEST_TEMP_DIR/template.yaml"
 export ZBUILD_CURRENT_STAGE=build
 build_stage_run "ignored" "$STATE_FILE"

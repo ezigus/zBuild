@@ -156,7 +156,8 @@ export HOME="$HOME"
 export ZBUILD_SCOPE_OVERRIDE=1
 export PATH="$PATH"
 export MARK_FILE="$MARK_FILE"
-export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER"
+# The index lists no records file: the dispatch hands on an empty list.
+export ZBUILD_STAGE_INPUTS="$STAGE_INPUTS_DRIVER" ZBUILD_STAGE_RECORDS=""
 
 load_template "$TEST_TEMP_DIR/template.yaml"
 export ZBUILD_CURRENT_STAGE=build

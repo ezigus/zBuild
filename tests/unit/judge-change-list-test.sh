@@ -89,8 +89,7 @@ _ia_inputs() {   # <dir>
 }
 _ia_inputs "$IN"
 zb_test_test_run_output "$IN" pass 1 0 >/dev/null
-jq -n --arg r "$IN/intake-records.json" --arg i "$IN/intake-result.json" --arg d "$IN/design-records.json" --arg t "$IN/test-results.json" \
-    '{inputs: {r: $r, a: $i, b: $d, d: $t}}' > "$S/stage-inputs.json"
+zb_test_stage_index "$S/stage-inputs.json" "intake_records=$IN/intake-records.json" "intake_result=$IN/intake-result.json" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A"
 _ia() { : > "$PROMPT"; ( cd "$G" && issue_acceptance_run issue-acceptance "$S/pipeline-state.json" ) >/dev/null 2>&1; }
 ANSWER='RQLINE-1: holds — each line is printed once'
@@ -167,8 +166,7 @@ printf '{}' > "$N/pipeline-state.json"
 _ia_inputs "$NIN"
 printf '%s\n' 'diff --git a/p.sh b/p.sh' '+PATCH_LINE_ADDED' > "$NIN/diff.patch"
 zb_test_change_record "$NIN" > /dev/null
-jq -n --arg r "$NIN/intake-records.json" --arg i "$NIN/intake-result.json" --arg d "$NIN/design-records.json" --arg p "$NIN/diff.patch" \
-    '{inputs: {r: $r, a: $i, b: $d, c: $p}}' > "$N/stage-inputs.json"
+zb_test_stage_index "$N/stage-inputs.json" "intake_records=$NIN/intake-records.json" "intake_result=$NIN/intake-result.json" "design_records=$NIN/design-records.json" "diff_patch=$NIN/diff.patch"
 ANSWER='RQLINE-1: holds — each line is printed once'
 ( export ZBUILD_STAGE_INPUTS="$N/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$NA" ZBUILD_REPO_ROOT="$N"
   cd "$N" && issue_acceptance_run issue-acceptance "$N/pipeline-state.json" ) >/dev/null 2>&1

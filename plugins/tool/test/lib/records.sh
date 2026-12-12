@@ -76,18 +76,23 @@ _test_records_write() {
     # The other stages' records (test records name their file, change records
     # theirs): what a failure is about. Read by the same jq.
     # Only those the input index names (audit B: F29).
+    # One that cannot be read stops the write, named (a file it cannot use,
+    # rc 2): never read as no records, so a failure is never about nothing.
     local -a oth=() _ofs=(); local _o _n=0
-    zb_stage_index_records_v _ofs "$art"
+    zb_stage_index_records_v _ofs "$art" || { printf 'record-file: %s\n' "$_ZB_ABOUT_WHY" >&2; return 2; }
     for _o in ${_ofs[@]+"${_ofs[@]}"}; do
-        [[ -r "$_o" && "$_o" != "$rec" ]] || continue
-        oth+=(--rawfile "o$_n" "$_o"); _n=$((_n + 1))
+        [[ "$_o" != "$rec" ]] || continue
+        [[ -r "$_o" ]] || { printf 'record-file: the records file %s cannot be read\n' "$_o" >&2; return 2; }
+        oth+=(--rawfile "o$_n" "$_o" --arg "p$_n" "$_o"); _n=$((_n + 1))
     done
     # #2677 R2: the kinds test states its status on (its manifest's sees:), and
     # their closed states, from the kinds' rules.
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
-      ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
+      ([range(0; $no) | . as $i | $ARGS.named["o\($i)"] | (fromjson? // null)
+        | if (type == "object") and ((.records // []) | type == "array") then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end
+        | (.records // [])[] | objects]) as $oth
       # The one record a failure is about (audit A2): the id the acceptance
       # check names, else the test record of its file, else the change record
       # of what it points at, else none: never one guessed. It names every
@@ -179,7 +184,7 @@ _test_records_write() {
          else empty end) ]
       # A file that is no records file is still given to the write, which
       # refuses it: never taken as nothing to change.
-      | if $bad then "BAD \(tojson)" else tojson end')" || return 3
+      | if $bad then "BAD \(tojson)" else tojson end')" || { _n=$?; (( _n == 7 )) && return 2; return 3; }
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi
     zb_rec_apply "$rec" "$stage" "$ops" > /dev/null

@@ -47,7 +47,7 @@ _ia_hold() {
     # only when the reply raises a finding, read after it by this one jq.
     local -a _rf=()
     if [[ "$1" == *'"op":"new"'* ]]; then
-        zb_stage_index_records_v _rf "${_IA_ART:-}"
+        zb_stage_index_records_v _rf "${_IA_ART:-}" || { _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'

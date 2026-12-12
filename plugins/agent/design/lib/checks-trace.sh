@@ -40,7 +40,7 @@ _dck_trace_plain() {
     id="${rest%% *}"; third="${rest#* }"; third="${third%% *}"
     case "$1" in
         SPEC_COVERS_NOTHING*)
-            zb_trace_finding_v m "$id, which covers no requirement," "requirement intake listed" "the issue, with a requirement intake lists,"
+            zb_trace_finding_v m "$id, which covers no requirement," "requirement intake listed" requirement
             printf '%s: give it requirements: <the id of the requirement it delivers>, or remove the SPEC' "$m" ;;
         SPEC_COVERS_UNKNOWN*)
             printf '%s covers %s, which is not a requirement or limit intake listed — name in its requirements: the requirement it delivers, or remove the SPEC: a SPEC traces to what intake listed' "$id" "$third" ;;

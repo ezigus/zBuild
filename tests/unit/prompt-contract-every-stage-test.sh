@@ -114,7 +114,7 @@ _fixture() {
     printf '%s\n' '{"schema_version":1,"title":"t","goal":"g","steps":[{"id":"s1","description":"d","files":["foo.sh"],"estimated_lines":5}],"estimated_total_lines":5,"notes":""}' > "$ad/plan.json"
     zb_test_design "$ad" $'DSRSLT: proposed — the stage writes its result on every exit\ntype: spec\ntag: code\nrequirements: RQRSLT-1\nparts: When: it runs\nparts: Then: its result is written\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none' >/dev/null
     zb_test_requirements "$fix/req" '{"requirements":[{"id":"RQRSLT-1","text":"make the stage write its result"}]}' >/dev/null
-    jq -n --arg d "$ad/design-records.json" --arg r "$fix/req/intake-records.json" '{inputs: {d: $d, r: $r}}' > "$fix/state/stage-inputs.json"
+    zb_test_stage_index "$fix/state/stage-inputs.json" "design_records=$ad/design-records.json" "intake_records=$fix/req/intake-records.json"
     export ZBUILD_STAGE_INPUTS="$fix/state/stage-inputs.json"
     printf '%s' "$ad"
 }
@@ -164,8 +164,8 @@ _c_issue_acceptance() { ( ad="$(_fixture issue-acceptance)"; sd="${ad%/artifacts
     zb_test_issue_output "$sd" "ISSUE-TEXT: make the stage write its result" >/dev/null
     printf 'diff --git a/foo.sh b/foo.sh\n' > "$ad/d.patch"
     # #2679: it judges intake's requirements, from intake's records.
-    jq -n --arg g "$sd/intake-result.json" --arg d "$ad/design-records.json" --arg p "$ad/d.patch" --arg r "${sd%/state}/req/intake-records.json" \
-        '{schema_version:2, stage:"issue-acceptance", inputs:{a:$g, b:$d, c:$p, r:$r}}' > "$sd/idx.json"
+    zb_test_stage_index "$sd/idx.json" "intake_result=$sd/intake-result.json" "design_records=$ad/design-records.json" \
+        "diff_patch=$ad/d.patch" "intake_records=${sd%/state}/req/intake-records.json"
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/issue-acceptance.txt"; return 1; }
     ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \
@@ -177,8 +177,7 @@ _c_issue_check() { ( ad="$(_fixture issue-check)"; sd="${ad%/artifacts}"
       _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
           if [[ "$2" == *"check the list of requirements"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQRSLT: open — the stage writes its result\nsource: RQTEXT-1:1'; fi; return 0; }
       _intake_write_requirements "$sd" '{"title":"Result","body":"ISSUE-TEXT: make the stage write its result"}' ) >/dev/null 2>&1
-    jq -n --arg g "$sd/intake-result.json" --arg r "$sd/intake-records.json" \
-        '{schema_version:2, stage:"issue-check", inputs:{a:$g, r:$r}}' > "$sd/idx.json"
+    zb_test_stage_index "$sd/idx.json" "intake_result=$sd/intake-result.json" "intake_records=$sd/intake-records.json"
     source "$REPO_ROOT/plugins/agent/issue-check/plugin.sh" >/dev/null 2>&1
     route_to_model() { printf '%s' "$2" > "$RAW/issue-check.txt"; return 1; }
     ZBUILD_STAGE_INPUTS="$sd/idx.json" ZBUILD_ARTIFACT_DIR="$ad" ZBUILD_REPO_ROOT="${sd%/state}" \

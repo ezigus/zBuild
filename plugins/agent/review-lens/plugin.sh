@@ -266,7 +266,7 @@ _review_lens_run_inner() {
     local body="" n=0; [[ "$_rl_data" =~ \"open_findings\":([0-9]+) ]] && n="${BASH_REMATCH[1]}"
     # A finding the check knocked down is named, with why: a person sees what
     # no stage is sent (#2552 K10).
-    [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == "overturned")
+    [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == rec_knockedto)
         | "- knocked down: \(.text | split(" — ACCEPTED IF:")[0]) — \(.history[-1].text // "")"]
         + [.records[]? | select(rec_isfinding and rec_live)
         | if .fields.type == "suspicion" then (.fields.quote // "") as $q
