@@ -37,7 +37,9 @@ cycle_dispatch_stage() {
     local stage="$1" v=pass r="checked it"
     [[ "$stage" == gate-a ]] && { v=fail; r="two problems found"; }
     _CYCLE_DISPATCH_VERDICT="$v"; _CYCLE_DISPATCH_REASON="$r"
-    [[ "$v" == fail ]] && _CYCLE_DISPATCH_STATUS="failed" || _CYCLE_DISPATCH_STATUS="complete"
+    # gate-a finished and judged its work fail (audit C2: a stage that broke
+    # leaves its round not done; this one did not break).
+    _CYCLE_DISPATCH_STATUS="complete"
     return 0
 }
 
