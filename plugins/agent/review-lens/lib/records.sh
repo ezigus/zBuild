@@ -163,7 +163,7 @@ _rl_check_hold() {
         | reduce .[] as $o ({ops: [], hard: [], seen: {}, over: []};
             if ($o.op == "move") and (($shown | index($o.id)) != null) and ($o.to | IN("confirmed", "overturned", "closed")) then
               .seen[$o.id] = true
-              | ($rc[$o.id].state // "open") as $now
+              | ($rc[$o.id].state // rec_initial) as $now
               | if $o.to == "confirmed" and $now == "confirmed" then .
                 elif $o.to == "overturned" and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is overturned with no quote: quote: <file> | <the line that shows it cannot happen>"]
                 elif $o.to == "overturned" then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end

@@ -85,6 +85,7 @@ _one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.kind | IN("finding", "test")
 _one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(."kind" == ("finding"))'"'"''; assert_eq "[RR9] ...a quoted key, a bracketed name" "1" "$_rc"
 _one "plugins/agent/user/lib/a.sh" 'jq '"'"'.kind as $k | select($k == "finding")'"'"''; assert_eq "[RR9] ...through a variable" "1" "$_rc"
 _one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.fields.type == "finding")'"'"''; assert_eq "[RR9] a finding type is no kind: passes" "0" "$_rc"
+_one "plugins/agent/user/lib/a.sh" 'jq '"'"'select(.kind == "test" or .fields.type == "finding")'"'"''; assert_eq "[RR9] ...on a line that also says kind" "0" "$_rc"
 R0="$TEST_TEMP_DIR/r0"; mkdir -p "$R0/config/records" "$R0/plugins/agent/u/lib" "$R0/scripts/lib" "$R0/core"
 cp "$REPO_ROOT/config/records/finding.json" "$R0/config/records/"; printf 'id: u\n' > "$R0/plugins/agent/u/manifest.yaml"
 printf 'jq %s\n' "'select(.kind == \"finding\")'" > "$R0/plugins/agent/u/lib/a.sh"

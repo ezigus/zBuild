@@ -45,6 +45,8 @@ done
 # never a variable ($fix) or a function (fix ==) of that name.
 entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
 keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
+# A finding's type: .type compared, or the key type: in an object.
+typre='((\.type[[:space:]]*(==|!=)|(^|[{,[:space:]])type[[:space:]]*:)[[:space:]]*\\?"[a-z-]+\\?")'
 # The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
 # its name and states are the kinds' definitions' (audit A2, ADR-077). Its
 # name is the definition whose about holds an id.
@@ -66,6 +68,7 @@ if [[ -n "$fk" ]]; then
         line="${h#*:}"; line="${line#*:}"
         while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
         while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
+        while [[ "$line" =~ $typre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
         [[ "$line" =~ \\?\"$fk\\?\" ]] || continue
         fseen[$rel]=1
         printf 'lint-record-readers: %s names the finding kind: read it with rec_isfinding (and its states with rec_live, rec_closeto; ZB_REC_JQ)\n' "$rel" >&2
