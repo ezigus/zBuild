@@ -315,6 +315,14 @@ _t14=""; zb_rec_new_v _t14 "$A14/test-author-records.json" test-author test TATE
 export ZBUILD_STAGE_TRY=142; _f13 "$A14"
 assert_eq "[R14] once its file has a test record, the failure is about it: another claim, so a new record; the one about the change closes" \
     "TEKXX-1 closed BUWORK-1|TEKXX-2 open $_t14" "$(_st "$A14")"
+_f14u() { _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": false, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+    _test_records_write test "$1" "$1/test-results.json"; }
+A14u="$TEST_TEMP_DIR/r14u"; mkdir -p "$A14u"
+export ZBUILD_STAGE_TRY=143; _f14u "$A14u"; _withchange "$A14u"
+export ZBUILD_STAGE_TRY=144; _f14u "$A14u"
+assert_eq "[R14] ...in a file that did not run to its end too: the new claim replaces the old, one open" \
+    "TEKXX-1 closed null|TEKXX-2 open BUWORK-1" "$(_st "$A14u")"
 A15="$TEST_TEMP_DIR/r15"; mkdir -p "$A15"; _withchange "$A15"
 _test_write_result "$A15/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=151; _TEST_AG=()

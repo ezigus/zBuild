@@ -141,6 +141,9 @@ _test_records_write() {
       [$have[] | select(rec_isfinding)] as $mine
       | [$wantx[] | {w: ., n: newop} | . + {r: (.n | f_same($mine))}] as $match
       | [$match[] | .r.id // empty] as $kept
+      # A live one whose quote (its file and check) a new claim now holds is
+      # replaced by it: one finding per failure (as issue-check replaces).
+      | [$match[] | select(.r == null) | .n.fields.quote] as $requoted
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
           | if ((.fields | objects | .source) // "") == "acceptance"
             then $agran == "1" and (($agskip | split("\u001f")) as $sk | ($sk | index("*")) == null and ($sk | index($f)) == null)
@@ -154,7 +157,8 @@ _test_records_write() {
           | if $r == null then .n
             else (.n | rec_raise($mine)),
                  (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),
-        ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not) | select(seenpass)
+        ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
+          | select(seenpass or (($requoted | index($h.fields.quote // "")) != null))
           | {op: "move", id: .id, to: rec_closeto, at: .state}),
         # Its status on each open test and change once the suite ran to its
         # end: holds, unless a failing check of this try is about it (that
