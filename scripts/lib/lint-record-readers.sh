@@ -81,7 +81,8 @@ fi
 # B, ADR-077). Definitions it cannot read fail the lint, said so.
 fst="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".json")), value: .}] | from_entries
     | . as $d | (keys[]) as $k | select($d[$k].fields.about.holds == "id")
-    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique) | join("|")' \
+    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique)
+    | map(gsub("(?<c>[][.+*?^$(){}|\\\\])"; "\\\(.c)")) | join("|")' \
     "$ROOT"/config/records/*.json 2>/dev/null)" || {
     printf "lint-record-readers: cannot read the kinds' definitions (%s/config/records): every file must be JSON\n" "$ROOT" >&2
     bad=$((bad + 1)); fst=""; }

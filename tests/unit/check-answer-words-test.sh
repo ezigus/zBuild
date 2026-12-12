@@ -123,6 +123,11 @@ for _sp in "select(\"overturned\" == .state)"; do
 done
 printf 'x() { jq %s; }\n' "'.closed // [] | select(.state == rec_closeto)'" > "$LR/plugins/agent/x/lib/a.sh"
 assert_eq "[CW4] the definitions' key closed passes" "0" "$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" > /dev/null 2>&1; echo $?)"
+# A state name is matched as its own words: one with a regex character in it
+# (a dot) matches only itself (CI review on #2730).
+jq '.states += ["re.opened"]' "$REPO_ROOT/config/records/finding.json" > "$LR/config/records/finding.json"
+printf 'x() { jq %s; }\n' "'select(.state == \"rexopened\")'" > "$LR/plugins/agent/x/lib/a.sh"
+assert_eq "[CW4] a state with a dot matches only itself" "0" "$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" > /dev/null 2>&1; echo $?)"
 # Definitions it cannot read fail the lint, said so — never a quiet pass.
 printf '{' > "$LR/config/records/finding.json"
 _l4="$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" 2>&1)"; _r4=$?

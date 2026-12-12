@@ -248,10 +248,8 @@ _plugin_hook_call_once() {
                 local _cl_s="" _cl_t=""; zb_call_limits_v _cl_s _cl_t "$ZBUILD_CURRENT_STAGE" 2>/dev/null
                 [[ "$_cl_s" =~ ^[0-9]+$ && "$_cl_t" =~ ^[0-9]+$ ]] && ZBUILD_CALL_LIMITS="$ZBUILD_CURRENT_STAGE $_cl_s $_cl_t"
             fi
-            # Both written in this shell, and both use one producer index
-            # (ADR-065 §5, round 9: each was its own $( ) before).
-            # The index, each kind's reader (decided 2026-12-07) and the
-            # index's records files (audit B: F29), one call.
+            # The index, each kind's reader and the index's records files, in
+            # this shell from one producer index (ADR-065 §5; audit B: F29).
             _inputs_stage_env "$ZBUILD_CURRENT_STAGE" "$_ir_proot" "$_ir_state" 2>/dev/null || true
             if declare -F stage_blocks_write_v >/dev/null 2>&1; then
                 local _sb_repo="${ZBUILD_REPO_ROOT:-$(git rev-parse --show-toplevel 2>/dev/null || pwd)}"
