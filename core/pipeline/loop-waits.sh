@@ -106,3 +106,35 @@ zb_run_open_v() {
     done <<< "$_ZB_LW_NOBODY"
     return 0
 }
+
+# zb_stage_failed <plugins_root> <state_dir> <status> <verdict> <stage…> — rc 0
+# when the stage failed (audit C2, decided with the user 2026-12-12): it broke
+# — it did not finish (<status> not complete) or its output could not be used
+# (<verdict> error, or a word no stage judges with) — or something open waits
+# on it, or on a stage in it when it is a loop. Its pass or fail is never
+# read. Why in _ZB_STAGE_FAILED_WHY; rc 1, empty, when it did not fail. One
+# rule for requires:, a stage outside any loop and stop_run_on_fail.
+zb_stage_failed() {
+    local _zsf_root="$1" _zsf_sd="$2" _zsf_st="$3" _zsf_v="$4" _zsf_s _zsf_w=""
+    shift 4
+    _ZB_STAGE_FAILED_WHY=""
+    if [[ "$_zsf_st" != complete ]]; then
+        _ZB_STAGE_FAILED_WHY="it did not finish${_zsf_st:+ ($_zsf_st)}"; return 0
+    fi
+    case "${_zsf_v:-pass}" in
+        pass|fail|warn|complete) ;;
+        *) _ZB_STAGE_FAILED_WHY="its output could not be used ($_zsf_v)"; return 0 ;;
+    esac
+    local -a _zsf_leaves=()
+    for _zsf_s in "$@"; do
+        local -a _zsf_l=()
+        declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _zsf_l "$_zsf_s"
+        (( ${#_zsf_l[@]} )) && _zsf_leaves+=("${_zsf_l[@]}") || _zsf_leaves+=("$_zsf_s")
+    done
+    if ! zb_loop_waits_v _zsf_w "$_zsf_root" "$_zsf_sd" "${_zsf_leaves[@]}"; then
+        _ZB_STAGE_FAILED_WHY="${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0
+    fi
+    [[ -n "$_zsf_w" ]] || return 1
+    _ZB_STAGE_FAILED_WHY="still waiting on it: ${_zsf_w//$'\n'/; }"
+    return 0
+}

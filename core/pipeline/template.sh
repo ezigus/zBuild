@@ -122,18 +122,14 @@ load_template() {
     export _TPL_PR_DRAFT
 
     # Scrub ALL _TPL_STAGE_BLOCKING_<id> exports at load-entry, unconditionally.
-    # BL| rows are emitted only for stages that declare blocking:, so any stale export —
-    # left by a prior load_template call, by a stage that is absent from this
-    # template's flow entirely, OR inherited from the process environment on a
-    # cold-start first load — would otherwise survive and mis-mark a non-blocking
-    # stage as blocking (ADR-013, issue #952 follow-up to #863). Iterating over
-    # the prior _TPL_STAGES was a no-op on the first load; prefix expansion over
-    # the live environment closes that cold-start gap.
+    # A stale export — from a prior load_template, a stage absent from this
+    # flow, or the process environment on a cold start — would otherwise
+    # survive and mis-mark a stage (ADR-013, #952): cleared by prefix.
     local _stale_bl
-    for _stale_bl in "${!_TPL_STAGE_BLOCKING_@}" "${!_TPL_STAGE_FAIL_ON_@}" "${!_TPL_CYCLE_STOP_RUN_@}" "${!_TPL_STAGE_REQUIRES_@}"; do
+    for _stale_bl in "${!_TPL_STAGE_BLOCKING_@}" "${!_TPL_STAGE_FAIL_ON_@}" "${!_TPL_CYCLE_STOP_RUN_@}" "${!_TPL_STAGE_REQUIRES_@}" "${!_TPL_REQUIRES_ALL_@}"; do
         # Defensive: only unset well-formed identifier names ([A-Za-z0-9_]+),
         # never a name assembled from unvalidated input.
-        [[ "$_stale_bl" =~ ^_TPL_(STAGE_BLOCKING|STAGE_FAIL_ON|CYCLE_STOP_RUN|STAGE_REQUIRES)_[A-Za-z0-9_]+$ ]] || continue
+        [[ "$_stale_bl" =~ ^_TPL_(STAGE_BLOCKING|STAGE_FAIL_ON|CYCLE_STOP_RUN|STAGE_REQUIRES|REQUIRES_ALL)_[A-Za-z0-9_]+$ ]] || continue
         unset "$_stale_bl"
     done
 
@@ -1278,13 +1274,14 @@ _tpl_build_dispatch_units() {
     done
     # #2611 (ADR-068 §3): a stage requires only units the flow runs before it;
     # `all` is every one of them — #2614: but one marked not blocking
-    # (`blocking: false`, as hydrate is), whose failure holds nothing back.
+    # (`blocking: false`, as hydrate is) — and nothing open in the run (C2).
     local _rq_u _rq_id _rq_v _rq_n _rq_seen=" " _rq_blk=" " _rq_all _rq_bl
     for _rq_u in "${_TPL_DISPATCH_UNITS[@]}"; do
         _rq_id="${_rq_u#*:}"; _rq_v="_TPL_STAGE_REQUIRES_${_rq_id//-/_}"
         if [[ "${!_rq_v:-}" == all ]]; then
             _rq_all="${_rq_blk# }"; _rq_all="${_rq_all% }"
             printf -v "$_rq_v" '%s' "$_rq_all"; export "${_rq_v?}"
+            printf -v "_TPL_REQUIRES_ALL_${_rq_id//-/_}" '%s' 1; export "_TPL_REQUIRES_ALL_${_rq_id//-/_}"
         fi
         for _rq_n in ${!_rq_v:-}; do
             if [[ "$_rq_seen" != *" $_rq_n "* ]]; then

@@ -19,15 +19,22 @@
 #   RQ9 [change] a unit another process recorded is read from the state file
 #                (the memory of this shell's writes holds only its own)
 #   RQ6 [change] `requires: all` means every earlier top-level unit; a stage
-#                that failed without ending the run is not met
+#                that failed without ending the run is not met — failed by the
+#                one rule (audit C2): it broke, or something open waits on it
 #   RQ10 [change] (#2614, ADR-068 §3) a stage marked as not blocking
 #                (`blocking: false`, as hydrate is) is not part of `requires:
 #                all`: its failure never holds back a later stage
-#   RQ4 [change] the gate: every required stage complete with a pass → met,
+#   RQ4 [change] the gate: every required stage that did not fail → met (audit
+#                C2: a stage that judged its work "fail" with nothing waiting
+#                on it did not fail; one whose output could not be used, or
+#                with an open record waiting on it, did),
 #                and the stage is told (ZBUILD_STAGE_REQUIRES_MET=yes); one not
 #                → the run ends, failed, naming it; no requires: → nothing to
 #                meet, and the stage is not told it was met
 #   RQ5 [change] the runner asks the gate before each top-level unit
+#   RQ11 [change] (audit C2, ADR-077) `requires: all` is met only when nothing
+#                is open in the run — a finding no stage of the run can take
+#                holds it too, though it waits on no stage
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -35,14 +42,24 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
-print_test_header "a stage requires earlier stages to have passed (#2611)"
+print_test_header "a stage requires earlier stages not to have failed (#2611, audit C2)"
 setup_test_env "stage-requires"
+export ZBUILD_RUN_ID="run-rq" ZBUILD_STAGE_TRY=1 ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 # shellcheck source=../../core/pipeline/template.sh
 source "$REPO_ROOT/core/pipeline/template.sh"
 # shellcheck source=../../core/pipeline/state_helpers.sh
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 # shellcheck source=../../scripts/lib/stage-requires.sh
 source "$REPO_ROOT/scripts/lib/stage-requires.sh"
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+# _waits_on_build — an open finding build's own check raised: it waits on build.
+_waits_on_build() {
+    local _a="$TEST_TEMP_DIR/artifacts" _c _f=""; mkdir -p "$_a"
+    _c="$(zb_test_change_record "$_a" core/x.sh)"
+    zb_rec_new_v _f "$_a/build-records.json" build finding BUSTEP "step 2 not done" \
+        "$(jq -cn --arg i "$_c" '{about: $i, fix: "change"}')" > /dev/null
+}
 
 _tpl() {   # _tpl <file> <requires line for pr>
     cat > "$1" <<EOF
@@ -119,7 +136,10 @@ for _s in intake build; do _update_stage_status "$SF6" "$_s" complete >/dev/null
 _zbuild_state_set_stage_verdict "$SF6" intake pass >/dev/null 2>&1
 _zbuild_state_set_stage_verdict "$SF6" build fail >/dev/null 2>&1
 rc=0; stage_requires_gate "$SF6" pr || rc=$?
-assert_eq "[RQ6] a stage that failed and did not end the run → not met" "build" "${_STAGE_REQUIRES_UNMET:-}"
+assert_eq "[RQ6] a stage that judged its work fail, nothing waiting on it → met" "0|" "$rc|${_STAGE_REQUIRES_UNMET:-}"
+_zbuild_state_set_stage_verdict "$SF6" build error >/dev/null 2>&1
+rc=0; stage_requires_gate "$SF6" pr || rc=$?
+assert_eq "[RQ6] a stage whose output could not be used, not ending the run → not met" "build" "${_STAGE_REQUIRES_UNMET:-}"
 
 print_test_section "RQ10: a stage that is not blocking is not required by all (#2614)"
 T10="$TEST_TEMP_DIR/rq10.yaml"; _tpl "$T10" "  requires: all"
@@ -154,10 +174,15 @@ assert_eq "[RQ4] both passed → met" "0" "$rc"
 assert_eq "[RQ4] ...and the stage is told" "yes" "${ZBUILD_STAGE_REQUIRES_MET:-unset}"
 _zbuild_state_set_stage_verdict "$SF" build fail >/dev/null 2>&1
 rc=0; stage_requires_gate "$SF" pr || rc=$?
-assert_eq "[RQ4] build failed → not met" "1" "$rc"
-assert_eq "[RQ4] ...the unmet names it" "build" "${_STAGE_REQUIRES_UNMET:-}"
-assert_eq "[RQ4] ...and the stage is not told it was met" "unset" "${ZBUILD_STAGE_REQUIRES_MET:-unset}"
+assert_eq "[RQ4] build judged fail, nothing waits on it → met" "0" "$rc"
 _zbuild_state_set_stage_verdict "$SF" build pass >/dev/null 2>&1
+_waits_on_build
+rc=0; stage_requires_gate "$SF" pr || rc=$?
+assert_eq "[RQ4] build passed but an open finding waits on it → not met" "1" "$rc"
+assert_eq "[RQ4] ...the unmet names it" "build" "${_STAGE_REQUIRES_UNMET:-}"
+assert_contains "[RQ4] ...and why: the record" "${_STAGE_REQUIRES_WHY:-}" "BUSTEP-1"
+assert_eq "[RQ4] ...and the stage is not told it was met" "unset" "${ZBUILD_STAGE_REQUIRES_MET:-unset}"
+mv "$TEST_TEMP_DIR/artifacts" "$TEST_TEMP_DIR/artifacts-rq4"
 _update_stage_status "$SF" intake failed >/dev/null 2>&1
 rc=0; stage_requires_gate "$SF" pr || rc=$?
 assert_eq "[RQ4] intake not complete → not met" "intake" "${_STAGE_REQUIRES_UNMET:-}"
@@ -166,19 +191,40 @@ rc=0; stage_requires_gate "$SF" build || rc=$?
 assert_eq "[RQ4] no requires: → nothing to meet" "0" "$rc"
 assert_eq "[RQ4] ...and the stage is not told it was met" "unset" "${ZBUILD_STAGE_REQUIRES_MET:-unset}"
 
+print_test_section "RQ11: requires: all — nothing open in the run (audit C2)"
+SF11="$TEST_TEMP_DIR/s11/pipeline-state.json"; mkdir -p "$TEST_TEMP_DIR/s11/artifacts"
+jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}}' > "$SF11"
+for _s in intake build; do
+    _update_stage_status "$SF11" "$_s" complete >/dev/null 2>&1; _zbuild_state_set_stage_verdict "$SF11" "$_s" pass >/dev/null 2>&1
+done
+# A finding about a test record, where no stage of the run creates tests (no
+# test-author): the record-view's targets give it no stage — for a person.
+_c11=""; zb_test_record_stages tester:TS:test
+zb_rec_new_v _c11 "$TEST_TEMP_DIR/s11/artifacts/tester-records.json" tester test TSFLAG "the flag prints its value" > /dev/null; _f11=""
+zb_rec_new_v _f11 "$TEST_TEMP_DIR/s11/artifacts/build-records.json" build finding BUNOTE "the flag has no test" \
+    "$(jq -cn --arg i "$_c11" '{about: $i, fix: "test"}')" > /dev/null
+assert_eq "[RQ11] (setup) the finding is written" "BUNOTE-1" "$_f11"
+load_template "$T1" >/dev/null 2>&1
+rc=0; stage_requires_gate "$SF11" pr || rc=$?
+assert_eq "[RQ11] (guard) a finding no stage of the run can take waits on no stage: [intake, build] are met" "0" "$rc"
+load_template "$T6" >/dev/null 2>&1
+rc=0; stage_requires_gate "$SF11" pr || rc=$?
+assert_eq "[RQ11] requires: all with that finding open in the run → not met" "1" "$rc"
+assert_contains "[RQ11] ...and why: the record" "${_STAGE_REQUIRES_WHY:-}" "BUNOTE-1"
+
 print_test_section "RQ7: a required unit that did not pass ends the run at once"
 load_template "$T6" >/dev/null 2>&1
 SF7="$TEST_TEMP_DIR/state7.json"
 jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}}' > "$SF7"
 _update_stage_status "$SF7" intake complete >/dev/null 2>&1
-_zbuild_state_set_stage_verdict "$SF7" intake fail >/dev/null 2>&1
+_zbuild_state_set_stage_verdict "$SF7" intake error >/dev/null 2>&1
 rc=0; stage_requires_ahead "$SF7" 1 || rc=$?
 assert_eq "[RQ7] before build: intake failed, and pr requires it → stop now" "1" "$rc"
 assert_eq "[RQ7] ...naming the unit that requires it" "pr" "${_STAGE_REQUIRES_HELD:-}"
 assert_eq "[RQ7] ...and what it requires" "intake" "${_STAGE_REQUIRES_UNMET:-}"
-_zbuild_state_set_stage_verdict "$SF7" intake pass >/dev/null 2>&1
+_zbuild_state_set_stage_verdict "$SF7" intake fail >/dev/null 2>&1
 rc=0; stage_requires_ahead "$SF7" 1 || rc=$?
-assert_eq "[RQ7] intake passed → go on" "0" "$rc"
+assert_eq "[RQ7] intake judged fail, nothing waits on it → go on" "0" "$rc"
 rc=0; stage_requires_ahead "$SF7" 0 || rc=$?
 assert_eq "[RQ7] nothing has run yet → go on" "0" "$rc"
 
@@ -187,7 +233,7 @@ load_template "$T6" >/dev/null 2>&1
 SF9="$TEST_TEMP_DIR/state9.json"
 jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}}' > "$SF9"
 ( _update_stage_status "$SF9" intake complete; _zbuild_state_set_stage_verdict "$SF9" intake pass
-  _update_stage_status "$SF9" build complete; _zbuild_state_set_stage_verdict "$SF9" build fail ) >/dev/null 2>&1
+  _update_stage_status "$SF9" build complete; _zbuild_state_set_stage_verdict "$SF9" build error ) >/dev/null 2>&1
 rc=0; stage_requires_gate "$SF9" pr || rc=$?
 assert_eq "[RQ9] written elsewhere: build failed → not met" "build" "${_STAGE_REQUIRES_UNMET:-}"
 ( _zbuild_state_set_stage_verdict "$SF9" build pass ) >/dev/null 2>&1

@@ -97,6 +97,10 @@ assert_contains "[O3] an interrupt names the signal" "$(run_end_words sigint 0)"
 # A leaf stage that reported a failure (#1798) says so, and names the word.
 assert_contains "[O3] a stage that reported a failure says so in words" \
     "$(run_end_words stage_failed:block 0)" "stopped: a stage reported that it failed (block)"
+# C2 (audit C2, ADR-077): a stage something open still waits on stopped the
+# run — it did not report that it failed, so the words do not say it did.
+assert_eq "[C2] a stage something open still waits on is named, in words" \
+    "stopped: plan left work open that still waits on it" "$(run_end_words stage_open:plan 0)"
 # R2 (#2582, ADR-054 §6, ADR-064): a stage that stopped the run is named, with
 # its own reason; never "the model could not be reached".
 _w4="$(run_end_words 'stage_stopped:pr:PR opened https://github.com/o/r/pull/7; merge refused: gh pr merge: Auto merge is not allowed' 0)"
@@ -127,7 +131,7 @@ assert_eq "[R3] no reason at all: stopped before finishing" "stopped before fini
 for _k in max_iterations blocking_member_failure "records_unreadable: the records file x cannot be read" \
           cycle_abort timed_out sigterm sigint \
           github_login_rejected aborted llm_rate_limited llm_unavailable scope_too_large out_of_tries:design \
-          stage_stopped:pr:merge-refused stage_failed:fail converged complete success config_invalid \
+          stage_stopped:pr:merge-refused stage_failed:fail stage_open:plan converged complete success config_invalid \
           contract_violation:missing_result contract_violation:malformed_json; do
     _wk="$(run_end_words "$_k" 0)"; _guard "$_wk"
     if [[ "$_wk" == *"${_k%%:*}"* ]]; then assert_fail "[R4] $_k is said in words, not shown" "$_wk"; else assert_pass "[R4] $_k is said in words, not shown"; fi

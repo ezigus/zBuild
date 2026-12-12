@@ -13,7 +13,11 @@
 # paths a leaf finishes on: the linear loop (flat flow) and the dispatch-unit
 # loop (a flow with a cycle, as every shipped template has).
 #
-# SPEC-1 [change]: outcome fail, or broken (a contract-3 result, #2366) → the
+# C2 [change] (audit C2, ADR-077): a stage failed when it broke, or something
+#   open still waits on it after its turn — not by its own pass or fail: one
+#   that says fail and leaves nothing open goes on; one that says pass and
+#   leaves a finding waiting on itself ends the run (stage_open:<stage>).
+# SPEC-1 [change]: outcome fail (with what it found left open, C2), or broken (a contract-3 result, #2366) → the
 #   run fails, the stage is `failed`, the run's end names what it reported, the
 #   next stage never runs, the runner exits non-zero. (Contract 2's other
 #   failing words — error, block, scope_violation, corrupt_diff — no longer
@@ -101,8 +105,18 @@ EOF
 # vl-leaf writes exactly VL_BODY (a whole result file), so a case can be a
 # contract-3 result, or bytes that are not a result at all. Its manifest is
 # rewritten per case: 3 declares contract 3.
+# VL_OPEN=1: it also leaves a finding open that waits on itself (it creates the
+# kind the finding asks for), written by the records library as a stage does.
 _vl_leaf() {  # <contract> [required]
-    _plugin vl-leaf "$1" '    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-result.json"; fi; return 0' "${2:-true}"
+    _plugin vl-leaf "$1" '    if [[ -n "${VL_OPEN:-}" ]]; then source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"; zb_test_hold_loop "$d" vl-leaf test open; fi
+    if [[ -n "${VL_BODY:-}" ]]; then printf "%s" "$VL_BODY" > "$d/vl-leaf-result.json"; fi; return 0' "${2:-true}"
+    # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
+    printf '%s\n' 'id_prefix: VL' 'records:' '  creates: [finding, test]' >> "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
+    sed -i.bak 's|^outputs:$|outputs:\
+  - id: vl_leaf_records\
+    path: ${artifact_dir}/vl-leaf-records.json\
+    type: records.json@2\
+    required: false|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
 }
 _plugin vl-noop 3 '    source "$STAGE_RESULT_LIB"; stage_result_write "$d/vl-noop-result.json" pass ok; return 0'
 _plugin vl-after 3 '    printf '"'"'ran\n'"'"' >> "${VL_AFTER_LOG:?}"
@@ -160,10 +174,16 @@ for _loop in "linear:leaf-verdict-halt:0" "units:leaf-verdict-halt-units:1"; do
 
     print_test_section "[SPEC-1][change] $_name loop — a failing verdict ends the run"
     _vl_leaf 3
-    for _w in fail broken; do
-        export VL_BODY; VL_BODY="$(_res "$_w")"
-        _expect_halt "SPEC-1 $_name $_w" "$_tpl" "$_cyc" "${_w/broken/error}"
-    done
+    # Audit C2 (ADR-077): failed is the one rule — it broke, or something open
+    # still waits on it after its turn. A fail the stage left open is one.
+    export VL_BODY VL_OPEN
+    VL_OPEN=1; VL_BODY="$(_res fail)"; _expect_halt "SPEC-1 $_name fail" "$_tpl" "$_cyc" "stage_open:vl-leaf"
+    VL_OPEN=""; VL_BODY="$(_res broken)"; _expect_halt "SPEC-1 $_name broken" "$_tpl" "$_cyc" "error"
+
+    print_test_section "[C2][change] $_name loop — failed is the records rule, not the stage's word"
+    VL_OPEN=""; VL_BODY="$(_res fail)"; _expect_goes_on "C2 $_name fail, nothing left open" "$_tpl" "$_cyc"
+    VL_OPEN=1; VL_BODY="$(_res pass)"; _expect_halt "C2 $_name pass, a finding still waits on it" "$_tpl" "$_cyc" "stage_open:vl-leaf"
+    VL_OPEN=""
 
     print_test_section "[SPEC-2][guard] $_name loop — a result that is not a verdict is not success"
     _vl_leaf 3
@@ -174,7 +194,8 @@ for _loop in "linear:leaf-verdict-halt:0" "units:leaf-verdict-halt-units:1"; do
 
     print_test_section "[SPEC-3][change] $_name loop — a stage marked blocking: false is advisory"
     _vl_leaf 3
-    VL_BODY="$(_res fail)"; _expect_goes_on "SPEC-3 $_name advisory fail" "$_tpl-advisory" "$_cyc"
+    # A stage that broke would end the run (SPEC-1); advisory, it does not.
+    VL_BODY="$(_res broken)"; _expect_goes_on "SPEC-3 $_name advisory fail" "$_tpl-advisory" "$_cyc"
 
     print_test_section "[SPEC-5][change] $_name loop — exit 0 with no result written ends the run (#1850)"
     VL_BODY=""; _expect_halt "SPEC-5 $_name absent required result" "$_tpl" "$_cyc" ""
@@ -185,6 +206,6 @@ for _loop in "linear:leaf-verdict-halt:0" "units:leaf-verdict-halt-units:1"; do
     print_test_section "[SPEC-4][guard] $_name loop — pass still completes"
     VL_BODY="$(_res pass)"; _expect_goes_on "SPEC-4 $_name pass" "$_tpl" "$_cyc"
 done
-unset VL_BODY
+unset VL_BODY VL_OPEN
 
 print_test_results

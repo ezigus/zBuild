@@ -12,6 +12,9 @@
 #             does not go round, and the run ends failed, naming the member
 # R2 [guard]  the same member fails but is not named: the later members run
 # R3 [guard]  the named member passes: the later members run
+# R12 [change] (audit C2, ADR-077) a named member that judged its work fail
+#             and left nothing open did not fail: the later members run
+# R13 [change] ...one that judged pass with a finding still waiting on it failed
 # R4 [change] a name that is not a member of the loop is refused at load
 #             (review on PR #2393: a typo would silently do nothing)
 # R9 [change] an inner loop the outer loop names, out of rounds on a round a
@@ -97,8 +100,8 @@ cycle_dispatch_stage() {
     local stage="$1" iter="$2"
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
-    [[ "$stage" == design && "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
-    [[ "$stage" == design ]] && _hold design "${DESIGN:-pass}" design-part
+    [[ "$stage" == design && "${DESIGN_VERDICT:-${DESIGN:-pass}}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+    [[ "$stage" == design ]] && _hold design "${DESIGN_HOLD:-${DESIGN:-pass}}" design-part
     return 0
 }
 
@@ -125,6 +128,14 @@ assert_contains "[R1] the stop is said, naming the member" \
     "$(grep 'cycle.run.stopped_on_fail' "$ZBUILD_EVENTS_JSONL" || true)" '"stage":"design"'
 assert_contains "[R1] the run's ending says so in words" \
     "$(run_end_words "out_of_tries:design" 0)" "design"
+
+# ── R12, R13 (audit C2) ──────────────────────────────────────────────────────
+DESIGN_VERDICT=fail DESIGN_HOLD=pass _run "$TPL_NAMED"
+assert_eq "[R12] design judged its work fail and left nothing open: build runs" "1" "$(_count build)"
+assert_eq "[R12] ...and the run goes on" "0" "$RUN_RC"
+DESIGN_VERDICT=pass DESIGN_HOLD=fail _run "$TPL_NAMED"
+assert_eq "[R13] design judged pass with a finding still waiting on it: build does not run" "0" "$(_count build)"
+assert_eq "[R13] ...the run ends failed, naming design" "1|out_of_tries:design" "$RUN_RC|${_CYCLE_LAST_TERMINATED_REASON:-}"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 DESIGN=fail _run "$TPL_PLAIN"
@@ -195,7 +206,10 @@ cycle_dispatch_stage() {
     n="$(grep -c "^$stage|" "$LOG")"
     case "$stage" in
         design) [[ "${DESIGN:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
-                _hold design "${DESIGN:-pass}" design-part ;;
+                _hold design "${DESIGN:-pass}" design-part
+                # design answers what build left for it, as the real design does
+                # (audit C2: a finding still waiting on it after its turn fails it).
+                [[ "${DESIGN:-pass}" == fail ]] || zb_test_answer_hold "$ART" design build ;;
         test)   [[ "${TEST:-pass}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
                 _hold test "${TEST:-pass}" change ;;
         build)  local _bw; _bw="$(cut -d, -f"$n" <<< "${BUILD:-pass}")"
