@@ -250,7 +250,7 @@ zb_rec_message() {
     printf '%s\n' "$_ZB_REC_VIEW_OUT"
 }
 
-# zb_stage_message_v <var> <by> <self> <sees> <makers> <seen> <all> <extra> <file…> —
+# zb_stage_message_v <var> <by> <self> <sees> <makers> <seen> <extra> <file…> —
 # the message the stage writing as <by> (its manifest id <self>) reads its
 # reply against, made by the one router (stagesel): it carries every record
 # Previous work draws for it and owes an answer to each finding of another
