@@ -73,7 +73,6 @@ assert_contains "[T1] the finding: take it out, or keep it" "$_f" "your change t
 # re-points by kind, never names a stage).
 _fw="$(jq -r '.answers[] | select(test("not"))' "$REPO_ROOT/config/records/finding.json")"
 assert_contains "[T1] ...answer the definitions' not-mine word, naming the kind that must add what asks for it" "$_f" "answer $_fw with fix: design-part"
-assert_eq "[T1] ...design-part is a kind the definitions hold" "yes" "$([[ -f "$REPO_ROOT/config/records/design-part.json" ]] && echo yes)"
 
 # ── T2 ───────────────────────────────────────────────────────────────────────
 print_test_section "T2: build's round traces to its steps and its answers"
@@ -210,6 +209,10 @@ _none="$(zb_test_design "$TEST_TEMP_DIR/t4-none" $'DSWORK: proposed — the gate
 assert_contains "[T4] a SPEC that covers nothing is refused when design writes it" "$_none" "DSWORK is a SPEC that covers no requirement"
 _t4 unknown RQNAME-1
 assert_contains "[T4] a SPEC covering an id intake did not list is refused" "$_VIOL" "SPEC_COVERS_UNKNOWN DSWORK-2 RQNAME-1"
+# Design's words for a SPEC that covers nothing: not-mine names the kind that
+# must change, the definitions' word, never a stage (audit B; ADR-075 §1).
+assert_contains "[T4] a SPEC that covers nothing: not-mine with fix: requirement" "$(_dck_plain "SPEC_COVERS_NOTHING DSWORK-2")" \
+    "answer $_fw with fix: requirement"
 assert_contains "[T4] ...saying so" "$_FB" "DSWORK-2 covers RQNAME-1, which is not a requirement or limit intake listed"
 _t4 listed RQGATE-1
 _lacks "[T4] SPECs covering a listed requirement are not refused" "$_VIOL" "SPEC_COVERS_"

@@ -18,6 +18,9 @@
 #              the index does not list never, even in the stage's folder
 # RI4 [change] a stage's message carries a record from a records file whose
 #              name does not end -records.json
+# RI5 [change] a records file cut short is still listed, so the stage that
+#              reads it stops naming it — never read as no records (the index
+#              leaves a damaged input out; a records file is not left out)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -128,6 +131,21 @@ print_test_section "RI4: the message carries a record from a file of its own nam
 _m4=""; _f4=()
 ZBUILD_STAGE_INPUTS="$_idx" ZBUILD_STAGE_RECORDS="$_HL" zb_stage_msg_v _m4 _f4 user "$PR/agent/user/manifest.yaml" "$A/user-own-records.json" > /dev/null 2>&1
 assert_contains "[RI4] the message carries the design part the user sees" "$(jq -c '.carries // .' <<< "$_m4" 2>/dev/null)" "$_p"
+
+print_test_section "RI5: a records file cut short is listed, and stops the stage"
+printf '{"schema":2,"by":"review-lens-tests","records":[' > "$A/lens-b-records.json"
+_r5i="" _r5r=""
+_inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1; _r5i="$ZBUILD_STAGE_INPUTS"; _r5r="$ZBUILD_STAGE_RECORDS"
+assert_contains "[RI5] the dispatch's list holds the file cut short" "$_r5r" "$_rp/lens-b-records.json"
+_m5=""; _f5=(); _ZB_ABOUT_WHY=""
+ZBUILD_STAGE_INPUTS="$_r5i" ZBUILD_STAGE_RECORDS="$_r5r" zb_stage_msg_v _m5 _f5 user "$PR/agent/user/manifest.yaml" "$A/user-own-records.json" > /dev/null 2>"$TEST_TEMP_DIR/e5"; _rc5=$?
+assert_eq "[RI5] the stage's message is refused" "1" "$(( _rc5 != 0 ))"
+assert_contains "[RI5] ...naming the file" "${_ZB_ABOUT_WHY}$(cat "$TEST_TEMP_DIR/e5")" "lens-b-records.json"
+# An empty one: a records file is never empty, so it too is listed and named.
+: > "$A/lens-b-records.json"
+_inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
+assert_contains "[RI5] an empty records file is listed too" "$ZBUILD_STAGE_RECORDS" "$_rp/lens-b-records.json"
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
 
 cleanup_test_env
 print_test_results

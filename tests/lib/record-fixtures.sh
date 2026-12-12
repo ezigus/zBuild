@@ -86,7 +86,8 @@ zb_test_stage_index() {
         _id="${_a%%=*}"; _p="${_a#*=}"
         [[ -n "${_typ[$_id]+x}" ]] || { echo "zb_test_stage_index: no manifest declares the output $_id" >&2; return 1; }
         _args+=("$_id" "$_p")
-        [[ "${_typ[$_id]}" == records.json@2 ]] && _recs+="${_recs:+$'\n'}$_p"
+        # As the engine's writer: a records file that is there, empty or not.
+        [[ "${_typ[$_id]}" == records.json@2 && -e "$_p" ]] && _recs+="${_recs:+$'\n'}$_p"
     done
     jq -n --arg recs "$_recs" '[$ARGS.positional | _nwise(2) | select(length == 2) | {key: .[0], value: .[1]}]
         | group_by(.key) | map({key: .[0].key, value: (if length > 1 then map(.value) else .[0].value end)}) | from_entries

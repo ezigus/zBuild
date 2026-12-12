@@ -224,6 +224,9 @@ _inputs_resolve_stage_v() {
         while IFS= read -r line; do
             # #2519: an empty file is empty — an errors log nothing failed into —
             # and is left out without a word; only a broken one is announced.
+            # A records file is listed even when empty or damaged: its reader
+            # stops the stage naming it, never reads it as no records (audit B).
+            [[ -n "$line" && -e "$line" && "${_IR_TYPE[$id]:-}" == records.json@2 ]] && recs+="${line}"$'\n'
             [[ -n "$line" && -s "$line" ]] || continue
             if _inputs_damaged "$line" "$id" "$state_dir/runtime/form-ok"; then
                 if declare -F eb_emit_event >/dev/null 2>&1; then
@@ -235,7 +238,6 @@ _inputs_resolve_stage_v() {
                 continue
             fi
             joined+="${line}"$'\x1f'
-            [[ "${_IR_TYPE[$id]:-}" == records.json@2 ]] && recs+="${line}"$'\n'
         done <<< "$paths"
         [[ -n "$joined" ]] || continue
         if [[ -n "${_IR_ISMAP[$id]:-}" ]]; then

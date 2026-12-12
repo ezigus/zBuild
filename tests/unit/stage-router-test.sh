@@ -33,8 +33,7 @@
 #              under the element's name (review-lens-correctness), are its own
 #              in Previous work as in its message
 # SR9 [guard] the one-line cap: a group shows 40 of the records a stage has
-#              stated its status on; the rest are neither carried nor
-#              owed, and said so
+#              stated its status on; the rest are not carried, and said so
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
