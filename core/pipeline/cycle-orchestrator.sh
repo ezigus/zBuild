@@ -775,16 +775,17 @@ _cycle_round_note() {
     else local _b="_TPL_STAGE_BLOCKING_${1//-/_}"; [[ "${!_b:-}" == false ]] || _CYCLE_ROUND_BROKE+="$1 "; fi
     return 0
 }
-# _cycle_failed <status> <verdict> <stage> — zb_stage_failed for this loop's run.
-_cycle_failed() { zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "$@"; }
+_cycle_failed() { zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "$@"; }   # <status> <verdict> <stage>, this loop's run
 
 # _cycle_requires_unmet_v <var> <member> — members <member> requires that failed
 # this round (broke, or something open waits on them — C2), ", "-joined.
 _cycle_requires_unmet_v() {
-    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n
+    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n _fl="" _r; local -a _q=()
     _cru=""
-    for _n in ${!_v:-}; do
-        [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* ]] && ! _cycle_failed complete pass "$_n" || _cru+="${_cru:+, }$_n"
+    for _n in ${!_v:-}; do [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* ]] && _q+=("$_n" complete pass); done
+    (( ${#_q[@]} == 0 )) || zb_stages_failed_v _fl "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "${_q[@]}"
+    for _n in ${!_v:-}; do   # the records read once for all of them (RQ13)
+        _r=$'\n'"$_fl"; [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* && "$_r" != *$'\n'"$_n "* ]] || _cru+="${_cru:+, }$_n"
     done
 }
 
@@ -1710,8 +1711,7 @@ _cycle_iter_dispatch() {
             break
         fi
     done
-    # #2117: this tree, as it stands after every member ran, is what the next
-    # iteration may reuse against.
+    # #2117: this tree, after every member ran, is what the next round reuses against.
     _CYCLE_VERIFIED_FP="$(_cycle_tree_fingerprint 2>/dev/null || true)"
     _CYCLE_VERIFIED_ITER="$iter"
     _CYCLE_VERIFIED_BLOB="$blob"

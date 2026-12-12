@@ -459,6 +459,17 @@ ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/a
 _u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
 assert_eq "[C2] (setup) an open finding the writer raised" "TAMISS-1" "$_c2f"
 assert_eq "[C2] a member saved as passing, with an open finding waiting on it, does not meet it" "writer" "$_u"
+# The CI review: one ask for all it requires, as the run's gate (RQ13) — the
+# records read once, not once a member. Counted by calling through the real one.
+_TPL_STAGES=(); _TPL_CYCLES=(); _tpl "requires: [design, writer]"; _load
+_cycle_state_write_member_atomic "$SF" design complete pass
+blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state design "$SF"; _cycle_member_from_state writer "$SF"
+eval "_c2_real_$(declare -f zb_loop_waits_v)"; C2_N=0
+# shellcheck disable=SC2329  # called by _cycle_requires_unmet_v
+zb_loop_waits_v() { C2_N=$(( C2_N + 1 )); _c2_real_zb_loop_waits_v "$@"; }
+_u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
+assert_eq "[C2] two it requires, one with a finding waiting on it: that one named, the records read once" "writer|1" "$_u|$C2_N"
+eval "$(declare -f _c2_real_zb_loop_waits_v | sed '1s/^_c2_real_//')"
 
 print_test_section "zBuild's templates"
 # simple.yaml's build loop has test-author; deployed.yaml's has none (design,
