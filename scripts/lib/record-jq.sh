@@ -66,16 +66,20 @@ _zb_rec_rules_args() {
 }
 _zb_rec_rules_args
 # shellcheck disable=SC2016,SC2034  # jq, not shell
-ZB_REC_NAMES_JQ='def rec_rules: ([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries)
-  | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end;
-def rec_findkind: [rec_rules | to_entries[] | select(.value.fields.about.holds == "id") | .key][0];
-def rec_isfinding: .kind == rec_findkind;
-def rec_findrule: rec_rules[rec_findkind];
-def rec_initial: rec_findrule.initial;
-def rec_backs: rec_findrule | .initial as $i | [.closed[] as $c | select(any(.moves[]; .to == $i and (.from | index($c)) != null)) | $c];
-def rec_live: .state as $s | rec_findrule | ((.states - .closed) | index($s)) != null;
-def rec_reopens: .state as $s | (rec_backs | index($s)) != null;
-def rec_closeto: rec_backs[0];'
+# The definitions are read once per jq program, bound to $__zbf (the
+# finding kind: its name, first state, live states, states it reopens from),
+# never on each call: a reading runs for every record compared.
+ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries
+  | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end
+  | ([to_entries[] | select(.value.fields.about.holds == "id") | .key][0]) as $k | .[$k] as $f
+  | {kind: $k, initial: $f.initial, live: ($f.states - $f.closed),
+     backs: [$f.closed[] as $c | select(any($f.moves[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}) as $__zbf
+| def rec_findkind: $__zbf.kind;
+def rec_isfinding: .kind == $__zbf.kind;
+def rec_initial: $__zbf.initial;
+def rec_live: .state as $s | $__zbf.live | index($s) != null;
+def rec_reopens: .state as $s | $__zbf.backs | index($s) != null;
+def rec_closeto: $__zbf.backs[0];'
 # shellcheck disable=SC2016,SC2034  # jq, not shell; read by the files that source this one
 ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .born;'
 # shellcheck disable=SC2016,SC2034
@@ -83,7 +87,7 @@ ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | st
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
 def f_claim: [(.fields.type // ""), (.fields.about // ""), (f_kinds | unique | join(" ")),
   ((.fields.quote // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; ""))];
-def f_same($recs): f_claim as $k | [$recs[]? | objects | select(rec_isfinding and (rec_live or rec_reopens) and f_claim == $k)][0];
+def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and (rec_live or rec_reopens))), null);
 def rec_raise($have): f_same($have) as $r
   | if $r == null then . elif ($r | rec_reopens) then {op: "move", id: $r.id, at: $r.state, to: rec_initial} else empty end;
 def rec_words: (([.history[]? | .text // empty] | last) // .text);
@@ -93,7 +97,7 @@ def rec_unseen_about($d; $cp): [$d.records[]? | select(rec_live
   and ((.fields.check // "") | startswith($cp)) and rec_answer_unseen($d)) | f_about[0] // empty];
 def rec_held($d; $cp): . as $r | ($r | rec_lastmove) as $lm
   | any($d.answers[]?; .id == $r.id and .by == $d.by and .of == $r.born and .after == $lm and .state == "holds")
-    or any($d.records[]?; rec_live
-      and ((.fields.check // "") | startswith($cp)) and (f_about[0] // "") == $r.id and (.fields.judged // "") == $lm
+    or any($d.records[]?; (.fields.judged // "") == $lm and (f_about[0] // "") == $r.id
+      and ((.fields.check // "") | startswith($cp)) and rec_live
       # ADR-072 §5: the stage answered the refusal and its check has not seen it.
       and (rec_answer_unseen($d) | not));'
