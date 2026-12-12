@@ -81,7 +81,15 @@ stage_retry_next() {
     if declare -F _router_throttle_observed >/dev/null 2>&1 && _router_throttle_observed; then limited=1; fi
     runner_read_stage_disposition_v outcome "$state_dir" "$plugin_dir/manifest.yaml" "$stage" "$rc" \
         "$obs" "$limited" 2>/dev/null || outcome=""
-    [[ -n "$outcome" ]] && disposition_retryable "$outcome" 2>/dev/null || return 1
+    # Audit C2 (the design's retries): a try that finished is run again when a
+    # finding still waits on it — the records, never its own word.
+    if [[ "$outcome" == complete ]]; then
+        declare -F zb_stage_failed >/dev/null 2>&1 || source "$_ZB_SR_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 1
+        zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZB_SR_ROOT/plugins}" "$state_dir" complete pass "$stage" \
+            && [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]] || return 1
+    else
+        [[ -n "$outcome" ]] && disposition_retryable "$outcome" 2>/dev/null || return 1
+    fi
     # ADR-058 C12: a try whose repository writes the engine put back did change
     # something — the engine undid it — and is run again once (#2443).
     local _wb_key="${stage//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
