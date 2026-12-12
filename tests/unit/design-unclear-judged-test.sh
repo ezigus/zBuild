@@ -127,6 +127,13 @@ assert_eq "[DU6] no assumption: left out" "1" "$(jq '[.records[] | select(.field
 R6="$(zb_test_design "$TEST_TEMP_DIR/q3" "$(_q "a or b; ASSUMED: a" "the holder lives in a label")")"
 assert_eq "[DU6] a quote not in the issue: left out" "0" "$(jq '[.records[]? | select(.fields.type == "question")] | length' "$R6" 2>/dev/null || echo 0)"
 
+# DU10 (audit A2): the same question asked again on the next try is the same
+# claim (f_same, rec_raise), never a second record.
+_q10="$(_q "a new one, or the ADR-064 one; ASSUMED: the ADR-064 one" "The holder is in the run-status comment.")"
+R10="$(zb_test_design "$TEST_TEMP_DIR/q10" "$_q10")"
+ZBUILD_STAGE_TRY=2 zb_test_design "$TEST_TEMP_DIR/q10" "$_q10" > /dev/null
+assert_eq "[DU10] the same question asked again: one record" "1" "$(jq '[.records[] | select(.fields.type == "question")] | length' "$R10")"
+
 print_test_section "DU7: design's writer is told the one form"
 _wq=""; zb_question_record_rules_v _wq DS
 PROMPT="$(tr -s '[:space:]' ' ' <<< "$_wq")"

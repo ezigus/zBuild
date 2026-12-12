@@ -236,7 +236,7 @@ _no "[W10] ...and does not show them" "$_B10b" "finding 30 of many"
 
 # ── W13 ──────────────────────────────────────────────────────────────────────
 _W13="$TEST_TEMP_DIR/w13/test-records.json"; mkdir -p "${_W13%/*}"
-zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
+_x=""; zb_rec_new_v _x "$_W13" test finding TEWTHR "the flag is never read" '{"about": "BUSTEP-4", "fix": "change"}'
 _F13=""; zb_rec_render_sections_v _F13 build "" "" "" "" 1 "$_W13"
 assert_contains "[W13] a finding in full names the record it is about and the kind that must change" "$_F13" \
     "- $_x (opened by test): the flag is never read; about BUSTEP-4; change must change"

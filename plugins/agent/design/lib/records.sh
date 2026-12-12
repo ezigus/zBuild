@@ -90,7 +90,8 @@ _design_hold() {
     local _rqf=/dev/null; [[ -s "${_DESIGN_REQF:-}" ]] && _rqf="$_DESIGN_REQF"
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
     zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="intake's issue-text reader cannot be loaded"; return 2; }
-    out="$(jq -r --argjson taken "$_taken" --slurpfile rq "$_rqf" "$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
+    local _own=/dev/null; [[ -s "${_DESIGN_RECF:-}" ]] && _own="$_DESIGN_RECF"
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson taken "$_taken" --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
         # A part'"'"'s rules, for a new part and for a part as an edit leaves it
         # (#2678: an edit is held as a creation is).
         def partbad($c; $f):
@@ -125,7 +126,11 @@ _design_hold() {
           else .ops += [$o] end)
         | def taken: if .op == "new" and $taken[.code] != null then .taken = $taken[.code] else . end;
         .ops |= map(taken) | .qs |= map(taken) | .soft = .qsoft
-        | holdout([(.qs | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || {
+        # Each question raised as every finding is (audit A2, rec_raise): the
+        # same claim asked again stands, or reopens; [] or its one change each.
+        | [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
+        | [.qs[] | [rec_raise($mine)]] as $qr
+        | holdout([($qr | add // [] | tojson), ([.qs[] | "\(.code)\u001f\(.fields.quote | gsub("[\n\u001f]"; " "))"] | join("\n")), ($qr | tojson)])' <<< "$1" 2>/dev/null)" || {
         [[ "$_rqf" == /dev/null ]] || { zb_stage_records_bad "$_rqf" && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; }; return 2; }
     _zb_rec_hold_split "$out"
     local _qs="${_ZB_REC_HOLD_X[0]:-[]}"
@@ -142,7 +147,7 @@ _design_hold() {
     elif (( _all )); then
         if [[ "$_ZB_REC_HOLD_OPS" == "[]" ]]; then _ZB_REC_HOLD_OPS="$_qs"; else _ZB_REC_HOLD_OPS="${_ZB_REC_HOLD_OPS%]},${_qs#[}"; fi
     else
-        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "$_qs" "\$o + (if \"$_qok\" == \"\" then [] else [\$q[$_qok]] end)" 2>/dev/null)"
+        _ZB_REC_HOLD_OPS="$(jq -nc --argjson o "$_ZB_REC_HOLD_OPS" --argjson q "${_ZB_REC_HOLD_X[2]:-[]}" "\$o + (if \"$_qok\" == \"\" then [] else ([\$q[$_qok]] | add // []) end)" 2>/dev/null)"
     fi
     return 0
 }

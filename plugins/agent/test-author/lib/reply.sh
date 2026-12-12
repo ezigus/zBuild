@@ -74,18 +74,22 @@ _ta_msg_v() {
 # answers stand; a finding of its is about a SPEC of the contract that the code
 # from before this change already meets — a [code] one: only its test must fail
 # first — quoting that code (checked there); it makes no other record. Reads
-# _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> ") and _TA_BASE.
+# _TA_SPEC_IDS and _TA_CODE_IDS (" <ids> "), _TA_BASE and _TA_HOLD_REC (its
+# records file: a finding raised again is the same claim, rec_raise; audit A2).
 _ta_hold() {
     local out k q w
     # One jq (ADR-065): its ops and problems, then each quote, a line each.
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
-        reduce .[] as $o ({ops: [], hard: [], quotes: []};
+    local _own=/dev/null; [[ -s "${_TA_HOLD_REC:-}" ]] && _own="$_TA_HOLD_REC"
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "${_TA_SPEC_IDS:- }" --arg code "${_TA_CODE_IDS:-${_TA_SPEC_IDS:- }}" --slurpfile own "$_own" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
+        [($own[0] // {}).records[]? | objects | select(rec_isfinding)] as $mine
+        | reduce .[] as $o ({ops: [], hard: [], quotes: []};
           if $o.op == "new" and $o.kind == "finding" then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a | if . == "" then "nothing" else . end): a finding of yours is about a SPEC of the contract: about: <its id>"]
               elif ($code | contains(" \($a) ") | not) then .hard += ["line \($o.line): \($o.code) is about \($a), which is no [code] SPEC: only a [code] SPEC'"'"'s test must fail on the code from before this change, so only it can be already met — write its test"]
               elif ($o.fields.quote // "") == "" then .hard += ["line \($o.line): \($o.code) quotes nothing: quote: <file> | <the line of the code from before this change that does it>"]
-              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", fix: "design-part"})] | .quotes += [{code: $o.code, q: $o.fields.quote}] end
+              else .ops += [$o | .fields = (.fields + {type: "own-check", check: "already-done", fix: "design-part"}) | .line as $l | rec_raise($mine) | . + {line: $l}]
+                | .quotes += [{code: $o.code, q: $o.fields.quote}] end
           elif $o.op == "new" then .hard += ["line \($o.line): your test records are made from your tests: write answers, and findings about a SPEC already met"]
           else .ops += [$o] end)
         | holdout([([.quotes[] | "\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' <<< "$1" 2>/dev/null)" || return 2
@@ -105,6 +109,7 @@ _ta_take() {
     local repo="$1" art="${2%/}" msg
     _TA_TAKE_FAIL="" _TA_TAKE_WHY=""
     _ta_msg_v msg "$art" || { _TA_TAKE_FAIL=broken; _TA_TAKE_WHY="test-author could not read its records"; return 1; }
+    _TA_HOLD_REC="$art/test-author-records.json"
     zb_rec_loop_take "$art/test-author-records.json" "$msg" "{\"by\":\"test-author\",\"prefix\":\"$(_ta_px)\",\"creates\":[\"finding\",\"test\"]}" \
         _ta_hold "$repo" "$art" "$3" "$4" "$_TA_REPLY_FILE" && return 0
     _TA_TAKE_FAIL="$_ZB_LOOP_TAKE_FAIL" _TA_TAKE_WHY="$_ZB_LOOP_TAKE_WHY"

@@ -329,6 +329,15 @@ _test_write_result "$A14s/test-results.json" fail exited 1 0 1 "out" true "cmd" 
 export ZBUILD_STAGE_TRY=145; _test_records_write test "$A14s" "$A14s/test-results.json"; _rc=$?
 assert_eq "[R14] two checks that differ only in their spaces are one claim: one finding, the write taken" "0|1" \
     "$_rc|$(jq '.records | length' "$A14s/test-records.json" 2>/dev/null)"
+# Decided with the user 2026-12-11: what a failure points at is part of its claim,
+# so pointing elsewhere is a new finding; the old one closes.
+A14p="$TEST_TEMP_DIR/r14p"; mkdir -p "$A14p"; _withchange "$A14p"
+export ZBUILD_STAGE_TRY=146; _f13 "$A14p"
+_test_write_result "$A14p/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=147; _test_records_write test "$A14p" "$A14p/test-results.json"
+assert_eq "[R14] the same check pointing elsewhere is another claim: a new finding, the old one closed" \
+    "TEKXX-1 closed BUWORK-1|TEKXX-2 open null" "$(_st "$A14p")"
 A15="$TEST_TEMP_DIR/r15"; mkdir -p "$A15"; _withchange "$A15"
 _test_write_result "$A15/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=151; _TEST_AG=()

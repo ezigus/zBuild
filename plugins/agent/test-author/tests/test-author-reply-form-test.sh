@@ -36,6 +36,7 @@
 #             test-author answers its check's finding (wrong, saying why) with
 #             the test unchanged: its check judges the test again, shown the
 #             finding and the answer; accepting it, it closes the finding
+# TR17 [audit A2] an already-done finding raised again is the same record (rec_raise)
 # TR13 [audit A2, F19] a finding its check overturned, raised again, is a new
 #             record; the overturned one stays as it was
 # TR11 [change] (review on #2718) an answer to its check's untestable finding
@@ -92,6 +93,9 @@ assert_contains "[TR1] a finding raised for it and left unanswered is asked for,
 _r="$(_take $'TADONE: open — DSFLAG-1 is already met by the code from before this change: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | read_flag() { flag="$1"; }')"
 assert_eq "[TR2] a SPEC already met: a finding of its for design, its quote checked in the old code" "0||already-done|design-part|DSFLAG-1" \
     "$_r|$(_rec '[.records[] | select(.fields.check == "already-done")][0] | "\(.fields.check)|\(.fields.fix)|\(.fields.about)"')"
+_take $'TADONE: open — DSFLAG-1 is met already: it keeps the flag\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild |  read_flag() { flag="$1"; }' > /dev/null
+assert_eq "[TR17] the same claim raised again (its quote spaced otherwise, its words new) is the one record (audit A2)" "1" \
+    "$(_rec '[.records[] | select(.fields.check == "already-done")] | length')"
 _r="$(_take $'TADONX: open — DSFLAG-1 is already met\nkind: finding\nabout: DSFLAG-1\nquote: scripts/zbuild | a line that is not there')"
 assert_eq "[TR2] ...a quote not in the old code: asked again, then unusable" "1|unusable" "$_r"
 

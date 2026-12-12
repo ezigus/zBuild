@@ -117,7 +117,7 @@ assert_eq "[K5] a standing question is open; a shut one is dropped this try" "$_
     "$(jq -r '.[0] | split(" ")[1]' <<< "$_u")|$(jq -r '.[0].id' <<< "$_d")"
 
 # ── K7 ───────────────────────────────────────────────────────────────────────
-_k7="$(cd "$REPO_ROOT" && ZBUILD_RECORD_RULES= bash -c 'unset ZBUILD_RECORD_RULES; source scripts/lib/record-jq.sh; cd /; jq "${ZB_REC_RULES_ARGS[@]}" -n "$ZB_REC_JQ"'"'"'{kind: "finding", state: "open"} | rec_live'"'"'' 2>&1)"
+_k7="$(cd "$REPO_ROOT" && bash -c 'unset ZBUILD_RECORD_RULES; source scripts/lib/record-jq.sh; cd /; jq "${ZB_REC_RULES_ARGS[@]}" -n "$ZB_REC_JQ"'"'"'{kind: "finding", state: "open"} | rec_live'"'"'' 2>&1)"
 assert_eq "[K7] loaded by a relative path, the definitions are still found from another folder" "true" "$_k7"
 
 # ── K6 ───────────────────────────────────────────────────────────────────────
