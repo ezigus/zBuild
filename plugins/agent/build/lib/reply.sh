@@ -87,7 +87,7 @@ _build_msg_v() {
     local -n _bvm="$1"; local art="${2%/}" rec="${2%/}/build-records.json" own="" other="" owed=""
     local -a files=()
     _bvm=""
-    [[ -s "$rec" ]] && { own="$(jq -r '[.records[]? | select(.kind == "change" or (.kind == "finding" and (.state == "open" or .state == "confirmed"))) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
+    [[ -s "$rec" ]] && { own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "change" or (rec_isfinding and rec_live)) | .id] | join(" ")' "$rec" 2>/dev/null)" || return 1; files+=("$rec"); }
     zb_stage_routed_v other files "$art" build "change finding" "${_BUILD_PX:-BU}" owed || other=""
     (( ${#files[@]} )) || files=("$rec")
     # ADR-068 §6: each finding raised for build with no current answer is owed one.
@@ -120,7 +120,7 @@ _build_hold() {
                and (($o.to // $by[$o.id].state) == "done")
                and (doneok($o.note.text // ""; $qf[$o.id] // $by[$o.id].fields.quote) | not) then
             .hard += ["line \($o.line): \($o.id) is done: quote the line that does it, quote: <file> | <line>, or say not needed: <why>"]
-          elif $o.op == "new" and $o.kind == "finding" then
+          elif $o.op == "new" and ($o | rec_isfinding) then
             # For design (audit D5/F22, A2): about one design step, or one
             # finding of build'"'"'s about a file that traces to no step.
             ($o | f_about[0] // "") as $a

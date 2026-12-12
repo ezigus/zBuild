@@ -118,6 +118,28 @@ while IFS= read -r h; do
     bad=$((bad + 1))
 done <<< "$defs"
 
+# The finding kind is read with rec_isfinding (ZB_REC_JQ), never by its name:
+# its name and states are the kinds' definitions' (audit A2, ADR-077). Its
+# name is the definition whose about holds an id.
+fk=""
+for f in "$ROOT"/config/records/*.json; do
+    [[ -f "$f" ]] || continue
+    [[ "$(jq -r '.fields.about.holds // ""' "$f" 2>/dev/null)" == id ]] && { fk="${f##*/}"; fk="${fk%.json}"; break; }
+done
+if [[ -n "$fk" ]]; then
+    fq="\\\\?\"${fk//./\\.}\\\\?\""
+    fhits="$(grep -rnE --include='*.sh' "kind[[:space:]]*(==|!=)[[:space:]]*$fq|${fq}[[:space:]]*(==|!=)[[:space:]]*[.\$a-z]*kind|\"?kind\"?[[:space:]]*:[[:space:]]*$fq" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
+    declare -A fseen=()
+    while IFS= read -r h; do
+        [[ -n "$h" ]] || continue
+        rel="${h%%:*}"; rel="${rel#"$ROOT"/}"
+        [[ "$rel" == */tests/* || -n "${fseen[$rel]:-}" ]] && continue
+        fseen[$rel]=1
+        printf 'lint-record-readers: %s names the finding kind: read it with rec_isfinding (and its states with rec_live, rec_closeto; ZB_REC_JQ)\n' "$rel" >&2
+        bad=$((bad + 1))
+    done <<< "$fhits"
+fi
+
 if (( bad > 0 )); then
     printf 'lint-record-readers: %d problem(s)\n' "$bad" >&2
     exit 1

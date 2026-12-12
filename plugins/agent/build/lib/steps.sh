@@ -75,10 +75,10 @@ _build_steps_check() {
             | (.records[]? | select(.kind == "change" and (.fields.step // "") != "")
               | ["C", .fields.step, .id, .state, (rec_words | one), (.fields.quote // "" | one),
                  (if rec_held($d; "validator:") then "1" else "" end)] | join("\u001f")),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
-            (.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
+            (.records[]? | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings) | "H\u001f\(.)"),
+            (.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | "R\u001f\([(.fields.about | strings)][0] // "")"),
             ((.records // []) as $r
-             | ([$r[] | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.type == "handed") | (.fields.about | strings)] as $a
+             | ([$r[] | select(rec_isfinding and rec_live and .fields.type == "handed") | (.fields.about | strings)] as $a
                 | $r[] | select(.fields.check == "build-check" and (.id as $i | $a | index($i)) and (.text | contains(" traces to no design step")))
                 | "TH\u001f" + (.text | split(" traces to no design step")[0] | gsub("[\t\n\u001f]"; " "))),
                (($r[] | select(.kind == "change") | .fields.quote // empty), (.answers[]? | select(.state == "fixed") | .quote // empty)
@@ -288,8 +288,8 @@ _build_steps_judge() {
     local -A _bsj_cid=(); local vids="" _k _v
     while IFS=$'\x1f' read -r _k _v; do
         if [[ "$_k" == $'\x1e' ]]; then vids="$_v"; else [[ -n "${_bsj_cid[$_k]+x}" ]] || _bsj_cid[$_k]="$_v"; fi
-    done < <(jq -r '(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
-        "\u001e\u001f\([.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
+    done < <(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'(.records[]? | select(.kind == "change" and (.fields.step // "") != "") | "\(.fields.step)\u001f\(.id)"),
+        "\u001e\u001f\([.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step") | .id] | join(" "))"' "$rec" 2>/dev/null)
     for n in "$@"; do
         sid="${_BSL[$n]}"
         ids+=" ${_bsj_cid[$sid]:-}"
@@ -335,7 +335,7 @@ _build_steps_judge() {
     local _bsv=""; IFS= read -r -d '' _bsv 2>/dev/null < "$rec" || true
     _BUILD_STEP_VAL=0   # a file that names no such check holds none of its findings: no jq (ADR-065)
     [[ "$_bsv" == *'"check":"validator:step"'* ]] && \
-        _BUILD_STEP_VAL="$(jq '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
+        _BUILD_STEP_VAL="$(jq "${ZB_REC_RULES_ARGS[@]}" "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:step")] | length' "$rec" 2>/dev/null || echo 0)"
     # The check says it ran, what it judged and what it refused (its manifest's
     # build.steps.checked).
     local -a _bsj_n=(); read -ra _bsj_n <<< "$ids"
@@ -353,11 +353,11 @@ _bsj_hold() {
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg ids "$_BSJ_IDS" --slurpfile f "$_bf" "$ZB_REC_JQ$_ZB_REC_HOLD_JQ"'
         # A refusal is the same claim raised again (audit A2): it stands, a
         # closed one reopens, one overturned is never raised again under its id.
-        ([($f[0] // {}).records[]? | select(.kind == "finding" and .fields.check == "validator:step")]) as $mine
+        ([($f[0] // {}).records[]? | select(rec_isfinding and .fields.check == "validator:step")]) as $mine
         | reduce .[] as $o ({ops: [], hard: [], soft: [], raised: []};
           # Its status on a change record it finds right (audit A2: no notes).
           if $o.op == "answer" and $o.state == "holds" and ($ids | contains(" \($o.id) ")) then .ops += [$o]
-          elif $o.op == "new" and $o.kind == "finding" then
+          elif $o.op == "new" and ($o | rec_isfinding) then
             ($o | f_about[0] // "") as $a
             | if ($ids | contains(" \($a) ") | not) then .soft += ["line \($o.line): \($o.code) is about \($a): a finding is about one of the answers shown: about: <its id>"]
               elif ($o.text | test("ACCEPTED IF:"; "i") | not) then .soft += ["line \($o.line): \($o.code) says no ACCEPTED IF: say what must be true for the answer to hold"]

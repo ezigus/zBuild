@@ -67,7 +67,7 @@ _rl_hold() {
         # The one record a finding is about (audit D5/F22, A2): the quoted
         # file: its first change record, else the issue text.
         | def aboutof($q): (($ab.files[$q | split(" | ")[0]] // [])[0]) // (($ab.itx // [])[0]);
-          [$doc.records[]? | select(.kind == "finding")] as $mine
+          [$doc.records[]? | select(rec_isfinding)] as $mine
         | def said: (. // "" | tostring | gsub("^\\s+|\\s+$"; "")) | length > 0;
           def filler: (. // "" | tostring | ascii_downcase | gsub("[[:space:].]"; "")) | test("^(unknown|n/a|na|none|tbd|-+|null)?$");
         reduce .[] as $o ({ops: [], hard: [], soft: [], quotes: []};
@@ -76,7 +76,7 @@ _rl_hold() {
               # Its question the issue answers: closed, here, once its words are
               # found in the issue (only a validator closes by its reply, ADR-077).
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
-                  .ops += [{op: "move", id: $o.id, at: $r.state, to: "closed", note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
+                  .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
               else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
             else
@@ -211,7 +211,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
     def now: (.history[0] // {}) | "\(.run).\(.try)" == $now;
     # An unchecked finding counts only the round it was raised in: nothing can
     # close it (the check is not shown it), and each round once started fresh.
-    [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")
+    [.records[]? | select(rec_isfinding and rec_live
         and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
     ([$open[] | select(.fields.type == "finding" and failing and .fields.fix == "issue-text")] | first // null) as $issue

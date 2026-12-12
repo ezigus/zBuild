@@ -224,7 +224,7 @@ _ia_write() {
 _ia_finish() {
     local dir="$1" o n=0 names="" body="" q=""
     o="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'
-        [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))] as $open
+        [.records[]? | select(rec_isfinding and rec_live)] as $open
         | [$open[] | select(.fields.type != "question")] as $p
         | [($p | length), ([$open[] | select(.fields.type == "question")] | length),
            ([$p[] | (if .fields.type == "unasked" then "\(.id) (a part nothing asks for)" else "\(.fields.about // .id) \(.fields.type)" end)] | join(", ")),
@@ -289,7 +289,7 @@ issue_acceptance_run() {
     # (decided with the user 2026-12-09): nothing passes unjudged.
     local -a files=("$req_f")
     if [[ -s "$rec" ]]; then
-        own="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
+        own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
         files+=("$rec")
     fi
     # ADR-068 §6: the findings other stages raise about its records, each owed an answer.

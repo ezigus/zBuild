@@ -152,7 +152,7 @@ _review_lens_run_inner() {
     local own="" routed="" owed="" msg="" shown=""
     local -a files=()
     if [[ -s "$rec" ]]; then
-        own="$(jq -r '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
+        own="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
         files+=("$rec")
     fi
     zb_stage_routed_v routed files "$artifact_dir" "review-lens-$lens" "finding" "$px" owed "$rec" || routed=""
@@ -250,7 +250,7 @@ _review_lens_run_inner() {
     _rl_all="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "$_rl_src" --argjson uq "$_rl_uq" --arg n "$lens" --arg notes "${_ZB_REC_TAKE_NOTES:-}${_RL_CHECK_NOTE:+$_RL_CHECK_NOTE$'\n'}" \
         --arg on " ${!_rl_fail_var:-} " --arg now "${ZBUILD_RUN_ID:-}.${ZBUILD_STAGE_TRY:-0}" "$ZB_REC_JQ$_RL_OUTCOME_JQ"'
         (($d[0] // {}) | rl_outcome($on; $now)),
-        ([($d[0] // {}).records[]? | select(.kind == "finding" and .fields.type != "question" and (.state == "open" or .state == "confirmed"))] as $o
+        ([($d[0] // {}).records[]? | select(rec_isfinding and .fields.type != "question" and rec_live)] as $o
         | {name: $n, open_findings: ($o | length)} + $uq
         + ([$o[] | select(.fields.type == "suspicion") | (.fields.quote // "") as $q
             | {file: ($q | split(" | ")[0]), quote: ($q | split(" | ")[1:] | join(" | ")), suspicion: (.text | split(" — ACCEPTED IF:")[0]), confirm_by: (.fields.confirm_by // "")}]
@@ -265,9 +265,9 @@ _review_lens_run_inner() {
     local body="" n=0; [[ "$_rl_data" =~ \"open_findings\":([0-9]+) ]] && n="${BASH_REMATCH[1]}"
     # A finding the check knocked down is named, with why: a person sees what
     # no stage is sent (#2552 K10).
-    [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(.kind == "finding" and .state == "overturned")
+    [[ -s "$rec" ]] && body="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .state == "overturned")
         | "- knocked down: \(.text | split(" — ACCEPTED IF:")[0]) — \(.history[-1].text // "")"]
-        + [.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed"))
+        + [.records[]? | select(rec_isfinding and rec_live)
         | if .fields.type == "suspicion" then (.fields.quote // "") as $q
             | "- suspected, not confirmed: \(.text | split(" — ACCEPTED IF:")[0]) (\($q | split(" | ")[0]): \"\($q | split(" | ")[1:] | join(" | "))\") — what would confirm it: \(.fields.confirm_by // "")"
           else "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(.text)" end] | join("\n")' "$rec" 2>/dev/null)"

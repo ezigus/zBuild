@@ -27,7 +27,7 @@ _pr_open_review_findings() {
         [[ -s "$f" ]] || continue
         # #2679: a lens's open findings and suspicions, from its records.
         jq "${ZB_REC_RULES_ARGS[@]}" -r "${_PR_OPEN_FINDING_JQ_DEFS}$ZB_REC_JQ"'((.by // "") | ltrimstr("review-lens-")) as $n
-            | .records[]? | select(.kind == "finding" and (.fields.type | IN("finding", "suspicion")) and (.state == "open" or .state == "confirmed"))
+            | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "suspicion")) and rec_live)
             | "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end)\(if .fields.introduced == false then ", already there before the change" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"' \
             "$f" 2>/dev/null || true
     done

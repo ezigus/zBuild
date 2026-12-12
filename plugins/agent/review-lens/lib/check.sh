@@ -61,7 +61,7 @@ _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
     [[ -s "$rec" ]] || return 0
-    open="$(jq -r '[.records[]? | select(.kind == "finding" and .fields.type != "question" and (.fields.unchecked // "") == "" and (.state == "open" or .state == "confirmed")) | .id] | join(" ")' "$rec" 2>/dev/null)"
+    open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and (.fields.unchecked // "") == "" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
     msg="$(zb_rec_message engine "review-lens-$lens" "$open" "" "${fs[@]}" 2>/dev/null)" \
