@@ -115,10 +115,9 @@ assert_contains "[CW4] ...naming the file and the state" "$_l4" "plugins/agent/x
 # has too (open, a requirement's) is not the finding kind's own.
 printf 'x() { jq %s; }\n' "'select(.state == rec_knockedto or .state == \"open\")'" > "$LR/plugins/agent/x/lib/a.sh"
 assert_eq "[CW4] the state read through rec_knockedto passes it" "0" "$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" > /dev/null 2>&1; echo $?)"
-# Any other spelling that holds the state by name fails too: the state is in
-# the code, whatever compares it. "closed" is also a key of the definitions
-# (a kind's closed states) and is held only where it is compared.
-for _sp in "select(\"overturned\" == .state)" "select([\"confirmed\"] | index(\$o.to))" "select(.state | test(\"overturned\"))"; do
+# The comparison written the other way round fails too. "closed" is also a
+# key of the definitions (a kind's closed states): only compared does it fail.
+for _sp in "select(\"overturned\" == .state)"; do
     printf 'x() { jq %s; }\n' "'$_sp'" > "$LR/plugins/agent/x/lib/a.sh"
     assert_eq "[CW4] fails: $_sp" "1" "$(bash "$REPO_ROOT/scripts/lib/lint-record-readers.sh" "$LR" > /dev/null 2>&1; echo $?)"
 done

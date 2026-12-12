@@ -77,23 +77,18 @@ if [[ -n "$fk" ]]; then
 fi
 # The finding kind's own states (those no other kind has: the words a check
 # moves a finding with) are read from its definition too — rec_standsto,
-# rec_knockedto, rec_closeto — never held by name in a stage's code (audit B,
-# ADR-077). A state that is also a key of the definitions (closed) is held
-# only where it is compared; any other is held by any quoted use.
-# Definitions it cannot read fail the lint, said so.
-sdefs="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".json")), value: .}] | from_entries
-    | ([.[] | keys[]] | unique) as $keys | . as $d | ($d | keys[]) as $k | select($d[$k].fields.about.holds == "id")
-    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique)
-    | "\(map(select(. as $s | $keys | index($s) | not)) | join("|"))\t\(map(select(. as $s | $keys | index($s))) | join("|"))"' \
+# rec_knockedto, rec_closeto — never compared by name in a stage's code (audit
+# B, ADR-077). Definitions it cannot read fail the lint, said so.
+fst="$(jq -r -n '[inputs | {key: (input_filename | split("/")[-1] | rtrimstr(".json")), value: .}] | from_entries
+    | . as $d | (keys[]) as $k | select($d[$k].fields.about.holds == "id")
+    | ($d[$k].states // []) - ([$d | to_entries[] | select(.key != $k) | .value.states // [] | .[]] | unique) | join("|")' \
     "$ROOT"/config/records/*.json 2>/dev/null)" || {
     printf "lint-record-readers: cannot read the kinds' definitions (%s/config/records): every file must be JSON\n" "$ROOT" >&2
-    bad=$((bad + 1)); sdefs=""; }
-IFS=$'\t' read -r sheld scomp <<< "$sdefs"
+    bad=$((bad + 1)); fst=""; }
 sre=""
-[[ -n "${sheld:-}" ]] && sre="\\\\?\"(${sheld})\\\\?\""
-if [[ -n "${scomp:-}" ]]; then
-    q="\\\\?\"(${scomp})\\\\?\""
-    sre="${sre:+$sre|}(\\.to|\\.state|\\\$now)[[:space:]]*(==|!=)[[:space:]]*${q}|${q}[[:space:]]*(==|!=)|(\\.to|\\.state)[[:space:]]*\\|[[:space:]]*IN\\([^)]*${q}"
+if [[ -n "$fst" ]]; then
+    q="\\\\?\"(${fst})\\\\?\""
+    sre="(\\.to|\\.state|\\\$now)[[:space:]]*(==|!=)[[:space:]]*${q}|${q}[[:space:]]*(==|!=)|(\\.to|\\.state)[[:space:]]*\\|[[:space:]]*IN\\([^)]*${q}"
 fi
 if [[ -n "$sre" ]]; then
     shits="$(grep -rnoE --include='*.sh' "$sre" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true

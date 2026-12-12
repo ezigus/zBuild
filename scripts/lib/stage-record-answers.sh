@@ -211,10 +211,11 @@ zb_stage_records_only_v() {
 # zb_stage_index_records_v <var> [dir...] — the records files the input index
 # names: the outputs their stages declare records.json@2, handed on by the
 # dispatch a path a line (ZBUILD_STAGE_RECORDS), each once; a file the index
-# does not list does not exist for the stage. With no index (a stage run by
-# hand, a test), the files in <dir>s (_eo_candidates_v) named *-records.json.
-# An index handed on without its list is rc 1, _ZB_ABOUT_WHY saying so: never
-# read as no records. No process (ADR-065).
+# does not list does not exist for the stage. With no index and no list (a
+# stage run by hand), the files in <dir>s (_eo_candidates_v) named
+# *-records.json. An index handed on without its list, or a list with no
+# index (the engine could not write it), is rc 1, _ZB_ABOUT_WHY saying so:
+# never read as no records, nor from the folders. No process (ADR-065).
 zb_stage_index_records_v() {
     local -n _zir="$1"; shift; local _l
     local -a _zic=()
@@ -222,6 +223,11 @@ zb_stage_index_records_v() {
     if [[ -n "${ZBUILD_STAGE_INPUTS:-}" && -s "$ZBUILD_STAGE_INPUTS" ]]; then
         [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]] || { _ZB_ABOUT_WHY="the input index came without its records files (ZBUILD_STAGE_RECORDS)"; return 1; }
         while IFS= read -r _l; do [[ -n "$_l" ]] && _zic+=("$_l"); done <<< "${ZBUILD_STAGE_RECORDS:-}"
+    elif [[ -n "${ZBUILD_STAGE_RECORDS+x}" ]]; then
+        # Dispatched (the list is handed on, empty or not) with no index: the
+        # engine could not write it. Never the folders: a file the index does
+        # not list does not exist for the stage.
+        _ZB_ABOUT_WHY="the engine wrote no input index for this stage (ZBUILD_STAGE_INPUTS): its records files cannot be known"; return 1
     else
         declare -F _eo_candidates_v >/dev/null 2>&1 || source "$_SRA_DIR/earlier-output.sh"
         local -a _zia=(); _eo_candidates_v _zia "$@"

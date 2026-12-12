@@ -21,6 +21,9 @@
 # RI5 [change] a records file cut short is still listed, so the stage that
 #              reads it stops naming it — never read as no records (the index
 #              leaves a damaged input out; a records file is not left out)
+# RI6 [change] a dispatched stage whose index could not be written reads no
+#              folder: it stops, saying the index was not written (a stage
+#              run by hand, with no list handed on, reads its folders)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -146,6 +149,21 @@ assert_contains "[RI5] ...naming the file" "${_ZB_ABOUT_WHY}$(cat "$TEST_TEMP_DI
 _inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1
 assert_contains "[RI5] an empty records file is listed too" "$ZBUILD_STAGE_RECORDS" "$_rp/lens-b-records.json"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
+
+print_test_section "RI6: no index written at dispatch: the stage stops, said so"
+# The index cannot be written: its folder's place is taken by a file.
+S6="$TEST_TEMP_DIR/state6"; mkdir -p "$S6/artifacts"; : > "$S6/stage-inputs"
+cp "$A/lens-a-records.json" "$S6/artifacts/"
+printf 'user_run() { printf "%%s|%%s" "${ZBUILD_STAGE_RECORDS-<unset>}" "${ZBUILD_STAGE_INPUTS-<unset>}" > "%s"; }\n' "$TEST_TEMP_DIR/seen6.txt" > "$PR/agent/user/plugin.sh"
+ZBUILD_STATE_DIR="$S6" ZBUILD_CURRENT_STAGE=user ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev6.jsonl" \
+    plugin_hook_call "$PR/agent/user" run user "$S6/pipeline-state.json" >/dev/null 2>&1
+assert_eq "[RI6] the dispatch hands on an empty list and no index" "|" "$(cat "$TEST_TEMP_DIR/seen6.txt" 2>/dev/null)"
+_r6=(); _ZB_ABOUT_WHY=""
+ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_RECORDS="" zb_stage_index_records_v _r6 "$S6/artifacts"; _rc6=$?
+assert_eq "[RI6] a dispatched stage with no index reads no folder: refused" "1|0" "$_rc6|${#_r6[@]}"
+assert_contains "[RI6] ...saying the index was not written" "$_ZB_ABOUT_WHY" "the engine wrote no input index"
+_r6=(); ( unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS; zb_stage_index_records_v _r6 "$S6/artifacts"; printf '%s|%s' "$?" "${#_r6[@]}" > "$TEST_TEMP_DIR/r6b" )
+assert_eq "[RI6] run by hand (no list handed on): its folders' records files" "0|1" "$(cat "$TEST_TEMP_DIR/r6b")"
 
 cleanup_test_env
 print_test_results

@@ -37,7 +37,7 @@ source "$(cd "${BASH_SOURCE[0]%/*}/../../core/plugin-registry" && pwd)/output-pa
 for m in "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
     rel="${m#"$ROOT"/}"; rows=""; _registry_output_rows_v rows "$m" || continue
-    while IFS=$'\x1f' read -r oid _p t _rq _pr; do
+    while IFS=$'\x1f' read -r oid _p t _rq _pr _; do
         [[ -n "$oid$_p$t" ]] || continue
         if [[ -z "$t" ]]; then
             _fail "$rel: ${oid:-an output} declares no type: give it a standard type (config/output-types.json)"

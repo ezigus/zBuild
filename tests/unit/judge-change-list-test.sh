@@ -112,7 +112,7 @@ print_test_section "L3-L5: a lens"
 LS="$TEST_TEMP_DIR/lens"; LA="$LS/artifacts"; mkdir -p "$LA"
 printf '{}' > "$LS/pipeline-state.json"
 export ZBUILD_ARTIFACT_DIR="$LA" ZBUILD_STATE_DIR="$LS"
-unset ZBUILD_STAGE_INPUTS
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS
 # The change a lens finding is about (audit D5/F22).
 zb_test_change_record "$LA" core/a.sh > /dev/null
 # The lens's findings that stand, by message (#2679: its records).

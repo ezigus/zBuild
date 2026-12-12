@@ -105,7 +105,7 @@ assert_contains "[R4] ...the finding one of test's records" "$FINDINGS" "DSAPPH-
 assert_eq "[R4] ...and no findings list in the check's result" "null" "$(jq -c '.data.findings' "$A/acceptance-gate-result.json" 2>/dev/null)"
 assert_contains "[R4] ...whose reason names the check" "$(jq -r '.reason // ""' "$A/test-results.json")" "the acceptance check failed"
 # #2677: a try the check skips on (no acceptance block) checked nothing: its record stays open.
-jq -n '{schema_version:2, stage:"test", inputs:{}}' > "$S/no-design-inputs.json"
+zb_test_stage_index "$S/no-design-inputs.json"
 ( cd "$R" && ZBUILD_STAGE_INPUTS="$S/no-design-inputs.json" test_run test "$S/pipeline-state.json" ) >/dev/null 2>&1
 assert_eq "[R4] a try the check skips on leaves its record open" "open" \
     "$(jq -r '[.records[] | select(.text == "DSAPPH-1: untagged spec")][0].state' "$A/test-records.json")"
@@ -117,7 +117,7 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 # shellcheck source=../../core/pipeline/state_helpers.sh
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
-unset ZBUILD_STAGE_INPUTS
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS
 init_state "$S/pipeline-state.json" run-1 1 >/dev/null 2>&1
 _update_stage_status "$S/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$S/pipeline-state.json" test fail

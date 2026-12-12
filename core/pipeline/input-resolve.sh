@@ -27,8 +27,8 @@ declare -F atomic_write >/dev/null 2>&1 || \
 # shellcheck source=./verdict.sh
 declare -F _verdict_resolve_path >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/pipeline/verdict.sh"
-# shellcheck source=../plugin-registry/output-paths.sh  # _inputs_manifest_formats
-declare -F _inputs_manifest_formats >/dev/null 2>&1 || \
+# shellcheck source=../plugin-registry/output-paths.sh  # _registry_output_rows_v
+declare -F _registry_output_rows_v >/dev/null 2>&1 || \
     source "$_ZBUILD_IR_ROOT/core/plugin-registry/output-paths.sh"
 # #2152: the manifest index _inputs_scan_manifests reads from.
 # shellcheck source=../plugin-registry/manifest-index.sh
@@ -162,17 +162,13 @@ _inputs_build_producer_index() {
             _IR_READERS+="${_IR_READERS:+$'\n'}$_rk=$_rp"
         done <<< "$_rrel"
         safe="${stage//-/_}"; type_var="_TPL_STAGE_TYPE_${safe}"
-        local -A _fmts=()
-        local _fid _ffmt
-        while IFS=$'\t' read -r _fid _ffmt; do
-            [[ -n "$_fid" ]] && _fmts[$_fid]="$_ffmt"
-        done < <(_inputs_manifest_formats "$manifest")
-        # Each output's declared type, read in this shell (no process): the
-        # index lists the records files by it, never by a file name.
-        local -A _typs=(); local _orow="" _oi _op _ot
+        # Each output's declared format and type, in one read in this shell
+        # (no process): the index lists the records files by type, never by
+        # a file name.
+        local -A _fmts=() _typs=(); local _orow="" _oi _op _ot _orq _opr _ofm
         _registry_output_rows_v _orow "$manifest" 2>/dev/null || _orow=""
-        while IFS=$'\x1f' read -r _oi _op _ot _; do
-            [[ -n "$_oi" ]] && _typs[$_oi]="$_ot"
+        while IFS=$'\x1f' read -r _oi _op _ot _orq _opr _ofm; do
+            [[ -n "$_oi" ]] && { _typs[$_oi]="$_ot"; _fmts[$_oi]="$_ofm"; }
         done <<< "$_orow"
         while IFS= read -r rec; do
             [[ -z "$rec" ]] && continue
@@ -186,7 +182,7 @@ _inputs_build_producer_index() {
             # #1895: the producer DECLARES how its artifact is checked. Captured
             # here because the producer index is the only place that already
             # knows which manifest owns this id — all of a manifest's formats in
-            # one read (_inputs_manifest_formats), not one read per output.
+            # one read (_registry_output_rows_v), not one read per output.
             _IR_FORMAT["$out_id"]="${_fmts[$out_id]:-}"
             _IR_TYPE["$out_id"]="${_typs[$out_id]:-}"
             [[ "${!type_var:-}" == "map" ]] && _IR_ISMAP["$out_id"]=1
