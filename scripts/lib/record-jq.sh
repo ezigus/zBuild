@@ -58,6 +58,7 @@ _ZB_RECORD_JQ_LOADED=1
 ZB_REC_RULES_ARGS=()
 _zb_rec_rules_args() {
     local f k d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}"
+    [[ "$d" == /* ]] || d="$PWD/$d"   # kept whole, as the writer keeps its folder
     for f in "$d"/*.json; do
         [[ -f "$f" ]] || continue
         k="${f##*/}"; ZB_REC_RULES_ARGS+=(--slurpfile "zbr_${k%.json}" "$f")

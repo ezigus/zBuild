@@ -19,6 +19,7 @@
 #             creates (zb_stage_routed_v)
 # K5 [change] the questions a lens keeps (zb_unclear_from_records_v): a live
 #             one is open, one closed this try is dropped
+# K7 [change] the definitions' folder is kept whole (absolute), as the writer keeps it
 # K6 [change] the readings take the kinds' definitions from jq's inputs, as
 #             the engine's writer does (ZB_REC_RULES_ARGS): a jq not given
 #             them stops, saying so, never reads a finding as live or not
@@ -114,6 +115,10 @@ zb_rec_move "$L5" review-lens "$_q2" shut '{"text": "answered: the issue says"}'
 _u="" _d=""; zb_unclear_from_records_v _u _d "$L5"
 assert_eq "[K5] a standing question is open; a shut one is dropped this try" "$_q1|$_q2" \
     "$(jq -r '.[0] | split(" ")[1]' <<< "$_u")|$(jq -r '.[0].id' <<< "$_d")"
+
+# ── K7 ───────────────────────────────────────────────────────────────────────
+_k7="$(cd "$REPO_ROOT" && ZBUILD_RECORD_RULES= bash -c 'unset ZBUILD_RECORD_RULES; source scripts/lib/record-jq.sh; cd /; jq "${ZB_REC_RULES_ARGS[@]}" -n "$ZB_REC_JQ"'"'"'{kind: "finding", state: "open"} | rec_live'"'"'' 2>&1)"
+assert_eq "[K7] loaded by a relative path, the definitions are still found from another folder" "true" "$_k7"
 
 # ── K6 ───────────────────────────────────────────────────────────────────────
 _k6="$(jq -c "$ZB_REC_JQ"'.records[1] | rec_live' "$BU" 2>&1)"; _rc=$?
