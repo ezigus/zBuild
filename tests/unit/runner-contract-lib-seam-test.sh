@@ -170,6 +170,11 @@ for _f in "$LIB"/*.sh; do
     [[ -f "$SNAP7/${_f##*/}" ]] || _absent="$_absent ${_f##*/}"
 done
 assert_eq "[SPEC-7] every top-level scripts/lib/*.sh of the real tree is in the snapshot" "" "$_absent"
+# CS8 (audit A2, ADR-057 §5): the snapshot is a whole root, the kinds'
+# definitions with it: a reader loaded from it reads its records, with no
+# engine tree or run's tree beside it.
+_cs8="$(cd "$TEST_TEMP_DIR" && env -u ZBUILD_RECORD_RULES -u ZBUILD_REPO_ROOT bash -c 'source "$1/record-jq.sh" && jq "${ZB_REC_RULES_ARGS[@]}" -nr "$ZB_REC_JQ"'"'"'rec_findkind'"'"'' _ "$SNAP7" 2>&1 || true)"
+assert_eq "[CS8] a reader loaded from the snapshot finds the kinds' definitions in it" "finding" "$_cs8"
 
 cleanup_test_env
 print_test_results

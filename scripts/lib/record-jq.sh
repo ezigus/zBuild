@@ -59,6 +59,11 @@ ZB_REC_RULES_ARGS=()
 _zb_rec_rules_args() {
     local f k d="${ZBUILD_RECORD_RULES:-${BASH_SOURCE[0]%/*}/../../config/records}"
     [[ "$d" == /* ]] || d="$PWD/$d"   # kept whole, as the writer keeps its folder
+    # The self-grading snapshot (ADR-057 §5) is a whole root: the definitions
+    # are copied into it, records/ beside the libraries.
+    [[ -n "${ZBUILD_RECORD_RULES:-}" || -d "$d" ]] || d="${d%/../../config/records}/records"
+    # shellcheck disable=SC2034  # record-file.sh reads it
+    ZB_REC_RULES_DIR="$d"
     for f in "$d"/*.json; do
         [[ -f "$f" ]] || continue
         k="${f##*/}"; ZB_REC_RULES_ARGS+=(--slurpfile "zbr_${k%.json}" "$f")
@@ -71,9 +76,10 @@ _zb_rec_rules_args
 # never on each call: a reading runs for every record compared.
 ZB_REC_NAMES_JQ='([$ARGS.named | to_entries[] | select(.key | startswith("zbr_")) | {key: (.key | ltrimstr("zbr_")), value: .value[0]}] | from_entries
   | if . == {} then error("record-jq: the kinds'"'"' definitions were not given to jq: pass ZB_REC_RULES_ARGS") else . end
-  | ([to_entries[] | select(.value.fields.about.holds == "id") | .key][0]) as $k | .[$k] as $f
-  | {kind: $k, initial: $f.initial, live: ($f.states - $f.closed),
-     backs: [$f.closed[] as $c | select(any($f.moves[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}) as $__zbf
+  # No finding kind: nothing is a finding; the writer names the rules.
+  | ([to_entries[] | select(.value.fields.about.holds == "id") | .key][0]) as $k | (if $k == null then {} else .[$k] end) as $f
+  | {kind: $k, initial: $f.initial, live: (($f.states // []) - ($f.closed // [])),
+     backs: [($f.closed // [])[] as $c | select(any(($f.moves // [])[]; .to == $f.initial and (.from | index($c)) != null)) | $c]}) as $__zbf
 | def rec_findkind: $__zbf.kind;
 def rec_isfinding: .kind == $__zbf.kind;
 def rec_initial: $__zbf.initial;

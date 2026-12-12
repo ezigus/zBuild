@@ -27,7 +27,8 @@ source "${BASH_SOURCE[0]%/*}/record-decl.sh"
 # (ADR-065; every stage that keeps records loads it).
 _ZB_REC_DIR="${BASH_SOURCE[0]%/*}"; [[ "$_ZB_REC_DIR" == "${BASH_SOURCE[0]}" ]] && _ZB_REC_DIR=.
 [[ "$_ZB_REC_DIR" == /* ]] || _ZB_REC_DIR="$PWD/$_ZB_REC_DIR"
-_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$_ZB_REC_DIR/../../config/records}"
+# The definitions' folder, as record-jq.sh found it (one rule for both).
+_ZB_REC_RULES="${ZBUILD_RECORD_RULES:-$ZB_REC_RULES_DIR}"
 
 # The message is kept too (_ZB_REC_ERR), for a caller that would otherwise
 # start a subshell to read it (ADR-065).
@@ -243,7 +244,7 @@ def changes($ops):
   else reduce range(0; $ops | length) as $n ({store: ., outs: []};
       # The same move twice in one write (two findings of one claim raised
       # together, audit A2) is one move.
-      if .error then . elif ($ops[$n] | objects | .op == "move") and any($ops[0:$n][] | objects; .op == "move"
+      if .error then . elif (($ops[$n] | type) == "object" and $ops[$n].op == "move") and any($ops[0:$n][] | objects; .op == "move"
           and .id == $ops[$n].id and .to == $ops[$n].to and .at == $ops[$n].at) then .
       else (.store | change($ops[$n])) as $r
         | if $r.error then {error: "change \($n + 1): \($r.error)"} else {store: $r.store, outs: (.outs + [$r.out])} end end)

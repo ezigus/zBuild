@@ -75,7 +75,7 @@ _run_gate() {
 _lib_1752() {
     local lib="$1/.zbuild-lib-1752"
     mkdir -p "$lib"
-    cp "$REPO_ROOT"/scripts/lib/*.sh "$lib/"
+    cp "$REPO_ROOT"/scripts/lib/*.sh "$lib/"; mkdir -p "$lib/records"; cp "$REPO_ROOT"/config/records/*.json "$lib/records/"   # as the snapshot is made
     # shellcheck disable=SC2016  # written into the copy, expanded when it loads
     printf '\n# shellcheck source=/dev/null\nsource "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/zb-gone-1752.sh"\nunset -f _acceptance_timeout_prefix\n' \
         >> "$lib/acceptance-block.sh"
@@ -86,7 +86,7 @@ _lib_1752() {
 _lib_without() {
     local lib="$1/.zbuild-lib-without"
     mkdir -p "$lib"
-    cp "$REPO_ROOT"/scripts/lib/*.sh "$lib/"
+    cp "$REPO_ROOT"/scripts/lib/*.sh "$lib/"; mkdir -p "$lib/records"; cp "$REPO_ROOT"/config/records/*.json "$lib/records/"   # as the snapshot is made
     rm -f "$lib/$2"
     printf '%s' "$lib"
 }
