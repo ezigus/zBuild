@@ -85,8 +85,8 @@ ZB_REC_LASTMOVE_JQ='def rec_lastmove: ((.history // []) | last | .stamp) // .bor
 # shellcheck disable=SC2016,SC2034
 ZB_REC_JQ="$ZB_REC_LASTMOVE_JQ$ZB_REC_NAMES_JQ"'def f_about: [.fields.about | strings | select(. != "")];
 def f_kinds: [.fields.fix | strings | splits(" +") | select(. != "")];
-def f_claim: [(.fields.type // ""), (.fields.about // ""), (f_kinds | unique | join(" ")),
-  ((.fields.quote // "") | tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; ""))];
+def rec_qnorm: tostring | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+def f_claim: [(.fields.type // ""), (.fields.about // ""), (f_kinds | unique | join(" ")), ((.fields.quote // "") | rec_qnorm)];
 def f_same($recs): f_claim as $k | first(($recs[]? | objects | select((.fields.about // "") == $k[1] and rec_isfinding and f_claim == $k and (rec_live or rec_reopens))), null);
 def rec_raise($have): f_same($have) as $r
   | if $r == null then . elif ($r | rec_reopens) then {op: "move", id: $r.id, at: $r.state, to: rec_initial} else empty end;

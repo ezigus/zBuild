@@ -323,6 +323,12 @@ export ZBUILD_STAGE_TRY=143; _f14u "$A14u"; _withchange "$A14u"
 export ZBUILD_STAGE_TRY=144; _f14u "$A14u"
 assert_eq "[R14] ...in a file that did not run to its end too: the new claim replaces the old, one open" \
     "TEKXX-1 closed null|TEKXX-2 open BUWORK-1" "$(_st "$A14u")"
+A14s="$TEST_TEMP_DIR/r14s"; mkdir -p "$A14s"
+_test_write_result "$A14s/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "k one", "detail": ""}, {"check": "k  one", "detail": ""}]}]' >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=145; _test_records_write test "$A14s" "$A14s/test-results.json"; _rc=$?
+assert_eq "[R14] two checks that differ only in their spaces are one claim: one finding, the write taken" "0|1" \
+    "$_rc|$(jq '.records | length' "$A14s/test-records.json" 2>/dev/null)"
 A15="$TEST_TEMP_DIR/r15"; mkdir -p "$A15"; _withchange "$A15"
 _test_write_result "$A15/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
 export ZBUILD_STAGE_TRY=151; _TEST_AG=()

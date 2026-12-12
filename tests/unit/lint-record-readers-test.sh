@@ -70,6 +70,8 @@ _one "scripts/lib/a.sh" 'jq '"'"'.fields.fix = "thing" | .kind'"'"''; assert_eq 
 _one "scripts/lib/a.sh" 'jq '"'"'select(.fields.fix == "thing") | .kind'"'"''; assert_eq "[RR8] ...or compared with it passes" "0" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'select(.kind) | {prefix: "thing"}'"'"''; assert_eq "[RR8] a word ending in fix is no fix: a kind quoted in it still fails" "1" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'.fields += {about: $id, fix: "thing thing"} | .kind = "finding"'"'"''; assert_eq "[RR8] a fix naming kinds as words passes" "0" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'.kind as $fix | select($fix == "thing")'"'"''; assert_eq "[RR8] a variable named fix is no fix: a kind read through it fails" "1" "$_rc"
+_one "scripts/lib/a.sh" 'jq '"'"'def fix: .kind; select(fix == "thing")'"'"''; assert_eq "[RR8] ...nor a function named fix" "1" "$_rc"
 _one "scripts/lib/a.sh" 'jq '"'"'[.records[] | select(.kind == "thing")] | .fields.fix = "thing"'"'"''; assert_eq "[RR8] a record selected by its kind beside a fix still fails" "1" "$_rc"
 mkdir -p "$R/plugins/agent/maker2/lib"; printf 'id: maker2\nrecords:\n  creates: [thing]\n  reader: lib/reader.sh\n' > "$R/plugins/agent/maker2/manifest.yaml"
 : > "$R/plugins/agent/maker2/lib/reader.sh"; _lint

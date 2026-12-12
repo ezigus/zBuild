@@ -241,7 +241,11 @@ def change($o):
 def changes($ops):
   if ($ops | type) != "array" then {error: "the changes are not a JSON list"}
   else reduce range(0; $ops | length) as $n ({store: ., outs: []};
-      if .error then . else (.store | change($ops[$n])) as $r
+      # The same move twice in one write (two findings of one claim raised
+      # together, audit A2) is one move.
+      if .error then . elif ($ops[$n] | objects | .op == "move") and any($ops[0:$n][] | objects; .op == "move"
+          and .id == $ops[$n].id and .to == $ops[$n].to and .at == $ops[$n].at) then .
+      else (.store | change($ops[$n])) as $r
         | if $r.error then {error: "change \($n + 1): \($r.error)"} else {store: $r.store, outs: (.outs + [$r.out])} end end)
     | if .error then . else {store, out: (.outs | join(" "))} end end;
 '

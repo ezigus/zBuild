@@ -157,8 +157,9 @@ _ia_records_close() {
             # issue text); a claim about one raised again otherwise is closed.
             | (.fields.about // "") as $ab | f_claim as $k
             | (if $reqs == null or ([$reqs[0].records[]? | select(rq) | .id] | index($ab)) == null then null else $ab end) as $a
-            | select(if .fields.type == "unasked" then (.fields.quote // "") as $q | ($said.unasked | index($q)) == null
-                     elif .fields.type == "question" then (.fields.quote // "") as $q | ($said.questions | index($q)) == null
+            # A quote said again is the same, its spaces aside (rec_qnorm, as f_claim reads it).
+            | select(if .fields.type == "unasked" then (.fields.quote // "" | rec_qnorm) as $q | ($said.unasked | map(rec_qnorm) | index($q)) == null
+                     elif .fields.type == "question" then (.fields.quote // "" | rec_qnorm) as $q | ($said.questions | map(rec_qnorm) | index($q)) == null
                      elif $a == null then ($said.issue // false) | not
                      else ($said.held | index($a)) != null or ($listed != null and ($listed | index($a)) == null)
                        or (any(($said.claims // [])[]; .[1] == $a) and (($said.claims // []) | index([$k]) | not)) end)

@@ -120,7 +120,8 @@ _test_records_write() {
               # A name that is no record id is a file: kept as its files.
               files: (if (.[1] | test("^[A-Z][A-Z0-9]{2,7}-[0-9]+$")) then null else [.[1]] end), quote: (.[3] // ""),
               fix: (.[0] | split(" ") | map(select(. != ""))), source: "acceptance"}) ] as $want0
-      | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
+      # One per claim: its file and check, their spaces aside (rec_qnorm, as f_claim reads a quote).
+      | (reduce $want0[] as $w ({k: {}, l: []}; ("\($w.file) | \($w.check)" | rec_qnorm) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
       | [$want[] | . + {about: aboutof, fixk: (.fix | fixkinds | join(" "))}] as $wantx
       # A file that is not a records file is the library'"'"'s to name: read as

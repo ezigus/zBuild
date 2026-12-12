@@ -54,7 +54,10 @@ alt=""; for k in "${!owner[@]}"; do alt+="${alt:+|}${k//./\\.}"; done
 q="\\\\?\"($alt)\\\\?\""
 hits="$(grep -rnE --include='*.sh' "kind[^s].*$q|$q.*kind([^s]|\$)" "$ROOT/plugins" "$ROOT/scripts" "$ROOT/core" 2>/dev/null)" || true
 declare -A seen=()
-entre='(^|[^A-Za-z0-9_])(fix[[:space:]]*(:|==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
+# A finding's fix field: .fix set or compared, or the key fix: in an object;
+# never a variable ($fix) or a function (fix ==) of that name.
+entre='(\.fix[[:space:]]*(==|!=|=)[[:space:]]*\\?"[a-z. -]+\\?")'
+keyre='(^|[{,[:space:]])(fix[[:space:]]*:[[:space:]]*\\?"[a-z. -]+\\?")'
 while IFS= read -r h; do
     [[ -n "$h" ]] || continue
     f="${h%%:*}"; rel="${f#"$ROOT"/}"; line="${h#*:}"; line="${line#*:}"
@@ -62,9 +65,8 @@ while IFS= read -r h; do
     # A finding's fix naming kinds reads no record (audit D5/F22, A2): one
     # built (fix: "<kind> ..."), set or compared (.fields.fix = / == "<kind>")
     # is taken out; a word that only ends in fix (prefix:) is not one.
-    while [[ "$line" =~ $entre ]]; do
-        line="${line/"${BASH_REMATCH[2]}"/}"
-    done
+    while [[ "$line" =~ $entre ]]; do line="${line/"${BASH_REMATCH[1]}"/}"; done
+    while [[ "$line" =~ $keyre ]]; do line="${line/"${BASH_REMATCH[2]}"/}"; done
     for k in "${!owner[@]}"; do
         [[ "$rel" == "${owner[$k]}/"* ]] && continue
         [[ "$line" =~ \\?\"$k\\?\" ]] || continue
