@@ -89,7 +89,7 @@ zb_test_stage_index() {
         # As the engine's writer: a records file that is there, empty or not.
         [[ "${_typ[$_id]}" == records.json@2 && -e "$_p" ]] && _recs+="${_recs:+$'\n'}$_p"
     done
-    jq -n --arg recs "$_recs" '[$ARGS.positional | _nwise(2) | select(length == 2) | {key: .[0], value: .[1]}]
+    jq -n --arg recs "$_recs" '$ARGS.positional as $a | [range(0; ($a | length) - 1; 2) as $i | {key: $a[$i], value: $a[$i + 1]}]
         | group_by(.key) | map({key: .[0].key, value: (if length > 1 then map(.value) else .[0].value end)}) | from_entries
         | {schema_version: 2, inputs: ., records: ($recs | split("\n") | map(select(length > 0)))}' \
         --args ${_args[@]+"${_args[@]}"} > "$_ix" || return 1
