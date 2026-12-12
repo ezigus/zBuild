@@ -60,7 +60,7 @@ records:
       own-check:
         description: "a check of test-author's own found a test of its wrong, a SPEC no test can prove, or a SPEC the code from before this change already meets"
         raise_when: "never: test-author raises it itself"
-        fields: [about, fix, check?, files?, quote?]
+        fields: [about?, fix, check?, files?, quote?]
     test:
       test-file:
         description: "one test file, the requirements it proves, and the digest of its content (it moves when the file changes)"

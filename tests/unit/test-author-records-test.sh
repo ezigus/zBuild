@@ -30,7 +30,9 @@
 #              routed outputs number from (TAFND): one id, one finding
 # TR7 [change] a finding written on several lines is kept on its lines
 # TR13 [audit A2] a finding is about one record: the test record of its file,
-#              else the SPEC its text names first, else the contract's first
+#              else the SPEC its text names first, else none (never guessed)
+# TR15 [audit A2] its findings are matched by the one claim (f_same): its
+#              type, record, kinds and quote (the file and what it found)
 # TR14 [audit A2, F19] an overturned finding found again is a new record
 # TR10 [change] a before-run finding closes only when its file ran that try,
 #              or the file is no longer a test file of the contract
@@ -134,12 +136,12 @@ assert_eq "[TR10] ...one no longer a test file of the contract is closed" "close
 
 # ── TR13 / TR14 ──────────────────────────────────────────────────────────────
 # Audit A2: a finding is about one record. With no test record of its file, it
-# is about the SPEC its text names first, else the contract's first SPEC.
+# is about the SPEC its text names first, else no record.
 _TA_REC_FILE=(); _ta_records_set "$ART" add design "DSSPEC-2: no output shows the lock"
 assert_eq "[TR13] a finding with no file is about the one SPEC its text names, and names the kind to fix" "DSSPEC-2|design-part" \
     "$(jq -r '.records[] | select(.text == "DSSPEC-2: no output shows the lock") | "\(.fields.about)|\(.fields.fix)"' "$R")"
 _ta_records_set "$ART" add test "the tests share one folder"
-assert_eq "[TR13] ...one naming no SPEC is about the contract's first" "DSSPEC-1|test" \
+assert_eq "[TR13] ...one naming no SPEC is about no record, never one guessed" "null|test" \
     "$(jq -r '.records[] | select(.text == "the tests share one folder") | "\(.fields.about)|\(.fields.fix)"' "$R")"
 # F19: one overturned, found again, is a new record; the overturned one as it was.
 _ov="$(jq -r '.records[] | select(.text == "the tests share one folder") | .id' "$R")"
@@ -147,6 +149,11 @@ zb_rec_move "$R" test-author "$_ov" overturned '{"text": "overturned"}' > /dev/n
 _ta_records_set "$ART" add test "the tests share one folder"
 assert_eq "[TR14] an overturned finding found again is a new record; the overturned one as it was" "2|overturned|open" \
     "$(jq -r '[.records[] | select(.text == "the tests share one folder")] | "\(length)|\(.[0].state)|\(.[1].state)"' "$R")"
+_ta_records_set "$ART" add test "the tests share one temp file"
+assert_eq "[TR15] another finding about no record, the same kind to fix, is another record" "2" \
+    "$(jq '[.records[] | select(.state == "open" and (.text | startswith("the tests share one")))] | length' "$R")"
+assert_eq "[TR15] ...each quoting what it found" "the tests share one folder|the tests share one temp file" \
+    "$(jq -r '[.records[] | select(.state == "open" and (.text | startswith("the tests share one"))) | .fields.quote] | join("|")' "$R")"
 
 # ── TR11 ─────────────────────────────────────────────────────────────────────
 # #2677 step 7: a test record for each test file of the acceptance contract,

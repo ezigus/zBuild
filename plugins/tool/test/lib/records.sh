@@ -82,9 +82,9 @@ _test_records_write() {
     done
     # #2677 R2: the kinds test states its status on (its manifest's sees:), and
     # their closed states, from the kinds' rules.
-    ops="$(jq -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
         --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
-        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_LASTMOVE_JQ$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
+        --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
       ([range(0; $no) | $ARGS.named["o\(.)"] | fromjson? // empty | objects | (.records // [])[] | objects]) as $oth
       # The one record a failure is about (audit A2): the id the acceptance
       # check names, else the test record of its file, else the change record
@@ -122,9 +122,7 @@ _test_records_write() {
               fix: (.[0] | split(" ") | map(select(. != ""))), source: "acceptance"}) ] as $want0
       | (reduce $want0[] as $w ({k: {}, l: []}; ([$w.file, $w.check] | tojson) as $k
           | if .k[$k] then . else .k[$k] = true | .l += [$w] end) | .l) as $want
-      # One finding per failure, matched by its file and its check (never why it failed).
       | [$want[] | . + {about: aboutof, fixk: (.fix | fixkinds | join(" "))}] as $wantx
-      | ($wantx | map({key: ([.file, .check] | tojson), value: true}) | from_entries) as $wanted
       # A file that is not a records file is the library'"'"'s to name: read as
       # none here, the write then refuses it, saying why.
       | ($cur | fromjson? // null) as $doc
@@ -132,8 +130,17 @@ _test_records_write() {
       | (if $bad then [] else [($doc // {}).records // [] | .[] | objects] end) as $have
       | def fileof: ((.fields | objects | .files | arrays | .[0]) // (.fields | objects | .about)) // "";
         def checkof: (.fields | objects | .check) // "";
-        def key: [fileof, checkof] | tojson;
-      ([$have[] | select(.state != "overturned")] | map({key: key, value: .}) | from_entries) as $by
+        # One finding per failure: its claim (audit A2, f_same: its type,
+        # record, kinds and quote, the file and the check; never why it
+        # failed) matched against its own findings, as every stage matches.
+        def newop: {op: "new", kind: rec_findkind, code: ($pre + (.file | code)),
+              text: (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)"),
+              fields: ({type: .type, check: .check, fix: .fixk, quote: "\(.file) | \(.check)", log: $log}
+                       + (if .about then {about: .about} else {} end) + (if .files then {files: .files} else {} end)
+                       + (if .quote != "" then {failure: .quote} else {} end) + (if .source then {source: .source} else {} end))};
+      [$have[] | select(rec_isfinding)] as $mine
+      | [$wantx[] | {w: ., n: newop} | . + {r: (.n | f_same($mine))}] as $match
+      | [$match[] | .r.id // empty] as $kept
       | def seenpass: fileof as $f | checkof as $c | $failing[$f] as $x
           | if ((.fields | objects | .source) // "") == "acceptance"
             then $agran == "1" and (($agskip | split("\u001f")) as $sk | ($sk | index("*")) == null and ($sk | index($f)) == null)
@@ -142,18 +149,13 @@ _test_records_write() {
             elif $c == $owncheck[1] then ($slowtimed | split("\u001f") | index($f)) != null
             elif $x == null then $whole
             else ($x.finished == true) end;
-      [ ($wantx[] | . as $w | $by[[.file, .check] | tojson] as $r
-          | (.text // "\(.file) fails\(if .check == "the file" then "" else ": \(.check)" end)") as $tx
-          # Its quote is the file and the check; why it failed is its failure.
-          | if $r == null then {op: "new", kind: "finding", code: ($pre + (.file | code)), text: $tx,
-                                 fields: ({type: .type, check: .check, fix: .fixk, quote: "\(.file) | \(.check)", log: $log}
-                                          + (if .about then {about: .about} else {} end) + (if .files then {files: .files} else {} end)
-                                          + (if .quote != "" then {failure: .quote} else {} end) + (if .source then {source: .source} else {} end))}
-            # A closed one reopens; one overturned is never raised again under its id (audit A2).
-            else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
+      [ ($match[] | .w as $w | .r as $r
+          # A closed one reopens; one overturned is never matched: a new record (audit A2).
+          | if $r == null then .n
+            else (.n | rec_raise($mine)),
                  (if $w.quote != "" and ($r.fields.failure // "") != $w.quote then {op: "field", id: $r.id, field: "failure", value: $w.quote} else empty end) end),
-        ($have[] | select(.state != "closed" and .state != "overturned") | select($wanted[key] | not) | select(seenpass)
-          | {op: "move", id: .id, to: "closed", at: .state}),
+        ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not) | select(seenpass)
+          | {op: "move", id: .id, to: rec_closeto, at: .state}),
         # Its status on each open test and change once the suite ran to its
         # end: holds, unless a failing check of this try is about it (that
         # finding is its status); once for each move of it.

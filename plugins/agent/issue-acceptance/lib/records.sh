@@ -127,11 +127,14 @@ _ia_hold() {
         else _ZB_REC_HOLD_SOFT+="${_ZB_REC_HOLD_SOFT:+$'\n'}$w"; unc+="$k"$'\x1f'"${w#"$k"\'s }"$'\n'; fi
     done <<< "${_ZB_REC_HOLD_X[1]:-}"
     # Only when one names a test file or is unchecked does a jq change the ops (ADR-065).
-    [[ -z "$tk" && -z "$unc" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg tk "$tk" --arg unc "$unc" '
+    # One about a test file is raised again as stored (fix: test), so the
+    # next try's is the same claim (audit A2).
+    [[ -z "$tk" && -z "$unc" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg tk "$tk" --arg unc "$unc" "$ZB_REC_JQ"'
         ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+        | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map(if .op != "new" then . else .code as $c
-            | (if ($tk | contains(" \($c) ")) then .fields.fix = "test" else . end)
-            | (if $u[$c] then .fields.unchecked = $u[$c] else . end) end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
+            | (if $u[$c] then .fields.unchecked = $u[$c] else . end)
+            | (if ($tk | contains(" \($c) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end) end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 

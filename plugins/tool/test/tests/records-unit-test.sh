@@ -32,6 +32,10 @@
 #             closes only on a try the check ran on, measured it and no
 #             longer reports it; a suite check that happens to be named like
 #             one is still the suite's
+# R13 [audit A2] an overturned finding failing again is a new record
+# R14 [audit A2] one claim (type, about, kinds, quote; f_same): once its file
+#             has a test record, a failure is about it, a new record
+# R15 [audit A2] an acceptance problem naming a file: its change record
 # R12 [audit A2] a failing check is one finding, naming both kinds that may
 #             fix it (fix: test change; decided with the user 2026-12-11),
 #             about the test record of its file, else the change record of
@@ -104,20 +108,20 @@ assert_eq "[R1] the file is sound by the rules" "0" "$(zb_rec_check "$REC" >/dev
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=2
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true,
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true,
              "checks": [{"check": "no bare head", "detail": ""}, {"check": "no sleep", "detail": "a sleep"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] still failing keeps its id; a new failure is new; passing ones are closed" \
     "TEGUAR-2 no bare head|TEGUAR-3 no sleep" "$(_open)"
 assert_eq "[R2] ...closed, not removed" "closed closed" "$(jq -r '[.records[] | select(.id == "TEGUAR-1" or .id == "TESTAT-1") | .state] | join(" ")' "$REC")"
 export ZBUILD_STAGE_TRY=3
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true,
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true,
              "checks": [{"check": "no forbidden pipe", "detail": "found 2"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] one that fails again is reopened under its id" "TEGUAR-1 no forbidden pipe" "$(_open)"
 assert_eq "[R2] ...with the why it fails for now" "found 2" "$(jq -r '.records[] | select(.id == "TEGUAR-1") | .fields.failure' "$REC")"
 export ZBUILD_STAGE_TRY=31
-_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": [], "finished": true, "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
+_failures '[{"file": "tests/unit/guard-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "no forbidden pipe", "detail": "found 3"}]}]'
 _test_records_write test "$ART" "$OUT"
 assert_eq "[R2] one still failing for another why keeps its id, its why the current one" "TEGUAR-1 no forbidden pipe|found 3" \
     "$(jq -r '[.records[] | select(.state == "open") | "\(.id) \(.fields.check)|\(.fields.failure)"] | join(" ")' "$REC")"
@@ -293,6 +297,31 @@ _test_write_result "$A12b/test-results.json" fail exited 1 0 1 "out" true "cmd" 
 _test_records_write test "$A12b" "$A12b/test-results.json"
 assert_eq "[R12] failing for another why: the same records, their failure the current one" \
     "TEKXX-1 $_t12 test change tests/unit/k-test.sh | k1 got 3" "$(_r12)"
+
+# ── R13-R15 ──────────────────────────────────────────────────────────────────
+_f13() { _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
+    '[{"file": "tests/unit/k-test.sh", "reason": "x", "points_at": ["plugins/x/a.sh"], "finished": true, "checks": [{"check": "k1", "detail": "got 2"}]}]' >/dev/null 2>&1
+    _test_records_write test "$1" "$1/test-results.json"; }
+_st() { jq -r '[.records[] | "\(.id) \(.state) \(.fields.about)"] | join("|")' "$1/test-records.json"; }
+A13="$TEST_TEMP_DIR/r13"; mkdir -p "$A13"; _withchange "$A13"
+export ZBUILD_STAGE_TRY=131; _f13 "$A13"
+zb_rec_move "$A13/test-records.json" test TEKXX-1 overturned
+export ZBUILD_STAGE_TRY=132; _f13 "$A13"
+assert_eq "[R13] an overturned finding failing again is a new record; the overturned one stays" \
+    "TEKXX-1 overturned BUWORK-1|TEKXX-2 open BUWORK-1" "$(_st "$A13")"
+A14="$TEST_TEMP_DIR/r14"; mkdir -p "$A14"; _withchange "$A14"
+export ZBUILD_STAGE_TRY=141; _f13 "$A14"
+_t14=""; zb_rec_new_v _t14 "$A14/test-author-records.json" test-author test TATEST "the test k" '{"file": "tests/unit/k-test.sh"}'
+export ZBUILD_STAGE_TRY=142; _f13 "$A14"
+assert_eq "[R14] once its file has a test record, the failure is about it: another claim, so a new record; the one about the change closes" \
+    "TEKXX-1 closed BUWORK-1|TEKXX-2 open $_t14" "$(_st "$A14")"
+A15="$TEST_TEMP_DIR/r15"; mkdir -p "$A15"; _withchange "$A15"
+_test_write_result "$A15/test-results.json" pass completed 0 1 0 "out" true "cmd" "" full >/dev/null 2>&1
+export ZBUILD_STAGE_TRY=151; _TEST_AG=()
+_test_acceptance_records "the acceptance check" "" "$(_ag_problems_json unclaimed_code:plugins/x/a.sh)" unclaimed_code:plugins/x/a.sh
+_TEST_AG_RAN=1; _test_records_write test "$A15" "$A15/test-results.json"; _TEST_AG=(); _TEST_AG_RAN=0
+assert_eq "[R15] an acceptance problem naming a file is about that file's change record" "BUWORK-1" \
+    "$(jq -r '[.records[].fields.about] | join("|")' "$A15/test-records.json")"
 
 # ── R4 ───────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=5

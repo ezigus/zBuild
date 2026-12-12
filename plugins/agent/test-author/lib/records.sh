@@ -64,7 +64,7 @@ _ta_records_write() {
     # #2677 step 7: a test record for each test file of the contract.
     local tests=""; [[ "$scope" != none ]] && _ta_test_items_v tests "$art"
     local ops
-    ops="$(jq -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" --arg specs "${_TA_SPEC_IDS:- }" "${cur[@]}" "$_ZB_FIX_KINDS_JQ"'
+    ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --arg code "$code" --arg scope "$scope" --arg lines "$lines" --arg ran "$ran" --arg listed "$listed" --arg tests "$tests" --argjson answers "$answers" --arg specs "${_TA_SPEC_IDS:- }" "${cur[@]}" "$ZB_REC_JQ$_ZB_FIX_KINDS_JQ"'
       (if $cur == "" then {records: []} else ($cur | fromjson? // null) end) as $doc
       | (($doc | type) == "object" and ($doc.records | type) == "array") as $ok
       # The findings of its check are closed by that validator, never by this writer (ADR-077).
@@ -85,31 +85,33 @@ _ta_records_write() {
       # A before-run finding is its text without the log tail it may end with
       # (which changes each run): what it found, in its file, for its SPEC.
       | def key: if ((.fields.check // .check // "") == "before-run") then .text | sub("(?<k>before this change): .*$"; "\(.k)") else .text end;
+        # Its quote is what it found, in its file: the claim (audit A2, f_same).
+        def quoteof: if (.file // "") != "" then "\(.file) | \(key)" else key end;
       (reduce ($lines | split("\u001e")[] | select(. != "") | split("\u001f") | select(length >= 3)
                  | {fix: .[0], text: (.[1:-1] | join(" ")), file: .[-1]}
                  | . + (if .file != "" then {check: "before-run", files: [.file]} else {} end)) as $w
           ({k: {}, l: []}; ($w | key) as $kk | if .k[$kk] then . else .k[$kk] = true | .l += [$w] end)) as $want
-      | ([$have[] | select(.state != "overturned")] | map({key: key, value: .}) | from_entries) as $by
+      | [$have[] | select(rec_isfinding)] as $mine
       | (if $scope == "none" then [] else
-          [ ($want.l[] | . as $w | $by[$w | key] as $r
-              # What it is about (audit D5/F22, A2: one record): the test record
-              # of its file, else the SPEC its text names first, else the first.
-              | ($specs | split(" ") | map(select(. != ""))) as $sl
+          ($specs | split(" ") | map(select(. != ""))) as $sl
+          # What it is about (audit D5/F22, A2: one record): the test record
+          # of its file, else the SPEC its text names first, else none.
+          | [$want.l[] | . as $w
               | (([$tst[] | select(.state == "written" and .fields.file == ($w.file // "") and $w.file != "") | .id][0])
-                 // ([$w.text | scan("[A-Z][A-Z0-9]*-[0-9]+") | select(. as $i | $sl | index($i))][0]) // $sl[0]) as $ab
-              | (([.fix] | fixkinds)[0] // "test") as $fx
-              | if $r == null then {op: "new", kind: "finding", code: $code, text: .text,
-                                    fields: ({type: "own-check", fix: $fx} + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {} end))}
-                # A closed one reopens; one overturned is never raised again under its id (F19).
-                else (if $r.state == "closed" then {op: "move", id: $r.id, to: "open", at: "closed"} else empty end),
-                     (if ($r.fields.fix // null) != $fx then {op: "field", id: $r.id, field: "fix", value: $fx} else empty end),
-                     (if $ab and ($r.fields.about // null) != $ab then {op: "field", id: $r.id, field: "about", value: $ab} else empty end) end),
-            (if $scope == "all" then ($have[] | select(.state != "closed" and .state != "overturned") | select($want.k[key] | not)
+                 // ([$w.text | scan("[A-Z][A-Z0-9]*-[0-9]+") | select(. as $i | $sl | index($i))][0])) as $ab
+              | {op: "new", kind: rec_findkind, code: $code, text: .text,
+                 fields: ({type: "own-check", fix: ((([.fix] | fixkinds)[0]) // "test"), quote: quoteof}
+                          + (if $ab then {about: $ab} else {} end) + (if .check then {check: .check, files: .files} else {} end))}
+              | {n: ., r: f_same($mine)}] as $match
+          | [$match[] | .r.id // empty] as $kept
+          # A closed one reopens; one overturned is never matched: a new record (F19).
+          | [ ($match[] | if .r == null then .n else (.n | rec_raise($mine)) end),
+            (if $scope == "all" then ($mine[] | select(rec_live) | . as $h | select($kept | index($h.id) | not)
               # A before-run one: only when its file ran, or is no longer a
               # test file of the contract (nothing will run it again).
               | select(((.fields.check // "") != "before-run")
                   or ((.fields.files // [""])[0] as $f | ($ranl | index($f)) != null or ($listl | index($f)) == null))
-              | {op: "move", id: .id, to: "closed", at: .state}) else empty end) ] end) as $own
+              | {op: "move", id: .id, to: rec_closeto, at: .state}) else empty end) ] end) as $own
       | if ($doc != null and ($ok | not)) then "BAD []" else ($own + $tops + $answers | tojson) end')" || return 3
     if [[ "$ops" == "BAD "* ]]; then ops="${ops#BAD }"
     elif [[ "$ops" == "[]" ]]; then return 0; fi

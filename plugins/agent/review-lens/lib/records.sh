@@ -134,11 +134,14 @@ _rl_hold() {
         unc+="$k"$'\x1f'"its quote $w"$'\n'
     done <<< "${_ZB_REC_HOLD_X[0]:-}"
     # Only when one is unchecked, left out or about a test file does a jq change the ops (ADR-065).
-    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq -c --arg unc "$unc" --arg d "$drop " --arg tk "$tk " '
+    # One about a test file is raised again as stored (fix: test), so the
+    # next try's is the same claim (audit A2).
+    [[ -z "$unc" && -z "$drop" && -z "$tk" ]] || _ZB_REC_HOLD_OPS="$(jq "${ZB_REC_RULES_ARGS[@]}" -c --slurpfile f "$_src" --arg unc "$unc" --arg d "$drop " --arg tk "$tk " "$ZB_REC_JQ"'
         ($unc | split("\n") | map(select(. != "") | split("\u001f") | {key: .[0], value: .[1]}) | from_entries) as $u
+        | [($f[0] // {}).records[]? | select(rec_isfinding)] as $mine
         | map((.code // .id) as $k | select(($d | contains(" \($k) ")) | not)
             | if .op == "new" and $u[.code // ""] then .fields.unchecked = $u[.code] else . end
-            | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
+            | if .op == "new" and ($tk | contains(" \($k) ")) then .fields.fix = "test" | .line as $l | rec_raise($mine) | . + {line: $l} else . end)' <<< "$_ZB_REC_HOLD_OPS")" || return 2
     return 0
 }
 
