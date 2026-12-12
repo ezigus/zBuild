@@ -75,8 +75,8 @@ zb_rec_apply "$DS" design "$_ops" > /dev/null 2>&1; _rc2=$?
 assert_eq "[H2] ...written" "0" "$_rc2"
 assert_eq "[H2] ...its words are the new ones" "release the lock in the trap and on exit" \
     "$(jq "${ZB_REC_RULES_ARGS[@]}" -r --arg i "$_p" "$ZB_REC_JQ"'.records[] | select(.id == $i) | rec_words' "$DS")"
-assert_eq "[H2] ...the old words stay in its history" "1" \
-    "$(jq -r --arg i "$_p" '[.records[] | select(.id == $i) | .history[] | select(.text == "release the lock in the trap and on exit")] | length' "$DS")"
+assert_eq "[H2] ...the old words kept as it was said, the new ones a change in its history" "release the lock in the trap|release the lock in the trap and on exit" \
+    "$(jq -r --arg i "$_p" '.records[] | select(.id == $i) | "\(.text)|\([.history[] | .text // empty] | last)"' "$DS")"
 _lm1="$(_lm "$_p")"
 if [[ -n "$_lm1" && "$_lm1" != "$_lm0" ]]; then assert_pass "[H2] ...its latest change moved"
 else assert_fail "[H2] ...its latest change moved" "before $_lm0, after $_lm1"; fi
