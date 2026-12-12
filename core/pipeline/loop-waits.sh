@@ -51,7 +51,7 @@ _zb_lw_done() {
     if ! zb_rec_done_v _zld_done _ZB_LW_WAITS _ZB_LW_NOBODY "$_zld_seen" "$_zld_mk" "${_zld_files[@]}" 2>/dev/null; then
         _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""
         for _zld_p in "${_zld_files[@]}"; do
-            jq -e 'type == "object"' "$_zld_p" >/dev/null 2>&1 || { _ZB_LOOP_WAITS_WHY="the records file $_zld_p cannot be read"; return 1; }
+            jq -e 'type == "object"' "$_zld_p" >/dev/null 2>&1 || { _ZB_LOOP_WAITS_WHY="the records file ${_zld_p##*/} cannot be read"; return 1; }
         done
         _ZB_LOOP_WAITS_WHY="the run's records files cannot be read together"; return 1
     fi

@@ -119,7 +119,7 @@ them and ends.
 
 - **A stage whose finding only an earlier stage of its loop can fix ends the round.** Its result says `outcome: fail` and `data.ends_round: true`. The engine skips the rest of that round, emits `cycle.member.ends_round`, and the loop starts its next round from the top, where the finding reaches every stage as findings do (§5, §6).
 - **Nothing jumps backwards (§1).** The stage does not name a stage to go to: the round only ends sooner. The loop's round limit and its `on_max` apply as before.
-- **It is read before the blocking rule.** A blocking stage that ends the round does not end the run; one that fails without `ends_round` still does. `ends_round` on a stage that passes changes nothing.
+- **It is read before the blocking rule.** A blocking stage that ends the round does not end the run; one that fails without `ends_round` still does. ~~`ends_round` on a stage that passes changes nothing.~~ *(Amended 2026-12-12, audit C2: the stage's pass or fail is not read — `ends_round` ends the round whatever it judged. A blocking member that broke in a round leaves it not done, so the loop goes round — ADR-077.)*
 
 ## Amendment 2026-11-06 (#2480) — §8: every member's output of a map group reaches every later stage
 
@@ -393,6 +393,7 @@ Superseded: §4 (an outer loop's multi-condition `exit_when`) — no loop has on
 
 - §6 amendment 2026-11-16 (#2554: the before-run says only what it saw) → `tests/unit/test-author-before-run-test.sh` B4, B12
 
+- §3 amendment 2026-12-12 (audit C2: ends_round whatever the stage judged; a round a member broke in is not done) → `tests/integration/cycle-member-ends-round-test.sh` E5; `tests/integration/cycle-map-member-test.sh` [C2] M7
 - §3 amendment 2026-11-14 (#2543: an inner loop out of rounds on an ends_round round goes round instead of ending the run) → `tests/integration/stop-run-on-fail-test.sh` R9–R11
 
 - §6 amendment 2026-11-09 (#2506: test-author runs only a failing test of its own; build's "the test is wrong" wins; a failed stage shows what failed when it ran) → `tests/unit/test-author-checks-own-output-test.sh` A8, A15; `tests/unit/test-author-before-run-test.sh` B1; `tests/unit/build-test-is-wrong-test.sh` W7, W8; `tests/unit/build-prompt-loop-complete-rule-test.sh` T1; `tests/unit/stage-boundaries-test.sh` SPEC-2

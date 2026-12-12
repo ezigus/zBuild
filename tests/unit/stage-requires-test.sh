@@ -212,6 +212,15 @@ rc=0; stage_requires_gate "$SF11" pr || rc=$?
 assert_eq "[RQ11] requires: all with that finding open in the run → not met" "1" "$rc"
 assert_contains "[RQ11] ...and why: the record" "${_STAGE_REQUIRES_WHY:-}" "BUNOTE-1"
 
+print_test_section "RQ12: a stage with a verdict and no status"
+SF12="$TEST_TEMP_DIR/s12/pipeline-state.json"; mkdir -p "$TEST_TEMP_DIR/s12"
+jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}}' > "$SF12"
+_zbuild_state_set_stage_verdict "$SF12" intake pass >/dev/null 2>&1
+load_template "$T1" >/dev/null 2>&1
+rc=0; stage_requires_gate "$SF12" pr || rc=$?
+assert_eq "[RQ12] it did not finish, said without its verdict taken for its status" "1|intake: it did not finish" \
+    "$rc|$(cut -d';' -f1 <<< "${_STAGE_REQUIRES_WHY:-}")"
+
 print_test_section "RQ7: a required unit that did not pass ends the run at once"
 load_template "$T6" >/dev/null 2>&1
 SF7="$TEST_TEMP_DIR/state7.json"

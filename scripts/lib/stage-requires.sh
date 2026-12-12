@@ -45,8 +45,9 @@ _stage_requires_unmet_v() {
     if [[ -n "$_ask" ]]; then
         local _rows=""
         if [[ -s "$2" ]] && _rows="$(jq -r --arg n "$_ask" '. as $s | ($n | split(" ") | map(select(length > 0)))[]
-            | "\(.)\t\((($s.stage_statuses // {})[.] // ""))\t\((($s.stage_verdicts // {})[.] // "pass"))"' "$2" 2>/dev/null)"; then
-            while IFS=$'\t' read -r _n _st _vd; do [[ -n "$_n" ]] && { _sts[$_n]="$_st"; _vds[$_n]="$_vd"; }; done <<< "$_rows"
+            | "\(.)\u001f\((($s.stage_statuses // {})[.] // ""))\u001f\((($s.stage_verdicts // {})[.] // "pass"))"' "$2" 2>/dev/null)"; then
+            # A separator that is not whitespace: read keeps an empty status.
+            while IFS=$'\x1f' read -r _n _st _vd; do [[ -n "$_n" ]] && { _sts[$_n]="$_st"; _vds[$_n]="$_vd"; }; done <<< "$_rows"
         fi
     fi
     for _n in $3; do

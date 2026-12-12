@@ -13,6 +13,7 @@
 # SF4 [guard]  a stage whose output could not be used (outcome error) failed
 # SF5 [guard]  records that cannot be read: failed, never "nothing waits"
 # SF6 [change] a loop named as the stage: what waits on any stage in it
+# SF7 [change] only "error" is broken: another word (request_changes) is not
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

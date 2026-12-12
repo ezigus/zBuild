@@ -14,7 +14,9 @@
 # R3 [guard]  the named member passes: the later members run
 # R12 [change] (audit C2, ADR-077) a named member that judged its work fail
 #             and left nothing open did not fail: the later members run
-# R13 [change] ...one that judged pass with a finding still waiting on it failed
+# R13 [change] ...one that judged pass with a finding still waiting on it failed,
+#             and the run's end says it left work open (stage_open:<member>)
+# R14 [guard] ...one that broke ends the run out of tries, as before
 # R4 [change] a name that is not a member of the loop is refused at load
 #             (review on PR #2393: a typo would silently do nothing)
 # R9 [change] an inner loop the outer loop names, out of rounds on a round a
@@ -101,6 +103,7 @@ cycle_dispatch_stage() {
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     [[ "$stage" == design && "${DESIGN_VERDICT:-${DESIGN:-pass}}" == fail ]] && _CYCLE_DISPATCH_VERDICT="fail"
+    [[ "$stage" == design && -n "${DESIGN_BROKE:-}" ]] && _CYCLE_DISPATCH_VERDICT="error"
     [[ "$stage" == design ]] && _hold design "${DESIGN_HOLD:-${DESIGN:-pass}}" design-part
     return 0
 }
@@ -123,11 +126,14 @@ DESIGN=fail _run "$TPL_NAMED"
 assert_eq "[R1] the loop does not go round: design runs once" "1" "$(_count design)"
 assert_eq "[R1] build does not run on a design that failed" "0" "$(_count build)"
 assert_eq "[R1] the run ends failed" "1" "$RUN_RC"
-assert_eq "[R1] the reason names the member" "out_of_tries:design" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+# Audit C2: it failed because what it found still waits on it — said so.
+assert_eq "[R1] the reason names the member, and that it left work open" "stage_open:design" "${_CYCLE_LAST_TERMINATED_REASON:-}"
 assert_contains "[R1] the stop is said, naming the member" \
     "$(grep 'cycle.run.stopped_on_fail' "$ZBUILD_EVENTS_JSONL" || true)" '"stage":"design"'
 assert_contains "[R1] the run's ending says so in words" \
-    "$(run_end_words "out_of_tries:design" 0)" "design"
+    "$(run_end_words "${_CYCLE_LAST_TERMINATED_REASON:-}" 0)" "design left work open"
+DESIGN_BROKE=1 _run "$TPL_NAMED"
+assert_eq "[R14] a named member that broke (its output could not be used) ends the run out of tries" "1|out_of_tries:design" "$RUN_RC|${_CYCLE_LAST_TERMINATED_REASON:-}"
 
 # ── R12, R13 (audit C2) ──────────────────────────────────────────────────────
 DESIGN_VERDICT=fail DESIGN_HOLD=pass _run "$TPL_NAMED"
@@ -135,7 +141,7 @@ assert_eq "[R12] design judged its work fail and left nothing open: build runs" 
 assert_eq "[R12] ...and the run goes on" "0" "$RUN_RC"
 DESIGN_VERDICT=pass DESIGN_HOLD=fail _run "$TPL_NAMED"
 assert_eq "[R13] design judged pass with a finding still waiting on it: build does not run" "0" "$(_count build)"
-assert_eq "[R13] ...the run ends failed, naming design" "1|out_of_tries:design" "$RUN_RC|${_CYCLE_LAST_TERMINATED_REASON:-}"
+assert_eq "[R13] ...the run ends failed, naming design and what it left open — not out of tries" "1|stage_open:design" "$RUN_RC|${_CYCLE_LAST_TERMINATED_REASON:-}"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
 DESIGN=fail _run "$TPL_PLAIN"

@@ -789,7 +789,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 - **§6a: a try made progress when its records changed, it answered something, or its files changed.** A stage that writes the repository: its tracked files (`__repository__`) or its records file (an answer is a record). Any other stage: a declared output other than its summary and result. New findings in a result's `.data.findings` are no longer progress (#2460's count is gone); a stage's own check's findings are its records.
 
 ## Enforced by
-- §4 §6a amendment 2026-12-12 (audit C2) → `tests/integration/leaf-verdict-halts-test.sh` C2, SPEC-1, SPEC-3; `tests/unit/run-open-items-test.sh` C2; `tests/unit/attempt-progress-test.sh` P10, P11, P13
+- §4 §6a amendment 2026-12-12 (audit C2) → `tests/integration/leaf-verdict-halts-test.sh` C2, SPEC-1, SPEC-3; `tests/unit/runner-map-parallel-stage-envelope-test.sh` [C2] (a top-level map group); `tests/unit/run-open-items-test.sh` C2; `tests/unit/attempt-progress-test.sh` P10, P11, P13
 
 - §6a amendment 2026-12-10 (#2679 follow-up: a try that changed nothing hands nothing on) → `tests/unit/stage-retry-test.sh` R4 (still not run again); `tests/unit/stage-takes-topics-test.sh` T7 (test-author has no hand-off output)
 - §6a amendment 2026-11-26 (#2627: a done after an earlier try's change stands) → (no-change-handoff-test.sh H12, gone with the hand-off, 2026-12-10: a stage's answers are records, ADR-077)

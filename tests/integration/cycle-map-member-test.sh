@@ -17,6 +17,10 @@
 #   M6 [change] (#2611 R2): a lens unfinished in both rounds — the loop's
 #                on_max decides, after round 2
 #   M4 [change]: the group's verdict is recorded like any member's
+#   [C2] M7 [change] (audit C2): a round in which a member broke is not done,
+#                though nothing is open: the loop goes round
+#   [C2] [change] (audit C2, ADR-077): the group failed only when a lens broke
+#                (did not finish): every lens finished, it is complete
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -110,10 +114,12 @@ map_group_run() {
     local round="${ZBUILD_CYCLE_ITER:-1}" word
     printf '%s\n' "$1" >> "$RAN"
     word="$(cut -d, -f"$round" <<< "$SCENARIO")"
-    _hold "$([[ "$word" == pass ]] && echo close || echo open)"
+    _hold "$([[ "$word" == pass || "$word" == broke ]] && echo close || echo open)"
     _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED=""; _ZB_MAP_HALTED=""
     case "$word" in
         fail)       _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: correctness (fail)" ;;
+        broke)      _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: red-team (timed_out)"
+                    _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: red-team (timed_out)" ;;
         unfinished) _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: scope (timed_out)"
                     _ZB_MAP_NOT_PASSED="1 of 2 lenses did not pass: scope (timed_out)" ;;
         halted)     _ZB_MAP_UNFINISHED="1 of 2 lenses did not finish: scope (misconfigured)"
@@ -155,6 +161,9 @@ else
     assert_pass "M2: not converged"
 fi
 assert_eq "M2: the group is recorded failed" "fail" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
+# Audit C2 (ADR-077): every lens finished — the group did not break; what the
+# lenses found is records, and keeps the loop going by itself.
+assert_eq "[C2] M2: ...yet every lens finished: the group is complete, not failed" "complete" "$(jq -r '.stage_statuses.lenses // "missing"' "$STATE_FILE")"
 
 print_test_section "M3 (#2611 R1): a lens that did not finish only does not pass"
 _seed; rm -f "$RAN"; SCENARIO="unfinished,pass"
@@ -162,6 +171,20 @@ rc=0; cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >
 assert_eq "M3: the loop ends well" "0" "$rc"
 assert_eq "M3: it went round" "2" "$(_runs)"
 assert_eq "M3: converged on round 2" "converged" "${_CYCLE_LAST_TERMINATED_REASON:-}"
+_seed; rm -f "$RAN"; SCENARIO="unfinished,unfinished"
+cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1 || true
+assert_eq "[C2] M3: a lens that did not finish breaks the group: recorded error" "error|failed" \
+    "$(jq -r '"\(.stage_verdicts.lenses // "missing")|\(.stage_statuses.lenses // "missing")"' "$STATE_FILE")"
+
+print_test_section "[C2] M7: a lens that broke and left nothing open still sends the loop round"
+_seed; rm -f "$RAN"; SCENARIO="broke,pass"
+rc=0; cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1 || rc=$?
+assert_eq "[C2] M7: it went round — a round a member broke in is not done" "2" "$(_runs)"
+assert_eq "[C2] M7: ...and converged on round 2" "0|converged" "$rc|${_CYCLE_LAST_TERMINATED_REASON:-}"
+_seed; rm -f "$RAN"; SCENARIO="broke,broke"
+rc=0; cycle_orchestrator_run "delivery_loop" "$ZBUILD_STATE_DIR" "$STATE_FILE" >/dev/null 2>&1 || rc=$?
+assert_eq "[C2] M7: broke every round — not converged" "1" "$(( rc != 0 ))"
+assert_contains "[C2] M7: ...the loop says the lenses broke" "${_CYCLE_LAST_WAITS:-}" "lenses"
 
 print_test_section "M5 (#2611 R2, R3): a lens whose result halts the run stops it at once"
 _seed; rm -f "$RAN"; SCENARIO="halted,pass"

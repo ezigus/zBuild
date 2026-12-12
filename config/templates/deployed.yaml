@@ -58,9 +58,9 @@ delivery_loop:
   type: cycle
   description: The design-build-test loop, then the review lenses, until both pass, up to four rounds
   # #2433 (ADR-040): the lenses run after the build, so what they find goes back
-  # to the stages that can fix it. #2611 (ADR-068 §3): a lens that does not
-  # finish only does not pass; one whose result halts the run (the issue itself
-  # wrong) stops it at once.
+  # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
+  # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
+  # did not finish leaves the round not done, so the loop goes round.
   flow:
     - build_test_cycle
     - review_lenses

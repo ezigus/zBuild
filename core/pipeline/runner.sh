@@ -3749,20 +3749,20 @@ main() {
                         error "map group '$_mg_id' failed (${_ZB_MAP_ERROR:-${_ZB_STRATEGY_OUTCOME:-failed}})"
                         return 1
                     fi
-                    # #1753, #2611 (ADR-054 §4): a group a member of which did not
-                    # pass ends the run here, as a failed leaf does — unless the
-                    # template marks it `blocking: false` (ADR-013).
-                    if [[ -n "${_ZB_MAP_NOT_PASSED:-}" && "$(template_stage_blocking "$_mg_id" 2>/dev/null)" != "false" ]]; then
+                    # #1753, #2611 (ADR-054 §4): a group a member of which broke (did
+                    # not finish; audit C2 — its pass or fail is not read) ends the
+                    # run here, as a failed leaf does — unless `blocking: false`.
+                    if [[ -n "${_ZB_MAP_UNFINISHED:-}" && "$(template_stage_blocking "$_mg_id" 2>/dev/null)" != "false" ]]; then
                         _set_pipeline_status "$state_file" "failed"
                         _update_stage_status "$state_file" "$_mg_id" "failed"
                         _zbuild_state_set_stage_verdict "$state_file" "$_mg_id" "failed"
-                        _runner_stage_stop_word_v _RUNNER_END_REASON "$_mg_id" "$_ZB_MAP_NOT_PASSED"
+                        _runner_stage_stop_word_v _RUNNER_END_REASON "$_mg_id" "$_ZB_MAP_UNFINISHED"
                         eb_emit_event "pipeline.end" "status=failed" "map=$_mg_id" "reason=$_RUNNER_END_REASON" \
                             "run_id=$_runner_run_id" "issue=$_runner_issue" || true
                         _render_pipeline_end "failed"
                         _runner_ended=true
                         unset ZBUILD_CURRENT_STAGE
-                        error "map group '$_mg_id': run stopped — ${_ZB_MAP_NOT_PASSED:-a member did not pass}"
+                        error "map group '$_mg_id': run stopped — $_ZB_MAP_UNFINISHED"
                         return 1
                     fi
                     _update_stage_status "$state_file" "$_mg_id" "complete"

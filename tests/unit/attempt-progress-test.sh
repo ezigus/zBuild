@@ -132,7 +132,9 @@ RP="$TEST_TEMP_DIR/plugins/recorder"; _plugin "$RP" false
 printf '  - id: records\n    path: "${artifact_dir}/recorder-records.json"\n    type: records.json@2\n' >> "$RP/manifest.yaml"
 _attempt "$RP" recorder 'printf "{\"v\":1}" > "$ART/recorder-records.json"'
 _attempt "$RP" recorder 'printf "{\"v\":2}" > "$ART/recorder-records.json"'
-assert_eq "[P10] its records changed → progress" "yes" "$(_progress recorder)"
+# A stage that does not write the repository already counted any declared
+# output (P7): a guard that its records file is one of them.
+assert_eq "[P10] (guard) a stage that does not write the repository: its records changed → progress" "yes" "$(_progress recorder)"
 _attempt "$RP" recorder ':'
 assert_eq "[P11] the same records again → no progress" "no" "$(_progress recorder)"
 
@@ -152,9 +154,15 @@ _attempt "$B" build 'printf z > "$REPO/h.txt"'
 assert_eq "[P13] ...a change to its files → progress" "yes" "$(_progress build)"
 B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"; cp "$B/manifest.yaml" "$B2/manifest.yaml"
 printf '  - id: records\n    path: "${artifact_dir}/build-records.json"\n    type: records.json@2\n' >> "$B2/manifest.yaml"
-_attempt "$B2" build 'printf "{\"v\":1}" > "$ART/build-records.json"'
-_attempt "$B2" build 'printf "{\"v\":2}" > "$ART/build-records.json"'
+# test raises a finding meant for build; build answers it — written by the
+# records library, as the stages write them.
+export ZBUILD_RUN_ID=ap ZBUILD_STAGE_TRY=1
+zb_test_hold_loop "$ART" test change open
+_attempt "$B2" build 'zb_test_answer_hold "$ART" build test'
+assert_eq "[P10] (setup) build's answer is in its records file" "1" "$(jq '.answers | length' "$ART/build-records.json" 2>/dev/null)"
 assert_eq "[P10] a repository-writing stage that only answered (its records changed, the repository not) → progress" "yes" "$(_progress build)"
+_attempt "$B2" build ':'
+assert_eq "[P11] ...a try that answered nothing and changed nothing → no progress" "no" "$(_progress build)"
 
 cleanup_test_env
 print_test_results
