@@ -137,3 +137,39 @@ zb_stage_failed() {
     _ZB_STAGE_FAILED_WHY="still waiting on it: ${_zsf_w//$'\n'/; }"
     return 0
 }
+
+# zb_stages_failed_v <var> <plugins_root> <state_dir> <stage> <status> <verdict>
+# [<stage> <status> <verdict>…] — zb_stage_failed for several stages, the
+# records read once (each read is every records file): a line "<stage> <why>"
+# for each that failed; empty when none did. A gate asks about many stages.
+zb_stages_failed_v() {
+    local -n _zsv="$1"; local _zsv_root="$2" _zsv_sd="$3" _zsv_w="" _zsv_ok=1 _zsv_s _zsv_t _zsv_line _zsv_hit _i
+    shift 3; _zsv=""
+    local -a _zsv_q=("$@") _zsv_all=() _zsv_l=(); local -A _zsv_lv=()
+    for (( _i = 0; _i + 2 < ${#_zsv_q[@]}; _i += 3 )); do
+        [[ "${_zsv_q[_i+1]}" == complete && "${_zsv_q[_i+2]}" != error ]] || continue
+        _zsv_s="${_zsv_q[_i]}"; _zsv_l=()
+        declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _zsv_l "$_zsv_s"
+        (( ${#_zsv_l[@]} )) || _zsv_l=("$_zsv_s")
+        _zsv_lv[$_zsv_s]=" ${_zsv_l[*]} "; _zsv_all+=("${_zsv_l[@]}")
+    done
+    (( ${#_zsv_all[@]} == 0 )) || zb_loop_waits_v _zsv_w "$_zsv_root" "$_zsv_sd" "${_zsv_all[@]}" || _zsv_ok=0
+    for (( _i = 0; _i + 2 < ${#_zsv_q[@]}; _i += 3 )); do
+        _zsv_s="${_zsv_q[_i]}"; _zsv_hit=""
+        if [[ "${_zsv_q[_i+1]}" != complete ]]; then _zsv_hit="it did not finish${_zsv_q[_i+1]:+ (${_zsv_q[_i+1]})}"
+        elif [[ "${_zsv_q[_i+2]}" == error ]]; then _zsv_hit="its output could not be used (error)"
+        elif (( ! _zsv_ok )); then _zsv_hit="${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"
+        else
+            # A waiting record's line, cut to the stages it waits on that are this one's.
+            while IFS= read -r _zsv_line; do
+                [[ -n "$_zsv_line" ]] || continue
+                local _zsv_m=""
+                for _zsv_t in ${_zsv_line#* }; do [[ "${_zsv_lv[$_zsv_s]}" == *" $_zsv_t "* ]] && _zsv_m+=" $_zsv_t"; done
+                [[ -z "$_zsv_m" ]] || _zsv_hit+="${_zsv_hit:+; }${_zsv_line%% *}$_zsv_m"
+            done <<< "$_zsv_w"
+            [[ -z "$_zsv_hit" ]] || _zsv_hit="still waiting on it: $_zsv_hit"
+        fi
+        [[ -z "$_zsv_hit" ]] || _zsv+="${_zsv:+$'\n'}$_zsv_s $_zsv_hit"
+    done
+    return 0
+}

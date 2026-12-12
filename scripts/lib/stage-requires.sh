@@ -50,12 +50,17 @@ _stage_requires_unmet_v() {
             while IFS=$'\x1f' read -r _n _st _vd; do [[ -n "$_n" ]] && { _sts[$_n]="$_st"; _vds[$_n]="$_vd"; }; done <<< "$_rows"
         fi
     fi
+    # Every name in one ask: the records are read once (the performance review).
+    local -a _q=(); local _fl=""
     for _n in $3; do
-        if [[ -z "${_sts[$_n]+x}" ]]; then _row="its state cannot be read"
-        elif zb_stage_failed "$_root" "$_sd" "${_sts[$_n]}" "${_vds[$_n]}" "$_n"; then _row="$_ZB_STAGE_FAILED_WHY"
-        else continue; fi
-        _sru+="${_sru:+ }$_n"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }$_n: $_row"
+        if [[ -z "${_sts[$_n]+x}" ]]; then _sru+="${_sru:+ }$_n"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }$_n: its state cannot be read"
+        else _q+=("$_n" "${_sts[$_n]}" "${_vds[$_n]}"); fi
     done
+    (( ${#_q[@]} == 0 )) || zb_stages_failed_v _fl "$_root" "$_sd" "${_q[@]}"
+    while IFS= read -r _row; do
+        [[ -n "$_row" ]] || continue
+        _sru+="${_sru:+ }${_row%% *}"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }${_row%% *}: ${_row#* }"
+    done <<< "$_fl"
     return 0
 }
 stage_requires_gate() {

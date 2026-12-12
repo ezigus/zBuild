@@ -221,6 +221,23 @@ rc=0; stage_requires_gate "$SF12" pr || rc=$?
 assert_eq "[RQ12] it did not finish, said without its verdict taken for its status" "1|intake: it did not finish" \
     "$rc|$(cut -d';' -f1 <<< "${_STAGE_REQUIRES_WHY:-}")"
 
+print_test_section "RQ13: the records are read once for all the names the gate asks about"
+# The performance review: each name read every records file again, so a run's
+# checks grew with its stages squared. Counted by calling through the real one.
+_srq_load; eval "_rq13_real_$(declare -f zb_loop_waits_v)"; RQ13_N=0
+# shellcheck disable=SC2329  # called by the gate
+zb_loop_waits_v() { RQ13_N=$(( RQ13_N + 1 )); _rq13_real_zb_loop_waits_v "$@"; }
+load_template "$T1" >/dev/null 2>&1
+rc=0; stage_requires_gate "$SF11" pr || rc=$?
+assert_eq "[RQ13] [intake, build] met, the records read once" "0|1" "$rc|$RQ13_N"
+_bu13=""; _ch13="$(zb_test_change_record "$TEST_TEMP_DIR/s11/artifacts" core/x.sh)"
+zb_rec_new_v _bu13 "$TEST_TEMP_DIR/s11/artifacts/build-records.json" build finding BUWAIT "step 2 not done" \
+    "$(jq -cn --arg i "$_ch13" '{about: $i, fix: "change"}')" > /dev/null
+RQ13_N=0; rc=0; stage_requires_gate "$SF11" pr || rc=$?
+assert_eq "[RQ13] ...one waiting on build: build alone unmet, named, records read once" "1|build|1" "$rc|${_STAGE_REQUIRES_UNMET:-}|$RQ13_N"
+assert_contains "[RQ13] ...and why: the record" "${_STAGE_REQUIRES_WHY:-}" "build: still waiting on it: BUWAIT-1"
+eval "$(declare -f _rq13_real_zb_loop_waits_v | sed '1s/^_rq13_real_//')"
+
 print_test_section "RQ7: a required unit that did not pass ends the run at once"
 load_template "$T6" >/dev/null 2>&1
 SF7="$TEST_TEMP_DIR/state7.json"
