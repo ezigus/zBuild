@@ -17,7 +17,7 @@
 #             design-part
 # N13 [change] a backslash or a [class] in the test folders list is read as
 #             bash reads it, and a list that cannot be read routes nothing
-# N3  [change] (audit A2) the test file's finding raised again on the next try
+# N16 [change] (audit A2) the test file's finding raised again on the next try
 #             is the same claim as stored (fix: test), never a second record
 # N14 [change] a fix: design finding about a test file goes to test-author too
 # (#2679: a lens's findings are records; one about a test file names the kind
@@ -63,11 +63,11 @@ print_test_section "N1-N2: a lens finding about a test file"
     # The same finding raised on the next try is the same claim, as stored (audit A2).
     ( cd "$R" && ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=n1 ZBUILD_STAGE_TRY=2 _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
         _review_lens_run_inner n1 "" "$A/diff.patch" "$A/lens-n1.json" "$A" ) >/dev/null 2>&1
-    echo "N3|$(jq '[.records[]? | select(.text | contains("TEST-FILE-FINDING"))] | length' "$A/lens-n1-records.json" 2>/dev/null)"
+    echo "N16|$(jq '[.records[]? | select(.text | contains("TEST-FILE-FINDING"))] | length' "$A/lens-n1-records.json" 2>/dev/null)"
 ) > "$TEST_TEMP_DIR/n12.out" 2>/dev/null
 _l() { grep "^$1|" "$TEST_TEMP_DIR/$2" | sed -n 1p | cut -d'|' -f2-; }
 assert_contains "[N1] the test file's finding goes to test-author" "$(_l N1 n12.out)" "TEST-FILE-FINDING"
-assert_eq "[N3] raised again on the next try, it is the same record, never a second" "1" "$(_l N3 n12.out)"
+assert_eq "[N16] raised again on the next try, it is the same record, never a second" "1" "$(_l N16 n12.out)"
 _n2="$(_l N2 n12.out)"
 assert_contains "[N2] the code file's goes to build" "$_n2" "CODE-FILE-FINDING"
 if [[ "$_n2" == *TEST-FILE-FINDING* ]]; then assert_fail "[N1] ...and not to build" "$_n2"; else assert_pass "[N1] ...and not to build"; fi
