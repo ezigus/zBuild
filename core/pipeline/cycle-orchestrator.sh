@@ -780,12 +780,12 @@ _cycle_failed() { zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plug
 # _cycle_requires_unmet_v <var> <member> — members <member> requires that failed
 # this round (broke, or something open waits on them — C2), ", "-joined.
 _cycle_requires_unmet_v() {
-    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n _fl="" _r; local -a _q=()
-    _cru=""
+    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n _fl="" _r; local -a _q=(); _cru=""
     for _n in ${!_v:-}; do [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* ]] && _q+=("$_n" complete pass); done
     (( ${#_q[@]} == 0 )) || zb_stages_failed_v _fl "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "${_q[@]}"
+    _r=$'\n'"$_fl"
     for _n in ${!_v:-}; do   # the records read once for all of them (RQ13)
-        _r=$'\n'"$_fl"; [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* && "$_r" != *$'\n'"$_n "* ]] || _cru+="${_cru:+, }$_n"
+        [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* && "$_r" != *$'\n'"$_n "* ]] || _cru+="${_cru:+, }$_n"
     done
 }
 
@@ -1335,7 +1335,7 @@ _cycle_iter_dispatch() {
             # not pass — an inner loop as much as a stage. An inner loop that
             # itself stopped on a member it names keeps that member's name.
             local _sr_nvar="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}"
-            if [[ " ${!_sr_nvar:-} " == *" $s "* ]] && _cycle_failed "$status" "$verdict" "$s"; then   # C2
+            if [[ " ${!_sr_nvar:-} " == *" $s "* ]] && _cycle_failed "$status" "$verdict" "$s"; then   # C2; the inner loop's own end reason kept
                 # #2543 (ADR-068 §3): an inner loop out of rounds on a round a
                 # member ended for an earlier member has a finding only a stage
                 # before it can fix, and its rounds could not reach it. While
@@ -2116,7 +2116,7 @@ _cycle_orchestrator_run_body() {
             _CYCLE_LAST_WAITS_WHY="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
         else
             # A member that broke this round waits on itself: the round is not done.
-            local _bk; for _bk in ${_CYCLE_ROUND_BROKE:-}; do _CYCLE_LAST_WAITS+="${_CYCLE_LAST_WAITS:+$'\n'}$_bk(broke) $_bk"; done
+            local _bk; for _bk in ${_CYCLE_ROUND_BROKE:-}; do _CYCLE_LAST_WAITS+="${_CYCLE_LAST_WAITS:+$'\n'}broke:$_bk $_bk"; done
             [[ -n "$_CYCLE_LAST_WAITS" ]] || { converged=0; h_verdict="done"; }
         fi
         # Record the history row FIRST — termination checks need durable data.
