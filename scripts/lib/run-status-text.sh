@@ -7,10 +7,82 @@
 [[ -n "${_ZBUILD_RUN_STATUS_TEXT_LOADED:-}" ]] && return 0 2>/dev/null
 _ZBUILD_RUN_STATUS_TEXT_LOADED=1
 
+# rsc_row_word_v <var> <state_dir> <stage> <verdict> <rc> <summary> — a closed
+# try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A
+# try that broke keeps its own word and exit code. One that finished — judged
+# pass or fail, ran again for what it found (`unusable` with records or
+# findings shown), or ran again for a finding waiting on it (`complete`) — is
+# "failed — waiting on it: <ids>" when something open waits on its stage (or
+# on one in it, a loop), failed saying why when the records cannot be read,
+# else "finished" (audit C2's one rule): its own pass or fail is never shown.
+# An id no saved copy holds is counted, not named, and _RSC_RECORDS_UNSAVED=1
+# so the row is drawn again.
+rsc_row_word_v() {
+    local -n _rww="$1"
+    local _w_sd="$2" _w_st="$3" _w_v="$4" _w_rc="$5" _w_sm="$6" _w_l _w_id _w_sv="" _w_names="" _w_new=0 _w_ids _w_f
+    local -a _w_rf=() _w_lv=()
+    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail && "$_w_v" != failed && "$_w_v" != complete \
+          && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "found: "* ) ) ]]; then
+        # A pass or fail word is the stage's own: one that exited non-zero failed.
+        [[ "$_w_v" == pass || "$_w_v" == fail ]] && _w_v=failed
+        _rww="**${_w_v}**"; [[ -n "$_w_rc" && "$_w_rc" != 0 ]] && _rww="**${_w_v} rc=${_w_rc}**"
+        return 0
+    fi
+    _rww="**finished**"; [[ "$_w_v" == failed ]] && _rww="**failed**"
+    _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0
+    declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
+    local _w_root="${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}"
+    # A read that failed is never frozen: the row is drawn again once it reads.
+    if ! _zb_lw_done "$_w_root" "$_w_sd"; then
+        _RSC_RECORDS_UNSAVED=1; _rww="**failed** — ${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0
+    fi
+    declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _w_lv "$_w_st"
+    (( ${#_w_lv[@]} )) || _w_lv=("$_w_st")
+    _zb_lw_ids_v _w_ids "$_w_root" "${_w_lv[@]}"; [[ "$_w_ids" == " " ]] && _w_ids=" $_w_st "
+    for _w_f in "$_w_sd"/saved/*-records.json; do
+        [[ -f "$_w_f" ]] && { _w_l=""; IFS= read -r -d '' _w_l < "$_w_f" || true; _w_sv+="$_w_l"; }
+    done
+    while IFS= read -r _w_l; do
+        [[ -n "$_w_l" ]] || continue
+        for _w_id in ${_w_l#* }; do [[ "$_w_ids" == *" $_w_id "* ]] && { _w_id="${_w_l%% *}"; break; }; _w_id=""; done
+        [[ -n "$_w_id" ]] || continue
+        if [[ "$_w_sv" =~ \"id\"[[:space:]]*:[[:space:]]*\""$_w_id"\" ]]; then _w_names+="${_w_names:+, }$_w_id"
+        else _w_new=$((_w_new + 1)); fi
+    done <<< "$_ZB_LW_WAITS"
+    if (( _w_new )); then
+        _RSC_RECORDS_UNSAVED=1; _w_names+="${_w_names:+, }$_w_new new record"; (( _w_new > 1 )) && _w_names+="s"
+    fi
+    [[ -n "$_w_names" ]] && _rww="**failed** — waiting on it: $_w_names"
+    return 0
+}
+
+# rsc_records_warm <state_dir> — the records rule set up once in the sidecar's
+# shell (ADR-065): loop-waits.sh, the stages that see and make each kind, and
+# the producer index, so a refresh (a subshell) inherits them and runs only the
+# done rule. Rc 1 when the stages cannot be worked out (no template).
+rsc_records_warm() {
+    local _rw_s="" _rw_m=""
+    declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 1
+    zb_records_seen_run_v _rw_s && zb_records_makers_run_v _rw_m || return 1
+    _inputs_build_producer_index "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" "$1" 2>/dev/null
+    return 0
+}
+
+# rsc_records_count_v <var> <state_dir> — "<open> of <all> records open" for
+# the run's records (audit C4: a running row counts records, never failing
+# stages); empty when it keeps none or they cannot be read.
+rsc_records_count_v() {
+    local -n _rcv="$1"; local -a rf=("$2"/artifacts/*-records.json)
+    _rcv=""; [[ -e "${rf[0]}" ]] || return 0
+    declare -F zb_run_records_count_v >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
+    zb_run_records_count_v _rcv "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" "$2" 2>/dev/null || _rcv=""
+    return 0
+}
+
 # rsc_row_findings_v <var> <state_dir> <stage> [result_path] — what a try that
-# did not pass found (ADR-064 §4, #2476, #2480): "what failed: <the finding>",
-# or the requirements and SPECs several are about ("what failed: `LOOP-1`,
-# `GUAR-2`"), else "what failed: <n> findings", and what more there is folded
+# did not pass found (ADR-064 §4, #2476, #2480; "found", audit C4): "found: <the
+# finding>", or the requirements and SPECs several are about ("found: `LOOP-1`,
+# `GUAR-2`"), else "found: <n> findings", and what more there is folded
 # under it; empty
 # when its result holds none. The
 # result is the stage's primary output (a map member's is named on its event),
@@ -33,9 +105,10 @@ rsc_row_findings_v() {
         rsc_records_v _rfv_rec "$2" "$3"
         if [[ -n "$_rfv_rec" ]]; then
             while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
-            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="what failed: ${_rfv_l#- }"
-            else _rfv_l="what failed: $_rfv_n findings"; fi
-            printf -v "$1" '%s\n<details><summary>what failed</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
+            # Audit C4 (F33): what it raised and is still open, never "what failed".
+            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="open: ${_rfv_l#- }"
+            else _rfv_l="open: $_rfv_n records"; fi
+            printf -v "$1" '%s\n<details><summary>open records</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
             return 0
         fi
     fi
@@ -80,9 +153,9 @@ rsc_row_findings_v() {
         | if ($f | length) == 0 then ""
           elif ($f | length) == 1 then
             ($f[0].t | split("\n")) as $ls
-            | "what failed: " + ($ls[0] | gsub("\\|"; "\\|"))
+            | "found: " + ($ls[0] | gsub("\\|"; "\\|"))
               + (if ($ls | length) > 1 then
-                  "\n<details><summary>what failed</summary>\n\n- " + ($ls[1:] | join("\n  ")) + "\n\n</details>"
+                  "\n<details><summary>found</summary>\n\n- " + ($ls[1:] | join("\n  ")) + "\n\n</details>"
                 else "" end)
           else
             ([$f[] | .sev | select(. != null)]) as $sv
@@ -93,10 +166,10 @@ rsc_row_findings_v() {
             | [$f[] | .t | split("\n")[0]
                | [match("(?<![A-Za-z0-9-])[A-Z][A-Z0-9]{2,5}-[0-9]+(?![0-9])"; "g").string][0]] as $ids
             | (if ($sv | length) == 0 and all($ids[]; . != null)
-               then "what failed: " + ($ids | reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)
+               then "found: " + ($ids | reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)
                                            | map("`" + . + "`") | join(", "))
-               else "what failed: \($f | length) findings" + (if ($cnt | length) > 0 then ": " + ($cnt | join(", ")) else "" end) end)
-              + "\n<details><summary>what failed</summary>\n\n"
+               else "found: \($f | length) findings" + (if ($cnt | length) > 0 then ": " + ($cnt | join(", ")) else "" end) end)
+              + "\n<details><summary>found</summary>\n\n"
               + ([$f[] | "- " + (.t | gsub("\n"; "\n  "))] | join("\n")) + "\n\n</details>"
           end'
     # A result that does not parse (one being written, cut short) is left out;

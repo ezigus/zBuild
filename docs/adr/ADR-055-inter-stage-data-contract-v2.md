@@ -1,6 +1,6 @@
 # ADR-055: Inter-Stage Data Contract v2
 
-**Status:** Accepted (2026-08-09); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
+**Status:** Accepted (2026-08-09); amended 2026-12-13 (audit C4: the cycle banner counts the run's records); amended 2026-12-07 (#2678: the PR body reads design's records); amended 2026-12-06 (#2678: no stage reads the issue's comments)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Supersedes:** ADR-020 (inter-stage data contract) — presented as a clean v2 at the current stable state; ADR-020 is retired in-place for audit history.
@@ -260,8 +260,10 @@ it and no reader knew it existed. `MAY` is what allowed that.
 **Visible and bounded (amended 2026-09-16, #2124).** The router emits
 `prompt.summaries.injected stage= stages= resolve= bytes=` once per injection,
 counted from the rendered block so it states what the stage was told; the
-cycle INPUT banner prints the same count (`summaries(N stage summaries, R
-RESOLVE)`) on every iteration after the first — a cycle with no feedback edges
+cycle INPUT banner prints the same stage count (`summaries(N stage summaries, R
+RESOLVE)`; *amended 2026-12-13, audit C4: `summaries(N stage summaries, <open> of
+<all> records open)` — the run's records, never failing stages; ADR-064 §4; enforced by `tests/unit/status-row-records-words-test.sh` RW10*) on
+every iteration after the first — a cycle with no feedback edges
 used to read "(no feedback — first iteration)" forever. The per-summary cap is
 8192B, the size of the largest producer, and every body passes through the
 LLM-output sanitizer at the renderer — the one chokepoint every producer

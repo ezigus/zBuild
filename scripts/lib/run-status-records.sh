@@ -2,8 +2,9 @@
 # scripts/lib/run-status-records.sh — a stage's records as people see them, in
 # the status comment and the log (#2677 R6, ADR-077 §9, ADR-064): drawn by
 # zb_rec_render_people from the saved copy the run keeps (<state>/saved,
-# artifact-persist.sh), so an id is shown only once saved. Only a run's own
-# records files (written since it started) are read.
+# artifact-persist.sh), so an id is shown only once saved. A records file
+# restored from an earlier run is read as the run's own (audit C4, F18): the
+# engine's done rule reads it too.
 #
 # Sourced library: no set -euo pipefail.
 
@@ -48,7 +49,6 @@ rsc_records_v() {
     _rrv=""; _RSC_RECORDS_UNSAVED=0
     for f in "$sd"/artifacts/*-records.json; do
         [[ -f "$f" ]] || continue
-        [[ -e "$sd/runtime/run-start" && "$sd/runtime/run-start" -nt "$f" ]] && continue
         c=""; IFS= read -r -d '' c < "$f" || true
         [[ "$c" =~ \"by\"[[:space:]]*:[[:space:]]*\"${st}\" ]] || continue
         sc=""; [[ -f "$sd/saved/${f##*/}" ]] && { IFS= read -r -d '' sc < "$sd/saved/${f##*/}" || true; }

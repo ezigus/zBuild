@@ -199,18 +199,18 @@ _rsc_snapshot_save() {   # <state_dir> — atomic; only when something new was f
 # ─── rsc_render_row <state_dir> <row_json> — one markdown line ──────────────
 rsc_render_row() {
     local state_dir="$1" row="$2"
-    local kind seq stage started ended verdict rc summaries resolve iter line
+    local kind seq stage started ended verdict rc summaries iter line
     # One jq for every field (ADR-065 §4), joined by the unit separator so an
     # empty field stays a field; a value may carry a newline, so `read -d ''`.
     local members from reason it _f
     _f="$(jq -r '[.kind, .seq, .started_ts, .stage, .ended_ts, .verdict, .rc, .summaries,
-                  (.resolve // "0"), ((.members // []) | map(tostring) | join(", ")), .from_iter, .reason, .iter,
+                  ((.members // []) | map(tostring) | join(", ")), .from_iter, .reason, .iter,
                   .summary_path, (.member // false), (.key // .seq), .try, .result_path, .of,
                   ((.rounds // []) | map((if .name != "" then .name + " " else "" end) + "round " + .round) | join(" · ")),
                   .no_rerun]
                  | map(. // "" | tostring) | join("\u001f")' <<< "$row")"
     local spath member key try rpath of rounds norerun
-    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries resolve members from reason it spath member key try rpath of rounds norerun <<< "$_f" || true
+    IFS=$'\x1f' read -r -d '' kind seq started stage ended verdict rc summaries members from reason it spath member key try rpath of rounds norerun <<< "$_f" || true
     norerun="${norerun%$'\n'}"
     # #2439: a try the engine ran again says which, of how many.
     local tries=""
@@ -242,7 +242,8 @@ rsc_render_row() {
         line="**${_c1} → running** · **${seq} ${stage}**"
         [[ -n "$iter" ]] && line+=" · ${iter}"
         line+="$tries"
-        [[ -n "$summaries" ]] && line+=" · previous work from ${summaries} stage(s) (${resolve} failing)"
+        local _rc; rsc_records_count_v _rc "$state_dir"   # audit C4: never failing stages
+        [[ -n "$summaries" ]] && line+=" · previous work from ${summaries} stage(s)${_rc:+ · $_rc}"
     else
         [[ -z "$ended" ]] && ended="$started"
         local _c1 _c2 _du; _rsc_clock_v _c1 "$started"; _rsc_clock_v _c2 "$ended"; rsc_duration_v _du "$started" "$ended"
@@ -253,10 +254,11 @@ rsc_render_row() {
         # Frozen for THIS close: a retry closes again with a new ended_ts and
         # the line re-freezes from the live file (#2166).
         # Keyed by the row (#2439: two tries share a seq).
-        if [[ -n "${_RSC_SNAP[$key]+x}" && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
+        # Audit C4: the word is frozen with it, "<word>US<summary>".
+        if [[ "${_RSC_SNAP[$key]:-}" == *$'\x1f'* && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
             summary="${_RSC_SNAP[$key]}"
         else
-            # #2476: a try that did not pass says what failed — its findings,
+            # #2476: a try that did not pass says what it found — its findings,
             # from its result — in place of what its summary says.
             summary=""; _RSC_RECORDS_UNSAVED=0
             [[ "$verdict" != pass ]] && rsc_row_findings_v summary "$state_dir" "$stage" "$rpath"
@@ -264,15 +266,14 @@ rsc_render_row() {
             if [[ -n "$summary" ]]; then :
             elif [[ -n "$spath" && -s "$spath" ]]; then _rsc_first_line_v summary "$spath"
             else rsc_row_summary_line_v summary "$state_dir" "$stage"; fi
-            if [[ -n "$summary" && -n "$_RSC_SNAP_RUN" && "$_RSC_RECORDS_UNSAVED" == 0 ]]; then
+            rsc_row_word_v v "$state_dir" "$stage" "$verdict" "$rc" "$summary"
+            summary="$v"$'\x1f'"$summary"
+            if [[ "$summary" != *$'\x1f' && -n "$_RSC_SNAP_RUN" && "$_RSC_RECORDS_UNSAVED" == 0 ]]; then
                 _RSC_SNAP["$key"]="$summary"; _RSC_SNAP_END["$key"]="$ended"; _RSC_SNAP_DIRTY=1
             fi
         fi
-        # #2480: a try the engine ran again because its result held findings
-        # (`unusable`, a stage's "my own check found something") failed.
-        [[ "$v" == unusable && "$summary" == "what failed: "* ]] && v=fail
-        [[ "$v" != "pass" && -n "$rc" && "$rc" != "0" ]] && v+=" rc=${rc}"
-        line+=" · **${v}**"
+        v="${summary%%$'\x1f'*}"; summary="${summary#*$'\x1f'}"
+        line+=" · ${v}"
         if [[ -n "$summary" ]]; then
             line+=" — ${summary}"
         else

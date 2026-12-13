@@ -141,7 +141,7 @@ _rows6="$(bash -c 'source "$1/scripts/lib/run-status-render.sh"; rsc_rows_json "
 _rel6="$(jq -r 'select(.type == "plugin.run.start" and .plugin == "teardown") | .ts' "$ZBUILD_EVENTS_JSONL" 2>/dev/null)"
 assert_eq "[SPEC-7] the status comment's row for the stage ends before release starts" "outcome ended before release" \
     "$(jq -r --arg r "$_rel6" '[.rows[] | select(.seq == "1")][0] | "\(.stage) \(if .ended_ts == null then "running" elif .ended_ts < $r then "ended before release" else "ended with release" end)"' <<< "$_rows6" 2>/dev/null)"
-assert_eq "[SPEC-7] ...and says how it ended: the stage's own failure" "fail" \
+assert_eq "[SPEC-7] ...and says how it ended: the engine failed it (audit C4: failed, never its own fail)" "failed" \
     "$(jq -r '[.rows[] | select(.seq == "1")][0] | .verdict // "none"' <<< "$_rows6" 2>/dev/null)"
 export ZBUILD_EVENTS_JSONL="$_ev_main"
 
