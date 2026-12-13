@@ -55,6 +55,18 @@ rsc_row_word_v() {
     return 0
 }
 
+# rsc_records_warm <state_dir> — the records rule set up once in the sidecar's
+# shell (ADR-065): loop-waits.sh, the stages that see and make each kind, and
+# the producer index, so a refresh (a subshell) inherits them and runs only the
+# done rule. Rc 1 when the stages cannot be worked out (no template).
+rsc_records_warm() {
+    local _rw_s="" _rw_m=""
+    declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 1
+    zb_records_seen_run_v _rw_s && zb_records_makers_run_v _rw_m || return 1
+    _inputs_build_producer_index "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" "$1" 2>/dev/null
+    return 0
+}
+
 # rsc_records_count_v <var> <state_dir> — "<open> of <all> records open" for
 # the run's records (audit C4: a running row counts records, never failing
 # stages); empty when it keeps none or they cannot be read.

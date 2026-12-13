@@ -30,6 +30,9 @@
 #              "found:", never "what failed"
 # RW13 [change] (review) a try the engine runs again keeps its exit code: one
 #              that broke (rc 1) keeps its own word, never finished
+# RW15 [change] (review) the records rule is set up once in the sidecar's
+#              shell (rsc_records_warm): a refresh, a subshell, then runs one jq
+#              for a running row, not the setup again (ADR-065)
 # RW14 [change] (review) a try run again because a finding waits on it
 #              (outcome complete) reads failed — waiting on it
 set -uo pipefail
@@ -201,6 +204,21 @@ assert_contains "[RW13] a try that broke and runs again keeps its word and exit 
 _absent "[RW13] ...never finished" "$r" "**finished**"
 r="$(_retry_row build '{"stage":"build","outcome":"complete","try":"2","of":"2","rc":"0"}')"
 assert_contains "[RW14] a try run again for a finding waiting on it: failed" "$(_tail "$r")" "**failed** — waiting on it: $_fi"
+
+# ── RW15 ─────────────────────────────────────────────────────────────────────
+_runrow="$(jq -cn '{key:"9.1", seq:"9.1", stage:"build", kind:"agent", started_ts:"2026-12-13T12:00:00.000Z", verdict:null, summaries:"2"}')"
+_n15="$( (
+    unset ZBUILD_RECORDS_MAKERS; _IR_INDEX_KEY=""
+    rsc_records_warm "$SD" 2>/dev/null
+    # The setup's own work, counted from here on: the makers list and the index.
+    eval "_c15_$(declare -f zb_records_makers_v)"; eval "_c15_$(declare -f manifest_graph_get_outputs)"
+    zb_records_makers_v() { printf 'm\n' >> "$T/c15"; _c15_zb_records_makers_v "$@"; }
+    manifest_graph_get_outputs() { printf 'i\n' >> "$T/c15"; _c15_manifest_graph_get_outputs "$@"; }
+    : > "$T/c15"
+    for _i in 1 2 3; do ( rsc_render_row "$SD" "$_runrow" > "$T/r15" ); done
+    printf '%s|%s' "$(grep -c . "$T/c15")" "$(<"$T/r15")" ) )"
+assert_eq "[RW15] a refresh after the warm-up builds neither the makers nor the index again" "0" "${_n15%%|*}"
+assert_contains "[RW15] ...and still counts the records" "${_n15#*|}" "records open"
 
 cleanup_test_env
 print_test_results
