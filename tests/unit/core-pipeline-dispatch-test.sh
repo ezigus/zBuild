@@ -122,6 +122,9 @@ _stage s-prefix intak
 _stage s-super intakex
 assert_eq "rc=1 for runs: intak (a prefix of intake)" "1" "$(_r="$(_rsp s-prefix)"; echo "${_r%%|*}")"
 assert_eq "rc=1 for runs: intakex (longer than intake)" "1" "$(_r="$(_rsp s-super)"; echo "${_r%%|*}")"
+# The shell reader the lints and the prompt use (scripts/lib/stages-root.sh) matches exactly too.
+_cd=""; zb_manifest_code_dir_v _cd "$ZBUILD_STAGES_ROOT/s-prefix.yaml" || true
+assert_eq "the stage file reader finds no plugin for runs: intak" "" "$_cd"
 
 # ─── Teardown ────────────────────────────────────────────────────────────────
 cleanup_test_env
