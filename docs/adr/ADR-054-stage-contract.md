@@ -548,7 +548,7 @@ engine must enforce its own ceiling.
 - The engine resolves a single per-run limit (`_runner_resolve_run_limit_s` in
   `scripts/lib/stage-limits.sh`) using this precedence order:
   1. Template `max_run_s:` key (top-level YAML) — read by `template_max_run_s()` in
-     `core/pipeline/template.sh`.
+     `core/pipeline/template-accessors.sh`.
   2. `ZBUILD_MAX_RUN_S` environment variable.
   3. Engine default: **20700 seconds** (≈ 5 h 45 m).
   A non-integer or non-positive value in either source (1) or (2) is a misconfigured

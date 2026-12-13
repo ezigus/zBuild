@@ -54,8 +54,8 @@ and `io.redact` to the per-stage template block. Each is plumbed through:
 1. Awk parser arm in `_tpl_parse_stage_data` (template.sh:107-145).
 2. Name-mangled env var `_TPL_STAGE_<KNOB>_${safe_id}`, exported for
    plugin subshell inheritance (#448 lesson).
-3. Accessor function `template_stage_<knob>` (template.sh:152-160).
-4. Validator (`_tpl_validate_io_knobs`, template.sh:119-150).
+3. Accessor function `template_stage_<knob>` (template-accessors.sh).
+4. Validator (`_tpl_validate_io_knobs`, template-validate.sh).
 5. Consumer reads the accessor with a fall-back chain.
 
 Adding a per-stage **router** configuration surface in the template is
@@ -275,7 +275,7 @@ stage-aware via the already-exported `ZBUILD_CURRENT_STAGE` (PR #438).
 - `core/pipeline/template.sh:107-145` — awk parser to extend.
 - `core/pipeline/template.sh:117-126` — name-mangled env var export
   pattern (#448 lesson: must export for plugin subshells).
-- `core/pipeline/template.sh:152-160` — accessor pattern to mirror.
+- `core/pipeline/template-accessors.sh` — accessor pattern to mirror.
 - `core/pipeline/template.sh:119-150` — validator pattern.
 - `config/templates/standard.yaml` — defaults landing target.
 - `config/event-schema.json` — `model.route` event extension.

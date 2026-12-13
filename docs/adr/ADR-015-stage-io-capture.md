@@ -559,7 +559,7 @@ heading — keeping `seq=N output OK <dur>` as a literal substring for v4
 assertions. The output heading itself colors only the `OK`/`FAIL` token
 (via `$GREEN`/`$RED`), not the surrounding text.
 
-**Heavy stage divider.** `core/pipeline/runner.sh::_render_stage_divider`
+**Heavy stage divider.** `core/pipeline/runner-render-dividers.sh::_render_stage_divider`
 emits a blank line + a full-width `━` (U+2501) rule with the stage name
 centered in stage-color, then another blank line — fired between
 `eb_emit_event "stage.start"` and `info "Running stage:"`. The `▸ Running
@@ -701,7 +701,7 @@ path-only masker on a body the LLM never sees.
 assertions stay byte-identical.
 
 **Stage boundary timestamps (issue #508 — amendment).** The runner's three
-stage-boundary lines (`core/pipeline/runner.sh::_render_stage_divider`,
+stage-boundary lines (`core/pipeline/runner-render-dividers.sh::_render_stage_divider`,
 the `▸ Running stage: X` line, and the `✓/✗ Stage X complete/failed`
 lines) now carry wall-clock timestamps so operators can see *when* each
 stage began and ended, plus elapsed duration:
@@ -862,7 +862,7 @@ The v5 stage-transition divider (`━━━` U+2501, BOLD BLUE) is the heaviest
 visual rule. Outer cycles nest one layer above this with a heavier-feeling
 LIGHT_BLUE `═══` (U+2550) for cycle entry/exit, and one layer below stage
 transitions with a CYAN `─` (U+2500) for per-iter sub-dividers. Four new
-helpers in `core/pipeline/runner.sh` render this hierarchy:
+helpers in `core/pipeline/runner-render-dividers.sh` render this hierarchy:
 
 - `_render_cycle_entry <cycle_id> <max> <stages_csv>` — heavy `═` divider
   with `cycle: <id>` label, `▸ Entering cycle` line, DIM trailer with

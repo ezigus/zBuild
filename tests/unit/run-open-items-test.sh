@@ -35,6 +35,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 # shellcheck source=../lib/plain-report-terms.sh
 source "$REPO_ROOT/tests/lib/plain-report-terms.sh"
 
@@ -257,7 +259,8 @@ assert_contains "[O8] ...as a workflow output" "$_pw" 'open_items: ${{ steps.abo
 print_test_section "O9: the runner says in words why a loop ended the run"
 # #1850: the two abort endings are one shared function, _runner_end_on_abort,
 # whose lines name the unit ("cycle <id>: the run …").
-_rn="$(grep -E '^[[:space:]]*error "(Cycle|Pipeline failed|\$\{_ea_unit)' "$REPO_ROOT/core/pipeline/runner.sh" || true)"
+mapfile -t _ep_runner < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_rn="$(grep -hE '^[[:space:]]*error "(Cycle|Pipeline failed|\$\{_ea_unit)' "${_ep_runner[@]}" || true)"
 # Not vacuous: the six lines that say a loop ended the run are all found
 # (#1944 adds a timed_out arm to _runner_end_on_abort, which is a sixth matching line).
 assert_eq "[O9] the runner's six loop-ending lines are found" "6" "$(grep -c . <<< "$_rn" || true)"

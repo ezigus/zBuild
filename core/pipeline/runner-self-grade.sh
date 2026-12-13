@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Part of: core/pipeline/runner.sh — sourced by it.
 # core/pipeline/runner-self-grade.sh — the contract-reader seam: when a run
 # grades itself with its own contract readers, and the snapshot it reads them
 # from (#963, #1783, #1752; ADR-057 §5). Moved out of runner.sh, which sources

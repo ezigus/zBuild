@@ -30,6 +30,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 print_test_header "build's stop rule points at the real summary heading (#2292)"
 setup_test_env "build-prompt-summary-marker"
 
@@ -78,7 +80,8 @@ printf 'plugins/x/a.sh\n' > "$R/config/model-facing-sources.txt"
 bash "$REPO_ROOT/scripts/lib/lint-plain-prompts.sh" "$R" >/dev/null 2>&1; _lrc=$?
 assert_eq "[M5] the plain-prompt lint refuses RESOLVE" "1" "$_lrc"
 
-_m6="$(grep -nE 'RESOLVE' "$REPO_ROOT/scripts/lib/run-status-render.sh" "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" 2>/dev/null \
+mapfile -t _ep_cycle_orchestrator < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh)
+_m6="$(grep -nE 'RESOLVE' "$REPO_ROOT/scripts/lib/run-status-render.sh" "${_ep_cycle_orchestrator[@]}" 2>/dev/null \
     | grep -vE '^[^:]+:[0-9]+:[[:space:]]*#' || true)"
 assert_eq "[M6] the run-status comment and cycle banner do not say RESOLVE" "" "$_m6"
 

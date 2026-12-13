@@ -21,6 +21,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 print_test_header "cycle-orchestrator — capability flags (ADR-047 §4)"
 setup_test_env "cycle-capability-flags"
 
@@ -232,7 +234,8 @@ print_test_section "[SPEC-4] Fictitious stage 'frobnicate' honored, no literal i
 # [SPEC-4a] cycle-orchestrator.sh contains no literal "frobnicate"
 _orch_path="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 _frob_hits=0
-/usr/bin/grep -q "frobnicate" "$_orch_path" 2>/dev/null && _frob_hits=1 || true
+mapfile -t _ep_cycle_orchestrator < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh)
+/usr/bin/grep -q "frobnicate" "${_ep_cycle_orchestrator[@]}" 2>/dev/null && _frob_hits=1 || true
 assert_eq "[SPEC-4a] cycle-orchestrator.sh has zero 'frobnicate' literals" \
     "0" "$_frob_hits"
 

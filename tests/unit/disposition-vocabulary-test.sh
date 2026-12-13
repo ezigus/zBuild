@@ -28,6 +28,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 
 print_test_header "disposition vocabulary: one word per cause, the template owns the retry budget (#2187)"
 setup_test_env "disposition-vocabulary"
@@ -128,7 +130,8 @@ done
 # No new exit code: the halt is decided from the WORD, in the cycle, and ends
 # through the existing member-terminal path.
 ORCH="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
-if grep -qE '^[^#]*disposition_halts "' "$ORCH"; then
+mapfile -t _orch_parts < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh)
+if grep -qE '^[^#]*disposition_halts "' "${_orch_parts[@]}"; then
     assert_pass "[SPEC-5] the cycle stops on a halting word"
 else
     assert_fail "[SPEC-5] the cycle stops on a halting word" "no disposition_halts call in cycle-orchestrator.sh"

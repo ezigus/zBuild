@@ -12,6 +12,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 print_test_header "cycle-orchestrator — final-gate logic (ADR-034)"
 setup_test_env "cycle-final-gate"
 
@@ -84,8 +86,9 @@ else
     assert_pass "T8: _cycle_read_test_run_mode is gone"
 fi
 # grep -c exits 1 on zero matches — the green case — so it must not trip errexit.
+mapfile -t _ep_cycle_orchestrator < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh)
 _gate_refs="$({ grep -c 'ZBUILD_TEST_FULL_SUITE_GATE\|full_suite_gate' \
-    "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" "$REPO_ROOT/plugins/tool/test/plugin.sh" "$REPO_ROOT"/plugins/tool/test/lib/*.sh \
+    "${_ep_cycle_orchestrator[@]}" "$REPO_ROOT/plugins/tool/test/plugin.sh" "$REPO_ROOT"/plugins/tool/test/lib/*.sh \
     "$REPO_ROOT/config/event-schema.json" 2>/dev/null || true; } | awk -F: '{s+=$2} END {print s+0}')"
 assert_eq "T8: no ZBUILD_TEST_FULL_SUITE_GATE / full_suite_gate reference remains in engine, plugin or schema" \
     "0" "$_gate_refs"

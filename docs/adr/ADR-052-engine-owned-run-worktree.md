@@ -63,7 +63,7 @@ worktrees exist.**
 1. `zbuild_worktree_acquire <run_id> [main_repo_root]` (`scripts/lib/worktree.sh`) creates-or-reuses
    the per-run detached worktree. It takes **no branch**. Reuse is keyed on `run_id`, which is what
    makes resume land in the tree the earlier stages worked in.
-2. `_runner_enter_worktree <state_dir> <run_id>` (`core/pipeline/runner.sh`) runs as the **last**
+2. `_runner_enter_worktree <state_dir> <run_id>` (`core/pipeline/runner-worktree.sh`) runs as the **last**
    step before any stage dispatch. It records the path in `run-worktree.txt`, exports
    `ZBUILD_REPO_ROOT`, and **`cd`s** there.
 3. The runner both exports *and* enters. Exporting alone would leave every `$(git rev-parse
@@ -247,7 +247,7 @@ stranded in the main checkout.
   squatting on the path is rc=4 rather than a silent wrong-tree run. Creation carries a
   post-condition: a `git` that exits 0 without creating the tree (a PATH shim) is rc=5 with a
   message naming the cause, instead of a confusing `cannot cd` from the caller.
-- `core/pipeline/runner.sh` — `_runner_enter_worktree`, plus `_runner_worktree_record` for the
+- `core/pipeline/runner-worktree.sh` — `_runner_enter_worktree`, plus `_runner_worktree_record` for the
   new/legacy record-name fallback. Replaces `_runner_restore_worktree` and its `if $resume_mode`
   call site; one function now serves fresh and resume alike.
 - `state_dir` is absolutized immediately before the exports that derive from it. The runner `cd`s

@@ -140,7 +140,7 @@ Two constraints shaped where it lives:
 ## Implementation Notes
 
 - `scripts/lib/run-status-render.sh` (pure), `scripts/lib/run-status-comment.sh`
-  (gate, GitHub I/O, loop, `main`), `core/pipeline/runner.sh`
+  (gate, GitHub I/O, loop, `main`), `core/pipeline/runner-report.sh`
   (`_runner_status_comment_spawn` / `_reap`), `core/event-bus/event-bus.sh`
   (`seq`), `scripts/zbuild status-comment`.
 - Tests: `event-bus-seq-envelope`, `run-status-comment-{render,gh,loop}`,
