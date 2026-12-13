@@ -17,6 +17,8 @@
 #              try's alone (review on C3)
 # SC7 [change] a try that exits non-zero, or says it did not finish, is checked
 #              too: its bad file never reaches the saved copy (review on C3)
+# SC9 [guard]  the count is the run's, not consecutive tries': bad, sound, bad —
+#              the second bad one broke (write-boundary's rule; review on C3)
 # SC8 [change] map elements of one stage (the lenses) are judged each on its
 #              own: one's first offence is no other's second (review on C3)
 #
@@ -108,6 +110,11 @@ for _how in "SC_RC=1" "SC_OUTCOME=timed_out"; do
     _artifact_persist_keep_saved "$JOB"
     assert_eq "[SC7] $_how: the saved copy still holds the sound records" "$_saved" "$(cat "$JOB/saved/sc-records.json")"
 done
+
+print_test_section "SC9: bad, sound, bad"
+rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
+SC_BAD=1 _try; _good; _try; SC_BAD=1 _try
+assert_eq "[SC9] the stage's second bad records file in the run: it broke" "broken" "$(_disp)"
 
 print_test_section "SC8: two map elements of one stage"
 rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
