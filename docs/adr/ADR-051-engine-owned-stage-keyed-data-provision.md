@@ -68,7 +68,7 @@ no persona (amended 2026-10-12; 2026-11-15, #2548: there is no `generic` persona
 preflight refuses a run whose template names one that is in neither the repository's overlay nor
 the install, in its default mode too, so a misspelt id never quietly runs as another. `core/pipeline` treats this as opaque per-stage data via a
 name-mangled accessor — a drop-in copy of the existing `template_stage_router_tier`
-(`core/pipeline/template.sh:2596`) / `template_stage_negctl_timeout` (`:2570`) lazy readers, with
+(`core/pipeline/template-accessors.sh`) / `template_stage_negctl_timeout` lazy readers, with
 **zero persona semantics in the engine mechanics**. Onboarding a fictitious stage leaves the
 mechanics byte-identical, per ADR-047.
 
@@ -261,7 +261,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
 - Generic injection precedent: [ADR-049](ADR-049-vision-document-standard.md);
   `core/router/route.sh` (`_route_vision_preamble:223`, `_route_redact_prompt:265/276`,
   `route_to_model:75`, `route_to_model_loop:1216`).
-- Per-stage declared-data accessors: `core/pipeline/template.sh` (`template_stage_router_tier:2596`,
+- Per-stage declared-data accessors: `core/pipeline/template-accessors.sh` (`template_stage_router_tier`,
   `template_stage_negctl_timeout:2570`, accessor block `:2463-2553`); `_route_resolve_knob:457`.
 - Per-repo overlay convention: [ADR-016](ADR-016-per-repository-template-resolution.md),
   [ADR-032](ADR-032-per-repo-prompt-overrides.md); `core/pipeline/template-resolver.sh:20`,

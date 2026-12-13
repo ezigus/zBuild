@@ -55,7 +55,7 @@ and `io.redact` to the per-stage template block. Each is plumbed through:
 2. Name-mangled env var `_TPL_STAGE_<KNOB>_${safe_id}`, exported for
    plugin subshell inheritance (#448 lesson).
 3. Accessor function `template_stage_<knob>` (template.sh:152-160).
-4. Validator (`_tpl_validate_io_knobs`, template.sh:119-150).
+4. Validator (`_tpl_validate_io_knobs`, template-validate.sh).
 5. Consumer reads the accessor with a fall-back chain.
 
 Adding a per-stage **router** configuration surface in the template is

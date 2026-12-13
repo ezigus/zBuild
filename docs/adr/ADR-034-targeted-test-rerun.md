@@ -71,7 +71,7 @@ targeting never actually worked.
   from `^(unit|...): FAIL <path>` lines.
 - `scripts/run-tests.sh` — new `--files <f...>` mode: per-file loop emitting
   `unit: N/M passed` + `unit: FAIL <f>`.
-- `core/pipeline/cycle-orchestrator.sh` — `_cycle_apply_feedback` exports the red set +
+- `core/pipeline/cycle-progress.sh` — `_cycle_apply_feedback` exports the red set +
   changed files. (The run-mode reader and gate intercept were deleted by #2144.)
 
 ## Verification

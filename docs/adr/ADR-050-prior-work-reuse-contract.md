@@ -455,7 +455,7 @@ Every file in `artifacts/` is saved and put back, so a file named after one item
 
 ## Amendment 2026-11-29 (#2652) — §7: a run with a named work branch pushes its state after each stage
 
-§7 says the persist stage owns the final snapshot and the push. Since #2187 a run that names its work branch (`ZBUILD_WORKSPACE_BRANCH`, as CI sets it) also snapshots and pushes the state branch, and its commits, when each stage ends (`_runner_snapshot_artifacts`, `core/pipeline/runner.sh`), so a run killed mid-way leaves its work on origin. This was not written here; it is now. It holds for the CI deliver run (ADR-057, 2026-11-29), which has no persist stage: its state is pushed after `hydrate` and after `pr`, recording pr's result. The engine's own tokens are masked in each push, as in persist's (#2588), so the App token the deliver run holds as `GH_TOKEN`/`GITHUB_TOKEN` never leaves in a saved file.
+§7 says the persist stage owns the final snapshot and the push. Since #2187 a run that names its work branch (`ZBUILD_WORKSPACE_BRANCH`, as CI sets it) also snapshots and pushes the state branch, and its commits, when each stage ends (`_runner_snapshot_artifacts`, `core/pipeline/runner-halts.sh`), so a run killed mid-way leaves its work on origin. This was not written here; it is now. It holds for the CI deliver run (ADR-057, 2026-11-29), which has no persist stage: its state is pushed after `hydrate` and after `pr`, recording pr's result. The engine's own tokens are masked in each push, as in persist's (#2588), so the App token the deliver run holds as `GH_TOKEN`/`GITHUB_TOKEN` never leaves in a saved file.
 
 ## Enforced by
 
