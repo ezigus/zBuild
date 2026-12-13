@@ -250,7 +250,7 @@ fi
 
 # #1850: there is no version gate any more — every stage speaks v2, so BOTH
 # boundaries narrow unconditionally, and the probe that fed the gate is gone.
-_narrow_uses="$($SYSGREP -cE '^[[:space:]]+dispatch_rc_narrow_v _(cd|pd)_rc "\$_(cd|pd)_rc"$' "$_runner" 2>/dev/null)" || _narrow_uses=0
+_narrow_uses="$(cat "${_rn_parts[@]}" | $SYSGREP -cE '^[[:space:]]+dispatch_rc_narrow_v _(cd|pd)_rc "\$_(cd|pd)_rc"$' 2>/dev/null)" || _narrow_uses=0
 assert_eq "[SPEC-4] both boundaries narrow unconditionally (#1850)" "2" "${_narrow_uses//[$'\n\r ']/}"
 _probe_left="$(cat "${_rn_parts[@]}" "$REPO_ROOT/core/pipeline/verdict.sh" | $SYSGREP -c '_verdict_probe_contract' 2>/dev/null)" || _probe_left=0
 assert_eq "[SPEC-4] the contract probe is gone (#1850)" "0" "$_probe_left"

@@ -18,7 +18,8 @@ _test_list_file_v() {
 # _test_part_of_v <var> <file> — the path a file says it is part of, on a
 # `# Part of: <path>` line in its first 6 lines; empty when none (ADR-034
 # amendment 2026-12-13). The one reader: tests/unit/engine-parts-declared-test.sh
-# checks every engine part with it.
+# checks every engine part with it, so a part whose line sits below line 6
+# fails there. Each part puts it on line 2 or 3.
 _test_part_of_v() {
     local -n _tpo="$1"; _tpo=""
     local _hl _hn=0

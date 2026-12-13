@@ -14,7 +14,7 @@ zb_test_engine_parts() {
     d="$root/${rel%/*}"
     printf '%s\n' "$root/$rel"
     while IFS= read -r l; do
-        if [[ "$l" =~ ^[[:space:]]*source\ \"\$\{?[A-Za-z_]+\}?/([A-Za-z0-9._-]+\.sh)\" ]] \
+        if [[ "$l" =~ ^[[:space:]]*source\ \"\$\{?[A-Za-z_][A-Za-z0-9_]*\}?/([A-Za-z0-9._-]+\.sh)\" ]] \
            && [[ -f "$d/${BASH_REMATCH[1]}" ]]; then
             printf '%s\n' "$d/${BASH_REMATCH[1]}"
         fi

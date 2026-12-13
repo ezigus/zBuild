@@ -43,11 +43,12 @@ done
 print_test_section "EP2: parts are found from the parent's source lines"
 T="$TEST_TEMP_DIR/tree"
 mkdir -p "$T/core/x"
-printf '#!/usr/bin/env bash\n_XD="${BASH_SOURCE[0]%%/*}"\nsource "$_XD/x-one.sh"\nsource "$_XD/../y/other.sh"\n' > "$T/core/x/x.sh"
+printf '#!/usr/bin/env bash\n_XD="${BASH_SOURCE[0]%%/*}"\n_X2D="$_XD"\nsource "$_XD/x-one.sh"\nsource "$_XD/../y/other.sh"\nsource "${_X2D}/x-two.sh"\n' > "$T/core/x/x.sh"
 printf 'one() { :; }\n' > "$T/core/x/x-one.sh"
+printf 'two() { :; }\n' > "$T/core/x/x-two.sh"
 printf '# Part of: core/x/x.sh\nstray() { :; }\n' > "$T/core/x/x-stray.sh"
-assert_eq "[EP2] x.sh's parts: itself and the file it sources from its folder (no header needed; a header alone is not enough)" \
-    "$T/core/x/x.sh $T/core/x/x-one.sh " "$(zb_test_engine_parts "$T" core/x/x.sh | tr '\n' ' ')"
+assert_eq "[EP2] x.sh's parts: itself and the files it sources from its folder, whatever its folder variable is named (no header needed; a header alone is not enough)" \
+    "$T/core/x/x.sh $T/core/x/x-one.sh $T/core/x/x-two.sh " "$(zb_test_engine_parts "$T" core/x/x.sh | tr '\n' ' ')"
 
 cleanup_test_env
 print_test_results
