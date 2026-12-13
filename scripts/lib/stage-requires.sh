@@ -10,48 +10,75 @@
 [[ -n "${_ZBUILD_STAGE_REQUIRES_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_REQUIRES_LOADED=1
 
-# stage_requires_gate <state_file> <stage> — rc 0 when every stage <stage>
-# requires is complete with a pass (or no verdict), exporting
-# ZBUILD_STAGE_REQUIRES_MET=yes when it requires any; rc 1 when one is not,
-# with _STAGE_REQUIRES_UNMET naming each (space-separated). A stage that
-# requires nothing is never told it was met.
-_STAGE_REQUIRES_UNMET=""
-# _stage_requires_unmet_v <var> <state_file> <names> — those of <names> not
-# complete with a pass; fail closed: no state, or one jq cannot read, meets nothing.
+# The repo root, without a process (ADR-065), made absolute.
+# Spelled as the runner spells it, so the plugins root keys the same memos.
+_ZB_SRQ_ROOT="${BASH_SOURCE[0]}"; [[ "$_ZB_SRQ_ROOT" == /* ]] || _ZB_SRQ_ROOT="$PWD/$_ZB_SRQ_ROOT"
+_ZB_SRQ_ROOT="${_ZB_SRQ_ROOT%/scripts/lib/*}"
+# The records rule (loop-waits.sh) loads when first asked, never at source time:
+# it sources the event bus, which the runner must source only after it has
+# seen whether the events location was pinned (#887).
+_srq_load() { declare -F zb_stage_failed >/dev/null 2>&1 || source "$_ZB_SRQ_ROOT/core/pipeline/loop-waits.sh"; }
+
+# stage_requires_gate <state_file> <stage> — rc 0 when no stage <stage>
+# requires failed, exporting ZBUILD_STAGE_REQUIRES_MET=yes when it requires
+# any; rc 1 when one did, with _STAGE_REQUIRES_UNMET naming each
+# (space-separated) and _STAGE_REQUIRES_WHY saying why ("<stage>: <why>; …").
+# Failed is the one rule (zb_stage_failed, audit C2): it broke, or something
+# open waits on it — never its pass or fail. A stage that requires nothing is
+# never told it was met.
+_STAGE_REQUIRES_UNMET=""; _STAGE_REQUIRES_WHY=""
+# _stage_requires_unmet_v <var> <state_file> <names> — those of <names> that
+# failed, why in _STAGE_REQUIRES_WHY; fail closed: no state, or one jq cannot
+# read, meets nothing.
 _stage_requires_unmet_v() {
-    local -n _sru="$1"; local _n _st _vd _ask="" _known=""
+    local -n _sru="$1"; local _n _st _vd _ask="" _row _sd="." _root="${ZBUILD_PLUGINS_ROOT:-$_ZB_SRQ_ROOT/plugins}"
+    local -A _sts=() _vds=()
+    _sru=""; _STAGE_REQUIRES_WHY=""; _srq_load
+    [[ "$2" == */* ]] && _sd="${2%/*}"
     # A unit this shell recorded is read from memory (_ZB_STATE_MEMO, the state
-    # writers'); only the rest are read from the file.
+    # writers'); only the rest are read from the file, in one jq.
     for _n in $3; do
         if [[ -n "${_ZB_STATE_MEMO["$2|$_n|s"]+x}" ]]; then
-            _st="${_ZB_STATE_MEMO["$2|$_n|s"]}"; _vd="${_ZB_STATE_MEMO["$2|$_n|v"]:-pass}"
-            [[ "$_st" == complete && ( "$_vd" == pass || "$_vd" == complete ) ]] || _known+="$_n "
+            _sts[$_n]="${_ZB_STATE_MEMO["$2|$_n|s"]}"; _vds[$_n]="${_ZB_STATE_MEMO["$2|$_n|v"]:-pass}"
         else _ask+="$_n "; fi
     done
-    _sru="${_known% }"
-    [[ -n "$_ask" ]] || return 0
-    local _fromfile=""
-    _stage_requires_unmet_file_v _fromfile "$2" "${_ask% }"
-    [[ -n "$_fromfile" ]] && _sru="${_sru:+$_sru }$_fromfile"
-    return 0
-}
-_stage_requires_unmet_file_v() {
-    local -n _sru="$1"
-    if [[ ! -s "$2" ]] || ! _sru="$(jq -r --arg n "$3" '
-        . as $s | [($n | split(" ") | map(select(length > 0)))[]
-        | select((($s.stage_statuses // {})[.] // "") != "complete"
-                 or ((($s.stage_verdicts // {})[.] // "pass") | IN("pass", "complete") | not))]
-        | join(" ")' "$2" 2>/dev/null)"; then
-        _sru="$3"
+    if [[ -n "$_ask" ]]; then
+        local _rows=""
+        if [[ -s "$2" ]] && _rows="$(jq -r --arg n "$_ask" '. as $s | ($n | split(" ") | map(select(length > 0)))[]
+            | "\(.)\u001f\((($s.stage_statuses // {})[.] // ""))\u001f\((($s.stage_verdicts // {})[.] // "pass"))"' "$2" 2>/dev/null)"; then
+            # A separator that is not whitespace: read keeps an empty status.
+            while IFS=$'\x1f' read -r _n _st _vd; do [[ -n "$_n" ]] && { _sts[$_n]="$_st"; _vds[$_n]="$_vd"; }; done <<< "$_rows"
+        fi
     fi
+    # Every name in one ask: the records are read once (the performance review).
+    local -a _q=(); local _fl=""
+    for _n in $3; do
+        if [[ -z "${_sts[$_n]+x}" ]]; then _sru+="${_sru:+ }$_n"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }$_n: its state cannot be read"
+        else _q+=("$_n" "${_sts[$_n]}" "${_vds[$_n]}"); fi
+    done
+    (( ${#_q[@]} == 0 )) || zb_stages_failed_v _fl "$_root" "$_sd" "${_q[@]}"
+    while IFS= read -r _row; do
+        [[ -n "$_row" ]] || continue
+        _sru+="${_sru:+ }${_row%% *}"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }${_row%% *}: ${_row#* }"
+    done <<< "$_fl"
+    return 0
 }
 stage_requires_gate() {
     local sf="$1" names v="_TPL_STAGE_REQUIRES_${2//-/_}"
     unset ZBUILD_STAGE_REQUIRES_MET
     _STAGE_REQUIRES_UNMET=""
     names="${!v:-}"   # template_stage_requires, without a process per unit
-    [[ -n "${names// /}" ]] || return 0
+    local all="_TPL_REQUIRES_ALL_${2//-/_}" open=""
+    [[ -n "${names// /}" || -n "${!all:-}" ]] || return 0
     _stage_requires_unmet_v _STAGE_REQUIRES_UNMET "$sf" "$names"
+    # `requires: all` (audit C2): nothing open in the run either — a finding no
+    # stage of the run can take waits on no stage, and still holds it.
+    if [[ -n "${!all:-}" ]]; then
+        _srq_load
+        local sd="."; [[ "$sf" == */* ]] && sd="${sf%/*}"
+        zb_run_open_v open "${ZBUILD_PLUGINS_ROOT:-$_ZB_SRQ_ROOT/plugins}" "$sd" || open="${_ZB_LOOP_WAITS_WHY:-the records of the run cannot be read}"
+        [[ -z "$open" ]] || { _STAGE_REQUIRES_UNMET+="${_STAGE_REQUIRES_UNMET:+ }all"; _STAGE_REQUIRES_WHY+="${_STAGE_REQUIRES_WHY:+; }open in the run: ${open//$'\n'/; }"; }
+    fi
     [[ -z "$_STAGE_REQUIRES_UNMET" ]] || return 1
     export ZBUILD_STAGE_REQUIRES_MET=yes
     return 0

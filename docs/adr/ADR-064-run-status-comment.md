@@ -352,7 +352,7 @@ Rows are kept in the order they started, and the comment shows the newest first.
   - `config_invalid`: the run's template is not valid.
   - `error`: a loop could not keep its own state.
   - `contract_violation:<what>`: a stage's result could not be used, and why (e.g. "it left no result").
-- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. Before, they read the loop's last reason and could say "The run finished".
+- **The end-of-run words follow the stop.** When a leaf stage's result breaks the stage contract, or the stage reports a failure, the words say that stop. *(Audit C2, 2026-12-12: a stage that broke — "stopped: a stage's output could not be used (<word>)" — or one something open still waits on — "stopped: <stage> left work open that still waits on it"; `tests/unit/run-open-items-test.sh` O3, C2.)* Before, they read the loop's last reason and could say "The run finished".
 - **The end-of-run steps (`always_run:` — release, persist) carry no step number.** They are no stage of the run, so the status comment takes none of them for a stage. The last stage's row keeps its end and how it ended.
 
 On #2533 run 45403848593 the engine stopped the run because the test stage changed files it may not change (`broken: test changed files in the repository that it may not change: …`). That reason had no words, so both comments said only "stopped before finishing", above 13 open items left over from earlier rounds. Release and persist then ran with the test stage's number (3.1.1.2.4), and the test stage's row read "→ running" on a finished run.
@@ -370,7 +370,7 @@ On #2533 run 45403848593 the engine stopped the run because the test stage chang
 
 §4 keeps one row per stage dispatch. Two things the engine decides without a dispatch now have their row text:
 
-- **A loop member a requirement held back** (`requires:`, ADR-068 §3, amended): `cycle.member.not_run` gives it a row of its own, `**<when>** · **<seq> <member>** · not run — <what it requires> did not pass`.
+- **A loop member a requirement held back** (`requires:`, ADR-068 §3, amended): `cycle.member.not_run` gives it a row of its own, `**<when>** · **<seq> <member>** · not run — <what it requires> failed` *(audit C2, 2026-12-12: "failed" by ADR-077's one rule — it broke, or something open waits on it; it said "did not pass")*.
 - **A try the engine did not run again because it changed nothing** (`stage.retry.refused`, ADR-063, amended): the try's row ends `· not run again: the try changed nothing`.
 
 ## Amendment 2026-11-28 (#2534) — §4: a run refused for a claim says it did not start
@@ -391,6 +391,7 @@ As stages move to the shared record (#2677–#2681), what the comment shows of a
 When the test stage's records cannot be written, the run fails and its reason, which the status row shows, says why in `zb_rec_status_line`'s words. A stage that keeps records (the test stage) has them drawn for people by `zb_rec_render_people` from the saved copy the run keeps each time it saves its state (`<state>/saved`, `_artifact_persist_keep_saved`; decided with the user 2026-12-04), so an id is shown only once saved: its row says what failed from its open records (each with its fields), and each open record is an open item, in the comment and in the log the run prints when it stops (`rsc_records_v`, `rsc_records_items_v`, `scripts/lib/run-status-records.sh`), by its id once saved and as a new finding before; its result adds no item of its own beside them, and §4's header names its blockers by those ids. A closed record is in neither.
 
 ## Enforced by
+- Row words amended 2026-12-12 (audit C2: a member held back says what it requires "failed") → `tests/integration/cycle-member-requires-test.sh` [#2640/SPEC-1] ("...and why it did not run")
 
 - §4 amendment 2026-11-29 (#2663: delivering; post-run finishes only this run's comment) → `tests/unit/claim-held-for-delivery-test.sh` HD5 (delivering, with the holder, from the run's end), HD8 (this run's comment under newer ones; never another run's, a no-holder one when this run's is there, or a stranger's; a run with no claim still finished)
 

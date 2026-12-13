@@ -12,7 +12,8 @@
 #            said, round 2 starts at the top, and the run goes on
 # E3 [code]  it ends every round: the loop's round limit still ends the run
 # E4 [guard] a blocking stage that fails without ends_round still ends the run
-# E5 [guard] ends_round on a stage that passes changes nothing
+# E5 [change] (audit C2) ends_round ends the round whatever the stage judged
+#            (it was: ends_round on a stage that passes changes nothing)
 # E6 [code]  the report is read as JSON, not as one way of writing it (review)
 # E7 [change] (audit C1) records that cannot be read at the loop's check are
 #            never taken as nothing waiting: the loop fails, naming the file
@@ -88,7 +89,7 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # keeps a finding for design open while it fails, and closes it when it passes;
 # design answers it, as the real design does.
 # WRITER: one word a round — ends (fail, ends_round), fail (fail), pass, or
-# ends_pass (pass, with ends_round).
+# ends_pass (pass, with ends_round — its finding for design still open).
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
     local stage="$1" iter="$2" w
@@ -98,7 +99,7 @@ cycle_dispatch_stage() {
     [[ "$stage" == writer ]] || return 0
     w="$(cut -d, -f"$iter" <<< "$WRITER")"
     case "$w" in
-        pass|ends_pass) zb_test_hold_loop "$ART" test-author design-part close ;;
+        pass) zb_test_hold_loop "$ART" test-author design-part close ;;
         *)              zb_test_hold_loop "$ART" test-author design-part open ;;
     esac
     case "$w" in
@@ -149,9 +150,11 @@ assert_eq "[E4] a blocking failure without ends_round still ends the run in roun
 assert_eq "[E4] ...failed" "1" "$RUN_RC"
 
 # ── E5 ───────────────────────────────────────────────────────────────────────
-WRITER=ends_pass _run
-assert_eq "[E5] ends_round on a pass: build still runs in round 1" "1" "$(grep -c '^build|iter=1$' "$LOG" || true)"
-assert_eq "[E5] ...and the run converges in one round" "1" "$(_count design)"
+# Audit C2 (ADR-077): the stage's pass or fail is not read — its ends_round
+# alone ends the round.
+WRITER=ends_pass,pass _run
+assert_eq "[E5] ends_round on a pass ends the round too: build does not run in round 1" "0" "$(grep -c '^build|iter=1$' "$LOG" || true)"
+assert_eq "[E5] ...round 2 starts at the top" "2" "$(_count design)"
 
 # ── E6 ───────────────────────────────────────────────────────────────────────
 WRITER=ends_spaced,pass _run

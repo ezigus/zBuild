@@ -51,7 +51,7 @@ _zb_lw_done() {
     if ! zb_rec_done_v _zld_done _ZB_LW_WAITS _ZB_LW_NOBODY "$_zld_seen" "$_zld_mk" "${_zld_files[@]}" 2>/dev/null; then
         _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""
         for _zld_p in "${_zld_files[@]}"; do
-            jq -e 'type == "object"' "$_zld_p" >/dev/null 2>&1 || { _ZB_LOOP_WAITS_WHY="the records file $_zld_p cannot be read"; return 1; }
+            jq -e 'type == "object"' "$_zld_p" >/dev/null 2>&1 || { _ZB_LOOP_WAITS_WHY="the records file ${_zld_p##*/} cannot be read"; return 1; }
         done
         _ZB_LOOP_WAITS_WHY="the run's records files cannot be read together"; return 1
     fi
@@ -63,20 +63,25 @@ _zb_lw_done() {
 # open record that waits on one of the <stage>s (a loop's leaf stages), "<id>
 # <stage> <stage>…" naming those it waits on; empty when nothing does: the loop
 # is done. Rc as _zb_lw_done's.
+# _zb_lw_ids_v <var> <plugins_root> <stage…> — " <id> <id> … ": the stages by
+# their manifest ids, the names the done rule uses. No process.
+_zb_lw_ids_v() {
+    local -n _zli="$1"; local _zli_root="$2" _zli_st _zli_m _zli_l
+    shift 2; _zli=" "
+    for _zli_st in "$@"; do
+        _zli_m=""; _inputs_stage_manifest_v _zli_m "$_zli_st" "$_zli_root" 2>/dev/null || continue
+        while IFS= read -r _zli_l || [[ -n "$_zli_l" ]]; do
+            [[ "$_zli_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _zli+="${BASH_REMATCH[1]} "; break; }
+        done < "$_zli_m"
+    done
+}
 zb_loop_waits_v() {
-    local -n _zlw="$1"; local _zlw_root="$2" _zlw_sd="$3" _zlw_st _zlw_m _zlw_l _zlw_w _zlw_hit
+    local -n _zlw="$1"; local _zlw_root="$2" _zlw_sd="$3" _zlw_l _zlw_w _zlw_hit
     shift 3
     _zlw=""
     _zb_lw_done "$_zlw_root" "$_zlw_sd" || return 1
     [[ -n "$_ZB_LW_WAITS" ]] || return 0
-    # The loop's stages by their manifest ids, the names the done rule uses.
-    local _zlw_ids=" "
-    for _zlw_st in "$@"; do
-        _zlw_m=""; _inputs_stage_manifest_v _zlw_m "$_zlw_st" "$_zlw_root" 2>/dev/null || continue
-        while IFS= read -r _zlw_l || [[ -n "$_zlw_l" ]]; do
-            [[ "$_zlw_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _zlw_ids+="${BASH_REMATCH[1]} "; break; }
-        done < "$_zlw_m"
-    done
+    local _zlw_ids; _zb_lw_ids_v _zlw_ids "$_zlw_root" "$@"
     while IFS= read -r _zlw_l; do
         [[ -n "$_zlw_l" ]] || continue
         _zlw_hit=""
@@ -104,5 +109,72 @@ zb_run_open_v() {
         _zro_w="${_zro_l#* }"
         _zro+="${_zro:+$'\n'}${_zro_l%% *} needs ${_zro_w//,/ or }, which no stage in this run creates"
     done <<< "$_ZB_LW_NOBODY"
+    return 0
+}
+
+# zb_stage_failed <plugins_root> <state_dir> <status> <verdict> <stage…> — rc 0
+# when the stage failed (audit C2, decided with the user 2026-12-12): it broke
+# — it did not finish (<status> not complete) or its output could not be used
+# (<verdict> error, the verdict reader's one word for it) — or something open waits
+# on it, or on a stage in it when it is a loop. Its pass or fail is never
+# read. Why in _ZB_STAGE_FAILED_WHY; rc 1, empty, when it did not fail. One
+# rule for requires:, a stage outside any loop and stop_run_on_fail.
+zb_stage_failed() {
+    local _zsf_root="$1" _zsf_sd="$2" _zsf_st="$3" _zsf_v="$4" _zsf_s _zsf_w=""
+    shift 4
+    _ZB_STAGE_FAILED_WHY=""
+    if [[ "$_zsf_st" != complete ]]; then
+        _ZB_STAGE_FAILED_WHY="it did not finish${_zsf_st:+ ($_zsf_st)}"; return 0
+    fi
+    if [[ "$_zsf_v" == error ]]; then
+        _ZB_STAGE_FAILED_WHY="its output could not be used ($_zsf_v)"; return 0
+    fi
+    local -a _zsf_leaves=()
+    for _zsf_s in "$@"; do
+        local -a _zsf_l=()
+        declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _zsf_l "$_zsf_s"
+        (( ${#_zsf_l[@]} )) && _zsf_leaves+=("${_zsf_l[@]}") || _zsf_leaves+=("$_zsf_s")
+    done
+    if ! zb_loop_waits_v _zsf_w "$_zsf_root" "$_zsf_sd" "${_zsf_leaves[@]}"; then
+        _ZB_STAGE_FAILED_WHY="${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0
+    fi
+    [[ -n "$_zsf_w" ]] || return 1
+    _ZB_STAGE_FAILED_WHY="still waiting on it: ${_zsf_w//$'\n'/; }"
+    return 0
+}
+
+# zb_stages_failed_v <var> <plugins_root> <state_dir> <stage> <status> <verdict>
+# [<stage> <status> <verdict>…] — zb_stage_failed for several stages, the
+# records read once (each read is every records file): a line "<stage> <why>"
+# for each that failed; empty when none did. A gate asks about many stages.
+zb_stages_failed_v() {
+    local -n _zsv="$1"; local _zsv_root="$2" _zsv_sd="$3" _zsv_w="" _zsv_ok=1 _zsv_s _zsv_t _zsv_line _zsv_hit _i
+    shift 3; _zsv=""
+    local -a _zsv_q=("$@") _zsv_all=() _zsv_l=(); local -A _zsv_lv=()
+    for (( _i = 0; _i + 2 < ${#_zsv_q[@]}; _i += 3 )); do
+        [[ "${_zsv_q[_i+1]}" == complete && "${_zsv_q[_i+2]}" != error ]] || continue
+        _zsv_s="${_zsv_q[_i]}"; _zsv_l=()
+        declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _zsv_l "$_zsv_s"
+        (( ${#_zsv_l[@]} )) || _zsv_l=("$_zsv_s")
+        _zb_lw_ids_v "_zsv_lv[$_zsv_s]" "$_zsv_root" "${_zsv_l[@]}"; _zsv_all+=("${_zsv_l[@]}")
+    done
+    (( ${#_zsv_all[@]} == 0 )) || zb_loop_waits_v _zsv_w "$_zsv_root" "$_zsv_sd" "${_zsv_all[@]}" || _zsv_ok=0
+    for (( _i = 0; _i + 2 < ${#_zsv_q[@]}; _i += 3 )); do
+        _zsv_s="${_zsv_q[_i]}"; _zsv_hit=""
+        if [[ "${_zsv_q[_i+1]}" != complete ]]; then _zsv_hit="it did not finish${_zsv_q[_i+1]:+ (${_zsv_q[_i+1]})}"
+        elif [[ "${_zsv_q[_i+2]}" == error ]]; then _zsv_hit="its output could not be used (error)"
+        elif (( ! _zsv_ok )); then _zsv_hit="${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"
+        else
+            # A waiting record's line, cut to the stages (manifest ids) that are this one's.
+            while IFS= read -r _zsv_line; do
+                [[ -n "$_zsv_line" ]] || continue
+                local _zsv_m=""
+                for _zsv_t in ${_zsv_line#* }; do [[ "${_zsv_lv[$_zsv_s]}" == *" $_zsv_t "* ]] && _zsv_m+=" $_zsv_t"; done
+                [[ -z "$_zsv_m" ]] || _zsv_hit+="${_zsv_hit:+; }${_zsv_line%% *}$_zsv_m"
+            done <<< "$_zsv_w"
+            [[ -z "$_zsv_hit" ]] || _zsv_hit="still waiting on it: $_zsv_hit"
+        fi
+        [[ -z "$_zsv_hit" ]] || _zsv+="${_zsv:+$'\n'}$_zsv_s $_zsv_hit"
+    done
     return 0
 }

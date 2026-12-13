@@ -20,6 +20,8 @@
 # [#2640/SPEC-2] a try the engine does not run again says so on its row, and a
 #                try it runs again does not
 # [#2640/SPEC-1] simple.yaml gives build requires: [test-author]
+# [C2] (audit C2, ADR-077) a required member failed by the one rule: it broke,
+#      or something open waits on it — not its pass or fail
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -250,7 +252,7 @@ _rows="$(rsc_rows_json "$EVENTS_JSONL")"
 _row="$(jq -c '[.order[] as $k | .rows[$k] | select(.kind == "not_run")] | first // empty' <<< "$_rows")"
 _line="$(rsc_render_row "$RSTATE" "${_row:-{\}}")"
 assert_contains "[#2640/SPEC-1] the row names the member" "$_line" " build**"
-assert_contains "[#2640/SPEC-1] ...and why it did not run" "$_line" "not run — test-author did not pass"
+assert_contains "[#2640/SPEC-1] ...and why it did not run" "$_line" "not run — test-author failed"
 
 print_test_section "this round, not an earlier one"
 # test-author passes in round 1 and build fails there, so round 2 runs; then
@@ -283,7 +285,7 @@ assert_eq "[#2640/SPEC-1] ...build never runs" "0" "$(_count build)"
 assert_eq "[#2640/SPEC-1] ...and the run ends failed" "1" "$([[ $_RUNNER_RC -ne 0 ]] && echo 1 || echo 0)"
 assert_contains "[#2640/SPEC-1] ...saying build never ran because test-author did not pass" \
     "$(jq -r 'select(.type == "cycle.complete") | .data.reason' "$EVENTS_JSONL" 2>/dev/null)" "not_run:build:test-author"
-assert_eq "[#2640/SPEC-1] ...in words" "ran out of rounds: build never ran — test-author did not pass" \
+assert_eq "[#2640/SPEC-1] ...in words" "ran out of rounds: build never ran — test-author failed" \
     "$(run_end_words "not_run:build:test-author")"
 
 print_test_section "a requirement that passes"
@@ -435,10 +437,40 @@ _cycle_state_write_member_atomic "$SF" writer complete pass
 blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
 _u=""; _cycle_requires_unmet_v _u build
 assert_eq "[#2640/SPEC-1] a member saved as passed meets what requires it" "" "$_u"
-_cycle_state_write_member_atomic "$SF" writer complete fail
+# Audit C2 (ADR-077): failed is the one rule — it broke, or something open
+# waits on it; a member that judged its work "fail" with nothing waiting on it
+# did not fail.
+_cycle_state_write_member_atomic "$SF" writer complete error
 blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
 _u=""; _cycle_requires_unmet_v _u build
 assert_eq "[#2640/SPEC-1] ...one saved as failed does not" "writer" "$_u"
+_cycle_state_write_member_atomic "$SF" writer complete fail
+blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
+_u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
+assert_eq "[C2] a member saved as judging its work fail, nothing waiting on it, meets what requires it" "" "$_u"
+_cycle_state_write_member_atomic "$SF" writer complete pass
+blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
+# shellcheck source=../../scripts/lib/record-file.sh
+declare -F zb_rec_new_v > /dev/null || source "$REPO_ROOT/scripts/lib/record-file.sh"
+mkdir -p "$TEST_TEMP_DIR/c2-state/artifacts"; _c2f=""
+_c2t=""; ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2t "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" test-author test TAFLAG "the flag prints its value" > /dev/null
+ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" test-author finding TAMISS "the flag's test checks nothing" \
+    "$(jq -cn --arg i "$_c2t" '{about: $i, fix: "test"}')" > /dev/null
+_u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
+assert_eq "[C2] (setup) an open finding the writer raised" "TAMISS-1" "$_c2f"
+assert_eq "[C2] a member saved as passing, with an open finding waiting on it, does not meet it" "writer" "$_u"
+# The CI review: one ask for all it requires, as the run's gate (RQ13) — the
+# records read once, not once a member. Counted by calling through the real one.
+_TPL_STAGES=(); _TPL_CYCLES=(); _tpl "requires: [design, writer]"; _load
+_cycle_state_write_member_atomic "$SF" design complete pass
+# shellcheck disable=SC2034  # blob is read by _cycle_member_from_state
+blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state design "$SF"; _cycle_member_from_state writer "$SF"
+eval "_c2_real_$(declare -f zb_loop_waits_v)"; C2_N=0
+# shellcheck disable=SC2329  # called by _cycle_requires_unmet_v
+zb_loop_waits_v() { C2_N=$(( C2_N + 1 )); _c2_real_zb_loop_waits_v "$@"; }
+_u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
+assert_eq "[C2] two it requires, one with a finding waiting on it: that one named, the records read once" "writer|1" "$_u|$C2_N"
+eval "$(declare -f _c2_real_zb_loop_waits_v | sed '1s/^_c2_real_//')"
 
 print_test_section "zBuild's templates"
 # simple.yaml's build loop has test-author; deployed.yaml's has none (design,

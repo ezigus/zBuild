@@ -129,7 +129,7 @@ rsc_rows_json() {
             | .rows[$k].members += [($d.member // "")]
           elif $t == "cycle.member.not_run" then
             # #2640 (ADR-068 §3): a member that did not run this round, because
-            # one it requires did not pass; it ends the round.
+            # one it requires failed; it ends the round.
             ("not_run:" + ($d.cycle_id // "") + ":" + ($d.iter // "") + ":" + ($d.stage // "")) as $k
             | if .rows[$k] == null then
                 .rows[$k] = {key:$k, kind:"not_run", seq:(.cardinal + "." + ($d.iter // "")), iter:($d.iter // ""),

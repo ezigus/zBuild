@@ -337,12 +337,12 @@ build_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="bu
     || assert_fail "T2.1: build plugin did NOT run (runner stopped before build_test_cycle)" "build_run_count=$build_run_count"
 
 # T2.2 (#2611, ADR-068 §3): the runner walks past the exhausted loop to pr, and
-# pr — `requires: all` in simple.yaml — does not run on a loop that did not pass;
+# pr — `requires: all` in simple.yaml — does not run on a loop that failed;
 # the run ends there, naming it.
 pr_run_count="$(jq -c 'select(.type=="plugin.run.start" and .data.plugin=="pr")' "$EVENTS_JSONL" 2>/dev/null | wc -l | tr -d ' ')"
 assert_eq "T2.2: pr is not run on a loop that did not pass" "0" "$pr_run_count"
 end_reason="$(jq -r 'select(.type=="pipeline.end") | .data.reason // empty' "$EVENTS_JSONL" 2>/dev/null | sed -n 1p)"
-assert_contains "T2.2: the run ends at pr, naming the loop it requires" "$end_reason" "stage_stopped:pr:it requires"
+assert_contains "T2.2: the run ends at pr, naming the loop it requires" "$end_reason" "stage_stopped:pr:what it requires failed"
 assert_contains "T2.2: ...delivery_loop among them" "$end_reason" "delivery_loop"
 
 cleanup_test_env

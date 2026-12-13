@@ -11,12 +11,11 @@ _ZBUILD_MAP_SUMMARY_LOADED=1
 # #2368: the engine sums up a map group — every element, its outcome and its
 # one-line reason, read from the element's own primary result — into
 # artifacts/<stage>-summary.md, and tells later stages whether any element
-# failed or did not finish (_ZB_MAP_NOT_PASSED). Fail-open: a diagnostic never fails the group.
+# did not finish (_ZB_MAP_UNFINISHED; audit C2: one that judged fail finished). Fail-open: a diagnostic never fails the group.
 # Its first line says whether every element finished — a pass or a fail is a
 # finish; anything else (timed_out, an error, no result) is not — and
-# _ZB_MAP_UNFINISHED keeps that line for the runner when one did not, and
-# _ZB_MAP_NOT_PASSED names every member that did not pass, for the run's stop
-# message (#1753), and _ZB_MAP_HALTED each whose result halts the run (#2611,
+# _ZB_MAP_UNFINISHED keeps that line, naming each, for the run's stop message
+# (#1753), and _ZB_MAP_HALTED each whose result halts the run (#2611,
 # ADR-054 §6: rate_limited, unavailable, misconfigured, broken), with its reason.
 # A member the group's wait stopped (_ZB_MAP_WAIT_TIMED_OUT), or the stage's own
 # limit (its marker), and that recorded only a signal or nothing, is timed_out.
@@ -26,9 +25,9 @@ _map_write_summary() {
     local stage="$1" state_file="$2" env_target="$3" dimension="$4" n="$5"; shift 5
     local -a plugins=("${@:1:$n}") elems=("${@:$((n + 1)):$n}")
     local state_dir art i raw res line body="" outcome reason sum
-    local -a unfinished=() notpassed=() halted=()
+    local -a unfinished=() halted=()
     local _resp _tl_hit=0
-    _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED=""; _ZB_MAP_HALTED=""
+    _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""
     declare -F disposition_response_v >/dev/null 2>&1 \
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd ".." && pwd)/disposition.sh" 2>/dev/null || true
     state_dir="$(dirname "$state_file")"; art="${ZBUILD_ARTIFACT_DIR:-$state_dir/artifacts}"
@@ -60,7 +59,6 @@ _map_write_summary() {
             else reason="the group's wait for its members ran out${reason:+ ($reason)}"; fi
             outcome=timed_out
         fi
-        [[ "$outcome" != pass ]] && notpassed+=("${elems[$i]} (${outcome})")
         disposition_response_v _resp "$outcome" 2>/dev/null || _resp=""
         [[ "$_resp" == halt_* ]] && halted+=("${elems[$i]} (${outcome})${reason:+: $reason}")
         [[ "$outcome" == pass || "$outcome" == fail ]] || unfinished+=("${elems[$i]} (${outcome})")
@@ -84,13 +82,8 @@ _map_write_summary() {
     else
         head="all $n $noun finished"
     fi
-    if [[ ${#notpassed[@]} -gt 0 ]]; then
-        local p plist=""
-        for p in "${notpassed[@]}"; do plist+="${plist:+, }$p"; done
-        _ZB_MAP_NOT_PASSED="${#notpassed[@]} of $n $noun did not pass: $plist"
-    fi
     if [[ ${#halted[@]} -gt 0 ]]; then
-        local hl=""; for p in "${halted[@]}"; do hl+="${hl:+; }$p"; done
+        local hl="" p; for p in "${halted[@]}"; do hl+="${hl:+; }$p"; done
         _ZB_MAP_HALTED="$hl"
     fi
     mkdir -p "$art" 2>/dev/null || true
@@ -99,11 +92,8 @@ _map_write_summary() {
 }
 
 # _map_group_verdict — the group's word on its complete event, after
-# _map_write_summary: incomplete when a member did not finish, fail when one
-# failed, else pass (#1753).
+# _map_write_summary: incomplete when a member did not finish, else pass
+# (#1753; audit C2: a member's own fail is not read — what it found is records).
 _map_group_verdict() {
-    if [[ -n "${_ZB_MAP_UNFINISHED:-}" ]]; then printf 'incomplete'
-    elif [[ -n "${_ZB_MAP_NOT_PASSED:-}" ]]; then printf 'fail'
-    else printf 'pass'
-    fi
+    if [[ -n "${_ZB_MAP_UNFINISHED:-}" ]]; then printf 'incomplete'; else printf 'pass'; fi
 }

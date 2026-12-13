@@ -20,7 +20,7 @@
 #   SPEC-8          map: arm writes stage_statuses[id]=complete
 #   SPEC-9          map: arm writes stage_verdicts[id]=pass
 #   SPEC-10         map: arm exports ZBUILD_CURRENT_STAGE=id
-#   #1753/SPEC-4    map: arm checks _ZB_MAP_NOT_PASSED and returns 1 before _update_stage_status
+#   #1753/SPEC-4    map: arm checks _ZB_MAP_UNFINISHED (audit C2) and returns 1 before _update_stage_status
 #                   (#2611 R5: ZBUILD_RUN_FLAGGED is retired; `blocking: false` opts out)
 set -euo pipefail
 
@@ -95,7 +95,7 @@ assert_eq "[SPEC-10] map: dispatch arm exports ZBUILD_CURRENT_STAGE=id" "1" "$mg
 
 print_test_section "map: #1753 stop block"
 
-# [#1753/SPEC-4]: when a member did not pass (_ZB_MAP_NOT_PASSED, #2611) after
+# [#1753/SPEC-4]: when a member did not finish (_ZB_MAP_UNFINISHED; audit C2) after
 # _strategy_run_map, the map arm returns 1 before calling _update_stage_status
 # for the group, as a failed leaf ends the run. Three assertions:
 #   (a) static: the check appears before _update_stage_status in source
@@ -104,7 +104,9 @@ print_test_section "map: #1753 stop block"
 
 # (a) the check precedes _update_stage_status
 spec4_pre_update=$(awk '/_update_stage_status.*_mg_id.*complete/{exit} {print}' <<< "$MAP_ARM")
-spec4_flagged_cnt=$(grep -cF '_ZB_MAP_NOT_PASSED:-' <<< "$spec4_pre_update") || spec4_flagged_cnt=0
+# Audit C2 (ADR-054 §4): the group failed when an element broke (did not
+# finish, _ZB_MAP_UNFINISHED); its elements' pass or fail is not read.
+spec4_flagged_cnt=$(grep -cF '_ZB_MAP_UNFINISHED:-' <<< "$spec4_pre_update") || spec4_flagged_cnt=0
 assert_eq "[#1753/SPEC-4] map arm: the not-passed check precedes _update_stage_status" "1" "$(( spec4_flagged_cnt > 0 ))"
 assert_eq "[#2611/R5] map arm: ZBUILD_RUN_FLAGGED is not read" "0" "$(grep -c 'ZBUILD_RUN_FLAGGED' <<< "$MAP_ARM")"
 
@@ -112,7 +114,7 @@ assert_eq "[#2611/R5] map arm: ZBUILD_RUN_FLAGGED is not read" "0" "$(grep -c 'Z
 # At baseline the block does not exist → spec4_flagged_if empty → count=0 ≠ 1 → FAILS.
 # After #1753 the block is present with return 1 inside → count=1 → PASSES.
 spec4_flagged_if=$(awk '
-    /if \[\[.*_ZB_MAP_NOT_PASSED/{p=1}
+    /if \[\[.*_ZB_MAP_UNFINISHED/{p=1}
     p{print}
     p && /^[[:space:]]*fi/{p=0; exit}
 ' <<< "$spec4_pre_update")
@@ -148,8 +150,7 @@ _spec4_runtime() {
     _runner_run_id="run-001"
     _runner_issue="1753"
     _runner_ended=false
-    _ZB_MAP_UNFINISHED=""
-    _ZB_MAP_NOT_PASSED="1 of 6 lenses did not pass: correctness (fail)"
+    _ZB_MAP_UNFINISHED="1 of 6 lenses did not finish: correctness (timed_out)"
     _ZB_STRATEGY_OUTCOME="failed"
     _rc=0
     eval "$_spec4_rc_onward"
@@ -168,7 +169,7 @@ assert_file_not_exists \
 #       message names the members that did not pass
 #   (f) the group's complete event takes its verdict from _map_group_verdict
 _spec4_log="$TEST_TEMP_DIR/spec4_calls"
-_spec4_run() {   # _spec4_run <blocking> <not_passed>
+_spec4_run() {   # _spec4_run <blocking> <not_passed> [unfinished]
     : > "$_spec4_log"
     _spec4_body() {
         _set_pipeline_status()           { :; }
@@ -180,7 +181,7 @@ _spec4_run() {   # _spec4_run <blocking> <not_passed>
         _update_stage_status()           { printf 'status %s\n' "$3" >> "$_spec4_log"; }
         state_file="$TEST_TEMP_DIR/state.json"; _mg_id="review_lenses"
         _runner_run_id="run-001"; _runner_issue="1753"; _runner_ended=false
-        _ZB_MAP_UNFINISHED=""; _ZB_MAP_NOT_PASSED="$2"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
+        _ZB_MAP_UNFINISHED="${3:-}"; _ZB_STRATEGY_OUTCOME="failed"; _rc=0
         template_stage_blocking()        { printf '%s' "$_spec4_blocking"; }
         _spec4_blocking="$1"
         eval "$_spec4_rc_onward"
@@ -189,10 +190,12 @@ _spec4_run() {   # _spec4_run <blocking> <not_passed>
 }
 _spec4_run true ""
 assert_contains "[#1753/R4] every member passed → the group is recorded complete" "$(cat "$_spec4_log")" "status complete"
-_spec4_run true "1 of 6 lenses did not pass: correctness (fail)"
+_spec4_run true "1 of 6 lenses did not pass: correctness (timed_out)" "1 of 6 lenses did not finish: correctness (timed_out)"
 assert_contains "[#1753/R3] a member did not pass → the group is recorded failed" "$(cat "$_spec4_log")" "status failed"
-assert_contains "[#1753/R3] … and the stop message names it" "$(cat "$_spec4_log")" "1 of 6 lenses did not pass: correctness (fail)"
-_spec4_run false "1 of 6 lenses did not pass: correctness (fail)"
+assert_contains "[#1753/R3] … and the stop message names it" "$(cat "$_spec4_log")" "1 of 6 lenses did not finish: correctness (timed_out)"
+_spec4_run true "1 of 6 lenses did not pass: correctness (fail)"
+assert_contains "[C2] a member that said fail, every member finished → the group completes" "$(cat "$_spec4_log")" "status complete"
+_spec4_run false "1 of 6 lenses did not pass: correctness (timed_out)" "1 of 6 lenses did not finish: correctness (timed_out)"
 assert_contains "[#2611/R5] blocking: false → the group completes though a member did not pass" "$(cat "$_spec4_log")" "status complete"
 # Static: the source passes _map_group_verdict to the event; M4 tests what it returns.
 assert_contains "[#1753/R3] the group's complete event is emitted with _map_group_verdict (source check)" \

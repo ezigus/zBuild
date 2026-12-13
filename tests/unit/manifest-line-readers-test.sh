@@ -275,7 +275,13 @@ same() {
         (( _DIFFS <= 5 )) && _DIFF_SHOW+="[$label $*] old=[${o//$'\n'/\\n}] new=[${n//$'\n'/\\n}]; "
     fi
 }
-_new_attempt_facts() { local f=""; _ATT_FACTS_FOR=""; _attempt_manifest_facts_v f "$1"; [[ -z "$f" ]] || printf '%s\n' "$f"; }
+# The K lines (a records.json@ output, audit C2) are a fact the old awk never
+# gave; attempt-progress-test.sh P10 holds them. The rest must match.
+_new_attempt_facts() {
+    local f="" l out=""; _ATT_FACTS_FOR=""; _attempt_manifest_facts_v f "$1"
+    while IFS= read -r l; do [[ "$l" == K$'\t'* ]] || out+="$l"$'\n'; done <<< "$f"
+    out="${out%$'\n'}"; [[ -z "$out" ]] || printf '%s\n' "$out"
+}
 _old_attempt_facts_v() { local f; f="$(_old_attempt_facts "$1")"; [[ -z "$f" ]] || printf '%s\n' "$f"; }
 # The new reader reads every stage in one pass (round 8); a fresh memo per call
 # makes each comparison a fresh read of the file.

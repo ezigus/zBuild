@@ -202,34 +202,29 @@ _runner_leaf_contract_halt() {
 # _runner_stage_stop_word_v: scripts/lib/stage-stop-word.sh (#2611: the loop uses it too).
 
 # ─── _runner_leaf_verdict_halt <state_file> <stage> <class> <raw> ────────────
-# #1798 (ADR-054 §4): a leaf stage that reports a failure ends the run; rc 0
-# when it did. <class> is the classified verdict the runner already read
-# (runner_read_stage_verdict: fail, or a structural word passed through);
-# <raw> is the stage's own word, which the run's end names. A cycle acts on its
-# members' verdicts; a leaf used to record one, pick a glyph from it and
-# complete anyway. A template opts a stage out with `blocking: false`
-# (ADR-013) — advisory by declaration, never by accident.
+# #1798 (ADR-054 §4): a leaf stage that failed (zb_stage_failed, audit C2 — it
+# broke: the run's end names <raw>, its own word; or something open waits on it:
+# stage_open:<stage>) ends the run; rc 0 when it did. Its pass or fail is never
+# read. `blocking: false` opts a stage out (ADR-013).
 _runner_leaf_verdict_halt() {
-    local sf="$1" st="$2" v="${3:-}" raw="${4:-}"
-    case "$v" in
-        fail|error|block|scope_violation|corrupt_diff) ;;
-        *) return 1 ;;
-    esac
+    local sf="$1" st="$2" v="${3:-}" raw="${4:-}" why
+    zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "${sf%/*}" complete "$v" "$st" || return 1
     [[ "$(template_stage_blocking "$st" 2>/dev/null)" == "false" ]] && return 1
     [[ -n "$raw" && "$raw" != "missing" ]] || raw="$v"
+    if [[ "$v" == error ]]; then why="stage_failed:$raw"
+    elif [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]]; then why="stage_open:$st"
+    else why="records_unreadable: $_ZB_STAGE_FAILED_WHY"; fi
     _update_stage_status "$sf" "$st" "failed"
     _zbuild_state_set_stage_verdict "$sf" "$st" "$v"
     _set_pipeline_status "$sf" "failed"
-    # No `rc=` field: the stage exited 0, so a verdict-triggered stage.fail
-    # carries the stage's word (`verdict=`) instead — as the contract halt
-    # carries `reason=` alone. A consumer of stage.fail reads either shape.
-    eb_emit_event "stage.fail" "stage=$st" "verdict=$raw" "reason=stage_failed:$raw" 2>/dev/null || true
-    eb_emit_event "pipeline.end" "status=failed" "stage=$st" "reason=stage_failed:$raw" \
+    # No `rc=`: the stage exited 0 — its word (`verdict=`) and why (`reason=`).
+    eb_emit_event "stage.fail" "stage=$st" "verdict=$raw" "reason=$why" 2>/dev/null || true
+    eb_emit_event "pipeline.end" "status=failed" "stage=$st" "reason=$why" \
         "run_id=${_runner_run_id:-}" "issue=${_runner_issue:-}" 2>/dev/null || true
-    _RUNNER_END_REASON="stage_failed:$raw"   # #2607: the end-of-run words say this stop
+    _RUNNER_END_REASON="$why"   # #2607: the end-of-run words say this stop
     _render_pipeline_end "failed" "$st"
     _runner_ended=true
-    error "Stage $st reported $raw — the run stops here"
+    error "Stage $st failed — ${_ZB_STAGE_FAILED_WHY} — the run stops here"
     return 0
 }
 
@@ -3439,9 +3434,8 @@ main() {
         for (( _ui = 0; _ui < ${#_TPL_DISPATCH_UNITS[@]}; _ui++ )); do
             _unit="${_TPL_DISPATCH_UNITS[_ui]}"
             _runner_cardinal=$(( _runner_cardinal + 1 ))
-            # #2611 (ADR-068 §3): a unit runs only when the stages it requires
-            # passed; a unit a later one requires that did not pass ends the run
-            # now, naming the later one — not after every unit between has run.
+            # #2611 (ADR-068 §3): a unit runs only when no stage it requires failed
+            # (C2); one a later unit requires that failed ends the run now.
             local _rq_held=""
             if ! stage_requires_ahead "$state_file" "$_ui"; then _rq_held="$_STAGE_REQUIRES_HELD"
             elif ! stage_requires_gate "$state_file" "${_unit#*:}"; then _rq_held="${_unit#*:}"; fi
@@ -3449,12 +3443,12 @@ main() {
                 _set_pipeline_status "$state_file" "failed"
                 _update_stage_status "$state_file" "$_rq_held" "failed"
                 _runner_stage_stop_word_v _RUNNER_END_REASON "$_rq_held" \
-                    "it requires ${_STAGE_REQUIRES_UNMET// /, } to pass, and it did not"
+                    "what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}"
                 eb_emit_event "pipeline.end" "status=failed" "stage=$_rq_held" "reason=$_RUNNER_END_REASON" \
                     "run_id=$_runner_run_id" "issue=$_runner_issue" || true
                 _render_pipeline_end "failed" "$_rq_held"
                 _runner_ended=true
-                error "Stage $_rq_held requires ${_STAGE_REQUIRES_UNMET// /, } to pass — the run stops here"
+                error "Stage $_rq_held: what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}; the run stops here"
                 return 1
             fi
             case "$_unit" in
@@ -3755,20 +3749,20 @@ main() {
                         error "map group '$_mg_id' failed (${_ZB_MAP_ERROR:-${_ZB_STRATEGY_OUTCOME:-failed}})"
                         return 1
                     fi
-                    # #1753, #2611 (ADR-054 §4): a group a member of which did not
-                    # pass ends the run here, as a failed leaf does — unless the
-                    # template marks it `blocking: false` (ADR-013).
-                    if [[ -n "${_ZB_MAP_NOT_PASSED:-}" && "$(template_stage_blocking "$_mg_id" 2>/dev/null)" != "false" ]]; then
+                    # #1753, #2611 (ADR-054 §4): a group a member of which broke (did
+                    # not finish; audit C2 — its pass or fail is not read) ends the
+                    # run here, as a failed leaf does — unless `blocking: false`.
+                    if [[ -n "${_ZB_MAP_UNFINISHED:-}" && "$(template_stage_blocking "$_mg_id" 2>/dev/null)" != "false" ]]; then
                         _set_pipeline_status "$state_file" "failed"
                         _update_stage_status "$state_file" "$_mg_id" "failed"
                         _zbuild_state_set_stage_verdict "$state_file" "$_mg_id" "failed"
-                        _runner_stage_stop_word_v _RUNNER_END_REASON "$_mg_id" "$_ZB_MAP_NOT_PASSED"
+                        _runner_stage_stop_word_v _RUNNER_END_REASON "$_mg_id" "$_ZB_MAP_UNFINISHED"
                         eb_emit_event "pipeline.end" "status=failed" "map=$_mg_id" "reason=$_RUNNER_END_REASON" \
                             "run_id=$_runner_run_id" "issue=$_runner_issue" || true
                         _render_pipeline_end "failed"
                         _runner_ended=true
                         unset ZBUILD_CURRENT_STAGE
-                        error "map group '$_mg_id': run stopped — ${_ZB_MAP_NOT_PASSED:-a member did not pass}"
+                        error "map group '$_mg_id': run stopped — $_ZB_MAP_UNFINISHED"
                         return 1
                     fi
                     _update_stage_status "$state_file" "$_mg_id" "complete"
@@ -3947,12 +3941,12 @@ main() {
             _set_pipeline_status "$state_file" "failed"
             _update_stage_status "$state_file" "$stage" "failed"
             _runner_stage_stop_word_v _RUNNER_END_REASON "$stage" \
-                "it requires ${_STAGE_REQUIRES_UNMET// /, } to pass, and it did not"
+                "what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}"
             eb_emit_event "pipeline.end" "status=failed" "stage=$stage" "reason=$_RUNNER_END_REASON" \
                 "run_id=$_runner_run_id" "issue=$_runner_issue" || true
             _render_pipeline_end "failed" "$stage"
             _runner_ended=true
-            error "Stage $stage requires ${_STAGE_REQUIRES_UNMET// /, } to pass — the run stops here"
+            error "Stage $stage: what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}; the run stops here"
             return 1
         fi
         # When resuming, skip stages already marked complete unless --from-stage overrides
@@ -4157,11 +4151,11 @@ main() {
                     "$(runner_read_stage_reason "$state_dir" "$_verdict_manifest" "$stage" 0 2>/dev/null || true)"; then
                 return 1
             fi
-            # The stage's own word is read only for a failing verdict: a passing
-            # leaf costs no extra process (ADR-065 fork budget).
-            if [[ "$_verdict_class" =~ ^(fail|error|block|scope_violation|corrupt_diff)$ ]] \
-                    && _runner_leaf_verdict_halt "$state_file" "$stage" "$_verdict_class" \
-                        "$(runner_read_stage_verdict_raw "$state_dir" "$_verdict_manifest" "$stage" 0 2>/dev/null || true)"; then
+            # Its own word is read only when it broke (ADR-065 fork budget).
+            local _vraw=""
+            [[ "$_verdict_class" != error ]] \
+                || _vraw="$(runner_read_stage_verdict_raw "$state_dir" "$_verdict_manifest" "$stage" 0 2>/dev/null || true)"
+            if _runner_leaf_verdict_halt "$state_file" "$stage" "$_verdict_class" "$_vraw"; then
                 return 1
             fi
             # Marked complete only once neither halt fired, as the dispatch-unit

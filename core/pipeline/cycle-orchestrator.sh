@@ -759,31 +759,33 @@ _cycle_first_leaf_v() {
 # round counts with its verdict from the run's state, added to the caller's
 # `blob` (the round's summary and requires: read it).
 _cycle_member_from_state() {
-    local _cms_v _cms_st _cms_new
-    _cms_v="$(jq -r --arg s "$1" '.stage_verdicts[$s] // "pass"' "$2" 2>/dev/null || echo pass)"
-    _cms_st="$(jq -r --arg s "$1" '.stage_statuses[$s] // "complete"' "$2" 2>/dev/null || echo complete)"
+    local _cms_v=pass _cms_st=complete _cms_new
+    IFS=$'\x1f' read -r _cms_v _cms_st < <(jq -r --arg s "$1" '"\(.stage_verdicts[$s] // "pass")\u001f\(.stage_statuses[$s] // "complete")"' "$2" 2>/dev/null || printf 'pass\x1fcomplete\n')
     _cms_new="$(jq -c --arg s "$1" --arg v "$_cms_v" --arg st "$_cms_st" \
         '. + {($s): {verdict: $v, status: $st}}' <<< "$blob" 2>/dev/null)" \
         && blob="$_cms_new" \
         || warn "cycle-orchestrator: failed to update verdict blob for skipped member '$1'; the round's summary may name it wrongly"
-    _cycle_round_note "$1" "$_cms_v"
+    _cycle_round_note "$1" "$_cms_v" "$_cms_st"
 }
 
-# _cycle_round_note <member> <verdict> — #2640: a member that passed this round,
-# for the members that require it (`requires:`, ADR-068 §3). No process.
+# _cycle_round_note <member> <verdict> [status] — #2640 (ADR-068 §3): one that ran
+# unbroken (C2: its pass/fail not read); one that broke and blocks: round not done.
 _cycle_round_note() {
-    [[ "$2" == pass || "$2" == complete ]] && _CYCLE_ROUND_PASSED+="$1 "
+    if [[ "${3:-complete}" == complete && "$2" != error ]]; then _CYCLE_ROUND_PASSED+="$1 "
+    else local _b="_TPL_STAGE_BLOCKING_${1//-/_}"; [[ "${!_b:-}" == false ]] || _CYCLE_ROUND_BROKE+="$1 "; fi
     return 0
 }
+_cycle_failed() { zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "$@"; }   # <status> <verdict> <stage>, this loop's run
 
-# _cycle_requires_unmet_v <var> <member> — the members <member> requires that
-# have not passed this round, joined by ", "; empty when it requires none, or
-# all of them passed.
+# _cycle_requires_unmet_v <var> <member> — members <member> requires that failed
+# this round (broke, or something open waits on them — C2), ", "-joined.
 _cycle_requires_unmet_v() {
-    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n
-    _cru=""
-    for _n in ${!_v:-}; do
-        [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* ]] || _cru+="${_cru:+, }$_n"
+    local -n _cru="$1"; local _v="_TPL_STAGE_REQUIRES_${2//-/_}" _n _fl="" _r; local -a _q=(); _cru=""
+    for _n in ${!_v:-}; do [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* ]] && _q+=("$_n" complete pass); done
+    (( ${#_q[@]} == 0 )) || zb_stages_failed_v _fl "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "${state_dir:-${ZBUILD_STATE_DIR:-.}}" "${_q[@]}"
+    _r=$'\n'"$_fl"
+    for _n in ${!_v:-}; do   # the records read once for all of them (RQ13)
+        [[ "$_CYCLE_ROUND_PASSED" == *" $_n "* && "$_r" != *$'\n'"$_n "* ]] || _cru+="${_cru:+, }$_n"
     done
 }
 
@@ -829,55 +831,31 @@ _cycle_tree_fingerprint() {
     st="$(git status --porcelain 2>/dev/null | LC_ALL=C sort | cksum)"
     printf '%s-%s' "$h" "${st%% *}"
 }
-# _cycle_member_reusable <member> — the previous verified iteration's entry
-# for <member> was a completed verdict the same tree would give again. A
-# PASS is always reusable (#2117). A FAILURE is reusable too (#2170) — the
-# members after build are deterministic given the tree, and re-running a
-# 25-minute suite to fail identically bought nothing on #1841 — EXCEPT for a
-# member whose manifest declares `capabilities.iteration_aware: true`: its
-# answer depends on ZBUILD_CYCLE_ITER (spec-acceptance escalates a tautology
-# or an inert wiring at iter >= 2, #2097/#2157) and must see the iteration
-# advance. Broken/error/missing (infrastructure) outcomes always re-run.
+# _cycle_member_reusable <member> — the previous verified iteration's entry for
+# <member> is one the same tree would give again: it finished without breaking
+# (#2117, #2170: pass or fail alike; audit C2: its word is never read). A member
+# whose manifest declares `capabilities.iteration_aware: true` (#2097) or whose
+# finding a later report did not reproduce (#2183) runs again; one that broke always does.
 _cycle_member_reusable() {
     local s="$1" e st v
     e="$(jq -c --arg s "$s" '.[$s] // empty' <<< "${_CYCLE_VERIFIED_BLOB:-{}}" 2>/dev/null || true)"
     [[ -n "$e" ]] || return 1
     st="$(jq -r '.status // ""' <<< "$e" 2>/dev/null || true)"
     v="$(jq -r '.verdict // ""' <<< "$e" 2>/dev/null || true)"
-    [[ "$st" == "complete" ]] || return 1
-    case "$v" in
-        pass|complete|skip|approve) return 0 ;;
-        fail|failed|request_changes)
-            _cycle_member_iteration_aware "$s" && return 1
-            # #2183: …and a FAILING member whose finding a later member reported
-            # as NOT REPRODUCING is re-run, on the same tree, deliberately. That
-            # is the only way to tell a real intermittent failure from a stale
-            # one — #1841 run 35802918016 had the suite fail, then pass, on a
-            # tree nothing had touched. Reusing the stale failure there would
-            # have hidden the only evidence that it was not the branch.
-            _cycle_member_not_reproduced "$s" && return 1
-            return 0 ;;
-        *) return 1 ;;
-    esac
+    [[ "$st" == "complete" && -n "$v" && "$v" != error ]] || return 1
+    _cycle_member_iteration_aware "$s" && return 1
+    _cycle_member_not_reproduced "$s" && return 1
+    return 0
 }
 
-# _cycle_member_not_reproduced <member> — a member of THIS cycle reported that
-# it re-checked this member's finding and it did not reproduce (#2183). The
-# report names paths; the engine does not read them, it only re-verifies the
-# member that raised the finding. Emits once per decision so the log says why a
-# member ran again on an unchanged tree.
-# The flag does NOT carry which member raised the finding, and deliberately: it
-# re-runs the FIRST failing member the next reuse scan reaches (review #2184).
-# A member that passed has no finding to re-check, and the failing member IS the
-# one that raised it — in a build→test flow that is `test`. Naming the member
-# would make the engine read a path out of a plugin's report to match it against
-# a member id, which is exactly the coupling the report avoids.
+# _cycle_member_not_reproduced <member> — a member of this cycle reported that a
+# finding did not reproduce (#2183): the next member the reuse scan reaches —
+# reuse starts right after the reporter, so the one after it in the flow, which
+# checked its work and raised the finding — runs again on the same tree, once. The report's paths are never read; neither is any member's word (C2).
 _cycle_member_not_reproduced() {
     local s="$1"
-    [[ "${_CYCLE_NOT_REPRODUCED:-0}" == "1" ]] || return 1
-    # Consumed once. The member that raised the finding re-runs; a second
-    # iteration of forcing it would be the engine disbelieving its own re-run.
-    _CYCLE_NOT_REPRODUCED=0
+    [[ -n "${_CYCLE_NOT_REPRODUCED:-}" && "$_CYCLE_NOT_REPRODUCED" != "$s" ]] || return 1
+    _CYCLE_NOT_REPRODUCED=""   # consumed once
     _cycle_emit "cycle.member.not_reproduced" "member=$s"
     return 0
 }
@@ -898,7 +876,7 @@ _cycle_member_iteration_aware() {
 }
 # #2183: set when a member reported a finding that did not reproduce; consumed
 # by the next iteration's reuse decision, which re-runs the member that raised it.
-_CYCLE_NOT_REPRODUCED=0
+_CYCLE_NOT_REPRODUCED=""
 _CYCLE_VERIFIED_FP=""
 _CYCLE_VERIFIED_ITER=""
 _CYCLE_VERIFIED_BLOB=""
@@ -911,12 +889,11 @@ _cycle_iter_dispatch() {
     _CYCLE_LAST_VERDICTS_BLOB="{}"
     _CYCLE_LAST_FAILURE_COUNT=0
     _CYCLE_ITER_OUTCOME="error"
-    _CYCLE_STOP_RUN_MEMBER=""; _CYCLE_STOP_RUN_REASON=""
+    _CYCLE_STOP_RUN_MEMBER=""; _CYCLE_STOP_RUN_REASON=""; _CYCLE_STOP_RUN_END=""
     # #2543 (ADR-068 §3): set when a member ends this round for an earlier one.
     _CYCLE_ITER_ENDED_FOR_EARLIER=0
-    # #2640 (ADR-068 §3): the members that passed this round, and a member that
-    # did not run because one it requires did not (`<member>:<names>`).
-    _CYCLE_ROUND_PASSED=" "; _CYCLE_ITER_NOT_RUN=""
+    # #2640: members that ran this round unbroken; one held back (`<member>:<names>`).
+    _CYCLE_ROUND_PASSED=" "; _CYCLE_ROUND_BROKE=""; _CYCLE_ITER_NOT_RUN=""
 
     if ! declare -F cycle_dispatch_stage >/dev/null 2>&1; then
         error "cycle_orchestrator: no cycle_dispatch_stage hook registered (F2 wires this)"
@@ -1025,16 +1002,15 @@ _cycle_iter_dispatch() {
             return 1
         fi
         _cyc_pos=$(( _cyc_pos + 1 ))
-        # #2640 (ADR-068 §3): a member runs only when each member it requires
-        # passed in this round. One that did not ends the round, as ends_round
-        # does: this member and the rest do not run, and the loop goes round.
+        # #2640 (ADR-068 §3): a member runs only when no member it requires
+        # failed this round (C2); else the round ends, as ends_round does.
         local _rq_unmet
         _cycle_requires_unmet_v _rq_unmet "$s"
         if [[ -n "$_rq_unmet" ]]; then
             _CYCLE_ITER_NOT_RUN="$s:$_rq_unmet"
             _CYCLE_ITER_ENDED_FOR_EARLIER=1
             _cycle_emit "cycle.member.not_run" "iter=$iter" "stage=$s" \
-                "requires=$_rq_unmet" "reason=$s not run — $_rq_unmet did not pass"
+                "requires=$_rq_unmet" "reason=$s not run — $_rq_unmet failed"
             break
         fi
         # Wave 19-D-1 (#731): emit start event BEFORE dispatching this member.
@@ -1061,10 +1037,10 @@ _cycle_iter_dispatch() {
             _ru_blob="$(jq -c --arg s "$s" --argjson e "$_ru_entry" '. + {($s): $e}' <<< "$blob" 2>/dev/null)" && blob="$_ru_blob"
             _cycle_emit "cycle.iteration.reused" "iter=$iter" "member=$s" \
                 "from_iter=${_CYCLE_VERIFIED_ITER:-}" "reason=empty_diff"
-            local _ru_v; _ru_v="$(jq -r '.verdict // "pass"' <<< "$_ru_entry")"
-            _cycle_state_write_member_atomic "$state_file" "$s" \
-                "$(jq -r '.status // "complete"' <<< "$_ru_entry")" "$_ru_v" || true
-            _cycle_round_note "$s" "$_ru_v"
+            local _ru_v=pass _ru_st=complete
+            IFS=$'\x1f' read -r _ru_v _ru_st < <(jq -r '"\(.verdict // "pass")\u001f\(.status // "complete")"' <<< "$_ru_entry")
+            _cycle_state_write_member_atomic "$state_file" "$s" "$_ru_st" "$_ru_v" || true
+            _cycle_round_note "$s" "$_ru_v" "$_ru_st"
             continue
         fi
         # #1805 (ADR-021): --from-stage <s> inside this cycle. In this round
@@ -1191,11 +1167,11 @@ _cycle_iter_dispatch() {
             local _inner_on_max="${!_inner_on_max_var:-continue}"
             # #2640: this outer round's passed members, and the member it held
             # back (none yet) — the inner loop keeps its own rounds' records.
-            local _outer_passed="$_CYCLE_ROUND_PASSED" _outer_not_run="${_CYCLE_ITER_NOT_RUN:-}"
+            local _outer_passed="$_CYCLE_ROUND_PASSED" _outer_broke="${_CYCLE_ROUND_BROKE:-}" _outer_not_run="${_CYCLE_ITER_NOT_RUN:-}"
             _CYCLE_NEST_DEPTH=$(( ${_CYCLE_NEST_DEPTH:-0} + 1 ))
             cycle_orchestrator_run "$s" "$state_dir" "$state_file"
             rc=$?
-            _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"
+            _CYCLE_ROUND_PASSED="$_outer_passed"; _CYCLE_ROUND_BROKE="$_outer_broke"; _CYCLE_ITER_NOT_RUN="$_outer_not_run"
             local _inner_outcome="${_CYCLE_LAST_OUTCOME:-}" _inner_halt="${_CYCLE_LAST_MEMBER_HALT:-}"
             # #2543: whether the inner loop's last round was ended for an
             # earlier member; this outer round has ended no round yet.
@@ -1323,7 +1299,7 @@ _cycle_iter_dispatch() {
             status="$_CYCLE_DISPATCH_STATUS"
             blob="$(jq -c --arg s "$s" --arg v "$verdict" --arg st "$status" \
                 '. + {($s): {verdict:$v, status:$st}}' <<< "$blob" 2>/dev/null)" || blob="{}"
-            _cycle_round_note "$s" "$verdict"
+            _cycle_round_note "$s" "$verdict" "$status"
             if [[ $rc -ne 0 ]]; then
                 fail=$(( fail + 1 ))
             fi
@@ -1335,7 +1311,7 @@ _cycle_iter_dispatch() {
             # not pass — an inner loop as much as a stage. An inner loop that
             # itself stopped on a member it names keeps that member's name.
             local _sr_nvar="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}"
-            if [[ " ${!_sr_nvar:-} " == *" $s "* && "$verdict" != "pass" ]]; then
+            if [[ " ${!_sr_nvar:-} " == *" $s "* ]] && _cycle_failed "$status" "$verdict" "$s"; then   # C2; the inner loop's own end reason kept
                 # #2543 (ADR-068 §3): an inner loop out of rounds on a round a
                 # member ended for an earlier member has a finding only a stage
                 # before it can fix, and its rounds could not reach it. While
@@ -1415,7 +1391,7 @@ _cycle_iter_dispatch() {
             status="$_CYCLE_DISPATCH_STATUS"
             blob="$(jq -c --arg s "$s" --arg v "$verdict" --arg st "$status" \
                 '. + {($s): {verdict:$v, status:$st}}' <<< "$blob" 2>/dev/null)" || blob="{}"
-            _cycle_round_note "$s" "$verdict"
+            _cycle_round_note "$s" "$verdict" "$status"
             if [[ $rc -ne 0 ]]; then
                 fail=$(( fail + 1 ))
             fi
@@ -1469,19 +1445,18 @@ _cycle_iter_dispatch() {
             elif [[ -n "${_ZB_MAP_HALTED:-}" ]]; then
                 _mg_stop="$_ZB_MAP_HALTED"
             fi
-            if [[ -z "$_mg_stop" && -z "${_ZB_MAP_NOT_PASSED:-}" ]]; then
-                _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_VERDICT_RAW="pass"
-                _CYCLE_DISPATCH_STATUS="complete"
-            else
-                _CYCLE_DISPATCH_VERDICT="fail"; _CYCLE_DISPATCH_VERDICT_RAW="fail"
-                _CYCLE_DISPATCH_STATUS="failed"
-                fail=$(( fail + 1 ))
+            # Audit C2: the group failed only when a lens broke (did not finish);
+            # what the lenses found is records, which keep the loop going.
+            _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"   # the lenses' words not read
+            if [[ -n "$_mg_stop" || -n "${_ZB_MAP_UNFINISHED:-}" ]]; then
+                _CYCLE_DISPATCH_VERDICT="error"; _CYCLE_DISPATCH_STATUS="failed"; fail=$(( fail + 1 ))
             fi
+            _CYCLE_DISPATCH_VERDICT_RAW="$_CYCLE_DISPATCH_VERDICT"
             verdict="$_CYCLE_DISPATCH_VERDICT"
             status="$_CYCLE_DISPATCH_STATUS"
             blob="$(jq -c --arg s "$s" --arg v "$verdict" --arg st "$status" \
                 '. + {($s): {verdict:$v, status:$st}}' <<< "$blob" 2>/dev/null)" || blob="{}"
-            _cycle_round_note "$s" "$verdict"
+            _cycle_round_note "$s" "$verdict" "$status"
             _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "$verdict" "$status"
             _cycle_state_write_member_atomic "$state_file" "$s" "$_CYCLE_DISPATCH_STATUS" "$_CYCLE_DISPATCH_VERDICT" || true
             if [[ -n "$_mg_stop" ]]; then
@@ -1489,8 +1464,7 @@ _cycle_iter_dispatch() {
                 _CYCLE_STOP_RUN_MEMBER="$s"; _CYCLE_STOP_RUN_REASON="$_mg_stop"
                 break
             fi
-            [[ -n "${_ZB_MAP_NOT_PASSED:-}" ]] \
-                && warn "cycle_orchestrator: '$s': ${_ZB_MAP_NOT_PASSED:-a member did not pass} — going round again"
+            [[ -n "${_ZB_MAP_UNFINISHED:-}" ]] && warn "cycle_orchestrator: '$s': $_ZB_MAP_UNFINISHED"
             continue
         fi
         # ─── ADR-029 G3: per-stage max_turns escalation (#812) ───────────
@@ -1554,13 +1528,9 @@ _cycle_iter_dispatch() {
             _CYCLE_ITER_OUTCOME="aborted"
             return 1
         fi
-        # Wave 19-A (#717): prefer the RAW verdict in the round's blob. Fall back to the
-        # classified _CYCLE_DISPATCH_VERDICT for back-compat with dispatch
-        # hooks (test stubs, future strategies) that have not yet been
-        # updated to publish the raw channel. The classified value remains
-        # authoritative for state_helpers.sh's .stage_verdicts contract and
-        # the operator-facing stage.complete event — only the in-cycle
-        # predicate-evaluation blob switches to raw.
+        # Wave 19-A (#717): the round's blob holds the RAW verdict, else the
+        # classified one (a dispatch that publishes no raw channel); the
+        # classified value stays what .stage_verdicts and stage.complete carry.
         verdict="${_CYCLE_DISPATCH_VERDICT_RAW:-${_CYCLE_DISPATCH_VERDICT:-}}"
         status="${_CYCLE_DISPATCH_STATUS:-}"
         if [[ -z "$verdict" ]]; then
@@ -1574,7 +1544,7 @@ _cycle_iter_dispatch() {
             --arg r "${_CYCLE_DISPATCH_REASON:-}" \
             --argjson rp "$(jq -c 'if type == "object" then . else {} end' <<< "${_CYCLE_DISPATCH_REPORT:-{\}}" 2>/dev/null || printf '{}')" \
             '. + {($s): {verdict:$v, status:$st, disposition:$d, kind:$k, reason:$r, report:$rp}}' <<< "$blob" 2>/dev/null)" || blob="{}"
-        _cycle_round_note "$s" "$verdict"
+        _cycle_round_note "$s" "$verdict" "$status"
         # #2183: a member reported that it re-checked a finding and it did not
         # reproduce. Captured HERE, right after the dispatch that wrote it: the
         # reuse decision this feeds is at the NEXT iteration, by which time the
@@ -1582,7 +1552,7 @@ _cycle_iter_dispatch() {
         # #2189: read off the member just dispatched, not a stage's file.
         local _nr_n
         _nr_n="$(jq -r '((.not_reproduced // []) | length)' <<< "${_CYCLE_DISPATCH_REPORT:-{\}}" 2>/dev/null || echo 0)"
-        [[ "$_nr_n" =~ ^[0-9]+$ && "$_nr_n" -gt 0 ]] && _CYCLE_NOT_REPRODUCED=1
+        [[ "$_nr_n" =~ ^[0-9]+$ && "$_nr_n" -gt 0 ]] && _CYCLE_NOT_REPRODUCED="$s"
         # #2117: nothing changed and the previous iteration verified this exact
         # tree → reuse what passed. (A test pass is always full-suite confirmed
         # by the stage itself since #2144, so nothing here reads a run mode.)
@@ -1614,7 +1584,7 @@ _cycle_iter_dispatch() {
         # member can fix ends this round; the later members do not run and the
         # loop goes round from the top. Nothing jumps backwards.
         # The report is JSON, read however it is spaced (review #2475).
-        if [[ "$verdict" != pass && "${_CYCLE_DISPATCH_REPORT:-}" =~ \"ends_round\"[[:space:]]*:[[:space:]]*true ]]; then
+        if [[ "${_CYCLE_DISPATCH_REPORT:-}" =~ \"ends_round\"[[:space:]]*:[[:space:]]*true ]]; then   # its word not read (C2)
             _CYCLE_ITER_ENDED_FOR_EARLIER=1
             _cycle_emit "cycle.member.ends_round" "iter=$iter" "stage=$s" \
                 "reason=${_CYCLE_DISPATCH_REASON:-}"
@@ -1706,18 +1676,17 @@ _cycle_iter_dispatch() {
             unset "_CYCLE_TURNS_BASE[$s]"
             unset "_CYCLE_TURNS_BASE_PERSIST[${_CYCLE_TRAP_CYCLE_ID}:$s]"
         fi
-        # ADR-068 §3: the template names the members whose failure ends the run.
-        # The later members do not run on what it failed to produce, and the
-        # loop does not go round: the engine has already re-run the member as
-        # often as the template allows (ADR-068 §8).
-        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}"
-        if [[ " ${!_sr_var:-} " == *" $s "* && "${_CYCLE_DISPATCH_VERDICT:-}" != "pass" ]]; then
-            _CYCLE_STOP_RUN_MEMBER="$s"
+        # ADR-068 §3, §8: a named member that failed (C2) ends the run; it has had
+        # its re-runs, so later members do not run and the loop does not go round.
+        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}" _sr_st="${_CYCLE_DISPATCH_STATUS:-}"; (( rc == 0 )) || _sr_st=failed
+        if [[ " ${!_sr_var:-} " == *" $s "* ]] && _cycle_failed "$_sr_st" "${_CYCLE_DISPATCH_VERDICT:-}" "$s"; then
+            _CYCLE_STOP_RUN_MEMBER="$s"   # it did not break: say what it left open, or why the records failed
+            [[ "$_sr_st" == complete && "${_CYCLE_DISPATCH_VERDICT:-}" != error ]] && _CYCLE_STOP_RUN_END="stage_open:$s" \
+                && [[ "$_ZB_STAGE_FAILED_WHY" != "still waiting on it: "* ]] && _CYCLE_STOP_RUN_END="records_unreadable: $_ZB_STAGE_FAILED_WHY"
             break
         fi
     done
-    # #2117: this tree, as it stands after every member ran, is what the next
-    # iteration may reuse against.
+    # #2117: this tree, after every member ran, is what the next round reuses against.
     _CYCLE_VERIFIED_FP="$(_cycle_tree_fingerprint 2>/dev/null || true)"
     _CYCLE_VERIFIED_ITER="$iter"
     _CYCLE_VERIFIED_BLOB="$blob"
@@ -1890,7 +1859,7 @@ _cycle_orchestrator_run_body() {
     _CYCLE_LAST_ITERATIONS=0
     # #2117: a reusable verification belongs to THIS cycle run only.
     _CYCLE_VERIFIED_FP=""; _CYCLE_VERIFIED_ITER=""; _CYCLE_VERIFIED_BLOB=""
-    _CYCLE_NOT_REPRODUCED=0   # #2183: per-cycle, never inherited from the last one
+    _CYCLE_NOT_REPRODUCED=""   # #2183: per-cycle, never inherited from the last one
     # #524: reset exit-banner idempotency flag for this cycle run.
     _CYCLE_EXIT_BANNER_EMITTED=0
     _CYCLE_COMPLETE_EMITTED[$cycle_id]=""
@@ -2120,8 +2089,10 @@ _cycle_orchestrator_run_body() {
         if ! zb_loop_waits_v _CYCLE_LAST_WAITS "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$state_dir" ${_lw_leaves[@]+"${_lw_leaves[@]}"}; then
             _lw_ok=0; h_verdict="unreadable"
             _CYCLE_LAST_WAITS_WHY="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
-        elif [[ -z "$_CYCLE_LAST_WAITS" ]]; then
-            converged=0; h_verdict="done"
+        else
+            # A member that broke this round waits on itself: the round is not done.
+            local _bk; for _bk in ${_CYCLE_ROUND_BROKE:-}; do _CYCLE_LAST_WAITS+="${_CYCLE_LAST_WAITS:+$'\n'}broke:$_bk $_bk"; done
+            [[ -n "$_CYCLE_LAST_WAITS" ]] || { converged=0; h_verdict="done"; }
         fi
         # Record the history row FIRST — termination checks need durable data.
         _cycle_record_iter_outcome "$history_file" "$iter" \
@@ -2137,6 +2108,7 @@ _cycle_orchestrator_run_body() {
             if [[ -n "${_CYCLE_STOP_RUN_REASON:-}" ]]; then
                 _runner_stage_stop_word_v _CYCLE_LAST_TERMINATED_REASON "$_CYCLE_STOP_RUN_MEMBER" "$_CYCLE_STOP_RUN_REASON"
             fi
+            [[ -z "${_CYCLE_STOP_RUN_END:-}" ]] || _CYCLE_LAST_TERMINATED_REASON="$_CYCLE_STOP_RUN_END"   # audit C2
             overall_status="stopped_on_fail"; term_outcome="failed"
             _cycle_emit "cycle.run.stopped_on_fail" "iter=$iter" \
                 "stage=$_CYCLE_STOP_RUN_MEMBER" "reason=member_failed" 2>/dev/null || true
@@ -2150,8 +2122,7 @@ _cycle_orchestrator_run_body() {
         elif _cycle_check_max_iterations "$iter" "$_CYCLE_MAX_ITER"; then
             # Out of rounds with something still waiting: unconverged, naming
             # what waits (_CYCLE_LAST_WAITS); on_max is honoured by the runner.
-            # #2640 (ADR-068 §3): the last round ended because a member did not
-            # run — one it requires never passed — and is said as that.
+            # #2640: the last round ended on a member one it requires held back.
             if [[ -n "${_CYCLE_ITER_NOT_RUN:-}" ]]; then
                 _CYCLE_LAST_TERMINATED_REASON="not_run:${_CYCLE_ITER_NOT_RUN}"
                 overall_status="max_iterations"; term_outcome="failed"

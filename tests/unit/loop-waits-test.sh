@@ -147,6 +147,10 @@ printf '{not json' > "$A/test-records.json"
 _w6=""; zb_loop_waits_v _w6 "$ZBUILD_PLUGINS_ROOT" "$SD" design test-author build test; _rc6=$?
 assert_eq "[LW6] a records file that cannot be read: rc 1, nothing taken as waiting on no one" "1|" "$_rc6|$_w6"
 assert_contains "[LW6] ...naming it" "${_ZB_LOOP_WAITS_WHY:-}" "test-records.json"
+# Audit C2: the why reaches stop reasons and the status comment — the file's
+# name, never the folder it is in (a local run's home folder).
+if [[ "${_ZB_LOOP_WAITS_WHY:-}" == *"$A"* ]]; then assert_fail "[LW6] ...by its name, without its folder" "$_ZB_LOOP_WAITS_WHY"
+else assert_pass "[LW6] ...by its name, without its folder"; fi
 
 # ── LW7 ──────────────────────────────────────────────────────────────────────
 zb_rec_new_v _fi "$A/build-records.json" build finding BUOPEN "an open finding for test" \

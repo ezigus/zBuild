@@ -62,6 +62,8 @@ attempt_latest_copy() {
 #   S<TAB><basename>   an output marked `summary: true` — narrative, never work
 #   X<TAB><basename>   the result file (`primary: true`) — what the try did
 #   R                  capabilities.writes_repository: true
+#   K<TAB><raw path>   a records output (type records.json@…): its records,
+#                      its answers — work for any stage (audit C2)
 # A dispatch asks three times (fingerprint before, fingerprint after, archive),
 # so the last manifest's answer is kept; manifests do not change during a run.
 _ATT_FACTS_FOR=""
@@ -70,21 +72,21 @@ _ATT_FACTS=""
 # in the stage's own process, three times a dispatch.
 _attempt_manifest_facts_read_v() {
     local -n _amf="$1"
-    local line l in_out=0 in_cap=0 p="" s=0 x=0 out=""
+    local line l in_out=0 in_cap=0 p="" s=0 x=0 k=0 out=""
     [[ -f "$2" && -r "$2" ]] || { _amf=""; return 0; }
     while IFS= read -r line || [[ -n "$line" ]]; do
         if [[ "$line" =~ ^outputs:[[:space:]]*$ ]]; then in_out=1; in_cap=0; continue; fi
         if [[ "$line" =~ ^capabilities:[[:space:]]*$ || "$line" =~ ^[a-zA-Z_] ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
-            p=""; s=0; x=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
+            p=""; s=0; x=0; k=0
             if [[ "$line" =~ ^capabilities:[[:space:]]*$ ]]; then in_cap=1; in_out=0; continue; fi
             in_out=0; in_cap=0
         fi
         (( in_cap )) && [[ "$line" =~ ^[[:space:]]+writes_repository:[[:space:]]*true[[:space:]]*(#.*)?$ ]] && out+="R"$'\n'
         (( in_out )) || continue
         if [[ "$line" =~ ^[[:space:]]*-[[:space:]]+id: ]]; then
-            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
-            p=""; s=0; x=0
+            if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
+            p=""; s=0; x=0; k=0
         fi
         if [[ "$line" =~ ^[[:space:]]+path:[[:space:]]* ]]; then
             l="${line:${#BASH_REMATCH[0]}}"
@@ -93,8 +95,9 @@ _attempt_manifest_facts_read_v() {
         fi
         [[ "$line" =~ ^[[:space:]]+summary:[[:space:]]*true ]] && s=1
         [[ "$line" =~ ^[[:space:]]+primary:[[:space:]]*true ]] && x=1
+        [[ "$line" =~ ^[[:space:]]+type:[[:space:]]*[\"\']?records\.json@ ]] && k=1
     done < "$2"
-    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; fi
+    if [[ -n "$p" ]]; then out+="P"$'\t'"$p"$'\n'; (( s )) && out+="S"$'\t'"${p##*/}"$'\n'; (( x )) && out+="X"$'\t'"${p##*/}"$'\n'; (( k )) && out+="K"$'\t'"$p"$'\n'; fi
     while [[ "$out" == *$'\n' ]]; do out="${out%$'\n'}"; done
     _amf="$out"
 }
@@ -245,10 +248,13 @@ attempt_archive_outputs() {
     # an old attempt wants. _registry_output_path_rows drops those by design (it
     # serves the fail-closed presence scan), so this reads the block itself —
     # one awk per dispatch, no shared index state to be warm or cold.
-    local _facts _paths="" _notwork="" _fk _fv _repo_stage=0
+    local _facts _paths="" _notwork="" _recs=$'\n' _fk _fv _repo_stage=0
     _attempt_manifest_facts_v _facts "$manifest"
     while IFS=$'\t' read -r _fk _fv; do
-        case "$_fk" in P) _paths+="$_fv"$'\n' ;; S|X) _notwork+="$_fv"$'\n' ;; R) _repo_stage=1 ;; esac
+        case "$_fk" in
+            P) _paths+="$_fv"$'\n' ;; S|X) _notwork+="$_fv"$'\n' ;; R) _repo_stage=1 ;;
+            K) _registry_resolve_output_path_v _fv "$_fv" "$state_dir" "$artifact_dir"; _recs+="${_fv##*/}"$'\n' ;;
+        esac
     done <<< "$_facts"
     [[ -n "$_paths" ]] || { rmdir "$_dest" 2>/dev/null || true; return 0; }
 
@@ -283,11 +289,12 @@ attempt_archive_outputs() {
     local _unchanged="" _name _was _now _state _progress="" _after _bn _bs
     if [[ -n "$before" ]]; then
         # ADR-054 §6a (#2586): a stage that writes the repository made
-        # progress only when its tracked files changed (__repository__).
+        # progress only when its tracked files (__repository__) or its records
+        # changed (audit C2: a finding raised, a record moved, an answer).
         # Any other stage: a declared output other than its summary and its
-        # result, a cut-off call's saved steps (#2454: it resumes from them),
-        # or (below, #2460) new findings about its own work. The notes are
-        # run state: never.
+        # result — its records among them — or a cut-off call's saved steps
+        # (#2454: it resumes from them). The notes are run state: never, and
+        # findings in a result count for nothing: a stage's findings are records.
         _notwork+="__notes__"$'\n'
         _progress=false
         attempt_outputs_fingerprint_v _after "$plugin_dir" "$state_file" "$before"
@@ -301,28 +308,11 @@ attempt_archive_outputs() {
             elif [[ "$_now" == "$_was" ]]; then _state="unchanged"; _unchanged+="${_unchanged:+,}$_name"
             else _state="changed"; fi
             if [[ "$_state" == "changed" ]]; then
-                if (( _repo_stage )); then [[ "$_name" == "__repository__" ]] && _progress=true
+                if (( _repo_stage )); then [[ "$_name" == "__repository__" || "$_recs" == *$'\n'"$_name"$'\n'* ]] && _progress=true
                 elif [[ $'\n'"$_notwork" != *$'\n'"$_name"$'\n'* ]]; then _progress=true; fi
             fi
             _outputs+=("$_name" "$_state")
         done <<< "$_after"
-    fi
-    # #2460: a try that changed no file but whose result names a problem with
-    # its own work its last try did not — build said done with its test still
-    # red, a check found something new — left its next try something to act
-    # on. The same findings again, or none, is no progress. One jq per result,
-    # and only on a try that otherwise made none.
-    if [[ "$_progress" == false ]] && (( ! _repo_stage )); then
-        local _xk _xb _xnow _xprev _xpf="" _xnf=""
-        while IFS=$'\t' read -r _xk _xb; do
-            [[ "$_xk" == X && -n "$_xb" && -s "$_dest/$_xb" ]] || continue
-            _xnow="$_dest/$_xb"; _xprev="$_base/iter-${_iter}-attempt-${_n}/$_xb"; _xpf=""
-            _xnf="$(jq -c '[(.data.findings // .findings // [])[]? | (.text? // .)]' "$_xnow" 2>/dev/null || true)"
-            [[ -n "$_xnf" && "$_xnf" != "[]" ]] || continue
-            [[ "$_n" -gt 0 && -s "$_xprev" ]] \
-                && _xpf="$(jq -c '[(.data.findings // .findings // [])[]? | (.text? // .)]' "$_xprev" 2>/dev/null || true)"
-            if [[ "$_xnf" != "$_xpf" ]]; then _progress=true; _outputs+=("__findings__" "changed"); fi
-        done <<< "$_facts"
     fi
     _ATTEMPT_LAST_PROGRESS="$_progress"
     # One jq for the whole record: the outputs go in as name/state pairs, and

@@ -29,14 +29,17 @@
 #             off and whose steps were saved, made progress: it is tried again
 #             from those steps (#2454; review of #2586 kept it)
 # P9 [guard]  ...the same steps again, or none, are no progress either
-# P13 [change] a repository-writing stage: only its tracked files count — its
-#             notes, its diff.patch-like reports and new findings in its
-#             result, with the repository unchanged, are no progress (#2586)
-# P10 [change] a try whose result holds findings about its own work that differ
-#             from its last try's made progress (#2460: build said done, changed
-#             nothing, and its test still failed — the next try is told so)
-# P11 [guard] ...the same findings again, or none, are no progress
-# P12 [guard] each result file is compared with its own last copy (review on #2461)
+# P13 [change] a repository-writing stage: its tracked files and its records
+#             count — its notes, its diff.patch-like reports and new findings
+#             in its result, with neither changed, are no progress (#2586)
+# P10 [change] (audit C2, ADR-077) a try whose records changed — a finding
+#             raised, a record moved, an answer to another's record, all in its
+#             own records file — made progress, for a stage that writes the
+#             repository as for any other (a build try that only answered
+#             findings counted as none)
+# P11 [change] ...the same records again are none, and findings in its result
+#             count for nothing: a stage's findings are records (#2460's
+#             result findings, and the twin-result rule, go)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -120,16 +123,20 @@ assert_eq "[P9] the same steps again → no progress" "no" "$(_progress designer
 _attempt "$Q" designer 'rm -f "$_cut"'
 assert_eq "[P9] the call finished and the list was removed → no progress" "no" "$(_progress designer)"
 
-print_test_section "P10-P11: findings about its own work"
+print_test_section "P10-P11: its records (audit C2)"
 _fr() { printf '{"outcome":"unusable","data":{"findings":[{"n":1,"text":"%s"}]}}' "$1" > "$ART/designer-result.json"; }
 _attempt "$Q" designer '_fr "tests/a-test.sh still fails"'
-assert_eq "[P10] its result names a problem with its own work it did not name before → progress" "yes" "$(_progress designer)"
 _attempt "$Q" designer '_fr "tests/b-test.sh still fails"'
-assert_eq "[P10] ...a different problem than its last try → progress" "yes" "$(_progress designer)"
-_attempt "$Q" designer '_fr "tests/b-test.sh still fails"'
-assert_eq "[P11] the same findings as its last try → no progress" "no" "$(_progress designer)"
-_attempt "$Q" designer 'printf "{\"outcome\":\"unusable\"}" > "$ART/designer-result.json"'
-assert_eq "[P11] no findings → no progress" "no" "$(_progress designer)"
+assert_eq "[P11] new findings in its result, nothing else changed → no progress" "no" "$(_progress designer)"
+RP="$TEST_TEMP_DIR/plugins/recorder"; _plugin "$RP" false
+printf '  - id: records\n    path: "${artifact_dir}/recorder-records.json"\n    type: records.json@2\n' >> "$RP/manifest.yaml"
+_attempt "$RP" recorder 'printf "{\"v\":1}" > "$ART/recorder-records.json"'
+_attempt "$RP" recorder 'printf "{\"v\":2}" > "$ART/recorder-records.json"'
+# A stage that does not write the repository already counted any declared
+# output (P7): a guard that its records file is one of them.
+assert_eq "[P10] (guard) a stage that does not write the repository: its records changed → progress" "yes" "$(_progress recorder)"
+_attempt "$RP" recorder ':'
+assert_eq "[P11] the same records again → no progress" "no" "$(_progress recorder)"
 
 print_test_section "P13: a repository-writing stage counts only the repository (#2586)"
 B="$TEST_TEMP_DIR/plugins/build"; mkdir -p "$B"
@@ -145,29 +152,17 @@ _attempt "$B" build 'printf "d2" > "$ART/diff.patch"; _bt "step 3 not done"; pri
 assert_eq "[P13] its notes, cut-off steps, a report and new findings changed, the repository did not → no progress" "no" "$(_progress build)"
 _attempt "$B" build 'printf z > "$REPO/h.txt"'
 assert_eq "[P13] ...a change to its files → progress" "yes" "$(_progress build)"
-
-print_test_section "P12: a stage with two result files (review on #2461)"
-R2P="$TEST_TEMP_DIR/plugins/twin"; mkdir -p "$R2P"
-{
-    printf 'id: twin\nkind: agent\noutputs:\n'
-    printf '  - id: a\n    path: "${artifact_dir}/twin-a-result.json"\n    primary: true\n'
-    printf '  - id: b\n    path: "${artifact_dir}/twin-b-result.json"\n    primary: true\n'
-} > "$R2P/manifest.yaml"
-export ZBUILD_CYCLE_ITER=7
-printf '{"data":{"findings":[{"n":1,"text":"X"}]}}' > "$ART/twin-a-result.json"
-printf '{"data":{"findings":[{"n":1,"text":"X"}]}}' > "$ART/twin-b-result.json"
-_attempt "$R2P" twin ':'
-_attempt "$R2P" twin ':'
-assert_eq "[P12] the same findings in both files again → no progress (each compared with its own last)" "no" "$(_progress twin)"
-# A file with no last copy is compared with nothing, never with the other
-# file's: b is new this try, with the findings a already had.
-export ZBUILD_CYCLE_ITER=8
-rm -f "$ART/twin-b-result.json"
-_attempt "$R2P" twin ':'
-printf '{"data":{"findings":[{"n":1,"text":"X"}]}}' > "$ART/twin-b-result.json"
-_attempt "$R2P" twin ':'
-assert_eq "[P12] a result file with no last copy, holding findings, is progress" "yes" "$(_progress twin)"
-export ZBUILD_CYCLE_ITER=1
+B2="$TEST_TEMP_DIR/plugins2/build"; mkdir -p "$B2"; cp "$B/manifest.yaml" "$B2/manifest.yaml"
+printf '  - id: records\n    path: "${artifact_dir}/build-records.json"\n    type: records.json@2\n' >> "$B2/manifest.yaml"
+# test raises a finding meant for build; build answers it — written by the
+# records library, as the stages write them.
+export ZBUILD_RUN_ID=ap ZBUILD_STAGE_TRY=1
+zb_test_hold_loop "$ART" test change open
+_attempt "$B2" build 'zb_test_answer_hold "$ART" build test'
+assert_eq "[P10] (setup) build's answer is in its records file" "1" "$(jq '.answers | length' "$ART/build-records.json" 2>/dev/null)"
+assert_eq "[P10] a repository-writing stage that only answered (its records changed, the repository not) → progress" "yes" "$(_progress build)"
+_attempt "$B2" build ':'
+assert_eq "[P11] ...a try that answered nothing and changed nothing → no progress" "no" "$(_progress build)"
 
 cleanup_test_env
 print_test_results

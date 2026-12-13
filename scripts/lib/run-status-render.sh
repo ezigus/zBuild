@@ -224,7 +224,7 @@ rsc_render_row() {
     fi
     # #2640: a member a requirement held back this round.
     if [[ "$kind" == "not_run" ]]; then
-        printf '**%s** · **%s %s** · not run — %s did not pass' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"
+        printf '**%s** · **%s %s** · not run — %s failed' "$(_rsc_clock "$started")" "$seq" "$stage" "$reason"
         return 0
     fi
     # #2480: the round of every loop the row is inside, named when known

@@ -1,6 +1,6 @@
 # ADR-054: Stage Contract
 
-**Status:** Accepted (2026-08-09); amended 2026-12-10 (#2679 follow-up, §6a: a try that changed nothing hands nothing on); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree)
+**Status:** Accepted (2026-08-09); amended 2026-12-12 (audit C2, §4: a stage outside any loop ends the run when it failed by the records; §6a: progress is records, answers or files, and a finished try with a finding waiting on it is run again — ADR-077); amended 2026-12-10 (#2679 follow-up, §6a: a try that changed nothing hands nothing on); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree)
 **Date:** 2026-08-09
 **Issue:** #1820
 **Amended:** 2026-11-08 (#2493) — §7: a signal that arrives while a signal handler runs is ignored, never handled inside it (Amendment at the end).
@@ -783,7 +783,14 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 - **A last try that changed nothing, its findings the same, is still not run again** (`_ATTEMPT_LAST_PROGRESS` false, `stage_retry_next`).
 - **What it answered goes where every answer goes:** a not mine or wrong is an answer on the record, shown to the record's creator (ADR-077). The 2026-11-18 and 2026-11-26 amendments' hand-off output, its clearing and its `done`-with-nothing-changed finding are retired with it, and so is the `stage.findings.handed_on` event.
 
+## Amendment 2026-12-12 (audit 2026-12-10, PR C2) — §4: a stage fails by the records; §6a: progress is records, answers or files
+
+- **§4: a stage outside any loop ends the run when it failed** by ADR-077's one rule (C2): it broke (its output could not be used; the run's end names its word, `stage_failed:<word>`), or something open still waits on it after its turn (`stage_open:<stage>`). A stage that reports `fail` and leaves nothing open goes on; one that reports `pass` and leaves a finding waiting on itself ends the run. `blocking: false` still opts out. This supersedes #1798's halt on the stage's `fail`.
+- **§6a: a try made progress when its records changed, it answered something, or its files changed.** A stage that writes the repository: its tracked files (`__repository__`) or its records file (an answer is a record). Any other stage: a declared output other than its summary and result. New findings in a result's `.data.findings` are no longer progress (#2460's count is gone); a stage's own check's findings are its records.
+- **§6a: a try that finished is run again when a finding still waits on it** (the records, never its own word): its disposition `complete`, and something open waits on it after its turn (ADR-077's done rule) — a finding routed to it it has not answered. It runs again only when it made progress, within its `retry:`. A try that finished with nothing waiting on it runs once, whatever it judged; one whose records cannot be read is not run again (the run's checks name the file).
+
 ## Enforced by
+- §4 §6a amendment 2026-12-12 (audit C2) → `tests/integration/leaf-verdict-halts-test.sh` C2, SPEC-1, SPEC-3; `tests/unit/runner-map-parallel-stage-envelope-test.sh` [C2] (a top-level map group); `tests/unit/run-open-items-test.sh` C2; `tests/unit/attempt-progress-test.sh` P10, P11, P13; `tests/unit/own-check-retry-test.sh` R4 (a finished try with a finding waiting on it is run again)
 
 - §6a amendment 2026-12-10 (#2679 follow-up: a try that changed nothing hands nothing on) → `tests/unit/stage-retry-test.sh` R4 (still not run again); `tests/unit/stage-takes-topics-test.sh` T7 (test-author has no hand-off output)
 - §6a amendment 2026-11-26 (#2627: a done after an earlier try's change stands) → (no-change-handoff-test.sh H12, gone with the hand-off, 2026-12-10: a stage's answers are records, ADR-077)
@@ -817,7 +824,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 - §7 amendment 2026-11-08 (#2489: a stop does not wait on a child it has just stopped) → `tests/unit/stage-stop-on-signal-test.sh` S11 (a trap that stops a bounded stage and exits ends within 1 s, 20 times in a row)
 
 - §6a amendment 2026-11-07 (#2487: a first unusable try is run again) → `tests/unit/stage-retry-test.sh` R12
-- §6a amendment 2026-11-02 (#2460: new own findings are progress; a stage's own check is a retry) → `tests/unit/attempt-progress-test.sh` P10, P11; `tests/unit/own-check-retry-test.sh` R1–R3
+- §6a amendment 2026-11-02 (#2460: new own findings are progress — superseded 2026-12-12, audit C2: a records change is, `tests/unit/attempt-progress-test.sh` P10, P11; a stage's own check is a retry) → `tests/unit/own-check-retry-test.sh` R1–R3
 - §6a amendment 2026-11-02 (#2454: a cut-off call's saved steps are progress) → `tests/unit/attempt-progress-test.sh` P8, P9
 - §5 amendment 2026-11-01 (#1754: a failed result write leaves no result) → `tests/unit/test-plugin-result-write-fallback-test.sh` SPEC-1; `tests/unit/test-result-reason-contract-test.sh` SPEC-2; `plugins/agent/intake/tests/intake-result-test.sh` SPEC-3, SPEC-4; `tests/unit/plugin-primary-output-atomic-test.sh` SPEC-5–SPEC-8; `scripts/lib/lint-atomic-write-unchecked.sh`
 - §6a amendment 2026-10-31 (#2439: the engine owns every retry, for every stage) → `tests/unit/stage-retry-test.sh` R1–R10; `tests/unit/route-one-call-per-try-test.sh` O1–O6; `tests/unit/retired-retry-settings-test.sh` T1–T6; `tests/unit/attempt-progress-test.sh` P1–P5
