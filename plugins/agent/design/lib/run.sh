@@ -160,15 +160,6 @@ $_data
     _design_open_findings_v _open "$rec"
     # Each requirement no test could observe, with why (the validator's words).
     _none="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and rec_live and .fields.check == "validator:none") | "\(.fields.about // ""): \(.text)"] | join("; ")' "$rec" 2>/dev/null)"
-    if [[ -n "$_none" ]]; then
-        # #2565 (ADR-073 §5): a requirement no test could observe is the issue's
-        # to fix, not design's: the run stops for the issue's owner.
-        _design_write_outcome "$artifact_dir" misconfigured "no test could observe the issue's requirement — fix the issue: $_none"
-        stage_summary_write "$artifact_dir/design-summary.md" "design" "error" \
-            "no test could observe a requirement of the issue: $_none" "The issue's owner must make the requirement something a test can observe."
-        emit_event "plugin.result" "outcome=misconfigured" "plugin=design" "reason=requirement_unobservable"
-        return 1
-    fi
     if [[ -n "$_open" ]]; then
         local _n; _n="$(grep -c . <<< "$_open")"
         emit_event "design.checks.failed" "plugin=design" "findings=$_n"
@@ -177,6 +168,16 @@ $_data
             "the design fails $_n check(s)" "The findings are design's open records; the next try is shown them."
         emit_event "plugin.result" "outcome=unusable" "plugin=design" "reason=checks_failed"
         return 1
+    fi
+    if [[ -n "$_none" ]]; then
+        # #2565 (ADR-073 §5), audit C3: a requirement no test could observe is the
+        # issue's to fix: design's finding about it waits on intake (stops_run),
+        # and the engine stops the run. Design stops nothing itself.
+        _design_write_outcome "$artifact_dir" fail "no test could observe the issue's requirement — the issue must change: $_none"
+        stage_summary_write "$artifact_dir/design-summary.md" "design" "fail" \
+            "no test could observe a requirement of the issue: $_none" "The issue must make the requirement something a test can observe."
+        emit_event "plugin.result" "outcome=fail" "plugin=design" "reason=requirement_unobservable"
+        return 0
     fi
     _design_write_outcome "$artifact_dir" pass "design_produced"
     _design_pass_summary_write "$artifact_dir" "$rec"

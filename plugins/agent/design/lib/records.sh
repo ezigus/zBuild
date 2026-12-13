@@ -158,10 +158,11 @@ _design_hold() {
 _design_findings_set() { zb_stage_findings_set "$1" design "${_DCK_ID_PREFIX:-DS}CHCK" "$2" design-part "${3:-}"; }
 
 # _design_open_findings_v <var> <records> — design's open findings of its own
-# checks (not its questions), one a line: "<id>: <text>".
+# checks (not its questions, nor a requirement no test could observe: the
+# issue's, audit C3), one a line: "<id>: <text>".
 _design_open_findings_v() {
     local -n _dof="$1"; _dof=""
     [[ -s "$2" ]] || return 0
-    _dof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(rec_isfinding and rec_live and .fields.type == "own-check")
+    _dof="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'.records[]? | select(rec_isfinding and rec_live and .fields.type == "own-check" and .fields.check != "validator:none")
         | "\(.id): \(rec_words)"' "$2" 2>/dev/null)"
 }

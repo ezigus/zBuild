@@ -14,8 +14,9 @@
 #                — so it goes to the stage that creates that kind; one that does
 #                not send the run back is kept too; the lens has no findings
 #                topics (ADR-077 §4, replacing ADR-071 §5's outputs)
-#   R7 [change]: a finding that the issue itself is wrong stops the run: the
-#                lens's outcome is misconfigured and it says so
+#   R7 [change]: a finding that the issue itself is wrong fails the lens and it
+#                says so; the lens stops nothing itself (audit C3: the finding
+#                waits on intake, and the engine stops the run)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -107,7 +108,7 @@ assert_eq "R3: the manifest declares no findings topics" "0" "$(grep -cE 'topic:
 
 # ─── R7 ──────────────────────────────────────────────────────────────────────
 _lens r7 "$(_f medium true issue "R3 contradicts ADR-027")"
-assert_eq "R7: the issue being wrong stops the run" "misconfigured" "$(_out r7 .outcome)"
+assert_eq "R7: the issue being wrong fails the lens, stopping nothing itself" "fail" "$(_out r7 .outcome)"
 assert_contains "R7: ...and the lens says so" "$(_out r7 .reason)" "the issue itself is wrong: R3 contradicts ADR-027"
 assert_eq "R7: the finding is a record naming the issue's text" "issue-text" "$(_k r7 "R3 contradicts ADR-027")"
 

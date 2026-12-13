@@ -17,6 +17,8 @@
 #   open still waits on it after its turn — not by its own pass or fail: one
 #   that says fail and leaves nothing open goes on; one that says pass and
 #   leaves a finding waiting on itself ends the run (stage_open:<stage>).
+# C3 [change] (audit C3, ADR-077): when its manifest says stops_run, that end is
+#   person_needed:<stage> — only a person can fix it.
 # SPEC-1 [change]: outcome fail (with what it found left open, C2), or broken (a contract-3 result, #2366) → the
 #   run fails, the stage is `failed`, the run's end names what it reported, the
 #   next stage never runs, the runner exits non-zero. (Contract 2's other
@@ -184,6 +186,14 @@ for _loop in "linear:leaf-verdict-halt:0" "units:leaf-verdict-halt-units:1"; do
     VL_OPEN=""; VL_BODY="$(_res fail)"; _expect_goes_on "C2 $_name fail, nothing left open" "$_tpl" "$_cyc"
     VL_OPEN=1; VL_BODY="$(_res pass)"; _expect_halt "C2 $_name pass, a finding still waits on it" "$_tpl" "$_cyc" "stage_open:vl-leaf"
     VL_OPEN=""
+
+    print_test_section "[C3][change] $_name loop — a finding a person must fix stops the run, saying so"
+    # Audit C3 (ADR-077): the stage's manifest says stops_run; a finding still
+    # waiting on it after its turn is one only a person can fix.
+    sed -i.bak 's|^  creates: \[finding, test\]$|&\
+  stops_run: true|' "$PLUGINS_ROOT/tool/vl-leaf/manifest.yaml"
+    VL_OPEN=1; VL_BODY="$(_res pass)"; _expect_halt "C3 $_name stops_run, a finding still waits on it" "$_tpl" "$_cyc" "person_needed:vl-leaf"
+    VL_OPEN=""; _vl_leaf 3
 
     print_test_section "[SPEC-2][guard] $_name loop — a result that is not a verdict is not success"
     _vl_leaf 3

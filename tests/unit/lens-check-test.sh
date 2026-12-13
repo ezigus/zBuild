@@ -35,8 +35,9 @@
 # K15 [change] a knock-down with no quote is asked again, not read as confirmed
 # K17 [change] (#2556, #2569, #2679) a finding the code must fix names the
 #              change, one a test must fix names the test: each reaches its stage
-# K18 [change] (review on #2556) a lens finding the issue wrong stops the run
-#              whatever type its message is
+# K18 [change] (review on #2556) a lens finding the issue wrong is not a pass,
+#              whatever type its message is (audit C3: it fails, saying so; the
+#              engine stops the run, not the lens)
 # K19 [change] (#2679) a confirmed finding keeps its own words: the stage that
 #              fixes it is shown what is wrong, not the check's reason
 # (K16 retired, #2679: a finding is a record line with its fields; there is no
@@ -261,7 +262,8 @@ print_test_section "K18: a lens whose routing fails is not a pass (review on #25
 _ifind="$(_finding high "always" | jq -c '.fix = "issue" | .message = 42')"
 LENS_REPLY="{\"score\":4,\"findings\":[$_ifind]}"; LENS_REPLY2=""; CHECK_REPLY='@1: confirmed — it can happen'
 _lens
-assert_eq "[K18] an issue finding whose message is a number still stops the run" "misconfigured" "$(_out .outcome)"
+assert_eq "[K18] an issue finding whose message is a number still fails the lens, saying the issue is wrong" "fail|yes" \
+    "$(_out .outcome)|$(grep -q "the issue itself is wrong" <<< "$(_out .reason)" && echo yes)"
 
 cleanup_test_env
 print_test_results

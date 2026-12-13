@@ -6,9 +6,9 @@
 # requirements, shown as intake's records, in the record reply form (#2678,
 # ADR-077 §8): holds (still needed), or a finding of issue-check's own about
 # it — already true, contradicts an ADR, or about something that no longer
-# exists. Any finding ends the run (misconfigured: the operator rewrites the
-# issue), saying what is wrong, with the line that shows it, and a better set
-# of requirements.
+# exists — saying what is wrong, with the line that shows it, and a better set
+# of requirements. Its findings wait on intake (stops_run), so the engine stops
+# the run for the operator to rewrite the issue (audit C3); it never stops it itself.
 # Sourced library: no set -euo pipefail.
 
 [[ -n "${_ZBUILD_ISSUE_CHECK_LOADED:-}" ]] && return 0
@@ -164,11 +164,13 @@ _ic_finish() {
             '{"findings":[]}' "- every requirement the issue states is still needed by the system as it is"
         return 0
     fi
-    _ic_emit "issue_check.judged" "verdict=misconfigured" "problems=$n"
-    _ic_write "$dir" misconfigured \
+    # Audit C3 (ADR-077): no stage stops the run on its own. Its findings wait on
+    # intake, whose manifest says stops_run; the engine stops the run.
+    _ic_emit "issue_check.judged" "verdict=fail" "problems=$n"
+    _ic_write "$dir" fail \
         "the issue needs rewriting: $n of $total requirement(s) no longer hold against the system as it is — $ids; issue-check's report suggests a better set" \
         "$data" "$body"
-    return 1
+    return 0
 }
 
 # ─── issue_check_run <stage_id> <state_file> ─────────────────────────────────

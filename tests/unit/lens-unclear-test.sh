@@ -19,7 +19,8 @@
 #              so no stage that fixes code is sent it
 # LU3 [change] a question with no ASSUMED, or whose quote is not in the issue,
 #              is asked again, saying what is wrong
-# LU4 [guard]  a finding that the issue is wrong still stops the run
+# LU4 [guard]  a finding that the issue is wrong still fails the lens (audit C3:
+#              the engine, not the lens, stops the run)
 # LU5 [change] the next call is shown each carried question; one it says
 #              nothing about stays open; one it closes is dropped
 #              (the old "no answer: asked again" is retired: a record stays
@@ -127,12 +128,13 @@ _fresh; _reset "$(_q "Configs are optional")" "$(_q)"; _lens
 assert_eq "[LU3] a quote not in the issue: asked again" "2" "$(_calls)"
 assert_contains "[LU3] ...saying so" "$(_flat "$_RQ/prompt-2.txt")" "quotes words that are not in the issue"
 
-print_test_section "LU4: an issue that is wrong still stops the run"
+print_test_section "LU4: an issue that is wrong still fails the lens"
 _fresh
 _TPL_STAGE_FAIL_ON_lens_lu="high critical"; export ZBUILD_CURRENT_STAGE=lens_lu
 _reset '{"score":2,"findings":[{"file":"core/x.sh","severity":"high","message":"the issue contradicts ADR-040","quote":"new line","trigger":"every run","accepted_if":"the issue agrees with ADR-040","introduced":true,"fix":"issue"}]}'
 _lens
-assert_eq "[LU4] an issue-text finding at a fail_on severity: misconfigured" "misconfigured" "$(_res .outcome)"
+assert_eq "[LU4] an issue-text finding at a fail_on severity: fail, saying the issue is wrong" "fail|yes" \
+    "$(_res .outcome)|$(grep -q "the issue itself is wrong" <<< "$(_res .reason)" && echo yes)"
 unset ZBUILD_CURRENT_STAGE _TPL_STAGE_FAIL_ON_lens_lu
 
 print_test_section "LU5: the carried question, in the next call"

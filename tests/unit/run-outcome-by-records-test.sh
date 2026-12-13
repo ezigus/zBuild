@@ -20,6 +20,9 @@
 #              lens finding not held against the change) waits on no one: the
 #              run is complete; they are for a person (decided with the user
 #              2026-12-12), and the kind's rules name those types (reported)
+# RO7 [change] audit C3: when what is open waits on a stage whose manifest
+#              says stops_run, the run's end says the issue's words must
+#              change (person_needed:<stage>); otherwise no reason of its own
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -80,6 +83,17 @@ assert_eq "[RO6] ...nor does a note" "0|" "$(_open)"
 assert_eq "[RO6] ...both were written" "yes" "$([[ -n "$_q" && -n "$_n" ]] && echo yes || echo no)"
 assert_eq "[RO6] the finding kind's rules name the types for a person" '["note","question"]' \
     "$(jq -c '.reported | sort' "$REPO_ROOT/config/records/finding.json")"
+
+# ── RO7 (audit C3) ───────────────────────────────────────────────────────────
+_r7=""; _runner_end_open_reason_v _r7 "TEFAIL-1 waits on build"
+assert_eq "[RO7] open work for a stage that can take it: no reason of its own" "" "$_r7"
+_f7=""; zb_rec_new_v _f7 "$A/design-records.json" design finding DSNONE "no test could observe the flag's speed" \
+    "$(jq -cn --arg i "$_ch" '{about: $i, fix: "requirement"}')" > /dev/null
+_o7=""; zb_run_open_v _o7 "$ZBUILD_PLUGINS_ROOT" "$SD"
+_r7=""; _runner_end_open_reason_v _r7 "$_o7"
+assert_eq "[RO7] a finding waiting on a stage whose manifest says stops_run (intake): only the issue's author can fix it" \
+    "$_f7 waits on intake|person_needed:intake" "$_o7|$_r7"
+zb_rec_move "$A/design-records.json" design "$_f7" closed
 
 # ── RO4 ──────────────────────────────────────────────────────────────────────
 printf '{not json' > "$A/test-records.json"

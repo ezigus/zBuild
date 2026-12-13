@@ -37,7 +37,9 @@
 #              (edits), and the finding is closed
 # DR5 [change] the validator states holds on each requirement it covers and
 #              raises a finding for a problem (unusable); a requirement no test
-#              could observe (check: none) stops the run (misconfigured); a
+#              could observe (check: none) is a finding about the requirement,
+#              left open for intake: design ends fail and stops nothing itself
+#              (audit C3: the engine stops the run); a
 #              finding it does not raise again is closed
 # DR6 [change] a finding another stage raised about a part of design's is
 #              shown to it, and its answer (fixed) is kept in design's records
@@ -168,7 +170,8 @@ export ZBUILD_STAGE_TRY=6
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 6')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVNON: open — nothing a test could observe shows it — ACCEPTED IF: it says what is printed\ncheck: none\nabout: RQPRNT-1\nquote: Print its value when set.\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')
 _o="$(_design)"
-assert_eq "[DR5] a requirement no test could observe stops the run for the issue's owner" "misconfigured" "$_o"
+assert_eq "[DR5] a requirement no test could observe: a finding left open, about it; design stops nothing itself (audit C3)" "fail|open|RQPRNT-1" \
+    "$_o|$(_rec '[.records[] | select(.kind == "finding" and .fields.check == "validator:none")][0] | "\(.state)|\(.fields.about)"')"
 export ZBUILD_STAGE_TRY=7
 W=($'DSPRNT-1: proposed — the kept value is printed\nparts: When: the run starts with --flag 7\nparts: Then: flag: 7 is printed, try 7')
 V=($'RQFLAG-1: holds — covered by DSFLAG-1\n\nDSVCOV: open — no SPEC — ACCEPTED IF: one does\ncheck: uncovered\nabout: RQPRNT-1\nquote: words the requirement never wrote\n\nDSFLAG-1: holds — it holds\n\nDSPRNT-1: holds — it holds\n\nDSSTEP-1: holds — it holds\n\nDSDECI-1: holds — it holds')

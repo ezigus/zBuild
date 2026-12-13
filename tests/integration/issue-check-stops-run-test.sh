@@ -2,8 +2,11 @@
 # tests/integration/issue-check-stops-run-test.sh — the real runner over the
 # simple template's stub stages (#2614, ADR-074, ADR-068 §3).
 #
-#   SR1 [code] an issue-check that finds the issue needs rewriting stops the run
-#              before design, and the stop line names it with its reason
+#   SR1 [code] a stage in issue-check's place that broke (misconfigured) stops
+#              the run before design, and the stop line names it with its
+#              reason. (Audit C3: issue-check itself ends fail, its findings
+#              waiting on intake — issue-check-test.sh IC3; the run's end
+#              says so — loop-ends-by-records-test.sh LR7.)
 #   SR2 [code] a failed hydrate (not blocking) holds nothing back: pr still runs
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

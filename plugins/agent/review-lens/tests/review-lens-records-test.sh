@@ -19,7 +19,8 @@
 #   LR4 [change] a suspicion is a record, proven false, saying what would confirm
 #                it; it fails the lens the round it is raised, not after
 #   LR5 [change] a finding that the issue itself is wrong (fix: issue-text) at a
-#                fail_on severity stops the run: misconfigured
+#                fail_on severity fails the lens; it stops nothing itself — the
+#                finding waits on intake, which stops the run (audit C3, ADR-077)
 #   LR3b [change] one the lens does not hold against the change (a low one, one
 #                not introduced, or any when the template names no fail_on) is a
 #                note: it waits on no one and goes to a person (audit C1, decided
@@ -158,7 +159,10 @@ assert_eq "[LR4] ...not the next" "pass" "$(_res correctness .outcome)"
 
 print_test_section "LR5: the issue itself is wrong"
 rm -rf "$A"; _A1="${F_HIGH/fix: change/fix: issue-text}"; _A2="$CHECK_OK"; _lens correctness
-assert_eq "[LR5] misconfigured: the run stops" "misconfigured" "$(_res correctness .outcome)"
+assert_eq "[LR5] fail, stopping nothing itself, saying why (audit C3)" "fail|yes" \
+    "$(_res correctness .outcome)|$(grep -q "the issue itself is wrong" <<< "$(_res correctness .reason)" && echo yes)"
+assert_eq "[LR5] ...its finding held, meant for the issue's words" "finding|issue-text|open" \
+    "$(_recs correctness '[.records[] | select(.kind == "finding")][0] | "\(.fields.type)|\(.fields.fix)|\(if .state == "closed" then "closed" else "open" end)"')"
 
 print_test_section "LR6: a question"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null

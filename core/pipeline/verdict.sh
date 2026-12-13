@@ -643,12 +643,10 @@ runner_read_stage_disposition_v() {
        [[ -f "${state_dir}/runtime/artifact-contract-violated" ]]; then
         _rsdo="broken"; return 0
     fi
-    # ADR-058 C12 amendment: this stage changed the repository without
-    # declaring it may, and its changes were put back. Its output cannot be
-    # trusted, so the engine retries it; a second offence wrote the halting
-    # marker above instead.
-    local _wb_key="${stage:-stage}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
-    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" ]]; then
+    # The engine put back what the stage wrote wrong — repository changes it may not
+    # make (ADR-058 C12), or a records file not in the standard (audit C3): retried.
+    local _wb_key="${stage:-stage}" _rp_el="${ZBUILD_MAP_ELEMENT:-}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
+    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}${_rp_el:+.${_rp_el//[^A-Za-z0-9._-]/_}}" ]]; then
         _rsdo="unusable"; return 0
     fi
     if [[ -n "$_d_disp" ]]; then

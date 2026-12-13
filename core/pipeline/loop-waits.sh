@@ -112,6 +112,23 @@ zb_run_open_v() {
     return 0
 }
 
+# zb_stops_run_id <manifest id> — rc 0 when that stage's manifest says
+# stops_run (audit C3, ADR-077): what still waits on it after its turn only the
+# issue's author can fix. Read from the run's makers ("!<manifest id>").
+zb_stops_run_id() {
+    local _zsi_mk=""
+    zb_records_makers_run_v _zsi_mk 2>/dev/null || return 1
+    [[ " $_zsi_mk " == *" !$1 "* ]]
+}
+# zb_stage_stops_run <plugins_root> <stage> — the same, for a template stage.
+zb_stage_stops_run() {
+    local _zsr_ids _zsr_i
+    [[ " ${ZBUILD_RECORDS_MAKERS-! }" == *" !"* ]] || return 1   # none in the run: no manifest read
+    _zb_lw_ids_v _zsr_ids "$1" "$2"
+    for _zsr_i in $_zsr_ids; do zb_stops_run_id "$_zsr_i" && return 0; done
+    return 1
+}
+
 # zb_stage_failed <plugins_root> <state_dir> <status> <verdict> <stage…> — rc 0
 # when the stage failed (audit C2, decided with the user 2026-12-12): it broke
 # — it did not finish (<status> not complete) or its output could not be used

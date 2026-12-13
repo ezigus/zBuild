@@ -25,8 +25,9 @@
 #               finding of its type with a quote for each one that is not, and
 #               a better set of requirements as suggestions
 #   IC2 [code]: every requirement still needed → pass, no finding
-#   IC3 [code]: one already true, quoted → misconfigured (the run stops), the
-#               reason says the issue needs rewriting and names it; its finding
+#   IC3 [change]: one already true, quoted → fail, exit 0 (audit C3: no stage
+#               stops the run on its own; its finding waits on intake, and the
+#               engine stops the run), the reason says the issue needs rewriting and names it; its finding
 #               says what is wrong, the quote, and what the issue could ask
 #               instead; the report lists it and the better set
 #   IC4 [code]: one that contradicts an ADR, quoting the ADR's line → the same,
@@ -166,10 +167,10 @@ print_test_section "IC3: one already true today"
 _setup ic3
 _IC_ANSWER="$H_E"$'\n\n'"$DONE_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-assert_eq "[IC3] the run stops: misconfigured (the operator fixes the issue)" "misconfigured" "$(_res .outcome)"
+assert_eq "[IC3] it found the issue wrong: fail, not a stop of its own (audit C3)" "fail" "$(_res .outcome)"
 assert_contains "[IC3] the reason says the issue needs rewriting" "$(_res .reason)" "the issue needs rewriting"
 assert_contains "[IC3] ...and names the requirement" "$(_res .reason)" "RQSKIP-1"
-assert_eq "[IC3] the stage ends non-zero: it stops the run, and the runner names it with its reason" "1" "$_RC"
+assert_eq "[IC3] the stage ends 0: it finished; its finding stops the run, not its exit" "0" "$_RC"
 assert_eq "[IC3] its records: the problem, and the better set (two suggestions)" "1|2" "$(_open problem)|$(_open suggest)"
 _f="$(_open problem '.[0] | "\(.text) \(.fields.quote)"')"
 assert_contains "[IC3] the report says it is already true" "$(_sum)" "already true today"
@@ -187,7 +188,7 @@ print_test_section "IC4: one that contradicts an ADR"
 _setup ic4
 _IC_ANSWER=$'ICEVNT: open — ADR-040 removed the shape floor and its events — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: contradicts-adr\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-assert_eq "[IC4] misconfigured" "misconfigured" "$(_res .outcome)"
+assert_eq "[IC4] fail" "fail" "$(_res .outcome)"
 assert_contains "[IC4] the report says it contradicts an ADR" "$(_sum)" "RQEVNT-1 (every shape_floor event has a reason.) contradicts an ADR"
 assert_contains "[IC4] ...quoting the ADR" "$(_open problem '.[0].fields.quote')" "docs/adr/ADR-040.md | - **The shape floor is removed**"
 
@@ -195,7 +196,7 @@ print_test_section "IC5: one about something that no longer exists"
 _setup ic5
 _IC_ANSWER=$'ICEVNT: open — the shape-floor check was removed; the acceptance check replaced it — ACCEPTED IF: the acceptance check\'s own events carry the reason\ntype: gone\nabout: RQEVNT-1\nquote: docs/adr/ADR-040.md | - **The shape floor is removed**, with its check and its `shape_floor.*` events.\n\n'"$H_S"$'\n\n'"$GOOD_SUGGEST"
 _run
-assert_eq "[IC5] misconfigured" "misconfigured" "$(_res .outcome)"
+assert_eq "[IC5] fail" "fail" "$(_res .outcome)"
 assert_contains "[IC5] the report says it no longer exists" "$(_sum)" "no longer exists"
 
 print_test_section "IC6: a quote that is not there"

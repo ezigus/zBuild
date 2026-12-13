@@ -638,7 +638,8 @@ The lens group ran after `delivery_loop`, so no stage that could fix a finding r
 - **A lens that does not finish stops the run at once** (as #1753 made it at top level): the loop records
   the group failed and does not go round. So does a finding that **the issue itself is wrong** at a
   `fail_on` severity: the lens's outcome is `misconfigured` (the operator's to fix — no stage can fix an
-  issue's text), and its reason names the problem.
+  issue's text), and its reason names the problem. *(Audit C3, 2026-12-12 — ADR-077: the lens ends `fail`
+  and its reason names the problem; the finding waits on intake, and the engine stops the run.)*
 - **What does not send the run back:** `low` findings and findings already there before the change. The
   PR body lists them, each with its lens ("Other review findings"), replacing "review findings stay out"
   above.
@@ -648,7 +649,7 @@ the loop), M1 (R5: fail then pass converges in round 2), M2 (R6: fail twice stop
 converged), M3 (R7, R8: a lens that did not finish stops at once), M4 (the group's verdict is recorded);
 `tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18 and the deployed.yaml block (the shipped templates' default number of rounds); `tests/unit/core-pipeline-template-cycles-test.sh` T4 (a loop set above 10 is refused); #2433/R4, #2433/R2;
 `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2, R3 (findings routed by what fixes them),
-R7 (the issue being wrong → `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
+R7 (the issue being wrong → `fail`, saying so — audit C3; was `misconfigured`); `plugins/tool/pr-open/tests/pr-open-body-test.sh` B4 (R9).
 
 ### Amendment (2026-10-31) — a test file far slower than the rest fails test; a timeout of the change's own test file is the change's
 

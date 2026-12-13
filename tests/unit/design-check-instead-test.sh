@@ -20,8 +20,9 @@
 # I7 [change] (#2467 J5) untestable is only for a Then or an And, duplicate only
 #             for a When: another line is asked again, then left out
 # I4 [change] a none finding about a requirement is taken, not refused
-# I5 [change] a requirement found none stops design `misconfigured`, its
-#             reason naming the requirement and why, for the issue's owner
+# I5 [change] a requirement found none ends design `fail` (audit C3: no stage
+#             stops the run itself; its finding waits on intake), its reason
+#             naming the requirement and why, for the issue's owner
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -111,7 +112,7 @@ DRAFT="$DESIGN"$'\n\nDSWIRE: proposed — the runner\ntype: wiring\nfiles: none'
   _route_loop_close_final_banner() { return 0; }
   export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" DRAFT
   _design_stage_run_inner "$FIX/state/scope-manifest.md" "$ART" ) >/dev/null 2>&1
-assert_eq "[I5] design stops misconfigured" "misconfigured" "$(jq -r '.outcome // empty' "$ART/design-verdict.json" 2>/dev/null)"
+assert_eq "[I5] design ends fail, stopping nothing itself (audit C3)" "fail" "$(jq -r '.outcome // empty' "$ART/design-verdict.json" 2>/dev/null)"
 _reason="$(jq -r '.data.reason // .reason // empty' "$ART/design-verdict.json" 2>/dev/null)"
 assert_contains "[I5] ...naming the requirement" "$_reason" "RQCLAM-1"
 assert_contains "[I5] ...and why no test can observe it" "$_reason" "nothing anyone could observe shows an event is reported well"
