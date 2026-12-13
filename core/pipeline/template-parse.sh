@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-parse.sh — reading a template's stages and stage definitions
-# Moved whole out of template.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _tpl_parse_stages_v2 — parse `stages:` block with inline cycle support ──

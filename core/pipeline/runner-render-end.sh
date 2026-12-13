@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner-render-end.sh — the run's end: its duration, status glyph and colour, end banner, open items
-# Moved whole out of runner.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _runner_pipeline_duration_token (#525) ──────────────────────────────────

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-validate.sh — checking a template's loops, parallel groups and io settings
-# Moved whole out of template.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _tpl_validate_cycles — enforce ADR-021 invariants ───────────────────────

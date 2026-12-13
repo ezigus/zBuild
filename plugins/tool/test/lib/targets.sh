@@ -68,26 +68,41 @@ _test_compute_target_files() {
             [[ -n "$_dn" ]] && _dup_bn["$_dn"]=1
         done < <(find "$repo_root" -type f -not -path '*/.git/*' 2>/dev/null \
                     | sed 's|.*/||' | LC_ALL=C sort | uniq -d)
+        # _tgt_named_by <repo-relative path> — the tests naming that path, and
+        # its bare basename when unique in the repo (#2121), added to all_files.
+        _tgt_named_by() {
+            local _m _b
+            while IFS= read -r _m; do
+                [[ -n "$_m" ]] && all_files+=("${_m#"$repo_root"/}")
+            done < <(grep -rlF -- "$1" "${_scan_dirs[@]}" 2>/dev/null || true)
+            _b="${1##*/}"
+            if [[ -n "$_b" && -z "${_dup_bn[$_b]+set}" ]]; then
+                while IFS= read -r _m; do
+                    [[ -n "$_m" ]] && all_files+=("${_m#"$repo_root"/}")
+                done < <(grep -rlF -- "$_b" "${_scan_dirs[@]}" 2>/dev/null || true)
+            fi
+        }
         local _IFS_save="$IFS"; IFS=','
         local -a _changed_arr=()
         read -ra _changed_arr <<< "$changed_files_csv"
         IFS="$_IFS_save"
-        local _cf _bn _match _plug_tests
+        local _cf _match _plug_tests _ld
         for _cf in "${_changed_arr[@]}"; do
             _cf="${_cf## }"; _cf="${_cf% }"; _cf="${_cf#./}"
             [[ -z "$_cf" ]] && continue
             if [[ ${#_scan_dirs[@]} -gt 0 ]]; then
-                while IFS= read -r _match; do
-                    [[ -z "$_match" ]] && continue
-                    all_files+=("${_match#"$repo_root"/}")
-                done < <(grep -rlF -- "$_cf" "${_scan_dirs[@]}" 2>/dev/null || true)
-                _bn="$(basename "$_cf")"
-                if [[ -n "$_bn" && -z "${_dup_bn[$_bn]+set}" ]]; then
-                    while IFS= read -r _match; do
-                        [[ -z "$_match" ]] && continue
-                        all_files+=("${_match#"$repo_root"/}")
-                    done < <(grep -rlF -- "$_bn" "${_scan_dirs[@]}" 2>/dev/null || true)
+                _tgt_named_by "$_cf"
+                # A file that says it is part of another (`# Part of: <path>`
+                # in its first lines; runner.sh's moved functions, 2026-12-13)
+                # is tested by that file's tests too.
+                _ld=""
+                if [[ -f "$repo_root/$_cf" ]]; then
+                    local _hl _hn=0
+                    while IFS= read -r _hl && (( _hn++ < 6 )); do
+                        [[ "$_hl" =~ ^\#\ Part\ of:\ ([^[:space:]]+) ]] && { _ld="${BASH_REMATCH[1]}"; break; }
+                    done < "$repo_root/$_cf"
                 fi
+                [[ -n "$_ld" ]] && _tgt_named_by "$_ld"
             fi
             if [[ "$_cf" == plugins/*/*/* ]]; then
                 _plug_tests="$repo_root/$(printf '%s' "$_cf" | cut -d/ -f1-3)/tests"

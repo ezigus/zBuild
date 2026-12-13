@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-flow.sh — the new template shape's test, and a flow's leaves, order and reach
-# Moved whole out of template.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # _tpl_is_new_shape — heuristic: top-level `flow:` key AND NO top-level

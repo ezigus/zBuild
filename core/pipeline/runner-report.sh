@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner-report.sh — stage timing, the status-comment sidecar, the run report
-# Moved whole out of runner.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _runner_now_ms (#508) ───────────────────────────────────────────────────

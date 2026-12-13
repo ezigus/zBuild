@@ -862,7 +862,7 @@ The v5 stage-transition divider (`━━━` U+2501, BOLD BLUE) is the heaviest
 visual rule. Outer cycles nest one layer above this with a heavier-feeling
 LIGHT_BLUE `═══` (U+2550) for cycle entry/exit, and one layer below stage
 transitions with a CYAN `─` (U+2500) for per-iter sub-dividers. Four new
-helpers in `core/pipeline/runner.sh` render this hierarchy:
+helpers in `core/pipeline/runner-render-dividers.sh` render this hierarchy:
 
 - `_render_cycle_entry <cycle_id> <max> <stages_csv>` — heavy `═` divider
   with `cycle: <id>` label, `▸ Entering cycle` line, DIM trailer with

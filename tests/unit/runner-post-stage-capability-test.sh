@@ -20,6 +20,8 @@ RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 
 print_test_header "runner post-stage hook + derived fallback — stage-agnostic (#1283)"
 setup_test_env "runner-post-stage-capability"
@@ -31,12 +33,13 @@ setup_test_env "runner-post-stage-capability"
 _ZB_ID="$(zb_test_issue)"
 
 # ─── SPEC-1: the mechanic names no stage for these behaviors ─────────────────
-if grep -qE '"\$stage"[[:space:]]*==[[:space:]]*"intake"' "$RUNNER"; then
+mapfile -t _rn_parts < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+if grep -qE '"\$stage"[[:space:]]*==[[:space:]]*"intake"' "${_rn_parts[@]}"; then
     assert_fail "SPEC-1a: runner.sh does not key the scope-override on the literal 'intake'" "found == \"intake\""
 else
     assert_pass "SPEC-1a: scope-override is capability-keyed, not name-keyed"
 fi
-if grep -qE 'active_stages=\(intake' "$RUNNER"; then
+if grep -qE 'active_stages=\(intake' "${_rn_parts[@]}"; then
     assert_fail "SPEC-1b: runner.sh has no hardcoded built-in stage roster" "found active_stages=(intake ...)"
 else
     assert_pass "SPEC-1b: no hardcoded built-in stage roster (fail-closed fallback)"

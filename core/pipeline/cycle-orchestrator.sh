@@ -1005,7 +1005,7 @@ _cycle_iter_dispatch() {
     return 0
 }
 
-# ─── _cycle_handle_terminal <cycle_id> — runner-facing helper ────────────────
+# ─── _cycle_handle_terminal <cycle_id> (cycle-run.sh) — runner-facing helper ─
 # The loop's reason → (a) cycle.complete event (durable, fd-event) and
 # (b) operator-fd-2 exit banner via registered `cycle_exit_hook`.
 # Silent-failure mitigation #8: this is the SINGLE choke point for cycle exit

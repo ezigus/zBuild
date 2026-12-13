@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/cycle-events.sh — a loop's events, signal traps and template
-# Moved whole out of cycle-orchestrator.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/cycle-orchestrator.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _cycle_emit — wrapper around eb_emit_event with cycle envelope ──────────

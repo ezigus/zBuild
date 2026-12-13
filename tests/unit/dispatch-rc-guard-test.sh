@@ -43,6 +43,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 
 print_test_header "dispatch-rc guard — the legacy rc inventory is a ratchet (#1823)"
 
@@ -71,6 +73,16 @@ SYSGREP=/usr/bin/grep
 _PINNED="
 core/pipeline/runner.sh|0
 core/pipeline/cycle-orchestrator.sh|0
+core/pipeline/cycle-events.sh|0
+core/pipeline/cycle-progress.sh|0
+core/pipeline/cycle-state.sh|0
+core/pipeline/cycle-run.sh|0
+core/pipeline/runner-halts.sh|0
+core/pipeline/runner-report.sh|0
+core/pipeline/runner-preflight.sh|0
+core/pipeline/runner-render-end.sh|0
+core/pipeline/runner-render-dividers.sh|0
+core/pipeline/runner-worktree.sh|0
 core/pipeline/parallel-orchestrator.sh|0
 core/pipeline/strategies/map.sh|0
 core/pipeline/strategies/fanout.sh|0
@@ -228,7 +240,8 @@ print_test_section "4. The version gate cannot be fed by a subshell global"
 # behavioural test can only exercise a reproduction of it, which is exactly how
 # the bug slipped through. What can be enforced is that the broken MECHANISM
 # never comes back.
-if $SYSGREP -q '_ZBUILD_LAST_RESULT_CONTRACT' "$_runner" "$REPO_ROOT/core/pipeline/verdict.sh" 2>/dev/null; then
+mapfile -t _rn_parts < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+if $SYSGREP -q '_ZBUILD_LAST_RESULT_CONTRACT' "${_rn_parts[@]}" "$REPO_ROOT/core/pipeline/verdict.sh" 2>/dev/null; then
     assert_fail "[SPEC-4] no gate reads a contract global" \
         "_ZBUILD_LAST_RESULT_CONTRACT is back; a global assigned inside \$() never reaches the caller, so the gate would read its default and never fire"
 else
@@ -239,7 +252,7 @@ fi
 # boundaries narrow unconditionally, and the probe that fed the gate is gone.
 _narrow_uses="$($SYSGREP -cE '^[[:space:]]+dispatch_rc_narrow_v _(cd|pd)_rc "\$_(cd|pd)_rc"$' "$_runner" 2>/dev/null)" || _narrow_uses=0
 assert_eq "[SPEC-4] both boundaries narrow unconditionally (#1850)" "2" "${_narrow_uses//[$'\n\r ']/}"
-_probe_left="$(cat "$_runner" "$REPO_ROOT/core/pipeline/verdict.sh" | $SYSGREP -c '_verdict_probe_contract' 2>/dev/null)" || _probe_left=0
+_probe_left="$(cat "${_rn_parts[@]}" "$REPO_ROOT/core/pipeline/verdict.sh" | $SYSGREP -c '_verdict_probe_contract' 2>/dev/null)" || _probe_left=0
 assert_eq "[SPEC-4] the contract probe is gone (#1850)" "0" "$_probe_left"
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -255,13 +268,14 @@ print_test_section "5. the cycle.complete fan-in reads the reason word, not an r
 _orch="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 
 # The rc-keyed helper is gone, from the orchestrator and from its caller.
-_old_left="$(cat "$_orch" "${_orch%/*}"/cycle-*.sh "$_runner" "${_runner%/*}"/runner-*.sh | $SYSGREP -c '_cycle_handle_terminal_rc' 2>/dev/null)" || _old_left=0
+mapfile -t _eng < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/cycle-orchestrator.sh; zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
+_old_left="$(cat "${_eng[@]}" | $SYSGREP -c '_cycle_handle_terminal_rc' 2>/dev/null)" || _old_left=0
 assert_eq "[SPEC-5] no _cycle_handle_terminal_rc remains (orchestrator + runner)" \
     "0" "${_old_left//[$'\n\r ']/}"
 
 # Bound the window to the function's own body, not a fixed line count: a
 # `-A N` window silently starts missing lines once the function grows past N.
-_func_block="$(awk '/^_cycle_handle_terminal\(\) \{/ {f=1} f {print} f && /^\}$/ {exit}' "$_orch" "${_orch%/*}"/cycle-*.sh)"   # the orchestrator and the files its functions moved to
+_func_block="$(awk '/^_cycle_handle_terminal\(\) \{/ {f=1} f {print} f && /^\}$/ {exit}' "${_eng[@]}")"   # the orchestrator, the runner and their parts
 if [[ -n "$_func_block" ]]; then
     assert_pass "[SPEC-5] _cycle_handle_terminal is defined in the orchestrator"
 else

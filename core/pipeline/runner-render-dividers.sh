@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner-render-dividers.sh — the dividers and banners drawn between stages, loops and parallel groups
-# Moved whole out of runner.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _render_stage_divider <stage> (#492, ts: #508) ──────────────────────────
@@ -68,6 +68,30 @@ _render_stage_divider() {
         printf '\n'
     } >&2
 }
+
+# ─── Cycle banner helpers (#524, ADR-015 §v6, ADR-021) ───────────────────────
+# Operator-fd-2 chrome for outer cycles (ADR-021). These render a visual
+# hierarchy that nests cleanly with the existing stage-transition divider
+# (_render_stage_divider) so the operator can see cycle entry, per-iter
+# boundaries, per-iter outcomes, and cycle exit in the scrollback.
+#
+# Glyph + color ladder (heaviest → lightest):
+#   ━━━ (U+2501) stage transition   — BOLD BLUE (handled in _render_stage_divider)
+#   ═══ (U+2550) cycle entry/exit   — LIGHT_BLUE
+#   ─── (U+2500) cycle iter divider — CYAN
+#
+# Routing contract (silent-failure mitigations):
+#   - All 4 helpers write to fd 2 ONLY. Hardcoded `>&2`. NEVER capture in $(…)
+#     — output would vanish. Banner emit follows event emit (event=durable,
+#     banner=best-effort).
+#   - `{ ...; } >&2 2>/dev/null || true` is used so a broken stderr can never
+#     abort the cycle. Each block is a single printf wrapped in the redirect
+#     group so SIGINT during banner emit cannot race on partial writes.
+#   - These banners are fd-2 ONLY and NEVER appear in the PR comment body
+#     rendered by gh_comment. Operator chrome only.
+#
+# Determinism: honors ZBUILD_TERM_WIDTH_OVERRIDE + ZBUILD_STAGE_IO_NOW_MS_OVERRIDE
+# via _term_width / _runner_now_short (same contract as _render_stage_divider).
 
 # ─── _render_cycle_entry <cycle_id> <max> <stages_csv> ───────────────────────
 # Heavy `═` LIGHT_BLUE divider + `▸ Entering cycle <id>` line + DIM trailer

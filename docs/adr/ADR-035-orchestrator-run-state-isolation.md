@@ -149,8 +149,8 @@ runner exports `ZBUILD_EVENTS_*` to follow that dir. Two gaps remained:
 
 **Implementation:** `core/event-bus/event-bus.sh` (default resolution),
 `core/pipeline/runner-worktree.sh` (`_runner_reset_event_artifacts`,
-`_runner_clear_stale_global_event_artifacts`, `--no-resume` startup clear,
-`_runner_abort_trap` lock teardown), `scripts/lib/cleanup.sh` (pattern).
+`_runner_clear_stale_global_event_artifacts`), `core/pipeline/runner.sh`
+(`--no-resume` startup clear, `_runner_abort_trap` lock teardown), `scripts/lib/cleanup.sh` (pattern).
 Verified by `tests/integration/per-run-state-isolation-test.sh` T7–T9.
 
 ## Amendment (#141) — per-run pool dirs stand; the shared-dir hazard is answered by retention

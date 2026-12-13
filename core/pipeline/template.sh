@@ -1170,7 +1170,7 @@ _tpl_translate_new_shape() {
     ' "$file"
 }
 
-# _tpl_validate_flow_acyclic — ADR-027 reference-graph acyclicity.
+# _tpl_validate_flow_acyclic (template-flow.sh) — ADR-027 reference-graph acyclicity.
 # Detects when a cycle id appears in any of its descendants flows. For each
 # cycle, walks the transitive _TPL_CYCLE_FLOW_* graph and refuses to load if
 # the cycle's own id is reachable from itself. Uses a module-level visited

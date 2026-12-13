@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-accessors.sh — what a template says about a stage, a map element and the run
-# Moved whole out of template.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 template_stage_roles() {

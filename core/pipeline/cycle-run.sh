@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/cycle-run.sh — running a loop: its entry point and body, a member's halt, the loop's end
-# Moved whole out of cycle-orchestrator.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/cycle-orchestrator.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _cycle_member_halt_reason (#2187) ───────────────────────────────────────

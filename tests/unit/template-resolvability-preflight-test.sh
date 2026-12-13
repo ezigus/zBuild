@@ -32,6 +32,8 @@ TEMPLATE_SH="$REPO_ROOT/core/pipeline/template.sh"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 
 print_test_header "template resolvability preflight + fictitious-stage harness (#1282)"
 setup_test_env "template-resolvability-preflight"
@@ -116,7 +118,8 @@ assert_eq "SPEC-2b: resolvability preflight passes for resolvable leaf (rc=0)" "
 # `frobnicate` literal — resolution is manifest-derived, not enumerated.
 _tpl_sha_after="$(shasum "$TEMPLATE_SH" | awk '{print $1}')"
 assert_eq "SPEC-3a: template.sh byte-identical after onboarding a fictitious stage" "$_tpl_sha_before" "$_tpl_sha_after"
-if grep -q "frobnicate" "$TEMPLATE_SH"; then
+mapfile -t _ep_template < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/template.sh)
+if grep -q "frobnicate" "${_ep_template[@]}"; then
     assert_fail "SPEC-3b: template.sh names no fixture stage" "template.sh contains 'frobnicate'"
 else
     assert_pass "SPEC-3b: template.sh names no fixture stage (mechanics name no stage)"

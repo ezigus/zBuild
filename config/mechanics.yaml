@@ -5,7 +5,7 @@
 mechanics:
   - name: admission-gate
     summary: Fail-closed preconditions checked before a run starts.
-    defined_in: core/pipeline/runner-preflight.sh
+    defined_in: core/pipeline/runner.sh
     adr: ADR-049
 
   - name: aggregators

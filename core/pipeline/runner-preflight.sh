@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner-preflight.sh — usage and the checks before a run starts
-# Moved whole out of runner.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 _usage() {

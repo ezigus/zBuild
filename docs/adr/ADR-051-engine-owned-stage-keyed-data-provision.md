@@ -247,7 +247,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
   enforcement is mandatory. Gated by `ZBUILD_CONTRACT_VALIDATOR` (`warn` / `enforce` / `off`);
   exempted in `--dry-run` / `--resume` (matching `_runner_validate_leaf_resolvability`).
   Implemented via `_runner_startup_preflight_gate` (testable gateway) in
-  `core/pipeline/runner.sh`. It contributes **no checks of its own** — the concrete producers
+  `core/pipeline/runner-preflight.sh`. It contributes **no checks of its own** — the concrete producers
   land in **#1320** (persona-binding existence) and **#1321** (`requires.plugins` resolution),
   each against the discriminating fixtures **#1605** pre-stages, so neither ships without a test
   that reddens at merge-base. Until then the live startup path renders nothing and returns 0.
@@ -262,7 +262,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
   `core/router/route.sh` (`_route_vision_preamble:223`, `_route_redact_prompt:265/276`,
   `route_to_model:75`, `route_to_model_loop:1216`).
 - Per-stage declared-data accessors: `core/pipeline/template-accessors.sh` (`template_stage_router_tier`,
-  `template_stage_negctl_timeout:2570`, accessor block `:2463-2553`); `_route_resolve_knob:457`.
+  `template_stage_negctl_timeout`, and the other accessors); `_route_resolve_knob`.
 - Per-repo overlay convention: [ADR-016](ADR-016-per-repository-template-resolution.md),
   [ADR-032](ADR-032-per-repo-prompt-overrides.md); `core/pipeline/template-resolver.sh:20`,
   `scripts/lib/prompt-overrides.sh`. Hermeticity: [ADR-024](ADR-024-subprocess-env-isolation.md);

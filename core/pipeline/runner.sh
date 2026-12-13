@@ -181,7 +181,7 @@ declare -gA _RUNNER_STAGE_START_MS=()
 # until set; readers degrade to "?s" on cache-miss (mirrors _runner_duration_token).
 _RUNNER_PIPELINE_START_MS=""
 
-# ─── _runner_status_comment_spawn <state_dir> <events_jsonl> <repo_root> ─────
+# ─── _runner_status_comment_spawn (runner-report.sh) <state_dir> <events> <root>
 # #2131 (ADR-064): the live run-status comment is a SIDECAR that tails
 # events.jsonl — the engine never renders GitHub markdown itself, it only
 # starts an observer and stops it. Spawned here, in the runner, so a local
@@ -191,30 +191,6 @@ _RUNNER_PIPELINE_START_MS=""
 # harness also pins ZBUILD_STATUS_COMMENT=0. The sidecar's fd 3 is closed so
 # it never holds the stage-io channel open.
 _RUNNER_STATUS_COMMENT_PID=""
-
-# ─── Cycle banner helpers (#524, ADR-015 §v6, ADR-021) ───────────────────────
-# Operator-fd-2 chrome for outer cycles (ADR-021). These render a visual
-# hierarchy that nests cleanly with the existing stage-transition divider
-# (_render_stage_divider) so the operator can see cycle entry, per-iter
-# boundaries, per-iter outcomes, and cycle exit in the scrollback.
-#
-# Glyph + color ladder (heaviest → lightest):
-#   ━━━ (U+2501) stage transition   — BOLD BLUE (handled in _render_stage_divider)
-#   ═══ (U+2550) cycle entry/exit   — LIGHT_BLUE
-#   ─── (U+2500) cycle iter divider — CYAN
-#
-# Routing contract (silent-failure mitigations):
-#   - All 4 helpers write to fd 2 ONLY. Hardcoded `>&2`. NEVER capture in $(…)
-#     — output would vanish. Banner emit follows event emit (event=durable,
-#     banner=best-effort).
-#   - `{ ...; } >&2 2>/dev/null || true` is used so a broken stderr can never
-#     abort the cycle. Each block is a single printf wrapped in the redirect
-#     group so SIGINT during banner emit cannot race on partial writes.
-#   - These banners are fd-2 ONLY and NEVER appear in the PR comment body
-#     rendered by gh_comment. Operator chrome only.
-#
-# Determinism: honors ZBUILD_TERM_WIDTH_OVERRIDE + ZBUILD_STAGE_IO_NOW_MS_OVERRIDE
-# via _term_width / _runner_now_short (same contract as _render_stage_divider).
 
 # The contract-reader seam (#963, #1783): when a run grades itself, and its snapshot.
 # shellcheck source=./runner-self-grade.sh

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/runner-worktree.sh — the engine's version, event files, the worktree, resume and --from-stage
-# Moved whole out of runner.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/runner.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── Engine provenance (#1791) ───────────────────────────────────────────────

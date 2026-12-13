@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # core/pipeline/template-dispatch-units.sh — a template's dispatch units and its always-run stages
-# Moved whole out of template.sh (no behaviour change); sourced by it.
+# Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
 # ─── _tpl_build_dispatch_units — assemble runner dispatch sequence ───────────

@@ -1,6 +1,6 @@
 # ADR-034 — Targeted test re-run in build_test_cycle (confirmed by the stage)
 
-**Status:** Accepted (2026-06-15)
+**Status:** Accepted (2026-06-15); amended 2026-12-13 (a file that is part of another selects its tests)
 **Amended:** 2026-09-16 (#2121) — the targeted set is selected by PATH: a changed file selects every test under `tests/` or `plugins/*/*/tests/` that names its repo-relative path, the same for its bare basename only when that basename is unique in the repo (`plugin.sh`/`manifest.yaml` matched 286 files — 39 minutes — on #1841), and, for a file inside a plugin, that plugin's own `tests/`; the design's declared TESTFILES (optional input `design`) are always in the set. The red-set hint is unchanged.
 **Amended:** 2026-09-16 (#2117) — the full-suite gate is exempt from ADR-021's unchanged-tree reuse: a `run_mode=targeted` test pass is never reused across an `empty_diff` iteration, so the gate iteration always gets its full run. (Superseded by #2144: a test pass is now always full-suite confirmed, so the reuse rule reads no run mode.)
 **Amended:** 2026-09-19 (#2144) — the confirmation is the test stage's own job. When the targeted subset passes, the stage runs the full command in the same invocation and reports that result (`run_mode: targeted+full`, the subset's result under `data.targeted`); a red subset is reported as-is. The orchestrator's full-suite gate — `_cycle_read_test_run_mode`, the one-shot convergence suppression, the `ZBUILD_TEST_FULL_SUITE_GATE` lifecycle and the `cycle.test.full_suite_gate` event — is deleted. Its decision read a test artifact from the state dir, and on run 35412141973 (#1840) that artifact, left by `build_test_cycle` iteration 2, held `design_verify_cycle` — a cycle with no test member — at its maximum for 52 minutes while both of its exit conditions matched. The cycle's iteration rules no longer mention run modes; each iteration ends with one verdict that is what it says.
@@ -127,3 +127,14 @@ mid-flight suppression has NO max_iterations fail-safe guard (it must suppress e
 last iter — a timed-out build is never a clean resting point); at exhaustion the by-severity
 cascade (ADR-021 Amendment #1208) then routes the outcome. A clean empty-diff stall is a
 resting point and is NOT suppressed. See ADR-021 Amendment #1208.
+
+## Amendment (2026-12-13) — a file that is part of another selects that file's tests
+
+When runner.sh, cycle-orchestrator.sh and template.sh were split (their functions
+moved whole into files under 500 lines, ADR-076), the tests of a moved function
+still name the file it came from. A changed file selects the tests that name it
+(#2121); a file that says, in its first lines, `# Part of: <path>` also selects
+the tests that name `<path>`. So a change to `core/pipeline/runner-preflight.sh`
+reruns the tests of `core/pipeline/runner.sh`, as it did before the move. A file
+that declares no parent never widens to the tests of every file that sources it.
+Enforced by `plugins/tool/test/tests/test-targets-loader-test.sh` TL1–TL4.
