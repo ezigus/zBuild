@@ -128,7 +128,7 @@ done
 # No new exit code: the halt is decided from the WORD, in the cycle, and ends
 # through the existing member-terminal path.
 ORCH="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
-if grep -qE '^[^#]*disposition_halts "' "$ORCH"; then
+if grep -qE '^[^#]*disposition_halts "' "$ORCH" "${ORCH%/*}"/cycle-*.sh; then   # the orchestrator and the files its functions moved to
     assert_pass "[SPEC-5] the cycle stops on a halting word"
 else
     assert_fail "[SPEC-5] the cycle stops on a halting word" "no disposition_halts call in cycle-orchestrator.sh"

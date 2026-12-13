@@ -255,13 +255,13 @@ print_test_section "5. the cycle.complete fan-in reads the reason word, not an r
 _orch="$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
 
 # The rc-keyed helper is gone, from the orchestrator and from its caller.
-_old_left="$(cat "$_orch" "$_runner" | $SYSGREP -c '_cycle_handle_terminal_rc' 2>/dev/null)" || _old_left=0
+_old_left="$(cat "$_orch" "${_orch%/*}"/cycle-*.sh "$_runner" "${_runner%/*}"/runner-*.sh | $SYSGREP -c '_cycle_handle_terminal_rc' 2>/dev/null)" || _old_left=0
 assert_eq "[SPEC-5] no _cycle_handle_terminal_rc remains (orchestrator + runner)" \
     "0" "${_old_left//[$'\n\r ']/}"
 
 # Bound the window to the function's own body, not a fixed line count: a
 # `-A N` window silently starts missing lines once the function grows past N.
-_func_block="$(awk '/^_cycle_handle_terminal\(\) \{/ {f=1} f {print} f && /^\}$/ {exit}' "$_orch")"
+_func_block="$(awk '/^_cycle_handle_terminal\(\) \{/ {f=1} f {print} f && /^\}$/ {exit}' "$_orch" "${_orch%/*}"/cycle-*.sh)"   # the orchestrator and the files its functions moved to
 if [[ -n "$_func_block" ]]; then
     assert_pass "[SPEC-5] _cycle_handle_terminal is defined in the orchestrator"
 else

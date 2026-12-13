@@ -117,7 +117,7 @@ unset ZBUILD_STAGE_IO_NOW_MS_OVERRIDE
 assert_eq "[K8] _stage_io_now_short starts no date" "" "$(_calls)"
 assert_eq "[K8] …and prints date -u's answer" "$_want" "$_t"
 _runner_now_ms() { printf '1792937616000'; }
-eval "$(declare -f _runner_now_short 2>/dev/null || sed -n '/^_runner_now_short() {/,/^}/p' "$REPO_ROOT/core/pipeline/runner.sh")"
+eval "$(declare -f _runner_now_short 2>/dev/null || sed -n '/^_runner_now_short() {/,/^}/p' "$REPO_ROOT/core/pipeline/runner-report.sh")"
 : > "$CALLS"; _wrap
 _t2="$(_runner_now_short)"
 _unwrap
