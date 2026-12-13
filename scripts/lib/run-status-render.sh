@@ -258,7 +258,7 @@ rsc_render_row() {
         if [[ "${_RSC_SNAP[$key]:-}" == *$'\x1f'* && ( -z "${_RSC_SNAP_END[$key]+x}" || "${_RSC_SNAP_END[$key]}" == "$ended" ) ]]; then
             summary="${_RSC_SNAP[$key]}"
         else
-            # #2476: a try that did not pass says what failed — its findings,
+            # #2476: a try that did not pass says what it found — its findings,
             # from its result — in place of what its summary says.
             summary=""; _RSC_RECORDS_UNSAVED=0
             [[ "$verdict" != pass ]] && rsc_row_findings_v summary "$state_dir" "$stage" "$rpath"

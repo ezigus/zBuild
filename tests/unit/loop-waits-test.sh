@@ -27,6 +27,8 @@
 # LW12 [change] (review) the raiser is the stage that raised it, by its id's
 #              prefix: a review lens's finding build answered waits on the
 #              review-lens stage, not on its records file's writer name
+# LW13 [change] (audit C4) the run's records counted: open means not done, so
+#              a record every stage that sees it has stated is not open
 # LW11 [change] the same records read again (the run's end right after its
 #              last loop's check) cost no jq: the answer is the last one;
 #              a file that changed is read again (ADR-065: budgets only go down);
@@ -73,6 +75,8 @@ _ans "$A/build-records.json" build "$_tr" holds "$A/test-author-records.json"
 assert_eq "[LW3] one stage has stated it: it waits on the other" "0|$_tr test" "$(_waits design test-author build test)"
 _ans "$A/test-records.json" test "$_tr" holds "$A/test-author-records.json"
 assert_eq "[LW3] every stage that sees it has stated it: nothing waits" "0|" "$(_waits design test-author build test)"
+_cnt=""; zb_run_records_count_v _cnt "$ZBUILD_PLUGINS_ROOT" "$SD"
+assert_eq "[LW13] a done record is not counted open" "0 of 1 records open" "$_cnt"
 
 # ── LW4 ──────────────────────────────────────────────────────────────────────
 _ch="$(zb_test_change_record "$A" core/flag.sh)"

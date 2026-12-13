@@ -41,6 +41,8 @@
 #             written — is left out; the stage's other findings are still shown
 # W12 [change] (review) an extra result that passed is not shown, as
 #             open_items_json reads a check's result
+# (audit C4, 2026-12-13: a result's findings read "found:", never "what
+#             failed" — the row's word is the records', ADR-064 §4)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -77,7 +79,7 @@ stage_summary_write "$A/judge-summary.md" judge fail "the design fails 2 check(s
 
 # ── W1 ───────────────────────────────────────────────────────────────────────
 w1="$(rsc_render_row "$S" "$(_row 3.1.1.1.1 judge unusable)")"
-assert_eq "[W1] the row's line names what failed" "what failed: \`SKIP-1\`, \`BNDY-1\`" "$(sed -n 1p <<< "$w1" | sed 's/.* — //')"
+assert_eq "[W1] the row's line names what failed" "found: \`SKIP-1\`, \`BNDY-1\`" "$(sed -n 1p <<< "$w1" | sed 's/.* — //')"
 assert_contains "[W1] the folded part lists every finding" "$w1" "BNDY-1 describes what a file contains"
 assert_eq "[W1] …each once" "1" "$(grep -c "SKIP-1 Then 1 is not asserted" <<< "$w1")"
 if grep -qF "working copy" <<< "$w1" || grep -qF "fails 2 check(s)" <<< "$w1"; then
@@ -93,7 +95,7 @@ stage_result_add "$A/lens-correctness.json" fail "the correctness lens found a h
 stage_summary_write "$A/lens-correctness-summary.md" review-lens-correctness fail "reviewed the change — 1 finding(s), score 40" "- artifact: lens-correctness.json"
 w2="$(rsc_render_row "$S" "$(_row 3.2.1 review_lenses.correctness fail \
     "{\"member\":true,\"summary_path\":\"$A/lens-correctness-summary.md\",\"result_path\":\"$A/lens-correctness.json\"}")")"
-assert_contains "[W2] a lens row says what it found, and where" "$w2" "what failed: high: the loop never ends (core/x.sh:12)"
+assert_contains "[W2] a lens row says what it found, and where" "$w2" "found: high: the loop never ends (core/x.sh:12)"
 
 # ── W3 ───────────────────────────────────────────────────────────────────────
 stage_result_write "$A/quiet-result.json" timed_out "the model call ran out of time"
@@ -115,36 +117,36 @@ stage_result_write "$A/issue-acceptance-result.json" fail "2 requirements not me
         'The issue requires this and the change does not meet it: LOOP-1: `_cycle_iter_dispatch` has no code to skip cycle members already marked complete' \
         'The issue requires this and the change does not meet it: GUAR-2: The FRSH-2 third assertion added in this DIFF asserts `_frsh2_cycled_starts==1`' | stage_findings_json)}"
 w8="$(rsc_render_row "$S" "$(_row 3.1.1.1.5 issue-acceptance fail)")"
-assert_eq "[W8] the line names each requirement not met" "what failed: \`LOOP-1\`, \`GUAR-2\`" "$(sed -n 1p <<< "$w8" | sed 's/.* — //')"
+assert_eq "[W8] the line names each requirement not met" "found: \`LOOP-1\`, \`GUAR-2\`" "$(sed -n 1p <<< "$w8" | sed 's/.* — //')"
 stage_result_write "$A/test-result.json" fail "2 files fail" "{\"findings\":$(printf '%s\n' \
         'tests/integration/resume-loop-state-test.sh fails: ✗ `[#1805/CMBR-1]` no stage.start for build in iter 2 — expected: 0, got: 1' \
         'tests/integration/resume-rehydrate-test.sh fails: ✗ `[#1805/FRSH-2]` fresh run cycle member emits exactly one stage.start — expected: 1, got: 0' | stage_findings_json)}"
 w8t="$(rsc_render_row "$S" "$(_row 3.1.1.1.4 test fail)")"
-assert_eq "[W8] …and the SPEC each failing test is for" "what failed: \`CMBR-1\`, \`FRSH-2\`" "$(sed -n 1p <<< "$w8t" | sed 's/.* — //')"
+assert_eq "[W8] …and the SPEC each failing test is for" "found: \`CMBR-1\`, \`FRSH-2\`" "$(sed -n 1p <<< "$w8t" | sed 's/.* — //')"
 stage_result_write "$A/note-result.json" fail "2 problems" "{\"findings\":$(printf '%s\n' 'the build left a temp file' 'the build log is empty' | stage_findings_json)}"
 w8n="$(rsc_render_row "$S" "$(_row 3.1.1.1.3 note fail)")"
-assert_eq "[W8] findings naming no id are counted" "what failed: 2 findings" "$(sed -n 1p <<< "$w8n" | sed 's/.* — //')"
+assert_eq "[W8] findings naming no id are counted" "found: 2 findings" "$(sed -n 1p <<< "$w8n" | sed 's/.* — //')"
 
 # #2482: ids carry their stage's prefix; the row names them whole.
 stage_result_write "$A/issue-acceptance-result.json" fail "2 requirements not met" "{\"findings\":$(printf '%s\n' \
         'The issue requires this and the change does not meet it: RQLOOP-1: no skip' \
         'The issue requires this and the change does not meet it: RQGUAR-2: a second start' | stage_findings_json)}"
 w8p="$(rsc_render_row "$S" "$(_row 3.1.1.1.5 issue-acceptance fail)")"
-assert_eq "[W8] …a prefixed id is named whole" "what failed: \`RQLOOP-1\`, \`RQGUAR-2\`" "$(sed -n 1p <<< "$w8p" | sed 's/.* — //')"
+assert_eq "[W8] …a prefixed id is named whole" "found: \`RQLOOP-1\`, \`RQGUAR-2\`" "$(sed -n 1p <<< "$w8p" | sed 's/.* — //')"
 
 # ── W5 ───────────────────────────────────────────────────────────────────────
 printf '%s\n' '{"lens":"sre","findings":[{"file":"a.sh","severity":"medium","message":"M-ONE"},{"file":"a.sh","severity":"high","message":"H-ONE"},{"file":"a.sh","severity":"medium","message":"M-TWO"}]}' \
     > "$A/lens-sre.json"
 stage_result_add "$A/lens-sre.json" fail "the sre lens found a high problem"
 w5="$(rsc_render_row "$S" "$(_row 3.2.6 review_lenses.sre fail "{\"member\":true,\"result_path\":\"$A/lens-sre.json\"}")")"
-assert_contains "[W5] findings are counted by severity, highest first" "$w5" "what failed: 3 findings: 1 high, 2 medium"
+assert_contains "[W5] findings are counted by severity, highest first" "$w5" "found: 3 findings: 1 high, 2 medium"
 assert_eq "[W5] …and each is listed once" "1" "$(grep -c "M-ONE" <<< "$w5")"
 
 # ── W6 ───────────────────────────────────────────────────────────────────────
 stage_result_write "$A/ta-result.json" unusable "its own check found 1 SPEC to fix" \
     "{\"findings\": $(printf '%s\n' $'ENTR-1 Given: the test never puts the state under runs/x\x1eENTR-1[code]: the paths restore\x1e  Given: a run is interrupted [FIX IN TEST: …]' | stage_findings_json)}"
 w6="$(rsc_render_row "$S" "$(_row 3.2.1.2.2 ta unusable)")"
-assert_contains "[W6] one finding: its first line heads the row" "$w6" "what failed: ENTR-1 Given: the test never puts the state under runs/x"
+assert_contains "[W6] one finding: its first line heads the row" "$w6" "found: ENTR-1 Given: the test never puts the state under runs/x"
 assert_contains "[W6] …the rest is folded" "$w6" "ENTR-1[code]: the paths restore"
 assert_eq "[W6] …and the first line is said once" "1" "$(grep -c "the test never puts the state" <<< "$w6")"
 

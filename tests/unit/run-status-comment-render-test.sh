@@ -122,7 +122,7 @@ assert_eq "[SPEC-3] open row without an injection: start and running only" \
     "$deploy_row"
 review_row="$(row_of '**7 review**')"
 assert_eq "[SPEC-3] a seq-less stage.fail closes the open row for that stage" \
-    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **fail rc=1**' \
+    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **failed rc=1**' \
     "$review_row"
 reused_row="$(row_of '**6.2 reused**')"
 assert_eq "[SPEC-3] reused members collapse to one row per iteration" \
@@ -207,7 +207,7 @@ assert_eq "[SPEC-9] …keyed by the run id" "r-2131" "$(jq -r '.run_id // ""' "$
 # A row that closed with NO summary on disk (the file came later) still reads live.
 _probe_row="$(row_of '**7 review**')"
 assert_eq "[SPEC-9] a row that closed without a summary is not frozen empty" \
-    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **fail rc=1**' "$_probe_row"
+    '**10:00 AM ET → 10:00 AM ET (45s)** · **7 review** · **failed rc=1**' "$_probe_row"
 printf '## review — fail\n\n- late\tsummary\n' > "$STATE/artifacts/review-summary.md"
 body="$(rsc_render_body "$EV" "$STATE")"
 assert_contains "[SPEC-9] …and picks the summary up once it exists" "$(row_of '**7 review**')" $'late\tsummary'

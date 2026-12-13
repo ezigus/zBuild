@@ -17,10 +17,16 @@
 # RW5 [change] F18: a records file restored from an earlier run (older than
 #              this run's start) is shown
 # RW6 [change] a running row counts the run's records, not failing stages
-# RW7 [change] an id no saved copy holds yet is counted, not named
-# RW8 [guard]  records that cannot be read: failed, saying why
+# RW7 [change] an id no saved copy holds yet is counted, not named, and the
+#              row is not frozen until it is (review)
+# RW8 [guard]  records that cannot be read: failed, saying why — never frozen,
+#              so the row is drawn again once they can be (review)
 # RW9 [guard]  a run that keeps no records: finished, with nothing read
 # RW10 [change] the loop's banner counts the run's records, not failing stages
+# RW11 [change] a try the engine failed (stage.fail, whatever the stage judged)
+#              reads failed, never finished
+# RW12 [change] a result's findings, of a stage that keeps no records, read
+#              "found:", never "what failed"
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,6 +43,8 @@ source "$REPO_ROOT/tests/lib/record-fixtures.sh"
 source "$REPO_ROOT/core/pipeline/template.sh"
 # shellcheck source=../../scripts/lib/run-status-comment.sh
 source "$REPO_ROOT/scripts/lib/run-status-comment.sh"
+# shellcheck source=../../scripts/lib/stage-result.sh
+source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # shellcheck source=../../scripts/lib/stage-summary.sh
 source "$REPO_ROOT/scripts/lib/stage-summary.sh"
 
@@ -109,6 +117,8 @@ _f3=""; zb_rec_new_v _f3 "$A/test-records.json" test finding TEFAIL "the flag's 
 r="$(_render 6.5.1 build pass)"
 assert_contains "[RW7] a saved id is named" "$(_tail "$r")" "waiting on it: $_fi, $_f2"
 assert_contains "[RW7] ...one not saved yet is counted" "$(_tail "$r")" "1 new record"
+_RSC_SNAP_RUN="run-c4"; rsc_render_row "$SD" "$(_row 6.5.1 build pass)" > /dev/null
+assert_eq "[RW7] ...and the row is not frozen" "" "${_RSC_SNAP[6.5.1]+frozen}"
 _absent "[RW7] ...not named" "$r" "$_f3"
 _save
 
@@ -122,6 +132,9 @@ cp "$A/test-records.json" "$T/keep.json"; printf '{not json' > "$A/test-records.
 r="$(_render 6.7.1 build pass)"
 assert_contains "[RW8] records that cannot be read: failed" "$(_tail "$r")" "**failed** — "
 assert_contains "[RW8] ...saying why" "$(_tail "$r")" "test-records.json"
+rsc_render_row "$SD" "$(_row 6.7.1 build pass)" > /dev/null
+assert_eq "[RW8] ...and the row is not frozen" "" "${_RSC_SNAP[6.7.1]+frozen}"
+_RSC_SNAP_RUN=""
 cp "$T/keep.json" "$A/test-records.json"
 
 # ── RW9 ──────────────────────────────────────────────────────────────────────
@@ -131,13 +144,42 @@ r0="$( unset _TPL_SOURCE_FILE; _TPL_STAGES=(); rsc_render_row "$S0" "$(_row 3 li
 assert_contains "[RW9] no records in the run: finished" "$r0" "**finished** — lint clean"
 
 # ── RW10 ─────────────────────────────────────────────────────────────────────
-jq -n '{stage_statuses: {test: "complete", build: "complete"}, stage_verdicts: {test: "fail", build: "pass"}}' > "$SD/pipeline-state.json"
+# The engine's own writers make the state (core/state/resume.sh, state_helpers.sh).
+# shellcheck source=../../core/state/resume.sh
+source "$REPO_ROOT/core/state/resume.sh"
+# shellcheck source=../../core/pipeline/state_helpers.sh
+source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+init_state "$SD/pipeline-state.json" run-c4 1 > /dev/null 2>&1
+for _st in test build; do _update_stage_status "$SD/pipeline-state.json" "$_st" complete > /dev/null 2>&1; done
+_zbuild_state_set_stage_verdict "$SD/pipeline-state.json" test fail > /dev/null 2>&1
+_zbuild_state_set_stage_verdict "$SD/pipeline-state.json" build pass > /dev/null 2>&1
 # shellcheck source=../../core/pipeline/cycle-orchestrator.sh
 source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh" 2>/dev/null || true
 zb_rec_move "$A/test-records.json" test "$_f3" closed > /dev/null
 dig="$(_cycle_render_summaries_digest "$SD" 2>/dev/null || true)"
 assert_contains "[RW10] the banner counts the run's records: open of all" "$dig" ", 3 of 4 records open)"
 _absent "[RW10] ...not failing stages" "$dig" "failing"
+
+# ── RW11 ─────────────────────────────────────────────────────────────────────
+_ev() {   # <type> <ts> <data> — the event bus's envelope (core/event-bus): seq and stage at the top
+    jq -cn --arg t "$1" --arg ts "$2" --argjson d "$3" \
+        '{ts:$ts, run_id:"run-c4", issue:1, type:$t, plugin:"", kind:"", data:$d, schema_version:1, stage:$d.stage, seq:"2"}'
+}
+for _d in '{"stage":"intake","reason":"no_plugin"}' '{"stage":"intake","verdict":"pass","reason":"stage_open:intake"}' \
+          '{"stage":"intake","reason":"contract_violation:missing_reason"}'; do
+    _evs="$(_ev plugin.run.start 2026-12-13T12:00:00.000Z '{"stage":"intake","seq":"2"}')"$'\n'"$(_ev stage.fail 2026-12-13T12:01:00.000Z "$_d")"
+    printf '%s\n' "$_evs" > "$T/ev.jsonl"
+    _m="$(rsc_rows_json "$T/ev.jsonl")"
+    r="$(rsc_render_row "$SD" "$(jq -c '.rows[.order[0] | tostring]' <<< "$_m")")"
+    assert_contains "[RW11] the engine failed it ($_d): failed" "$(_tail "$r")" "**failed"
+    _absent "[RW11] ...never finished ($_d)" "$r" "**finished**"
+done
+
+# ── RW12 ─────────────────────────────────────────────────────────────────────
+stage_result_write "$A/lint-result.json" fail "1 problem" "{\"findings\":$(printf '%s\n' 'the build left a temp file' | stage_findings_json)}"
+r="$(_render 7 lint fail)"
+assert_contains "[RW12] a result's findings read found:" "$(_tail "$r")" "**finished** — found: the build left a temp file"
+_absent "[RW12] ...never what failed" "$r" "what failed"
 
 cleanup_test_env
 print_test_results

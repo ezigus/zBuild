@@ -112,7 +112,7 @@ rsc_rows_json() {
             | close($k; $e; {verdict: ($d.verdict // "pass")})
           elif $t == "stage.fail" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.stage // "")) end) as $k
-            | close($k; $e; {verdict: "fail", rc: $d.rc, reason: $d.reason})
+            | close($k; $e; {verdict: "failed", rc: $d.rc, reason: $d.reason})
           elif $t == "plugin.run.error" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($e.stage // "")) end) as $k
             | close($k; $e; {verdict: "error", rc: $d.rc, reason: $d.reason})

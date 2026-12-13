@@ -20,16 +20,19 @@ rsc_row_word_v() {
     local -n _rww="$1"
     local _w_sd="$2" _w_st="$3" _w_v="$4" _w_rc="$5" _w_sm="$6" _w_l _w_id _w_sv="" _w_names="" _w_new=0 _w_ids _w_f
     local -a _w_rf=() _w_lv=()
-    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail \
-          && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "what failed: "* ) ) ]]; then
+    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail && "$_w_v" != failed \
+          && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "found: "* ) ) ]]; then
         _rww="**${_w_v}**"; [[ -n "$_w_rc" && "$_w_rc" != 0 ]] && _rww="**${_w_v} rc=${_w_rc}**"
         return 0
     fi
-    _rww="**finished**"
+    _rww="**finished**"; [[ "$_w_v" == failed ]] && _rww="**failed**"
     _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0
     declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
     local _w_root="${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}"
-    if ! _zb_lw_done "$_w_root" "$_w_sd"; then _rww="**failed** — ${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0; fi
+    # A read that failed is never frozen: the row is drawn again once it reads.
+    if ! _zb_lw_done "$_w_root" "$_w_sd"; then
+        _RSC_RECORDS_UNSAVED=1; _rww="**failed** — ${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0
+    fi
     declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _w_lv "$_w_st"
     (( ${#_w_lv[@]} )) || _w_lv=("$_w_st")
     _zb_lw_ids_v _w_ids "$_w_root" "${_w_lv[@]}"; [[ "$_w_ids" == " " ]] && _w_ids=" $_w_st "
@@ -62,9 +65,9 @@ rsc_records_count_v() {
 }
 
 # rsc_row_findings_v <var> <state_dir> <stage> [result_path] — what a try that
-# did not pass found (ADR-064 §4, #2476, #2480): "what failed: <the finding>",
-# or the requirements and SPECs several are about ("what failed: `LOOP-1`,
-# `GUAR-2`"), else "what failed: <n> findings", and what more there is folded
+# did not pass found (ADR-064 §4, #2476, #2480; "found", audit C4): "found: <the
+# finding>", or the requirements and SPECs several are about ("found: `LOOP-1`,
+# `GUAR-2`"), else "found: <n> findings", and what more there is folded
 # under it; empty
 # when its result holds none. The
 # result is the stage's primary output (a map member's is named on its event),
@@ -135,9 +138,9 @@ rsc_row_findings_v() {
         | if ($f | length) == 0 then ""
           elif ($f | length) == 1 then
             ($f[0].t | split("\n")) as $ls
-            | "what failed: " + ($ls[0] | gsub("\\|"; "\\|"))
+            | "found: " + ($ls[0] | gsub("\\|"; "\\|"))
               + (if ($ls | length) > 1 then
-                  "\n<details><summary>what failed</summary>\n\n- " + ($ls[1:] | join("\n  ")) + "\n\n</details>"
+                  "\n<details><summary>found</summary>\n\n- " + ($ls[1:] | join("\n  ")) + "\n\n</details>"
                 else "" end)
           else
             ([$f[] | .sev | select(. != null)]) as $sv
@@ -148,10 +151,10 @@ rsc_row_findings_v() {
             | [$f[] | .t | split("\n")[0]
                | [match("(?<![A-Za-z0-9-])[A-Z][A-Z0-9]{2,5}-[0-9]+(?![0-9])"; "g").string][0]] as $ids
             | (if ($sv | length) == 0 and all($ids[]; . != null)
-               then "what failed: " + ($ids | reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)
+               then "found: " + ($ids | reduce .[] as $i ([]; if index([$i]) then . else . + [$i] end)
                                            | map("`" + . + "`") | join(", "))
-               else "what failed: \($f | length) findings" + (if ($cnt | length) > 0 then ": " + ($cnt | join(", ")) else "" end) end)
-              + "\n<details><summary>what failed</summary>\n\n"
+               else "found: \($f | length) findings" + (if ($cnt | length) > 0 then ": " + ($cnt | join(", ")) else "" end) end)
+              + "\n<details><summary>found</summary>\n\n"
               + ([$f[] | "- " + (.t | gsub("\n"; "\n  "))] | join("\n")) + "\n\n</details>"
           end'
     # A result that does not parse (one being written, cut short) is left out;
