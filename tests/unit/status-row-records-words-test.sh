@@ -13,7 +13,8 @@
 # RW3 [change] what a stage raised and is still open: "open: <it>" for one,
 #              "open: N records" for several, folded under "open records";
 #              never "what failed"
-# RW4 [guard]  a try that broke keeps its own word
+# RW4 [guard]  a try that broke keeps its own word; one that exited non-zero
+#              with a pass or fail word reads failed (review)
 # RW5 [change] F18: a records file restored from an earlier run (older than
 #              this run's start) is shown
 # RW6 [change] a running row counts the run's records, not failing stages
@@ -103,6 +104,8 @@ _absent "[RW3] never 'what failed'" "$r" "what failed"
 
 # ── RW4 ──────────────────────────────────────────────────────────────────────
 assert_contains "[RW4] a try that broke keeps its own word" "$(_tail "$(_render 6.3.1 build error 1)")" "**error rc=1**"
+assert_contains "[RW4] one that exited 1 reads failed, never its own fail" "$(_tail "$(_render 6.3.3 build fail 1)")" "**failed rc=1**"
+assert_contains "[RW4] ...never its own pass" "$(_tail "$(_render 6.3.4 build pass 1)")" "**failed rc=1**"
 assert_contains "[RW4] ...and one that timed out" "$(_tail "$(_render 6.3.2 build timed_out 124)")" "**timed_out rc=124**"
 
 # ── RW6 ──────────────────────────────────────────────────────────────────────

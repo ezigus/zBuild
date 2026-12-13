@@ -22,6 +22,8 @@ rsc_row_word_v() {
     local -a _w_rf=() _w_lv=()
     if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail && "$_w_v" != failed \
           && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "found: "* ) ) ]]; then
+        # A pass or fail word is the stage's own: one that exited non-zero failed.
+        [[ "$_w_v" == pass || "$_w_v" == fail ]] && _w_v=failed
         _rww="**${_w_v}**"; [[ -n "$_w_rc" && "$_w_rc" != 0 ]] && _rww="**${_w_v} rc=${_w_rc}**"
         return 0
     fi
