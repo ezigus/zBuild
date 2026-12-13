@@ -645,8 +645,8 @@ runner_read_stage_disposition_v() {
     fi
     # The engine put back what the stage wrote wrong — repository changes it may not
     # make (ADR-058 C12), or a records file not in the standard (audit C3): retried.
-    local _wb_key="${stage:-stage}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
-    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}" ]]; then
+    local _wb_key="${stage:-stage}" _rp_el="${ZBUILD_MAP_ELEMENT:-}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
+    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}${_rp_el:+.${_rp_el//[^A-Za-z0-9._-]/_}}" ]]; then
         _rsdo="unusable"; return 0
     fi
     if [[ -n "$_d_disp" ]]; then

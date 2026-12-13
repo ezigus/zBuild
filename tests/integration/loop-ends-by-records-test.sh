@@ -26,6 +26,9 @@
 # LR7 [change] (audit C3) a finding still open at the run's end that waits on a
 #              stage whose manifest says stops_run, which ran before the loop and
 #              never runs again: the run ends person_needed:<that stage>
+# LR8 [guard]  (review on C3) the same with on_max: halt: what waits on a stage
+#              outside the loop never holds the loop, so the run still reaches
+#              its end and says so
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -177,6 +180,10 @@ TEST_FAILS=9 TEST_FIX=requirement _run
 assert_eq "[LR7] pre ran once, before the loop" "1" "$(grep -c '^pre|' "$LOG" || true)"
 assert_eq "[LR7] the run fails, naming the finding and the stage it waits on" "failed|open: TEFAIL-1 waits on pre" "$_END"
 assert_contains "[LR7] ...and the stop line says the issue's words must change" "$(cat "$TEST_TEMP_DIR/run.out")" "stopped: the issue's words must change (no stage can change them)"
+sed -i.bak 's/^  on_max: continue$/  on_max: halt/' "$REPO/.zbuild/templates/loop-records.yaml"
+TEST_FAILS=9 TEST_FIX=requirement _run
+assert_eq "[LR8] the loop is done (nothing waits on its members); the run fails at its end" "converged|failed" "$_OUTCOME|${_END%%|*}"
+assert_contains "[LR8] ...and the stop line says the issue's words must change" "$(cat "$TEST_TEMP_DIR/run.out")" "stopped: the issue's words must change (no stage can change them)"
 cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"; rm -rf "$ZBUILD_PLUGINS_ROOT/agent/pre"
 
 print_test_section "LR6: a loop's own exit condition is refused"

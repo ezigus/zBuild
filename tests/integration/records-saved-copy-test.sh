@@ -17,6 +17,8 @@
 #              try's alone (review on C3)
 # SC7 [change] a try that exits non-zero, or says it did not finish, is checked
 #              too: its bad file never reaches the saved copy (review on C3)
+# SC8 [change] map elements of one stage (the lenses) are judged each on its
+#              own: one's first offence is no other's second (review on C3)
 #
 # One try each, through the dispatch's own call (_plugin_hook_call_once); the
 # saved copy is made by the engine's own saver (_artifact_persist_keep_saved).
@@ -106,6 +108,13 @@ for _how in "SC_RC=1" "SC_OUTCOME=timed_out"; do
     _artifact_persist_keep_saved "$JOB"
     assert_eq "[SC7] $_how: the saved copy still holds the sound records" "$_saved" "$(cat "$JOB/saved/sc-records.json")"
 done
+
+print_test_section "SC8: two map elements of one stage"
+rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
+ZBUILD_MAP_ELEMENT=red SC_BAD=1 _try; _red="$(ZBUILD_MAP_ELEMENT=red _disp)"
+ZBUILD_MAP_ELEMENT=blue SC_BAD=1 _try
+assert_eq "[SC8] each element's first offence is unusable, neither broken" "unusable|unusable" "$_red|$(ZBUILD_MAP_ELEMENT=blue _disp)"
+assert_eq "[SC8] ...and one element's try leaves the other's mark" "unusable" "$(ZBUILD_MAP_ELEMENT=red _disp)"
 
 cleanup_test_env
 print_test_results

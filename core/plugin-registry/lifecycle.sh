@@ -165,7 +165,9 @@ scan_plugin_outputs() {
 zb_records_guard() {
     local _m="$1/manifest.yaml" _sd="${2%/*}" _zrg_bad="" _p _t _id="" _last=""
     [[ "${2:-}" == /* && -f "$_m" ]] || return 0
-    local _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
+    # Keyed by stage and map element, as write-boundary's: the lenses share a stage name.
+    local _el="${ZBUILD_MAP_ELEMENT:-}" _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
+    _mk+="${_el:+.${_el//[^A-Za-z0-9._-]/_}}"
     [[ -e "$_mk" ]] && rm -f "$_mk"   # this try's alone
     output_format_problems_v _zrg_bad "$_m" "$_sd" "$_sd/artifacts" records
     [[ -n "$_zrg_bad" ]] || return 0
@@ -183,6 +185,7 @@ zb_records_guard() {
 
 _lc_records_put_back() {
     local _p="$1" _sv="$2/saved/${1##*/}" _how="moved aside"
+    rm -rf "$_p.tmp"   # never through a link left there
     if [[ -f "$_sv" && ! -L "$_sv" ]] && cp "$_sv" "$_p.tmp" 2>/dev/null; then rm -rf "$_p"; mv -f "$_p.tmp" "$_p"; _how="its saved copy put back"
     else rm -rf "$_p.unusable"; mv -f "$_p" "$_p.unusable" 2>/dev/null || rm -rf "$_p"; fi
     mkdir -p "$2/runtime"; printf '%s: %s\n' "${_p##*/}" "$_how" >> "$3"

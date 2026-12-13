@@ -315,7 +315,7 @@ Enforced by: `tests/unit/checks-accepted-if-test.sh` A8 (no accepted_if: asked a
 The lens code translated a finding's `fix:` word into a topic of different words: `fix: code` went to `change-findings`, `fix: test` to `code-findings`, `fix: design` to `requirement-findings` (ADR-071 §1, #2491, #2556). The topics are now named by what must change, in the lens's own words (ADR-071, amended 2026-11-20), so the table is gone.
 
 - **A finding's `fix:` word is its topic, `<fix>-findings`, and names its output, `lens-<id>-<fix>-result.json`:** `code` → `code-findings` (build), `test` → `test-findings` (test-author), `design` → `design-findings` (design). The FIX list a lens is given is unchanged. A word off the list is still read as `code`.
-- **`fix: issue` stays a run stop:** at the stage's fail rule's severity the lens's outcome is `misconfigured`; the finding is written with the design's, as before.
+- **`fix: issue` stays a run stop:** at the stage's fail rule's severity the lens's outcome is `misconfigured`; the finding is written with the design's, as before. *(Amended 2026-12-12, audit C3 — ADR-077: the lens ends `fail`, saying the issue itself is wrong; its finding waits on intake, and the engine stops the run, not the lens. `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR5.)*
 
 Enforced by: (was topic-vocabulary-test.sh V3 — #2679: retired, a lens finding names its kinds itself) `tests/unit/topic-vocabulary-test.sh` V4 (each reaches only the stage that can fix it); `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R3 (one output per fix: word), R7 (`fix: issue` stops the run); `tests/unit/lens-check-test.sh` K17.
 

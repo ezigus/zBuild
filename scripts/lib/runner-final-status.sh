@@ -21,11 +21,12 @@ _runner_compute_final_status() {
 # <open> (zb_run_open_v's) waits on a stage whose manifest says stops_run (audit
 # C3, ADR-077): only the issue's author can fix it; else empty.
 _runner_end_open_reason_v() {
-    local -n _reo="$1"; local _l _s
+    local -n _reo="$1"; local _l _s; local -a _ws
     _reo=""
     while IFS= read -r _l; do
         [[ "$_l" == *" waits on "* ]] || continue
-        for _s in ${_l#* waits on }; do
+        read -ra _ws <<< "${_l#* waits on }"   # words, never globbed
+        for _s in "${_ws[@]}"; do
             _s="${_s%,}"; zb_stops_run_id "$_s" && { _reo="person_needed:$_s"; return 0; }
         done
     done <<< "${2:-}"

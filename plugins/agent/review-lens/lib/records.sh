@@ -205,9 +205,9 @@ _rl_check_hold() {
 }
 
 # rl_outcome($on; $now) — the lens's outcome from its records (jq; the
-# plugin reads it in the same pass as its result data, ADR-065): misconfigured
-# when a finding at a fail_on severity says the issue itself is wrong (no stage
-# can fix it); fail when a finding could not be checked (its quote; when the
+# plugin reads it in the same pass as its result data, ADR-065): fail (`issue`)
+# when a finding at a fail_on severity says the issue itself is wrong — it waits
+# on intake, and the engine stops the run, not the lens (audit C3); fail when a finding could not be checked (its quote; when the
 # template lists any fail_on, #2598 R2), when a finding the change introduced is
 # at a fail_on severity, or a suspicion is raised this round (it sends the
 # change round once, ADR-038 #2630); pass otherwise. A question fails nothing;
@@ -221,7 +221,7 @@ _RL_OUTCOME_JQ='def rl_outcome($on; $now):
         and ((.fields.unchecked // "") == "" or now))] as $open
     | def failing: (.fields.severity // "") as $s | ($on | contains(" \($s) "));
     ([$open[] | select(.fields.type == "finding" and failing and .fields.fix == "issue-text")] | first // null) as $issue
-    | if $issue != null then "misconfigured\u001f\($issue.text | gsub("\n"; " "))"
+    | if $issue != null then "issue\u001f\($issue.text | gsub("\n"; " "))"
       elif $on != "  " and any($open[]; (.fields.unchecked // "") != "") then "unchecked\u001f"
       elif any($open[]; .fields.type == "finding" and .fields.introduced == true and failing) then "fail\u001f"
       elif any($open[]; .fields.type == "suspicion" and now) then "fail\u001f"
@@ -255,7 +255,7 @@ _rl_outcome_words() {
         pass) ;;
         unchecked) _rlo=fail; _rlr="the ${lens} lens has a finding whose quote could not be checked against the change" ;;
         fail) _rlr="the ${lens} lens found a ${on// / or } problem the change introduced, or raised a suspicion" ;;
-        misconfigured) _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
+        issue) _rlo=fail; _rlr="the ${lens} lens found that the issue itself is wrong: ${o#*$'\x1f'}" ;;
         *) _rlo=broken; _rlr="the ${lens} lens's records could not be read" ;;
     esac
     return 0
