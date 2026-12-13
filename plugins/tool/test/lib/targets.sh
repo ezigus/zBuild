@@ -15,6 +15,20 @@ _test_list_file_v() {
     elif [[ -f "$_ZBUILD_TEST_STAGE_ROOT/config/$3" ]]; then _tlf="$_ZBUILD_TEST_STAGE_ROOT/config/$3"; fi
 }
 
+# _test_part_of_v <var> <file> — the path a file says it is part of, on a
+# `# Part of: <path>` line in its first 6 lines; empty when none (ADR-034
+# amendment 2026-12-13). The one reader: tests/unit/engine-parts-declared-test.sh
+# checks every engine part with it.
+_test_part_of_v() {
+    local -n _tpo="$1"; _tpo=""
+    local _hl _hn=0
+    [[ -f "$2" && -r "$2" ]] || return 0
+    while IFS= read -r _hl && (( _hn++ < 6 )); do
+        [[ "$_hl" =~ ^\#\ Part\ of:\ ([^[:space:]]+) ]] && { _tpo="${BASH_REMATCH[1]}"; break; }
+    done < "$2"
+    return 0
+}
+
 # ─── _test_compute_target_files (ADR-034 / #846, #2121) ──────────────────────
 # Unions: the prior-iter red-set (ZBUILD_TEST_RED_SET JSON array of relative
 # paths, advisory — dead entries dropped); for each ZBUILD_TEST_CHANGED_FILES
@@ -69,8 +83,12 @@ _test_compute_target_files() {
         done < <(find "$repo_root" -type f -not -path '*/.git/*' 2>/dev/null \
                     | sed 's|.*/||' | LC_ALL=C sort | uniq -d)
         # _tgt_named_by <repo-relative path> — the tests naming that path, and
-        # its bare basename when unique in the repo (#2121), added to all_files.
+        # its bare basename when unique in the repo (#2121), added to all_files;
+        # each path looked up once, however many of its parts changed.
+        local -A _tgt_seen=()
         _tgt_named_by() {
+            [[ -n "${_tgt_seen[$1]:-}" ]] && return 0
+            _tgt_seen[$1]=1
             local _m _b
             while IFS= read -r _m; do
                 [[ -n "$_m" ]] && all_files+=("${_m#"$repo_root"/}")
@@ -95,13 +113,7 @@ _test_compute_target_files() {
                 # A file that says it is part of another (`# Part of: <path>`
                 # in its first lines; runner.sh's moved functions, 2026-12-13)
                 # is tested by that file's tests too.
-                _ld=""
-                if [[ -f "$repo_root/$_cf" ]]; then
-                    local _hl _hn=0
-                    while IFS= read -r _hl && (( _hn++ < 6 )); do
-                        [[ "$_hl" =~ ^\#\ Part\ of:\ ([^[:space:]]+) ]] && { _ld="${BASH_REMATCH[1]}"; break; }
-                    done < "$repo_root/$_cf"
-                fi
+                _test_part_of_v _ld "$repo_root/$_cf"
                 [[ -n "$_ld" ]] && _tgt_named_by "$_ld"
             fi
             if [[ "$_cf" == plugins/*/*/* ]]; then

@@ -338,14 +338,14 @@ _ga_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -
 assert_eq "[#1944/SPEC-5] runner.sh: no GITHUB_ACTIONS in code lines" "0" "$_ga_rn"
 
 # runner.sh: no bare $CI in non-comment code lines
-_ci_rn="$(grep -v '^[[:space:]]*#' "$RUNNER" 2>/dev/null | grep -cE '\$\{?CI\}?[^A-Za-z0-9_]' || true)"
+_ci_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -cE '\$\{?CI\}?[^A-Za-z0-9_]' || true)"
 assert_eq "[#1944/SPEC-5] runner.sh: no bare \$CI in non-comment code" "0" "$_ci_rn"
 
 # Additional platform-specific variables — none should appear in limit-resolution code
 for _plat_var in TRAVIS CIRCLECI RUNNER_OS BUILD_BUILDID; do
     _cnt_sl="$(grep -c "$_plat_var" "$STAGE_LIMITS" 2>/dev/null || true)"
     assert_eq "[#1944/SPEC-5] stage-limits.sh: no $_plat_var reference" "0" "$_cnt_sl"
-    _cnt_rn="$(grep -v '^[[:space:]]*#' "$RUNNER" 2>/dev/null | grep -c "$_plat_var" || true)"
+    _cnt_rn="$(cat "${_ep_runner[@]}" | grep -v '^[[:space:]]*#' 2>/dev/null | grep -c "$_plat_var" || true)"
     assert_eq "[#1944/SPEC-5] runner.sh: no $_plat_var in code lines" "0" "$_cnt_rn"
 done
 

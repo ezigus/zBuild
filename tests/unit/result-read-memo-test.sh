@@ -28,6 +28,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/engine-parts.sh
+source "$REPO_ROOT/tests/lib/engine-parts.sh"
 # shellcheck source=../../core/pipeline/verdict.sh
 source "$REPO_ROOT/core/pipeline/verdict.sh"
 # shellcheck source=../../scripts/lib/stage-result.sh
@@ -97,8 +99,10 @@ assert_eq "[R5] …read in the one parse" "1" "$(jqs)"
 unset -f jq
 
 print_test_section "R6: the runner reads first"
-RUNNER="$REPO_ROOT/core/pipeline/runner.sh"
+# runner.sh and its parts (tests/lib/engine-parts.sh), each read by line.
+mapfile -t _ep_runner < <(zb_test_engine_parts "$REPO_ROOT" core/pipeline/runner.sh)
 _sites=0; _primed=0; _inshell=0
+for RUNNER in "${_ep_runner[@]}"; do
 while IFS= read -r _ln; do
     _sites=$((_sites + 1))
     _before="$(sed -n "$(( _ln > 12 ? _ln - 12 : 1 )),$(( _ln - 1 ))p" "$RUNNER")"
@@ -111,6 +115,7 @@ while IFS= read -r _ln; do
     _after="$(sed -n "${_ln},\$p" "$RUNNER" | sed '/dispatch_rc_narrow/q')"
     grep -q '\$(runner_read_stage_' <<< "$_after" || _inshell=$((_inshell + 1))
 done < <(grep -n '^[[:space:]]*runner_read_stage_verdict_v ' "$RUNNER" | cut -d: -f1)
+done
 assert_eq "[R6] each of the three blocks reads the result once (blocks, primed, in its shell)" \
     "3 $(( _sites - _inshell )) $_inshell" "$_sites $_primed $_inshell"
 (( _inshell >= 1 )) && assert_pass "[R6] …and the dispatch blocks read in their shell ($_inshell)" \

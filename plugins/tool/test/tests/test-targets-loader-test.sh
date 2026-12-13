@@ -11,6 +11,7 @@
 #     it, never those of every file that sources it
 # TL3 [change] a file nothing names and that declares no parent selects nothing
 # TL4 [change] a part some test names in passing still selects its parent's tests
+# TL5 [change] two parts of one parent look up the parent's tests once
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +22,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "test stage: a file no test names stands for its loader (ADR-034)"
+print_test_header "test stage: a part selects its parent's tests (ADR-034)"
 setup_test_env "test-targets-loader"
 
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"
@@ -64,5 +65,16 @@ print_test_section "TL4: a part named in passing still selects its parent's test
 assert_eq "[TL4] part2.sh selects the test naming it and parent.sh's" \
     "tests/unit/parent-test.sh tests/unit/pins-test.sh " "$(_targets core/x/part2.sh)"
 
+print_test_section "TL5: two parts of one parent look up its tests once"
+# Every test-folder search the selection makes is logged; the real grep runs.
+_GLOG="$TEST_TEMP_DIR/grep.log"; : > "$_GLOG"
+grep() { [[ "$1" == "-rlF" ]] && printf '%s\n' "$3" >> "$_GLOG"; command grep "$@"; }
+_both="$(_targets core/x/part.sh,core/x/part2.sh)"
+unset -f grep
+assert_eq "[TL5] both parts still select parent.sh's tests" \
+    "tests/unit/parent-test.sh tests/unit/pins-test.sh " "$_both"
+assert_eq "[TL5] parent.sh's path is searched for once" "1" "$(command grep -cx 'core/x/parent.sh' "$_GLOG")"
+
 cleanup_test_env
-print_test_summary
+print_test_results
+exit $((FAIL > 0))
