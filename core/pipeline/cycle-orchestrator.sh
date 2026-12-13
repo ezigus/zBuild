@@ -1545,11 +1545,8 @@ _cycle_iter_dispatch() {
             --argjson rp "$(jq -c 'if type == "object" then . else {} end' <<< "${_CYCLE_DISPATCH_REPORT:-{\}}" 2>/dev/null || printf '{}')" \
             '. + {($s): {verdict:$v, status:$st, disposition:$d, kind:$k, reason:$r, report:$rp}}' <<< "$blob" 2>/dev/null)" || blob="{}"
         _cycle_round_note "$s" "$verdict" "$status"
-        # #2183: a member reported that it re-checked a finding and it did not
-        # reproduce. Captured HERE, right after the dispatch that wrote it: the
-        # reuse decision this feeds is at the NEXT iteration, by which time the
-        # per-iteration cleanup has removed the file.
-        # #2189: read off the member just dispatched, not a stage's file.
+        # #2183, #2189: a member reported a finding did not reproduce; read off the
+        # member just dispatched, for the reuse decision after it.
         local _nr_n
         _nr_n="$(jq -r '((.not_reproduced // []) | length)' <<< "${_CYCLE_DISPATCH_REPORT:-{\}}" 2>/dev/null || echo 0)"
         [[ "$_nr_n" =~ ^[0-9]+$ && "$_nr_n" -gt 0 ]] && _CYCLE_NOT_REPRODUCED="$s"
@@ -1663,27 +1660,29 @@ _cycle_iter_dispatch() {
                 "iter=$iter" "stage=$s" \
                 "reason=$_g2_reason" \
                 "consecutive=${_CYCLE_TIMEOUT_RUN[$s]}" 2>/dev/null || true
-            # #1208: NO abandon here — the timeout is non-fatal; the cycle
-            # iterates (or, at exhaustion, the by-severity cascade routes the
-            # outcome). Only max_iterations-without-convergence is fatal.
+            # #1208: no abandon here — a timeout is not fatal; the loop goes round.
         else
-            # Reset the per-member counter on any successful (or non-timeout)
-            # dispatch — only CONSECUTIVE timeouts trigger fast-abandon.
+            # Only consecutive timeouts count: any other dispatch resets them.
             _CYCLE_TIMEOUT_RUN["$s"]=0
             _CYCLE_TIMEOUT_RUN_PERSIST["${_CYCLE_TRAP_CYCLE_ID}:$s"]=0
-            # ADR-029 G3: also clear the captured base so a future timeout
-            # re-anchors from the (possibly re-tuned) current budget.
+            # ADR-029 G3: a later timeout re-anchors from the current budget.
             unset "_CYCLE_TURNS_BASE[$s]"
             unset "_CYCLE_TURNS_BASE_PERSIST[${_CYCLE_TRAP_CYCLE_ID}:$s]"
         fi
-        # ADR-068 §3, §8: a named member that failed (C2) ends the run; it has had
-        # its re-runs, so later members do not run and the loop does not go round.
-        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}" _sr_st="${_CYCLE_DISPATCH_STATUS:-}"; (( rc == 0 )) || _sr_st=failed
-        if [[ " ${!_sr_var:-} " == *" $s "* ]] && _cycle_failed "$_sr_st" "${_CYCLE_DISPATCH_VERDICT:-}" "$s"; then
-            _CYCLE_STOP_RUN_MEMBER="$s"   # it did not break: say what it left open, or why the records failed
-            [[ "$_sr_st" == complete && "${_CYCLE_DISPATCH_VERDICT:-}" != error ]] && _CYCLE_STOP_RUN_END="stage_open:$s" \
-                && [[ "$_ZB_STAGE_FAILED_WHY" != "still waiting on it: "* ]] && _CYCLE_STOP_RUN_END="records_unreadable: $_ZB_STAGE_FAILED_WHY"
-            break
+        # ADR-068 §3, §8: a named member that failed (C2) ends the run, as does (C3) one
+        # whose manifest says stops_run when something waits on it; it has had its re-runs.
+        local _sr_var="_TPL_CYCLE_STOP_RUN_${_CYCLE_TRAP_CYCLE_ID//-/_}" _sr_st="${_CYCLE_DISPATCH_STATUS:-}" _sr_n="" _sr_p=""; (( rc == 0 )) || _sr_st=failed
+        [[ " ${!_sr_var:-} " == *" $s "* ]] && _sr_n=1
+        zb_stage_stops_run "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$s" && _sr_p=1
+        if [[ -n "$_sr_n$_sr_p" ]] && _cycle_failed "$_sr_st" "${_CYCLE_DISPATCH_VERDICT:-}" "$s"; then
+            # It did not break: say what it left open (person_needed: what only a person can fix), or why the records failed.
+            if [[ "$_sr_st" == complete && "${_CYCLE_DISPATCH_VERDICT:-}" != error ]]; then
+                _CYCLE_STOP_RUN_END="records_unreadable: $_ZB_STAGE_FAILED_WHY"
+                [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]] && _CYCLE_STOP_RUN_END="stage_open:$s"
+                [[ -n "$_sr_p" && "$_CYCLE_STOP_RUN_END" == stage_open:* ]] && _CYCLE_STOP_RUN_END="person_needed:$s"
+            fi
+            [[ -n "$_sr_n" || "$_CYCLE_STOP_RUN_END" == person_needed:* ]] && { _CYCLE_STOP_RUN_MEMBER="$s"; break; }
+            _CYCLE_STOP_RUN_END=""
         fi
     done
     # #2117: this tree, after every member ran, is what the next round reuses against.
@@ -1691,10 +1690,8 @@ _cycle_iter_dispatch() {
     _CYCLE_VERIFIED_ITER="$iter"
     _CYCLE_VERIFIED_BLOB="$blob"
     unset ZBUILD_CYCLE_ITER ZBUILD_CYCLE_ID ZBUILD_STAGE_IO_SEQ_LABEL
-    # ZBUILD_OUTER_ROUND is cleared by the cycle_orchestrator_run wrapper, on
-    # every way out of the outer loop (#2325); each round re-sets it.
-    # #566: restore caller's ZBUILD_CURRENT_STAGE — preserves prior value if
-    # set, or unsets (we own the var only within this loop).
+    # ZBUILD_OUTER_ROUND: cleared by the cycle_orchestrator_run wrapper (#2325).
+    # #566: the caller's ZBUILD_CURRENT_STAGE back (unset when it had none).
     if [[ $_prior_stage_set -eq 1 ]]; then
         export ZBUILD_CURRENT_STAGE="$_prior_stage"
     else

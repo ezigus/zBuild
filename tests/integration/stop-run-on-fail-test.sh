@@ -17,6 +17,9 @@
 # R13 [change] ...one that judged pass with a finding still waiting on it failed,
 #             and the run's end says it left work open (stage_open:<member>)
 # R14 [guard] ...one that broke ends the run out of tries, as before
+# R15 [change] audit C3: a member whose manifest says stops_run, with something
+#             still waiting on it after its turn, ends the run person_needed:<member>,
+#             named in stop_run_on_fail or not
 # R4 [change] a name that is not a member of the loop is refused at load
 #             (review on PR #2393: a typo would silently do nothing)
 # R9 [change] an inner loop the outer loop names, out of rounds on a round a
@@ -272,6 +275,20 @@ BUILD=ends,ends,ends,pass _run "$TPL_NESTED"
 assert_eq "[R11] the next outer round runs design again" "4" "$(_count design)"
 assert_eq "[R11] ...the review runs" "1" "$(_count review)"
 assert_eq "[R11] ...and the run converges" "0" "$RUN_RC"
+
+# ── R15 (audit C3) ───────────────────────────────────────────────────────────
+# design's manifest says stops_run (a copy of the real plugin, so its records
+# rules stand): what still waits on it after its turn stops the run, though the
+# template does not name it in stop_run_on_fail.
+rm "$ZBUILD_PLUGINS_ROOT/agent/design"; cp -R "$REPO_ROOT/plugins/agent/design" "$ZBUILD_PLUGINS_ROOT/agent/design"
+sed -i.bak 's|^records:$|&\
+  stops_run: true|' "$ZBUILD_PLUGINS_ROOT/agent/design/manifest.yaml"
+unset ZBUILD_RECORDS_MAKERS
+DESIGN=fail _run "$TPL_PLAIN"
+assert_eq "[R15] a stops_run member with a finding still waiting on it after its turn: build does not run" "0" "$(_count build)"
+assert_eq "[R15] ...the run ends failed, naming what only the issue's author can fix" "1|person_needed:design" "$RUN_RC|${_CYCLE_LAST_TERMINATED_REASON:-}"
+DESIGN=pass _run "$TPL_PLAIN"
+assert_eq "[R15] (guard) nothing waits on it: the run goes on" "0|1" "$RUN_RC|$(_count build)"
 
 cleanup_test_env
 print_test_results

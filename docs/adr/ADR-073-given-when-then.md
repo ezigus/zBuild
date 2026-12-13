@@ -115,7 +115,7 @@ On #1764 run 43772987273 design's check wrote `DSCLA-10 Then: outside`: a part's
 On #1764 runs 43959139598 and 44090911022 the check refused every wording of one Then ("what a file contains", "how a test checks") and never said what it would accept. Design flipped wordings until it ran out of tries.
 
 - An `untestable` or `how` line also says what the line could say instead: `<SPEC id> <line>: untestable | WHY: <why> | INSTEAD: <what a test could observe after the When instead> | QUOTE: <words from that line>`. A line without INSTEAD cannot be used and is asked again. Design's finding carries it. *Superseded 2026-11-20 (#2569):* INSTEAD becomes ACCEPTED IF, and every refusal carries it, not only untestable and how (see that amendment); an old INSTEAD is still read as ACCEPTED IF.
-- A requirement nothing a test could observe would show met is answered `<requirement id>: none | WHY: <why> | QUOTE: <its words>`. It is not design's to fix: design stops `misconfigured`, naming the requirement and why, for the issue's owner. This replaces "say so in its WHY" for such a requirement.
+- A requirement nothing a test could observe would show met is answered `<requirement id>: none | WHY: <why> | QUOTE: <its words>`. It is not design's to fix: design stops `misconfigured`, naming the requirement and why, for the issue's owner. This replaces "say so in its WHY" for such a requirement. *(Amended 2026-12-12, audit C3 — ADR-077: design no longer stops the run; its finding about the requirement is left open, waiting on intake, design ends `fail`, exit 0, and the engine stops the run. `tests/unit/design-records-test.sh` DR5.)*
 
 ## Amendment 2026-11-19 (#2567) — §5: every part of the design is judged against everything intake gave
 

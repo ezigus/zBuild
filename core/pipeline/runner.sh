@@ -202,10 +202,9 @@ _runner_leaf_contract_halt() {
 # _runner_stage_stop_word_v: scripts/lib/stage-stop-word.sh (#2611: the loop uses it too).
 
 # ─── _runner_leaf_verdict_halt <state_file> <stage> <class> <raw> ────────────
-# #1798 (ADR-054 §4): a leaf stage that failed (zb_stage_failed, audit C2 — it
-# broke: the run's end names <raw>, its own word; or something open waits on it:
-# stage_open:<stage>) ends the run; rc 0 when it did. Its pass or fail is never
-# read. `blocking: false` opts a stage out (ADR-013).
+# #1798 (ADR-054 §4): a leaf stage that failed (zb_stage_failed, C2: it broke, <raw>;
+# or something waits on it, stage_open:, C3 person_needed: when it stops_run) ends
+# the run; rc 0 when it did. `blocking: false` opts a stage out (ADR-013).
 _runner_leaf_verdict_halt() {
     local sf="$1" st="$2" v="${3:-}" raw="${4:-}" why
     zb_stage_failed "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "${sf%/*}" complete "$v" "$st" || return 1
@@ -213,6 +212,7 @@ _runner_leaf_verdict_halt() {
     [[ -n "$raw" && "$raw" != "missing" ]] || raw="$v"
     if [[ "$v" == error ]]; then why="stage_failed:$raw"
     elif [[ "$_ZB_STAGE_FAILED_WHY" == "still waiting on it: "* ]]; then why="stage_open:$st"
+        zb_stage_stops_run "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$st" && why="person_needed:$st"   # C3
     else why="records_unreadable: $_ZB_STAGE_FAILED_WHY"; fi
     _update_stage_status "$sf" "$st" "failed"
     _zbuild_state_set_stage_verdict "$sf" "$st" "$v"
@@ -3890,16 +3890,15 @@ main() {
                     ;;
             esac
         done
-        # Audit C1 (ADR-077; decided with the user 2026-12-12): the run succeeds
-        # when every record is done, and otherwise fails listing what is open
-        # and which stage each waits on. A loop out of rounds is no failure by
-        # itself; records that cannot be read are never taken as done.
+        # Audit C1 (ADR-077): the run succeeds when every record is done, else fails
+        # listing what is open (C3: person_needed when it waits on a stops_run stage).
         local _run_open="" _final_status=""
         if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
             _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
         fi
         _runner_compute_final_status "$_run_open" _final_status
         if [[ "$_final_status" == "failed" ]]; then
+            local _ro_why=""; _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"
             _set_pipeline_status "$state_file" "failed"
             eb_emit_event "pipeline.end" "status=failed" \
                 "reason=open: ${_run_open//$'\n'/; }" \

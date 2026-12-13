@@ -125,7 +125,10 @@ _of_scan() { _so="$(ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev.jsonl" scan_plugin_ou
 _good; _of_scan
 assert_eq "[OF5] outputs that meet their standards pass" "0" "$_src"
 _good; printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_scan
-assert_eq "[OF4] a records file not in the record standard fails" "1|yes" "$_src|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes)"
+# Audit C3 (F32): a records file not in the standard is put back (tests/integration/
+# records-saved-copy-test.sh) and the try made unusable — never the broken marker.
+assert_eq "[OF4] a records file not in the record standard fails, the try marked unusable, not broken" "1|yes|no" \
+    "$_src|$([[ -f "$S/runtime/records-put-back.out" ]] && echo yes)|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes || echo no)"
 assert_contains "[OF4] ...named, not in the standard format" "$_so" "out-records.json is not in the standard format (records.json@2)"
 _good; printf 'see https://github.com/o/r/pull/12\n' > "$A/pr-url.txt"; _of_scan
 assert_eq "[OF4] a pull request address that is not one fails" "1" "$_src"
@@ -163,10 +166,9 @@ printf 'hooks:\n  run: out_run\n' >> "$P/manifest.yaml"
 rm -f "$S/runtime/artifact-contract-violated"; : > "$TEST_TEMP_DIR/ev3.jsonl"
 ZBUILD_STATE_DIR="$S" ZBUILD_CURRENT_STAGE=out ZBUILD_EVENTS_JSONL="$TEST_TEMP_DIR/ev3.jsonl" \
     plugin_hook_call "$P" run out "$S/pipeline-state.json" >/dev/null 2>&1; _dr=$?
-assert_eq "[OF4] a dispatch whose records output is not standard fails, marked" "1|yes" "$(( _dr != 0 ))|$([[ -f "$S/runtime/artifact-contract-violated" ]] && echo yes)"
+assert_eq "[OF4] a dispatch whose records output is not standard fails, marked unusable (audit C3)" "1|yes" "$(( _dr != 0 ))|$([[ -f "$S/runtime/records-put-back.out" ]] && echo yes)"
 assert_contains "[OF4] ...with plugin.artifact.malformed" "$(cat "$TEST_TEMP_DIR/ev3.jsonl")" '"plugin.artifact.malformed"'
-assert_contains "[OF4] ...and plugin.contract.violated, reason not_standard_format" "$(jq -r 'select(.type=="plugin.contract.violated") | .data.reason' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "not_standard_format"
-assert_contains "[OF4] ...and a blocking finding saying so" "$(cat "$A"/out-out-contract-violated-findings.json 2>/dev/null)" "wrote an output not in the standard format"
+assert_contains "[OF4] ...and records.put_back, saying how" "$(jq -r 'select(.type=="records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
 
 cleanup_test_env
 print_test_results
