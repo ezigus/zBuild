@@ -181,19 +181,21 @@ zb_rec_view() {
 # stage (an open finding: the stages it is meant for, until one of them answers
 # it; then its raiser), "<id> <stage> <stage>…";
 # <nobody-var>: one line for each open finding
-# no stage of the run can take (#2677 step 4), "<id> <kind,kind>". One jq. Rc as
-# zb_rec_view's.
+# no stage of the run can take (#2677 step 4), "<id> <kind,kind>". Counts in
+# _ZB_REC_OPEN_N (records open and not done) and _ZB_REC_ALL_N (every record;
+# audit C4). One jq. Rc as zb_rec_view's.
 zb_rec_done_v() {
     local -n _zrd="$1" _zrw="$2" _zrn="$3"; local _seen="$4" _mk="$5" _l; shift 5
     _zrd=" "; _zrw=""; _zrn=""
     _zb_rec_view_run 'def viewtail: . as $v | donemap(seenmap($seen); makermaps($makers)) as $dm
       | [$v[] | select(isopen) | {id} + $dm[.id]] as $d
-      | "OK " + ([$d[] | select(.done) | .id] | join(" "))
+      | "OK \([$d[] | select(.done | not)] | length) \($v | length) " + ([$d[] | select(.done) | .id] | join(" "))
         + ([$d[] | select(.done | not) | select(.waits | length > 0) | "\n\(.id) \(.waits | join(" "))"] | join(""))
         + ([$d[] | select(.nobody != null) | "\n!\(.id) \(.nobody | join(","))"] | join(""));' \
         --arg seen "$_seen" --arg makers "$_mk" -- "$@" || return
-    local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"
-    _zrd=" ${_first#OK } "; [[ "$_zrd" == "  " ]] && _zrd=" "
+    local _first="${_ZB_REC_VIEW_OUT%%$'\n'*}"; _first="${_first#OK }"
+    _ZB_REC_OPEN_N="${_first%% *}"; _first="${_first#* }"; _ZB_REC_ALL_N="${_first%% *}"; _first="${_first#* }"
+    _zrd=" ${_first} "; [[ "$_zrd" == "  " ]] && _zrd=" "
     [[ "$_ZB_REC_VIEW_OUT" == *$'\n'* ]] || return 0
     while IFS= read -r _l; do
         [[ -n "$_l" ]] || continue

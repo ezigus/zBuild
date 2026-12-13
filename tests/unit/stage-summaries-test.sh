@@ -414,7 +414,9 @@ if declare -F _cycle_render_feedback_digest >/dev/null 2>&1; then
     _CYCLE_FEEDBACK=()
     _dig="$(ZBUILD_PLUGINS_ROOT="$PROOT" _cycle_render_feedback_digest 2 "$STATE" 2>/dev/null || true)"
     assert_contains "[SPEC-11] iter 2, no edges: banner names the summary count" "$_dig" "3 stage summaries"
-    assert_contains "[SPEC-11] …and how many are failing (#2292)" "$_dig" "1 failing"
+    # Audit C4: the banner counts the run's records (status-row-records-words RW10), never failing stages.
+    if [[ "$_dig" == *failing* ]]; then assert_fail "[SPEC-11] …and never failing stages (audit C4)" "$_dig"
+    else assert_pass "[SPEC-11] …and never failing stages (audit C4)"; fi
     if [[ "$_dig" == *"first iteration"* ]]; then
         assert_fail "[SPEC-11] iter 2 must not claim 'first iteration'" "$_dig"
     else

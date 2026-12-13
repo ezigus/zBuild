@@ -51,7 +51,7 @@ rsc_rows_json() {
               .next_try[$seq] as $nt
               | ($seq + "~" + $nt.try) as $nk
               | .rows[$nk] = (.rows[$ck] + {key:$nk, started_ts:$e.ts, ended_ts:null, verdict:null, rc:null,
-                                            reason:null, summaries:null, resolve:null, try:$nt.try, of:$nt.of})
+                                            reason:null, summaries:null, try:$nt.try, of:$nt.of})
               | .order += [$nk] | .cur[$seq] = $nk | del(.next_try[$seq])
             elif .rows[$seq] == null then
               (.groups[$seq | split(".")[:-1] | join(".")] // false) as $mem
@@ -60,7 +60,7 @@ rsc_rows_json() {
                              # #2480: a map member is named for its unit from its start.
                              stage:(if $mem and ($e.unit // "") != "" then $e.unit else ($e.stage // "") end),
                              kind:($d.kind // ""), started_ts:$e.ts,
-                             ended_ts:null, verdict:null, rc:null, reason:null, summaries:null, resolve:null,
+                             ended_ts:null, verdict:null, rc:null, reason:null, summaries:null,
                              # A map member (<group>.<n>) is not a loop iteration.
                              member: $mem,
                              rounds: rounds(.; (if $mem then ($seq | split(".")[:-1] | join(".")) else $seq end))}
@@ -69,7 +69,7 @@ rsc_rows_json() {
             elif .rows[$ck].verdict != null then
               # A start the engine did not announce as a retry, after the row
               # ended: the row shows the latest start.
-              .rows[$ck] += {started_ts:$e.ts, ended_ts:null, verdict:null, rc:null, reason:null, summaries:null, resolve:null}
+              .rows[$ck] += {started_ts:$e.ts, ended_ts:null, verdict:null, rc:null, reason:null, summaries:null}
             else . end
           elif $t == "cycle.start" then
             # #2480: which loop a position belongs to. A loop at the top has no
@@ -94,7 +94,7 @@ rsc_rows_json() {
             | if $k == null then . else .rows[$k].no_rerun = ($d.reason // "the try changed nothing") end
           elif $t == "stage.previous_work.written" then
             open_for(.; ($d.stage // $e.stage // "")) as $k
-            | if $k == null then . else .rows[$k] += {summaries: $d.stages, resolve: $d.failing} end
+            | if $k == null then . else .rows[$k] += {summaries: $d.stages} end
           elif $t == "cycle.member.dispatch.complete" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.member // "")) end) as $k
             | close($k; $e; {verdict: ($d.verdict // "unknown"), rc: $d.rc, status: $d.status, disposition: $d.disposition})

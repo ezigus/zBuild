@@ -24,8 +24,9 @@
 #             requirement or SPEC each is about, as the run's rows did not
 #             ("what failed: 2 findings", #1805 run 42293991602)
 # W7 [change] #2480: a try run again because its result held findings shows
-#             as failed, not `unusable` (test-author's own label for "my check
-#             found something", #2460); one with no findings stays unusable
+#             the records' word, not `unusable` (test-author's own label for
+#             "my check found something", #2460; audit C4: its own fail is
+#             never shown); one with no findings stays unusable
 # W9 [change] a stage that writes its findings to more than one result (the
 #             test stage: the suite's, and the acceptance check's) shows every
 #             finding its try wrote — on #1722 run 45872552515 the test row said
@@ -148,7 +149,7 @@ assert_contains "[W6] …the rest is folded" "$w6" "ENTR-1[code]: the paths rest
 assert_eq "[W6] …and the first line is said once" "1" "$(grep -c "the test never puts the state" <<< "$w6")"
 
 # ── W7 ───────────────────────────────────────────────────────────────────────
-assert_contains "[W7] a try run again for its findings shows as failed" "$w6" "· **fail** —"
+assert_contains "[W7] a try run again for its findings shows the records' word (audit C4)" "$w6" "· **finished** —"
 stage_result_write "$A/noread-result.json" unusable "the reply could not be read"
 stage_summary_write "$A/noread-summary.md" noread unusable "the judge's reply had no line for LOOP-1"
 assert_contains "[W7] …one with no findings stays unusable" "$(rsc_render_row "$S" "$(_row 6 noread unusable)")" "· **unusable** —"
@@ -180,8 +181,9 @@ _suite "$A9" "tests/unit/a-test.sh fails: ✗ A1 the suite failure"
 _gate "$A9" fail "plugins/x.sh is not changed by this change — name a file the change touches, or write WIRING: none"
 w9="$(rsc_render_row "$S9" "$(_row 4.1.1.1.4 test fail)")"
 # #2677: the suite's and the acceptance check's findings are test's records,
-# drawn in the row with R6; until then the row says the try's verdict.
-assert_contains "[W9] the row says the try failed" "$w9" "**fail**"
+# drawn in the row with R6; with none kept the row gives the records' word,
+# never the try's own fail (audit C4).
+assert_contains "[W9] the row gives the records' word" "$w9" "**finished**"
 
 # ── W10 ──────────────────────────────────────────────────────────────────────
 # The acceptance check failed on an earlier run of the stage; this try only

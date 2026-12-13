@@ -258,14 +258,12 @@ _plugin_hook_call_once() {
                 # What Previous work carried, so a run's record says what each
                 # stage was given (#2124).
                 if [[ -s "${ZBUILD_STAGE_BLOCKS:-}/previous-work.md" ]]; then
-                    local _pw_n=0 _pw_f=0 _pw_l
+                    local _pw_n=0 _pw_l
                     while IFS= read -r _pw_l; do
-                        [[ "$_pw_l" == "### "*" (verdict: "* ]] || continue
-                        _pw_n=$((_pw_n + 1))
-                        [[ "$_pw_l" == *"(verdict: fail)"* || "$_pw_l" == *"(verdict: failed)"* ]] && _pw_f=$((_pw_f + 1))
+                        [[ "$_pw_l" == "### "*" (verdict: "* ]] && _pw_n=$((_pw_n + 1))
                     done < "$ZBUILD_STAGE_BLOCKS/previous-work.md"
                     emit_event "stage.previous_work.written" "stage=$ZBUILD_CURRENT_STAGE" \
-                        "stages=$_pw_n" "failing=$_pw_f" 2>/dev/null || true
+                        "stages=$_pw_n" 2>/dev/null || true
                 fi
             fi
         fi

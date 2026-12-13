@@ -41,7 +41,7 @@ EV="$TEST_TEMP_DIR/events.jsonl"
 cat > "$EV" <<'EOF'
 {"ts":"2026-10-10T13:25:07.346Z","run_id":"r","issue":1668,"type":"stage.start","plugin":"","kind":"","data":{"stage":"plan"},"schema_version":1}
 {"ts":"2026-10-10T13:25:07.946Z","run_id":"r","issue":1668,"type":"plugin.run.start","plugin":"plan","kind":"agent","data":{"plugin":"plan","kind":"agent"},"schema_version":1,"stage":"plan","seq":"3"}
-{"ts":"2026-10-10T13:25:08.743Z","run_id":"r","issue":1668,"type":"stage.previous_work.written","plugin":"","kind":"","data":{"stage":"plan","stages":"4","failing":"2"},"schema_version":1,"stage":"plan"}
+{"ts":"2026-10-10T13:25:08.743Z","run_id":"r","issue":1668,"type":"stage.previous_work.written","plugin":"","kind":"","data":{"stage":"plan","stages":"4"},"schema_version":1,"stage":"plan"}
 {"ts":"2026-10-10T13:27:42.095Z","run_id":"r","issue":1668,"type":"plugin.result","plugin":"plan","kind":"agent","data":{"verdict":"error","plugin":"plan","reason":"schema_violation"},"schema_version":1,"stage":"plan","seq":"3"}
 {"ts":"2026-10-10T13:27:42.113Z","run_id":"r","issue":1668,"type":"plugin.run.error","plugin":"plan","kind":"agent","data":{"plugin":"plan","kind":"agent","rc":"1"},"schema_version":1,"stage":"plan","seq":"3"}
 {"ts":"2026-10-10T13:27:42.857Z","run_id":"r","issue":1668,"type":"plugin.run.start","plugin":"plan","kind":"agent","data":{"plugin":"plan","kind":"agent"},"schema_version":1,"stage":"plan","seq":"3"}
@@ -89,7 +89,7 @@ assert_eq "[T6] the stage's close lands on the latest try" "pass" "$(jq -r --arg
 assert_eq "[T6] ...and leaves the first try as it ended" "timed_out" "$(jq -r --arg k "$_k1" '.rows[$k].verdict' <<< "$_r4")"
 _body="$(ZBUILD_STATUS_TZ=UTC rsc_render_body "$EV4" "$TEST_TEMP_DIR" 2>/dev/null)"
 assert_contains "[T7] the comment shows try 1 timed out" "$_body" "try 1 of 3 · **timed_out**"
-assert_contains "[T7] ...and try 2 passing" "$_body" "try 2 of 3 · **pass**"
+assert_contains "[T7] ...and try 2 finished (audit C4: the records' word)" "$_body" "try 2 of 3 · **finished**"
 
 # ── #2640: a try the engine did not run again says so ───────────────────────
 EV8="$TEST_TEMP_DIR/events8.jsonl"

@@ -59,10 +59,10 @@ ev 12:00:01 plugin.run.complete 1 intake plugin=intake kind=agent
 ev 12:00:01 stage.complete 1 intake stage=intake verdict=pass
 ev 12:20:14 plugin.run.start 6.1.1 build plugin=build kind=agent
 ev 12:20:20 plugin.run.start 6.1.1 build plugin=build-nested kind=tool    # nested hook: same seq
-ev 12:20:30 stage.previous_work.written 6.1.1 build stage=build stages=16 failing=4
+ev 12:20:30 stage.previous_work.written 6.1.1 build stage=build stages=16
 ev 13:21:47 cycle.member.dispatch.complete 6.1.1 build cycle_id=build_test_cycle iter=1 position=1 member=build rc=0 verdict=pass status=complete disposition=
 ev 13:22:00 plugin.run.start 6.1.2 test plugin=test kind=tool
-ev 13:22:05 stage.previous_work.written 6.1.2 test stage=test stages=3 failing=0
+ev 13:22:05 stage.previous_work.written 6.1.2 test stage=test stages=3
 ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=build from_iter=1 reason=empty_diff
 ev 13:40:00 cycle.iteration.reused "" "" cycle_id=build_test_cycle iter=2 member=test from_iter=1 reason=empty_diff
 ev 14:00:00 plugin.run.start 7 review plugin=review kind=agent
@@ -104,17 +104,17 @@ assert_eq "[SPEC-2] a nested plugin.run.start for the same seq opens no second r
 # ─── SPEC-3: row cells ──────────────────────────────────────────────────────
 build_row="$(row_of '**6.1.1 build**')"
 assert_eq "[SPEC-3] closed cycle-member row: start → end (duration) first, then seq, the round (#2480), verdict, summary first line (#2145)" \
-    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **pass** — 3 files changed, tests added' \
+    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **finished** — 3 files changed, tests added' \
     "$build_row"
 intake_row="$(row_of '**1 intake**')"
 assert_eq "[SPEC-3] linear row: no iter, <1s for equal timestamps" \
-    '**8:00 AM ET → 8:00 AM ET (<1s)** · **1 intake** · **pass** — adopted branch zbuild/issue-42' \
+    '**8:00 AM ET → 8:00 AM ET (<1s)** · **1 intake** · **finished** — adopted branch zbuild/issue-42' \
     "$intake_row"
 test_row="$(row_of '**6.1.2 test**')"
 # A running row names no inputs: every stage gets every earlier stage's latest
 # output, so the list said the same thing on every row.
 assert_eq "[SPEC-3] open row: start, running, injected summaries count, no inputs" \
-    '**9:22 AM ET → running** · **6.1.2 test** · round 1 · previous work from 3 stage(s) (0 failing)' \
+    '**9:22 AM ET → running** · **6.1.2 test** · round 1 · previous work from 3 stage(s)' \
     "$test_row"
 deploy_row="$(row_of '**9 deploy**')"
 assert_eq "[SPEC-3] open row without an injection: start and running only" \
@@ -198,7 +198,7 @@ EV="$STATE/events.jsonl"   # SPEC-6 pointed EV at the bound fixture
 printf '## build — pass\n\n- OVERWRITTEN by iteration 2\n' > "$STATE/artifacts/build-summary.md"
 body="$(rsc_render_body "$EV" "$STATE")"
 assert_eq "[SPEC-9] the build row still says what it said when it closed" \
-    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **pass** — 3 files changed, tests added' \
+    '**8:20 AM ET → 9:21 AM ET (61m33s)** · **6.1.1 build** · round 1 · **finished** — 3 files changed, tests added' \
     "$(row_of '**6.1.1 build**')"
 _fresh="$(bash -c 'source "$1"; rsc_render_body "$2" "$3"' _ "$LIB" "$EV" "$STATE" 2>/dev/null | grep -F -- '**6.1.1 build**' | sed -n 1p)"
 assert_contains "[SPEC-9] …and a fresh process (the post-run finalize) renders the same snapshot" "$_fresh" "3 files changed, tests added"

@@ -18,13 +18,14 @@ declare -F zb_rec_done_v >/dev/null 2>&1 || source "$_ZB_LW_ROOT/scripts/lib/rec
 # records files: _ZB_LW_WAITS, a line for each open record that waits on a
 # stage, "<id> <stage> <stage>…" (an open finding: the stages it is meant for),
 # and _ZB_LW_NOBODY, a line for each open finding no stage of the run can take,
-# "<id> <kind,kind>". The records files are the run's outputs whose manifest
+# "<id> <kind,kind>"; _ZB_LW_OPEN_N and _ZB_LW_ALL_N, how many are open (not
+# done) of all (audit C4). The records files are the run's outputs whose manifest
 # declares records.json@2, as the input index lists them. Rc 1, why in
 # _ZB_LOOP_WAITS_WHY, when the run's stages are unknown (no template) or a file
 # cannot be read — never taken as nothing open.
 _zb_lw_done() {
     local _zld_root="$1" _zld_sd="$2" _zld_id _zld_p _zld_seen="" _zld_mk="" _zld_done
-    _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""
+    _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""; _ZB_LOOP_WAITS_WHY=""; _ZB_LW_OPEN_N=0; _ZB_LW_ALL_N=0
     # The run's stages first: with none known, nothing is taken as done.
     if ! zb_records_seen_run_v _zld_seen || ! zb_records_makers_run_v _zld_mk; then
         _ZB_LOOP_WAITS_WHY="the run's stages cannot be read (no template)"; return 1
@@ -46,7 +47,8 @@ _zb_lw_done() {
         mapfile -d '' _zld_c < "$_zld_p"; _zld_key+=$'\x1f'"$_zld_p"$'\x1f'"${#_zld_c[@]}"$'\x1f'"${_zld_c[*]}"
     done
     if [[ -n "$_zld_key" && "$_zld_key" == "${_ZB_LW_MEMO_KEY:-}" ]]; then
-        _ZB_LW_WAITS="$_ZB_LW_MEMO_WAITS"; _ZB_LW_NOBODY="$_ZB_LW_MEMO_NOBODY"; return 0
+        _ZB_LW_WAITS="$_ZB_LW_MEMO_WAITS"; _ZB_LW_NOBODY="$_ZB_LW_MEMO_NOBODY"
+        _ZB_LW_OPEN_N="$_ZB_LW_MEMO_OPEN"; _ZB_LW_ALL_N="$_ZB_LW_MEMO_ALL"; return 0
     fi
     if ! zb_rec_done_v _zld_done _ZB_LW_WAITS _ZB_LW_NOBODY "$_zld_seen" "$_zld_mk" "${_zld_files[@]}" 2>/dev/null; then
         _ZB_LW_WAITS=""; _ZB_LW_NOBODY=""
@@ -55,7 +57,9 @@ _zb_lw_done() {
         done
         _ZB_LOOP_WAITS_WHY="the run's records files cannot be read together"; return 1
     fi
+    _ZB_LW_OPEN_N="$_ZB_REC_OPEN_N"; _ZB_LW_ALL_N="$_ZB_REC_ALL_N"
     _ZB_LW_MEMO_KEY="$_zld_key"; _ZB_LW_MEMO_WAITS="$_ZB_LW_WAITS"; _ZB_LW_MEMO_NOBODY="$_ZB_LW_NOBODY"
+    _ZB_LW_MEMO_OPEN="$_ZB_LW_OPEN_N"; _ZB_LW_MEMO_ALL="$_ZB_LW_ALL_N"
     return 0
 }
 
@@ -88,6 +92,16 @@ zb_loop_waits_v() {
         for _zlw_w in ${_zlw_l#* }; do [[ "$_zlw_ids" == *" $_zlw_w "* ]] && _zlw_hit+=" $_zlw_w"; done
         [[ -n "$_zlw_hit" ]] && _zlw+="${_zlw:+$'\n'}${_zlw_l%% *}$_zlw_hit"
     done <<< "$_ZB_LW_WAITS"
+    return 0
+}
+
+# zb_run_records_count_v <var> <plugins_root> <state_dir> — "<open> of <all>
+# records open" (audit C4: what a banner or a running row counts, never a
+# verdict); empty when the run keeps none. Rc as _zb_lw_done's.
+zb_run_records_count_v() {
+    local -n _zrc="$1"; _zrc=""
+    _zb_lw_done "$2" "$3" || return 1
+    (( _ZB_LW_ALL_N > 0 )) && _zrc="$_ZB_LW_OPEN_N of $_ZB_LW_ALL_N records open"
     return 0
 }
 

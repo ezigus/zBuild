@@ -372,23 +372,14 @@ _cycle_render_feedback_digest() {
 }
 
 # _cycle_render_summaries_digest <state_dir> (#2124) — how many stage summaries
-# the next stage's Previous work carries, and how many of those stages failed.
+# the next stage's Previous work carries, and how many of the run's records are
+# open (audit C4: never a verdict).
 _cycle_render_summaries_digest() {
-    local state_dir="$1" counts n r
-    if ! declare -F stage_summaries_count >/dev/null 2>&1; then
-        # shellcheck source=./input-resolve.sh
-        source "$_CYCLE_ORCH_ROOT/core/pipeline/input-resolve.sh" 2>/dev/null || true
-    fi
-    counts="$(stage_summaries_count "$state_dir/pipeline-state.json" 2>/dev/null || true)"
-    n="${counts% *}"; r="${counts##* }"
-    [[ "$n" =~ ^[0-9]+$ ]] || n=0
-    [[ "$r" =~ ^[0-9]+$ ]] || r=0
-    if [[ "$n" -eq 0 ]]; then
-        printf '(no stage summaries)'
-    else
-        printf 'summaries(%s stage summaries, %s failing)' "$n" "$r"
-    fi
-    return 0
+    local counts n rec=""
+    counts="$(stage_summaries_count "$1/pipeline-state.json" 2>/dev/null || true)"; n="${counts% *}"
+    [[ "$n" =~ ^[1-9][0-9]*$ ]] || { printf '(no stage summaries)'; return 0; }
+    zb_run_records_count_v rec "${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" "$1" 2>/dev/null || rec=""
+    printf 'summaries(%s stage summaries%s)' "$n" "${rec:+, $rec}"
 }
 
 # ─── _cycle_read_progress <state_dir> (#1243) ────────────────────────────────

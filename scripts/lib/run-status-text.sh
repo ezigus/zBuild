@@ -7,6 +7,60 @@
 [[ -n "${_ZBUILD_RUN_STATUS_TEXT_LOADED:-}" ]] && return 0 2>/dev/null
 _ZBUILD_RUN_STATUS_TEXT_LOADED=1
 
+# rsc_row_word_v <var> <state_dir> <stage> <verdict> <rc> <summary> — a closed
+# try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A
+# try that broke keeps its own word and exit code. One that finished — judged
+# pass or fail, or ran again for what it found (`unusable` with records or
+# findings shown) — is "failed — waiting on it: <ids>" when something open
+# waits on its stage (or on one in it, a loop), or failed saying why when the
+# records cannot be read, else "finished" (audit C2's one rule): its own pass
+# or fail is never shown. An id no saved copy holds is counted, not named, and
+# _RSC_RECORDS_UNSAVED=1 so the row is drawn again.
+rsc_row_word_v() {
+    local -n _rww="$1"
+    local _w_sd="$2" _w_st="$3" _w_v="$4" _w_rc="$5" _w_sm="$6" _w_l _w_id _w_sv="" _w_names="" _w_new=0 _w_ids _w_f
+    local -a _w_rf=() _w_lv=()
+    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail \
+          && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "what failed: "* ) ) ]]; then
+        _rww="**${_w_v}**"; [[ -n "$_w_rc" && "$_w_rc" != 0 ]] && _rww="**${_w_v} rc=${_w_rc}**"
+        return 0
+    fi
+    _rww="**finished**"
+    _w_rf=("$_w_sd"/artifacts/*-records.json); [[ -e "${_w_rf[0]}" ]] || return 0
+    declare -F _zb_lw_done >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
+    local _w_root="${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}"
+    if ! _zb_lw_done "$_w_root" "$_w_sd"; then _rww="**failed** — ${_ZB_LOOP_WAITS_WHY:-its records cannot be read}"; return 0; fi
+    declare -F _tpl_flow_leaves_v >/dev/null 2>&1 && _tpl_flow_leaves_v _w_lv "$_w_st"
+    (( ${#_w_lv[@]} )) || _w_lv=("$_w_st")
+    _zb_lw_ids_v _w_ids "$_w_root" "${_w_lv[@]}"; [[ "$_w_ids" == " " ]] && _w_ids=" $_w_st "
+    for _w_f in "$_w_sd"/saved/*-records.json; do
+        [[ -f "$_w_f" ]] && { _w_l=""; IFS= read -r -d '' _w_l < "$_w_f" || true; _w_sv+="$_w_l"; }
+    done
+    while IFS= read -r _w_l; do
+        [[ -n "$_w_l" ]] || continue
+        for _w_id in ${_w_l#* }; do [[ "$_w_ids" == *" $_w_id "* ]] && { _w_id="${_w_l%% *}"; break; }; _w_id=""; done
+        [[ -n "$_w_id" ]] || continue
+        if [[ "$_w_sv" =~ \"id\"[[:space:]]*:[[:space:]]*\"${_w_id}\" ]]; then _w_names+="${_w_names:+, }$_w_id"
+        else _w_new=$((_w_new + 1)); fi
+    done <<< "$_ZB_LW_WAITS"
+    if (( _w_new )); then
+        _RSC_RECORDS_UNSAVED=1; _w_names+="${_w_names:+, }$_w_new new record"; (( _w_new > 1 )) && _w_names+="s"
+    fi
+    [[ -n "$_w_names" ]] && _rww="**failed** — waiting on it: $_w_names"
+    return 0
+}
+
+# rsc_records_count_v <var> <state_dir> — "<open> of <all> records open" for
+# the run's records (audit C4: a running row counts records, never failing
+# stages); empty when it keeps none or they cannot be read.
+rsc_records_count_v() {
+    local -n _rcv="$1"; local -a rf=("$2"/artifacts/*-records.json)
+    _rcv=""; [[ -e "${rf[0]}" ]] || return 0
+    declare -F zb_run_records_count_v >/dev/null 2>&1 || source "$_RSC_ROOT/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
+    zb_run_records_count_v _rcv "${ZBUILD_PLUGINS_ROOT:-$_RSC_ROOT/plugins}" "$2" 2>/dev/null || _rcv=""
+    return 0
+}
+
 # rsc_row_findings_v <var> <state_dir> <stage> [result_path] — what a try that
 # did not pass found (ADR-064 §4, #2476, #2480): "what failed: <the finding>",
 # or the requirements and SPECs several are about ("what failed: `LOOP-1`,
@@ -33,9 +87,10 @@ rsc_row_findings_v() {
         rsc_records_v _rfv_rec "$2" "$3"
         if [[ -n "$_rfv_rec" ]]; then
             while IFS= read -r _rfv_l; do [[ "$_rfv_l" == "- **"* ]] && _rfv_n=$((_rfv_n + 1)); done <<< "$_rfv_rec"
-            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="what failed: ${_rfv_l#- }"
-            else _rfv_l="what failed: $_rfv_n findings"; fi
-            printf -v "$1" '%s\n<details><summary>what failed</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
+            # Audit C4 (F33): what it raised and is still open, never "what failed".
+            if (( _rfv_n == 1 )); then _rfv_l="${_rfv_rec%%$'\n'*}"; _rfv_l="open: ${_rfv_l#- }"
+            else _rfv_l="open: $_rfv_n records"; fi
+            printf -v "$1" '%s\n<details><summary>open records</summary>\n\n%s\n\n</details>' "$_rfv_l" "$_rfv_rec"
             return 0
         fi
     fi
