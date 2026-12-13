@@ -84,7 +84,7 @@ rsc_rows_json() {
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.stage // $e.stage // "")) end) as $k
             | if $k == null then . else
                 ((($d.try // "2") | tostring | tonumber? // 2) - 1 | tostring) as $prev
-                | .rows[$k] |= (. + {ended_ts: $e.ts, verdict: ($d.outcome // "retry"), rc: null,
+                | .rows[$k] |= (. + {ended_ts: $e.ts, verdict: ($d.outcome // "retry"), rc: ($d.rc // null),
                                      try: (.try // $prev), of: ($d.of // null)})
                 | (if $seq != "" then .next_try[$seq] = {try: ($d.try // "2"), of: ($d.of // null)} else . end)
               end

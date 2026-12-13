@@ -88,7 +88,7 @@ assert_eq "[T5] the second row is try 2 of 3" "2 3" "$(jq -r --arg k "$_k2" '"\(
 assert_eq "[T6] the stage's close lands on the latest try" "pass" "$(jq -r --arg k "$_k2" '.rows[$k].verdict' <<< "$_r4")"
 assert_eq "[T6] ...and leaves the first try as it ended" "timed_out" "$(jq -r --arg k "$_k1" '.rows[$k].verdict' <<< "$_r4")"
 _body="$(ZBUILD_STATUS_TZ=UTC rsc_render_body "$EV4" "$TEST_TEMP_DIR" 2>/dev/null)"
-assert_contains "[T7] the comment shows try 1 timed out" "$_body" "try 1 of 3 · **timed_out**"
+assert_contains "[T7] the comment shows try 1 timed out, with its exit code (audit C4)" "$_body" "try 1 of 3 · **timed_out rc=1**"
 assert_contains "[T7] ...and try 2 finished (audit C4: the records' word)" "$_body" "try 2 of 3 · **finished**"
 
 # ── #2640: a try the engine did not run again says so ───────────────────────

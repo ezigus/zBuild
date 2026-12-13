@@ -28,6 +28,10 @@
 #              reads failed, never finished
 # RW12 [change] a result's findings, of a stage that keeps no records, read
 #              "found:", never "what failed"
+# RW13 [change] (review) a try the engine runs again keeps its exit code: one
+#              that broke (rc 1) keeps its own word, never finished
+# RW14 [change] (review) a try run again because a finding waits on it
+#              (outcome complete) reads failed — waiting on it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -183,6 +187,20 @@ stage_result_write "$A/lint-result.json" fail "1 problem" "{\"findings\":$(print
 r="$(_render 7 lint fail)"
 assert_contains "[RW12] a result's findings read found:" "$(_tail "$r")" "**finished** — found: the build left a temp file"
 _absent "[RW12] ...never what failed" "$r" "what failed"
+
+# ── RW13 / RW14 ──────────────────────────────────────────────────────────────
+_retry_row() {   # <stage> <stage.retry data> — a try closed by the engine's retry event
+    printf '%s\n%s\n' "$(_ev plugin.run.start 2026-12-13T12:00:00.000Z "{\"stage\":\"$1\",\"plugin\":\"$1\"}")" \
+        "$(_ev stage.retry 2026-12-13T12:01:00.000Z "$2")" > "$T/ev.jsonl"
+    _m="$(rsc_rows_json "$T/ev.jsonl")"
+    rsc_render_row "$SD" "$(jq -c '.rows[.order[0] | tostring]' <<< "$_m")"
+}
+stage_result_write "$A/design-result.json" unusable "1 problem" "{\"findings\":$(printf '%s\n' 'the design misses a step' | stage_findings_json)}"
+r="$(_retry_row design '{"stage":"design","outcome":"unusable","try":"2","of":"2","rc":"1"}')"
+assert_contains "[RW13] a try that broke and runs again keeps its word and exit code" "$(_tail "$r")" "**unusable rc=1**"
+_absent "[RW13] ...never finished" "$r" "**finished**"
+r="$(_retry_row build '{"stage":"build","outcome":"complete","try":"2","of":"2","rc":"0"}')"
+assert_contains "[RW14] a try run again for a finding waiting on it: failed" "$(_tail "$r")" "**failed** — waiting on it: $_fi"
 
 cleanup_test_env
 print_test_results

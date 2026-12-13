@@ -11,7 +11,7 @@ _ZBUILD_RUN_STATUS_TEXT_LOADED=1
 # try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A
 # try that broke keeps its own word and exit code. One that finished — judged
 # pass or fail, or ran again for what it found (`unusable` with records or
-# findings shown) — is "failed — waiting on it: <ids>" when something open
+# findings shown, or `complete`: run again for a finding waiting on it) — is "failed — waiting on it: <ids>" when something open
 # waits on its stage (or on one in it, a loop), or failed saying why when the
 # records cannot be read, else "finished" (audit C2's one rule): its own pass
 # or fail is never shown. An id no saved copy holds is counted, not named, and
@@ -20,7 +20,7 @@ rsc_row_word_v() {
     local -n _rww="$1"
     local _w_sd="$2" _w_st="$3" _w_v="$4" _w_rc="$5" _w_sm="$6" _w_l _w_id _w_sv="" _w_names="" _w_new=0 _w_ids _w_f
     local -a _w_rf=() _w_lv=()
-    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail && "$_w_v" != failed \
+    if [[ -n "$_w_rc" && "$_w_rc" != 0 ]] || [[ "$_w_v" != pass && "$_w_v" != fail && "$_w_v" != failed && "$_w_v" != complete \
           && ! ( "$_w_v" == unusable && ( "$_w_sm" == "open: "* || "$_w_sm" == "found: "* ) ) ]]; then
         # A pass or fail word is the stage's own: one that exited non-zero failed.
         [[ "$_w_v" == pass || "$_w_v" == fail ]] && _w_v=failed
