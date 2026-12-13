@@ -81,7 +81,7 @@ output_run() { return 0; }
 EOF
 
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
-zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
+zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run; each test plugin is a stage (ADR-078)
 STATE_FILE="$ZBUILD_STATE_DIR/pipeline-state.json"
 
 # ADR-047 §5 (#1282): the runner's resolvability preflight rejects at LOAD any

@@ -96,6 +96,7 @@ EOF
 # Roles mirror runner-state-dir-minimal.yaml's roles: declarations.
 _make_plugin "intake" "agent" "intake"
 _make_plugin "build"  "agent" "builder"
+zb_test_end_stages "$PLUGINS_ROOT"   # release and persist run (ADR-078 §3)
 
 OVERLAY_REPO="$(setup_git_temp_repo tpl-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal

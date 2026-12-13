@@ -108,3 +108,33 @@ zb_test_stage_of() {
     zb_test_stages "${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}"
     _zb_test_stage_write "$1" "${2:-$_id}" "$_id" "$ZBUILD_STAGES_ROOT"
 }
+
+# zb_test_end_stages [plugins_root] — stand-ins for the plugins the
+# always-run stages run (release, persist), so a test whose template extends
+# simple can run: a stage that cannot run refuses the run (ADR-078 §3). Each
+# writes what its shipped stage file declares, read at dispatch (ZBUILD_STAGE_FILE).
+zb_test_end_stages() {
+    local _root="${1:-${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}}" _s _r _fn _srl
+    _srl="$_ZB_TSF_REPO/scripts/lib/stage-result.sh"
+    for _s in release persist; do
+        _r="$(awk '/^runs:/{print $2; exit}' "$_ZB_TSF_REPO/config/stages/$_s.yaml")"; _fn="${_r//-/_}_standin_run"
+        # Made outside the plugins root and linked in: a linked plugin is no
+        # stage of the test's own, so the shipped stage file stands, prefix and all.
+        local _d="${TEST_TEMP_DIR:?}/end-stages/$_r"; mkdir -p "$_d" "$_root/tool"
+        printf 'id: %s\nname: %s stand-in\nkind: tool\nversion: 0.0.1\nhooks:\n  run: %s\n' "$_r" "$_r" "$_fn" > "$_d/manifest.yaml"
+        ln -sfn "$_d" "$_root/tool/$_r"
+        cat > "$_d/plugin.sh" <<P
+$_fn() {
+    local _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}" _sd="\$(dirname "\$2")" _l _p
+    mkdir -p "\$_art"; source "$_srl"
+    while IFS= read -r _l; do
+        [[ "\$_l" =~ path:[[:space:]]*\"?([^\"]+)\"? ]] || continue
+        _p="\${BASH_REMATCH[1]//\\\${artifact_dir\}/\$_art}"; _p="\${_p//\\\${state_dir\}/\$_sd}"
+        case "\$_p" in *-result.json) stage_result_write "\$_p" pass "stand-in \$1" ;; *) printf 'stand-in %s\\n' "\$1" > "\$_p" ;; esac
+    done < "\${ZBUILD_STAGE_FILE:-/dev/null}"
+    return 0
+}
+P
+    done
+    zb_test_stages "$_root"
+}
