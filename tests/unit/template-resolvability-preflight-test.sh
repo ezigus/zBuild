@@ -54,9 +54,8 @@ _tpl_sha_before="$(shasum "$TEMPLATE_SH" | awk '{print $1}')"
 
 # ─── Fictitious-stage fixture plugins tree ───────────────────────────────────
 # `frobnicate` — a fictitiously-named stage. kind: tool keeps the manifest minimal
-# (agent kind would require requires.core: [redaction]). It declares provides.role
-# so resolve_stage_plugin resolves it role-first (ADR-042); the fixture template's
-# stage carries the same role.
+# (agent kind would require requires.core: [redaction]). Its stage file runs it
+# (ADR-078), so resolve_stage_plugin finds it through runs:.
 FIXROOT="$TEST_TEMP_DIR/plugins"
 mkdir -p "$FIXROOT/tool/frobnicate"
 cat > "$FIXROOT/tool/frobnicate/manifest.yaml" <<'EOF'
@@ -270,6 +269,18 @@ _runner_validate_leaf_resolvability _residual_leaves "$REAL_PLUGINS" >/dev/null 
 _residual_pf_rc=$?
 set -e
 assert_eq "SPEC-7: residual — swapped resolvable leaves still resolve (accepted, rc=0)" "0" "$_residual_pf_rc"
+
+# ─── SPEC-8: fail-closed — a stage whose binding names nothing is refused, even
+# when a plugin of the stage's own name exists (no fallback to it). The binding was
+# a role; it is now the stage file's runs: (ADR-078).
+mkdir -p "$FIXROOT/tool/spec8test"
+printf 'id: spec8test\nname: S8\nkind: tool\nversion: 0.0.1\nhooks:\n  run: spec8test_run\n' > "$FIXROOT/tool/spec8test/manifest.yaml"
+printf 'id: spec8test\nruns: ghost_plugin_s8\n' > "$ZBUILD_STAGES_ROOT/spec8test.yaml"
+yaml_cache_flush   # the plugin index was read before spec8test existed
+_active_s8=(spec8test)
+set +e; _spec8_out="$(_runner_validate_leaf_resolvability _active_s8 "$FIXROOT" 2>&1)"; _spec8_rc=$?; set -e
+assert_eq "[SPEC-8] fail-closed: runs: names no plugin, a plugin of the stage's name exists → rc=1" "1" "$_spec8_rc"
+assert_contains "[SPEC-8] fail-closed error output names the plugin it runs" "$_spec8_out" "ghost_plugin_s8"
 
 # ─── SPEC-9 (#2482, ADR-001): every stage declares its own two-letter id prefix.
 # On #1805 run 42293991602 a SPEC and a requirement could take the same code,

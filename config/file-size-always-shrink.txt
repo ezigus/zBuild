@@ -13,7 +13,7 @@
 678|core/pipeline/verdict.sh
 650|core/plugin-registry/manifest-validation.sh
 1981|core/router/route.sh
-506|plugins/agent/validate/tests/validate-test.sh
+509|plugins/agent/validate/tests/validate-test.sh
 644|scripts/lib/artifact-render.sh
 1592|scripts/lib/cleanup.sh
 502|scripts/lib/llm-agent.sh

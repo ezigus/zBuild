@@ -10,6 +10,8 @@
 # SPEC-5: ZBUILD_PLATFORM stays "generic" for every stage (platform not hijacked).
 # SPEC-6: review-lens's _review_lens_id() reads the lens from the stage's own
 #         file (config.lens): the same lens-<lens>.json names as before.
+# SPEC-9: the lens a stage is does not depend on its result file (#1840's v2
+#         migration): a v2 result already on disk, naming another lens, changes nothing.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -109,6 +111,18 @@ for _el in "${_LENSES[@]}"; do
         source "$1/plugins/agent/review-lens/plugin.sh"
         _review_lens_id' _ "$REPO_ROOT")"
     assert_eq "[SPEC-6] stage lens-$_el: _review_lens_id() is '$_el'" "$_el" "$_resolved"
+done
+
+# ─── SPEC-9 [guard/#1840]: the lens is the stage file's, not its result's ──
+print_test_section "SPEC-9: a v2 result on disk does not change which lens a stage is"
+_s9_art="$TEST_TEMP_DIR/s9-artifacts"; mkdir -p "$_s9_art"
+for _el in "${_LENSES[@]}"; do
+    printf '{"result_contract":3,"outcome":"pass","lens":"not-%s"}\n' "$_el" > "$_s9_art/lens-$_el.json"
+    _id_v2="$(ZBUILD_CURRENT_STAGE="lens-$_el" ZBUILD_ARTIFACT_DIR="$_s9_art" bash -c '
+        source "$1/scripts/lib/helpers.sh"
+        source "$1/plugins/agent/review-lens/plugin.sh"
+        _review_lens_id' _ "$REPO_ROOT")"
+    assert_eq "[SPEC-9] stage lens-$_el is still lens '$_el' with a v2 result on disk" "$_el" "$_id_v2"
 done
 
 cleanup_test_env

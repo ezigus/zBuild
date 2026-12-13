@@ -24,7 +24,7 @@
 # SPEC-21: dry-run writes result_contract=2, verdict=healthy, disposition=complete,
 #          reason present, data={}; schema_version absent
 # SPEC-22: manifest outputs validate_result with primary: true
-# SPEC-23: manifest provides.role declares validate_agent
+# SPEC-23: the validate stage runs the validate plugin (was provides.role: validate_agent; ADR-078)
 # SPEC-24: manifest provides.events declares exactly validate.input.missing
 #          and validate.probe.failed
 # SPEC-25: manifest hooks block declares only run (no cleanup hook)
@@ -341,6 +341,9 @@ else
         "${_s22_stanza:-absent}"
 fi
 
+
+# SPEC-23: the validate stage runs the validate plugin (was provides.role; roles are gone, ADR-078)
+assert_eq "[SPEC-23] the validate stage's file runs the validate plugin" "validate" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/validate.yaml")"
 
 # ---------------------------------------------------------------------------
 # SPEC-24: manifest provides.events declares exactly validate.input.missing

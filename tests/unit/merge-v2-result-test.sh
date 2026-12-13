@@ -2,7 +2,7 @@
 # tests/unit/merge-v2-result-test.sh
 # Contract v2 result assertions for the merge plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-1]  manifest provides declares result_contract:3, role:merge_executor
+#   [SPEC-1]  manifest provides declares result_contract:3; the merge stage runs the merge plugin (was role:merge_executor; ADR-078)
 #   [SPEC-2]  merge/config valid_verdicts updated to [pass, error]
 #   [SPEC-3]  merge-result.json carries result_contract:3, verdict=pass, disposition:complete, reason
 #   [SPEC-4]  merge-result.json carries result_contract:3, verdict=pass, data.mode=pr_fallback on fallback paths
@@ -47,6 +47,7 @@ print_test_section "SPEC-1: manifest provides declares result_contract:3, role:m
 
 _prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$MERGE_MANIFEST_CODE" || echo '')"
 assert_eq "[SPEC-1] manifest provides.result_contract is 3 (#2366)" "3" "$_prov_rc"
+assert_eq "[SPEC-1] the merge stage's file runs the merge plugin" "merge" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/merge.yaml")"
 
 
 # ─── SPEC-2: a contract-3 stage declares no verdict words (#2366) ───────────

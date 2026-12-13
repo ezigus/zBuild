@@ -18,7 +18,7 @@
 # SPEC-14 [#1846/SPEC-14]: all three valid verdicts exercised with v2-shaped result
 # SPEC-15 [#1846/SPEC-15]: manifest has no config.router block; manifest_router_knob returns empty
 # SPEC-16 [#1846/SPEC-16]: manifest outputs.deploy_result retains primary: true
-# SPEC-17 [#1846/SPEC-17]: manifest provides.role = deploy_agent; provides.events = exactly 6 events (4 + deploy.input.refused, deploy.result.unwritable)
+# SPEC-17 [#1846/SPEC-17]: the deploy stage runs the deploy plugin (was provides.role; ADR-078); provides.events = exactly 6 events (4 + deploy.input.refused, deploy.result.unwritable)
 # SPEC-18 [#1846/SPEC-18]: manifest hooks block declares only run; no cleanup entry
 # SPEC-19 [#1846/SPEC-19]: dry-run carries verdict=deployed, disposition=complete, reason present
 # SPEC-20 [#1846/SPEC-20]: deploy-release fails → ITS disposition reaches the engine (deploy-release-interface-test.sh)
@@ -199,7 +199,8 @@ else
 fi
 
 # ---------------------------------------------------------------------------
-# SPEC-17 [#1846/SPEC-17]: manifest provides.role = deploy_agent;
+# SPEC-17 [#1846/SPEC-17]: the deploy stage runs the deploy plugin (was
+#                          provides.role = deploy_agent; roles are gone, ADR-078);
 #                          provides.events = exactly the declared events
 #                          (six since review #2219: deploy.input.refused (R7) and
 #                          deploy.result.unwritable (R6) joined the original four)
@@ -218,6 +219,7 @@ for _ev in "deploy.gate.missing" "deploy.input.missing" "deploy.input.refused" "
 done
 _s17_count="$(grep -c '^[[:space:]]*-' <<< "$_s17_events" 2>/dev/null || true)"
 assert_eq "[#1846/SPEC-17] manifest provides.events declares exactly 6 events" "6" "$_s17_count"
+assert_eq "[#1846/SPEC-17] the deploy stage's file runs the deploy plugin" "deploy" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy.yaml")"
 
 # ---------------------------------------------------------------------------
 # SPEC-18 [#1846/SPEC-18]: manifest hooks block declares only run; no cleanup

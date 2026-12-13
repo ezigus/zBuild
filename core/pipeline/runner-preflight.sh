@@ -98,7 +98,9 @@ _runner_validate_leaf_resolvability() {
     fi
     local -n _stages="${_arr_name}"
     local _leaf _ok=1
-    for _leaf in "${_stages[@]+"${_stages[@]}"}"; do
+    # The always-run stages too: one that cannot run would surface only as an
+    # event at the run's end, after nothing was released or saved (ADR-078).
+    for _leaf in "${_stages[@]+"${_stages[@]}"}" ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"}; do
         [[ -z "$_leaf" ]] && continue
         # A loop or map is a mechanism, not a stage (ADR-078): a loop's members
         # are already in the list; a map's stages are checked by their names.

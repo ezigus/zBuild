@@ -3,7 +3,7 @@
 # the pr-delivery plugin (issue #1844).
 #
 # SPEC coverage:
-#   [#1844/SPEC-1]  manifest: result_contract:2, valid_verdicts, events, role, primary, hooks
+#   [#1844/SPEC-1]  manifest: result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery
 #   [#1844/SPEC-2]  missing state_file → rc=1, pr-result.json verdict=error/misconfigured
 #   [#1844/SPEC-3]  a review that did not pass (its loop unpassed, #2611) never blocks delivery
 #   [#1844/SPEC-4]  dry-run → rc=0, verdict=pass, disposition=complete
@@ -42,11 +42,11 @@ PR_MANIFEST="$REPO_ROOT/config/stages/pr.yaml"
 PR_MANIFEST_CODE="$REPO_ROOT/plugins/agent/pr-delivery/manifest.yaml"   # its code (ADR-078 §2)
 PR_PLUGIN="$REPO_ROOT/plugins/agent/pr-delivery/plugin.sh"
 
-# ─── SPEC-1: manifest provides declares result_contract:2, valid_verdicts, events ─
-print_test_section "SPEC-1: manifest provides declares result_contract:2, valid_verdicts, events, role, primary, hooks"
+print_test_section "SPEC-1: manifest provides declares result_contract, no valid_verdicts, events, primary, hooks; the pr stage runs pr-delivery"
 
 _prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$PR_MANIFEST_CODE" || echo '')"
 assert_eq "[#1844/SPEC-1] manifest provides.result_contract is 3" "3" "$_prov_rc"
+assert_eq "[#1844/SPEC-1] the pr stage's file runs pr-delivery (was role: pr; ADR-078)" "pr-delivery" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/pr.yaml")"
 
 # #2366: a contract-3 stage declares no verdict words.
 assert_eq "[#1844/SPEC-1] manifest declares no valid_verdicts (#2366)" "0" \

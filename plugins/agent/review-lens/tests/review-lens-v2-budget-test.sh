@@ -291,9 +291,12 @@ else
         "comment absent"
 fi
 
-# ─── SPEC-20 [guard]: manifest provides.role == review_lens ──────────────────
-# ADR-040 role-binding contract (#1704): provides.role was declared in v1 and
-# must survive the v2 migration unchanged. The resolver reads this field at runtime.
+# ─── SPEC-20 [guard]: every lens stage runs review-lens ────────────────────
+# Was provides.role == review_lens (ADR-040, #1704); roles are gone, each lens
+# stage's file names its code (ADR-078).
+for _s20 in security performance red-team correctness tests scope sre rules; do
+    assert_eq "[SPEC-20] the lens-$_s20 stage's file runs review-lens" "review-lens" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/lens-$_s20.yaml")"
+done
 
 # ─── SPEC-21 [guard]: manifest provides.events declares exactly three events ─
 # ADR-001 §"Declared events" (#1717): provides.events was introduced in #1717

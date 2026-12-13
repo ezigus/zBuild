@@ -2,7 +2,7 @@
 # tests/unit/deploy-release-v2-result-test.sh
 # Contract v2 result assertions for the deploy-release plugin (issue #1849).
 # SPEC coverage:
-#   [SPEC-15] manifest provides declares result_contract:3 (role:deploy_release_executor,
+#   [SPEC-15] manifest provides declares result_contract:3 (the stage runs deploy-release, ADR-078;
 #             events retained; valid_verdicts already correct and unchanged)
 #   [SPEC-16] deploy-result.json carries result_contract:3, disposition, reason on every
 #             exit path (dry-run, tag success, tag failure, push failure, state_file-absent)
@@ -13,7 +13,7 @@
 #   [SPEC-23] deploy-result.json verdict=deployed and rc=0 on git tag+push success path
 #   [SPEC-24] tier_default:T0, no router: block
 #   [SPEC-25] outputs.deploy_result retains primary: true after v2 migration
-#   [SPEC-27] provides retains role:deploy_release_executor and events after result_contract:3 added
+#   [SPEC-27] the stage still runs deploy-release, and provides keeps its events, after result_contract:3
 #   [SPEC-28] hooks section has only run:, no cleanup:
 set -uo pipefail
 
@@ -43,6 +43,7 @@ print_test_section "SPEC-15: manifest provides declares result_contract:3 (role/
 
 _s15_prov_rc="$(awk '/^provides:/{f=1} f && /result_contract:/{print $2; exit}' "$DR_CODE" || echo '')"
 assert_eq "[SPEC-15] manifest provides.result_contract is 3 (#2366)" "3" "$_s15_prov_rc"
+assert_eq "[SPEC-15] the deploy-release stage's file runs deploy-release (was role:deploy_release_executor; ADR-078)" "deploy-release" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy-release.yaml")"
 
 
 # #2366: a contract-3 stage declares no verdict words
@@ -67,7 +68,8 @@ _has_primary="$(grep -v '^#' "$DR_MANIFEST" | grep -c 'primary:[[:space:]]*true'
     || assert_fail "[SPEC-25] manifest has primary: true on deploy_result output" "missing"
 
 # ─── SPEC-27: provides retains role and events after result_contract:3 added ─
-print_test_section "SPEC-27: provides retains role:deploy_release_executor and events after result_contract:3"
+print_test_section "SPEC-27: the stage still runs deploy-release, and provides keeps its events, after result_contract:3"
+assert_eq "[SPEC-27] the deploy-release stage's file still runs deploy-release" "deploy-release" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/deploy-release.yaml")"
 
 
 _ev_complete="$(awk '/^provides:/{f=1} f && /deploy\.release\.complete/{print; exit}' "$DR_CODE" || echo '')"

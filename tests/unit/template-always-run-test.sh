@@ -106,8 +106,34 @@ _rc=0
 load_template "$_tpl_bad" >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-4] undefined always_run member is refused" "1" "$_rc"
 
-# ADR-078: roles are gone. A member is a stage; one with no stage file is
-# refused before the run starts (tests/unit/stage-files-test.sh SF4).
+# A member the run cannot run (no stage file, so no plugin) is refused before
+# the run starts, as a section with no roles: was (ADR-078: roles are gone). At
+# the run's end it would only be an event, after nothing was released or saved.
+# shellcheck source=../../core/pipeline/dispatch.sh
+source "$REPO_ROOT/core/pipeline/dispatch.sh"
+# shellcheck source=../../core/pipeline/runner.sh
+source "$REPO_ROOT/core/pipeline/runner.sh"
+export ZBUILD_STAGES_ROOT="$TEST_TEMP_DIR/stages"; mkdir -p "$ZBUILD_STAGES_ROOT" "$TEST_TEMP_DIR/plugins/tool/alpha"
+printf 'id: alpha\nname: A\nkind: tool\nversion: 0.0.1\nhooks:\n  run: alpha_run\n' > "$TEST_TEMP_DIR/plugins/tool/alpha/manifest.yaml"
+printf 'id: alpha\nruns: alpha\n' > "$ZBUILD_STAGES_ROOT/alpha.yaml"
+_tpl_nofile="$TEST_TEMP_DIR/nofile.yaml"
+_write_tpl "$_tpl_nofile" 'flow:
+  - alpha
+
+always_run:
+  - ar-ghost
+
+alpha:
+  gate: auto
+
+ar-ghost:
+  gate: auto
+'
+load_template "$_tpl_nofile" >/dev/null 2>&1 || true
+_flow=(alpha); _rc=0
+_out="$(_runner_validate_leaf_resolvability _flow "$TEST_TEMP_DIR/plugins" 2>&1)" || _rc=$?
+assert_exit_code "[SPEC-4] an always_run member with no stage file refuses the run before it starts" "1" "$_rc"
+assert_contains "[SPEC-4] ...naming it" "$_out" "stage ar-ghost has no stage file"
 
 # ─── [SPEC-5][change] order is preserved, and both list forms parse ─────────
 # Order matters: ADR-059 §3 puts `persist` after `release` deliberately, so that

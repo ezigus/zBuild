@@ -20,7 +20,7 @@ A manifest keeps `id`, `name`, `kind`, `version`, `hooks`, `requires`, `provides
 
 ### §3 — Templates name stages; roles are gone
 
-A template names stages. The engine finds a stage's code through its stage file's `runs:`. A template stage that gives `roles:` is refused, naming the stage. A template names each stage once — in its flow, a map or `always_run` — by a stage name (letters, digits, `-`, `_`); a stage listed twice, or a name that is not one, refuses the template. A stage with no stage file, and a `runs:` naming no plugin, each refuse the dispatch, named.
+A template names stages. The engine finds a stage's code through its stage file's `runs:`. A template stage that gives `roles:` is refused, naming the stage. A template names each stage once — in its flow, a map or `always_run` — by a stage name (letters, digits, `-`, `_`); a stage listed twice, or a name that is not one, refuses the template. A stage with no stage file, and a `runs:` naming no plugin, each refuse the dispatch, named, and never fall back to a plugin of the stage's name; an always-run stage that cannot run refuses the run before it starts, since at the run's end nothing would be released or saved.
 
 ### §4 — Two stages may run one plugin
 
@@ -41,7 +41,7 @@ A `map` lists stage names in `elements:` and runs them at once, each dispatched 
 ## Enforced by
 - §1 → `tests/unit/stage-files-test.sh` SF1 (a stage's file by its name), SF7 (the lint: a template stage with no stage file, a map's and an always-run one too; a stage file whose id is not its name; one a manifest's checks refuse; a `runs:` the engine cannot read)
 - §2 → `tests/unit/stage-files-test.sh` SF7 (the lint: a manifest holding a stage's key or giving a role); `tests/unit/stage-prompt-contract-test.sh` R2 (what the code may do, from its manifest, given its stage file); `tests/unit/lifecycle-testfile-deny-role-test.sh` SPEC-3 (a plugin's outputs no stage runs are denied to the stages)
-- §3 → `tests/unit/stage-files-test.sh` SF2 (the code through `runs:`), SF4, SF5 (no stage file; `runs:` naming no plugin), SF6 (a template giving `roles:` refused), SF11 (each stage once, by a stage name); `tests/integration/core-pipeline-runner-test.sh` Test 9 (a stage that cannot run, or a map listing one, ends the run saying why)
+- §3 → `tests/unit/stage-files-test.sh` SF2 (the code through `runs:`), SF4, SF5 (no stage file; `runs:` naming no plugin), SF6 (a template giving `roles:` refused), SF11 (each stage once, by a stage name); `tests/unit/template-always-run-test.sh` SPEC-4 (an always-run stage with no stage file refuses the run before it starts); `tests/unit/template-resolvability-preflight-test.sh` SPEC-8 (no fallback to a plugin of the stage's name); `tests/integration/core-pipeline-runner-test.sh` Test 9 (a stage that cannot run, or a map listing one, ends the run saying why)
 - §4 → `tests/unit/stage-files-test.sh` SF3 (two stages running one plugin, each its own records identity), SF8 (the lens from the stage file; its files its stage's)
 - §5 → `tests/unit/stage-files-test.sh` SF9 (nothing reads a map element), SF10 (`over:`, `as:`, `persona:` refused), SF12 (a map's `fail_on`, `io` and time limit reach each stage it lists); `tests/integration/map-review-lenses-dispatch-test.sh` SPEC-1, SPEC-3 (the map lists the lens stages; each runs as itself); `tests/integration/call-limits-agree-test.sh` CL4 (the map's router reaches each stage it lists); `tests/unit/runner-unit-test.sh` Section 11b (the dry-run plan and the contract check see a map's stages)
 

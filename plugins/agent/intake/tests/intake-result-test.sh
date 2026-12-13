@@ -284,7 +284,9 @@ else
         "${_s11_hooks_section:-absent}"
 fi
 
-# ─── SPEC-12 [guard]: manifest provides.role: intake ─────────────────────────
+# ─── SPEC-12 [guard]: the intake stage runs the intake plugin ───────────────
+# Was provides.role: intake; roles are gone, the stage file names its code (ADR-078).
+assert_eq "[#1837/SPEC-12] the intake stage's file runs the intake plugin" "intake" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/intake.yaml")"
 
 # ─── SPEC-13 [guard]: manifest provides.events lists intake's own events ─────
 # #2367: the branch events moved to the engine (pipeline.branch.*).
