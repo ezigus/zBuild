@@ -10,12 +10,13 @@ _ZBUILD_RUN_STATUS_TEXT_LOADED=1
 # rsc_row_word_v <var> <state_dir> <stage> <verdict> <rc> <summary> — a closed
 # try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A
 # try that broke keeps its own word and exit code. One that finished — judged
-# pass or fail, or ran again for what it found (`unusable` with records or
-# findings shown, or `complete`: run again for a finding waiting on it) — is "failed — waiting on it: <ids>" when something open
-# waits on its stage (or on one in it, a loop), or failed saying why when the
-# records cannot be read, else "finished" (audit C2's one rule): its own pass
-# or fail is never shown. An id no saved copy holds is counted, not named, and
-# _RSC_RECORDS_UNSAVED=1 so the row is drawn again.
+# pass or fail, ran again for what it found (`unusable` with records or
+# findings shown), or ran again for a finding waiting on it (`complete`) — is
+# "failed — waiting on it: <ids>" when something open waits on its stage (or
+# on one in it, a loop), failed saying why when the records cannot be read,
+# else "finished" (audit C2's one rule): its own pass or fail is never shown.
+# An id no saved copy holds is counted, not named, and _RSC_RECORDS_UNSAVED=1
+# so the row is drawn again.
 rsc_row_word_v() {
     local -n _rww="$1"
     local _w_sd="$2" _w_st="$3" _w_v="$4" _w_rc="$5" _w_sm="$6" _w_l _w_id _w_sv="" _w_names="" _w_new=0 _w_ids _w_f
@@ -45,7 +46,7 @@ rsc_row_word_v() {
         [[ -n "$_w_l" ]] || continue
         for _w_id in ${_w_l#* }; do [[ "$_w_ids" == *" $_w_id "* ]] && { _w_id="${_w_l%% *}"; break; }; _w_id=""; done
         [[ -n "$_w_id" ]] || continue
-        if [[ "$_w_sv" =~ \"id\"[[:space:]]*:[[:space:]]*\"${_w_id}\" ]]; then _w_names+="${_w_names:+, }$_w_id"
+        if [[ "$_w_sv" =~ \"id\"[[:space:]]*:[[:space:]]*\""$_w_id"\" ]]; then _w_names+="${_w_names:+, }$_w_id"
         else _w_new=$((_w_new + 1)); fi
     done <<< "$_ZB_LW_WAITS"
     if (( _w_new )); then

@@ -176,7 +176,7 @@ _ev() {   # <type> <ts> <data> — the event bus's envelope (core/event-bus): se
         '{ts:$ts, run_id:"run-c4", issue:1, type:$t, plugin:"", kind:"", data:$d, schema_version:1, stage:$d.stage, seq:"2"}'
 }
 for _d in '{"stage":"intake","reason":"no_plugin"}' '{"stage":"intake","verdict":"pass","reason":"stage_open:intake"}' \
-          '{"stage":"intake","reason":"contract_violation:missing_reason"}'; do
+          '{"stage":"intake","reason":"contract_violation:missing_reason"}' '{"stage":"intake","rc":"1"}'; do
     _evs="$(_ev plugin.run.start 2026-12-13T12:00:00.000Z '{"stage":"intake","seq":"2"}')"$'\n'"$(_ev stage.fail 2026-12-13T12:01:00.000Z "$_d")"
     printf '%s\n' "$_evs" > "$T/ev.jsonl"
     _m="$(rsc_rows_json "$T/ev.jsonl")"
