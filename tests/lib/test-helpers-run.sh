@@ -219,7 +219,7 @@ ${fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
     mkdir -p "\$_art"
     source "$_srl"
-    stage_result_write "\$_art/${id}-result.json" "$_outcome" "mock $id"
+    stage_result_write "\$_art/\${ZBUILD_CURRENT_STAGE:-$id}-result.json" "$_outcome" "mock $id"
     return $exit_code
 }
 EOF
@@ -423,7 +423,7 @@ assert_event_emitted() {
 zb_test_stage_shown() {
     local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
     # As the engine runs it: that stage is the one being run (ADR-078).
-    local ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""; export ZBUILD_CURRENT_STAGE
+    local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
     case "$1" in
         build) _build_msg_v m "$art" ;;
         test-author) _ta_msg_v m "$art" ;;

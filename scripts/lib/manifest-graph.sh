@@ -59,15 +59,8 @@ manifest_graph_is_cycle_feedback_source() {
 manifest_graph_probe_sentinel() {
     local manifest="$1"
     [[ ! -f "$manifest" ]] && return 1
-    local id
-    id="$(awk '
-        /^id:[[:space:]]*/ {
-            sub(/^id:[[:space:]]*/, "")
-            sub(/[[:space:]]*#.*/, "")
-            gsub(/^["'"'"']|["'"'"']$/, "")
-            if ($0 != "") { print; exit }
-        }
-    ' "$manifest" 2>/dev/null)"
+    local id=""   # read by the shell, as the id reader below reads it (ADR-065 §5)
+    _mgraph_stage_id_v id "$manifest" 2>/dev/null || true
     [[ -z "$id" ]] && return 2
     return 0
 }

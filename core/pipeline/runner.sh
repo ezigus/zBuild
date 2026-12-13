@@ -330,11 +330,9 @@ main() {
         # #1826: _TPL_STAGES is an ARRAY and so cannot be exported, but the `map:`
         # arm dispatches through a generated standalone script that inherits only
         # the environment. This scalar is the resolved flow that script needs to
-        # build the producer index. Flag-gated: unset by default.
-        if true; then
-            local -a _rn_flow=(); template_flow_stages_v _rn_flow
-            export ZBUILD_INPUTS_FLOW="${_rn_flow[*]}"
-        fi
+        # build the producer index. A map stands for its stages (ADR-078 §5).
+        local -a _rn_flow=(); template_flow_stages_v _rn_flow
+        export ZBUILD_INPUTS_FLOW="${_rn_flow[*]}"
         info "merge_policy: ${_TPL_MERGE_POLICY:-auto_unless_flagged}"
         # ADR-047 §5: resolvability preflight — the sole membership fence (the old
         # hardcoded-roster fence is deleted, #1299). Every leaf in the resolved
@@ -383,7 +381,7 @@ main() {
     {
         local _cv_state_file_pf="${ZBUILD_STATE_FILE:-${ZBUILD_STATE_DIR:-${ZBUILD_STATE_ROOT:-$HOME/.zbuild/state}}/pipeline-state.json}"
         local _cv_stages_nl=""
-        printf -v _cv_stages_nl '%s\n' "${active_stages[@]}"
+        printf -v _cv_stages_nl '%s\n' ${_rn_flow[@]+"${_rn_flow[@]}"}
         if ! _contract_validate_pipeline "$_cv_stages_nl" "$plugins_root" "$_cv_state_file_pf"; then
             error "Pre-flight contract validation failed (ZBUILD_CONTRACT_VALIDATOR=${ZBUILD_CONTRACT_VALIDATOR:-warn}). See above."
             # #525: pre-flight failure is a pipeline terminal — emit the
@@ -472,8 +470,7 @@ main() {
     if $dry_run; then
         info "Pipeline plan (dry-run, template=$template) — issue=${issue:-} goal=${goal:-}"
         local stage plugin_dir
-        for stage in "${active_stages[@]}"; do
-            # ADR-078: the plugin the stage's file names (display only).
+        for stage in ${_rn_flow[@]+"${_rn_flow[@]}"}; do   # the plugin its stage file names
             if zb_stage_plugin_dir_v plugin_dir "$stage" "$plugins_root"; then
                 printf "  stage: %-20s → plugin: %s\n" "$stage" "${plugin_dir##*/}"
             else
@@ -2214,7 +2211,7 @@ main() {
                     # #1850: an empty dimension returns 0 (outcome `empty`).
                     if [[ $_rc -ne 0 ]]; then
                         _set_pipeline_status "$state_file" "failed"
-                        eb_emit_event "pipeline.end" "status=failed" "map=$_mg_id" \
+                        eb_emit_event "pipeline.end" "status=failed" "map=$_mg_id" "reason=${_ZB_STAGE_WHY:-the map did not run}" \
                             "run_id=$_runner_run_id" "issue=$_runner_issue"
                         _render_pipeline_end "failed"
                         _runner_ended=true
@@ -2506,7 +2503,7 @@ main() {
             _update_stage_status "$state_file" "$stage" "failed"
             _set_pipeline_status "$state_file" "interrupted"
             eb_emit_event "stage.fail" "stage=$stage" "reason=no_plugin"
-            eb_emit_event "pipeline.end" "status=failed" "stage=$stage" \
+            eb_emit_event "pipeline.end" "status=failed" "stage=$stage" "reason=$_ZB_STAGE_WHY" \
                 "run_id=$_runner_run_id" "issue=$_runner_issue"
             _render_pipeline_end "failed" "$stage"
             _runner_ended=true

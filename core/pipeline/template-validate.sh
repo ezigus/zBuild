@@ -3,6 +3,29 @@
 # Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 
+# _tpl_validate_stage_names — ADR-078 §3: a template names each stage once, by
+# a stage name. A name becomes part of variable names (_TPL_*_<stage>), so it
+# is checked before any is made; a stage listed twice (the flow, a map,
+# always_run) would take one place's settings over the other's.
+_tpl_validate_stage_names() {
+    local _vn_g _vn_s _vn_v; local -a _vn_all=() _vn_el=(); local -A _vn_seen=()
+    _vn_all=(${_TPL_STAGES[@]+"${_TPL_STAGES[@]}"} ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"})
+    for _vn_g in ${_TPL_MAP_GROUPS[@]+"${_TPL_MAP_GROUPS[@]}"}; do
+        _vn_v="_TPL_MAP_ELEMENTS_${_vn_g//-/_}"
+        IFS=, read -r -a _vn_el <<< "${!_vn_v:-}"
+        _vn_all+=(${_vn_el[@]+"${_vn_el[@]}"})
+    done
+    for _vn_s in ${_vn_all[@]+"${_vn_all[@]}"}; do
+        if [[ ! "$_vn_s" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]]; then
+            error "load_template: '$_vn_s' is not a stage name (letters, digits, - and _)"; return 1
+        fi
+        if [[ -n "${_vn_seen[$_vn_s]:-}" ]]; then
+            error "load_template: stage '$_vn_s' is listed more than once: a template names each stage once (the flow, a map or always_run)"; return 1
+        fi
+        _vn_seen[$_vn_s]=1
+    done
+}
+
 # ─── _tpl_validate_cycles — enforce ADR-021 invariants ───────────────────────
 # - stages[] is contiguous subsequence of canonical (_TPL_STAGES) order
 # - max_iterations integer 1..10 (REQUIRED)

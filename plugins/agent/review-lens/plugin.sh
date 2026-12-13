@@ -80,7 +80,7 @@ review_lens_run() {
     local state_file="${2:-}"
     if [[ -z "$state_file" ]]; then
         error "review_lens_run: state_file argument required"
-        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/lens-$(_review_lens_id)-summary.md}" "review-lens" "error" \
+        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/${1:-review-lens}-summary.md}" "review-lens" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 2
@@ -89,9 +89,10 @@ review_lens_run() {
     local artifact_dir="$state_dir/artifacts"
     mkdir -p "$artifact_dir"
 
-    local lens; lens="$(_review_lens_id)"
+    # Its files are its stage's (ADR-078 §4); config.lens picks only its charter.
+    local stage="${1:-${ZBUILD_CURRENT_STAGE:-review-lens}}" lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
-        _review_lens_write_result "$artifact_dir/lens-${1:-lens}.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
+        _review_lens_write_result "$artifact_dir/$stage.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
         return 0
     fi
 
@@ -102,7 +103,7 @@ review_lens_run() {
         "$lens" \
         "$(earlier_scope_manifest "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)" \
         "$(earlier_change_patch "${artifact_dir:-${artifacts_dir:-${art:-}}}" "${state_dir:-}" 2>/dev/null || true)" \
-        "$artifact_dir/lens-$lens.json" \
+        "$artifact_dir/$stage.json" \
         "$artifact_dir"
 }
 
@@ -121,7 +122,7 @@ _review_lens_run_inner() {
         return 2
     fi
     mkdir -p "$artifact_dir"
-    local summary="$artifact_dir/lens-${lens}-summary.md" rec="${out%.json}-records.json" px="" by="" sf=""
+    local summary="${out%.json}-summary.md" rec="${out%.json}-records.json" px="" by="" sf=""
     _rl_prefix_v px "$lens"; _rl_by_v by "$lens"; _rl_stage_file_v sf "$lens"
     # Its stage file is what the router, its personas and its calls read too.
     [[ -n "$sf" ]] && local -x ZBUILD_STAGE_FILE="$sf"

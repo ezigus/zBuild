@@ -618,8 +618,7 @@ load_template() {
                "_TPL_STAGE_IO_DESTS_${_ar_safe}" "_TPL_STAGE_IO_TAIL_${_ar_safe}"
     done < <(_tpl_parse_always_run "$template_file")
 
-    _tpl_map_stage_settings
-
+    _tpl_validate_stage_names && _tpl_map_stage_settings || return 1
     _tpl_validate_cycles || return 1
     _tpl_validate_parallel || return 1
     _tpl_build_dispatch_units || return 1

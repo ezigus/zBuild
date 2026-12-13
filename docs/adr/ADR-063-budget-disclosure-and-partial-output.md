@@ -1,6 +1,6 @@
 # ADR-063 — Stages are told their limits, and say when they hit them
 
-**Status:** Accepted, amended 2026-10-05 by #2032; amended 2026-11-27 (#2640: a cut-off try's row says what it kept; a try not run again says why); amended 2026-12-13 (ADR-078: a map member is a stage with its own paths).
+**Status:** Accepted, amended 2026-10-05 by #2032; amended 2026-11-27 (#2640: a cut-off try's row says what it kept; a try not run again says why); amended 2026-12-13 (ADR-078: a map member is a stage with its own paths); amended 2026-12-13 (ADR-078: a map's stage has its own limit marker).
 **Issue:** #2032
 **Amends:** ADR-054 §6 (vocabulary updated to `timed_out`/`out_of_turns` per #2187)
 **Amended:** 2026-11-11 (#2519) — the budget line no longer says a call that runs out of time returns nothing.
@@ -423,7 +423,7 @@ Enforced by `tests/unit/route-time-up-not-done-test.sh` T1–T5; `tests/unit/cal
 On #2533 run 45644128060 the lens group's wait for its members was the bare stage limit (1200 s), so it stopped red-team 9 s before its model call's grace ran out, and the lens was recorded `interrupted` — an outside signal — with its summary left from an earlier run.
 
 - **A map group waits the stage limit, the call grace and a margin** (`ZBUILD_CALL_GRACE_S`, as `plugin_hook_call` gives a stage, plus 30 s for its watchdog's TERM-then-KILL; `core/pipeline/strategies/map.sh`). Each member's own limits stop it first, and it records how it ended.
-- **A member the group's wait, or its own stage limit, stopped is `timed_out`**, not `interrupted`, when it recorded only a signal or nothing. Each element of a map group has its own limit marker and pid file (`stage_time_limit_marker_path`, keyed on `ZBUILD_MAP_ELEMENT`), so one element's limit stops only it and marks only it.
+- **A member the group's wait, or its own stage limit, stopped is `timed_out`**, not `interrupted`, when it recorded only a signal or nothing. Each stage a map lists is a stage of its own (ADR-078) with its own limit marker and pid file (`stage_time_limit_marker_path`, keyed on the stage), so one stage's limit stops only it and marks only it.
 - **A lens stopped by a signal writes its summary as well as its result**, with what it noted, marked partial — an earlier run's summary never stands for it.
 
 Enforced by `tests/unit/engine-combines-map-test.sh` M6 (the group's wait → timed_out), M7 (limit + grace + margin), M8 (an element's limit is its own); `plugins/agent/review-lens/tests/review-lens-partial-notes-test.sh` N8 (the summary is its own).

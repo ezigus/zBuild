@@ -120,6 +120,8 @@ _lints 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_ty
 assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind of config/records")"
 _lints 'records:' '  sees: [finding]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
 assert_eq "[M5] its reader is a file of the plugin it runs" "0|" "$_rc|$_o"
+_lints 'records:' '  sees: [finding]' '  reader: lib/missing.sh' 'outputs:' '  - id: s_result'
+assert_eq "[M5] ...and one that is not is named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: reader lib/missing.sh is not a file of the plugin")"
 unlink "$_fx/config/stages/st.yaml"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────

@@ -20,8 +20,14 @@
 #              or ZBUILD_REVIEW_LENS_ID, and nothing looks up a map element's persona
 # SF10 [change] a map that maps a value (over:, as:) or gives an element its
 #              own settings (persona:) is refused, saying a map lists stages
+# SF11 [change] a template names each stage once, by a stage name: a name
+#     that is not one, or a stage listed twice (in the flow, a map, a loop or
+#     always_run), refuses the template, naming it
+# SF12 [change] what a template sets on a map (fail_on, io, its time limit)
+#     is set on each stage it lists (ADR-078 §5)
 # SF8 [change] the lens a lens stage is comes from its stage file (config.lens),
-#     never from the environment (ADR-078 §4: `as:` is gone)
+#     never from the environment (ADR-078 §4: `as:` is gone), nor from the
+#     stage's name; the files it writes are its stage's, named by the stage
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -111,6 +117,32 @@ for _sf10 in over as persona; do
         "a map lists the stages it runs (elements:), each a stage with its own stage file"
 done
 
+print_test_section "SF11: each stage once, by a stage name"
+_sf11() {   # <name> <template body after flow:> — load it; _rc, _err
+    printf 'id: n\nname: N\ndefaults:\n  strategy: fanout\nflow:\n%s\n' "$2" > "$T/n-$1.yaml"
+    _TPL_STAGES=(); _TPL_CYCLES=(); _rc=0
+    ( load_template "$T/n-$1.yaml" >/dev/null 2>"$T/n-$1.err" ) || _rc=$?
+    _err="$(cat "$T/n-$1.err")"
+}
+export SF11_DIR="$T"
+_sf11 bad $'  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-scope\n    - x[$(touch $SF11_DIR/ran)]'
+assert_eq "[SF11] a map member that is no stage name is refused" "1" "$_rc"
+assert_eq "[SF11] ...and nothing in it runs" "no" "$([[ -e "$T/ran" ]] && echo yes || echo no)"
+assert_contains "[SF11] ...named" "$_err" "is not a stage name"
+_sf11 twice $'  - lens-scope\n  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-scope\n    - lens-sre'
+assert_eq "[SF11] a stage in the flow and a map is refused" "1" "$_rc"
+assert_contains "[SF11] ...named" "$_err" "stage 'lens-scope' is listed more than once"
+_sf11 twomaps $'  - m1\n  - m2\nm1:\n  type: map\n  elements:\n    - lens-scope\nm2:\n  type: map\n  elements:\n    - lens-scope'
+assert_eq "[SF11] a stage in two maps is refused" "1" "$_rc"
+_sf11 ok $'  - lens-sre\n  - lenses\nlenses:\n  type: map\n  elements:\n    - lens-scope\n    - lens-tests'
+assert_eq "[SF11] each stage once loads" "0" "$_rc"
+
+print_test_section "SF12: a map's settings are its stages'"
+printf 'id: s12\nname: S12\ndefaults:\n  strategy: fanout\nflow:\n  - lenses\nlenses:\n  type: map\n  timeout_s: 777\n  fail_on: [high, critical]\n  io:\n    tail_lines: 33\n  elements:\n    - lens-scope\n    - lens-sre\n' > "$T/s12.yaml"
+_sf12="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
+          printf '%s|%s|%s' "$_TPL_STAGE_FAIL_ON_lens_sre" "$_TPL_STAGE_IO_TAIL_lens_sre" "$_TPL_MAP_OF_lens_scope" )"
+assert_eq "[SF12] the map's fail_on and io reach its stage, which names its map (its time limit)" "high critical|33|lenses" "$_sf12"
+
 print_test_section "SF7: the lint holds stage files to the templates and the plugins"
 L="$T/lint-repo"; mkdir -p "$L/config/templates" "$L/config/stages" "$L/plugins/agent/p1" "$L/plugins/agent/p2"
 cat > "$L/config/templates/t.yaml" <<'EOF'
@@ -145,10 +177,34 @@ assert_contains "[SF7] ...a template stage with no stage file named" "$_out" "co
 assert_contains "[SF7] ...a map's stage too" "$_out" "config/stages/c.yaml: runs ghost, which is no plugin"
 assert_contains "[SF7] ...a manifest holding a stage's key" "$_out" "plugins/agent/p1/manifest.yaml: holds takes:, a stage's key; it goes in the stage's file"
 assert_contains "[SF7] ...a stage file whose id is not its name" "$_out" "config/stages/d.yaml: its id is e, not d"
-printf 'id: b\nruns: p2\n' > "$L/config/stages/b.yaml"; printf 'id: c\nruns: p2\n' > "$L/config/stages/c.yaml"
-printf 'id: d\nruns: p2\n' > "$L/config/stages/d.yaml"; printf 'id: p1\nkind: agent\n' > "$L/plugins/agent/p1/manifest.yaml"
+printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\n' p1 p1 > "$L/plugins/agent/p1/manifest.yaml"
+printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\n' p2 p2 > "$L/plugins/agent/p2/manifest.yaml"
+for _s in b c d; do printf 'id: %s\nruns: p2\n' "$_s" > "$L/config/stages/$_s.yaml"; done
 _out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"; _rc=$?
 assert_eq "[SF7] the same repository put right passes" "0" "$_rc"
+for _s in c d; do   # a map's stage, an always-run stage
+    mv "$L/config/stages/$_s.yaml" "$T/$_s.yaml.out"
+    _out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"
+    assert_contains "[SF7] ...$([[ $_s == c ]] && echo "a map's stage" || echo "an always-run stage") with no stage file is named" "$_out" "config/templates/t.yaml: stage $_s has no stage file (config/stages/$_s.yaml)"
+    mv "$T/$_s.yaml.out" "$L/config/stages/$_s.yaml"
+done
+# What the engine checked in a manifest it checks in a stage file, read with
+# the code it runs (validate_manifest): a router limit out of range.
+printf 'id: b\nruns: p2\nconfig:\n  router:\n    max_turns: 9999\n' > "$L/config/stages/b.yaml"
+_out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"; _rc=$?
+assert_eq "[SF7] a stage file a manifest's checks refuse fails" "1" "$_rc"
+assert_contains "[SF7] ...named, with the check's words" "$_out" "config/stages/b.yaml: config.router.max_turns must be an integer in 0..200"
+printf 'id: b\nruns: p2\n' > "$L/config/stages/b.yaml"
+# A role is gone for a stage (ADR-001, ADR-078 §3): a manifest a stage runs giving one fails.
+printf 'id: p2\nname: p2\nkind: tool\nversion: 0.0.1\nprovides:\n  role: builder\n' > "$L/plugins/agent/p2/manifest.yaml"
+_out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"
+assert_contains "[SF7] a manifest a stage runs giving a role is named" "$_out" "plugins/agent/p2/manifest.yaml: gives provides.role, which is gone for a stage"
+printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\n' p2 p2 > "$L/plugins/agent/p2/manifest.yaml"
+# runs: read as the engine reads it: a value it would not take fails here too.
+printf "id: b\nruns: 'p2'\n" > "$L/config/stages/b.yaml"
+_out="$(bash "$REPO_ROOT/scripts/lib/lint-stage-files.sh" "$L" 2>&1)"
+assert_contains "[SF7] a runs: the engine cannot read is named" "$_out" "config/stages/b.yaml: names no plugin it runs (runs:)"
+printf 'id: b\nruns: p2\n' > "$L/config/stages/b.yaml"
 assert_contains "[SF7] npm run lint runs it over the tree (#2615: never a test)" \
     "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "bash scripts/lib/lint-stage-files.sh"
 
@@ -156,6 +212,23 @@ print_test_section "SF8: a lens is its stage file's"
 _sf8="$( unset ZBUILD_STAGE_FILE ZBUILD_STAGES_ROOT; export ZBUILD_CURRENT_STAGE=lens-security ZBUILD_REVIEW_LENS_ID=tests
          source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1; _review_lens_id )"
 assert_eq "[SF8] lens-security is the security lens, whatever ZBUILD_REVIEW_LENS_ID says" "security" "$_sf8"
+# A stage named for no lens: lens-x is the security lens; with no id prefix
+# it reviews nothing, and says so in its own files, not lens-security's.
+_sr8="$TEST_TEMP_DIR/sf8-stages"; mkdir -p "$_sr8" "$TEST_TEMP_DIR/sf8/artifacts"
+sed -e 's/^id: lens-security$/id: lens-x/' -e '/^id_prefix:/d' -e 's/lens-security/lens-x/g' "$REPO_ROOT/config/stages/lens-security.yaml" > "$_sr8/lens-x.yaml"
+sed -e 's/^id: lens-security$/id: lens-y/' -e '/^  lens: /d' -e 's/lens-security/lens-y/g' "$REPO_ROOT/config/stages/lens-security.yaml" > "$_sr8/lens-y.yaml"
+: > "$TEST_TEMP_DIR/sf8/pipeline-state.json"
+_sf8x() {   # <stage> — the stage run as the engine runs it
+    ( unset ZBUILD_STAGE_FILE ZBUILD_ARTIFACT_DIR; export ZBUILD_STAGES_ROOT="$_sr8" ZBUILD_CURRENT_STAGE="$1"
+      source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" >/dev/null 2>&1
+      [[ "$2" == id ]] && { _review_lens_id; exit 0; }
+      review_lens_run "$1" "$TEST_TEMP_DIR/sf8/pipeline-state.json" >/dev/null 2>&1 )
+}
+assert_eq "[SF8] a stage whose name is no lens's is the lens its stage file names" "security" "$(_sf8x lens-x id)"
+_sf8x lens-x run; _sf8x lens-y run
+assert_eq "[SF8] ...and writes its own result, not the lens's" "yes|no" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x.json" ]] && echo yes || echo no)|$([[ -e "$TEST_TEMP_DIR/sf8/artifacts/lens-security.json" ]] && echo yes || echo no)"
+assert_eq "[SF8] ...and its own summary" "yes" "$([[ -s "$TEST_TEMP_DIR/sf8/artifacts/lens-x-summary.md" ]] && echo yes || echo no)"
+assert_eq "[SF8] a stage that names no lens says so in its own result" "misconfigured" "$(jq -r '.outcome // empty' "$TEST_TEMP_DIR/sf8/artifacts/lens-y.json" 2>/dev/null)"
 
 print_test_section "SF9: nothing names a map element"
 _sf9=""

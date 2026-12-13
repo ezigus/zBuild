@@ -47,7 +47,7 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 export STAGE_RESULT_LIB="$REPO_ROOT/scripts/lib/stage-result.sh"
 
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
     mock_plugin_factory "$id" agent "$rc" "" >/dev/null

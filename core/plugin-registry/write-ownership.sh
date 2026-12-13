@@ -32,17 +32,33 @@ _lc_other_outputs_deny() {
     _manifest_path_key own_n "${own%/}"
     _manifest_index_root_v idx_root "$root"
     # The index's own arrays, read in this shell: a `$( manifest_index_get )`
-    # per manifest was a subshell each, on every dispatch (ADR-065 §5).
+    # per manifest was a subshell each, on every dispatch (ADR-065 §5). Every
+    # stage file, then every plugin manifest: a plugin no stage runs (pr-open)
+    # keeps its outputs there (ADR-078 §2).
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue
         case "$f" in */tests/*) continue ;; esac
         [[ "$f" == "$own_n" ]] && continue
-        while IFS= read -r raw; do
-            [[ -n "$raw" ]] || continue
-            _registry_resolve_output_path_v resolved "$raw" "$state_dir" "$artifact_dir"
-            [[ -n "$resolved" ]] && _LC_DENY_OUT+="$resolved"$'\n'
-        done <<< "${_ZBUILD_MIDX["$f"$'\034'outputs.path]-}"
+        _lc_deny_paths "${_ZBUILD_MIDX["$f"$'\034'outputs.path]-}" "$state_dir" "$artifact_dir"
     done <<< "${_ZBUILD_MIDX_FILES[$idx_root]:-}"
+    # A plugin's manifest, read by the shell from a glob (no find a dispatch):
+    # only a plugin no stage runs declares outputs there; the one dispatched is skipped.
+    local proot="${ZBUILD_PLUGINS_ROOT:-${root%/config/stages}/plugins}" own_p="" outs
+    [[ -n "${ZBUILD_PLUGIN_DIR:-}" ]] && own_p="${ZBUILD_PLUGIN_DIR%/}/manifest.yaml"
+    for f in "$proot"/*/*/manifest.yaml; do
+        [[ -f "$f" && "$f" != "$own_p" ]] || continue
+        _lc_manifest_output_paths_v outs "$f" || continue
+        [[ -n "$outs" ]] && _lc_deny_paths "$outs" "$state_dir" "$artifact_dir"
+    done
+}
+
+_lc_deny_paths() {   # <paths, one a line> <state_dir> <artifact_dir> — resolved into _LC_DENY_OUT
+    local raw resolved
+    while IFS= read -r raw; do
+        [[ -n "$raw" ]] || continue
+        _registry_resolve_output_path_v resolved "$raw" "$2" "$3"
+        [[ -n "$resolved" ]] && _LC_DENY_OUT+="$resolved"$'\n'
+    done <<< "$1"
 }
 
 # _lc_repo_entries_deny <repo_root> — the repo's tracked top-level entries as
@@ -91,7 +107,9 @@ _lc_artifacts_left_deny() {
 
 # _lc_manifest_output_paths <manifest> — the `path:` values under `outputs:`,
 # read from the file itself: the stage's own manifest need not be in the index.
-_lc_manifest_output_paths() {
+_lc_manifest_output_paths() { local _mop; _lc_manifest_output_paths_v _mop "$1" || return; printf '%s' "$_mop"; }
+_lc_manifest_output_paths_v() {   # <var> <manifest> — appends one path a line
+    local -n _mo_out="$1"; _mo_out=""; shift
     [[ -f "$1" ]] || return 0
     [[ -r "$1" ]] || return 2
     # Read by the shell, rule for rule as the awk it replaced (ADR-065 §5): a
@@ -108,7 +126,7 @@ _lc_manifest_output_paths() {
             [[ "$v" =~ [\"\'][[:space:]]*$ ]] && v="${v%"${BASH_REMATCH[0]}"}"
         fi
         [[ "$v" =~ [[:space:]]+# ]] && v="${v%%"${BASH_REMATCH[0]}"*}"
-        printf '%s\n' "$v"
+        _mo_out+="$v"$'\n'
     done < "$1"
     return 0
 }

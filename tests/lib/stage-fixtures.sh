@@ -75,8 +75,9 @@ zb_test_stages() {
     done
     # A stub plugin stands for every repository stage that runs it (the eight
     # lens-<lens> stages run review-lens): their files, as shipped, take the
-    # stub's outputs.
-    local _sf _sr_runs
+    # stub's outputs, each under its own stage's name (the stub writes
+    # <stage>-result.json), and keep their own id prefix: two stages are two.
+    local _sf _sr_runs _px _t
     for _sf in "$_sr"/*.yaml; do
         _sr_runs="$(awk '/^runs:/{print $2; exit}' "$_sf")"
         [[ -n "$_sr_runs" ]] || continue
@@ -85,7 +86,15 @@ zb_test_stages() {
         cmp -s "$_m" "$_ZB_TSF_REPO/plugins/${_m#"$_root"/}" && continue
         _f="${_sf##*/}"; _f="${_f%.yaml}"; [[ "$_f" == "$_sr_runs" ]] && continue
         cmp -s "$_sf" "$_ZB_TSF_REPO/config/stages/$_f.yaml" || continue   # a test's own stays
+        _px="$(awk '/^id_prefix:/{print $2; exit}' "$_sf")"
         _zb_test_stage_write "$_m" "$_f" "$_sr_runs" "$_sr"
+        _t="$(<"$_sf")"; _t="${_t//"$_sr_runs-result.json"/"$_f-result.json"}"; _t="${_t//"id: ${_sr_runs//-/_}_result"/"id: ${_f//-/_}_result"}"
+        local _o="" _tl
+        while IFS= read -r _tl; do
+            [[ -n "$_px" && "$_tl" == id_prefix:* ]] && _tl="id_prefix: $_px"
+            _o+="$_tl"$'\n'
+        done <<< "$_t"
+        printf '%s' "$_o" > "$_sf"
     done
     export ZBUILD_STAGES_ROOT="$_sr"
 }

@@ -148,13 +148,13 @@ assert_contains "[OF4] ...named" "$_so" "deploy-result.json is not in the standa
 
 _good; cp "$A/out-records.json" "$TEST_TEMP_DIR/real-records.json"; rm -f "$A/out-records.json"; ln -s "$TEST_TEMP_DIR/real-records.json" "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a records file that is a link fails (a records file is a plain file)" "1" "$_src"
-_good; : > "$A/deploy-result.json"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; _of_scan
+_good; : > "$A/deploy-result.json"; sed -i.bak 's/    required: true/    required: false/' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"; _of_scan
 assert_eq "[OF4] a present output of a standard type that is empty fails, optional too" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"
 zb_test_stage_of "$P/manifest.yaml"
 _good; printf 'https://github.com/o/r/pull/12\0and more\n' > "$A/pr-url.txt"; _of_scan
 assert_eq "[OF4] a pull request address with a NUL and more after it fails" "1" "$_src"
-_good; sed -i.bak 's|    path: "${artifact_dir}/out-records.json"|    path: '"'"'${artifact_dir}/out-records.json'"'"'|' "$P/manifest.yaml"
+_good; sed -i.bak 's|    path: "${artifact_dir}/out-records.json"|    path: '"'"'${artifact_dir}/out-records.json'"'"'|' "$P/manifest.yaml"; zb_test_stage_of "$P/manifest.yaml"
 printf '{"records": "not a list"}\n' > "$A/out-records.json"; _of_guard
 assert_eq "[OF4] a single-quoted path is read as the presence check reads it" "1" "$_src"
 cp "$P/manifest.yaml.bak" "$P/manifest.yaml"

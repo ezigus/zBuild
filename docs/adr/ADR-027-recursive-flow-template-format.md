@@ -1,6 +1,6 @@
 # ADR-027: Recursive Flow Template Format
 
-**Status:** Accepted (flipped from Proposed in Wave 17-B / #703)
+**Status:** Accepted (flipped from Proposed in Wave 17-B / #703); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-06-05
 **Depends on:** ADR-013 (canonical stage list), ADR-016 (per-repository template resolution), ADR-020 (inter-stage data contract), ADR-021 v2 (pipeline cycle semantics)
 **Implemented by:** #703 (Wave 17-B template loader + validator), #704 (Wave 17-C migration of `config/templates/standard.yaml` + golden updates), #705 (Wave 17-D amendments to ADR-013 and ADR-016).
@@ -462,6 +462,11 @@ Superseded: §4's break-out contract and §5's loop conditions. A loop has no `e
 
 ## Enforced by
 
+- Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
 §5's op set went with the loop conditions (amendment 2026-12-12, audit C1).
 
 - Amendment 2026-12-12 (audit C1: no loop conditions) → `tests/integration/loop-ends-by-records-test.sh` LR6 (exit_when, until and abort_when are each refused at load, naming the key); `tests/unit/template-loader-recursive-flow-test.sh` SPEC-9 (ADR enforcement metadata)
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

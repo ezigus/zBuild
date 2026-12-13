@@ -111,7 +111,7 @@ _inputs_build_producer_index() {
     _IR_INDEX_KEY="$key"
     _IR_PRODUCER=(); _IR_PATHS=(); _IR_FORMAT=(); _IR_TYPE=(); _IR_READERS=""; _IR_READERS_TSV=""
     declare -F zb_manifest_records_reader_v >/dev/null 2>&1 || source "$_ZBUILD_IR_ROOT/scripts/lib/manifest-records.sh"
-    local stage manifest rec out_id out_path paths _rrel _rcr _rk _rp
+    local stage manifest out_id out_path paths _rrel _rcr _rk _rp
     while IFS= read -r stage; do
         [[ -z "$stage" ]] && continue
         _inputs_stage_manifest_v manifest "$stage" "$plugins_root" 2>/dev/null || true
@@ -134,9 +134,8 @@ _inputs_build_producer_index() {
         while IFS=$'\x1f' read -r _oi _op _ot _orq _opr _ofm; do
             [[ -n "$_oi" ]] && { _typs[$_oi]="$_ot"; _fmts[$_oi]="$_ofm"; }
         done <<< "$_orow"
-        while IFS= read -r rec; do
-            [[ -z "$rec" ]] && continue
-            out_id="${rec%%|*}"; out_path="${rec##*|}"
+        # The same rows give each output's id and path: no second read.
+        while IFS=$'\x1f' read -r out_id out_path _; do
             [[ -z "$out_id" || -z "$out_path" ]] && continue
             # First producer wins; a second is an OUTPUT_DUP the validator owns.
             [[ -n "${_IR_PRODUCER[$out_id]:-}" ]] && continue
@@ -149,7 +148,7 @@ _inputs_build_producer_index() {
             # one read (_registry_output_rows_v), not one read per output.
             _IR_FORMAT["$out_id"]="${_fmts[$out_id]:-}"
             _IR_TYPE["$out_id"]="${_typs[$out_id]:-}"
-        done < <(manifest_graph_get_outputs "$manifest")
+        done <<< "$_orow"
     done < <(_inputs_flow_stages)
 }
 

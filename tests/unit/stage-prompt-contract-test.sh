@@ -366,6 +366,10 @@ assert_not_contains "[R3] no call count is stated" "$ru" "one model call"
 ruw="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_ROUTER_MAX_TURNS=40 ZBUILD_ROUTER_MAX_ITERATIONS=6 \
        _stage_block_rules pc-writer "$STATE" "$PROOT/agent/pc-writer/manifest.yaml")"
 assert_not_contains "[R2] no read-only rule for a stage that writes the repository" "$ruw" "You may not change the repository"
+# Dispatch hands the block the stage's file (ADR-078); what its code may do is
+# its plugin's (capabilities stay in the manifest, §2).
+ruf="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_PLUGIN_DIR="$PROOT/agent/pc-writer" _stage_block_rules pc-writer "$STATE" "$(zb_test_stages_root)/pc-writer.yaml")"
+assert_not_contains "[R2] ...given its stage file, as dispatch gives it" "$ruf" "You may not change the repository"
 assert_contains "[R3] turns per call" "$ruw" "40 turns"
 assert_not_contains "[R3] no call count, whatever the stage's loop setting" "$ruw" "up to 6 model calls"
 rut="$(ZBUILD_CURRENT_STAGE=pc-gate ZBUILD_ROUTER_TIMEOUT=555 _stage_block_rules pc-gate "$STATE" "$PROOT/tool/pc-gate/manifest.yaml")"

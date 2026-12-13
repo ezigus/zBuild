@@ -211,7 +211,9 @@ _contract_validate_pipeline() {
         # stage gets every stage's latest output (ADR-068 §8), so a declaration
         # would promise something nothing reads. Refused, not ignored, so a
         # stage written for the old contract is told rather than misled.
-        if grep -qE '^inputs:' "$manifest" 2>/dev/null; then
+        local _cv_l _cv_in=0
+        while IFS= read -r _cv_l || [[ -n "$_cv_l" ]]; do [[ "$_cv_l" == inputs:* ]] && { _cv_in=1; break; }; done < "$manifest"
+        if (( _cv_in )); then
             violations+=("$stage|INPUTS_RETIRED|-|the manifest declares inputs:, which are retired — every stage gets every stage's latest output under Previous work (ADR-068 §8); remove the block")
             fail_count=$(( fail_count + 1 ))
         fi

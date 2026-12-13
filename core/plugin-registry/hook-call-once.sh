@@ -11,8 +11,7 @@ _plugin_hook_call_once() {
     shift 2
     local manifest="$plugin_dir/manifest.yaml"
     local plugin_sh="$plugin_dir/plugin.sh"
-    # ADR-078: the stage is its stage file; the manifest is the plugin's code.
-    local stage_file=""
+    local stage_file=""   # ADR-078: the stage is its stage file; the manifest, its code
     [[ "$hook_name" == run || "$hook_name" == cleanup ]] && { _inputs_stage_manifest_v stage_file "${1:-}" || stage_file=""; }
 
     # ADR-068 §8: mark when this run of the stage started, FIRST — before any
@@ -305,9 +304,8 @@ _plugin_hook_call_once() {
     # #1809 (ADR-058 C9): mark the dispatch start so write_boundary_check can
     # find files written during this dispatch. Fail-open: missing function = no-op.
     if declare -F write_boundary_mark >/dev/null 2>&1; then
-        # Keyed on the stage so nested, map and parallel dispatches against one
-        # state file do not share (and re-stamp) one window: a map member is a
-        # stage of its own (ADR-078).
+        # Keyed on the stage (a map member is one, ADR-078): dispatches against
+        # one state file never share (and re-stamp) one window.
         write_boundary_mark "${2:-}" "${1:-}" || true
     fi
 

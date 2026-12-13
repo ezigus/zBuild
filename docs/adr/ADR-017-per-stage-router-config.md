@@ -1,6 +1,6 @@
 # ADR-017: Per-Stage Router Configuration
 
-**Status:** Accepted (2026-05-29); amended 2026-11-03 (#2464, §11: `tools: read`); amended 2026-11-09 (#2507, §12: every model call is listed by name, with its tools in zbuild's words — `tools:` is removed); amended 2026-11-22 (#2584, §12: `read-github`, a read-only lookup of GitHub for the judging stages)
+**Status:** Accepted (2026-05-29); amended 2026-11-03 (#2464, §11: `tools: read`); amended 2026-11-09 (#2507, §12: every model call is listed by name, with its tools in zbuild's words — `tools:` is removed); amended 2026-11-22 (#2584, §12: `read-github`, a read-only lookup of GitHub for the judging stages); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-29
 **Amended:** 2026-10-31 (#2439, ADR-054 §6a) — `router.retries`, `router.retry_on_exhaustion` and `router.max_iterations` are removed: a stage makes one model call per try, and the template's per-stage `retry:` is the only retry (amendment at the end).
 **Amended:** 2026-08-09 (#1820, ADR-054) — noting that #1816 inserts the manifest layer into ADR-017's resolution chain; per-stage router config is now resolved through the manifest-declared data path before falling through to the template/global config tiers documented here.
@@ -500,6 +500,7 @@ On #1764 the engine claimed issues with a `zbuild:claimed` label that did not ex
 
 ## Enforced by
 
+- Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
 - §12 amendment 2026-11-22 (#2584: `read-github`) → `tests/unit/read-github-tool-test.sh` RG1 (the word), RG2 (the provider allows only the wrapper), RG3 (the guard, its secret folder and the wrapper's folder are given; not to a call that runs commands), RG4 (the wrapper runs, `&` and `|` quoted as data), RG5 (the six bypasses and their separated forms, every gh command line, and anything chained, expanded or redirected refused), RG6 (with and without read-git; `--no-index` and every git path to the token refused), RG7 (who gets it), RG8 (the rules say so), RG9 (no token in the model's environment; Read and Grep kept from its folder); `tests/unit/gh-get-wrapper-test.sh` GW1 (gh's argv), GW2 (an endpoint not a REST path refused before gh runs), GW3 (no write from any input), GW4 (the token from its file), GW5 (the reply redacted and masked), GW6 (the size cap), GW7 (the time limit), GW8 (the shim); `tests/unit/call-tools-test.sh` C6 (amended: issue-acceptance and the lens have it)
 - §12 amendment 2026-11-09 (#2507: every call listed by name, with its tools in zbuild's words) → `tests/unit/call-tools-test.sh` C1 (the calls read; none means none; unknown words and `config.router.tools` refused), C2 (the provider translates; `--strict-mcp-config`), C3, C4 (a call gets its tools; an unlisted call is refused; outside a stage, none), C5 (an unsupported word refuses the run at start), C6 (who gets what), C7 (each check names its call); `tests/unit/call-hook-test.sh` G1–G6 (the guards), G8 (a refusal is valid JSON; the web guard fails closed); `tests/unit/call-tools-test.sh` C8 (the provider module is loaded for the tools); `tests/unit/judge-tools-test.sh` T5 (the rules say what a judge can do); `tests/unit/intake-no-tools-test.sh` T1, T2, T4
 
@@ -510,3 +511,7 @@ On #1764 the engine claimed issues with a `zbuild:claimed` label that did not ex
 - §Per-stage `timeout_s:` (top-level stage block) is used by fanout, map, and sequential strategies via `template_stage_time_limit`; `ZBUILD_ORCH_TIMEOUT` flat deadline removed — `tests/integration/orch-timeout-applies-test.sh` [#1801/SPEC-1].
 - §`_runner_dispatch_always_run` bounds each always-run stage with `template_stage_time_limit` (`timeout_s:` in the stage block); `ZBUILD_RELEASE_TIMEOUT` and `router.timeout_s` no longer read for this purpose — `tests/integration/runner-release-exit-paths-test.sh` [#1801/SPEC-5].
 - §Override precedence (`per-stage template > env var > compile-time default`) — `tests/integration/router-timeout-precedence-e2e-test.sh`.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

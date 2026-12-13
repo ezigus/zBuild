@@ -51,7 +51,7 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 # (on_max: continue in the overlay, #2241), and the runner walks past it to
 # review_lenses → pr.
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a contract-3 stage stub (JSON primary, an outcome of pass on
     # rc 0 and broken otherwise) — mock_plugin_factory's.
     mock_plugin_factory "$id" agent "$rc" "" >/dev/null

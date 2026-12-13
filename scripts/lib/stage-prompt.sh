@@ -113,8 +113,16 @@ _sp_manifest_scalar() {
     return 0
 }
 
+# _sp_writes_repository <manifest or stage file> — what its code may do is
+# its plugin's manifest's to say (capabilities, ADR-078 §2): the plugin being
+# dispatched (ZBUILD_PLUGIN_DIR), else the one the stage file runs.
 _sp_writes_repository() {
-    [[ "$(_sp_manifest_scalar "$1" capabilities writes_repository)" == "true" ]]
+    local _swr="${ZBUILD_PLUGIN_DIR:-}"
+    if [[ "$1" == */manifest.yaml || -z "$_swr" ]]; then
+        declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "$_ZBUILD_SP_ROOT/scripts/lib/stages-root.sh"
+        zb_manifest_code_dir_v _swr "$1" 2>/dev/null || return 1
+    fi
+    [[ "$(_sp_manifest_scalar "$_swr/manifest.yaml" capabilities writes_repository)" == "true" ]]
 }
 
 # shellcheck source=./stage-previous-work.sh

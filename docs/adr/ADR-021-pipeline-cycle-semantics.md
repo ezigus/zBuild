@@ -1,6 +1,6 @@
 # ADR-021: Pipeline Cycle Semantics (Outer-Cycle Framework)
 
-**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8)
+**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-30
 **Amends:** ADR-006 (resume contract), ADR-013 (canonical stage list), ADR-015 (stage-io v6), ADR-018 (Pattern 2 inner loops), ADR-020 (contract validator)
 **Amended:** 2026-11-07 (#2487) — Blocked termination: a member whose output could not be used (`unusable`) does not block; the next round runs it again.
@@ -1021,3 +1021,7 @@ Build has no file list (ADR-030 §8): it may change any file outside the test fo
 ## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
 
 Superseded: a loop's `until:` predicate (§2), its history row's verdict and status read from the until stage, the termination priority list, the blocked stop on a verdict, the mid-flight and member-unfinished convergence suppression (#1208, #2032), the out-of-rounds split on test verdicts, the member `terminal` disposition stop and the no-committed-changes guard (#1265). A loop ends when nothing open waits on a stage in it, read from the records; out of rounds with something still waiting it is `unconverged`, naming what waits, and `on_max` says whether the run goes on. The run succeeds when every record is done (`complete_unconverged` is gone). See ADR-077, amendment 2026-12-12 (PR C1), and its Enforced by.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

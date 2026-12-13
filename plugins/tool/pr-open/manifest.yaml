@@ -1,11 +1,13 @@
 # RETAINED, NOT STAGE-BOUND (#1704). This manifest's `id: pr` once bound the pr
-# stage by id-match; pr-delivery now provides `role: pr` and resolve_stage_plugin
-# fails closed on a declared role, so the pr stage can no longer reach this
-# plugin. It stays because pr-delivery's plugin.sh invokes pr_open_run as its
-# internal T0 delivery tool (ADR-013). Do not delete; do not give it a role.
+# stage by id-match; the pr stage's file now runs pr-delivery (config/stages/
+# pr.yaml, ADR-078), so no stage runs this plugin and it keeps its own
+# settings. It stays because pr-delivery's plugin.sh invokes pr_open_run as its
+# internal T0 delivery tool (ADR-013). Do not delete; give it no stage file.
 id: pr
 name: PR Open Stage
 kind: tool
+# #2482 (ADR-001): the ids this stage writes start with it.
+id_prefix: PR
 version: 0.1.0
 description: |
   Opens a pull request via `gh pr create`. Refuses to open one unless the
