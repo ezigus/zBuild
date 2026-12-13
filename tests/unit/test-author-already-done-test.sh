@@ -119,7 +119,9 @@ assert_contains "[D5] a reported requirement counts as handled for ending the ca
 print_test_section "D2: a report whose quote is in the old code ends the round"
 REPLY_LINES="$REPORT_OK" _run
 assert_eq "[D2] the stage fails" "fail" "$OUTCOME"
-assert_eq "[D2] ...rc 1" "1" "$RC"
+# Audit C3 (ADR-054 §4, ADR-077): a judgement is no breakage — it exits 0; its
+# finding waits on design (a non-zero exit would say it did not finish).
+assert_eq "[D2] ...exit 0: it finished" "0" "$RC"
 assert_eq "[D2] ...and ends the round" "true" "$ENDS"
 assert_contains "[D2] the finding names the requirement" "$FINDINGS" "DSMODE-1"
 assert_contains "[D2] ...says the old code already does it" "$FINDINGS" "already met by the code from before this change"
@@ -148,6 +150,7 @@ print_test_section "U1: a SPEC no test can prove ends the round"
 UNTESTABLE=DSSTAT-1 REPLY_LINES="" _run
 assert_eq "[U1] the check finding a SPEC no test can prove: the stage fails" "fail" "$OUTCOME"
 assert_eq "[U1] ...and ends the round, for design" "true|design-part" "$ENDS|$FIXES"
+assert_eq "[U1] ...exit 0: it finished (audit C3)" "0" "$RC"
 
 print_test_section "D7: the finding reaches design"
 REPLY_LINES="$REPORT_OK" _run
