@@ -212,8 +212,8 @@ _n15="$( (
     rsc_records_warm "$SD" 2>/dev/null
     # The setup's own work, counted from here on: the makers list and the index.
     eval "_c15_$(declare -f zb_records_makers_v)"; eval "_c15_$(declare -f manifest_graph_get_outputs)"
-    zb_records_makers_v() { printf 'm\n' >> "$T/c15"; _c15_zb_records_makers_v "$@"; }
-    manifest_graph_get_outputs() { printf 'i\n' >> "$T/c15"; _c15_manifest_graph_get_outputs "$@"; }
+    zb_records_makers_v() { printf 'm\n' >> "$T/c15"; _c15_zb_records_makers_v "$@"; }   # determinism-ok: counts calls, then runs the real one
+    manifest_graph_get_outputs() { printf 'i\n' >> "$T/c15"; _c15_manifest_graph_get_outputs "$@"; }   # determinism-ok: counts calls, then runs the real one
     : > "$T/c15"
     for _i in 1 2 3; do ( rsc_render_row "$SD" "$_runrow" > "$T/r15" ); done
     printf '%s|%s' "$(grep -c . "$T/c15")" "$(<"$T/r15")" ) )"
