@@ -126,6 +126,25 @@ _cycle_member_from_state() {
     _cycle_round_note "$1" "$_cms_v" "$_cms_st"
 }
 
+# _cycle_member_unwaited_v <var> <member> — "nothing waits on it" when
+# <member> keeps records (the run's seen or makers lists name it) and no open
+# record waits on it; empty otherwise (audit D, F11). A member that keeps none,
+# or whose records cannot be read, is never skipped.
+_cycle_member_unwaited_v() {
+    local -n _cmu="$1"; _cmu=""
+    local _cmu_r="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _cmu_sd="${state_dir:-${ZBUILD_STATE_DIR:-.}}"
+    local _cmu_id _cmu_s="" _cmu_m="" _cmu_t _cmu_w=""
+    _zb_lw_ids_v _cmu_id "$_cmu_r" "$2"; _cmu_id="${_cmu_id// /}"
+    [[ -n "$_cmu_id" ]] && zb_records_seen_run_v _cmu_s && zb_records_makers_run_v _cmu_m || return 0
+    for _cmu_t in $_cmu_s $_cmu_m; do
+        _cmu_t="${_cmu_t#!}"; [[ ",${_cmu_t#*:}," == *",$_cmu_id,"* ]] && break
+        _cmu_t=""
+    done
+    [[ -n "$_cmu_t" ]] || return 0
+    zb_loop_waits_v _cmu_w "$_cmu_r" "$_cmu_sd" "$2" || return 0
+    [[ -n "$_cmu_w" ]] || _cmu="nothing waits on it"
+}
+
 # _cycle_round_note <member> <verdict> [status] — #2640 (ADR-068 §3): one that ran
 # unbroken (C2: its pass/fail not read); one that broke and blocks: round not done.
 _cycle_round_note() {

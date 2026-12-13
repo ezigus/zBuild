@@ -238,15 +238,7 @@ _cycle_iter_dispatch() {
     # onto the verdict blob (converged→pass, others→fail). An abort (e.g.
     # cycle_abort) propagates outward unchanged, its word recorded.
     for s in "${_CYCLE_STAGES[@]}"; do
-        # Wave 19-C-2 (#726) defensive clear. Every member dispatch starts
-        # from a known-empty RAW baseline. The runner's cycle_dispatch_stage
-        # always re-publishes _CYCLE_DISPATCH_VERDICT_RAW (runner.sh:1144)
-        # for leaf stages; the nested-cycle branch below also sets it
-        # explicitly. Clearing here is belt-and-suspenders for any future
-        # dispatch path that forgets to set RAW — empty is preferable to a
-        # stale prior-member value bleeding into this member's predicate
-        # blob entry at line 870+ below. Mirrors `cycle_dispatch_stage`'s
-        # own line 1111-1113 pattern.
+        # Every member dispatch starts from empty: no prior member's value bleeds in.
         _CYCLE_DISPATCH_VERDICT=""
         _CYCLE_DISPATCH_VERDICT_RAW=""
         _CYCLE_DISPATCH_STATUS=""
@@ -284,7 +276,13 @@ _cycle_iter_dispatch() {
         # Kind is derived from the type discriminator below — compute it now so
         # the start event records it. Same `_TPL_STAGE_TYPE_<safe>` indirection.
         local _member_type_var_pre="_TPL_STAGE_TYPE_${s//-/_}"
-        local _member_kind_pre="${!_member_type_var_pre:-leaf}"
+        local _member_kind_pre="${!_member_type_var_pre:-leaf}" _unw=""
+        # Audit D (F11): a stage runs only when something waits on it.
+        [[ "$_member_kind_pre" == leaf ]] && _cycle_member_unwaited_v _unw "$s"
+        if [[ -n "$_unw" ]]; then
+            _cycle_emit "cycle.member.skipped" "iter=$iter" "stage=$s" "reason=$_unw"
+            _cycle_round_note "$s" pass complete; continue
+        fi
         # #2117: build reported empty_diff on a tree the previous iteration
         # already verified — every member whose verdict the same tree would
         # give again (a pass, or a failure from a member that is not
