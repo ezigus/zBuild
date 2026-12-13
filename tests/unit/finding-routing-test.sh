@@ -128,7 +128,7 @@ assert_eq "[FR5] a stage that stops the run on findings about its records is mar
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 A6="$T/a6"; mkdir -p "$A6"; _h6=""
-zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
+_q=""; zb_rec_new_v _q "$A6/intake-records.json" intake requirement RQFLAG "add a flag"
 zb_rec_new_v _h6 "$A6/test-records.json" test finding TEREQQ "$_q contradicts the code's exit codes" "$(jq -cn --arg q "$_q" '{about: $q, fix: "requirement"}')"
 ( export ZBUILD_RECORDS_MAKERS="$MK5" ZBUILD_PLUGIN=test ZBUILD_ARTIFACT_DIR="$A6"
   stage_result_write "$A6/test-results.json" fail "1 check failed" )

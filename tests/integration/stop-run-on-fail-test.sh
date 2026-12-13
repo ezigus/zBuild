@@ -18,8 +18,8 @@
 #             and the run's end says it left work open (stage_open:<member>)
 # R14 [guard] ...one that broke ends the run out of tries, as before
 # R15 [change] audit C3: a member whose manifest says stops_run, with something
-#             still waiting on it after its turn, ends the run person_needed:<member>,
-#             named in stop_run_on_fail or not
+#             still waiting on it after its turn, ends the run person_needed:<member>
+#             though the template does not name it in stop_run_on_fail
 # R4 [change] a name that is not a member of the loop is refused at load
 #             (review on PR #2393: a typo would silently do nothing)
 # R9 [change] an inner loop the outer loop names, out of rounds on a round a

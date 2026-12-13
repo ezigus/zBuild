@@ -23,6 +23,9 @@
 #              the run fails
 # LR6 [change] a template that gives a loop its own exit condition (exit_when,
 #              until, abort_when) is refused, naming it
+# LR7 [change] (audit C3) a finding still open at the run's end that waits on a
+#              stage whose manifest says stops_run, which ran before the loop and
+#              never runs again: the run ends person_needed:<that stage>
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -64,7 +67,7 @@ test:
   gate: auto
 EOF
 
-# _lr_plugin <id> <PX> <kinds> <body> — a plugin the runner dispatches.
+# _lr_plugin <id> <PX> <kinds> <body> [records line] — a plugin the runner dispatches.
 # TEST_FAILS: the rounds in which test's finding for build stays open;
 # BUILD_VERDICT / TEST_VERDICT: the verdicts they write, never read;
 # TEST_DAMAGES: test leaves its records file unreadable.
@@ -77,7 +80,8 @@ kind: agent
 version: 0.0.1
 id_prefix: $2
 records:
-  creates: [$3]
+  creates: [$3]${5:+
+  $5}
 hooks:
   run: lr_$1_run
 requires:
@@ -116,7 +120,7 @@ _lr_plugin test TE finding '    local _id _o n; n=$(( $(grep -c "^test|" "$LOG" 
     _o="$(jq -r "[.records[]? | select(.kind == \"finding\" and .state == \"open\") | .id][0] // \"\"" "$A/test-records.json" 2>/dev/null)"
     if (( n <= ${TEST_FAILS:-0} )); then
         [[ -n "$_o" ]] || zb_rec_new_v _o "$A/test-records.json" test finding TEFAIL "the flag test fails" \
-            "$(jq -cn --arg i "$(jq -r ".records[0].id" "$A/build-records.json")" "{about: \$i, fix: \"change\"}")" > /dev/null
+            "$(jq -cn --arg i "$(jq -r ".records[0].id" "$A/build-records.json")" --arg f "${TEST_FIX:-change}" "{about: \$i, fix: \$f}")" > /dev/null
     elif [[ -n "$_o" ]]; then
         zb_rec_move "$A/test-records.json" test "$_o" closed
     fi
@@ -162,6 +166,18 @@ TEST_FAILS=0 TEST_DAMAGES=1 _run
 # cycle-member-ends-round-test.sh E7.
 assert_eq "[LR5] the stage is stopped: the loop does not end done" "stage_stopped" "${_OUTCOME%%:*}"
 assert_eq "[LR5] ...and the run fails" "failed" "${_END%%|*}"
+
+print_test_section "LR7: open at the run's end, waiting on a stops_run stage"
+# shellcheck disable=SC2016
+_lr_plugin pre PR requirement '    printf "pre|\n" >> "$LOG"
+    stage_result_write "$A/pre-result.json" pass "the stub pre"' "stops_run: true"
+awk '{ print } /^flow:$/ { print "  - pre" }' "$TPL" > "$REPO/.zbuild/templates/loop-records.yaml"
+printf 'pre:\n  gate: auto\n' >> "$REPO/.zbuild/templates/loop-records.yaml"
+TEST_FAILS=9 TEST_FIX=requirement _run
+assert_eq "[LR7] pre ran once, before the loop" "1" "$(grep -c '^pre|' "$LOG" || true)"
+assert_eq "[LR7] the run fails, naming the finding and the stage it waits on" "failed|open: TEFAIL-1 waits on pre" "$_END"
+assert_contains "[LR7] ...and the stop line says the issue's words must change" "$(cat "$TEST_TEMP_DIR/run.out")" "stopped: the issue's words must change (no stage can change them)"
+cp "$TPL" "$REPO/.zbuild/templates/loop-records.yaml"; rm -rf "$ZBUILD_PLUGINS_ROOT/agent/pre"
 
 print_test_section "LR6: a loop's own exit condition is refused"
 # shellcheck source=../../core/pipeline/template.sh

@@ -411,6 +411,7 @@ _plugin_hook_call_once() {
         [[ -f "$_tl_marker" && $rc -eq 0 ]] && rc=1
     fi
 
+    [[ "$hook_name" != run ]] || zb_records_guard "$plugin_dir" "${2:-}" "${1:-}" || rc=1   # audit C3: every try
     if [[ $rc -eq 0 ]]; then
         # #288: after a successful `run`, verify the plugin actually produced
         # the artifacts it declared. Absent evidence IS blocking evidence —

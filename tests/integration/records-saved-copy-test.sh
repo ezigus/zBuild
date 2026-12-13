@@ -10,9 +10,13 @@
 # SC2 [change] ...the try is unusable, never broken
 # SC3 [change] no saved copy yet: the bad file is moved aside, the try unusable
 # SC4 [guard]  a records file in the standard is kept: the try is complete
-# SC5 [change] the stage's next try writes one again: it broke — retried once,
+# SC5 [change] a second one from the stage in the run: it broke — retried once,
 #              never taken as done with its records set aside (write-boundary's
-#              rule, ADR-058 C12)
+#              rule, ADR-058 C12: the first offence in a run is retried)
+# SC6 [change] a sound try after a bad one is complete: the put-back is that
+#              try's alone (review on C3)
+# SC7 [change] a try that exits non-zero, or says it did not finish, is checked
+#              too: its bad file never reaches the saved copy (review on C3)
 #
 # One try each, through the dispatch's own call (_plugin_hook_call_once); the
 # saved copy is made by the engine's own saver (_artifact_persist_keep_saved).
@@ -51,9 +55,9 @@ printf 'id: sc\nname: sc\nkind: agent\nversion: 0.0.1\nid_prefix: SC\nhooks:\n  
 cat > "$FX/plugin.sh" <<PEOF
 sc_run() {
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "$ART/sc-result.json" pass ok
+    stage_result_write "$ART/sc-result.json" "\${SC_OUTCOME:-pass}" ok
     [[ -z "\${SC_BAD:-}" ]] || printf '{"records": "not a list"}\n' > "$ART/sc-records.json"
-    return 0
+    return "\${SC_RC:-0}"
 }
 PEOF
 _try() { RC=0; _plugin_hook_call_once "$FX" run sc "$SF" 2>"$TEST_TEMP_DIR/stderr.txt" || RC=$?; }
@@ -87,6 +91,21 @@ _good; _before="$(cat "$ART/sc-records.json")"
 _try
 assert_eq "[SC4] kept as written" "$_before" "$(cat "$ART/sc-records.json")"
 assert_eq "[SC4] the try is complete" "complete" "$(_disp)"
+
+print_test_section "SC6: a sound try after a bad one"
+rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
+SC_BAD=1 _try
+_good; _try
+assert_eq "[SC6] the sound try is complete, not unusable" "complete" "$(_disp)"
+
+print_test_section "SC7: a try that exits non-zero or did not finish"
+for _how in "SC_RC=1" "SC_OUTCOME=timed_out"; do
+    rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
+    _good; _artifact_persist_keep_saved "$JOB"; _saved="$(cat "$JOB/saved/sc-records.json")"
+    export "${_how?}" SC_BAD=1; _try; unset SC_RC SC_OUTCOME SC_BAD
+    _artifact_persist_keep_saved "$JOB"
+    assert_eq "[SC7] $_how: the saved copy still holds the sound records" "$_saved" "$(cat "$JOB/saved/sc-records.json")"
+done
 
 cleanup_test_env
 print_test_results
