@@ -37,7 +37,7 @@ first_output="$(awk '
         gsub(/^["'"'"']|["'"'"']$/, "")
         print; exit
     }
-' "$PLUGIN_DIR/manifest.yaml" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || true)"
 assert_contains "intake manifest outputs[0].path is intake-result.json" \
     "$first_output" "intake-result.json"
 

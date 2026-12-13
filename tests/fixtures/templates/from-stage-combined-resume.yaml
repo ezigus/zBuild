@@ -12,7 +12,6 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
   - id: cyc
     type: cycle
     stages: [cycled]
@@ -23,4 +22,3 @@ stages:
 
 stage_definitions:
   cycled:
-    roles: [builder]

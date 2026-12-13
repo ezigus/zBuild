@@ -64,7 +64,6 @@ _drive() {
         resolve_template_file() { echo "$REPO_ROOT/tests/fixtures/templates/two-cycles.yaml"; }
         # #1850: the loop names its end on _CYCLE_LAST_OUTCOME, as the real one does.
         cycle_orchestrator_run() { _CYCLE_LAST_TERMINATED_REASON="converged"; _CYCLE_LAST_OUTCOME="converged"; _CYCLE_LAST_ITERATIONS=1; return 0; }
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         runner_read_stage_verdict() { echo "pass"; }
         # #1850: the leaf contract check reads the reason channel too, which
         # would report this stub's missing result; stub it with the verdict.

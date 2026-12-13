@@ -56,7 +56,7 @@ source "$_IA_ROOT/scripts/lib/persona-resolve.sh" 2>/dev/null || true
 source "$_IA_ROOT/core/plugin-registry/persona.sh" 2>/dev/null || true
 # shellcheck source=../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "$_IA_ROOT/scripts/lib/record-render.sh"
-zb_id_prefix_v _IA_PREFIX "${BASH_SOURCE[0]%/*}/manifest.yaml" 2>/dev/null || _IA_PREFIX=IA
+_IA_SF=""; zb_stage_file_v _IA_SF; zb_id_prefix_v _IA_PREFIX "$_IA_SF" 2>/dev/null || _IA_PREFIX=IA
 
 _ia_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 
@@ -291,7 +291,7 @@ issue_acceptance_run() {
     # findings, those meant for it, the requirements it sees), with every open
     # requirement and limit besides: it judges each, each run.
     local -a files=()
-    zb_stage_msg_v msg files issue-acceptance "${BASH_SOURCE[0]%/*}/manifest.yaml" "$rec" "$reqs $lims" \
+    zb_stage_msg_v msg files "" "" "$rec" "$reqs $lims" \
         && shown="$(zb_rec_render_prompt "$msg" "${files[@]}" 2>/dev/null)" \
         || { _ia_write "$art" broken "issue-acceptance could not read the records it is shown: ${_ZB_ABOUT_WHY:-$req_f}"; return 1; }
     local tier="T2"

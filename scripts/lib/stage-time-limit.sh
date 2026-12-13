@@ -26,6 +26,9 @@ template_stage_time_limit_v() {
     local -n _tstv="$1"
     template_stage_time_limits_load
     _tstv="${_ZB_STAGE_TL_MEMO["${_TPL_SOURCE_FILE:-}"$'\034'"$2"]:-}"
+    # A stage a map lists, with no limit of its own, has the map's (ADR-078).
+    local _tst_m="_TPL_MAP_OF_${2//-/_}"
+    [[ -n "$_tstv" || -z "${!_tst_m:-}" ]] || _tstv="${_ZB_STAGE_TL_MEMO["${_TPL_SOURCE_FILE:-}"$'\034'"${!_tst_m}"]:-}"
     [[ "$_tstv" =~ ^[1-9][0-9]*$ ]] || _tstv=900
 }
 
@@ -79,14 +82,13 @@ template_stage_time_limits_reload() {
 
 # stage_time_limit_marker_path <state_file> <stage> — the file the stage's
 # watchdog writes when it stops the stage at its limit (plugin_hook_call), and
-# beside it the stage's pid file. #2611: a map element's is its own
-# (ZBUILD_MAP_ELEMENT), or every element of the group shares one pid file and
-# one marker. _v <var> <state_file> <stage> [element]: the same into <var>, no process.
+# beside it the stage's pid file. #2611: a map member's is its own, as it is a
+# stage of its own (ADR-078). _v <var> <state_file> <stage>: the same into <var>, no process.
 stage_time_limit_marker_path() {
-    local _stlm; stage_time_limit_marker_path_v _stlm "$1" "$2" "${ZBUILD_MAP_ELEMENT:-}"; printf '%s' "$_stlm"
+    local _stlm; stage_time_limit_marker_path_v _stlm "$1" "$2"; printf '%s' "$_stlm"
 }
 stage_time_limit_marker_path_v() {
-    local -n _stlmv="$1"; local _sd="${2%/*}" _e="${4:-}"
+    local -n _stlmv="$1"; local _sd="${2%/*}"
     [[ "$_sd" == "$2" ]] && _sd="."
-    _stlmv="$_sd/runtime/stage-time-limit.${3//[^A-Za-z0-9._-]/_}${_e:+.${_e//[^A-Za-z0-9._-]/_}}"
+    _stlmv="$_sd/runtime/stage-time-limit.${3//[^A-Za-z0-9._-]/_}"
 }

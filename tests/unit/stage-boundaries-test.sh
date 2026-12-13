@@ -59,6 +59,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/tool/$g/manifest.yaml"
 done
 _TPL_STAGES=(sb-gate sb-test)
 printf '{"schema_version":1,"run_id":"sb","stage_statuses":{"sb-gate":"failed","sb-test":"failed"},"stage_verdicts":{"sb-gate":"fail","sb-test":"fail"}}\n' > "$STATE/pipeline-state.json"
@@ -111,6 +112,8 @@ fi
 print_test_section "SPEC-4: the tautology finding is a fact, not an instruction to someone"
 # shellcheck disable=SC1091
 source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1 || true
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 if declare -F _ag_build_reason >/dev/null 2>&1; then
     _r="$(_ag_build_reason "tautology:SPEC-21")"
     # #2269: the fact in plain words ("already passes on the code from before

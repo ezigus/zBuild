@@ -131,6 +131,7 @@ outputs:
     topic: design-findings
     description: the check's result
 EOF
+zb_test_stage_of "$PROOT/tool/tt-test/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/tt-test/plugin.sh"
 init_state "$STATE/pipeline-state.json" run-1 7 >/dev/null 2>&1
 stage_result_write "$ART/tt-results.json" fail fixture '{"findings":[{"n":1,"text":"SUITE-FINDING"}]}'
@@ -145,6 +146,7 @@ _consumer() {   # _consumer <name> <topic>...
         for t in "$@"; do printf '  - topic: %s\n    for: x\n' "$t"; done
         printf 'hooks:\n  run: x_run\noutputs:\n  - id: %s_r\n    path: ${artifact_dir}/%s-r.json\n    type: json\n    required: true\n    primary: true\n' "${s//-/_}" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
 }
 _consumer tt-req design-findings
@@ -152,7 +154,7 @@ _consumer tt-code code-findings
 _consumer tt-both design-findings code-findings
 _TPL_STAGES=(tt-test tt-req tt-code tt-both)
 _pw() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
-        _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$PROOT/agent/$1/manifest.yaml"; }
+        _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "$TEST_TEMP_DIR" "$ZBUILD_STAGES_ROOT/$1.yaml"; }
 pw_req="$(_pw tt-req)"; pw_code="$(_pw tt-code)"; pw_both="$(_pw tt-both)"
 assert_contains "[C4] a non-primary output's finding reaches a stage that takes its topic" "$pw_req" \
     "tt-check finding 1 (opened by tt-test): CHECK-FINDING"

@@ -58,6 +58,7 @@ PLG="$T/plugins"
 _stage() {   # <id> <prefix> <creates>
     mkdir -p "$PLG/agent/$1"
     printf 'id: %s\nid_prefix: %s\nkind: agent\nrecords:\n  creates: [%s]\n' "$1" "$2" "$3" > "$PLG/agent/$1/manifest.yaml"
+    zb_test_stage_of "$PLG/agent/$1/manifest.yaml"
 }
 _stage test-author TA "finding, test"
 _stage build BU "finding, change"
@@ -120,6 +121,7 @@ assert_eq "[FR4] a test record has no targets" "" "$(_targets "$_t")"
 
 # ── FR5 ──────────────────────────────────────────────────────────────────────
 printf 'id: intake\nid_prefix: RQ\nkind: agent\nrecords:\n  creates: [requirement]\n  stops_run: true\n' > "$PLG/agent/intake/manifest.yaml"
+zb_test_stage_of "$PLG/agent/intake/manifest.yaml"
 MK5=""; zb_records_makers_v MK5 "$PLG" intake test-author build test
 assert_eq "[FR5] a stage that stops the run on findings about its records is marked" \
     "change:build finding:test-author,build,test requirement:intake test:test-author @RQ:intake @TA:test-author @BU:build @TE:test !intake" "$MK5"

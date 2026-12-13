@@ -39,6 +39,7 @@ SCOPE
 
 # ─── Source plugin under test ─────────────────────────────────────────────────
 # shellcheck source=../../../../plugins/agent/monitor/plugin.sh
+export ZBUILD_CURRENT_STAGE=monitor   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh"
 
 # ─── Mock: route_to_model — file-based capture + configurable rc/response ─────
@@ -158,11 +159,11 @@ fi
 print_test_section "[SPEC-6] monitor's manifest declares monitor.started, monitor.check, monitor.alert"
 
 _manifest_file="$REPO_ROOT/plugins/agent/monitor/manifest.yaml"
-assert_file_exists "[SPEC-6] monitor manifest exists" "$_manifest_file"
+assert_file_exists "[SPEC-6] monitor manifest exists" "$REPO_ROOT/plugins/agent/monitor/manifest.yaml"
 
 # shellcheck source=../../../../core/event-bus/known-types.sh
 source "$REPO_ROOT/core/event-bus/known-types.sh"
-_declared_events="$(eb_manifest_events "$_manifest_file")"
+_declared_events="$(eb_manifest_events "$REPO_ROOT/plugins/agent/monitor/manifest.yaml")"
 _composed_events="$(eb_compose_known_types)"
 
 for _ev in monitor.started monitor.check monitor.alert; do
@@ -198,13 +199,13 @@ assert_eq "[SPEC-7] validate_manifest returns rc=0 for monitor manifest.yaml" \
 # ─── [SPEC-8] manifest declares id=monitor, kind=agent, tier T1 ──────────────
 print_test_section "[SPEC-8] manifest.yaml has id=monitor, kind=agent, tier_default=T1"
 
-_manifest_id="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "id" 2>/dev/null || echo '')"
+_manifest_id="$(yaml_get "$REPO_ROOT/plugins/agent/monitor/manifest.yaml" "id" 2>/dev/null || echo '')"
 assert_eq "[SPEC-8] manifest id=monitor" "monitor" "$_manifest_id"
 
 _manifest_kind="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "kind" 2>/dev/null || echo '')"
 assert_eq "[SPEC-8] manifest kind=agent" "agent" "$_manifest_kind"
 
-_manifest_tier="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "config.tier_default" 2>/dev/null || echo '')"
+_manifest_tier="$(yaml_get "$REPO_ROOT/config/stages/monitor.yaml" "config.tier_default" 2>/dev/null || echo '')"
 assert_eq "[SPEC-8] manifest config.tier_default=T1" "T1" "$_manifest_tier"
 
 # ─── [SPEC-9] plugin.sh has legacy-citation comment ──────────────────────────
@@ -240,12 +241,12 @@ assert_eq "[#1847/SPEC-10] dry-run still writes outcome=pass" "pass" "$_s1847_10
 
 # ─── [#1847/SPEC-11] (#2366): one outcome — no verdict words in the manifest ─
 print_test_section "[#1847/SPEC-11] the manifest declares no valid_verdicts (contract 3)"
-assert_eq "[#1847/SPEC-11] no valid_verdicts" "0" "$(grep -c 'valid_verdicts' "$PLUGIN_DIR/manifest.yaml" || true)"
+assert_eq "[#1847/SPEC-11] no valid_verdicts" "0" "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/monitor.yaml" || true)"
 
 # ─── [#1847/SPEC-12] no inputs: block (ADR-055 §1, amended 2026-10-12) ──────
 print_test_section "[#1847/SPEC-12] monitor declares no inputs: — deploy_result/pr_url come from the index"
 assert_eq "[#1847/SPEC-12] inputs: none declared" "" \
-    "$(grep -E '^inputs:' "$PLUGIN_DIR/manifest.yaml" 2>/dev/null || true)"
+    "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/monitor.yaml" 2>/dev/null || true)"
 
 # ─── [#1847/SPEC-17] provides.events unchanged; plugin.sh still emits all three ─
 print_test_section "[#1847/SPEC-17] manifest still declares provides.events [monitor.alert, monitor.check, monitor.started]; plugin.sh still emits all three"

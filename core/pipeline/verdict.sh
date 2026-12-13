@@ -165,12 +165,6 @@ _verdict_resolve_path_v() {
     # the runner itself guarantees, so a hostile value cannot traverse.
     local _vrv_rid="${ZBUILD_RUN_ID:-}"; _vrv_rid="${_vrv_rid//[^A-Za-z0-9._-]/_}"
     _vrv_p="${_vrv_p//\$\{run_id\}/$_vrv_rid}"
-    # #2270: a map element's own name, so parallel elements never share a file.
-    # Sanitized like run_id — it is interpolated into a path.
-    # With no element set (outside a map member) it stays unresolved: an empty
-    # name would point at a file no element owns (`lens--checkpoint.md`).
-    local _vrv_me="${ZBUILD_MAP_ELEMENT:-}"; _vrv_me="${_vrv_me//[^A-Za-z0-9._-]/_}"; _vrv_me="${_vrv_me//../__}"
-    [[ -n "$_vrv_me" ]] && _vrv_p="${_vrv_p//\$\{map_element\}/$_vrv_me}"
     if [[ "$_vrv_p" != /* ]]; then
         _vrv_p="$_vrv_sd/$_vrv_p"
     fi
@@ -645,8 +639,8 @@ runner_read_stage_disposition_v() {
     fi
     # The engine put back what the stage wrote wrong — repository changes it may not
     # make (ADR-058 C12), or a records file not in the standard (audit C3): retried.
-    local _wb_key="${stage:-stage}" _rp_el="${ZBUILD_MAP_ELEMENT:-}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
-    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}${_rp_el:+.${_rp_el//[^A-Za-z0-9._-]/_}}" ]]; then
+    local _wb_key="${stage:-stage}"; _wb_key="${_wb_key//[^A-Za-z0-9._-]/_}"   # zbuild_stage_key
+    if [[ -f "${state_dir}/runtime/write-boundary-reverted.${_wb_key}" || -f "${state_dir}/runtime/records-put-back.${_wb_key}" ]]; then
         _rsdo="unusable"; return 0
     fi
     if [[ -n "$_d_disp" ]]; then

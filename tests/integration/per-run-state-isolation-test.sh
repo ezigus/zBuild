@@ -60,8 +60,8 @@ install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
 # Two-leaf roster matching the minimal template: intake (first stage) + build
 # (the env-capture stage T5/T6 overwrite below). build is overwritten per-test,
 # so register it as a plain stub here only to satisfy registry resolution.
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
 # #141: the per-run state dir now nests under the run's ISSUE. Derive it from

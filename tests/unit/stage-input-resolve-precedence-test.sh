@@ -65,6 +65,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/tool/pp-producer/manifest.yaml"
 printf 'ppp_run() { return 0; }\n' > "$PROOT/tool/pp-producer/plugin.sh"
 
 cat > "$PROOT/tool/pp-consumer/manifest.yaml" <<'EOF'
@@ -84,6 +85,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/tool/pp-consumer/manifest.yaml"
 {
     printf '_PPC_OUT=%q\n' "$TEST_TEMP_DIR/ppc-seen.txt"
     cat <<'FIXTURE'

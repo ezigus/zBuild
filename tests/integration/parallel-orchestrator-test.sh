@@ -50,11 +50,8 @@ gates:
   max_parallel: 3
   on_member_error: continue
 design:
-  roles: [builder]
 build:
-  roles: [builder]
 impact:
-  roles: [builder]
 EOF
 
 _seed_state() {
@@ -206,11 +203,8 @@ gates:
   max_parallel: 2
   on_member_error: collect
 design:
-  roles: [builder]
 build:
-  roles: [builder]
 impact:
-  roles: [builder]
 EOF
 load_template "$COLLECT_TPL"
 _seed_state

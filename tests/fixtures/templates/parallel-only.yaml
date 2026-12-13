@@ -23,10 +23,7 @@ lens_group:
   aggregate: advisory
 
 lens-security:
-  roles: [review_lens]
 
 lens-performance:
-  roles: [review_lens]
 
 lens-red-team:
-  roles: [review_lens]

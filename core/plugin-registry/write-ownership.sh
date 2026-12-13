@@ -12,19 +12,17 @@
 # Both results come back in _LC_DENY_OUT (newline-separated paths); callers
 # run them in the PARENT shell — a memo filled in a subshell is lost (ADR-065 §3).
 
-# _lc_other_outputs_deny <plugin_dir> <state_dir> — every OTHER plugin's
-# declared outputs, resolved into this run's artifact dir, into _LC_DENY_OUT
+# _lc_other_outputs_deny <stage_file> <state_dir> — every OTHER stage's
+# declared outputs (ADR-078: outputs are in the stage files), resolved into this run's artifact dir, into _LC_DENY_OUT
 # (newline-separated) (#2174). Served from the manifest index's outputs.path
 # list key — the one find + one awk the run already pays (ADR-065 §4) — so
 # this forks nothing. Call it in the PARENT shell (ADR-065 §3).
 _LC_DENY_OUT=""
 _lc_other_outputs_deny() {
-    local own="$1" state_dir="$2" root="${ZBUILD_PLUGINS_ROOT:-}" f raw resolved
+    local own="$1" state_dir="$2" root f raw resolved
     _LC_DENY_OUT=""
-    if [[ -z "$root" ]]; then
-        local _wo_d="${BASH_SOURCE[0]%/*}"; [[ "$_wo_d" == "${BASH_SOURCE[0]}" ]] && _wo_d="."
-        root="$(cd "$_wo_d/../../plugins" 2>/dev/null && pwd)"
-    fi
+    declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/stages-root.sh"
+    zb_stages_root_v root
     [[ -d "$root" ]] || return 0
     declare -F manifest_index_load >/dev/null 2>&1 || return 0
     declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
@@ -38,7 +36,7 @@ _lc_other_outputs_deny() {
     while IFS= read -r f; do
         [[ -n "$f" ]] || continue
         case "$f" in */tests/*) continue ;; esac
-        [[ "${f%/manifest.yaml}" == "$own_n" ]] && continue
+        [[ "$f" == "$own_n" ]] && continue
         while IFS= read -r raw; do
             [[ -n "$raw" ]] || continue
             _registry_resolve_output_path_v resolved "$raw" "$state_dir" "$artifact_dir"

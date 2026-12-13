@@ -97,6 +97,8 @@ assert_contains "[R4] ...and the result says why" \
 print_test_section "R5–R11: design always runs"
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 MODEL_CALLS="$TEST_TEMP_DIR/design-model-calls"; : > "$MODEL_CALLS"
 DESIGN_EVENTS="$TEST_TEMP_DIR/design-events"; : > "$DESIGN_EVENTS"
 # The model: design's call answers in design's records (#2678), so the stage

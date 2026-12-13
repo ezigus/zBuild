@@ -62,6 +62,7 @@ outputs:
     required: false
     summary: true
 MF
+zb_test_stage_of "$PR/tool/chk/manifest.yaml"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 stage_result_write "$S/artifacts/chk-result.json" fail "two problems" \

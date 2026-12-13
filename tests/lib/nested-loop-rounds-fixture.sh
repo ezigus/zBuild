@@ -54,15 +54,10 @@ build_loop:
   on_max: continue
 
 design:
-  roles: [designer]
 design_gate:
-  roles: [design_gate]
 impact:
-  roles: [impact]
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 
 LOG="$TEST_TEMP_DIR/dispatch.log"

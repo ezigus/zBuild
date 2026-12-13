@@ -22,6 +22,8 @@ print_test_header "build reads the paths it reported not reproducing (#2252 B)"
 setup_test_env "build-scope-request-evidence"
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 # shellcheck source=../../scripts/lib/record-file.sh
 source "$REPO_ROOT/scripts/lib/record-file.sh"

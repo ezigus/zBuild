@@ -68,6 +68,7 @@ outputs:
 config:
   valid_verdicts: [pass]
 MF
+zb_test_stage_of "$P/manifest.yaml"
 M="$P/manifest.yaml"; R="$A/oc-result.json"
 
 print_test_section "O1: the closed list"
@@ -165,6 +166,7 @@ print_test_section "O11: a try run again sees its own latest outcome"
 source "$REPO_ROOT/core/pipeline/state_helpers.sh"
 mkdir -p "$TEST_TEMP_DIR/plugins/tool/od"
 sed 's/oc/od/g' "$M" > "$TEST_TEMP_DIR/plugins/tool/od/manifest.yaml"
+zb_test_stage_of "$TEST_TEMP_DIR/plugins/tool/od/manifest.yaml"
 W11="$TEST_TEMP_DIR/pw11"; mkdir -p "$W11/artifacts"
 printf '{"schema_version":1}\n' > "$W11/pipeline-state.json"
 # The engine's record, as its writers make it when each stage last finished:

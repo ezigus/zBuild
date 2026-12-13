@@ -79,6 +79,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
 ${fn}() {
     # ADR-055 §9 (#2000): the summary is a required output, so the stub writes
@@ -120,6 +121,7 @@ mv() { [[ "${*: -1}" == */refused-state/pipeline-state.json ]] && return 1; comm
 export -f mv
 
 set +e
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ZBUILD_STATE_DIR="$BAD_STATE_DIR" \
     bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID" --no-resume \
     >"$TEST_TEMP_DIR/out-bad" 2>"$TEST_TEMP_DIR/err-bad"
@@ -166,6 +168,7 @@ mkdir -p "$GOOD_STATE_DIR"
 : > "$ZBUILD_EVENTS_JSONL"
 
 set +e
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ZBUILD_STATE_DIR="$GOOD_STATE_DIR" \
     bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID" --no-resume \
     >"$TEST_TEMP_DIR/out-good" 2>"$TEST_TEMP_DIR/err-good"

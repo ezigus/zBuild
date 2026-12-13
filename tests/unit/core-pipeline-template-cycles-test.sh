@@ -81,9 +81,7 @@ stages:
     max_iterations: 11
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
 EOF
 set +e; err="$(load_template "$BAD_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "bad-max: load_template rc != 0" "1" "$rc"
@@ -100,7 +98,6 @@ stages:
     stages: [build]
 stage_definitions:
   build:
-    roles: [builder]
 EOF
 set +e; err="$(load_template "$NO_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "no-max: load_template rc != 0" "1" "$rc"
@@ -123,11 +120,8 @@ stages:
     max_iterations: 2
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
   review:
-    roles: [reviewer]
 EOF
 set +e; err="$(load_template "$OVERLAP_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "overlap: load_template rc != 0" "1" "$rc"
@@ -148,9 +142,7 @@ id: legacy
 defaults: {strategy: fanout}
 stages:
   - id: build
-    roles: [builder]
   - id: test
-    roles: [tester]
 cycles:
   - id: build-test
     stages: [build, test]
@@ -193,7 +185,6 @@ assert_eq "v2/dispatch: units match expected (nested outer-cycle folding)" \
 # comes from the fixture's build.router.timeout_s.
 assert_eq "v2/attrs: build.router.timeout_s reaches _TPL_STAGE_ROUTER_TIMEOUT_build" "900" "${_TPL_STAGE_ROUTER_TIMEOUT_build:-}"
 # design roles = [designer]
-assert_eq "v2/attrs: design.roles propagated" "designer" "${_TPL_STAGE_ROLES_design:-}"
 
 # T15: missing stage_definitions entry for a cycle member → rc=1
 MISSING_DEF_TPL="$TEST_TEMP_DIR/missing-def.yaml"
@@ -207,7 +198,6 @@ stages:
     max_iterations: 2
 stage_definitions:
   build:
-    roles: [builder]
 EOF
 set +e; err="$(load_template "$MISSING_DEF_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "v2/missing-def: load_template rc != 0" "1" "$rc"

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# core/pipeline/strategies/map.sh — data-driven map over any declared list dimension (issue #1285)
-# ADR-047: generalizes fanout (platforms) to arbitrary declared dimensions.
-# When dimension=platforms, behavior is byte-identical to _strategy_run_fanout.
+# core/pipeline/strategies/map.sh — a map runs the stages it lists at once
+# (ADR-078; was ADR-047's one plugin over a list of values). A map is a
+# mechanism, not a stage: each stage it lists runs as itself, through the code
+# its stage file names.
 # Sourced library: inherits caller's pipefail; do not add set -euo pipefail here.
 
 [[ -n "${_ZBUILD_STRATEGY_MAP_LOADED:-}" ]] && return 0
@@ -9,37 +10,6 @@ _ZBUILD_STRATEGY_MAP_LOADED=1
 
 _ZBUILD_STRATEGIES_DIR_MAP="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd)"
 source "${_ZBUILD_STRATEGIES_DIR_MAP}/common.sh"
-
-# ─── _strategy_map_resolve_dimension ─────────────────────────────────────────
-# Resolves the iteration list for the given dimension name.
-# For "platforms": uses _DETECTED_PLATFORMS (set by runner before dispatch).
-# For other names: uses _MAP_DIM_<name> array if set; otherwise empty.
-# Prints one element per line; no output = empty dimension.
-_strategy_map_resolve_dimension() {
-    local dim="${1:-platforms}"
-    if [[ "$dim" == "platforms" ]]; then
-        local p
-        for p in "${_DETECTED_PLATFORMS[@]+"${_DETECTED_PLATFORMS[@]}"}"; do
-            [[ -n "$p" ]] && printf '%s\n' "$p"
-        done
-        return 0
-    fi
-    # Arbitrary dimension: caller must export _MAP_DIM_<name> as an array.
-    # Validate dimension name to prevent variable-name injection.
-    if [[ ! "$dim" =~ ^[a-zA-Z0-9_]{1,64}$ ]]; then
-        warn "map: invalid dimension name: ${dim}" || true
-        return 1
-    fi
-    # Read the caller's _MAP_DIM_<name> array by reference (Bash 5+ floor — see
-    # scripts/lib/compat.sh). The name was validated above, guarding the target.
-    # The array lives in the caller's scope (same sourced shell). Guarded
-    # expansion tolerates an unset target under the caller's `set -u`.
-    local -n _ref="_MAP_DIM_${dim}"
-    local elem
-    for elem in "${_ref[@]+"${_ref[@]}"}"; do
-        [[ -n "$elem" ]] && printf '%s\n' "$elem"
-    done
-}
 
 # ─── _strategy_map_resolve_max ───────────────────────────────────────────────
 # Resolves the max_parallel concurrency cap for a map group.
@@ -76,117 +46,54 @@ _strategy_map_resolve_max() {
 }
 
 # ─── _strategy_run_map ───────────────────────────────────────────────────────
-# Usage: _strategy_run_map <pool_id> <stage> <roles_out> <state_file> <plugins_root> \
-#                          [dimension] [env_target] [max_parallel] [on_member_error]
+# Usage: _strategy_run_map <pool_id> <gid> <stages> <state_file> <plugins_root> \
+#                          [max_parallel] [on_member_error]
 #   pool_id          — caller-supplied, already validated. Used as the base for
 #                      per-batch sub-pool ids ("<base>-b<N>", truncated to fit the
-#                      64-char backend limit). The FIFO-batch loop below spawns and
-#                      shuts down one sub-pool per batch via orch_spawn/orch_shutdown;
-#                      the caller's own pool_id is also orch_shutdown at the end.
-#   stage            — stage name (e.g. "intake")
-#   roles_out        — newline-delimited list of role names
-#   state_file       — path to pipeline state file
-#   plugins_root     — path to plugins directory
-#   dimension        — list name to iterate (default: "platforms")
-#   env_target       — optional env var name to set to each element per work unit
-#                      (issue #1295, ADR-047 §2: generic dimension→env mapping declared
-#                      by the template's `as:` field; empty = no extra env). The
-#                      strategy is element-name-agnostic — it never hardcodes a var name.
+#                      64-char backend limit); the caller's own pool_id is also
+#                      orch_shutdown at the end.
+#   gid              — the map's name in the template (not a stage)
+#   stages           — newline-delimited stages it lists, each run as itself
+#                      through the plugin its stage file names (ADR-078)
 #   max_parallel     — concurrency cap (issue #1312): "auto"/empty = CPU-based cap;
-#                      integer = explicit cap. Enforced via a FIFO-pool batch loop
-#                      (mirrors ADR-039 parallel_group_run FIFO pool semantics).
+#                      integer = explicit cap, enforced by a FIFO-pool batch loop.
 #   on_member_error  — "collect" (default) or "continue" (issue #1312).
-#                      continue: a failing element does NOT abort the group (return 0);
-#                      collect:  any failure is propagated (return 1/2).
-#                      Unknown values are NOT validated — they fall through to collect
-#                      (the conservative default), matching parallel_group_run which
-#                      also silently defaults unknown values to its safe branch.
-#                      Mirrors parallel_group_run on_member_error semantics (ADR-039).
+#                      continue: a failing stage does NOT fail the group (rc 0);
+#                      collect: any failure is propagated (rc 1).
 #
-# Dispatches one work unit per role×element pair.
-# When dimension=platforms, behavior is byte-identical to _strategy_run_fanout.
-#
-# Returns:
-#   0 — all succeeded, OR on_member_error=continue (even with failures)
-#   1 — all failed (only when on_member_error=collect)
-#   2 — partial (at least one success, at least one fail; only when on_member_error=collect)
-#   3 — empty dimension (no elements to iterate; caller/runner maps to no-op 0)
-#   4 — no plugin found for any role
-#   5 — invalid/unknown dimension name (fail-closed; runner surfaces as failure)
-#   6 — infrastructure failure (orch_spawn failed for a batch sub-pool). Fail-closed:
-#       NOT subject to on_member_error — an infra failure is never a member outcome.
-#   Two members that would run under one unit name (#1706) are refused before
-#   any member starts: rc 1 (ADR-054 §4 — rc says only "failed"); the
-#   strategy.unit_name_conflict event says why. Not subject to on_member_error.
-# _map_unit_element <var> <role_count> <role> <element> — sets <var> to the part
-# of a member's unit name after the stage (#1706): the element, or
-# <role>.<element> when the map runs more than one role. No subshell per member.
-_map_unit_element() {
-    if [[ "$2" -gt 1 ]]; then printf -v "$1" '%s.%s' "$3" "$4"; else printf -v "$1" '%s' "$4"; fi
-}
+# rc 0 or 1 (ADR-054 §4); why rides _ZB_STRATEGY_OUTCOME: ok | partial | empty
+# | no_plugin | unit_name_conflict | infra_failed | failed. A stage with no stage file, or one whose
+# runs: names no plugin, refuses the group before any stage starts (no_plugin).
 
 # _map_write_summary, _map_group_verdict: map-summary.sh (#2611: under 500 lines).
 # shellcheck source=map-summary.sh
 source "${BASH_SOURCE[0]%/*}/map-summary.sh"
 
 
-# map_group_run <gid> <state_file> <plugins_root> — one map group's run (ADR-047
-# §2): each element dispatched, then the group summed up by _map_write_summary
-# (_ZB_MAP_UNFINISHED, _ZB_MAP_HALTED). The runner calls
-# it for a group in the top-level flow, the loop for a group among its members
-# (#2433). rc 1, with _ZB_MAP_ERROR saying why, when the group could not run.
+# map_group_run <gid> <state_file> <plugins_root> — one map's run: each stage
+# it lists dispatched at once, then the map summed up by _map_write_summary
+# (_ZB_MAP_UNFINISHED, _ZB_MAP_HALTED). The runner calls it for a map in the
+# top-level flow, the loop for a map among its members (#2433). rc 1, with
+# _ZB_MAP_ERROR saying why, when the map could not run.
 map_group_run() {
     local gid="$1" state_file="$2" plugins_root="$3" safe="${1//-/_}" v
-    local over elems roles as max onerr
+    local elems max onerr
     _ZB_MAP_ERROR=""
-    v="_TPL_MAP_OVER_${safe}";     over="${!v:-}"
     v="_TPL_MAP_ELEMENTS_${safe}"; elems="${!v:-}"
-    v="_TPL_MAP_ROLES_${safe}";    roles="${!v:-}"
-    v="_TPL_MAP_AS_${safe}";       as="${!v:-}"
     v="_TPL_MAP_MAX_${safe}";      max="${!v:-auto}"
     v="_TPL_MAP_ON_ERR_${safe}";   onerr="${!v:-continue}"
-    if [[ -z "$over" ]]; then
-        _ZB_MAP_ERROR="missing 'over:' dimension"; return 1
-    fi
-    # The dimension names a bash array (_MAP_DIM_<over>); a bad token would
-    # otherwise surface as an unactionable rc (#1295 Copilot).
-    if [[ ! "$over" =~ ^[a-zA-Z0-9_]{1,64}$ ]]; then
-        _ZB_MAP_ERROR="invalid 'over:' dimension: ${over} (expected ^[A-Za-z0-9_]{1,64}\$)"; return 1
-    fi
-    # Global, so _strategy_run_map's nameref reaches it; an empty list degrades
-    # to the empty-dimension path (#1312).
-    local arr="_MAP_DIM_${over}" ifs_save="$IFS"
-    declare -ga "$arr"
-    IFS=','
-    # shellcheck disable=SC2229
-    read -ra "$arr" <<< "$elems" || true
-    IFS="$ifs_save"
-    local roles_out pool_id="map-${gid}-$$" rc=0
-    roles_out="$(printf '%s\n' "${roles//,/$'\n'}")"
+    local pool_id="map-${gid}-$$" rc=0
     if ! orch_spawn "$pool_id"; then
         _ZB_MAP_ERROR="orch_spawn failed"; return 1
     fi
-    _strategy_run_map "$pool_id" "$gid" "$roles_out" "$state_file" "$plugins_root" \
-        "$over" "$as" "$max" "$onerr" || rc=$?
+    _strategy_run_map "$pool_id" "$gid" "${elems//,/$'\n'}" "$state_file" "$plugins_root" \
+        "$max" "$onerr" || rc=$?
     [[ $rc -eq 0 ]] || _ZB_MAP_ERROR="${_ZB_STRATEGY_OUTCOME:-failed}"
     return "$rc"
 }
 
 
-# _map_member_path <raw> <env_target> <element> <state_dir> <art> — a member's
-# declared output path, resolved as that member saw it.
-_map_member_path() {
-    local raw="$1" env_target="$2" elem="$3" res=""
-    [[ -n "$raw" ]] || return 0
-    if [[ -n "$env_target" ]]; then
-        res="$(export "$env_target=$elem"; _registry_resolve_output_path "$raw" "$4" "$5")"
-    else
-        _registry_resolve_output_path_v res "$raw" "$4" "$5"
-    fi
-    printf '%s' "$res"
-}
-
-# _map_summary_raw <manifest> — the unresolved path of the output a plugin
+# _map_summary_raw <stage_file> — the unresolved path of the output a stage
 # marks `summary: true`, or nothing.
 _map_summary_raw() {
     local rec id
@@ -199,34 +106,16 @@ _map_summary_raw() {
 }
 
 _strategy_run_map() {
-    # #1850 (ADR-054 §4): rc is 0 or 1; WHY rides this word, which the caller
-    # reads in the same shell — ok | partial | empty | no_plugin | bad_dimension
-    # | infra_failed | failed.
     _ZB_STRATEGY_OUTCOME="failed"
-    local pool_id="$1" stage="$2" roles_out="$3" state_file="$4" plugins_root="$5"
-    local dimension="${6:-platforms}" env_target="${7:-}"
-    local max_raw="${8:-}" on_member_error="${9:-collect}"
-    local success_count=0 fail_count=0 any_plugin_found=false
-
-    # Resolve the iteration list. Capture output AND rc explicitly — a process
-    # substitution would discard the resolver's status, collapsing an invalid
-    # dimension (rc=2) into the empty path (rc=3) and masking a fail-closed error.
-    local _resolved _res_rc
-    _resolved="$(_strategy_map_resolve_dimension "$dimension")"; _res_rc=$?
-    if [[ $_res_rc -ne 0 ]]; then
-        # Invalid/unknown dimension name — fail closed. Distinct from empty (rc=3);
-        # the runner does NOT map rc=5 to 0, so this surfaces as a real failure.
-        orch_shutdown "$pool_id" 2>/dev/null || true
-        _ZB_STRATEGY_OUTCOME="bad_dimension"
-        return 1
-    fi
+    local pool_id="$1" gid="$2" stages_in="$3" state_file="$4" plugins_root="$5"
+    local max_raw="${6:-}" on_member_error="${7:-collect}"
+    local success_count=0 fail_count=0 stage="$gid"
 
     local -a elements=()
     local _elem
     while IFS= read -r _elem; do
         [[ -n "$_elem" ]] && elements+=("$_elem")
-    done <<< "$_resolved"
-
+    done <<< "$stages_in"
     if [[ ${#elements[@]} -eq 0 ]]; then
         orch_shutdown "$pool_id" 2>/dev/null || true
         _ZB_STRATEGY_OUTCOME="empty"
@@ -237,71 +126,47 @@ _strategy_run_map() {
     local max_parallel
     max_parallel="$(_strategy_map_resolve_max "$max_raw")"
 
-    # #1706 (ADR-054 §3.1): every member runs under <stage>.<element>. Two
-    # members with one name would write the same records at the same time, so
-    # the group is refused before any member starts.
-    # With more than one role every role runs on every element, so the role is
-    # part of the name: <stage>.<role>.<element>.
+    # #1706 (ADR-054 §3.1): a member is named by its stage, so a stage listed
+    # twice would run twice under one name: the map is refused before any
+    # member starts, and a strategy.unit_name_conflict event says why.
     local -A _unit_seen=()
-    local _u_role _u_elem _u_name _u_roles=0
-    while IFS= read -r _u_role; do [[ -n "$_u_role" ]] && _u_roles=$((_u_roles + 1)); done <<< "$roles_out"
-    while IFS= read -r _u_role; do
-        [[ -z "$_u_role" ]] && continue
-        for _u_elem in "${elements[@]}"; do
-            _map_unit_element _u_name "$_u_roles" "$_u_role" "$_u_elem"; _u_name="${stage}.${_u_name}"
-            if [[ -n "${_unit_seen[$_u_name]:-}" ]]; then
-                warn "map: two members of '$stage' would both run as '$_u_name' — refusing the group" || true
-                eb_emit_event "strategy.unit_name_conflict" "stage=$stage" "unit=$_u_name" 2>/dev/null || true
-                orch_shutdown "$pool_id" 2>/dev/null || true
-                return 1
-            fi
-            _unit_seen[$_u_name]=1
-        done
-    done <<< "$roles_out"
+    local element
+    for element in "${elements[@]}"; do
+        if [[ -n "${_unit_seen[$element]:-}" ]]; then
+            warn "map: $gid lists $element twice — two members would both run as '$element'; refusing the map" || true
+            eb_emit_event "strategy.unit_name_conflict" "stage=$gid" "unit=$element" 2>/dev/null || true
+            orch_shutdown "$pool_id" 2>/dev/null || true
+            _ZB_STRATEGY_OUTCOME="unit_name_conflict"
+            return 1
+        fi
+        _unit_seen[$element]=1
+    done
 
-    # Build the ordered list of (plugin_dir, element) work items by iterating
-    # roles × elements — same order as before, just collected before dispatch.
+    # Each listed stage runs the plugin its own stage file names (ADR-078); one
+    # that cannot is named, and the map does not start.
     local -a wu_list=() plugin_list=() elem_list=()
-    local role element plugin_dir wu _u_label
-    while IFS= read -r role; do
-        [[ -z "$role" ]] && continue
-        for element in "${elements[@]}"; do
-            # Mirror fanout.sh platform-specific then generic resolution.
-            plugin_dir="$(resolve_plugin_for_role "$role" "$element" "$plugins_root" 2>/dev/null || true)"
-            [[ -z "$plugin_dir" ]] && \
-                plugin_dir="$(resolve_plugin_for_role "$role" "" "$plugins_root" 2>/dev/null || true)"
-            [[ -z "$plugin_dir" ]] && continue
-            any_plugin_found=true
-
-            # Only `platforms` sets ZBUILD_PLATFORM, to the target platform (never
-            # the host OS, ADR-009 §C2): the element is arg 4, as fanout passes it.
-            # Other dimensions (lenses, mutants) pass the element via args 5+6
-            # (ZBUILD_MAP_ELEMENT/DIMENSION, #1295, ADR-047 §2), and arg 7 (`as:`)
-            # names one more env var to set to it, whatever the dimension.
-            _map_unit_element _u_elem "$_u_roles" "$role" "$element"
-            # The group's cardinal comes from the runner (ZBUILD_SEQ_PREFIX).
-            _u_label="${ZBUILD_SEQ_PREFIX:+${ZBUILD_SEQ_PREFIX}.$(( ${#wu_list[@]} + 1 ))}"
-            if [[ "$dimension" == "platforms" ]]; then
-                wu="$(_strategy_make_work_unit "$plugin_dir" "$stage" "$state_file" "$element" "" "" "" "$_u_elem" "$_u_label")"
-            else
-                wu="$(_strategy_make_work_unit "$plugin_dir" "$stage" "$state_file" "generic" "$element" "$dimension" "$env_target" "$_u_elem" "$_u_label")"
-            fi || {
-                warn "map: failed to create work unit for role=$role element=$element" || true
-                fail_count=$((fail_count + 1))
-                continue
-            }
-            wu_list+=("$wu")
-            plugin_list+=("$plugin_dir")
-            elem_list+=("$element")
-        done
-    done <<< "$roles_out"
-
-    if ! $any_plugin_found; then
-        _strategy_cleanup_work_units "${wu_list[@]+"${wu_list[@]}"}"
-        orch_shutdown "$pool_id" 2>/dev/null || true
-        _ZB_STRATEGY_OUTCOME="no_plugin"
-        return 1
-    fi
+    local plugin_dir wu _u_label
+    declare -F zb_stage_plugin_dir_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../plugin-registry/manifest-index.sh"
+    for element in "${elements[@]}"; do
+        if ! zb_stage_plugin_dir_v plugin_dir "$element" "$plugins_root"; then
+            warn "map: $gid cannot run: $_ZB_STAGE_WHY" || true
+            _strategy_cleanup_work_units "${wu_list[@]+"${wu_list[@]}"}"
+            orch_shutdown "$pool_id" 2>/dev/null || true
+            _ZB_STRATEGY_OUTCOME="no_plugin"
+            return 1
+        fi
+        # The map's cardinal comes from the runner (ZBUILD_SEQ_PREFIX).
+        _u_label="${ZBUILD_SEQ_PREFIX:+${ZBUILD_SEQ_PREFIX}.$(( ${#wu_list[@]} + 1 ))}"
+        wu="$(_strategy_make_work_unit "$plugin_dir" "$element" "$state_file" generic "$_u_label")" || {
+            warn "map: failed to create work unit for stage $element" || true
+            fail_count=$((fail_count + 1))
+            continue
+        }
+        wu_list+=("$wu")
+        plugin_list+=("$plugin_dir")
+        elem_list+=("$element")
+    done
 
     # #1312: FIFO-pool batch dispatch — respects max_parallel cap (ADR-039 model).
     # Dispatch up to max_parallel work units per batch; collect before advancing.
@@ -400,8 +265,7 @@ _strategy_run_map() {
     done
 
     _strategy_cleanup_work_units "${wu_list[@]+"${wu_list[@]}"}"
-    _map_write_summary "$stage" "$state_file" "$env_target" "$dimension" "${#plugin_list[@]}" \
-        "${plugin_list[@]+"${plugin_list[@]}"}" "${elem_list[@]+"${elem_list[@]}"}"
+    _map_write_summary "$gid" "$state_file" "${#elem_list[@]}" "${elem_list[@]+"${elem_list[@]}"}"
     # Shut down the original pool_id (caller spawned it; we use sub-pools per batch
     # but the caller's pool must still be closed via orch_shutdown for contract compliance).
     orch_shutdown "$pool_id" 2>/dev/null || true

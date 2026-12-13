@@ -56,6 +56,7 @@ _mk_plugin() {  # <name> <calls-block-body> → plugin dir
         printf 'config:\n  router:\n    max_turns: 1\n'
         printf 'calls:\n%s' "$2"
     } > "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir"
 }
 
@@ -77,7 +78,7 @@ MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
 _argv_for() {  # <plugin dir> → argv, one per line
     rm -f "$TEST_TEMP_DIR/argv"
-    ZBUILD_PLUGIN_DIR="$1" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
+    ZBUILD_PLUGIN_DIR="$1" ZBUILD_CURRENT_STAGE="${1##*/}" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
     cat "$TEST_TEMP_DIR/argv" 2>/dev/null
 }
 _none="$(_argv_for "$_ok")"
@@ -107,7 +108,7 @@ fi
 assert_contains "[T3] another stage is still told its notes file" "$_r_dflt" "$(stage_notes_path "$S" dflt)"
 
 print_test_section "T4: intake declares it"
-_im="$REPO_ROOT/plugins/agent/intake/manifest.yaml"
+_im="$REPO_ROOT/config/stages/intake.yaml"
 _iw="x"; manifest_call_words_v _iw "$_im" main
 assert_eq "[T4] intake's main call: no tools" "" "$_iw"
 _iw="x"; manifest_call_words_v _iw "$_im" check

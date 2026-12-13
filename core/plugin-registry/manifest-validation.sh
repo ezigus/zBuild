@@ -98,11 +98,10 @@ yaml_cache_flush() {
         _ZBUILD_YAML_OUT=()
         _ZBUILD_YAML_RC=()
     fi
-    # #2152: the index and the input-resolve maps are filled from the same
-    # files; a caller that rewrote a manifest wants all of them gone. Whole-index
-    # (a rebuild is one fork), whatever the scope of the yaml flush.
+    # #2152: the index and the input-resolve maps are filled from the same files;
+    # a rewritten manifest drops all of them, whole (a rebuild is one fork).
     manifest_index_flush
-    if declare -p _IR_BY_ID >/dev/null 2>&1; then _IR_BY_ID=(); _IR_BY_ROLE=(); _IR_SCAN_KEY=""; fi
+    if declare -p _IR_BY_ID >/dev/null 2>&1; then _IR_BY_ID=(); _IR_SCAN_KEY=""; fi
 }
 
 # The key vocabulary the engine actually asks for — what prewarm populates.

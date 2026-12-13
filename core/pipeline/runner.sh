@@ -57,7 +57,6 @@ memory_init || { echo "runner: memory backend failed to initialize" >&2; exit 1;
 source "$_ZBUILD_ROOT/core/detect/platforms.sh"
 source "$_ZBUILD_ROOT/core/pipeline/template.sh"
 source "$_ZBUILD_ROOT/core/pipeline/template-resolver.sh"
-source "$_ZBUILD_ROOT/core/pipeline/resolver.sh"
 # #2105: warm the manifest and discovery caches HERE, in the runner's own file
 # scope, before contract.sh's source-time _orch_load_backend walks the tree
 # through `< <(discover_plugins)` — a walk whose memo dies in that process
@@ -150,7 +149,7 @@ source "$_RUNNER_DIR/runner-render-dividers.sh"
 source "$_RUNNER_DIR/runner-worktree.sh"
 
 # Helpers extracted to dispatch.sh / state_helpers.sh in #279:
-#   _find_plugin_for_stage       → core/pipeline/dispatch.sh
+#   resolve_stage_plugin       → core/pipeline/dispatch.sh
 #   write_scope_override
 #   _update_stage_status         } → core/pipeline/state_helpers.sh
 #   _set_pipeline_status
@@ -333,7 +332,8 @@ main() {
         # the environment. This scalar is the resolved flow that script needs to
         # build the producer index. Flag-gated: unset by default.
         if true; then
-            export ZBUILD_INPUTS_FLOW="${_TPL_STAGES[*]}"
+            local -a _rn_flow=(); template_flow_stages_v _rn_flow
+            export ZBUILD_INPUTS_FLOW="${_rn_flow[*]}"
         fi
         info "merge_policy: ${_TPL_MERGE_POLICY:-auto_unless_flagged}"
         # ADR-047 §5: resolvability preflight — the sole membership fence (the old
@@ -360,7 +360,7 @@ main() {
         # #2482 (ADR-001): every stage declares its own id prefix, checked before
         # any stage runs — a resumed run too (its stages write ids), not --dry-run.
         if [[ "${ZBUILD_CONTRACT_VALIDATOR:-enforce}" == enforce ]] && ! $dry_run \
-            && ! zb_id_prefixes_check "$plugins_root"; then
+            && ! zb_id_prefixes_check; then
             error "Failed to load template '$template' — a stage's id prefix is missing or shared (see above); aborting"
             return 1
         fi
@@ -471,30 +471,13 @@ main() {
 
     if $dry_run; then
         info "Pipeline plan (dry-run, template=$template) — issue=${issue:-} goal=${goal:-}"
-        local stage roles_out role plugin_dir pd
+        local stage plugin_dir
         for stage in "${active_stages[@]}"; do
-            # Intentional fail-open (dry-run display only; missing template/plugin not fatal here)
-            roles_out="$(template_stage_roles "$stage" 2>/dev/null || true)"
-            if [[ -z "$roles_out" ]]; then
-                # Intentional fail-open: dry-run lookup; empty result displayed as "(no plugin registered)"
-                plugin_dir="$(_find_plugin_for_stage "$stage" "$plugins_root" || true)"
-                [[ -n "$plugin_dir" ]] \
-                    && printf "  stage: %-20s → plugin: %s\n" "$stage" "$(basename "$plugin_dir")" \
-                    || printf "  stage: %-20s → (no plugin registered)\n" "$stage"
+            # ADR-078: the plugin the stage's file names (display only).
+            if zb_stage_plugin_dir_v plugin_dir "$stage" "$plugins_root"; then
+                printf "  stage: %-20s → plugin: %s\n" "$stage" "${plugin_dir##*/}"
             else
-                while IFS= read -r role; do
-                    [[ -z "$role" ]] && continue
-                    # Intentional fail-open: dry-run role lookup; empty = display "(no plugin for role)"
-                    pd="$(resolve_plugin_for_role "$role" "" "$plugins_root" 2>/dev/null || true)"
-                    if [[ -z "$pd" ]]; then
-                        # Role resolver found nothing; try direct ID match for display
-                        # Intentional fail-open: display fallback only
-                        pd="$(_find_plugin_for_stage "$stage" "$plugins_root" 2>/dev/null || true)"
-                    fi
-                    [[ -n "$pd" ]] \
-                        && printf "  stage: %-20s role: %-20s → plugin: %s\n" "$stage" "$role" "$(basename "$pd")" \
-                        || printf "  stage: %-20s role: %-20s → (no plugin for role)\n" "$stage" "$role"
-                done <<< "$roles_out"
+                printf "  stage: %-20s → (%s)\n" "$stage" "$_ZB_STAGE_WHY"
             fi
         done
         return 0
@@ -980,10 +963,10 @@ main() {
     # degrade to a no-op if it was absent — the engine knowing one plugin's path
     # is the coupling ADR-047 forbids, and a silent no-op is how #1878's sibling
     # mechanism went uninvoked without anything noticing. The list now comes
-    # from the template's `always_run:`, resolved by role through the same
-    # `resolve_plugin_for_role` seam every dispatch strategy uses.
+    # from the template's `always_run:`: stages, each run as the plugin its
+    # stage file names (ADR-078).
     #
-    # Scope stays pinned to `release` for the teardown role: free live resources
+    # Scope stays pinned to `release` for the teardown plugin: free live resources
     # and delete NOTHING, so a failed run keeps all of its evidence on disk.
     # `purge` is operator-only and unreachable from any run path.
     _runner_dispatch_always_run() {
@@ -994,7 +977,7 @@ main() {
         # for that stage starting again, and the stage's row lost its end.
         unset ZBUILD_STAGE_IO_SEQ_LABEL
         local plugins_root="${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}"
-        local _ar_stage _ar_safe _ar_role _ar_to _ar_dir _ar_guard
+        local _ar_stage _ar_safe _ar_to _ar_dir _ar_guard
         for _ar_stage in "${_TPL_ALWAYS_RUN[@]}"; do
             _ar_safe="${_ar_stage//-/_}"
             # Per-stage, not global: the trap can be reached more than once, and
@@ -1003,18 +986,12 @@ main() {
             [[ "${!_ar_guard:-0}" == "1" ]] && continue
             printf -v "$_ar_guard" '%s' 1
 
-            local _ar_roles_var="_TPL_STAGE_ROLES_${_ar_safe}"
-            _ar_role="${!_ar_roles_var:-}"
-            [[ -n "$_ar_role" ]] || continue
-            # roles: is a list; an always-run stage takes the first.
-            _ar_role="${_ar_role%%,*}"
-
-            _ar_dir="$(resolve_plugin_for_role "$_ar_role" "" "$plugins_root" 2>/dev/null || true)"
-            if [[ -z "$_ar_dir" || ! -d "$_ar_dir" ]]; then
+            # ADR-078: the plugin the stage's file names.
+            if ! zb_stage_plugin_dir_v _ar_dir "$_ar_stage" "$plugins_root"; then
                 # LOUD, unlike the old `[[ -d ... ]] || return 0`. An always-run
                 # stage that cannot be resolved has not run, and the operator
                 # needs to know that rather than infer it from a missing effect.
-                eb_emit_event "stage.always_run.unresolved" "stage=$_ar_stage" "role=$_ar_role" 2>/dev/null || true
+                eb_emit_event "stage.always_run.unresolved" "stage=$_ar_stage" "reason=$_ZB_STAGE_WHY" 2>/dev/null || true
                 continue
             fi
 
@@ -1638,8 +1615,7 @@ main() {
         # gate reads the lib copy build just wrote rather than the previous
         # iteration's. No-op unless this run edits one of those libs.
         _runner_refresh_contract_snapshot "$state_dir" || true
-        # ADR-042: resolve role-then-id (uniform with leaf + parallel paths) so a
-        # role-bound cycle member whose plugin id ≠ stage name resolves correctly.
+        # ADR-078: the plugin the member's stage file names.
         _cd_plugin_dir="$(resolve_stage_plugin "$_cd_stage" "$plugins_root" 2>/dev/null || true)"
         if [[ -z "$_cd_plugin_dir" ]]; then
             _CYCLE_DISPATCH_VERDICT="error"
@@ -1680,7 +1656,7 @@ main() {
         # mock cycle_dispatch_stage.
         set +e; plugin_hook_call "$_cd_plugin_dir" run "$_cd_stage" "$_cd_state"; _cd_rc=$?
         [[ $_cd_had_e -eq 1 ]] && set -e
-        _cd_manifest="$_cd_plugin_dir/manifest.yaml"
+        _cd_manifest=""; _inputs_stage_manifest_v _cd_manifest "$_cd_stage" || _cd_manifest=""   # ADR-078
         # #1823: read the RAW wait status once, here. The observation is the one
         # fact worth keeping across the narrowing — it separates a stage that was
         # killed from one that is defective, and it is knowable only here.
@@ -1787,9 +1763,7 @@ main() {
         _PARALLEL_DISPATCH_STATUS=""
         _PARALLEL_DISPATCH_REASON=""
         local _pd_plugin_dir _pd_rc=0
-        # ADR-042: resolve role-then-id (uniform with leaf + cycle paths) so a
-        # role-bound parallel member whose plugin id ≠ stage name resolves (e.g.
-        # every lens-* member binds role review_lens → plugins/agent/review-lens).
+        # ADR-078: the plugin the member's stage file names.
         _pd_plugin_dir="$(resolve_stage_plugin "$_pd_stage" "$plugins_root" 2>/dev/null || true)"
         if [[ -z "$_pd_plugin_dir" ]]; then
             _PARALLEL_DISPATCH_VERDICT="error"
@@ -1818,7 +1792,7 @@ main() {
         fi
         set +e; plugin_hook_call "$_pd_plugin_dir" run "$_pd_stage" "$_pd_state"; _pd_rc=$?
         [[ $_pd_had_e -eq 1 ]] && set -e
-        local _pd_manifest="$_pd_plugin_dir/manifest.yaml"
+        local _pd_manifest=""; _inputs_stage_manifest_v _pd_manifest "$_pd_stage" || _pd_manifest=""   # ADR-078
         # CLASSIFIED verdict (pass|warn|fail|…) — authoritative for the
         # .stage_verdicts contract + indicator glyph, recorded by the parent.
         # The readers run in this shell and share one parse of the result
@@ -1983,10 +1957,10 @@ main() {
                             for _dc_m in "${_dc_members[@]}"; do
                                 [[ -z "$_dc_m" ]] && continue
                                 _dc_plugin_dir=""; _dc_manifest=""; _dc_prim=""; _dc_resolved=""
-                                _dc_plugin_dir="$(_find_plugin_for_stage \
+                                _dc_plugin_dir="$(resolve_stage_plugin \
                                     "$_dc_m" "$plugins_root" 2>/dev/null || true)"
                                 [[ -z "$_dc_plugin_dir" ]] && continue
-                                _dc_manifest="$_dc_plugin_dir/manifest.yaml"
+                                _inputs_stage_manifest_v _dc_manifest "$_dc_m" || continue
                                 _verdict_primary_output_path_v _dc_prim \
                                     "$_dc_manifest" 2>/dev/null || true
                                 [[ -z "$_dc_prim" ]] && continue
@@ -2288,10 +2262,10 @@ main() {
                             # is present after rehydration. Absent → exit 1.
                             local _du_plugin_dir="" _du_manifest="" \
                                   _du_prim_path="" _du_resolved=""
-                            _du_plugin_dir="$(_find_plugin_for_stage \
+                            _du_plugin_dir="$(resolve_stage_plugin \
                                 "$_ust" "$plugins_root" 2>/dev/null || true)"
                             if [[ -n "$_du_plugin_dir" ]]; then
-                                _du_manifest="$_du_plugin_dir/manifest.yaml"
+                                _inputs_stage_manifest_v _du_manifest "$_ust" || _du_manifest=""
                                 _verdict_primary_output_path_v _du_prim_path \
                                     "$_du_manifest" 2>/dev/null || true
                                 if [[ -n "$_du_prim_path" ]]; then
@@ -2457,9 +2431,9 @@ main() {
                 # emit a stale-artifact warning so the operator sees a ⚠
                 # instead of silently trusting the persisted status.
                 local _sk_plugin_dir _sk_manifest="" _sk_prim_path="" _sk_resolved=""
-                _sk_plugin_dir="$(_find_plugin_for_stage "$stage" "$plugins_root" 2>/dev/null || true)"
+                _sk_plugin_dir="$(resolve_stage_plugin "$stage" "$plugins_root" 2>/dev/null || true)"
                 if [[ -n "$_sk_plugin_dir" ]]; then
-                    _sk_manifest="$_sk_plugin_dir/manifest.yaml"
+                    _inputs_stage_manifest_v _sk_manifest "$stage" || _sk_manifest=""
                     _sk_prim_path="$(_verdict_primary_output_path "$_sk_manifest" 2>/dev/null || true)"
                     if [[ -n "$_sk_prim_path" ]]; then
                         _sk_resolved="$(_verdict_resolve_path "$_sk_prim_path" "$state_dir")"
@@ -2521,35 +2495,37 @@ main() {
         # ZBUILD_STAGE_IO_SEQ_LABEL fallback inside stage_io_begin.
         export ZBUILD_STAGE_IO_SEQ_LABEL="$_runner_linear_cardinal"
 
-        # Intentional fail-open: missing/empty template roles = no-template path (handled below)
-        local roles_out; roles_out="$(template_stage_roles "$stage" 2>/dev/null || true)"
         local strategy; strategy="$(template_stage_strategy "$stage" 2>/dev/null || echo "fanout")"
         local plugin_dir="" rc=0
         # #1850: a strategy's outcome word belongs to THIS stage's dispatch only.
         _ZB_STRATEGY_OUTCOME=""
 
-        if [[ -z "$roles_out" ]]; then
-            # No roles in template — resolve by stage ID (backward-compat).
-            # Intentional fail-open: _find_plugin_for_stage returns non-zero when not found;
-            # the empty-result branch below emits stage.fail and halts the pipeline (fail-closed).
-            plugin_dir="$(_find_plugin_for_stage "$stage" "$plugins_root" || true)"
-            if [[ -z "$plugin_dir" ]]; then
-                _update_stage_status "$state_file" "$stage" "failed"
-                _set_pipeline_status "$state_file" "interrupted"
-                eb_emit_event "stage.fail" "stage=$stage" "reason=no_plugin"
-                eb_emit_event "pipeline.end" "status=failed" "stage=$stage" \
-                    "run_id=$_runner_run_id" "issue=$_runner_issue"
-                _render_pipeline_end "failed" "$stage"
-                _runner_ended=true
-                error "No plugin registered for required stage '$stage'"
-                return 1
-            fi
-            # ARCHITECTURE.md §2 artifact enforcement is fail-closed inside
-            # plugin_hook_call itself (scan_plugin_outputs, #1803) — every declared
-            # output, honouring required:false. #1906 retired the coarser per-stage
-            # artifact check that used to run here: it gated on a field that no
-            # longer exists and tested only the FIRST declared output.
-            set +e; plugin_hook_call "$plugin_dir" run "$stage" "$state_file"; rc=$?; set -e
+        # ADR-078: the stage's file names the plugin it runs; none, the stage
+        # cannot run and the run stops, saying why.
+        if ! zb_stage_plugin_dir_v plugin_dir "$stage" "$plugins_root"; then
+            _update_stage_status "$state_file" "$stage" "failed"
+            _set_pipeline_status "$state_file" "interrupted"
+            eb_emit_event "stage.fail" "stage=$stage" "reason=no_plugin"
+            eb_emit_event "pipeline.end" "status=failed" "stage=$stage" \
+                "run_id=$_runner_run_id" "issue=$_runner_issue"
+            _render_pipeline_end "failed" "$stage"
+            _runner_ended=true
+            error "Stage $stage cannot run: $_ZB_STAGE_WHY"
+            return 1
+        fi
+        # Allow _ZBUILD_STRATEGY_OVERRIDE for testing; normal path reads $strategy.
+        local _effective_strategy="${_ZBUILD_STRATEGY_OVERRIDE:-$strategy}"
+        # ADR-078: a stage that runs once (one platform, no composite or
+        # sequential strategy) is called here, as a loop's member is: its own
+        # status reaches the runner (130 is Ctrl-C), and no worker is started.
+        if [[ "$_effective_strategy" != composite && "$_effective_strategy" != sequential \
+              && ${#_DETECTED_PLATFORMS[@]} -le 1 ]]; then
+            local _lp="${_DETECTED_PLATFORMS[0]:-generic}" _lu=""
+            [[ "$_lp" == generic ]] || _lu="$_lp"
+            set +e
+            ZBUILD_PLATFORM="$_lp" ZBUILD_TARGET_PLATFORM="$_lp" ZBUILD_UNIT_ELEMENT="$_lu" \
+                plugin_hook_call "$plugin_dir" run "$stage" "$state_file"; rc=$?
+            set -e
         else
             # Strategy dispatch via orch contract (ADR-011, issue #222).
             # Pool ID: stage-scoped, unique per run to prevent pool collision across stages.
@@ -2566,58 +2542,21 @@ main() {
                 error "Stage $stage: orch_spawn failed for pool $pool_id"
                 return 1
             }
-
-            # Allow _ZBUILD_STRATEGY_OVERRIDE for testing; normal path reads $strategy.
-            local _effective_strategy="${_ZBUILD_STRATEGY_OVERRIDE:-$strategy}"
-
-            rc=0
             case "$_effective_strategy" in
                 composite)
-                    set +e; _strategy_run_composite "$pool_id" "$stage" "$roles_out" "$state_file" "$plugins_root"; rc=$?; set -e
+                    set +e; _strategy_run_composite "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
                     ;;
                 sequential)
-                    set +e; _strategy_run_sequential "$pool_id" "$stage" "$roles_out" "$state_file" "$plugins_root"; rc=$?; set -e
-                    ;;
-                map:*)
-                    # map over a declared dimension (ADR-047): "map:lenses", "map:mutants", etc.
-                    local _map_dim="${_effective_strategy#map:}"
-                    set +e; _strategy_run_map "$pool_id" "$stage" "$roles_out" "$state_file" "$plugins_root" "$_map_dim"; rc=$?; set -e
-                    ;;
-                map)
-                    # map with default dimension (platforms) — equivalent to fanout
-                    set +e; _strategy_run_map "$pool_id" "$stage" "$roles_out" "$state_file" "$plugins_root" "platforms"; rc=$?; set -e
+                    set +e; _strategy_run_sequential "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
                     ;;
                 *)
                     # fanout (default) — parallel dispatch
-                    set +e; _strategy_run_fanout "$pool_id" "$stage" "$roles_out" "$state_file" "$plugins_root"; rc=$?; set -e
+                    set +e; _strategy_run_fanout "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
                     ;;
             esac
-
-            # Outcome no_plugin means "no plugin found for any role" — fall back to
-            # direct ID match (backward-compat for plugins named by stage ID rather
-            # than role). A failed or partial run is an execution failure; the
-            # fallback must NOT fire for those, or a failed role-based stage could
-            # be silently masked by a passing stage-id plugin. #1850: the strategy
-            # says which on _ZB_STRATEGY_OUTCOME, not on a private rc.
-            if [[ $rc -ne 0 && "${_ZB_STRATEGY_OUTCOME:-}" == "no_plugin" ]]; then
-                plugin_dir="$(_find_plugin_for_stage "$stage" "$plugins_root" || true)"
-                if [[ -z "$plugin_dir" ]]; then
-                    _update_stage_status "$state_file" "$stage" "failed"
-                    _set_pipeline_status "$state_file" "interrupted"
-                    eb_emit_event "stage.fail" "stage=$stage" "reason=no_plugin"
-                    eb_emit_event "pipeline.end" "status=failed" "stage=$stage" \
-                        "run_id=$_runner_run_id" "issue=$_runner_issue"
-                    _render_pipeline_end "failed" "$stage"
-                    _runner_ended=true
-                    error "No plugin registered for required stage '$stage' (roles: $roles_out)"
-                    return 1
-                fi
-                # Artifact enforcement runs inside plugin_hook_call (#1803/#1906).
-                set +e; plugin_hook_call "$plugin_dir" run "$stage" "$state_file"; rc=$?; set -e
-            fi
-            # rc=0: the strategies dispatch generated work units that call
-            # plugin_hook_call, so scan_plugin_outputs has already run per member.
         fi
+        # Either way plugin_hook_call ran, so scan_plugin_outputs has already
+        # run for each unit.
         # #1850 (ADR-054 §4, ADR-025): the boundary reads the raw status once —
         # a stage killed by Ctrl-C or kill records the abort word, even when this
         # shell's own trap never fired (a harness that ignores SIGINT) — and the
@@ -2630,16 +2569,8 @@ main() {
             # #507: resolve verdict from the plugin's manifest-declared primary
             # output. Glyph + color reflect the actual verdict, not just rc=0.
             local _verdict_manifest="" _verdict_class="pass"
-            # #1850: read the verdict from the plugin that actually RAN. A stage
-            # dispatched by id (no roles, or roles no plugin provides — the rc 4
-            # fallback above) has plugin_dir set; role resolution would find no
-            # manifest for it, and "no manifest" is a failure now, not `unknown`.
-            local _verdict_plugin_dir="${plugin_dir:-}"
-            [[ -n "$_verdict_plugin_dir" ]] || \
-                _verdict_plugin_dir="$(resolve_stage_plugin "$stage" "$plugins_root" 2>/dev/null || true)"
-            if [[ -n "$_verdict_plugin_dir" ]]; then
-                _verdict_manifest="$_verdict_plugin_dir/manifest.yaml"
-            fi
+            # ADR-078: the outputs the stage's file declares.
+            _inputs_stage_manifest_v _verdict_manifest "$stage" || _verdict_manifest=""
             # Read the result once in this shell: the readers below, each in its own
             # $( ), inherit the parse instead of each parsing the file again (ADR-065 §5).
             local _vcr_state _vcr_contract _vcr_verdict _vcr_disp _vcr_reason _vcr_viol _vcr_path _vcr_present _vcr_kind
@@ -2677,10 +2608,9 @@ main() {
             # stage's own detection output. `intake` declares this capability; the
             # runner keys on the flag, not the stage name.
             _manifest_graph_ensure_yaml_get 2>/dev/null || true
-            # Same manifest the verdict was read from: since the leaf loop
-            # resolves role-then-id (#1770), one resolution serves both.
-            if [[ -f "$state_dir/scope-override.md" && -n "$_verdict_manifest" ]] \
-               && [[ "$(yaml_get "$_verdict_manifest" "capabilities.merges_scope_override" 2>/dev/null)" == "true" ]]; then
+            # A capability is the code's: the plugin the stage ran (ADR-078).
+            if [[ -f "$state_dir/scope-override.md" && -n "$plugin_dir" ]] \
+               && [[ "$(yaml_get "$plugin_dir/manifest.yaml" "capabilities.merges_scope_override" 2>/dev/null)" == "true" ]]; then
                 local scope_manifest="$state_dir/scope-manifest.md"
                 # Extract only '+ <path>' lines from the override file and append.
                 # Intentional fail-open: scope-override.md may not exist (no --scope flag used)
@@ -2717,7 +2647,7 @@ main() {
             # stage; misconfigured or broken is named with its reason.
             local _ln_dir _ln_manifest _ln_disp="" _ln_reason="" _ln_stop=""
             _ln_dir="${plugin_dir:-$(resolve_stage_plugin "$stage" "$plugins_root" 2>/dev/null || true)}"
-            _ln_manifest="$_ln_dir/manifest.yaml"
+            _ln_manifest=""; _inputs_stage_manifest_v _ln_manifest "$stage" || _ln_manifest=""
             if [[ -n "$_ln_dir" && -f "$_ln_manifest" ]]; then
                 runner_read_stage_disposition_v _ln_disp "$state_dir" "$_ln_manifest" "$stage" "$rc" "" "" 2>/dev/null || _ln_disp=""
                 runner_read_stage_reason_v _ln_reason "$state_dir" "$_ln_manifest" "$stage" "$rc" 2>/dev/null || _ln_reason=""

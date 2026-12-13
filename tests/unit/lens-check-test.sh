@@ -68,8 +68,8 @@ G="$TEST_TEMP_DIR/repo"; mkdir -p "$G/core"
 ( cd "$G" && git init -q -b main && git config user.email t@t && git config user.name t
   printf 'keep\n' > core/x.sh && git add -A && git commit -q -m base
   git checkout -q -b feature && printf 'keep\nguard_off() { :; }\n[[ -n "$SAFE" ]] || exit 1\n' > core/x.sh && git commit -qam change ) >/dev/null 2>&1
-export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=review_lenses
-export _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
+export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=lens-red-team
+export _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical"
 ART="$TEST_TEMP_DIR/art"; mkdir -p "$ART"
 printf 'diff --git a/core/x.sh b/core/x.sh\n+guard_off() { :; }\n' > "$ART/diff.patch"
 zb_test_change_record "$ART" > /dev/null
@@ -102,7 +102,7 @@ _finding() {  # <severity> <trigger> — a finding about the added guard_off lin
 }
 _lens() {  # run the red-team lens once, fresh
     : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
-    ( export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+    ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
       cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
 }
 _out() { jq -r "$1" "$ART/lens-red-team.json" 2>/dev/null; }
@@ -209,23 +209,11 @@ assert_eq "[K15] a knock-down with no quote is asked again" "2" "$(_n check)"
 # ── K6 ───────────────────────────────────────────────────────────────────────
 print_test_section "K6: the check runs as quality-assurance"
 CHECK_REPLY='@1: confirmed — it can happen'
-( export _TPL_SOURCE_FILE="$TEST_TEMP_DIR/tpl.yaml"
-  cat > "$_TPL_SOURCE_FILE" <<'YAML'
-id: k6
-flow:
-  - review_lenses
-review_lenses:
-  type: map
-  over: lenses
-  elements:
-    - id: red-team
-      persona: red-team
-  roles: [review_lens]
-YAML
-  : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
-  export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+# The lens's persona is its stage file's (config/stages/lens-red-team.yaml, ADR-078).
+( : > "$CALLS"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
+  export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
-assert_eq "[K6] the lens's own call runs as its element's persona" "lens main red-team" "$(grep '^lens ' "$CALLS" | sed -n 1p)"
+assert_eq "[K6] the lens's own call runs as its stage's persona" "lens main red-team" "$(grep '^lens ' "$CALLS" | sed -n 1p)"
 assert_eq "[K6] the check call runs as quality-assurance" "check check quality-assurance" "$(grep '^check ' "$CALLS" | sed -n 1p)"
 
 # ── K7 ───────────────────────────────────────────────────────────────────────
@@ -233,7 +221,7 @@ print_test_section "K7: the check keeps no answer (#2584)"
 LENS_REPLY="{\"score\":4,\"findings\":[$(_finding medium "a template turns the guard on")]}"; CHECK_REPLY='@1: confirmed — it can happen'
 _lens
 : > "$CALLS"
-( export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
   rm -f "$ART/lens-red-team-judged.json"
   cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
 assert_eq "[K7] the same findings on the same change: checked again" "1" "$(_n check)"

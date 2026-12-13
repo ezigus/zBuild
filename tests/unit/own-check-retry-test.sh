@@ -51,7 +51,7 @@ stage_result_write "$ART/test-author-result.json" unusable "1 finding open" \
     '{"findings":[{"n":1,"text":"SPEC-4: tests/x-test.sh passes on the code from before this change"}]}'
 _update_stage_status "$STATE/pipeline-state.json" test-author complete
 _idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
-_pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$_idx" "" "$PROOT/agent/test-author/manifest.yaml")"
+_pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_contains "[R1] test-author's next try is shown its own check's finding" "$_pw" "passes on the code from before this change"
 
 # ── R2 ───────────────────────────────────────────────────────────────────────
@@ -61,7 +61,7 @@ jq -n '{schema_version:4, files_changed:[], data:{build_kind:"inert_build",
 stage_result_add "$ART/build-summary.json" unusable false_completion_detected >/dev/null 2>&1
 _update_stage_status "$STATE/pipeline-state.json" build complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
-_pw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$PROOT/agent/build/manifest.yaml")"
+_pw="$(_stage_block_previous_work build "$STATE" "$PROOT" "$_idx" "" "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[R2] build's next try is shown that its test still fails" "$_pw" "tests/x-test.sh still fails"
 
 # ── R3 ───────────────────────────────────────────────────────────────────────
@@ -98,9 +98,7 @@ flow:
   - intake
   - build
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
 YAML
 _TPL_STAGES=(); load_template "$TEST_TEMP_DIR/r4.yaml" >/dev/null 2>&1
 # build's try finished: its result written by the result writer, read by the
@@ -108,7 +106,7 @@ _TPL_STAGES=(); load_template "$TEST_TEMP_DIR/r4.yaml" >/dev/null 2>&1
 unset -f runner_read_stage_disposition_v; unset _ZBUILD_VERDICT_LOADED; source "$REPO_ROOT/core/pipeline/verdict.sh"
 jq -n '{schema_version:4, files_changed:[], data:{}}' > "$ART/build-summary.json"
 stage_result_add "$ART/build-summary.json" pass "done" >/dev/null 2>&1
-_d4=""; runner_read_stage_disposition_v _d4 "$STATE" "$PROOT/agent/build/manifest.yaml" build 0 "" 0 2>/dev/null
+_d4=""; runner_read_stage_disposition_v _d4 "$STATE" "$REPO_ROOT/config/stages/build.yaml" build 0 "" 0 2>/dev/null
 assert_eq "[R4] (setup) the engine reads build's try as finished" "complete" "$_d4"
 _r4() { _ATTEMPT_LAST_PROGRESS="$1"; stage_retry_next "$PROOT/agent/build" build "$STATE/pipeline-state.json" 0 1 2 >/dev/null 2>&1 && echo again || echo once; }
 assert_eq "[R4] (guard) a try that finished with nothing waiting on it runs once" "once" "$(_r4 true)"

@@ -54,8 +54,8 @@ HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
 # stage cannot exhibit a defect that only appears when the NEXT stage runs.
 TARGET="$(setup_git_temp_repo target)"
 install_template_overlay "$TARGET" runner-state-dir-minimal
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # #2367: the engine puts the run on its branch before any stage runs.
 WORK_BRANCH="zbuild/issue-$_ZB_ID"

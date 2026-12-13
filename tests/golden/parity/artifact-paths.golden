@@ -18,6 +18,10 @@
 ./artifacts/attempts/intake/iter-0-attempt-1/intake-summary.md
 ./artifacts/attempts/intake/iter-0-attempt-1/intake.md
 ./artifacts/attempts/intake/iter-0-attempt-1/scope-manifest.md
+./artifacts/attempts/lens-correctness/iter-0-attempt-1/attempt.json
+./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness-records.json
+./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness-summary.md
+./artifacts/attempts/lens-correctness/iter-0-attempt-1/lens-correctness.json
 ./artifacts/attempts/persist/iter-0-attempt-1/attempt.json
 ./artifacts/attempts/persist/iter-0-attempt-1/persist-result.json
 ./artifacts/attempts/persist/iter-0-attempt-1/persist-summary.md
@@ -28,10 +32,6 @@
 ./artifacts/attempts/release/iter-0-attempt-1/attempt.json
 ./artifacts/attempts/release/iter-0-attempt-1/teardown-result.json
 ./artifacts/attempts/release/iter-0-attempt-1/teardown-summary.md
-./artifacts/attempts/review_lenses/iter-0-attempt-1/attempt.json
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-records.json
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness-summary.md
-./artifacts/attempts/review_lenses/iter-0-attempt-1/lens-correctness.json
 ./artifacts/attempts/test/iter-0-attempt-1/acceptance-gate-result.json
 ./artifacts/attempts/test/iter-0-attempt-1/acceptance-summary.txt
 ./artifacts/attempts/test/iter-0-attempt-1/attempt.json
@@ -55,7 +55,7 @@
 ./artifacts/lens-correctness-summary.md
 ./artifacts/lens-correctness.json
 ./artifacts/notes/build.asked
-./artifacts/notes/review_lenses-correctness.asked
+./artifacts/notes/lens-correctness.asked
 ./artifacts/persist-result.json
 ./artifacts/persist-summary.md
 ./artifacts/pr-delivery-summary.md
@@ -63,8 +63,8 @@
 ./artifacts/pr-result.json
 ./artifacts/pr-url.txt
 ./artifacts/review_lenses-summary.md
-./artifacts/stage-io/review_lenses-1.json
-./artifacts/stage-io/review_lenses-2.json
+./artifacts/stage-io/lens-correctness-1.json
+./artifacts/stage-io/lens-correctness-2.json
 ./artifacts/stage-reports.json
 ./artifacts/teardown-result.json
 ./artifacts/teardown-summary.md
@@ -84,8 +84,8 @@
 ./stage-inputs/design.json
 ./stage-inputs/hydrate.json
 ./stage-inputs/intake.json
+./stage-inputs/lens-correctness.json
 ./stage-inputs/persist.json
 ./stage-inputs/pr.json
 ./stage-inputs/release.json
-./stage-inputs/review_lenses.json
 ./stage-inputs/test.json

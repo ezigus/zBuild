@@ -16,13 +16,21 @@
 set -uo pipefail
 _LSO_REPO="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)"
 _LSO_ROOT="${1:-${ZBUILD_PLUGINS_ROOT:-$_LSO_REPO/plugins}}"
+# As zb_manifest_code_dir_v writes a plugin's folder: one slash between parts.
+_LSO_ROOT="${_LSO_ROOT//\/\//\/}"; _LSO_ROOT="${_LSO_ROOT%/}"
+# shellcheck source=./stages-root.sh
+source "$_LSO_REPO/scripts/lib/stages-root.sh"
 
-# One row per declared output: "<plugin dir>\t<id>\t<file name>".
+# One row per declared output: "<plugin dir>\t<id>\t<file name>" — a stage's
+# outputs are in its stage file, under the plugin it runs; a plugin no stage
+# runs keeps its own in its manifest (ADR-078 §1, §2).
 _lso_outputs() {
-    local m
-    for m in "$_LSO_ROOT"/*/*/manifest.yaml; do
+    local m sr d
+    zb_stages_root_v sr
+    for m in "$sr"/*.yaml "$_LSO_ROOT"/*/*/manifest.yaml; do
         [[ -f "$m" ]] || continue
-        awk -v d="${m%/manifest.yaml}" '
+        zb_manifest_code_dir_v d "$m" "$_LSO_ROOT" || continue
+        awk -v d="$d" '
             function flush() { if (id != "") print d "\t" id "\t" f; id = ""; f = "" }
             /^outputs:[[:space:]]*$/ { inb = 1; next }
             inb && /^[a-zA-Z_]/ { flush(); inb = 0 }

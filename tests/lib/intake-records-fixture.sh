@@ -19,7 +19,8 @@ zb_test_requirements() {
     local dir="$1" list="$2" root
     root="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
     mkdir -p "$dir"
-    ( source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1 || exit 1
+    ( export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs
+      source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1 || exit 1
       _zt_issue="$(jq -c '{title: "the issue", body: ([(.requirements // [])[], (.removed // [])[]] | map(.text | gsub("[\r\n]+"; " ")) | join("\n\n"))}' <<< "$list")" || exit 1
       _zt_texts=""; _ireq_texts_v _zt_texts "$_zt_issue"
       _ireq_texts_records_write "$dir/intake-records.json" "$_zt_texts" || exit 1
@@ -52,7 +53,8 @@ zb_test_intake_result() {
     local dir="$1" text="$2" list="${3:-}" root
     root="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
     mkdir -p "$dir"
-    ( source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+    ( export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs
+      source "$root/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _m="{}"; [[ -n "$list" ]] && _m="$(jq -c '{input_fp, terms, issue_ids} | with_entries(select(.value != null))' <<< "$list")"
       _d=""; _intake_result_data_v _d "$text" 1 null "" "[]" "[]" "$_m" && _intake_write_result "$dir" pass "took in the goal" "$_d" ) >/dev/null 2>&1
     printf '%s\n' "$dir/intake-result.json"

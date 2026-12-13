@@ -71,17 +71,12 @@ build_loop:
   on_max: halt
 
 intake:
-  roles: [intake]
 design:
-  roles: [designer]
 writer:
-  roles: [test_author]
   blocking: false
 build:
-  roles: [builder]
   $1
 check:
-  roles: [checker]
   ${2:-}
 EOF
 }
@@ -117,12 +112,9 @@ both:
     - right
   max_parallel: 2
 intake:
-  roles: [intake]
 left:
-  roles: [left]
   requires: [intake]
 right:
-  roles: [right]
 EOF
 _load; assert_eq "[#2640/SPEC-1] a member of a parallel group requiring a stage refuses the template" "1" "$?"
 assert_contains "[#2640/SPEC-1] ...saying it runs inside a group" "$(cat "$TEST_TEMP_DIR/load.err")" "runs inside a group"
@@ -147,7 +139,7 @@ export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 # shellcheck source=../lib/simple-run-stubs.sh
 source "$REPO_ROOT/tests/lib/simple-run-stubs.sh"
 simple_stubs_roster
-mock_plugin_factory "test-author" agent 0 "" "test_author" >/dev/null
+mock_plugin_factory "test-author" agent 0 "" >/dev/null
 # A work output besides its result: a try that changes it changed something.
 cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
   - id: test_author_work
@@ -189,7 +181,7 @@ test_author_run() {
     stage_result_write "$art/test-author-result.json" pass "tests written"
 }
 PLUG
-mock_plugin_factory "build" agent 0 "" "builder" >/dev/null
+mock_plugin_factory "build" agent 0 "" >/dev/null
 cat > "$PLUGINS_ROOT/agent/build/plugin.sh" <<'PLUG'
 build_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
@@ -220,14 +212,11 @@ req_loop:
   on_max: halt
 design:
   gate: auto
-  roles: [designer]
 test-author:
   gate: auto
-  roles: [test_author]
   retry: 1
 build:
   gate: auto
-  roles: [builder]
   requires: [test-author]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-loop template" ) >/dev/null 2>&1
@@ -322,13 +311,10 @@ inner_loop:
   on_max: halt
 design:
   gate: auto
-  roles: [designer]
 test-author:
   gate: auto
-  roles: [test_author]
 build:
   gate: auto
-  roles: [builder]
   requires: [design]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-nested template" ) >/dev/null 2>&1
@@ -341,8 +327,8 @@ print_test_section "a member reused from the last round"
 # Round 2: build changed nothing on the tree round 1 verified, so lint is reused
 # (its pass), and check — which requires lint — runs. check fails in round 1 and
 # is iteration-aware, so it is never reused itself.
-mock_plugin_factory "lint" agent 0 "" "linter" >/dev/null
-mock_plugin_factory "check" agent 0 "" "checker" >/dev/null
+mock_plugin_factory "lint" agent 0 "" >/dev/null
+mock_plugin_factory "check" agent 0 "" >/dev/null
 cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
   - id: check_records
     path: ${artifact_dir}/check-records.json
@@ -407,16 +393,12 @@ reuse_loop:
   on_max: halt
 design:
   gate: auto
-  roles: [designer]
 build:
   gate: auto
-  roles: [builder]
 lint:
   gate: auto
-  roles: [linter]
 check:
   gate: auto
-  roles: [checker]
   requires: [lint]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-reuse template" ) >/dev/null 2>&1
@@ -452,9 +434,16 @@ _cycle_state_write_member_atomic "$SF" writer complete pass
 blob="{}"; _CYCLE_ROUND_PASSED=" "; _cycle_member_from_state writer "$SF"
 # shellcheck source=../../scripts/lib/record-file.sh
 declare -F zb_rec_new_v > /dev/null || source "$REPO_ROOT/scripts/lib/record-file.sh"
+# The member writer is a stage of its own (ADR-078): its file runs the
+# test-author plugin, so it is what makes tests in this run.
+_c2s="$TEST_TEMP_DIR/c2-stages"; mkdir -p "$_c2s"; cp "$REPO_ROOT"/config/stages/*.yaml "$_c2s/"
+sed 's/^id: test-author/id: writer/' "$_c2s/test-author.yaml" > "$_c2s/writer.yaml"
+mv "$_c2s/test-author.yaml" "$TEST_TEMP_DIR/"   # its id prefix is writer's now
+export ZBUILD_STAGES_ROOT="$_c2s"
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN   # a run's own: this is another
 mkdir -p "$TEST_TEMP_DIR/c2-state/artifacts"; _c2f=""
-_c2t=""; ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2t "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" test-author test TAFLAG "the flag prints its value" > /dev/null
-ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" test-author finding TAMISS "the flag's test checks nothing" \
+_c2t=""; ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2t "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" writer test TAFLAG "the flag prints its value" > /dev/null
+ZBUILD_RUN_ID=c2 ZBUILD_STAGE_TRY=1 zb_rec_new_v _c2f "$TEST_TEMP_DIR/c2-state/artifacts/test-author-records.json" writer finding TAMISS "the flag's test checks nothing" \
     "$(jq -cn --arg i "$_c2t" '{about: $i, fix: "test"}')" > /dev/null
 _u=""; state_dir="$TEST_TEMP_DIR/c2-state" _cycle_requires_unmet_v _u build
 assert_eq "[C2] (setup) an open finding the writer raised" "TAMISS-1" "$_c2f"

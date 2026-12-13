@@ -1,0 +1,32 @@
+# config/stages/deploy-release.yaml — the deploy-release stage (ADR-078): what it is, sees and
+# makes. The code it runs is the deploy-release plugin (runs:).
+id: deploy-release
+runs: deploy-release
+# #2482 (ADR-001): the ids this stage writes start with it.
+id_prefix: DR
+description: |
+  Deploy-release tool executor (kind:tool, T0). Creates and pushes a git tag at
+  HEAD (tag-based release) on behalf of the deploy agent — it does NOT call `gh`.
+  No LLM calls. ZBUILD_DRY_RUN=1 writes a sentinel deploy-result.json without
+  running git.
+  Invoked by plugins/agent/deploy/plugin.sh (deploy_release_run).
+  Issue #757.
+
+config:
+  tier_default: T0
+
+outputs:
+  - id: deploy_result
+    path: ${artifact_dir}/deploy-result.json
+    type: deploy-result.json@1
+    format: json
+    required: true
+    primary: true
+  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # written on every terminal verdict, so absence means something went wrong.
+  - id: deploy_release_summary
+    path: "${artifact_dir}/deploy-release-summary.md"
+    type: deploy-release-summary.md@1
+    format: markdown
+    required: true
+    summary: true

@@ -1,6 +1,6 @@
 # ADR-063 — Stages are told their limits, and say when they hit them
 
-**Status:** Accepted, amended 2026-10-05 by #2032; amended 2026-11-27 (#2640: a cut-off try's row says what it kept; a try not run again says why)
+**Status:** Accepted, amended 2026-10-05 by #2032; amended 2026-11-27 (#2640: a cut-off try's row says what it kept; a try not run again says why); amended 2026-12-13 (ADR-078: a map member is a stage with its own paths).
 **Issue:** #2032
 **Amends:** ADR-054 §6 (vocabulary updated to `timed_out`/`out_of_turns` per #2187)
 **Amended:** 2026-11-11 (#2519) — the budget line no longer says a call that runs out of time returns nothing.
@@ -223,10 +223,10 @@ with `role: checkpoint`); the engine tells the model to write what it has found
 there as it works. A one-artifact stage still has notes worth keeping: #1844 run
 37066147994's correctness lens had traced the plugin and found real defects when
 it was killed at 300 s, and the review recorded "did not run". Stages running in
-parallel inside one map each get their own file — `${map_element}` in a path
-resolves to the element's name. Enforced by `tests/unit/save-as-you-go-test.sh`
-C1 (every model-calling plugin declares the file) and C2 (one file per map
-element, and the name cannot leave the artifacts folder), and by
+parallel inside one map each get their own file — each is a stage of its own,
+with its own paths (amended 2026-12-13, ADR-078: `${map_element}` is gone).
+Enforced by `tests/unit/save-as-you-go-test.sh` C1 (every model-calling plugin
+declares the file) and C2 (no two of a map's stages declare one path), and by
 `scripts/lib/lint-stage-checkpoint.sh` (every declared path resolves).
 
 **Amended 2026-10-06 (#2325): notes from an earlier outer round are labelled.**

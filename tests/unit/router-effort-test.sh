@@ -49,6 +49,7 @@ _mk_plugin() {  # <name> <router-block-body> → plugin dir
         printf 'calls:\n  main: [read-files, edit-files]\n'
         printf 'config:\n  router:\n%s' "$2"
     } > "$dir/manifest.yaml"
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir"
 }
 
@@ -77,10 +78,10 @@ print_test_section "E2: a single call"
 _dflt="$(_mk_plugin dflt '    max_turns: 3
 ')"
 rm -f "$TEST_TEMP_DIR/argv"
-ZBUILD_PLUGIN_DIR="$_dflt" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
+ZBUILD_CURRENT_STAGE="${_dflt##*/}" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
 assert_eq "[E2] no effort declared → --effort medium" "medium" "$(_effort_in)"
 rm -f "$TEST_TEMP_DIR/argv"
-ZBUILD_PLUGIN_DIR="$_hi" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
+ZBUILD_CURRENT_STAGE="${_hi##*/}" route_to_model T1 "ping" --skip-precondition >/dev/null 2>&1 || true
 assert_eq "[E2] effort: high declared → --effort high" "high" "$(_effort_in)"
 
 print_test_section "E3: a loop call"
@@ -93,11 +94,11 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 PROMPT_FILE="$TEST_TEMP_DIR/prompt.txt"
 stage_prompt_compose_parts "$(printf '%s\ndo the thing\n%s\njudge it\n%s\nlimits\n' "$_ZB_SP_OWN" "$_ZB_SP_JUDGE" "$_ZB_SP_LIMITS")" > "$PROMPT_FILE"
 rm -f "$TEST_TEMP_DIR/argv"
-( cd "$REPO" && ZBUILD_PLUGIN_DIR="$_dflt" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
+( cd "$REPO" && ZBUILD_CURRENT_STAGE="${_dflt##*/}" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
 assert_contains "[E3] the loop call reached claude" "$(cat "$TEST_TEMP_DIR/argv" 2>/dev/null)" "--print"
 assert_eq "[E3] a loop call passes --effort medium" "medium" "$(_effort_in)"
 rm -f "$TEST_TEMP_DIR/argv"
-( cd "$REPO" && ZBUILD_PLUGIN_DIR="$_hi" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
+( cd "$REPO" && ZBUILD_CURRENT_STAGE="${_hi##*/}" route_to_model_loop T2 "$PROMPT_FILE" "$REPO" ) >/dev/null 2>&1 || true
 assert_eq "[E3] ...and the declared word" "high" "$(_effort_in)"
 
 cleanup_test_env

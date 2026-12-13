@@ -16,8 +16,8 @@ source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # order, with the manifest ids of those stages in the order given, each once;
 # with <prefixes> 1, then each such stage's id prefix, "@PX:id", in that order,
 # and each such stage whose manifest says stops_run: true, "!id" (#2677 step 4).
-# A stage no manifest serves (a loop's own name) adds nothing; a manifest's
-# path (…/manifest.yaml) stands for its stage. In this shell.
+# A name with no stage file (a loop's or a map's) adds nothing; a stage file's
+# own path (….yaml) stands for its stage (ADR-078). In this shell.
 _zb_records_map_v() {
     local -n _zrs="$1"; local _key="$2" _wpx="$3" _proot="$4" _st _m _id _px _k _l _zrs_kinds _zrs_px="" _zrs_stop="" _sr; shift 4
     local -A _by=() _done=()
@@ -25,7 +25,7 @@ _zb_records_map_v() {
     _zrs=""
     for _st in "$@"; do
         # A stage, or a manifest's own path (a stage alone, its run not known).
-        _m="$_st"; [[ "$_st" == */manifest.yaml ]] || { _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue; }
+        _m="$_st"; [[ "$_st" == */*.yaml ]] || { _m=""; _inputs_stage_manifest_v _m "$_st" "$_proot" 2>/dev/null || continue; }
         [[ -r "$_m" ]] || continue
         _id=""; _px=""; _sr=0
         while IFS= read -r _l || [[ -n "$_l" ]]; do
@@ -37,16 +37,6 @@ _zb_records_map_v() {
         _done[$_id]=1
         zb_manifest_records_v _zrs_kinds "$_m" "$_key" 2>/dev/null || continue
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && -n "$_px" ]] && _zrs_px+=" @$_px:$_id"
-        # #2679 R3: a map stage's elements each write under their own prefix.
-        if [[ -n "$_zrs_kinds" && "$_wpx" == 1 ]]; then
-            local _ein=0 _el
-            while IFS= read -r _el || [[ -n "$_el" ]]; do
-                if [[ "$_el" == "id_prefixes:"* ]]; then _ein=1; continue; fi
-                (( _ein )) || continue
-                [[ "$_el" =~ ^[[:space:]] ]] || break
-                [[ "$_el" =~ :[[:space:]]*\"?([A-Z]{2})\"? ]] && _zrs_px+=" @${BASH_REMATCH[1]}:$_id"
-            done < "$_m"
-        fi
         [[ -n "$_zrs_kinds" && "$_wpx" == 1 && "$_sr" == 1 ]] && _zrs_stop+=" !$_id"
         for _k in $_zrs_kinds; do
             [[ -n "${_by[$_k]:-}" ]] || _kinds+=("$_k")
@@ -139,8 +129,11 @@ _zb_records_run_v() {
         || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/input-resolve.sh" 2>/dev/null || return 1
     # The engine's own spelling of the plugins folder: the manifest index is
     # kept by that name, so another spelling of the same folder builds it again.
+    # A map's stages are the run's stages too (ADR-078): it is a mechanism.
+    local -a _zrr_st=(); template_flow_stages_v _zrr_st
+    _zrr_st+=(${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"})
     "$_fn" _zrr "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-${BASH_SOURCE[0]%/*}/../..}/plugins}" \
-        ${_TPL_STAGES[@]+"${_TPL_STAGES[@]}"} ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"} || true
+        ${_zrr_st[@]+"${_zrr_st[@]}"} || true
     export "$_env=$_zrr"
     return 0
 }

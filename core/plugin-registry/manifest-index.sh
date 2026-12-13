@@ -17,6 +17,10 @@
 # must change with it.
 [[ -n "${_ZBUILD_MANIFEST_INDEX_LOADED:-}" ]] && return 0
 _ZBUILD_MANIFEST_INDEX_LOADED=1
+# The engine's folder from this file's path, made absolute without a process.
+_ZBUILD_MIDX_ENGINE_ROOT="${BASH_SOURCE[0]%/*}/../.."
+[[ "$_ZBUILD_MIDX_ENGINE_ROOT" == /* ]] || _ZBUILD_MIDX_ENGINE_ROOT="$PWD/$_ZBUILD_MIDX_ENGINE_ROOT"
+source "$_ZBUILD_MIDX_ENGINE_ROOT/scripts/lib/stages-root.sh"
 
 # The 12 prewarm keys plus the four the census found read from `$( )` outside
 # the prewarm set (discovery.sh provides.alias,
@@ -104,12 +108,19 @@ _ZBUILD_MIDX_AWK='
 # marker per manifest so a file with no matching key (an empty file never fires
 # FNR == 1) is still listed. Exactly one find and one awk. No memo — see
 # manifest_index_load.
+# A stages root (ADR-078) holds one <stage>.yaml per stage: every .yaml in it.
 manifest_index_build() {
-    local root="$1" f
+    local root="$1" f _mib_sr
     local -a files=()
+    zb_stages_root_v _mib_sr
+    _manifest_index_root_v _mib_sr "$_mib_sr"
     # -L: a plugin dir linked in by a symlink (tests link the real personas
     # in) is a plugin like any other; find reports and skips a link loop.
-    mapfile -t files < <(find -L "$root" -name manifest.yaml -type f 2>/dev/null)
+    if [[ "$root" == "$_mib_sr" ]]; then
+        mapfile -t files < <(find -L "$root" -maxdepth 1 -name '*.yaml' -type f 2>/dev/null)
+    else
+        mapfile -t files < <(find -L "$root" -name manifest.yaml -type f 2>/dev/null)
+    fi
     for f in "${files[@]+"${files[@]}"}"; do printf '%s\034__file__\034\n' "$f"; done
     (( ${#files[@]} > 0 )) || return 0
     awk -v keys="${_ZBUILD_MIDX_KEYS[*]}" "$_ZBUILD_MIDX_AWK" "${files[@]}" 2>/dev/null
@@ -197,8 +208,8 @@ manifest_index_flush() {
 }
 
 # ─── _inputs_scan_manifests <plugins_root> ───────────────────────────────────
-# ONE pass over the plugin tree, building the id→manifest and role→manifest maps
-# _inputs_stage_manifest resolves against.
+# ONE pass over the plugin tree, building the id→manifest map a stage's runs:
+# is resolved against (ADR-078: there are no roles).
 #
 # Why not just call resolve_stage_plugin per stage: it goes through
 # discover_plugins, which costs ~8s per call on this tree. The index needs a
@@ -209,13 +220,12 @@ manifest_index_flush() {
 # every call. Bare `declare -gA` (no `=()`): route.sh re-sources this file
 # lazily inside a function, and an initialiser there would wipe the fill.
 declare -gA _IR_BY_ID
-declare -gA _IR_BY_ROLE
 [[ -n "${_IR_SCAN_KEY+x}" ]] || _IR_SCAN_KEY=""
 _inputs_scan_manifests() {
     local plugins_root; _manifest_index_root_v plugins_root "$1"
     [[ "$plugins_root" == "$_IR_SCAN_KEY" ]] && return 0
     _IR_SCAN_KEY="$plugins_root"
-    _IR_BY_ID=(); _IR_BY_ROLE=()
+    _IR_BY_ID=()
     # #2152: read from the manifest index — no awk per manifest. Rows arrive
     # file by file; a file's `__file__` marker precedes its keys, so the
     # previous file is complete when the next marker (or the end) arrives.
@@ -225,7 +235,7 @@ _inputs_scan_manifests() {
     # `__file__` marker first — review on #2155), and first-occurrence-wins
     # needs the files in the order they were enumerated.
     local -a _files=()
-    local -A _id=() _role=() _plat=()
+    local -A _id=()
     local m p k v
     if [[ -n "${_ZBUILD_MIDX_FILES[$plugins_root]+x}" ]]; then
         # The loaded index, read from its arrays in this shell: streaming its
@@ -233,73 +243,64 @@ _inputs_scan_manifests() {
         while IFS= read -r p; do
             [[ -n "$p" ]] || continue
             _files+=("$p")
-            for k in id platform provides.role; do
-                [[ -n "${_ZBUILD_MIDX["$p"$'\034'"$k"]+x}" ]] || continue
-                v="${_ZBUILD_MIDX["$p"$'\034'"$k"]%$'\n'}"; v="${v%"${v##*[![:space:]]}"}"
-                case "$k" in id) _id["$p"]="$v" ;; platform) _plat["$p"]="$v" ;; *) _role["$p"]="$v" ;; esac
-            done
+            [[ -n "${_ZBUILD_MIDX["$p"$'\034'id]+x}" ]] || continue
+            v="${_ZBUILD_MIDX["$p"$'\034'id]%$'\n'}"; _id["$p"]="${v%"${v##*[![:space:]]}"}"
         done <<< "${_ZBUILD_MIDX_FILES[$plugins_root]}"
     else
         while IFS=$'\034' read -r p k v; do
             if [[ "$k" == "__file__" ]]; then _files+=("$p"); continue; fi
             # the old per-file awk also trimmed trailing whitespace
             v="${v%"${v##*[![:space:]]}"}"
-            case "$k" in
-                id) _id["$p"]="$v" ;; platform) _plat["$p"]="$v" ;; provides.role) _role["$p"]="$v" ;;
-            esac
+            [[ "$k" == id ]] && _id["$p"]="$v"
         done < <(manifest_index_rows "$plugins_root")
     fi
     for m in "${_files[@]+"${_files[@]}"}"; do
         [[ "$m" != */tests/* ]] || continue
         [[ -n "${_id[$m]:-}" && -z "${_IR_BY_ID[${_id[$m]}]:-}" ]] && _IR_BY_ID["${_id[$m]}"]="$m"
-        # Platform-specific plugins never win the generic slot; the engine's own
-        # resolver prefers a platform match and this module has no platform.
-        if [[ -n "${_role[$m]:-}" && ( -z "${_plat[$m]:-}" || "${_plat[$m]:-}" == "null" ) && -z "${_IR_BY_ROLE[${_role[$m]}]:-}" ]]; then
-            _IR_BY_ROLE["${_role[$m]}"]="$m"
-        fi
     done
 }
 
-# ─── _inputs_stage_manifest <stage> <plugins_root> ───────────────────────────
-# The manifest DISPATCH would actually use — role-THEN-id, the resolve_stage_plugin
-# rule (dispatch.sh), applied to the single-scan maps above.
-#
-# NOT manifest_graph_collect: that is id-only, and against the live simple.yaml
-# stage list it resolves `acceptance-gate` and `review_lenses` to no manifest at
-# all — they are silently skipped by contract-validator.sh:213 today. NOT
-# manifest_graph_resolve_member either: it tries id-match FIRST, so `pr` lands on
-# plugins/tool/pr-open, the manifest whose own header documents it as deliberately
-# unreachable at dispatch (the real plugin is plugins/agent/pr-delivery, bound by
-# role). Role-first is the only rule that agrees with dispatch on all three.
-#
-# Fail-closed on a declared-but-unresolved role, matching resolve_stage_plugin:
-# no id-match fallback once roles are declared.
+# ─── a stage's file, and the plugin it runs (ADR-078) ────────────────────────
+# A stage is its stage file, <stages root>/<stage>.yaml (config/stages/, or
+# ZBUILD_STAGES_ROOT): its id, prefix, records, outputs, results, persona, tier,
+# calls — and runs:, the plugin whose code it runs. A plugin is code: its
+# manifest holds its hooks, the engine services it needs, its version, kind and
+# capabilities. A template names stages; there are no roles.
 _inputs_stage_manifest() {
     local _ism; _inputs_stage_manifest_v _ism "$1" "$2" || return 1
     printf '%s\n' "$_ism"
 }
-# _inputs_stage_manifest_v <var> <stage> <plugins_root> — the same, into <var>,
-# in this shell (ADR-065 §5): asked through `$( )`, every lookup rebuilt the
-# maps in a subshell, whose fill died with it.
+# _inputs_stage_manifest_v <var> <stage> [plugins_root] — <stage>'s stage file,
+# into <var>, in this shell (ADR-065 §5); rc 1 when it has none. The name is
+# checked before it joins a path.
 _inputs_stage_manifest_v() {
-    local -n _isv="$1"
-    local stage="$2" plugins_root="$3"
-    _isv=""
-    _inputs_scan_manifests "$plugins_root"
-    local safe="${stage//-/_}"
-    local roles_var="_TPL_STAGE_ROLES_${safe}"
-    local roles="${!roles_var:-}" role
-    if [[ -n "$roles" ]]; then
-        local -a rlist=()
-        IFS=',' read -r -a rlist <<< "$roles"
-        for role in "${rlist[@]}"; do
-            [[ -z "$role" ]] && continue
-            if [[ -n "${_IR_BY_ROLE[$role]:-}" ]]; then
-                _isv="${_IR_BY_ROLE[$role]}"; return 0
-            fi
-        done
-        return 1
-    fi
-    [[ -n "${_IR_BY_ID[$stage]:-}" ]] || return 1
-    _isv="${_IR_BY_ID[$stage]}"
+    local -n _isv="$1"; _isv=""
+    [[ "$2" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || return 1
+    local _isf; zb_stages_root_v _isf; _isf+="/$2.yaml"
+    [[ -f "$_isf" ]] || return 1
+    _isv="$_isf"
+}
+# zb_stage_runs_v <var> <stage> — the plugin <stage>'s file names (runs:);
+# rc 1 when it has no stage file or names none. No process.
+zb_stage_runs_v() {
+    local -n _zsr="$1"; _zsr=""
+    local _zsr_f _zsr_l
+    _inputs_stage_manifest_v _zsr_f "$2" || return 1
+    while IFS= read -r _zsr_l || [[ -n "$_zsr_l" ]]; do
+        [[ "$_zsr_l" =~ ^runs:[[:space:]]*\"?([A-Za-z0-9_.-]+)\"?[[:space:]]*$ ]] && { _zsr="${BASH_REMATCH[1]}"; return 0; }
+    done < "$_zsr_f"
+    return 1
+}
+# zb_stage_plugin_dir_v <var> <stage> [plugins_root] — the folder of the plugin
+# <stage> runs; rc 1, why in _ZB_STAGE_WHY, when it has no stage file or its
+# runs: names no plugin.
+zb_stage_plugin_dir_v() {
+    local -n _zspd="$1"; _zspd=""; _ZB_STAGE_WHY=""
+    local _zspd_r _zspd_root="${3:-${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_MIDX_ENGINE_ROOT/plugins}}" _zspd_m
+    if ! _inputs_stage_manifest_v _zspd_m "$2"; then _ZB_STAGE_WHY="stage $2 has no stage file"; return 1; fi
+    if ! zb_stage_runs_v _zspd_r "$2"; then _ZB_STAGE_WHY="stage $2 names no plugin it runs (runs:)"; return 1; fi
+    _inputs_scan_manifests "$_zspd_root"
+    _zspd_m="${_IR_BY_ID[$_zspd_r]:-}"
+    if [[ -z "$_zspd_m" ]]; then _ZB_STAGE_WHY="stage $2 runs $_zspd_r, which is not a plugin"; return 1; fi
+    _zspd="${_zspd_m%/manifest.yaml}"
 }

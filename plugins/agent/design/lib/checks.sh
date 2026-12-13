@@ -28,7 +28,7 @@ source "${BASH_SOURCE[0]%/*}/checks-trace.sh"
 source "${BASH_SOURCE[0]%/*}/reader.sh"
 _DCK_LIB_DIR="${BASH_SOURCE[0]%/*}/../../../../scripts/lib"
 # #2482 (ADR-001): design's id prefix, from its manifest — every id it makes starts with it.
-zb_id_prefix_v _DCK_ID_PREFIX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+_DCK_SF=""; zb_stage_file_v _DCK_SF; zb_id_prefix_v _DCK_ID_PREFIX "$_DCK_SF"
 
 # The checks' helpers (_dck_*), moved to checks-lib.sh (ADR-076).
 # shellcheck source=checks-lib.sh

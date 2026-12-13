@@ -251,6 +251,7 @@ ${fn}() {
     return 0
 }
 PLUGIN
+    zb_test_stages "$plugins_root"
     printf '%s\n' "$dir"
 }
 
@@ -317,7 +318,7 @@ zb_test_issue_output() {
 zb_test_deploy_output() {
     local dir="$1"
     mkdir -p "$dir"
-    (
+    ( unset ZBUILD_STAGE_FILE; export ZBUILD_CURRENT_STAGE=deploy   # as deploy runs
         source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/agent/deploy/plugin.sh" >/dev/null 2>&1
         _deploy_write_result "$dir" "$2" "$3" "${4:-}" "${5:-}" "" "${6:-}"
     ) >/dev/null 2>&1 && [[ -s "$dir/deploy-result.json" ]] \
@@ -332,7 +333,7 @@ zb_test_test_run_output() {
     local dir="$1" v="$2" p="${3:-1}" f="${4:-0}" ec=0 d=complete
     [[ "$v" == pass ]] || { ec=1; }
     mkdir -p "$dir"
-    (
+    ( unset ZBUILD_STAGE_FILE; export ZBUILD_CURRENT_STAGE=test   # as test runs
         source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../.." && pwd)/plugins/tool/test/plugin.sh" >/dev/null 2>&1
         _test_write_result "$dir/test-results.json" "$v" "$d" "$ec" "$p" "$f" \
             "unit: $p/$((p + f)) passed" "false" "npm test" "" "full"
@@ -409,25 +410,28 @@ zb_test_prompt_write_path() {
     awk '/EXACT absolute path:/ { getline; sub(/^[[:space:]]+/, ""); print; exit }' <<< "${1-}"
 }
 
-# zb_test_lens_jobs <lens>... — a job text and an id prefix for each made-up
+# zb_test_lens_jobs <lens>... — a job text and a lens stage for each made-up
 # lens a test runs, beside the shipped ones (#2548: a lens with no job reviews
-# nothing; #2679: nor one with no prefix). Points the review-lens stage's job
-# folder and manifest at copies in the test's temp dir.
+# nothing; #2679: nor one with no prefix; ADR-078: each lens is a stage,
+# lens-<lens>, in the test's stages root). Points the review-lens job folder at
+# a copy in the test's temp dir.
 zb_test_lens_jobs() {
-    local _d="${TEST_TEMP_DIR:?}/lens-jobs" _id _n=0 _m _px
+    local _d="${TEST_TEMP_DIR:?}/lens-jobs" _id _n=0 _px _sr _tpl
     local _src="${BASH_SOURCE[0]%/*}/../../plugins/agent/review-lens"
+    _tpl="${BASH_SOURCE[0]%/*}/../../config/stages/lens-security.yaml"
     mkdir -p "$_d"
     cp "$_src"/lenses/*.md "$_d/" 2>/dev/null || true
-    _m="$(<"$_src/manifest.yaml")"
+    zb_test_stages "${ZBUILD_PLUGINS_ROOT:-$TEST_TEMP_DIR/plugins}"
+    _sr="$ZBUILD_STAGES_ROOT"
     for _id in "$@"; do
         printf 'What this lens looks for: anything the change gets wrong (the %s test lens).\n' "$_id" > "$_d/$_id.md"
         # Q then a letter: no shipped stage's prefix starts with Q.
         _px="Q$(printf "\\$(printf '%03o' $((65 + _n)))")"; _n=$((_n + 1))
-        _m="${_m/$'\nid_prefixes:\n'/$'\nid_prefixes:\n'  $_id: $_px$'\n'}"
+        sed -e "s/^id: .*/id: lens-$_id/" -e "s/^id_prefix: .*/id_prefix: $_px/" \
+            -e "s/lens-security/lens-$_id/g" -e "s/lens_security_/lens_${_id//-/_}_/g" \
+            -e "s/^  lens: .*/  lens: $_id/" "$_tpl" > "$_sr/lens-$_id.yaml"
     done
-    printf '%s\n' "$_m" > "$_d/manifest.yaml"
-    _RL_LENSES_DIR="$_d" _RL_MANIFEST="$_d/manifest.yaml"
-    zb_test_plugin_manifest agent/review-lens "$_d/manifest.yaml"
+    _RL_LENSES_DIR="$_d"
 }
 
 # zb_test_lens_lines <answer> [prompt] — a lens answer written as the JSON object

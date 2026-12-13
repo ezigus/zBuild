@@ -163,8 +163,6 @@ mkdir -p "$STATE_DIR"
 STATE_FILE2="$STATE_DIR/pipeline-state-fanout.json"
 printf '{"run_id":"test-fanout"}\n' > "$STATE_FILE2"
 
-# Override resolve_plugin_for_role to return our dummy plugin
-resolve_plugin_for_role() { echo "$FANOUT_PLUGIN_DIR"; }
 _check_artifact_contract() { return 0; }
 
 set +e

@@ -38,6 +38,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-steps-serve-specs" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 CR="$TEST_TEMP_DIR/check-repo"; mkdir -p "$CR/core"
 ( cd "$CR" && git init -q && git config user.email t@t && git config user.name t \

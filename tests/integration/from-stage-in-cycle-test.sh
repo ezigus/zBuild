@@ -62,6 +62,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<PLUGIN
 ${fn}() {
     printf '%s\n' "$id" >> "\${ZBUILD_DISPATCH_LOG:-/dev/null}"

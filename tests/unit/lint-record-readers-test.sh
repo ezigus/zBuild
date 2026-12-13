@@ -24,6 +24,8 @@
 # RR9 [change] (audit A2, ADR-077: names from the kinds' definitions) a line
 #             that names the finding kind (read from config/records: the kind
 #             whose about holds an id) fails, saying rec_isfinding; tests aside
+# RR10 [change] (ADR-078 §1) a stage's reader is declared in its stage file,
+#             owned by the plugin the stage runs: a copy outside that plugin fails
 # RR3 [change] npm run lint runs it (over the tree)
 set -uo pipefail
 
@@ -119,6 +121,15 @@ printf 'id: runner\nresults:\n  provides: [thing]\n  reader: lib/reader.sh\n' > 
 assert_eq "[RR6] a result named like a kind fails (one key space)" "1" "$_rc"
 assert_contains "[RR6] ...named" "$_o" "thing is declared by plugins/agent/maker and plugins/tool/runner"
 rm -rf "$R/plugins/tool/runner"
+
+print_test_section "RR10: a reader in a stage file"
+R10="$TEST_TEMP_DIR/r10"; mkdir -p "$R10/config/records" "$R10/config/stages" "$R10/plugins/agent/mk/lib" "$R10/scripts/lib" "$R10/core"
+cp "$REPO_ROOT/config/records/finding.json" "$R10/config/records/"; printf 'id: mk\nkind: agent\n' > "$R10/plugins/agent/mk/manifest.yaml"
+printf 'id: mk-stage\nruns: mk\nid_prefix: MK\nrecords:\n  creates: [gadget]\n  reader: lib/reader.sh\n' > "$R10/config/stages/mk-stage.yaml"
+printf 'jq %s\n' "'select(.kind == \"gadget\")'" > "$R10/plugins/agent/mk/lib/reader.sh"
+bash "$LINT" "$R10" >/dev/null 2>&1; assert_eq "[RR10] the plugin the stage runs reads its kind: pass" "0" "$?"
+printf 'jq %s\n' "'select(.kind == \"gadget\")'" > "$R10/scripts/lib/c.sh"
+_o="$(bash "$LINT" "$R10" 2>&1)"; assert_contains "[RR10] a copy elsewhere fails, named" "$_o" "scripts/lib/c.sh reads gadget records"
 
 print_test_section "RR3: in npm run lint"
 assert_contains "[RR3] npm run lint runs it" "$(jq -r '.scripts.lint' "$REPO_ROOT/package.json")" "lint-record-readers.sh"

@@ -1,21 +1,7 @@
 id: lint-gate
 name: Lint Read-out Gate
 kind: tool
-# #2482 (ADR-001): the ids this stage writes start with it.
-id_prefix: LG
 version: 0.1.0
-description: |
-  Deterministic, LLM-free T0 read-out gate (ADR-040, issue #1135, EPIC #1129).
-  A THIN read-out gate: it consumes the SHARED test-framework result
-  (test-results.json, produced by the test stage / #1133) and NEVER re-runs the
-  linter. Reads the `lint` block and maps its status to a verdict:
-    - lint.status skipped  → verdict=skip
-    - lint.status fail     → verdict=fail
-    - lint.status pass     → verdict=pass
-  When test-results.json is absent or carries no `lint` block → verdict=skip.
-  Always returns rc=0; the verdict lives in lint-result.json and the finding
-  detail in lint-detail.md (ADR-040 verdict-in-artifact, ADR-055 §9).
-  ADR-037 §3 invariant: T0 tool stages contain no LLM/router calls.
 
 hooks:
   run: lint_gate_run
@@ -26,7 +12,6 @@ requires:
   plugins: []
 
 provides:
-  role: lint_gate
   result_contract: 3
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
@@ -34,27 +19,6 @@ provides:
     - lint_gate.fail
     - lint_gate.pass
     - lint_gate.skip
-
-config:
-  tier_default: T0
-
-outputs:
-  - id: lint_result
-    path: "${artifact_dir}/lint-result.json"
-    type: lint-result.json@1
-    format: json
-    required: true
-    primary: true
-  # #1988: the failure detail only this gate knows. It reached a prompt
-  # only through the aggregator's rendering before; `summary: true` (#1976)
-  # delivers it directly. required:true — ADR-055 §9: written on every
-  # terminal verdict, so absence means something went wrong, full stop.
-  - id: lint_detail
-    path: "${artifact_dir}/lint-detail.md"
-    type: lint-detail.md@1
-    format: markdown
-    required: true
-    summary: true
 
 state:
   persisted: []

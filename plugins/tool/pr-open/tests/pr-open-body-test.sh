@@ -63,9 +63,9 @@ print_test_section "B4: findings that did not send the change back (#2433/R9)"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 # Audit C1: the lens writes both as notes (low with no fail_on; not introduced).
 L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
-ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" review-lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
+ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
     '{"type": "note", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
-ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" review-lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
+ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
     '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 jq -n '{steps:[]}' > "$NOT"
 jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
@@ -80,7 +80,7 @@ assert_not_contains "[B4] escaped" "$_body4" "<i>"
 # (C1 review) a lens's words now also reach a comment on the PR and the issue:
 # an @, a # or GH- before a digit, and :// are stopped as md-text.sh stops them.
 L3="$TEST_TEMP_DIR/lens-security-records.json"
-ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L3" review-lens-security finding LYMENT 'cc @octocat about octo/repo#12, GH-7 and https://evil.example/a — ACCEPTED IF: x' \
+ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L3" lens-security finding LYMENT 'cc @octocat about octo/repo#12, GH-7 and https://evil.example/a — ACCEPTED IF: x' \
     '{"type": "note", "severity": "low", "category": "ops", "introduced": false, "trigger": "a run", "about": "DSSTEP-1", "fix": "change", "quote": "core/z.sh | z=3"}' >/dev/null 2>&1
 _l4m="$(_pr_open_review_findings "$L3")"
 for _raw in "@octocat" "#12" "GH-7" "https://"; do assert_not_contains "[B4] a lens's $_raw links or mentions nothing" "$_l4m" "$_raw"; done

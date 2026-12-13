@@ -54,10 +54,8 @@ flow:
   - slow
   - quick
 slow:
-  roles: [sleeper]
   timeout_s: 2
 quick:
-  roles: [sleeper]
 YAML
 load_template "$TPL" >/dev/null 2>&1
 

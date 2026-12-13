@@ -42,12 +42,10 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
     io:
       destinations: [file]
   - id: build
     gate: auto
-    roles: [build]
     io:
       destinations: [file]
 EOF
@@ -82,6 +80,8 @@ chmod +x "$TEST_TEMP_DIR/bin/gh"
 # ─── Source intake plugin ─────────────────────────────────────────────────────
 # shellcheck source=../../plugins/agent/intake/plugin.sh
 source "$REPO_ROOT/plugins/agent/intake/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=intake
 # #2445: intake writes the issue's requirements with a model call and checks
 # them with a second; this test is about the gh call's capture, so the model
 # answers at once.

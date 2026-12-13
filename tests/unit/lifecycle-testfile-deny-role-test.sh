@@ -55,18 +55,16 @@ D
 jq -n '{owned_files: {"author-fixture": ["tests/acc-test.sh"]}}' > "$STATE/artifacts/stage-reports.json"
 DENY_LOG="$TEST_TEMP_DIR/deny.log"; export DENY_LOG
 
-# Two fixture plugins, identical but for provides.role.
-_mk() {   # <dir> <role> [writes_repository:true|false]
+# Three fixture stages, each its own plugin (ADR-078: no roles).
+_mk() {   # <dir> [writes_repository:true|false]
     mkdir -p "$1"
     cat > "$1/manifest.yaml" <<M
 id: $(basename "$1")
 name: Fixture
 kind: agent
 version: 0.0.1
-provides:
-  role: $2
 capabilities:
-  writes_repository: ${3:-false}
+  writes_repository: ${2:-false}
 outputs:
   - id: $(basename "$1")-out
     path: \${artifact_dir}/$(basename "$1").md
@@ -76,13 +74,14 @@ outputs:
 hooks:
   run: fixture_run
 M
+    zb_test_stage_of "$1/manifest.yaml"
     cat > "$1/plugin.sh" <<'P'
 fixture_run() { printf '%s|%s\n' "${ZBUILD_PLUGIN:-}" "$(printf '%s' "${ZBUILD_PERMISSION_DENY_EDIT:-<empty>}" | tr '\n' ' ')" >> "$DENY_LOG"; return 0; }
 P
 }
-_mk "$TEST_TEMP_DIR/plugins/agent/author-fixture" test_author true
-_mk "$TEST_TEMP_DIR/plugins/agent/builder-fixture" builder true
-_mk "$TEST_TEMP_DIR/plugins/agent/reader-fixture" reviewer false
+_mk "$TEST_TEMP_DIR/plugins/agent/author-fixture" true
+_mk "$TEST_TEMP_DIR/plugins/agent/builder-fixture" true
+_mk "$TEST_TEMP_DIR/plugins/agent/reader-fixture" false
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 # The target repo has tracked top-level entries a non-writing stage must not touch.
 mkdir -p "$ZBUILD_REPO_ROOT/core"; : > "$ZBUILD_REPO_ROOT/core/x.sh"; : > "$ZBUILD_REPO_ROOT/README.md"

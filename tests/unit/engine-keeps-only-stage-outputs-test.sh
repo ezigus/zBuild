@@ -61,7 +61,6 @@ inner:
   max_iterations: 2
   unowned: yield
 build:
-  roles: [builder]
 EOF
 grep -v '^  unowned:' "$T" > "$TEST_TEMP_DIR/plain.yaml"
 _TPL_STAGES=(); _TPL_CYCLES=()
@@ -100,6 +99,10 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh" >/dev/null 2>&1 || true
 S2="$TEST_TEMP_DIR/state2"; P2="$TEST_TEMP_DIR/plugins2"; mkdir -p "$S2/artifacts" "$P2/tool/test"
 printf 'id: test\nkind: tool\noutputs:\n  - id: test_result\n    path: ${artifact_dir}/test-result.json\n    format: json\n    required: true\n    primary: true\n' \
     > "$P2/tool/test/manifest.yaml"
+zb_test_stage_of "$P2/tool/test/manifest.yaml"
+# build takes no topics here: it is shown every earlier stage's output.
+mv "$ZBUILD_STAGES_ROOT/build.yaml" "$TEST_TEMP_DIR/build.yaml.real"
+printf 'id: build\nruns: build\n' > "$ZBUILD_STAGES_ROOT/build.yaml"
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
 stage_result_write "$S2/artifacts/test-result.json" fail "1 test fails" \
@@ -110,9 +113,10 @@ B2="$TEST_TEMP_DIR/blocks2"; mkdir -p "$B2"
     _TPL_STAGES=(test build)
     _stage_block_from_repo build "$REPO_ROOT" > "$B2/from-repo.md"
     _stage_block_previous_work build "$S2" "$P2" "$(_inputs_resolve_stage build "$P2" "$S2")" "$S2" > "$B2/previous-work.md"
-    _stage_block_rules build "$S2" "$REPO_ROOT/plugins/agent/build/manifest.yaml" > "$B2/rules.md"
+    _stage_block_rules build "$S2" "$REPO_ROOT/config/stages/build.yaml" > "$B2/rules.md"
 ) >/dev/null 2>&1
 _p2="$(ZBUILD_STAGE_BLOCKS="$B2" stage_prompt_compose_parts "$(printf '## What you own\nDo your task.\n## What you judge against\nThe plan.\n## What you must not do\nNothing else.\n')" 2>/dev/null)"
+mv -f "$TEST_TEMP_DIR/build.yaml.real" "$ZBUILD_STAGES_ROOT/build.yaml"
 assert_contains "[K2] the prompt carries the findings (fixture live)" "$_p2" "- test finding 1 (opened by test)"
 for _w in "ANSWER EVERY FINDING" "ANSWER test finding 1:" "Fill in one line for each" "satisfied —"; do
     if grep -qF -- "$_w" <<< "$_p2"; then

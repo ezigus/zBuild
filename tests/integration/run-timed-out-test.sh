@@ -113,7 +113,6 @@ outcome:
 
 release:
   gate: auto
-  roles: [teardown]
   router:
     timeout_s: 30
   io:
@@ -122,7 +121,6 @@ release:
 
 persist-stage:
   gate: auto
-  roles: [persist]
   router:
     timeout_s: 30
   io:
@@ -153,6 +151,7 @@ print_test_section "P1: slow stage timeout — status=timed_out written to pipel
 # Run with ZBUILD_MAX_RUN_S=2 (2 seconds); wrap in timeout 25s to prevent hanging
 # before implementation (no watchdog → stage sleeps forever → outer timeout kills it)
 p1_rc=0
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 25 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p1" ) \
     >"$TEST_TEMP_DIR/p1.stdout" 2>"$TEST_TEMP_DIR/p1.stderr" \
@@ -259,6 +258,7 @@ PLUG
 rm -f "${_P2_WD}.one" "${_P2_WD}.two"
 
 p2_rc=0
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=20 timeout 90 bash "$RUNNER" \
     --template timeout-two-stage --goal "run-timed-out test p2" ) \
     >"$TEST_TEMP_DIR/p2.stdout" 2>"$TEST_TEMP_DIR/p2.stderr" \
@@ -316,6 +316,7 @@ PLUG
 # (90s) ends the runner with 124, and the stage outlives it: the rc and the
 # stage's pid say which, with no elapsed time read (#2510).
 p3_rc=0
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 90 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p3 term-ignore" ) \
     >"$TEST_TEMP_DIR/p3.stdout" 2>"$TEST_TEMP_DIR/p3.stderr" \
@@ -356,6 +357,7 @@ slow_stage_run() {
 }
 PLUG
 p5_rc=0
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 90 bash "$RUNNER" \
     --template timeout-single --goal "run-timed-out test p5 grandchild" ) \
     >"$TEST_TEMP_DIR/p5.stdout" 2>"$TEST_TEMP_DIR/p5.stderr" \
@@ -375,9 +377,9 @@ print_test_section "P4: always_run release and persist stages execute on timed-o
 
 rm -f "$STATE_FILE" "$EVENTS_JSONL"
 
-mock_plugin_factory "outcome"       "agent" 0 "" ""        >/dev/null
-mock_plugin_factory "teardown"      "tool"  0 "" "teardown" >/dev/null
-mock_plugin_factory "persist-stage" "tool"  0 "" "persist"  >/dev/null
+mock_plugin_factory "outcome"       "agent" 0 ""        >/dev/null
+mock_plugin_factory "teardown"      "tool"  0 "" >/dev/null
+mock_plugin_factory "persist-stage" "tool"  0 ""         >/dev/null
 
 # Outcome (flow) stage: sleeps 30s (will be killed by watchdog)
 OUTCOME_STARTED="$TEST_TEMP_DIR/outcome-started"
@@ -411,6 +413,7 @@ persist_stage_run() {
 PLUG
 
 p4_rc=0
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && ZBUILD_MAX_RUN_S=2 timeout 25 bash "$RUNNER" \
     --template timeout-with-release --goal "run-timed-out test p4 release+persist" ) \
     >"$TEST_TEMP_DIR/p4.stdout" 2>"$TEST_TEMP_DIR/p4.stderr" \

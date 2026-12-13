@@ -43,6 +43,7 @@ outputs:
     path: ${artifact_dir}/consumer.json
     required: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/consumer/manifest.yaml"
 
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$REPO_ROOT/core/pipeline/contract-validator.sh"

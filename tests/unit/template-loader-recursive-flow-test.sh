@@ -40,14 +40,12 @@ flow:
 
 intake:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file, stdout]
     tail_lines: 200
 
 plan:
   gate: auto
-  roles: [planner]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -66,7 +64,6 @@ build_test_cycle:
 
 build:
   gate: auto
-  roles: [builder]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -75,14 +72,12 @@ build:
 
 test:
   gate: auto
-  roles: [tester]
   io:
     destinations: [file, stdout]
     tail_lines: 200
 
 test_assessment:
   gate: auto
-  roles: [test_assessment]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -92,7 +87,6 @@ test_assessment:
 
 review:
   gate: auto
-  roles: [reviewer]
   io:
     destinations: [file, stdout]
     tail_lines: 200
@@ -139,8 +133,6 @@ assert_eq "T7: cycle stages csv" "build,test,test_assessment" \
 # (ADR-055 §4, amended 2026-10-12; core-pipeline-template-cycles-test.sh T3).
 
 # T9: per-stage attrs parsed for cycle members (build/test/test_assessment).
-assert_eq "T9: build roles" "builder" "${_TPL_STAGE_ROLES_build:-}"
-assert_eq "T9: test roles" "tester" "${_TPL_STAGE_ROLES_test:-}"
 assert_eq "T9: build router.timeout_s=900" "900" \
     "${_TPL_STAGE_ROUTER_TIMEOUT_build:-}"
 
@@ -156,13 +148,10 @@ id: inline
 flow: [intake, plan, review]
 
 intake:
-  roles: [intake]
 
 plan:
-  roles: [planner]
 
 review:
-  roles: [reviewer]
 EOF
 _TPL_STAGES=()
 _TPL_CYCLES=()

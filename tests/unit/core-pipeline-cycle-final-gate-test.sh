@@ -119,9 +119,7 @@ verify_loop:
   max_iterations: 2
   on_max: halt
 design:
-  roles: [designer]
 checker:
-  roles: [checker]
 YAML
 load_template "$TEST_TEMP_DIR/t9.yaml"
 STATE_T9="$TEST_TEMP_DIR/state-t9"

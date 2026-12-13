@@ -26,10 +26,8 @@ flow:
   - outer_cycle
 
 intake:
-  roles: [intake]
 
 plan:
-  roles: [planner]
 
 design_cycle:
   type: cycle
@@ -41,10 +39,8 @@ design_cycle:
   on_max: continue
 
 design:
-  roles: [designer]
 
 gate:
-  roles: [shape_floor]
 
 outer_cycle:
   type: cycle
@@ -65,10 +61,7 @@ inner_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 probe:
-  roles: [reviewer]

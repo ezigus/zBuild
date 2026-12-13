@@ -93,8 +93,7 @@ _registry_output_rows_v() {
 
 # ─── _registry_resolve_output_path <raw_path> <state_dir> <artifact_dir> ─────
 # Expands the Phase 0.5 substitution tokens plus any remaining ${VAR} from the
-# work unit's exported env (the template's `as:` mapping, e.g.
-# ZBUILD_REVIEW_LENS_ID). Indirect expansion only — never eval — so a manifest
+# work unit's exported env. Indirect expansion only — never eval — so a manifest
 # cannot inject a command. Bounded at 16 rounds; an unset var is left literal so
 # the caller's check fails loudly rather than resolving to something plausible.
 _registry_resolve_output_path() {

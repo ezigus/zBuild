@@ -50,7 +50,7 @@ install_template_overlay "$S3_WORK_REPO" artifact-snapshot-coverage
 mock_plugin_factory "intake" "agent" 0 >/dev/null
 mock_plugin_factory "build"  "agent" 0 >/dev/null
 # cycled: inner member of cyc cycle stage (used by SPEC-3 and SPEC-13 sub-case).
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 S3_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # Create the intake primary artifact so the snapshot picks it up.

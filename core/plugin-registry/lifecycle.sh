@@ -13,6 +13,9 @@
 
 [[ -n "${_ZBUILD_REGISTRY_LIFECYCLE_LOADED:-}" ]] && return 0
 _ZBUILD_REGISTRY_LIFECYCLE_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-index.sh"
 
 # #1809 (ADR-058 C9): declared-output path resolution is shared with
 # core/pipeline/write-boundary.sh so the artifact scanner and the write-boundary
@@ -54,27 +57,25 @@ source "${BASH_SOURCE[0]%/*}/output-format.sh"
 #
 # Path-template substitution (Phase 0.5): supports ${state_dir} and
 # ${artifact_dir} / ${artifacts_dir}. Any other ${VAR} resolves from the work
-# unit's exported environment (#1803) — per-member outputs such as review-lens's
-# `lens-${ZBUILD_REVIEW_LENS_ID}.json` (ADR-047 §2) are only checkable once the
-# element var is expanded. A var that is unset stays literal and fails the check.
+# unit's exported environment (#1803). A var that is unset stays literal and
+# fails the check.
 scan_plugin_outputs() {
     local plugin_dir="$1"
     local state_file="${2:-}"
     local stage="${3:-}"
     # #2252: `probe` answers present-or-not with no events, findings or marker.
     local probe="${4:-}"
-    local manifest="$plugin_dir/manifest.yaml"
+    local code="$plugin_dir/manifest.yaml" manifest=""
+    # ADR-078: the outputs are the stage's, in its stage file; none, nothing to scan.
+    _inputs_stage_manifest_v manifest "$stage" || return 0
 
-    # No manifest, no outputs to scan — silently succeed.
-    [[ ! -f "$manifest" ]] && return 0
-
-    local plugin_id; yaml_get_v plugin_id "$manifest" "id" 2>/dev/null || true
-    local kind; yaml_get_v kind "$manifest" "kind" 2>/dev/null || true
+    local plugin_id; yaml_get_v plugin_id "$code" "id" 2>/dev/null || true
+    local kind; yaml_get_v kind "$code" "kind" 2>/dev/null || true
     # ADR-047 §4 capability flag: build legitimately writes a zero-byte diff.patch
     # when a turn changed no code. The exemption is deliberately narrow — it never
     # covers a `primary: true` output, so a stage cannot mask an empty verdict
     # artifact (e.g. build-summary.json) by declaring the flag in its own manifest.
-    local empty_diff_ok; yaml_get_v empty_diff_ok "$manifest" "capabilities.empty_diff_legitimate" 2>/dev/null || true
+    local empty_diff_ok; yaml_get_v empty_diff_ok "$code" "capabilities.empty_diff_legitimate" 2>/dev/null || true
 
     # Compute substitution roots from state_file.
     local state_dir="" artifact_dir=""
@@ -163,15 +164,14 @@ scan_plugin_outputs() {
 # it unusable — run again. As write-boundary's (ADR-058 C12), the first offence
 # in a run is retried; a second broke. rc 1 when one was put back.
 zb_records_guard() {
-    local _m="$1/manifest.yaml" _sd="${2%/*}" _zrg_bad="" _p _t _id="" _last=""
-    [[ "${2:-}" == /* && -f "$_m" ]] || return 0
-    # Keyed by stage and map element, as write-boundary's: the lenses share a stage name.
-    local _el="${ZBUILD_MAP_ELEMENT:-}" _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
-    _mk+="${_el:+.${_el//[^A-Za-z0-9._-]/_}}"
+    local _m="" _sd="${2%/*}" _zrg_bad="" _p _t _id="" _last=""
+    [[ "${2:-}" == /* ]] && _inputs_stage_manifest_v _m "${3:-}" || return 0
+    # Keyed by stage, as write-boundary's: a map member is a stage of its own (ADR-078).
+    local _mk="$_sd/runtime/records-put-back.${3//[^A-Za-z0-9._-]/_}"
     [[ -e "$_mk" ]] && rm -f "$_mk"   # this try's alone
     output_format_problems_v _zrg_bad "$_m" "$_sd" "$_sd/artifacts" records
     [[ -n "$_zrg_bad" ]] || return 0
-    yaml_get_v _id "$_m" id 2>/dev/null || true
+    yaml_get_v _id "$1/manifest.yaml" id 2>/dev/null || true
     while IFS=$'\t' read -r _p _t; do
         [[ -n "$_p" ]] || continue
         error "zb_records_guard: plugin=$_id output ${_p##*/} is not in the standard format ($_t): $_p"

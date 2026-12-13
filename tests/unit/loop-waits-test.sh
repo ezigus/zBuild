@@ -110,15 +110,15 @@ zb_rec_move "$A/test-records.json" test "$_fi9" closed
 
 # ── LW12 ─────────────────────────────────────────────────────────────────────
 _lr12="$A/lens-correctness-records.json"; _fi12=""
-zb_rec_new_v _fi12 "$_lr12" review-lens-correctness finding LCWIPE "an empty name wipes the folder" \
+zb_rec_new_v _fi12 "$_lr12" lens-correctness finding LCWIPE "an empty name wipes the folder" \
     "$(jq -cn --arg i "$_ch9" '{type: "finding", severity: "high", category: "logic", introduced: true, trigger: "an empty name", about: $i, fix: "change", quote: "core/other.sh | x"}')" > /dev/null
 # The shipped template's map group names each lens's records file.
 _w12="$( unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
     source "$REPO_ROOT/core/pipeline/template.sh"; load_template "$REPO_ROOT/config/templates/simple.yaml" > /dev/null 2>&1
     _ans "$A/build-records.json" build "$_fi12" fixed "$_lr12"
     _waits build review_lenses )"
-assert_eq "[LW12] build answered a lens's finding: it waits on the review-lens stage" "0|$_fi12 review-lens" "$_w12"
-zb_rec_move "$_lr12" review-lens-correctness "$_fi12" closed
+assert_eq "[LW12] build answered a lens's finding: it waits on the lens stage" "0|$_fi12 lens-correctness" "$_w12"
+zb_rec_move "$_lr12" lens-correctness "$_fi12" closed
 
 # ── LW11 ─────────────────────────────────────────────────────────────────────
 _jqn11() { : > "$T/jqn"; ( jq() { printf 'x\n' >> "$T/jqn"; command jq "$@"; }; _w=""; zb_loop_waits_v _w "$ZBUILD_PLUGINS_ROOT" "$SD" "$@"; printf '%s' "$_w" > "$T/w11" ); grep -c x "$T/jqn" || true; }

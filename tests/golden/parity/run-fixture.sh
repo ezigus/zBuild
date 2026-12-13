@@ -249,25 +249,21 @@ flow:
 
 # A `flow:` override is a FULL replace (ADR-016 lock 1, template-resolver.sh):
 # nothing is inherited from simple.yaml, so every section this run needs is here
-# — the roles the old `stages:` list gave hydrate and pr, and simple.yaml's
-# always-run stages.
+# — simple.yaml's always-run stages. Each stage runs by its stage file
+# (ADR-078).
 always_run:
   - release
   - persist
 
 hydrate:
   gate: auto
-  roles: [hydrate]
 
 pr:
   gate: auto
-  # pr-delivery provides role: pr (canonical, ADR-042).
-  roles: [pr]
   requires: all
 
 release:
   gate: auto
-  roles: [teardown]
   router:
     timeout_s: 30
   io:
@@ -276,7 +272,6 @@ release:
 
 persist:
   gate: auto
-  roles: [persist]
   router:
     timeout_s: 120
   io:
@@ -285,11 +280,8 @@ persist:
 
 review_lenses:
   type: map
-  over: lenses
   elements:
-    - correctness
-  roles: [review_lens]
-  as: ZBUILD_REVIEW_LENS_ID
+    - lens-correctness
   max_parallel: 1
   on_member_error: continue
   aggregate: advisory
@@ -301,8 +293,8 @@ TPL
 # Unset, the template is as above, so the goldens do not change.
 if [[ -n "${FIXTURE_LENSES:-}" ]]; then
     _fx_tpl="$(<"$FIXTURE_TEMPLATE")"; _fx_els=""
-    for _fx_l in $FIXTURE_LENSES; do _fx_els+="    - $_fx_l"$'\n'; done
-    printf '%s\n' "${_fx_tpl/"    - correctness"$'\n'/$_fx_els}" > "$FIXTURE_TEMPLATE"
+    for _fx_l in $FIXTURE_LENSES; do _fx_els+="    - lens-$_fx_l"$'\n'; done
+    printf '%s\n' "${_fx_tpl/"    - lens-correctness"$'\n'/$_fx_els}" > "$FIXTURE_TEMPLATE"
 fi
 
 # ── Mock repo for the test stage to copy and apply diffs against ─────────────

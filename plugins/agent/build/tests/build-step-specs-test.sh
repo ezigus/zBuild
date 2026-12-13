@@ -39,6 +39,8 @@ export ZBUILD_RUN_ID="build-specs-$$" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$R
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 set +e
 
 R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/core" "$A"

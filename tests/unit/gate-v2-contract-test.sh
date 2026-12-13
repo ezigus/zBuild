@@ -170,21 +170,21 @@ assert_json_key "[SPEC-2] mutation-gate skip → result_contract:3" \
 
 # ── SPEC-9: all three manifests declare valid_verdicts in config ──────────────
 for _plugin in coverage-gate lint-gate mutation-gate; do
-    _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
+    _mf="$REPO_ROOT/config/stages/$_plugin.yaml"
     assert_eq "[SPEC-9] $_plugin manifest declares no valid_verdicts (contract 3)" \
         "0" "$(grep -c 'valid_verdicts' "$_mf" || true)"
 done
 
 # ── SPEC-10: all three manifests declare tier_default: T0 ─────────────────────
 for _plugin in coverage-gate lint-gate mutation-gate; do
-    _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
+    _mf="$REPO_ROOT/config/stages/$_plugin.yaml"
     assert_contains "[SPEC-10] $_plugin manifest declares tier_default: T0" \
         "$(cat "$_mf")" "tier_default: T0"
 done
 
 # ── SPEC-11: each manifest declares exactly one output with primary: true ──────
 for _plugin in coverage-gate lint-gate mutation-gate; do
-    _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
+    _mf="$REPO_ROOT/config/stages/$_plugin.yaml"
     assert_eq "[SPEC-11] $_plugin manifest has exactly one primary: true output" \
         "1" "$(grep -c 'primary: true' "$_mf")"
 done
@@ -201,7 +201,7 @@ done
 # ── SPEC-13: gate manifests declare tier_default:T0; no config.router knobs ────
 # T0 plugins make no model calls, so no timeout_s/max_turns/retries are needed.
 for _plugin in coverage-gate lint-gate mutation-gate; do
-    _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
+    _mf="$REPO_ROOT/config/stages/$_plugin.yaml"
     assert_eq "[SPEC-13] $_plugin manifest has no config.router budget knobs (T0: no model calls)" \
         "" "$(grep -E '^\s+(timeout_s|max_turns|retries):' "$_mf" || true)"
 done
@@ -210,7 +210,7 @@ done
 # SPEC-9..13 check required/primary/summary fields in isolation; SPEC-14 asserts
 # the ADR-055 §9 mandatory pairing: both must coexist on the SAME output block.
 for _plugin in coverage-gate lint-gate mutation-gate; do
-    _mf="$REPO_ROOT/plugins/tool/$_plugin/manifest.yaml"
+    _mf="$REPO_ROOT/config/stages/$_plugin.yaml"
     # A comment may quote `summary: true` (coverage-gate does, citing #1976) —
     # skip comment lines or the count reads prose as config (#1848 dogfood).
     _paired="$(awk '
@@ -254,7 +254,7 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev15"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 _reader_ok() {   # <label> <work> <plugin-dir-name> <stage>
     local label="$1" work="$2" pdir="$3" stage="$4" cls
-    cls="$(runner_read_stage_verdict "$work" "$REPO_ROOT/plugins/tool/$pdir/manifest.yaml" "$stage" 0 2>/dev/null)"
+    cls="$(runner_read_stage_verdict "$work" "$REPO_ROOT/config/stages/$stage.yaml" "$stage" 0 2>/dev/null)"
     local n; n="$(grep -c 'stage.verdict.contract_violation' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)"
     if [[ "$cls" != "error" && "${n:-0}" -eq 0 ]]; then
         assert_pass "[SPEC-15] $label: the engine's reader accepts the pass result ($cls)"

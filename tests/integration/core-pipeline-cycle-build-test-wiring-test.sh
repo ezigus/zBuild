@@ -73,7 +73,7 @@ source "$REPO_ROOT/scripts/lib/manifest-graph.sh"
 # own. The invariant is that the GATES declare summaries, which is what makes
 # the engine deliver their findings.
 for _g in lint-gate coverage-gate mutation-gate; do
-    _gm="$REPO_ROOT/plugins/tool/$_g/manifest.yaml"
+    _gm="$REPO_ROOT/config/stages/$_g.yaml"
     _has=0
     while IFS= read -r _r; do
         [[ -n "$_r" ]] || continue
@@ -88,6 +88,7 @@ done
 # nothing" and "this gate published nothing" are different facts; if absence
 # were legitimate the pipeline could not tell them apart.
 # shellcheck disable=SC1090
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 ART_DIR="$TEST_TEMP_DIR/artifacts-t2"; mkdir -p "$ART_DIR"
 SUM="$ART_DIR/test-failures-summary.md"
@@ -134,6 +135,7 @@ assert_contains "T2c: error summary names the no-output condition" "$(cat "$SUM"
 # build as the router's STAGE SUMMARIES block (ADR-055 §9). build/plugin.sh is
 # still sourced here for T5+.
 # shellcheck disable=SC1090
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 
 # ─── T4: _cycle_apply_feedback resolves via manifest (Pin 2) ─────────────────

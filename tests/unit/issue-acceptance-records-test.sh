@@ -58,6 +58,7 @@ export ZBUILD_RUN_ID=iar ZBUILD_STAGE_TRY=1
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
@@ -99,8 +100,8 @@ _res() { jq -r "$1" "$_A/issue-acceptance-result.json" 2>/dev/null || echo MISSI
 _recs() { jq -r "$1" "$_A/issue-acceptance-records.json" 2>/dev/null || echo MISSING; }
 HOLDS_ALL=$'RQINDX-1: holds — the plugin reads .inputs.gate from the index\n\nRQPUSH-1: holds — the push reports unavailable when interrupted\n\nRQPATH-1: holds — no artifact path is named'
 
-print_test_section "IAR1: its manifest"
-M="$PLUGIN_DIR/manifest.yaml"
+print_test_section "IAR1: its stage file"
+M="$REPO_ROOT/config/stages/issue-acceptance.yaml"   # its stage file (ADR-078)
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
 _c=""; zb_manifest_records_v _c "$M" creates; _s=""; zb_manifest_records_v _s "$M" sees
@@ -241,7 +242,7 @@ assert_eq "[IAR13] an unasked part is about the quoted file's change record" \
     "$(jq -r '[.records[] | select(.kind == "change") | .id] | join(" ")' "$_S/inputs/build-records.json")" \
     "$(_recs '[.records[] | select(.kind == "finding")][0].fields.about')"
 _setup s13b; printf '{"records": [' > "$_S/inputs/other-records.json"
-_IX+=("lens_records=$_S/inputs/other-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
+_IX+=("lens_security_records=$_S/inputs/other-records.json"); zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}"
 _run
 assert_eq "[IAR13] a records file that cannot be read stops the stage, named, before it is asked (audit B: the router reads it first)" "broken|yes|0" \
     "$(_res .outcome)|$([[ "$(_res .reason)" == *other-records.json* ]] && echo yes || _res .reason)|$(grep -c x "$_IAR_CALLS")"

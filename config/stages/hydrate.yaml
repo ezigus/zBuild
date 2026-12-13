@@ -1,0 +1,64 @@
+# config/stages/hydrate.yaml — the hydrate stage (ADR-078): what it is, sees and
+# makes. The code it runs is the hydrate plugin (runs:).
+id: hydrate
+runs: hydrate
+# #2482 (ADR-001): the ids this stage writes start with it.
+id_prefix: HY
+description: |
+  Puts this issue's earlier outputs, saved on the ADR-050 state branch
+  (zbuild/state/issue-<N>), back in their live places in the run's artifacts
+  folder, so a rerun continues the issue: each is that stage's latest output
+  until the stage writes a newer one. A file the run already has is kept.
+
+  Runs FIRST in the flow, before intake. Not always-run: there is nothing to
+  hydrate at the end of a run.
+
+  Fetches origin's copy of the branch first, so a fresh clone (every CI runner)
+  can restore at all. A LOCAL snapshot still wins on read when both exist — it
+  may carry work an earlier push never delivered, and preferring origin there
+  would lose it.
+
+  Extracts to a staging directory and promotes it atomically, so the area a
+  stage reads is either complete or absent — never half a tree.
+
+  Then adopts the fetched tip as the LOCAL `refs/heads/<branch>`, but only when
+  no local ref exists. A fetch alone writes just the remote-tracking ref, so on
+  a CI runner the snapshot stage finds no parent and roots a new history, and
+  the force-push orphans everything already on origin — the state branch could
+  never accumulate in CI (#1921). Absent-only keeps the invariant above intact.
+
+  Records `data.source` (`local` | `remote`) so a warm start is provable from
+  the result rather than inferred from the absence of a local ref.
+
+outputs:
+  # #2183: this stage's error channel — whatever its subprocesses said when
+  # they failed. Published to the other stages' prompts (bounded) when this
+  # stage's verdict is a failure; git/network failures while restoring prior artifacts.
+  - id: hydrate_errors
+    path: "${artifact_dir}/hydrate-errors.log"
+    type: hydrate-errors.log@1
+    format: text
+    required: false
+    errors: true
+  - id: hydrate_result
+    path: "${artifact_dir}/hydrate-result.json"
+    type: hydrate-result.json@1
+    format: json
+    required: true
+    primary: true
+    # ADR-020: this stage IS in the flow, so its declared output is checked for
+    # a consumer — unlike release/persist, which are always-run and never in
+    # `flow:`. hydrate-result.json is a REPORT: what was restored and from
+    # where. Nothing downstream reads it, and nothing should — the restored
+    # ARTIFACTS are the real product, and stages reach those in their live
+    # places, under Previous work, not through this file.
+    # Marking it advisory says that, rather than inventing a consumer to
+    # satisfy the validator.
+  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # written on every terminal verdict, so absence means something went wrong.
+  - id: hydrate_summary
+    path: "${artifact_dir}/hydrate-summary.md"
+    type: hydrate-summary.md@1
+    format: markdown
+    required: true
+    summary: true

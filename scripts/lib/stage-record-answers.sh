@@ -26,7 +26,7 @@ declare -F zb_rec_message >/dev/null 2>&1 || source "$_SRA_DIR/record-view.sh"
 # or a not-mine answer keeps in its fix.
 _ZB_FIX_KINDS_JQ='def fixkinds: map({"code": "change", "test": "test", "design": "design-part", "requirement": "requirement"}[.] // empty);'
 
-# zb_stage_msg_v <msg-var> <files-var> <by> <manifest> <own-file> [extra] — the message
+# zb_stage_msg_v <msg-var> <files-var> <by> <stage-file> <own-file> [extra] — the message
 # a stage's take reads its reply against, made by the one router (audit B: F1,
 # F2, F29; zb_stage_message_v): what Previous work draws for it, every finding
 # meant for it, the records of the kinds its manifest sees and its own. The
@@ -40,9 +40,17 @@ zb_stage_msg_v() {
     local -n _zsm_m="$1" _zsm_f="$2"; local _by="$3" _man="$4" _own="$5" _self="" _sees="" _mk="" _seen="" _l
     _zsm_m=""; _zsm_f=()
     declare -F zb_records_makers_run_v >/dev/null 2>&1 || source "$_SRA_DIR/records-seen.sh"
+    # ADR-078: no stage file given, the one of the stage being run; no <by>,
+    # that stage's id.
+    if [[ -z "$_man" ]]; then
+        declare -F zb_stage_file_v >/dev/null 2>&1 || source "$_SRA_DIR/item-ids.sh"
+        zb_stage_file_v _man
+    fi
+    [[ -r "$_man" ]] || { _ZB_ABOUT_WHY="no stage file for the stage being run"; return 1; }
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
+    _by="${_by:-$_self}"
     zb_manifest_records_v _sees "$_man" sees 2>/dev/null || _sees=""
     # The run's makers; not known (no template), the stage's own: it is
     # meant what it creates, as Previous work does.

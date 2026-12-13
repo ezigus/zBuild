@@ -1,6 +1,6 @@
 # ADR-042 — Stage portability: uniform stage→plugin resolution across flow constructs
 
-**Status:** Accepted (2026-06-29)
+**Status:** Accepted (2026-06-29); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Amends:**
 - ADR-001 (plugin contract — a stage's flow-name need not equal its manifest `id`; resolution is role-then-id everywhere)
 - ADR-021 (pipeline cycle semantics — cycle members resolve role-then-id via the shared helper, not id-only)
@@ -117,3 +117,7 @@ keep this change zero-regression on the most-traveled path.
 - [ADR-040](ADR-040-composable-gate-lens-taxonomy.md) — the gate/lens
   decomposition whose role-bound stages this resolution fix makes runnable;
   per-stage `convergence:` declaration is the sibling change.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+The role-then-id rule is gone: `resolve_stage_plugin` returns the plugin a stage's file names (`runs:`), on every dispatch path, and refuses, naming why, a stage with no stage file or a `runs:` naming no plugin. Enforced by `tests/unit/stage-files-test.sh` SF2, SF4, SF5.

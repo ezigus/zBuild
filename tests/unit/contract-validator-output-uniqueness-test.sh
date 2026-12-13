@@ -45,6 +45,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/intake/manifest.yaml"
 
 cat > "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'EOF'
 id: build
@@ -68,6 +69,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/build/manifest.yaml"
 
 # Second stage that ALSO declares diff_patch as output — this is the violation
 cat > "$PLUGINS_ROOT/agent/extra-build/manifest.yaml" <<'EOF'
@@ -92,6 +94,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/extra-build/manifest.yaml"
 
 # shellcheck source=../../core/pipeline/contract-validator.sh
 source "$REPO_ROOT/core/pipeline/contract-validator.sh"

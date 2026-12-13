@@ -34,7 +34,9 @@ fi
 # Each output's declared type, read as the engine's check reads it.
 # shellcheck source=../../core/plugin-registry/output-paths.sh
 source "$(cd "${BASH_SOURCE[0]%/*}/../../core/plugin-registry" && pwd)/output-paths.sh"
-for m in "$ROOT"/plugins/*/*/manifest.yaml; do
+# A stage's outputs are in its stage file; a plugin no stage runs keeps its own
+# in its manifest (ADR-078 §1, §2).
+for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
     rel="${m#"$ROOT"/}"; rows=""; _registry_output_rows_v rows "$m" || continue
     while IFS=$'\x1f' read -r oid _p t _rq _pr _; do

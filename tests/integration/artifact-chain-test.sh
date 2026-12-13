@@ -91,7 +91,7 @@ source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh"
 zb_test_change_record "$ARTIFACTS_DIR" scripts/lib/helpers.sh > /dev/null
 
 set +e
-( export ZBUILD_MAP_ELEMENT=security ZBUILD_REVIEW_LENS_ID=security ZBUILD_REPO_ROOT="$REPO_ROOT"
+( export ZBUILD_CURRENT_STAGE=lens-security ZBUILD_REPO_ROOT="$REPO_ROOT"
   cd "$REPO_ROOT" && review_lens_run "review-lens" "$STATE_FILE" ) 2>/dev/null
 sl_rc=$?
 set -e

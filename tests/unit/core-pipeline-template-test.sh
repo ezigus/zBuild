@@ -33,14 +33,12 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
     strategy: fanout
   - id: review
     gate: manual
-    roles: [reviewer,auditor]
 EOF
 
-# A template with multi-line roles list (yaml_get_list style)
+# A one-stage template
 MULTILINE_TPL="$TEST_TEMP_DIR/multiline.yaml"
 cat > "$MULTILINE_TPL" <<'EOF'
 id: multiline
@@ -51,7 +49,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
 EOF
 
 # A template with a fictitiously-named stage id (the template layer no longer
@@ -66,10 +63,8 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
   - id: frobulate
     gate: auto
-    roles: [frobulator]
 EOF
 
 # A template with an empty stages list (valid — subtractive composition)
@@ -94,13 +89,10 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
   - id: build
     gate: auto
-    roles: [builder]
   - id: test
     gate: auto
-    roles: [tester]
 EOF
 
 # ─── Source template module ───────────────────────────────────────────────────
@@ -131,28 +123,9 @@ assert_eq "_TPL_STAGES[5] is test"             "test"             "${_TPL_STAGES
 assert_eq "_TPL_STAGES[6] is acceptance-gate"  "acceptance-gate"  "${_TPL_STAGES[6]}"
 assert_eq "_TPL_STAGES[7] is pr"               "pr"               "${_TPL_STAGES[7]}"
 
-# ─── Test 3b: #485 — test stage roles include tester ──────────────────────────
-roles_test="$(template_stage_roles "test")"
-assert_eq "template_stage_roles test returns tester" "tester" "$roles_test"
-
 # ─── Test 4: _TPL_DEFAULT_STRATEGY is set correctly ──────────────────────────
 assert_eq "_TPL_DEFAULT_STRATEGY=fanout" "fanout" "$_TPL_DEFAULT_STRATEGY"
 
-# ─── Test 5: template_stage_roles returns correct role for intake ─────────────
-roles_intake="$(template_stage_roles "intake")"
-assert_eq "template_stage_roles intake returns intake" "intake" "$roles_intake"
-
-# ─── Test 6: template_stage_roles returns correct role for plan ───────────────
-roles_plan="$(template_stage_roles "plan")"
-assert_eq "template_stage_roles plan returns planner" "planner" "$roles_plan"
-
-# ─── Test 6b: template_stage_roles returns correct role for build ─────────────
-roles_build="$(template_stage_roles "build")"
-assert_eq "template_stage_roles build returns builder" "builder" "$roles_build"
-
-# ─── Test 7: template_stage_roles returns correct role for design ─────────────
-roles_design_std="$(template_stage_roles "design")"
-assert_eq "template_stage_roles design returns designer" "designer" "$roles_design_std"
 
 # ─── Test 8: template_stage_strategy returns default when no per-stage override
 strat_intake="$(template_stage_strategy "intake")"
@@ -176,13 +149,6 @@ assert_eq "custom template intake strategy=fanout (per-stage override)" "fanout"
 # ─── Test 12: custom template — stage without override falls back to default ──
 strat_review="$(template_stage_strategy "review")"
 assert_eq "custom template review strategy=sequential (default fallback)" "sequential" "$strat_review"
-
-# ─── Test 13: custom template — multi-role stage returns all roles ────────────
-roles_review="$(template_stage_roles "review")"
-roles_line_count="$(printf '%s\n' "$roles_review" | wc -l | tr -d ' ')"
-assert_eq "review stage returns 2 roles (reviewer + auditor)" "2" "$roles_line_count"
-assert_contains "review roles contains reviewer" "$roles_review" "reviewer"
-assert_contains "review roles contains auditor"  "$roles_review" "auditor"
 
 # ─── Test 14: reload standard template — state is fully reset ─────────────────
 load_template "$STANDARD_TPL"
@@ -239,7 +205,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
 EOF
@@ -258,7 +223,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations:
         - file
@@ -282,7 +246,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [pigeon]
 EOF
@@ -301,7 +264,7 @@ load_template "$VALID_SUBSET_TPL"
 io_dests_none="$(template_stage_io_dests "plan")"
 assert_eq "Tnew4 stage without io: returns empty" "" "$io_dests_none"
 
-# Tnew5: regression — io: block doesn't break roles/strategy parsing
+# Tnew5: regression — io: block doesn't break strategy parsing
 IO_MIXED_TPL="$TEST_TEMP_DIR/io-mixed.yaml"
 cat > "$IO_MIXED_TPL" <<'EOF'
 id: io-mixed
@@ -312,25 +275,16 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner, designer]
     strategy: sequential
     io:
       destinations: [file]
   - id: build
     gate: auto
-    roles: [builder]
 EOF
 load_template "$IO_MIXED_TPL"
 assert_eq "Tnew5 regression: 2 stages" "2" "${#_TPL_STAGES[@]}"
-roles_mixed_plan="$(template_stage_roles "plan")"
-roles_mixed_plan_count="$(printf '%s\n' "$roles_mixed_plan" | wc -l | tr -d ' ')"
-assert_eq "Tnew5 regression: plan has 2 roles" "2" "$roles_mixed_plan_count"
-assert_contains "Tnew5 regression: plan roles include planner" "$roles_mixed_plan" "planner"
-assert_contains "Tnew5 regression: plan roles include designer" "$roles_mixed_plan" "designer"
 strat_mixed_plan="$(template_stage_strategy "plan")"
 assert_eq "Tnew5 regression: plan strategy=sequential" "sequential" "$strat_mixed_plan"
-roles_mixed_build="$(template_stage_roles "build")"
-assert_eq "Tnew5 regression: build roles=builder" "builder" "$roles_mixed_build"
 io_mixed_plan="$(template_stage_io_dests "plan")"
 assert_eq "Tnew5 regression: plan io_dests=file" "file" "$io_mixed_plan"
 
@@ -349,7 +303,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       tail_lines: 60
@@ -372,7 +325,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       tail_lines: forty
@@ -395,7 +347,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       tail_lines: 99999
@@ -417,7 +368,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       tail_lines: 0
@@ -439,13 +389,11 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       redact: true
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
       redact: false
@@ -465,7 +413,6 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
       redact: maybe
@@ -487,8 +434,6 @@ assert_eq "Tv3-8 redact missing → empty" "" "$(template_stage_io_redact plan)"
 load_template "$STANDARD_TPL"
 exported_dests="$(bash -c 'printenv _TPL_STAGE_IO_DESTS_plan')"
 assert_eq "Tv3-9 _TPL_STAGE_IO_DESTS_plan exported across subshells" "file,stdout" "$exported_dests"
-exported_roles="$(bash -c 'printenv _TPL_STAGE_ROLES_plan')"
-assert_eq "Tv3-9 _TPL_STAGE_ROLES_plan exported across subshells" "planner" "$exported_roles"
 
 # ─── ADR-017 (#455): per-stage router.timeout_s ──────────────────────────────
 
@@ -503,14 +448,12 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     io:
       destinations: [file]
     router:
       timeout_s: 300
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
     router:
@@ -535,7 +478,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: foo
 EOF
@@ -558,7 +500,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: 3601
 EOF
@@ -579,7 +520,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: 0
 EOF
@@ -600,12 +540,10 @@ defaults:
 stages:
   - id: plan
     gate: auto
-    roles: [planner]
     router:
       timeout_s: 1
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: 3600
 EOF
@@ -634,7 +572,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: 600
       tier_default: T3

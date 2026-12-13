@@ -53,7 +53,7 @@ print_test_section "J3: a lens's problem keeps a quote's ;;"
         zb_test_lens_lines '{"findings":[{"accepted_if":"a","trigger":"t","file":"a.sh","severity":"low","message":"m","introduced":true,"quote":"case y in b) : ;; esac"}]}' "$1"; }
     # The model, at the router's own wrapper (ADR-012).
     _route_call_claude() { _ROUTE_RESPONSE="$(_j3_reply "$2")"; }
-    ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
+    ZBUILD_CURRENT_STAGE=lens-red-team \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/j3-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
 ) >/dev/null 2>&1
 _q="$(cat "$TEST_TEMP_DIR/j3-p.2" 2>/dev/null)"

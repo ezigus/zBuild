@@ -74,10 +74,10 @@ source "$REPO_ROOT/core/pipeline/template.sh"
 for _tpl in simple deployed; do
     ( load_template "$REPO_ROOT/config/templates/$_tpl.yaml" >/dev/null 2>&1
       printf '%s\t%s\t%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "${_TPL_MAP_MAX_review_lenses:-}" \
-          "$(template_map_element_persona review_lenses tests)" "$(template_map_element_persona review_lenses correctness)" ) \
+          "$(awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/lens-tests.yaml")" "$(awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/lens-correctness.yaml")" ) \
         > "$TEST_TEMP_DIR/l3-$_tpl"
     IFS=$'\t' read -r _els _max _pt _pc < "$TEST_TEMP_DIR/l3-$_tpl"
-    assert_contains "[L3] $_tpl: the tests lens is in the lens group" ",$_els," ",tests,"
+    assert_contains "[L3] $_tpl: the tests lens is in the lens group" ",$_els," ",lens-tests,"
     assert_eq "[L3] $_tpl: ...as the test strategist" "test-strategist" "$_pt"
     assert_eq "[L3] $_tpl: the correctness lens runs as the developer" "developer" "$_pc"
     _n="$(tr ',' '\n' <<< "$_els" | grep -c .)"

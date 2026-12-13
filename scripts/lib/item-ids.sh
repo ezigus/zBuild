@@ -53,22 +53,19 @@ zb_test_tag_ids_v() {
     return 0
 }
 
-# zb_id_prefixes_check <plugins_root> — every stage (a plugin of kind agent or
-# tool) declares `id_prefix:`, two capital letters, its own (#2482, ADR-001):
-# the ids a stage writes start with it, so no two stages' ids are the same. Each
-# stage without one, with one of another form, or sharing one, is an `error`
-# line; rc 1 when there is any. A map stage's elements' prefixes (id_prefixes,
-# #2679) are checked with the rest. Read by the shell: no process.
+# zb_id_prefixes_check — every stage file under the stages root declares
+# `id_prefix:`, two capital letters, its own (#2482, ADR-001; ADR-078: a stage
+# is its stage file): the ids a stage writes start with it, so no two stages'
+# ids are the same. Each stage without one, with one of another form, or sharing one, is an
+# `error` line; rc 1 when there is any. Read by the shell: no process.
 zb_id_prefixes_check() {
-    local root="$1" d m kind px rc=0 _ml
-    local -a dirs=()
+    local root m px rc=0
     local -A owner=()
-    discover_plugins_into dirs "$root" || return 1
-    for d in ${dirs[@]+"${dirs[@]}"}; do
-        m="$d/manifest.yaml"
-        yaml_get_v kind "$m" kind
-        [[ "$kind" == agent || "$kind" == tool ]] || continue
-        yaml_get_v px "$m" id_prefix
+    declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    zb_stages_root_v root
+    for m in "$root"/*.yaml; do
+        [[ -f "$m" ]] || continue
+        zb_id_prefix_v px "$m"
         if [[ -z "$px" ]]; then
             error "$m declares no id_prefix: — every stage declares its own, two capital letters (ADR-001)"; rc=1
         elif [[ ! "$px" =~ ^[A-Z][A-Z]$ ]]; then
@@ -78,25 +75,27 @@ zb_id_prefixes_check() {
         else
             owner[$px]="$m"
         fi
-        # #2679 R3: a map stage's elements each write under their own prefix
-        # (id_prefixes: <element>: <prefix>), checked with every other.
-        local _in=0 _el _epx
-        while IFS= read -r _ml || [[ -n "$_ml" ]]; do
-            if [[ "$_ml" == "id_prefixes:"* ]]; then _in=1; continue; fi
-            (( _in )) || continue
-            [[ "$_ml" =~ ^[[:space:]] ]] || break
-            [[ "$_ml" =~ ^[[:space:]]+\"?([A-Za-z0-9_-]+)\"?:[[:space:]]*\"?([^\"[:space:]]*)\"? ]] || continue
-            _el="${BASH_REMATCH[1]}"; _epx="${BASH_REMATCH[2]}"
-            if [[ ! "$_epx" =~ ^[A-Z][A-Z]$ ]]; then
-                error "$m: the id prefix '$_epx' of $_el is not two capital letters (ADR-001)"; rc=1
-            elif [[ -n "${owner[$_epx]:-}" ]]; then
-                error "id_prefix '$_epx' is declared by both ${owner[$_epx]} and $m ($_el) — each stage has its own (ADR-001)"; rc=1
-            else
-                owner[$_epx]="$m ($_el)"
-            fi
-        done < "$m"
     done
     return "$rc"
+}
+
+# zb_stage_file_v <var> — the stage file of the stage being run (ADR-078):
+# the one the engine names (ZBUILD_STAGE_FILE), else the current stage's
+# (ZBUILD_CURRENT_STAGE) under the stages root; empty when there is neither.
+zb_stage_file_v() {
+    local -n _zsfv="$1"; _zsfv="${ZBUILD_STAGE_FILE:-}"
+    [[ -n "$_zsfv" && -f "$_zsfv" ]] && return 0
+    zb_stage_file_of_v _zsfv "${ZBUILD_CURRENT_STAGE:-}"
+}
+
+# zb_stage_file_of_v <var> <stage> — <stage>'s stage file under the stages
+# root; empty when the name is no stage name or it has none.
+zb_stage_file_of_v() {
+    local -n _zsfo="$1"; _zsfo=""
+    [[ "${2:-}" =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || return 0
+    local _zsfo_r="${ZBUILD_STAGES_ROOT:-${BASH_SOURCE[0]%/*}/../../config/stages}/$2.yaml"
+    [[ -f "$_zsfo_r" ]] && _zsfo="$_zsfo_r"
+    return 0
 }
 
 # zb_id_prefix_v <var> <manifest> — the stage's id_prefix (ADR-001, #2482),
@@ -106,7 +105,7 @@ zb_id_prefix_v() {
     _zip=""
     [[ -f "${2:-}" ]] || return 0
     while IFS= read -r _l || [[ -n "$_l" ]]; do
-        [[ "$_l" =~ ^${_zipk}:[[:space:]]*([A-Z]+) ]] && { _zip="${BASH_REMATCH[1]}"; return 0; }
+        [[ "$_l" =~ ^${_zipk}:[[:space:]]*\"?([A-Z]+) ]] && { _zip="${BASH_REMATCH[1]}"; return 0; }
     done < "$2"
 }
 

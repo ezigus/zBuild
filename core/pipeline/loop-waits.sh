@@ -70,9 +70,16 @@ _zb_lw_done() {
 # _zb_lw_ids_v <var> <plugins_root> <stage…> — " <id> <id> … ": the stages by
 # their manifest ids, the names the done rule uses. No process.
 _zb_lw_ids_v() {
-    local -n _zli="$1"; local _zli_root="$2" _zli_st _zli_m _zli_l
+    local -n _zli="$1"; local _zli_root="$2" _zli_st _zli_m _zli_l _zli_e
     shift 2; _zli=" "
+    # A map stands for the stages it lists (ADR-078 §5).
+    local -a _zli_all=() _zli_el=()
     for _zli_st in "$@"; do
+        _zli_e="_TPL_MAP_ELEMENTS_${_zli_st//-/_}"
+        if [[ -n "${!_zli_e:-}" ]]; then IFS=, read -r -a _zli_el <<< "${!_zli_e}"; _zli_all+=("${_zli_el[@]}")
+        else _zli_all+=("$_zli_st"); fi
+    done
+    for _zli_st in ${_zli_all[@]+"${_zli_all[@]}"}; do
         _zli_m=""; _inputs_stage_manifest_v _zli_m "$_zli_st" "$_zli_root" 2>/dev/null || continue
         while IFS= read -r _zli_l || [[ -n "$_zli_l" ]]; do
             [[ "$_zli_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _zli+="${BASH_REMATCH[1]} "; break; }
@@ -126,9 +133,9 @@ zb_run_open_v() {
     return 0
 }
 
-# zb_stops_run_id <manifest id> — rc 0 when that stage's manifest says
+# zb_stops_run_id <stage id> — rc 0 when that stage's stage file says
 # stops_run (audit C3, ADR-077): what still waits on it after its turn only the
-# issue's author can fix. Read from the run's makers ("!<manifest id>").
+# issue's author can fix. Read from the run's makers ("!<stage id>").
 zb_stops_run_id() {
     local _zsi_mk=""
     zb_records_makers_run_v _zsi_mk 2>/dev/null || return 1

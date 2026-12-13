@@ -222,10 +222,11 @@ _cycle_member_not_reproduced() {
 # capabilities.iteration_aware: true (its verdict depends on the iteration).
 _cycle_member_iteration_aware() {
     local s="$1" plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" manifest v
-    declare -F manifest_graph_resolve_member >/dev/null 2>&1 || return 1
-    # id match first, then the template's role binding (acceptance-gate → spec-acceptance).
-    manifest="$(manifest_graph_resolve_member "$plugins_root" "$s" 2>/dev/null || true)"
-    [[ -n "$manifest" && -f "$manifest" ]] || return 1
+    # A capability is the code's: the plugin the member's stage file names (ADR-078).
+    declare -F zb_stage_plugin_dir_v >/dev/null 2>&1 || return 1
+    zb_stage_plugin_dir_v manifest "$s" "$plugins_root" 2>/dev/null || return 1
+    manifest+="/manifest.yaml"
+    [[ -f "$manifest" ]] || return 1
     # Served from the manifest index (0 forks); yaml_get only under the cache
     # kill switch (ADR-065 §4).
     declare -F manifest_index_load >/dev/null 2>&1 && manifest_index_load "$plugins_root" 2>/dev/null || true

@@ -67,11 +67,8 @@ stages:
     on_max: continue
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
   test_assessment:
-    roles: [assessor]
 YAML
 
 jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"

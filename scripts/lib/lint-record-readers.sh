@@ -16,13 +16,19 @@ ROOT="${1:-$(cd "${BASH_SOURCE[0]%/*}/../.." && pwd)}"
 # shellcheck source=./manifest-records.sh
 source "$ROOT/scripts/lib/manifest-records.sh" 2>/dev/null \
     || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
+# shellcheck source=./stages-root.sh
+source "${BASH_SOURCE[0]%/*}/stages-root.sh"
 
 declare -A owner=() towner=() anyown=()   # kind / result name / either -> its plugin folder
 bad=0
-for m in "$ROOT"/plugins/*/*/manifest.yaml; do
+# A stage's reader is in its stage file, owned by the plugin it runs; a plugin
+# no stage runs keeps its own in its manifest (ADR-078 §1, §2).
+for m in "$ROOT"/config/stages/*.yaml "$ROOT"/plugins/*/*/manifest.yaml; do
     [[ -f "$m" ]] || continue
-    rs=""; zb_manifest_readers_v rs "$m"
-    d="${m%/manifest.yaml}"; d="${d#"$ROOT"/}"
+    rs=""; zb_manifest_readers_v rs "$m" "$ROOT/plugins"
+    [[ -n "$rs" ]] || continue
+    d=""; zb_manifest_code_dir_v d "$m" "$ROOT/plugins" || continue
+    d="${d#"${ROOT//\/\//\/}"/}"; d="${d#"$ROOT"/}"   # its folder is written with one slash between parts
     while read -r w k _p; do
         [[ -n "$k" ]] || continue
         # Kinds and result names are one key space: the engine hands both on in

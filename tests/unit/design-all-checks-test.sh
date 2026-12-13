@@ -51,7 +51,7 @@ N=0
 _design() {
     N=$((N + 1)); export ZBUILD_STAGE_TRY="$N"
     rm -f "$ART/design-verdict.json" "$TEST_TEMP_DIR/cov-called"
-    ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+    ( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
       export _DRAFT="$1" _COV="$2"
       route_to_model() {
           if [[ "$2" == *"You are checking whether a DESIGN"* ]]; then

@@ -92,7 +92,7 @@ fi
 printf '%s\n' '{"lens":"correctness","findings":[{"file":"core/x.sh","line":12,"severity":"high","message":"the loop never ends","introduced":true,"fix":"code"}]}' \
     > "$A/lens-correctness.json"
 stage_result_add "$A/lens-correctness.json" fail "the correctness lens found a high problem the change introduced"
-stage_summary_write "$A/lens-correctness-summary.md" review-lens-correctness fail "reviewed the change — 1 finding(s), score 40" "- artifact: lens-correctness.json"
+stage_summary_write "$A/lens-correctness-summary.md" lens-correctness fail "reviewed the change — 1 finding(s), score 40" "- artifact: lens-correctness.json"
 w2="$(rsc_render_row "$S" "$(_row 3.2.1 review_lenses.correctness fail \
     "{\"member\":true,\"summary_path\":\"$A/lens-correctness-summary.md\",\"result_path\":\"$A/lens-correctness.json\"}")")"
 assert_contains "[W2] a lens row says what it found, and where" "$w2" "found: high: the loop never ends (core/x.sh:12)"
@@ -168,6 +168,8 @@ source "$REPO_ROOT/core/pipeline/input-resolve.sh"
 export ZBUILD_PLUGINS_ROOT="$REPO_ROOT/plugins"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 _suite() {   # <artifacts> <text> — the suite's failing result, by test's writer (#2677: its failures, no findings list)
     _test_write_result "$1/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
         "$(jq -cn --arg t "$2" '[{file: "tests/unit/a-test.sh", reason: $t, points_at: [], checks: []}]')" >/dev/null 2>&1

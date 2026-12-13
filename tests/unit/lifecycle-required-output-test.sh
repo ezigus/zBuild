@@ -37,12 +37,13 @@ outputs:
     path: ${artifact_dir}/result.json
     required: true
 EOF
+zb_test_stage_of "$FIXTURE_ROOT/tool/no-type-required/manifest.yaml"
 cat > "$FIXTURE_ROOT/tool/no-type-required/plugin.sh" <<'EOF'
 ntr_run() { :; }
 EOF
 
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/tool/no-type-required" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/tool/no-type-required" "$STATE_FILE" no-type-required 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-1] required:true output absent with no artifact_type returns 1" "1" "$rc"
@@ -71,6 +72,7 @@ outputs:
     path: ${artifact_dir}/findings.json
     required: true
 EOF
+zb_test_stage_of "$FIXTURE_ROOT/agent/zero-byte-required/manifest.yaml"
 cat > "$FIXTURE_ROOT/agent/zero-byte-required/plugin.sh" <<'EOF'
 zbr_run() { :; }
 EOF
@@ -78,7 +80,7 @@ EOF
 # Pre-create the artifact as a zero-byte file — the scanner must still reject it.
 : > "$STATE_DIR/artifacts/findings.json"
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/zero-byte-required" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/zero-byte-required" "$STATE_FILE" zero-byte-required 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-2] required:true output exists but is zero-bytes returns 1" "1" "$rc"
@@ -103,6 +105,7 @@ outputs:
 capabilities:
   empty_diff_legitimate: true
 EOF
+    zb_test_stage_of "$FIXTURE_ROOT/agent/$1/manifest.yaml"
     echo "${2//-/_}_run() { :; }" > "$FIXTURE_ROOT/agent/$1/plugin.sh"
 }
 
@@ -111,7 +114,7 @@ EOF
 _write_exempt_plugin exempt-nonprimary exempt-nonprimary false
 : > "$STATE_DIR/artifacts/exempt-nonprimary.json"
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-nonprimary" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-nonprimary" "$STATE_FILE" exempt-nonprimary 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-3] empty_diff_legitimate exempts a zero-byte NON-primary output (rc 0)" "0" "$rc"
@@ -121,7 +124,7 @@ assert_eq "[SPEC-3] empty_diff_legitimate exempts a zero-byte NON-primary output
 _write_exempt_plugin exempt-primary exempt-primary true
 : > "$STATE_DIR/artifacts/exempt-primary.json"
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-primary" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-primary" "$STATE_FILE" exempt-primary 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-4] empty_diff_legitimate does NOT exempt a zero-byte PRIMARY output (rc 1)" "1" "$rc"
@@ -130,7 +133,7 @@ assert_eq "[SPEC-4] empty_diff_legitimate does NOT exempt a zero-byte PRIMARY ou
 _write_exempt_plugin exempt-absent exempt-absent false
 rm -f "$STATE_DIR/artifacts/exempt-absent.json"
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-absent" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-absent" "$STATE_FILE" exempt-absent 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-5] empty_diff_legitimate still fails an ABSENT output (rc 1)" "1" "$rc"
@@ -146,14 +149,14 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     # ADR-055 §9 (#2000): build now declares a required summary output too.
     printf '## build — pass\n\n- staged by fixture\n' > "$STATE_DIR/artifacts/build-summary.md"
     set +e
-    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" 2>/dev/null
+    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
     rc=$?
     set -e
     assert_eq "[SPEC-6] real build plugin: empty diff.patch + written summary passes" "0" "$rc"
 
     : > "$STATE_DIR/artifacts/build-summary.json"
     set +e
-    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" 2>/dev/null
+    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
     rc=$?
     set -e
     assert_eq "[SPEC-7] real build plugin: zero-byte primary build-summary.json fails" "1" "$rc"
@@ -167,7 +170,7 @@ if [[ -f "$BUILD_PLUGIN/manifest.yaml" ]]; then
     stage_result_write "$STATE_DIR/artifacts/build-summary.json" broken "inert build" \
         '{"build_kind":"inert_build"}' >/dev/null
     set +e
-    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" 2>/dev/null
+    scan_plugin_outputs "$BUILD_PLUGIN" "$STATE_FILE" build 2>/dev/null
     rc=$?
     set -e
     assert_eq "[SPEC-11] real build plugin: verdict=fail (inert_build encoding) accepted as valid primary output" "0" "$rc"
@@ -182,38 +185,34 @@ fi
 _write_exempt_plugin exempt-primary-caps exempt-primary-caps True
 : > "$STATE_DIR/artifacts/exempt-primary-caps.json"
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-primary-caps" "$STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/exempt-primary-caps" "$STATE_FILE" exempt-primary-caps 2>/dev/null
 rc=$?
 set -e
 assert_eq "[SPEC-10] 'primary: True' still counts as primary (zero-byte rejected)" "1" "$rc"
 
-# ── SPEC-8/9: per-member output paths (${ZBUILD_REVIEW_LENS_ID}) ──────────────
-# review-lens declares `lens-${ZBUILD_REVIEW_LENS_ID}.json` required:true and has
-# no provides.artifact_type — it was exempt from the scanner before #1803. Once
-# required:true is enforced, the element var MUST expand or the stage fails on
-# every run (the work unit exports it per ADR-047 §2).
+# ── SPEC-8/9: a lens stage's own outputs ─────────────────────────────────────
+# Each lens is a stage (ADR-078), lens-<lens>, whose file declares its required
+# lens-<lens>.json; the scan reads that file, so a missing one fails the stage.
 LENS_PLUGIN="$REPO_ROOT/plugins/agent/review-lens"
 if [[ -f "$LENS_PLUGIN/manifest.yaml" ]]; then
-    export ZBUILD_REVIEW_LENS_ID="security"
     echo '{"lens":"security"}' > "$STATE_DIR/artifacts/lens-security.json"
-    # ADR-055 §9 (#2000): the lens summary is per-member too, so its path
-    # carries the same ${ZBUILD_REVIEW_LENS_ID} expansion the .json does.
-    printf '## review-lens-security — pass\n\n- staged by fixture\n' \
+    # ADR-055 §9 (#2000): the lens summary is the stage's too (lens-security,
+    # ADR-078: each lens a stage with its own file).
+    printf '## lens-security — pass\n\n- staged by fixture\n' \
         > "$STATE_DIR/artifacts/lens-security-summary.md"
     set +e
-    scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" 2>/dev/null
+    scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" lens-security 2>/dev/null
     rc=$?
     set -e
-    assert_eq "[SPEC-8] real review-lens: \${ZBUILD_REVIEW_LENS_ID} expands and passes" "0" "$rc"
+    assert_eq "[SPEC-8] the real lens-security stage: its outputs present, it passes" "0" "$rc"
 
-    # Same plugin, the element's artifact absent → still fails (enforcement real).
+    # The same stage, its artifact absent → still fails (enforcement real).
     rm -f "$STATE_DIR/artifacts/lens-security.json"
     set +e
-    scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" 2>/dev/null
+    scan_plugin_outputs "$LENS_PLUGIN" "$STATE_FILE" lens-security 2>/dev/null
     rc=$?
     set -e
     assert_eq "[SPEC-9] real review-lens: absent per-lens artifact still fails" "1" "$rc"
-    unset ZBUILD_REVIEW_LENS_ID
 else
     assert_fail "[SPEC-8/9] real review-lens manifest present" "not found at $LENS_PLUGIN"
 fi

@@ -30,6 +30,9 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 print_test_header "cycle fall-through → review → pipeline=failed (#527)"
 setup_test_env "cycle-fallthrough-527"
+# The fixture's leaf after the loop, review, is a stage of its own (ADR-078).
+zb_test_stages_root
+printf 'id: review\nruns: build\nid_prefix: RV\n' > "$ZBUILD_STAGES_ROOT/review.yaml"
 
 # #1921 follow-up: the runner resolves repo_root from CWD, so an in-process
 # `main` snapshots into whatever repository the test stands in. These files used
@@ -130,7 +133,6 @@ _run_case() {
         # retired `review` plugin dir is replaced by a KEEP-set dir; the synthetic
         # "review" stage name below is just the exemplar the rc→status contract is
         # driven with (cycle_orchestrator_run itself is stubbed, template-agnostic).
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         # Stub manifest verdict reader.
         eval "runner_read_stage_verdict() {
             local stage=\"\$3\"

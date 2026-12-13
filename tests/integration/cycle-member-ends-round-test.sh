@@ -68,24 +68,21 @@ build_loop:
   type: cycle
   flow:
     - design
-    - writer
+    - test-author
     - build
   stop_run_on_fail: [design]
   max_iterations: 3
   on_max: halt
 
 design:
-  roles: [designer]
-writer:
-  roles: [test_author]
+test-author:
   blocking: true
 build:
-  roles: [builder]
 EOF
 
 LOG="$TEST_TEMP_DIR/dispatch.log"
 ART="$ZBUILD_STATE_DIR/artifacts"
-# A loop ends by its records (audit C1): the writer (test-author's manifest)
+# A loop ends by its records (audit C1): the writer (the test-author stage)
 # keeps a finding for design open while it fails, and closes it when it passes;
 # design answers it, as the real design does.
 # WRITER: one word a round — ends (fail, ends_round), fail (fail), pass, or
@@ -96,7 +93,7 @@ cycle_dispatch_stage() {
     printf '%s|iter=%s\n' "$stage" "$iter" >> "$LOG"
     _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; _CYCLE_DISPATCH_REPORT="{}"
     [[ "$stage" == design ]] && zb_test_answer_hold "$ART" design test-author
-    [[ "$stage" == writer ]] || return 0
+    [[ "$stage" == test-author ]] || return 0
     w="$(cut -d, -f"$iter" <<< "$WRITER")"
     case "$w" in
         pass) zb_test_hold_loop "$ART" test-author design-part close ;;
@@ -135,7 +132,7 @@ assert_eq "[E2] round 2 starts at the top: design runs twice" "2" "$(_count desi
 assert_eq "[E2] ...and build runs in round 2" "1" "$(grep -c '^build|iter=2$' "$LOG" || true)"
 assert_eq "[E2] the run goes on and converges" "0" "$RUN_RC"
 assert_contains "[E2] the engine says the round was ended, and by whom" \
-    "$(grep '"cycle.member.ends_round"' "$ZBUILD_EVENTS_JSONL" || true)" '"stage":"writer"'
+    "$(grep '"cycle.member.ends_round"' "$ZBUILD_EVENTS_JSONL" || true)" '"stage":"test-author"'
 assert_eq "[E2] no blocking failure is said" "0" "$(grep -c 'cycle.member.blocking_failure' "$ZBUILD_EVENTS_JSONL" || true)"
 
 # ── E3 ───────────────────────────────────────────────────────────────────────

@@ -6,6 +6,11 @@
 
 [[ -n "${_ZBUILD_RUN_STATUS_TEXT_LOADED:-}" ]] && return 0 2>/dev/null
 _ZBUILD_RUN_STATUS_TEXT_LOADED=1
+# A stage's file and the plugin it runs (ADR-078), when the engine is here:
+# post-run's checkout holds scripts/lib alone.
+_RST_INDEX="${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || { [[ -r "$_RST_INDEX" ]] && source "$_RST_INDEX"; }
 
 # rsc_row_word_v <var> <state_dir> <stage> <verdict> <rc> <summary> — a closed
 # try's word, bold (audit C4, ADR-064 §4; decided with the user 2026-12-13). A

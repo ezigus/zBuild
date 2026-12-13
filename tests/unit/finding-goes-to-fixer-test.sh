@@ -88,7 +88,7 @@ printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"%s","introduced":true,"fix":"%s"}' "$1" "$2"; }
 _FINDINGS="[$(_f "CODE-FIX the read is unchecked" code),$(_f "TEST-FIX the test sets a value the engine never writes" test)]"
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
-_TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=correctness \
+_TPL_STAGE_FAIL_ON_lens_correctness="medium high critical" ZBUILD_CURRENT_STAGE=lens-correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
 _update_stage_status "$STATE/pipeline-state.json" review_lenses complete
 
@@ -111,16 +111,16 @@ BUILD="$(_pw build)"
 print_test_section "F1/F2: each lens finding goes by what fixes it"
 assert_contains "[F1] build is shown the finding the code must fix" "$BUILD" "CODE-FIX the read is unchecked"
 assert_not_contains "[F1] ...and test-author is not" "$TA" "CODE-FIX"
-assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "(opened by review-lens-correctness): TEST-FIX the test sets a value the engine never writes"
+assert_contains "[F2] test-author is shown the finding a test must fix" "$TA" "(opened by lens-correctness): TEST-FIX the test sets a value the engine never writes"
 # #2679: by its id, under the correctness lens's prefix (LC).
-assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "- LCF001-1 (opened by review-lens-correctness)"
+assert_contains "[F2] ...as the lens's finding, by its id" "$TA" "- LCF001-1 (opened by lens-correctness)"
 assert_not_contains "[F2] ...and build is not (#2569)" "$BUILD" "TEST-FIX"
 
 # ── F3 ───────────────────────────────────────────────────────────────────────
 print_test_section "F3: once each"
 assert_eq "[F3] test-author is shown the test finding once" "1" "$(_n "$TA" "TEST-FIX")"
 assert_eq "[F3] build is shown the code finding once" "1" "$(_n "$BUILD" "CODE-FIX")"
-assert_no_summary "[F3] the lens's summary reaches no stage" "$BUILD" "review-lens-correctness"
+assert_no_summary "[F3] the lens's summary reaches no stage" "$BUILD" "lens-correctness"
 assert_not_contains "[F3] ...nor its replies" "$BUILD" "lens-correctness-reply.txt"
 
 # ── F4 ───────────────────────────────────────────────────────────────────────

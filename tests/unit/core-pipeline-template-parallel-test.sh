@@ -32,9 +32,7 @@ flow:
   - lenses
   - review
 intake:
-  roles: [intake]
 plan:
-  roles: [planner]
 lenses:
   type: parallel
   flow:
@@ -43,13 +41,10 @@ lenses:
   max_parallel: 2
   on_member_error: collect
 design:
-  roles: [designer]
   router:
     timeout_s: 600
 build:
-  roles: [builder]
 review:
-  roles: [reviewer]
 EOF
 load_template "$BASIC_TPL"
 
@@ -63,8 +58,6 @@ assert_eq "basic: member_of design" "lenses" "${_TPL_PARALLEL_MEMBER_OF_design:-
 assert_eq "basic: member_of build" "lenses" "${_TPL_PARALLEL_MEMBER_OF_build:-}"
 
 # ── T2: members get per-stage attr vars (like leaves) ────────────────────────
-assert_eq "attrs: design roles propagated" "designer" "${_TPL_STAGE_ROLES_design:-}"
-assert_eq "attrs: build roles propagated" "builder" "${_TPL_STAGE_ROLES_build:-}"
 assert_eq "attrs: design router.timeout_s propagated" "600" "${_TPL_STAGE_ROUTER_TIMEOUT_design:-}"
 
 # ── T3: stage-type discriminator (group=parallel, members=leaf) ──────────────
@@ -102,18 +95,14 @@ flow:
   - reversed
   - review
 intake:
-  roles: [intake]
 reversed:
   type: parallel
   flow:
     - build
     - design
 build:
-  roles: [builder]
 design:
-  roles: [designer]
 review:
-  roles: [reviewer]
 EOF
 set +e; err="$(load_template "$REV_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "exempt: reversed-canonical-order parallel members load (rc=0)" "0" "$rc"
@@ -134,7 +123,6 @@ flow:
   - intake
   - empties
 intake:
-  roles: [intake]
 empties:
   type: parallel
   flow: []
@@ -153,7 +141,6 @@ flow:
   - intake
   - grp
 intake:
-  roles: [intake]
 grp:
   type: parallel
   flow:
@@ -161,9 +148,7 @@ grp:
     - test
   max_parallel: 0
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 set +e; err="$(load_template "$BAD_MAX_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "bad-max: load_template rc != 0" "1" "$rc"
@@ -179,7 +164,6 @@ flow:
   - intake
   - grp
 intake:
-  roles: [intake]
 grp:
   type: parallel
   flow:
@@ -187,9 +171,7 @@ grp:
     - test
   on_member_error: explode
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 set +e; err="$(load_template "$BAD_ONERR_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "bad-onerr: load_template rc != 0" "1" "$rc"
@@ -206,7 +188,6 @@ flow:
   - bt
   - grp
 intake:
-  roles: [intake]
 bt:
   type: cycle
   flow:
@@ -219,11 +200,8 @@ grp:
     - test
     - review
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 review:
-  roles: [reviewer]
 EOF
 set +e; err="$(load_template "$CYC_OVERLAP_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "cyc-overlap: load_template rc != 0" "1" "$rc"
@@ -240,7 +218,6 @@ flow:
   - g1
   - g2
 intake:
-  roles: [intake]
 g1:
   type: parallel
   flow:
@@ -252,11 +229,8 @@ g2:
     - build
     - test
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 set +e; err="$(load_template "$GRP_OVERLAP_TPL" 2>&1)"; rc=$?; set -e
 assert_eq "grp-overlap: load_template rc != 0" "1" "$rc"
@@ -275,7 +249,6 @@ flow:
   - lenses
   - plain
 intake:
-  roles: [intake]
 lenses:
   type: parallel
   flow:
@@ -288,13 +261,9 @@ plain:
     - test
     - review
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 review:
-  roles: [reviewer]
 EOF
 load_template "$AGG_TPL"
 assert_eq "aggregate: declared value exported for 'lenses'" "advisory" "${_TPL_PARALLEL_AGGREGATE_lenses:-UNSET}"

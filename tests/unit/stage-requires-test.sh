@@ -72,11 +72,8 @@ flow:
   - build
   - pr
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
 pr:
-  roles: [pr]
 $2
 EOF
 }
@@ -104,12 +101,9 @@ flow:
   - pr
   - build
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
   requires: [intake]
 pr:
-  roles: [pr]
   requires: [build]
 EOF
 rc=0; out="$(load_template "$T3" 2>&1)" || rc=$?
@@ -289,9 +283,7 @@ loop:
   max_iterations: 1
   on_max: halt
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
   requires: [intake]
 YAML
 rc=0; out="$(load_template "$T8b" 2>&1)" || rc=$?

@@ -33,6 +33,8 @@ source "$_ZBUILD_TEARDOWN_ROOT/core/plugin-registry/registry.sh"
 source "$_ZBUILD_TEARDOWN_ROOT/core/pipeline/dispatch.sh"
 # shellcheck source=../../../scripts/lib/judge.sh
 source "$_ZBUILD_TEARDOWN_ROOT/scripts/lib/judge.sh"
+# shellcheck source=../../../scripts/lib/json-text.sh
+source "$_ZBUILD_TEARDOWN_ROOT/scripts/lib/json-text.sh"
 
 # ─── teardown_run ────────────────────────────────────────────────────────────
 # Entry point called by the pipeline engine.
@@ -193,14 +195,15 @@ teardown_run() {
     local _any_failed=0
     # Per-target outcome array: each entry is a JSON object string.
     local -a _targets=()
-    local _stage _plugin_dir _rc _cleanup_fn
+    local _stage _sj _plugin_dir _rc _cleanup_fn
     for _stage in "${_executed[@]}"; do
         # Skip teardown itself to prevent circular cleanup dispatch.
         [[ "$_stage" == "teardown" ]] && continue
+        zb_json_str_v _sj "$_stage"   # once a stage, in this shell (ADR-065)
 
         _plugin_dir="$(resolve_stage_plugin "$_stage" "$_plugins_root" 2>/dev/null || true)"
         if [[ -z "$_plugin_dir" ]]; then
-            _targets+=("{\"stage\":$(printf '%s' "$_stage" | jq -Rc .),\"outcome\":\"no_op\"}")
+            _targets+=("{\"stage\":$_sj,\"outcome\":\"no_op\"}")
             continue
         fi
 
@@ -211,7 +214,7 @@ teardown_run() {
             # that bypassed plugin_hook_call, e.g. in tests).
             emit_event "plugin.cleanup.absent" \
                 "stage=$_stage" 2>/dev/null || true
-            _targets+=("{\"stage\":$(printf '%s' "$_stage" | jq -Rc .),\"outcome\":\"no_op\"}")
+            _targets+=("{\"stage\":$_sj,\"outcome\":\"no_op\"}")
             continue
         fi
 
@@ -225,9 +228,9 @@ teardown_run() {
             emit_event "stage.cleanup.failed" \
                 "stage=$_stage" "scope=$_scope" "rc=$_rc" 2>/dev/null || true
             _any_failed=1
-            _targets+=("{\"stage\":$(printf '%s' "$_stage" | jq -Rc .),\"outcome\":\"failed\"}")
+            _targets+=("{\"stage\":$_sj,\"outcome\":\"failed\"}")
         else
-            _targets+=("{\"stage\":$(printf '%s' "$_stage" | jq -Rc .),\"outcome\":\"ok\"}")
+            _targets+=("{\"stage\":$_sj,\"outcome\":\"ok\"}")
         fi
     done
 

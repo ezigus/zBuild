@@ -39,11 +39,11 @@ source "$REPO_ROOT/scripts/lib/record-reply.sh"
 A="$TEST_TEMP_DIR/a"; mkdir -p "$A"
 _p="" _lf="" _q=""
 zb_rec_new_v _p "$A/design-records.json" design design-part DSSTEP "add the flag" > /dev/null
-zb_rec_new_v _lf "$A/lens-correctness-records.json" review-lens-correctness finding LCNULL "an empty name is read as none" \
+zb_rec_new_v _lf "$A/lens-correctness-records.json" lens-correctness finding LCNULL "an empty name is read as none" \
     "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
 zb_rec_new_v _q "$A/design-records.json" design finding DSASKQ "does --flag take a value?" \
     "$(jq -cn --arg p "$_p" '{type: "question", about: $p, fix: "design-part", quote: "add the flag"}')" > /dev/null
-LC='{"by":"review-lens-correctness","prefix":"LC","creates":["finding"],"closes":true}'
+LC='{"by":"lens-correctness","prefix":"LC","creates":["finding"],"closes":true}'
 DS='{"by":"design","prefix":"DS","creates":["design-part","finding"],"closes":true}'
 
 # The lens check's form and design's validator form for a question, as the
@@ -92,13 +92,13 @@ assert_eq "[CW2] ...design's validator's confirm" "refused" "$([[ -n "$(_probs "
 _cw3() {
     ZBUILD_RECORD_RULES="$RULES" bash -c 'source "$1/scripts/lib/helpers.sh"; source "$1/scripts/lib/record-file.sh"; source "$1/scripts/lib/record-reply.sh"
         source "$1/plugins/agent/review-lens/lib/records.sh" 2>/dev/null; source "$1/plugins/agent/review-lens/lib/check.sh"
-        m="$(zb_rec_message engine review-lens-correctness "$3 $4" "" "$2")"; o="" p=""
+        m="$(zb_rec_message engine lens-correctness "$3 $4" "" "$2")"; o="" p=""
         zb_rec_reply_ops_v o p "$2" "$m" "$5" "$6"
         _RL_REC="$2" _RL_OPEN="$3 $4" _RL_REPO="$7"; _rl_check_hold "$o"
         printf "%s|%s" "$(jq -r "[.[] | select(.op == \"move\") | \"\(.id)>\(.to)\"] | join(\" \")" <<< "$_ZB_REC_HOLD_OPS")" "$_ZB_REC_HOLD_HARD"' \
         _ "$REPO_ROOT" "$A/lens-correctness-records.json" "$_lf" "$_lf2" "$LC" "$1" "$TEST_TEMP_DIR"
 }
-_lf2=""; zb_rec_new_v _lf2 "$A/lens-correctness-records.json" review-lens-correctness finding LCLOOP "the loop runs once too often" \
+_lf2=""; zb_rec_new_v _lf2 "$A/lens-correctness-records.json" lens-correctness finding LCLOOP "the loop runs once too often" \
     "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "change"}')" > /dev/null
 _o3="$(_cw3 "$_lf: stands — it can happen")"
 assert_eq "[CW3] the renamed word for a finding that stands is taken" "$_lf>stands" "${_o3%%|*}"

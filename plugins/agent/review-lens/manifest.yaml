@@ -1,41 +1,7 @@
 id: review-lens
 name: Review Lens (single, advisory)
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it. #2679 R3: each
-# lens writes under its own prefix (id_prefixes), so every lens is told apart
-# and the engine refuses a run where two stages share one; RL is the group's.
-id_prefix: RL
-id_prefixes:
-  correctness: LC
-  performance: LP
-  red-team: LR
-  rules: LU
-  scope: LS
-  security: LY
-  sre: LE
-  tests: LT
 version: 0.1.0
-# ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
-takes:
-  - topic: ask
-    for: "what the change is meant to do"
-  - topic: change
-    for: "the change to review"
-description: |
-  A single advisory review lens as its OWN isolated LLM stage (ADR-040 §3,
-  EPIC #1129 C1). One isolated, redacted route_to_model call asks ONE lens's
-  question over evidence it is fed, then writes a normalized lens-<name>.json
-  and its findings as records (#2679). Advisory only: it never recommends a merge
-  action and never gates the pipeline — a failed or unparseable lens degrades
-  to an empty result and the stage still returns 0.
-
-  Parametrized per lens: the SAME plugin serves security / performance /
-  red-team / correctness / scope etc. The lens id is read from
-  ZBUILD_REVIEW_LENS_ID, else ZBUILD_CURRENT_STAGE, else config.lens. Packaged
-  as a member of the ADR-039 `aggregate: advisory` lens group; the engine sums
-  the group up and says whether a lens was flagged (#2368). This evolves
-  ADR-038's single-stage fan-out into composable lens stages while keeping its
-  evidence-fed, isolated-call contract (ADR-038 §2).
 
 hooks:
   run: review_lens_run
@@ -47,13 +13,8 @@ requires:
     - router
   plugins: []
 
-# Bound by ROLE (resolver.sh reads provides.role). This stage is advisory: it
-# used to opt out of contracts.sh's blocking contract-violated machinery by
-# declining to declare provides.artifact_type. #1906 retired both the field and
-# that check; artifact enforcement is now outputs[].required alone. It always
-# writes lens-<name>.json, so it stays green.
+# The code every review lens stage runs (ADR-078: config/stages/lens-*.yaml).
 provides:
-  role: review_lens
   result_contract: 3
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
@@ -67,97 +28,6 @@ provides:
     # or that its answer could not be used (every finding then stands).
     - review_lens.checked
     - review_lens.check_unusable
-
-config:
-  # One outcome (#2366): fail when the lens found a high or critical problem
-  # the change introduced, else pass; otherwise how it failed to finish. No
-  # loop's exit rule names a lens, so a failing lens never gates the pipeline.
-  tier_default: T2
-  # Default lens identity when neither ZBUILD_REVIEW_LENS_ID nor
-  # ZBUILD_CURRENT_STAGE is set (e.g. a bare manual invocation).
-  lens: correctness
-  router:
-    # #1654: sized from measured runs. A lens reads around the change
-    # (#2215/#2216); #1846 run 36433206388 had a lens call at 295s against the
-    # old 300s ceiling (#1845's diff-only prompt peaked at 162s).
-    timeout_s: 600
-    max_turns: 20
-
-# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
-# tools in zbuild's words; the provider turns them into its own.
-# It judges: it reads the change, and changes nothing.
-calls:
-  main: [read-files, read-git, web-search, subagents, read-github]
-  # #2552: a second call tries to knock each of the lens's findings down.
-  check: [read-files, read-git, web-search, subagents, read-github]
-# ADR-051 §2: the persona each call runs as. The lens's own call runs as the
-# persona its element names in the template; the check is not run as it.
-personas:
-  check: quality-assurance
-
-results:
-  provides: [review-findings]
-  reader: lib/reader.sh
-# #2679 R2 (ADR-077): each lens's findings are its records, under its prefix;
-# its check call is the validator that closes them.
-records:
-  creates: [finding]
-  sees: []
-  kinds:
-    finding:
-      description: "a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words"
-      words:
-        open: "the lens finds the problem"
-        confirmed: "the lens's check finds it can happen"
-        overturned: "the lens's check shows it cannot happen"
-        closed: "the lens's check finds it no longer happens"
-        fixed: "the stage answering made the change that settles it"
-        wrong: "the stage answering says it is not so, with its evidence"
-        not-mine: "the stage answering says another kind must change, naming it"
-  types:
-    finding:
-      finding:
-        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
-        raise_when: "never: the lens raises it itself"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
-      suspicion:
-        description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
-        raise_when: "never: the lens raises it itself"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
-      note:
-        description: "a problem the lens does not hold against the change: the code before the change already did it, or it is below the severity the template fails on; it waits on no one and goes on the pull request and the issue for a person"
-        raise_when: "never: the lens makes a finding a note itself"
-        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
-      question:
-        description: "words of the issue that could be read two ways, with the reading the lens assumed"
-        raise_when: "never: the lens raises it itself"
-        fields: [about, fix, quote, unchecked?]
-
-outputs:
-  # #2679 (ADR-077): the result names no topic: the lens's findings are its
-  # records, and go to the stage that creates the kind each names.
-  - id: lens_result
-    description: "one review lens's verdict on the change; its findings are its records"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
-    type: result.json@2
-    format: json
-    required: true
-    primary: true
-  - id: lens_records
-    description: "the lens's findings, suspicions and questions, under its own prefix"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-records.json"
-    type: records.json@2
-    format: json
-    required: false
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
-  # written on every terminal verdict, so absence means something went wrong.
-  - id: review_lens_summary
-    description: "the lens's summary"
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}-summary.md"
-    type: review-lens-summary.md@1
-    format: markdown
-    required: true
-    summary: true
 state:
   persisted:
     - last_lens

@@ -29,8 +29,8 @@ assert_contains "[M1] ...and the stage is told it has no limit on turns" "$_r" "
 
 assert_eq "[M2] the environment's limit applies" "12" \
     "$(ZBUILD_ROUTER_MAX_TURNS=12 ZBUILD_CURRENT_STAGE=nostage _route_resolve_max_turns 2>/dev/null)"
-assert_eq "[M2] a plugin's own limit applies" "45" \
-    "$(ZBUILD_PLUGIN_DIR="$REPO_ROOT/plugins/agent/design" ZBUILD_CURRENT_STAGE=nostage _route_resolve_max_turns 2>/dev/null)"
+assert_eq "[M2] a stage's own limit applies" "45" \
+    "$(ZBUILD_CURRENT_STAGE=design _route_resolve_max_turns 2>/dev/null)"
 
 cleanup_test_env
 print_test_results

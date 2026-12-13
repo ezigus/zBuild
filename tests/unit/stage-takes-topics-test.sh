@@ -74,6 +74,7 @@ _producer() {
         printf '  - id: %s_errors\n    path: ${artifact_dir}/%s-errors.log\n    type: text\n    required: false\n    errors: true\n' "$u" "$s"
         [[ -n "$tl" ]] && printf '%s\n' "$tl"
     } > "$PROOT/tool/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
     stage_result_write "$ART/$s-result.json" fail fixture \
         "{\"findings\":[{\"n\":1,\"text\":\"FINDING-OF-$s\"}]}"
@@ -96,6 +97,7 @@ _consumer() {
         printf 'hooks:\n  run: x_run\noutputs:\n'
         printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
 }
 
@@ -122,7 +124,7 @@ printf 'MY-OWN-NOTES\n' > "$(stage_notes_path "$STATE" tt-design)"
 stage_result_write "$ART/tt-design-result.json" pass fixture
 _update_stage_status "$STATE/pipeline-state.json" tt-design complete
 
-DM="$PROOT/agent/tt-design/manifest.yaml"
+DM="$ZBUILD_STAGES_ROOT/tt-design.yaml"
 idx="$(_inputs_resolve_stage tt-design "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work tt-design "$STATE" "$PROOT" "$idx" "$TGT" "$DM")"
 
@@ -149,7 +151,7 @@ assert_contains "[T5] the stage's own notes come back to it" "$pw" "MY-OWN-NOTES
 
 print_test_section "T3: no takes: — everything"
 idx2="$(_inputs_resolve_stage tt-any "$PROOT" "$STATE")"
-pw2="$(_stage_block_previous_work tt-any "$STATE" "$PROOT" "$idx2" "$TGT" "$PROOT/agent/tt-any/manifest.yaml")"
+pw2="$(_stage_block_previous_work tt-any "$STATE" "$PROOT" "$idx2" "$TGT" "$ZBUILD_STAGES_ROOT/tt-any.yaml")"
 assert_contains "[T3] code findings shown" "$pw2" "FINDING-OF-tt-test"
 assert_contains "[T3] an output with no topic shown" "$pw2" "SUMMARY-OF-tt-plumb"
 assert_contains "[T3] the changed-files line shown" "$pw2" "changed-file.txt"
@@ -161,7 +163,7 @@ _consumer tt-builder "$(_takes change)"$'\n'
 _TPL_STAGES+=(tt-builder)
 _IR_INDEX_KEY=""; _IR_SCAN_KEY=""
 idx4="$(_inputs_resolve_stage tt-builder "$PROOT" "$STATE")"
-pw4="$(_stage_block_previous_work tt-builder "$STATE" "$PROOT" "$idx4" "$TGT" "$PROOT/agent/tt-builder/manifest.yaml")"
+pw4="$(_stage_block_previous_work tt-builder "$STATE" "$PROOT" "$idx4" "$TGT" "$ZBUILD_STAGES_ROOT/tt-builder.yaml")"
 assert_contains "[T4] the changed-files line for a stage that takes change" "$pw4" "changed-file.txt"
 assert_contains "[T4] … with the change summary" "$pw4" "SUMMARY-OF-tt-build"
 assert_not_contains "[T4] … and not the ask summary" "$pw4" "SUMMARY-OF-tt-plan"
@@ -207,13 +209,13 @@ assert_eq "[T6] an unknown take is refused" "1" "$rc"
 assert_contains "[T6] … naming it" "$out" "takes 'test-logs'"
 
 print_test_section "T7: the shipped stages"
-_takes_of() { local t; _sp_takes_v t "$REPO_ROOT/plugins/agent/$1/manifest.yaml"; t="${t# }"; t="${t% }"; printf '%s' "${t// /,}"; }
+_takes_of() { local t; _sp_takes_v t "$REPO_ROOT/config/stages/$1.yaml"; t="${t# }"; t="${t% }"; printf '%s' "${t// /,}"; }
 # #2569 (ADR-071 §3): each stage takes the findings it can fix — named by what must change.
 assert_eq "[T7] design takes the design's findings" "ask,design-findings" "$(_takes_of design)"
 assert_eq "[T7] test-author takes the tests' findings (never change)" "ask,tests,test-findings" "$(_takes_of test-author)"
 assert_eq "[T7] build takes the code's findings, and the tests and how they ran" "ask,tests,change,code-findings" "$(_takes_of build)"
 assert_eq "[T7] issue-acceptance takes the tests and how they ran, as evidence; no findings" "ask,change,tests" "$(_takes_of issue-acceptance)"
-assert_eq "[T7] review-lens takes" "ask,change" "$(_takes_of review-lens)"
+assert_eq "[T7] a lens takes" "ask,change" "$(_takes_of lens-security)"
 assert_eq "[T7] monitor takes" "ask,change" "$(_takes_of monitor)"
 
 # _topics_of <manifest> — "<id>=<topic>" per output, "<id>=" when none.
@@ -225,39 +227,41 @@ _topics_of() {
 }
 assert_eq "[T7] intake: every output is ask" \
     "intake_result=ask scope_manifest=ask intake_goal=ask intake_records=ask intake_summary=ask " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/intake/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/intake.yaml")"
 # #2679: every stage keeps records, so a not mine is an answer on the record,
 # shown by kind: no stage writes a finding on another kind's topic.
 assert_eq "[T7] design: its records are ask (#2678), its checks design-findings" \
     "design_records=ask design_result=design-findings design_summary=design-findings " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/design/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/design.yaml")"
 # #2569: test-author's check finds what a test must change: test-findings, which
 # build, which may not edit a test, does not take. (Its hand-off output went
 # with the hand-off, 2026-12-10: what only design can fix is a record.)
 assert_eq "[T7] test-author: its checker is test-findings, its records no topic (#2677: shown by kind; what the code must fix too, #2679), its list of tests is tests; no hand-off output (its answers are on the records, #2679)" \
     "test_author_result=test-findings test_author_records= test_author_summary=tests " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/test-author/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/test-author.yaml")"
 assert_eq "[T7] build: change; its answers and its findings are its records, no topic (#2677: shown by kind)" "diff_patch=change build_summary=change build_records= build_stage_summary=change " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/build/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/build.yaml")"
 # #2556 (ADR-071 §1): each result names no topic; one output per topic holds its findings.
 # #2569: the suite's and the check's logs are how the tests ran: tests.
 # #2677 (ADR-077): the suite's findings are test's records, which have no topic.
 assert_eq "[T7] test: its findings, the suite's and the acceptance check's, are its records" \
     "test_errors=tests test_results= test_failures_summary= test_output_log=tests test_timing=tests test_records= acceptance_result= acceptance_detail=tests acceptance_errors=tests " \
-    "$(_topics_of "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/test.yaml")"
 assert_eq "[T7] issue-acceptance: its findings are its records (#2679), shown by kind; no output names a topic" \
     "issue_acceptance_result= issue_acceptance_records= issue_acceptance_summary= " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/issue-acceptance/manifest.yaml")"
+    "$(_topics_of "$REPO_ROOT/config/stages/issue-acceptance.yaml")"
 # #2491: its verdict and summary reach no stage; #2679: its findings are its records, shown by kind.
-assert_eq "[T7] review-lens: its findings are its records; no output names a topic" "lens_result= lens_records= review_lens_summary= " \
-    "$(_topics_of "$REPO_ROOT/plugins/agent/review-lens/manifest.yaml")"
+assert_eq "[T7] a lens: its findings are its records; no output names a topic" "lens_security_result= lens_security_records= lens_security_summary= " \
+    "$(_topics_of "$REPO_ROOT/config/stages/lens-security.yaml")"
 # Every model stage composes its prompt through stage_prompt_compose*; each one
 # declares takes:.
 missing=""
-for p in "$REPO_ROOT"/plugins/agent/*/; do
-    n="$(basename "$p")"
+# A stage's takes: are in its stage file; the plugin it runs: is the code (ADR-078).
+for f in "$REPO_ROOT"/config/stages/*.yaml; do
+    n="$(basename "$f" .yaml)"; r="$(awk '/^runs:/{print $2; exit}' "$f")"
+    p="$REPO_ROOT/plugins/agent/$r"; [[ -d "$p" ]] || continue
     grep -rqE 'stage_prompt_compose' "$p" --include='*.sh' 2>/dev/null || continue
-    grep -qE '^takes:' "$p/manifest.yaml" || missing+="$n "
+    grep -qE '^takes:' "$f" || missing+="$n "
 done
 assert_eq "[T7] every stage that composes a model prompt declares takes:" "" "$missing"
 

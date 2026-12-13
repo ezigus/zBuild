@@ -62,7 +62,6 @@ defaults:
 stages:
   - id: test-author
     gate: auto
-    roles: [test_author]
 YAML
 
 # shellcheck source=../lib/design-records-fixture.sh

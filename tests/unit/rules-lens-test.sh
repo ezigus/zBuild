@@ -45,10 +45,10 @@ print_test_section "RL2: the templates run it"
 source "$REPO_ROOT/core/pipeline/template.sh"
 for _tpl in simple deployed; do
     ( load_template "$REPO_ROOT/config/templates/$_tpl.yaml" >/dev/null 2>&1
-      printf '%s\t%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "$(template_map_element_persona review_lenses rules)" "${_TPL_MAP_MAX_review_lenses:-}" ) \
+      printf '%s\t%s\t%s\n' "${_TPL_MAP_ELEMENTS_review_lenses:-}" "$(awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/lens-rules.yaml")" "${_TPL_MAP_MAX_review_lenses:-}" ) \
         > "$TEST_TEMP_DIR/rl2-$_tpl"
     IFS=$'\t' read -r _els _pr _max < "$TEST_TEMP_DIR/rl2-$_tpl"
-    assert_contains "[RL2] $_tpl: the rules lens is in the lens group" ",$_els," ",rules,"
+    assert_contains "[RL2] $_tpl: the rules lens is in the lens group" ",$_els," ",lens-rules,"
     assert_eq "[RL2] $_tpl: ...as the architect" "architect" "$_pr"
     assert_eq "[RL2] $_tpl: ...at once with every other lens (max_parallel is the number of lenses)" "$(tr ',' '\n' <<< "$_els" | grep -c .)" "$_max"
 done
@@ -89,8 +89,8 @@ _lens() {   # <repo> — run the rules lens once; its first prompt is in $TEST_T
     _stage_blocks_write_pw_rules "$b" review_lenses "$b/state" "$b/no-manifest.yaml" "$b/plugins" "" "$r" 2>/dev/null
     printf 'diff --git a/a.sh b/a.sh\n+ls | head -1\n' > "$a/diff.patch"   # sigpipe-ok: the fixture's change, as text
     zb_test_change_record "$a" > /dev/null
-    ZBUILD_STAGE_BLOCKS="$b" ZBUILD_REPO_ROOT="$r" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=rules \
-        _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
+    ZBUILD_STAGE_BLOCKS="$b" ZBUILD_REPO_ROOT="$r" ZBUILD_CURRENT_STAGE=lens-rules \
+        _TPL_STAGE_FAIL_ON_lens_rules="medium high critical" \
         _review_lens_run_inner rules "" "$a/diff.patch" "$a/lens-rules.json" "$a" >/dev/null 2>&1
 }
 print_test_section "RL4: what the rules lens is given"

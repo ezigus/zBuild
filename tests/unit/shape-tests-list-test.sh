@@ -68,7 +68,7 @@ print_test_section "ST4/ST5: the shape floor is gone"
 assert_file_not_exists "[ST4] the shape floor's check is gone" "$REPO_ROOT/plugins/tool/test/lib/shape-floor-check.sh"
 assert_file_not_exists "[ST4] ...and its library" "$REPO_ROOT/scripts/lib/shape-floor.sh"
 assert_eq "[ST4] ...and its outputs and events in test's manifest" "0" \
-    "$(grep -c 'shape.floor' "$REPO_ROOT/plugins/tool/test/manifest.yaml" || true)"
+    "$(grep -c 'shape.floor' "$REPO_ROOT/config/stages/test.yaml" || true)"
 assert_eq "[ST4] ...and its events in the event schema" "0" \
     "$(grep -c 'shape_floor' "$REPO_ROOT/config/event-schema.json" || true)"
 assert_file_not_exists "[ST5] the golden no test read is gone" "$REPO_ROOT/tests/golden/full-pipeline/event-sequence.golden"

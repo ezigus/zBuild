@@ -30,6 +30,8 @@ export _MOCK_ROUTE_CAPTURE="$TEST_TEMP_DIR/route-prompt.txt"
 
 # shellcheck source=../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 
 route_to_model_loop() {
     local _prompt_file="$2"
@@ -184,7 +186,7 @@ done
 # Declared inputs are retired (ADR-055 §1, amended 2026-10-12): build reads
 # test_failures_summary from the index of every stage's latest output.
 assert_eq "[#2124] build declares no inputs: — test_failures_summary comes from the index" "" \
-    "$(grep -E '^inputs:' "$REPO_ROOT/plugins/agent/build/manifest.yaml" || true)"
+    "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/build.yaml" || true)"
 for _sec in "CURRENT ITERATION FEEDBACK" "PRIOR REVIEW FEEDBACK" "ACCEPTANCE COVERAGE GAPS"; do
     if grep -qF "$_sec" "$REPO_ROOT/plugins/agent/build/lib/prompt.sh"; then
         assert_fail "[#2124] prompt.sh no longer renders '$_sec'" "section still present"

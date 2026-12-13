@@ -69,13 +69,10 @@ build_test_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 review:
-  roles: [reviewer]
 EOF
 
 # Mock dispatch hook — sets both classified AND raw channels for each stage

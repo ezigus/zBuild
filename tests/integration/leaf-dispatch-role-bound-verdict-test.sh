@@ -10,7 +10,7 @@
 # verdict is actually produced.
 #
 # This runs the real runner over a one-stage template whose flow name differs
-# from the plugin id and is bound by role, then reads the emitted event.
+# from the plugin id, bound by its stage file, then reads the emitted event.
 #
 # SPEC-4 [change]: stage.complete for a role-bound leaf carries the plugin's real
 #   verdict. At the merge-base the leaf loop resolves id-only, finds nothing,
@@ -53,10 +53,10 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 
 # ─── The divergence under test ──────────────────────────────────────────────
 # Stage name in the flow: `role-bound-leaf`. Plugin id: `rbl-provider`. They do
-# not match, so an id-only lookup finds nothing; only the role binding resolves.
+# not match, so an id-only lookup finds nothing; only the stage file's runs:
+# (ADR-078) binds them.
 STAGE_NAME="role-bound-leaf"
 PLUGIN_ID="rbl-provider"
-ROLE="rbl_role"
 
 _dir="$PLUGINS_ROOT/tool/$PLUGIN_ID"
 mkdir -p "$_dir"
@@ -70,7 +70,6 @@ hooks:
 requires:
   core: [event-bus]
 provides:
-  role: $ROLE
   result_contract: 3
 inputs: []
 outputs:
@@ -80,6 +79,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$_dir/manifest.yaml" "$STAGE_NAME"
 cat > "$_dir/plugin.sh" <<EOF
 rbl_provider_run() {
     local state_file="\$2"

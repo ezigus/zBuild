@@ -62,7 +62,7 @@ The quote is checked in that code. ${_rf}"
 # meant for it and the records it sees.
 _ta_msg_v() {
     local -a _tmf=()
-    zb_stage_msg_v "$1" _tmf test-author "${BASH_SOURCE[0]%/*}/../manifest.yaml" "${2%/}/test-author-records.json"
+    zb_stage_msg_v "$1" _tmf "" "" "${2%/}/test-author-records.json"
 }
 
 # _ta_hold <ops> — test-author's rules on its call's reply (the take's hook): its

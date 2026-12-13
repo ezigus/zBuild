@@ -32,6 +32,8 @@ setup_test_env "design-writes-steps"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 # shellcheck source=../../scripts/lib/earlier-output.sh
 source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 

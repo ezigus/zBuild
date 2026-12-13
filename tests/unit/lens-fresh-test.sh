@@ -82,7 +82,7 @@ route_to_model() {
 }
 _lens() {
     rm -f "$_N" "$_P".* "$_CK"
-    ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team _TPL_STAGE_FAIL_ON_review_lenses="high critical" \
+    ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="high critical" \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
     CALLS="$(cat "$_N" 2>/dev/null || echo 0)"
     CHECKS="$(wc -l < "$_CK" 2>/dev/null | tr -d ' ')"; CHECKS="${CHECKS:-0}"

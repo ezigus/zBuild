@@ -36,8 +36,8 @@ export ZBUILD_RUN_ROOT="$TEST_TEMP_DIR/runroot"
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # The first stage records what it was given, and changes nothing.
 SEEN="$TEST_TEMP_DIR/seen"
@@ -109,7 +109,7 @@ print_test_section "E5: no stage's files hold the branch or starting commit"
 _sd="$(_state_dir_for "$T1" run-e1)"
 assert_file_not_exists "[E5] no intake-branch.txt" "$_sd/intake-branch.txt"
 assert_file_not_exists "[E5] no intake-baseline-ref.txt" "$_sd/intake-baseline-ref.txt"
-if grep -qE 'intake-(branch|baseline-ref)\.txt' "$REPO_ROOT/plugins/agent/intake/manifest.yaml"; then
+if grep -qE 'intake-(branch|baseline-ref)\.txt' "$REPO_ROOT/config/stages/intake.yaml"; then
     assert_fail "[E5] intake declares no branch or baseline output" "found in its manifest"
 else
     assert_pass "[E5] intake declares no branch or baseline output"

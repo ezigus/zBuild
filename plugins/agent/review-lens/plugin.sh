@@ -80,7 +80,7 @@ review_lens_run() {
     local state_file="${2:-}"
     if [[ -z "$state_file" ]]; then
         error "review_lens_run: state_file argument required"
-        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/lens-${ZBUILD_REVIEW_LENS_ID}-summary.md}" "review-lens" "error" \
+        stage_summary_write "${ZBUILD_ARTIFACT_DIR:+$ZBUILD_ARTIFACT_DIR/lens-$(_review_lens_id)-summary.md}" "review-lens" "error" \
             "the engine dispatched this stage with no state file, so it could not run" \
             "No work was attempted. This is an engine contract violation, not a fault in the change."
         return 2
@@ -91,9 +91,9 @@ review_lens_run() {
 
     local lens; lens="$(_review_lens_id)"
     if [[ -z "$lens" ]]; then
-        lens="${1#review-lens-}"; lens="${lens#lens-}"; lens="${lens#lens_}"
+        _review_lens_write_result "$artifact_dir/lens-${1:-lens}.json" misconfigured "the stage $1 names no lens (config.lens in its stage file), so it reviewed nothing"
+        return 0
     fi
-    [[ -n "$lens" ]] || lens="correctness"
 
     # #896/#952: every lens judges the whole branch's change, from the commit
     # it started from (the round's diff.patch when no base resolves) — the same
@@ -121,11 +121,13 @@ _review_lens_run_inner() {
         return 2
     fi
     mkdir -p "$artifact_dir"
-    local summary="$artifact_dir/lens-${lens}-summary.md" rec="${out%.json}-records.json" px=""
-    _rl_prefix_v px "$lens"
+    local summary="$artifact_dir/lens-${lens}-summary.md" rec="${out%.json}-records.json" px="" by="" sf=""
+    _rl_prefix_v px "$lens"; _rl_by_v by "$lens"; _rl_stage_file_v sf "$lens"
+    # Its stage file is what the router, its personas and its calls read too.
+    [[ -n "$sf" ]] && local -x ZBUILD_STAGE_FILE="$sf"
     if [[ -z "$px" ]]; then
-        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no id prefix of its own in the manifest (id_prefixes), so it reviewed nothing"
-        stage_summary_write "$summary" "review-lens-${lens}" "skip" "the ${lens} lens has no id prefix of its own, so it reviewed nothing" \
+        _review_lens_write_result "$out" misconfigured "the ${lens} lens has no id prefix of its own in its stage file, so it reviewed nothing"
+        stage_summary_write "$summary" "$by" "skip" "the ${lens} lens has no id prefix of its own, so it reviewed nothing" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -141,7 +143,7 @@ _review_lens_run_inner() {
     local _rl_job=""
     if ! _rl_lens_job_v _rl_job "$lens"; then
         _review_lens_write_result "$out" misconfigured "the ${lens} lens has no job text, so it reviewed nothing"
-        stage_summary_write "$summary" "review-lens-${lens}" "skip" \
+        stage_summary_write "$summary" "$by" "skip" \
             "the ${lens} lens has no job text (plugins/agent/review-lens/lenses/${lens}.md), so it reviewed nothing" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
@@ -151,11 +153,11 @@ _review_lens_run_inner() {
     # answer (ADR-068 §6).
     local msg="" shown=""
     local -a files=()
-    if ! zb_stage_msg_v msg files "review-lens-$lens" "$_RL_DIR/manifest.yaml" "$rec"; then
+    if ! zb_stage_msg_v msg files "$by" "$sf" "$rec"; then
         # A records file that cannot be read stops the lens, named, before any
         # call: never read as "nothing to answer".
         _review_lens_write_result "$out" broken "the ${lens} lens could not read the records it is shown: ${_ZB_ABOUT_WHY:-a records file cannot be read}"
-        stage_summary_write "$summary" "review-lens-${lens}" "skip" "the lens could not read the records it is shown" \
+        stage_summary_write "$summary" "$by" "skip" "the lens could not read the records it is shown" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -167,7 +169,7 @@ _review_lens_run_inner() {
     # #2458: it judges, so it composes fresh — no notes, and no rule to confirm earlier work.
     if ! _composed="$(stage_prompt_compose_parts --fresh "$prompt")"; then
         _review_lens_write_result "$out" misconfigured "the prompt could not be composed, so this lens reviewed nothing"
-        stage_summary_write "$summary" "review-lens-${lens}" "skip" "the prompt could not be composed, so this lens reviewed nothing" \
+        stage_summary_write "$summary" "$by" "skip" "the prompt could not be composed, so this lens reviewed nothing" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi
@@ -177,7 +179,7 @@ _review_lens_run_inner() {
     _rl_out_ref="$out"; _rl_interrupted=0
     stage_signal_begin _review_lens_interrupt_handler
     # It fills in what each entry is about from the quote (audit D5/F22).
-    local rc=0 st="{\"by\":\"review-lens-$lens\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
+    local rc=0 st="{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"]}"
     _RL_REC="$rec" _RL_BASE="$_rl_base" _RL_REPO="${ZBUILD_REPO_ROOT:-$PWD}" _RL_PATCH="$_rl_patch"
     # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
@@ -214,16 +216,16 @@ _review_lens_run_inner() {
                 if [[ -n "$_rl_notes" ]]; then _rl_body="What it noted before it was stopped (partial):"$'\n\n'"$_rl_notes"$'\n\n'"$_rl_body"
                 else _rl_body="Nothing it found is known: it saved no notes. $_rl_body"; fi
             fi
-            stage_summary_write "$summary" "review-lens-${lens}" "skip" "$_rl_head" "$_rl_body"
+            stage_summary_write "$summary" "$by" "skip" "$_rl_head" "$_rl_body"
             return 0 ;;
         2)  emit_event "review_lens.unparseable" "lens=$lens"
             _review_lens_write_result "$out" unusable "the reply could not be used, even when asked again: ${_ZB_REC_TAKE_WHY#unusable: }"
-            stage_summary_write "$summary" "review-lens-${lens}" "skip" \
+            stage_summary_write "$summary" "$by" "skip" \
                 "the reply could not be used, even when asked again (${_ZB_REC_TAKE_WHY#unusable: }), so this lens reviewed nothing" \
                 "No findings were produced. Absence here is not evidence of a clean change."
             return 0 ;;
         *)  _review_lens_write_result "$out" broken "the ${lens} lens could not write its records: ${_ZB_REC_TAKE_WHY:-the records write failed}"
-            stage_summary_write "$summary" "review-lens-${lens}" "skip" "the lens could not write its records" \
+            stage_summary_write "$summary" "$by" "skip" "the lens could not write its records" \
                 "No findings were kept. Absence here is not evidence of a clean change."
             return 0 ;;
     esac
@@ -264,7 +266,7 @@ _review_lens_run_inner() {
     elif [[ -s "$rec" ]]; then _rl_oc="broken"; fi
     # A finding the lens does not hold against the change is a note, and one it
     # holds a finding (audit C1): a note waits on no one and goes to a person.
-    [[ -z "$_rl_nt" ]] || zb_rec_apply "$rec" "review-lens-$lens" "$_rl_nt" > /dev/null 2>&1 \
+    [[ -z "$_rl_nt" ]] || zb_rec_apply "$rec" "$by" "$_rl_nt" > /dev/null 2>&1 \
         || emit_event "review_lens.failed" "lens=$lens" "reason=note_write_failed"
     _rl_outcome_words _rl_outcome _rl_reason "$_rl_oc" "$lens" "${!_rl_fail_var:-}"
     [[ -n "$_rl_data" ]] || _rl_data="$(jq -nc --arg n "$lens" '{name: $n, open_findings: 0}')"
@@ -279,7 +281,7 @@ _review_lens_run_inner() {
         | if .fields.type == "suspicion" then (.fields.quote // "") as $q
             | "- suspected, not confirmed: \(.text | split(" — ACCEPTED IF:")[0]) (\($q | split(" | ")[0]): \"\($q | split(" | ")[1:] | join(" | "))\") — what would confirm it: \(.fields.confirm_by // "")"
           else "- \(.id) \(.fields.type)\(if .fields.severity then ", " + .fields.severity else "" end): \(.text)" end] | join("\n")' "$rec" 2>/dev/null)"
-    stage_summary_write "$summary" "review-lens-${lens}" "$_rl_outcome" "$_rl_reason" "${body:-- no open finding}${_RL_CHECK_NOTE:+$'\n'- $_RL_CHECK_NOTE}"
+    stage_summary_write "$summary" "$by" "$_rl_outcome" "$_rl_reason" "${body:-- no open finding}${_RL_CHECK_NOTE:+$'\n'- $_RL_CHECK_NOTE}"
     emit_event "plugin.result" "plugin=review-lens" "lens=$lens" "findings_count=${n:-0}"
     return 0
 }

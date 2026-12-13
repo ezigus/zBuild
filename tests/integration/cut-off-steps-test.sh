@@ -59,7 +59,6 @@ extends: null
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
 YAML

@@ -92,7 +92,7 @@ assert_eq "[D4] not probed" "" "$(_probed)"
 
 print_test_section "D5: no verdict words"
 assert_eq "[D5] manifest declares no valid_verdicts (#2366)" "0" \
-    "$(grep -v '^#' "$REPO_ROOT/plugins/agent/validate/manifest.yaml" | grep -c 'valid_verdicts' || true)"
+    "$(grep -v '^#' "$REPO_ROOT/config/stages/validate.yaml" | grep -c 'valid_verdicts' || true)"
 
 cleanup_test_env
 print_test_results

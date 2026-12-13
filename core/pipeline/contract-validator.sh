@@ -115,14 +115,11 @@ _contract_validate_pipeline() {
     local fail_count=0
     local stage manifest
     for stage in "${stages[@]}"; do
-        # Role-aware, matching dispatch: manifest_graph_collect is id-only, so
-        # `acceptance-gate` (role spec-acceptance) and the `review_lenses` map
-        # group resolved to NO manifest and their outputs never reached the
-        # producer index — which the ADR-055 §1.5 name check depends on.
+        # The stage's own file, as dispatch reads it (ADR-078): never a plugin
+        # found by the stage's name, which may be another stage's code.
         manifest="$(manifest_graph_resolve_member "$plugins_root" "$stage" 2>/dev/null || true)"
-        [[ -n "$manifest" ]] || manifest="$(manifest_graph_collect "$plugins_root" "$stage" 2>/dev/null || true)"
         if [[ -z "$manifest" ]]; then
-            # No manifest for this stage. NOT a contract violation by itself
+            # No stage file for this stage. NOT a contract violation by itself
             # (runner has its own fail-closed "no plugin registered" path);
             # we just skip output enumeration for this stage and let any
             # downstream stage that depends on it surface the violation.

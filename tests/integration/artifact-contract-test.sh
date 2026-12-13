@@ -75,6 +75,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/noartifact/manifest.yaml"
 cat > "$A3_PLUGINS/agent/noartifact/plugin.sh" <<'EOF'
 noartifact_run() {
     # Intentionally does NOT write artifacts/intake-findings.json
@@ -108,6 +109,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/security-lens/manifest.yaml"
 cat > "$A3_PLUGINS/agent/security-lens/plugin.sh" <<'EOF'
 sl_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -135,6 +137,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/tool/output/manifest.yaml"
 cat > "$A3_PLUGINS/tool/output/plugin.sh" <<'EOF'
 out_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -249,6 +252,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$B_PLUGINS/agent/noartifact-nopaths/manifest.yaml"
 cat > "$B_PLUGINS/agent/noartifact-nopaths/plugin.sh" <<'EOF'
 noartifact_nopaths_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"

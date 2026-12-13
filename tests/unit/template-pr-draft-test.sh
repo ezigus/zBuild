@@ -34,7 +34,6 @@ flow:
   - intake
 intake:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
     tail_lines: 50

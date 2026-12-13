@@ -92,7 +92,7 @@ assert_contains "[I4] ...and asked to correct it in the record form (#2678)" "$_
 # ── I5 ───────────────────────────────────────────────────────────────────────
 assert_eq "[I5] each call has one turn" "1" \
     "$(awk '/^  router:/ { r = 1; next } r && /^    max_turns:/ { print $2; exit } r && /^  [^ ]/ { exit }' \
-        "$REPO_ROOT/plugins/agent/intake/manifest.yaml")"
+        "$REPO_ROOT/config/stages/intake.yaml")"
 
 # ── I6 ───────────────────────────────────────────────────────────────────────
 FAIL_CALL=1; _intake; FAIL_CALL=0

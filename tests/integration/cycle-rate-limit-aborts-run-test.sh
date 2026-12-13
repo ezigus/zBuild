@@ -50,7 +50,7 @@ _make_plugin() {
     local id="$1" role="${2:-}" rc="${3:-0}"
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 _make_design_plugin() {

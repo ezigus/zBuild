@@ -43,6 +43,7 @@ export ZBUILD_RUN_ID=ia-status ZBUILD_STAGE_TRY=1
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/issue-acceptance"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # shellcheck source=../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"

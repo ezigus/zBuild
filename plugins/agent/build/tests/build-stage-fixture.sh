@@ -22,6 +22,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_DIR="$REPO_ROOT/plugins/agent/build"
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"

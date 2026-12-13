@@ -21,12 +21,9 @@ build_loop:
 
 intake:
   gate: auto
-  roles: [intake]
 
 build:
   gate: auto
-  roles: [builder]
 
 no-summary:
   gate: auto
-  roles: [no_summary]

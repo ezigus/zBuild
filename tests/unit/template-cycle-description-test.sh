@@ -41,9 +41,7 @@ foo_cycle:
   max_iterations: 3
   on_max: continue
 a:
-  roles: [worker]
 b:
-  roles: [tester]
 YAML
 _load_quiet "$T1_YAML"
 assert_eq "T1: _TPL_CYCLE_DESCRIPTION_foo_cycle parsed" \
@@ -62,9 +60,7 @@ bare_cycle:
   max_iterations: 2
   on_max: continue
 x:
-  roles: [worker]
 y:
-  roles: [tester]
 YAML
 _load_quiet "$T2_YAML"
 assert_eq "T2: _TPL_CYCLE_DESCRIPTION_bare_cycle empty when not declared" \
@@ -84,9 +80,7 @@ quoted_cycle:
   max_iterations: 2
   on_max: continue
 u:
-  roles: [worker]
 v:
-  roles: [tester]
 YAML
 _load_quiet "$T3_YAML"
 assert_eq "T3: surrounding double-quotes stripped from description" \
@@ -112,13 +106,9 @@ cycle_no_desc:
   max_iterations: 2
   on_max: continue
 a:
-  roles: [worker]
 b:
-  roles: [tester]
 c:
-  roles: [worker]
 d:
-  roles: [tester]
 YAML
 _load_quiet "$T4_YAML"
 assert_eq "T4: cycle_with_desc has its description" \

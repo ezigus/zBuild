@@ -22,6 +22,9 @@
 #             in the index wins, and a broken one before it does not stop it
 # C12 [change] (#2678, ADR-065) design's records are found by the line their
 #             writer writes, with one grep: no jq past the index's
+# C13 [change] (ADR-078 §1) a stage's outputs are read from its stage file: the
+#             lint refuses another plugin's code naming one, and lets the code
+#             the stage runs name its own
 # C11 [change] (review) the one jq's output file cannot be written — TMPDIR
 #             is gone, or not writable: each output is read with its own jq
 #             instead, so a match is still found, never silently missed; and
@@ -162,6 +165,19 @@ assert_eq "[C11] TMPDIR is not writable: the match is still found" "$E/d.json" \
 assert_eq "[C11] ...and nothing is left in it" "" "$(ls -A "$_C11_RO" 2>/dev/null)"
 chmod u+w "$_C11_RO"
 if [[ -n "$_OLD_TMPDIR" ]]; then export TMPDIR="$_OLD_TMPDIR"; else unset TMPDIR; fi
+
+# ── C13 ──────────────────────────────────────────────────────────────────────
+_P13="$TEST_TEMP_DIR/c13/plugins"; _S13="$TEST_TEMP_DIR/c13/stages"
+mkdir -p "$_P13/agent/aa" "$_P13/agent/bb" "$_S13"
+printf 'id: aa\nkind: agent\nhooks:\n  run: aa_run\n' > "$_P13/agent/aa/manifest.yaml"
+printf 'id: bb\nkind: agent\nhooks:\n  run: bb_run\n' > "$_P13/agent/bb/manifest.yaml"
+printf 'id: aa\nruns: aa\noutputs:\n  - id: aa_out\n    path: ${artifact_dir}/aa-out.json\n' > "$_S13/aa.yaml"
+printf 'aa_run() { : > "$1/aa-out.json"; }\n' > "$_P13/agent/aa/plugin.sh"
+printf 'bb_run() { :; }\n' > "$_P13/agent/bb/plugin.sh"
+_lso13() { ZBUILD_STAGES_ROOT="$_S13" bash "$REPO_ROOT/scripts/lib/lint-stage-output-names.sh" "$_P13" 2>&1; }
+assert_eq "[C13] the stage's own code names its stage file's output: clean" "0" "$(_lso13 >/dev/null; echo $?)"
+printf 'bb_run() { cat "$1/aa-out.json"; }\n' > "$_P13/agent/bb/plugin.sh"
+assert_contains "[C13] another plugin's code naming it is refused" "$(_lso13)" "names another stage's output file: aa-out.json"
 
 # ── C6 ───────────────────────────────────────────────────────────────────────
 assert_contains "[C6] npm run lint runs it over the tree (#2615: never a test)" \

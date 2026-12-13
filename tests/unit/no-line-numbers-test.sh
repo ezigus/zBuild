@@ -91,9 +91,9 @@ printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 route_to_model() { zb_test_lens_check_answer "$2" && return 0;
     zb_test_lens_lines '{"score":3,"findings":[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":4242,"message":"LINE-FINDING the read is unchecked","introduced":true,"fix":"code"}]}' "$2"
 }
-_TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=correctness \
+_TPL_STAGE_FAIL_ON_lens_correctness="medium high critical" ZBUILD_CURRENT_STAGE=lens-correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
-_update_stage_status "$STATE/pipeline-state.json" review_lenses complete
+_update_stage_status "$STATE/pipeline-state.json" lens-correctness complete
 _idx="$(_inputs_resolve_stage build "$PROOT" "$STATE")"
 # #2679: a lens finding is a record: build's take shows it (zb_test_stage_shown).
 # shellcheck source=../../plugins/agent/build/plugin.sh

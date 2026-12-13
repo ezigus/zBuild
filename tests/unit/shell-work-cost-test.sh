@@ -63,6 +63,7 @@ mkroot() {
         mkdir -p "$d/tool/p$i"
         printf 'id: p%s\nkind: tool\nprovides:\n  role: r%s\noutputs:\n  - id: o%s\n    path: ${artifact_dir}/p%s.json\n' \
             "$i" "$i" "$i" "$i" > "$d/tool/p$i/manifest.yaml"
+            zb_test_stage_of "$d/tool/p$i/manifest.yaml"
     done
 }
 
@@ -202,9 +203,11 @@ w8() {
     work "$@"; p="$(procs)"; [[ "$p" == 0 ]] || _w8_bad+="$l=$p "
 }
 export ZBUILD_PLUGINS_ROOT="$R"
-w8 other_outputs_deny _lc_other_outputs_deny "$R/tool/p1" "$SD"
-_LC_DENY_OUT=""; _lc_other_outputs_deny "$R/tool/p1" "$SD"
-assert_contains "[W8] the deny list still names another plugin's output" "$_LC_DENY_OUT" "$SD/artifacts/p2.json"
+# The stage files' index is built once a run, as the plugins' is (ADR-065 §4).
+manifest_index_load "$ZBUILD_STAGES_ROOT"
+w8 other_outputs_deny _lc_other_outputs_deny "$ZBUILD_STAGES_ROOT/p1.yaml" "$SD"
+_LC_DENY_OUT=""; _lc_other_outputs_deny "$ZBUILD_STAGES_ROOT/p1.yaml" "$SD"
+assert_contains "[W8] the deny list still names another stage's output" "$_LC_DENY_OUT" "$SD/artifacts/p2.json"
 unset ZBUILD_PLUGINS_ROOT
 w8 scan_manifests _inputs_scan_manifests "$R/"
 w8 outcome_is_valid outcome_is_valid pass

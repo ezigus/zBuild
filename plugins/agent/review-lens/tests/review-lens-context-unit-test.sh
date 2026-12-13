@@ -150,7 +150,11 @@ fi
 
 print_test_section "C13: every default lens compares the change with the issue (#2307)"
 # The lens list is the default template's, read from the file the engine runs.
-_c13_lenses="$(yq -r '.review_lenses.elements[].id' "$REPO_ROOT/config/templates/simple.yaml" 2>/dev/null || true)"
+# ADR-078: the map lists lens stages; each stage file says which lens it is.
+_c13_lenses=""
+while IFS= read -r _c13s; do
+    _c13_lenses+="$(awk '/^config:/ { c = 1; next } c && /^[^[:space:]]/ { c = 0 } c && /^  lens:/ { print $2; exit }' "$REPO_ROOT/config/stages/$_c13s.yaml")"$'\n'
+done < <(yq -r '.review_lenses.elements[]' "$REPO_ROOT/config/templates/simple.yaml" 2>/dev/null || true)
 if [[ -z "${_c13_lenses//[[:space:]]/}" ]]; then
     assert_fail "[C13] the default template lists its review lenses" "no elements read from simple.yaml"
 fi
@@ -159,7 +163,7 @@ while IFS= read -r _c13; do
     : > "$PROMPT_F"
     # Its own folder: a kept report of another case is not this lens's prompt.
     _a13="$TEST_TEMP_DIR/c13-$_c13"; mkdir -p "$_a13"; cp "$ART/diff.patch" "$_a13/" 2>/dev/null || true
-    _review_lens_run_inner "$_c13" "$TEST_TEMP_DIR/scope-manifest.md" "$_a13/diff.patch" "$_a13/lens-$_c13.json" "$_a13" >/dev/null 2>&1 || true
+    ZBUILD_CURRENT_STAGE="lens-$_c13" _review_lens_run_inner "$_c13" "$TEST_TEMP_DIR/scope-manifest.md" "$_a13/diff.patch" "$_a13/lens-$_c13.json" "$_a13" >/dev/null 2>&1 || true
     _P13="$(tr '\n' ' ' < "$PROMPT_F" 2>/dev/null | tr -s ' ')"
     [[ -n "${_P13// /}" ]] || { assert_fail "[C13] the $_c13 lens ran and sent a prompt" "no prompt captured"; continue; }
     assert_contains "[C13] the $_c13 lens is told to name any part of the issue the change does not deliver" \

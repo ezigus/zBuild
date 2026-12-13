@@ -1,0 +1,101 @@
+#!/usr/bin/env bash
+# tests/lib/stage-fixtures.sh — stage files for a test's own plugins (ADR-078).
+#
+# The engine reads what a stage is from its stage file, <stages root>/<stage>.yaml
+# with `runs: <plugin>`, never from a plugin manifest. A test that makes its own
+# plugins makes their stage files too: zb_test_stages writes one for each,
+# beside the repository's own, in the test's stages root, and exports
+# ZBUILD_STAGES_ROOT.
+#
+# Sourced library: inherits caller's pipefail settings; do not add set -euo pipefail.
+
+[[ -n "${_ZB_TEST_STAGE_FIXTURES_LOADED:-}" ]] && return 0
+_ZB_TEST_STAGE_FIXTURES_LOADED=1
+_ZB_TSF_REPO="${BASH_SOURCE[0]%/*}/../.."
+[[ "$_ZB_TSF_REPO" == /* ]] || _ZB_TSF_REPO="$PWD/$_ZB_TSF_REPO"
+
+# _zb_test_stage_write <manifest> <stage> <plugin-id> <stages-root> — the stage
+# file: the manifest's keys under the stage's own id, and `runs:` its plugin.
+_zb_test_stage_write() {
+    local _out="$4/$2.yaml" _l
+    [[ -L "$_out" ]] && unlink "$_out"
+    {
+        printf 'id: %s\nruns: %s\n' "$2" "$3"
+        # Only the stage's keys (ADR-078 §1): a code key (ADR-078 §2) copied
+        # here would let the engine read the code from the stage file unseen.
+        local _skip=0
+        while IFS= read -r _l || [[ -n "$_l" ]]; do
+            if [[ "$_l" =~ ^[A-Za-z_] ]]; then
+                _skip=0
+                [[ "$_l" =~ ^(id|runs|name|kind|version|hooks|requires|provides|capabilities|state|platform): ]] && _skip=1
+            fi
+            (( _skip )) || printf '%s\n' "$_l"
+        done < "$1"
+    } > "$_out"
+}
+
+# _zb_test_is_stage_plugin <manifest> — rc 0 when the plugin can run a stage:
+# kind agent or tool (none said: a test's stand-in). A backend is no stage.
+_zb_test_is_stage_plugin() {
+    local _k; _k="$(awk '/^kind:/{print $2; exit}' "$1")"; _k="${_k//[\"\']/}"
+    [[ -z "$_k" || "$_k" == agent || "$_k" == tool ]]
+}
+
+# zb_test_stages_root — $TEST_TEMP_DIR/stages holding copies of the
+# repository's stage files (copies: a test that writes one never reaches the
+# repository's), exported as ZBUILD_STAGES_ROOT; one cp for all of them.
+zb_test_stages_root() {
+    local _sr="${TEST_TEMP_DIR:?}/stages"
+    mkdir -p "$_sr"
+    [[ -e "$_sr/.copied" ]] || { cp "$_ZB_TSF_REPO"/config/stages/*.yaml "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
+    export ZBUILD_STAGES_ROOT="$_sr"
+}
+
+# zb_test_stages [plugins_root] — every plugin the test made under
+# <plugins_root> (default $TEST_TEMP_DIR/plugins; a linked-in real plugin is
+# left to its real stage file) is a stage of its own id, and a repository
+# stage that runs a plugin the test stands in for takes the stand-in's outputs.
+# No other name stands for a stage. Exports ZBUILD_STAGES_ROOT
+# ($TEST_TEMP_DIR/stages).
+zb_test_stages() {
+    local _root="${1:-${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}}" _sr="${TEST_TEMP_DIR:?}/stages" _m _d _id _f
+    mkdir -p "$_sr"
+    [[ -e "$_sr/.copied" ]] || { cp "$_ZB_TSF_REPO"/config/stages/*.yaml "$_sr/" 2>/dev/null; : > "$_sr/.copied"; }
+    for _m in "$_root"/*/*/manifest.yaml; do
+        [[ -f "$_m" ]] || continue
+        _d="${_m%/manifest.yaml}"
+        _id="$(awk '/^id:/{print $2; exit}' "$_m")"; _id="${_id//[\"\']/}"
+        [[ -n "$_id" ]] || continue
+        [[ "$_d" == "$_root"/persona/* ]] && continue   # a persona is no stage
+        [[ -L "$_d" ]] && continue
+        _zb_test_is_stage_plugin "$_m" || continue
+        # A copy of a shipped plugin is that plugin: its stage file stands.
+        cmp -s "$_m" "$_ZB_TSF_REPO/plugins/${_d#"$_root"/}/manifest.yaml" && continue
+        _zb_test_stage_write "$_m" "$_id" "$_id" "$_sr"
+    done
+    # A stub plugin stands for every repository stage that runs it (the eight
+    # lens-<lens> stages run review-lens): their files, as shipped, take the
+    # stub's outputs.
+    local _sf _sr_runs
+    for _sf in "$_sr"/*.yaml; do
+        _sr_runs="$(awk '/^runs:/{print $2; exit}' "$_sf")"
+        [[ -n "$_sr_runs" ]] || continue
+        _m="$(compgen -G "$_root/*/$_sr_runs/manifest.yaml" || true)"; _m="${_m%%$'\n'*}"
+        [[ -n "$_m" && ! -L "${_m%/manifest.yaml}" ]] || continue
+        cmp -s "$_m" "$_ZB_TSF_REPO/plugins/${_m#"$_root"/}" && continue
+        _f="${_sf##*/}"; _f="${_f%.yaml}"; [[ "$_f" == "$_sr_runs" ]] && continue
+        cmp -s "$_sf" "$_ZB_TSF_REPO/config/stages/$_f.yaml" || continue   # a test's own stays
+        _zb_test_stage_write "$_m" "$_f" "$_sr_runs" "$_sr"
+    done
+    export ZBUILD_STAGES_ROOT="$_sr"
+}
+
+# zb_test_stage_of <manifest> [stage] — <manifest>'s plugin is also the stage
+# <stage> (its id by default), its stage file made from the manifest, in the
+# test's stages root. Exports ZBUILD_STAGES_ROOT.
+zb_test_stage_of() {
+    local _id; _id="$(awk '/^id:/{print $2; exit}' "$1")"; _id="${_id//[\"\']/}"
+    [[ -n "$_id" ]] || return 0   # a manifest with no id is no stage
+    zb_test_stages "${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}"
+    _zb_test_stage_write "$1" "${2:-$_id}" "$_id" "$ZBUILD_STAGES_ROOT"
+}

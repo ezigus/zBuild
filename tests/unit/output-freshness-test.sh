@@ -54,6 +54,7 @@ outputs:
     type: markdown
     required: false
 EOF
+zb_test_stage_of "$PDIR/manifest.yaml"
 # FR_WRITE_SUMMARY=1 makes the run rewrite the summary as well as the result.
 cat > "$PDIR/plugin.sh" <<'EOF'
 fr_stage_run() {

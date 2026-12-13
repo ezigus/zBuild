@@ -148,7 +148,7 @@ fi
 # ─── Scenario C: manifest does not declare diff_patch input ──────────────
 print_test_section "3. manifest.yaml removes diff_patch input declaration"
 
-MANIFEST="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+MANIFEST="$REPO_ROOT/config/stages/test.yaml"
 if grep -E '^[[:space:]]*-?[[:space:]]*id:[[:space:]]*diff_patch' "$MANIFEST" >/dev/null 2>&1; then
     assert_fail "manifest.yaml has no diff_patch input declaration" \
         "found diff_patch id in $MANIFEST"

@@ -45,6 +45,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../../core/plugin-registry/registry.sh
 source "$REPO_ROOT/core/plugin-registry/registry.sh"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/review-lens/plugin.sh
 source "$REPO_ROOT/plugins/agent/review-lens/plugin.sh" 2>/dev/null
@@ -119,7 +120,7 @@ zb_test_change_record "$LA" core/a.sh > /dev/null
 _standing() { jq -r --arg m "$_MSG" '[.records[]? | select(.kind == "finding" and (.state == "open" or .state == "confirmed") and (.text | contains($m)))] | length' "$LA/lens-correctness-records.json" 2>/dev/null; }
 _lens() {
     : > "$PROMPT"
-    ( cd "$G" && export ZBUILD_MAP_ELEMENT=correctness ZBUILD_REVIEW_LENS_ID=correctness
+    ( cd "$G" && export ZBUILD_CURRENT_STAGE=lens-correctness
       review_lens_run lens-correctness "$LS/pipeline-state.json" ) >/dev/null 2>&1
 }
 ANSWER='{"score":9,"findings":[]}'

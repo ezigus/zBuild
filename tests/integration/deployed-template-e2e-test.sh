@@ -68,8 +68,6 @@ source "$REPO_ROOT/core/pipeline/template-resolver.sh"
 # template stage id into a plugin.
 # shellcheck source=../../core/plugin-registry/discovery.sh
 source "$REPO_ROOT/core/plugin-registry/discovery.sh"
-# shellcheck source=../../core/pipeline/resolver.sh
-source "$REPO_ROOT/core/pipeline/resolver.sh"
 # shellcheck source=../../core/pipeline/dispatch.sh
 source "$REPO_ROOT/core/pipeline/dispatch.sh"
 PLUGINS_ROOT="$REPO_ROOT/plugins"
@@ -114,7 +112,7 @@ assert_eq "[ADR-068 §3] deployed.yaml ends the run when the build loop does not
 # CHANGE: at merge-base deployed.yaml's review_lenses elements list did not
 # include 'sre' — this assertion fails there and passes at HEAD.
 assert_eq "[SPEC-10] deployed.yaml review_lenses elements include 'sre'" \
-    "security,performance,red-team,correctness,tests,scope,sre,rules" \
+    "lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" \
     "${_TPL_MAP_ELEMENTS_review_lenses:-}"
 
 # ─── SPEC-2: _TPL_STAGES includes deploy, validate, monitor after pr ──────────
@@ -182,6 +180,7 @@ stage_result_write "$ARTIFACTS_DIR/gate-aggregator-result.json" pass "all gates 
 
 # Source the deploy plugin (guard prevents double-load across sourced files)
 # shellcheck source=../../plugins/agent/deploy/plugin.sh
+export ZBUILD_CURRENT_STAGE=deploy   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/deploy/plugin.sh"
 
 if declare -F deploy_agent_init >/dev/null 2>&1; then
@@ -240,6 +239,7 @@ assert_eq "[SPEC-9] ...and deploy records that it deployed" "true" \
 
 # Source the validate plugin
 # shellcheck source=../../plugins/agent/validate/plugin.sh
+export ZBUILD_CURRENT_STAGE=validate   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/validate/plugin.sh"
 
 if declare -F validate_agent_init >/dev/null 2>&1; then
@@ -280,6 +280,7 @@ assert_eq "[SPEC-9] validate-result.json outcome=pass (#2366)" "pass" "$_validat
 
 # Source the monitor plugin
 # shellcheck source=../../plugins/agent/monitor/plugin.sh
+export ZBUILD_CURRENT_STAGE=monitor   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/monitor/plugin.sh"
 
 if declare -F monitor_stage_init >/dev/null 2>&1; then

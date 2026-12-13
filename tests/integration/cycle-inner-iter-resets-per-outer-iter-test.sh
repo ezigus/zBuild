@@ -86,13 +86,10 @@ build_test_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 review:
-  roles: [reviewer]
 EOF
 
 # Inner never converges but its TESTS PASS: build/test emit verdict=pass while the

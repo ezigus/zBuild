@@ -18,7 +18,7 @@ _make_plugin() {
     local id="$1" role="${2:-}" rc="${3:-0}"
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 _make_design_plugin() {
@@ -279,6 +279,7 @@ simple_stubs_roster() {
 # #2615): a check that needs one stage runs one.
 _run_pipeline() {
     : > "$EVENTS_JSONL"
+    zb_test_stages "$PLUGINS_ROOT"
     set +e
     ( cd "$_ZB_REPO" && bash "$REPO_ROOT/core/pipeline/runner.sh" \
         --goal "$_ZB_GOAL" \

@@ -50,6 +50,7 @@ outputs:
     format: json
     required: false
 EOF
+zb_test_stage_of "$P/agent/design/manifest.yaml"
 _TPL_STAGES=(design)
 # _archive <stage> <iter> <basename> <content> — what attempt-archive.sh leaves.
 _archive() {

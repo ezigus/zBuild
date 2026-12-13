@@ -21,6 +21,8 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-prior-gate-feedback" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 
 # The design call: its prompt is kept beside the artifacts; it writes nothing.
 route_to_model() { printf '%s' "$2" > "${_AD:-$TEST_TEMP_DIR}/design-prompt.txt"; return 0; }

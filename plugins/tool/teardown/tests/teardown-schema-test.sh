@@ -62,6 +62,7 @@ hooks:
   run: ${id//-/_}_run
   cleanup: ${id//-/_}_cleanup
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
 ${id//-/_}_run() { return 0; }
 ${id//-/_}_cleanup() { return $rc; }
@@ -80,6 +81,7 @@ version: 0.0.1
 hooks:
   run: ${id//-/_}_run
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
 ${id//-/_}_run() { return 0; }
 EOF
@@ -250,7 +252,7 @@ print_test_section "SPEC-6: manifest result_contract consistency (guard)"
 
 _spec6_manifest="$REPO_ROOT/plugins/tool/teardown/manifest.yaml"
 
-_spec6_rc_val="$(grep -m1 "result_contract:" "$_spec6_manifest" | awk '{print $2}' || echo '')"
+_spec6_rc_val="$(grep -m1 "result_contract:" "$REPO_ROOT/plugins/tool/teardown/manifest.yaml" | awk '{print $2}' || echo '')"
 if [[ -n "$_spec6_rc_val" ]]; then
     assert_eq "[SPEC-6] manifest result_contract is 3 (if declared, #2366)" "3" "$_spec6_rc_val"
 else
@@ -262,19 +264,19 @@ fi
 # — lint-verdict-classify requires config.valid_verdicts of any manifest with a
 # `primary: true` output, and #1831 dispatches teardown as an ordinary stage
 # whose required output the engine enforces.
-_spec6_has_td="$(grep "teardown_result" "$_spec6_manifest" 2>/dev/null || echo '')"
+_spec6_has_td="$(grep "teardown_result" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
 if [[ -n "$_spec6_has_td" ]]; then
     assert_pass "[SPEC-6] manifest outputs declare teardown_result"
 else
     assert_fail "[SPEC-6] manifest outputs declare teardown_result" \
-        "no teardown_result entry in $_spec6_manifest"
+        "no teardown_result entry in config/stages/release.yaml"
 fi
 
-_spec6_has_valid_verdicts="$(grep -m1 "valid_verdicts:" "$_spec6_manifest" 2>/dev/null || echo '')"
+_spec6_has_valid_verdicts="$(grep -m1 "valid_verdicts:" "$REPO_ROOT/config/stages/release.yaml" 2>/dev/null || echo '')"
 if [[ -n "$_spec6_has_valid_verdicts" ]]; then
     # Match "- complete" and "- degraded" as standalone list items (not substrings like teardown.complete)
-    _spec6_has_complete="$(grep -v "^#" "$_spec6_manifest" | grep -c "^[[:space:]]*- complete$" || true)"
-    _spec6_has_degraded="$(grep -v "^#" "$_spec6_manifest" | grep -c "^[[:space:]]*- degraded$" || true)"
+    _spec6_has_complete="$(grep -v "^#" "$REPO_ROOT/config/stages/release.yaml" | grep -c "^[[:space:]]*- complete$" || true)"
+    _spec6_has_degraded="$(grep -v "^#" "$REPO_ROOT/config/stages/release.yaml" | grep -c "^[[:space:]]*- degraded$" || true)"
     if [[ "$_spec6_has_complete" -gt 0 && "$_spec6_has_degraded" -gt 0 ]]; then
         assert_pass "[SPEC-6] manifest valid_verdicts includes complete and degraded"
     else
@@ -382,6 +384,7 @@ hooks:
   run: spec5_hook_run
   cleanup: spec5_hook_cleanup
 EOF
+zb_test_stage_of "$_spec5_plugin/manifest.yaml"
 cat > "$_spec5_plugin/plugin.sh" <<EOF
 spec5_hook_run() { return 0; }
 spec5_hook_cleanup() { touch '$_spec5_sentinel'; return 0; }

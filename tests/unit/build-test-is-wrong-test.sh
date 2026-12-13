@@ -111,7 +111,7 @@ assert_not_contains "[W8] ...nor that the listed tests fail now and are not to b
     "do not run them to find that out"
 
 # ── W2 ───────────────────────────────────────────────────────────────────────
-BM="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+BM="$REPO_ROOT/config/stages/build.yaml"
 _entry="$(awk '/^  - id: build_records$/ {f=1} f && /^  - id: / && !/build_records/ {exit} f' "$BM")"
 assert_contains "[W2] build declares its records file" "$_entry" "build-records.json"
 assert_contains "[W2] ...described as its answers to other stages' findings" "$_entry" "its answers to other stages' findings"
@@ -136,7 +136,7 @@ _update_stage_status "$STATE/pipeline-state.json" build complete
 _zbuild_state_set_stage_verdict "$STATE/pipeline-state.json" build pass
 _TPL_STAGES=(build test-author)
 TGT="$TEST_TEMP_DIR/target"; git init -q -b main "$TGT"
-TAM="$PROOT/agent/test-author/manifest.yaml"
+TAM="$REPO_ROOT/config/stages/test-author.yaml"
 idx="$(_inputs_resolve_stage test-author "$PROOT" "$STATE")"
 pw="$(_stage_block_previous_work test-author "$STATE" "$PROOT" "$idx" "$TGT" "$TAM")"
 assert_contains "[W3] test-author is shown build's 'test is wrong' finding" "$pw" "TEST-IS-WRONG-BECAUSE"

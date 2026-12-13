@@ -84,7 +84,7 @@ W=() V=()
 # validator V[n] (the last again when asked more). Prints the outcome.
 _design() {
     : > "$P"
-    ( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+    ( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
       _route_call_claude() {
           local n
           printf '%s\n\x1e\n' "$2" >> "$P"
@@ -192,9 +192,9 @@ assert_eq "[DR6] ...and its answer is kept in design's records" "fixed" "$(_rec 
 
 # ── DR8 ──────────────────────────────────────────────────────────────────────
 export ZBUILD_STAGE_TRY=9
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" review-lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$ART/lens-scope-records.json" lens-scope finding LSSCOP "DSPRNT-1 prints more than asked" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "design-part"}' >/dev/null )
 # Records reach a stage only through the input index (audit B: F29).
-_IX+=("lens_records=$ART/lens-scope-records.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
+_IX+=("lens_scope_records=$ART/lens-scope-records.json"); zb_test_stage_index "$FIX/state/stage-inputs.json" "${_IX[@]}"
 W=('LSSCOP-1: wrong — the issue asks for the value printed')
 _o="$(_design)"
 assert_eq "[DR8] an answer to a lens's finding does not stop design's take" "pass" "$_o"
@@ -203,7 +203,7 @@ assert_eq "[DR8] ...it is in design's records, where the lens's check reads it" 
 
 # ── DR10 ─────────────────────────────────────────────────────────────────────
 cp "$ART/lens-scope-records.json" "$TEST_TEMP_DIR/ls.keep"
-printf '%s' '{"schema":2,"by":"review-lens-scope","records":[' > "$ART/lens-scope-records.json"
+printf '%s' '{"schema":2,"by":"lens-scope","records":[' > "$ART/lens-scope-records.json"
 _o="$(_design)"
 assert_eq "[DR10] a records file of a lens's design cannot read: broken, no writing call" "broken|0" "$_o|$(grep -c 'Your job: write the design' "$P")"
 assert_contains "[DR10] ...naming that file" "$(jq -r '.reason // ""' "$ART/design-verdict.json" 2>/dev/null)" "$ART/lens-scope-records.json"

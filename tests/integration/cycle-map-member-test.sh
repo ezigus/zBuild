@@ -70,33 +70,33 @@ delivery_loop:
 
 lenses:
   type: map
-  over: lenses
-  elements:
-    - id: correctness
-    - id: scope
-  roles: [review_lens]
-  as: ZBUILD_REVIEW_LENS_ID
+  elements: [lens-correctness, lens-scope]
   max_parallel: 2
   on_member_error: continue
 
 build:
-  roles: [builder]
 EOF
 
 # The stages keep records (audit C1: a loop ends by its records): a lens's
-# finding for build holds the loop open until the lens closes it. Each lens
-# keeps its own file, as review-lens's manifest names it.
-zb_test_hold_stage lens:LN:finding:review_lens
-sed -i.bak 's|/lens-records.json|/lens-${ZBUILD_REVIEW_LENS_ID}-records.json|' "$ZBUILD_PLUGINS_ROOT/fixture/lens/manifest.yaml"
+# finding for build holds the loop open until the lens closes it. Each lens is
+# a stage that runs the fixture lens, with its own records file and id prefix
+# (ADR-078).
+zb_test_hold_stage lens:LN:finding
+for _s in lens-correctness:LC lens-scope:LS; do
+    sed -e "s|/lens-records.json|/${_s%:*}-records.json|" -e "s|^id_prefix: LN|id_prefix: ${_s#*:}|" \
+        "$ZBUILD_PLUGINS_ROOT/fixture/lens/manifest.yaml" > "$TEST_TEMP_DIR/${_s%:*}.manifest"
+    zb_test_stage_of "$TEST_TEMP_DIR/${_s%:*}.manifest" "${_s%:*}"
+done
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
 ART="$ZBUILD_STATE_DIR/artifacts"
 # _hold <open|close> — the correctness lens's finding for build.
 _hold() {
     local _id=""
     [[ -s "$ART/lens-correctness-records.json" ]] && _id="$(jq -r '[.records[] | select(.state == "open") | .id][0] // ""' "$ART/lens-correctness-records.json")"
     if [[ "$1" == open && -z "$_id" ]]; then
-        mkdir -p "$ART"; zb_rec_new_v _id "$ART/lens-correctness-records.json" lens finding LNHOLD "a test holds the loop open" '{"fix": "change"}' > /dev/null
+        mkdir -p "$ART"; zb_rec_new_v _id "$ART/lens-correctness-records.json" lens-correctness finding LCHOLD "a test holds the loop open" '{"fix": "change"}' > /dev/null
     elif [[ "$1" == close && -n "$_id" ]]; then
-        zb_rec_move "$ART/lens-correctness-records.json" lens "$_id" closed > /dev/null
+        zb_rec_move "$ART/lens-correctness-records.json" lens-correctness "$_id" closed > /dev/null
     fi
 }
 RAN="$TEST_TEMP_DIR/ran"

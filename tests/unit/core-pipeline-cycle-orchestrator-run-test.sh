@@ -219,7 +219,6 @@ flow:
   - plan
   - outer
 plan:
-  roles: [planner]
 outer:
   type: cycle
   flow:
@@ -234,9 +233,7 @@ inner:
   max_iterations: 2
   on_max: continue
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 _seed
 _TPL_STAGES=(); _TPL_CYCLES=()

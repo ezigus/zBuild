@@ -19,6 +19,8 @@ setup_test_env "acceptance-disposition-classify"
 unset _ZBUILD_ACCEPTANCE_GATE_LOADED
 # shellcheck disable=SC1090
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 
 if ! declare -F _ag_classify_disposition >/dev/null; then
     assert_fail "plugin exposes _ag_classify_disposition" "(function not found)"
@@ -116,10 +118,10 @@ if declare -F _ag_failure_class_disposition >/dev/null 2>&1; then
 else
     assert_fail "[#1959] _ag_failure_class_disposition exists" "function not defined"
 fi
-assert_contains "[#1959] the manifest declares config.valid_failure_classes" \
-    "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "valid_failure_classes:"
+assert_contains "[#1959] the stage file declares config.valid_failure_classes" \
+    "$(cat "$REPO_ROOT/config/stages/test.yaml")" "valid_failure_classes:"
 assert_contains "[#1959] …covering not_passing_at_head" \
-    "$(grep -A20 'valid_failure_classes:' "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "not_passing_at_head"
+    "$(grep -A20 'valid_failure_classes:' "$REPO_ROOT/config/stages/test.yaml")" "not_passing_at_head"
 assert_contains "[#1959] the event is registered in the manifest's provides.events" \
     "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "acceptance.gate.unknown_failure_class"
 

@@ -127,6 +127,7 @@ start_ts=$(date +%s)
 set +e
 # #1270: CWD = overlay repo so the resolver finds the resume-minimal fixture.
 # route_to_model_loop still targets ${REPO} (work-repo) via its explicit arg.
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$OVERLAY_REPO" && bash "$RUNNER" --template resume-minimal --goal "test-sigint-halt" ) \
     >"$TEST_TEMP_DIR/runner.stdout" 2>"$TEST_TEMP_DIR/runner.stderr"
 runner_rc=$?

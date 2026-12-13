@@ -43,8 +43,8 @@ install_template_overlay "$OVERLAY_REPO" always-run-minimal
 # The always-run plugin, bound by ROLE (not by directory — that coupling is
 # what #1831 removes). It touches a marker so "did it run?" is a file test
 # rather than an inference from an event that might not be emitted.
-mock_plugin_factory "outcome"  "agent" 0 "" ""         >/dev/null
-mock_plugin_factory "teardown" "tool"  0 "" "teardown" >/dev/null
+mock_plugin_factory "outcome"  "agent" 0 ""         >/dev/null
+mock_plugin_factory "teardown" "tool"  0 "" >/dev/null
 
 RELEASE_MARKER="$TEST_TEMP_DIR/release-ran"
 RELEASE_ENTERED="$TEST_TEMP_DIR/release-entered"
@@ -301,7 +301,6 @@ cat >> "$_spec5p_repo/.zbuild/templates/always-run-spec5p.yaml" <<'YAML'
 
 persist:
   gate: auto
-  roles: [persist]
   timeout_s: 4
   router:
     timeout_s: 120

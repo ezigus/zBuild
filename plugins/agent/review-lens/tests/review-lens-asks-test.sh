@@ -90,7 +90,7 @@ REPLY=""
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/prompt"; zb_test_lens_lines "$REPLY" "$2"; }
 _lens() {
     rm -f "$ART"/lens-red-team*.json; _TRY=1
-    ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
+    ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
         _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
 }
@@ -128,8 +128,8 @@ assert_eq "[S4] it is kept in the result, for the reports" "a.sh" "$(jq -r '.dat
 _TRY=1
 _round() {
     _TRY=$((_TRY + 1))
-    ZBUILD_STAGE_TRY="$_TRY" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
-        _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" \
+    ZBUILD_STAGE_TRY="$_TRY" ZBUILD_CURRENT_STAGE=lens-red-team \
+        _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" \
         _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1
     OUT="$(jq -r '.outcome // "MISSING"' "$ART/lens-red-team.json" 2>/dev/null)"
 }

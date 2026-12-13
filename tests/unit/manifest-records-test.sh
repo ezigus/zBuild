@@ -30,6 +30,8 @@
 #             description or a word missing, a word the kind lacks, a type of a
 #             kind it does not create, a type with no description, raise_when
 #             or fields, and a field its kind lacks
+# M5 [change] (ADR-078 §1) the lint checks a stage file's records: the same
+#             way, its reader a file of the plugin the stage runs
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -106,6 +108,19 @@ _lintm 'id: s' 'records:' '  makes: [finding]'
 assert_eq "[M2] another key under records: fails, named" "1|yes" "$_rc|$(_has "$_o" "records: makes is not creates, sees, stops_run, kinds, types or reader")"
 _lintm 'id: s' 'records:' '  sees:' '    - finding'
 assert_eq "[M2] a list not written [a, b] fails, named" "1|yes" "$_rc|$(_has "$_o" "records: sees is written [kind, kind]")"
+
+# ── M5 ───────────────────────────────────────────────────────────────────────
+mkdir -p "$_fx/config/stages" "$_fx/plugins/tool/s/lib"; : > "$_fx/plugins/tool/s/lib/r.sh"
+_lints() {   # <stage file lines…> — the lint over one stage file running s
+    printf 'id: s\nkind: tool\n' > "$_fx/plugins/tool/s/manifest.yaml"
+    printf '%s\n' 'id: st' 'runs: s' "$@" > "$_fx/config/stages/st.yaml"
+    _o="$(bash "$_lint" "$_fx" 2>&1)"; _rc=$?
+}
+_lints 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
+assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind of config/records")"
+_lints 'records:' '  sees: [finding]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
+assert_eq "[M5] its reader is a file of the plugin it runs" "0|" "$_rc|$_o"
+unlink "$_fx/config/stages/st.yaml"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: true' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"

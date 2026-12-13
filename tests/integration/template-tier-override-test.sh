@@ -51,14 +51,15 @@ export PATH="$TEST_TEMP_DIR/bin:$PATH"
 # A fake "plan" plugin whose manifest declares tier_default T2 (the baseline).
 PLUGIN_DIR="$TEST_TEMP_DIR/plugin/plan"
 mkdir -p "$PLUGIN_DIR"
-printf 'config:\n  tier_default: T2\n' > "$PLUGIN_DIR/manifest.yaml"
+printf 'id: plan\ncalls:\n  main: []\nconfig:\n  tier_default: T2\n' > "$PLUGIN_DIR/manifest.yaml"
+zb_test_stage_of "$PLUGIN_DIR/manifest.yaml"
 
 # Template fixture: `plan` stage with an optional router.tier (param).
 _write_fixture() {
     local tpl_tier="$1" fixture="$2"
     {
         printf 'id: tt\nname: TT\ndefaults:\n  strategy: fanout\nstages:\n  - id: plan\n'
-        printf 'plan:\n  gate: auto\n  roles: [planner]\n  router:\n    timeout_s: 300\n'
+        printf 'plan:\n  gate: auto\n  router:\n    timeout_s: 300\n'
         [[ -n "$tpl_tier" ]] && printf '    tier: %s\n' "$tpl_tier"
         true
     } > "$fixture"

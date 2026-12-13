@@ -53,7 +53,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
 YAML
 
 # Every call answers with $LAST_LINE as its final line and edits a file, so a

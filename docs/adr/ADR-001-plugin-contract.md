@@ -1,6 +1,6 @@
 # ADR-001: Plugin Contract
 
-**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block)
+**Status:** Accepted; Amended 2026-12-09 (#2679: a map stage's elements each declare a prefix); amended 2026-12-04 (#2677: a manifest's records: block); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Date:** 2026-05-24
 **Amended by:** ADR-042 — a stage's flow-name need not equal its manifest `id`; stage→plugin resolution is role-then-id everywhere (leaf, cycle, parallel).
 **Amended:** 2026-08-09 (#1820, ADR-054) — hook lifecycle corrected: only run and cleanup are active at the stage-dispatch layer; init and finalize are never called there. rc table superseded: plugin rc is binary (0 success, 1 error); the rc=1→recovery routing never existed. See ADR-054.
@@ -366,7 +366,11 @@ A stage's manifest may say which record kinds it raises and is shown: `records:`
 
 A map stage whose elements each raise records (the review lenses) declares, beside its `id_prefix`, one prefix per element (`id_prefixes:`, element name to two capital letters). Each is checked with every stage's `id_prefix` before a run: one another stage or element holds, or one that is not two capital letters, stops the run, naming both (decided with the user, 2026-12-08: each lens's prefix in the manifest, per element). A record the element raises starts with its own prefix; the engine maps it back to the stage that ran it.
 
-Enforced by: `tests/unit/template-resolvability-preflight-test.sh` LR3E; `tests/unit/records-seen-test.sh` RS6; `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1.
+Enforced by: `tests/unit/template-resolvability-preflight-test.sh` SPEC-9; `tests/unit/records-seen-test.sh` RS6; `plugins/agent/review-lens/tests/review-lens-records-test.sh` LR1.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+A stage is no longer a plugin: what a stage is (its prefix, what it takes and sees, its calls, personas, outputs and config) lives in its stage file, `config/stages/<stage>.yaml`, which names the plugin it runs with `runs:`; a manifest holds code only. `provides.role` and a template's `roles:` are gone for stages (a template giving `roles:` is refused): a marker or member resolves through its stage file, never by role. Enforced by `tests/unit/stage-files-test.sh` SF2, SF6, SF7.
 
 ## Enforced by
 

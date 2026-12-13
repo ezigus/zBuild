@@ -89,7 +89,7 @@ assert_eq "[A5] a judging call is told none of it" "1" "$_a5_j"
 
 print_test_section "B5: issue-acceptance"
 (
-    source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
     _b5="$(_ia_prompt "the issue" "<none>" "" "<no diff>" pass "")"
     echo "B5|$([[ "$_b5" == *"<its id>: not-mine — <why your job cannot fix it>"* ]] && echo told)"
 ) > "$TEST_TEMP_DIR/b5.out" 2>/dev/null
@@ -104,13 +104,13 @@ zb_test_change_record "$ART" > /dev/null
 _lens() {  # <fail_on> <findings json>
     zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; printf '%s' "$2" > "$TEST_TEMP_DIR/lens-prompt"; zb_test_lens_lines "{\"score\":7,\"findings\":$_FINDINGS}" "$2"; return 0; }
     rm -f "$ART/lens-performance.json" "$ART/lens-performance-judged.json"
-    _FINDINGS="$2" _TPL_STAGE_FAIL_ON_review_lenses="$1" ZBUILD_CURRENT_STAGE=review_lenses \
-        ZBUILD_REVIEW_LENS_ID=performance \
+    _FINDINGS="$2" _TPL_STAGE_FAIL_ON_lens_performance="$1" ZBUILD_CURRENT_STAGE=lens-performance \
         _review_lens_run_inner performance "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-performance.json" "$ART" >/dev/null 2>&1 || true
 }
 _low='[{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"low","line":1,"message":"an extra state write a round","introduced":true,"fix":"code"}]'
 _lens "medium high critical" "$_low"
 assert_eq "[C1] a low finding does not fail the lens" "pass" "$(jq -r '.outcome' "$ART/lens-performance.json" 2>/dev/null)"
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 _c1="$(zb_test_stage_shown build "$ART")"
 assert_contains "[C1] ...but reaches the stage that fixes code" "$_c1" "an extra state write a round"

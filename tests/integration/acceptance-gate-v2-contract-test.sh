@@ -196,7 +196,7 @@ else
 fi
 
 # ── C9: SPEC-5 — contract 3 (#2366): the manifest declares no verdict words ──
-MANIFEST_PATH="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+MANIFEST_PATH="$REPO_ROOT/config/stages/test.yaml"
 assert_eq "[SPEC-5] manifest declares no valid_verdicts (one outcome, #2366)" \
     "0" "$(grep -c 'valid_verdicts' "$MANIFEST_PATH" || true)"
 
@@ -206,7 +206,7 @@ assert_eq "[SPEC-5] manifest declares no valid_verdicts (one outcome, #2366)" \
 _manifest_text="$(cat "$MANIFEST_PATH")"
 _route_hits="$(grep -c 'model\.route' "$REPO_ROOT/plugins/tool/test/lib/acceptance-check.sh" 2>/dev/null || true)"
 assert_eq "[SPEC-6] the acceptance check makes no model call" "0" "$_route_hits"
-assert_contains "[SPEC-6] test declares result_contract: 3 (#2366)" "$_manifest_text" "result_contract: 3"
+assert_contains "[SPEC-6] test declares result_contract: 3 (#2366)" "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "result_contract: 3"
 assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manifest_text" "acceptance-gate-result.json"
 
 # ── C13: SPEC-9 — manifest provides.events lists every acceptance.gate.* event ─
@@ -215,7 +215,7 @@ assert_contains "[SPEC-7] test declares the acceptance check's result" "$_manife
 # #1717 — no event is emitted without a corresponding declaration).
 _declared_events_list="$(awk \
     '/^  events:/{f=1; next} f && /^    - /{print $2; next} f{exit}' \
-    "$MANIFEST_PATH")"
+    "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
 _declared_evt_count="$(grep -c 'acceptance\.gate\.' <<< "$_declared_events_list" || true)"
 assert_gt "[SPEC-9] manifest provides.events is non-empty (at least one event declared)" \
     "$_declared_evt_count" "0"

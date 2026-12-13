@@ -42,11 +42,9 @@ flow:
 always_run:
   - tidy
 a:
-  roles: [builder]
   io:
     destinations: [file]
 tidy:
-  roles: [teardown]
   io:
     destinations:
       - file

@@ -11,4 +11,3 @@ defaults:
 stages:
   - id: test
     gate: auto
-    roles: [tester]

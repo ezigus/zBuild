@@ -11,10 +11,11 @@ _ZBUILD_STRATEGIES_DIR_SEQ="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd
 source "${_ZBUILD_STRATEGIES_DIR_SEQ}/common.sh"
 
 # ─── _strategy_run_sequential ────────────────────────────────────────────────
-# Usage: _strategy_run_sequential <pool_id> <stage> <roles_out> <state_file> <plugins_root>
+# Usage: _strategy_run_sequential <pool_id> <stage> <plugin_dirs> <state_file> <plugins_root>
 #   pool_id    — caller-supplied, already validated
 #   stage      — stage name
-#   roles_out  — newline-delimited list of role names
+#   plugin_dirs — newline-delimited plugin folders: the one the stage file
+#                names (runs:, ADR-078)
 #   state_file — path to pipeline state file
 #   plugins_root — path to plugins directory
 #
@@ -26,33 +27,29 @@ source "${_ZBUILD_STRATEGIES_DIR_SEQ}/common.sh"
 # Returns:
 #   0 — all succeeded
 #   1 — any collect/dispatch failure
-#   4 — no plugin found for any role (caller may fall back to stage-id lookup)
+#   4 — no plugin folder given
 _strategy_run_sequential() {
     # #1850 (ADR-054 §4): rc is 0 or 1; WHY rides this word, which the caller
     # reads in the same shell — ok | partial | empty | no_plugin | bad_dimension
     # | infra_failed | failed.
     _ZB_STRATEGY_OUTCOME="failed"
-    local pool_id="$1" stage="$2" roles_out="$3" state_file="$4" plugins_root="$5"
+    local pool_id="$1" stage="$2" plugin_dirs="$3" state_file="$4"
     local any_plugin_found=false
 
-    local role platform plugin_dir wu prc
-    while IFS= read -r role; do
-        [[ -z "$role" ]] && continue
+    local platform plugin_dir wu prc
+    while IFS= read -r plugin_dir; do
+        [[ -z "$plugin_dir" ]] && continue
         for platform in "${_DETECTED_PLATFORMS[@]}"; do
-            plugin_dir="$(resolve_plugin_for_role "$role" "$platform" "$plugins_root" 2>/dev/null || true)"
-            [[ -z "$plugin_dir" ]] && \
-                plugin_dir="$(resolve_plugin_for_role "$role" "" "$plugins_root" 2>/dev/null || true)"
-            [[ -z "$plugin_dir" ]] && continue
             any_plugin_found=true
 
             wu="$(_strategy_make_work_unit "$plugin_dir" "$stage" "$state_file" "$platform")" || {
-                warn "sequential: failed to create work unit for role=$role platform=$platform" || true
+                warn "sequential: failed to create work unit for plugin=${plugin_dir##*/} platform=$platform" || true
                 orch_shutdown "$pool_id" 2>/dev/null || true
                 return 1
             }
 
             orch_dispatch "$pool_id" "$wu" >/dev/null || {
-                warn "sequential: orch_dispatch failed for role=$role platform=$platform" || true
+                warn "sequential: orch_dispatch failed for plugin=${plugin_dir##*/} platform=$platform" || true
                 rm -f "$wu" 2>/dev/null || true
                 orch_shutdown "$pool_id" 2>/dev/null || true
                 return 1
@@ -69,14 +66,14 @@ _strategy_run_sequential() {
                     orch_shutdown "$pool_id" 2>/dev/null || true
                     _ZB_STRATEGY_OUTCOME="timed_out"
                 else
-                    warn "sequential: stage=$stage role=$role platform=$platform failed (rc=$prc)" || true
+                    warn "sequential: stage=$stage plugin=${plugin_dir##*/} platform=$platform failed (rc=$prc)" || true
                     orch_shutdown "$pool_id" 2>/dev/null || true
                 fi
                 return 1
             fi
 
         done
-    done <<< "$roles_out"
+    done <<< "$plugin_dirs"
 
     orch_shutdown "$pool_id" 2>/dev/null || true
     $any_plugin_found || { _ZB_STRATEGY_OUTCOME="no_plugin"; return 1; }

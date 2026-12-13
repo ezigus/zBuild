@@ -42,6 +42,8 @@ setup_test_env "test-author-already-done"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 T2="$(acceptance_spec_tag DSSTAT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -178,7 +180,7 @@ _idx7="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$S7")"
 # #2677 step 4: a finding goes to the creators of the kind it names; design
 # creates the design parts (#2678), so it is shown test-author's finding.
 assert_contains "[D7] design, which creates the design parts, is shown it" \
-    "$(_stage_block_previous_work design "$S7" "$REPO_ROOT/plugins" "$_idx7" "" "$REPO_ROOT/plugins/agent/design/manifest.yaml")" \
+    "$(_stage_block_previous_work design "$S7" "$REPO_ROOT/plugins" "$_idx7" "" "$REPO_ROOT/config/stages/design.yaml")" \
     "DSMODE-1 is already met by the code from before this change"
 
 cleanup_test_env

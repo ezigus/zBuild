@@ -60,6 +60,8 @@ outputs:
     required: false
     errors: true
 EOF
+zb_test_stage_of "$PROOT/tool/aa-stage/manifest.yaml"
+zb_test_stage_of "$PROOT/tool/aa-stage/manifest.yaml"
 printf 'aa_stage_run() { return 0; }\n' > "$PROOT/tool/aa-stage/plugin.sh"
 printf '{"schema_version":1,"stage_statuses":{"aa-stage":"failed"},"stage_verdicts":{"aa-stage":"fail"}}\n' > "$STATE/pipeline-state.json"
 
@@ -170,6 +172,8 @@ outputs:
     type: text
     path: ${artifact_dir}/aa-rev-errors.log
 EOF
+zb_test_stage_of "$PROOT/tool/aa-rev/manifest.yaml"
+zb_test_stage_of "$PROOT/tool/aa-rev/manifest.yaml"
 printf 'aa_rev_run() { return 0; }\n' > "$PROOT/tool/aa-rev/plugin.sh"
 _TPL_STAGES=(aa-rev)
 printf '{"schema_version":1,"stage_statuses":{"aa-rev":"failed"},"stage_verdicts":{"aa-rev":"fail"}}\n' > "$STATE/pipeline-state.json"

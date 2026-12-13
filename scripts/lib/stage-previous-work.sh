@@ -11,6 +11,9 @@
 
 [[ -n "${_ZBUILD_STAGE_PREVIOUS_WORK_LOADED:-}" ]] && return 0
 _ZBUILD_STAGE_PREVIOUS_WORK_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 
 # ─── What this issue's work has changed ─────────────────────────────────────
 # shellcheck source=./merge-base.sh
@@ -168,25 +171,11 @@ _sp_takes_v() {
     return 0
 }
 
-# _sp_output_paths_v <array-var> <stage> <raw> <state_dir> — every path an
-# output resolves to, in this shell (#2470, ADR-065 §5): one, or a map stage's
-# one per element (#2480: every member's, not the first only).
+# _sp_output_paths_v <array-var> <stage> <raw> <state_dir> — the path an
+# output resolves to, in this shell (#2470, ADR-065 §5).
 _sp_output_paths_v() {
-    local -n _sop="$1"; _sop=()
-    local _sop_safe="${2//-/_}" _sop_raw="$3" _sop_x _sop_p
-    local _sop_t="_TPL_STAGE_TYPE_$_sop_safe" _sop_as="_TPL_MAP_AS_$_sop_safe" _sop_el="_TPL_MAP_ELEMENTS_$_sop_safe"
-    if [[ "${!_sop_t:-}" == map && -n "${!_sop_el:-}" ]]; then
-        local -a _sop_e=()
-        IFS=',' read -r -a _sop_e <<< "${!_sop_el}"
-        local _sop_a="${!_sop_as:-}"
-        for _sop_x in ${_sop_e[@]+"${_sop_e[@]}"}; do
-            [[ -n "$_sop_x" ]] || continue
-            _sop_p="$_sop_raw"; [[ -n "$_sop_a" ]] && _sop_p="${_sop_p//\$\{$_sop_a\}/$_sop_x}"
-            _verdict_resolve_path_v _sop_p "$_sop_p" "$4"; _sop+=("$_sop_p")
-        done
-        return 0
-    fi
-    _verdict_resolve_path_v _sop_p "$_sop_raw" "$4"; _sop=("$_sop_p")
+    local -n _sop="$1"; local _sop_p
+    _verdict_resolve_path_v _sop_p "$3" "$4"; _sop=("$_sop_p")
 }
 
 # _sp_read <file> <max> — the first <max> bytes of a file, without a fork.
