@@ -9,7 +9,8 @@
 # incomplete; the run read as clean.
 #
 # MR1 each member has its own row, named <group>.<element> (not an iteration)
-# MR2 each member's row shows its own outcome
+# MR2 each member's row shows its own outcome: the records' word for one that
+#     finished (audit C4), its own word for one that broke
 # MR3 each member's row shows what that member reported
 # MR4 the group has a row saying how many members did not finish, and which
 # MR5 the run's log says so too
@@ -123,7 +124,7 @@ if [[ -n "$beta" ]]; then assert_pass "[MR1] beta has its own row"; else assert_
 assert_eq "[MR1] a member is not a loop's iteration" "0" "$(grep -c ' · iter ' <<< "$alpha$beta" || true)"
 
 print_test_section "MR2: each row its own outcome"
-assert_contains "[MR2] alpha's row: pass" "$alpha" "· **pass**"
+assert_contains "[MR2] alpha's row: finished (audit C4: never its own pass)" "$alpha" "· **finished**"
 assert_contains "[MR2] beta's row: timed_out" "$beta" "· **timed_out**"
 
 print_test_section "MR3: each row what that member reported"
