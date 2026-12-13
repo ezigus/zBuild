@@ -140,14 +140,16 @@ scan_plugin_outputs() {
     if [[ "$probe" != "probe" ]]; then
         local _ofp_out="" _ofp_l _ofp_path _ofp_type
         output_format_problems_v _ofp_out "$manifest" "$state_dir" "$artifact_dir"
-        local _ofp_mk="${state_dir}/runtime/records-put-back.${stage//[^A-Za-z0-9._-]/_}"
-        [[ -e "$_ofp_mk" ]] && rm -f "$_ofp_mk"
+        # The marker stays from the stage's last try only: a second put-back in a row broke.
+        local _ofp_mk="${state_dir}/runtime/records-put-back.${stage//[^A-Za-z0-9._-]/_}" _ofp_again=""
+        [[ -e "$_ofp_mk" ]] && { _ofp_again=1; rm -f "$_ofp_mk"; }
         while IFS=$'\t' read -r _ofp_path _ofp_type; do
             [[ -n "$_ofp_path" ]] || continue
             error "scan_plugin_outputs: plugin=$plugin_id output ${_ofp_path##*/} is not in the standard format ($_ofp_type): $_ofp_path"
             emit_event "plugin.artifact.malformed" "plugin=$plugin_id" "kind=$kind" "expected_path=$_ofp_path" "template=$_ofp_type"
             if [[ "$_ofp_type" == records.json@2 && -n "$state_dir" ]]; then
-                _lc_records_put_back "$_ofp_path" "$state_dir" "$_ofp_mk" "$plugin_id"; missing=$((missing + 1)); continue
+                _lc_records_put_back "$_ofp_path" "$state_dir" "$_ofp_mk" "$plugin_id"; missing=$((missing + 1))
+                [[ -n "$_ofp_again" ]] || continue
             fi
             _lc_contract_violated "${stage:-${plugin_id}}" "$plugin_id" "$_ofp_path" "not_standard_format" "$state_dir"
             missing=$((missing + 1))
@@ -163,13 +165,14 @@ scan_plugin_outputs() {
 # _lc_records_put_back <path> <state_dir> <marker> <plugin> — audit C3 (F32,
 # ADR-077 §9): a records file not in the standard never reaches the saved copy.
 # The saved copy is put back in its place (none yet: the file is moved aside,
-# <path>.unusable), and the marker makes the try unusable — run again.
+# <path>.unusable), and the marker makes the try unusable — run again; its
+# next try doing it again broke (the caller marks it, as write-boundary does).
 _lc_records_put_back() {
     local _p="$1" _sv="$2/saved/${1##*/}" _how="moved aside"
     if [[ -f "$_sv" && ! -L "$_sv" ]] && cp "$_sv" "$_p.tmp" 2>/dev/null; then rm -rf "$_p"; mv -f "$_p.tmp" "$_p"; _how="its saved copy put back"
     else rm -rf "$_p.unusable"; mv -f "$_p" "$_p.unusable" 2>/dev/null || rm -rf "$_p"; fi
     mkdir -p "$2/runtime"; printf '%s: %s\n' "${_p##*/}" "$_how" >> "$3"
-    emit_event "records.put_back" "plugin=$4" "path=${_p##*/}" "how=$_how"
+    emit_event "plugin.records.put_back" "plugin=$4" "path=${_p##*/}" "how=$_how"
 }
 
 # _lc_contract_violated <stage> <plugin> <path> <absent|empty|not_standard_format> <state_dir>

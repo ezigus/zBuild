@@ -10,6 +10,9 @@
 # SC2 [change] ...the try is unusable, never broken
 # SC3 [change] no saved copy yet: the bad file is moved aside, the try unusable
 # SC4 [guard]  a records file in the standard is kept: the try is complete
+# SC5 [change] the stage's next try writes one again: it broke — retried once,
+#              never taken as done with its records set aside (write-boundary's
+#              rule, ADR-058 C12)
 #
 # One try each, through the dispatch's own call (_plugin_hook_call_once); the
 # saved copy is made by the engine's own saver (_artifact_persist_keep_saved).
@@ -72,6 +75,11 @@ SC_BAD=1 _try
 assert_file_not_exists "[SC3] the bad file is no longer the stage's records file" "$ART/sc-records.json"
 assert_eq "[SC3] ...it is moved aside, kept to read" '{"records": "not a list"}' "$(cat "$ART/sc-records.json.unusable" 2>/dev/null)"
 assert_eq "[SC3] the try is unusable" "unusable" "$(_disp)"
+
+print_test_section "SC5: a second bad try in a row"
+SC_BAD=1 _try
+assert_eq "[SC5] the stage broke: its records could not be used twice in a row" "broken" "$(_disp)"
+assert_eq "[SC5] ...the bad file is still kept out of the records" "no" "$([[ -e "$ART/sc-records.json" ]] && echo yes || echo no)"
 
 print_test_section "SC4: a sound records file is kept"
 rm -rf "$JOB/runtime" "$ART/sc-records.json.unusable"; mkdir -p "$JOB/runtime"

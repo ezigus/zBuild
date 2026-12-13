@@ -168,7 +168,7 @@ ZBUILD_STATE_DIR="$S" ZBUILD_CURRENT_STAGE=out ZBUILD_EVENTS_JSONL="$TEST_TEMP_D
     plugin_hook_call "$P" run out "$S/pipeline-state.json" >/dev/null 2>&1; _dr=$?
 assert_eq "[OF4] a dispatch whose records output is not standard fails, marked unusable (audit C3)" "1|yes" "$(( _dr != 0 ))|$([[ -f "$S/runtime/records-put-back.out" ]] && echo yes)"
 assert_contains "[OF4] ...with plugin.artifact.malformed" "$(cat "$TEST_TEMP_DIR/ev3.jsonl")" '"plugin.artifact.malformed"'
-assert_contains "[OF4] ...and records.put_back, saying how" "$(jq -r 'select(.type=="records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
+assert_contains "[OF4] ...and plugin.records.put_back, saying how" "$(jq -r 'select(.type=="plugin.records.put_back") | .data.how' "$TEST_TEMP_DIR/ev3.jsonl" 2>/dev/null)" "moved aside"
 
 cleanup_test_env
 print_test_results
