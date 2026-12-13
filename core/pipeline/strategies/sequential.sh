@@ -11,13 +11,12 @@ _ZBUILD_STRATEGIES_DIR_SEQ="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; pwd
 source "${_ZBUILD_STRATEGIES_DIR_SEQ}/common.sh"
 
 # ─── _strategy_run_sequential ────────────────────────────────────────────────
-# Usage: _strategy_run_sequential <pool_id> <stage> <plugin_dirs> <state_file> <plugins_root>
+# Usage: _strategy_run_sequential <pool_id> <stage> <plugin_dirs> <state_file>
 #   pool_id    — caller-supplied, already validated
 #   stage      — stage name
 #   plugin_dirs — newline-delimited plugin folders: the one the stage file
 #                names (runs:, ADR-078)
 #   state_file — path to pipeline state file
-#   plugins_root — path to plugins directory
 #
 # Dispatches one work unit at a time via orch_dispatch + orch_collect.
 # Halts on first failure (does not continue to next platform/role).

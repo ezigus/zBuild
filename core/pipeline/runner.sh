@@ -2544,11 +2544,11 @@ main() {
                     set +e; _strategy_run_composite "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
                     ;;
                 sequential)
-                    set +e; _strategy_run_sequential "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
+                    set +e; _strategy_run_sequential "$pool_id" "$stage" "$plugin_dir" "$state_file"; rc=$?; set -e
                     ;;
                 *)
                     # fanout (default) — parallel dispatch
-                    set +e; _strategy_run_fanout "$pool_id" "$stage" "$plugin_dir" "$state_file" "$plugins_root"; rc=$?; set -e
+                    set +e; _strategy_run_fanout "$pool_id" "$stage" "$plugin_dir" "$state_file"; rc=$?; set -e
                     ;;
             esac
         fi

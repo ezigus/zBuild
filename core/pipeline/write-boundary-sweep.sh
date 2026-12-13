@@ -180,7 +180,7 @@ write_boundary_sweep() {
     done 3>&1
 }
 
-# ─── write_boundary_classify <candidate> <state_dir> <plugin_dir> ────────────
+# ─── write_boundary_classify <candidate> <state_dir> <stage_file> ────────────
 # Print: declared | allowed | violation
 write_boundary_classify() { local _wbc; write_boundary_classify_v _wbc "$@"; printf '%s' "$_wbc"; }
 
@@ -200,7 +200,7 @@ _wb_canon_v() {
 # — the same, into <var>, with no subshell for the check's loop.
 write_boundary_classify_v() {
     local -n _wbcv="$1"; shift
-    local _cand="$1" _sd="${2:-}" _pd="${3:-}" _allow="${4:-}"
+    local _cand="$1" _sd="${2:-}" _stf="${3:-}" _allow="${4:-}"
 
     # Resolve candidate to a canonical absolute path.
     # pwd -P, not pwd: on macOS /var is a symlink to /private/var, and the
@@ -215,7 +215,7 @@ write_boundary_classify_v() {
     local _cd="$_cand"; [[ -n "$_cdc" ]] && _cd="$_cdc/${_cand##*/}"
 
     # 1. Check the outputs the stage's file declares (ADR-078).
-    if [[ -n "$_pd" && -f "$_pd" ]]; then
+    if [[ -n "$_stf" && -f "$_stf" ]]; then
         local _art="${_sd}/artifacts"
         local _rp _res
         while IFS=$'\t' read -r _rp _; do
@@ -228,7 +228,7 @@ write_boundary_classify_v() {
             if [[ "$_cd" == "$_cr" || "$_cd" == "${_dd}/"* ]]; then
                 _wbcv=declared; return 0
             fi
-        done < <(_registry_output_path_rows "$_pd")
+        done < <(_registry_output_path_rows "$_stf")
     fi
 
     # 2. Check allowed areas.

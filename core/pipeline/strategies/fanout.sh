@@ -11,13 +11,12 @@ _ZBUILD_STRATEGIES_DIR_FANOUT="$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; 
 source "${_ZBUILD_STRATEGIES_DIR_FANOUT}/common.sh"
 
 # ─── _strategy_run_fanout ────────────────────────────────────────────────────
-# Usage: _strategy_run_fanout <pool_id> <stage> <plugin_dirs> <state_file> <plugins_root>
+# Usage: _strategy_run_fanout <pool_id> <stage> <plugin_dirs> <state_file>
 #   pool_id    — caller-supplied, already validated (no orch_spawn called here)
 #   stage      — stage name (e.g. "intake")
 #   plugin_dirs — newline-delimited plugin folders: the one the stage file
 #                names (runs:, ADR-078)
 #   state_file — path to pipeline state file
-#   plugins_root — path to plugins directory
 #
 # Dispatches one work unit per plugin×platform pair in parallel via orch_dispatch.
 # Collects all results with orch_collect.

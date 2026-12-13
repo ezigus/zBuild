@@ -13,40 +13,27 @@
 # run them in the PARENT shell — a memo filled in a subshell is lost (ADR-065 §3).
 
 # _lc_other_outputs_deny <stage_file> <state_dir> — every OTHER stage's
-# declared outputs (ADR-078: outputs are in the stage files), resolved into this run's artifact dir, into _LC_DENY_OUT
-# (newline-separated) (#2174). Served from the manifest index's outputs.path
-# list key — the one find + one awk the run already pays (ADR-065 §4) — so
-# this forks nothing. Call it in the PARENT shell (ADR-065 §3).
+# declared outputs (in the stage files) and those of plugins no stage runs (in
+# their manifests, ADR-078 §2), resolved into this run's artifact dir, into
+# _LC_DENY_OUT (newline-separated) (#2174). Read by the shell: it forks nothing.
 _LC_DENY_OUT=""
 _lc_other_outputs_deny() {
-    local own="$1" state_dir="$2" root f raw resolved
+    local own="$1" state_dir="$2" root f outs
     _LC_DENY_OUT=""
     declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/stages-root.sh"
+    declare -F _registry_resolve_output_path_v >/dev/null 2>&1 || return 0
     zb_stages_root_v root
-    [[ -d "$root" ]] || return 0
-    declare -F manifest_index_load >/dev/null 2>&1 || return 0
-    declare -F _registry_resolve_output_path >/dev/null 2>&1 || return 0
-    manifest_index_load "$root"
-    local artifact_dir="${state_dir}/artifacts" own_n idx_root
-    # The index lists paths with `//` collapsed (_manifest_index_root); so must own.
-    _manifest_path_key own_n "${own%/}"
-    _manifest_index_root_v idx_root "$root"
-    # The index's own arrays, read in this shell: a `$( manifest_index_get )`
-    # per manifest was a subshell each, on every dispatch (ADR-065 §5). Every
-    # stage file, then every plugin manifest: a plugin no stage runs (pr-open)
-    # keeps its outputs there (ADR-078 §2).
-    while IFS= read -r f; do
-        [[ -n "$f" ]] || continue
-        case "$f" in */tests/*) continue ;; esac
-        [[ "$f" == "$own_n" ]] && continue
-        _lc_deny_paths "${_ZBUILD_MIDX["$f"$'\034'outputs.path]-}" "$state_dir" "$artifact_dir"
-    done <<< "${_ZBUILD_MIDX_FILES[$idx_root]:-}"
-    # A plugin's manifest, read by the shell from a glob (no find a dispatch):
-    # only a plugin no stage runs declares outputs there; the one dispatched is skipped.
-    local proot="${ZBUILD_PLUGINS_ROOT:-${root%/config/stages}/plugins}" own_p="" outs
+    local artifact_dir="${state_dir}/artifacts" proot own_p=""
+    proot="${ZBUILD_PLUGINS_ROOT:-${root%/config/stages}/plugins}"
     [[ -n "${ZBUILD_PLUGIN_DIR:-}" ]] && own_p="${ZBUILD_PLUGIN_DIR%/}/manifest.yaml"
-    for f in "$proot"/*/*/manifest.yaml; do
-        [[ -f "$f" && "$f" != "$own_p" ]] || continue
+    own="${own//\/\//\/}"; own_p="${own_p//\/\//\/}"
+    # Every stage file, then every plugin manifest (a plugin no stage runs, such
+    # as pr-open, keeps its outputs there, ADR-078 §2), read by the shell from a
+    # glob: no index, no find, the same with the YAML cache off (ADR-065 §5).
+    for f in "$root"/*.yaml "$proot"/*/*/manifest.yaml; do
+        [[ -f "$f" ]] || continue
+        f="${f//\/\//\/}"
+        [[ "$f" == "$own" || "$f" == "$own_p" ]] && continue
         _lc_manifest_output_paths_v outs "$f" || continue
         [[ -n "$outs" ]] && _lc_deny_paths "$outs" "$state_dir" "$artifact_dir"
     done

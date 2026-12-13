@@ -82,6 +82,11 @@ P
 _mk "$TEST_TEMP_DIR/plugins/agent/author-fixture" true
 _mk "$TEST_TEMP_DIR/plugins/agent/builder-fixture" true
 _mk "$TEST_TEMP_DIR/plugins/agent/reader-fixture" false
+# Each manifest keeps only its code once every stage file is made: the outputs
+# are the stage files' (ADR-078 §2), so only they can put them in the deny list.
+for _f in author:true builder:true reader:false; do
+    printf 'id: %s-fixture\nname: Fixture\nkind: agent\nversion: 0.0.1\ncapabilities:\n  writes_repository: %s\nhooks:\n  run: fixture_run\n' "${_f%%:*}" "${_f#*:}" > "$TEST_TEMP_DIR/plugins/agent/${_f%%:*}-fixture/manifest.yaml"
+done
 # A plugin no stage runs (a hand-off one: pr-open) keeps its outputs in its
 # manifest (ADR-078 §2): they are another's too.
 mkdir -p "$TEST_TEMP_DIR/plugins/tool/handoff-fixture"
@@ -117,6 +122,11 @@ if grep -q 'artifacts/builder-fixture.md' <<< "$_b"; then
 else
     assert_pass "[SPEC-3] the builder is NOT denied its own declared output"
 fi
+# With the index off (ZBUILD_YAML_CACHE=0) the deny list is the same: it reads the files.
+: > "$DENY_LOG"
+( _ZBUILD_MIDX_FILES=(); _ZBUILD_MIDX=(); export ZBUILD_YAML_CACHE=0
+  plugin_hook_call "$TEST_TEMP_DIR/plugins/agent/builder-fixture" run builder-fixture "$STATE/pipeline-state.json" >/dev/null 2>&1 || true )
+assert_contains "[SPEC-3] with the index off, the builder is still denied the author's output" "$(grep '^builder-fixture|' "$DENY_LOG")" "$STATE/artifacts/author-fixture.md"
 # The same invariant for every role that touches the artifact dir: the author
 # too is denied the others' outputs and not its own.
 assert_contains "[SPEC-3] the author is denied the builder's declared output" "$_a" "$STATE/artifacts/builder-fixture.md"
