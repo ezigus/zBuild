@@ -160,6 +160,11 @@ printf 'id: s12\nname: S12\ndefaults:\n  strategy: fanout\nflow:\n  - lenses\nle
 _sf12="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
           printf '%s|%s|%s' "$_TPL_STAGE_FAIL_ON_lens_sre" "$_TPL_STAGE_IO_TAIL_lens_sre" "$_TPL_MAP_OF_lens_scope" )"
 assert_eq "[SF12] the map's fail_on and io reach its stage, which names its map (its time limit)" "high critical|33|lenses" "$_sf12"
+# shellcheck source=../../scripts/lib/stage-time-limit.sh
+source "$REPO_ROOT/scripts/lib/stage-time-limit.sh"
+_sf12t="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1
+           template_stage_time_limits_reload 2>/dev/null; template_stage_time_limit lens-sre )"
+assert_eq "[SF12] …and its time limit (timeout_s) is each stage's" "777" "$_sf12t"
 
 print_test_section "SF7: the lint holds stage files to the templates and the plugins"
 L="$T/lint-repo"; mkdir -p "$L/config/templates" "$L/config/stages" "$L/plugins/agent/p1" "$L/plugins/agent/p2"

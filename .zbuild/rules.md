@@ -21,5 +21,5 @@
 ## Facts about this repo
 - `ZBUILD_*` environment variables are set by the engine at dispatch (the artifact dir, the stage's input index `ZBUILD_STAGE_INPUTS`, the issue, the run). They are trusted engine inputs, not user or attacker input.
 - A stage never names another stage's output — not its output name, not its file. The engine hands every stage every earlier stage's latest output, and a stage finds what it needs by what it contains (scripts/lib/earlier-output.sh; ADR-055 §1). A plugin that names another stage's output is a defect.
-- Every stage writes a v2 result (`result_contract`, `verdict`, `disposition`, `reason`, detail under `data`) on every exit path, and exits 0 or 1 (ADR-054).
+- Every stage writes a contract-3 result (`result_contract`, one `outcome` from the engine's closed list, `reason`, detail under `data`) on every exit path, and exits 0 or 1 (ADR-054).
 - `[SPEC-n]` / `[#<issue>/SPEC-n]` tags in a test tie an assertion to one issue's acceptance contract. A tag that belongs to another issue is never removed while what it tests still holds. When a decision removes a mechanism, that tag's assertions are rewritten to test the same outcome under the same tag; only when the outcome itself is gone is the assertion removed, and the PR lists the tag and the decision that removed it.

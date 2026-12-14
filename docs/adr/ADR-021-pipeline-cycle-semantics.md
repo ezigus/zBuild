@@ -1,6 +1,6 @@
 # ADR-021: Pipeline Cycle Semantics (Outer-Cycle Framework)
 
-**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Proposed (F1) → Accepted (after F2 / #511); amended 2026-12-14 (audit D, #2738: no verdict copied on an unchanged tree; a member runs when something waits on it, `--from-stage` included); amended 2026-11-13 (#1805: #511 Pin 14 is retired — `--from-stage` may name a stage inside or after a cycle, and every cycle it enters starts at round 1); amended 2026-11-09 (#2508: `blocked_on_scope` is removed — build has no file list to be blocked on, ADR-030 §8); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-30
 **Amends:** ADR-006 (resume contract), ADR-013 (canonical stage list), ADR-015 (stage-io v6), ADR-018 (Pattern 2 inner loops), ADR-020 (contract validator)
 **Amended:** 2026-11-07 (#2487) — Blocked termination: a member whose output could not be used (`unusable`) does not block; the next round runs it again.

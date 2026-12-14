@@ -1,6 +1,6 @@
 # ADR-036 — Acceptance-contract teeth (mechanical SPEC↔assertion gate)
 
-**Status:** Accepted (2026-06-17); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Accepted (2026-06-17); amended 2026-11-16 (#2554: a tag names one SPEC, one a line; test-author refuses tag-shaped text for two); amended 2026-07-01 (role/strategy split + preconditions);; amended 2026-11-04 (#2467: build and a test that leaves something behind); amended 2026-11-09 (#2508: every level reads a requirement's tests from its tag in the test folders, never from a list design wrote); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 amended 2026-07-03 (#1218, ADR-046 — Level-1 SPEC-tag-presence shifts LEFT to a PRE-build
 `design-gate`; this post-build acceptance-gate retains Level-2 negative-control/tautology +
 Level-3 reachability, which cannot shift left — they need a built assertion + baseline-vs-HEAD);

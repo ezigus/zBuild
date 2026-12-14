@@ -1,6 +1,6 @@
 # ADR-015: Stage I/O Capture Chokepoint
 
-**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map)
+**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map); amended 2026-12-12 (audit C1, ADR-077: loops end by the records).
 **Date:** 2026-05-29
 
 ## Context

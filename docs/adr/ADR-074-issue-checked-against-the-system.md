@@ -1,6 +1,6 @@
 # ADR-074 — An issue is checked against the system as it is before work starts
 
-**Status:** Accepted (2026-11-26); amended 2026-12-14 (audit D2/D3, §1: issue-check runs in `delivery_loop`, after intake, when something waits on it); amended 2026-12-06 (#2678 R2: its judgements are records; its call replies in the record reply form)
+**Status:** Accepted (2026-11-26); amended 2026-12-14 (audit D2/D3, §1: issue-check runs in `delivery_loop`, after intake, when something waits on it); amended 2026-12-06 (#2678 R2: its judgements are records; its call replies in the record reply form); amended 2026-12-12 (audit C3, §3: issue-check ends `fail`, exit 0; the engine stops the run).
 **Issue:** #2614 (#1722 run 45739271221)
 **Amends:** ADR-070 §1 (intake reads only the issue; this stage reads the system)
 **Related:** ADR-054 §6 (`misconfigured` ends the run), ADR-068 §3 (`requires:`), ADR-051 §2 (personas), ADR-072 §3 (the block answer form, quotes checked), ADR-066 (every ADR statement has a test)

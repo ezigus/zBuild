@@ -1,6 +1,6 @@
 # ADR-013: Canonical Stage List
 
-**Status:** Accepted; amended 2026-12-14 (ADR-068 §1: a round starts at the top, each member weighed); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
+**Status:** Accepted; amended 2026-12-14 (ADR-068 §1: a round starts at the top, each member weighed); amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once); amended 2026-12-12 (audit C1, ADR-077: loops and the run end by the records; exit_when, until and abort_when are refused).
 **Date:** 2026-05-27
 **Amended:** 2026-07-03 (#1218, ADR-046) — `design-gate` added to the canonical stage list
 between `design` and `impact` (a T0 `kind: tool`, `convergence: gate` PRE-build structural

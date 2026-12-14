@@ -37,12 +37,12 @@ System view, plugin contract, data flow, state model, glossary. Complements [KEE
 │                                                                     │
 │   kind: agent         kind: tool         kind: orchestrator         │
 │   (LLM-driven:        (non-LLM:          (patrol)                   │
-│    5 review lenses,    git, gh, CLI                                 │
+│    8 review lenses,    git, gh, CLI                                 │
 │    stage handlers:     integrations)                                │
-│    plan, design,                                                    │
-│    build,                                                           │
+│    intake, design,                                                  │
+│    test-author, build,                                              │
 │    review-lens,                                                     │
-│    review-aggregator)                                               │
+│    issue-acceptance)                                                │
 │                                                                     │
 │   kind: claim-        kind: daemon                                  │
 │   coordinator         (poll, triage,                                │
@@ -181,8 +181,7 @@ The engine is responsible for: discovery, manifest validation, lifecycle orderin
   events. `kind: recovery` was retired (#1900): a stage does not get to suggest what
   should happen to it — it declares `disposition` and the engine's response table above
   decides. The four action verbs that kind existed to return are all owned elsewhere now
-  — retry, escalate and halt by `disposition` (ADR-054 §6), backtrack by `route_back`
-  (ADR-045).
+  — retry, escalate and halt by `disposition` (ADR-054 §6), backtrack by nested loops (`route_back` was removed, #2271).
 - The engine MUST emit a synthetic blocking finding if a plugin declares `provides.artifact_type` but no artifact exists at `outputs[].path` after `run` completes. (Fail-closed scanner from Keepers §C.4.)
 
 ### Discovery + lockfile
@@ -227,7 +226,7 @@ zbuild pipeline start --issue 42
    ├─▶ [state.update(stage_status, CURRENT_ITERATION) → atomic_write + .bak]
    │
    ▼
-[build_test_cycle mechanical gates → gate-aggregator convergence; review_lenses (lens-*) → review-aggregator advisory — see simple.yaml / ADR-040]
+[delivery_loop: each stage runs when something waits on it; a loop and the run end by the records — nothing open waits (ADR-077) — see simple.yaml]
    │
    ▼
 [github.update_live_comment(pipeline-progress-marker, new_status)]
@@ -323,7 +322,7 @@ Required event types (lifted from legacy; carry forward):
 - `redaction.{applied,refused}`
 - `model.{route,outcome}`
 - `claim.{acquire,renew,release,expire}`
-- `cycle.{start,complete,plateau,divergence}`
+- `cycle.{start,complete}` (a loop ends by its records; plateau and divergence are gone, ADR-077)
 
 Schema-as-warn: unknown event types are logged with a warning but never block the pipeline.
 

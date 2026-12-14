@@ -276,7 +276,7 @@ That nothing broke is owed to the halt path, not to the classification.
 `.disposition == "interrupted"` and never calls `verdict_classify` at all.
 
 The drift direction itself is now checked. SPEC-10 of
-`tests/unit/lint-verdict-classify-test.sh` walks manifests→this table; SPEC-13
+`tests/unit/lint-verdict-classify-test.sh` *(removed with what it tested)* walks manifests→this table; SPEC-13
 (#2076) walks this table→`verdict_classify`, so a word cannot sit in a row here
 with no arm behind it.
 
@@ -309,7 +309,7 @@ none of these gate today — the classification is what a promotion would bind t
 (#775, #1208, #1219, #1532, #1687), and every drift was discovered the same way:
 a spurious `pipeline.indicator.unknown_verdict` in a dogfood run, then a one-line
 patch after the fact. Every plugin manifest with a `primary: true` output now
-declares `config.valid_verdicts`, and `scripts/lib/lint-verdict-classify.sh`
+declares `config.valid_verdicts`, and `scripts/lib/lint-verdict-classify.sh` *(removed with what it tested)*
 fails the build — in CI's Lint job and in `npm run lint` — when a declared
 verdict is not classified by `verdict_classify`. A plugin that writes no verdict
 declares an explicit `valid_verdicts: []`; an *absent* key is itself a failure,

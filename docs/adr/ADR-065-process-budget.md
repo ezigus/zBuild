@@ -459,13 +459,18 @@ The pool's longest-first order (round 2, above) is only as good as `tests/test-d
 
 ## Amendment 2026-12-13 (#2737) — §2: the per-dispatch measure written at 408
 
-The per-dispatch processes budget's written measure goes from 407 to 408 (`DISPATCH_PROCS_BUDGET`). Main measures 408 on the same machine, so the budget had been written at the low end of the noise; and the change adds work the user asked for: a lens and issue-acceptance now see the change and the tests (ADR-077, amendment 2026-12-13), so when the run holds a change record a lens's message is made by its one jq where it had none to make (0–1 process a dispatch). The total and start-up budgets go down (start-up 304 → 302: the parallel group's code is gone).
+The per-dispatch processes budget's written measure goes from 407 to 408 (`DISPATCH_PROCS_BUDGET`). Main measures 408 on the same machine, so the budget had been written at the low end of the noise; and the change adds work the user asked for: a lens and issue-acceptance now see the change (its `sees: [requirement, change]`) (ADR-077, amendment 2026-12-13), so when the run holds a change record a lens's message is made by its one jq where it had none to make (0–1 process a dispatch). The start-up budget goes down (304 → 302: the parallel group's code is gone); the totals stay as they were.
 
 ## Amendment 2026-12-14 (audit D2/D3) — §5: a stage's inputs handed on as a list; §2: budgets lowered
 
 Hydrate now reads the issue and keeps its texts, and intake and design find them by content (ADR-077, the audit D2/D3 amendment): new work the user asked for, two more searches of a stage's earlier outputs. A search listed the input index's paths with a jq each time. The dispatch now hands the stage those paths, a line each in the index's order, beside the index (`ZBUILD_STAGE_INPUT_PATHS`, `_inputs_stage_env`, from the producer index the shell already holds), and a search lists them with no process (`_eo_candidates_v`). A stage run by hand, with an index but no list, reads the index with jq as before. The run costs less than before the new work: the written measures go 1651 → 1641 execs and 1979 → 1967 processes in all, 408 → 404 processes and 272 → 268 execs a dispatch.
 
+## Amendment 2026-12-14 (audit D-2, S14) — §2: ADR-078's per-dispatch raise, recorded
+
+ADR-078 (#2736) raised the per-dispatch budgets from 401 to 407 processes and from 264 to 272 execs without an amendment here. Most of it is no new work: a lens runs as its persona, as each lens always did in the shipped templates, but the fixture's map elements had named none; the rest is reading a stage's file beside its manifest. Recorded now; the budgets only go down from here. This PR lowers the totals (processes 1979 → 1975, execs 1651 → 1640, measured).
+
 ## Enforced by
+- §2 amendment 2026-12-14 (audit D-2: ADR-078's raise recorded; totals lowered) → `tests/e2e/fork-budget-test.sh` SPEC-4, SPEC-7, SPEC-8 (the budgets as written)
 - §5 §2 amendment 2026-12-14 (audit D2/D3: inputs handed on as a list; budgets lowered) → `tests/unit/stage-records-index-test.sh` RI7 (the list, in the index's order, read with no process); `tests/e2e/fork-budget-test.sh` SPEC-4, SPEC-7, SPEC-8, SPEC-9 (the budgets as written)
 - §2 amendment 2026-12-13 (#2737: 408 a dispatch) → `tests/e2e/fork-budget-test.sh` SPEC-8, SPEC-9 (the budgets and their margins, as written)
 

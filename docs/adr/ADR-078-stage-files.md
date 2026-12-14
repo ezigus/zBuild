@@ -1,6 +1,6 @@
 # ADR-078 — Stage files: a stage is told to the engine apart from its code
 
-**Status:** Accepted (2026-12-13); amended 2026-12-13 (#2737: §6, `type: parallel` removed)
+**Status:** Accepted (2026-12-13); amended 2026-12-14 (audit D-2: C4 a called plugin is no stage, C5 a map member's log line, C9 no made-up lens stage name); amended 2026-12-13 (#2737: §6, `type: parallel` removed)
 **Issue:** none (audit 2026-12-10, the stage-files work, decided with the user 2026-12-13)
 **Related:** ADR-001 (plugin contract), ADR-039 (parallel stage groups), ADR-047 (map), ADR-051 (personas), ADR-055 §1 (a stage finds what it needs by content), ADR-077 (records)
 
@@ -42,7 +42,14 @@ A map is the one way to run stages at once (amended 2026-12-13, #2737; supersede
 - A run started before this change is not resumed after it: its lens records are by `review-lens-<lens>`, and a lens stage writes as `lens-<lens>`; it is started again.
 - `type: parallel` is removed (§6): a map does the same.
 
+## Amendment 2026-12-14 (audit D-2: C4, C5, C9)
+
+- **A plugin another stage's code calls is no stage** (C4): it has no stage file, and its manifest holds its outputs (`deploy-release`, as `pr-open`).
+- **A map member's line on the run's log follows the one failed rule** (C5): `✓ <member> — finished`, or `✗ <member> — failed — <why>` when something open waits on it (`zb_stage_failed`).
+- **A lens with no stage file has no stage name** (C9): none is made up from the lens's name; it reviews nothing and says so.
+
 ## Enforced by
+- Amendment 2026-12-14 (audit D-2) → `tests/unit/stage-files-test.sh` SF16 (a called plugin has no stage file; its manifest holds its outputs); `tests/integration/map-members-reported-test.sh` MR9 (a member something waits on is failed on the log); `plugins/agent/review-lens/tests/review-lens-test.sh` #1140-7 (no lens-<lens> made up)
 - §1 → `tests/unit/stage-files-test.sh` SF1 (a stage's file by its name), SF7 (the lint: a template stage with no stage file, a map's and an always-run one too; a stage file whose id is not its name; one a manifest's checks refuse; a `runs:` the engine cannot read)
 - §2 → `tests/unit/stage-files-test.sh` SF7 (the lint: a manifest holding a stage's key or giving a role); `tests/unit/stage-prompt-contract-test.sh` R2 (what the code may do, from its manifest, given its stage file); `tests/unit/lifecycle-testfile-deny-role-test.sh` SPEC-3 (a plugin's outputs no stage runs are denied to the stages)
 - §3 → `tests/unit/stage-files-test.sh` SF2 (the code through `runs:`), SF4, SF5 (no stage file; `runs:` naming no plugin), SF6 (a template giving `roles:` refused), SF11 (each stage once, by a stage name); `tests/unit/template-always-run-test.sh` SPEC-4 (an always-run stage with no stage file refuses the run before it starts); `tests/unit/template-resolvability-preflight-test.sh` SPEC-8 (no fallback to a plugin of the stage's name); `tests/integration/core-pipeline-runner-test.sh` Test 9 (a stage that cannot run, or a map listing one, ends the run saying why)
