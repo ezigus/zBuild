@@ -16,7 +16,13 @@
 # (#2517), so the issue number is no longer needed: a tag is the id alone, and
 # this issue's old [#<issue>/<id>] tags are still read.
 #
-# T1 [code]   acceptance_spec_tag makes [<id>], under an issue or not
+# Audit F5 (decided 2026-12-10, C6 of D-2): a tag names the issue again,
+# [#<issue>/<id>], so each issue's ids start at 1 and two issues' tags never
+# meet; nothing reads the repository's tests to number an id. An id-alone tag
+# already in the tests is read as before.
+#
+# T1 [code]   acceptance_spec_tag makes [#<issue>/<id>] under an issue, [<id>]
+#             with none
 # T2 [code]   coverage: the id-alone tag and this issue's old tag satisfy a
 #             SPEC; another issue's [#999/SPEC-3] does not
 # T3 [code]   the test-output scan reads both, and not another issue's line
@@ -25,10 +31,10 @@
 # T5 [change] test-author is shown the literal tag to write for each SPEC
 # T6 [change] the build prompt names the same tags
 # T7 [change] ...and so does the design prompt's tagging rule (review on #2214)
-# T8 [code]   design says the id is the tag its test carries, and never says a
-#             tag holds the issue's number. That a new id is numbered past every
-#             one tagged in the repository's tests is checked against real tags:
-#             tests/unit/ids-one-rule-test.sh N6 (#2550)
+# T8 [code]   design names the tag its test carries, and never says a new id
+#             is numbered past the ids in the tests. That nothing in the tests
+#             sets a number is checked against real tags:
+#             tests/unit/ids-one-rule-test.sh N6
 # T9 [code]   test-author: a tag on a line the branch added is its own
 set -uo pipefail
 
@@ -61,7 +67,7 @@ source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 DESIGN="$(ZBUILD_RUN_ID=scoped ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR/design" $'DSVALD: proposed — validate writes a v2 result\ntype: spec\ntag: code\nrequirements: RQVALD-1\nparts: When: validate runs\nparts: Then: it writes a v2 result\n\nDSVALD: proposed — validate reports misconfigured\ntype: spec\ntag: code\nrequirements: RQVALD-1\nparts: When: validate runs\nparts: Then: it reports misconfigured')"
 
 print_test_section "T1: the tag"
-assert_eq "[T1] under an issue, the id alone" "[SPEC-3]" "$(ZBUILD_ISSUE=${_ID} acceptance_spec_tag SPEC-3 2>/dev/null || true)"
+assert_eq "[T1] under an issue, the issue and the id (audit F5)" "[#${_ID}/SPEC-3]" "$(ZBUILD_ISSUE=${_ID} acceptance_spec_tag SPEC-3 2>/dev/null || true)"
 assert_eq "[T1] with no issue (0)" "[SPEC-3]" "$(ZBUILD_ISSUE=0 acceptance_spec_tag SPEC-3 2>/dev/null || true)"
 assert_eq "[T1] with no issue (unset)" "[SPEC-3]" "$(env -u ZBUILD_ISSUE bash -c 'source "$1/scripts/lib/acceptance-block.sh"; acceptance_spec_tag SPEC-3' _ "$REPO_ROOT" 2>/dev/null || true)"
 
@@ -145,16 +151,13 @@ fi
 
 # #2678: design's prompt is its record form; the whole of it is read.
 _design_src="$(cat "${ZB_DESIGN_PLUGIN:-$REPO_ROOT/plugins/agent/design/lib/prompt-text.sh}")"
-_design_ids="$(grep -F 'id is also the tag its test' <<< "$_design_src" || true)"
-assert_contains "[T8] ...and says the id is the tag its test carries" "$_design_ids" "Its id is also the tag its test"
-if grep -qF "this issue's number" <<< "$_design_src$_design_ids"; then
-    assert_fail "[T8] design no longer says a tag holds the issue's number" "found"
-else assert_pass "[T8] design no longer says a tag holds the issue's number"; fi
+_design_ids="$(grep -F 'Its test carries the tag' <<< "$_design_src" || true)"
+assert_contains "[T8] ...and names the tag its test carries" "$_design_ids" "Its test carries the tag"
+if grep -qiE "numbered past|past every|tagged in the (repository|tests)" <<< "$_design_src"; then
+    assert_fail "[T8] design never says a new id is numbered past the ids in the tests" "found"
+else assert_pass "[T8] design never says a new id is numbered past the ids in the tests"; fi
 _ta_src="$(sed -n '/^test_author_run()/,/^}/p' "$REPO_ROOT/plugins/agent/test-author/plugin.sh")"
 assert_contains "[T9] test-author: a tag on a line this branch added is its own" "$_ta_src" "A tag on a line this branch added is yours"
-if grep -qF "issue's number" <<< "$_ta_src"; then
-    assert_fail "[T9] test-author is not told a tag carries the issue's number" "found"
-else assert_pass "[T9] test-author is not told a tag carries the issue's number"; fi
 if grep -qF 'acceptance_spec_tag' <<< "$_design_ids"; then
     assert_pass "[T7] the design prompt's tagging rule names the tag with acceptance_spec_tag"
 else

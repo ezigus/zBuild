@@ -38,9 +38,8 @@
 # F8 [change] (#2678) the file says when what it asks last changed ("asked":
 #             the stamp of that write): a record's words, state or fields; never
 #             an answer (a status among them), a finding, or its words said again
-# F9 [change] (#2550, #2678) a new record given the highest number its code
-#             has taken elsewhere ("taken": the repository's test tags) is
-#             numbered past it, and its counter goes on from there
+# F9 [change] (audit F5, C6 of D-2) a new record's number comes from its own
+#             file only: a "taken" number from elsewhere sets nothing
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -477,10 +476,8 @@ assert_eq "[F8] ...and so does a move" "moved" "$([[ "$(_ask)" != "$_a2" ]] && e
 # ── F9 ───────────────────────────────────────────────────────────────────────
 F9="$T/f9/design-records.json"; mkdir -p "$T/f9"
 _f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "one", "fields": {"type": "decision"}, "taken": 5}]' 2>&1)"
-assert_eq "[F9] a new record whose code has taken 5 elsewhere is DSCLM-6" "DSCLM-6" "$_f9"
+assert_eq "[F9] a new record given a number taken elsewhere is still its file's next: DSCLM-1" "DSCLM-1" "$_f9"
 zb_rec_new_v _id "$F9" design design-part DSCLM "two" '{"type": "decision"}'
-assert_eq "[F9] ...and the next one goes on from it" "DSCLM-7" "$_id"
-_f9="$(zb_rec_apply "$F9" design '[{"op": "new", "kind": "design-part", "code": "DSCLM", "text": "three", "fields": {"type": "decision"}, "taken": 2}]' 2>&1)"
-assert_eq "[F9] a taken number below the next changes nothing" "DSCLM-8" "$_f9"
+assert_eq "[F9] ...and the next one goes on from its file" "DSCLM-2" "$_id"
 
 print_test_results

@@ -12,18 +12,18 @@
 [[ -n "${_ZB_DESIGN_READER_CONTRACT_LOADED:-}" ]] && return 0
 _ZB_DESIGN_READER_CONTRACT_LOADED=1
 
-# acceptance_spec_tag <spec_id> — the tag an assertion carries for a SPEC: the
-# id alone, [<id>] (#2520, ADR-069 §11). The issue number it once carried
-# (#1845: two issues' [SPEC-3] in one shared test collided) is not needed now a
-# SPEC's tests are found only in files the branch wrote (#2517) and a new id is
-# numbered past every one the repository's tests use.
+# acceptance_spec_tag <spec_id> — the tag an assertion carries for a SPEC: it
+# names the issue, [#<issue>/<id>] (audit F5, decided 2026-12-10), so each
+# issue's ids start at 1 and two issues' tags never meet; [<id>] with no issue.
 acceptance_spec_tag() {
-    printf '[%s]' "${1:-}"
+    local issue="${ZBUILD_ISSUE:-}"
+    if [[ "$issue" =~ ^[1-9][0-9]*$ ]]; then printf '[#%s/%s]' "$issue" "${1:-}"
+    else printf '[%s]' "${1:-}"; fi
 }
 
 # acceptance_spec_tags_v <array> <spec_id> — every tag that marks a SPEC's test:
-# [<id>], and under an issue this issue's old [#<issue>/<id>], still read so
-# tests written before #2520 are found (another issue's is not).
+# under an issue [#<issue>/<id>], and [<id>], the id-alone form tests written
+# between #2520 and audit F5 carry (another issue's is not).
 acceptance_spec_tags_v() {
     local -n _ast="$1"; local issue="${ZBUILD_ISSUE:-}"
     _ast=("[${2:-}]")
