@@ -337,6 +337,22 @@ assert_eq \
     "[#1805/DSCMBR-1] stage.start emitted for 'test' in iter 2 (interrupted cycle member dispatched on resume)" \
     "1" "$_CMBR1_TEST_DISPATCHED"
 
+# D (SRE review on D-1): the interrupted member runs on resume even when nothing
+# waits on it — it stated its status on the change before it was stopped.
+: > "$ZBUILD_EVENTS_JSONL"
+jq -n '{schema_version:1, stage_statuses:{}, updated_at:"seed"}' > "$STATE_FILE"
+zb_engine_loop_state "$STATE_FILE" "build-test" 2 5 "in_progress"
+jq '.stage_statuses.build = "complete" | .stage_statuses.test = "aborted"' "$STATE_FILE" \
+    > "${STATE_FILE}.cmbr2.tmp" && mv "${STATE_FILE}.cmbr2.tmp" "$STATE_FILE"
+_CMBR1_BUILD_DISPATCHED=0; _CMBR1_TEST_DISPATCHED=0
+set +e
+_seed_recs change; zb_test_turn "$ZBUILD_STATE_DIR/artifacts" test
+export _ZBUILD_RESUME_ACTIVE=true
+cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"
+set -e
+assert_eq "[#1805/DSCMBR-1] the interrupted 'test' is dispatched on resume though nothing waits on it (D)" \
+    "1|0" "$_CMBR1_TEST_DISPATCHED|$(jq -r 'select(.type == "cycle.member.skipped" and .data.stage == "test") | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
+
 # ── [#1805/DSCMBR-1] iter=1 scenario: most common interruption point ────────────
 # Red-team finding: DSCMBR-1 skip guard must work for any interrupted iteration,
 # including iter=1 (the most common first-failure point). The guard must NOT

@@ -148,7 +148,7 @@ _cycle_member_unwaited_v() {
 # _cycle_round_note <member> <verdict> [status] — #2640 (ADR-068 §3): one that ran
 # unbroken (C2: its pass/fail not read); one that broke and blocks: round not done.
 _cycle_round_note() {
-    _CYCLE_BROKE_LAST=" ${_CYCLE_BROKE_LAST:-} "; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST// $1 / }"
+    _CYCLE_BROKE_LAST=" ${_CYCLE_BROKE_LAST:-}"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST// $1 / }"; _CYCLE_BROKE_LAST="${_CYCLE_BROKE_LAST# }"
     if [[ "${3:-complete}" == complete && "$2" != error ]]; then _CYCLE_ROUND_PASSED+="$1 "
     else _CYCLE_BROKE_LAST+="$1 "; local _b="_TPL_STAGE_BLOCKING_${1//-/_}"; [[ "${!_b:-}" == false ]] || _CYCLE_ROUND_BROKE+="$1 "; fi
     return 0

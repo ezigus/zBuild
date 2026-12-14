@@ -194,15 +194,15 @@ _cycle_iter_dispatch() {
     #     DSCMBR-1 guard skips every member and populates the blob from persisted
     #     verdicts. The function returns 0 and the outer loop advances to iter+1.
     # (B) This iteration was NOT yet started (all statuses are from the prior
-    #     iteration). Treat as a fresh iteration start: run all members with
-    #     stage.start for the first.
+    #     iteration). A fresh start: all members run, stage.start for the first.
     if [[ "$_resume_first_iter" == "true" ]]; then
         local _cid_nc=0 _cid_s
         for _cid_s in "${_CYCLE_STAGES[@]}"; do
             local _cid_st
             _cid_st="$(jq -r --arg s "$_cid_s" '.stage_statuses[$s] // "pending"' \
                 "$state_file" 2>/dev/null || echo "pending")"
-            [[ "$_cid_st" != "complete" ]] && _cid_nc=$(( _cid_nc + 1 ))
+            # One that broke or was stopped is the run's broken member (audit D, SRE review on D-1).
+            [[ "$_cid_st" != "complete" ]] && { _cid_nc=$(( _cid_nc + 1 )); [[ "$_cid_st" == pending || " ${_CYCLE_BROKE_LAST:-} " == *" $_cid_s "* ]] || _CYCLE_BROKE_LAST+="$_cid_s "; }
         done
         if [[ "$_cid_nc" -eq 0 ]]; then
             # All members complete — distinguish scenarios A and B by checking
