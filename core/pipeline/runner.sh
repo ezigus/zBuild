@@ -2183,31 +2183,8 @@ main() {
                     ;;
             esac
         done
-        # Audit C1 (ADR-077): the run succeeds when every record is done, else fails
-        # listing what is open (C3: person_needed when it waits on a stops_run stage).
-        local _run_open="" _final_status=""
-        if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
-            _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
-        fi
-        _runner_compute_final_status "$_run_open" _final_status
-        if [[ "$_final_status" == "failed" ]]; then
-            local _ro_why=""; _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"
-            _set_pipeline_status "$state_file" "failed"
-            eb_emit_event "pipeline.end" "status=failed" \
-                "reason=open: ${_run_open//$'\n'/; }" \
-                "run_id=$_runner_run_id" "issue=$_runner_issue"
-            _render_pipeline_end "failed"
-            _runner_ended=true
-            error "Pipeline failed — still open at the run's end: ${_run_open//$'\n'/; }; run_id=$_runner_run_id"
-            return 1
-        fi
-
-        _set_pipeline_status "$state_file" "complete"
-        eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
-        _render_pipeline_end "complete"
-        _runner_ended=true
-        success "Pipeline complete — run_id=$_runner_run_id"
-        return 0
+        _runner_run_end "$state_file" "$state_dir"
+        return
     fi
 
     local stage
@@ -2511,14 +2488,7 @@ main() {
         unset ZBUILD_CURRENT_STAGE ZBUILD_STAGE_IO_SEQ_LABEL
     done
 
-    _set_pipeline_status "$state_file" "complete"
-    eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
-    # #525: banner uses ADR-006 state enum "complete" while persisted event
-    # payload remains "status=success" (existing consumer contract).
-    _render_pipeline_end "complete"
-    _runner_ended=true
-    success "Pipeline complete — run_id=$_runner_run_id"
-    return 0
+    _runner_run_end "$state_file" "$state_dir"   # by the records, as the dispatch-unit path (audit C3 of D-2)
 }
 
 # Only run main when executed directly, not when sourced for function access.

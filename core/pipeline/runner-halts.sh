@@ -206,3 +206,33 @@ _runner_snapshot_artifacts() {
     _runner_push_work_branch "$_snap_state_dir" "$_snap_stage"
     return 0
 }
+
+# _runner_run_end <state_file> <state_dir> — the run's end, for every path
+# (audit C1, ADR-077; the linear path too, audit C3 of D-2): it succeeds when
+# every record is done, else fails listing what is open (C3: person_needed when
+# it waits on a stops_run stage). Rc 0 complete, 1 failed.
+_runner_run_end() {
+    local state_file="$1" state_dir="$2" _run_open="" _final_status="" _ro_why=""
+    if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
+        _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
+    fi
+    _runner_compute_final_status "$_run_open" _final_status
+    if [[ "$_final_status" == "failed" ]]; then
+        _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"
+        _set_pipeline_status "$state_file" "failed"
+        eb_emit_event "pipeline.end" "status=failed" \
+            "reason=open: ${_run_open//$'\n'/; }" \
+            "run_id=$_runner_run_id" "issue=$_runner_issue"
+        _render_pipeline_end "failed"
+        _runner_ended=true
+        error "Pipeline failed — still open at the run's end: ${_run_open//$'\n'/; }; run_id=$_runner_run_id"
+        return 1
+    fi
+    _set_pipeline_status "$state_file" "complete"
+    # #525: the banner says "complete" (ADR-006); the event payload stays "success".
+    eb_emit_event "pipeline.end" "status=success" "run_id=$_runner_run_id" "issue=$_runner_issue"
+    _render_pipeline_end "complete"
+    _runner_ended=true
+    success "Pipeline complete — run_id=$_runner_run_id"
+    return 0
+}
