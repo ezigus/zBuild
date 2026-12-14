@@ -1,6 +1,6 @@
 # ADR-015: Stage I/O Capture Chokepoint
 
-**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).; amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; stages that run at once are a map)
 **Date:** 2026-05-29
 
 ## Context
@@ -1136,14 +1136,13 @@ Two additions keep the terminal free of raw artifact JSON:
    — the renderer is jq-guarded and score-optional so it never returns non-zero
    (a renderer error would re-trigger the raw passthrough it exists to prevent).
 
-2. **Parallel-group members render a per-member ONE-LINE summary, not full I/O.**
+2. **Map members render a per-member ONE-LINE summary, not full I/O.**
    Lens members are declared `io: { destinations: [file] }` (file-only), which
    suppresses BOTH the input-prompt banner and the raw-output banner (the stdout
    branch of the destinations loop) while still writing the `lens-<id>.json`
-   artifact record. In their place the runner registers a
-   `parallel_member_complete_hook` (the parallel sibling of the §524
-   `cycle_iter_complete_hook`) that emits one human-readable line per member via
-   `render_parallel_member_line` / `render_lens_one_line`. This extends the
+   artifact record. In their place the map prints one line per member as it
+   finishes: `✓ <stage> — finished`, or `✗ <stage> — <outcome>: <reason>`
+   (ADR-078 §6, #2737; the parallel group's hook and renderers went with it). This extends the
    presence rule: a lens that streams its raw JSON denies the operator a readable
    record just as surely as a discarded command does.
 

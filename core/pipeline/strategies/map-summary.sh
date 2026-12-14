@@ -55,6 +55,13 @@ _map_write_summary() {
         if [[ -n "$res" && -s "$res" ]]; then
             outcome="$(jq -r '.outcome // "missing"' "$res" 2>/dev/null || echo missing)"
             reason="$(jq -r '(.reason // "") | gsub("[\r\n]+"; " ")' "$res" 2>/dev/null || true)"
+            # Its setup fields reach the run's stage reports, as a loop member's
+            # do (engine-stage-reports SPEC-8); only a result naming them costs a jq.
+            local _rtxt=""; IFS= read -r -d '' _rtxt < "$res" || true
+            if [[ "$_rtxt" == *'"owned_files"'* || "$_rtxt" == *'"wiring_files"'* ]] \
+                && declare -F _runner_record_report >/dev/null && declare -F _verdict_report_from_file >/dev/null; then
+                _runner_record_report "$state_dir" "${elems[$i]}" "$(_verdict_report_from_file "$res")"
+            fi
         fi
         _el_tl=0
         stage_time_limit_marker_path_v _el_mk "$state_file" "${elems[$i]}"

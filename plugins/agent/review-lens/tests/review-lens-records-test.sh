@@ -46,6 +46,7 @@
 #                on a quoted line is its own record; one the check overturned,
 #                raised again, is a new record, checked again
 #   LR16 [change] a lens is shown the change it sees and states its status on it
+#   LR17 [change] that status is owed: none, and no finding, is asked again
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -291,6 +292,19 @@ assert_contains "[LR16] ...and the prompt asks its status on what it sees, by id
 assert_contains "[LR16] ...in the record form" "$(cat "$_P.1")" "<its id>: holds — <why it holds>"
 assert_eq "[LR16] ...and its status on it is kept in its own records file" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
+
+# LR17 (#2737, decided with the user): a seen record shown in full is owed
+# the lens's status. A reply that gives none, and raises no finding, is asked
+# again, naming it; a finding instead keeps the round going, so it is not.
+print_test_section "LR17: its status on what it sees is owed"
+rm -rf "$A"; _A1="LOOP_COMPLETE"; _A2=$'BUWORK-1: holds — the change does what the issue asks'; _A3=""; _lens correctness
+assert_eq "[LR17] no status and no finding: asked again" "2" "$(cat "$_N")"
+assert_contains "[LR17] ...naming the record it owes" "$(cat "$_P.2")" "BUWORK-1 is owed your status"
+assert_eq "[LR17] ...and the status given then is kept" "holds" \
+    "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness
+assert_eq "[LR17] a finding instead: not asked again (the second call is its check)" "0" "$(grep -c 'is owed your status' "$_P.2" || true)"
+unset ZBUILD_RECORDS_SEEN
 
 cleanup_test_env
 print_test_results

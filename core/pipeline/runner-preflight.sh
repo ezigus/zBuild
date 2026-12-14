@@ -107,7 +107,7 @@ _runner_validate_leaf_resolvability() {
         local _t_var="_TPL_STAGE_TYPE_${_leaf//-/_}" _e_var="_TPL_MAP_ELEMENTS_${_leaf//-/_}" _pf_s
         local -a _pf_list=("$_leaf")
         case "${!_t_var:-leaf}" in
-            cycle|parallel) continue ;;
+            cycle) continue ;;
             map) IFS=, read -r -a _pf_list <<< "${!_e_var:-}" ;;
         esac
         for _pf_s in "${_pf_list[@]+"${_pf_list[@]}"}"; do

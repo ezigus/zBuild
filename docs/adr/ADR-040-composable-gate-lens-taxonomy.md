@@ -255,8 +255,8 @@ wiring is present and type-correct.
   explicit, non-member `convergence: advisory` aggregator stage. Blocking parallel groups converge via
   their own `exit_when` predicate (the §5 path guard / check (A)) and need no separate aggregator stage.
   Marker resolution is id-first then by `provides.role` — the same resolution the roster-driven
-  gate-aggregator uses. Tests: `tests/integration/preflight-contract-templates-test.sh`,
-  `tests/unit/core-pipeline-template-parallel-test.sh` (the convergence lint itself was retired by #2368).
+  gate-aggregator uses. Tests: `tests/integration/preflight-contract-templates-test.sh` (the convergence lint itself was retired by #2368;
+  the parallel-group test went with `type: parallel`, #2737).
 
 The original ADR PR (issue #1143, D1) authored the ADR text only — no code/template/test changes beyond
 the two new ADR files. The taxonomy + invariant landed in later EPIC #1129 issues (the Phase 1 section

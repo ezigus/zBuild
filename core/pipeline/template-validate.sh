@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# core/pipeline/template-validate.sh — checking a template's loops, parallel groups and io settings
+# core/pipeline/template-validate.sh — checking a template's loops, maps and io settings
 # Part of: core/pipeline/template.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 

@@ -146,6 +146,12 @@ _sf11 cyc $'  - lp\nlp:\n  type: cycle\n  max_iterations: 2\n  flow:\n    - lens
 assert_eq "[SF13] ...inside a loop too" "1" "$_rc"
 assert_contains "[SF13] ...named" "$_err" "group 'grp' gives type: parallel, which is gone"
 
+# SF15 (ADR-078 §6): nothing in the engine reads or runs a parallel group —
+# no branch on the type, no dispatch, no group settings, no member hook or event.
+print_test_section "SF15: no engine code has a parallel-group path"
+_sf15="$(cd "$REPO_ROOT" && grep -rnE '_TPL_PARALLEL|parallel_dispatch|parallel-orchestrator|parallel_member|[|(]parallel[)|]|parallel\.(group|member)' core scripts plugins config 2>/dev/null || true)"
+assert_eq "[SF15] no engine line names a parallel group's type, dispatch, settings or events" "" "$_sf15"
+
 print_test_section "SF12: a map's settings are its stages'"
 printf 'id: s12\nname: S12\ndefaults:\n  strategy: fanout\nflow:\n  - lenses\nlenses:\n  type: map\n  timeout_s: 777\n  fail_on: [high, critical]\n  io:\n    tail_lines: 33\n  elements:\n    - lens-scope\n    - lens-sre\n' > "$T/s12.yaml"
 _sf12="$( _TPL_STAGES=(); _TPL_CYCLES=(); load_template "$T/s12.yaml" >/dev/null 2>&1 || exit 1

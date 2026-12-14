@@ -357,11 +357,8 @@ ADR text.
 
 ### Phase 1 — `aggregate:` is a runtime-parsed group key (issue #1177)
 
-`aggregate: <type>` on a `type: parallel` group is now first-class in the loader, not just the CI lint:
-the translator emits it as a 5th `IP|` field (`<gid>|<members>|<max_parallel>|<on_member_error>|<aggregate>`)
-and the loader exports `_TPL_PARALLEL_AGGREGATE_<id>`. The grammar is unchanged for templates that omit
-`aggregate:` (the field is empty). The preflight contract validator reads this side-channel to enforce
-the typed-aggregator binding (ADR-040 §Phase 1 / ADR-039 §Phase 1).
+`aggregate:` was a key of a `type: parallel` group, and went with it (#2737, ADR-078 §6): stages that
+run at once are a map.
 
 This ADR originally shipped in **Proposed** status; its first PR made no code/test/event-schema changes
 (the Phase 1 section above, issue #1177, is later implementation work). The status flips to **Accepted** when Wave 17-B

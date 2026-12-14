@@ -112,6 +112,9 @@ def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .k
         ([$gi[] | select(.how == "index")] | to_entries[] | .value + (if .key >= 40 then {how: "ixmore"} else {} end)),
         ($gi[] | select(.how == "done" or .how == "closed"))];
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
+# The records due its status (#2737): of another stage, of a kind it sees (not
+# a finding), drawn in full: it has given none since their latest change.
+def seldue($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not)) | .r.id];
 def selcarries: [.[] | select(.how | IN("full", "index", "done", "closed")) | .r.id];
 # A message over the view (§6): from, to, the records it carries and owes, and
 # each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.
@@ -261,7 +264,7 @@ zb_stage_message_v() {
     _zb_rec_view_run 'def viewtail: . as $v | makermaps($makers) as $m
       | stagesel($by; $self; ($sees | split(" ") | map(select(. != ""))); $m; ($v | donemap(seenmap($seen); $m))) as $sel
       | ($v | map({key: .id, value: true}) | from_entries) as $has
-      | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by))) | tojson;' \
+      | $v | msgof("engine"; $by; ($sel | selcarries) + [$extra | splits("\\s+") | select(. != "" and $has[.])] | onceeach; ($sel | selowes($by))) + {due: ($sel | seldue($by))} | tojson;' \
         --arg by "$_by" --arg self "$_self" --arg sees "$_sees" --arg makers "$_mk" --arg seen "$_seen" --arg extra "$_ex" -- "$@" || return
     _zsm="$_ZB_REC_VIEW_OUT"
 }

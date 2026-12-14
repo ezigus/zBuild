@@ -18,6 +18,9 @@
 # SPEC-9 (was the parallel group's, ADR-039; a map's now, ADR-078 §6) the run's
 #     log has one line per member, and never a member's raw result
 # MR7 a map's events are map.group.* and map.member.dispatch.complete
+# MR8 (engine-stage-reports SPEC-8's outcome, for a map: a report is not dropped
+#     by the kind of group it ran in) a member's owned files reach the run's
+#     stage reports, as a loop member's do
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -97,6 +100,7 @@ mock_lens_run() {
     local _o=pass _r="\$_id found nothing"
     [[ "\$_id" == beta ]] && { _o="\${MOCK_BETA_OUTCOME:-pass}"; _r="beta ended \$_o"; }
     stage_result_write "\$_art/mock-\$_id.json" "\$_o" "\$_r"
+    [[ "\$_id" == alpha ]] && { jq '.data.owned_files = ["src/alpha.sh"]' "\$_art/mock-alpha.json" > "\$_art/a.tmp" && mv "\$_art/a.tmp" "\$_art/mock-alpha.json"; }
     printf '## mock %s — %s\n\n- %s reported this\n' "\$_id" "\$_o" "\$_id" > "\$_art/mock-\$_id-summary.md"
     return 0
 }
@@ -159,6 +163,11 @@ assert_eq "[MR7] each member's end is a map.member event" "2" \
 assert_contains "[MR7] the log names the map as a map" "$(cat "$TEST_TEMP_DIR/incomplete.log")" "Entering map: lenses"
 assert_eq "[MR7] no parallel.* event (the parallel group is gone)" "0" \
     "$(jq -r 'select(.type | startswith("parallel.")) | .type' "$_ev" | wc -l | tr -d ' ')"
+
+print_test_section "MR8: a member's report is recorded, as a loop member's is"
+_sr="$(find "$TEST_TEMP_DIR/incomplete/state" -name stage-reports.json 2>/dev/null | sed -n 1p)"
+assert_eq "[MR8] alpha's owned files are in the run's stage reports" '["src/alpha.sh"]' \
+    "$(jq -c '.owned_files.alpha // empty' "${_sr:-/dev/null}" 2>/dev/null)"
 
 print_test_section "MR5: the run's log says so"
 assert_contains "[MR5] the log names the unfinished member" \

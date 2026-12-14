@@ -35,8 +35,10 @@
 #                 one removed), the change is still judged against the issue's
 #                 own words: an unmet finding about the issue fails the stage, and
 #                 nothing raised passes it (decided with the user 2026-12-09)
-#   IAR16 [change] it sees the change (#2737, ADR-077 amended): shown build's change
+#   IAR18 [change] it sees the change (#2737, ADR-077 amended): shown build's change
 #                 record, asked its status on it, and that status is kept
+#   IAR19 [change] that status is owed: a reply with none, and no finding, is
+#                 asked again, naming it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -278,7 +280,7 @@ ZBUILD_STAGE_TRY=3 _run
 assert_eq "[IAR15] raised again after it was overturned: a new open record; the overturned one as it was" "1|overturned" \
     "$(_recs "[.records[] | select(.kind == \"finding\" and .state == \"open\" and .id != \"$_f15b\")] | length")|$(_recs ".records[] | select(.id == \"$_f15b\") | .state")"
 
-print_test_section "IAR16: its status on the change it sees"
+print_test_section "IAR18: its status on the change it sees"
 _setup s16; zb_test_change_record "$_S/inputs" p.sh > /dev/null
 zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/build-records.json"
 # The run's who-sees-what, as the engine makes it from its stages' files.
@@ -287,9 +289,17 @@ ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugin
     "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/config/stages/issue-acceptance.yaml"; export ZBUILD_RECORDS_SEEN
 _IAR_ANSWER="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index and nothing else'; _run
 _p="$(cat "$_IAR_PROMPT")"
-assert_contains "[IAR16] build's change record is in its prompt" "$_p" "BUWORK-1"
-assert_contains "[IAR16] ...and its status on it asked, by id" "$_p" "The records of the kinds you see (requirement, change) each get your status, by its id:"
-assert_eq "[IAR16] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
+assert_eq "[IAR18] one call: the prompt read is its first" "1" "$(grep -c x "$_IAR_CALLS")"
+assert_contains "[IAR18] build's change record is in its prompt" "$_p" "BUWORK-1: open — the change to p.sh"
+assert_contains "[IAR18] ...and its status on it asked, by id" "$_p" "The records of the kinds you see (requirement, change) each get your status, by its id:"
+assert_eq "[IAR18] ...and kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
+_setup s17; zb_test_change_record "$_S/inputs" p.sh > /dev/null
+zb_test_stage_index "$_S/stage-inputs.json" "${_IX[@]}" "build_records=$_S/inputs/build-records.json"
+_IAR_ANSWER="$HOLDS_ALL"; _IAR_ANSWER_2="$HOLDS_ALL"$'\n\nBUWORK-1: holds — the change reads the index'; _run
+assert_eq "[IAR19] no status on the change it sees, no finding: asked again" "2" "$(grep -c x "$_IAR_CALLS")"
+assert_contains "[IAR19] ...naming the record it owes" "$(cat "$_IAR_PROMPT")" "BUWORK-1 is owed your status"
+assert_eq "[IAR19] ...and the status given then is kept" "pass|holds" "$(_res .outcome)|$(_recs '[.answers[] | select(.id == "BUWORK-1") | .state][0] // "none"')"
+_IAR_ANSWER_2=""
 unset ZBUILD_RECORDS_SEEN
 
 cleanup_test_env
