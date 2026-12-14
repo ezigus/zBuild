@@ -220,8 +220,8 @@ assert_eq "[SPEC-11] dispatch[4] stage:pr"             "stage:pr"             "$
 # ─── SPEC-18 (#2271, ADR-068): the outer loop and its rules ──────────────────
 assert_eq "[SPEC-18] [#2433/R4] delivery_loop holds the design-build-test loop, then the lenses (ADR-068 §1)" \
     "build_test_cycle,review_lenses" "${_TPL_CYCLE_STAGES_delivery_loop:-}"
-assert_eq "[#2433/R2] the lenses fail on a medium or worse problem the change introduced" \
-    "medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
+assert_eq "[#2433/R2] the lenses fail on a problem the change introduced, low included (decided 2026-12-14)" \
+    "low medium high critical" "${_TPL_STAGE_FAIL_ON_review_lenses:-}"
 assert_eq "[SPEC-18] a design-build-test loop that does not pass ends the run: only the lenses send it round (ADR-068 §3)" \
     "build_test_cycle" "${_TPL_CYCLE_STOP_RUN_delivery_loop:-}"
 assert_eq "[SPEC-18] a design that still fails ends the run (#2369, ADR-068 §3)" \

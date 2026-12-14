@@ -245,15 +245,18 @@ def fieldval($kn; $key; $val):
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message): owed
 # by every stage (ADR-077, decided with the user 2026-12-14), unless the reply
-# raises a finding about it — a question or a note excuses nothing.
-| ([.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
-    | .fields.about | strings | splits(" +") | select(. != "")] | map({key: ., value: true}) | from_entries) as $found
-| .probs += [($m.due // [])[] | select(. as $d | ($answered[$d] | not) and ($found[$d] | not))
-    | "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it"]
+# raises a finding about it — a question or a note excuses nothing. A finding
+# that does not yet say what it is about (the hold of the stage reads it off its
+# quote) leaves the rest to the take, after the hold (DUE).
+| [.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))] as $fs
+| ([$fs[] | .fields.about | strings | splits(" +") | select(. != "")] | map({key: ., value: true}) | from_entries) as $found
+| [($m.due // [])[] | select(. as $d | ($answered[$d] | not) and ($found[$d] | not))] as $owed
+| (if any($fs[]; (.fields.about | type) != "string") then .due = $owed
+   else .probs += [$owed[] | zb_owed_line] end)
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
-| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
+| (.ops | tojson), "BY \($S.by)", ("LINES " + (.ops | map(.line | tostring) | join(" "))), ("DUE " + ((.due // []) | join(" "))), (if $np > 20 then $p[:20] + ["… and \($np - 20) more"] else $p end)[]
     end
   end'
 
@@ -308,7 +311,7 @@ One that does not hold is given no status: raise a finding of yours instead, in 
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest
-    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
+    _zro_ops="[]"; _zro_probs=""; _ZB_REC_REPLY_LINES=""; _ZB_REC_REPLY_DUE=""; _ZB_REC_REPLY_BY=""; _ZB_REC_LIB_RC=2
     [[ -d "$_file" ]] && { _zro_probs="$_file is a folder: move it aside, then $_ZB_REC_FIX"; return 2; }
     [[ -L "$_file" ]] && { _zro_probs="$_file is not a records file (it is a link: a records file is a plain file): zb_rec_check $_file names why; $_ZB_REC_FIX"; return 2; }
     [[ -e "$_file" && ! -f "$_file" ]] && { _zro_probs="$_file is not a plain file: move it aside, then $_ZB_REC_FIX"; return 2; }
@@ -321,7 +324,7 @@ zb_rec_reply_ops_v() {
     [[ -f "${_rf[0]}" ]] || { _zro_probs="no record rules in $_ZB_REC_RULES"; _ZB_REC_LIB_RC=3; return 2; }
     _res="$(jq "${ZB_REC_RULES_ARGS[@]}" -n -r -c --rawfile zbraw "$_raw" --argjson absent "$_absent" --rawfile mraw /dev/fd/4 --arg st "$5" \
         --arg by "" --arg run "" --argjson try 0 --arg stamp "" --rawfile zbreply /dev/fd/3 \
-        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
+        "$ZB_REC_JQ $_ZB_REC_JQ_RULES $_ZB_REC_JQ_DEFS $_ZB_REC_OWED_JQ $_ZB_REC_REPLY_JQ" "${_rf[@]}" 3<<< "$6" 4<<< "$4" 2>&1)" \
         || { _zro_probs="jq: ${_res//$'\n'/ }"; _ZB_REC_LIB_RC=3; return 2; }
     case "$_res" in
         STAGE) _zro_probs="the stage given is not {by, prefix, creates}: a stage name, its two-letter id_prefix and the kinds it creates"; _ZB_REC_LIB_RC=0; return 2 ;;
@@ -340,8 +343,11 @@ zb_rec_reply_ops_v() {
     _rest="${_rest:${#_ZB_REC_REPLY_BY}+1}"
     _ZB_REC_REPLY_BY="${_ZB_REC_REPLY_BY#BY }"
     IFS= read -r _ZB_REC_REPLY_LINES <<< "$_rest"
-    _zro_probs="${_rest:${#_ZB_REC_REPLY_LINES}+1}"
+    _rest="${_rest:${#_ZB_REC_REPLY_LINES}+1}"
     _ZB_REC_REPLY_LINES="${_ZB_REC_REPLY_LINES#LINES }"
+    IFS= read -r _ZB_REC_REPLY_DUE <<< "$_rest"
+    _zro_probs="${_rest:${#_ZB_REC_REPLY_DUE}+1}"
+    _ZB_REC_REPLY_DUE="${_ZB_REC_REPLY_DUE#DUE }"
     [[ -z "$_zro_probs" ]]
 }
 
@@ -374,6 +380,9 @@ _ZB_REC_HOLD_X=()
 # problems and its soft ones (a line each), then its own fields, joined by a
 # record separator; _zb_rec_hold_split sets them in the shell — one jq a hook,
 # never one a field (ADR-065). A separator in model text is made a space.
+# The line that asks a stage for a status it owes (the reader, and the take
+# after a hold).
+_ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";'
 _ZB_REC_HOLD_JQ='def holdout($x): [(.ops // [] | tojson), ((.hard // []) | join("\n")), ((.soft // []) | join("\n"))] + $x
     | map(tostring | gsub("\u001e"; " ")) | join("\u001e");'
 _zb_rec_hold_split() {
@@ -407,6 +416,16 @@ zb_rec_reply_take() {
             _ZB_REC_HOLD_OPS="$_ops" _ZB_REC_HOLD_HARD="" _ZB_REC_HOLD_SOFT="" _ZB_REC_HOLD_WHY=""
             "$_hold" "$_ops" || { _zb_rec_take_fail "the stage could not hold the reply to its rules: ${_ZB_REC_HOLD_WHY:-it cannot read its own records}"; return 3; }
             _ops="$_ZB_REC_HOLD_OPS"; _probs="$_ZB_REC_HOLD_HARD"; _soft="$_ZB_REC_HOLD_SOFT"
+            [[ -n "$_probs" ]] && _n=1
+        fi
+        # What the reader left owed until each finding said what it is about.
+        if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]]; then
+            _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'
+                ([(.[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
+                  | .fields.about | strings | splits(" +") | select(. != "")), (.[] | select(.op == "answer") | .id)]
+                  | map({key: ., value: true}) | from_entries) as $f
+                | $due | splits(" +") | select(. != "" and ($f[.] | not)) | zb_owed_line' <<< "$_ops")" \
+                || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
             [[ -n "$_probs" ]] && _n=1
         fi
         if (( _n == 0 )) && [[ -n "$_soft" && $_try -eq 1 ]]; then

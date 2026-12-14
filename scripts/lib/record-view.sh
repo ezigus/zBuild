@@ -120,7 +120,9 @@ def stagesel($by; $self; $sv; $m; $dm): . as $v | ($v | map({key: .id, value: .k
 def selowes($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding)) | select(any(.r.statuses[]; .by == $by) | not) | .r.id];
 # The records due its status (#2737): of another stage, of a kind it sees (not
 # a finding), drawn in full: it has given none since their latest change.
-def seldue($by): [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not)) | .r.id];
+# A record of its own open finding is about is not due: the finding is its word on it.
+def seldue($by): ([.[] | select(.r.by == $by and (.r | isfinding) and (.r | isopen)) | .r | f_about[] | strings] | map({key: ., value: true}) | from_entries) as $said
+  | [.[] | select(.how == "full" and .r.by != $by and (.r | isfinding | not) and ($said[.r.id] | not)) | .r.id];
 def selcarries: [.[] | select(.how | IN("full", "index", "done", "closed")) | .r.id];
 # A message over the view (§6): from, to, the records it carries and owes, and
 # each carried record'"'"'s state, kind, stamp and its raiser'"'"'s latest move.

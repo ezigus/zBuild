@@ -288,8 +288,8 @@ ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugin
     "$ZBUILD_STAGES_ROOT/build.yaml" "$ZBUILD_STAGES_ROOT/lens-correctness.yaml"; export ZBUILD_RECORDS_SEEN
 rm -rf "$A"; _A1=$'BUWORK-1: holds — the change does what the issue asks'; _A2=""; _A3=""; _lens correctness
 assert_contains "[LR16] the change record is in the lens's prompt" "$(cat "$_P.1")" "BUWORK-1"
-assert_contains "[LR16] ...and the prompt asks its status on what it sees, by id" "$(cat "$_P.1")" "The records of the kinds you see (change, test) each get your status, by its id:"
-assert_contains "[LR16] ...in the record form" "$(cat "$_P.1")" "<its id>: holds — <why it holds>"
+# (Its status on what it sees is asked in the engine's rules, for every stage:
+#  prompt-contract-every-stage-test.sh E14.)
 assert_eq "[LR16] ...and its status on it is kept in its own records file" "holds" \
     "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 

@@ -110,7 +110,9 @@ assert_contains "[BR0] build's Previous work shows test's record (the engine's o
 
 # ── BR1 ──────────────────────────────────────────────────────────────────────
 printf '%s\n' "$_t1: not-mine — the test is wrong: tests/lock-test.sh reads a stale pid" "fix: test" "" \
-    "$_t2: not-mine — the design must change: no release is asked for" "fix: design-part" > "$FAKE_RECORDS"
+    "$_t2: not-mine — the design must change: no release is asked for" "fix: design-part" "" \
+    "DSLOCK-1: holds — the lock must be released" "" "DSSTEP-1: holds — the step is the one to do" \
+    > "$FAKE_RECORDS"   # its status on each design part it is shown (ADR-077)
 _run
 _ans() { jq -r --arg i "$1" '[.answers[]? | select(.id == $i)][-1] | "\(.state)|\(.fix // "")"' "$A/build-records.json" 2>/dev/null; }
 assert_eq "[BR1] \"the test is wrong\" to test's record is kept as not-mine for the test" "not-mine|test" "$(_ans "$_t1")"

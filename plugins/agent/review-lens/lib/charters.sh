@@ -38,10 +38,11 @@ _rl_lens_job_v() {
     [[ -n "$_rlj" ]]
 }
 
-# ─── _rl_build_lens_prompt <lens> <change> [context] [prefix] [records] [seen] ─
+# ─── _rl_build_lens_prompt <lens> <change> [context] [prefix] [records] ─────────
 # One prompt for ONE lens: its findings, as records under its own prefix
 # (#2679, ADR-077); [records]: its own open findings and those other stages
-# raised about them, drawn by the shared renderer. The severity scale is
+# raised about them, drawn by the shared renderer (its status on each record
+# of the kinds it sees is asked in the engine's rules). The severity scale is
 # defined here, once, for every lens (#2433); each lens's job gives examples.
 # <context> is what the change was FOR — the issue, its SPECs, the planned
 # scope (#1654, #1845 PR #2213): a lens that sees only the change reads engine-set
@@ -49,7 +50,7 @@ _rl_lens_job_v() {
 # The "compare with the issue" paragraph is here, so every lens gets it from one
 # source (#2307).
 _rl_build_lens_prompt() {
-    local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" seen="${6:-}" job="" rf=""
+    local lens="$1" evidence="$2" context="${3:-}" P="${4:-RL}" shown="${5:-}" job="" rf=""
     local _rl_ans=""; [[ -n "$shown" ]] && zb_record_answer_form_v _rl_ans finding
     _rl_lens_job_v job "$lens" || job=""
     zb_record_form_v rf
@@ -155,8 +156,7 @@ holds by writing it again as it is.
 A finding you report again keeps the grade you gave it, unless you quote what changed.
 Answer each raised about yours by its id:
 ${_rl_ans}
-${seen:+$seen
-}$shown
+$shown
 }
 ## What you judge against
 THE CHANGE below names the commit this branch started from and the files it

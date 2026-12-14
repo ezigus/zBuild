@@ -36,6 +36,10 @@
 #   E11 [change]: (#2678 review) every stage that answers findings is shown the
 #                answer lines in one wording (zb_record_answer_form_v), its
 #                fix: line naming the kinds that are not its own
+#   E14 [change]: (decided with the user 2026-12-14) every stage that sees
+#                kinds is told, in the engine's rules, to give its status on
+#                each record of them, in the one wording (zb_record_seen_form_v),
+#                once; a stage that sees none is not
 #   E12 [change]: (ADR-072 §5, decided with the user 2026-12-07) every stage
 #                that answers findings is told it may answer a finding its own
 #                check raised, and that its check decides
@@ -388,6 +392,19 @@ for _s in design build test-author; do
     [[ "$_t12" == *"A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."* ]] || _bad12+="$_s "
 done
 assert_eq "[E12] every stage that answers findings may answer its own check's, which decides" "" "$_bad12"
+
+# ─── E14: every stage that sees kinds is asked their status ────────────────
+_bad14=""
+for _sf in "$REPO_ROOT"/config/stages/*.yaml; do
+    _s="$(basename "$_sf" .yaml)"; _sv14="" _r14="" _r14f="" _w14=""
+    zb_manifest_records_v _sv14 "$_sf" sees 2>/dev/null
+    _stage_block_rules_pair_v _r14 _r14f "$_s" "$TEST_TEMP_DIR/state14" "$_sf" 2>/dev/null
+    zb_record_seen_form_v _w14 "$_sv14"
+    if [[ -z "$_sv14" ]]; then [[ "$_r14" == *"each get your status"* ]] && _bad14+="$_s(sees none, asked) "
+    else _r14="$(tr -s '[:space:]' ' ' <<< "$_r14")"; _w14="$(tr -s '[:space:]' ' ' <<< "$_w14" | sed 's/^ //; s/ $//')"
+        _n14="${_r14//"$_w14"/}"; (( (${#_r14} - ${#_n14}) == ${#_w14} )) || _bad14+="$_s "; fi
+done
+assert_eq "[E14] every stage that sees kinds is asked its status on them, once, in the one wording" "" "$_bad14"
 
 # ─── E13: one call take ────────────────────────────────────────────────────
 _bad13=""

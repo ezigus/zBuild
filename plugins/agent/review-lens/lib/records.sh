@@ -82,7 +82,7 @@ _rl_hold() {
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
     # The template's fail_on, for which findings the lens holds (rl_held).
     local _fo="${ZBUILD_CURRENT_STAGE:-}"; _fo="_TPL_STAGE_FAIL_ON_${_fo//[^A-Za-z0-9_]/_}"
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --slurpfile f "$_src" --arg on " ${!_fo:-} " --arg mraw "${_RL_MSG:-}" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$_RL_HELD_JQ"'
         input as $in | ([inputs] | about_map) as $ab | $in
         | ($f[0] // {records: []}) as $doc
         # The one record a finding is about (audit D5/F22, A2): the quoted
@@ -131,6 +131,15 @@ _rl_hold() {
                   # one overturned is never raised again under its id (audit A2).
                   | .ops += [$o | .fields = $fl | rec_raise($mine) | . + {line: $o.line}] end
             end)
+        # A note is the status of the lens on the record it is about: holds, in
+        # the words of the note, unless the reply answers it or holds a finding about it
+        # (decided with the user 2026-12-14).
+        | ($mraw | try fromjson catch {}) as $m
+        | ([.ops[] | select(.op == "answer") | .id] + [.ops[] | select(.op == "new" and .fields.type != "note") | .fields.about | strings]) as $said
+        | .ops += [.ops[] | select(.op == "new" and .fields.type == "note") | . as $n | .fields.about | strings
+            | select(. as $a | ($said | index([$a]) | not) and ($m.seen[$a] != null))
+            | {op: "answer", id: ., kind: $m.kinds[.], state: "holds", seen: $m.seen[.], of: $m.of[.], after: $m.after[.], text: ($n.text | sub(" — ACCEPTED IF:.*$"; "")), note: {}, line: $n.line}]
+          | .ops |= (reduce .[] as $x ([]; if $x.op == "answer" and any(.[]; .op == "answer" and .id == $x.id) then . else . + [$x] end))
         | holdout([([.quotes[] | "\(.t)\u001f\(.code)\u001f\(.q | gsub("[\n\u001f]"; " "))"] | join("\n"))])' - ${_rf[@]+"${_rf[@]}"} <<< "$1" 2>/dev/null)" || { zb_stage_records_bad ${_rf[@]+"${_rf[@]}"} && _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     _zb_rec_hold_split "$out"
     # Every quote is checked: in the file now, in it before the change (a line
