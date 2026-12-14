@@ -71,7 +71,7 @@ _CALL_RC=0
 print_test_section "C5: an answer to another stage's routed finding (#2679)"
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 LREC="$A/lens-correctness-records.json"; _jid=""
-zb_rec_new_v _jid "$LREC" review-lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
+zb_rec_new_v _jid "$LREC" lens-correctness finding LCCONF 'a missing config file is skipped — ACCEPTED IF: it is refused' \
     '{"type":"finding","severity":"high","introduced":true,"about": "DSSTEP-1", "fix": "design-part","quote":"core/x.sh | x=1"}' > /dev/null
 _FILE_REPLY="" _ANSWER="$_jid: fixed — the config is read now"$'\n\nDSANS5: open — a finding of its own'
 zb_rec_call_take "$REC" "$(zb_rec_message engine design "$_jid" "$_jid" "$REC" "$LREC")" "$ST" "" "the prompt" T1 "$RF" > /dev/null 2>&1; _rc=$?

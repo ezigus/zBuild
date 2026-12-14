@@ -91,6 +91,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$FIXROOT/agent/producer/manifest.yaml"
 
 # frobnicate — a fictitiously-named STAGE (writes a stage result) that declares
 # no summary output. If the derivation onboards it, lint MUST flag the missing
@@ -110,6 +111,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$FIXROOT/agent/frobnicate/manifest.yaml"
 
 # backend-svc — a service that writes no stage result. It deliberately declares
 # no summary; if it were in scope, lint would flag it.
@@ -125,6 +127,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$FIXROOT/tool/backend-svc/manifest.yaml"
 
 # SPEC-4a baseline: snapshot the mechanic BEFORE any lint run, so a mutation
 # during the run below would be caught.

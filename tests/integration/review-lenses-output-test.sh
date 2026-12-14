@@ -56,17 +56,11 @@ review_lenses:
   max_parallel: 6
   on_member_error: continue
 lens-security:
-  roles: [review_lens]
 lens-performance:
-  roles: [review_lens]
 lens-red-team:
-  roles: [review_lens]
 lens-correctness:
-  roles: [review_lens]
 lens-scope:
-  roles: [review_lens]
 lens-sre:
-  roles: [review_lens]
 EOF
 load_template "$TPL"
 

@@ -1,0 +1,108 @@
+# config/stages/lens-red-team.yaml — the red-team review lens (ADR-078): a stage
+# of its own, run by the review-lens plugin; the delivery loop's map runs
+# the lens stages at once.
+id: lens-red-team
+runs: review-lens
+id_prefix: LR
+# ADR-071: the topics of earlier stages' output its prompt's Previous work holds.
+takes:
+  - topic: ask
+    for: "what the change is meant to do"
+  - topic: change
+    for: "the change to review"
+description: |
+  The red-team review lens: one isolated, redacted model call asks this lens's
+  question of the change and writes its findings as records, under its own
+  prefix; a second call tries to knock each finding down. Advisory: it never
+  gates the pipeline by itself.
+
+config:
+  # One outcome (#2366): fail when the lens found a high or critical problem
+  # the change introduced, else pass; otherwise how it failed to finish. No
+  # loop's exit rule names a lens, so a failing lens never gates the pipeline.
+  tier_default: T2
+  # Which lens this stage is: its charter, lenses/<lens>.md.
+  lens: red-team
+  router:
+    # #1654: sized from measured runs. A lens reads around the change
+    # (#2215/#2216); #1846 run 36433206388 had a lens call at 295s against the
+    # old 300s ceiling (#1845's diff-only prompt peaked at 162s).
+    timeout_s: 600
+    max_turns: 20
+
+# ADR-017 §12 (#2507): every model call this stage makes, by name, with its
+# tools in zbuild's words; the provider turns them into its own.
+# It judges: it reads the change, and changes nothing.
+calls:
+  main: [read-files, read-git, web-search, subagents, read-github]
+  # #2552: a second call tries to knock each of the lens's findings down.
+  check: [read-files, read-git, web-search, subagents, read-github]
+# ADR-051 §2: the persona each call runs as: the lens's own call as this
+# lens's persona; the check is not run as it.
+personas:
+  main: red-team
+  check: quality-assurance
+
+results:
+  provides: [review-findings]
+  reader: lib/reader.sh
+# #2679 R2 (ADR-077): the lens's findings are its records, under its prefix;
+# its check call is the validator that closes them.
+records:
+  creates: [finding]
+  sees: []
+  kinds:
+    finding:
+      description: "a problem a review lens found in the change, as that lens judges it; a suspicion it could not confirm; or a question about the issue's words"
+      words:
+        open: "the lens finds the problem"
+        confirmed: "the lens's check finds it can happen"
+        overturned: "the lens's check shows it cannot happen"
+        closed: "the lens's check finds it no longer happens"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      finding:
+        description: "a problem in the change, graded on the lens scale (severity), with its category, whether the change introduced it, what makes it happen (trigger) and what must change (fix)"
+        raise_when: "never: the lens raises it itself"
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
+      suspicion:
+        description: "a problem the lens suspects and could not confirm (proven false), with what would confirm it or rule it out (confirm_by); the stage that can answer it runs that"
+        raise_when: "never: the lens raises it itself"
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?, proven?, confirm_by?]
+      note:
+        description: "a problem the lens does not hold against the change: the code before the change already did it, or it is below the severity the template fails on; it waits on no one and goes on the pull request and the issue for a person"
+        raise_when: "never: the lens makes a finding a note itself"
+        fields: [severity, introduced, about, fix, category?, trigger?, quote?, unchecked?]
+      question:
+        description: "words of the issue that could be read two ways, with the reading the lens assumed"
+        raise_when: "never: the lens raises it itself"
+        fields: [about, fix, quote, unchecked?]
+
+outputs:
+  # #2679 (ADR-077): the result names no topic: the lens's findings are its
+  # records, and go to the stage that creates the kind each names.
+  - id: lens_red_team_result
+    description: "one review lens's verdict on the change; its findings are its records"
+    path: "${artifact_dir}/lens-red-team.json"
+    type: result.json@2
+    format: json
+    required: true
+    primary: true
+  - id: lens_red_team_records
+    description: "the lens's findings, suspicions and questions, under its own prefix"
+    path: "${artifact_dir}/lens-red-team-records.json"
+    type: records.json@2
+    format: json
+    required: false
+  # ADR-055 §9: this stage's statement of what it DID. required:true —
+  # written on every terminal verdict, so absence means something went wrong.
+  - id: lens_red_team_summary
+    description: "the lens's summary"
+    path: "${artifact_dir}/lens-red-team-summary.md"
+    type: review-lens-summary.md@1
+    format: markdown
+    required: true
+    summary: true

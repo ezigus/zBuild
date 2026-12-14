@@ -104,8 +104,9 @@ _cycle_commit_member() {
     local _root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _m _mf
     _manifest_graph_ensure_yaml_get 2>/dev/null || true
     for _m in "${_CYCLE_STAGES[@]}"; do
-        _mf="$(manifest_graph_resolve_member "$_root" "$_m" 2>/dev/null)" || continue
-        if [[ "$(yaml_get "$_mf" "capabilities.produces_commits" 2>/dev/null || true)" == "true" ]]; then
+        # A capability is the code's: the plugin the member's stage file names (ADR-078).
+        zb_stage_plugin_dir_v _mf "$_m" "$_root" 2>/dev/null || continue
+        if [[ "$(yaml_get "$_mf/manifest.yaml" "capabilities.produces_commits" 2>/dev/null || true)" == "true" ]]; then
             printf '%s' "$_m"; return 0
         fi
     done
@@ -251,7 +252,7 @@ _cycle_stage_max_turns_v() {
     declare -F _route_resolve_max_turns >/dev/null 2>&1 || return 0
     declare -F resolve_stage_plugin >/dev/null 2>&1 \
         && _pd="$(resolve_stage_plugin "$_st" 2>/dev/null || true)"
-    _csmt="$(unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE; ZBUILD_CURRENT_STAGE="$_st" ZBUILD_PLUGIN_DIR="$_pd" \
+    _csmt="$(unset ZBUILD_ROUTER_MAX_TURNS_OVERRIDE; ZBUILD_CURRENT_STAGE="$_st" ZBUILD_PLUGIN_DIR="$_pd" ZBUILD_STAGE_FILE="" \
         _route_resolve_max_turns 2>/dev/null || true)"
     [[ "$_csmt" =~ ^[0-9]+$ ]] || _csmt=0
 }

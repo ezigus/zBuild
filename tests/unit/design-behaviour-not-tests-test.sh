@@ -41,6 +41,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 export ZBUILD_RUN_ID="design-behaviour-not-tests" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # ── BT1: design's own prompt ─────────────────────────────────────────────────

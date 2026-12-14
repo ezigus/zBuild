@@ -44,8 +44,8 @@ unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_RECORDS ZBUILD_INPUTS_FLOW 2>/dev/null ||
 export ZBUILD_RUN_ID=run-1 ZBUILD_STAGE_TRY=1
 
 # A plugin tree: a maker whose records file has a name of its own, a map
-# group whose members each write one, and a user with a result named like a
-# records file.
+# whose stages (lens-a, lens-b: one plugin, ADR-078) each write one, and a user
+# with a result named like a records file.
 PR="$TEST_TEMP_DIR/plugins"; mkdir -p "$PR/agent/maker" "$PR/agent/lens" "$PR/agent/user"
 cat > "$PR/agent/maker/manifest.yaml" <<'EOF'
 id: maker
@@ -73,7 +73,7 @@ hooks:
   run: lens_run
 outputs:
   - id: lens_records
-    path: ${artifact_dir}/lens-${el}-records.json
+    path: ${artifact_dir}/lens-records.json
     format: json
     type: records.json@2
     required: true
@@ -96,13 +96,18 @@ outputs:
 EOF
 
 STATE="$TEST_TEMP_DIR/state"; A="$STATE/artifacts"; mkdir -p "$A"
+zb_test_stages "$PR"
+for _el in a b; do
+    sed -e "s/^id: lens$/id: lens-$_el/" -e "s/lens_records/lens_${_el}_records/" -e "s/lens-records/lens-$_el-records/" \
+        "$ZBUILD_STAGES_ROOT/lens.yaml" > "$ZBUILD_STAGES_ROOT/lens-$_el.yaml"
+done
 _TPL_STAGES=(maker lens user)
-_TPL_STAGE_TYPE_lens=map _TPL_MAP_AS_lens=el _TPL_MAP_ELEMENTS_lens="a,b"
+_TPL_STAGE_TYPE_lens=map _TPL_MAP_ELEMENTS_lens="lens-a,lens-b"
 # Made by the writer: the maker's design part, the lens members' files.
 # Written as the repository's stages write them: the file's name is the
 # index's business, the writer checks the stage.
 _p=""; zb_rec_new_v _p "$A/maker \"notes\".json" design design-part DSSTEP "add the flag" > /dev/null
-_la=""; zb_rec_new_v _la "$A/lens-a-records.json" review-lens-tests finding LTTEST "a finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "design-part"}')" > /dev/null
+_la=""; zb_rec_new_v _la "$A/lens-a-records.json" lens-tests finding LTTEST "a finding" "$(jq -cn --arg p "$_p" '{type: "finding", severity: "medium", introduced: true, about: $p, fix: "design-part"}')" > /dev/null
 printf '{"result_contract":2,"verdict":"pass"}' > "$A/user-records.json"
 _rp="$A"
 
@@ -136,7 +141,7 @@ ZBUILD_STAGE_INPUTS="$_idx" ZBUILD_STAGE_RECORDS="$_HL" zb_stage_msg_v _m4 _f4 u
 assert_contains "[RI4] the message carries the design part the user sees" "$(jq -c '.carries // .' <<< "$_m4" 2>/dev/null)" "$_p"
 
 print_test_section "RI5: a records file cut short is listed, and stops the stage"
-printf '{"schema":2,"by":"review-lens-tests","records":[' > "$A/lens-b-records.json"
+printf '{"schema":2,"by":"lens-tests","records":[' > "$A/lens-b-records.json"
 _r5i="" _r5r=""
 _inputs_stage_env user "$PR" "$STATE" > /dev/null 2>&1; _r5i="$ZBUILD_STAGE_INPUTS"; _r5r="$ZBUILD_STAGE_RECORDS"
 assert_contains "[RI5] the dispatch's list holds the file cut short" "$_r5r" "$_rp/lens-b-records.json"

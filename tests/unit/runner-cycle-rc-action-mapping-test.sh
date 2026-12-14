@@ -69,7 +69,6 @@ _drive() {
             [[ -n \"$_word\" ]] && _zbuild_abort \"$_word\"
             return $_rc
         }"
-        _find_plugin_for_stage() { echo "$REPO_ROOT/plugins/agent/build"; }
         runner_read_stage_verdict() { echo "request_changes"; }
         # #1850: the leaf contract check reads the reason channel too, which
         # would report this stub's missing result; stub it with the verdict.

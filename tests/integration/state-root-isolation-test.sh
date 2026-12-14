@@ -65,8 +65,8 @@ export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 # HEAD then `git clean`-ed, which would wipe an untracked overlay) — see below.
 OVERLAY_REPO="$(setup_git_temp_repo tpl-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build"  "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build"  "agent" 0 "" >/dev/null
 
 # The "real" user home whose default root is the parent tree we must protect.
 HOME_DIR="$TEST_TEMP_DIR/home"; mkdir -p "$HOME_DIR/.zbuild"
@@ -93,6 +93,7 @@ run_nested() {
     local run_id="$1"; shift
     set +e
     # #1270: CWD = overlay repo so the resolver finds the fixture.
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
     ( cd "$OVERLAY_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL \
         -u ZBUILD_STATE_FILE  \
         ZBUILD_STATE_ROOT="$FENCE" \
@@ -185,6 +186,7 @@ E_REPO="$(setup_git_temp_repo tpl-overlay-repo-e)"
 install_template_overlay "$E_REPO" runner-state-dir-minimal
 set +e
 # #1270: CWD = overlay repo so the resolver finds the fixture.
+zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
 ( cd "$E_REPO" && env -u ZBUILD_STATE_DIR -u ZBUILD_EVENTS_DIR -u ZBUILD_EVENTS_JSONL \
     -u ZBUILD_STATE_FILE  -u ZBUILD_STATE_ROOT \
     ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
@@ -229,6 +231,7 @@ fi
 # runner must therefore land under that fence — NOT the real parent tree.
 # Assert the parent's latest + state + events are unchanged after the stage.
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 
 # Isolate the stage's own event bus / artifacts away from the parent tree.
@@ -277,7 +280,7 @@ F_OUT="$STAGE_ARTIFACTS/test-results.json"
 # parent-untouched assertions pass hollowly, #913).
 NESTED_LOG="$TEST_TEMP_DIR/f-nested-runner.log"
 NESTED_STATE_COPY="$TEST_TEMP_DIR/f-nested-state.json"
-F_CMD="ZBUILD_PLUGINS_ROOT='$PLUGINS_ROOT' ZBUILD_EVENT_SCHEMA='$REPO_ROOT/config/event-schema.json' ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn ZBUILD_VISION_GATE=off ZBUILD_RUN_ID='nested-suite' bash '$RUNNER' --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal > '$NESTED_LOG' 2>&1 || true; _nsroot=\"\$(dirname \"\$ZBUILD_STATE_ROOT\")\"; _ns=\"\$(find \"\$_nsroot\" -path '*/issues/*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; [ -n \"\$_ns\" ] || _ns=\"\$(find \"\$_nsroot\" -path '*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; cp \"\$_ns\" '$NESTED_STATE_COPY' 2>/dev/null || true; echo suite-ok"
+F_CMD="ZBUILD_PLUGINS_ROOT='$PLUGINS_ROOT' ZBUILD_STAGES_ROOT='$ZBUILD_STAGES_ROOT' ZBUILD_EVENT_SCHEMA='$REPO_ROOT/config/event-schema.json' ZBUILD_CYCLES_ENABLED=0 ZBUILD_CONTRACT_VALIDATOR=warn ZBUILD_VISION_GATE=off ZBUILD_RUN_ID='nested-suite' bash '$RUNNER' --issue "$_ZB_ID" --no-resume --template runner-state-dir-minimal > '$NESTED_LOG' 2>&1 || true; _nsroot=\"\$(dirname \"\$ZBUILD_STATE_ROOT\")\"; _ns=\"\$(find \"\$_nsroot\" -path '*/issues/*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; [ -n \"\$_ns\" ] || _ns=\"\$(find \"\$_nsroot\" -path '*/runs/nested-suite/pipeline-state.json' -print 2>/dev/null | sort | sed -n 1p)\"; cp \"\$_ns\" '$NESTED_STATE_COPY' 2>/dev/null || true; echo suite-ok"
 
 set +e
 # #1268: _test_run_inner is a shell FUNCTION — invoke it in a subshell with

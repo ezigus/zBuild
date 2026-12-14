@@ -38,7 +38,7 @@ printf '#!/usr/bin/env bash\nexit 0\n' > "$TEST_TEMP_DIR/bin/claude"; chmod +x "
 # _stub_stage <id> <role> <outcome> <reason> <rc> — a stage that ends <outcome>.
 _stub_stage() {
     local dir="$PLUGINS_ROOT/agent/$1" fn="${1//-/_}_run"
-    rm -rf "$dir"; mock_plugin_factory "$1" agent 0 "" "$2" >/dev/null
+    rm -rf "$dir"; mock_plugin_factory "$1" agent 0 "" >/dev/null
     cat > "$dir/plugin.sh" <<PLUG
 $fn() {
     local state_dir; state_dir="\$(dirname "\$2")"; mkdir -p "\$state_dir/artifacts"

@@ -62,6 +62,8 @@ export ZBUILD_RUN_ID="ta-reply-form" ZBUILD_STAGE_TRY=1 ZBUILD_EVENT_SCHEMA="$RE
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh" >/dev/null 2>&1
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 set +e
 
 R="$TEST_TEMP_DIR/repo"; A="$TEST_TEMP_DIR/art"; mkdir -p "$R/scripts" "$R/tests/unit" "$A"
@@ -148,7 +150,7 @@ _ta_check "$D" "$R" T2 "$A"
 assert_eq "[TR6] ...and such a finding is taken" "validator:cleanup" "$(_rec '[.records[] | select(.fields.check == "validator:cleanup" and .state == "open")][0].fields.check')"
 
 # ── TR4 ──────────────────────────────────────────────────────────────────────
-( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" review-lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
+( source "$REPO_ROOT/scripts/lib/record-file.sh"; zb_rec_new_v _tf "$A/lens-tests-records.json" lens-tests finding LTTEST "flag-test checks nothing" '{"type":"finding","severity":"medium","introduced":true,"about": "DSSTEP-1", "fix": "test"}' >/dev/null )
 _r="$(_take $'LTTEST-1: fixed — it checks the kept value now\n\nLOOP_COMPLETE')"
 assert_eq "[TR4] an answer to a lens's finding does not stop the take" "0|" "$_r"
 assert_eq "[TR4] ...it is in test-author's records, where the lens's check reads it" "fixed|it checks the kept value now" \

@@ -37,7 +37,6 @@ defaults:
 flow:
   - one
 one:
-  roles: [r]
   router:
     $1: $2
 YAML

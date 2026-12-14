@@ -75,6 +75,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/noartifact/manifest.yaml"
 cat > "$A3_PLUGINS/agent/noartifact/plugin.sh" <<'EOF'
 noartifact_run() {
     # Intentionally does NOT write artifacts/intake-findings.json
@@ -108,6 +109,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/agent/security-lens/manifest.yaml"
 cat > "$A3_PLUGINS/agent/security-lens/plugin.sh" <<'EOF'
 sl_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -135,6 +137,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$A3_PLUGINS/tool/output/manifest.yaml"
 cat > "$A3_PLUGINS/tool/output/plugin.sh" <<'EOF'
 out_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -160,6 +163,7 @@ install_template_overlay "$OVERLAY_REPO" artifact-contract-minimal
 # Runner is expected to fail (non-zero) on contract violation, but the
 # behaviour under test is event emission, not the exit code itself. Tolerate
 # non-zero with `|| true` rather than capturing an unused rc.
+zb_test_end_stages "$A3_PLUGINS"   # release and persist run (ADR-078 §3)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
     ZBUILD_STATE_DIR="$A3_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -249,6 +253,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$B_PLUGINS/agent/noartifact-nopaths/manifest.yaml"
 cat > "$B_PLUGINS/agent/noartifact-nopaths/plugin.sh" <<'EOF'
 noartifact_nopaths_run() {
     _d="${ZBUILD_ARTIFACT_DIR:-$(dirname "${2:-/tmp/x}")/artifacts}"
@@ -263,6 +268,7 @@ cp "$A3_PLUGINS/tool/output/manifest.yaml"        "$B_PLUGINS/tool/output/"
 cp "$A3_PLUGINS/tool/output/plugin.sh"            "$B_PLUGINS/tool/output/"
 
 # Same as A3 above: assertion is event-based, exit code is not under test.
+zb_test_end_stages "$B_PLUGINS"   # release and persist run (ADR-078 §3)
 ( cd "$OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$B_PLUGINS" \
     ZBUILD_STATE_DIR="$B_STATE_DIR" \
     ZBUILD_EVENTS_DIR="$B_EVENTS_DIR" \

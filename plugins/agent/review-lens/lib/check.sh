@@ -60,11 +60,12 @@ EOF
 _rl_check_v() {
     local lens="$1" rec="$2" change="$3" px="$4" tier="${5:-T2}" open="" msg="" shown="" prompt rc=0
     _RL_CHECK_RC=0; _RL_CHECK_NOTE=""; _RL_KNOCKED=0
+    local by="${by:-}"; [[ -n "$by" ]] || _rl_by_v by "$lens"
     [[ -s "$rec" ]] || return 0
     open="$(jq "${ZB_REC_RULES_ARGS[@]}" -r "$ZB_REC_JQ"'[.records[]? | select(rec_isfinding and .fields.type != "question" and (.fields.unchecked // "") == "" and rec_live) | .id] | join(" ")' "$rec" 2>/dev/null)"
     [[ -n "$open" ]] || return 0
     local -a fs=("${_RL_FILES[@]:-$rec}")
-    msg="$(zb_rec_message engine "review-lens-$lens" "$open" "" "${fs[@]}" 2>/dev/null)" \
+    msg="$(zb_rec_message engine "$by" "$open" "" "${fs[@]}" 2>/dev/null)" \
         && shown="$(zb_rec_render_prompt "$msg" "${fs[@]}" 2>/dev/null)" || shown=""
     if [[ -z "$shown" ]] || ! prompt="$(stage_prompt_compose_parts --fresh "$(_rl_check_prompt "$shown" "$change")")"; then
         _RL_CHECK_NOTE="the check could not be run: its prompt could not be composed"
@@ -74,7 +75,7 @@ _rl_check_v() {
     stage_signal_begin _review_lens_interrupt_handler
     # ADR-051 §5: the call the manifest names `check`, as its persona.
     _RL_REC="$rec" _RL_OPEN="$open"
-    ZBUILD_ROUTE_CALL=check zb_rec_call_take "$rec" "$msg" "{\"by\":\"review-lens-$lens\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \
+    ZBUILD_ROUTE_CALL=check zb_rec_call_take "$rec" "$msg" "{\"by\":\"$by\",\"prefix\":\"$px\",\"creates\":[\"finding\"],\"closes\":true}" \
         _rl_check_hold "$prompt" "${_RL_CHECK_TIER:-$tier}" > /dev/null 2>&1 || rc=$?
     stage_signal_end
     if [[ "${_rl_interrupted:-0}" == 1 ]]; then _RL_CHECK_RC=130; return 0; fi

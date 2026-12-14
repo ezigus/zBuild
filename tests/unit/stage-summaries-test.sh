@@ -100,6 +100,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/tool/ss-gate/manifest.yaml"
 printf 'ssg_run() { return 0; }\n' > "$PROOT/tool/ss-gate/plugin.sh"
 
 cat > "$PROOT/tool/ss-second/manifest.yaml" <<'EOF'
@@ -124,6 +125,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/tool/ss-second/manifest.yaml"
 printf 'sss_run() { return 0; }\n' > "$PROOT/tool/ss-second/plugin.sh"
 
 cat > "$PROOT/agent/ss-lens/manifest.yaml" <<'EOF'
@@ -148,6 +150,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/agent/ss-lens/manifest.yaml"
 printf 'ssl_run() { return 0; }\n' > "$PROOT/agent/ss-lens/plugin.sh"
 
 cat > "$PROOT/tool/ss-plain/manifest.yaml" <<'EOF'
@@ -166,6 +169,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/tool/ss-plain/manifest.yaml"
 printf 'ssp_run() { return 0; }\n' > "$PROOT/tool/ss-plain/plugin.sh"
 
 _TPL_STAGES=(ss-gate ss-second ss-lens ss-plain)
@@ -337,6 +341,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$LINTDIR/manifest.yaml"
 printf 'ssd_run() { return 0; }\n' > "$LINTDIR/plugin.sh"
 
 _lint_out="$(ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/lintfix/plugins" \
@@ -379,6 +384,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$UNCDIR/manifest.yaml"
 printf 'ssu_run() { return 0; }\n' > "$UNCDIR/plugin.sh"
 
 _unc_out="$(ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/uncfix/plugins" ZBUILD_LINT_UNCONSUMED=1 \

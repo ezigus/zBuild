@@ -13,10 +13,7 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
   - id: build
     gate: auto
-    roles: [builder]
   - id: test
     gate: auto
-    roles: [tester]

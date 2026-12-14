@@ -98,7 +98,7 @@ printf '{"schema_version":1,"run_id":"lens-live","issue":0}\n' > "$SD/pipeline-s
 export ZBUILD_STATE_DIR="$SD" ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_REPO_ROOT="$TGT"
 export ZBUILD_STAGE_INPUTS="$SD/stage-inputs/review-lens.json"
 export ZBUILD_PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
-export ZBUILD_CURRENT_STAGE="review-lens" ZBUILD_REVIEW_LENS_ID="correctness"
+export ZBUILD_CURRENT_STAGE="lens-correctness"
 export ZBUILD_EVENTS_DIR="$SD/events" ZBUILD_EVENTS_JSONL="$SD/events/events.jsonl"
 export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"   # the router refuses a run with no event log

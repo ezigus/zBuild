@@ -49,6 +49,8 @@ stage_result_write "$A/build-summary.json" unusable "design_steps_not_done" \
 # are records, drawn for people with R6), as test's writer writes it.
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 _test_write_result "$A/test-results.json" fail exited 1 950 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"tests/integration/claim-release-on-exit-test.sh","reason":"x","points_at":[],"finished":true,"checks":[{"check":"[C7] the claim is released","detail":"expected 0, got 1"}]}]' >/dev/null 2>&1
 # test's records, by test's writer; the run then saves its state (the saved copy).

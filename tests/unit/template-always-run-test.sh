@@ -38,8 +38,9 @@ print_test_section "[SPEC-1][change] simple.yaml declares always_run: release"
 load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
 assert_eq "[SPEC-1] _TPL_ALWAYS_RUN is [release persist], in that order" \
     "release persist" "${_TPL_ALWAYS_RUN[*]}"
-assert_eq "[SPEC-1] release resolves by role, not by directory" \
-    "teardown" "${_TPL_STAGE_ROLES_release:-<unset>}"
+# ADR-078: roles are gone; the stage's file names the plugin it runs.
+assert_eq "[SPEC-1] release runs the teardown plugin, by its stage file, not by directory" \
+    "teardown" "$(awk '/^runs:/ { print $2; exit }' "$REPO_ROOT/config/stages/release.yaml")"
 assert_eq "[SPEC-1] release carries its own timeout_s" \
     "30" "${_TPL_STAGE_ROUTER_TIMEOUT_release:-<unset>}"
 
@@ -75,7 +76,6 @@ _write_tpl "$_tpl_none" 'flow:
 
 alpha:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 '
@@ -99,7 +99,6 @@ always_run:
 
 alpha:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 '
@@ -107,28 +106,34 @@ _rc=0
 load_template "$_tpl_bad" >/dev/null 2>&1 || _rc=$?
 assert_exit_code "[SPEC-4] undefined always_run member is refused" "1" "$_rc"
 
-# A section with no roles: is equally unusable — the runner resolves by role.
-_tpl_noroles="$TEST_TEMP_DIR/noroles.yaml"
-_write_tpl "$_tpl_noroles" 'flow:
+# A member the run cannot run (no stage file, so no plugin) is refused before
+# the run starts, as a section with no roles: was (ADR-078: roles are gone). At
+# the run's end it would only be an event, after nothing was released or saved.
+# shellcheck source=../../core/pipeline/dispatch.sh
+source "$REPO_ROOT/core/pipeline/dispatch.sh"
+# shellcheck source=../../core/pipeline/runner.sh
+source "$REPO_ROOT/core/pipeline/runner.sh"
+export ZBUILD_STAGES_ROOT="$TEST_TEMP_DIR/stages"; mkdir -p "$ZBUILD_STAGES_ROOT" "$TEST_TEMP_DIR/plugins/tool/alpha"
+printf 'id: alpha\nname: A\nkind: tool\nversion: 0.0.1\nhooks:\n  run: alpha_run\n' > "$TEST_TEMP_DIR/plugins/tool/alpha/manifest.yaml"
+printf 'id: alpha\nruns: alpha\n' > "$ZBUILD_STAGES_ROOT/alpha.yaml"
+_tpl_nofile="$TEST_TEMP_DIR/nofile.yaml"
+_write_tpl "$_tpl_nofile" 'flow:
   - alpha
 
 always_run:
-  - bare
+  - ar-ghost
 
 alpha:
   gate: auto
-  roles: [intake]
-  io:
-    destinations: [file]
 
-bare:
+ar-ghost:
   gate: auto
-  io:
-    destinations: [file]
 '
-_rc=0
-load_template "$_tpl_noroles" >/dev/null 2>&1 || _rc=$?
-assert_exit_code "[SPEC-4] always_run member with no roles: is refused" "1" "$_rc"
+load_template "$_tpl_nofile" >/dev/null 2>&1 || true
+_flow=(alpha); _rc=0
+_out="$(_runner_validate_leaf_resolvability _flow "$TEST_TEMP_DIR/plugins" 2>&1)" || _rc=$?
+assert_exit_code "[SPEC-4] an always_run member with no stage file refuses the run before it starts" "1" "$_rc"
+assert_contains "[SPEC-4] ...naming it" "$_out" "stage ar-ghost has no stage file"
 
 # ─── [SPEC-5][change] order is preserved, and both list forms parse ─────────
 # Order matters: ADR-059 §3 puts `persist` after `release` deliberately, so that
@@ -144,19 +149,16 @@ $2
 
 alpha:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 
 first:
   gate: auto
-  roles: [teardown]
   io:
     destinations: [file]
 
 second:
   gate: auto
-  roles: [test]
   io:
     destinations: [file]
 "
@@ -206,62 +208,35 @@ assert_eq "[SPEC-6] old-shape overlay still gets always_run from its base" \
     "release persist" "${_TPL_ALWAYS_RUN[*]}"
 assert_eq "[SPEC-6] and its own single stage, not the base's flow" \
     "1" "${#_TPL_STAGES[@]}"
-assert_eq "[SPEC-6] the release role survives the old-shape path" \
-    "teardown" "${_TPL_STAGE_ROLES_release:-<unset>}"
 
-# ─── [SPEC-7][change] both roles: list forms, like every other stage ────────
-# `_tpl_parse_stages_v2` accepts inline AND block form, so an always-run section
-# modelled on a flow stage — which is what a template author will write — must
-# work too. The first cut accepted only the inline form; a block-form section
-# then hit the fail-closed "declares no roles:" refusal, which is a confusing
-# way to say "unsupported syntax".
-print_test_section "[SPEC-7][change] roles: parses in block form as well as inline"
+# ─── [SPEC-7][change] roles: is refused on an always-run section too ─────────
+# ADR-078: roles are gone; a template that gives a stage roles: is refused,
+# in block form and inline, on an always-run section as on a flow stage.
+print_test_section "[SPEC-7][change] roles: on an always-run section is refused, in both forms"
 
-_tpl_block_roles="$TEST_TEMP_DIR/blockroles.yaml"
-_write_tpl "$_tpl_block_roles" 'flow:
+for _form in block inline; do
+    _tpl_roles="$TEST_TEMP_DIR/roles-$_form.yaml"
+    if [[ "$_form" == block ]]; then _rl=$'  roles:\n    - teardown'; else _rl='  roles: [teardown]'; fi
+    _write_tpl "$_tpl_roles" "flow:
   - alpha
 
 always_run:
-  - blockform
-  - inlineform
+  - withroles
 
 alpha:
   gate: auto
-  roles: [intake]
   io:
     destinations: [file]
 
-blockform:
+withroles:
   gate: auto
-  roles:
-    - teardown
-  router:
-    timeout_s: 12
+$_rl
   io:
     destinations: [file]
-
-inlineform:
-  gate: auto
-  roles: [persist]
-  router:
-    timeout_s: 13
-  io:
-    destinations: [file]
-'
-_rc=0
-load_template "$_tpl_block_roles" >/dev/null 2>&1 || _rc=$?
-assert_exit_code "[SPEC-7] a block-form roles: section loads" "0" "$_rc"
-assert_eq "[SPEC-7] block-form roles: is captured" \
-    "teardown" "${_TPL_STAGE_ROLES_blockform:-<unset>}"
-assert_eq "[SPEC-7] and timeout_s after it still parses" \
-    "12" "${_TPL_STAGE_ROUTER_TIMEOUT_blockform:-<unset>}"
-# #2042: the SPEC says BOTH list forms. Asserting only the block form left the
-# inline form — for an always-run section, which is the case this SPEC is about
-# — unverified, so a regression there would have passed. `alpha` above uses the
-# inline form but is a FLOW stage, which is a different parse path.
-assert_eq "[SPEC-7] inline-form roles: is captured on an always-run section too" \
-    "persist" "${_TPL_STAGE_ROLES_inlineform:-<unset>}"
-assert_eq "[SPEC-7] and its timeout_s parses as well" \
-    "13" "${_TPL_STAGE_ROUTER_TIMEOUT_inlineform:-<unset>}"
+"
+    _rc=0; _out="$(load_template "$_tpl_roles" 2>&1)" || _rc=$?
+    assert_exit_code "[SPEC-7] a $_form-form roles: on an always-run section is refused" "1" "$_rc"
+    assert_contains "[SPEC-7] ...saying roles are gone" "$_out" "roles"
+done
 
 print_test_results

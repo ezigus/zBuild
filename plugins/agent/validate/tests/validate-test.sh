@@ -24,7 +24,7 @@
 # SPEC-21: dry-run writes result_contract=2, verdict=healthy, disposition=complete,
 #          reason present, data={}; schema_version absent
 # SPEC-22: manifest outputs validate_result with primary: true
-# SPEC-23: manifest provides.role declares validate_agent
+# SPEC-23: the validate stage runs the validate plugin (was provides.role: validate_agent; ADR-078)
 # SPEC-24: manifest provides.events declares exactly validate.input.missing
 #          and validate.probe.failed
 # SPEC-25: manifest hooks block declares only run (no cleanup hook)
@@ -58,7 +58,7 @@ export ZBUILD_ISSUE="$_ZB_ID"
 export ZBUILD_HEALTH_CHECK_URL="http://127.0.0.1:9/health"
 
 PLUGIN_FILE="$REPO_ROOT/plugins/agent/validate/plugin.sh"
-_MANIFEST="$REPO_ROOT/plugins/agent/validate/manifest.yaml"
+_MANIFEST="$REPO_ROOT/config/stages/validate.yaml"
 
 # Source the validate agent plugin
 # shellcheck source=../../../../plugins/agent/validate/plugin.sh
@@ -252,7 +252,7 @@ _v2_run() {
 # SPEC-15: manifest provides block carries result_contract: 3 (#2366)
 # ---------------------------------------------------------------------------
 _s15_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'result_contract:.*3' <<< "$_s15_provides"; then
     assert_pass "[SPEC-15] manifest provides block carries result_contract: 3 (#2366)"
 else
@@ -341,17 +341,9 @@ else
         "${_s22_stanza:-absent}"
 fi
 
-# ---------------------------------------------------------------------------
-# SPEC-23: manifest provides.role declares validate_agent (#1704)
-# ---------------------------------------------------------------------------
-_s23_provides="$(awk '/^provides:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
-if grep -q 'role:[[:space:]]*validate_agent' <<< "$_s23_provides"; then
-    assert_pass "[SPEC-23] manifest provides.role declares validate_agent"
-else
-    assert_fail "[SPEC-23] manifest provides.role must declare validate_agent under provides: block" \
-        "${_s23_provides:-absent}"
-fi
+
+# SPEC-23: the validate stage runs the validate plugin (was provides.role; roles are gone, ADR-078)
+assert_eq "[SPEC-23] the validate stage's file runs the validate plugin" "validate" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/validate.yaml")"
 
 # ---------------------------------------------------------------------------
 # SPEC-24: manifest provides.events declares exactly validate.input.missing
@@ -359,7 +351,7 @@ fi
 # ---------------------------------------------------------------------------
 _s24_events="$(awk \
     '/events:/{f=1;next} f && /^[[:space:]]*-/{print;next} f && /^[^[:space:]-]/{exit}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'validate\.input\.missing' <<< "$_s24_events" && \
    grep -q 'validate\.probe\.failed' <<< "$_s24_events"; then
     assert_pass "[SPEC-24] manifest provides.events declares validate.input.missing and validate.probe.failed"
@@ -376,7 +368,7 @@ assert_eq "[SPEC-24] manifest provides.events total list length is exactly 2" "2
 # SPEC-25: manifest hooks block declares only run — no cleanup hook (#1829)
 # ---------------------------------------------------------------------------
 _s25_hooks="$(awk '/^hooks:/{f=1;next} f && /^[^[:space:]]/{exit} f{print}' \
-    "$_MANIFEST" 2>/dev/null || true)"
+    "$REPO_ROOT/plugins/agent/validate/manifest.yaml" 2>/dev/null || true)"
 if grep -q 'run:' <<< "$_s25_hooks"; then
     assert_pass "[SPEC-25] manifest hooks block declares run hook"
 else

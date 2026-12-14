@@ -58,12 +58,10 @@ mock_plugin_factory "test"   "tool"  0 >/dev/null
 # `plugin.cleanup.absent`, returns 0 (#1823: rc is binary), and the stage is a
 # no-op rather than a witness.
 # Re-emit the manifest rather than appending: `cleanup:` has to sit inside the
-# contiguous `hooks:` block, and mock_plugin_factory already wrote `requires:`
-# after it. #1850/#2366: the re-emitted manifest keeps the factory's declaration —
+# contiguous `hooks:` block. #1850/#2366: it keeps the factory's declaration —
 # result_contract 3 and a JSON primary each run hook below writes.
 for _spec in "agent/intake:intake:intake_cleanup" "agent/build:build:build_cleanup" "tool/test:test:test_cleanup"; do
-    _dir="${_spec%%:*}"; _rest="${_spec#*:}"; _id="${_rest%%:*}"; _fn="${_rest#*:}"
-    _kind="${_dir%%/*}"
+    _dir="${_spec%%:*}"; _rest="${_spec#*:}"; _id="${_rest%%:*}"; _fn="${_rest#*:}"; _kind="${_dir%%/*}"
     cat > "$PLUGINS_ROOT/$_dir/manifest.yaml" <<EOF
 id: $_id
 name: Test $_id
@@ -85,6 +83,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$PLUGINS_ROOT/$_dir/manifest.yaml"
 done
 
 # Stubs: run honours env-driven rc/sleep; cleanup records "<stage>:<scope>".

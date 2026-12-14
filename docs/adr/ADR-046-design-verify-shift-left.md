@@ -1,6 +1,6 @@
 # ADR-046 — Design-verify shift-left: a mechanical structural gate PRE-build
 
-**Status:** Accepted (2026-07-03, issue #1218, EPIC #1216); amended 2026-11-09 (#2508: C1 SCOPE and C4 CHANGE-HAS-TESTFILE are removed — design names no files, ADR-069 §11)
+**Status:** Accepted (2026-07-03, issue #1218, EPIC #1216); amended 2026-11-09 (#2508: C1 SCOPE and C4 CHANGE-HAS-TESTFILE are removed — design names no files, ADR-069 §11); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 
 **Amended:** 2026-08-12 (#1768, ADR-055 §1) — the `source: artifacts` prescription for `prior_gate_feedback` is retired. The cross-cycle feedback edge is now an ordinary name-matched input, made legal by ADR-055 §1.3 (a declared `route_back` edge legalises a backwards data edge) rather than by an untyped read of the shared artifact directory. The *reasoning* below stands unchanged and was correct — this edge genuinely is not `cycle_feedback`; only the mechanism changes. ADR-055 did not enumerate `source: artifacts` at all, so this ADR was its sole specification and the two documents disagreed until now.
 
@@ -167,3 +167,7 @@ same date; ADR-068 §1–§3). The checks still run no model and execute nothing
 ## Amendment 2026-11-09 (#2508) — C1 and C4 are removed
 
 Design names no files (ADR-069 §11, ADR-030 §8). C1 SCOPE (a ```scope block) and C4 CHANGE-HAS-TESTFILE (a test file for a code SPEC) are gone, with the later C8 (each listed test file in a test folder). C5 WIRING keeps its rule that a WIRING file is no test, now read from the test folders. Design's checks add one: an `UNCLEAR:` line must be `UNCLEAR: <id> | <the question> | <what it assumed>` (ADR-069 §12).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

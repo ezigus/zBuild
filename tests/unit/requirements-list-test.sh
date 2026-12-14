@@ -83,7 +83,7 @@ source "$REPO_ROOT/scripts/lib/earlier-output.sh"
 assert_eq "[Q1] after a goal run, later stages find no requirement list" "" "$(earlier_requirements "$ARTIFACT_DIR" 2>/dev/null)"
 rm -f "$ARTIFACT_DIR/intake-result.json" "$_REQ"   # the next checks hand their own lists
 
-_out="$(awk '/^outputs:/{o=1;next} o&&/^[a-z_]+:/{exit} o' "$PLUGIN_DIR/manifest.yaml")"
+_out="$(awk '/^outputs:/{o=1;next} o&&/^[a-z_]+:/{exit} o' "$REPO_ROOT/config/stages/intake.yaml")"
 assert_contains "[Q1] intake declares its records output" "$_out" '- id: intake_records'
 assert_contains "[Q1] at artifacts/intake-records.json, a records file" "$_out" 'path: "${artifact_dir}/intake-records.json"'
 assert_contains "[Q1] ...of records.json@2" "$_out" 'type: records.json@2'
@@ -115,6 +115,7 @@ assert_eq "[Q2] ...and the evidence apart" "scripts/x.sh | two" "$(acceptance_sp
 # ─── Q3: design's checks (#2369; were the design-gate stage) ─────────────────
 print_test_section "Q3: design's checks fail a requirement no SPEC covers"
 # shellcheck source=../../plugins/agent/design/lib/checks.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/lib/checks.sh"
 _ROOT="$TEST_TEMP_DIR/repo"; mkdir -p "$_ROOT/scripts"
 printf 'one\ntwo\nthree\n' > "$_ROOT/scripts/x.sh"
@@ -202,6 +203,7 @@ assert_contains "[Q5] and says the list is what to judge" "$_P5" "For every requ
 # ─── Q6: issue-acceptance ────────────────────────────────────────────────────
 print_test_section "Q6: issue-acceptance judges the list"
 # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
+export ZBUILD_CURRENT_STAGE=issue-acceptance   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
 route_to_model() { printf '%s' "$2" > "$_PROMPT"; printf 'VERDICT: pass\nREASON: ok\n'; return 0; }
 resolve_tier() { printf 'T2'; }

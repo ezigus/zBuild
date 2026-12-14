@@ -63,6 +63,8 @@ outputs:
     type: text
     required: false
 EOF
+zb_test_stage_of "$PDIR/manifest.yaml"
+zb_test_stage_of "$PDIR/manifest.yaml"
 cat > "$PDIR/plugin.sh" <<'EOF'
 cs_run() {
     local a="${ZBUILD_ARTIFACT_DIR}"

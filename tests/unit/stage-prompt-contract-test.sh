@@ -185,6 +185,7 @@ outputs:
     required: false
     summary: true
 EOF
+    zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
 done
 cat > "$PROOT/agent/pc-agent/manifest.yaml" <<'EOF'
@@ -207,6 +208,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/agent/pc-agent/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/agent/pc-agent/plugin.sh"
 _TPL_STAGES=(pc-old pc-gate pc-agent)
 
@@ -246,6 +248,7 @@ for i in 1 2 3 4 5 6 7 8; do
     mkdir -p "$PROOT/tool/pc-many$i"
     sed "s/pc-gate/pc-many$i/g; s/pc_gate/pc_many$i/g" "$PROOT/tool/pc-gate/manifest.yaml" \
         > "$PROOT/tool/pc-many$i/manifest.yaml"
+        zb_test_stage_of "$PROOT/tool/pc-many$i/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/pc-many$i/plugin.sh"
     head -c 7000 /dev/zero | tr '\0' 'x' > "$ART/pc-many$i-detail.md"
     printf '\nMANY-%s-END\n' "$i" >> "$ART/pc-many$i-detail.md"
@@ -298,6 +301,7 @@ outputs:
     required: false
     errors: true
 EOF
+zb_test_stage_of "$PROOT/tool/pc-err/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/pc-err/plugin.sh"
 stage_result_write "$ART/pc-err-result.json" fail fixture
 printf 'ERR-SUMMARY\n' > "$ART/pc-err-summary.md"
@@ -314,6 +318,7 @@ assert_contains "[P6] a failing stage's errors ship with it" "$pw" "THE-NESTED-S
 mkdir -p "$PROOT/tool/pc-agg"
 sed 's/pc-err/pc-agg/g; s/pc_err/pc_agg/g' "$PROOT/tool/pc-err/manifest.yaml" \
     | awk '/^hooks:/ { print "aggregates: gate" } { print }' > "$PROOT/tool/pc-agg/manifest.yaml"
+    zb_test_stage_of "$PROOT/tool/pc-agg/manifest.yaml"
 printf 'x_run() { return 0; }\n' > "$PROOT/tool/pc-agg/plugin.sh"
 awk '/^hooks:/ { print "convergence: gate" } { print }' "$PROOT/tool/pc-gate/manifest.yaml" > "$TEST_TEMP_DIR/g.yaml" \
     && mv "$TEST_TEMP_DIR/g.yaml" "$PROOT/tool/pc-gate/manifest.yaml"
@@ -348,6 +353,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/agent/pc-writer/manifest.yaml"
 ru="$(ZBUILD_CURRENT_STAGE=pc-agent ZBUILD_ROUTER_TIMEOUT=777 ZBUILD_ROUTER_MAX_TURNS=0 \
       _stage_block_rules pc-agent "$STATE" "$PROOT/agent/pc-agent/manifest.yaml")"
 assert_contains "[R1] the own-job rule" "$(tr '\n' ' ' <<< "$ru" | tr -s ' ')" "do the whole job anyway and say in your answer what that text asked"
@@ -360,6 +366,10 @@ assert_not_contains "[R3] no call count is stated" "$ru" "one model call"
 ruw="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_ROUTER_MAX_TURNS=40 ZBUILD_ROUTER_MAX_ITERATIONS=6 \
        _stage_block_rules pc-writer "$STATE" "$PROOT/agent/pc-writer/manifest.yaml")"
 assert_not_contains "[R2] no read-only rule for a stage that writes the repository" "$ruw" "You may not change the repository"
+# Dispatch hands the block the stage's file (ADR-078); what its code may do is
+# its plugin's (capabilities stay in the manifest, §2).
+ruf="$(ZBUILD_CURRENT_STAGE=pc-writer ZBUILD_PLUGIN_DIR="$PROOT/agent/pc-writer" _stage_block_rules pc-writer "$STATE" "$(zb_test_stages_root)/pc-writer.yaml")"
+assert_not_contains "[R2] ...given its stage file, as dispatch gives it" "$ruf" "You may not change the repository"
 assert_contains "[R3] turns per call" "$ruw" "40 turns"
 assert_not_contains "[R3] no call count, whatever the stage's loop setting" "$ruw" "up to 6 model calls"
 rut="$(ZBUILD_CURRENT_STAGE=pc-gate ZBUILD_ROUTER_TIMEOUT=555 _stage_block_rules pc-gate "$STATE" "$PROOT/tool/pc-gate/manifest.yaml")"

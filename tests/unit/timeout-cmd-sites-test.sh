@@ -127,7 +127,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
 YAML
 
 print_test_section "S3: core/router/route.sh _route_call_claude"

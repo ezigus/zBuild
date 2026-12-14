@@ -63,7 +63,7 @@ This section is for contributors and operators who need to understand or modify 
 
 ### Plugin resolution
 
-Templates bind stages to **roles**, not plugin ids. At resolution time the engine finds the plugin whose `provides.role` matches; if none matches it falls back to the plugin `id`. This role-then-id protocol (ADR-042/047) means you can swap implementations without editing the template.
+Templates name **stages**. Each stage's file (`config/stages/<stage>.yaml`) names the plugin it runs (`runs:`), so you can swap a stage's code by editing its stage file, not the template; two stages may run one plugin (ADR-078).
 
 ### Gates and convergence
 

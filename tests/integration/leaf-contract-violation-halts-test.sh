@@ -64,6 +64,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     printf '%s() {\n    local d; d="$(dirname "$2")/artifacts"; mkdir -p "$d"\n%s\n}\n' \
         "$fn" "$2" > "$dir/plugin.sh"
 }
@@ -85,6 +86,7 @@ install_template_overlay "$OVERLAY_REPO" leaf-contract-violation leaf-contract-v
 _run() {  # <template> <cycles_enabled>
     rm -rf "$STATE_DIR" "$EVENTS_JSONL"; mkdir -p "$STATE_DIR"; : > "$AFTER_LOG"
     set +e
+    zb_test_stages "$PLUGINS_ROOT"   # each test plugin is a stage (ADR-078)
     ( cd "$OVERLAY_REPO" && ZBUILD_CYCLES_ENABLED="$2" \
         bash "$RUNNER" --issue "$_ZB_ID" --template "$1" --no-resume ) \
         >"$TEST_TEMP_DIR/runner.out" 2>"$TEST_TEMP_DIR/runner.err"

@@ -342,7 +342,7 @@ A lens kept one report for the whole change, with every answer to its findings i
 
 - **Review, 2026-11-20 (#2574):** a file's report depends on every file the call read — the other changed files among them — and, when it found something, on every file of the change; a renamed file keeps the report of its old path (ADR-072 §4); a file a stage handed on waits for the stage it was handed to (ADR-072 §5), the summary saying so; a lens's findings' code is its whole name, so two lenses' codes are never the same; a clean file judged again because the code moved takes a finding only on a line added since (ADR-072 §4).
 
-Enforced by: the verdict per file was retired by #2584 (below), and its tests (lens-per-item-test.sh LP1–LP9, LP11–LP14) with it; a lens's findings' code (was lens-fresh-test.sh LF7 — #2679: its prefix is the manifest's, `tests/unit/template-resolvability-preflight-test.sh` LR3E); `tests/unit/finding-goes-to-fixer-test.sh` F2, `tests/unit/map-findings-reach-stages-test.sh` M1, M5 (a lens finding shown by its id).
+Enforced by: the verdict per file was retired by #2584 (below), and its tests (lens-per-item-test.sh LP1–LP9, LP11–LP14) with it; a lens's findings' code (was lens-fresh-test.sh LF7 — #2679: its prefix is the manifest's, `tests/unit/template-resolvability-preflight-test.sh` SPEC-9; ADR-078: the stage file's); `tests/unit/finding-goes-to-fixer-test.sh` F2, `tests/unit/map-findings-reach-stages-test.sh` M1, M5 (a lens finding shown by its id).
 
 ## Amendment (2026-11-22, #2584): a lens reviews fresh, names every similar place, sees whole inputs, reports suspicions
 

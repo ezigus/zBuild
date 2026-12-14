@@ -57,13 +57,10 @@ inner_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 test_assessment:
-  roles: [test_assessment]
 EOF
 
 # Programmable mock dispatch — records calls + supplies verdicts.

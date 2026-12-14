@@ -70,7 +70,7 @@ PLUGIN_DIR="$REPO_ROOT/plugins/agent/review-lens"
 # shellcheck source=../plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
 set +e
-export ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
+export ZBUILD_CURRENT_STAGE=lens-correctness _TPL_STAGE_FAIL_ON_lens_correctness="medium high critical"
 
 # The model is faked at the router's own wrapper: call 1 is the lens, call 2
 # the check (or the re-ask); each prompt is kept.
@@ -88,7 +88,7 @@ _lens() {   # _lens <lens> [try] — one lens round
     [[ -s "$A/build-records.json" ]] || zb_test_change_record "$A" core/x.sh > /dev/null
     [[ -s "$A/intake-records.json" ]] || zb_test_requirements "$A" '{"requirements":[{"id":"RQCLEN-1","text":"Clean the folder."}]}' > /dev/null
     printf '%s\n' 'diff --git a/core/x.sh b/core/x.sh' '+rm -rf "$dir/$name"' > "$A/diff.patch"
-    ZBUILD_REVIEW_LENS_ID="$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "review-lens" "$S/pipeline-state.json" >/dev/null 2>&1
+    ZBUILD_CURRENT_STAGE="lens-$1" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_STAGE_TRY="${2:-1}" review_lens_run "lens-$1" "$S/pipeline-state.json" >/dev/null 2>&1
 }
 _dbg() { cat "$A/lens-$1.json"; ls "$A"; }
 _res() { jq -r "$2" "$A/lens-$1.json" 2>/dev/null || echo MISSING; }
@@ -96,27 +96,31 @@ _recs() { jq -r "$2" "$A/lens-$1-records.json" 2>/dev/null || echo MISSING; }
 F_HIGH=$'LCWIPE: open — an empty name wipes the whole folder — ACCEPTED IF: the name is checked before the rm\ntype: finding\nseverity: high\ncategory: logic\nintroduced: true\ntrigger: a caller passes an empty name on a normal run\nfix: change\nquote: core/x.sh | rm -rf "$dir/$name"'
 CHECK_OK=$'LCWIPE-1: confirmed — the name is not checked anywhere'
 
-print_test_section "LR1: its manifest"
-M="$PLUGIN_DIR/manifest.yaml"
+print_test_section "LR1: its stage files"
+# Each lens is a stage of its own (ADR-078): config/stages/lens-<lens>.yaml.
 # shellcheck source=../../../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-_c=""; zb_manifest_records_v _c "$M" creates
-assert_eq "[LR1] it creates findings" "finding" "$_c"
-_score=0; grep -qiE 'score' "$M" && _score=1
-assert_eq "[LR1] a lens keeps no score: its manifest names none (decided with the user 2026-12-09)" "0" "$_score"
-_px="$(awk '/^id_prefixes:/{f=1;next} f&&/^[^ ]/{exit} f&&/:/{gsub(/[ "]/,""); split($0,a,":"); print a[1]"="a[2]}' "$M")"
-for _l in correctness performance red-team rules scope security sre tests; do
-    assert_contains "[LR1] the $_l lens has a prefix of its own" "$_px" "$_l="
-done
-_vals="$(cut -d= -f2 <<< "$_px" | sort)"
-assert_eq "[LR1] ...each distinct" "$(sort -u <<< "$_vals" | wc -l | tr -d ' ')" "$(wc -l <<< "$_vals" | tr -d ' ')"
-_others="$(grep -h '^id_prefix:' "$REPO_ROOT"/plugins/*/*/manifest.yaml | awk '{print $2}' | sort -u)"
-assert_eq "[LR1] ...and none another stage's" "" "$(comm -12 <(sort -u <<< "$_vals") <(grep -v '^RL$' <<< "$_others"))"
 source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
-_rows=""; _registry_output_rows_v _rows "$M"
-assert_contains "[LR1] its records file is an output" "$_rows" 'lens-${ZBUILD_REVIEW_LENS_ID}-records.json'$'\x1f'"records.json@2"
-assert_contains "[LR1] its result is a v2 result" "$_rows" "result.json@2"
-assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
+_px=""
+for _l in correctness performance red-team rules scope security sre tests; do
+    M="$REPO_ROOT/config/stages/lens-$_l.yaml"
+    _c=""; zb_manifest_records_v _c "$M" creates
+    assert_eq "[LR1] the $_l lens creates findings" "finding" "$_c"
+    _score=0; grep -qiE 'score' "$M" && _score=1
+    assert_eq "[LR1] the $_l lens keeps no score: its stage file names none (decided with the user 2026-12-09)" "0" "$_score"
+    _p="$(awk '/^id_prefix:/{print $2}' "$M")"
+    assert_contains_regex "[LR1] the $_l lens has a prefix of its own" "${_p:-none}" "^[A-Z]{2,}$"
+    _px+="$_p"$'\n'
+    _rows=""; _registry_output_rows_v _rows "$M"
+    assert_contains "[LR1] its records file is an output" "$_rows" "lens-$_l-records.json"$'\x1f'"records.json@2"
+    assert_contains "[LR1] its result is a v2 result" "$_rows" "result.json@2"
+    assert_eq "[LR1] no routed-findings or reply file" "0" "$(grep -cE 'review-lens-routed|review-lens-reply' "$M" || true)"
+done
+_vals="$(sort <<< "${_px%$'\n'}")"
+assert_eq "[LR1] ...each prefix distinct" "$(sort -u <<< "$_vals" | wc -l | tr -d ' ')" "$(wc -l <<< "$_vals" | tr -d ' ')"
+_others="$(grep -h '^id_prefix:' "$REPO_ROOT"/config/stages/*.yaml | grep -v '/lens-' | awk '{print $2}' | sort)"
+_others="$(for _f in "$REPO_ROOT"/config/stages/*.yaml; do [[ "$_f" == */lens-* ]] || awk '/^id_prefix:/{print $2}' "$_f"; done | sort -u)"
+assert_eq "[LR1] ...and none another stage's" "" "$(comm -12 <(sort -u <<< "$_vals") <(printf '%s\n' "$_others"))"
 
 print_test_section "LR2: the prompt"
 _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness
@@ -141,7 +145,7 @@ assert_eq "[LR3b] the same claim next round: the same record, still a note" "LCW
 rm -rf "$A"; _A1="${F_HIGH/introduced: true/introduced: false}"; _A2="$CHECK_OK"; _lens correctness
 assert_eq "[LR3] one not introduced passes it" "pass" "$(_res correctness .outcome)"
 assert_eq "[LR3b] ...a note" "note" "$(_recs correctness '.records[0].fields.type')"
-rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _TPL_STAGE_FAIL_ON_review_lenses="" _lens correctness
+rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _TPL_STAGE_FAIL_ON_lens_correctness="" _lens correctness
 assert_eq "[LR3b] no fail_on: a note" "note" "$(_recs correctness '.records[0].fields.type')"
 _A1="${F_HIGH/LCWIPE: open — an empty name wipes the whole folder/LCSPLT: open — a name with a space is split in two}"; _A2="$CHECK_OK"; _lens correctness 2
 assert_eq "[LR3b] once fail_on holds it: the stored note, raised again in other words, is a finding again" "LCWIPE-1 finding" \
@@ -199,11 +203,11 @@ _jqn() {   # _jqn <reply> — the jq calls one lens round makes
 _bad() { printf '%s' "${F_BAD//LCLOW/$1}" | sed "s/nowhere at all/nowhere at all $1/"; }
 assert_eq "[LR8] three bad quotes cost no more jq calls than one" "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)")" \
     "$(_jqn "$F_HIGH"$'\n\n'"$(_bad LCONE)"$'\n\n'"$(_bad LCTWO)"$'\n\n'"$(_bad LCTRI)")"
-_TPL_STAGE_FAIL_ON_review_lenses="high critical"
+_TPL_STAGE_FAIL_ON_lens_correctness="high critical"
 rm -rf "$A"; _A1="$F_BAD"; _A2="$_A1"; _A3="$CHECK_OK"; _lens correctness
 assert_eq "[LR8] an unchecked finding fails the lens even when it is low" "fail" "$(_res correctness .outcome)"
 assert_eq "[LR8] ...and the check is not shown it (two calls: the lens and its re-ask)" "2" "$(cat "$_N")"
-_TPL_STAGE_FAIL_ON_review_lenses="medium high critical"; _A3=""
+_TPL_STAGE_FAIL_ON_lens_correctness="medium high critical"; _A3=""
 
 print_test_section "LR9: kept on the next round"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _lens correctness 1; _lens correctness 2

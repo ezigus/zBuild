@@ -45,6 +45,7 @@ git -C "$REPO_FIXTURE" init -q; git -C "$REPO_FIXTURE" config user.email t@t; gi
 
 PLUGIN_DIR="$REPO_ROOT/plugins/tool/test"
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh"
 OUT="$ARTIFACT_DIR/test-results.json"
 LOG="$ARTIFACT_DIR/test-timing.log"
@@ -147,7 +148,7 @@ assert_contains "[SPEC-5] and marks that it truncated" "$(cat "$RAWLOG" 2>/dev/n
 
 # Declared, so the engine uploads it and a consumer could resolve it.
 assert_contains "[SPEC-5] the manifest declares the log as an output" \
-    "$(cat "$PLUGIN_DIR/manifest.yaml" 2>/dev/null)" "test-output.log"
+    "$(cat "$REPO_ROOT/config/stages/test.yaml" 2>/dev/null)" "test-output.log"
 
 cleanup_test_env
 print_test_results

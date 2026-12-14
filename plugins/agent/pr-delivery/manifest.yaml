@@ -1,18 +1,7 @@
 id: pr-delivery
 name: PR Stage
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it.
-id_prefix: PD
 version: 0.1.0
-description: |
-  PR delivery agent (kind:agent, T2). Merges under auto_unless_flagged only when
-  the engine says every loop passed and the stages pr requires passed
-  (ZBUILD_RUN_LOOPS_PASSED=yes, ZBUILD_STAGE_REQUIRES_MET=yes, #2368, #2611). Delegates to the merge
-  plugin (policy: auto or auto_unless_flagged) or the pr-open tool plugin (policy:
-  manual or fallback), passing the run's state file through.
-  ZBUILD_DRY_RUN=1 writes mock artifacts instead.
-  ADR-018 Pattern 1 (one-shot): verdict guard → pr-open, done — no iteration loop.
-  # legacy-citation: pipeline-stages-delivery.sh:81 (stage_pr)
 
 hooks:
   run: pr_stage_run
@@ -24,43 +13,12 @@ requires:
   plugins: []
 
 provides:
-  role: pr
   result_contract: 3
   events:
     - pr.delivery.blocked
     - pr.delivery.opened
     - pr.delivery.dry_run
     - pr.delivery.handed_off
-
-config:
-  # No router: block — pr-delivery makes no direct model calls; it delegates to
-  # merge/pr-open which carry their own router config. Router budgets resolve from
-  # those manifests, not this one. Analogous to plugins/tool/pr-open/manifest.yaml
-  # lines 17-21 and plugins/tool/merge/manifest.yaml lines 15-16 (ADR-037 §3).
-  tier_default: T2
-
-outputs:
-  - id: pr_url
-    path: ${artifact_dir}/pr-url.txt
-    type: pr-url.txt@1
-    format: text
-    required: false   # written only when a PR is open (an address, ADR-077)
-  # ADR-054 §5 (#1844): the v2 result file is the primary output, so the engine
-  # reads its verdict, disposition and reason. pr-url.txt stays an ordinary output.
-  - id: pr_result
-    path: ${artifact_dir}/pr-result.json
-    type: pr-result.json@1
-    format: json
-    required: true
-    primary: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
-  # written on every terminal verdict, so absence means something went wrong.
-  - id: pr_delivery_summary
-    path: "${artifact_dir}/pr-delivery-summary.md"
-    type: pr-delivery-summary.md@1
-    format: markdown
-    required: true
-    summary: true
 
 state:
   persisted: []

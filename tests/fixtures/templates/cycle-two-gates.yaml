@@ -13,10 +13,8 @@ build-test-cycle:
   on_max: continue
 
 gate-a:
-  roles: [checker]
 
 gate-b:
-  roles: [checker]
 
 flow:
   - build-test-cycle

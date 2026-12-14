@@ -74,8 +74,8 @@ source "$_zb/core/plugin-registry/registry.sh"
 export ZBUILD_CURRENT_STAGE="$_stage"
 plugin_hook_call "$_dir" run "$_stage" "$_state" >/dev/null 2>&1
 DRV
-# The probe plugin: the real plugin's manifest (its router block and calls),
-# and a run hook that does what every model-calling stage does — its tier,
+# The probe plugin: the real plugin's code under the stage's own file (its
+# router block and calls, ADR-078), and a run hook that does what every model-calling stage does — its tier,
 # its prompt composed with the engine's blocks, one call.
 _probe() {  # <real plugin dir> → the probe's dir
     local real="$1" id="${1##*/}" d
@@ -93,11 +93,7 @@ limits_probe_run() {
 PLUGIN
     printf '%s' "$d"
 }
-_role_dir() {  # <role> → the shipped plugin that provides it, or nothing
-    local m; for m in "$REPO_ROOT"/plugins/agent/*/manifest.yaml; do
-        [[ "$(yq -r '.provides.role // ""' "$m" 2>/dev/null)" == "$1" ]] && { printf '%s' "${m%/manifest.yaml}"; return 0; }
-    done
-}
+zb_test_stages_root   # the stages' own files, as shipped
 
 # What this template has always set (CL4), stage: seconds turns.
 declare -A WAS=([test-author]="900 0" [issue-acceptance]="600 0" [intake]="120 1" [design]="1200 0" [build]="900 0" [review_lenses]="900 0" [issue-check]="600 0")
@@ -105,44 +101,45 @@ declare -A WAS=([test-author]="900 0" [issue-acceptance]="600 0" [intake]="120 1
 _n=0
 # #2640: NUL-separated: a stage with no timeout_s but a max_turns must not
 # read its max_turns as its timeout.
-while IFS= read -r -d '' stage && IFS= read -r -d '' role && IFS= read -r -d '' rt \
-      && IFS= read -r -d '' rmt && IFS= read -r -d '' elems; do
-    dir="$(_role_dir "$role")"
-    [[ -n "$dir" ]] && grep -q '^calls:' "$dir/manifest.yaml" || continue
-    msecs="$(yq -r '.config.router.timeout_s // ""' "$dir/manifest.yaml")"; mturns="$(yq -r '.config.router.max_turns // ""' "$dir/manifest.yaml")"
+# Every stage the template dispatches — each stage a map lists, with the map's
+# router block (ADR-078) — whose stage file names model calls.
+while IFS= read -r -d '' stage && IFS= read -r -d '' group && IFS= read -r -d '' rt \
+      && IFS= read -r -d '' rmt; do
+    sf="$ZBUILD_STAGES_ROOT/$stage.yaml"
+    [[ -f "$sf" ]] && grep -q '^calls:' "$sf" || continue
+    dir="$REPO_ROOT/plugins/agent/$(yq -r '.runs' "$sf")"
+    msecs="$(yq -r '.config.router.timeout_s // ""' "$sf")"; mturns="$(yq -r '.config.router.max_turns // ""' "$sf")"
     want_s="${rt:-${msecs:-300}}" want_t="${rmt:-${mturns:-0}}"
-    assert_eq "[CL4] $stage: the configured limits are unchanged" "${WAS[$stage]:-<new stage>}" "$want_s $want_t"
+    assert_eq "[CL4] $stage: the configured limits are unchanged" "${WAS[$stage]:-${WAS[$group]:-<new stage>}}" "$want_s $want_t"
     probe="$(_probe "$dir")"
-    for el in ${elems:-""}; do
-        _n=$(( _n + 1 )); name="$stage${el:+/$el}"
-        st="$TEST_TEMP_DIR/run-$_n"; mkdir -p "$st/artifacts" "$st/events"; printf '{}' > "$st/pipeline-state.json"
-        export LIMITS_OUT="$TEST_TEMP_DIR/out-$_n"
-        ( export ZBUILD_STATE_DIR="$st" ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl" \
-              ZBUILD_INPUTS_FLOW="$stage" ZBUILD_STAGE_SCRATCH="$st/scratch"
-          [[ -n "$el" ]] && export ZBUILD_REVIEW_LENS_ID="$el" ZBUILD_MAP_ELEMENT="$el"
-          bash "$DRIVER" "$REPO_ROOT" "$probe" "$stage" "$st/pipeline-state.json" )
-        argv="$(cat "$LIMITS_OUT.argv" 2>/dev/null)"
-        [[ -n "$argv" ]] || { assert_fail "[CL1] $name: the call was made" "no argv recorded"; continue; }
-        cli_t="$(awk 'p { print; exit } $0 == "--max-turns" { p = 1 }' <<< "$argv")"
-        cli_s="$(jq -r 'select(.type == "model.route" or .event == "model.route") | (.timeout_s // .data.timeout_s // empty)' "$st/events/events.jsonl" 2>/dev/null | tail -n 1)"
-        assert_eq "[CL1] $name: the CLI's limits are the configured ones" "$want_s ${want_t}" "$cli_s ${cli_t:-0}"
-        budget="$(tr -s '[:space:]' ' ' < "$LIMITS_OUT.prompt" | grep -o 'each model call has [^.]*\.' | sed -n 1p)"
-        if [[ "$want_t" -gt 0 ]]; then said="each model call has $want_s seconds and $want_t turns."
-        else said="each model call has $want_s seconds, with no limit on turns."; fi
-        assert_eq "[CL2] $name: the prompt's budget line says them" "$said" "$budget"
-        # The hook's command, run past its deadline: the warning it gives.
-        hook="$(cat "$LIMITS_OUT.hook" 2>/dev/null)"
-        eval "set -- $hook"; args=("$@"); n=${#args[@]}
-        if (( n >= 4 )); then
-            args[n-2]=1
-            warn="$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | "${args[@]}" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')"
-        else warn=""; fi
-        if [[ "$want_t" -gt 0 ]]; then wsaid="It was given $want_s seconds and $want_t turns."
-        else wsaid="It was given $want_s seconds, with no limit on turns."; fi
-        assert_contains "[CL3] $name: the time-up warning says them" "$warn" "$wsaid"
-    done
-done < <(yq -o=json "$TPL" | jq -j 'to_entries[] | select(.value | type == "object" and has("roles"))
-    | "\(.key)\u0000\(.value.roles[0])\u0000\(.value.router.timeout_s // "")\u0000\(.value.router.max_turns // "")\u0000\([.value.elements[]?.id] | join(" "))\u0000"')
+    _n=$(( _n + 1 )); name="$stage"
+    st="$TEST_TEMP_DIR/run-$_n"; mkdir -p "$st/artifacts" "$st/events"; printf '{}' > "$st/pipeline-state.json"
+    export LIMITS_OUT="$TEST_TEMP_DIR/out-$_n"
+    ( export ZBUILD_STATE_DIR="$st" ZBUILD_EVENTS_DIR="$st/events" ZBUILD_EVENTS_JSONL="$st/events/events.jsonl" \
+          ZBUILD_INPUTS_FLOW="$stage" ZBUILD_STAGE_SCRATCH="$st/scratch"
+      bash "$DRIVER" "$REPO_ROOT" "$probe" "$stage" "$st/pipeline-state.json" )
+    argv="$(cat "$LIMITS_OUT.argv" 2>/dev/null)"
+    [[ -n "$argv" ]] || { assert_fail "[CL1] $name: the call was made" "no argv recorded"; continue; }
+    cli_t="$(awk 'p { print; exit } $0 == "--max-turns" { p = 1 }' <<< "$argv")"
+    cli_s="$(jq -r 'select(.type == "model.route" or .event == "model.route") | (.timeout_s // .data.timeout_s // empty)' "$st/events/events.jsonl" 2>/dev/null | tail -n 1)"
+    assert_eq "[CL1] $name: the CLI's limits are the configured ones" "$want_s ${want_t}" "$cli_s ${cli_t:-0}"
+    budget="$(tr -s '[:space:]' ' ' < "$LIMITS_OUT.prompt" | grep -o 'each model call has [^.]*\.' | sed -n 1p)"
+    if [[ "$want_t" -gt 0 ]]; then said="each model call has $want_s seconds and $want_t turns."
+    else said="each model call has $want_s seconds, with no limit on turns."; fi
+    assert_eq "[CL2] $name: the prompt's budget line says them" "$said" "$budget"
+    # The hook's command, run past its deadline: the warning it gives.
+    hook="$(cat "$LIMITS_OUT.hook" 2>/dev/null)"
+    eval "set -- $hook"; args=("$@"); n=${#args[@]}
+    if (( n >= 4 )); then
+        args[n-2]=1
+        warn="$(printf '{"tool_name":"Bash","tool_input":{"command":"ls"}}' | "${args[@]}" | jq -r '.hookSpecificOutput.permissionDecisionReason // ""')"
+    else warn=""; fi
+    if [[ "$want_t" -gt 0 ]]; then wsaid="It was given $want_s seconds and $want_t turns."
+    else wsaid="It was given $want_s seconds, with no limit on turns."; fi
+    assert_contains "[CL3] $name: the time-up warning says them" "$warn" "$wsaid"
+done < <(yq -o=json "$TPL" | jq -j 'to_entries[] | select(.value | type == "object") | .key as $g | .value as $v
+    | (if $v.type == "map" then ($v.elements // [])[] | [., $g] else [$g, ""] end)
+    | "\(.[0])\u0000\(.[1])\u0000\($v.router.timeout_s // "")\u0000\($v.router.max_turns // "")\u0000"')
 assert_eq "[CL1] fixture: every model-calling stage and lens was dispatched (6 stages, 8 lenses; #2614 adds issue-check, #2630 the tests lens, #2650 the rules lens)" "14" "$_n"
 
 print_test_section "CL5: a stage's own turn limit is the record's"
@@ -167,7 +164,7 @@ PLUGIN
     printf '%s' "$d"
 }
 _loop_run() {  # <flags> → LIMITS_OUT and the run's dir in ST
-    local probe; probe="$(_loop_probe "$(_role_dir builder)" "$1")"
+    local probe; probe="$(_loop_probe "$REPO_ROOT/plugins/agent/build" "$1")"
     ST="$TEST_TEMP_DIR/loop-run-$2"; mkdir -p "$ST/artifacts" "$ST/events"; printf '{}' > "$ST/pipeline-state.json"
     export LIMITS_OUT="$TEST_TEMP_DIR/loop-out-$2"; rm -f "$LIMITS_OUT".*
     ( export ZBUILD_STATE_DIR="$ST" ZBUILD_EVENTS_DIR="$ST/events" ZBUILD_EVENTS_JSONL="$ST/events/events.jsonl" \

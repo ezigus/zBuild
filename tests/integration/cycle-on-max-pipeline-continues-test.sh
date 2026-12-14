@@ -51,10 +51,10 @@ mkdir -p "$STATE_DIR" "$TEST_TEMP_DIR/events"
 # (on_max: continue in the overlay, #2241), and the runner walks past it to
 # review_lenses → pr.
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a contract-3 stage stub (JSON primary, an outcome of pass on
     # rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 # _fill_writer <plugin.sh> — point the stub at the engine's result writer. The
@@ -92,6 +92,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 design_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -141,6 +142,7 @@ outputs:
     format: json
     required: false
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 test_stage_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -181,6 +183,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 gate_aggregator_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -218,6 +221,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUG'
 plan_run() {
     local state_dir; state_dir="$(dirname "$2")"
@@ -250,6 +254,7 @@ _make_plugin "issue-acceptance"    "issue_acceptance"   # #1849
 _make_plugin "build"           "builder"
 # build makes the kind test's finding names (audit C1: the finding waits on it).
 printf 'id_prefix: BU\nrecords:\n  creates: [finding, change]\n' >> "$PLUGINS_ROOT/agent/build/manifest.yaml"
+zb_test_stage_of "$PLUGINS_ROOT/agent/build/manifest.yaml"
 _make_failing_test_plugin   # forces build_test_cycle to exhaust
 # Decomposed mechanical gates (ADR-040) — all pass so build_test_cycle converges.
 _make_plugin "shape-floor"     "shape_floor"

@@ -54,15 +54,15 @@ artifact_dir="$TEST_TEMP_DIR/artifacts"; mkdir -p "$artifact_dir"
 scope_manifest="$TEST_TEMP_DIR/scope-manifest.md"; printf '+ core/\n' > "$scope_manifest"
 evidence="$artifact_dir/diff.patch"; printf 'diff --git a/core/x.sh b/core/x.sh\n+ new line\n' > "$evidence"
 zb_test_change_record "$artifact_dir" core/x.sh > /dev/null
-export ZBUILD_CURRENT_STAGE=review_lenses
-export _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
+RLL_FAIL_ON="medium high critical"
 _f() {   # _f <severity> <introduced> <fix> <message>
     printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"new line","file":"core/x.sh","line":3,"category":"logic","severity":"%s","introduced":%s,"fix":"%s","message":"%s"}' "$1" "$2" "$3" "$4"
 }
 _lens() {   # _lens <id> <finding-json>... — run one lens on a reply holding those findings
     local id="$1"; shift
     local IFS=,; _RLL_REPLY="{\"score\":5,\"findings\":[$*]}"
-    _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id.json" "$artifact_dir" >/dev/null 2>&1
+    ( export ZBUILD_CURRENT_STAGE="lens-$id" "_TPL_STAGE_FAIL_ON_lens_${id//-/_}=$RLL_FAIL_ON"
+      _review_lens_run_inner "$id" "$scope_manifest" "$evidence" "$artifact_dir/lens-$id.json" "$artifact_dir" ) >/dev/null 2>&1
 }
 _out() { jq -r "$2" "$artifact_dir/lens-$1.json" 2>/dev/null; }
 

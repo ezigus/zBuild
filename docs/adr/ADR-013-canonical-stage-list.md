@@ -1,6 +1,6 @@
 # ADR-013: Canonical Stage List
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-27
 **Amended:** 2026-07-03 (#1218, ADR-046) — `design-gate` added to the canonical stage list
 between `design` and `impact` (a T0 `kind: tool`, `convergence: gate` PRE-build structural
@@ -593,3 +593,7 @@ Enforced by `tests/unit/design-writes-steps-test.sh` S1–S5.
 ## Amendment 2026-12-12 (audit C1, ADR-077) — cycle attributes
 
 Superseded: a cycle's `until.stage` rule (4.) and the `exit_when:` / `abort_when:` cycle attributes. A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

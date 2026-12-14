@@ -83,7 +83,7 @@ assert_eq "[V1] ask, tests, change, and one findings topic for each thing that c
 print_test_section "V2: every manifest uses them"
 # Every topic: and take word of every shipped manifest, "<manifest> <word>" a line.
 _words="$(awk '/^[ ]*(- )?topic:[ ]*/{ w=$0; sub(/.*topic:[ ]*/, "", w); gsub(/["'"'"' ]/, "", w); print FILENAME " " w }' \
-    "$REPO_ROOT"/plugins/*/*/manifest.yaml)"
+    "$REPO_ROOT"/config/stages/*.yaml)"
 assert_gt "[V2] the manifests name topics" "$(grep -c . <<< "$_words")" "20"
 _bad=""
 while read -r _m _w; do
@@ -97,7 +97,7 @@ _routed="$(awk 'function out() { if (p != "") print m " " p " " t; p = ""; t = "
     f&&/^  - id:/{ out() }
     f&&/^    path:/{ p=$2; gsub(/"/, "", p) }
     f&&/^    topic:/{ t=$2 }
-    END{ out() }' "$REPO_ROOT"/plugins/*/*/manifest.yaml)"
+    END{ out() }' "$REPO_ROOT"/config/stages/*.yaml)"
 _bad=""; _n=0
 while read -r _m _p _t; do
     [[ "$_p" =~ -(design|test|code|requirement|change)-result\.json$ ]] || continue
@@ -121,9 +121,9 @@ printf 'scope: all\n' > "$TEST_TEMP_DIR/scope-manifest.md"
 _f() { printf '{"accepted_if":"the change no longer does this","trigger":"a caller passes this on a normal run","quote":"x=1","file":"a.sh","category":"x","severity":"high","line":1,"message":"%s","introduced":true,"fix":"%s"}' "$1" "$2"; }
 _FINDINGS="[$(_f "FIX-CODE the read is unchecked" code),$(_f "FIX-TEST the test sets a value nothing writes" test),$(_f "FIX-DESIGN the design never says when" design)]"
 zb_test_model _t_model; _t_model() { zb_test_lens_check_answer "$2" && return 0; zb_test_lens_lines "{\"score\":3,\"findings\":$_FINDINGS}" "$2"; return 0; }
-_TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=correctness \
+_TPL_STAGE_FAIL_ON_lens_correctness="medium high critical" ZBUILD_CURRENT_STAGE=lens-correctness \
     _review_lens_run_inner correctness "$TEST_TEMP_DIR/scope-manifest.md" "$ART/diff.patch" "$ART/lens-correctness.json" "$ART" >/dev/null 2>&1 || true
-_update_stage_status "$STATE/pipeline-state.json" review_lenses complete
+_update_stage_status "$STATE/pipeline-state.json" lens-correctness complete
 
 print_test_section "V4: each reaches the stage that can fix it, and no other"
 _pw() {   # <stage> — the records its take is shown, drawn by its own message builder
@@ -143,6 +143,7 @@ assert_not_contains "[V4] ...nor fix: test" "$D" "FIX-TEST"
 # ── V6 ───────────────────────────────────────────────────────────────────────
 print_test_section "V6: each acceptance problem names who fixes it"
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 # The check writes its problems, each with who fixes it and its words, in its
 # own result (_ag_problems_json, run where its details are known); test makes

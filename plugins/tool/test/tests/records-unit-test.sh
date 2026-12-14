@@ -77,6 +77,8 @@ print_test_header "test keeps its failures as records (#2677)"
 setup_test_env "test-records"
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 
 ART="$TEST_TEMP_DIR/state/artifacts"; mkdir -p "$ART"
 OUT="$ART/test-results.json"; REC="$ART/test-records.json"
@@ -416,7 +418,7 @@ _test_records_write test "$A12" "$A12/test-results.json"
 assert_eq "[R11] a suite that did not run to its end states nothing" "" \
     "$(jq -r '[(.answers // [])[] | .id] | join(" ")' "$A12/test-records.json" 2>/dev/null)"
 assert_eq "[R11] test's manifest sees tests and changes" "change test" \
-    "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/plugins/tool/test/manifest.yaml" sees; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
+    "$(source "$REPO_ROOT/scripts/lib/manifest-records.sh"; s=""; zb_manifest_records_v s "$REPO_ROOT/config/stages/test.yaml" sees; tr ' ' '\n' <<< "$s" | grep -E '^(change|test)$' | sort | tr '\n' ' ' | sed 's/ $//')"
 
 # ── R16 ──────────────────────────────────────────────────────────────────────
 A16="$TEST_TEMP_DIR/r16"; mkdir -p "$A16"; _withchange "$A16"; _t16=""

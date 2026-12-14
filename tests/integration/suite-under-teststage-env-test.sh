@@ -54,7 +54,6 @@ id: standard
 name: RealBase
 stages:
   - id: intake
-    roles: [intake]
 EOF
 
 set +e
@@ -78,7 +77,6 @@ extends: standard
 
 stages:
   - id: build
-    roles: [builder]
 EOF
 set +e
 merged="$(

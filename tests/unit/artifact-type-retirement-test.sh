@@ -34,7 +34,7 @@ setup_test_env "artifact-type-retirement"
 # ─── SPEC-1 [change]: the result filename resolves from the primary output ────
 # intake's declared value was a bracketed list; the fallback is the real file.
 print_test_section "SPEC-1. result filename resolves from the primary output"
-_s1="$(manifest_graph_result_filename "$REPO_ROOT/plugins/agent/intake/manifest.yaml" 2>/dev/null || echo "<rc1>")"
+_s1="$(manifest_graph_result_filename "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || echo "<rc1>")"
 assert_eq "[SPEC-1] intake result filename is intake-result.json (v2 primary, not scope-manifest.md)" \
     "intake-result.json" "$_s1"
 
@@ -55,6 +55,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$_s2_dir/manifest.yaml"
 _s2="$(manifest_graph_result_filename "$_s2_dir/manifest.yaml" 2>/dev/null || echo "<rc1>")"
 assert_eq "[SPEC-2] the result filename is the file it writes, fx-findings.json (not the type findings.json)" \
     "fx-findings.json" "$_s2"
@@ -97,10 +98,10 @@ fi
 # output's basename. A regression here would silently re-point a gate member.
 print_test_section "SPEC-5. the unchanged majority keep the same filename"
 declare -A _expect=(
-    [plugins/agent/build/manifest.yaml]=build-summary.json
+    [config/stages/build.yaml]=build-summary.json
     # #1844 (ADR-054 §5): design's primary is now its v2 result, not design.md.
-    [plugins/agent/design/manifest.yaml]=design-verdict.json
-    [plugins/tool/test/manifest.yaml]=test-results.json
+    [config/stages/design.yaml]=design-verdict.json
+    [config/stages/test.yaml]=test-results.json
 )
 _s5_bad=""
 for _rel in "${!_expect[@]}"; do

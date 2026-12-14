@@ -126,10 +126,10 @@ load_template() {
     # flow, or the process environment on a cold start — would otherwise
     # survive and mis-mark a stage (ADR-013, #952): cleared by prefix.
     local _stale_bl
-    for _stale_bl in "${!_TPL_STAGE_BLOCKING_@}" "${!_TPL_STAGE_FAIL_ON_@}" "${!_TPL_CYCLE_STOP_RUN_@}" "${!_TPL_STAGE_REQUIRES_@}" "${!_TPL_REQUIRES_ALL_@}"; do
+    for _stale_bl in "${!_TPL_STAGE_BLOCKING_@}" "${!_TPL_STAGE_FAIL_ON_@}" "${!_TPL_CYCLE_STOP_RUN_@}" "${!_TPL_STAGE_REQUIRES_@}" "${!_TPL_REQUIRES_ALL_@}" "${!_TPL_MAP_OF_@}"; do
         # Defensive: only unset well-formed identifier names ([A-Za-z0-9_]+),
         # never a name assembled from unvalidated input.
-        [[ "$_stale_bl" =~ ^_TPL_(STAGE_BLOCKING|STAGE_FAIL_ON|CYCLE_STOP_RUN|STAGE_REQUIRES|REQUIRES_ALL)_[A-Za-z0-9_]+$ ]] || continue
+        [[ "$_stale_bl" =~ ^_TPL_(STAGE_BLOCKING|STAGE_FAIL_ON|CYCLE_STOP_RUN|STAGE_REQUIRES|REQUIRES_ALL|MAP_OF)_[A-Za-z0-9_]+$ ]] || continue
         unset "$_stale_bl"
     done
 
@@ -435,42 +435,36 @@ load_template() {
                 done
                 ;;
             IM)
-                # issue #1295 (ADR-047 §2): inline map group entry.
-                # Row: <gid>|<over>|<elements_csv>|<max>|<onerr>|<agg>|<as>|<roles>|<strategy>|<io_dests>|<io_tail>|<io_redact>|<rt>|<rmt>|<rmi>|<rre>
-                # sec_payload contributes roles|strategy|io_dests|io_tail|io_redact|rt|rmt|rmi|rre
-                # (strategy is unused for map groups but must be consumed to keep field offsets correct).
-                # <as> names an env var to populate with each element (generic
-                # dimension→env mapping; empty when omitted).
-                # Unlike parallel groups, map groups add the GROUP ID itself (not
-                # individual elements) to _TPL_STAGES so _tpl_build_dispatch_units
-                # can detect it and emit a "map:<gid>" dispatch unit.
+                # Inline map group (ADR-047 §2, ADR-078 §5). Row: <gid>|<over>|
+                # <elements_csv>|<max>|<onerr>|<agg>|<as>|<roles>|<strategy>|<io…>|
+                # <router…>; over/as/roles refused. The GROUP ID goes to _TPL_STAGES
+                # so _tpl_build_dispatch_units emits a "map:<gid>" dispatch unit.
                 local im_gid im_over im_elements im_max im_onerr im_agg im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre
                 IFS='|' read -r im_gid im_over im_elements im_max im_onerr im_agg im_as im_roles im_strat im_iod im_iot im_ior im_rt im_rmt im_rmi im_rre <<< "$payload"
                 [[ -z "$im_gid" ]] && continue
+                # ADR-078 §5: a map lists the stages it runs; it maps no value
+                # over its stages.
+                if [[ -n "$im_over$im_as" ]]; then
+                    error "load_template: map '$im_gid' gives ${im_over:+over:}${im_over:+${im_as:+ and }}${im_as}, which are gone: a map lists the stages it runs (elements:), each a stage with its own stage file"
+                    return 1
+                fi
                 _TPL_MAP_GROUPS+=("$im_gid")
                 local im_safe="${im_gid//-/_}"
-                printf -v "_TPL_MAP_OVER_${im_safe}"      '%s' "$im_over"
                 printf -v "_TPL_MAP_ELEMENTS_${im_safe}"  '%s' "$im_elements"
                 printf -v "_TPL_MAP_MAX_${im_safe}"        '%s' "$im_max"
                 printf -v "_TPL_MAP_ON_ERR_${im_safe}"    '%s' "${im_onerr:-continue}"
                 printf -v "_TPL_MAP_AGGREGATE_${im_safe}" '%s' "$im_agg"
-                printf -v "_TPL_MAP_AS_${im_safe}"        '%s' "$im_as"
-                printf -v "_TPL_MAP_ROLES_${im_safe}"     '%s' "$im_roles"
                 printf -v "_TPL_STAGE_TYPE_${im_safe}"    '%s' "map"
-                export "_TPL_MAP_OVER_${im_safe}" "_TPL_MAP_ELEMENTS_${im_safe}" \
-                       "_TPL_MAP_MAX_${im_safe}" "_TPL_MAP_ON_ERR_${im_safe}" \
-                       "_TPL_MAP_AGGREGATE_${im_safe}" "_TPL_MAP_AS_${im_safe}" \
-                       "_TPL_MAP_ROLES_${im_safe}" \
-                       "_TPL_STAGE_TYPE_${im_safe}"
-                # The map group registers per-group io/router vars so the runner
-                # can resolve them via _TPL_STAGE_IO_DESTS_<safe> (same path as
-                # leaf stages); roles var drives plugin resolution at dispatch.
-                printf -v "_TPL_STAGE_ROLES_${im_safe}"      '%s' "$im_roles"
+                export "_TPL_MAP_ELEMENTS_${im_safe}" "_TPL_MAP_MAX_${im_safe}" "_TPL_MAP_ON_ERR_${im_safe}" \
+                       "_TPL_MAP_AGGREGATE_${im_safe}" "_TPL_STAGE_TYPE_${im_safe}"
+                # The map registers per-group io/router vars so the runner can
+                # resolve them via _TPL_STAGE_IO_DESTS_<safe> (same path as leaf
+                # stages); its stages each run the code their stage file names.
                 printf -v "_TPL_STAGE_IO_DESTS_${im_safe}"   '%s' "$im_iod"
                 printf -v "_TPL_STAGE_IO_TAIL_${im_safe}"    '%s' "$im_iot"
                 printf -v "_TPL_STAGE_ROUTER_TIMEOUT_${im_safe}"   '%s' "$im_rt"
                 printf -v "_TPL_STAGE_ROUTER_MAX_TURNS_${im_safe}" '%s' "$im_rmt"
-                export "_TPL_STAGE_ROLES_${im_safe}" "_TPL_STAGE_IO_DESTS_${im_safe}" \
+                export "_TPL_STAGE_IO_DESTS_${im_safe}" \
                        "_TPL_STAGE_IO_TAIL_${im_safe}" \
                        "_TPL_STAGE_ROUTER_TIMEOUT_${im_safe}" "_TPL_STAGE_ROUTER_MAX_TURNS_${im_safe}"
                 # Add the group id to _TPL_STAGES. stage_data_rows drives the
@@ -566,17 +560,19 @@ load_template() {
     for row in "${stage_data_rows[@]}"; do
         IFS='|' read -r stage_id roles strategy io_dests io_tail io_redact router_timeout router_max_turns _ _ <<< "$row"
         [[ -z "$stage_id" ]] && continue
+        if [[ -n "$roles" ]]; then
+            error "load_template: stage '$stage_id' gives roles:, which are gone: a template names stages, and a stage's file names the code it runs (runs:)"
+            return 1
+        fi
         _TPL_STAGES+=("$stage_id")
         local safe_id="${stage_id//-/_}"
-        printf -v "_TPL_STAGE_ROLES_${safe_id}" '%s' "$roles"
         printf -v "_TPL_STAGE_STRATEGY_${safe_id}" '%s' "$strategy"
         printf -v "_TPL_STAGE_IO_DESTS_${safe_id}" '%s' "$io_dests"
         printf -v "_TPL_STAGE_IO_TAIL_${safe_id}" '%s' "$io_tail"
         printf -v "_TPL_STAGE_IO_REDACT_${safe_id}" '%s' "$io_redact"
         printf -v "_TPL_STAGE_ROUTER_TIMEOUT_${safe_id}" '%s' "$router_timeout"
         printf -v "_TPL_STAGE_ROUTER_MAX_TURNS_${safe_id}" '%s' "$router_max_turns"
-        export "_TPL_STAGE_ROLES_${safe_id}" \
-               "_TPL_STAGE_STRATEGY_${safe_id}" \
+        export "_TPL_STAGE_STRATEGY_${safe_id}" \
                "_TPL_STAGE_IO_DESTS_${safe_id}" \
                "_TPL_STAGE_IO_TAIL_${safe_id}" \
                "_TPL_STAGE_IO_REDACT_${safe_id}" \
@@ -607,22 +603,22 @@ load_template() {
             error "load_template: always_run names '$_ar_id' but no top-level section defines it"
             return 1
         fi
-        if [[ -z "$_ar_roles" ]]; then
-            error "load_template: always_run stage '$_ar_id' declares no roles: — the runner resolves it by role"
+        if [[ -n "$_ar_roles" ]]; then
+            error "load_template: stage '$_ar_id' gives roles:, which are gone: a template names stages, and a stage's file names the code it runs (runs:)"
             return 1
         fi
         _TPL_ALWAYS_RUN+=("$_ar_id")
         _ar_safe="${_ar_id//-/_}"
-        printf -v "_TPL_STAGE_ROLES_${_ar_safe}"          '%s' "$_ar_roles"
         printf -v "_TPL_STAGE_ROUTER_TIMEOUT_${_ar_safe}" '%s' "$_ar_to"
         # ADR-015: an always-run stage's io: block is read like a flow stage's;
         # it was dropped, so release and persist recorded nothing.
         printf -v "_TPL_STAGE_IO_DESTS_${_ar_safe}"       '%s' "$_ar_iod"
         printf -v "_TPL_STAGE_IO_TAIL_${_ar_safe}"        '%s' "$_ar_iot"
-        export "_TPL_STAGE_ROLES_${_ar_safe}" "_TPL_STAGE_ROUTER_TIMEOUT_${_ar_safe}" \
+        export "_TPL_STAGE_ROUTER_TIMEOUT_${_ar_safe}" \
                "_TPL_STAGE_IO_DESTS_${_ar_safe}" "_TPL_STAGE_IO_TAIL_${_ar_safe}"
     done < <(_tpl_parse_always_run "$template_file")
 
+    _tpl_validate_stage_names && _tpl_map_stage_settings || return 1
     _tpl_validate_cycles || return 1
     _tpl_validate_parallel || return 1
     _tpl_build_dispatch_units || return 1
@@ -1033,9 +1029,10 @@ _tpl_translate_new_shape() {
         }
 
         # ── map-only (issue #1295, ADR-047 §2) ───────────────────────────────
-        # `type: map` group: over: <dim>, elements: [e1, e2, ...], roles:, io:,
-        # router:, max_parallel:, on_member_error:, aggregate:. The roles/io/router
-        # knobs are shared by all elements and live in the standard sec_* fields.
+        # `type: map` group: elements: [stage, ...], io:, router:, max_parallel:,
+        # on_member_error:, aggregate:. The io/router knobs are set on each stage
+        # it lists, and live in the standard sec_* fields. over:/as: are noted to
+        # be refused (ADR-078 §5).
         if (sec_type == "map") {
             if ($0 ~ /^[[:space:]]+over:/) {
                 v = $0; sub(/^[[:space:]]+over:[[:space:]]*/, "", v); map_over = trim(v); next
@@ -1047,18 +1044,18 @@ _tpl_translate_new_shape() {
                 } else { in_map_elems = 1; match($0, /^ */); elems_ind = RLENGTH }
                 next
             }
-            # An element is a plain name (`- security`) or carries its own
-            # settings like a stage does (`- id: sec` then `persona: security`,
-            # ADR-051 §2); the list holds its id, its keys are read where used.
+            # ADR-078 §5: an element is the name of a stage (`- lens-security`);
+            # one that carries settings of its own (`- id: x` / `persona: y`) is
+            # refused: the settings of a stage are in its stage file.
             if (in_map_elems && $0 ~ /^[[:space:]]+-[[:space:]]/) {
                 item = $0; sub(/^[[:space:]]+-[[:space:]]+/, "", item); item = trim(item)
-                if (item ~ /^id:/) { sub(/^id:[[:space:]]*/, "", item); item = trim(item) }
+                if (item ~ /^[a-z_]+:/) { map_as = (map_as == "" ? "element settings" : map_as); sub(/^id:[[:space:]]*/, "", item); item = trim(item) }
                 if (item != "") map_elements = (map_elements == "" ? item : map_elements "," item)
                 next
             }
             if (in_map_elems && $0 ~ /^[[:space:]]+[a-z_]+:/) {
                 match($0, /^ */)
-                if (RLENGTH > elems_ind) next
+                if (RLENGTH > elems_ind) { map_as = (map_as == "" ? "element settings" : map_as); next }
                 in_map_elems = 0
             }
             if ($0 ~ /^[[:space:]]+max_parallel:/) {
@@ -1070,12 +1067,9 @@ _tpl_translate_new_shape() {
             if ($0 ~ /^[[:space:]]+aggregate:/) {
                 v = $0; sub(/^[[:space:]]+aggregate:[[:space:]]*/, "", v); map_agg = trim(v); next
             }
-            # issue #1295 (ADR-047 §2): `as:` names an env var to receive the
-            # current element per work unit — a generic dimension→env mapping.
-            # The strategy stays element-name-agnostic; the template names the var.
-            if ($0 ~ /^[[:space:]]+as:/) {
-                v = $0; sub(/^[[:space:]]+as:[[:space:]]*/, "", v); map_as = trim(v); next
-            }
+            # ADR-078 §5: `as:` (an env var given each element) is gone; noted
+            # here so the loader refuses it.
+            if ($0 ~ /^[[:space:]]+as:/) { map_as = "as:"; next }
         }
         next
     }

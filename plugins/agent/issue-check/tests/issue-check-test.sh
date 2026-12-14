@@ -74,6 +74,7 @@ export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 
 # shellcheck source=../plugin.sh
+export ZBUILD_CURRENT_STAGE=issue-check   # the stage its code runs as (ADR-078)
 source "$PLUGIN_DIR/plugin.sh" 2>/dev/null
 # shellcheck source=../../../../scripts/lib/stage-result.sh
 source "$REPO_ROOT/scripts/lib/stage-result.sh"
@@ -103,6 +104,7 @@ _setup() {
     zb_test_issue_output "$_in" "$ISSUE_TEXT" >/dev/null
     if [[ "${2:-}" != no-reqs ]]; then
         (
+            export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs
             # shellcheck source=../../intake/plugin.sh
             source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
             route_to_model() {
@@ -124,7 +126,7 @@ _setup() {
 # _intake_reply <records> <reply> — a later intake writing reply on its records,
 # through intake's own take (the model stubbed), as a later run's intake makes it.
 _intake_reply() {
-    ( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+    ( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       _IR="$2"; route_to_model() { if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'; else printf '%s\n' "$_IR"; fi; }
       _ireq_take write "$1" "$(_ireq_issue_text "$(jq -nc --arg b "$ISSUE_TEXT" '{title: "Shape-floor events", body: $b}')")" ) >/dev/null 2>&1
 }
@@ -238,8 +240,7 @@ assert_eq "[IC9] the rerun calls the model" "1" "$(grep -c x "$_IC_CALLS")"
 assert_eq "[IC9] ...and its verdict is this run's" "pass" "$(_res .outcome)"
 
 print_test_section "IC10: its call reads only, as the architect"
-_mf="$PLUGIN_DIR/manifest.yaml"
-assert_eq "[IC10] its role" "issue_check" "$(awk '/^provides:/{p=1} p && /role:/ {print $2; exit}' "$_mf")"
+_mf="$REPO_ROOT/config/stages/issue-check.yaml"   # its stage file (ADR-078; roles are gone)
 assert_eq "[IC10] its one call reads files, git and GitHub" "[read-files, read-git, read-github]" \
     "$(awk '/^calls:/{c=1; next} c && /main:/ {sub(/^[[:space:]]*main:[[:space:]]*/, ""); print; exit}' "$_mf")"
 assert_eq "[IC10] ...as the architect" "architect" \
@@ -323,7 +324,7 @@ assert_contains "[IC18] ...and the better set of requirements" "$_oi" "the accep
 print_test_section "IC19: its judgements are records"
 # shellcheck source=../../../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-_M="$PLUGIN_DIR/manifest.yaml"; _se=""; _cr=""; zb_manifest_records_v _se "$_M" sees; zb_manifest_records_v _cr "$_M" creates
+_M="$REPO_ROOT/config/stages/issue-check.yaml"; _se=""; _cr=""; zb_manifest_records_v _se "$_M" sees; zb_manifest_records_v _cr "$_M" creates
 assert_eq "[IC19] its manifest sees requirements and creates findings" "requirement|finding" "$_se|$_cr"
 _setup ic19
 _R="$_A/issue-check-records.json"

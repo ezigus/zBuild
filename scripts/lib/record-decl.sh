@@ -15,27 +15,17 @@ declare -gA _ZB_REC_DECLS=()
 
 # _zb_rec_decl_v <var> <by> <plugins_root> — <var> gets the declaration as
 # JSON, {prefix, creates, types: {<kind>: {<type>: {req, opt}}}}; rc 1, <var>
-# the reason, when no manifest declares <by>. A map stage's element (<id>-<el>)
-# writes under its manifest's id_prefixes.<el>.
+# the reason, when no stage file declares <by> (ADR-078: <stages root>/<by>.yaml).
 _zb_rec_decl_v() {
-    local -n _zrd="$1"; local _by="$2" _root="$3" _p _el="" _m="" _l _in=0 _px="" _cr _k _t _f _req _opt _tj _kj _w
-    local -a _ms=() _ws=()
+    local -n _zrd="$1"; local _by="$2" _root="$3" _m="" _l _px="" _cr _k _t _f _req _opt _tj _kj _w
+    local -a _ws=()
     _zrd="${_ZB_REC_DECLS[$_root|$_by]:-}"
     [[ -n "$_zrd" ]] && return 0
-    _p="$_by"
-    while :; do
-        _ms=("$_root"/*/"$_p"/manifest.yaml)
-        [[ -f "${_ms[0]}" ]] && { _m="${_ms[0]}"; break; }
-        [[ "$_p" == *-* ]] || break
-        _p="${_p%-*}"; _el="${_by#"$_p"-}"
-    done
-    [[ -n "$_m" ]] || { _zrd="no manifest under $_root declares the stage $_by"; return 1; }
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
+    _inputs_stage_manifest_v _m "$_by" || { _zrd="no stage file declares the stage $_by"; return 1; }
     while IFS= read -r _l || [[ -n "$_l" ]]; do
-        if [[ -z "$_el" && "$_l" =~ ^id_prefix:[[:space:]]*\"?([A-Z]{2})\"? ]]; then _px="${BASH_REMATCH[1]}"; fi
-        if [[ "$_l" == "id_prefixes:"* ]]; then _in=1; continue; fi
-        (( _in )) || continue
-        [[ "$_l" =~ ^[[:space:]] ]] || { _in=0; continue; }
-        [[ -n "$_el" && "$_l" =~ ^[[:space:]]+${_el}:[[:space:]]*\"?([A-Z]{2})\"? ]] && _px="${BASH_REMATCH[1]}"
+        [[ "$_l" =~ ^id_prefix:[[:space:]]*\"?([A-Z]{2})\"? ]] && { _px="${BASH_REMATCH[1]}"; break; }
     done < "$_m"
     [[ -n "$_px" ]] || { _zrd="${_m} declares no id prefix for $_by"; return 1; }
     zb_manifest_records_v _cr "$_m" creates

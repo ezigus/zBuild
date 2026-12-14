@@ -29,6 +29,8 @@ setup_test_env "design-writes-as-it-goes"
 
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=design
 # The model writes its records to the file its prompt names, then returns
 # MOCK_RC (124: its time ran out).
 MOCK_RC=0 MOCK_TEXT="the first decision"

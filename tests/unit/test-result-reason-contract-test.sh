@@ -34,13 +34,15 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 source "$REPO_ROOT/core/pipeline/verdict.sh"
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 STATE_DIR="$TEST_TEMP_DIR/state"
 ART_DIR="$STATE_DIR/artifacts"
 RESULT="$ART_DIR/test-results.json"
 # The stage's own shipped manifest — the `${artifact_dir}` template, the
 # `primary: true` marker and the declared type all come from the real file, so a
 # manifest change that breaks this contract surfaces here too.
-TEST_MANIFEST="$REPO_ROOT/plugins/tool/test/manifest.yaml"
+TEST_MANIFEST="$REPO_ROOT/config/stages/test.yaml"
 mkdir -p "$ART_DIR"
 
 _reason_of() { jq -r '.reason // ""' "$RESULT" 2>/dev/null || true; }

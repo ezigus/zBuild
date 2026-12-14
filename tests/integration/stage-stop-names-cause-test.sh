@@ -77,10 +77,8 @@ check_loop:
   on_max: halt
 test:
   gate: auto
-  roles: [tester]
 pr:
   gate: auto
-  roles: [pr]
   requires: all
 TPL
 # #2616: a flow with no loop takes the runner's linear path; it names a stop too.
@@ -92,7 +90,6 @@ flow:
 always_run: []
 pr:
   gate: auto
-  roles: [pr]
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "stop templates" ) >/dev/null 2>&1
 export _ZB_TEMPLATE=stop-loop
@@ -109,7 +106,7 @@ _make_stopping_pr_plugin() {
     # The router is loaded with the plugin: requires-core checks it is there.
     [[ -n "${3:-}" ]] && { load='source "$ZB_STUB_ROOT/core/router/route.sh"'; call='printf %s "$ZBUILD_RUN_ID" > "$HOME/.zbuild/scope-override-token"; route_to_model T2 ping --skip-precondition >/dev/null 2>&1 || true'; }
     # The manifest is mock_plugin_factory's: its model call is listed (ADR-017 §12).
-    rm -rf "$dir"; mock_plugin_factory pr agent 0 "" pr >/dev/null
+    rm -rf "$dir"; mock_plugin_factory pr agent 0 "" >/dev/null
     # A stage that reaches the model declares the router (requires-core.sh).
     [[ -z "${3:-}" ]] || { awk '{ print } /^    - redaction$/ { print "    - router" }' "$dir/manifest.yaml" > "$dir/m" && mv "$dir/m" "$dir/manifest.yaml"; }
     cat > "$dir/plugin.sh" <<PLUG
@@ -187,7 +184,7 @@ done
 # the stop line now shows a reason it has no words for, so it must be clean.
 print_test_section "S6: a loop member's stop is named and cleaned like a stage's"
 _make_stopping_pr_plugin pass "merged"
-_mdir="$PLUGINS_ROOT/agent/test"; rm -rf "$_mdir"; mock_plugin_factory test agent 0 "" tester >/dev/null
+_mdir="$PLUGINS_ROOT/agent/test"; rm -rf "$_mdir"; mock_plugin_factory test agent 0 "" >/dev/null
 cat > "$_mdir/plugin.sh" <<'PLUG'
 test_run() {
     local state_dir; state_dir="$(dirname "$2")"

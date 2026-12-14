@@ -25,7 +25,7 @@ print_test_section "SPEC-8: build manifest declares result_contract:3 under prov
 
 _manifest_rc="$(grep -oE 'result_contract:[[:space:]]*[0-9]+' "$PLUGIN_DIR/manifest.yaml" | grep -oE '[0-9]+')"
 assert_eq "[SPEC-8] manifest provides.result_contract == 3" "3" "$_manifest_rc"
-if grep -q 'valid_verdicts' "$PLUGIN_DIR/manifest.yaml"; then
+if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/build.yaml"; then
     assert_fail "[SPEC-8] a contract-3 manifest declares no valid_verdicts" "found"
 else
     assert_pass "[SPEC-8] a contract-3 manifest declares no valid_verdicts"
@@ -322,16 +322,16 @@ print_test_section "SPEC-21: build declares its own router budget in the manifes
 # shellcheck source=../../../../core/plugin-registry/manifest-router-budget.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-router-budget.sh"
 assert_eq "[SPEC-21] manifest declares config.router.timeout_s" \
-    "900" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" timeout_s)"
+    "900" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" timeout_s)"
 assert_eq "[SPEC-21] manifest declares config.router.max_turns" \
-    "0" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" max_turns)"
+    "0" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" max_turns)"
 # [guard] build is a cycle member: the CYCLE re-drives a timeout, so the router
 # must not also retry it, and only `plan` may opt into exhaustion retries
 # (tests/unit/stage-checkpoint-test.sh SPEC-10).
 assert_eq "[SPEC-21] manifest declares no router.retries" \
-    "" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" retries)"
+    "" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" retries)"
 assert_eq "[SPEC-21] manifest declares no router.retry_on_exhaustion" \
-    "" "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" retry_on_exhaustion)"
+    "" "$(manifest_router_knob "$REPO_ROOT/config/stages/build.yaml" retry_on_exhaustion)"
 
 # ─── Teardown ────────────────────────────────────────────────────────────────
 _test_cleanup_hook() { cleanup_test_env; }

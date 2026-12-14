@@ -11,6 +11,4 @@ stages:
 
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]

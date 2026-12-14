@@ -33,6 +33,7 @@ setup_test_env "design-one-call"
 source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-one-call" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 

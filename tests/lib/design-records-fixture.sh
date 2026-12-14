@@ -34,7 +34,7 @@ zb_test_design() {
     if [[ $# -ge 2 ]]; then reply="$2"; else reply="$(cat)"; fi
     root="$(cd "${BASH_SOURCE[0]%/*}/../.." 2>/dev/null && pwd)"
     mkdir -p "$dir"
-    ( export ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-fixture}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}" ZBUILD_REPO_ROOT="${ZB_TEST_DESIGN_REPO:-}"
+    ( unset ZBUILD_STAGE_FILE; export ZBUILD_CURRENT_STAGE=design ZBUILD_RUN_ID="${ZBUILD_RUN_ID:-fixture}" ZBUILD_STAGE_TRY="${ZBUILD_STAGE_TRY:-1}" ZBUILD_REPO_ROOT="${ZB_TEST_DESIGN_REPO:-}"
       source "$root/scripts/lib/record-reply.sh" >/dev/null 2>&1 || exit 1
       source "$root/scripts/lib/unclear.sh" >/dev/null 2>&1 || exit 1
       source "$root/plugins/agent/design/lib/records.sh" >/dev/null 2>&1 || exit 1

@@ -16,7 +16,6 @@ declare -F zb_rec_status_line >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/..
 [[ -n "${_ZB_FIX_KINDS_JQ:-}" ]] || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-record-answers.sh"
 # shellcheck source=../../../../scripts/lib/item-ids.sh
 declare -F zb_id_prefix_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/item-ids.sh"
-[[ -n "${_TEST_ID_PREFIX:-}" ]] || { _TEST_ID_PREFIX=""; zb_id_prefix_v _TEST_ID_PREFIX "${BASH_SOURCE[0]%/*}/../manifest.yaml"; }
 # build's change records and test-author's test records, read with their own
 # readers (decided with the user 2026-12-07).
 # shellcheck source=../../../../scripts/lib/stage-readers.sh
@@ -47,6 +46,8 @@ zb_reader_load change; zb_reader_load test
 _test_records_write() {
     local stage="$1" art="$2" out="$3" rec="$2/test-records.json" ops _i
     local own="" fpchk="" slowtimed="" _f; local -a cur=(--arg cur '{}')
+    # Its ids start with the prefix of the stage it writes for (ADR-078).
+    local _tsf="" _tpx=""; zb_stage_file_of_v _tsf "$stage"; zb_id_prefix_v _tpx "$_tsf"
     # A records file test cannot read as one (a folder, unreadable, empty) is
     # the library's to name: given to the write as it is, which refuses it.
     if [[ -e "$rec" && ( ! -f "$rec" || ! -r "$rec" || ! -s "$rec" ) ]]; then
@@ -88,7 +89,7 @@ _test_records_write() {
     # #2677 R2: the kinds test states its status on (its manifest's sees:), and
     # their closed states, from the kinds' rules.
     ops="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --argjson no "$_n" "${oth[@]+"${oth[@]}"}" --slurpfile res "$out" \
-        --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_TEST_ID_PREFIX" --arg log "$art/test-output.log" \
+        --slurpfile kt "$_ZB_REC_RULES/test.json" --slurpfile kc "$_ZB_REC_RULES/change.json" --arg pre "$_tpx" --arg log "$art/test-output.log" \
         --arg own "$own" --arg fpchk "$fpchk" --arg slowtimed "$slowtimed" --arg read "$read" --arg aborted "$aborted" --arg ag "$ag" --arg agran "${_TEST_AG_RAN:-0}" --arg agskip "$agskip" "${cur[@]}" "$ZB_REC_JQ$_ZB_REC_JQ_BASE$_ZB_FIX_KINDS_JQ$ZB_CHANGE_JQ$ZB_TEST_JQ"'
       ([range(0; $no) | . as $i | store($ARGS.named["o\($i)"])
         | if . != null then . else "record-file: the records file \($ARGS.named["p\($i)"]) cannot be read\n" | halt_error(7) end

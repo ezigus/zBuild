@@ -8,7 +8,7 @@
 #
 # Integration rather than unit because the claim is about the real
 # plugin_hook_call reaching a real plugin subshell: every part that could break
-# — the `local -x` restore, the non-empty-$2 guard, the map-element key, and a
+# — the `local -x` restore, the non-empty-$2 guard, the stage key, and a
 # plugin's own `${TMPDIR:-/tmp}` mktemp landing in bounds — is only observable
 # from inside a dispatch.
 set -uo pipefail
@@ -145,18 +145,17 @@ assert_eq "[SPEC-2] the next stage's dispatch names ITS OWN scratch dir" \
     "$JOB_DIR/scratch/test" "$(_seen SCRATCH)"
 
 # ── SPEC-2: concurrent map members get their own ────────────────────────────
-# The `map:` arm exports ZBUILD_MAP_ELEMENT in the generated work unit and
-# plugin_hook_call is that script's last line, so the element is ambient here.
+# A map runs the stages it lists, each dispatched as itself (ADR-078 §5).
 : > "$REPORT"
-ZBUILD_MAP_ELEMENT="security" plugin_hook_call "$FIXTURE_DIR" "run" "review_lenses" "$STATE_FILE" || true
+plugin_hook_call "$FIXTURE_DIR" "run" "lens-security" "$STATE_FILE" || true
 _sec="$(_seen SCRATCH)"
 : > "$REPORT"
-ZBUILD_MAP_ELEMENT="performance" plugin_hook_call "$FIXTURE_DIR" "run" "review_lenses" "$STATE_FILE" || true
+plugin_hook_call "$FIXTURE_DIR" "run" "lens-performance" "$STATE_FILE" || true
 _perf="$(_seen SCRATCH)"
-assert_eq "[SPEC-2] a map member's dispatch is keyed on the element too" \
-    "$JOB_DIR/scratch/review_lenses-security" "$_sec"
+assert_eq "[SPEC-2] a map member's dispatch is keyed on its own stage" \
+    "$JOB_DIR/scratch/lens-security" "$_sec"
 if [[ -n "$_sec" && "$_sec" != "$_perf" ]]; then
-    assert_pass "[SPEC-2] two concurrent map members of one stage get different scratch dirs"
+    assert_pass "[SPEC-2] two concurrent map members get different scratch dirs"
 else
     assert_fail "[SPEC-2] concurrent map members must not share a scratch dir" "both=[$_sec]"
 fi

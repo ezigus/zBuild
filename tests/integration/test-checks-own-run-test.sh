@@ -37,6 +37,7 @@ print_test_header "test checks its own run (#2372)"
 setup_test_env "test-checks-own-run"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 export ZBUILD_TEST_CMD="printf 'unit: 1/1 passed\\n'" ZBUILD_TEST_FRAMEWORK=0
 
@@ -124,7 +125,7 @@ _zbuild_state_set_stage_verdict "$S/pipeline-state.json" test fail
 _TPL_STAGES=(test design test-author build)
 _ap="DSAPPH-1: untagged spec"
 _pw6() { local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$S" 2>/dev/null)"
-         _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/plugins/agent/$1/manifest.yaml" 2>/dev/null; }
+         _stage_block_previous_work "$1" "$S" "$REPO_ROOT/plugins" "$idx" "$R" "$REPO_ROOT/config/stages/$1.yaml" 2>/dev/null; }
 _pwd="$(_pw6 design)"; _pwb="$(_pw6 build)"; _pwt="$(_pw6 test-author)"
 assert_contains "[R6] test-author is shown the acceptance check's finding, by its record's id (#2569, #2677)" "$_pwt" "(opened by test): ${_ap:0:40}"
 assert_eq "[R6] ...once" "1" \
@@ -149,7 +150,7 @@ done
 for _s in shape-floor acceptance-gate assertion-integrity; do
     assert_eq "[R5] simple.yaml has no $_s stage" "0" "$(grep -cE "^$_s:|- $_s\$|stage: $_s," "$REPO_ROOT/config/templates/simple.yaml" || true)"
 done
-_out="$(sed -n '/^outputs:/,/^[a-z]/p' "$REPO_ROOT/plugins/tool/test/manifest.yaml")"
+_out="$(sed -n '/^outputs:/,/^[a-z]/p' "$REPO_ROOT/config/stages/test.yaml")"
 assert_contains "[R5] test declares the acceptance check's result" "$_out" "acceptance-gate-result.json"
 assert_eq "[R5] ...and no shape-floor result (#2556)" "0" "$(grep -c 'shape-floor' <<< "$_out" || true)"
 

@@ -99,6 +99,7 @@ mkplug() {
     mkdir -p "$d"
     printf 'id: %s\nname: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: %s_run\nrequires:\n  core: [event-bus]\noutputs:\n  - id: %s\n    path: ${artifact_dir}/%s.json\n    primary: true\n    summary: true\n    required: true\nprovides:\n  result_contract: 3\n' \
         "$2" "$2" "${2//-/_}" "$3" "$2" > "$d/manifest.yaml"
+        zb_test_stage_of "$d/manifest.yaml"
     printf '%s_run() { return 0; }\n' "${2//-/_}" > "$d/plugin.sh"
 }
 
@@ -247,6 +248,7 @@ assert_eq "[P8] none of its checks runs in a subshell" "" "$(subs)"
 # Every config.router key is checked, not only the last one read.
 mkplug "$R" rb rb_out
 printf 'config:\n  router:\n    bogus_knob: 3\n    max_turns: 5\n' >> "$R/tool/rb/manifest.yaml"
+zb_test_stage_of "$R/tool/rb/manifest.yaml"
 _v8m="$(validate_manifest "$R/tool/rb/manifest.yaml" 2>&1)"; _v8r=$?
 assert_eq "[P8] …a manifest with an unknown router key is refused" "1" "$_v8r"
 assert_contains "[P8] …naming that key, though another follows it" "$_v8m" "unknown key 'bogus_knob'"
@@ -256,6 +258,7 @@ _v8h="$(validate_manifest "$R/tool/nh/manifest.yaml" 2>&1)"
 assert_contains "[P8] …a tool with no run hook is refused" "$_v8h" "requires hook 'run'"
 mkplug "$R" ev ev_out
 printf '  events:\n    - Bad.Name\n    - also bad\n    - good.name\n' >> "$R/tool/ev/manifest.yaml"
+zb_test_stage_of "$R/tool/ev/manifest.yaml"
 _v8e="$(validate_manifest "$R/tool/ev/manifest.yaml" 2>&1)"
 assert_contains "[P8] …each bad event name is named (the first)" "$_v8e" "'Bad.Name' is not a valid event name"
 assert_contains "[P8] …each bad event name is named (the second)" "$_v8e" "'also bad' is not a valid event name"

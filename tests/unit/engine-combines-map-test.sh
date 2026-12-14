@@ -18,7 +18,7 @@
 #               not interrupted
 #   M8 [change] (#2611 review) each member's own time limit is its own: one
 #               member's limit marks only it timed_out, not a member stopped by
-#               an outside signal; the marker is keyed on the element
+#               an outside signal; the marker is keyed on the member's stage
 #   M7 [change] (#2611 R6) the group's wait is the stage limit plus the call
 #               grace plus a margin, so the element's own limits stop it first
 set -uo pipefail
@@ -48,7 +48,7 @@ ART="$ZBUILD_STATE_DIR/artifacts"
 # Each work unit "runs" its lens: `b` finds a problem, the others pass.
 orch_spawn()    { return 0; }
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" fail "a high problem the change introduced"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -56,14 +56,19 @@ orch_dispatch() {
 COLLECT_ARGS="$TEST_TEMP_DIR/collect-args"
 orch_collect()  { printf '%s\n' "$*" > "$COLLECT_ARGS"; return 0; }
 orch_shutdown() { return 0; }
-resolve_plugin_for_role() { echo "$PLUGINS_ROOT/agent/review-lens"; }
 _check_artifact_contract() { return 0; }
 
+# ADR-078: a map lists stages; each member here is a stage of its own (a, b,
+# c), running review-lens, whose result is lens-<stage>.json.
 _run_map() {
-    declare -ga _MAP_DIM_lenses=("$@")
+    local _st _list=""
+    for _st in "$@"; do
+        printf 'id: %s\nruns: review-lens\noutputs:\n  - id: %s_result\n    path: "${artifact_dir}/lens-%s.json"\n    type: json\n    primary: true\n' \
+            "$_st" "$_st" "$_st" > "$ZBUILD_STAGES_ROOT/$_st.yaml"
+        _list+="$_st"$'\n'
+    done
     unset ZBUILD_RUN_FLAGGED
-    _strategy_run_map "pool-m" "review_lenses" "review_lens" "$STATE_FILE" "$PLUGINS_ROOT" \
-        "lenses" "ZBUILD_REVIEW_LENS_ID" 4 continue >/dev/null 2>&1
+    _strategy_run_map "pool-m" "review_lenses" "$_list" "$STATE_FILE" "$PLUGINS_ROOT" 4 continue >/dev/null 2>&1
 }
 
 print_test_section "M1: the group's summary"
@@ -100,7 +105,7 @@ print_test_section "#1753/SPEC-1: any non-pass outcome names the element"
 
 # sub-test: timed_out — lens ran out of time
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" timed_out "lens ran out of time"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -111,7 +116,7 @@ assert_contains "[#1753/SPEC-1] timed_out outcome → b did not pass" "${_ZB_MAP
 
 # sub-test: out_of_turns — lens exhausted its turn budget
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" out_of_turns "lens exhausted turn budget"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -122,7 +127,7 @@ assert_contains "[#1753/SPEC-1] out_of_turns outcome → b did not pass" "${_ZB_
 
 # sub-test: interrupted — lens was stopped by an outside signal
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" interrupted "lens was stopped by signal"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -138,7 +143,7 @@ assert_contains "[#1753/SPEC-1] interrupted outcome → b did not pass" "${_ZB_M
 # No implementation can pass all assertions by hard-coding only a subset.
 _spec1_outcome=""
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" "$_spec1_outcome" "test: $_spec1_outcome"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -164,7 +169,7 @@ unset _spec1_outcome
 
 print_test_section "M6 (#2611 R7): the group's wait stopped it → timed_out"
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     if [[ "$_e" == b ]]; then stage_result_write "$ART/lens-$_e.json" interrupted "signal_interrupt"
     else stage_result_write "$ART/lens-$_e.json" pass "nothing found"; fi
     printf 'slot\n'
@@ -180,7 +185,7 @@ assert_contains "[M6] an outside signal stays interrupted" "${_ZB_MAP_UNFINISHED
 
 print_test_section "M8 (#2611 review): a member's own limit marks only it"
 orch_dispatch() {
-    local _e; _e="$(/usr/bin/grep -m1 "^export ZBUILD_REVIEW_LENS_ID=" "$2" | sed "s/^export ZBUILD_REVIEW_LENS_ID='//;s/'$//")"
+    local _e; _e="$(sed -n "s/^plugin_hook_call '[^']*' run '\\([^']*\\)'.*/\\1/p" "$2")"
     case "$_e" in
         b|c) stage_result_write "$ART/lens-$_e.json" interrupted "signal_interrupt" ;;
         *)   stage_result_write "$ART/lens-$_e.json" pass "nothing found" ;;
@@ -188,10 +193,10 @@ orch_dispatch() {
     printf 'slot\n'
 }
 mkdir -p "$ZBUILD_STATE_DIR/runtime"
-_m8_marker="$(ZBUILD_MAP_ELEMENT=b stage_time_limit_marker_path "$STATE_FILE" review_lenses)"
+_m8_marker="$(stage_time_limit_marker_path "$STATE_FILE" b)"
 : > "$_m8_marker"
 rm -f "$ART"/lens-*.json; _run_map a b c
-assert_eq "[M8] the marker is the element's" "$ZBUILD_STATE_DIR/runtime/stage-time-limit.review_lenses.b" "$_m8_marker"
+assert_eq "[M8] the marker is the member's own stage's" "$ZBUILD_STATE_DIR/runtime/stage-time-limit.b" "$_m8_marker"
 assert_contains "[M8] b, stopped by its own limit, is timed_out" "${_ZB_MAP_UNFINISHED:-}" "b (timed_out)"
 assert_contains "[M8] ...and says its own limit stopped it" "$(cat "$S" 2>/dev/null)" "its stage time limit stopped it"
 assert_contains "[M8] c, stopped by an outside signal, stays interrupted" "${_ZB_MAP_UNFINISHED:-}" "c (interrupted)"

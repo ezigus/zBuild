@@ -71,6 +71,7 @@ outputs:
     required: false
     summary: true
 EOF
+zb_test_stage_of "$PROOT/tool/rw-gate/manifest.yaml"
 printf 'rwg_run() { return 0; }\n' > "$PROOT/tool/rw-gate/plugin.sh"
 _TPL_STAGES=(rw-gate)
 printf 'GATE-FINDINGS-BODY\n' > "$ART/rw-gate-detail.txt"
@@ -144,8 +145,8 @@ done
 
 # An input declaration nothing wires is exactly the inert-declaration defect
 # #1865 deleted and #1898 was split out of.
-for _m in "$REPO_ROOT/plugins/agent/build/manifest.yaml" \
-          "$REPO_ROOT/plugins/agent/design/manifest.yaml"; do
+for _m in "$REPO_ROOT/config/stages/build.yaml" \
+          "$REPO_ROOT/config/stages/design.yaml"; do
     _n="$(basename "$(dirname "$_m")")"
     if grep -qE '^inputs:' "$_m"; then
         assert_fail "[SPEC-4] $_n leaves no inert input declaration" \

@@ -135,7 +135,7 @@ assert_eq "[SPEC-13] signal + rc=130 writes the result exactly once (trap + rc=1
 
 # ─── SPEC-14 [change]: template accessor wins over manifest in budget block ───
 # Define a template accessor returning 99, which must differ from the manifest default.
-_1840_mf_mt_again="$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" "max_turns" 2>/dev/null || true)"
+_1840_mf_mt_again="$(manifest_router_knob "$REPO_ROOT/config/stages/lens-security.yaml" "max_turns" 2>/dev/null || true)"
 if [[ "$_1840_mf_mt_again" == "99" ]]; then
     assert_fail "[SPEC-14] manifest max_turns must NOT be 99 — test requires them to differ" "both 99"
 fi
@@ -201,20 +201,20 @@ if [[ "$_1840_s15_rc" -eq 130 ]]; then
     assert_fail "[SPEC-15] rc=10 must NOT be rc=130 (interrupted path)" "rc was 130"
 fi
 
-# ─── SPEC-16 [guard]: manifest outputs declares review_lens_summary with summary: true ─
+# ─── SPEC-16 [guard]: manifest outputs declares lens_security_summary with summary: true ─
 # ADR-055 §9: the stage-statement output was present in v1 and must persist through
 # the v2 migration. This guard verifies it has not been accidentally removed.
-# Scoped to the review_lens_summary stanza (between its id: line and the next list
+# Scoped to the lens_security_summary stanza (between its id: line and the next list
 # item) so a stray summary: true on a different output entry cannot satisfy this check.
 _1840_s16_stanza="$(awk '
-    /^  - id: review_lens_summary/ { found=1 }
-    found && /^  - id:/ && !/review_lens_summary/ { exit }
+    /^  - id: lens_security_summary/ { found=1 }
+    found && /^  - id:/ && !/lens_security_summary/ { exit }
     found { print }
-' "$PLUGIN_DIR/manifest.yaml" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/lens-security.yaml" 2>/dev/null || true)"
 if grep -q 'summary: true' <<< "$_1840_s16_stanza"; then
-    assert_pass "[SPEC-16] manifest outputs section declares review_lens_summary with summary: true"
+    assert_pass "[SPEC-16] manifest outputs section declares lens_security_summary with summary: true"
 else
-    assert_fail "[SPEC-16] manifest outputs must declare review_lens_summary with summary: true (ADR-055 §9)" \
+    assert_fail "[SPEC-16] manifest outputs must declare lens_security_summary with summary: true (ADR-055 §9)" \
         "absent"
 fi
 
@@ -291,12 +291,12 @@ else
         "comment absent"
 fi
 
-# ─── SPEC-20 [guard]: manifest provides.role == review_lens ──────────────────
-# ADR-040 role-binding contract (#1704): provides.role was declared in v1 and
-# must survive the v2 migration unchanged. The resolver reads this field at runtime.
-_1840_s20_role="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.role" 2>/dev/null || true)"
-assert_eq "[SPEC-20] manifest provides.role == review_lens" \
-    "review_lens" "$_1840_s20_role"
+# ─── SPEC-20 [guard]: every lens stage runs review-lens ────────────────────
+# Was provides.role == review_lens (ADR-040, #1704); roles are gone, each lens
+# stage's file names its code (ADR-078).
+for _s20 in security performance red-team correctness tests scope sre rules; do
+    assert_eq "[SPEC-20] the lens-$_s20 stage's file runs review-lens" "review-lens" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/lens-$_s20.yaml")"
+done
 
 # ─── SPEC-21 [guard]: manifest provides.events declares exactly three events ─
 # ADR-001 §"Declared events" (#1717): provides.events was introduced in #1717
@@ -334,9 +334,9 @@ fi
 # had a lens call at 295s against the 300s ceiling. 600s / 20 turns leaves
 # headroom without letting a stuck lens hold the run.
 assert_eq "[#1654] manifest config.router.timeout_s is 600" "600" \
-    "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" timeout_s 2>/dev/null || true)"
+    "$(manifest_router_knob "$REPO_ROOT/config/stages/lens-security.yaml" timeout_s 2>/dev/null || true)"
 assert_eq "[#1654] manifest config.router.max_turns is 20" "20" \
-    "$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" max_turns 2>/dev/null || true)"
+    "$(manifest_router_knob "$REPO_ROOT/config/stages/lens-security.yaml" max_turns 2>/dev/null || true)"
 
 cleanup_test_env
 print_test_results

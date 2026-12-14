@@ -163,8 +163,6 @@ mkdir -p "$STATE_DIR"
 STATE_FILE2="$STATE_DIR/pipeline-state-fanout.json"
 printf '{"run_id":"test-fanout"}\n' > "$STATE_FILE2"
 
-# Override resolve_plugin_for_role to return our dummy plugin
-resolve_plugin_for_role() { echo "$FANOUT_PLUGIN_DIR"; }
 _check_artifact_contract() { return 0; }
 
 set +e
@@ -242,7 +240,7 @@ print_test_section "6. composite: returns non-zero with Phase-1-deferred message
 
 composite_out=""
 set +e
-composite_out="$(_strategy_run_composite "comp-pool-001" "design" "some-role" "$STATE_FILE2" "$PLUGINS_ROOT" 2>&1)"
+composite_out="$(_strategy_run_composite "comp-pool-001" "design" "$PLUGINS_ROOT/agent/design" "$STATE_FILE2" 2>&1)"
 composite_rc=$?
 set -e
 
@@ -276,7 +274,7 @@ source "$REPO_ROOT/core/event-bus/event-bus.sh"
 _DETECTED_PLATFORMS=("ios" "node")
 
 set +e
-_strategy_run_composite "comp-pool-002" "design" "some-role" "$STATE_FILE2" "$PLUGINS_ROOT" 2>/dev/null
+_strategy_run_composite "comp-pool-002" "design" "$PLUGINS_ROOT/agent/design" "$STATE_FILE2" 2>/dev/null
 rc=$?
 set -e
 assert_eq "composite still rc=1 with event-bus loaded" "1" "$rc"

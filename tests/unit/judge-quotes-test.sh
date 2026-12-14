@@ -95,6 +95,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     local in="$1"; mkdir -p "$in"
     zb_test_issue_output "$in" "Add a flag. Refuse a missing config file." >/dev/null
     (
+        export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
         # shellcheck source=../../plugins/agent/intake/plugin.sh
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() { zb_test_lens_check_answer "$2" && return 0;
@@ -109,6 +110,7 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
     zb_test_test_run_output "$in" pass 1 0 >/dev/null
 }
 (
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" 2>/dev/null
     # shellcheck source=../../scripts/lib/stage-result.sh
@@ -178,7 +180,7 @@ print_test_section "Q5: a review lens quotes each finding"
     }
     _lens() {
         printf 0 > "$_N"; rm -f "$ART/lens-red-team.json" "$ART/lens-red-team-judged.json"
-        _TPL_STAGE_FAIL_ON_review_lenses="medium high critical" ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
+        _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical" ZBUILD_CURRENT_STAGE=lens-red-team \
             _review_lens_run_inner red-team "$TEST_TEMP_DIR/q5-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" >/dev/null 2>&1 || true
         jq -r '.outcome // "none"' "$ART/lens-red-team.json" 2>/dev/null
     }

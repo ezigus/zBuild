@@ -58,6 +58,7 @@ outputs:
     path: "\${artifact_dir}/$1-work.md"
     required: true
 EOF
+    zb_test_stage_of "$d/manifest.yaml"
     cat > "$d/plugin.sh" <<EOF
 ${1//-/_}_run() {
     printf '{"result_contract":3,"outcome":"$2","reason":"r"}\n' \\

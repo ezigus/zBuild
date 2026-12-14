@@ -210,6 +210,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$INT_PLUGINS_ROOT/agent/$_plugin/manifest.yaml"
     cat > "$INT_PLUGINS_ROOT/agent/$_plugin/plugin.sh" <<EOF
 ${_fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"

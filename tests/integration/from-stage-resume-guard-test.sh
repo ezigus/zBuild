@@ -32,7 +32,7 @@ S3_WORK_REPO="$(setup_git_temp_repo fs-guard-shared)"
 install_template_overlay "$S3_WORK_REPO" artifact-snapshot-coverage
 mock_plugin_factory "intake" "agent" 0 >/dev/null
 mock_plugin_factory "build"  "agent" 0 >/dev/null
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 S3_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── SPEC-3c: --from-stage with a leaf stage as target ─────────────────────────

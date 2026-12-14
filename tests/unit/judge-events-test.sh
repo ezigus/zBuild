@@ -69,6 +69,7 @@ assert_eq "[V1] no base commit: judge.base.failed, saying so" "1" "$(_ev judge.b
 _reset
 (
     cd "$XR" || exit 1
+    export ZBUILD_CURRENT_STAGE=release; unset ZBUILD_STAGE_FILE   # as release runs (ADR-078)
     # shellcheck source=../../plugins/tool/teardown/plugin.sh
     source "$REPO_ROOT/plugins/tool/teardown/plugin.sh"
     printf '{"stage_statuses":{}}\n' > "$ZBUILD_STATE_DIR/pipeline-state.json"
@@ -82,6 +83,7 @@ assert_eq "[V2] ...and with no copy left, nothing" "1" "$(_ev judge.base.release
 print_test_section "V4: issue-acceptance and a lens"
 _reset
 (
+    export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
     # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
     source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh"
     # shellcheck source=../../scripts/lib/stage-result.sh
@@ -113,7 +115,7 @@ _reset
     zb_test_change_record "$ART" > /dev/null
     printf 'scope: all\n' > "$TEST_TEMP_DIR/v4-scope.md"
     route_to_model() { printf '{"score":9,"findings":[]}'; }
-    _l() { ZBUILD_CURRENT_STAGE=review_lenses ZBUILD_REVIEW_LENS_ID=red-team \
+    _l() { ZBUILD_CURRENT_STAGE=lens-red-team \
         _review_lens_run_inner red-team "$TEST_TEMP_DIR/v4-scope.md" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART"; }
     _l; _l
     printf '%s\n' 'diff --git a/scripts/cfg.sh b/scripts/cfg.sh' '+x=2' > "$ART/diff.patch"

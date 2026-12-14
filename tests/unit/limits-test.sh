@@ -59,6 +59,7 @@ ISSUE_JSON='{"title":"Claim an issue","body":"1. Add the claimed label before th
 # stubbed. Each call's prompt is kept as $TEST_TEMP_DIR/ip-<n>.
 _intake_list() {
     ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+      export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
       # shellcheck source=../../plugins/agent/intake/plugin.sh
       source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
       export _LW="$2" _LC="$3" _LR="${4:-}"
@@ -109,7 +110,7 @@ assert_contains "[LM4] ...both" "$_ll" "- RQSTG-1: Do not build"
 
 # ── LM5 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM5: design's script check"
-( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   D="$TEST_TEMP_DIR/d5"; mkdir -p "$D"; export ZBUILD_RUN_ID=lm5 ZBUILD_STAGE_TRY=1
   _design_checks "$(zb_test_design "$D/ok" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')" "$TEST_TEMP_DIR" "$REQR" >/dev/null 2>&1
   printf '%s\n' "${_DESIGN_VIOLATIONS[@]+"${_DESIGN_VIOLATIONS[@]}"}" > "$D/ok.v"
@@ -127,7 +128,7 @@ FIX="$TEST_TEMP_DIR/fix"; mkdir -p "$FIX/state/artifacts"
 git -C "$FIX" init -q >/dev/null 2>&1
 zb_test_stage_index "$FIX/state/stage-inputs.json" "intake_records=$REQR"
 printf 'scope: all\n' > "$FIX/state/scope-manifest.md"
-( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/design-prompt"; return 1; }
   export ZBUILD_REPO_ROOT="$FIX" ZBUILD_STAGE_INPUTS="$FIX/state/stage-inputs.json" ZBUILD_RUN_ID=lm6 ZBUILD_STAGE_TRY=1
   _design_stage_run_inner "$FIX/state/scope-manifest.md" "$FIX/state/artifacts" ) >/dev/null 2>&1
@@ -137,7 +138,7 @@ assert_contains "[LM6] ...and says to write no SPEC or step for one" "$_dp" "Wri
 
 # ── LM7 ──────────────────────────────────────────────────────────────────────
 print_test_section "LM7: design's coverage check"
-( source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
+( export ZBUILD_CURRENT_STAGE=design; source "$REPO_ROOT/plugins/agent/design/plugin.sh" >/dev/null 2>&1
   export ZBUILD_RUN_ID=lm7 ZBUILD_STAGE_TRY=1 ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
   route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/cov-prompt"; printf 'RQCLM-1: holds — covered by DSCLM-1\n\nDSCLM-1: holds — it holds\n'; }
   _d7="$(zb_test_design "$TEST_TEMP_DIR/d7" $'DSCLM: proposed — the label is added before the first stage\ntype: spec\ntag: doc\nrequirements: RQCLM-1\n\nDSWIRE: proposed — none\ntype: wiring\nfiles: none')"
@@ -162,6 +163,7 @@ zb_test_test_run_output "$IN" pass 1 0 >/dev/null
 zb_test_stage_index "$S/stage-inputs.json" "intake_result=$IN/intake-result.json" "intake_records=$REQR" "design_records=$IN/design-records.json" "test_results=$IN/test-results.json"
 _ia() {
     ( export ZBUILD_STAGE_INPUTS="$S/stage-inputs.json" ZBUILD_ARTIFACT_DIR="$A" ZBUILD_REPO_ROOT="$G" _IA_REPLY="$1"
+      export ZBUILD_CURRENT_STAGE=issue-acceptance; unset ZBUILD_STAGE_FILE   # as issue-acceptance runs (ADR-078)
       # shellcheck source=../../plugins/agent/issue-acceptance/plugin.sh
       source "$REPO_ROOT/plugins/agent/issue-acceptance/plugin.sh" >/dev/null 2>&1
       route_to_model() { printf '%s' "$2" > "$TEST_TEMP_DIR/ia-prompt"; printf '%s\n' "$_IA_REPLY"; }
@@ -192,6 +194,7 @@ assert_eq "[LM9] ...and the limit stays" "open" "$(_lim "$REQ9" RQNCI-1 .state)"
 print_test_section "LM10: an id keeps its kind"
 # A record's limit field, once set, is never set again: a reply that tries is asked again.
 ( export ZBUILD_REPO_ROOT="$TEST_TEMP_DIR"
+  export ZBUILD_CURRENT_STAGE=intake; unset ZBUILD_STAGE_FILE   # as intake runs (ADR-078)
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   : > "$TEST_TEMP_DIR/ic10"
   route_to_model() {
@@ -206,7 +209,7 @@ assert_contains "[LM10] a limit made a requirement is asked again" "$(cat "$TEST
 
 # ── LM12 ─────────────────────────────────────────────────────────────────────
 print_test_section "LM12: intake's summary"
-( source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
+( export ZBUILD_CURRENT_STAGE=intake; source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _intake_pass_summary_write "$TEST_TEMP_DIR/intake-summary.md" 1764 "$REQR" "" "t" ) >/dev/null 2>&1
 _sm="$(cat "$TEST_TEMP_DIR/intake-summary.md" 2>/dev/null)"
 assert_contains "[LM12] the summary counts only the requirements" "$_sm" "1 requirement(s): RQCLM-1"

@@ -45,7 +45,7 @@ source "$_IC_ROOT/core/plugin-registry/persona.sh" 2>/dev/null || true
 
 # shellcheck source=./lib/records.sh
 source "${BASH_SOURCE[0]%/*}/lib/records.sh"
-zb_id_prefix_v _IC_PREFIX "${BASH_SOURCE[0]%/*}/manifest.yaml" 2>/dev/null || _IC_PREFIX=IC
+_IC_SF=""; zb_stage_file_v _IC_SF; zb_id_prefix_v _IC_PREFIX "$_IC_SF" 2>/dev/null || _IC_PREFIX=IC
 
 _ic_emit() { declare -f eb_emit_event >/dev/null 2>&1 && eb_emit_event "$@" || true; }
 # shellcheck source=../../../scripts/lib/record-render.sh

@@ -75,6 +75,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PD/manifest.yaml"
 
 # ─── MP1 ─────────────────────────────────────────────────────────────────────
 print_test_section "MP1: the manifest names a persona per call"
@@ -91,6 +92,7 @@ BAD="$TEST_TEMP_DIR/plugins/agent/mp-bad"; mkdir -p "$BAD"
 awk '{ sub(/^id: mp-agent/, "id: mp-bad"); sub(/^name: mp-agent/, "name: mp-bad") }
      /^  check: quality-assurance/ { print "  coverage: quality-assurance"; print "  main: Not A Persona!"; next }
      { print }' "$PD/manifest.yaml" > "$BAD/manifest.yaml"
+     zb_test_stage_of "$BAD/manifest.yaml"
 _rc=0; _out="$(validate_manifest "$BAD/manifest.yaml" 2>&1)" || _rc=$?
 assert_eq "[MP2] the manifest is refused" "1" "$(( _rc != 0 ))"
 assert_contains "[MP2] ...naming the call it does not list" "$_out" "personas.coverage"
@@ -153,23 +155,28 @@ mkdir -p "$TGT/.zbuild/plugins/agent/mp-typo"
 sed -e 's/^id: mp-agent/id: mp-typo/' -e 's/^name: mp-agent/name: mp-typo/' \
     -e 's/^  check: quality-assurance/  check: no-such-judge/' "$PD/manifest.yaml" \
     > "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
+zb_test_stage_of "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
+# The run's template names the stage (ADR-078: only the run's stages are checked).
+printf 'id: mp\nflow:\n  - design\n  - mp-typo\n' > "$TEST_TEMP_DIR/tpl2.yaml"
+load_template "$TEST_TEMP_DIR/tpl2.yaml" >/dev/null 2>&1
 _out="$(_pf)"
 assert_contains "[MP5] a missing one refuses the run" "$_out" "no-such-judge"
 _lacks_rc0=1; [[ "$_out" == *"rc=0" ]] && _lacks_rc0=0
 assert_eq "[MP5] ...with a non-zero rc" "1" "$_lacks_rc0"
 sed -i.bak 's/^  check: no-such-judge/  check: Quality-Assurance/' "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
 rm -f "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml.bak"
+zb_test_stage_of "$TGT/.zbuild/plugins/agent/mp-typo/manifest.yaml"
 assert_contains "[MP5] ...and so does one that is no persona id at all" "$(_pf)" "Quality-Assurance"
 rm -rf "$TGT/.zbuild/plugins/agent/mp-typo"
 
 # ─── MP6 ─────────────────────────────────────────────────────────────────────
-print_test_section "MP6: the shipped manifests name each call's persona"
+print_test_section "MP6: the shipped stage files name each call's persona"
 for _row in intake:main:product-owner intake:check:quality-assurance \
             design:main:architect design:coverage:quality-assurance \
             test-author:main:test-strategist test-author:check:quality-assurance \
             build:main:developer issue-acceptance:main:product-owner monitor:main:sre; do
     IFS=: read -r _st _call _want <<< "$_row"
-    _v=""; manifest_call_persona_v _v "$REPO_ROOT/plugins/agent/$_st/manifest.yaml" "$_call"
+    _v=""; manifest_call_persona_v _v "$REPO_ROOT/config/stages/$_st.yaml" "$_call"
     assert_eq "[MP6] $_st's $_call call runs as $_want" "$_want" "$_v"
 done
 for _tpl in simple deployed; do

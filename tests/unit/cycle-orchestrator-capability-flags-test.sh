@@ -59,6 +59,7 @@ capabilities:
     artifact: tester-results.json
     field: failed
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/tool/tester-stage/manifest.yaml"
 
 # Site-2 producer: declares produces_commits
 cat > "$PLUGINS_ROOT/agent/builder-stage/manifest.yaml" <<'EOF'
@@ -80,6 +81,7 @@ capabilities:
   produces_commits: true
   empty_diff_legitimate: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/builder-stage/manifest.yaml"
 
 # Fictitious stage for [SPEC-4]: declares detailed_failure_count
 cat > "$PLUGINS_ROOT/agent/frobnicate/manifest.yaml" <<'EOF'
@@ -102,6 +104,7 @@ capabilities:
     artifact: frobnicate-results.json
     field: failed
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/frobnicate/manifest.yaml"
 
 export ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT"
 
@@ -172,6 +175,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/tool/no-cap-stage/manifest.yaml"
 # Override dispatch for this stage
 cycle_dispatch_stage() {
     _CYCLE_DISPATCH_VERDICT="fail"

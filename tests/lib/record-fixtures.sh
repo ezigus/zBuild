@@ -29,7 +29,7 @@ zb_test_change_record() {
 # raiser's own records file, as a stage writes it.
 zb_test_hold_loop() {
     local _f="${1%/}/$2-records.json" _id="" _px="" _m
-    for _m in "${BASH_SOURCE[0]%/*}"/../../plugins/*/"$2"/manifest.yaml ${ZBUILD_PLUGINS_ROOT:+"$ZBUILD_PLUGINS_ROOT"/*/"$2"/manifest.yaml}; do
+    for _m in "${BASH_SOURCE[0]%/*}/../../config/stages/$2.yaml" ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT/$2.yaml"}; do
         [[ -f "$_m" ]] && _px="$(awk '/^id_prefix:/{print $2; exit}' "$_m")"
     done
     declare -F zb_rec_new_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../scripts/lib/record-file.sh"
@@ -71,6 +71,7 @@ zb_test_hold_stage() {
         printf 'outputs:\n  - id: %s_records\n    path: "${artifact_dir}/%s-records.json"\n    type: records.json@2\n    format: json\n    required: false\n' \
             "${_id//-/_}" "$_id" >> "$_m"
     done
+    zb_test_stages "$ZBUILD_PLUGINS_ROOT"
 }
 
 # _zb_test_rec_root — the test's plugins root for the records library: each
@@ -99,25 +100,21 @@ zb_test_record_stages() {
         mkdir -p "$ZBUILD_PLUGINS_ROOT/fixture/$_id"
         printf 'id: %s\nkind: agent\nid_prefix: %s\nrecords:\n  creates: [%s]\n' "$_id" "$_px" "${_k//,/, }" > "$ZBUILD_PLUGINS_ROOT/fixture/$_id/manifest.yaml"
     done
+    zb_test_stages "$ZBUILD_PLUGINS_ROOT"
 }
 
-# zb_test_plugin_manifest <category/id> <manifest> — the records library reads
-# <manifest> as that plugin's (a test's copy that declares more, such as made-up
-# lenses); its other files stay the real ones. Exports ZBUILD_PLUGINS_ROOT.
-zb_test_plugin_manifest() {
-    local _d _f
-    _zb_test_rec_root
-    _d="$ZBUILD_PLUGINS_ROOT/$1"
-    if [[ -L "$_d" ]]; then
-        _f="$(cd "$_d" && pwd -P)"; unlink "$_d"; mkdir -p "$_d"
-        for _f in "$_f"/*; do [[ "${_f##*/}" == manifest.yaml ]] || ln -s "$_f" "$_d/${_f##*/}"; done
-    fi
-    cp "$2" "$_d/manifest.yaml"
+# zb_test_stage_file <stage> <file> — <file> read as <stage>'s stage file (a
+# test's copy that declares more), in the test's stages root (ADR-078).
+# Exports ZBUILD_STAGES_ROOT.
+zb_test_stage_file() {
+    zb_test_stages "${ZBUILD_PLUGINS_ROOT:-${TEST_TEMP_DIR:?}/plugins}"
+    [[ -L "$ZBUILD_STAGES_ROOT/$1.yaml" ]] && unlink "$ZBUILD_STAGES_ROOT/$1.yaml"
+    cp "$2" "$ZBUILD_STAGES_ROOT/$1.yaml"
 }
 
 # zb_test_stage_index <index-file> <output-id>=<path>… — an input index as the
 # dispatch hands it (core/pipeline/input-resolve.sh): each <output-id> one of
-# the repository's declared outputs (an id given twice is a map group's
+# the declared outputs of the stage files (an id given twice is a map group's
 # members), and its records files those whose output its manifest declares
 # records.json@2, read with the engine's own reader of a manifest's outputs
 # (_registry_output_rows_v). Exports ZBUILD_STAGE_RECORDS, the list the
@@ -126,10 +123,10 @@ zb_test_plugin_manifest() {
 # whose inputs sit at paths no manifest names; stage-records-index-test.sh
 # RI1–RI2 test the engine's own writer.
 zb_test_stage_index() {
-    local _ix="$1" _a _id _p _m _rows _oi _op _ot _recs="" _root="${REPO_ROOT:?}/plugins"; shift
+    local _ix="$1" _a _id _p _m _rows _oi _op _ot _recs=""; shift
     declare -F _registry_output_rows_v >/dev/null 2>&1 || source "$REPO_ROOT/core/plugin-registry/output-paths.sh"
     local -A _typ=()
-    for _m in "$_root"/*/*/manifest.yaml; do
+    for _m in "${REPO_ROOT:?}"/config/stages/*.yaml ${ZBUILD_STAGES_ROOT:+"$ZBUILD_STAGES_ROOT"/*.yaml}; do
         _rows=""; _registry_output_rows_v _rows "$_m" 2>/dev/null || continue
         while IFS=$'\x1f' read -r _oi _op _ot _; do [[ -n "$_oi" ]] && _typ[$_oi]="$_ot"; done <<< "$_rows"
     done

@@ -76,7 +76,7 @@ _lacks "[J1] composing from parts, fresh holds no notes either" "$_partsf" "OLD_
 assert_contains "[J1] ...and says to write the whole answer" "$_partsf" "Write your whole answer"
 
 # ── J3 ───────────────────────────────────────────────────────────────────────
-_blocks intake "$REPO_ROOT/plugins/agent/intake/manifest.yaml"
+_blocks intake "$REPO_ROOT/config/stages/intake.yaml"
 _nt="$(stage_prompt_compose_text "own text" "judged text" "limits text" 2>/dev/null)"
 _lacks "[J3] a stage with no tools gets no notes" "$_nt" "OLD_NOTES_MARKER"
 _lacks "[J3] ...and is not told to confirm earlier work" "$_nt" "confirm it and finish"

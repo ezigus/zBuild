@@ -56,6 +56,7 @@ _mf() {   # <kind dir> <id> <prefix> <creates> <type> <fields>
     mkdir -p "$PG/$1/$2"
     printf 'id: %s\nid_prefix: %s\nrecords:\n  creates: [%s]\n  types:\n    flag:\n      %s:\n        description: "x"\n        raise_when: "x"\n        fields: [%s]\n' \
         "$2" "$3" "$4" "$5" "$6" > "$PG/$1/$2/manifest.yaml"
+        zb_test_stage_of "$PG/$1/$2/manifest.yaml"
 }
 _mf agent build BU "flag, change" own-check "about, fix, check, quote?"
 _mf tool test TE "flag" failing-check "about, fix"

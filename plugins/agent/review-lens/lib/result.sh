@@ -29,7 +29,7 @@ _review_lens_saved_notes() {
     head -c 4000 "$cp" 2>/dev/null || true
 }
 
-# The lens's primary output, lens-${ZBUILD_REVIEW_LENS_ID}.json, is written by
+# The lens's primary output, lens-<lens>.json (its stage file's), is written by
 # stage_result_write, which writes through atomic_write.
 # #2366 (contract 3): a lens that reviewed nothing, with the outcome saying how
 # it ended; any partial notes under data.
@@ -71,7 +71,8 @@ _review_lens_interrupt_handler() {
     if [[ -n "${_rl_out_ref:-}" && -n "$_rih_lens" ]] && declare -F stage_summary_write >/dev/null 2>&1; then
         _rih_body="Nothing it found is known: it saved no notes."
         [[ -n "$_rih_notes" ]] && _rih_body="What it noted before it was stopped (partial):"$'\n\n'"$_rih_notes"
-        stage_summary_write "${_rl_out_ref%/*}/lens-${_rih_lens}-summary.md" "review-lens-${_rih_lens}" "skip" \
+        local _rih_by=""; _rl_by_v _rih_by "$_rih_lens"
+        stage_summary_write "${_rl_out_ref%.json}-summary.md" "$_rih_by" "skip" \
             "the ${_rih_lens} lens was stopped before it finished" "$_rih_body" 2>/dev/null || true
     fi
     # Ctrl-C reaches the whole process group: this trap fires AND the router
@@ -81,12 +82,17 @@ _review_lens_interrupt_handler() {
 
 # Moved from plugin.sh (#2574: under 500 lines).
 # ─── _review_lens_id ─────────────────────────────────────────────────────────
-# Resolve the lens identity: explicit override, else the running stage id, else
-# the manifest default. A leading "lens-"/"lens_"/"review-lens-" prefix on a
-# stage id is stripped so a stage `lens_security` maps to the `security` charter.
+# The lens identity: the lens the stage's file names (config.lens, ADR-078 §4)
+# — never read from a name or the environment.
 _review_lens_id() {
-    local lens="${ZBUILD_REVIEW_LENS_ID:-${ZBUILD_CURRENT_STAGE:-}}"
-    lens="${lens#review-lens-}"; lens="${lens#lens-}"; lens="${lens#lens_}"
+    local lens="" _rli_f="" _rli_l _rli_in=0
+    zb_stage_file_v _rli_f
+    [[ -r "$_rli_f" ]] && while IFS= read -r _rli_l || [[ -n "$_rli_l" ]]; do
+        if [[ "$_rli_l" == "config:"* ]]; then _rli_in=1; continue; fi
+        (( _rli_in )) || continue
+        [[ "$_rli_l" =~ ^[[:space:]] || -z "$_rli_l" ]] || break
+        [[ "$_rli_l" =~ ^[[:space:]]+lens:[[:space:]]*\"?([a-z0-9-]+)\"? ]] && { lens="${BASH_REMATCH[1]}"; break; }
+    done < "$_rli_f"
     printf '%s' "$lens"
 }
 

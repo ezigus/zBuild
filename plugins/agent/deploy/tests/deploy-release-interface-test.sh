@@ -47,7 +47,7 @@ export ZBUILD_MODELS_FILE="$REPO_ROOT/config/models.json"
 export ZBUILD_ISSUE="$_ZB_ID"
 
 PLUGIN_FILE="$REPO_ROOT/plugins/agent/deploy/plugin.sh"
-_MANIFEST="$REPO_ROOT/plugins/agent/deploy/manifest.yaml"
+_MANIFEST="$REPO_ROOT/config/stages/deploy.yaml"
 
 # Source the deploy agent plugin
 # shellcheck source=../../../../plugins/agent/deploy/plugin.sh

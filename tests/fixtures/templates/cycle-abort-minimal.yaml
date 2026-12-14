@@ -18,6 +18,4 @@ stages:
 # stubbed: load_template validates the reference before anything is dispatched.
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]

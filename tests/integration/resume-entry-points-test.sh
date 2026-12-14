@@ -38,7 +38,7 @@ export ZBUILD_CONTRACT_VALIDATOR=warn
 mock_plugin_factory "intake" "agent" 0 >/dev/null
 mock_plugin_factory "build"  "agent" 0 >/dev/null
 # cycled sub-stage used by the artifact-snapshot-coverage cyclic fixture (SPEC-13 sub-case).
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── Shared helper: set up a work repo with a state branch for one path ──────────

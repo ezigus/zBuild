@@ -18,7 +18,7 @@
 # D6  [change] a field the type does not list is refused
 # D7  [change] an optional field may be given
 # D9  [change] a stage no manifest declares writes nothing
-# D10 [change] a map stage's element writes under its own prefix (id_prefixes)
+# D10 [change] each stage a map lists writes under its own stage file's prefix
 # D11 [change] setting a field its type does not list is refused
 # D12 [change] a field the kind lets every type carry (every_type: judged,
 #              answered, set by the shared check) is not refused
@@ -53,16 +53,20 @@ records:
         raise_when: "never: maker raises it itself"
         fields: [about, fix, check, quote?]
 YAML
+zb_test_stage_of "$P/agent/maker/manifest.yaml"
 cat > "$P/agent/grouper/manifest.yaml" <<'YAML'
 id: grouper
 kind: agent
 id_prefix: GR
-id_prefixes:
-  one: GA
-  two: GB
 records:
   creates: [finding]
 YAML
+zb_test_stage_of "$P/agent/grouper/manifest.yaml"
+# A map lists stages (ADR-078): two that run grouper, each with its own prefix.
+sed 's/^id_prefix: GR/id_prefix: GA/' "$P/agent/grouper/manifest.yaml" > "$TEST_TEMP_DIR/grouper-one.yaml"
+zb_test_stage_of "$TEST_TEMP_DIR/grouper-one.yaml" grouper-one
+sed 's/^id_prefix: GR/id_prefix: GB/' "$P/agent/grouper/manifest.yaml" > "$TEST_TEMP_DIR/grouper-two.yaml"
+zb_test_stage_of "$TEST_TEMP_DIR/grouper-two.yaml" grouper-two
 export ZBUILD_PLUGINS_ROOT="$P"
 A="$TEST_TEMP_DIR/art"; mkdir -p "$A"
 K='"about":"MKWORK-1","fix":"change"'
@@ -104,9 +108,9 @@ _new_to _r "$A/ghost-records.json" ghost finding GHFIND "{$K}"
 assert_eq "[D9] a stage no manifest declares writes nothing" "1" "${_r%%|*}"
 assert_eq "[D9] ...and no file is made" "no" "$([[ -e "$A/ghost-records.json" ]] && echo yes || echo no)"
 _new_to _r "$A/grouper-one-records.json" grouper-one finding GAFIND "{$K}"
-assert_eq "[D10] a map stage's element writes under its own prefix" "0|GAFIND-1|" "$_r"
+assert_eq "[D10] a stage a map lists writes under its own prefix" "0|GAFIND-1|" "$_r"
 _new_to _r "$A/grouper-two-records.json" grouper-two finding GAFIND "{$K}"
-assert_eq "[D10] ...never another element's" "1" "${_r%%|*}"
+assert_eq "[D10] ...never another stage's" "1" "${_r%%|*}"
 
 print_test_section "D11: a field change is checked as a new record is"
 _rc=0; _why="$(zb_rec_field "$A/maker-records.json" maker MKCHCK-1 severity '"high"' 2>&1)" || _rc=$?

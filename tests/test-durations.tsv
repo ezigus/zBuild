@@ -219,7 +219,6 @@
 5	tests/unit/design-steps-code-only-test.sh
 5	tests/unit/head-on-run-branch-test.sh
 5	tests/unit/judge-change-list-test.sh
-5	tests/unit/map-element-persona-test.sh
 5	tests/unit/merge-v2-result-test.sh
 5	tests/unit/monitor-v2-result-test.sh
 5	tests/unit/persist-stage-test.sh
@@ -498,7 +497,6 @@
 1	tests/unit/core-output-stage-io-blank-line-spacing-test.sh
 1	tests/unit/core-output-stage-io-visual-test.sh
 1	tests/unit/core-pipeline-cycle-final-gate-test.sh
-1	tests/unit/core-pipeline-resolver-test.sh
 1	tests/unit/core-pipeline-verdict-test.sh
 1	tests/unit/core-router-loop-banner-test.sh
 1	tests/unit/coverage-trace-volume-report-test.sh

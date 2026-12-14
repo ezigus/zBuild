@@ -79,7 +79,7 @@ fi
 # ADR-062 §3. Asserted on the manifest, because that is the contract surface —
 # a hook function left in the plugin with no declaration is dead code, but a
 # DECLARED hook is a stage owning its own cleanup, which is the thing retired.
-if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/plugins/tool/test/manifest.yaml"; then
+if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/config/stages/test.yaml"; then
     assert_fail "SPEC-4: no plugin declares a cleanup hook any more" \
         "tool/test still declares one — reclamation is not yet engine-owned"
 else

@@ -75,7 +75,7 @@ print_test_section "A8: a lens finding carries accepted_if"
   ( cd "$G" && git init -q -b main && git config user.email t@t && git config user.name t
     printf 'keep\n' > core/x.sh && git add -A && git commit -q -m base
     git checkout -q -b feature && printf 'keep\nguard_off() { :; }\n' > core/x.sh && git commit -qam change ) >/dev/null 2>&1
-  export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="medium high critical"
+  export ZBUILD_REPO_ROOT="$G" ZBUILD_CURRENT_STAGE=lens-red-team _TPL_STAGE_FAIL_ON_lens_red_team="medium high critical"
   ART="$TEST_TEMP_DIR/lens-art"; mkdir -p "$ART"
   printf 'diff --git a/core/x.sh b/core/x.sh\n+guard_off() { :; }\n' > "$ART/diff.patch"
   zb_test_change_record "$ART" > /dev/null
@@ -83,7 +83,7 @@ print_test_section "A8: a lens finding carries accepted_if"
   _f() { jq -nc --arg a "$1" --arg m "${2:-guard_off turns the safety check off}" '{file: "core/x.sh", category: "logic", severity: "medium", message: $m,
         quote: "guard_off() { :; }", trigger: "a template turns the guard on", introduced: true, fix: "code"} + (if $a == "" then {} else {accepted_if: $a} end)'; }
   _lens() { : > "$TEST_TEMP_DIR/lens-prompt"; rm -f "$ART"/lens-red-team*.json "$ART"/*judged*.json
-      ( export ZBUILD_MAP_ELEMENT=red-team ZBUILD_REVIEW_LENS_ID=red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
+      ( export ZBUILD_CURRENT_STAGE=lens-red-team ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
         cd "$G" && _review_lens_run_inner red-team "" "$ART/diff.patch" "$ART/lens-red-team.json" "$ART" ) >/dev/null 2>&1
       printf '%s|%s|%s|%s|%s\n' "$1" "$(jq -r .outcome "$ART/lens-red-team.json" 2>/dev/null)" \
           "$(jq -r '[.records[]? | select(.kind == "finding") | .text] | join(" || ")' "$ART/lens-red-team-records.json" 2>/dev/null)" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/lens-prompt")" \

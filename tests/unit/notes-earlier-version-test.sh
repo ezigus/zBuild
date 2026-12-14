@@ -91,6 +91,7 @@ _stage() {
             esac
         done
     } > "$PROOT/$kind/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/$kind/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/$kind/$s/plugin.sh"
 }
 

@@ -109,7 +109,7 @@ assert_eq "[K3] ...and passes" "pass" "$OUTCOME"
 
 # ── K4 / K5 ──────────────────────────────────────────────────────────────────
 assert_eq "[K4] build's manifest sets no rounds of its own" "" \
-    "$(yaml_get "$REPO_ROOT/plugins/agent/build/manifest.yaml" config.check_rounds 2>/dev/null)"
+    "$(yaml_get "$REPO_ROOT/config/stages/build.yaml" config.check_rounds 2>/dev/null)"
 assert_eq "[K4] simple.yaml gives build the engine's retries (retry: 2)" "2" \
     "$(awk '/^build:/{f=1;next} /^[a-z_-]+:/{f=0} f && /^  retry:/{print $2}' "$REPO_ROOT/config/templates/simple.yaml")"
 assert_eq "[K5] secret-scan is no longer a plugin" "absent" \

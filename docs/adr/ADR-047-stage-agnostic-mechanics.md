@@ -1,6 +1,6 @@
 # ADR-047 — Stage-agnostic pipeline mechanics (the mechanics name no stage)
 
-**Status:** Accepted (2026-07-08)
+**Status:** Accepted (2026-07-08); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Amends:**
 - ADR-013 (canonical-stage list — demoted from an engine-owned closed enumeration to a manifest-derived registry/lint artifact; membership + order are re-expressed as fail-closed, manifest-derived load-time preflights)
 - ADR-019 (fail-closed — re-expressed generically: an unresolved leaf or an unsatisfied upstream-input **errors at load**, for any repo's stages)
@@ -224,3 +224,7 @@ lenses did not finish and nothing said so. Enforced by
 ## Amendment 2026-12-12 (audit C1, ADR-077) — a loop ends by its records
 
 Superseded: `exit_when` convergence as a flow decision (§1) and as a mechanic consuming a stage's verdict (§2), and the multi-condition `exit_when` of the implementation notes (G, #1284). A loop ends when nothing open waits on a stage in it, read from the records. See ADR-077, amendment 2026-12-12 (PR C1).
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+A map lists stage names (`elements: [lens-security, …]`) and runs each as itself; it maps no value (`over:`, `as:` refused) and an element carries no settings of its own (`persona:` refused). What the template sets on a map (`fail_on`, `router`, `io`, `timeout_s`) is set on each stage it lists. A member's row on the status comment names its stage. Enforced by `tests/unit/stage-files-test.sh` SF9, SF10; `tests/integration/map-members-reported-test.sh` MR1; `tests/integration/call-limits-agree-test.sh` CL4.

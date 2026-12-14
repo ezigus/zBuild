@@ -32,8 +32,8 @@ mkdir -p "$ZBUILD_STATE_ROOT"
 
 OVERLAY_REPO="$(setup_git_temp_repo cap-overlay-repo)"
 install_template_overlay "$OVERLAY_REPO" runner-state-dir-minimal
-mock_plugin_factory "intake" "agent" 0 "" "" >/dev/null
-mock_plugin_factory "build" "agent" 0 "" "" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "build" "agent" 0 "" >/dev/null
 
 # A blocker is a live process holding a slot, written with the module's own
 # writer; its state file is made with the engine's writers (#1799).

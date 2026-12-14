@@ -51,6 +51,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/intake/manifest.yaml"
 
 cat > "$PLUGINS_ROOT/agent/plan/manifest.yaml" <<EOF
 id: plan
@@ -75,6 +76,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/plan/manifest.yaml"
 
 cat > "$PLUGINS_ROOT/agent/build/manifest.yaml" <<EOF
 id: build
@@ -99,6 +101,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/build/manifest.yaml"
 
 cat > "$PLUGINS_ROOT/tool/test/manifest.yaml" <<EOF
 id: test
@@ -121,6 +124,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/tool/test/manifest.yaml"
 
 cat > "$PLUGINS_ROOT/agent/review/manifest.yaml" <<EOF
 id: review
@@ -146,6 +150,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/review/manifest.yaml"
 
 # Source the validator
 # shellcheck source=../../core/pipeline/contract-validator.sh
@@ -199,6 +204,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/old-contract/manifest.yaml"
 
 # TC-3: warn returns 0 but emits diagnostics
 rc=0

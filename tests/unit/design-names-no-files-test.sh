@@ -116,6 +116,7 @@ assert_eq "[N6] every SPEC's test files, each once, sorted" \
 
 # ── N8 / N9: design's prompt ───────────────────────────────────────────────
 (
+    export ZBUILD_CURRENT_STAGE=design; unset ZBUILD_STAGE_FILE   # as design runs (ADR-078)
     # shellcheck source=../../plugins/agent/design/plugin.sh
     source "$REPO_ROOT/plugins/agent/design/plugin.sh"
     _route_resolve_max_turns() { printf '9'; }

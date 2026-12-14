@@ -112,6 +112,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<PLUGIN
 ${fn}() {
     printf 'stage=%s label=%s prefix_env=%s\n' \\
@@ -155,6 +156,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<PLUG
 ${fn}() {
     printf 'stage=%s label=%s prefix_env=%s\n' \\

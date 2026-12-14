@@ -11,13 +11,12 @@
 #
 # C1 [change] every stage's notes file and budget are the engine's (ADR-067 §8);
 #             no stage declares whether it calls a model
-# C2 [change] map elements running in parallel never share a checkpoint file:
-#             `${map_element}` in a path resolves to each element's own name
+# C2 [change] map members running in parallel never share a file: each is a
+#             stage of its own (ADR-078), and no two of the shipped map's stages
+#             declare one path
 # C3 [change] a stage's notes come back to the stage itself in full; a later
 #             stage's Previous work does not list them (another stage's notes
 #             are its working file, not its output — ADR-067 §8)
-# C5 [change] with no map element set, `${map_element}` stays unresolved — it
-#             never collapses to "" and points at a file no element owns
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,26 +36,18 @@ source "$REPO_ROOT/scripts/lib/stage-prompt.sh"
 assert_eq "[C1] no manifest declares model_calls" "" \
     "$(grep -l 'model_calls:' "$REPO_ROOT"/plugins/*/*/manifest.yaml 2>/dev/null || true)"
 
-print_test_section "C2: each map element has its own checkpoint"
-# shellcheck source=../../core/pipeline/verdict.sh
-source "$REPO_ROOT/core/pipeline/verdict.sh" >/dev/null 2>&1 || true
-# shellcheck disable=SC2016  # a literal template path
-_a="$(ZBUILD_MAP_ELEMENT=correctness _verdict_resolve_path '${artifact_dir}/lens-${map_element}-checkpoint.md' /s)"
-# shellcheck disable=SC2016
-_b="$(ZBUILD_MAP_ELEMENT=red-team _verdict_resolve_path '${artifact_dir}/lens-${map_element}-checkpoint.md' /s)"
-assert_eq "[C2] the correctness element's checkpoint path" "/s/artifacts/lens-correctness-checkpoint.md" "$_a"
-assert_eq "[C2] the red-team element's checkpoint path" "/s/artifacts/lens-red-team-checkpoint.md" "$_b"
-# shellcheck disable=SC2016
-_c="$(ZBUILD_MAP_ELEMENT='../x' _verdict_resolve_path '${artifact_dir}/lens-${map_element}.md' /s)"
-assert_eq "[C2] an element name cannot leave the artifacts folder" "/s/artifacts/lens-___x.md" "$_c"
-
-# shellcheck disable=SC2016  # a literal template path
-_d="$(unset ZBUILD_MAP_ELEMENT; _verdict_resolve_path '${artifact_dir}/lens-${map_element}-checkpoint.md' /s)"
-if [[ "$_d" == "/s/artifacts/lens--checkpoint.md" ]]; then
-    assert_fail "[C5] no element: the path does not collapse to lens--checkpoint.md" "it did"
-else
-    assert_pass "[C5] no element: the path does not collapse to lens--checkpoint.md"
-fi
+print_test_section "C2: each map member has its own files"
+# shellcheck source=../../core/pipeline/template.sh
+source "$REPO_ROOT/core/pipeline/template.sh"
+load_template "$REPO_ROOT/config/templates/simple.yaml" >/dev/null 2>&1
+_c2_paths=""; _c2_n=0
+IFS=, read -r -a _c2_members <<< "${_TPL_MAP_ELEMENTS_review_lenses:-}"
+for _c2_s in "${_c2_members[@]}"; do
+    _c2_n=$((_c2_n + 1))
+    _c2_paths+="$(sed -n 's/^ *path: *//p' "$REPO_ROOT/config/stages/$_c2_s.yaml")"$'\n'
+done
+assert_eq "[C2] the shipped map lists the eight lens stages" "8" "$_c2_n"
+assert_eq "[C2] no two of its stages declare one path" "" "$(sort <<< "$_c2_paths" | uniq -d)"
 
 print_test_section "C3: a stage's notes come back to it, and only to it"
 # shellcheck source=../../core/pipeline/input-resolve.sh

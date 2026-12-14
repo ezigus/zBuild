@@ -193,9 +193,14 @@ assert_contains "dispatch-time missing-plugin error names the unresolved stage '
 if [[ -f "$EVENTS_JSONL" ]]; then
     fail_from_no_plugin=$(grep '"pipeline.end"' "$EVENTS_JSONL" | grep -c '"failed"' || true)
     assert_eq "missing plugin causes pipeline.end status=failed" "1" "$fail_from_no_plugin"
+    assert_contains "...and its pipeline.end says why, naming the stage" "$(grep '"pipeline.end"' "$EVENTS_JSONL")" '"reason":"stage intake '
 else
     assert_fail "events.jsonl not created for missing-plugin failure"
 fi
+# ...and a map listing that stage stops the run saying why too.
+printf 'id: map-np\nname: Map np\nextends: simple\ndefaults:\n  strategy: fanout\nflow:\n  - m\nm:\n  type: map\n  elements:\n    - intake\n' > "$OVERLAY_REPO/.zbuild/templates/map-np.yaml"; rm -f "$EVENTS_JSONL" "$STATE_FILE"
+set +e; bash "$RUNNER" --template map-np --issue "$_ZB_ID2" >/dev/null 2>&1; set -e
+assert_contains "a map whose stage cannot run: its pipeline.end says why" "$(grep '"pipeline.end"' "$EVENTS_JSONL" 2>/dev/null)" '"reason":"stage intake '
 
 # ─── Test 10: EXIT trap emits pipeline.abort (not pipeline.end) ──────────────
 _make_plugin "intake" "agent" 0
@@ -214,6 +219,7 @@ requires:
   core:
     - redaction
 EOF
+zb_test_stage_of "$PLUGINS_ROOT/agent/intake/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/intake/plugin.sh" <<'EOF'
 intake_run() { sleep 5; return 0; }
 EOF
@@ -258,32 +264,23 @@ set +e; out="$(bash "$RUNNER" --issue "$_ZB_ID2" --dry-run --template nonexisten
 assert_eq "missing template fails closed (rc=1; #1850 — was 2) [#1283]" "1" "$_rc_nt"
 assert_contains "missing template error names the template" "$out" "not found"
 
-# ─── Test 12: role-based dispatch — resolver path executes correctly ───────────
-# Helpers for role-based plugins (provides.role field)
-# #1850: a role plugin is a v2 stage plugin like any other — mock_plugin_factory
-# builds it with the role (and platform) on its manifest.
-_make_role_plugin() {
-    local id="$1" role="$2" exit_code="${3:-0}"
-    mock_plugin_factory "$id" agent "$exit_code" "" "$role" >/dev/null
-}
+# ─── Test 12: a stage runs the plugin its stage file names (ADR-078 §1) ──────
+_make_stage_plugin() {   # <plugin id> <stage>: runs: is the only link; the mock writes <stage>-result.json
+    local _m; _m="$(mock_plugin_factory "$1" agent 0 "")"; zb_test_stage_of "$_m/manifest.yaml" "$2"; sed -i.bak "s/$1-result.json/$2-result.json/" "$ZBUILD_STAGES_ROOT/$2.yaml"; }
 
 rm -rf "$PLUGINS_ROOT/agent/" "$PLUGINS_ROOT/tool/"
-# Re-pointed to the fixture's two roles: intake stage → role `intake`, build stage
-# → role `builder` (runner-state-dir-minimal.yaml). Role-then-id resolution is the
-# behavior under test; it is exercised identically by two roles as by fourteen.
-_make_role_plugin "intake-agent" "intake"  0
-_make_role_plugin "build-agent"  "builder" 0
+_make_stage_plugin "intake-agent" intake; _make_stage_plugin "build-agent" build   # runner-state-dir-minimal.yaml's two
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json" "$STATE_DIR/platforms.json"
 
 set +e; bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" >/dev/null 2>&1; rc=$?; set -e   # #619: suppress info banner
-assert_eq "role-based dispatch exits 0" "0" "$rc"
+assert_eq "stage-file dispatch exits 0" "0" "$rc"
 
 role_complete=$(grep -c '"stage.complete"' "$EVENTS_JSONL" || true)
 # Re-pointed from standard's 14 to the fixture's 2 leaf stages.
-assert_eq "role-based dispatch: 2 stage.complete events" "2" "$role_complete"
+assert_eq "stage-file dispatch: 2 stage.complete events" "2" "$role_complete"
 
 role_build_status="$(jq -r '.stage_statuses.build // empty' "$STATE_DIR/pipeline-state.json" 2>/dev/null)"
-assert_eq "role-based: build stage_status=complete" "complete" "$role_build_status"
+assert_eq "stage-file dispatch: build stage_status=complete" "complete" "$role_build_status"
 
 # ─── Test 13: fanout with 2 detected platforms — plugin invoked once per platform
 # Pre-populate platforms.json cache so detect_platforms returns 2 platforms.
@@ -304,22 +301,11 @@ plugin_run_count=$(grep -c '"plugin.run.start"' "$EVENTS_JSONL" || true)
 assert_eq "fanout 2 platforms: 4 plugin.run.start events (2 stages × 2)" "4" "$plugin_run_count"
 
 # ─── Test 14: partial fanout failure — stage.fail + pipeline.end status=failed ─
-# Platform-specific success (node) + generic failure (ios fallback) → partial.
-# Requires _make_platform_role_plugin helper.
-_make_platform_role_plugin() {
-    local id="$1" role="$2" platform="$3" exit_code="${4:-0}"
-    mock_plugin_factory "$id" agent "$exit_code" "$platform" "$role" >/dev/null
-}
-
-# build-agent (generic, exit 1) = ios fallback fails
-_make_role_plugin "build-agent" "builder" 1
-# build-agent-node (platform=node, exit 0) = node-specific succeeds
-_make_platform_role_plugin "build-agent-node" "builder" "node" 0
+# One plugin (its stage file's runs:, ADR-078), once per platform of test 13's
+# ["node","ios"]: passes on node, fails on ios → partial (rc=1, #1850).
+_ba="$(mock_plugin_factory "build-agent" agent 0 "")"
+perl -0pi -e 's/\n    return 0\n\}/\n    [[ "\$\{ZBUILD_PLATFORM:-\}" == ios ]] \&\& return 1\n    return 0\n}/' "$_ba/plugin.sh"
 rm -f "$EVENTS_JSONL" "$STATE_DIR/pipeline-state.json"
-# Reuse platforms.json from test 13: ["node", "ios"]
-# node: resolve finds build-agent-node (platform=node) → exit 0
-# ios:  resolve finds build-agent (generic)             → exit 1
-# → success_count=1, fail_count=1 → partial (rc=1, _ZB_STRATEGY_OUTCOME=partial — #1850)
 
 set +e; bash "$RUNNER" --template runner-state-dir-minimal --issue "$_ZB_ID2" >/dev/null 2>&1; rc=$?; set -e   # #619: suppress info banner
 assert_eq "partial fanout failure exits 1" "1" "$rc"
@@ -389,6 +375,7 @@ cat > "$A2_PLUGINS/agent/review/plugin.sh" <<'EOF'
 review_run() { return 0; }
 EOF
 
+zb_test_stages "$A2_PLUGINS"   # its plugins are the stages (ADR-078)
 ZBUILD_PLUGINS_ROOT="$A2_PLUGINS" \
 ZBUILD_STATE_DIR="$A2_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A2_EVENTS_DIR" \
@@ -495,6 +482,7 @@ EOF
 # Behaviour under test is the plugin.contract.violated event count, not the
 # runner's exit code (which is non-zero on violation). Use `|| true` instead
 # of capturing an unused rc.
+zb_test_stages "$A3_PLUGINS"   # its plugins are the stages (ADR-078)
 ZBUILD_PLUGINS_ROOT="$A3_PLUGINS" \
 ZBUILD_STATE_DIR="$A3_STATE_DIR" \
 ZBUILD_EVENTS_DIR="$A3_EVENTS_DIR" \
@@ -634,6 +622,7 @@ requires:
   core:
     - redaction
 EOF
+zb_test_stage_of "$I6_PLUGINS/agent/intake/manifest.yaml"
 cat > "$I6_PLUGINS/agent/intake/plugin.sh" <<'EOF'
 intake_run() { sleep 5; return 0; }
 EOF

@@ -167,7 +167,7 @@ source "$REPO_ROOT/scripts/lib/acceptance-disposition.sh"
 assert_eq "[S5] killed_by_signal is recoverable (the test's author can fix it)" \
     "recoverable" "$(_ag_failure_class_disposition killed_by_signal)"
 assert_contains "[S5] the gate declares the class" \
-    "$(cat "$REPO_ROOT/plugins/tool/test/manifest.yaml")" "- killed_by_signal"
+    "$(cat "$REPO_ROOT/config/stages/test.yaml")" "- killed_by_signal"
 # The real plugin, sourced in a subshell — no extraction by line pattern (review #2220).
 _reason="$( source "$REPO_ROOT/plugins/tool/test/plugin.sh" >/dev/null 2>&1
             _ag_build_reason "killed_by_signal:SPEC-8" "killed_by_signal:SPEC-9" 2>/dev/null )"

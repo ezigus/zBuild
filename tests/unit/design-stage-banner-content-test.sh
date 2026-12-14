@@ -33,6 +33,7 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 export ZBUILD_RUN_ID="design-stage-banner" ZBUILD_STAGE_TRY=1
 # Source plugin FIRST so its source statements load; then override.
 # shellcheck disable=SC1091
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 
 # Captures the blocks design shows in the run log (kind computed): the output

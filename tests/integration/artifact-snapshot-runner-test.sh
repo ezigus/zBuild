@@ -78,6 +78,7 @@ outputs:
     required: true
     primary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<EOF
 ${fn}() {
     local _ad="\${ZBUILD_ARTIFACT_DIR:-\${ZBUILD_STATE_DIR:-.}/artifacts}"

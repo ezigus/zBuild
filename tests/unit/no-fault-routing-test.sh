@@ -53,9 +53,7 @@ build_loop:
   route_back:
     to: design_loop
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 EOF
 _TPL_STAGES=(); _TPL_CYCLES=()
 _out="$(load_template "$T" 2>&1)"; _rc=$?

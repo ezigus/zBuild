@@ -182,7 +182,7 @@ else
 fi
 
 # The retirement itself, so an accidental re-declaration is caught here too.
-if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/plugins/tool/test/manifest.yaml"; then
+if grep -qE '^[[:space:]]*cleanup:' "$REPO_ROOT/config/stages/test.yaml"; then
     assert_fail "[SPEC-5] tool/test declares no cleanup hook (ADR-062 §3)" "still declared"
 else
     assert_pass "[SPEC-5] tool/test declares no cleanup hook (ADR-062 §3)"

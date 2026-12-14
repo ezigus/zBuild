@@ -77,7 +77,7 @@ _TPL_STAGES=(intake design test-author build test review-lens); unset ZBUILD_REC
 _q=""; zb_rec_new_v _q "$A/design-records.json" design finding DSASKS "the flag: printed or logged? ASSUMED: printed" \
     "$(jq -cn --arg i "$_ch" '{type: "question", about: $i, fix: "issue-text", quote: "print the flag"}')" > /dev/null
 assert_eq "[RO6] a question waits on no one: nothing open" "0|" "$(_open)"
-_n=""; zb_rec_new_v _n "$A/lens-correctness-records.json" review-lens-correctness finding LCNOTE "the file already lacked a check" \
+_n=""; zb_rec_new_v _n "$A/lens-correctness-records.json" lens-correctness finding LCNOTE "the file already lacked a check" \
     "$(jq -cn --arg i "$_ch" '{type: "note", severity: "low", introduced: false, about: $i, fix: "change", quote: "core/flag.sh | x"}')" > /dev/null
 assert_eq "[RO6] ...nor does a note" "0|" "$(_open)"
 assert_eq "[RO6] ...both were written" "yes" "$([[ -n "$_q" && -n "$_n" ]] && echo yes || echo no)"

@@ -98,19 +98,24 @@ _runner_validate_leaf_resolvability() {
     fi
     local -n _stages="${_arr_name}"
     local _leaf _ok=1
-    for _leaf in "${_stages[@]+"${_stages[@]}"}"; do
+    # The always-run stages too: one that cannot run would surface only as an
+    # event at the run's end, after nothing was released or saved (ADR-078).
+    for _leaf in "${_stages[@]+"${_stages[@]}"}" ${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"}; do
         [[ -z "$_leaf" ]] && continue
-        # A cycle/parallel GROUP id is a composition operator, not a leaf, and is
-        # not itself a plugin — its members are already flattened into the stage
-        # list. Skip group ids (their _TPL_STAGE_TYPE_<id> is cycle|parallel).
-        local _t_var="_TPL_STAGE_TYPE_${_leaf//-/_}"
+        # A loop or map is a mechanism, not a stage (ADR-078): a loop's members
+        # are already in the list; a map's stages are checked by their names.
+        local _t_var="_TPL_STAGE_TYPE_${_leaf//-/_}" _e_var="_TPL_MAP_ELEMENTS_${_leaf//-/_}" _pf_s
+        local -a _pf_list=("$_leaf")
         case "${!_t_var:-leaf}" in
             cycle|parallel) continue ;;
+            map) IFS=, read -r -a _pf_list <<< "${!_e_var:-}" ;;
         esac
-        if ! resolve_stage_plugin "$_leaf" "$plugins_root" >/dev/null 2>&1; then
-            error "load_template: stage '${_leaf}' resolves to no plugin (ADR-047 §5: every leaf must resolve via role or id; add a plugin whose provides.role matches, or whose id is '${_leaf}')"
-            _ok=0
-        fi
+        for _pf_s in "${_pf_list[@]+"${_pf_list[@]}"}"; do
+            if ! zb_stage_plugin_dir_v _ZB_PF_DIR "$_pf_s" "$plugins_root"; then
+                error "load_template: $_ZB_STAGE_WHY (ADR-078: every stage the template names has a stage file, config/stages/<stage>.yaml, whose runs: names a plugin)"
+                _ok=0
+            fi
+        done
     done
     [[ $_ok -eq 1 ]]
 }
@@ -205,6 +210,13 @@ _runner_validate_startup_preflight() {
         violations+=("${1}|PERSONA_MISSING|${2}|${3} names persona '${2}', which is in neither the repository's .zbuild/plugins/persona nor the install")
         fail_count=$((fail_count + 1)); _persona_missing=1
     }
+    # The stage files of the stages this run runs (ADR-078), each once.
+    local -a _pf_sfs=() _pf_st=(); local _pf_s _pf_f
+    template_flow_stages_v _pf_st; _pf_st+=(${_TPL_ALWAYS_RUN[@]+"${_TPL_ALWAYS_RUN[@]}"})
+    for _pf_s in "${_pf_st[@]+"${_pf_st[@]}"}"; do
+        _inputs_stage_manifest_v _pf_f "$_pf_s" 2>/dev/null || continue
+        [[ " ${_pf_sfs[*]+"${_pf_sfs[*]}"} " == *" $_pf_f "* ]] || _pf_sfs+=("$_pf_f")
+    done
     if declare -F persona_find_dir_v >/dev/null 2>&1; then
         if [[ -n "${_TPL_SOURCE_FILE:-}" && -f "$_TPL_SOURCE_FILE" ]]; then
             while IFS='|' read -r _pw _pid; do
@@ -212,9 +224,8 @@ _runner_validate_startup_preflight() {
             done < <(_runner_template_personas "$_TPL_SOURCE_FILE")
         fi
         if declare -F manifest_personas_v >/dev/null 2>&1; then
-            local -a _pmfs=("${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}"/*/*/manifest.yaml)
-            [[ -n "$_prr" && -d "$_prr/.zbuild/plugins" ]] && _pmfs+=("$_prr"/.zbuild/plugins/*/*/manifest.yaml)
-            for _pmf in "${_pmfs[@]}"; do
+            # ADR-078: the personas a stage's calls run as are in its stage file.
+            for _pmf in "${_pf_sfs[@]+"${_pf_sfs[@]}"}"; do
                 [[ -f "$_pmf" ]] || continue
                 manifest_personas_v _plist "$_pmf"
                 while IFS= read -r _pid; do
@@ -232,10 +243,8 @@ _runner_validate_startup_preflight() {
     declare -F route_calls_unsupported_v >/dev/null 2>&1 \
         || source "$_ZBUILD_ROOT/core/router/call-tools.sh" 2>/dev/null || true
     if declare -F route_calls_unsupported_v >/dev/null 2>&1; then
-        local -a _tmfs=("$_ZBUILD_ROOT"/plugins/*/*/manifest.yaml)
-        [[ -n "${ZBUILD_REPO_ROOT:-}" && -d "$ZBUILD_REPO_ROOT/.zbuild/plugins" ]] \
-            && _tmfs+=("$ZBUILD_REPO_ROOT"/.zbuild/plugins/*/*/manifest.yaml)
-        route_calls_unsupported_v _tw "${ZBUILD_MODELS_FILE:-$_ZBUILD_ROOT/config/models.json}" "${_tmfs[@]}"
+        # ADR-078: a stage's calls are in its stage file.
+        route_calls_unsupported_v _tw "${ZBUILD_MODELS_FILE:-$_ZBUILD_ROOT/config/models.json}" "${_pf_sfs[@]+"${_pf_sfs[@]}"}"
         while IFS= read -r _tl; do
             [[ -n "$_tl" ]] || continue
             local _tr="${_tl#* call }"

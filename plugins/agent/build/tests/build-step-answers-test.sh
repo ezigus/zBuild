@@ -24,8 +24,7 @@
 #             answer; accepting it, it closes the finding and build passes
 # BS33 [review on #2718] the check, shown build's answer, refuses the step
 #             again: the same finding stays open, never a second one
-# BS2 [R1] a step with no answer is a finding naming it; the check is not
-#          shown it
+# BS2 [R1] a step with no answer is a finding naming it; the check is not shown it
 # BS3 [R1] a "done" whose quote is not a line this branch added is refused
 #          without asking the check
 # BS4 [R1] a "done" whose quote is in a file outside the step's areas is
@@ -134,6 +133,7 @@ type: wiring
 files: $P/plugin.sh")"
 assert_eq "[setup] design wrote two steps" "2" "$(jq '[.records[] | select(.fields.type == "step")] | length' "$DESIGN" 2>/dev/null)"
 
+export ZBUILD_CURRENT_STAGE=build   # ADR-078: the stage it runs as, whose file it reads
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
 apply_scope_redaction() { cp "$1" "$2"; }
@@ -487,7 +487,7 @@ git -C "${R:?}" reset -q --hard >/dev/null 2>&1; git -C "${R:?}" clean -qfd >/de
 print_test_section "BS10: the check call is declared, read-only, as quality-assurance"
 # shellcheck source=../../../../core/plugin-registry/manifest-calls.sh
 source "$REPO_ROOT/core/plugin-registry/manifest-calls.sh"
-_MF="$REPO_ROOT/plugins/agent/build/manifest.yaml"
+_MF="$REPO_ROOT/config/stages/build.yaml"
 _w=""; manifest_call_words_v _w "$_MF" check; _wrc=$?
 assert_eq "[BS10] build's manifest lists the call named check" "0" "$_wrc"
 _lacks "[BS10] ...which cannot edit files" "$_w" "edit-files"

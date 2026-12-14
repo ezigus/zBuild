@@ -306,9 +306,9 @@ _runner_from_stage_preflight() {
     for _fsp_s in "${_fsp_stages[@]}"; do
         [[ "$_fsp_s" == "$_fsp_stop_stage" ]] && break
         _fsp_plugin_dir=""; _fsp_manifest=""; _fsp_prim_path=""; _fsp_resolved=""
-        _fsp_plugin_dir="$(_find_plugin_for_stage "$_fsp_s" "$_fsp_plugins_root" 2>/dev/null || true)"
+        _fsp_plugin_dir="$(resolve_stage_plugin "$_fsp_s" "$_fsp_plugins_root" 2>/dev/null || true)"
         [[ -z "$_fsp_plugin_dir" ]] && continue
-        _fsp_manifest="$_fsp_plugin_dir/manifest.yaml"
+        _inputs_stage_manifest_v _fsp_manifest "$_fsp_s" || continue
         _verdict_primary_output_path_v _fsp_prim_path "$_fsp_manifest" 2>/dev/null || true
         [[ -z "$_fsp_prim_path" ]] && continue
         _verdict_resolve_path_v _fsp_resolved "$_fsp_prim_path" "$_fsp_state_dir"

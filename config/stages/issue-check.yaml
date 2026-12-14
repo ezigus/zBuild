@@ -1,0 +1,93 @@
+# config/stages/issue-check.yaml — the issue-check stage (ADR-078): what it is, sees and
+# makes. The code it runs is the issue-check plugin (runs:).
+id: issue-check
+runs: issue-check
+# #2614 (ADR-001): the ids this stage writes start with it.
+id_prefix: IC
+description: |
+  Judges each of the issue's requirements against the system as it is today,
+  before any design work starts (#2614, ADR-074): still needed, already true,
+  contradicts an ADR, or about something that no longer exists. Every judgement
+  but "still needed" quotes the line that shows it. When one is not still
+  needed, the run stops (misconfigured: the operator rewrites the issue),
+  saying what is wrong and suggesting a better set of requirements.
+
+  Intake answers from the issue alone, with no tools (#2448); this stage reads
+  the code, git and GitHub, and changes nothing. On #1722 run 45739271221 an
+  issue asking for events ADR-040 had removed was built for 2h11m.
+
+# ADR-071: the issue and intake's requirements.
+takes:
+  - topic: ask
+    for: "the issue and its requirements, to judge against the system as it is"
+
+# #2678 R2 (ADR-077): it states its status on each requirement (holds), or
+# raises a finding about it by its id; findings about intake's requirements
+# stop the run (intake's manifest).
+records:
+  creates: [finding]
+  sees: [requirement]
+  kinds:
+    finding:
+      description: "a requirement of the issue that no longer holds against the system as it is, with the line that shows it; or a better requirement the issue could state instead"
+      words:
+        open: "issue-check finds the requirement does not hold"
+        confirmed: "issue-check finds it again"
+        overturned: "issue-check found it was not so"
+        closed: "issue-check judges the requirement still needed now"
+        fixed: "the stage answering made the change that settles it"
+        wrong: "the stage answering says it is not so, with its evidence"
+        not-mine: "the stage answering says another kind must change, naming it"
+  types:
+    finding:
+      already-true:
+        description: "the system already does what the requirement asks"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, fix, quote]
+      contradicts-adr:
+        description: "a live ADR decided otherwise, and the issue does not say it changes that decision"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, fix, quote]
+      gone:
+        description: "the requirement is about code, a check, an event or a file that was removed or replaced"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, fix, quote]
+      suggest:
+        description: "a requirement the issue could state instead, given the system as it is: one of a better set, made when a requirement does not hold"
+        raise_when: "never: issue-check raises it itself"
+        fields: [about, fix]
+
+config:
+  tier_default: T2
+
+# ADR-017 §12: its one call reads; it changes nothing.
+calls:
+  main: [read-files, read-git, read-github]
+# ADR-051 §2: the architect knows the system as it is.
+personas:
+  main: architect
+
+outputs:
+  # Its verdict and report name no topic: what it finds is the operator's to
+  # fix, so no stage takes it (ADR-071 §1).
+  - id: issue_check_result
+    description: "whether each of the issue's requirements still holds against the system as it is; findings: each one that does not, for the reports"
+    path: "${artifact_dir}/issue-check-result.json"
+    type: result.json@2
+    format: json
+    required: true
+    primary: true
+  # #2678 R2: its statuses and findings, as its own records.
+  - id: issue_check_records
+    description: "issue-check's statuses on the requirements, and its findings about those that no longer hold"
+    path: "${artifact_dir}/issue-check-records.json"
+    type: records.json@2
+    format: json
+    required: false
+  - id: issue_check_summary
+    description: "issue-check's report: what is wrong with the issue, and a better set of requirements"
+    path: "${artifact_dir}/issue-check-summary.md"
+    type: issue-check-summary.md@1
+    format: markdown
+    required: true
+    summary: true

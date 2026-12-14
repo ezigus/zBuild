@@ -39,7 +39,7 @@ install_template_overlay "$OVERLAY_REPO" broken-contract-summary
 # The copies source ../../../{core,scripts}, so those sit beside them as links.
 mkdir -p "$TEST_TEMP_DIR/plugins"; cp -R "$REPO_ROOT/plugins/." "$TEST_TEMP_DIR/plugins/"
 for _d in core scripts config; do ln -s "$REPO_ROOT/$_d" "$TEST_TEMP_DIR/$_d"; done
-mock_plugin_factory "no-summary" "tool" 0 "" "no_summary" >/dev/null
+mock_plugin_factory "no-summary" "tool" 0 "" >/dev/null
 export ZBUILD_PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 export ZBUILD_STATE_DIR="$TEST_TEMP_DIR/state"

@@ -19,8 +19,8 @@
 #              too: its bad file never reaches the saved copy (review on C3)
 # SC9 [guard]  the count is the run's, not consecutive tries': bad, sound, bad —
 #              the second bad one broke (write-boundary's rule; review on C3)
-# SC8 [change] map elements of one stage (the lenses) are judged each on its
-#              own: one's first offence is no other's second (review on C3)
+# SC8 [change] two stages that run one plugin (a map's lenses, ADR-078) are
+#              judged each on its own: one's first offence is no other's second
 #
 # One try each, through the dispatch's own call (_plugin_hook_call_once); the
 # saved copy is made by the engine's own saver (_artifact_persist_keep_saved).
@@ -56,16 +56,19 @@ export ZBUILD_ARTIFACT_DIR="$ART" ZBUILD_RUN_ID=sc ZBUILD_STAGE_TRY=1
 FX="$TEST_TEMP_DIR/plugins/sc"; mkdir -p "$FX"
 # shellcheck disable=SC2016  # ${artifact_dir} is the manifest's, filled at dispatch
 printf 'id: sc\nname: sc\nkind: agent\nversion: 0.0.1\nid_prefix: SC\nhooks:\n  run: sc_run\nprovides:\n  result_contract: 3\nrecords:\n  creates: [finding]\noutputs:\n  - id: result\n    path: ${artifact_dir}/sc-result.json\n    required: true\n    primary: true\n  - id: sc_records\n    path: ${artifact_dir}/sc-records.json\n    type: records.json@2\n    required: false\n' > "$FX/manifest.yaml"
+zb_test_stage_of "$FX/manifest.yaml"
 cat > "$FX/plugin.sh" <<PEOF
 sc_run() {
     source "$REPO_ROOT/scripts/lib/stage-result.sh"
-    stage_result_write "$ART/sc-result.json" "\${SC_OUTCOME:-pass}" ok
-    [[ -z "\${SC_BAD:-}" ]] || printf '{"records": "not a list"}\n' > "$ART/sc-records.json"
+    local s="\${ZBUILD_CURRENT_STAGE:-sc}"
+    stage_result_write "$ART/\$s-result.json" "\${SC_OUTCOME:-pass}" ok
+    [[ -z "\${SC_BAD:-}" ]] || printf '{"records": "not a list"}\n' > "$ART/\$s-records.json"
     return "\${SC_RC:-0}"
 }
 PEOF
-_try() { RC=0; _plugin_hook_call_once "$FX" run sc "$SF" 2>"$TEST_TEMP_DIR/stderr.txt" || RC=$?; }
-_disp() { runner_read_stage_disposition "$JOB" "$FX/manifest.yaml" sc "$RC" "" 0 2>/dev/null; }
+# _try [stage] / _disp [stage] — a try of the stage (sc), and what it came to.
+_try() { RC=0; _plugin_hook_call_once "$FX" run "${1:-sc}" "$SF" 2>"$TEST_TEMP_DIR/stderr.txt" || RC=$?; }
+_disp() { runner_read_stage_disposition "$JOB" "$ZBUILD_STAGES_ROOT/${1:-sc}.yaml" "${1:-sc}" "$RC" "" 0 2>/dev/null; }
 _good() { rm -f "$ART/sc-records.json"; _i=""; zb_rec_new_v _i "$ART/sc-records.json" sc finding SCONE "a finding" '{}' >/dev/null 2>&1; }
 
 print_test_section "SC1/SC2: a saved copy is put back"
@@ -116,12 +119,17 @@ rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runti
 SC_BAD=1 _try; _good; _try; SC_BAD=1 _try
 assert_eq "[SC9] the stage's second bad records file in the run: it broke" "broken" "$(_disp)"
 
-print_test_section "SC8: two map elements of one stage"
-rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-records.json*; mkdir -p "$JOB/runtime"
-ZBUILD_MAP_ELEMENT=red SC_BAD=1 _try; _red="$(ZBUILD_MAP_ELEMENT=red _disp)"
-ZBUILD_MAP_ELEMENT=blue SC_BAD=1 _try
-assert_eq "[SC8] each element's first offence is unusable, neither broken" "unusable|unusable" "$_red|$(ZBUILD_MAP_ELEMENT=blue _disp)"
-assert_eq "[SC8] ...and one element's try leaves the other's mark" "unusable" "$(ZBUILD_MAP_ELEMENT=red _disp)"
+print_test_section "SC8: two stages that run one plugin"
+for _s in sc-red:SR sc-blue:SB; do
+    sed -e "s|^id: sc$|id: ${_s%:*}|" -e "s|^id_prefix: SC|id_prefix: ${_s#*:}|" -e "s|/sc-|/${_s%:*}-|" \
+        "$ZBUILD_STAGES_ROOT/sc.yaml" > "$ZBUILD_STAGES_ROOT/${_s%:*}.yaml"
+done
+unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN
+rm -rf "$JOB/runtime" "$JOB/saved" "$ART"/sc-*records.json*; mkdir -p "$JOB/runtime"
+SC_BAD=1 _try sc-red; _red="$(_disp sc-red)"
+SC_BAD=1 _try sc-blue
+assert_eq "[SC8] each stage's first offence is unusable, neither broken" "unusable|unusable" "$_red|$(_disp sc-blue)"
+assert_eq "[SC8] ...and one stage's try leaves the other's mark" "unusable" "$(_disp sc-red)"
 
 cleanup_test_env
 print_test_results

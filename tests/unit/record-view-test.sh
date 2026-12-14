@@ -132,7 +132,7 @@ assert_eq "[V3] an unknown record is refused" "1|yes" "$_rc|$(_yes grep -q 'a me
 _old="$T/rules-old"; mkdir -p "$_old"; cp "$REPO_ROOT"/config/records/*.json "$_old/"; cp "$_old/finding.json" "$_old/lens-note.json"
 _uk="$T/records-unknownkind.json"
 ( TEST_TEMP_DIR="$T/alt-kind"; zb_test_record_stages lens:LN:lens-note )
-ZBUILD_PLUGINS_ROOT="$T/alt-kind/rec-plugins" ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
+ZBUILD_PLUGINS_ROOT="$T/alt-kind/rec-plugins" ZBUILD_STAGES_ROOT="$T/alt-kind/stages" ZBUILD_RECORD_RULES="$_old" bash -c 'source "$1"; zb_rec_new_v _x "$2" lens lens-note LNKIND "a kind retired since"' _ "$REPO_ROOT/scripts/lib/record-file.sh" "$_uk"
 zb_rec_message engine build "LNKIND-1" "" "$_uk" > /dev/null 2> "$T/v3k.err"; _rc=$?
 assert_eq "[V3] a record whose kind the rules lack is not carried: the rules are short of it, rc 3, never a file to put back" "3|yes|no" \
     "$_rc|$(_yes grep -q 'the rules have no kind lens-note (LNKIND-1)' "$T/v3k.err")|$(_yes grep -q 'put back' "$T/v3k.err")"
@@ -281,6 +281,7 @@ _seen_plg() {   # <dir> <id:kinds>… — a fixture plugins folder: each stage's
     local _d="$1" _s; shift
     for _s in "$@"; do mkdir -p "$_d/agent/${_s%%:*}"
         printf 'id: %s\nkind: agent\nrecords:\n  sees: [%s]\n' "${_s%%:*}" "${_s#*:}" > "$_d/agent/${_s%%:*}/manifest.yaml"; done
+        zb_test_stage_of "$_d/agent/${_s%%:*}/manifest.yaml"
 }
 PLG7="$T/plugins7"; _seen_plg "$PLG7" intake:requirement design:requirement test-author:requirement build:finding
 IN7="$T/r7-intake.json"; DE7="$T/r7-design.json"; TA7="$T/r7-ta.json"; TE7="$T/r7-test.json"
@@ -331,6 +332,7 @@ PLG8="$T/plugins8"
 for _s in test-author:TA:test build:BU:change test:TE:finding; do
     mkdir -p "$PLG8/agent/${_s%%:*}"; _r="${_s#*:}"
     printf 'id: %s\nid_prefix: %s\nkind: agent\nrecords:\n  creates: [%s]\n' "${_s%%:*}" "${_r%%:*}" "${_r#*:}" > "$PLG8/agent/${_s%%:*}/manifest.yaml"
+    zb_test_stage_of "$PLG8/agent/${_s%%:*}/manifest.yaml"
 done
 MK8=""; zb_records_makers_v MK8 "$PLG8" test-author build test
 TE8="$T/r8-test.json"; _g1="" _g2="" _g3=""

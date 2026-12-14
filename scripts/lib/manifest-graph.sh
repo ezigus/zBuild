@@ -59,15 +59,8 @@ manifest_graph_is_cycle_feedback_source() {
 manifest_graph_probe_sentinel() {
     local manifest="$1"
     [[ ! -f "$manifest" ]] && return 1
-    local id
-    id="$(awk '
-        /^id:[[:space:]]*/ {
-            sub(/^id:[[:space:]]*/, "")
-            sub(/[[:space:]]*#.*/, "")
-            gsub(/^["'"'"']|["'"'"']$/, "")
-            if ($0 != "") { print; exit }
-        }
-    ' "$manifest" 2>/dev/null)"
+    local id=""   # read by the shell, as the id reader below reads it (ADR-065 §5)
+    _mgraph_stage_id_v id "$manifest" 2>/dev/null || true
     [[ -z "$id" ]] && return 2
     return 0
 }
@@ -389,46 +382,14 @@ _manifest_graph_ensure_yaml_get() {
 }
 
 # ─── manifest_graph_resolve_member <plugins_root> <member> ─────────────────────
-# Resolve a cycle/parallel member stage id to its plugin manifest path — the
-# roster-resolution primitive used by the cycle engine's generic
-# member-disposition contract (ADR-021). Two
-# strategies, in order:
-#   1) id-match (manifest_graph_collect) — most members' ids match their manifest.
-#   2) role binding — a template may name a member by an id that binds BY ROLE
-#      to a differently-named plugin. Read the member's first declared role from
-#      _TPL_STAGE_ROLES_<safe> (exported by template.sh) and find the manifest
-#      whose provides.role matches.
-# Echoes the manifest path; rc 1 if unresolved.
+# A loop or map member's stage file (ADR-078) — what the cycle engine's
+# member-disposition contract reads (ADR-021). Echoes its path; rc 1 when the
+# member has none (a loop or a map is no stage).
 manifest_graph_resolve_member() {
-    local plugins_root="$1" member="$2" m
-    m="$(manifest_graph_collect "$plugins_root" "$member" 2>/dev/null)"
-    if [[ -n "$m" && -f "$m" ]]; then printf '%s\n' "$m"; return 0; fi
-    local safe="${member//-/_}" roles_var roles role cand
-    roles_var="_TPL_STAGE_ROLES_${safe}"
-    roles="${!roles_var:-}"
-    role="${roles%%,*}"            # first declared role
-    [[ -z "$role" ]] && return 1
-    # One awk over every manifest (ADR-065 §4), reading provides.role by
-    # yaml_get's nested-key rules: a `provides:` line opens the block, any
-    # column-0 key closes it, the first indented `role:` in it is the value.
-    local -a files=()
-    while IFS= read -r -d '' cand; do files+=("$cand"); done \
-        < <(find "$plugins_root" -name manifest.yaml -not -path '*/tests/*' -print0 2>/dev/null)
-    (( ${#files[@]} > 0 )) || return 1
-    m="$(awk -v want="$role" '
-        FNR == 1 { inb = 0 }
-        /^provides:/ { inb = 1; next }
-        inb && /^[a-zA-Z_]/ { inb = 0 }
-        inb && /^[[:space:]]+role:/ {
-            v = $0
-            sub(/^[[:space:]]+[^:]+:[[:space:]]*/, "", v)
-            sub(/[[:space:]]*#.*/, "", v)
-            gsub(/^["'"'"']|["'"'"']$/, "", v)
-            if (v == want) { print FILENAME; exit }
-            nextfile
-        }
-    ' "${files[@]}" 2>/dev/null)"
-    [[ -n "$m" ]] || return 1
+    local m
+    declare -F _inputs_stage_manifest_v >/dev/null 2>&1 \
+        || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
+    _inputs_stage_manifest_v m "$2" || return 1
     printf '%s\n' "$m"
 }
 

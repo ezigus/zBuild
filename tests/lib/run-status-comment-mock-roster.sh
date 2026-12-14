@@ -7,10 +7,10 @@
 # Expects PLUGINS_ROOT to be set by the caller.
 
 _make_plugin() {
-    local id="$1" role="${2:-}" rc="${3:-0}"
+    local id="$1" rc="${3:-0}"   # $2 is no longer read: a stage is its stage file
     # #1850/#2366: a stage stub (result_contract 3, JSON primary, a result that
     # says pass on rc 0 and broken otherwise) — mock_plugin_factory's.
-    mock_plugin_factory "$id" agent "$rc" "" "$role" >/dev/null
+    mock_plugin_factory "$id" agent "$rc" "" >/dev/null
 }
 
 _make_design_plugin() {
@@ -271,11 +271,11 @@ PLUG
 # #1850/#2366: test and the slow intake are stages built by mock_plugin_factory;
 # intake's own body still writes the factory's result after its optional sleep.
 _make_test_plugin() {
-    mock_plugin_factory "test" agent 0 "" "tester" >/dev/null
+    mock_plugin_factory "test" agent 0 "" >/dev/null
 }
 
 _make_slow_intake_plugin() {
-    local dir; dir="$(mock_plugin_factory "intake" agent 0 "" "intake")"
+    local dir; dir="$(mock_plugin_factory "intake" agent 0 "")"
     cat > "$dir/plugin.sh" <<PLUG
 intake_run() {
     if [[ -n "\${ZBUILD_TEST_SLOW_MARK:-}" ]]; then

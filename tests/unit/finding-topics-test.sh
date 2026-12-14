@@ -101,6 +101,7 @@ _producer() {
         printf '  - id: %s_summary\n    path: ${artifact_dir}/%s-summary.md\n    type: text\n    required: false\n    summary: true\n%s' "$u" "$s" "$tl"
         printf '  - id: %s_errors\n    path: ${artifact_dir}/%s-errors.log\n    type: text\n    required: false\n    errors: true\n%s' "$u" "$s" "$tl"
     } > "$PROOT/tool/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/tool/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/tool/$s/plugin.sh"
     stage_result_write "$ART/$s-result.json" fail fixture "{\"findings\":$f}"
     printf 'SUMMARY-OF-%s\n' "$s" > "$ART/$s-summary.md"
@@ -117,6 +118,7 @@ _consumer() {
         printf 'hooks:\n  run: x_run\noutputs:\n'
         printf '  - id: %s_result\n    path: ${artifact_dir}/%s-result.json\n    type: json\n    required: true\n    primary: true\n    topic: ask\n' "$u" "$s"
     } > "$PROOT/agent/$s/manifest.yaml"
+    zb_test_stage_of "$PROOT/agent/$s/manifest.yaml"
     printf 'x_run() { return 0; }\n' > "$PROOT/agent/$s/plugin.sh"
 }
 
@@ -127,13 +129,14 @@ _producer ft-own - '[{"n":1,"text":"UNTAGGED-OUTPUT-FINDING"}]'
 # ft-quoted: a manifest that quotes its tag, as YAML allows.
 _producer ft-quoted design-findings '[{"n":1,"text":"QUOTED-TOPIC-FINDING"}]'
 sed -i.bak 's/topic: design-findings/topic: "design-findings"/' "$PROOT/tool/ft-quoted/manifest.yaml"
+zb_test_stage_of "$PROOT/tool/ft-quoted/manifest.yaml"
 _consumer ft-design "$(_takes ask design-findings)"
 _consumer ft-coder "$(_takes ask code-findings)"
 _TPL_STAGES=(ft-accept ft-own ft-quoted ft-design ft-coder)
 
 _pw() {
     local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"
-    _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$PROOT/agent/$1/manifest.yaml"
+    _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$ZBUILD_STAGES_ROOT/$1.yaml"
 }
 _pwd="$(_pw ft-design)"; _pwc="$(_pw ft-coder)"
 
@@ -154,6 +157,7 @@ export ZBUILD_EVENT_SCHEMA="$REPO_ROOT/config/event-schema.json"
 export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/events"; mkdir -p "$ZBUILD_EVENTS_DIR"
 export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/events.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
 # shellcheck source=../../plugins/agent/build/plugin.sh
+export ZBUILD_CURRENT_STAGE=build   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" 2>/dev/null
 # shellcheck source=../../plugins/agent/design/plugin.sh
 source "$REPO_ROOT/plugins/agent/design/plugin.sh" 2>/dev/null
@@ -173,6 +177,7 @@ print_test_section "F8: the acceptance check writes one output per tag"
 source "$REPO_ROOT/plugins/tool/test/lib/acceptance-reason.sh"
 R8="$TEST_TEMP_DIR/ag"; mkdir -p "$R8"
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _TEST_AG=(); _test_acceptance_records "the acceptance check" "" "$(_ag_problems_json not_passing_at_head:SPEC-2 tautology:SPEC-1)" not_passing_at_head:SPEC-2 tautology:SPEC-1
 assert_contains "[F8] a test failing on the new code is the code's (and the test's) to fix" "${_TEST_AG[0]%%$'\x1f'*}" "code"
@@ -200,6 +205,7 @@ print_test_section "F11/F12: test's summary, and a stage with no takes:"
 TS="$TEST_TEMP_DIR/ts"; mkdir -p "$TS/artifacts"
 init_state "$TS/pipeline-state.json" run-3 7 >/dev/null 2>&1
 # shellcheck source=../../plugins/tool/test/plugin.sh
+export ZBUILD_CURRENT_STAGE=test   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
 _test_write_result "$TS/artifacts/test-results.json" fail exited 1 0 1 "out" true "cmd" "" full "" "" "" "" "" "" \
     '[{"file":"lib/x.sh","reason":"OTHER-ONLY-CODE fails","points_at":[],"checks":[]}]' >/dev/null 2>&1
@@ -211,15 +217,15 @@ _TEST_SLOW_FINDINGS=()
 printf '## test — fail\n\n## Failing files\n- lib/x.sh: OTHER-ONLY-CODE fails\n' > "$TS/artifacts/test-failures-summary.md"
 _update_stage_status "$TS/pipeline-state.json" test complete
 _zbuild_state_set_stage_verdict "$TS/pipeline-state.json" test fail
-_TPL_STAGES=(test test-author pr-delivery)
+_TPL_STAGES=(test test-author pr)
 _pwt() {
     local idx; idx="$(_inputs_resolve_stage "$1" "$REPO_ROOT/plugins" "$TS")"
-    _stage_block_previous_work "$1" "$TS" "$REPO_ROOT/plugins" "$idx" "" "$REPO_ROOT/plugins/agent/$1/manifest.yaml"
+    _stage_block_previous_work "$1" "$TS" "$REPO_ROOT/plugins" "$idx" "" "$REPO_ROOT/config/stages/$1.yaml"
 }
 _pta="$(_pwt test-author)"
 assert_contains "[F11] test-author is shown a test's finding" "$_pta" "A-SLOW"
 assert_contains "[F11] ...and the failing file: it is about the test and the change (#2677 step 4)" "$_pta" "OTHER-ONLY-CODE"
-_ppr="$(_pwt pr-delivery)"
+_ppr="$(_pwt pr)"
 assert_eq "[F12] a stage that sees no findings is not shown test's records" "0" "$(grep -c '(opened by test): lib/x.sh fails' <<< "$_ppr")"
 
 cleanup_test_env

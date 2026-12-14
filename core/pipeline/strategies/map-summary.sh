@@ -6,11 +6,14 @@
 # Sourced library: no set -euo pipefail.
 [[ -n "${_ZBUILD_MAP_SUMMARY_LOADED:-}" ]] && return 0
 _ZBUILD_MAP_SUMMARY_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../plugin-registry/manifest-index.sh"
 
-# _map_write_summary <stage> <state_file> <env_target> <dimension> <n> <plugin_dir…> <element…>
-# #2368: the engine sums up a map group — every element, its outcome and its
-# one-line reason, read from the element's own primary result — into
-# artifacts/<stage>-summary.md, and tells later stages whether any element
+# _map_write_summary <gid> <state_file> <n> <stage…>
+# #2368: the engine sums up a map — every stage it lists, its outcome and its
+# one-line reason, read from the stage's own primary result (its stage file's
+# outputs, ADR-078) — into artifacts/<gid>-summary.md, and tells later stages whether any element
 # did not finish (_ZB_MAP_UNFINISHED; audit C2: one that judged fail finished). Fail-open: a diagnostic never fails the group.
 # Its first line says whether every element finished — a pass or a fail is a
 # finish; anything else (timed_out, an error, no result) is not — and
@@ -22,9 +25,9 @@ _ZBUILD_MAP_SUMMARY_LOADED=1
 # Each member's row on the status comment is closed with its own outcome and
 # what it reported (parallel.member.dispatch.complete under its seq).
 _map_write_summary() {
-    local stage="$1" state_file="$2" env_target="$3" dimension="$4" n="$5"; shift 5
-    local -a plugins=("${@:1:$n}") elems=("${@:$((n + 1)):$n}")
-    local state_dir art i raw res line body="" outcome reason sum
+    local stage="$1" state_file="$2" n="$3"; shift 3
+    local -a elems=("${@:1:$n}")
+    local state_dir art i raw res line body="" outcome reason sum _sf
     local -a unfinished=() halted=()
     local _resp _tl_hit=0
     _ZB_MAP_UNFINISHED=""; _ZB_MAP_HALTED=""
@@ -42,17 +45,18 @@ _map_write_summary() {
         || source "$(cd "${BASH_SOURCE[0]%/*}" 2>/dev/null || true; cd "../../../scripts/lib" && pwd)/manifest-graph.sh" 2>/dev/null || true
     for (( i = 0; i < n; i++ )); do
         # Captured whole, then read here (no early-exiting reader on a pipe: CLAUDE.md).
-        local _rows _rp _rpr; _rows="$(_registry_output_path_rows "${plugins[$i]}/manifest.yaml" 2>/dev/null)" || true
+        _sf=""; _inputs_stage_manifest_v _sf "${elems[$i]}" 2>/dev/null || true
+        local _rows="" _rp _rpr; [[ -n "$_sf" ]] && { _rows="$(_registry_output_path_rows "$_sf" 2>/dev/null)" || true; }
         raw=""
         while IFS=$'\t' read -r _rp _rpr _; do [[ "$_rpr" == true ]] && { raw="$_rp"; break; }; done <<< "$_rows"
-        res="$(_map_member_path "$raw" "$env_target" "${elems[$i]}" "$state_dir" "$art")"
+        res=""; [[ -n "$raw" ]] && _registry_resolve_output_path_v res "$raw" "$state_dir" "$art"
         outcome="missing"; reason=""
         if [[ -n "$res" && -s "$res" ]]; then
             outcome="$(jq -r '.outcome // "missing"' "$res" 2>/dev/null || echo missing)"
             reason="$(jq -r '(.reason // "") | gsub("[\r\n]+"; " ")' "$res" 2>/dev/null || true)"
         fi
         _el_tl=0
-        stage_time_limit_marker_path_v _el_mk "$state_file" "$stage" "${elems[$i]}"
+        stage_time_limit_marker_path_v _el_mk "$state_file" "${elems[$i]}"
         [[ -f "$_el_mk" ]] && _el_tl=1
         if (( _tl_hit || _el_tl )) && [[ "$outcome" == interrupted || "$outcome" == missing ]]; then
             if (( _el_tl )); then reason="its stage time limit stopped it${reason:+ ($reason)}"
@@ -65,15 +69,14 @@ _map_write_summary() {
         line="- ${elems[$i]}: $outcome${reason:+ — $reason}"
         body+="$line"$'\n'
         if [[ -n "${ZBUILD_SEQ_PREFIX:-}" ]]; then
-            sum="$(_map_member_path "$(_map_summary_raw "${plugins[$i]}/manifest.yaml")" \
-                "$env_target" "${elems[$i]}" "$state_dir" "$art")"
+            sum=""; [[ -n "$_sf" ]] && _registry_resolve_output_path_v sum "$(_map_summary_raw "$_sf")" "$state_dir" "$art"
             ZBUILD_STAGE_IO_SEQ_LABEL="${ZBUILD_SEQ_PREFIX}.$(( i + 1 ))" \
                 eb_emit_event "parallel.member.dispatch.complete" "group=$stage" \
-                "member=${stage}.${elems[$i]}" "verdict=$outcome" "reason=$reason" \
+                "member=${elems[$i]}" "verdict=$outcome" "reason=$reason" \
                 "summary_path=$sum" "result_path=$res" 2>/dev/null || true
         fi
     done
-    local noun="${dimension:-members}" head
+    local noun="stages" head
     if [[ ${#unfinished[@]} -gt 0 ]]; then
         local u list=""
         for u in "${unfinished[@]}"; do list+="${list:+, }$u"; done

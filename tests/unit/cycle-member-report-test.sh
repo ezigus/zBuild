@@ -58,6 +58,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PD/manifest.yaml"
 
 # ─── SPEC-1 ──────────────────────────────────────────────────────────────────
 print_test_section "SPEC-1: one report per member, from its primary result"
@@ -115,6 +116,7 @@ print_test_section "SPEC-7: the committing member is found by declaration"
 PR7="$TEST_TEMP_DIR/p7"; mkdir -p "$PR7/agent/maker" "$PR7/tool/checker"
 printf 'id: maker\nname: m\nkind: agent\nversion: 0.0.1\nhooks:\n  run: m\ncapabilities:\n  produces_commits: true\n' > "$PR7/agent/maker/manifest.yaml"
 printf 'id: checker\nname: c\nkind: tool\nversion: 0.0.1\nhooks:\n  run: c\n' > "$PR7/tool/checker/manifest.yaml"
+ZBUILD_PLUGINS_ROOT="$PR7" zb_test_stages "$PR7"
 _CYCLE_STAGES=(checker maker)
 assert_eq "[SPEC-7] the member declaring produces_commits" "maker" \
     "$(ZBUILD_PLUGINS_ROOT="$PR7" _cycle_commit_member 2>/dev/null)"

@@ -175,17 +175,17 @@ echo '{"schema_version":1,"run_id":"rl-hook-001","issue":"0","stage_statuses":{}
 printf '+ core/\n' > "$STATE_DIR/scope-manifest.md"
 printf 'diff --git a/core/a.sh b/core/a.sh\n+ change\n' > "$STATE_DIR/artifacts/diff.patch"
 set +e
-ZBUILD_REVIEW_LENS_ID="red-team" review_lens_run "review-lens" "$STATE_FILE" >/dev/null 2>&1
+ZBUILD_CURRENT_STAGE=lens-red-team review_lens_run "lens-red-team" "$STATE_FILE" >/dev/null 2>&1
 _rc_hook=$?
 set -e
 assert_eq "[#1140-7] review_lens_run(stage, state_file) returns 0" "0" "$_rc_hook"
-assert_file_exists "[#1140-7] hook derives lens-<id>.json from ZBUILD_REVIEW_LENS_ID" \
+assert_file_exists "[#1140-7] hook derives lens-<id>.json from its stage file (ADR-078)" \
     "$STATE_DIR/artifacts/lens-red-team.json"
-# stage-id prefix stripping: stage `lens_maintainability` → maintainability charter
+# ADR-078: the lens is never read from the stage's name; a stage with no stage file runs no lens.
 set +e
 ZBUILD_CURRENT_STAGE="lens_maintainability" review_lens_run "lens_maintainability" "$STATE_FILE" >/dev/null 2>&1
 set -e
-assert_file_exists "[#1140-7] stage-id prefix stripped (lens_maintainability → maintainability)" \
+assert_file_not_exists "[#1140-7] a lens is not read from a stage's name (ADR-078)" \
     "$STATE_DIR/artifacts/lens-maintainability.json"
 
 # ─── SPEC-9: no merge-decision vocabulary in plugin source (advisory, ADR-040) ─

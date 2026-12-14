@@ -85,7 +85,7 @@ ${_rf}"
 # parts and tests it sees. rc 1 when they cannot be read.
 _build_msg_v() {
     local -a _bmf=()
-    zb_stage_msg_v "$1" _bmf build "${BASH_SOURCE[0]%/*}/../manifest.yaml" "${2%/}/build-records.json"
+    zb_stage_msg_v "$1" _bmf "" "" "${2%/}/build-records.json"
 }
 
 # _build_hold <ops> — build's rules on its reply (the take's hook). A change

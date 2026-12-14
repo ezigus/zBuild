@@ -31,7 +31,7 @@ source "${BASH_SOURCE[0]%/*}/missing-quote.sh"
 source "${BASH_SOURCE[0]%/*}/unclear.sh"
 # #2482 (ADR-001): intake's id prefix, from its manifest — every requirement
 # id starts with it, so no SPEC's id is ever the same.
-zb_id_prefix_v _IREQ_PX "${BASH_SOURCE[0]%/*}/../manifest.yaml"
+_IREQ_SF=""; zb_stage_file_v _IREQ_SF; zb_id_prefix_v _IREQ_PX "$_IREQ_SF"
 
 # _ireq_issue_text <issue_json> — the issue as the calls are shown it.
 _ireq_issue_text() {

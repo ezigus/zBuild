@@ -62,6 +62,8 @@ setup_test_env "test-author-checks-own-output"
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 TAG="$(acceptance_spec_tag DSEMPT-1)"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
@@ -148,7 +150,7 @@ unset -f _router_rc_classify
 
 # ── A4 ───────────────────────────────────────────────────────────────────────
 assert_eq "[A4] test-author's manifest sets no rounds of its own" "" \
-    "$(yaml_get "$REPO_ROOT/plugins/agent/test-author/manifest.yaml" config.check_rounds 2>/dev/null)"
+    "$(yaml_get "$REPO_ROOT/config/stages/test-author.yaml" config.check_rounds 2>/dev/null)"
 for _tpl in simple; do
     assert_eq "[A4] $_tpl.yaml gives test-author the engine's retries (retry: 2)" "2" \
         "$(awk '/^test-author:/{f=1;next} /^[a-z_-]+:/{f=0} f && /^  retry:/{print $2}' "$REPO_ROOT/config/templates/$_tpl.yaml")"

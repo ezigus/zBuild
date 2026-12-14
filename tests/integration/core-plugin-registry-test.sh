@@ -364,7 +364,7 @@ outputs:
     path: ${artifact_dir}/findings.json
     type: findings.json
 EOF
-# Two plugin.sh variants: one writes the artifact, one doesn't.
+zb_test_stage_of "$FIXTURE_ROOT/agent/declares-output/manifest.yaml"   # one writes the artifact, one doesn't
 cat > "$FIXTURE_ROOT/agent/declares-output/plugin.sh" <<'EOF'
 do_run() {
     local _stage_id="$1" state_file="$2"
@@ -379,20 +379,19 @@ mkdir -p "$PLUG_STATE_DIR/artifacts"
 PLUG_STATE_FILE="$PLUG_STATE_DIR/pipeline-state.json"
 echo '{}' > "$PLUG_STATE_FILE"
 
-# Lockfile from earlier tests is for the FIRST plugins set; regenerate so this
-# fixture is recognized (otherwise verify_plugin_for_source would warn).
+# Regenerate the lockfile so this fixture is recognized (verify_plugin_for_source).
 lockfile_write "$FIXTURE_ROOT" "$ZBUILD_LOCKFILE"
 
 # Direct scanner call: no artifact present → returns 1.
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/declares-output" "$PLUG_STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/declares-output" "$PLUG_STATE_FILE" declares-output 2>/dev/null
 rc=$?
 set -e
 assert_eq "scan_plugin_outputs returns 1 when declared output missing (#288)" "1" "$rc"
 
 # plugin_hook_call should surface the scanner failure as a non-zero hook exit.
 set +e
-plugin_hook_call "$FIXTURE_ROOT/agent/declares-output" "run" "stage-id" "$PLUG_STATE_FILE" >/dev/null 2>&1
+plugin_hook_call "$FIXTURE_ROOT/agent/declares-output" "run" declares-output "$PLUG_STATE_FILE" >/dev/null 2>&1
 hook_rc=$?
 set -e
 assert_eq "plugin_hook_call returns non-zero when scanner finds missing artifact (#288)" "1" "$hook_rc"
@@ -413,14 +412,14 @@ lockfile_write "$FIXTURE_ROOT" "$ZBUILD_LOCKFILE"
 echo '{"findings":[]}' > "$PLUG_STATE_DIR/artifacts/findings.json"
 
 set +e
-scan_plugin_outputs "$FIXTURE_ROOT/agent/declares-output" "$PLUG_STATE_FILE" 2>/dev/null
+scan_plugin_outputs "$FIXTURE_ROOT/agent/declares-output" "$PLUG_STATE_FILE" declares-output 2>/dev/null
 rc=$?
 set -e
 assert_eq "scan_plugin_outputs returns 0 when declared output exists" "0" "$rc"
 
 set +e
 _phc_err="$TEST_TEMP_DIR/plugin-hook-call-stderr.txt"
-plugin_hook_call "$FIXTURE_ROOT/agent/declares-output" "run" "stage-id" "$PLUG_STATE_FILE" >/dev/null 2>"$_phc_err"
+plugin_hook_call "$FIXTURE_ROOT/agent/declares-output" "run" declares-output "$PLUG_STATE_FILE" >/dev/null 2>"$_phc_err"
 hook_rc=$?
 set -e
 # A bare rc comparison reports "expected 0, got 1" and nothing else. Every check

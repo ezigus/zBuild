@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/dispatch.sh — stage→plugin resolver (issue #365)
+# Tests: core/pipeline/dispatch.sh — stage→plugin resolver (issue #365, ADR-078 §1)
 #
 # dispatch.sh is safety-critical: it routes pipeline stages to plugin
 # directories. A misroute = wrong plugin executes = downstream pipeline
-# behaves unpredictably. The function under test is _find_plugin_for_stage;
-# its invariants are documented inline below.
+# behaves unpredictably. The function under test is resolve_stage_plugin: a
+# stage runs the plugin its stage file names (runs:), and nothing else.
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -37,61 +37,62 @@ source "$REPO_ROOT/core/pipeline/dispatch.sh"
 # ─── Test 1: function defined + self-sourcing of registry worked ─────────────
 print_test_section "Section 1: load + self-source registry"
 
-if declare -F _find_plugin_for_stage >/dev/null 2>&1; then
-    assert_pass "_find_plugin_for_stage is defined after sourcing dispatch.sh"
+if declare -F resolve_stage_plugin >/dev/null 2>&1; then
+    assert_pass "resolve_stage_plugin is defined after sourcing dispatch.sh"
 else
-    assert_fail "_find_plugin_for_stage is defined after sourcing dispatch.sh"
+    assert_fail "resolve_stage_plugin is defined after sourcing dispatch.sh"
 fi
-
 if declare -F yaml_get >/dev/null 2>&1; then
     assert_pass "dispatch.sh self-sources yaml_get from registry.sh"
 else
     assert_fail "dispatch.sh self-sources yaml_get from registry.sh"
 fi
 
-if declare -F discover_plugins >/dev/null 2>&1; then
-    assert_pass "dispatch.sh self-sources discover_plugins from registry.sh"
-else
-    assert_fail "dispatch.sh self-sources discover_plugins from registry.sh"
-fi
+# _rsp <stage> [plugins_root] — "<rc>|<dir>|<stderr>"
+_rsp() {
+    local out err rc
+    err="$(mktemp "$TEST_TEMP_DIR/err.XXXXXX")"
+    set +e; out="$(resolve_stage_plugin "$@" 2>"$err")"; rc=$?; set -e
+    printf '%s|%s|%s' "$rc" "$out" "$(cat "$err")"
+}
+_stage() { mkdir -p "$ZBUILD_STAGES_ROOT"; printf 'id: %s\nruns: %s\n' "$1" "$2" > "$ZBUILD_STAGES_ROOT/$1.yaml"; }
 
-# ─── Test 2: happy path — stage maps to plugin directory ─────────────────────
-print_test_section "Section 2: happy-path stage→plugin resolution"
+# ─── Test 2: a stage runs the plugin its stage file names ───────────────────
+print_test_section "Section 2: runs: names the plugin"
 
 _make_plugin "intake"   >/dev/null
 _make_plugin "build"    >/dev/null
 _make_plugin "test"     "tool" >/dev/null
+_r="$(_rsp intake)"
+assert_eq "rc=0 when the stage file runs a plugin" "0" "${_r%%|*}"
+assert_contains "returned dir is the plugin 'intake'" "$_r" "/intake|"
+_r="$(_rsp test)"
+assert_contains "returned dir is under tool/ for a tool-kind plugin" "$_r" "tool/test|"
 
-set +e
-result="$(_find_plugin_for_stage "intake")"
-rc=$?
-set -e
-assert_eq "rc=0 when stage matches a plugin id" "0" "$rc"
-assert_contains "returned dir contains plugin id 'intake'" "$result" "intake"
+# Two stages may run one plugin (ADR-078 §4); the stage's name is not the plugin's.
+_stage lens-one build
+_r="$(_rsp lens-one)"
+assert_eq "rc=0 for a stage whose name is not its plugin's id" "0" "${_r%%|*}"
+assert_contains "...it resolves to the plugin runs: names" "$_r" "/build|"
 
-set +e
-result="$(_find_plugin_for_stage "build")"
-rc=$?
-set -e
-assert_eq "rc=0 for second plugin lookup" "0" "$rc"
-assert_contains "returned dir contains plugin id 'build'" "$result" "build"
+# ─── Test 3: a stage with no stage file, or whose runs: names no plugin ─────
+print_test_section "Section 3: not-found returns rc=1 and says why"
 
-set +e
-result="$(_find_plugin_for_stage "test")"
-rc=$?
-set -e
-assert_eq "rc=0 for plugin under different kind dir (tool)" "0" "$rc"
-assert_contains "returned dir is under tool/ for tool-kind plugin" "$result" "tool/test"
-
-# ─── Test 3: not-found returns exit 1 with no stdout ─────────────────────────
-print_test_section "Section 3: not-found returns rc=1"
-
-set +e
-result="$(_find_plugin_for_stage "nonexistent-stage" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 when no plugin matches stage" "1" "$rc"
-assert_eq "no stdout when no plugin matches" "" "$result"
+_r="$(_rsp nonexistent-stage)"
+assert_eq "rc=1 when the stage has no stage file" "1" "${_r%%|*}"
+assert_contains "...and says so" "$_r" "nonexistent-stage has no stage file"
+_stage orphan no-such-plugin
+_r="$(_rsp orphan)"
+assert_eq "rc=1 when runs: names no plugin" "1" "${_r%%|*}"
+assert_contains "...and names what it runs" "$_r" "runs no-such-plugin, which is not a plugin"
+printf 'id: bare\n' > "$ZBUILD_STAGES_ROOT/bare.yaml"
+_r="$(_rsp bare)"
+assert_eq "rc=1 when the stage file has no runs:" "1" "${_r%%|*}"
+# A plugin with the stage's name is not enough: the stage file decides.
+_make_plugin "loner" >/dev/null
+unlink "$ZBUILD_STAGES_ROOT/loner.yaml" 2>/dev/null || true
+_r="$(_rsp loner)"
+assert_eq "rc=1 for a plugin with no stage file, though the ids match" "1" "${_r%%|*}"
 
 # ─── Test 4: explicit plugins_root arg overrides ZBUILD_PLUGINS_ROOT ─────────
 print_test_section "Section 4: explicit plugins_root arg wins over env"
@@ -105,93 +106,25 @@ kind: agent
 version: 0.0.1
 hooks:
   run: special_run
-requires:
-  core:
-    - redaction
 EOF
-cat > "$alt_root/agent/special/plugin.sh" <<'EOF'
-special_run() { return 0; }
-EOF
+zb_test_stage_of "$alt_root/agent/special/manifest.yaml"
+_stage special special
+_r="$(_rsp special "$alt_root")"
+assert_eq "rc=0 when runs: names a plugin in the explicit plugins_root" "0" "${_r%%|*}"
+assert_contains "explicit plugins_root arg overrides env" "$_r" "alt-plugins/agent/special|"
+_r="$(_rsp special)"
+assert_eq "rc=1 when the plugin exists only outside the env plugins_root" "1" "${_r%%|*}"
 
-# 'special' does NOT exist under ZBUILD_PLUGINS_ROOT, only under alt_root.
-set +e
-result="$(_find_plugin_for_stage "special" "$alt_root")"
-rc=$?
-set -e
-assert_eq "rc=0 when stage matches plugin in explicit plugins_root" "0" "$rc"
-assert_contains "explicit plugins_root arg overrides env" "$result" "$alt_root"
+# ─── Test 5: runs: is matched exactly ───────────────────────────────────────
+print_test_section "Section 5: runs: matches a plugin id exactly"
 
-# And conversely, looking up 'special' WITHOUT the arg should miss
-# (it's not in ZBUILD_PLUGINS_ROOT).
-set +e
-result="$(_find_plugin_for_stage "special" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 when plugin only exists outside env plugins_root" "1" "$rc"
-
-# ─── Test 5: empty plugins_root directory → rc=1 ─────────────────────────────
-print_test_section "Section 5: empty / missing plugins_root"
-
-empty_root="$TEST_TEMP_DIR/empty-plugins"
-mkdir -p "$empty_root"
-
-set +e
-result="$(_find_plugin_for_stage "intake" "$empty_root" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 for empty plugins_root directory" "1" "$rc"
-
-missing_root="$TEST_TEMP_DIR/does-not-exist"
-set +e
-result="$(_find_plugin_for_stage "intake" "$missing_root" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 for nonexistent plugins_root directory" "1" "$rc"
-
-# ─── Test 6: invalid manifest is skipped (delegated to discover_plugins) ─────
-print_test_section "Section 6: invalid manifest is skipped"
-
-# Create a plugin with an INVALID manifest (missing required 'kind' field) and
-# share the same id as the stage we'll query for. discover_plugins should drop
-# it so _find_plugin_for_stage returns rc=1 even though id matches textually.
-broken_dir="$TEST_TEMP_DIR/broken-plugins/agent/broken"
-mkdir -p "$broken_dir"
-cat > "$broken_dir/manifest.yaml" <<EOF
-id: broken
-name: Broken
-# Note: missing required 'kind' field → validate_manifest fails
-version: 0.0.1
-hooks:
-  run: broken_run
-requires:
-  core:
-    - redaction
-EOF
-cat > "$broken_dir/plugin.sh" <<'EOF'
-broken_run() { return 0; }
-EOF
-
-set +e
-result="$(_find_plugin_for_stage "broken" "$TEST_TEMP_DIR/broken-plugins" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 when only candidate has invalid manifest (skipped by discover)" "1" "$rc"
-
-# ─── Test 7: id match is exact (no substring/prefix collisions) ──────────────
-print_test_section "Section 7: id matching is exact"
-
-# Plugin id 'intake' already exists. Querying 'intak' or 'intakex' must miss.
-set +e
-result="$(_find_plugin_for_stage "intak" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 for prefix-only id 'intak' (not exact)" "1" "$rc"
-
-set +e
-result="$(_find_plugin_for_stage "intakex" 2>/dev/null)"
-rc=$?
-set -e
-assert_eq "rc=1 for superstring id 'intakex' (not exact)" "1" "$rc"
+_stage s-prefix intak
+_stage s-super intakex
+assert_eq "rc=1 for runs: intak (a prefix of intake)" "1" "$(_r="$(_rsp s-prefix)"; echo "${_r%%|*}")"
+assert_eq "rc=1 for runs: intakex (longer than intake)" "1" "$(_r="$(_rsp s-super)"; echo "${_r%%|*}")"
+# The shell reader the lints and the prompt use (scripts/lib/stages-root.sh) matches exactly too.
+_cd=""; zb_manifest_code_dir_v _cd "$ZBUILD_STAGES_ROOT/s-prefix.yaml" || true
+assert_eq "the stage file reader finds no plugin for runs: intak" "" "$_cd"
 
 # ─── Teardown ────────────────────────────────────────────────────────────────
 cleanup_test_env

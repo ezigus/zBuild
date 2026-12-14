@@ -29,8 +29,8 @@
 #              waited are shown and owed next
 # SR7 [change] a stage's own records are never capped: each stays in its
 #              message, so its reply can move any of them
-# SR8 [change] SR1 for a lens, a map stage's element: its records, written
-#              under the element's name (review-lens-correctness), are its own
+# SR8 [change] SR1 for a lens, a stage a map lists (ADR-078): its records, written
+#              under its stage id (lens-correctness), are its own
 #              in Previous work as in its message
 # SR9 [guard] the one-line cap: a group shows 40 of the records a stage has
 #              stated its status on; the rest are not carried, and said so
@@ -89,7 +89,7 @@ _msg() {
     # shellcheck disable=SC2034  # read by zb_stage_msg_v
     local _m="" _fs=() ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
     _inputs_stage_env "$1" "$PROOT" "$STATE"
-    zb_stage_msg_v _m _fs "$1" "$PROOT/$2/manifest.yaml" "$ART/$1-records.json" || { echo "rc $?"; return; }
+    zb_stage_msg_v _m _fs "$1" "$REPO_ROOT/config/stages/$1.yaml" "$ART/$1-records.json" || { echo "rc $?"; return; }
     printf '%s\n' "$_m"
 }
 _carries() { _msg "$1" "$2" | jq -r '.carries | sort | join(" ")' | sed 's/$/ /;s/^ $//'; }
@@ -184,17 +184,17 @@ assert_eq "[SR7] all 31 of build's own changes are in its message" "31" \
 
 # ── SR8 ──────────────────────────────────────────────────────────────────────
 LZ="$ART/lens-correctness-records.json"; _l8=""
-ZBUILD_MAP_ELEMENT=correctness zb_rec_new_v _l8 "$LZ" review-lens-correctness finding LCWIPE "an empty name wipes the folder" \
+zb_rec_new_v _l8 "$LZ" lens-correctness finding LCWIPE "an empty name wipes the folder" \
     "$(jq -cn --arg c "$_c" '{type: "finding", severity: "high", introduced: true, about: $c, fix: "change"}')" > /dev/null
-_update_stage_status "$STATE/pipeline-state.json" review_lenses complete >/dev/null 2>&1
-_lidx="$(_inputs_resolve_stage review_lenses "$PROOT" "$STATE")"
-_lpw="$(ZBUILD_MAP_ELEMENT=correctness _stage_block_previous_work review_lenses "$STATE" "$PROOT" "$_lidx" "")"
-_lm="" _lf=(); _inputs_stage_env review_lenses "$PROOT" "$STATE"
-ZBUILD_MAP_ELEMENT=correctness zb_stage_msg_v _lm _lf review-lens-correctness "$PROOT/agent/review-lens/manifest.yaml" "$LZ"
+_update_stage_status "$STATE/pipeline-state.json" lens-correctness complete >/dev/null 2>&1
+_lidx="$(_inputs_resolve_stage lens-correctness "$PROOT" "$STATE")"
+_lpw="$(_stage_block_previous_work lens-correctness "$STATE" "$PROOT" "$_lidx" "")"
+_lm="" _lf=(); _inputs_stage_env lens-correctness "$PROOT" "$STATE"
+zb_stage_msg_v _lm _lf lens-correctness "$REPO_ROOT/config/stages/lens-correctness.yaml" "$LZ"
 unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_READERS ZBUILD_STAGE_RECORDS
 assert_contains "[SR8] the lens's message carries its own finding" "$(jq -r '.carries | join(" ")' <<< "$_lm")" "$_l8"
-assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### review-lens-correctness — finding: "
-assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by review-lens-correctness)"
+assert_contains "[SR8] ...and Previous work draws it as the lens's own" "$_lpw" "### lens-correctness — finding: "
+assert_contains "[SR8] ...in full" "$_lpw" "- $_l8 (opened by lens-correctness)"
 
 # ── SR9 ──────────────────────────────────────────────────────────────────────
 # The one-line cap: of another stage's records a stage has stated its status

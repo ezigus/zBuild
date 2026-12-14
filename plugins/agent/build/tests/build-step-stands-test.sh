@@ -71,6 +71,8 @@ serves: DSDOCS-1')"
 
 # shellcheck source=../plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 apply_scope_redaction() { cp "$1" "$2"; }
 _route_loop_close_final_banner() { return 0; }
 MOCK_REPLY=""

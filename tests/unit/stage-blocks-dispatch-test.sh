@@ -9,7 +9,8 @@
 #                is gone; Previous work says once what the work has changed
 #   D3 [change]: a stage is launched even when an output it once declared it
 #                required is absent — a missing prerequisite is its own check
-#   D4 [change]: a map element gets its own blocks and its own notes file
+#   D4 [change]: a map member, a stage of its own (ADR-078), gets its own blocks
+#                and its own notes file
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -28,7 +29,7 @@ source "$REPO_ROOT/core/state/resume.sh"
 
 print_test_header "stage blocks at dispatch — every stage, no required-input refusal"
 setup_test_env "stage-blocks-dispatch"
-unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW ZBUILD_MAP_ELEMENT \
+unset ZBUILD_STAGE_INPUTS ZBUILD_STAGE_BLOCKS ZBUILD_INPUTS_FLOW \
       ZBUILD_RESTORED_ARTIFACTS_DIR 2>/dev/null || true
 ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 
@@ -57,6 +58,7 @@ outputs:
     type: json
     required: false
 EOF
+zb_test_stage_of "$PROOT/tool/sb-producer/manifest.yaml"
 printf 'sbp_run() { return 0; }\n' > "$PROOT/tool/sb-producer/plugin.sh"
 
 cat > "$PROOT/tool/sb-tool/manifest.yaml" <<'EOF'
@@ -76,6 +78,7 @@ outputs:
     required: true
     primary: true
 EOF
+zb_test_stage_of "$PROOT/tool/sb-tool/manifest.yaml"
 {
     printf '_SBT_SEEN=%q\n' "$TEST_TEMP_DIR/sbt-seen.txt"
     cat <<'FIXTURE'
@@ -125,15 +128,16 @@ else assert_pass "[D1] ...and never that a call out of time returns nothing"; fi
 assert_file_not_exists "[D2] no per-stage record of what moved (#2363)" \
     "$ART/stage-context/sb-tool.txt"
 
-# D4: a map element
+# D4: a map member — the stage sb-alpha, running sb-tool
+zb_test_stage_of "$PROOT/tool/sb-tool/manifest.yaml" sb-alpha
 rm -f "$TEST_TEMP_DIR/sbt-seen.txt"
 ZBUILD_EVENTS_JSONL="$EVENTS" ZBUILD_STATE_DIR="$STATE" \
-ZBUILD_REPO_ROOT="$REPO" ZBUILD_CURRENT_STAGE=sb-tool ZBUILD_MAP_ELEMENT=alpha \
-    plugin_hook_call "$PROOT/tool/sb-tool" run sb-tool "$STATE/pipeline-state.json" \
+ZBUILD_REPO_ROOT="$REPO" ZBUILD_CURRENT_STAGE=sb-alpha \
+    plugin_hook_call "$PROOT/tool/sb-tool" run sb-alpha "$STATE/pipeline-state.json" \
     >/dev/null 2>&1 || true
-assert_eq "[D4] a map element's own blocks" "$STATE/runtime/blocks/sb-tool-alpha" "$(_seen blocks)"
+assert_eq "[D4] a map member's own blocks" "$STATE/runtime/blocks/sb-alpha" "$(_seen blocks)"
 assert_contains "[D4] … and its own notes file" \
-    "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "notes/sb-tool-alpha.md"
+    "$(cat "$TEST_TEMP_DIR/rules.md" 2>/dev/null)" "notes/sb-alpha.md"
 
 cleanup_test_env
 print_test_results

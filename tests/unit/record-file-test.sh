@@ -52,9 +52,9 @@ source "$REPO_ROOT/scripts/lib/record-file.sh"
 print_test_header "each stage keeps its own records (#2677, ADR-077)"
 setup_test_env "record-file"
 # The library tests write as the test stage, two kinds in one file (F2): its
-# manifest, copied, creates both (audit F6: a stage writes what it declares).
-sed 's/^  creates: \[finding\]$/  creates: [finding, test]/' "$REPO_ROOT/plugins/tool/test/manifest.yaml" > "$TEST_TEMP_DIR/test-manifest.yaml"
-zb_test_plugin_manifest tool/test "$TEST_TEMP_DIR/test-manifest.yaml"
+# stage file, copied, creates both (audit F6: a stage writes what it declares).
+sed 's/^  creates: \[finding\]$/  creates: [finding, test]/' "$REPO_ROOT/config/stages/test.yaml" > "$TEST_TEMP_DIR/test-stage.yaml"
+zb_test_stage_file test "$TEST_TEMP_DIR/test-stage.yaml"
 
 T="$(cd "$TEST_TEMP_DIR" && pwd)"
 F="$T/records-test.json"

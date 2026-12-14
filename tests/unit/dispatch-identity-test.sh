@@ -33,9 +33,9 @@ unset ZBUILD_PLUGINS_ROOT 2>/dev/null || true
 
 # ─── Fixture ─────────────────────────────────────────────────────────────────
 # id ≠ stage name, deliberately: that divergence is the whole point. In the tree
-# `review_lenses` (template stage) is served by `review-lens` (plugin id) via
-# role `review_lens` — three namespaces, and a plugin introspecting itself can
-# only ever produce the second.
+# `lens-security` (a stage) runs `review-lens` (plugin id) by its stage file's
+# runs: (ADR-078) — two namespaces, and a plugin introspecting itself can only
+# ever produce the second.
 _FIX_DIR="$TEST_TEMP_DIR/identity-fixture"
 _FIX_STAGE="lens_fixtures"
 _FIX_ID="identity-fixture"
@@ -229,7 +229,9 @@ assert_eq "[SPEC-6] the engine sets identity but does NOT set ZBUILD_PLUGINS_ROO
 # shellcheck source=../../core/pipeline/strategies/common.sh
 source "$REPO_ROOT/core/pipeline/strategies/common.sh"
 
-_MAP_STAGE="review_lenses"
+# A map lists stages (ADR-078): the member is a stage of its own, run as itself.
+_MAP_STAGE="lens-idf"
+zb_test_stage_of "$_FIX_DIR/manifest.yaml" "$_MAP_STAGE"
 {
     printf '_IDF3_OUT=%q\n' "$TEST_TEMP_DIR/idf3-seen.txt"
     cat <<'FIXTURE3'
@@ -250,7 +252,7 @@ export ZBUILD_EVENTS_JSONL
 
 set +e
 _wu="$(_strategy_make_work_unit "$_FIX_DIR" "$_MAP_STAGE" "$TEST_TEMP_DIR/pipeline-state.json" \
-        "generic" "security" "lenses" "" 2>/dev/null)"
+        "generic" 2>/dev/null)"
 _wu_rc=$?
 if [[ $_wu_rc -eq 0 && -x "$_wu" ]]; then "$_wu" >/dev/null 2>&1; _wu_rc=$?; fi
 set -e
@@ -261,11 +263,11 @@ _SEEN3="$TEST_TEMP_DIR/idf3-seen.txt"
 _seen3() { grep "^$1=" "$_SEEN3" 2>/dev/null | sed -n 1p | cut -d= -f2-; }
 
 assert_eq "[SPEC-7] generated map work unit ran" "0" "$_wu_rc"
-assert_eq "[SPEC-7] a map member receives the group's stage name" "$_MAP_STAGE" "$(_seen3 stage)"
+assert_eq "[SPEC-7] a map member receives its own stage name" "$_MAP_STAGE" "$(_seen3 stage)"
 assert_eq "[SPEC-7] a map member receives the plugin id" "$_FIX_ID" "$(_seen3 plugin)"
 assert_eq "[SPEC-7] a map member receives the plugin dir" "$_FIX_DIR" "$(_seen3 dir)"
-# The element is what distinguishes the six members; stage alone cannot.
-assert_eq "[SPEC-7] ZBUILD_MAP_ELEMENT still distinguishes members" "security" "$(_seen3 element)"
+# Its stage is what distinguishes the members (ADR-078 §5): no element is set.
+assert_eq "[SPEC-7] no map element is set" "<unset>" "$(_seen3 element)"
 _map_env_plugin="$(jq -r 'select(.type=="plugin.run.start") | .plugin' "$_MAP_EVENTS" 2>/dev/null | sed -n 1p)"
 assert_eq "[SPEC-7] a map member's event envelope is stamped" "$_FIX_ID" "$_map_env_plugin"
 

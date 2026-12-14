@@ -1,6 +1,6 @@
 # ADR-015: Stage I/O Capture Chokepoint
 
-**Status:** Accepted (2026-05-29)
+**Status:** Accepted (2026-05-29); amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-29
 
 ## Context
@@ -1181,3 +1181,7 @@ declares `io.destinations`, in inline or block form. Enforced by: `tests/unit/te
 ## Amendment 2026-12-12 (audit C1, ADR-077) — the loop banner names what waits
 
 Superseded: §G's predicate line (`<exit_when|abort_when> … → MATCHED|NOT MATCHED`), `_cycle_check_until`, `_cycle_check_abort_when` and the `_CYCLE_LAST_PREDICATE_*` stash. A loop has no predicate: it ends when nothing open waits on a stage in it (ADR-077, amendment C1). Its output banner says "nothing waits on this loop's stages", or "waiting:" followed by each record that waits and the stages it waits on. Enforced by `tests/unit/stage-io-cycle-kind-test.sh` SPEC-4b.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

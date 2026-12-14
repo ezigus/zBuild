@@ -63,6 +63,7 @@ _mk_plugin() {  # <name> <calls-block-body> → plugin dir
     local dir="$TEST_TEMP_DIR/plugins/agent/$1"; mkdir -p "$dir"
     printf 'id: %s\nname: Fixture\nkind: agent\nversion: 0.0.1\nsummary: fixture\nhooks:\n  run: f_run\nrequires:\n  core:\n    - redaction\nconfig:\n  tier_default: T2\ncalls:\n%s' \
         "$1" "$2" > "$dir/manifest.yaml"
+        zb_test_stage_of "$dir/manifest.yaml"
     printf '%s' "$dir"
 }
 _after() { awk -v f="$1" 'p { print; d = 1; exit } $0 == f { p = 1 } END { if (!d) print "<absent>" }' <<< "$2"; }
@@ -86,14 +87,14 @@ assert_contains "[RG2] ...allowed git's readers" "$(_after --allowedTools "$_a")
 assert_contains "[RG2] ...and the wrapper" "$(_after --allowedTools "$_a")" "Bash(zbuild-gh-get *)"
 
 print_test_section "RG3: the hook's guard"
-_flags() { _ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$1" _route_call_tools_prepare >/dev/null 2>&1; printf '%s' "${_ROUTE_HOOK_FLAGS[*]:-}"; }
+_flags() { _ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$1" ZBUILD_CURRENT_STAGE="${1##*/}" _route_call_tools_prepare >/dev/null 2>&1; printf '%s' "${_ROUTE_HOOK_FLAGS[*]:-}"; }
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
 export ZBUILD_STAGE_SCRATCH="$TEST_TEMP_DIR/scratch"; mkdir -p "$ZBUILD_STAGE_SCRATCH"
 export GH_TOKEN="ghs_testtoken0123456789"
 _f="$(_flags "$_lk")"
 assert_contains "[RG3] a call with read-github is guarded" " $_f " " --gh-read "
 assert_contains "[RG3] ...with its secret folder" " $_f " " --secret-dir "
-_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" _route_call_tools_prepare >/dev/null 2>&1
+_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" ZBUILD_CURRENT_STAGE="${_lk##*/}" _route_call_tools_prepare >/dev/null 2>&1
 _bin="${_ROUTE_GH_BIN:-<none>}"
 assert_eq "[RG3] its shim is the wrapper's one name" "yes" "$([[ -x "$_bin/zbuild-gh-get" ]] && echo yes || echo no)"
 assert_eq "[RG3] ...the engine's own folder" "$REPO_ROOT/core/router/gh-bin" "$_bin"
@@ -102,9 +103,9 @@ _bd="$(_mk_plugin builder '  main: [read-files, edit-files, run-commands, read-g
 ')"
 _f="$(_flags "$_bd")"
 _lacks "[RG3] a call that runs commands is not guarded" " $_f " " --gh-read "
-_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_bd" _route_call_tools_prepare >/dev/null 2>&1
+_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_bd" ZBUILD_CURRENT_STAGE="${_bd##*/}" _route_call_tools_prepare >/dev/null 2>&1
 assert_eq "[RG3] ...and has no shim" "" "${_ROUTE_GH_BIN:-}"
-_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" _route_call_tools_prepare >/dev/null 2>&1
+_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" ZBUILD_CURRENT_STAGE="${_lk##*/}" _route_call_tools_prepare >/dev/null 2>&1
 SECRET_DIR="${_ROUTE_GH_SECRET_DIR:-$TEST_TEMP_DIR/no-secret-dir}"
 
 print_test_section "RG4: the wrapper runs"
@@ -150,10 +151,10 @@ for _c in 'git diff main..HEAD' 'git log -1 --stat' 'git show HEAD:core/x.sh' 'g
 done
 
 print_test_section "RG7: who gets it"
-_words() { local _cw=""; manifest_call_words_v _cw "$REPO_ROOT/plugins/agent/$1/manifest.yaml" "$2" || _cw="<undeclared>"; printf '%s' " $_cw "; }
+_words() { local _cw=""; manifest_call_words_v _cw "$REPO_ROOT/config/stages/$1.yaml" "$2" || _cw="<undeclared>"; printf '%s' " $_cw "; }
 assert_contains "[RG7] issue-acceptance's call" "$(_words issue-acceptance main)" " read-github "
-assert_contains "[RG7] the lens's own call" "$(_words review-lens main)" " read-github "
-assert_contains "[RG7] the lens's check" "$(_words review-lens check)" " read-github "
+assert_contains "[RG7] the lens's own call" "$(_words lens-security main)" " read-github "
+assert_contains "[RG7] the lens's check" "$(_words lens-security check)" " read-github "
 for _p in build design test-author; do
     _lacks "[RG7] $_p's own call: none" "$(_words "$_p" main)" " read-github "
 done
@@ -182,7 +183,7 @@ assert_eq "[RG9] ...or a path through .." "deny" "$(_dec "$(_rd Read "$SECRET_DI
 assert_eq "[RG9] reading another file is not" "allow" "$(_dec "$(_rd Read "$ZBUILD_REPO_ROOT/README.md")")"
 assert_eq "[RG9] ...nor searching the repository" "allow" "$(_dec "$(_rd Grep "$ZBUILD_REPO_ROOT")")"
 unset GH_TOKEN GITHUB_TOKEN
-_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" _route_call_tools_prepare >/dev/null 2>&1
+_ROUTE_TOOLS_KEY="" ZBUILD_PLUGIN_DIR="$_lk" ZBUILD_CURRENT_STAGE="${_lk##*/}" _route_call_tools_prepare >/dev/null 2>&1
 _lacks "[RG9] no token in the environment: no secret folder" " ${_ROUTE_HOOK_FLAGS[*]:-} " " --secret-dir "
 assert_eq "[RG9] ...and the shim still leads PATH" "$REPO_ROOT/core/router/gh-bin" "$( _route_call_env; printf '%s' "${PATH%%:*}" )"
 unset GH_TOKEN

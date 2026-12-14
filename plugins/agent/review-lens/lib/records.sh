@@ -2,14 +2,14 @@
 # plugins/agent/review-lens/lib/records.sh — a lens's findings, as records
 # (#2679 R2 R3, ADR-077; decided with the user 2026-12-07/08).
 #
-# Each lens writes its own records file under its own id prefix (the manifest's
-# id_prefixes, one per lens). Its call replies in the record form: findings of
-# type finding (severity, category, introduced, trigger, the kind that must
-# change, a quote), suspicion (the same, proven false, with what would confirm
-# it) and question (words of the issue that read two ways). _rl_hold holds that
-# reply to the lens's rules; _rl_check_hold holds the check's: the check is the
-# lens's validator, which confirms, overturns or closes each open finding, and
-# is the only one that closes them.
+# Each lens writes its own records file under its own id prefix (each lens is a
+# stage, lens-<lens>, with its own id_prefix). Its call replies in the record
+# form: findings of type finding (severity, category, introduced, trigger, the
+# kind that must change, a quote), suspicion (the same, proven false, with what
+# would confirm it) and question (words of the issue that read two ways).
+# _rl_hold holds that reply to the lens's rules; _rl_check_hold holds the
+# check's: the check is the lens's validator, which confirms, overturns or
+# closes each open finding, and is the only one that closes them.
 #
 # Sourced library: inherits the caller's pipefail/errexit; do not set them here.
 
@@ -20,20 +20,38 @@ declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
 
-# _rl_prefix_v <var> <lens> — the lens's own id prefix, from the manifest's
-# id_prefixes (one per lens; _RL_MANIFEST, the stage's manifest unless a test
-# gives its made-up lenses one); empty when it declares none. No process.
+# _rl_stage_file_v <var> <lens> — the lens stage's file (ADR-078): the stage
+# being run's, else the lens's own, lens-<lens>.yaml (a lens run by hand).
+_rl_stage_file_v() {
+    local -n _rlsf="$1"
+    zb_stage_file_v _rlsf
+    [[ -n "$_rlsf" || -z "${2:-}" ]] && return 0
+    declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stages-root.sh"
+    zb_stages_root_v _rlsf; _rlsf+="/lens-$2.yaml"
+    [[ -f "$_rlsf" ]] || _rlsf=""
+}
+
+# _rl_prefix_v <var> <lens> — the lens stage's own id prefix, from its stage
+# file; empty when it declares none. No process.
 _rl_prefix_v() {
-    local -n _rlp="$1"; local lens="$2" l in=0
+    local -n _rlp="$1"; local _rlp_f
     _rlp=""
-    while IFS= read -r l || [[ -n "$l" ]]; do
-        if [[ "$l" == "id_prefixes:"* ]]; then in=1; continue; fi
-        (( in )) || continue
-        [[ "$l" =~ ^[[:space:]] ]] || break
-        [[ "$l" =~ ^[[:space:]]+\"?([a-z0-9-]+)\"?:[[:space:]]*\"?([A-Z]{2})\"? ]] || continue
-        [[ "${BASH_REMATCH[1]}" == "$lens" ]] && { _rlp="${BASH_REMATCH[2]}"; return 0; }
-    done < "${_RL_MANIFEST:-${BASH_SOURCE[0]%/*}/../manifest.yaml}"
-    return 0
+    _rl_stage_file_v _rlp_f "${2:-}"
+    zb_id_prefix_v _rlp "$_rlp_f"
+}
+
+# _rl_by_v <var> <lens> — the id of the lens stage being run, which its records
+# are by: its stage file's id, else lens-<lens>.
+_rl_by_v() {
+    local -n _rlb="$1"; local _rlb_f _rlb_l
+    _rlb=""
+    _rl_stage_file_v _rlb_f "${2:-}"
+    if [[ -r "$_rlb_f" ]]; then
+        while IFS= read -r _rlb_l || [[ -n "$_rlb_l" ]]; do
+            [[ "$_rlb_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _rlb="${BASH_REMATCH[1]}"; break; }
+        done < "$_rlb_f"
+    fi
+    [[ -n "$_rlb" ]] || _rlb="lens-$2"
 }
 
 # _rl_hold <ops> — a lens's rules on its reply (the take's hook). Reads _RL_REC

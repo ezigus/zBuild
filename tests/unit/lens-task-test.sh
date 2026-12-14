@@ -48,16 +48,27 @@ LENSES="$REPO_ROOT/plugins/agent/review-lens/lenses"
 _lacks() {  # <label> <text> <must-not-hold>
     if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it holds: $3"; else assert_pass "$1"; fi
 }
-# The lenses a template runs: the `- id:` elements of its review_lenses group.
-_tpl_lenses() {
+# The lenses a template runs: the lens each stage its review_lenses map lists
+# names, in that stage's file (ADR-078: a map lists stages; a stage file says
+# which lens it is).
+_tpl_lens_stages() {
     awk '/^review_lenses:/ { g = 1; next } g && /^[^[:space:]#]/ { g = 0 }
-         g && /^[[:space:]]+- id:/ { sub(/^[[:space:]]+- id:[[:space:]]*/, ""); print }' "$1"
+         g && /^  elements:/ { e = 1; next } g && e && /^  [^ -]/ { e = 0 }
+         g && e && /^[[:space:]]+- [a-z]/ { sub(/^[[:space:]]+- /, ""); print }' "$1"
 }
-# _tpl_lens_persona <template> <lens> — the persona the template names for it.
+_tpl_lenses() {
+    local _st
+    while IFS= read -r _st; do
+        awk '/^config:/ { c = 1; next } c && /^[^[:space:]]/ { c = 0 } c && /^  lens:/ { print $2; exit }' "$REPO_ROOT/config/stages/$_st.yaml"
+    done < <(_tpl_lens_stages "$1")
+}
+# _tpl_lens_persona <template> <lens> — the persona its lens stage's main call runs as.
 _tpl_lens_persona() {
-    awk -v want="$2" '/^review_lenses:/ { g = 1; next } g && /^[^[:space:]#]/ { g = 0 }
-        g && /^[[:space:]]+- id:/ { el = $0; sub(/^[[:space:]]+- id:[[:space:]]*/, "", el); next }
-        g && el == want && /^[[:space:]]+persona:/ { sub(/^[[:space:]]+persona:[[:space:]]*/, ""); print; exit }' "$1"
+    local _st
+    while IFS= read -r _st; do
+        grep -qx "  lens: $2" "$REPO_ROOT/config/stages/$_st.yaml" || continue
+        awk '/^personas:/ { p = 1; next } p && /^[^[:space:]]/ { p = 0 } p && /^  main:/ { print $2; exit }' "$REPO_ROOT/config/stages/$_st.yaml"
+    done < <(_tpl_lens_stages "$1")
 }
 
 # ── L1 ───────────────────────────────────────────────────────────────────────
@@ -171,6 +182,7 @@ L7A="$TEST_TEMP_DIR/l7/artifacts"; mkdir -p "$L7A"
 (
     # shellcheck source=../lib/design-records-fixture.sh
     source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
+    export ZBUILD_CURRENT_STAGE=build; unset ZBUILD_STAGE_FILE   # as build runs (ADR-078)
     # shellcheck source=../../plugins/agent/build/plugin.sh
     source "$REPO_ROOT/plugins/agent/build/plugin.sh" >/dev/null 2>&1
     export ZBUILD_RUN_ID=l7 ZBUILD_STAGE_TRY=1

@@ -80,7 +80,7 @@ _1840_contract="$(yaml_get "$PLUGIN_DIR/manifest.yaml" "provides.result_contract
 assert_eq "[SPEC-7] manifest provides.result_contract == 3 (#2366)" "3" "$_1840_contract"
 # A lens is a stage like any other: one outcome, no verdict words of its own.
 assert_eq "[SPEC-7] config declares no valid_verdicts (#2366)" "0" \
-    "$(grep -c 'valid_verdicts' "$PLUGIN_DIR/manifest.yaml" || true)"
+    "$(grep -c 'valid_verdicts' "$REPO_ROOT/config/stages/lens-security.yaml" || true)"
 # validate_manifest must pass with the updated manifest
 set +e
 validate_manifest "$PLUGIN_DIR/manifest.yaml" >/dev/null 2>&1
@@ -93,10 +93,10 @@ assert_eq "[SPEC-7] validate_manifest passes with result_contract:3" \
 # Scoped to the lens_result stanza so a stray primary:true on a different output
 # entry cannot satisfy this check.
 _1840_s12_stanza="$(awk '
-    /lens_result/ { found=1 }
-    found && /^[[:space:]]*-[[:space:]]*id:/ && !/lens_result/ { exit }
+    /lens_security_result/ { found=1 }
+    found && /^[[:space:]]*-[[:space:]]*id:/ && !/lens_security_result/ { exit }
     found { print }
-' "$PLUGIN_DIR/manifest.yaml" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/lens-security.yaml" 2>/dev/null || true)"
 if grep -q 'primary: true' <<< "$_1840_s12_stanza"; then
     assert_pass "[SPEC-12] manifest.yaml outputs[].lens_result declares primary: true"
 else
@@ -255,8 +255,8 @@ unset _1840_s5_orig_rrtm
 
 # ─── SPEC-6 [change]: manifest declares router knobs; resolve fns return them ─
 # Part 1: confirm the manifest declares both knobs
-_1840_mf_timeout="$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" "timeout_s" 2>/dev/null || true)"
-_1840_mf_maxturns="$(manifest_router_knob "$PLUGIN_DIR/manifest.yaml" "max_turns" 2>/dev/null || true)"
+_1840_mf_timeout="$(manifest_router_knob "$REPO_ROOT/config/stages/lens-security.yaml" "timeout_s" 2>/dev/null || true)"
+_1840_mf_maxturns="$(manifest_router_knob "$REPO_ROOT/config/stages/lens-security.yaml" "max_turns" 2>/dev/null || true)"
 if [[ -n "$_1840_mf_timeout" ]]; then
     assert_pass "[SPEC-6] manifest declares config.router.timeout_s"
 else
@@ -273,8 +273,8 @@ _1840_prev_stage="${ZBUILD_CURRENT_STAGE:-__UNSET__}"
 _1840_prev_rt="${ZBUILD_ROUTER_TIMEOUT:-__UNSET__}"
 _1840_prev_rm="${ZBUILD_ROUTER_MAX_TURNS:-__UNSET__}"
 export ZBUILD_PLUGIN_DIR="$PLUGIN_DIR"
-# Use a novel stage name that no template accessor function will match
-export ZBUILD_CURRENT_STAGE="review-lens-1840-spec6-notemplate"
+# A lens stage, with no template loaded: its knobs come from its stage file (ADR-078)
+export ZBUILD_CURRENT_STAGE="lens-security"
 unset ZBUILD_ROUTER_TIMEOUT 2>/dev/null || true
 unset ZBUILD_ROUTER_MAX_TURNS 2>/dev/null || true
 # Ensure the standard template accessor names are not defined for this test stage
@@ -429,7 +429,7 @@ route_to_model() { zb_test_lens_check_answer "$2" && return 0;
 }
 out_2366_f="$artifact_dir/lens-2366fail.json"
 # #2368: the template says when a lens fails (fail_on); give it simple.yaml's.
-set +e; ZBUILD_CURRENT_STAGE=review_lenses _TPL_STAGE_FAIL_ON_review_lenses="high critical" \
+set +e; ZBUILD_CURRENT_STAGE=lens-2366fail _TPL_STAGE_FAIL_ON_lens_2366fail="high critical" \
     _review_lens_run_inner "2366fail" "$scope_manifest" "$evidence" "$out_2366_f" "$artifact_dir"; set -e
 assert_eq "[#2366] a high problem the change introduced fails the lens" \
     "fail" "$(jq -r '.outcome // empty' "$out_2366_f")"

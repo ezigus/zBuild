@@ -64,6 +64,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PL/tool/uc-producer/manifest.yaml"
 printf 'ucp_run() { return 0; }\n' > "$PL/tool/uc-producer/plugin.sh"
 
 cat > "$PL/tool/uc-consumer/manifest.yaml" <<'EOF'
@@ -89,6 +90,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PL/tool/uc-consumer/manifest.yaml"
 printf 'ucc_run() { return 0; }\n' > "$PL/tool/uc-consumer/plugin.sh"
 
 # ZBUILD_LINT_UNCONSUMED=1 forced the check ON for a fixture tree. Passing it
@@ -145,6 +147,7 @@ outputs:
     required: true
     summary: true
 EOF
+zb_test_stage_of "$PL/tool/uc-consumer/manifest.yaml"
 _out2="$(_lint)"
 assert_contains "[SPEC-2] the inputs: block is refused as retired" "$_out2" "INPUTS_RETIRED"
 if grep -qF 'nothing_produces_this' <<< "$_out2"; then

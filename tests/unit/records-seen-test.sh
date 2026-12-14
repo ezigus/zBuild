@@ -21,8 +21,9 @@
 # RS4 [change] the status comment's process works it out once, before its loop
 # RS5 [change] ...writing no event into the file it watches; with no template
 #              to read, its log says it cannot work them out
-# RS6 [change] a map group's member stage counts by its manifest id (#2679 R5),
-#              and each lens's own prefix names review-lens (#2679 R3)
+# RS6 [change] a map's stages count each by its own id (#2679 R5; ADR-078: a
+#              map lists stages), and each lens's own prefix names its own lens
+#              stage, where its findings' answers go (#2679 R3)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -57,19 +58,22 @@ zb_records_seen_v _seen "$REPO_ROOT/plugins" no-such-stage delivery_loop intake
 assert_eq "[RS2] no manifest, a loop's name, a stage that sees nothing: nothing" "" "$_seen"
 _px="$TEST_TEMP_DIR/plugins"; mkdir -p "$_px/agent/judge"
 printf 'id: judge\nkind: agent\nrecords:\n  sees: [requirement, finding]\n' > "$_px/agent/judge/manifest.yaml"
+zb_test_stage_of "$_px/agent/judge/manifest.yaml"
 zb_records_seen_v _seen "$_px" judge
 assert_eq "[RS1] every kind a stage sees, kinds in name order" "finding:judge requirement:judge" "$_seen"
 
 # ── RS6 (#2679 R5) ───────────────────────────────────────────────────────────
-# A map group names no manifest; its members are the plugin its role binds, and
-# that stage is counted by its manifest id once it sees a kind.
+# A map is a mechanism: it lists stages, and each is counted by its own id once
+# it sees a kind (ADR-078).
 _pm="$TEST_TEMP_DIR/map-plugins"; mkdir -p "$_pm/agent/lensy"
-printf 'id: lensy\nkind: agent\nprovides:\n  role: lensy_role\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
-_sm="$( _TPL_STAGE_TYPE_lens_group=map; _TPL_STAGE_ROLES_lens_group=lensy_role; zb_records_seen_v _r "$_pm" lens_group; printf '%s' "$_r")"
-assert_eq "[RS6] a map group's member stage that sees a kind is counted, by its manifest id" "change:lensy" "$_sm"
-_mk=""; zb_records_makers_v _mk "$REPO_ROOT/plugins" "${_TPL_STAGES[@]}"
-for _l in LC LP LR LU LS LY LE LT; do
-    assert_contains "[RS6] each lens's own prefix names review-lens, where its findings' answers go" "$_mk" "@$_l:review-lens"
+printf 'id: lensy\nkind: agent\nrecords:\n  sees: [change]\n' > "$_pm/agent/lensy/manifest.yaml"
+zb_test_stage_of "$_pm/agent/lensy/manifest.yaml"
+_sm="$( unset ZBUILD_RECORDS_SEEN; _TPL_STAGES=(lens_group); _TPL_ALWAYS_RUN=(); _TPL_MAP_ELEMENTS_lens_group=lensy
+        ZBUILD_PLUGINS_ROOT="$_pm" zb_records_seen_run_v _r; printf '%s' "$_r")"
+assert_eq "[RS6] a map's stage that sees a kind is counted, by its own id" "change:lensy" "$_sm"
+_mk=""; _fl=(); template_flow_stages_v _fl; zb_records_makers_v _mk "$REPO_ROOT/plugins" "${_fl[@]}"
+for _l in LC:correctness LP:performance LR:red-team LU:rules LS:scope LY:security LE:sre LT:tests; do
+    assert_contains "[RS6] each lens's own prefix names its own lens stage, where its findings' answers go" "$_mk" "@${_l%%:*}:lens-${_l#*:}"
 done
 
 # ── RS3 ──────────────────────────────────────────────────────────────────────

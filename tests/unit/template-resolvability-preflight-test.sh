@@ -54,9 +54,8 @@ _tpl_sha_before="$(shasum "$TEMPLATE_SH" | awk '{print $1}')"
 
 # ─── Fictitious-stage fixture plugins tree ───────────────────────────────────
 # `frobnicate` — a fictitiously-named stage. kind: tool keeps the manifest minimal
-# (agent kind would require requires.core: [redaction]). It declares provides.role
-# so resolve_stage_plugin resolves it role-first (ADR-042); the fixture template's
-# stage carries the same role.
+# (agent kind would require requires.core: [redaction]). Its stage file runs it
+# (ADR-078), so resolve_stage_plugin finds it through runs:.
 FIXROOT="$TEST_TEMP_DIR/plugins"
 mkdir -p "$FIXROOT/tool/frobnicate"
 cat > "$FIXROOT/tool/frobnicate/manifest.yaml" <<'EOF'
@@ -77,6 +76,7 @@ provides:
   role: frobnicator
   result_contract: 3
 EOF
+zb_test_stage_of "$FIXROOT/tool/frobnicate/manifest.yaml"
 
 # Fixture template whose flow uses the fictitious stage as a leaf (role-bound).
 FROB_TPL="$TEST_TEMP_DIR/frob.yaml"
@@ -89,7 +89,6 @@ defaults:
 stages:
   - id: frobnicate
     gate: auto
-    roles: [frobnicator]
 EOF
 
 # ─── SPEC-1: the fictitious-stage template LOADS at the template layer (no fence).
@@ -133,8 +132,8 @@ _rc_bad=$?
 set -e
 assert_eq "SPEC-4: unresolvable leaf → preflight returns non-zero (fail-closed)" "1" "$_rc_bad"
 assert_contains "SPEC-4b: error names the unresolvable id" "$_pf_out" "no_such_stage_xyz"
-assert_contains "SPEC-4c: error is the pinned ADR-047 §5 resolvability message" \
-    "$_pf_out" "resolves to no plugin"
+assert_contains "SPEC-4c: error is the pinned resolvability message (ADR-078)" \
+    "$_pf_out" "every stage the template names has a stage file"
 
 # ─── SPEC-5: an EMPTY leaf set is trivially satisfied (nothing to resolve). ─────
 _active_empty=()
@@ -202,10 +201,8 @@ defaults:
 stages:
   - id: intake
     gate: auto
-    roles: [intake]
   - id: zzz_bogus_stage
     gate: auto
-    roles: [zzz_bogus_role]
 EOF
 _MEMBER_BAD_2="$TEST_TEMP_DIR/member-bad-2.yaml"
 cat > "$_MEMBER_BAD_2" <<'EOF'
@@ -216,7 +213,6 @@ defaults:
 stages:
   - id: qqq_not_a_stage
     gate: auto
-    roles: [qqq_not_a_role]
 EOF
 _rejected=0
 for _t in "$_MEMBER_BAD_1" "$_MEMBER_BAD_2"; do
@@ -261,10 +257,8 @@ defaults:
 stages:
   - id: pr
     gate: auto
-    roles: [pr]
   - id: intake
     gate: auto
-    roles: [intake]
 EOF
 set +e
 load_template "$_ORDER_RESIDUAL" >/dev/null 2>&1
@@ -276,28 +270,17 @@ _residual_pf_rc=$?
 set -e
 assert_eq "SPEC-7: residual — swapped resolvable leaves still resolve (accepted, rc=0)" "0" "$_residual_pf_rc"
 
-# ─── SPEC-8: fail-closed — ghost role with id-matching plugin → rc!=0, error ─
-# CHANGE: before fail-closed, a ghost role falls to id-match (finds the
-# spec8test plugin by id, rc=0). After fail-closed, rc=1 immediately and the
-# error output names the unresolved role — id-match is NOT attempted.
+# ─── SPEC-8: fail-closed — a stage whose binding names nothing is refused, even
+# when a plugin of the stage's own name exists (no fallback to it). The binding was
+# a role; it is now the stage file's runs: (ADR-078).
 mkdir -p "$FIXROOT/tool/spec8test"
-cat > "$FIXROOT/tool/spec8test/manifest.yaml" <<'EOF'
-id: spec8test
-name: Spec8 Test Plugin
-kind: tool
-version: 0.0.1
-inputs: []
-outputs: []
-EOF
-_tsr_saved_s8="$(declare -f template_stage_roles)"
-template_stage_roles() { [[ "$1" == "spec8test" ]] && printf '%s\n' "ghost_role"; }
-set +e
-_spec8_out="$(resolve_stage_plugin "spec8test" "$FIXROOT" 2>&1)"
-_spec8_rc=$?
-set -e
-eval "$_tsr_saved_s8"
-assert_eq "[SPEC-8] fail-closed: ghost_role declared, id-match plugin exists → rc=1" "1" "$_spec8_rc"
-assert_contains "[SPEC-8] fail-closed error output names the unresolved role" "$_spec8_out" "ghost_role"
+printf 'id: spec8test\nname: S8\nkind: tool\nversion: 0.0.1\nhooks:\n  run: spec8test_run\n' > "$FIXROOT/tool/spec8test/manifest.yaml"
+printf 'id: spec8test\nruns: ghost_plugin_s8\n' > "$ZBUILD_STAGES_ROOT/spec8test.yaml"
+yaml_cache_flush   # the plugin index was read before spec8test existed
+_active_s8=(spec8test)
+set +e; _spec8_out="$(_runner_validate_leaf_resolvability _active_s8 "$FIXROOT" 2>&1)"; _spec8_rc=$?; set -e
+assert_eq "[SPEC-8] fail-closed: runs: names no plugin, a plugin of the stage's name exists → rc=1" "1" "$_spec8_rc"
+assert_contains "[SPEC-8] fail-closed error output names the plugin it runs" "$_spec8_out" "ghost_plugin_s8"
 
 # ─── SPEC-9 (#2482, ADR-001): every stage declares its own two-letter id prefix.
 # On #1805 run 42293991602 a SPEC and a requirement could take the same code,
@@ -305,52 +288,33 @@ assert_contains "[SPEC-8] fail-closed error output names the unresolved role" "$
 # ids now start with its own prefix, so no two stages' ids can be the same — and
 # the engine refuses a stage without one, or two stages with the same one,
 # whether or not the stage makes ids.
-PXROOT="$TEST_TEMP_DIR/px"
-_px_plugin() {   # <kind> <id> [id_prefix line]
-    mkdir -p "$PXROOT/$1/$2"
-    printf 'id: %s\nname: %s\nkind: %s\nversion: 0.0.1\n%s\nhooks:\n  run: %s_run\ninputs: []\noutputs: []\n' \
-        "$2" "$2" "$1" "${3:-}" "$2" > "$PXROOT/$1/$2/manifest.yaml"
-    printf '%s_run() { return 0; }\n' "$2" > "$PXROOT/$1/$2/plugin.sh"
+# A stage is its stage file (ADR-078): the check reads the stages root.
+PXS="$TEST_TEMP_DIR/px-stages"; mkdir -p "$PXS"
+_px_stage() {   # <name> [id_prefix line]
+    printf 'id: %s\nruns: %s\n%s\n' "$1" "$1" "${2:-}" > "$PXS/$1.yaml"
 }
-_px_check() { discovery_cache_flush 2>/dev/null; yaml_cache_flush 2>/dev/null; set +e; _px_out="$(zb_id_prefixes_check "$PXROOT" 2>&1)"; _px_rc=$?; set -e; }
-_px_plugin tool alpha 'id_prefix: AL'
-_px_plugin tool beta
+_px_check() { set +e; _px_out="$(ZBUILD_STAGES_ROOT="$PXS" zb_id_prefixes_check 2>&1)"; _px_rc=$?; set -e; }
+_px_stage alpha 'id_prefix: AL'
+_px_stage beta
 _px_check
 assert_eq "[SPEC-9] a stage with no id_prefix: the engine refuses (rc 1)" "1" "$_px_rc"
-assert_contains "[SPEC-9] ...naming the stage and its manifest" "$_px_out" "$PXROOT/tool/beta/manifest.yaml"
-_px_plugin tool beta 'id_prefix: be'
+assert_contains "[SPEC-9] ...naming the stage's file" "$_px_out" "$PXS/beta.yaml"
+_px_stage beta 'id_prefix: be'
 _px_check
 assert_eq "[SPEC-9] a prefix that is not two capital letters is refused" "1" "$_px_rc"
-_px_plugin tool beta 'id_prefix: AL'
+_px_stage beta 'id_prefix: AL'
 _px_check
 assert_eq "[SPEC-9] two stages with the same prefix are refused" "1" "$_px_rc"
 assert_contains "[SPEC-9] ...naming both" "$_px_out" "alpha"
 assert_contains "[SPEC-9] ...naming both (2)" "$_px_out" "beta"
-_px_plugin tool beta 'id_prefix: BE'
-_px_plugin persona gamma
+_px_stage beta 'id_prefix: BE'
 _px_check
-assert_eq "[SPEC-9] every stage has its own: passes (a persona is not a stage)" "0" "$_px_rc"
-# #2679 R3: a map stage's elements each write under a prefix of their own
-# (id_prefixes), checked with the rest: one another stage holds is refused.
-_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: BE'
-_px_check
-assert_eq "[LR3E] an element prefix another stage holds is refused" "1" "$_px_rc"
-assert_contains "[LR3E] ...naming the element" "$_px_out" "id_prefix 'BE' is declared by both"
-_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: GO'
-_px_check
-assert_eq "[LR3E] ...and two elements sharing one" "1" "$_px_rc"
-_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: gx'
-_px_check
-assert_eq "[LR3E] ...and one not two capital letters" "1" "$_px_rc"
-_px_plugin tool gamma2 $'id_prefix: GA\nid_prefixes:\n  one: GO\n  two: GT'
-_px_check
-assert_eq "[LR3E] each its own: passes" "0" "$_px_rc"
-discovery_cache_flush 2>/dev/null; yaml_cache_flush 2>/dev/null
-set +e; _px_real="$(zb_id_prefixes_check "$REAL_PLUGINS" 2>&1)"; _px_real_rc=$?; set -e
+assert_eq "[SPEC-9] every stage has its own: passes" "0" "$_px_rc"
+set +e; _px_real="$(ZBUILD_STAGES_ROOT="$REPO_ROOT/config/stages" zb_id_prefixes_check 2>&1)"; _px_real_rc=$?; set -e
 assert_eq "[SPEC-9] every shipped stage declares its own prefix" "0" "$_px_real_rc"
 [[ $_px_real_rc -eq 0 ]] || printf '%s\n' "$_px_real" >&2
-assert_eq "[SPEC-9] intake's requirements start with RQ" "RQ" "$(awk '/^id_prefix:/{print $2}' "$REAL_PLUGINS/agent/intake/manifest.yaml")"
-assert_eq "[SPEC-9] design's SPECs start with DS" "DS" "$(awk '/^id_prefix:/{print $2}' "$REAL_PLUGINS/agent/design/manifest.yaml")"
+assert_eq "[SPEC-9] intake's requirements start with RQ" "RQ" "$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/config/stages/intake.yaml")"
+assert_eq "[SPEC-9] design's SPECs start with DS" "DS" "$(awk '/^id_prefix:/{print $2}' "$REPO_ROOT/config/stages/design.yaml")"
 if grep -q 'zb_id_prefixes_check' "$REPO_ROOT/core/pipeline/runner.sh"; then
     assert_pass "[SPEC-9] the runner checks the prefixes before a run starts"
 else

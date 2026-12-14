@@ -21,6 +21,7 @@ print_test_header "design's acceptance contract (#865, ADR-031)"
 setup_test_env "design-acceptance-block"
 export ZBUILD_RUN_ID="design-acceptance-block" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 

@@ -17,7 +17,7 @@
 # R13 [change] ...one that judged pass with a finding still waiting on it failed,
 #             and the run's end says it left work open (stage_open:<member>)
 # R14 [guard] ...one that broke ends the run out of tries, as before
-# R15 [change] audit C3: a member whose manifest says stops_run, with something
+# R15 [change] audit C3: a member whose stage file says stops_run, with something
 #             still waiting on it after its turn, ends the run person_needed:<member>
 #             though the template does not name it in stop_run_on_fail
 # R4 [change] a name that is not a member of the loop is refused at load
@@ -80,11 +80,8 @@ build_loop:
   on_max: continue
 
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 EOF
 }
 TPL_NAMED="$TEST_TEMP_DIR/named.yaml";   _write_tpl "$TPL_NAMED" "  stop_run_on_fail: [design]"
@@ -199,13 +196,9 @@ build_loop:
   on_max: continue
 
 design:
-  roles: [designer]
 build:
-  roles: [builder]
 test:
-  roles: [tester]
 review:
-  roles: [reviewer]
 EOF
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
@@ -277,12 +270,12 @@ assert_eq "[R11] ...the review runs" "1" "$(_count review)"
 assert_eq "[R11] ...and the run converges" "0" "$RUN_RC"
 
 # ── R15 (audit C3) ───────────────────────────────────────────────────────────
-# design's manifest says stops_run (a copy of the real plugin, so its records
-# rules stand): what still waits on it after its turn stops the run, though the
-# template does not name it in stop_run_on_fail.
-rm "$ZBUILD_PLUGINS_ROOT/agent/design"; cp -R "$REPO_ROOT/plugins/agent/design" "$ZBUILD_PLUGINS_ROOT/agent/design"
-sed -i.bak 's|^records:$|&\
-  stops_run: true|' "$ZBUILD_PLUGINS_ROOT/agent/design/manifest.yaml"
+# design's stage file says stops_run (a copy of the real one, so its records
+# rules stand; ADR-078): what still waits on it after its turn stops the run,
+# though the template does not name it in stop_run_on_fail.
+zb_test_stages_root
+sed 's|^records:$|&\
+  stops_run: true|' "$REPO_ROOT/config/stages/design.yaml" > "$ZBUILD_STAGES_ROOT/design.yaml"
 unset ZBUILD_RECORDS_MAKERS
 DESIGN=fail _run "$TPL_PLAIN"
 assert_eq "[R15] a stops_run member with a finding still waiting on it after its turn: build does not run" "0" "$(_count build)"

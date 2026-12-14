@@ -220,7 +220,7 @@ print_test_section "4b. A lens's notes: a comment on the PR and on the issue (au
 source "$REPO_ROOT/scripts/lib/record-file.sh"
 rm -f "$PR_RESULT_JSON"
 NOTE_REC="$ARTIFACTS_DIR/lens-sre-records.json"
-ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" review-lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
+ZBUILD_RUN_ID=t4b ZBUILD_STAGE_TRY=1 zb_rec_new_v _i4b "$NOTE_REC" lens-sre finding LENOEV 'no event on failure — ACCEPTED IF: a failure is logged' \
     '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
 jq --arg n "$NOTE_REC" '.inputs.lens_sre = $n' "$ZBUILD_STAGE_INPUTS" > "$STATE_DIR/stage-inputs-4b.json"
 GH4B_LOG="$TEST_TEMP_DIR/gh-4b.log"; : > "$GH4B_LOG"; export GH4B_LOG

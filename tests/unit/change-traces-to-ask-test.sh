@@ -63,6 +63,8 @@ assert_contains "[A1] ...unless the current design's steps now name it" "$_bp" \
 
 # shellcheck source=../../plugins/agent/test-author/plugin.sh
 source "$REPO_ROOT/plugins/agent/test-author/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test-author
 T1="$(acceptance_spec_tag DSEMPT-1)"
 
 # The author's model writes tests/a-test.sh: the SPEC's tagged assertion, then

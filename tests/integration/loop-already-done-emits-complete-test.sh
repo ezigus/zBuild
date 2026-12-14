@@ -86,7 +86,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     io:
       destinations: [file]
       tail_lines: 5

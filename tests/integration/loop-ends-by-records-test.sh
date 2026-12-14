@@ -104,6 +104,7 @@ outputs:
     format: json
     required: false
 EOF
+    zb_test_stage_of "$d/manifest.yaml"
     { printf 'lr_%s_run() {\n    local A; A="${ZBUILD_ARTIFACT_DIR:-$(dirname "$2")/artifacts}"; mkdir -p "$A"\n' "$1"
       printf '    source "%s/scripts/lib/stage-result.sh"; source "%s/scripts/lib/record-file.sh"; source "%s/tests/lib/record-fixtures.sh"\n' \
           "$REPO_ROOT" "$REPO_ROOT" "$REPO_ROOT"

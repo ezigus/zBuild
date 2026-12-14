@@ -90,7 +90,7 @@ printf '# notes\n' > "$SD/artifacts/notes.md"
 touch -t 202001010000 "$SD/artifacts/plan.json" "$SD/artifacts/design.json" "$SD/artifacts/notes.md"
 _TPL_STAGES=(plan design)
 _seed() {
-    _IR_INDEX_KEY="${PR}|${SD}|plan design "
+    _IR_INDEX_KEY="${PR}|${ZBUILD_STAGES_ROOT:-}|${SD}|plan design "
     _IR_PATHS=([plan_out]="$SD/artifacts/plan.json" [design_out]="$SD/artifacts/design.json" [notes]="$SD/artifacts/notes.md")
     _IR_FORMAT=([plan_out]=json [design_out]=json [notes]=markdown)
     _IR_PRODUCER=([plan_out]=plan [design_out]=design [notes]=plan); _IR_ISMAP=()

@@ -69,6 +69,8 @@ printf '{"schema_version":1,"status":"in_progress"}' > "$ZBUILD_STATE_FILE"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 # shellcheck disable=SC1090
 source "$REPO_ROOT/core/pipeline/template.sh"
 # #979: standard.yaml retired. This test drives cycle_orchestrator_run

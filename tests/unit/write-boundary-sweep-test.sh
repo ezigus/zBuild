@@ -60,6 +60,7 @@ outputs:
     path: ${artifact_dir}/wb-result.json
     required: true
 MANIFEST_EOF
+zb_test_stage_of "$FIXTURE_DIR/manifest.yaml" my-stage   # the stage the checks name (ADR-078)
 
 # ── A custom watch directory controlled by the test ───────────────────────────
 WATCH_DIR="$TEST_TEMP_DIR/watch-canary"
@@ -177,15 +178,15 @@ VIOL_PATH="$WATCH_DIR/another-bad-file.txt"
 # Ensure the candidate files exist so dirname resolution works.
 touch "$DECL_PATH" "$ALLOWED_PATH" "$VIOL_PATH"
 
-_cls_decl="$(write_boundary_classify "$DECL_PATH" "$JOB_DIR" "$FIXTURE_DIR" 2>/dev/null)"
+_cls_decl="$(write_boundary_classify "$DECL_PATH" "$JOB_DIR" "$ZBUILD_STAGES_ROOT/my-stage.yaml" 2>/dev/null)"
 assert_eq "[SPEC-4] classifier returns 'declared' for a manifest-declared output path" \
     "declared" "$_cls_decl"
 
-_cls_allowed="$(write_boundary_classify "$ALLOWED_PATH" "$JOB_DIR" "$FIXTURE_DIR" 2>/dev/null)"
+_cls_allowed="$(write_boundary_classify "$ALLOWED_PATH" "$JOB_DIR" "$ZBUILD_STAGES_ROOT/my-stage.yaml" 2>/dev/null)"
 assert_eq "[SPEC-4] classifier returns 'allowed' for a path under state_dir (engine-owned)" \
     "allowed" "$_cls_allowed"
 
-_cls_viol="$(write_boundary_classify "$VIOL_PATH" "$JOB_DIR" "$FIXTURE_DIR" 2>/dev/null)"
+_cls_viol="$(write_boundary_classify "$VIOL_PATH" "$JOB_DIR" "$ZBUILD_STAGES_ROOT/my-stage.yaml" 2>/dev/null)"
 assert_eq "[SPEC-4] classifier returns 'violation' for a path outside all allowed areas" \
     "violation" "$_cls_viol"
 

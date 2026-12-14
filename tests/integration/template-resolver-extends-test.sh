@@ -37,15 +37,11 @@ defaults:
 
 stages:
   - id: intake
-    roles: [intake]
   - id: plan
-    roles: [planner]
 
 stage_definitions:
   intake:
-    roles: [intake]
   plan:
-    roles: [planner]
 EOF
 
 # Helper: reset _TPL_* state between sub-tests
@@ -64,15 +60,11 @@ extends: basepipe
 
 stages:
   - id: build
-    roles: [builder]
   - id: test
-    roles: [tester]
 
 stage_definitions:
   build:
-    roles: [builder]
   test:
-    roles: [tester]
 EOF
 
 _reset_tpl
@@ -97,7 +89,6 @@ assert_eq "base-only stage 'plan' absent (full-replace)" "1" "$plan_present"
 cat > "$TEST_TEMP_DIR/repo/.zbuild/templates/basepipe.yaml" <<'EOF'
 stages:
   - id: build
-    roles: [builder]
 EOF
 
 _reset_tpl
@@ -113,7 +104,6 @@ extends: does-not-exist
 
 stages:
   - id: build
-    roles: [builder]
 EOF
 
 _reset_tpl

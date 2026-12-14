@@ -178,9 +178,9 @@ zb_test_id_prefix() {
 # engine's writer (stage_result_write) before returning <exit_code>: `pass` on 0,
 # `broken` otherwise (a stage that fails still says so).
 #
-# Usage: mock_plugin_factory <id> [kind=agent] [exit_code=0] [platform=] [role=] [version=0.0.1]
+# Usage: mock_plugin_factory <id> [kind=agent] [exit_code=0] [platform=] [version=0.0.1]
 mock_plugin_factory() {
-    local id="$1" kind="${2:-agent}" exit_code="${3:-0}" platform="${4:-}" role="${5:-}" version="${6:-0.0.1}"
+    local id="$1" kind="${2:-agent}" exit_code="${3:-0}" platform="${4:-}" version="${5:-0.0.1}"
     local dir="$TEST_TEMP_DIR/plugins/$kind/$id"
     mkdir -p "$dir"
     fixture_link_personas "$TEST_TEMP_DIR/plugins"
@@ -200,7 +200,6 @@ requires:
 EOF
     [[ -n "$platform" ]] && printf 'platform: %s\n' "$platform" >> "$dir/manifest.yaml"
     printf 'provides:\n  result_contract: 3\n' >> "$dir/manifest.yaml"
-    [[ -n "$role" ]] && printf '  role: %s\n' "$role" >> "$dir/manifest.yaml"
     # #2507 (ADR-017 §12): an agent's model call is listed, or the router refuses it.
     [[ "$kind" == agent ]] && printf 'calls:\n  main: [read-files, edit-files, run-commands]\n' >> "$dir/manifest.yaml"
     cat >> "$dir/manifest.yaml" <<EOF
@@ -220,10 +219,11 @@ ${fn}() {
     local _art; _art="\${ZBUILD_ARTIFACT_DIR:-\$(dirname "\$2")/artifacts}"
     mkdir -p "\$_art"
     source "$_srl"
-    stage_result_write "\$_art/${id}-result.json" "$_outcome" "mock $id"
+    stage_result_write "\$_art/\${ZBUILD_CURRENT_STAGE:-$id}-result.json" "$_outcome" "mock $id"
     return $exit_code
 }
 EOF
+    zb_test_stages "$TEST_TEMP_DIR/plugins"
     printf '%s\n' "$dir"
 }
 
@@ -422,6 +422,8 @@ assert_event_emitted() {
 # caller sources the stage's plugin first.
 zb_test_stage_shown() {
     local m="" v="" art="${2%/}"; local -a fs=("$art"/*-records.json)
+    # As the engine runs it: that stage is the one being run (ADR-078).
+    local -x ZBUILD_CURRENT_STAGE="$1" ZBUILD_STAGE_FILE=""
     case "$1" in
         build) _build_msg_v m "$art" ;;
         test-author) _ta_msg_v m "$art" ;;

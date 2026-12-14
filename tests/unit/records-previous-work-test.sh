@@ -201,14 +201,15 @@ source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 zb_test_requirements "$ART" '{"requirements":[{"id":"RQAAAA-1","text":"Add a flag."},{"id":"RQBBBB-1","text":"Keep the exit code."}],"removed":[{"id":"RQCCCC-1","text":"A removed one.","reason":"the issue no longer asks"}]}' > /dev/null
 _update_stage_status "$STATE/pipeline-state.json" intake complete
 zb_rec_answer "$ART/build-records.json" build "$(zb_rec_message engine build RQAAAA-1 "" "$ART/intake-records.json")" RQAAAA-1 holds "checked" > /dev/null
-_nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/build/manifest.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
+_nt="$TEST_TEMP_DIR/sees-req.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/build.yaml"; printf '%s\n' 'records:' '  creates: [finding, change]' '  sees: [finding, requirement]'; } > "$_nt"
 _pwm() { local idx; idx="$(_inputs_resolve_stage "$1" "$PROOT" "$STATE")"; _stage_block_previous_work "$1" "$STATE" "$PROOT" "$idx" "" "$2"; }
 # The run's stages that see each kind, by their writer: here build sees requirements.
 # Here build and design see requirements, so one build has stated its status on
 # still waits on design: not done, shown in one line.
-for _s10 in build:builder design:designer; do mkdir -p "$TEST_TEMP_DIR/plg10/agent/${_s10%%:*}"
-    printf 'id: %s\nkind: agent\nprovides:\n  role: %s\nrecords:\n  sees: [finding, requirement]\n' "${_s10%%:*}" "${_s10#*:}" > "$TEST_TEMP_DIR/plg10/agent/${_s10%%:*}/manifest.yaml"; done
-_seen10=""; zb_records_seen_v _seen10 "$TEST_TEMP_DIR/plg10" build design
+mkdir -p "$TEST_TEMP_DIR/stg10"
+for _s10 in build design; do
+    printf 'id: %s\nruns: %s\nrecords:\n  sees: [finding, requirement]\n' "$_s10" "$_s10" > "$TEST_TEMP_DIR/stg10/$_s10.yaml"; done
+_seen10=""; zb_records_seen_v _seen10 "" "$TEST_TEMP_DIR/stg10/build.yaml" "$TEST_TEMP_DIR/stg10/design.yaml"
 assert_eq "[W10] [setup] build and design see requirements" "finding:build,design requirement:build,design" "$_seen10"
 _B10="$(ZBUILD_RECORDS_SEEN="$_seen10"; export ZBUILD_RECORDS_SEEN; _pwm build "$_nt")"
 assert_contains "[W10] intake's requirements under intake's description of them" "$_B10" "### intake — requirement: what the issue asks for"
@@ -224,8 +225,8 @@ assert_contains "[W10] its creator is shown its closed records as a short list" 
 _no "[W10] ...never in full" "$_TA10" "(opened by test-author): SPEC-2 cannot be proven"
 # The creator's done records: a short list. intake sees its own done requirement
 # (build stated holds on RQAAAA-1 and is the only stage that sees requirements).
-_seen10b=""; zb_records_seen_v _seen10b "$TEST_TEMP_DIR/plg10" build
-_nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$PROOT/agent/intake/manifest.yaml"; printf '%s\n' 'records:' '  creates: [requirement]' '  sees: []'; } > "$_nti"
+_seen10b=""; zb_records_seen_v _seen10b "" "$TEST_TEMP_DIR/stg10/build.yaml"
+_nti="$TEST_TEMP_DIR/intake-sees.yaml"; { sed -n '/^records:/q;p' "$REPO_ROOT/config/stages/intake.yaml"; printf '%s\n' 'records:' '  creates: [requirement]' '  sees: []'; } > "$_nti"
 _I10="$(ZBUILD_RECORDS_SEEN="$_seen10b"; export ZBUILD_RECORDS_SEEN; _pwm intake "$_nti")"
 assert_contains "[W10] its creator is shown its done records as a short list" "$_I10" "Done, leave as is: RQAAAA-1"
 _no "[W10] ...never in full" "$_I10" "- RQAAAA-1 (opened by intake)"
@@ -239,9 +240,9 @@ _nomk() {   # <stage> <manifest> — what it owes with no template
       jq -r '.owes | join(" ")' <<< "$_m" 2>/dev/null )
 }
 _tb="$(jq -r '[.records[] | select(.state == "open" and .kind == "finding" and (.fields.fix // [] | tostring | contains("change")))][0].id' "$ART/test-records.json")"
-_n10b="$(_nomk build "$PROOT/agent/build/manifest.yaml")"
+_n10b="$(_nomk build "$REPO_ROOT/config/stages/build.yaml")"
 assert_contains "[W10] with no makers to read, build (it creates changes) owes test's finding for the change" "$_n10b" "$_tb"
-_n10d="$(_nomk design "$PROOT/agent/design/manifest.yaml")"
+_n10d="$(_nomk design "$REPO_ROOT/config/stages/design.yaml")"
 _no "[W10] ...design, which creates no changes, owes it not" "$_n10d" "$_tb"
 # A group capped: 30 findings for build, the first 25 in full.
 for _i in $(seq 1 30); do zb_rec_new_v _x "$ART/test-records.json" test finding TEMANY "finding $_i of many" '{"about": "DSSTEP-1", "fix": "change"}'; done
@@ -271,10 +272,10 @@ assert_contains "[W11] the Records line sends the stage to its groups' words" "$
 _no "[W11] ...and names none itself: a renamed word cannot go stale there" "$_rl" "not-mine"
 
 # ── W15 ──────────────────────────────────────────────────────────────────────
-_l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" review-lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
+_l15=""; zb_rec_new_v _l15 "$ART/lens-security-records.json" lens-security finding LYPATH "a path from the issue reaches rm unchecked" \
     '{"type":"finding","severity":"high","introduced":true,"category":"path","trigger":"any run","quote":"core/guard.sh | rm -rf \"$dir\"","about":"BUSTEP-4","fix":"change"}' > /dev/null
-assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by review-lens-security): a path from the issue reaches rm unchecked"
-assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### review-lens-security — finding: a problem a review lens found in the change"
+assert_contains "[W15] build is shown a lens's finding for the code" "$(_pw build)" "- $_l15 (opened by lens-security): a path from the issue reaches rm unchecked"
+assert_contains "[W15] ...under its group's description of the kind, as review-lens's manifest says it" "$(_pw build)" "### lens-security — finding: a problem a review lens found in the change"
 
 # ── W14 ──────────────────────────────────────────────────────────────────────
 assert_contains_lines "[W14] each kind's words, what each means, in its creator's order" "$_BU11" \

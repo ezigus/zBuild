@@ -1,6 +1,6 @@
 # ADR-051 — Engine-owned, stage-keyed data provision (persona = first instance)
 
-**Status:** Accepted (2026-07-26); amended 2026-10-12 (§3, §6, §7, §8: the provider delivers the persona; no stage frames one); amended 2026-11-14 (§2, §3, §5, §7: each model call runs as the persona its stage's manifest names for it, not listed here; §9: what a perspective holds); amended 2026-11-15 (#2552, §5: a map element's persona is its main call's only); amended 2026-11-15 (#2548, §2 §5 §7 §9: a persona is a role and its mindset, the job is in the call's prompt; there is no generic persona)
+**Status:** Accepted (2026-07-26); amended 2026-10-12 (§3, §6, §7, §8: the provider delivers the persona; no stage frames one); amended 2026-11-14 (§2, §3, §5, §7: each model call runs as the persona its stage's manifest names for it, not listed here; §9: what a perspective holds); amended 2026-11-15 (#2552, §5: a map element's persona is its main call's only); amended 2026-11-15 (#2548, §2 §5 §7 §9: a persona is a role and its mindset, the job is in the call's prompt; there is no generic persona); amended 2026-12-13 (ADR-078, §2 §5: a map lists stages; each runs as the personas its own stage file names, and no element names one).
 **Issue:** #1303 (Initiative 1.3 — "Personas as Data", #1551)
 **Related:** [ADR-047](ADR-047-stage-agnostic-mechanics.md) (stage-agnostic mechanics),
 [ADR-049](ADR-049-vision-document-standard.md) (generic preamble injection),
@@ -61,10 +61,10 @@ own personas (see §4). The engine never enumerates the persona set.
 
 Which persona a stage uses is a **declaration in the template**, not code in a plugin:
 `stage_definitions.<stage>.persona: <id>` (or `persona:` in the stage's own section) for a
-stage, and, for a `type: map` group, each element's own `persona:` — an element carries its
-settings the way a stage does (`elements: - id: <element>` / `persona: <id>`). A persona is never
-inferred from an element's name: an element that names none runs as its stage's pin, else with
-no persona (amended 2026-10-12; 2026-11-15, #2548: there is no `generic` persona). Every persona the template names must exist (§4): the startup
+stage. A `type: map` lists stages, each with its own stage file naming its calls' personas
+(amended 2026-12-13, ADR-078: an element's own `persona:` is refused). A persona is never
+inferred from a stage's name: a stage that names none runs with no persona (amended 2026-10-12;
+2026-11-15, #2548: there is no `generic` persona). Every persona the template names must exist (§4): the startup
 preflight refuses a run whose template names one that is in neither the repository's overlay nor
 the install, in its default mode too, so a misspelt id never quietly runs as another. `core/pipeline` treats this as opaque per-stage data via a
 name-mangled accessor — a drop-in copy of the existing `template_stage_router_tier`
@@ -124,7 +124,7 @@ leaked via `ZBUILD_PLUGINS_ROOT` into nested runners — preserving
 ### 5. Resolution precedence
 
 Mirroring `resolve_tier` (`scripts/lib/tier-resolve.sh:55`):
-`ZBUILD_<STAGE>_PERSONA` env  >  a map element's own `persona:` (the `main` call's only, amended 2026-11-15, #2552: a call that judges the element's work, such as a lens's `check`, runs as its manifest's persona)  >  template `stage_definitions.<stage>.persona` (the
+`ZBUILD_<STAGE>_PERSONA` env  >  template `stage_definitions.<stage>.persona` (the
 `main` call's only)  >  the manifest's persona for the call (`personas:`, amended 2026-11-14)  >  template `config.persona`  >  **no persona** (amended 2026-11-15, #2548: the `generic` persona, "Implement the task as specified.", was a task, not a role; a call none of these name runs with none). The first non-empty binding wins; a divergent env override against
 a template value is auditable, consistent with `_route_resolve_knob` (`route.sh:457`).
 
@@ -276,7 +276,7 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
 
 - §1 (a persona is data: id, role, perspective; the resolvers and the live manifests) → `tests/unit/persona-resolver-test.sh`, `tests/unit/persona-kind-validation-test.sh`
 - §2, §5 (the template pin picks the persona; the env override wins) → `tests/unit/persona-agent-delivery-test.sh` PA2, PA3
-- §2 (a map element names its own persona, never inferred from its name; its stage's pin, else none, when it names none; every named persona exists or the run is refused at startup; the shipped lenses each name theirs) → `tests/unit/map-element-persona-test.sh` ME1–ME6
+- §2 (a map element names its own persona, never inferred from its name; its stage's pin, else none, when it names none; every named persona exists or the run is refused at startup; the shipped lenses each name theirs) → (was map-element-persona-test.sh ME1–ME6 — ADR-078: a map element is a stage, and its stage file names its personas) `tests/unit/persona-agent-delivery-test.sh` PA8 (a stage runs as the persona its stage file names; one named like a persona but naming none runs with none); `tests/unit/manifest-call-persona-test.sh` MP5 (a named persona that does not exist refused at startup), MP6 (each shipped stage names its calls' personas)
 - §3 (a lens is a stage like any other: the same evidence; its job its own text, not its persona's — amended 2026-11-15) → `tests/unit/retired-impact-review-report-inputs-test.sh` RT3; `tests/unit/lens-task-test.sh` L1–L4
 - §3 (the provider delivers the persona: Anthropic's `--agents`/`--agent`; `## Who you are` for a provider that cannot; every loop call; no persona outside a stage; a map element's declared persona) → `tests/unit/persona-agent-delivery-test.sh` PA1, PA2, PA5–PA8
 - §4 (the target repository's `.zbuild/plugins/persona/<id>` before the install's; none when it is in neither) → `tests/unit/persona-agent-delivery-test.sh` PA4, PA8; `tests/unit/persona-resolver-test.sh` SPEC-4 (no binding, no persona), SPEC-5 (named but in neither root, none in its place); the overlay is never leaked via `ZBUILD_PLUGINS_ROOT` → `tests/unit/plugins-root-hermeticity-test.sh`
@@ -286,4 +286,4 @@ This ADR is the gate for Initiative 1.3; the stories that codify it are `blocked
 - §8 (no stage frames a persona) → `tests/unit/prompt-contract-every-stage-test.sh` E5
 - §9 (a perspective, and the summary sent with it, is no identity line and names nothing of the pipeline) → `tests/unit/persona-perspective-test.sh` P1–P4
 - §5 amendment 2026-11-15 (#2552: a map element's persona is its main call's only) → `tests/unit/lens-check-test.sh` K6
-- §2 §5 §7 §9 amendment 2026-11-15 (#2548: a perspective is a role's mindset in at most three sentences and holds no job; the nine roles ship, no correctness, scope or generic; a call none name runs with no persona; each job rule a persona held is in the prompt of the call that needs it) → `tests/unit/persona-perspective-test.sh` P5–P8; `tests/unit/persona-kind-validation-test.sh` SPEC-8; `tests/unit/manifest-call-persona-test.sh` MP3; `tests/unit/map-element-persona-test.sh` ME4; `tests/unit/prompt-contract-every-stage-test.sh` M1–M6
+- §2 §5 §7 §9 amendment 2026-11-15 (#2548: a perspective is a role's mindset in at most three sentences and holds no job; the nine roles ship, no correctness, scope or generic; a call none name runs with no persona; each job rule a persona held is in the prompt of the call that needs it) → `tests/unit/persona-perspective-test.sh` P5–P8; `tests/unit/persona-kind-validation-test.sh` SPEC-8; `tests/unit/manifest-call-persona-test.sh` MP3; `tests/unit/prompt-contract-every-stage-test.sh` M1–M6

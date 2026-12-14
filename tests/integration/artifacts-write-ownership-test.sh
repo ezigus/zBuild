@@ -57,6 +57,7 @@ outputs:
     required: true
     primary: true
 YAML
+zb_test_stage_of "$FX/manifest.yaml" me-stage   # the stage the test dispatches (ADR-078)
 cat > "$FX/plugin.sh" <<PEOF
 me_run() { printf '%s\n' "\${ZBUILD_PERMISSION_DENY_EDIT:-}" > '$CAP'; }
 PEOF

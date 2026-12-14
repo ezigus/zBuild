@@ -95,6 +95,7 @@ outputs:
     required: true
     primary: true${_extra_out}
 MEOF
+    zb_test_stage_of "$_dir/manifest.yaml"
     cat > "$_dir/plugin.sh" <<PEOF
 ${_id}_run() {
 ${_body}
@@ -135,8 +136,8 @@ scan_plugin_outputs() { return 0; }
 _DISP_EVENTS=()
 # The first offence is put back and retried (unusable); the SECOND by the same
 # stage in the same run writes the halting marker — the precedence under test.
-plugin_hook_call "$FX2" "run" "wb-test-stage" "$STATE_FILE" || true
-plugin_hook_call "$FX2" "run" "wb-test-stage" "$STATE_FILE" || true
+plugin_hook_call "$FX2" "run" "wb-fx2" "$STATE_FILE" || true
+plugin_hook_call "$FX2" "run" "wb-fx2" "$STATE_FILE" || true
 unset ZBUILD_REPO_ROOT
 
 # The write-boundary-violated marker must have been created by write_boundary_check.
@@ -150,7 +151,7 @@ assert_file_exists "[SPEC-2] write-boundary-violated marker created after bounda
 # path and prove nothing about write-boundary precedence. Caught by claude-review
 # on PR #1928; the ablation below pins that it stays honest.
 # The disposition must resolve to broken even though the stage declared complete.
-_disp2="$(runner_read_stage_disposition "$JOB_DIR" "$FX2/manifest.yaml" "wb-test-stage" 0 "" 0)"
+_disp2="$(runner_read_stage_disposition "$JOB_DIR" "$FX2/manifest.yaml" "wb-fx2" 0 "" 0)"
 assert_eq "[SPEC-2] write-boundary violation overrides disposition=complete → broken" \
     "broken" "$_disp2"
 
@@ -180,14 +181,14 @@ unset _ZBUILD_REGISTRY_LIFECYCLE_LOADED 2>/dev/null || true
 source "$REPO_ROOT/core/plugin-registry/lifecycle.sh"
 
 _DISP_EVENTS=()
-plugin_hook_call "$FX3" "run" "wb-stage3" "$SF3" || true
+plugin_hook_call "$FX3" "run" "wb-fx3" "$SF3" || true
 
 # scan_plugin_outputs must have created the artifact-contract-violated marker.
 assert_file_exists "[SPEC-3] artifact-contract-violated marker created for missing declared output" \
     "$JOB3/runtime/artifact-contract-violated"
 
 # Disposition must resolve to broken.
-_disp3="$(runner_read_stage_disposition "$JOB3" "$FX3/manifest.yaml" "wb-stage3" 0 "" 0)"
+_disp3="$(runner_read_stage_disposition "$JOB3" "$FX3/manifest.yaml" "wb-fx3" 0 "" 0)"
 assert_eq "[SPEC-3] missing declared output resolves to broken via artifact-contract marker" \
     "broken" "$_disp3"
 
@@ -226,7 +227,7 @@ export ZBUILD_WRITE_BOUNDARY_ALLOW="$ALLOW6"
 unset ZBUILD_REPO_ROOT 2>/dev/null || true
 
 _DISP_EVENTS=()
-plugin_hook_call "$FX6" "run" "wb-stage6" "$SF6" || true
+plugin_hook_call "$FX6" "run" "wb-fx6" "$SF6" || true
 
 _spec6_ev=""
 for _e in "${_DISP_EVENTS[@]}"; do
@@ -314,7 +315,7 @@ export ZBUILD_WRITE_BOUNDARY_ALLOW="$ALLOW_CLI"
 unset ZBUILD_REPO_ROOT 2>/dev/null || true
 
 _DISP_EVENTS=()
-plugin_hook_call "$FX_CLI" "run" "wb-cli-stage" "$SF_CLI" || true
+plugin_hook_call "$FX_CLI" "run" "wb-cli" "$SF_CLI" || true
 
 # NON-VACUITY: the fixture must actually have made the write. "No violation"
 # is also what you get when the write never happened or landed somewhere the
@@ -329,7 +330,7 @@ assert_file_exists "[SPEC-1] the fixture actually wrote the CLI's state file int
 # nested/map/parallel sibling's mark re-stamps the window and hides writes that
 # already happened. Asserting the keyed name pins that keying.
 assert_file_exists "[SPEC-1] the dispatch actually marked a sweep window" \
-    "$JOB_CLI/runtime/write-boundary.wb-cli-stage.marker"
+    "$JOB_CLI/runtime/write-boundary.wb-cli.marker"
 
 if [[ -f "$JOB_CLI/runtime/write-boundary-violated" ]]; then
     assert_fail "[SPEC-1] a dispatch that rewrites the CLI's own state file does not halt" \
@@ -338,7 +339,7 @@ else
     assert_pass "[SPEC-1] a dispatch that rewrites the CLI's own state file does not halt"
 fi
 
-_disp_cli="$(runner_read_stage_disposition "$JOB_CLI" "$FX_CLI/manifest.yaml" "wb-cli-stage" 0 "" 0)"
+_disp_cli="$(runner_read_stage_disposition "$JOB_CLI" "$FX_CLI/manifest.yaml" "wb-cli" 0 "" 0)"
 if [[ "$_disp_cli" == "broken" ]]; then
     assert_fail "[SPEC-1] the CLI's own state file does not resolve the stage to broken" \
         "disposition: $_disp_cli"
@@ -361,7 +362,7 @@ _make_fixture "$FX_STRAY" "wb-stray" "
 "
 
 _DISP_EVENTS=()
-plugin_hook_call "$FX_STRAY" "run" "wb-stray-stage" "$SF_STRAY" || true
+plugin_hook_call "$FX_STRAY" "run" "wb-stray" "$SF_STRAY" || true
 
 _stray_ev=""
 for _e in "${_DISP_EVENTS[@]}"; do
@@ -376,7 +377,7 @@ else
     # failure detail carries the whole picture rather than just the absent
     # marker: what the fixture wrote, what the engine watched, and what it
     # allowed. Reconstructed after the fact, so a stale marker cannot forge it.
-    _wb_marker="$JOB_STRAY/runtime/write-boundary.wb-stray-stage.marker"
+    _wb_marker="$JOB_STRAY/runtime/write-boundary.wb-stray.marker"
     assert_fail "[SPEC-4] an unrelated \$HOME-level write is still swept (recorded)" \
         "stray file written: $([[ -f "$HOME/stray-note.txt" ]] && echo yes || echo NO)
   HOME=$HOME

@@ -44,7 +44,7 @@ _design_view_v() {
     local -a files=()
     _dvm=""; _dvv=""
     if [[ -z "$val" ]]; then
-        zb_stage_msg_v _dvm files design "${BASH_SOURCE[0]%/*}/../manifest.yaml" "$rec" || return 1
+        zb_stage_msg_v _dvm files "" "" "$rec" || return 1
         [[ "$_dvm" == *'"carries":[]'* ]] && return 0
         _dvv="$(zb_rec_render_prompt "$_dvm" "${files[@]}" 2>/dev/null)" || return 1
         return 0

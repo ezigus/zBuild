@@ -17,7 +17,6 @@ flow:
 
 # leaf
 intake:
-  roles: [intake]
 
 # cycle: converges on test.verdict == pass
 refine_cycle:
@@ -29,10 +28,8 @@ refine_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 # parallel: advisory group of leaf members
 lens_group:
@@ -45,7 +42,5 @@ lens_group:
   aggregate: advisory
 
 lens-security:
-  roles: [review_lens]
 
 lens-performance:
-  roles: [review_lens]

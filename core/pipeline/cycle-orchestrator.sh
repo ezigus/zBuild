@@ -977,16 +977,13 @@ _cycle_iter_dispatch() {
     # build/test cycle that under-reports actual progress — a test run that
     # drops from 17 failing tests to 3 looks identical (fc=1 either way),
     # masking convergence and starving the divergence detector. Scan members
-    # for one declaring capabilities.detailed_failure_count; read the artifact
-    # + field it specifies (no literal stage name or filename).
-    local _dfc_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}"
-    local _dfc_ts _dfc_manifest _dfc_artifact _dfc_field
+    # whose plugin declares capabilities.detailed_failure_count (the code's,
+    # ADR-078 §2); read the artifact + field it specifies (no literal names).
+    local _dfc_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _dfc_ts _dfc_manifest _dfc_artifact _dfc_field
     for _dfc_ts in "${_CYCLE_STAGES[@]}"; do
-        _dfc_manifest="$(manifest_graph_resolve_member "$_dfc_plugins_root" "$_dfc_ts" 2>/dev/null)" || continue
-        _dfc_artifact="$(manifest_graph_capability_field "$_dfc_manifest" \
-            "detailed_failure_count" "artifact" 2>/dev/null)" || continue
-        _dfc_field="$(manifest_graph_capability_field "$_dfc_manifest" \
-            "detailed_failure_count" "field" 2>/dev/null)" || continue
+        zb_stage_plugin_dir_v _dfc_manifest "$_dfc_ts" "$_dfc_plugins_root" 2>/dev/null || continue
+        _dfc_artifact="$(manifest_graph_capability_field "$_dfc_manifest/manifest.yaml" "detailed_failure_count" "artifact" 2>/dev/null)" || continue
+        _dfc_field="$(manifest_graph_capability_field "$_dfc_manifest/manifest.yaml" "detailed_failure_count" "field" 2>/dev/null)" || continue
         [[ -n "$_dfc_artifact" && -n "$_dfc_field" ]] || continue
         # Defense-in-depth: the manifest-declared artifact name is interpolated
         # into a filesystem path. Reject anything but a plain filename so a

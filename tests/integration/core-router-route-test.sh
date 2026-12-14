@@ -455,7 +455,6 @@ defaults:
 stages:
   - id: build
     gate: auto
-    roles: [builder]
     router:
       timeout_s: 900
 EOF

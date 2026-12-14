@@ -31,6 +31,8 @@ setup_test_env "test-slow-file-check"
 
 # shellcheck source=../../plugins/tool/test/plugin.sh
 source "$REPO_ROOT/plugins/tool/test/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=test
 
 R="$TEST_TEMP_DIR/repo"
 mkdir -p "$R/tests"

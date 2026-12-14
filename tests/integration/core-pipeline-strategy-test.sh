@@ -58,6 +58,7 @@ provides:
 requires:
   bin: []
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     cat > "$dir/plugin.sh" <<'PLUGIN'
 #!/usr/bin/env bash
 [[ -n "${_ZBUILD_ORCH_SPY_LOADED:-}" ]] && return 0
@@ -141,9 +142,10 @@ PLUGIN
 }
 _make_spy_orch_plugin
 
-# Create a role-based agent plugin
-_make_role_plugin() {
-    local id="$1" role="$2" exit_code="${3:-0}" sentinel_file="${4:-}"
+# _make_stage_plugin <id> [exit_code] [sentinel] — a stand-in for the plugin
+# the stage of that name runs (its stage file's runs:, ADR-078).
+_make_stage_plugin() {
+    local id="$1" exit_code="${2:-0}" sentinel_file="${3:-}"
     local dir="$PLUGINS_ROOT/agent/$id"
     mkdir -p "$dir"
     cat > "$dir/manifest.yaml" <<EOF
@@ -157,8 +159,6 @@ hooks:
 requires:
   core:
     - redaction
-provides:
-  role: $role
 outputs:
   # ADR-055 §9 (#2000): every stage-bound plugin declares exactly one summary.
   - id: ${id//-/_}_summary
@@ -168,6 +168,7 @@ outputs:
     required: true
     summary: true
 EOF
+    zb_test_stage_of "$dir/manifest.yaml"
     local body=""
     if [[ -n "$sentinel_file" ]]; then
         body="touch '${sentinel_file}'"
@@ -186,9 +187,7 @@ ${id//-/_}_run() {
 PLUGIN
 }
 
-_make_role_plugin "intake-agent"   "intake"           0
-_make_role_plugin "sl-agent"       "security-auditor" 0
-_make_role_plugin "output-agent"   "output"           0
+_make_stage_plugin intake 0
 
 # #978 (EPIC #966): template-agnostic. Was pinned to `--template standard`;
 # standard.yaml retires in #979. Strategy dispatch (fanout / sequential /
@@ -200,6 +199,14 @@ _make_role_plugin "output-agent"   "output"           0
 # paths over the same fixture.
 STRAT_OVERLAY_REPO="$(setup_git_temp_repo strat-overlay-repo)"
 install_template_overlay "$STRAT_OVERLAY_REPO" strategy-dispatch-minimal
+# Two platforms, so the stage is more than one unit and goes to the pool: a
+# stage of one unit is called directly, with no pool (runner.sh). Committed:
+# the run reads its own checkout.
+mkdir -p "$STRAT_OVERLAY_REPO/.zbuild"
+printf '{"schema_version":2,"overrides":[{"platform":"ios"},{"platform":"web"}]}\n' \
+    > "$STRAT_OVERLAY_REPO/.zbuild/platforms.json"
+git -C "$STRAT_OVERLAY_REPO" add -f .zbuild/platforms.json
+git -C "$STRAT_OVERLAY_REPO" commit -qm "two platforms"
 
 _spy_count() {
     local count=0; count=$(grep -c "^${1}" "${ORCH_SPY_LOG:-/dev/null}" 2>/dev/null); true
@@ -218,6 +225,7 @@ _run_pipeline() {
     : > "$ORCH_SPY_LOG"
     rm -f "$STATE_DIR/"*.json
     set +e
+    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
     ( cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_STATE_DIR="$STATE_DIR" \
     ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
@@ -281,9 +289,7 @@ fi
 # ─── Test 3: sequential halt-on-fail — second unit never dispatched ──────────
 print_test_section "3. sequential halt-on-fail: only one dispatch when first fails"
 
-# Use an isolated plugins root so the only intake role maps to the failing plugin.
-# (The shared PLUGINS_ROOT has intake-agent which would be resolved first and
-# succeed, masking the failure we want to test.)
+# An isolated plugins root whose intake plugin fails (the shared one passes).
 SEQ_PLUGINS_ROOT="$TEST_TEMP_DIR/seq-plugins"
 fixture_link_personas "$SEQ_PLUGINS_ROOT"
 mkdir -p "$SEQ_PLUGINS_ROOT"
@@ -292,10 +298,10 @@ mkdir -p "$SEQ_PLUGINS_ROOT"
 cp -r "$PLUGINS_ROOT/tool" "$SEQ_PLUGINS_ROOT/tool"
 
 # Create a failing intake plugin
-SEQ_FAIL_DIR="$SEQ_PLUGINS_ROOT/agent/intake-fail"
+SEQ_FAIL_DIR="$SEQ_PLUGINS_ROOT/agent/intake"
 mkdir -p "$SEQ_FAIL_DIR"
 cat > "$SEQ_FAIL_DIR/manifest.yaml" <<EOF
-id: intake-fail
+id: intake
 id_prefix: YA
 name: Failing intake
 kind: agent
@@ -305,8 +311,6 @@ hooks:
 requires:
   core:
     - redaction
-provides:
-  role: intake
 EOF
 cat > "$SEQ_FAIL_DIR/plugin.sh" <<'PLUGIN'
 intake_fail_run() { return 1; }
@@ -315,6 +319,7 @@ PLUGIN
 : > "$ORCH_SPY_LOG"
 
 set +e
+zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
 ( cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$SEQ_PLUGINS_ROOT" \
 ZBUILD_STATE_DIR="$STATE_DIR" \
 ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \
@@ -340,6 +345,7 @@ print_test_section "4. composite strategy: emits deferral error (Phase 1 deferre
 
 set +e
 composite_out="$(
+    zb_test_end_stages "$PLUGINS_ROOT"   # each test plugin is a stage; release and persist run (ADR-078)
     cd "$STRAT_OVERLAY_REPO" && ZBUILD_PLUGINS_ROOT="$PLUGINS_ROOT" \
     ZBUILD_STATE_DIR="$STATE_DIR" \
     ZBUILD_EVENTS_JSONL="$EVENTS_JSONL" \

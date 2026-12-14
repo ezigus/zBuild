@@ -72,17 +72,13 @@ _sp_safe() {
     printf '%s' "${v//../__}"
 }
 
-# _sp_unit <stage> — the stage, plus the map element when one is dispatched, so
-# parallel elements never share a file.
+# _sp_unit <stage> — the stage's name made safe for a file name (a map member
+# is a stage of its own, ADR-078, so parallel members never share a file).
 _sp_unit() { local _spu; _sp_unit_v _spu "$1"; printf '%s' "$_spu"; }
 # _sp_unit_v <var> <stage> — the same, into <var>, with no subshell (ADR-065 §5).
 _sp_unit_v() {
-    local _spv_u="${2//[^A-Za-z0-9._-]/_}" _spv_e
-    _spv_u="${_spv_u//../__}"
-    if [[ -n "${ZBUILD_MAP_ELEMENT:-}" ]]; then
-        _spv_e="${ZBUILD_MAP_ELEMENT//[^A-Za-z0-9._-]/_}"; _spv_u+="-${_spv_e//../__}"
-    fi
-    printf -v "$1" '%s' "$_spv_u"
+    local _spv_u="${2//[^A-Za-z0-9._-]/_}"
+    printf -v "$1" '%s' "${_spv_u//../__}"
 }
 
 # stage_blocks_dir <state_dir> <stage>
@@ -117,8 +113,16 @@ _sp_manifest_scalar() {
     return 0
 }
 
+# _sp_writes_repository <manifest or stage file> — what its code may do is
+# its plugin's manifest's to say (capabilities, ADR-078 §2): the plugin being
+# dispatched (ZBUILD_PLUGIN_DIR), else the one the stage file runs.
 _sp_writes_repository() {
-    [[ "$(_sp_manifest_scalar "$1" capabilities writes_repository)" == "true" ]]
+    local _swr="${ZBUILD_PLUGIN_DIR:-}"
+    if [[ "$1" == */manifest.yaml || -z "$_swr" ]]; then
+        declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "$_ZBUILD_SP_ROOT/scripts/lib/stages-root.sh"
+        zb_manifest_code_dir_v _swr "$1" 2>/dev/null || return 1
+    fi
+    [[ "$(_sp_manifest_scalar "$_swr/manifest.yaml" capabilities writes_repository)" == "true" ]]
 }
 
 # shellcheck source=./stage-previous-work.sh

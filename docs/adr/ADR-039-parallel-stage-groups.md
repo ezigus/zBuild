@@ -1,6 +1,6 @@
 # ADR-039 — Parallel stage groups (`type: parallel` flow construct)
 
-**Status:** Accepted (2026-06-27)
+**Status:** Accepted (2026-06-27); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
 **Related** — dispositions below are **PLANNED** (declared here, executed in later issues of EPIC #1129 alongside the code that lands the construct); **this PR edits no existing ADR**:
 - amend-planned: ADR-027 (recursive-flow grammar gains a `type: parallel` sibling of `type: cycle`)
 - amend-planned: ADR-021 (cycle/convergence semantics gain a group-verdict aggregation path)
@@ -237,10 +237,8 @@ group this resolves to `simple.yaml`'s `review_lenses`. It then reads that group
 `_TPL_PARALLEL_FLOW_<group>` and, for each member, resolves the member's manifest (id-first, then
 `provides.role`) and its **declared result artifact** (`provides.artifact_type`, else the basename of the
 primary output's declared path) — mirroring `gate-aggregator`'s `_ga_member_manifest` /
-`_ga_manifest_result_file`. A member output path that is per-member parameterized (review-lens's
-`lens-${ZBUILD_REVIEW_LENS_ID}.json`) has its `${…}` placeholder expanded to the member's derived lens id
-(the member stage id minus the `review-lens-`/`lens-`/`lens_` prefix), so the real `review_lenses` group
-still resolves to each member's `lens-<id>.json`.
+`_ga_manifest_result_file`. Each member is a stage with a stage file of its own (ADR-078), so its declared output path is its own
+(`lens-<lens>.json`); nothing is expanded per member.
 
 Consequence: adding/removing/renaming a lens member changes what the aggregator merges with **no edit to
 the plugin**, and members are no longer required to be named `lens-*` — the aggregator follows the
@@ -306,3 +304,7 @@ lens; no raw JSON on the terminal).
 ## Amendment 2026-12-12 (audit C1, ADR-077) — a group's verdict ends no loop
 
 Superseded: a parallel group's aggregated verdict feeding a loop's `exit_when` / `abort_when`. Those keys are gone, refused at load (ADR-077, amendment C1): a loop ends when nothing open waits on a stage in it, read from the records. A group's members raise findings as any stage does. Enforced by `tests/integration/loop-ends-by-records-test.sh` LR4, LR6.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+A map lists stages, each with its own stage file and its own outputs; nothing derives a lens id from a member's name or puts `ZBUILD_REVIEW_LENS_ID` into a path (each lens stage's `config.lens` says which lens it is). `type: parallel` is to be removed in the change after ADR-078: a map does the same. Enforced by `tests/unit/stage-files-test.sh` SF8, SF9.

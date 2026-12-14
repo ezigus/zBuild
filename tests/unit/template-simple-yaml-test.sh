@@ -116,8 +116,13 @@ assert_eq "[SPEC-2] merge_policy is not parsed as a stage" "0" "$_mp_is_stage"
 # ─── SPEC-3: stage roles, io destinations, and router knobs match simple.yaml ─
 # CHANGE: at merge-base the file was absent → all stage vars were unset.
 
+# A stage is in the template when _TPL_STAGES lists it; the code it runs is
+# its stage file's runs: (ADR-078).
+_in_tpl() { local _x; for _x in "${_TPL_STAGES[@]}"; do [[ "$_x" == "$1" ]] && { echo "$1"; return; }; done; }
+_runs() { awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/$1.yaml"; }
+
 # intake
-assert_eq "[SPEC-3] intake roles"    "intake"       "$_TPL_STAGE_ROLES_intake"
+assert_eq "[SPEC-3] intake runs"    "intake"       "$(_runs intake)"
 assert_eq "[SPEC-3] intake io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_intake"
 
 
@@ -126,53 +131,51 @@ assert_eq "[SPEC-3] intake io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_intake
 # acceptance-gate is the mechanical T1 contract gate.
 # (#1129 Change C: lint/coverage/mutation dropped as cycle members — their roles
 # are no longer present in simple.yaml; the plugins stay canonical but dormant.)
-assert_eq "[SPEC-3] shape-floor stage removed (#2372)"      "" "${_TPL_STAGE_ROLES_shape_floor:-}"
-assert_eq "[SPEC-3] acceptance-gate stage removed (#2372)"  "" "${_TPL_STAGE_ROLES_acceptance_gate:-}"
-assert_eq "[SPEC-3] lint stage removed (role var unset)"     "" "${_TPL_STAGE_ROLES_lint:-}"
-assert_eq "[SPEC-3] coverage stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_coverage:-}"
-assert_eq "[SPEC-3] mutation stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_mutation:-}"
-assert_eq "[SPEC-3] secret-scan stage removed (#2371)" "" "${_TPL_STAGE_ROLES_secret_scan:-}"
-assert_eq "[SPEC-3] gate-aggregator stage removed (#2368)" "" "${_TPL_STAGE_ROLES_gate_aggregator:-}"
+assert_eq "[SPEC-3] shape-floor stage removed (#2372)"      "" "$(_in_tpl shape-floor)"
+assert_eq "[SPEC-3] acceptance-gate stage removed (#2372)"  "" "$(_in_tpl acceptance-gate)"
+assert_eq "[SPEC-3] lint stage removed"     "" "$(_in_tpl lint)"
+assert_eq "[SPEC-3] coverage stage removed" "" "$(_in_tpl coverage)"
+assert_eq "[SPEC-3] mutation stage removed" "" "$(_in_tpl mutation)"
+assert_eq "[SPEC-3] secret-scan stage removed (#2371)" "" "$(_in_tpl secret-scan)"
+assert_eq "[SPEC-3] gate-aggregator stage removed (#2368)" "" "$(_in_tpl gate-aggregator)"
 
 # design
-assert_eq "[SPEC-3] design roles"            "designer"    "$_TPL_STAGE_ROLES_design"
+assert_eq "[SPEC-3] design runs"            "design"    "$(_runs design)"
 assert_eq "[SPEC-3] design io_dests"         "file,stdout" "$_TPL_STAGE_IO_DESTS_design"
 assert_eq "[SPEC-3] design router timeout"   "1200"        "$_TPL_STAGE_ROUTER_TIMEOUT_design"
 assert_eq "[SPEC-3] design router max_turns" "0"           "$_TPL_STAGE_ROUTER_MAX_TURNS_design"
 
 # #2369: design-gate and spec-coverage are retired — design checks its own design.md.
-assert_eq "[SPEC-3] design-gate stage removed (#2369)" "" "${_TPL_STAGE_ROLES_design_gate:-}"
-assert_eq "[SPEC-3] spec-coverage stage removed (#2369)" "" "${_TPL_STAGE_ROLES_spec_coverage:-}"
+assert_eq "[SPEC-3] design-gate stage removed (#2369)" "" "$(_in_tpl design-gate)"
+assert_eq "[SPEC-3] spec-coverage stage removed (#2369)" "" "$(_in_tpl spec-coverage)"
 
 # impact removed from simple.yaml delivery_loop (#1668): all four impact stage vars
 # must be unset once the impact section is absent from the template.
-assert_eq "[SPEC-3] impact roles unset (impact removed from template)"            "" "${_TPL_STAGE_ROLES_impact:-}"
+assert_eq "[SPEC-3] impact roles unset (impact removed from template)"            "" "$(_in_tpl impact)"
 assert_eq "[SPEC-3] impact io_dests unset (impact removed from template)"         "" "${_TPL_STAGE_IO_DESTS_impact:-}"
 assert_eq "[SPEC-3] impact router timeout unset (impact removed from template)"   "" "${_TPL_STAGE_ROUTER_TIMEOUT_impact:-}"
 assert_eq "[SPEC-3] impact router max_turns unset (impact removed from template)" "" "${_TPL_STAGE_ROUTER_MAX_TURNS_impact:-}"
 
 # build
-assert_eq "[SPEC-3] build roles"            "builder"     "$_TPL_STAGE_ROLES_build"
+assert_eq "[SPEC-3] build runs"            "build"     "$(_runs build)"
 assert_eq "[SPEC-3] build io_dests"         "file,stdout" "$_TPL_STAGE_IO_DESTS_build"
 assert_eq "[SPEC-3] build router timeout"   "900"         "$_TPL_STAGE_ROUTER_TIMEOUT_build"
 assert_eq "[SPEC-3] build router max_turns" "0"           "$_TPL_STAGE_ROUTER_MAX_TURNS_build"
 
 # test
-assert_eq "[SPEC-3] test roles"    "tester"       "$_TPL_STAGE_ROLES_test"
+assert_eq "[SPEC-3] test runs"    "test"       "$(_runs test)"
 assert_eq "[SPEC-3] test io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_test"
 
 # review_lenses map group (#1295, ADR-047 §2): converted from type:parallel to
 # type:map. The legacy single `review` stage (role review_report) is removed.
 # lens-* individual stage vars are GONE (no stage_def_row for them any more).
-assert_eq "[SPEC-3] review stage removed (role var unset)"        "" "${_TPL_STAGE_ROLES_review:-}"
-assert_eq "[SPEC-3] lens-security stage removed (role var unset)" "" "${_TPL_STAGE_ROLES_lens_security:-}"
-assert_eq "[SPEC-3] lens-scope stage removed (role var unset)"    "" "${_TPL_STAGE_ROLES_lens_scope:-}"
+assert_eq "[SPEC-3] review stage removed"        "" "$(_in_tpl review)"
+assert_eq "[SPEC-3] lens-security stage removed" "" "$(_in_tpl lens-security)"
+assert_eq "[SPEC-3] lens-scope stage removed"    "" "$(_in_tpl lens-scope)"
 # review_lenses map group: roles/io/router come from the GROUP stage itself.
 assert_eq "[SPEC-3] review_lenses is a map group" "map" "${_TPL_STAGE_TYPE_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses roles"     "review_lens" "${_TPL_MAP_ROLES_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses over dim"  "lenses"      "${_TPL_MAP_OVER_review_lenses:-}"
-assert_eq "[SPEC-3] review_lenses elements csv" \
-    "security,performance,red-team,correctness,tests,scope,sre,rules" \
+assert_eq "[SPEC-3] review_lenses lists its stages" \
+    "lens-security,lens-performance,lens-red-team,lens-correctness,lens-tests,lens-scope,lens-sre,lens-rules" \
     "${_TPL_MAP_ELEMENTS_review_lenses:-}"
 assert_eq "[SPEC-3] review_lenses io_dests"     "file" "${_TPL_STAGE_IO_DESTS_review_lenses:-}"
 # 900 s a call, no turn cap, as build (#1801/#1944 lenses were cut off at 300 s).
@@ -180,10 +183,10 @@ assert_eq "[SPEC-3] review_lenses router timeout"   "900" "${_TPL_STAGE_ROUTER_T
 assert_eq "[SPEC-3] review_lenses router max_turns" "0"   "${_TPL_STAGE_ROUTER_MAX_TURNS_review_lenses:-}"
 
 # #2368: review-aggregator is retired — the engine sums up the lenses.
-assert_eq "[SPEC-3] review-aggregator stage removed" "" "${_TPL_STAGE_ROLES_review_aggregator:-}"
+assert_eq "[SPEC-3] review-aggregator stage removed" "" "$(_in_tpl review-aggregator)"
 
 # pr (T0 tool stage — no router section)
-assert_eq "[SPEC-3] pr roles"    "pr"           "$_TPL_STAGE_ROLES_pr"
+assert_eq "[SPEC-3] pr runs"    "pr-delivery" "$(_runs pr)"
 assert_eq "[SPEC-3] pr io_dests" "file,stdout"  "$_TPL_STAGE_IO_DESTS_pr"
 
 # ─── SPEC-4: resolve_template_file 'simple' returns the shipped path ─────────
@@ -271,8 +274,8 @@ assert_eq "[SPEC-13] _TPL_STAGES[4] == test-author (#2369)" "test-author" "${_TP
 # provided by plugins/agent/pr-delivery (it previously read pr_delivery, so the
 # role missed and id-match handed the stage to the pr-open tool instead). The
 # template side must stay `pr` for that binding to hold.
-assert_eq "[SPEC-6] simple.yaml: pr stage still declares roles: [pr] (guard)" \
-    "pr" "${_TPL_STAGE_ROLES_pr}"
+assert_eq "[SPEC-6] simple.yaml: the pr stage runs pr-delivery (guard)" \
+    "pr-delivery" "$(_runs pr)"
 
 # ─── SPEC-7 (I9-B): template_merge_policy() returns "auto_unless_flagged" for simple.yaml ─
 # CHANGE I9-B (#1050): simple.yaml restored to auto_unless_flagged; I9-A had set it to

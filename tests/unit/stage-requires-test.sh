@@ -72,11 +72,8 @@ flow:
   - build
   - pr
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
 pr:
-  roles: [pr]
 $2
 EOF
 }
@@ -104,12 +101,9 @@ flow:
   - pr
   - build
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
   requires: [intake]
 pr:
-  roles: [pr]
   requires: [build]
 EOF
 rc=0; out="$(load_template "$T3" 2>&1)" || rc=$?
@@ -289,9 +283,7 @@ loop:
   max_iterations: 1
   on_max: halt
 intake:
-  roles: [intake]
 build:
-  roles: [builder]
   requires: [intake]
 YAML
 rc=0; out="$(load_template "$T8b" 2>&1)" || rc=$?
@@ -304,7 +296,7 @@ print_test_section "RQ5: the runner asks the gate before each top-level unit"
 _loop="$(awk '/for \(\( _ui = 0; _ui < \$\{#_TPL_DISPATCH_UNITS\[@\]\}/{p=1} p{print} p&&/case "\$_unit" in/{exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
 assert_contains "[RQ5] the gate is asked before the unit's case" "$_loop" "stage_requires_gate"
 assert_contains "[RQ5] ...a later unit's requires are asked too" "$_loop" "stage_requires_ahead"
-_lin="$(awk '/for stage in "\$\{active_stages\[@\]\}"; do/{n++} n==2{print} n==2&&/When resuming, skip stages/{exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
+_lin="$(awk '/for stage in "\$\{active_stages\[@\]\}"; do/{b=""; p=1} p{b=b $0 "\n"} p&&/When resuming, skip stages/{printf "%s", b; exit}' "$REPO_ROOT/core/pipeline/runner.sh")"
 assert_contains "[RQ5] the linear loop asks the gate too" "$_lin" "stage_requires_gate"
 
 cleanup_test_env

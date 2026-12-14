@@ -41,8 +41,8 @@ install_template_overlay "$WORK_REPO" artifact-snapshot-coverage
 # Create mock plugins (intake + cycled for the artifact-snapshot-coverage cyclic fixture;
 # cycled is the member of the cyc cycle stage, declared roles:[builder]).
 # intake declares its role: the fixture stage asks for roles: [intake] (ADR-047 §5).
-mock_plugin_factory "intake" "agent" 0 "" "intake" >/dev/null
-mock_plugin_factory "cycled" "agent" 0 "" "builder" >/dev/null
+mock_plugin_factory "intake" "agent" 0 "" >/dev/null
+mock_plugin_factory "cycled" "agent" 0 "" >/dev/null
 PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
 
 # ── DSDSPK-1 leaf-stage branch: leaf stage k emits stage.start on resume ─────

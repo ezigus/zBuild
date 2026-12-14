@@ -5,7 +5,7 @@ The review-lens plugin is a single advisory review stage that runs one focused l
 **Review Lens (single, advisory)**
 
 - **Kind:** `agent`
-- **Role:** `review_lens`
+- **Stages:** `lens-security`, `lens-performance`, `lens-red-team`, `lens-correctness`, `lens-tests`, `lens-scope`, `lens-sre`, `lens-rules` (each a stage file in `config/stages/`, ADR-078)
 - **Manifest:** `plugins/agent/review-lens/manifest.yaml`
 
 ## Manifest
@@ -27,8 +27,9 @@ description: |
   to an empty result and the stage still returns 0.
 
   Parametrized per lens: the SAME plugin serves security / performance /
-  red-team / correctness / scope etc. The lens id is read from
-  ZBUILD_REVIEW_LENS_ID, else ZBUILD_CURRENT_STAGE, else config.lens. Packaged
+  red-team / correctness / scope etc. Each lens is a stage of its
+  own (config/stages/lens-<lens>.yaml, ADR-078); the lens is its stage file's
+  config.lens, and its files are named by the stage. Packaged
   as a member of the ADR-039 `aggregate: advisory` lens group; the
   review-aggregator merges the per-lens results (the C3 cutover). This evolves
   ADR-038's single-stage fan-out into composable lens stages while keeping its
@@ -46,17 +47,14 @@ requires:
     - router
   plugins: []
 
-# Bound by ROLE (resolver.sh reads provides.role). Deliberately NO
-# provides.artifact_type: this stage is advisory, so it opts out of the blocking
-# contract-violated machinery (contracts.sh). It always writes lens-<name>.json.
+# Deliberately NO provides.artifact_type: this stage is advisory, so it opts
+# out of the blocking contract-violated machinery (contracts.sh).
 provides:
-  role: review_lens
   schema_version: 1
 
 config:
   tier_default: T2
-  # Default lens identity when neither ZBUILD_REVIEW_LENS_ID nor
-  # ZBUILD_CURRENT_STAGE is set (e.g. a bare manual invocation).
+  # The lens this stage is (its stage file's; ADR-078).
   lens: correctness
 
 inputs:
@@ -72,7 +70,7 @@ inputs:
 
 outputs:
   - id: lens_result
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
+    path: "${artifact_dir}/lens-correctness.json"
     type: review-lens.json
     required: true
     primary: true

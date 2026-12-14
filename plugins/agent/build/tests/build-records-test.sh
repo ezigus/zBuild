@@ -50,6 +50,8 @@ ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 
 # shellcheck source=../../../../plugins/agent/build/plugin.sh
 source "$REPO_ROOT/plugins/agent/build/plugin.sh"
+# ADR-078: the stage this plugin runs as, whose stage file it reads.
+export ZBUILD_CURRENT_STAGE=build
 # shellcheck source=../../../../scripts/lib/record-render.sh
 source "$REPO_ROOT/scripts/lib/record-render.sh"
 
@@ -93,7 +95,7 @@ init_state "$TEST_TEMP_DIR/pipeline-state.json" run-1 7 >/dev/null 2>&1
 _update_stage_status "$TEST_TEMP_DIR/pipeline-state.json" test complete
 _blocks() {
     local _idx; _idx="$(_inputs_resolve_stage build "$REPO_ROOT/plugins" "$TEST_TEMP_DIR")"
-    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/plugins/agent/build/manifest.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
+    _b=""; stage_blocks_write_v _b build "$TEST_TEMP_DIR" "$REPO_ROOT/config/stages/build.yaml" "$REPO_ROOT/plugins" "$_idx" "$REPO" >/dev/null 2>&1
     export ZBUILD_STAGE_BLOCKS="$_b"
 }
 _blocks

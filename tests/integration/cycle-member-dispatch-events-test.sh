@@ -53,10 +53,8 @@ the_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 review:
-  roles: [reviewer]
 EOF
 
 cycle_dispatch_stage() {
@@ -148,13 +146,10 @@ inner_cycle:
   on_max: continue
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 
 review:
-  roles: [reviewer]
 EOF
 
 cycle_dispatch_stage() {

@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Tests: core/pipeline/strategies/map.sh — unit tests (issue #1285, ADR-047)
-# SPEC-1: platform dimension dispatches one-per-platform (byte-identical to fanout)
-# SPEC-2: non-platform declared dimension dispatches one-per-element
-# SPEC-3: empty dimension → no dispatch, no error (rc 0, outcome `empty`; #1850:
+# Tests: core/pipeline/strategies/map.sh — unit tests (issue #1285, ADR-047, ADR-078)
+# ADR-078: a map lists stages; each runs as itself, through the plugin its own
+# stage file names. There is no dimension, no element and no role.
+# SPEC-1: one work unit per stage listed, each dispatched as that stage
+# SPEC-2: each stage runs the plugin its own stage file names
+# SPEC-3: an empty list → no dispatch, no error (rc 0, outcome `empty`; #1850:
 #         the reason rides _ZB_STRATEGY_OUTCOME, never a private rc)
+# SPEC-4: a listed stage with no stage file, or whose runs: names no plugin,
+#         refuses the map before any stage starts (rc 1, outcome no_plugin)
+# SPEC-5: a map member keeps the generic platform (ADR-009 §C2)
+# SPEC-6: a stage name that could break out of the work unit fails closed
+# SPEC-7: the map's own name is no stage: it is never dispatched
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -14,298 +21,144 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "core/pipeline/strategies/map — unit: data-driven dimension dispatch (issue #1285)"
+print_test_header "core/pipeline/strategies/map — unit: a map runs the stages it lists (ADR-078)"
 setup_test_env "map-strategy-unit"
 
 ORCH_SPY_LOG="$TEST_TEMP_DIR/orch-spy.log"
-PLUGINS_ROOT="$TEST_TEMP_DIR/plugins"
+_tt="$TEST_TEMP_DIR"; while [[ "$_tt" == *//* ]]; do _tt="${_tt//\/\//\/}"; done   # the index spells paths with one slash
+PLUGINS_ROOT="$_tt/plugins"
 STATE_DIR="$TEST_TEMP_DIR/state"
 mkdir -p "$STATE_DIR" "$PLUGINS_ROOT"
 
 # shellcheck source=../../core/pipeline/strategies/map.sh
 source "$REPO_ROOT/core/pipeline/strategies/map.sh"
-# shellcheck source=../../core/pipeline/strategies/fanout.sh
-source "$REPO_ROOT/core/pipeline/strategies/fanout.sh"
 
 # ─── Spy orch contract ────────────────────────────────────────────────────────
 export ORCH_SPY_LOG
 _spy_log() { printf '%s %s\n' "$1" "${2:-}" >> "$ORCH_SPY_LOG"; }
+# What each work unit did when run: its plugin writes "<plugin dir>:<stage>:<platform>".
+WU_LOG="$TEST_TEMP_DIR/wu.log"; : > "$WU_LOG"; export WU_LOG
 
 orch_spawn()    { _spy_log "orch_spawn"    "$1"; mkdir -p "${TMPDIR:-/tmp}/zbuild-pool-$1/results" "${TMPDIR:-/tmp}/zbuild-pool-$1/pids"; return 0; }
 orch_dispatch() { _spy_log "orch_dispatch" "$1"; local wu="${2:-}"; [[ -f "$wu" ]] && bash "$wu" >/dev/null 2>&1 || true; printf 'slot-001\n'; return 0; }
 orch_collect()  { _spy_log "orch_collect"  "$1"; return 0; }
 orch_shutdown() { _spy_log "orch_shutdown" "$1"; rm -rf "${TMPDIR:-/tmp}/zbuild-pool-$1" 2>/dev/null || true; return 0; }
 
-# ─── Shared plugin + state setup ─────────────────────────────────────────────
-MAP_PLUGIN_DIR="$TEST_TEMP_DIR/plugins/tool/map-agent"
-mkdir -p "$MAP_PLUGIN_DIR"
-printf '#!/usr/bin/env bash\n_map_agent_run() { return 0; }\n' > "$MAP_PLUGIN_DIR/plugin.sh"
-
-STATE_FILE="$STATE_DIR/pipeline-state-map.json"
-printf '{"run_id":"test-map"}\n' > "$STATE_FILE"
-
-ROLES_OUT="security-auditor"
-resolve_plugin_for_role() { echo "$MAP_PLUGIN_DIR"; }
+# ─── Shared plugins + state setup ────────────────────────────────────────────
+MAP_PLUGIN_DIR="$PLUGINS_ROOT/tool/map-agent"; OTHER_PLUGIN_DIR="$PLUGINS_ROOT/tool/other-agent"
+for _p in map-agent other-agent; do
+    mkdir -p "$PLUGINS_ROOT/tool/$_p"; printf 'id: %s\nkind: tool\nversion: 0.0.1\nhooks:\n  run: _%s_run\n' "$_p" "${_p//-/_}" > "$PLUGINS_ROOT/tool/$_p/manifest.yaml"
+    printf '_%s_run() { printf "%%s:%%s:%%s\\n" "$ZBUILD_PLUGIN_DIR" "$ZBUILD_CURRENT_STAGE" "$ZBUILD_PLATFORM" >> "$WU_LOG"; }\n' "${_p//-/_}" > "$PLUGINS_ROOT/tool/$_p/plugin.sh"
+done
+STATE_FILE="$STATE_DIR/pipeline-state-map.json"; printf '{"run_id":"test-map"}\n' > "$STATE_FILE"
 _check_artifact_contract() { return 0; }
 
-# ─── SPEC-1: platform dimension → one-per-platform (byte-identical to fanout) ─
-print_test_section "SPEC-1: map over platforms dispatches one work unit per platform"
+# _stages_of <name…> — the stages, one a line, each with a stage file running map-agent.
+_stages_of() {
+    local _s
+    for _s in "$@"; do
+        printf 'id: %s\nruns: map-agent\n' "$_s" > "$ZBUILD_STAGES_ROOT/$_s.yaml"
+        printf '%s\n' "$_s"
+    done
+}
+_count() { local _n=0; _n=$(/usr/bin/grep -c "$1" "$2" 2>/dev/null) || _n=0; printf '%s' "$_n"; }
 
-_DETECTED_PLATFORMS=("ios" "node")
-: > "$ORCH_SPY_LOG"
-
+# ─── SPEC-1: one work unit per stage, each dispatched as that stage ───────────
+print_test_section "SPEC-1: a map dispatches each stage it lists, as itself"
+: > "$ORCH_SPY_LOG"; : > "$WU_LOG"
 set +e
-_strategy_run_map "map-pool-001" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "platforms"
+_strategy_run_map "map-pool-001" "review_lenses" "$(_stages_of lens-a lens-b lens-c)" "$STATE_FILE" "$PLUGINS_ROOT"
 map_rc=$?
 set -e
-
 assert_exit_code "SPEC-1: map exits 0 (all success)" "0" "$map_rc"
-
-dispatch_count=0; dispatch_count=$(/usr/bin/grep -c "^orch_dispatch" "$ORCH_SPY_LOG" 2>/dev/null) || dispatch_count=0
-shutdown_count=0; shutdown_count=$(/usr/bin/grep -c "^orch_shutdown" "$ORCH_SPY_LOG" 2>/dev/null) || shutdown_count=0
-
-if [[ "$dispatch_count" -eq 2 ]]; then
-    assert_pass "SPEC-1: orch_dispatch called once per platform (got $dispatch_count for 2 platforms × 1 role)"
-else
-    assert_fail "SPEC-1: orch_dispatch called once per platform" "got $dispatch_count (expected exactly 2)"
-fi
-
-if [[ "$shutdown_count" -ge 1 ]]; then
+assert_eq "SPEC-1: one orch_dispatch per stage listed" "3" "$(_count "^orch_dispatch" "$ORCH_SPY_LOG")"
+assert_eq "SPEC-1: each work unit runs its own stage" "lens-a lens-b lens-c " \
+    "$(cut -d: -f2 "$WU_LOG" | tr '\n' ' ')"
+if [[ "$(_count "^orch_shutdown" "$ORCH_SPY_LOG")" -ge 1 ]]; then
     assert_pass "SPEC-1: orch_shutdown called"
 else
     assert_fail "SPEC-1: orch_shutdown called" "got 0"
 fi
 
-# Cross-check: fanout over same platforms must produce identical dispatch count.
-: > "$ORCH_SPY_LOG"
+# ─── SPEC-2: each stage runs the plugin its own stage file names ──────────────
+print_test_section "SPEC-2: each stage runs its own plugin"
+: > "$WU_LOG"
+_two="$(_stages_of lens-x)"$'\n'"lens-y"
+printf 'id: lens-y\nruns: other-agent\n' > "$ZBUILD_STAGES_ROOT/lens-y.yaml"
 set +e
-_strategy_run_fanout "fanout-pool-001" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT"
-fanout_rc=$?
-set -e
-
-fanout_dispatch_count=0; fanout_dispatch_count=$(/usr/bin/grep -c "^orch_dispatch" "$ORCH_SPY_LOG" 2>/dev/null) || fanout_dispatch_count=0
-
-assert_exit_code "SPEC-1: fanout exits 0 for same inputs" "0" "$fanout_rc"
-
-if [[ "$dispatch_count" -eq "$fanout_dispatch_count" ]]; then
-    assert_pass "SPEC-1: map dispatch count ($dispatch_count) == fanout dispatch count ($fanout_dispatch_count) — byte-identical behavior"
-else
-    assert_fail "SPEC-1: map dispatch count == fanout dispatch count" \
-        "map=$dispatch_count fanout=$fanout_dispatch_count"
-fi
-
-# ─── SPEC-2: non-platform declared dimension dispatches one-per-element ───────
-print_test_section "SPEC-2: map over declared non-platform dimension (lenses)"
-
-# Declare the lenses dimension via the _MAP_DIM_lenses convention.
-declare -a _MAP_DIM_lenses=("security" "quality" "perf")
-export _MAP_DIM_lenses
-
-: > "$ORCH_SPY_LOG"
-set +e
-_strategy_run_map "map-pool-002" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "lenses"
+_strategy_run_map "map-pool-002" "review_lenses" "$_two" "$STATE_FILE" "$PLUGINS_ROOT"
 map2_rc=$?
 set -e
+assert_exit_code "SPEC-2: a map of two plugins exits 0" "0" "$map2_rc"
+assert_eq "SPEC-2: lens-x runs map-agent, lens-y runs other-agent" \
+    "$MAP_PLUGIN_DIR:lens-x $OTHER_PLUGIN_DIR:lens-y " \
+    "$(cut -d: -f1,2 "$WU_LOG" | tr '\n' ' ')"
 
-assert_exit_code "SPEC-2: map over lenses exits 0" "0" "$map2_rc"
-
-lens_dispatch_count=0; lens_dispatch_count=$(/usr/bin/grep -c "^orch_dispatch" "$ORCH_SPY_LOG" 2>/dev/null) || lens_dispatch_count=0
-
-if [[ "$lens_dispatch_count" -eq 3 ]]; then
-    assert_pass "SPEC-2: orch_dispatch called once per lens element (got $lens_dispatch_count for 3 lenses × 1 role)"
-else
-    assert_fail "SPEC-2: orch_dispatch called once per lens element" "got $lens_dispatch_count (expected exactly 3)"
-fi
-
-lens_shutdown_count=0; lens_shutdown_count=$(/usr/bin/grep -c "^orch_shutdown" "$ORCH_SPY_LOG" 2>/dev/null) || lens_shutdown_count=0
-if [[ "$lens_shutdown_count" -ge 1 ]]; then
-    assert_pass "SPEC-2: orch_shutdown called after lens dispatch"
-else
-    assert_fail "SPEC-2: orch_shutdown called after lens dispatch" "got 0"
-fi
-
-# ─── SPEC-3: empty dimension → no dispatch, no error ─────────────────────────
-print_test_section "SPEC-3: empty dimension → no dispatch, rc 0, outcome empty (#1850)"
-
-declare -a _MAP_DIM_empty=()
-export _MAP_DIM_empty
-
+# ─── SPEC-3: an empty list → no dispatch, no error ─────────────────────────────
+print_test_section "SPEC-3: an empty list → no dispatch, rc 0, outcome empty (#1850)"
 : > "$ORCH_SPY_LOG"
 set +e
-_strategy_run_map "map-pool-003" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "empty"
+_strategy_run_map "map-pool-003" "review_lenses" "" "$STATE_FILE" "$PLUGINS_ROOT"
 empty_rc=$?
 set -e
-
-assert_exit_code "SPEC-3: empty dimension exits 0 (no elements is not a failure)" "0" "$empty_rc"
+assert_exit_code "SPEC-3: an empty list exits 0 (no stages is not a failure)" "0" "$empty_rc"
 assert_eq "SPEC-3: ...and says so: outcome empty" "empty" "${_ZB_STRATEGY_OUTCOME:-}"
+assert_eq "SPEC-3: no orch_dispatch for an empty list" "0" "$(_count "^orch_dispatch" "$ORCH_SPY_LOG")"
 
-empty_dispatch_count=0; empty_dispatch_count=$(/usr/bin/grep -c "^orch_dispatch" "$ORCH_SPY_LOG" 2>/dev/null) || empty_dispatch_count=0
-if [[ "$empty_dispatch_count" -eq 0 ]]; then
-    assert_pass "SPEC-3: no orch_dispatch called for empty dimension"
-else
-    assert_fail "SPEC-3: no orch_dispatch called for empty dimension" "got $empty_dispatch_count"
-fi
+# ─── SPEC-4: a stage that cannot run refuses the map before any starts ────────
+print_test_section "SPEC-4: a listed stage that cannot run refuses the map (rc 1, outcome no_plugin)"
+for _case in nofile noplugin; do
+    : > "$ORCH_SPY_LOG"
+    if [[ "$_case" == noplugin ]]; then
+        printf 'id: lens-ghost\nruns: ghost-plugin\n' > "$ZBUILD_STAGES_ROOT/lens-ghost.yaml"
+    else
+        unlink "$ZBUILD_STAGES_ROOT/lens-ghost.yaml" 2>/dev/null || true
+    fi
+    set +e
+    _strategy_run_map "map-pool-004" "review_lenses" "$(_stages_of lens-a)"$'\n'"lens-ghost" "$STATE_FILE" "$PLUGINS_ROOT" 2>/dev/null
+    bad_rc=$?
+    set -e
+    assert_exit_code "SPEC-4 ($_case): the map is refused (rc 1)" "1" "$bad_rc"
+    assert_eq "SPEC-4 ($_case): ...outcome no_plugin" "no_plugin" "${_ZB_STRATEGY_OUTCOME:-}"
+    assert_eq "SPEC-4 ($_case): ...and no stage started" "0" "$(_count "^orch_dispatch" "$ORCH_SPY_LOG")"
+done
 
-# Empty _DETECTED_PLATFORMS also yields rc=3 (no dispatch)
-unset _MAP_DIM_lenses _MAP_DIM_empty
-_DETECTED_PLATFORMS=()
-: > "$ORCH_SPY_LOG"
+# ─── SPEC-5: a map member keeps the generic platform ─────────────────────────
+print_test_section "SPEC-5: a map member's ZBUILD_PLATFORM is generic (ADR-009 §C2)"
+: > "$WU_LOG"
+_strategy_run_map "map-pool-005" "review_lenses" "$(_stages_of lens-a)" "$STATE_FILE" "$PLUGINS_ROOT" >/dev/null 2>&1 || true
+assert_eq "SPEC-5: the member runs on the generic platform" "generic" "$(cut -d: -f3 "$WU_LOG")"
+
+# ─── SPEC-6: a stage name that could break out of the work unit fails closed ──
+print_test_section "SPEC-6: a stage name with ' or a newline fails closed (no injection)"
 set +e
-_strategy_run_map "map-pool-004" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "platforms"
-empty_plat_rc=$?
-set -e
-
-assert_exit_code "SPEC-3: empty _DETECTED_PLATFORMS exits 0" "0" "$empty_plat_rc"
-assert_eq "SPEC-3: ...outcome empty" "empty" "${_ZB_STRATEGY_OUTCOME:-}"
-
-# ─── SPEC-4: invalid dimension name → fail-closed rc 1, outcome bad_dimension ─
-print_test_section "SPEC-4: invalid dimension name fails closed (rc 1, outcome bad_dimension — not empty)"
-
-_DETECTED_PLATFORMS=("ios")
-: > "$ORCH_SPY_LOG"
-set +e
-# "bad name" contains a space → fails the dimension-name allowlist → the
-# resolver fails → _strategy_run_map fails. Must NOT collapse to empty.
-_strategy_run_map "map-pool-005" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "bad name"
-bad_rc=$?
-set -e
-
-assert_exit_code "SPEC-4: invalid dimension exits 1 (fail-closed)" "1" "$bad_rc"
-assert_eq "SPEC-4: ...outcome bad_dimension, distinct from empty" "bad_dimension" "${_ZB_STRATEGY_OUTCOME:-}"
-
-bad_dispatch_count=0; bad_dispatch_count=$(/usr/bin/grep -c "^orch_dispatch" "$ORCH_SPY_LOG" 2>/dev/null) || bad_dispatch_count=0
-if [[ "$bad_dispatch_count" -eq 0 ]]; then
-    assert_pass "SPEC-4: no orch_dispatch for invalid dimension"
-else
-    assert_fail "SPEC-4: no orch_dispatch for invalid dimension" "got $bad_dispatch_count"
-fi
-
-# ─── SPEC-5: non-platform dimension does NOT hijack ZBUILD_PLATFORM ───────────
-print_test_section "SPEC-5: platforms dim passes element as platform; non-platform dim does not"
-
-# Spy on _strategy_make_work_unit to record the platform arg (4th positional)
-# plus the generic map identity (args 5/6) and optional env-target (arg 7).
-# platforms → element IS the platform (byte-identical to fanout).
-# lenses    → platform stays "generic"; element/dimension ride args 5+6 so
-#             ZBUILD_PLATFORM is not hijacked; arg 7 is the optional `as:` target.
-MWU_ARGS_LOG="$TEST_TEMP_DIR/mwu-args.log"
-: > "$MWU_ARGS_LOG"
-_orig_make_wu=$(declare -f _strategy_make_work_unit)
-_strategy_make_work_unit() {
-    printf 'platform=[%s] element=[%s] dim=[%s] astarget=[%s]\n' \
-        "${4:-<none>}" "${5:-}" "${6:-}" "${7:-}" >> "$MWU_ARGS_LOG"
-    printf '%s\n' "$TEST_TEMP_DIR/wu-stub-$RANDOM"  # return a dummy work-unit path
-    return 0
-}
-
-# platforms: element must be passed as the platform arg
-_DETECTED_PLATFORMS=("ios")
-: > "$ORCH_SPY_LOG"
-set +e
-_strategy_run_map "map-pool-006" "intake" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "platforms" >/dev/null 2>&1
-set -e
-if /usr/bin/grep -q "platform=\[ios\]" "$MWU_ARGS_LOG"; then
-    assert_pass "SPEC-5: platforms dim passes element 'ios' as the platform arg (byte-identical to fanout)"
-else
-    assert_fail "SPEC-5: platforms dim passes element as platform arg" "log: $(cat "$MWU_ARGS_LOG")"
-fi
-
-# lenses (#1295): element+dimension are passed as args 5+6; platform stays "generic"
-# so ZBUILD_PLATFORM is NOT hijacked by the element name.
-declare -a _MAP_DIM_lenses5=("security")
-export _MAP_DIM_lenses5
-: > "$MWU_ARGS_LOG"
-set +e
-_strategy_run_map "map-pool-007" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "lenses5" >/dev/null 2>&1
-set -e
-if /usr/bin/grep -q "platform=\[generic\] element=\[security\] dim=\[lenses5\]" "$MWU_ARGS_LOG" && ! /usr/bin/grep -q "platform=\[security\]" "$MWU_ARGS_LOG"; then
-    assert_pass "SPEC-5: non-platform dim passes generic platform — element 'security' does NOT become ZBUILD_PLATFORM"
-else
-    assert_fail "SPEC-5: non-platform dim must not pass element as platform" "log: $(cat "$MWU_ARGS_LOG")"
-fi
-
-# lenses + `as:` env-target (#1295): arg 7 carries the template-named var so the
-# work unit sets it to the element. Strategy stays element-name-agnostic.
-: > "$MWU_ARGS_LOG"
-set +e
-_strategy_run_map "map-pool-008" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" "lenses5" "ZBUILD_REVIEW_LENS_ID" >/dev/null 2>&1
-set -e
-if /usr/bin/grep -q "element=\[security\] dim=\[lenses5\] astarget=\[ZBUILD_REVIEW_LENS_ID\]" "$MWU_ARGS_LOG"; then
-    assert_pass "SPEC-5: as: env-target is forwarded to _strategy_make_work_unit (generic dimension→env mapping)"
-else
-    assert_fail "SPEC-5: as: env-target forwarded to work-unit factory" "log: $(cat "$MWU_ARGS_LOG")"
-fi
-
-# Restore the real work-unit factory.
-unset -f _strategy_make_work_unit
-eval "$_orig_make_wu"
-unset _MAP_DIM_lenses5
-
-# ─── SPEC-6: element/dimension identity is validated → no shell injection ──────
-# #1295 Copilot: map_element/map_dimension are baked as single-quoted literals
-# into the generated work-unit script. A value with ', whitespace, or a newline
-# must fail closed (rc=1 since #1850, ADR-054 §4 — it was 2), never produce a
-# work unit that breaks out of quotes.
-print_test_section "SPEC-6: map_element/map_dimension validated fail-closed (no injection)"
-
-# A legal element/dimension still produces a work unit (baseline).
-set +e
-_wu_ok="$(_strategy_make_work_unit "$MAP_PLUGIN_DIR" "review" "$STATE_FILE" "generic" "security" "lenses" "ZBUILD_REVIEW_LENS_ID" 2>/dev/null)"
+_wu_ok="$(_strategy_make_work_unit "$MAP_PLUGIN_DIR" "lens-a" "$STATE_FILE" 2>/dev/null)"
 _ok_rc=$?
 set -e
-if [[ "$_ok_rc" -eq 0 && -f "$_wu_ok" ]]; then
-    assert_pass "SPEC-6: legal element/dimension produces a work unit (rc=0)"
-    # It must be syntactically valid bash (no injection even in the happy path).
-    if bash -n "$_wu_ok" 2>/dev/null; then
-        assert_pass "SPEC-6: generated work unit is syntactically valid bash"
-    else
-        assert_fail "SPEC-6: generated work unit parses" "bash -n rejected $_wu_ok"
-    fi
-    rm -f "$_wu_ok"
+if [[ "$_ok_rc" -eq 0 && -f "$_wu_ok" ]] && bash -n "$_wu_ok" 2>/dev/null; then
+    assert_pass "SPEC-6: a legal stage produces a work unit that parses"
 else
-    assert_fail "SPEC-6: legal element/dimension produces a work unit" "rc=$_ok_rc path=$_wu_ok"
+    assert_fail "SPEC-6: a legal stage produces a work unit that parses" "rc=$_ok_rc path=$_wu_ok"
 fi
-
-# Illegal element: single quote injection attempt → fail closed, no work unit.
+rm -f "$_wu_ok"
 _inject="x'; touch $TEST_TEMP_DIR/PWNED; :'"
-rm -f "$TEST_TEMP_DIR/PWNED"
 set +e
-_wu_bad="$(_strategy_make_work_unit "$MAP_PLUGIN_DIR" "review" "$STATE_FILE" "generic" "$_inject" "lenses" 2>/dev/null)"
+_wu_bad="$(_strategy_make_work_unit "$MAP_PLUGIN_DIR" "$_inject" "$STATE_FILE" 2>/dev/null)"
 _bad_rc=$?
 set -e
-if [[ "$_bad_rc" -eq 1 && -z "$_wu_bad" ]]; then
-    assert_pass "SPEC-6: element with ' fails closed (rc=1), no work unit emitted"
-else
-    assert_fail "SPEC-6: element with ' must fail closed" "rc=$_bad_rc path=$_wu_bad"
-fi
-if [[ ! -e "$TEST_TEMP_DIR/PWNED" ]]; then
-    assert_pass "SPEC-6: injection payload did NOT execute (no PWNED file)"
-else
-    assert_fail "SPEC-6: injection payload must not execute" "PWNED file was created"
-fi
-
-# Illegal element: whitespace/newline → fail closed.
+assert_eq "SPEC-6: a stage with ' fails closed, no work unit" "1|" "$_bad_rc|$_wu_bad"
+assert_file_not_exists "SPEC-6: the payload did NOT run" "$TEST_TEMP_DIR/PWNED"
 set +e
-_strategy_make_work_unit "$MAP_PLUGIN_DIR" "review" "$STATE_FILE" "generic" $'a\nb' "lenses" >/dev/null 2>&1
+_strategy_make_work_unit "$MAP_PLUGIN_DIR" $'a\nb' "$STATE_FILE" >/dev/null 2>&1
 _nl_rc=$?
 set -e
-assert_exit_code "SPEC-6: element with newline fails closed (rc=1)" "1" "$_nl_rc"
+assert_exit_code "SPEC-6: a stage with a newline fails closed (rc=1)" "1" "$_nl_rc"
 
-# Illegal dimension: '-' is not a shell-array-safe token → fail closed.
-set +e
-_strategy_make_work_unit "$MAP_PLUGIN_DIR" "review" "$STATE_FILE" "generic" "security" "bad-dim" >/dev/null 2>&1
-_dim_rc=$?
-set -e
-assert_exit_code "SPEC-6: dimension with '-' fails closed (rc=1)" "1" "$_dim_rc"
-
-# ─── SPEC-7: map_element set without map_dimension → fail closed (minor #1312) ─
-print_test_section "SPEC-7: map_element without map_dimension fails closed (rc=1)"
-
-set +e
-_strategy_make_work_unit "$MAP_PLUGIN_DIR" "review" "$STATE_FILE" "generic" "security" "" >/dev/null 2>&1
-_no_dim_rc=$?
-set -e
-assert_exit_code "SPEC-7: map_element set + empty map_dimension fails closed (rc=1)" "1" "$_no_dim_rc"
+# ─── SPEC-7: the map's own name is never dispatched ──────────────────────────
+print_test_section "SPEC-7: the map is no stage"
+: > "$WU_LOG"
+_strategy_run_map "map-pool-007" "review_lenses" "$(_stages_of lens-a lens-b)" "$STATE_FILE" "$PLUGINS_ROOT" >/dev/null 2>&1 || true
+assert_eq "SPEC-7: only the stages listed run, never review_lenses" "lens-a lens-b " "$(cut -d: -f2 "$WU_LOG" | tr '\n' ' ')"
 
 # ─── SPEC-8: max_parallel cap is honored ─────────────────────────────────────
 # #1312: _strategy_run_map must enforce the concurrency cap via batched dispatch.
@@ -313,8 +166,8 @@ assert_exit_code "SPEC-7: map_element set + empty map_dimension fails closed (rc
 # batches of ≤2, meaning orch_collect is called ceil(5/2)=3 times (not once).
 print_test_section "SPEC-8: max_parallel cap enforced — batched dispatch (issue #1312)"
 
-declare -a _MAP_DIM_batch5=("a" "b" "c" "d" "e")
-export _MAP_DIM_batch5
+declare -a _LIST_batch5=("a" "b" "c" "d" "e")
+export _LIST_batch5
 
 SPEC8_LOG="$TEST_TEMP_DIR/spec8-spy.log"
 : > "$SPEC8_LOG"
@@ -336,8 +189,8 @@ orch_collect()  { _spec8_orch_collect "$@"; }
 orch_shutdown() { _spec8_orch_shutdown "$@"; }
 
 set +e
-_strategy_run_map "spec8-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch5" "" "2" "continue"
+_strategy_run_map "spec8-pool" "review" "$(_stages_of "${_LIST_batch5[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "2" "continue"
 spec8_rc=$?
 set -e
 
@@ -367,7 +220,7 @@ else
     assert_fail "SPEC-8: exactly 5 work units dispatched" "got $spec8_dispatch_count"
 fi
 
-unset _MAP_DIM_batch5
+unset _LIST_batch5
 
 # ─── SPEC-9: on_member_error=continue — failing element does NOT abort group ──
 # #1312: a failing orch_collect (simulating a failed element) must not cause
@@ -375,8 +228,8 @@ unset _MAP_DIM_batch5
 # Mirrors parallel_group_run: on_member_error=continue always returns 0 (advisory).
 print_test_section "SPEC-9: on_member_error=continue — group returns 0 even when element fails (issue #1312)"
 
-declare -a _MAP_DIM_errdim=("ok" "fail")
-export _MAP_DIM_errdim
+declare -a _LIST_errdim=("ok" "fail")
+export _LIST_errdim
 
 SPEC9_LOG="$TEST_TEMP_DIR/spec9-spy.log"
 : > "$SPEC9_LOG"
@@ -397,8 +250,8 @@ orch_collect()  { _spec9_orch_collect "$@"; }
 orch_shutdown() { _spec9_orch_shutdown "$@"; }
 
 set +e
-_strategy_run_map "spec9-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "errdim" "" "1" "continue"
+_strategy_run_map "spec9-pool" "review" "$(_stages_of "${_LIST_errdim[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "1" "continue"
 spec9_rc=$?
 set -e
 
@@ -411,8 +264,8 @@ orch_shutdown() { orch_shutdown_orig "$@"; }
 assert_exit_code "SPEC-9: on_member_error=continue returns 0 even when 1 of 2 elements fails" "0" "$spec9_rc"
 
 # Verify on_member_error=collect propagates the failure.
-declare -a _MAP_DIM_errdim2=("ok" "fail")
-export _MAP_DIM_errdim2
+declare -a _LIST_errdim2=("ok" "fail")
+export _LIST_errdim2
 
 SPEC9B_LOG="$TEST_TEMP_DIR/spec9b-spy.log"
 : > "$SPEC9B_LOG"
@@ -431,8 +284,8 @@ orch_collect()  { _spec9b_orch_collect "$@"; }
 orch_shutdown() { _spec9b_orch_shutdown "$@"; }
 
 set +e
-_strategy_run_map "spec9b-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "errdim2" "" "1" "collect"
+_strategy_run_map "spec9b-pool" "review" "$(_stages_of "${_LIST_errdim2[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "1" "collect"
 spec9b_rc=$?
 set -e
 
@@ -447,20 +300,20 @@ else
     assert_fail "SPEC-9: on_member_error=collect must propagate failure" "got rc=0 (expected non-zero)"
 fi
 
-unset _MAP_DIM_errdim _MAP_DIM_errdim2
+unset _LIST_errdim _LIST_errdim2
 
 # ─── SPEC-10: empty elements CSV — runner set -e guard (issue #1312) ──────────
 # Verifies the `read -ra ... || true` guard: an empty elements CSV must NOT cause
 # the read to abort under set -e. The dimension array stays empty → rc=3 (no-op).
 print_test_section "SPEC-10: empty elements CSV — read guard prevents set -e abort (issue #1312)"
 
-declare -ga _MAP_DIM_spec10=()
+declare -ga _LIST_spec10=()
 _spec10_IFS_save="$IFS"; IFS=','
 # Simulate runner's read line with empty CSV and set -e active.
 (
     set -e
     # shellcheck disable=SC2229
-    read -ra "_MAP_DIM_spec10" <<< "" || true
+    read -ra "_LIST_spec10" <<< "" || true
     printf 'survived\n'
 ) > "$TEST_TEMP_DIR/spec10.out" 2>&1
 _spec10_shell_rc=$?
@@ -479,7 +332,7 @@ fi
 (
     set -e
     # shellcheck disable=SC2229
-    read -ra "_MAP_DIM_spec10" <<< "" && printf 'survived\n' || printf 'nonzero\n'
+    read -ra "_LIST_spec10" <<< "" && printf 'survived\n' || printf 'nonzero\n'
 ) > "$TEST_TEMP_DIR/spec10b.out" 2>&1
 _spec10b_out="$(cat "$TEST_TEMP_DIR/spec10b.out")"
 
@@ -490,7 +343,7 @@ else
     assert_pass "SPEC-10: shell behavior noted: bare read on empty string returned 0 on this platform"
 fi
 
-unset -v _MAP_DIM_spec10
+unset -v _LIST_spec10
 
 # ─── SPEC-11: long pool_id — sub-pool ids stay within the 64-char limit ───────
 # #1312 (Copilot): backends validate pool_id against ^[a-zA-Z0-9_-]{1,64}$.
@@ -499,8 +352,8 @@ unset -v _MAP_DIM_spec10
 # _strategy_run_map must keep every sub-pool id valid so ALL batches dispatch.
 print_test_section "SPEC-11: long pool_id — every batch dispatches (no over-64 skip) (issue #1312)"
 
-declare -a _MAP_DIM_batch11=("a" "b" "c" "d" "e")
-export _MAP_DIM_batch11
+declare -a _LIST_batch11=("a" "b" "c" "d" "e")
+export _LIST_batch11
 
 SPEC11_LOG="$TEST_TEMP_DIR/spec11-spy.log"
 : > "$SPEC11_LOG"
@@ -530,8 +383,8 @@ orch_shutdown() { _spec11_orch_shutdown "$@"; }
 _spec11_long_pool="map-$(printf 'x%.0s' {1..60})"  # 4 + 60 = 64 chars
 
 set +e
-_strategy_run_map "$_spec11_long_pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch11" "" "2" "continue"
+_strategy_run_map "$_spec11_long_pool" "review" "$(_stages_of "${_LIST_batch11[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "2" "continue"
 spec11_rc=$?
 set -e
 
@@ -573,7 +426,7 @@ else
     assert_fail "SPEC-11: a spawned sub-pool id exceeded 64 chars" "$(cat "$SPEC11_LOG")"
 fi
 
-unset _MAP_DIM_batch11
+unset _LIST_batch11
 
 # ─── SPEC-12: orch_spawn failure → fail-closed (infra error, not silent skip) ─
 # #1312 (Copilot): an orch_spawn failure for a batch sub-pool is an INFRASTRUCTURE
@@ -582,8 +435,8 @@ unset _MAP_DIM_batch11
 # units after the failed spawn are dispatched (fail-closed = stop, not skip-ahead).
 print_test_section "SPEC-12: orch_spawn failure fails closed — no silent skip (issue #1312)"
 
-declare -a _MAP_DIM_batch12=("a" "b" "c" "d" "e")
-export _MAP_DIM_batch12
+declare -a _LIST_batch12=("a" "b" "c" "d" "e")
+export _LIST_batch12
 
 SPEC12_LOG="$TEST_TEMP_DIR/spec12-spy.log"
 : > "$SPEC12_LOG"
@@ -609,8 +462,8 @@ orch_shutdown() { _spec12_orch_shutdown "$@"; }
 
 # on_member_error=continue: even so, an infra failure MUST fail-closed (non-zero).
 set +e
-_strategy_run_map "spec12-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch12" "" "2" "continue"
+_strategy_run_map "spec12-pool" "review" "$(_stages_of "${_LIST_batch12[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "2" "continue"
 spec12_rc=$?
 set -e
 
@@ -641,7 +494,7 @@ else
         "got $spec12_dispatch_count dispatches (log: $(cat "$SPEC12_LOG"))"
 fi
 
-unset _MAP_DIM_batch12
+unset _LIST_batch12
 
 # ─── SPEC-13: mid-batch orch_dispatch failure → every unit dispatched once ────
 # #1312 (Copilot): batch_start must advance to the next UNPROCESSED index, not by
@@ -651,8 +504,8 @@ unset _MAP_DIM_batch12
 # for 5 units), with no duplicate index and no skipped index.
 print_test_section "SPEC-13: mid-batch dispatch failure → each unit attempted exactly once (issue #1312)"
 
-declare -a _MAP_DIM_batch13=("u0" "u1" "u2" "u3" "u4")
-export _MAP_DIM_batch13
+declare -a _LIST_batch13=("u0" "u1" "u2" "u3" "u4")
+export _LIST_batch13
 
 SPEC13_LOG="$TEST_TEMP_DIR/spec13-spy.log"
 : > "$SPEC13_LOG"
@@ -681,8 +534,8 @@ orch_collect()  { _spec13_orch_collect "$@"; }
 orch_shutdown() { _spec13_orch_shutdown "$@"; }
 
 set +e
-_strategy_run_map "spec13-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch13" "" "2" "continue"
+_strategy_run_map "spec13-pool" "review" "$(_stages_of "${_LIST_batch13[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "2" "continue"
 spec13_rc=$?
 set -e
 
@@ -717,7 +570,7 @@ else
         "unique=$spec13_unique_count attempts=$spec13_attempt_count (log: $(cat "$SPEC13_LOG"))"
 fi
 
-unset _MAP_DIM_batch13
+unset _LIST_batch13
 
 # ─── SPEC-14: invalid max_parallel clamps to 1 (fail-safe, matches parallel) ──
 # #1312 (Copilot): _strategy_map_resolve_max must mirror _parallel_resolve_max's
@@ -755,8 +608,8 @@ fi
 
 # End-to-end proof: an invalid max_parallel must actually cap dispatch. With 5
 # elements and max_parallel="bogus" (→1), each element is its own batch → 5 collects.
-declare -a _MAP_DIM_batch14=("a" "b" "c" "d" "e")
-export _MAP_DIM_batch14
+declare -a _LIST_batch14=("a" "b" "c" "d" "e")
+export _LIST_batch14
 
 SPEC14_LOG="$TEST_TEMP_DIR/spec14-spy.log"
 : > "$SPEC14_LOG"
@@ -771,8 +624,8 @@ orch_collect()  { _spec14_orch_collect "$@"; }
 orch_shutdown() { _spec14_orch_shutdown "$@"; }
 
 set +e
-_strategy_run_map "spec14-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch14" "" "bogus" "continue"
+_strategy_run_map "spec14-pool" "review" "$(_stages_of "${_LIST_batch14[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "bogus" "continue"
 set -e
 
 orch_spawn()    { orch_spawn_orig "$@"; }
@@ -790,7 +643,7 @@ else
         "got $spec14_collect_count collects (expected 5; log: $(cat "$SPEC14_LOG"))"
 fi
 
-unset _MAP_DIM_batch14
+unset _LIST_batch14
 # Restore env override.
 if [[ "$_spec14_jobs_save" == "__UNSET__" ]]; then
     unset ZBUILD_PARALLEL_JOBS
@@ -807,8 +660,8 @@ unset _spec14_jobs_save
 # on_member_error="bogus" propagates the failure (non-zero rc), exactly like "collect".
 print_test_section "SPEC-15: unknown on_member_error → collect (conservative default) (issue #1312)"
 
-declare -a _MAP_DIM_batch15=("ok" "fail")
-export _MAP_DIM_batch15
+declare -a _LIST_batch15=("ok" "fail")
+export _LIST_batch15
 
 SPEC15_LOG="$TEST_TEMP_DIR/spec15-spy.log"
 : > "$SPEC15_LOG"
@@ -828,8 +681,8 @@ orch_shutdown() { _spec15_orch_shutdown "$@"; }
 
 # Unknown value "bogus" — must behave like collect (propagate the failure).
 set +e
-_strategy_run_map "spec15-pool" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch15" "" "1" "bogus"
+_strategy_run_map "spec15-pool" "review" "$(_stages_of "${_LIST_batch15[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "1" "bogus"
 spec15_unknown_rc=$?
 set -e
 
@@ -845,7 +698,7 @@ else
         "got rc=0 — a typo silently made the group non-blocking (unsafe)"
 fi
 
-unset _MAP_DIM_batch15
+unset _LIST_batch15
 
 # ─── SPEC-16: collision-safe truncation of long base pool_id ──────────────────
 # #1312 (Copilot): two distinct base pool_ids that share a long common prefix (real
@@ -855,8 +708,8 @@ unset _MAP_DIM_batch15
 # the full id disambiguates), while still staying ≤64 chars.
 print_test_section "SPEC-16: collision-safe truncation — distinct long bases → distinct sub-pools (issue #1312)"
 
-declare -a _MAP_DIM_batch16=("only")
-export _MAP_DIM_batch16
+declare -a _LIST_batch16=("only")
+export _LIST_batch16
 
 SPEC16_LOG_A="$TEST_TEMP_DIR/spec16-a.log"
 SPEC16_LOG_B="$TEST_TEMP_DIR/spec16-b.log"
@@ -880,14 +733,14 @@ _spec16_base_b="${_spec16_prefix}-2002"          # 65 chars
 
 : > "$SPEC16_LOG_A"; _spec16_target="$SPEC16_LOG_A"
 set +e
-_strategy_run_map "$_spec16_base_a" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch16" "" "1" "continue"
+_strategy_run_map "$_spec16_base_a" "review" "$(_stages_of "${_LIST_batch16[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "1" "continue"
 set -e
 
 : > "$SPEC16_LOG_B"; _spec16_target="$SPEC16_LOG_B"
 set +e
-_strategy_run_map "$_spec16_base_b" "review" "$ROLES_OUT" "$STATE_FILE" "$PLUGINS_ROOT" \
-    "batch16" "" "1" "continue"
+_strategy_run_map "$_spec16_base_b" "review" "$(_stages_of "${_LIST_batch16[@]}")" "$STATE_FILE" "$PLUGINS_ROOT" \
+    "1" "continue"
 set -e
 
 orch_spawn()    { orch_spawn_orig "$@"; }
@@ -913,7 +766,7 @@ else
         "len a=${#_spec16_id_a} b=${#_spec16_id_b}"
 fi
 
-unset _MAP_DIM_batch16
+unset _LIST_batch16
 
 # ─── Cleanup ──────────────────────────────────────────────────────────────────
 cleanup_test_env

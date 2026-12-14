@@ -1,18 +1,7 @@
 id: validate
 name: Validate Agent
 kind: agent
-# #2482 (ADR-001): the ids this stage writes start with it.
-id_prefix: VA
 version: 0.1.0
-description: |
-  Validate agent (kind:agent, T2). Reads deploy-result.json; refuses if absent.
-  Delegates to the health-check tool plugin for the actual HTTP/smoke probe.
-  ZBUILD_DRY_RUN=1 writes mock validate-result.json with verdict=healthy instead.
-  ADR-018 Pattern 1 (one-shot): read deploy-result → health-check probe → done.
-  Health check is a single read query; no iteration loop needed (P1 rationale).
-  No LLM calls (no route_to_model). kind:agent for guard/orchestration parity
-  with the pr-delivery → pr-open delegation pattern (ADR-013 amendment, issue #757).
-  # legacy-citation: pipeline-stages-monitor.sh:6 (stage_validate)
 
 hooks:
   run: validate_agent_run
@@ -24,32 +13,12 @@ requires:
   plugins: []
 
 provides:
-  role: validate_agent
   result_contract: 3
   # ADR-001 §"Declared events" (#1717) — this plugin's own events, composed into
   # the engine's known set at load. Adding one here needs no engine-config edit.
   events:
     - validate.input.missing
     - validate.probe.failed
-
-config:
-  tier_default: T2
-
-outputs:
-  - id: validate_result
-    path: ${artifact_dir}/validate-result.json
-    type: validate-result.json@1
-    format: json
-    required: true
-    primary: true
-  # ADR-055 §9: this stage's statement of what it DID. required:true —
-  # written on every terminal verdict, so absence means something went wrong.
-  - id: validate_summary
-    path: "${artifact_dir}/validate-summary.md"
-    type: validate-summary.md@1
-    format: markdown
-    required: true
-    summary: true
 
 state:
   persisted: []

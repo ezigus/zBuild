@@ -73,11 +73,15 @@ zb_manifest_results_v() {
     return 0
 }
 
-# Every reader it declares, "kind|result <key> <abs path>" a line; none for a
+# zb_manifest_readers_v <var> <stage file> [plugins_root] — every reader it
+# declares, "kind|result <key> <abs path>" a line; none for a
 # reader outside its plugin or missing. The engine, loader and lint read this.
 zb_manifest_readers_v() {
     local -n _zmrd="$1"; local _f="$2" _d _rr="" _cr="" _sr="" _tp="" _k
-    _zmrd=""; _d="${_f%/manifest.yaml}"
+    _zmrd=""
+    # ADR-078: a reader is a file of the plugin the stage runs.
+    declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    zb_manifest_code_dir_v _d "$_f" "${3:-}" || _d=""
     zb_manifest_records_reader_v _rr "$_f" || return 1
     if [[ -n "$_rr" && "$_rr" != /* && "/$_rr/" != *"/../"* && -f "$_d/$_rr" ]]; then
         zb_manifest_records_v _cr "$_f" creates
@@ -102,8 +106,13 @@ zb_manifest_readers_v() {
 zb_manifest_records_check() {
     local _root="$1" _m _rel _l _in _k _w _bad=0 _cr _se _pre _rout _oid _opath _stop _kf _words _fields _t _f; local -a _fs=()
     local -A _dv=()
-    for _m in "$_root"/plugins/*/*/manifest.yaml; do
+    # A stage's records are in its stage file (ADR-078 §1); a plugin no stage
+    # runs keeps its own in its manifest.
+    declare -F zb_manifest_code_dir_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    local _cd
+    for _m in "$_root"/config/stages/*.yaml "$_root"/plugins/*/*/manifest.yaml; do
         [[ -f "$_m" ]] || continue
+        _cd=""; zb_manifest_code_dir_v _cd "$_m" "$_root/plugins" || _cd=""
         _rel="${_m#"$_root"/}"; _in=0; _pre=0; _rout=0; _oid=""; _opath=""; _stop=""
         while IFS= read -r _l || [[ -n "$_l" ]]; do
             [[ "$_l" =~ ^id_prefix:[[:space:]]*[A-Z] ]] && _pre=1
@@ -153,14 +162,14 @@ zb_manifest_records_check() {
         local _srd="" _stp=""; zb_manifest_results_v _srd "$_m" reader; zb_manifest_results_v _stp "$_m" provides
         if [[ -n "$_srd" ]]; then
             if [[ "$_srd" == /* || "/$_srd/" == *"/../"* ]]; then printf '%s: results: reader %s is outside its plugin\n' "$_rel" "$_srd"; _bad=1
-            elif [[ ! -f "${_m%/manifest.yaml}/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
+            elif [[ ! -f "$_cd/$_srd" ]]; then printf '%s: results: reader %s is not a file of the plugin\n' "$_rel" "$_srd"; _bad=1; fi
         fi
         [[ -n "$_stp" && -z "$_srd" ]] && { printf '%s: results: provides names with no reader\n' "$_rel"; _bad=1; }
         # Its reader is a file of its own plugin, there (decided 2026-12-07).
         local _rd=""; zb_manifest_records_reader_v _rd "$_m"
         if [[ -n "$_rd" ]]; then
             if [[ "$_rd" == /* || "/$_rd/" == *"/../"* ]]; then printf '%s: records: reader %s is outside its plugin\n' "$_rel" "$_rd"; _bad=1
-            elif [[ ! -f "${_m%/manifest.yaml}/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
+            elif [[ ! -f "$_cd/$_rd" ]]; then printf '%s: records: reader %s is not a file of the plugin\n' "$_rel" "$_rd"; _bad=1; fi
         fi
         zb_manifest_records_v _cr "$_m" creates; zb_manifest_records_v _se "$_m" sees
         for _w in $_cr $_se; do

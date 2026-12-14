@@ -9,6 +9,9 @@
 
 [[ -n "${_ZBUILD_SP_RECORDS_LOADED:-}" ]] && return 0
 _ZBUILD_SP_RECORDS_LOADED=1
+# A stage's file and the plugin it runs (ADR-078).
+# shellcheck source=/dev/null
+declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/plugin-registry/manifest-index.sh"
 # shellcheck source=./manifest-records.sh
 source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
 # shellcheck source=./records-seen.sh
@@ -33,9 +36,8 @@ _sp_records_v() {
     while IFS= read -r _l || [[ -n "$_l" ]]; do
         [[ "$_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _self="${BASH_REMATCH[1]}"; break; }
     done < "$_man"
-    # A map stage's element writes its records under its own name, the stage's
-    # and the element's (review-lens-correctness): those are its own.
-    local _by="$_self${ZBUILD_MAP_ELEMENT:+-$ZBUILD_MAP_ELEMENT}"
+    # A stage's records carry its own id (a map member is a stage, ADR-078).
+    local _by="$_self"
     zb_records_makers_run_v _mk || zb_records_makers_v _mk "" "$_man"
     zb_records_seen_run_v _seen || _seen=""
     zb_records_kinds_text_run_v _kt || _kt=""

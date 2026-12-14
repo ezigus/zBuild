@@ -3,7 +3,8 @@
 # The engine-owned per-stage scratch directory (#1918, ADR-058 §2/§4).
 #
 # SPEC-1[change]: the engine resolves one scratch dir per stage inside the job
-#                 folder, stable across cycle iterations and distinct per map element.
+#                 folder, stable across cycle iterations and distinct per stage —
+#                 a map's members are stages of their own (ADR-078).
 # SPEC-3[guard]:  the resolved scratch dir is never under the system TMPDIR.
 #
 # SPEC-3 is a guard with two halves and they are not redundant. The behavioural
@@ -36,7 +37,7 @@ JOB_DIR="$TEST_TEMP_DIR/state/runs/20260822-0001"
 mkdir -p "$JOB_DIR"
 
 # ── SPEC-1: one dir per stage, inside the job folder ─────────────────────────
-_build1="$(stage_scratch_dir "$JOB_DIR" "build" "")"
+_build1="$(stage_scratch_dir "$JOB_DIR" "build")"
 assert_eq "[SPEC-1] the scratch dir is inside the job folder, under scratch/<stage>" \
     "$JOB_DIR/scratch/build" "$_build1"
 
@@ -45,7 +46,7 @@ assert_eq "[SPEC-1] the scratch dir is inside the job folder, under scratch/<sta
 # iteration counter, a timestamp, or an mktemp suffix would hand iteration 2 an
 # empty directory and lose everything iteration 1 staged. Resolve twice with
 # nothing but wall-clock between and demand the same answer.
-_build2="$(stage_scratch_dir "$JOB_DIR" "build" "")"
+_build2="$(stage_scratch_dir "$JOB_DIR" "build")"
 assert_eq "[SPEC-1] the same stage resolves to the SAME dir across cycle iterations" \
     "$_build1" "$_build2"
 
@@ -58,60 +59,45 @@ else
 fi
 
 # ── SPEC-1: distinct per stage ──────────────────────────────────────────────
-_test_stage="$(stage_scratch_dir "$JOB_DIR" "test" "")"
+_test_stage="$(stage_scratch_dir "$JOB_DIR" "test")"
 if [[ "$_test_stage" != "$_build1" ]]; then
     assert_pass "[SPEC-1] two different stages resolve to different dirs"
 else
     assert_fail "[SPEC-1] two different stages must not share a scratch dir" "$_build1"
 fi
 
-# ── SPEC-1: distinct per map element ────────────────────────────────────────
-# The `map:` arm gives all six lens members the SAME stage name concurrently
-# (ADR-047 §2). Keyed on the stage alone, six parallel members would write into
-# one directory and clobber each other — which is why the element is in the key.
-_lens_sec="$(stage_scratch_dir "$JOB_DIR" "review_lenses" "security")"
-_lens_perf="$(stage_scratch_dir "$JOB_DIR" "review_lenses" "performance")"
-assert_eq "[SPEC-1] a map member's scratch is keyed <stage>-<element>" \
-    "$JOB_DIR/scratch/review_lenses-security" "$_lens_sec"
+# ── SPEC-1: distinct per map member ─────────────────────────────────────────
+# A map runs the stages it lists at once, each as itself (ADR-078 §5): keyed on
+# the stage, concurrent members never share one directory.
+_lens_sec="$(stage_scratch_dir "$JOB_DIR" "lens-security")"
+_lens_perf="$(stage_scratch_dir "$JOB_DIR" "lens-performance")"
+assert_eq "[SPEC-1] a map member's scratch is keyed by its stage" \
+    "$JOB_DIR/scratch/lens-security" "$_lens_sec"
 if [[ "$_lens_sec" != "$_lens_perf" ]]; then
-    assert_pass "[SPEC-1] two map elements of one stage resolve to different dirs"
+    assert_pass "[SPEC-1] two map members resolve to different dirs"
 else
     assert_fail "[SPEC-1] concurrent map members must not share a scratch dir" "$_lens_sec"
 fi
 
 # ── SPEC-1: the key is one path component, never a path ─────────────────────
-# A stage id is template-authored and a map element comes from a data list.
-# Neither may climb out of the job folder (CLAUDE.md: sanitize file paths).
-_evil="$(stage_scratch_dir "$JOB_DIR" "../../etc" "")"
+# A stage id is template-authored: it may not climb out of the job folder
+# (CLAUDE.md: sanitize file paths).
+_evil="$(stage_scratch_dir "$JOB_DIR" "../../etc")"
 if [[ "$_evil" == "$JOB_DIR/scratch/"* && "$_evil" != *".."* ]]; then
     assert_pass "[SPEC-1] a traversal in the stage id cannot escape the job folder"
 else
     assert_fail "[SPEC-1] a traversal in the stage id must not escape the job folder" "$_evil"
 fi
-_evil_el="$(stage_scratch_dir "$JOB_DIR" "review_lenses" "../../../tmp/pwn")"
-if [[ "$_evil_el" == "$JOB_DIR/scratch/"* && "$_evil_el" != *".."* ]]; then
-    assert_pass "[SPEC-1] a traversal in the map element cannot escape the job folder"
-else
-    assert_fail "[SPEC-1] a traversal in the map element must not escape the job folder" "$_evil_el"
-fi
 
 # ── SPEC-1: an unnameable stage is refused, not silently shared ─────────────
 # A scratch dir with no owner is a shared temp dir with extra steps.
 _norc=0
-stage_scratch_dir "$JOB_DIR" "" "" >/dev/null 2>&1 || _norc=$?
+stage_scratch_dir "$JOB_DIR" "" >/dev/null 2>&1 || _norc=$?
 # #1850 (ADR-054 §4): refused with rc=1 (was 2); the path being empty is what says so.
 assert_eq "[SPEC-1] a dispatch with no stage to name gets no scratch dir (rc=1)" "1" "$_norc"
 
-# The element cannot stand in for the stage. Without a stage guard the key is
-# "-security": non-empty, so the caller gets a directory instead of a refusal,
-# and six lens members with no stage between them would all share it.
-_elrc=0
-_elout="$(stage_scratch_dir "$JOB_DIR" "" "security" 2>/dev/null)" || _elrc=$?
-assert_eq "[SPEC-1] a map element with no stage is refused too (rc=1)" "1" "$_elrc"
-assert_eq "[SPEC-1] a map element with no stage yields no path" "" "$_elout"
-
 # ── SPEC-1: ensure creates it 0700 ──────────────────────────────────────────
-_made="$(stage_scratch_ensure "$JOB_DIR" "build" "" 2>/dev/null)"
+_made="$(stage_scratch_ensure "$JOB_DIR" "build" 2>/dev/null)"
 assert_eq "[SPEC-1] stage_scratch_ensure returns the resolved path" "$_build1" "$_made"
 if [[ -d "$_made" ]]; then
     assert_pass "[SPEC-1] stage_scratch_ensure creates the directory"
@@ -127,16 +113,15 @@ assert_eq "[SPEC-1] scratch is 0700 — it holds raw prompts and raw model outpu
 # Creating twice must not disturb what is already there (the cycle-iteration
 # property again, this time on the filesystem rather than the resolver).
 : > "$_made/iteration-1.marker"
-stage_scratch_ensure "$JOB_DIR" "build" "" >/dev/null 2>&1
+stage_scratch_ensure "$JOB_DIR" "build" >/dev/null 2>&1
 assert_file_exists "[SPEC-1] re-ensuring an existing scratch dir preserves its contents" \
     "$_made/iteration-1.marker"
 
 # ── SPEC-1: falls back to the ambient dispatch identity ─────────────────────
 # plugin_hook_call's callers should not have to re-state what the engine already
 # exported. With no arguments the resolver reads ZBUILD_STATE_DIR /
-# ZBUILD_CURRENT_STAGE / ZBUILD_MAP_ELEMENT.
-_ambient="$(ZBUILD_STATE_DIR="$JOB_DIR" ZBUILD_CURRENT_STAGE="review_lenses" \
-            ZBUILD_MAP_ELEMENT="security" bash -c \
+# ZBUILD_CURRENT_STAGE.
+_ambient="$(ZBUILD_STATE_DIR="$JOB_DIR" ZBUILD_CURRENT_STAGE="lens-security" bash -c \
             'source "$1"; stage_scratch_dir' _ "$SCRATCH_LIB" 2>/dev/null)"
 assert_eq "[SPEC-1] with no arguments the resolver uses the ambient dispatch identity" \
     "$_lens_sec" "$_ambient"
@@ -146,7 +131,7 @@ _CANARY_TMP="$TEST_TEMP_DIR/canary-tmpdir"
 mkdir -p "$_CANARY_TMP"
 
 _under_tmp="$(TMPDIR="$_CANARY_TMP" bash -c \
-    'source "$1"; stage_scratch_dir "$2" build ""' _ "$SCRATCH_LIB" "$JOB_DIR" 2>/dev/null)"
+    'source "$1"; stage_scratch_dir "$2" build' _ "$SCRATCH_LIB" "$JOB_DIR" 2>/dev/null)"
 if [[ -n "$_under_tmp" && "$_under_tmp" != "$_CANARY_TMP"* ]]; then
     assert_pass "[SPEC-3] a resolution with TMPDIR set does not land under TMPDIR"
 else

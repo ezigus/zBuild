@@ -64,10 +64,8 @@ gates:
   on_member_error: collect
 
 build:
-  roles: [builder]
 
 test:
-  roles: [tester]
 EOF
 
 # cycle_dispatch_stage is required to exist by the orchestrator's pre-flight

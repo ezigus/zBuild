@@ -63,7 +63,7 @@ _s4_contract="$(yaml_get "$_mf" "provides.result_contract" 2>/dev/null || true)"
 assert_eq "[#1837/SPEC-4] manifest provides.result_contract == 3" "3" "$_s4_contract"
 
 # ─── SPEC-5 [change]: no per-stage verdict list (#2366) ──────────────────────
-if grep -q 'valid_verdicts' "$_mf" 2>/dev/null; then
+if grep -q 'valid_verdicts' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null; then
     assert_fail "[#1837/SPEC-5] a contract-3 manifest declares no valid_verdicts" "found"
 else
     assert_pass "[#1837/SPEC-5] a contract-3 manifest declares no valid_verdicts"
@@ -75,7 +75,7 @@ _s6_outputs="$(awk '
     /^outputs:/ { in_s=1; next }
     in_s && /^[a-zA-Z_]/ && !/^outputs:/ { exit }
     in_s { print }
-' "$_mf" 2>/dev/null || true)"
+' "$REPO_ROOT/config/stages/intake.yaml" 2>/dev/null || true)"
 
 _s6_ir_stanza="$(awk '
     /intake.result|intake_result|intake-result/ { found=1 }
@@ -102,8 +102,8 @@ fi
 
 # ─── SPEC-7 [change]: manifest declares config.router.timeout_s and max_turns ─
 # manifest_router_knob is loaded via registry.sh → manifest-validation.sh
-_s7_timeout="$(manifest_router_knob "$_mf" timeout_s 2>/dev/null || true)"
-_s7_maxturns="$(manifest_router_knob "$_mf" max_turns 2>/dev/null || true)"
+_s7_timeout="$(manifest_router_knob "$REPO_ROOT/config/stages/intake.yaml" timeout_s 2>/dev/null || true)"
+_s7_maxturns="$(manifest_router_knob "$REPO_ROOT/config/stages/intake.yaml" max_turns 2>/dev/null || true)"
 if [[ -n "$_s7_timeout" ]]; then
     assert_pass "[#1837/SPEC-7] manifest declares config.router.timeout_s"
 else
@@ -284,9 +284,9 @@ else
         "${_s11_hooks_section:-absent}"
 fi
 
-# ─── SPEC-12 [guard]: manifest provides.role: intake ─────────────────────────
-_s12_role="$(yaml_get "$_mf" "provides.role" 2>/dev/null || true)"
-assert_eq "[#1837/SPEC-12] manifest provides.role == intake" "intake" "$_s12_role"
+# ─── SPEC-12 [guard]: the intake stage runs the intake plugin ───────────────
+# Was provides.role: intake; roles are gone, the stage file names its code (ADR-078).
+assert_eq "[#1837/SPEC-12] the intake stage's file runs the intake plugin" "intake" "$(awk '/^runs:/{print $2; exit}' "$REPO_ROOT/config/stages/intake.yaml")"
 
 # ─── SPEC-13 [guard]: manifest provides.events lists intake's own events ─────
 # #2367: the branch events moved to the engine (pipeline.branch.*).
@@ -307,7 +307,7 @@ if ! declare -F _route_resolve_timeout >/dev/null 2>&1; then
     source "$REPO_ROOT/core/router/route.sh" 2>/dev/null || true
 fi
 if declare -F _route_resolve_timeout >/dev/null 2>&1; then
-    _s14_mf_timeout="$(manifest_router_knob "$_mf" timeout_s 2>/dev/null || true)"
+    _s14_mf_timeout="$(manifest_router_knob "$REPO_ROOT/config/stages/intake.yaml" timeout_s 2>/dev/null || true)"
     if [[ -n "$_s14_mf_timeout" ]]; then
         # In a subshell: the env and the template accessor die with it, so
         # nothing needs saving and restoring by hand.

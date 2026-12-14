@@ -52,7 +52,7 @@ System view, plugin contract, data flow, state model, glossary. Complements [KEE
 └─────────────────────────────────────────────────────────────────────┘
 ```
 
-The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin declares), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
+The engine is intentionally small. All behavior is plugin-delivered. The seams between engine and plugins are: the **manifest contract** (what a plugin's code declares), the **stage file** (what a stage is, ADR-078), the **lifecycle hooks** (what the engine calls), and the **event bus** (what plugins emit).
 
 ---
 
@@ -71,26 +71,13 @@ plugins/agent/review-lens/
 
 **Every plugin — except `kind: persona` — requires a wiki page at `docs/wiki/plugins/<id>.md`.** The `lint-doc-freshness` gate (`scripts/lib/lint-doc-freshness.sh`) checks the real repo at test time and fails if the page is absent or lacks a prose opening paragraph. A new plugin ships with its page. `kind: persona` plugins are data-only and share a single index at `docs/wiki/plugins/personas.md`; the gate enforces that the index exists and lists every persona id.
 
-### Manifest schema (`manifest.yaml`)
+### Manifest schema (`manifest.yaml`) — the code (ADR-078 §2)
 
 ```yaml
 id: review-lens                   # globally unique; lowercase-kebab
 name: Review Lens (single, advisory)  # human-readable
 kind: agent                       # agent | tool | orchestrator | claim-coordinator | daemon
-id_prefix: RL                     # the ids this stage writes start with it (ADR-001, #2482)
 version: 0.1.0
-description: |
-  A single advisory review lens as its own isolated model stage. The same
-  plugin serves every lens of the review_lenses map group (security,
-  performance, red-team, correctness, scope, sre); each lens's job is its
-  own text, lenses/<lens>.md.
-
-# The topics of earlier stages' output its prompt's Previous work holds (ADR-071).
-takes:
-  - topic: ask
-    for: "what the change is meant to do"
-  - topic: change
-    for: "the change to review"
 
 # Lifecycle entry points (function names in plugin.sh)
 hooks:
@@ -106,36 +93,60 @@ requires:
     - router            # I call route_to_model
   plugins: []           # other plugins I depend on (cross-plugin contracts)
 
-# What I provide (consumed by the engine and orchestrators)
+# What the code provides
 provides:
-  role: review_lens     # the role a template binds a stage to
   result_contract: 3
   events:               # my own events, composed into the engine's known set
     - review_lens.failed
+```
 
-# Configuration surface (env vars, config keys)
+A manifest of a plugin a stage runs holds no stage key; a backend (a cache, a
+memory store, an orchestrator, a claim coordinator) keeps its own settings and
+its `provides.role`.
+
+### Stage file (`config/stages/<stage>.yaml`) — what a stage is (ADR-078 §1)
+
+A template names stages. Each stage has a stage file that names the plugin it
+runs; two stages may run one plugin (the eight lenses run `review-lens`), each
+its own stage, with its own prefix, records and outputs.
+
+```yaml
+id: lens-security                 # the stage's name, as templates name it
+runs: review-lens                 # the plugin whose code it runs
+id_prefix: LY                     # the ids this stage writes start with it (ADR-001, #2482)
+
+# The topics of earlier stages' output its prompt's Previous work holds (ADR-071).
+takes:
+  - topic: ask
+    for: "what the change is meant to do"
+  - topic: change
+    for: "the change to review"
+
+# Configuration surface
 config:
+  lens: security        # which lens this stage is: lenses/<lens>.md
   tier_default: T2      # T0–T4 routing tier; resolved by core router
-  router:               # ADR-017 §11: my own budget defaults (a template still wins)
+  router:               # ADR-017 §11: its own budget defaults (a template still wins)
     timeout_s: 600      # 1..3600   (constant: 300)
     max_turns: 20       # 0..200    (constant: 25)
-                        # no retries here: the template's per-stage retry:
-                        # is the one retry (ADR-054 §6a, #2439)
 
-# Every model call I make, by name, with its tools in zbuild's words (ADR-017
+# Every model call it makes, by name, with its tools in zbuild's words (ADR-017
 # §12): read-files, edit-files, run-commands, read-git, web-search, subagents,
 # todo-list, mcp. The provider module turns them into its own; [] is no tools;
-# a call not listed here is refused. A check inside a stage names its call
-# with ZBUILD_ROUTE_CALL; the stage's own call is main.
+# a call not listed here is refused. The stage's own call is main.
 calls:
   main: [read-files, read-git, web-search, subagents]
+
+# The persona each call runs as (ADR-051).
+personas:
+  main: security
 
 # I/O contract (ADR-055). A stage declares only what it writes; it declares no
 # inputs — every stage gets every stage's latest output, by id, in its index.
 outputs:
-  - id: lens_result
-    path: "${artifact_dir}/lens-${ZBUILD_REVIEW_LENS_ID}.json"
-    type: review-lens.json@1
+  - id: lens_security_result
+    path: "${artifact_dir}/lens-security.json"
+    type: result.json@2
     format: json
     required: true
     primary: true

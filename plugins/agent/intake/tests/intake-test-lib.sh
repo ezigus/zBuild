@@ -32,6 +32,8 @@ mkdir -p "$ARTIFACT_DIR"
 export ZBUILD_ARTIFACT_DIR="$ARTIFACT_DIR"
 
 # ─── Source plugin under test ─────────────────────────────────────────────────
+# The stage its code runs as (ADR-078): its stage file gives the id prefix.
+export ZBUILD_CURRENT_STAGE=intake
 # shellcheck source=../../../../plugins/agent/intake/plugin.sh
 source "$PLUGIN_DIR/plugin.sh"
 

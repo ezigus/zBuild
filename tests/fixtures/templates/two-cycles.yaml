@@ -16,7 +16,6 @@ flow:
   - pr
 
 intake:
-  roles: [intake]
 
 
 design_impact_cycle:
@@ -38,16 +37,11 @@ build_review_cycle:
   on_max: continue
 
 design:
-  roles: [designer]
 
 impact:
-  roles: [impact_analyzer]
 
 build:
-  roles: [builder]
 
 review-aggregator:
-  roles: [review_aggregator]
 
 pr:
-  roles: [pr]

@@ -83,7 +83,7 @@ print_test_section "F3-F5: what the next stage is shown"
     source "$REPO_ROOT/core/pipeline/input-resolve.sh"
     # The producer index, as the engine resolves it for a dispatch of design.
     idx="$(_inputs_resolve_stage design "$REPO_ROOT/plugins" "$sd")"
-    b=""; stage_blocks_write_v b design "$sd" "$REPO_ROOT/plugins/agent/design/manifest.yaml" "$REPO_ROOT/plugins" "$idx" "$TEST_TEMP_DIR" >/dev/null 2>&1
+    b=""; stage_blocks_write_v b design "$sd" "$REPO_ROOT/config/stages/design.yaml" "$REPO_ROOT/plugins" "$idx" "$TEST_TEMP_DIR" >/dev/null 2>&1
     full="$(cat "$b/previous-work.md" 2>/dev/null)"; fresh="$(cat "$b/previous-work-fresh.md" 2>/dev/null)"
     echo "F5c|$(tr '\n' '~' <<< "$full")"
     echo "F4b|$([[ "$full" == *"### design"* ]] && echo full-has)|$([[ "$fresh" == *"### design"* ]] && echo fresh-has)|$([[ "$fresh" == *"FIX IN DESIGN"* ]] && echo fresh-finding)"

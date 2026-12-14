@@ -1,6 +1,6 @@
 # ADR-019: Review Fail-Closed on Unknown or Failed Tests
 
-**Status:** Accepted
+**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone).
 **Date:** 2026-05-30
 **Issue:** #485
 **Related:** ADR-013 (canonical stage list), ADR-018 (stage invocation modes),
@@ -429,3 +429,7 @@ whose state is written by the engine's own loop writers through
 `zb_engine_loop_state`; `scripts/lib/lint-test-engine-state.sh` (tested by
 `tests/unit/lint-test-engine-state-test.sh`) refuses a test that writes
 `cycle_iterations` by hand.
+
+## Amendment 2026-12-13 (ADR-078: stage files)
+
+Templates name stages: a stage's code is found through its stage file's `runs:` (`config/stages/<stage>.yaml`), and a plugin a stage runs gives no `provides.role` (ADR-078 §2, §3). The `roles:` lists and the `provides.role` bindings shown above are history; a template that gives `roles:` is refused.

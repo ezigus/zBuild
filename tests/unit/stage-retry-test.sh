@@ -63,18 +63,13 @@ flow:
   - plain
   - twice
 plain:
-  roles: [flaky]
 twice:
-  roles: [flaky]
   retry: 2
 huge:
-  roles: [flaky]
   retry: 9
 word:
-  roles: [flaky]
   retry: lots
 never:
-  roles: [flaky]
   retry: 0
 YAML
 load_template "$TPL" >/dev/null 2>&1
@@ -103,6 +98,8 @@ outputs:
     type: text
     required: false
 MF
+# Each stage the tests dispatch runs flaky (ADR-078).
+for _st in plain twice huge word never; do zb_test_stage_of "$P/manifest.yaml" "$_st"; done
 cat > "$P/plugin.sh" <<'PL'
 flaky_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
@@ -199,6 +196,7 @@ rm -f "$_wu"
 O="$TEST_TEMP_DIR/plugins/agent/outer"; mkdir -p "$O"
 sed -e 's/^id: flaky/id: outer/' -e 's/flaky_run/outer_run/' -e 's/role: flaky/role: outer/' \
     -e 's/flaky-result/outer-result/' -e 's/flaky_result/outer_result/' "$P/manifest.yaml" > "$O/manifest.yaml"
+    zb_test_stage_of "$O/manifest.yaml"
 cat > "$O/plugin.sh" <<PL
 outer_run() {
     plugin_hook_call "$P" run plain "\$2" >/dev/null 2>&1
@@ -226,10 +224,11 @@ outputs:
   - id: answers
     path: "${artifact_dir}/coder-answers.json"
 MF
+zb_test_stage_of "$C/manifest.yaml"
 REPO="$(setup_git_temp_repo "stage-retry-coder")"
 export ZBUILD_REPO_ROOT="$REPO"
 _coder_try() {
-    local before; before="$(attempt_outputs_fingerprint "$C" "$S/pipeline-state.json")"
+    local before; before="$(attempt_outputs_fingerprint "$C" "$S/pipeline-state.json" "" coder)"
     eval "$1"
     attempt_archive_outputs "$C" "$S/pipeline-state.json" coder 1 "$before" >/dev/null 2>&1
 }

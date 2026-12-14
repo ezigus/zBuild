@@ -22,12 +22,10 @@ _zb_reader_map_build() {
     _ZB_READER_MAP_BUILT=1
     local root m rs k p
     declare -F zb_manifest_readers_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/manifest-records.sh"
-    # The engine's plugins: a snapshot of the libraries (self-grading) is not
-    # beside them, so the bootstrapped engine root comes first.
-    root="${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_PLUGIN_ROOT:+$_ZBUILD_PLUGIN_ROOT/plugins}}"
-    root="${root:-${_ZBUILD_ROOT:+$_ZBUILD_ROOT/plugins}}"
-    root="${root:-${BASH_SOURCE[0]%/*}/../../plugins}"
-    for m in "$root"/*/*/manifest.yaml; do
+    # ADR-078: the stages declare their readers, in their stage files.
+    declare -F zb_stages_root_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/stages-root.sh"
+    zb_stages_root_v root
+    for m in "$root"/*.yaml; do
         [[ -f "$m" ]] || continue
         rs=""; zb_manifest_readers_v rs "$m" || continue
         while read -r _ k p; do

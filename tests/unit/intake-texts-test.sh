@@ -106,7 +106,7 @@ assert_eq "[IT4] written again unchanged: nothing changes" "0|same" "$_rc|$([[ "
 # ── IT6 ──────────────────────────────────────────────────────────────────────
 # shellcheck source=../../scripts/lib/manifest-records.sh
 source "$REPO_ROOT/scripts/lib/manifest-records.sh"
-_M="$REPO_ROOT/plugins/agent/intake/manifest.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
+_M="$REPO_ROOT/config/stages/intake.yaml"; _cr=""; zb_manifest_records_v _cr "$_M" creates
 declare -A _dv=(); zb_manifest_records_decl_v _dv "$_M"
 assert_eq "[IT6] intake creates requirements, issue texts and findings" "requirement issue-text finding" "$_cr"
 assert_eq "[IT6] ...declares a body and a question, and no comment type" "yes|yes|no" \

@@ -49,9 +49,7 @@ design_loop:
   on_max: halt
 
 design:
-  roles: [designer]
 impact:
-  roles: [impact]
 EOF
 # The stub records what each member sees; every member passes.
 # shellcheck disable=SC2329  # called by the orchestrator

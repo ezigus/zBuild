@@ -234,7 +234,7 @@ assert_eq "[#2142] the probe leaves no ZBUILD_NEGCTL_TIMING_LOG behind in the ca
 # Declared inputs are retired (ADR-055 §1, amended 2026-10-12): build reads
 # test_timing from the index of every stage's latest output, undeclared.
 assert_eq "[#2142] build declares no inputs: — test_timing comes from the index of every output" "" \
-    "$(grep -E '^inputs:' "$REPO_ROOT/plugins/agent/build/manifest.yaml" || true)"
+    "$(grep -E '^inputs:' "$REPO_ROOT/config/stages/build.yaml" || true)"
 
 cleanup_test_env
 

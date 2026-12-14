@@ -2,7 +2,8 @@
 # tests/unit/write-boundary-window-test.sh
 # Unit tests for the write-boundary SWEEP WINDOW (#1956, from #1953).
 #
-# SPEC-6[change]: the marker is keyed on stage and map element, so concurrent
+# SPEC-6[change]: the marker is keyed on the stage (a map's members are stages
+#                 of their own, ADR-078), so concurrent
 #                 dispatches sharing a state file do not share a window.
 # SPEC-7[change]: a sibling dispatch does not move this dispatch's window.
 # SPEC-8[guard]:  a plain single dispatch is still caught, and an unkeyed marker
@@ -117,7 +118,7 @@ assert_eq "[SPEC-9] write_boundary_mark leaves a window every later write falls 
 # ─── SPEC-6/7/8: one sweep window per dispatch, not per run ─────────────────
 # The window was a single file named from the state dir alone, and mark
 # RE-STAMPS it. Teardown dispatches nested cleanups from inside its own run,
-# `map:` emits a work unit per element and parallel members one per member —
+# `map:` emits a work unit per member stage and parallel one per member —
 # all against the same state file — so a sibling's mark moved the window past
 # writes that had already happened and they stopped being visible.
 # runner.sh:2543-2552 keyed the throttle marker per stage for this exact reason
@@ -127,30 +128,30 @@ _KEY_JOB="$TEST_TEMP_DIR/state/runs/keyed"
 mkdir -p "$_KEY_JOB/runtime"
 _KEY_SF="$_KEY_JOB/pipeline-state.json"; echo '{}' > "$_KEY_SF"
 
-write_boundary_mark "$_KEY_SF" "stage-alpha" ""
-write_boundary_mark "$_KEY_SF" "stage-beta" ""
+write_boundary_mark "$_KEY_SF" "stage-alpha"
+write_boundary_mark "$_KEY_SF" "stage-beta"
 _key_count="$(find "$_KEY_JOB/runtime" -maxdepth 1 -name 'write-boundary*.marker' | wc -l | tr -d ' ')"
 assert_eq "[SPEC-6] two stages against one state file get two distinct windows" \
     "2" "$_key_count"
 
-# A map element is part of the identity too — parallel members share a stage.
-write_boundary_mark "$_KEY_SF" "stage-alpha" "element-1"
-write_boundary_mark "$_KEY_SF" "stage-alpha" "element-2"
+# Two members of one map are two stages: each its own window.
+write_boundary_mark "$_KEY_SF" "lens-correctness"
+write_boundary_mark "$_KEY_SF" "lens-scope"
 _key_count2="$(find "$_KEY_JOB/runtime" -maxdepth 1 -name 'write-boundary*.marker' | wc -l | tr -d ' ')"
-assert_eq "[SPEC-6] map elements of one stage get their own windows" \
+assert_eq "[SPEC-6] two members of one map get their own windows" \
     "4" "$_key_count2"
 
 # SPEC-7: the sibling's mark must not move this dispatch's window. Compared by
 # mtime, which is the property the sweep actually depends on.
-_alpha_marker="$(_wb_marker_path "$_KEY_JOB" "stage-alpha" "" 2>/dev/null || true)"
+_alpha_marker="$(_wb_marker_path "$_KEY_JOB" "stage-alpha" 2>/dev/null || true)"
 # NON-VACUITY: with no keying the path resolves to nothing, both stat calls fail,
 # and the comparison below is "" == "" — a pass that proves nothing.
 assert_file_exists "[SPEC-7] the keyed window this dispatch owns exists" "$_alpha_marker"
 _alpha_before="$(python3 -c "import os,sys;print(os.stat(sys.argv[1]).st_mtime_ns)" "$_alpha_marker" 2>/dev/null || echo none)"
 assert_eq "[SPEC-7] that window has a readable timestamp to compare" \
     "0" "$([[ "$_alpha_before" == none ]] && echo 1 || echo 0)"
-write_boundary_mark "$_KEY_SF" "stage-beta" ""
-write_boundary_mark "$_KEY_SF" "stage-alpha" "element-9"
+write_boundary_mark "$_KEY_SF" "stage-beta"
+write_boundary_mark "$_KEY_SF" "lens-red-team"
 _alpha_after="$(python3 -c "import os,sys;print(os.stat(sys.argv[1]).st_mtime_ns)" "$_alpha_marker" 2>/dev/null || echo none)"
 assert_eq "[SPEC-7] a sibling dispatch does not move this dispatch's window" \
     "$_alpha_before" "$_alpha_after"
@@ -161,9 +162,9 @@ assert_eq "[SPEC-7] a sibling dispatch does not move this dispatch's window" \
 _KEY_SF2="$TEST_TEMP_DIR/state/runs/keyed2/pipeline-state.json"
 mkdir -p "$(dirname "$_KEY_SF2")/runtime" "$(dirname "$_KEY_SF2")/artifacts"
 echo '{}' > "$_KEY_SF2"
-write_boundary_mark "$_KEY_SF2" "solo-stage" ""
+write_boundary_mark "$_KEY_SF2" "solo-stage"
 assert_file_exists "[SPEC-8] mark and check agree on the keyed marker path" \
-    "$(_wb_marker_path "$(dirname "$_KEY_SF2")" "solo-stage" "")"
+    "$(_wb_marker_path "$(dirname "$_KEY_SF2")" "solo-stage")"
 
 # GUARD: a marker left by an older engine (unkeyed name) must still be swept
 # rather than silently skipped mid-upgrade.

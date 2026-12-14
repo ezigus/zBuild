@@ -68,7 +68,7 @@ _rl_context_section_v() {
     _rcs_t="$(printf '%s' "$_rcs_t" | _zbuild_sanitize_for_llm)"
     if (( ${#_rcs_t} > _RL_CONTEXT_INLINE_MAX )); then
         _rcs_d="${ZBUILD_STAGE_SCRATCH:-}"; [[ -n "$_rcs_d" ]] || zbuild_engine_tmpdir_v _rcs_d
-        _rcs_f="$_rcs_d/lens-${ZBUILD_REVIEW_LENS_ID:-${lens:-lens}}-context-$4.md" _rcs_raw="$_rcs_d/.lens-context-$4.raw"
+        _rcs_f="$_rcs_d/lens-${lens:-lens}-context-$4.md" _rcs_raw="$_rcs_d/.lens-context-$4.raw"
         if printf '%s\n' "$_rcs_t" > "$_rcs_raw" 2>/dev/null \
             && apply_scope_redaction "$_rcs_raw" "$_rcs_f" "" "" 0 >/dev/null 2>&1; then
             rm -f "$_rcs_raw" 2>/dev/null

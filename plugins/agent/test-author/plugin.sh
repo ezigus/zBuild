@@ -122,7 +122,7 @@ _ta_drop_stale_tags() {
 }
 
 # #2574 (ADR-068 §5): the code its findings' ids take (TAFND).
-_TA_MANIFEST="${BASH_SOURCE[0]%/*}/manifest.yaml"; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
+_TA_MANIFEST=""; zb_stage_file_v _TA_MANIFEST; _TA_FCODE=""; zb_finding_code_v _TA_FCODE "$_TA_MANIFEST"
 
 # ─── test_author_run <stage_id> <state_file> [resolved_inputs] ───────────────
 # ADR-054 §4: rc is binary. rc=0 = "my result file is on disk"; rc=1 = "I

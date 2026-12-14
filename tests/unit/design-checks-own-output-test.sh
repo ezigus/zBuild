@@ -34,6 +34,7 @@ setup_test_env "design-checks-own-output"
 
 export ZBUILD_RUN_ID="design-checks-own-output" ZBUILD_STAGE_TRY=1
 # shellcheck source=../../plugins/agent/design/plugin.sh
+export ZBUILD_CURRENT_STAGE=design   # the stage its code runs as (ADR-078)
 source "$REPO_ROOT/plugins/agent/design/plugin.sh"
 set +e
 

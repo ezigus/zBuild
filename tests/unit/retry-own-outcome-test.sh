@@ -43,7 +43,6 @@ defaults:
 flow:
   - ans
 ans:
-  roles: [answerer]
   retry: 2
 YAML
 load_template "$TPL" >/dev/null 2>&1
@@ -73,6 +72,7 @@ outputs:
     type: text
     required: false
 MF
+zb_test_stage_of "$P/manifest.yaml" ans   # the stage the test dispatches (ADR-078)
 cat > "$P/plugin.sh" <<'PL'
 answerer_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
