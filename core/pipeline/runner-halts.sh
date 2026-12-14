@@ -216,6 +216,14 @@ _runner_run_end() {
     if ! zb_run_open_v _run_open "${ZBUILD_PLUGINS_ROOT:-$_ZBUILD_ROOT/plugins}" "$state_dir"; then
         _run_open="${_ZB_LOOP_WAITS_WHY:-the records cannot be read}"
     fi
+    # A stage that broke (it failed, or its last try's output could not be
+    # used) is no pass, whatever the records say (the one failed rule; S19).
+    local _broke=""
+    _broke="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
+        | [($s | keys[]), ($v | keys[])] | unique[]
+        | if $s[.] == "failed" then "\(.) did not finish (failed)"
+          elif $v[.] == "error" then "\(.)'"'"'s output could not be used (error)" else empty end' "$state_file" 2>/dev/null)" || true
+    [[ -z "$_broke" ]] || _run_open+="${_run_open:+$'\n'}$_broke"
     _runner_compute_final_status "$_run_open" _final_status
     if [[ "$_final_status" == "failed" ]]; then
         _runner_end_open_reason_v _ro_why "$_run_open"; [[ -z "$_ro_why" ]] || _RUNNER_END_REASON="$_ro_why"
