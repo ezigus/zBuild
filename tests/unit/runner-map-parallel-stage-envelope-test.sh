@@ -1,20 +1,16 @@
 #!/usr/bin/env bash
-# Unit: core/pipeline/runner.sh — parallel:/map: stage envelope (ADR-039, ADR-047 §2)
+# Unit: core/pipeline/runner.sh — the map: stage envelope (ADR-047 §2)
 #
 # Verifies that the top-level dispatch loop in runner.sh emits stage.start /
 # stage.complete, exports ZBUILD_CURRENT_STAGE, and writes stage_statuses /
-# stage_verdicts for parallel: and map: dispatch units — behavior the baseline
+# stage_verdicts for map: dispatch units — behavior the baseline
 # runner lacked entirely. Each [SPEC-n] assertion greps the actual runner.sh
 # function body for the specific call added by this change; any assertion that
 # names a variable unique to its dispatch arm (_pg_id vs _mg_id) cannot match
 # any pre-existing code, so all 10 fail at the merge-base baseline.
 #
 # SPECs (all CHANGE — absent at baseline):
-#   SPEC-1          parallel: arm emits stage.start
-#   SPEC-2          parallel: arm emits stage.complete
-#   SPEC-3          parallel: arm writes stage_statuses[id]=complete
-#   SPEC-4          parallel: arm writes stage_verdicts[id]=pass
-#   SPEC-5          parallel: arm exports ZBUILD_CURRENT_STAGE=id
+#   SPEC-1–5        the parallel: arm — gone with the parallel group (ADR-078 §6)
 #   SPEC-6          map: arm emits stage.start
 #   SPEC-7          map: arm emits stage.complete
 #   SPEC-8          map: arm writes stage_statuses[id]=complete
@@ -31,7 +27,7 @@ RUNNER_SH="$REPO_ROOT/core/pipeline/runner.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "runner — parallel:/map: stage envelope (ADR-039, ADR-047 §2)"
+print_test_header "runner — map: stage envelope (ADR-047 §2)"
 setup_test_env "runner-map-parallel-stage-envelope"
 
 # ═══════════════════════════════════════════════════════════════════════════════
@@ -47,27 +43,6 @@ setup_test_env "runner-map-parallel-stage-envelope"
 MAP_ARM=$(awk '/[[:space:]]map:\*\)/{found=1; count=0} found{print; count++; if(count>=128){exit}}' \
     "$RUNNER_SH" 2>/dev/null || true)
 
-print_test_section "1–5: parallel: arm envelope"
-
-# SPEC-1
-pg_start_hit=$(grep -cF 'eb_emit_event "stage.start" "stage=$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_start_hit=0
-assert_eq "[SPEC-1] parallel: dispatch arm emits stage.start" "1" "$pg_start_hit"
-
-# SPEC-2
-pg_complete_hit=$(grep -cF 'eb_emit_event "stage.complete" "stage=$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_complete_hit=0
-assert_eq "[SPEC-2] parallel: dispatch arm emits stage.complete" "1" "$pg_complete_hit"
-
-# SPEC-3 — pattern is arm-unique: map: arm uses $_mg_id, so this only matches parallel: arm
-pg_update_hit=$(grep -cF '_update_stage_status "$state_file" "$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_update_hit=0
-assert_eq "[SPEC-3] parallel: dispatch arm writes stage_statuses[id]=complete" "1" "$pg_update_hit"
-
-# SPEC-4 — same uniqueness: $_pg_id only appears in the parallel: arm for verdict calls
-pg_verdict_hit=$(grep -cF '_zbuild_state_set_stage_verdict "$state_file" "$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_verdict_hit=0
-assert_eq "[SPEC-4] parallel: dispatch arm writes stage_verdicts[id]=pass" "1" "$pg_verdict_hit"
-
-# SPEC-5
-pg_stage_var_hit=$(grep -cF 'export ZBUILD_CURRENT_STAGE="$_pg_id"' "$RUNNER_SH" 2>/dev/null) || pg_stage_var_hit=0
-assert_eq "[SPEC-5] parallel: dispatch arm exports ZBUILD_CURRENT_STAGE=id" "1" "$pg_stage_var_hit"
 
 print_test_section "6–10: map: arm envelope"
 
@@ -130,7 +105,7 @@ assert_eq "[#1753/SPEC-4] map arm: return 1 inside the not-passed block" "1" "$s
 # Starts at the group's own rc check, after its complete event — not the
 # orch_spawn check above it, whose code needs variables this harness lacks.
 _spec4_rc_onward=$(awk '
-    /parallel\.group\.complete/{seen=1}
+    /map\.group\.complete/{seen=1}
     seen && /if \[\[.*_rc.*-ne.*0/{start=1}
     start{print}
     start && /_update_stage_status.*_mg_id.*complete/{exit}
@@ -199,7 +174,7 @@ _spec4_run false "1 of 6 lenses did not pass: correctness (timed_out)" "1 of 6 l
 assert_contains "[#2611/R5] blocking: false → the group completes though a member did not pass" "$(cat "$_spec4_log")" "status complete"
 # Static: the source passes _map_group_verdict to the event; M4 tests what it returns.
 assert_contains "[#1753/R3] the group's complete event is emitted with _map_group_verdict (source check)" \
-    "$(grep -A2 'parallel.group.complete' <<< "$MAP_ARM")" '_map_group_verdict'
+    "$(grep -A2 'map.group.complete' <<< "$MAP_ARM")" '_map_group_verdict'
 
 # ═══════════════════════════════════════════════════════════════════════════════
 # Part 2 — behavioral: state helpers write the expected values to a real JSON

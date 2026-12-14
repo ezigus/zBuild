@@ -1,6 +1,6 @@
 # ADR-054: Stage Contract
 
-**Status:** Accepted (2026-08-09); amended 2026-12-12 (audit C2, §4: a stage outside any loop ends the run when it failed by the records; §6a: progress is records, answers or files, and a finished try with a finding waiting on it is run again — ADR-077); amended 2026-12-10 (#2679 follow-up, §6a: a try that changed nothing hands nothing on); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree)
+**Status:** Accepted (2026-08-09); amended 2026-12-12 (audit C2, §4: a stage outside any loop ends the run when it failed by the records; §6a: progress is records, answers or files, and a finished try with a finding waiting on it is run again — ADR-077); amended 2026-12-10 (#2679 follow-up, §6a: a try that changed nothing hands nothing on); amended 2026-11-26 (#2627, §6a: a done after an earlier try's change stands); amended 2026-11-26 (#2616, §6: a flow with no loop names a stage's stop as a loop does); amended 2026-11-24 (#2607: §6 a loop member's stop is named and cleaned); amended 2026-11-24 (#2605: §6a the test stage's copies have their own git); amended 2026-11-22 (#2586: §6a progress is a change to the repository's tracked files); amended 2026-11-20 (#2573: one shared, forgiving reader of test output); amended 2026-11-18 (#2563: the run watchdog signals only the runner's own tree); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-08-09
 **Issue:** #1820
 **Amended:** 2026-11-08 (#2493) — §7: a signal that arrives while a signal handler runs is ignored, never handled inside it (Amendment at the end).
@@ -620,7 +620,7 @@ TERM handler is normal: `timeout` sends two, and the run's and a stage's watchdo
 - **On every bash, the `:` trap left the EXIT trap's own subshells and command substitutions on the default TERM,**
   so a TERM to the group ended them part-way, and an always-run stage could die before its subshell set its trap.
 - **Every INT/TERM handler ignores INT and TERM as its first step:** the run's handler, its EXIT trap, the cycle's,
-  the parallel group's, the model loop's and a stage's signal guard.
+  the model loop's and a stage's signal guard (the parallel group's went with it, ADR-078 §6).
 - **An always-run stage takes the default TERM back only once it leads its own group,** so its limit can stop it,
   and a TERM to the run's group in between cannot end it (with TERM trapped in its subshell, the stage's job took the
   default at its fork, before it had its own group: release was lost in 86 of 1,930 storm runs on Ubuntu). That
@@ -819,7 +819,7 @@ A flow with no loop runs on the runner's linear path, which ended every stop as 
 
 - §6a amendment 2026-11-14 (#1769: zero files changed is said however the call ended; the end-reason comment lists exactly the values) → `tests/unit/build-discrepancy-warn-inside-banner-test.sh` [#1769] cases; `tests/unit/route-loop-terminated-reasons-test.sh` DSEND-1
 
-- §7 amendment 2026-11-08 (#2493: a signal that arrives while a handler runs is ignored) → `tests/integration/teardown-repeat-signal-test.sh` T3–T5 (TERM every 10 ms to the run's group: the run still ends rc 1, release (T4a) and persist (T4b) run, the stage is not run again); `tests/unit/signal-handler-hold-test.sh` H1–H4 (each handler runs once when its first step TERMs its own shell)
+- §7 amendment 2026-11-08 (#2493: a signal that arrives while a handler runs is ignored) → `tests/integration/teardown-repeat-signal-test.sh` T3–T5 (TERM every 10 ms to the run's group: the run still ends rc 1, release (T4a) and persist (T4b) run, the stage is not run again); `tests/unit/signal-handler-hold-test.sh` H1, H3, H4 (each handler runs once when its first step TERMs its own shell)
 
 - §7 amendment 2026-11-08 (#2489: a stop does not wait on a child it has just stopped) → `tests/unit/stage-stop-on-signal-test.sh` S11 (a trap that stops a bounded stage and exits ends within 1 s, 20 times in a row)
 

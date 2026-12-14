@@ -11,7 +11,7 @@
 # TERM first. Here each one's first step sends its own shell a TERM.
 #
 # H1 the cycle's handler runs once
-# H2 the parallel group's handler runs once
+# (H2, the parallel group's handler, went with the group: ADR-078 §6)
 # H3 the model loop's handler runs once
 # H4 a stage's signal guard runs its callback once
 set -uo pipefail
@@ -48,14 +48,6 @@ assert_eq "[H1] the cycle's handler runs once" "1" "$(_entries '
     source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
     '"$_REPEAT"'
     _cycle_install_traps; kill -TERM "$BASHPID"; sleep 0.5')"
-
-print_test_section "H2: the parallel group's handler"
-assert_eq "[H2] the parallel group's handler runs once" "1" "$(_entries '
-    source "$REPO_ROOT/core/event-bus/event-bus.sh"
-    source "$REPO_ROOT/core/plugin-registry/registry.sh"
-    source "$REPO_ROOT/core/pipeline/cycle-orchestrator.sh"
-    '"$_REPEAT"'
-    _parallel_install_traps; kill -TERM "$BASHPID"; sleep 0.5')"
 
 print_test_section "H3: the model loop's handler"
 assert_eq "[H3] the model loop's handler runs once" "1" "$(_entries '

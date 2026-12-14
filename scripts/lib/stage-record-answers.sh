@@ -69,19 +69,21 @@ zb_stage_msg_v() {
     (( _zo )) || _zsm_fl+=("$_own")
     _zsm_f=("${_zsm_fl[@]}")
     _ZB_ABOUT_WHY=""
-    # Nothing of its own, no kind it sees, nothing besides, and no finding or
+    # Nothing of its own, no record of a kind it sees (compact JSON:
+    # "kind":"<kind>"), nothing besides, and no finding or
     # answer in any file naming a kind it creates (compact JSON: "fix":"<kinds>")
     # or one no stage of the run creates (that goes by what it is about): nothing
     # to carry or owe, made here with no jq (ADR-065). A file that is not whole
     # JSON — empty, or not ending as it began — goes to the view, which names it.
-    if [[ ! -s "$_own" && -z "${_sees// }" && -z "${6:-}" && "$_by" =~ ^[a-z0-9_-]+$ ]]; then
+    if [[ ! -s "$_own" && -z "${6:-}" && "$_by" =~ ^[a-z0-9_-]+$ ]]; then
         local _zc _zf _zr _zk _zx _zany=0 _cr=""
         zb_manifest_records_v _cr "$_man" creates 2>/dev/null || _cr=""
         for _zf in "${_zsm_fl[@]}"; do
             [[ "$_zf" == "$_own" ]] && continue
             _zc=""; IFS= read -r -d '' _zc < "$_zf" || true
             _zx="${_zc%"${_zc##*[![:space:]]}"}"
-            [[ "$_zx" == '{"schema":'*'}' ]] || { _zany=1; break; }
+            [[ "$_zx" == '{"schema":2,'*'}' ]] || { _zany=1; break; }
+            for _zk in $_sees; do [[ "$_zc" == *"\"kind\":\"$_zk\""* ]] && { _zany=1; break 2; }; done
             [[ "$_zc" == *'"fix":"'* ]] || continue
             # Split once on each fix (one pass, no process): each part after
             # the first begins with that fix's kinds.

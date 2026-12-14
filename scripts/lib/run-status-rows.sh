@@ -43,8 +43,8 @@ rsc_rows_json() {
           elif $t == "pipeline.claim.acquired" then
             # ADR-005 §2: who holds the claim on the issue, once the run has it.
             .header.holder = ($d.holder // "")
-          elif ($t == "plugin.run.start" or $t == "parallel.group.start") and $seq != "" then
-            (if $t == "parallel.group.start" then .groups[$seq] = true else . end)
+          elif ($t == "plugin.run.start" or $t == "map.group.start") and $seq != "" then
+            (if $t == "map.group.start" then .groups[$seq] = true else . end)
             | cur(.; $seq) as $ck
             | if .next_try[$seq] != null and .rows[$ck].verdict != null then
               # The engine ran the stage again: this try has its own row.
@@ -98,9 +98,9 @@ rsc_rows_json() {
           elif $t == "cycle.member.dispatch.complete" then
             (if $seq != "" and .rows[cur(.; $seq)] != null then cur(.; $seq) else open_for(.; ($d.member // "")) end) as $k
             | close($k; $e; {verdict: ($d.verdict // "unknown"), rc: $d.rc, status: $d.status, disposition: $d.disposition})
-          elif $t == "parallel.group.complete" and $seq != "" and .rows[$seq] != null then
+          elif $t == "map.group.complete" and $seq != "" and .rows[$seq] != null then
             close($seq; $e; {verdict: ($d.verdict // "pass")})
-          elif $t == "parallel.member.dispatch.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
+          elif $t == "map.member.dispatch.complete" and $seq != "" and .rows[cur(.; $seq)] != null then
             # A map member: its own name, outcome and summary (ADR-064 §4). It
             # ended when its run did, not when the group was summed up.
             cur(.; $seq) as $k

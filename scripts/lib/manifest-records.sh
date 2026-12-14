@@ -176,6 +176,12 @@ zb_manifest_records_check() {
             [[ -f "$_root/config/records/$_w.json" ]] && continue
             printf '%s: records: %s is not a kind of config/records\n' "$_rel" "$_w"; _bad=1
         done
+        # A finding is never seen (ADR-077 amended, #2737): it reaches the stages it
+        # is meant for, and its raiser; seeing a kind is owing each a status.
+        for _w in $_se; do
+            [[ "$(jq -r '.fields.about.holds // ""' "$_root/config/records/$_w.json" 2>/dev/null)" == id ]] || continue
+            printf '%s: records: sees %s, whose records are about another record: they reach the stages they are meant for, never by sees\n' "$_rel" "$_w"; _bad=1
+        done
         if [[ -n "$_cr" ]]; then
             [[ "$_pre" == 1 ]] || { printf '%s: creates records but has no id_prefix\n' "$_rel"; _bad=1; }
             [[ "$_rout" == 1 ]] || { printf '%s: creates records but declares no output of type records.json@2\n' "$_rel"; _bad=1; }

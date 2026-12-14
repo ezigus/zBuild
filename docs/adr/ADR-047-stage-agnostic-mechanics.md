@@ -48,7 +48,6 @@ The mechanics enumerate exactly four composition operators, and nothing else:
 
 - **`leaf`** — a single dispatched stage.
 - **`sequence`** — implicit `flow:` order.
-- **`parallel`** — a `type: parallel` group (ADR-039).
 - **`cycle`** — a `type: cycle` group with convergence (ADR-021/045).
 
 Flow *decisions* these operators make — `exit_when` convergence, `route_back`, parallel

@@ -50,7 +50,7 @@ _ia_hold() {
         zb_stage_index_records_v _rf "${_IA_ART:-}" || { _ZB_REC_HOLD_WHY="$_ZB_ABOUT_WHY"; return 2; }
     fi
     zb_stage_about_load || { _ZB_REC_HOLD_WHY="a records reader cannot be loaded"; return 2; }
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -rn --arg reqs "$_IA_REQS" --arg lims "$_IA_LIMS" --slurpfile f "$_src" "$ZB_REC_JQ$ZB_ABOUT_MAP_JQ$_ZB_REC_HOLD_JQ$ZB_REQUIREMENT_JQ"'
         input as $in | ([inputs] | about_map) as $am | $in
         | ($reqs | split(" ") | map(select(. != ""))) as $rq
         | ($lims | split(" ") | map(select(. != ""))) as $lm
@@ -59,6 +59,9 @@ _ia_hold() {
         | [$doc.records[]? | select(rec_isfinding)] as $mine
         | reduce .[] as $o ({ops: [], hard: [], held: {}, about: {}, quotes: [], claims: [], said: {unasked: [], questions: []}};
             if $o.op == "answer" and ($o | rec_isfinding) then .ops += [$o]
+            # Its status on a record of another kind it sees, the change (#2737,
+            # ADR-077 amended): the reader took only a word that kind answers with.
+            elif $o.op == "answer" and ($o | rq | not) then .ops += [$o]
             elif $o.op == "answer" then
               if ($shown | index($o.id)) == null then .hard += ["line \($o.line): \($o.id) is not a requirement or limit shown to you: answer only those, holds or a finding about it"]
               elif $o.state != "holds" then .hard += ["line \($o.line): \($o.id) is answered \($o.state): a requirement or limit the change meets is holds; one it does not is a finding of yours about it"]

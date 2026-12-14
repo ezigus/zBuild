@@ -1,6 +1,6 @@
 # ADR-013: Canonical Stage List
 
-**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone).
+**Status:** Accepted; amended 2026-12-13 (ADR-078: templates name stages; roles gone); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-05-27
 **Amended:** 2026-07-03 (#1218, ADR-046) — `design-gate` added to the canonical stage list
 between `design` and `impact` (a T0 `kind: tool`, `convergence: gate` PRE-build structural

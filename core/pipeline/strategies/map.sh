@@ -14,8 +14,7 @@ source "${_ZBUILD_STRATEGIES_DIR_MAP}/common.sh"
 # ─── _strategy_map_resolve_max ───────────────────────────────────────────────
 # Resolves the max_parallel concurrency cap for a map group.
 # Input: raw max value from template (_TPL_MAP_MAX_<gid>), e.g. "4", "auto", "".
-# Mirrors _parallel_resolve_max (parallel-orchestrator.sh) EXACTLY so map and
-# parallel groups agree on the cap and its fail-safe:
+# The cap and its fail-safe:
 #   - explicit positive integer  → used as-is (then capped at _PARALLEL_MAX_JOBS_CAP)
 #   - "auto" / empty             → ZBUILD_PARALLEL_JOBS env override, else CPU count
 #   - ANYTHING else (non-numeric typo, "0", negative) → CLAMPED TO 1 (fail-safe).
@@ -280,15 +279,12 @@ _strategy_run_map() {
 
     # #1312: on_member_error=collect (default) — propagate failure outward (group
     # fails if any element failed). runner.sh's strategy: map/map:* call sites rely
-    # on this default. on_member_error=continue mirrors parallel_group_run: all
+    # on this default. on_member_error=continue: all
     # elements run regardless of failures; group returns 0 even on partial/all-fail.
     #
     # #1312 (Copilot): unknown on_member_error values are NOT validated — they fall
-    # through to the collect branch below (the more CONSERVATIVE default). This
-    # matches parallel_group_run, which also does not validate: it only special-cases
-    # its recognised enum (`== "collect"`) and treats anything else as its own safe
-    # default (parallel-orchestrator.sh:317). Neither path fails loud on a typo. Map
-    # deliberately picks collect (not continue) as the fall-through so a typo cannot
+    # through to the collect branch below (the more CONSERVATIVE default); it
+    # does not fail loud on a typo. Map deliberately picks collect (not continue) as the fall-through so a typo cannot
     # accidentally make a group non-blocking — safer to over-report than to swallow
     # a failure. (parallel defaults empty→continue; map defaults empty→collect per
     # its strategy: call-site contract, but both fall through to their safe default.)

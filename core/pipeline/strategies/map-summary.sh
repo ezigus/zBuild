@@ -23,7 +23,8 @@ declare -F _inputs_stage_manifest_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%
 # A member the group's wait stopped (_ZB_MAP_WAIT_TIMED_OUT), or the stage's own
 # limit (its marker), and that recorded only a signal or nothing, is timed_out.
 # Each member's row on the status comment is closed with its own outcome and
-# what it reported (parallel.member.dispatch.complete under its seq).
+# what it reported (map.member.dispatch.complete under its seq), and the run's
+# log has one line for it.
 _map_write_summary() {
     local stage="$1" state_file="$2" n="$3"; shift 3
     local -a elems=("${@:1:$n}")
@@ -68,10 +69,16 @@ _map_write_summary() {
         [[ "$outcome" == pass || "$outcome" == fail ]] || unfinished+=("${elems[$i]} (${outcome})")
         line="- ${elems[$i]}: $outcome${reason:+ — $reason}"
         body+="$line"$'\n'
+        # One line per member on the run's log, in the status row's words
+        # (audit C4): finished, or its own word and why (ADR-078 §6).
+        local _ml
+        if [[ "$outcome" == pass || "$outcome" == fail ]]; then _ml="✓ ${elems[$i]} — finished"
+        else _ml="✗ ${elems[$i]} — $outcome${reason:+: $reason}"; fi
+        printf '%s\n' "$_ml" >&"${ZBUILD_STAGE_IO_FD:-2}" || true
         if [[ -n "${ZBUILD_SEQ_PREFIX:-}" ]]; then
             sum=""; [[ -n "$_sf" ]] && _registry_resolve_output_path_v sum "$(_map_summary_raw "$_sf")" "$state_dir" "$art"
             ZBUILD_STAGE_IO_SEQ_LABEL="${ZBUILD_SEQ_PREFIX}.$(( i + 1 ))" \
-                eb_emit_event "parallel.member.dispatch.complete" "group=$stage" \
+                eb_emit_event "map.member.dispatch.complete" "group=$stage" \
                 "member=${elems[$i]}" "verdict=$outcome" "reason=$reason" \
                 "summary_path=$sum" "result_path=$res" 2>/dev/null || true
         fi

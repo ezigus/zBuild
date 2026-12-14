@@ -28,7 +28,7 @@ takes:
 records:
   creates: [requirement, issue-text, finding]
   reader: lib/reader.sh
-  sees: []
+  sees: [issue-text]
   stops_run: true
   kinds:
     issue-text:

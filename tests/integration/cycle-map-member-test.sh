@@ -127,7 +127,7 @@ map_group_run() {
 }
 _runs() { [[ -f "$RAN" ]] && wc -l < "$RAN" | tr -d ' ' || printf '0'; }
 
-_TPL_STAGES=(); _TPL_CYCLES=(); _TPL_PARALLEL_GROUPS=(); _TPL_MAP_GROUPS=()
+_TPL_STAGES=(); _TPL_CYCLES=(); _TPL_MAP_GROUPS=()
 
 print_test_section "M0: load + folding"
 _seed
@@ -146,6 +146,10 @@ assert_eq "M1: the lenses ran each round" "2" "$(_runs)"
 
 print_test_section "M4: the group's verdict is recorded"
 assert_eq "M4: stage_verdicts.lenses" "pass" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
+# Stages at once in a loop (was a parallel group, ADR-039; a map now, ADR-078 §6):
+# the group is recorded in the run's state like any member.
+assert_eq "[SPEC-11] a group of stages in a loop is recorded in stage_statuses" "complete" "$(jq -r '.stage_statuses.lenses // "missing"' "$STATE_FILE")"
+assert_eq "[SPEC-12] a group of stages in a loop is recorded in stage_verdicts" "pass" "$(jq -r '.stage_verdicts.lenses // "missing"' "$STATE_FILE")"
 
 print_test_section "M2 (R6): fail both rounds — stops after round 2"
 _seed; rm -f "$RAN"; SCENARIO="fail,fail"

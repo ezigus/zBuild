@@ -45,6 +45,7 @@
 #                A2: never its words, category or severity): another kind to fix
 #                on a quoted line is its own record; one the check overturned,
 #                raised again, is a new record, checked again
+#   LR16 [change] a lens is shown the change it sees and states its status on it
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -274,6 +275,22 @@ rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" 
 _itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/intake-records.json")"
 assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
+
+# LR16 (#2737, ADR-077 amended): a lens sees the change and the tests: shown the
+# build's change record in full, it states its status on it, and that status
+# is kept, so the change is done only once every lens has said it holds.
+print_test_section "LR16: a lens states its status on the change it sees"
+unset ZBUILD_STAGE_RECORDS   # LR15's index is not this round's
+# The run's who-sees-what, as the engine makes it from its stages' files.
+source "$REPO_ROOT/scripts/lib/records-seen.sh"
+ZBUILD_RECORDS_SEEN=""; zb_records_seen_v ZBUILD_RECORDS_SEEN "$REPO_ROOT/plugins" \
+    "$ZBUILD_STAGES_ROOT/build.yaml" "$ZBUILD_STAGES_ROOT/lens-correctness.yaml"; export ZBUILD_RECORDS_SEEN
+rm -rf "$A"; _A1=$'BUWORK-1: holds — the change does what the issue asks'; _A2=""; _A3=""; _lens correctness
+assert_contains "[LR16] the change record is in the lens's prompt" "$(cat "$_P.1")" "BUWORK-1"
+assert_contains "[LR16] ...and the prompt asks its status on what it sees, by id" "$(cat "$_P.1")" "The records of the kinds you see (change, test) each get your status, by its id:"
+assert_contains "[LR16] ...in the record form" "$(cat "$_P.1")" "<its id>: holds — <why it holds>"
+assert_eq "[LR16] ...and its status on it is kept in its own records file" "holds" \
+    "$(_recs correctness '[.answers[]? | select(.id == "BUWORK-1") | .state][0] // "none"')"
 
 cleanup_test_env
 print_test_results

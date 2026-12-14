@@ -39,10 +39,6 @@ mechanics:
     summary: Fan a role out over a data-driven list (e.g. review lenses).
     defined_in: core/pipeline/strategies/map.sh
 
-  - name: parallel
-    summary: Run members concurrently; join before continuing.
-    defined_in: core/pipeline/parallel-orchestrator.sh
-
   - name: redaction-chokepoint
     summary: The single path all model-bound text passes through (ADR-004).
     defined_in: core/redaction/scope-redaction.sh

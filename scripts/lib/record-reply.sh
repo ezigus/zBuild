@@ -285,6 +285,19 @@ fix: <the kind that must change: $ks>
 A finding your own check raised: change what it is about, or answer it by its id as above, saying why; your check is shown your answer and decides, and only it closes the finding."
 }
 
+# zb_record_seen_form_v <var> <kinds> — what a stage that sees records is
+# told, in one wording (#2737, ADR-077 amended): each record of the kinds it sees
+# (space separated) gets its status by its id, or a finding of its own about
+# it. Empty when it sees none.
+zb_record_seen_form_v() {
+    local -n _zrsf="$1"; local -a _k=(); read -r -a _k <<< "$2"
+    _zrsf=""; (( ${#_k[@]} )) || return 0
+    local _l="${_k[*]}"
+    _zrsf="The records of the kinds you see (${_l// /, }) each get your status, by its id:
+<its id>: holds — <why it holds>
+One that does not hold is not given a status: it is a finding of yours about it, by its id."
+}
+
 zb_rec_reply_ops_v() {
     local -n _zro_ops="$1" _zro_probs="$2"
     local _file="$3" _raw=/dev/null _absent=true _res _rest

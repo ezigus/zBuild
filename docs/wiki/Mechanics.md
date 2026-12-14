@@ -11,7 +11,6 @@ The complete set. A template is a composition of these; there are no others.
 |---|---|
 | [[mechanics/leaf]] | Run a single plugin (one stage). |
 | [[mechanics/sequence]] | Run members in order, each seeing the previous output. |
-| [[mechanics/parallel]] | Run members concurrently; join before continuing. |
 | [[mechanics/cycle]] | Repeat members until an exit condition (bounded). |
 | [[mechanics/map]] | Fan a role out over a data-driven list (e.g. review lenses). |
 

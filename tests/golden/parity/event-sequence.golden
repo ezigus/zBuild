@@ -65,7 +65,7 @@ plugin.run.complete
 stage.complete
 artifact.snapshot.saved
 stage.start
-parallel.group.start
+map.group.start
 stage.previous_work.written
 plugin.run.start
 redaction.applied
@@ -81,8 +81,8 @@ stage.io.captured
 review_lens.checked
 plugin.result
 plugin.run.complete
-parallel.member.dispatch.complete
-parallel.group.complete
+map.member.dispatch.complete
+map.group.complete
 stage.complete
 artifact.snapshot.saved
 stage.start

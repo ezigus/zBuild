@@ -99,7 +99,10 @@ _rl_hold() {
               | if $o.op == "reword" and ($r.fields.type // "") == "question" and (($o.note.text // "") | test("^\\s*(answered|not needed)\\s*:"; "i")) then
                   .ops += [{op: "move", id: $o.id, at: $r.state, to: rec_closeto, note: $o.note, line: $o.line}] | .quotes += [{t: "C", code: $o.id, q: ($o.note.quote // "")}]
                 elif ($o.op == "move" or $o.op == "reword") and $r != null then .ops += [$o]
-              else .hard += ["line \($o.line): a lens reports findings of its own; nothing else"] end
+                # Its status on a record of a kind it sees (#2737, ADR-077 amended):
+                # the reader took only a word the kind answers with.
+                elif $o.op == "answer" then .ops += [$o]
+              else .hard += ["line \($o.line): a lens reports findings of its own, and its status on the records it sees; nothing else"] end
             else
               ($o | if (.fields.severity | type) == "string" then .fields.severity |= ascii_downcase else . end) as $o
               | ($o.fields.type // "") as $t | ($o.fields.fix // "") as $fx | ($o.fields.quote // "") as $q

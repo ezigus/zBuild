@@ -112,8 +112,7 @@ print_test_section "5. clears a DOUBLE-BOUND name (#1873)"
 # while core/pipeline/runner.sh and the orchestrators already export the same
 # name globally. The test stage's suite therefore inherited ZBUILD_CURRENT_STAGE=test,
 # which event-bus.sh appends as a top-level `stage` key — breaking the canonical
-# 8-key envelope goldens in engine-event-shape-test.sh and the post-group
-# unset assertion in parallel-orchestrator-test.sh.
+# 8-key envelope goldens in engine-event-shape-test.sh.
 _dbl_hook() {
     # Mirrors lifecycle.sh's dispatch seam (ADR-054 §3.1) — this `local -x` is
     # correct and stays; the scrub is what must hold under the nesting.

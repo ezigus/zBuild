@@ -1,6 +1,6 @@
 # ADR-058: The engine defines where a stage may write
 
-**Status:** Accepted (2026-08-22); amended 2026-12-13 (ADR-078: scratch keyed on the stage).
+**Status:** Accepted (2026-08-22); amended 2026-12-13 (ADR-078: scratch keyed on the stage); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Date:** 2026-08-22
 **Issue:** #1918
 **Amended:** 2026-08-23 (#1809) — a fifth area, `runtime/`, for live run bookkeeping

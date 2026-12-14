@@ -1,6 +1,6 @@
 # ADR-078 — Stage files: a stage is told to the engine apart from its code
 
-**Status:** Accepted (2026-12-13)
+**Status:** Accepted (2026-12-13); amended 2026-12-13 (#2737: §6, `type: parallel` removed)
 **Issue:** none (audit 2026-12-10, the stage-files work, decided with the user 2026-12-13)
 **Related:** ADR-001 (plugin contract), ADR-039 (parallel stage groups), ADR-047 (map), ADR-051 (personas), ADR-055 §1 (a stage finds what it needs by content), ADR-077 (records)
 
@@ -30,13 +30,17 @@ Each is its own stage: its own records prefix, records file and identity (`by` i
 
 A `map` lists stage names in `elements:` and runs them at once, each dispatched as itself through its own stage file. `over:`, `as:` and an element's own settings (`persona:`) are refused. What the template sets on a map (`fail_on`, `router`, `io`, `timeout_s`) is set on each stage it lists. In the run's flow a map stands for the stages it lists: the input index, earlier work, who sees and who makes what, the pre-run contract check and the dry-run plan name those stages, never the map. No engine or plugin code reads a map element (`ZBUILD_MAP_ELEMENT`, `ZBUILD_MAP_DIMENSION`, `ZBUILD_REVIEW_LENS_ID`).
 
+### §6 — Stages at once are a map; `type: parallel` is gone
+
+A map is the one way to run stages at once (amended 2026-12-13, #2737; supersedes ADR-039). A template with a `type: parallel` group, at the top level or inside a loop, is refused at load: the error names the group and says a map runs stages at once (`type: map`, `elements:`). Nothing in the engine reads or runs a parallel group. A map's events are named for it — `map.group.start`, `map.group.complete`, `map.member.dispatch.complete` — and a map's entry on the run's log reads `Entering map: <id>`. Each stage a map lists has one line on the run's log when the map ends, in its status row's words: `✓ <stage> — finished`, or `✗ <stage> — <its own word>: <why>`; never its raw result.
+
 ## Consequences
 
 - A new stage is a stage file; a plugin reused as another stage needs no code change.
 - A map's outputs are its stages' outputs, each with its own id; the engine no longer puts a map value into a path.
 - A stage of one unit (one platform) is called directly, with no orchestrator pool; a stage of more than one unit goes to the pool.
 - A run started before this change is not resumed after it: its lens records are by `review-lens-<lens>`, and a lens stage writes as `lens-<lens>`; it is started again.
-- `type: parallel` is to be removed (decided with the user 2026-12-13), in the change after this one: a map does the same.
+- `type: parallel` is removed (§6): a map does the same.
 
 ## Enforced by
 - §1 → `tests/unit/stage-files-test.sh` SF1 (a stage's file by its name), SF7 (the lint: a template stage with no stage file, a map's and an always-run one too; a stage file whose id is not its name; one a manifest's checks refuse; a `runs:` the engine cannot read)
@@ -44,6 +48,7 @@ A `map` lists stage names in `elements:` and runs them at once, each dispatched 
 - §3 → `tests/unit/stage-files-test.sh` SF2 (the code through `runs:`), SF4, SF5 (no stage file; `runs:` naming no plugin), SF6 (a template giving `roles:` refused), SF11 (each stage once, by a stage name); `tests/unit/template-always-run-test.sh` SPEC-4 (an always-run stage with no stage file refuses the run before it starts); `tests/unit/template-resolvability-preflight-test.sh` SPEC-8 (no fallback to a plugin of the stage's name); `tests/integration/core-pipeline-runner-test.sh` Test 9 (a stage that cannot run, or a map listing one, ends the run saying why)
 - §4 → `tests/unit/stage-files-test.sh` SF3 (two stages running one plugin, each its own records identity), SF8 (the lens from the stage file; its files its stage's)
 - §5 → `tests/unit/stage-files-test.sh` SF9 (nothing reads a map element), SF10 (`over:`, `as:`, `persona:` refused), SF12 (a map's `fail_on`, `io` and time limit reach each stage it lists); `tests/integration/map-review-lenses-dispatch-test.sh` SPEC-1, SPEC-3 (the map lists the lens stages; each runs as itself); `tests/integration/call-limits-agree-test.sh` CL4 (the map's router reaches each stage it lists); `tests/unit/runner-unit-test.sh` Section 11b (the dry-run plan and the contract check see a map's stages)
+- §6 → `tests/unit/stage-files-test.sh` SF13 (a `type: parallel` group refused, named, at the top level and in a loop); `tests/integration/map-members-reported-test.sh` MR7 (a map's events and its entry line named for the map), SPEC-9 (one line per stage on the run's log, no raw result); `tests/integration/cycle-map-member-test.sh` SPEC-11, SPEC-12 (a map in a loop recorded in the run's state)
 
 ## Implementation Notes
 

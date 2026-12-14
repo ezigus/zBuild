@@ -62,11 +62,6 @@ source "$_CYCLE_ORCH_ROOT/core/output/stage-io.sh"
 # `artifacts/<stage>/<output>` layout that real plugins do NOT follow).
 # shellcheck source=../../scripts/lib/manifest-graph.sh
 source "$_CYCLE_ORCH_ROOT/scripts/lib/manifest-graph.sh"
-# ADR-039 (#1132): a cycle member may be a `type: parallel` group — dispatch it
-# via the A2 parallel orchestrator. Load guard makes this a no-op when already
-# sourced; parallel-orchestrator.sh does NOT source us back (no cycle).
-# shellcheck source=./parallel-orchestrator.sh
-source "$_CYCLE_ORCH_ROOT/core/pipeline/parallel-orchestrator.sh"
 # #1822: the disposition response table, for the dispatch event.
 # shellcheck source=./disposition.sh
 source "$_CYCLE_ORCH_ROOT/core/pipeline/disposition.sh"
@@ -605,72 +600,6 @@ _cycle_iter_dispatch() {
             fi
             continue
         fi
-        # ADR-039 (#1132, amends ADR-021): parallel-group-as-member branch.
-        # If this member is a `type: parallel` group, run it concurrently via
-        # A2's parallel_group_run and map the group's aggregate rc onto this
-        # member's verdict blob EXACTLY like the nested-cycle branch above —
-        # the group id keys the blob.
-        if [[ "$_member_type" == "parallel" ]]; then
-            if ! declare -F parallel_group_run >/dev/null 2>&1; then
-                error "cycle_orchestrator: parallel member '$s' but parallel-orchestrator not loaded"
-                _cycle_emit "cycle.config.invalid" "iter=$iter" "stage=$s" \
-                    "reason=no_parallel_orchestrator"
-                [[ $_had_e -eq 1 ]] && set -e
-                _CYCLE_ITER_OUTCOME="error"
-                return 1
-            fi
-            set +e
-            # The group's members inherit "<member_label>.<slot>" seq labels —
-            # export the prefix for the group, save/restore like nested-cycle.
-            local _prior_seq_prefix_set=0 _prior_seq_prefix=""
-            if [[ -n "${ZBUILD_SEQ_PREFIX+x}" ]]; then
-                _prior_seq_prefix_set=1
-                _prior_seq_prefix="$ZBUILD_SEQ_PREFIX"
-            fi
-            export ZBUILD_SEQ_PREFIX="$_member_label"
-            parallel_group_run "$s" "$_state_dir" "$state_file"
-            rc=$?
-            if [[ $_prior_seq_prefix_set -eq 1 ]]; then
-                export ZBUILD_SEQ_PREFIX="$_prior_seq_prefix"
-            else
-                unset ZBUILD_SEQ_PREFIX
-            fi
-            # The group owned its own INT/TERM traps and cleared them on return;
-            # reassert the cycle's ownership for the rest of this iter.
-            _cycle_install_traps
-            [[ $_had_e -eq 1 ]] && set -e
-            # Map the group's end → outer verdict/status. rc=0 (all members
-            # passed, or on_member_error=continue) → pass; a recorded abort (a
-            # signal mid-group) propagates outward; anything else (collect
-            # failure / config) → fail.
-            if ! _zbuild_propagate_abort "$rc"; then
-                _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "aborted" "aborted"
-                _cycle_state_write_member_atomic "$state_file" "$s" "aborted" "aborted" || true
-                _cycle_clear_traps
-                _CYCLE_ITER_OUTCOME="aborted"
-                return 1
-            fi
-            if [[ $rc -eq 0 ]]; then
-                _CYCLE_DISPATCH_VERDICT="pass"
-                _CYCLE_DISPATCH_VERDICT_RAW="pass"
-                _CYCLE_DISPATCH_STATUS="complete"
-            else
-                _CYCLE_DISPATCH_VERDICT="fail"
-                _CYCLE_DISPATCH_VERDICT_RAW="fail"
-                _CYCLE_DISPATCH_STATUS="failed"
-            fi
-            verdict="$_CYCLE_DISPATCH_VERDICT"
-            status="$_CYCLE_DISPATCH_STATUS"
-            blob="$(jq -c --arg s "$s" --arg v "$verdict" --arg st "$status" \
-                '. + {($s): {verdict:$v, status:$st}}' <<< "$blob" 2>/dev/null)" || blob="{}"
-            _cycle_round_note "$s" "$verdict" "$status"
-            if [[ $rc -ne 0 ]]; then
-                fail=$(( fail + 1 ))
-            fi
-            _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "$verdict" "$status"
-            _cycle_state_write_member_atomic "$state_file" "$s" "$_CYCLE_DISPATCH_STATUS" "$_CYCLE_DISPATCH_VERDICT" || true
-            continue
-        fi
         # #2433 (ADR-040): map-group-as-member — the review lenses inside the
         # loop. Every element runs (map_group_run); the group passes when every
         # element passed. An element that failed or did not finish sends the
@@ -692,7 +621,7 @@ _cycle_iter_dispatch() {
                 _prior_seq_prefix="$ZBUILD_SEQ_PREFIX"
             fi
             export ZBUILD_SEQ_PREFIX="$_member_label"
-            eb_emit_event "parallel.group.start" "group=$s" 2>/dev/null || true
+            eb_emit_event "map.group.start" "group=$s" 2>/dev/null || true
             map_group_run "$s" "$state_file" "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-}/plugins}"
             rc=$?
             if [[ $_prior_seq_prefix_set -eq 1 ]]; then
@@ -702,7 +631,7 @@ _cycle_iter_dispatch() {
             fi
             _cycle_install_traps
             [[ $_had_e -eq 1 ]] && set -e
-            eb_emit_event "parallel.group.complete" "group=$s" \
+            eb_emit_event "map.group.complete" "group=$s" \
                 "verdict=$(_map_group_verdict 2>/dev/null || printf 'fail')" 2>/dev/null || true
             if ! _zbuild_propagate_abort "$rc"; then
                 _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "aborted" "aborted"

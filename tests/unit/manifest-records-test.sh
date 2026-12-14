@@ -86,9 +86,9 @@ _decl=(
   '        fields: [check, files, quote]'
 )
 _out='  - id: s_records' ;_typ='    type: records.json@2'; _pth='    path: "${artifact_dir}/s-records.json"'
-_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [finding, test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
+_lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  sees: [test]' "${_decl[@]}" 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M2] a stage creating findings, with a prefix and a records output, passes" "0|" "$_rc|$_o"
-_lintm 'id: s' 'records:' '  sees: [finding]' 'outputs:' '  - id: s_result'
+_lintm 'id: s' 'records:' '  sees: [test]' 'outputs:' '  - id: s_result'
 assert_eq "[M2] a stage that only sees needs neither" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
 assert_eq "[M2] a kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "plugins/tool/s/manifest.yaml: records: findng is not a kind of config/records")"
@@ -118,9 +118,9 @@ _lints() {   # <stage file lines…> — the lint over one stage file running s
 }
 _lints 'id_prefix: SS' 'records:' '  creates: [findng]' 'outputs:' "$_out" "$_typ"
 assert_eq "[M5] a stage file's kind no rules file has fails, named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: findng is not a kind of config/records")"
-_lints 'records:' '  sees: [finding]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
+_lints 'records:' '  sees: [test]' '  reader: lib/r.sh' 'outputs:' '  - id: s_result'
 assert_eq "[M5] its reader is a file of the plugin it runs" "0|" "$_rc|$_o"
-_lints 'records:' '  sees: [finding]' '  reader: lib/missing.sh' 'outputs:' '  - id: s_result'
+_lints 'records:' '  sees: [test]' '  reader: lib/missing.sh' 'outputs:' '  - id: s_result'
 assert_eq "[M5] ...and one that is not is named" "1|yes" "$_rc|$(_has "$_o" "config/stages/st.yaml: records: reader lib/missing.sh is not a file of the plugin")"
 unlink "$_fx/config/stages/st.yaml"
 
@@ -131,7 +131,7 @@ _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: f
 assert_eq "[M3] ...and false" "0|" "$_rc|$_o"
 _lintm 'id: s' 'id_prefix: SS' 'records:' '  creates: [finding]' '  stops_run: yes' 'outputs:' "$_out" "$_pth" "$_typ"
 assert_eq "[M3] any other value fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is true or false")"
-_lintm 'id: s' 'records:' '  sees: [finding]' '  stops_run: true'
+_lintm 'id: s' 'records:' '  sees: [test]' '  stops_run: true'
 assert_eq "[M3] on a stage that creates nothing it fails, named" "1|yes" "$_rc|$(_has "$_o" "records: stops_run is for a stage that creates records")"
 
 # ── M4 ───────────────────────────────────────────────────────────────────────

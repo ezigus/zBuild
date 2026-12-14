@@ -25,7 +25,7 @@ description: |
 # findings other stages raise about its records or its kind.
 records:
   creates: [design-part, finding]
-  sees: [finding, requirement]
+  sees: [requirement]
   reader: lib/reader.sh
   kinds:
     design-part:

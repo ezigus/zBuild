@@ -57,16 +57,15 @@ _tpl_validate_cycles() {
             fi
         done
 
-        # Every stage of the loop — its inner loops and parallel groups expanded
+        # Every stage of the loop — its inner loops expanded
         # where they sit (#2271: an outer loop's own stages may sit between its
         # inner loops) — must be a known _TPL_STAGES entry, contiguous and in
         # order. A stage belongs DIRECTLY to at most one loop.
-        local s _c _is_cyc _is_par _pg
+        local s _c _is_cyc
         for s in "${cs[@]}"; do
-            _is_cyc=0; _is_par=0
+            _is_cyc=0
             for _c in "${_TPL_CYCLES[@]}"; do [[ "$_c" == "$s" ]] && { _is_cyc=1; break; }; done
-            for _pg in "${_TPL_PARALLEL_GROUPS[@]}"; do [[ "$_pg" == "$s" ]] && { _is_par=1; break; }; done
-            [[ $_is_cyc -eq 1 || $_is_par -eq 1 ]] && continue
+            [[ $_is_cyc -eq 1 ]] && continue
             if [[ -n "${seen_stage[$s]:-}" ]]; then
                 error "cycle '$cid': stage '$s' is in another cycle (cycles must not overlap)"
                 return 1
@@ -114,86 +113,6 @@ _tpl_validate_cycles() {
             error "cycle '$cid': max_iterations required integer in 1..10, got: ${max:-<unset>}"
             return 1
         fi
-    done
-    return 0
-}
-
-# ─── _tpl_validate_parallel — enforce ADR-039 invariants ─────────────────────
-# - each group has >=1 member
-# - members disjoint from cycle members and from other parallel groups
-# - max_parallel is empty or a positive integer
-# - on_member_error ∈ {continue, collect}
-_tpl_validate_parallel() {
-    [[ ${#_TPL_PARALLEL_GROUPS[@]} -eq 0 ]] && return 0
-
-    # Build the set of all cycle members for disjointness checks.
-    local -A cycle_member=()
-    local cid
-    for cid in "${_TPL_CYCLES[@]}"; do
-        local c_safe="${cid//-/_}"
-        local c_var="_TPL_CYCLE_STAGES_${c_safe}"
-        local c_csv="${!c_var:-}"
-        local c_IFS_save="$IFS"; IFS=','
-        # shellcheck disable=SC2206
-        local -a cms=($c_csv)
-        IFS="$c_IFS_save"
-        local cm
-        for cm in "${cms[@]}"; do
-            [[ -n "$cm" ]] && cycle_member[$cm]=1
-        done
-    done
-
-    local gid
-    local -A seen_member=()
-    for gid in "${_TPL_PARALLEL_GROUPS[@]}"; do
-        local safe="${gid//-/_}"
-        local flow_var="_TPL_PARALLEL_FLOW_${safe}"
-        local flow_csv="${!flow_var:-}"
-        local g_IFS_save="$IFS"; IFS=','
-        # shellcheck disable=SC2206
-        local -a ms=($flow_csv)
-        IFS="$g_IFS_save"
-
-        # >=1 member
-        local member_count=0 m
-        for m in "${ms[@]}"; do
-            [[ -n "$m" ]] && member_count=$((member_count + 1))
-        done
-        if [[ $member_count -eq 0 ]]; then
-            error "parallel group '$gid': no members declared (>=1 required)"
-            return 1
-        fi
-
-        for m in "${ms[@]}"; do
-            [[ -z "$m" ]] && continue
-            if [[ -n "${cycle_member[$m]:-}" ]]; then
-                error "parallel group '$gid': member '$m' is also a cycle member (parallel members must be disjoint from cycles)"
-                return 1
-            fi
-            if [[ -n "${seen_member[$m]:-}" ]]; then
-                error "parallel group '$gid': member '$m' is in another parallel group (parallel groups must not overlap)"
-                return 1
-            fi
-            seen_member[$m]=1
-        done
-
-        # max_parallel: empty (unbounded) or a positive integer.
-        local max_var="_TPL_PARALLEL_MAX_${safe}"
-        local max="${!max_var:-}"
-        if [[ -n "$max" ]]; then
-            if ! [[ "$max" =~ ^[0-9]+$ ]] || [[ "$max" -lt 1 ]]; then
-                error "parallel group '$gid': max_parallel must be empty or a positive integer, got: $max"
-                return 1
-            fi
-        fi
-
-        # on_member_error: closed vocabulary (the template names behavior).
-        local onerr_var="_TPL_PARALLEL_ON_ERR_${safe}"
-        local onerr="${!onerr_var:-continue}"
-        case "$onerr" in
-            continue|collect) : ;;
-            *) error "parallel group '$gid': on_member_error must be continue|collect, got: $onerr"; return 1 ;;
-        esac
     done
     return 0
 }

@@ -1,6 +1,6 @@
 # ADR-042 — Stage portability: uniform stage→plugin resolution across flow constructs
 
-**Status:** Accepted (2026-06-29); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages).
+**Status:** Accepted (2026-06-29); amended 2026-12-13 (ADR-078: stage files; roles gone; a map lists stages); amended 2026-12-13 (#2737, ADR-078 §6: `type: parallel` is gone; what this ADR says of a parallel group is history, and a map runs stages at once).
 **Amends:**
 - ADR-001 (plugin contract — a stage's flow-name need not equal its manifest `id`; resolution is role-then-id everywhere)
 - ADR-021 (pipeline cycle semantics — cycle members resolve role-then-id via the shared helper, not id-only)
