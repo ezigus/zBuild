@@ -287,10 +287,11 @@ assert_eq "[#2640/SPEC-1] a member after an inner loop that requires one before 
 assert_eq "[#2640/SPEC-1] ...and no member is said not to have run" "0" \
     "$(grep -c '"cycle.member.not_run"' "$EVENTS_JSONL" || true)"
 
-print_test_section "a member reused from the last round"
-# Round 2: build changed nothing on the tree round 1 verified, so lint is reused
-# (its pass), and check — which requires lint — runs. check fails in round 1 and
-# is iteration-aware, so it is never reused itself.
+print_test_section "a member not run again this round"
+# Round 2, build having changed nothing: lint, which keeps no records, runs
+# again (D, 2026-12-14: never skipped; it was reused, #2117 — gone), and
+# check, which requires lint, runs after it: check's finding waits on build,
+# which answers it in round 2, so check runs to check the answer.
 mock_plugin_factory "lint" agent 0 "" >/dev/null
 mock_plugin_factory "check" agent 0 "" >/dev/null
 cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
@@ -298,8 +299,6 @@ cat >> "$PLUGINS_ROOT/agent/check/manifest.yaml" <<'MF'
     path: ${artifact_dir}/check-records.json
     type: records.json@2
     required: false
-capabilities:
-  iteration_aware: true
 records:
   creates: [finding]
   sees: [change]
@@ -362,8 +361,8 @@ check:
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-reuse template" ) >/dev/null 2>&1
 _ZB_TEMPLATE=req-reuse _go
-assert_eq "[#2640/SPEC-1] round 2 reuses lint's pass" "1" \
-    "$(jq -r 'select(.type == "cycle.iteration.reused" and .data.member == "lint") | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
+assert_eq "[#2640/SPEC-1] round 2 runs lint again: it keeps no records, so it is never skipped" "1|0" \
+    "$(_ran lint 2)|$(jq -r 'select(.type == "cycle.member.skipped" and .data.stage == "lint" and .data.iter == "2") | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
 assert_eq "[#2640/SPEC-1] ...and check, which requires lint, runs in round 2" "1" "$(_ran check 2)"
 assert_eq "[#2640/SPEC-1] ...with no member said not to have run" "0" \
     "$(grep -c '"cycle.member.not_run"' "$EVENTS_JSONL" || true)"

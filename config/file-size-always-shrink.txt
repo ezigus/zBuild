@@ -7,7 +7,7 @@
 # bring it under 500 (ADR-076 §4).
 924|config/test-determinism-baseline.txt|own-lint
 1458|core/output/stage-io.sh
-     945|core/pipeline/cycle-orchestrator.sh
+899|core/pipeline/cycle-orchestrator.sh
 2538|core/pipeline/runner.sh
 1016|core/pipeline/template.sh
 678|core/pipeline/verdict.sh

@@ -173,19 +173,6 @@ _build_write_rate_limited_summary() {
 }
 
 # Writes build_verdict back to caller's scope (no `local` on it here).
-# _build_not_reproduced <artifact_dir> — the paths build answered, this try,
-# were not reproduced: each answer of its own, wrong — not reproduced: <path>
-# (#2678: read from its records), one a line. The engine re-runs the stage
-# that raised the finding to check (ADR-068).
-_build_not_reproduced() {
-    [[ -f "${1%/}/build-records.json" && -s "${1%/}/build-records.json" ]] || return 0
-    # Only an answer of build's, wrong, can say so: no jq without one (ADR-065).
-    local _bnr=""; IFS= read -r -d '' _bnr < "${1%/}/build-records.json" || true
-    [[ "$_bnr" == *'"state":"wrong"'* ]] || return 0
-    jq -r --arg run "${ZBUILD_RUN_ID:-}" --argjson try "${ZBUILD_STAGE_TRY:-0}" '.answers[]? | select(.state == "wrong" and (.run // "") == $run and (.try // 0) == $try)
-        | .text | capture("^\\s*not reproduced\\s*:\\s*(?<p>\\S+)"; "i").p // empty' "${1%/}/build-records.json" 2>/dev/null
-}
-
 _build_write_build_summary() {
     local _sum_violations_json="[]"
 
@@ -280,13 +267,8 @@ _build_write_build_summary() {
     local _sum_issue="${issue:-0}"
     [[ "$_sum_issue" =~ ^[0-9]+$ ]] || _sum_issue=0
 
-    # #2679: build's answers to the findings of stages that keep no records yet.
     # Each value handed to jq is one JSON text, whatever its reader met: the
     # summary is written on every exit path (ADR-054 §4b).
-    # None, the usual case, needs no jq; one jq makes the list (ADR-065).
-    local _sum_nr; _sum_nr="$(_build_not_reproduced "${artifact_dir:-}")" || _sum_nr=""
-    if [[ -n "$_sum_nr" ]]; then _sum_nr="$(jq -Rsc 'split("\n") | map(select(length > 0))' <<< "$_sum_nr" 2>/dev/null)" || _sum_nr="[]"; else _sum_nr="[]"; fi
-    [[ "$_sum_nr" == "["*"]" ]] || _sum_nr="[]"
     # shellcheck disable=SC2154  # all remaining vars injected via dynamic scope from caller
     # -c: the summary is one line, and its findings after it, one line (#2677).
     _sum_out="$(jq -nc \
@@ -304,7 +286,6 @@ _build_write_build_summary() {
         --arg offl "${_BUILD_VSCP_OFF_LIMITS_NL:-}" \
         --argjson loop_input_tokens "${loop_input_tokens:-0}" \
         --argjson loop_output_tokens "${loop_output_tokens:-0}" \
-        --argjson not_reproduced "$_sum_nr" \
         --arg failing_acceptance_testfile "${_inert_failing_testfile:-}" \
         --arg notes "Build stage completed. Diff written to artifact; not applied." \
         --arg build_data_kind "${build_data_kind:-}" \
@@ -344,13 +325,9 @@ _build_write_build_summary() {
         + (if $failing_acceptance_testfile != "" then {failing_acceptance_testfile: $failing_acceptance_testfile} else {} end)
         # #2323: the round, so a re-dispatch in the same round continues it.
         + (if $round != null then {passes: $round.passes, round: $round} else {} end)
-        # `.data` is composed ONCE (review #2184). As two `+` terms each read
-        # `.data` from the expression INPUT — null under `jq -n` — not from the
-        # accumulating object, so the later term replaced the earlier one and
-        # dropped not_reproduced on exactly the empty-diff build the report is
-        # made from.
+        # `.data` is composed ONCE (review #2184): two `+` terms would each read
+        # `.data` from the expression INPUT — null under `jq -n`.
         + ( ( (if $build_data_kind != "" then {build_kind: $build_data_kind} else {} end)
-            + (if ($not_reproduced | length) > 0 then {not_reproduced: $not_reproduced} else {} end)
             # #2464 (ADR-068 §6, ADR-072 §5): what build did about each finding it
             # received — a `wrong` sends that finding back to its judge.
             # #2565: the answer to each design step (its change records).

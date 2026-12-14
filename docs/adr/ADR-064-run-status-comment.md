@@ -71,7 +71,10 @@ Two constraints shaped where it lives:
    `stage.complete`, `stage.fail` and `plugin.run.error` close it — by seq when
    they carry one, else the latest open row for that stage name (`stage.fail`
    and the cycle-unit `stage.complete` fire after the label is unset).
-   `cycle.iteration.reused` collapses to one row per iteration. A row that
+   A member not run in a round is its own row saying why: `not run — <what
+   it requires> failed` (#2640) or `skipped — nothing waits on it` (audit D,
+   2026-12-14; it replaced the one row per round of members reused on an
+   unchanged tree, `cycle.iteration.reused`, gone). A row that
    never closes keeps its start — that is the row a killed stage leaves
    behind.
 

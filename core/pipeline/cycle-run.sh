@@ -110,8 +110,7 @@ _cycle_orchestrator_run_body() {
     _CYCLE_LAST_TERMINATED_REASON=""
     _CYCLE_LAST_ITERATIONS=0
     # #2117: a reusable verification belongs to THIS cycle run only.
-    _CYCLE_VERIFIED_FP=""; _CYCLE_VERIFIED_ITER=""; _CYCLE_VERIFIED_BLOB=""
-    _CYCLE_NOT_REPRODUCED=""   # #2183: per-cycle, never inherited from the last one
+    _CYCLE_BROKE_LAST=""   # audit D: the members whose last dispatch broke, this loop's
     # #524: reset exit-banner idempotency flag for this cycle run.
     _CYCLE_EXIT_BANNER_EMITTED=0
     _CYCLE_COMPLETE_EMITTED[$cycle_id]=""

@@ -8,8 +8,10 @@
 # and ended the run blocked_on_scope with 2h15m left.
 #
 # SPEC-1 [change]: runner_read_stage_report reads a member's primary result into
-#   one report: changes {files, added, removed}, not_reproduced. #2508: a scope
-#   request in the result is not read — build asks for no more files (ADR-030 §8).
+#   one report: changes {files, added, removed}. #2508: a scope request in the
+#   result is not read — build asks for no more files (ADR-030 §8). D
+#   (2026-12-14): nor a not_reproduced list — build's answer to the finding
+#   brings its raiser back, and nothing else read it.
 # SPEC-2/3: retired with the scope-expansion resolver (#2508).
 # SPEC-4 [change]: progress is the sum of the changes members reported this
 #   iteration; a stale file on disk counts for nothing.
@@ -71,7 +73,7 @@ assert_eq "[SPEC-1] changes.files" '["a.sh","b.sh"]' "$(jq -c '.changes.files' <
 assert_eq "[SPEC-1] changes.added" "7" "$(jq -r '.changes.added' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] changes.removed" "2" "$(jq -r '.changes.removed' <<< "$_rep" 2>/dev/null)"
 assert_eq "[SPEC-1] a scope request is not read (#2508)" "null" "$(jq -c '.scope_request' <<< "$_rep" 2>/dev/null)"
-assert_eq "[SPEC-1] not_reproduced" '["test"]' "$(jq -c '.not_reproduced' <<< "$_rep" 2>/dev/null)"
+assert_eq "[SPEC-1] a not_reproduced list is not read (D)" "null" "$(jq -c '.not_reproduced' <<< "$_rep" 2>/dev/null)"
 # The v2 shape — fields under data.* — takes precedence over the legacy names.
 jq -n '{result_contract:3, outcome:"pass", reason:"r",
         files_changed:["legacy.sh"],
