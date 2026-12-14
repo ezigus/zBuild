@@ -12,7 +12,8 @@
 # counter. When the outer rounds are spent, the run stops.
 #
 # L3 [change] the build loop runs out of rounds with tests failing: the run is
-#             not halted at once — the outer loop goes round from design
+#             not halted at once — the outer loop goes round (D: design, which
+#             nothing waits on, is skipped)
 # L7 [change] a member that halts the run (broken) inside the build loop stops
 #             the run there, naming what it said (ADR-068 §3, amended 2026-10-26)
 set -uo pipefail
@@ -31,7 +32,10 @@ source "$REPO_ROOT/tests/lib/nested-loop-rounds-fixture.sh"
 
 print_test_section "L3: the build loop runs out of rounds with tests failing"
 DESIGN_GATE=pass TEST=fail _run; rc=$?
-assert_eq "[L3] the outer loop goes round: design runs again" "2" "$(_count design 1)"
+# D (2026-12-14): the outer loop goes round, and design, which nothing waits
+# on in it (test's finding waits on build), is not run again (was: runs again).
+assert_eq "[L3] the outer loop goes round: design is skipped in its second round, nothing waits on it" "1|1" \
+    "$(_count design 1)|$(jq -r 'select(.type == "cycle.member.skipped" and .data.stage == "design") | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
 assert_eq "[L3] the build loop starts again at round 1" "2" "$(_count build 1)"
 if [[ "$rc" -ne 0 ]]; then
     assert_pass "[L3] when the outer rounds are spent the run does not succeed (rc=$rc)"

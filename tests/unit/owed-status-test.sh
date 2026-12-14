@@ -26,6 +26,9 @@
 # OS8 [change] (lens review on D-1) an open question or note of its own about a
 #     part excuses nothing: that part is still due (a question or a note is no
 #     finding about the record; ADR-077, amendment 2026-12-14)
+# OS10 [change] (D-1 suite) a record of its own that names the part by id —
+#     build's change for a design step (step: <id>), as its prompt asks — is
+#     its word on it: nothing owed, through the stage's hold as without one
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -114,6 +117,14 @@ for _ty in question note; do
     _m8="" _fl8=(); zb_stage_msg_v _m8 _fl8 lens-correctness "$L" "$A/lens-correctness-records.json"
     assert_eq "[OS8] the lens's own open $_ty about the change: the change is still due" "$_ch" "$(jq -r '.due | join(" ")' <<< "$_m8")"
     mv "$A/lens-correctness-records.json" "$T/os8-$_ty.json"
+done
+
+# OS10: build answers the step with its change, as its prompt asks (build's
+# take: a new record of its is a change unless it says otherwise).
+_ask10() { printf x >> "$T/calls"; printf 'BUSTEP: done — reads the flag once in main\nstep: %s\nquote: core/x.sh | x\n\n%s: holds — -h prints it' "$_dp" "$_rq"; }
+for _h10 in _hout ""; do
+    : > "$T/calls"; zb_rec_reply_take "$T/os10-${_h10:-none}.json" "$_msg" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask10 "the prompt" $_h10 > /dev/null 2>&1
+    assert_eq "[OS10] a change naming the step is its status on it (hold: ${_h10:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
 done
 
 cleanup_test_env

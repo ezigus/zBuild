@@ -83,12 +83,20 @@ extends: null
 defaults:
   strategy: fanout
 stages:
+  - id: design
   - id: build
     gate: auto
     io:
       destinations: [file, stdout]
       tail_lines: 5
 YAML
+
+# Design's part, as the run has it when build's turn comes: it waits on build,
+# so build runs (audit D: a member runs when something waits on it).
+# shellcheck source=../../scripts/lib/record-file.sh
+source "$REPO_ROOT/scripts/lib/record-file.sh"
+_dp=""; ZBUILD_STAGE_TRY=1 zb_rec_new_v _dp "$ZBUILD_STATE_DIR/artifacts/design-records.json" design design-part DSSTEP "the step build makes" '{}' > /dev/null \
+    || echo "fixture: design's part not written" >&2
 
 # ── Driver: mimic cycle_dispatch_stage path — caller does NOT export
 #    ZBUILD_CURRENT_STAGE, only ZBUILD_CYCLE_ITER/ZBUILD_CYCLE_ID.

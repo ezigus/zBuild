@@ -72,7 +72,9 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 cat > "${ZB_PROMPT_COPY}"
 # Build's records go to the reply file its prompt names (#2678).
 rf="$(grep -m1 -oE '/[^ ]*/build-reply\.txt' "${ZB_PROMPT_COPY}")"
-[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nfix: test\n' "$FAKE_FID" > "$rf"
+# Its answer to the finding, its change for the step, and its status on what
+# else it is shown (audit D: every stage's status is owed).
+[[ -n "$rf" ]] && printf '%s: not-mine — the test must change: tests/a-test.sh: it pins the old output\nfix: test\n\nBUSTEP: done — the app greets\nstep: DSSTEP-1\nquote: src/app.sh | echo app v2\n\nDSAPP-1: holds — the app greets\n' "$FAKE_FID" > "$rf"
 printf 'assert new\n' > "$PWD/tests/a-test.sh"
 printf 'helper\n' > "$PWD/tests/new-helper.sh"
 printf 'echo app v2\n' > "$PWD/src/app.sh"

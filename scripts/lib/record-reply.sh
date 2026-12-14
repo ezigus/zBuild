@@ -245,14 +245,15 @@ def fieldval($kn; $key; $val):
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message): owed
 # by every stage (ADR-077, decided with the user 2026-12-14), unless the reply
-# raises a finding about it — a question or a note excuses nothing. Those the
+# raises a finding about it, or a record naming it (zb_owed_said) — a question
+# or a note excuses nothing. Those the
 # reply does not answer go to the hold of the stage (DUE), which checks them
 # again on what it keeps (holdout): a finding it leaves out or makes a note
 # excuses nothing (red-team review on D-1). A finding that does not yet say
 # what it is about (the hold reads it off its quote) leaves them to the hold,
 # or with none to the take (DUE *).
 | [.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))] as $fs
-| ([$fs[] | .fields.about | strings | splits(" +") | select(. != "")] | map({key: ., value: true}) | from_entries) as $found
+| (.ops | zb_owed_said) as $found
 | [($m.due // [])[] | select(. as $d | $answered[$d] | not)] as $owed
 | .due = $owed | .defer = any($fs[]; (.fields.about | type) != "string")
 | (if .defer then . else .probs += [$owed[] | select(. as $d | $found[$d] | not) | zb_owed_line] end)
@@ -386,14 +387,20 @@ _ZB_REC_HOLD_X=()
 # never one a field (ADR-065). A separator in model text is made a space.
 # The line that asks a stage for a status it owes (the reader, and the take
 # after a hold).
-_ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";'
+# What a reply's ops say something about: each record it answers, and each id
+# a new record of its names in a field — a finding's about, a change's step
+# (D-1: build answers a design step with its change) — a question or a note
+# excepted: it is no word on the record.
+_ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
+def zb_owed_said: ([.[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
+    | .fields | objects | .[] | (strings, (arrays | .[] | strings)) | splits(" +") | select(. != "")]
+  + [.[] | select(.op == "answer") | .id]) | map({key: ., value: true}) | from_entries;'
 # holdout also asks again for each status the reply owes (ZB_REC_DUE, from
 # the take) that its ops neither give nor excuse by a finding: in the jq the
 # hook runs already, so no process of its own (ADR-065).
 _ZB_REC_HOLD_JQ="$_ZB_REC_OWED_JQ"'def zb_owed_in($due): ($due | [splits(" +") | select(. != "")]) as $d
     | if ($d | length) == 0 then [] else
-      ([((.ops // [])[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not)) | .fields.about | strings | splits(" +") | select(. != "")),
-        ((.ops // [])[] | select(.op == "answer") | .id)] | map({key: ., value: true}) | from_entries) as $f
+      ((.ops // []) | zb_owed_said) as $f
       | [$d[] | select(. as $i | $f[$i] | not) | zb_owed_line] end;
 def holdout($x): [(.ops // [] | tojson), (((.hard // []) + zb_owed_in($ENV.ZB_REC_DUE // "")) | join("\n")), ((.soft // []) | join("\n"))] + $x
     | map(tostring | gsub("\u001e"; " ")) | join("\u001e");'
@@ -436,9 +443,7 @@ zb_rec_reply_take() {
         if (( _n == 0 )) && [[ -n "$_ZB_REC_REPLY_DUE" ]] \
             && { [[ -n "$_hold" && -n "${_ZB_REC_HOLD_STALE:-}" ]] || [[ -z "$_hold" && -n "$_ZB_REC_REPLY_DEFER" ]]; }; then
             _probs="$(jq -r --arg due "$_ZB_REC_REPLY_DUE" "$_ZB_REC_OWED_JQ"'
-                ([(.[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
-                  | .fields.about | strings | splits(" +") | select(. != "")), (.[] | select(.op == "answer") | .id)]
-                  | map({key: ., value: true}) | from_entries) as $f
+                zb_owed_said as $f
                 | $due | splits(" +") | select(. != "" and ($f[.] | not)) | zb_owed_line' <<< "$_ops")" \
                 || { _zb_rec_take_fail "the owed statuses could not be read off the reply"; return 3; }
             [[ -n "$_probs" ]] && _n=1
