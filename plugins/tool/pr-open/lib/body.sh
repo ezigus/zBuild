@@ -38,7 +38,7 @@ _pr_open_review_findings() {
         | .records[]? | select(rec_isfinding and (.fields.type | IN("finding", "note", "suspicion")) and rec_live)
         | {r: (if .fields.type != "note" then "" else .fields.reason // (if .fields.introduced == false then "already there before this change" else "" end) end),
            l: "- \($n | esc) lens, \(.fields.severity | esc)\(if .fields.type == "suspicion" then ", suspected" else "" end): \(rec_words | esc) (\((.fields.quote // "") | split(" | ")[0] | esc))"}]
-        | ["", "not checked", "already there before this change", "below the bar", "no bar set"] as $k
+        | ["", "already there before this change", "below the bar", "no bar set"] as $k
         | . as $all | ($k + ([$all[].r] | unique - $k))[] as $r | [$all[] | select(.r == $r) | .l]
         | select(length > 0) | (if $r == "" then empty else (($r[:1] | ascii_upcase) + $r[1:] + ":" | esc) end), .[]' \
         "${fs[@]}" 2>/dev/null || true

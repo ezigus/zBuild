@@ -369,7 +369,7 @@ On #2532 run 45231040380 the red-team lens quoted `printf '    Darwin)  ZBUILD_P
 - **One item that cannot be checked costs only itself**, in lenses and issue-acceptance, whose items are findings for other stages:
   - it is asked about again on its own ("Answer again only for finding N");
   - still not checkable, the other items are kept and it is kept too, marked unchecked with why;
-  - the check fails on it, never passes, and the item is an open item that says why;
+  - the check fails on it, never passes, and the item is an open item that says why; *(amended 2026-12-14, audit D7: a lens's check is shown its unchecked findings and judges them, ADR-077; enforced by `plugins/agent/review-lens/tests/review-lens-unchecked-test.sh` U8, U9)*
   - an ordinary failure sends the round back, so the run stops only when rounds run out.
   - A problem no item owns (an answer not in the asked form, a line naming no listed requirement, a limit with no line) still makes the answer unusable.
   - design's, test-author's and build's own checks already keep every good item and ask next try only for what is missing (§4, #2472); they are unchanged.

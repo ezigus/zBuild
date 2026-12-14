@@ -17,11 +17,12 @@
 #                misconfigured
 #   U7 [guard] : a lens whose template lists no fail_on never fails, unchecked
 #                or not
-#   U8 [change]: the knock-down check is not shown an unchecked finding
-#   U9 [change]: an unchecked finding costs only the round it was raised in, as
-#                when each round started fresh: a later round that finds
-#                nothing passes (#2679: records outlive the round; nothing can
-#                close an unchecked finding, since the check is not shown it)
+#   U8 [change]: (audit D7, rewritten) the knock-down check is shown an
+#                unchecked finding, to judge it
+#   U9 [change]: (audit D7, rewritten) an unchecked finding fails the lens until
+#                the check confirms it with a whole line or overturns it: a
+#                later round whose check confirms it with one, a low finding,
+#                passes
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
@@ -46,7 +47,8 @@ _RQ="$TEST_TEMP_DIR/calls"
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local i=0 r; for r in "$@"; do i=$((i + 1)); printf '%s' "$r" > "$_RQ/r$i"; done; }
 _calls() { cat "$_RQ/n"; }
 # shellcheck disable=SC2329  # invoked by the sourced plugin
-route_to_model() { if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"; fi
+route_to_model() { if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"
+        [[ -s "$_RQ/check" ]] && { cat "$_RQ/check"; return 0; }; fi
     zb_test_lens_check_answer "$2" && return 0
     local n; n=$(( $(cat "$_RQ/n") + 1 )); printf '%s' "$n" > "$_RQ/n"; printf '%s' "$2" > "$_RQ/prompt-$n.txt"
     cat "$_RQ/r$n" 2>/dev/null
@@ -100,8 +102,15 @@ ZBUILD_STAGE_TRY=1 _run u3
 assert_eq "[U3] the lens fails on the unchecked finding" "fail" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
 # Finding nothing, it states its status on the change it sees (#2737: owed).
 _reset "$CH: holds — nothing found against it"; ZBUILD_STAGE_TRY=2 _run u3
-assert_eq "[U9] the next round finds nothing: the unchecked finding no longer fails the lens" "pass" "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)"
-assert_eq "[U9] ...it stays in the records, marked, for a person" "1" "$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
+assert_eq "[U9] the next round finds nothing, its check confirming with no line: still unchecked, the lens fails" "fail|1" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
+_u9="$(_unc u3 '[.records[] | select(.fields.unchecked)][0].id')"
+_u9o="$(_unc u3 '[.records[] | select(.kind == "finding" and (.fields.unchecked | not))][0].id')"
+_reset "$CH: holds — nothing found against it"
+printf '%s: confirmed — it can happen\n\n%s: confirmed — it can happen\nquote: core/x.sh | two line\n' "$_u9o" "$_u9" > "$_RQ/check"
+ZBUILD_STAGE_TRY=3 _run u3; rm -f "$_RQ/check"
+assert_eq "[U9] a round whose check confirms it with a whole line: checked, and, low, the lens passes" "pass|0" \
+    "$(jq -r '.outcome' "$artifact_dir/lens-u3.json" 2>/dev/null)|$(_unc u3 '[.records[] | select(.fields.unchecked)] | length')"
 
 print_test_section "U4: nothing usable"
 _reset "not an answer" "still not one"
@@ -130,7 +139,7 @@ _reset "$(_f medium 'one line' first)$(_f medium 'nowhere' UNCHECKED-ONE)" "$(_f
 _run u8
 assert_contains "[U8] setup: the check ran" "$(cat "$_RQ/check-prompts" 2>/dev/null)" "first"
 _cp="$(cat "$_RQ/check-prompts" 2>/dev/null)"
-if [[ "$_cp" == *UNCHECKED-ONE* ]]; then assert_fail "[U8] ...and was not shown the unchecked finding" "it was"; else assert_pass "[U8] ...and was not shown the unchecked finding"; fi
+assert_contains "[U8] ...and was shown the unchecked finding (audit D7)" "$_cp" "UNCHECKED-ONE"
 assert_contains "[U8] the unchecked finding is still in the result" "$(_msgs u8)" "UNCHECKED-ONE"
 
 cleanup_test_env
