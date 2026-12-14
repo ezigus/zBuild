@@ -788,3 +788,7 @@ Superseded: every statement that a loop's `exit_when` names its must-pass member
 ## Amendment 2026-12-13 (ADR-078: stage files)
 
 Marker and member resolution is by the stage's own file (`runs:`), never by `provides.role`; the lenses are eight stages, `lens-<lens>`, each running review-lens. Enforced by `tests/unit/stage-files-test.sh` SF2, SF3; `tests/integration/map-review-lenses-dispatch-test.sh` SPEC-3.
+
+## Amendment 2026-12-14 (audit D, ADR-077) — a low finding fails the lens; a note is its status
+
+What sends the run back is now any finding the change introduced, low included: the shipped templates set `fail_on: [low, medium, high, critical]` (decided with the user 2026-12-14). A finding the change did not introduce is still a note, and the note is the lens's status `holds` on the record it is about, in its words (ADR-077, amendment 2026-12-14). Enforced by `tests/unit/lens-fail-rule-test.sh` F1, F3 and `plugins/agent/review-lens/tests/review-lens-loop-test.sh` R2.
