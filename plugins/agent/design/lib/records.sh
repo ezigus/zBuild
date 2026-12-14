@@ -88,9 +88,9 @@ _design_hold() {
     fi
     # One jq (ADR-065): its ops, problems, then its questions (JSON) and each
     # question's code and quote, a line each.
-    local _rqf=/dev/null; [[ -s "${_DESIGN_REQF:-}" ]] && _rqf="$_DESIGN_REQF"
+    local _rqf=/dev/null; [[ -s "${_DESIGN_TEXTSF:-}" ]] && _rqf="$_DESIGN_TEXTSF"
     declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
-    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="intake's issue-text reader cannot be loaded"; return 2; }
+    zb_reader_load issue-text || { _ZB_REC_HOLD_WHY="the issue-text reader cannot be loaded"; return 2; }
     local _own=/dev/null; [[ -s "${_DESIGN_RECF:-}" ]] && _own="$_DESIGN_RECF"
     out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --argjson taken "$_taken" --slurpfile rq "$_rqf" --slurpfile own "$_own" "$ZB_REC_JQ$ZB_ISSUE_TEXT_JQ$_ZB_REC_HOLD_JQ"'        def itxs: [$rq[]? | objects | .records[]? | objects | select(it_current) | .id];
         # A part'"'"'s rules, for a new part and for a part as an edit leaves it

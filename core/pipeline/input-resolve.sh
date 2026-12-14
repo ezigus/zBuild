@@ -89,6 +89,7 @@ declare -gA _IR_PATHS=()      # output_id → newline-joined resolved paths
 declare -gA _IR_FORMAT=()                   # output_id → the producer's declared format (#1895)
 declare -gA _IR_TYPE=()                     # output_id → the producer's declared type (records.json@2 …)
 _IR_RECORDS=""                              # the last index's records files, a path a line (audit B: F29)
+_IR_INPUT_PATHS=""                          # the last index's inputs, a path a line (audit D2/D3)
 # Memo key. Building the index costs one `find` per stage (resolve_stage_plugin),
 # and both the resolver and the presence check need it within one dispatch —
 # without this the flag doubles that scan on every stage.
@@ -166,7 +167,7 @@ _inputs_resolve_stage() { local _irs; _inputs_resolve_stage_v _irs "$@" || retur
 # the index's path into <var>: written in the dispatching shell.
 _inputs_resolve_stage_v() {
     local -n _irso="$1"; shift
-    _irso=""; _IR_RECORDS=""
+    _irso=""; _IR_RECORDS=""; _IR_INPUT_PATHS=""
     local stage="$1" plugins_root="$2" state_dir="$3"
     # The stage id is interpolated into a filesystem path: a value with '/' or
     # '..' must never traverse.
@@ -222,19 +223,30 @@ _inputs_resolve_stage_v() {
     [[ -n "$json" ]] || return 1
     atomic_write "$index" <<< "$json" || return 1
     _IR_RECORDS="${recs%$'\n'}"
+    # The inputs' paths, a line each, in the index's order: a stage's search
+    # lists them with no process (audit D2/D3, ADR-065).
+    local _irl _irp; _IR_INPUT_PATHS=""
+    while IFS=$'\t' read -r _ _ _irl; do
+        while [[ -n "$_irl" ]]; do
+            _irp="${_irl%%$'\x1f'*}"; [[ -n "$_irp" ]] && _IR_INPUT_PATHS+="$_irp"$'\n'
+            [[ "$_irl" == *$'\x1f'* ]] && _irl="${_irl#*$'\x1f'}" || _irl=""
+        done
+    done <<< "${tsv%$'\n'}"
+    _IR_INPUT_PATHS="${_IR_INPUT_PATHS%$'\n'}"
     _irso="$index"
 }
 
 # _inputs_stage_env <stage> <plugins_root> <state_dir> — what the dispatch
 # hands a stage of its inputs, set in this shell: ZBUILD_STAGE_INPUTS (the
 # index), ZBUILD_STAGE_READERS (each kind's reader) and ZBUILD_STAGE_RECORDS
-# (the index's records files, a path a line). The dispatch and tests call it
-# alike. rc 1, all three empty, when the index cannot be written.
+# (the index's records files, a path a line) and ZBUILD_STAGE_INPUT_PATHS (its
+# inputs, a path a line). The dispatch and tests call it alike. rc 1, all
+# empty, when the index cannot be written.
 # shellcheck disable=SC2034  # set for the caller's dispatch, which exports them
 _inputs_stage_env() {
-    ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS=""
+    ZBUILD_STAGE_INPUTS="" ZBUILD_STAGE_READERS="" ZBUILD_STAGE_RECORDS="" ZBUILD_STAGE_INPUT_PATHS=""
     _inputs_resolve_stage_v ZBUILD_STAGE_INPUTS "$@" || return 1
-    ZBUILD_STAGE_READERS="${_IR_READERS:-}" ZBUILD_STAGE_RECORDS="${_IR_RECORDS:-}"
+    ZBUILD_STAGE_READERS="${_IR_READERS:-}" ZBUILD_STAGE_RECORDS="${_IR_RECORDS:-}" ZBUILD_STAGE_INPUT_PATHS="${_IR_INPUT_PATHS:-}"
 }
 
 # ─── _inputs_render_violations <header> <fix_text> <violation...> ────────────

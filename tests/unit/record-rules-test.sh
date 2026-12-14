@@ -140,9 +140,10 @@ assert_eq "[RL1] the rules hold nothing more than decided ($_n lines)" "$_n" "$_
 # ── RL4: no stage named; the lint ────────────────────────────────────────────
 _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | join(",")' "$_rules"/*.json | sort -u | tr '\n' ' ')"
 # Each file's keys; design-part's fields mark one list lines (#2678); a finding's
-# every_type names the fields the shared library sets on any type (audit F16).
+# every_type names the fields the shared library sets on any type (audit F16);
+# a requirement's raiser_owes, the states it waits on its raiser in (audit D2/D3).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,every_type,fields,from,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,every_type,fields,from,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,raiser_owes,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -173,6 +174,11 @@ assert_eq "[RL4] a finding's not-mine re-points it; fixed and wrong answer it" "
     "$(jq -r '.repoints | join(",")' "$_rules/finding.json")"
 _lintwith finding '.repoints = ["passed"]'
 assert_eq "[RL4] repoints naming a word that is no answer fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: repoints names passed, not an answer"* ]] && echo yes || echo no)"
+# Audit D2/D3 (decided with the user 2026-12-14): the states in which a record
+# waits on its raiser are the kind file's (raiser_owes), each a state of it.
+assert_eq "[RL4] a requirement in rejudge waits on its raiser" "rejudge" "$(jq -r '.raiser_owes | join(",")' "$_rules/requirement.json")"
+_lintwith requirement '.raiser_owes = ["pending"]'
+assert_eq "[RL4] raiser_owes naming a state the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: raiser_owes names pending, not a state"* ]] && echo yes || echo no)"
 _lintwith requirement '.create = ["intake"]'
 assert_eq "[RL4] a kind naming who creates it fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: create is not a key of the rules"* ]] && echo yes || echo no)"
 _lintwith finding '.fields.check.by = ["any"]'

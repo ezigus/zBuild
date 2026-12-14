@@ -30,16 +30,19 @@ _ZBUILD_INTAKE_REPLY_LOADED=1
 declare -F zb_rec_reply_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-reply.sh"
 # shellcheck source=../../../../scripts/lib/record-takes.sh
 declare -F zb_rec_call_take >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-takes.sh"
-# shellcheck source=./reader.sh
-declare -p ZB_ISSUE_TEXT_JQ >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/reader.sh"
+# The issue-text kind is hydrate's: its reader (audit D2/D3).
+# shellcheck source=../../../../scripts/lib/stage-readers.sh
+declare -F zb_reader_load >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/stage-readers.sh"
+declare -p ZB_ISSUE_TEXT_JQ >/dev/null 2>&1 || zb_reader_load issue-text
 # shellcheck source=../../../../scripts/lib/record-render.sh
 declare -F zb_rec_render_prompt >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../../../scripts/lib/record-render.sh"
 
-# _ireq_shown_v <var> <file> — the issue's current texts, each part labelled
-# by its record and part ([RQTEXT-2:3]), the title marked.
+# _ireq_shown_v <var> <texts_file> — the issue's current texts (hydrate's
+# records, audit D2/D3), each part labelled by its record and part
+# ([HYTEXT-2:3]), the title marked.
 _ireq_shown_v() {
     local -n _isv="$1"
-    _isv="$(jq -r '[.records[]? | select(.kind == "issue-text" and .state == "current")]
+    _isv="$(jq -r "$ZB_ISSUE_TEXT_JQ"'[.records[]? | select(it_current)]
         | map(. as $t | "ISSUE BODY:", (range(0; $t.fields.parts | length) as $i
             | "[\($t.id):\($i + 1)] " + (if $t.fields.form == "body" and $i == 0 then "TITLE: " else "" end) + $t.fields.parts[$i]))
         | join("\n")' "$2" 2>/dev/null)" || _isv=""
@@ -88,7 +91,7 @@ _ireq_take() {
     [[ "$call" == check ]] && st+=',"closes":true'
     st+='}'
     _ireq_view_v msg view "$file" owes || { _INTAKE_REQ_OUTCOME=broken; _INTAKE_REQ_WHY="intake could not read its own records ($file)"; return 1; }
-    _ireq_shown_v shown "$file"
+    _ireq_shown_v shown "${_IREQ_TEXTS:-/dev/null}"
     if [[ "$call" == write ]]; then own="$(_ireq_write_own)"; else own="$(_ireq_check_own)"; fi
     prompt="$(stage_prompt_compose_text --fresh "$own" \
         "ISSUE (each part labelled by the record and part that hold it):"$'\n'"$shown"$'\n\n'"INTAKE'S RECORDS:"$'\n'"${view:-(none yet)}" "$(_ireq_limits)")" \
@@ -121,17 +124,18 @@ _ireq_take() {
 
 # _ireq_hold <ops> — intake's rules on a reply's changes (the take's hook): the
 # changes to write in _ZB_REC_HOLD_OPS, hard and soft problems one a line.
-# Reads _IREQ_CALL, _IREQ_FILE, _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
+# Reads _IREQ_CALL, _IREQ_FILE, _IREQ_TEXTS (the issue's texts, hydrate's
+# records), _IREQ_ISSUE and _IREQ_LABELS. rc 2 when
 # intake's own records cannot be read.
 _ireq_hold() {
     local out code text q _qi=0 _all=1 _qok=""
     # One jq (ADR-065): its ops and problems, then its questions (JSON) and, a
     # line each, each question's quote, each limit's words, each answer's quote
     # and each requirement's words.
-    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
+    out="$(jq "${ZB_REC_RULES_ARGS[@]}" -r --slurpfile f "$_IREQ_FILE" --slurpfile tf "${_IREQ_TEXTS:-/dev/null}" --arg call "$_IREQ_CALL" --arg labels "${_IREQ_LABELS:-}" "$ZB_REC_JQ $ZB_ISSUE_TEXT_JQ $_ZB_REC_HOLD_JQ"'
         [$f[0].records[]? | objects] as $recs
         | ($recs | map({key: .id, value: .}) | from_entries) as $by
-        | ([$recs[] | select(.kind == "issue-text" and .state == "current")]) as $tx
+        | ([$tf[0].records[]? | objects | select(it_current)]) as $tx
         | ([$tx[] | . as $t | range(0; $t.fields.parts | length) | "\($t.id):\(. + 1)"]) as $refs
         | ($labels | split(" ") | map(select(. != ""))) as $labs
         | def named($t): [$labs[] as $v | select($t | test("(^|[^A-Za-z0-9])" + $v + "([^A-Za-z0-9]|$)")) | $v];

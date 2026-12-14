@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Tests: intake refuse-on-closed propagates rc=1 across a bash subprocess
-# boundary (issue #456). Lesson from #449 — assert artifacts AND event are
+# Tests: refuse-on-closed propagates rc=1 across a bash subprocess boundary
+# (issue #456): hydrate's refusal since it reads the issue (audit D2/D3,
+# decided with the user 2026-12-14); the SIGTERM case below is intake's. Lesson from #449 — assert artifacts AND event are
 # emitted from a subprocess, not just the in-process call.
 # #1837: also covers SPEC-1 (rc=1 on refuse), SPEC-2 (result file written
 # on refusal), and SPEC-16 (SIGTERM mid-run writes a fail result). The close-out
@@ -16,7 +17,7 @@ source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
 
-print_test_header "intake refuse-on-closed — subprocess boundary (#456)"
+print_test_header "refuse-on-closed — subprocess boundary (#456)"
 setup_test_env "intake-refuse-subprocess"
 
 # #1921 follow-up: reserved test identity — the QUOTED assignment form.
@@ -65,7 +66,8 @@ case "${1:-} ${2:-}" in
 esac
 '
 
-# Run intake_run from a forked bash subprocess.
+# Run hydrate_run from a forked bash subprocess, in a repository with no remote.
+_HREPO="$(setup_git_temp_repo refuse-closed-repo)"
 set +e
 subprocess_err="$(
     ZBUILD_EVENTS_DIR="$ZBUILD_EVENTS_DIR" \
@@ -77,9 +79,9 @@ subprocess_err="$(
     bash -c "
         set -euo pipefail
         source '$REPO_ROOT/scripts/lib/helpers.sh'
-        source '$REPO_ROOT/plugins/agent/intake/plugin.sh'
-        unset ZBUILD_GOAL
-        intake_run 'intake' '$STATE_FILE'
+        source '$REPO_ROOT/plugins/tool/hydrate/plugin.sh'
+        cd '$_HREPO'
+        ZBUILD_RESUME=0 hydrate_run 'hydrate' '$STATE_FILE'
     " 2>&1 >/dev/null
 )"
 subprocess_rc=$?
@@ -89,21 +91,21 @@ assert_eq "[#1837/SPEC-1] subprocess: refuse propagates rc=1" "1" "$subprocess_r
 assert_contains "subprocess: stderr mentions CLOSED" "$subprocess_err" "CLOSED"
 assert_contains "subprocess: stderr mentions the issue" "$subprocess_err" "#$_ZB_ID"
 
-# No intake.md should have been written
-if [[ -e "$STATE_DIR/intake.md" ]]; then
-    assert_fail "subprocess: intake.md must not be written on refusal"
+# No issue text kept on refusal
+if [[ -e "$ARTIFACT_DIR/hydrate-records.json" ]]; then
+    assert_fail "subprocess: no issue text kept on refusal"
 else
-    assert_pass "subprocess: intake.md not written on refusal"
+    assert_pass "subprocess: no issue text kept on refusal"
 fi
 
-refused_count=$(grep -c '"intake.refused.issue_closed"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
-assert_gt "subprocess: intake.refused.issue_closed event in jsonl" "$refused_count" "0"
+refused_count=$(grep -c '"hydrate.refused.issue_closed"' "$ZBUILD_EVENTS_JSONL" 2>/dev/null || true)
+assert_gt "subprocess: hydrate.refused.issue_closed event in jsonl" "$refused_count" "0"
 
-# ─── SPEC-2 [change]: intake-result.json written on the refusal path ─────────
-assert_file_exists "[#1837/SPEC-2] intake-result.json written on refusal" \
-    "$ARTIFACT_DIR/intake-result.json"
+# ─── SPEC-2 [change]: the result written on the refusal path ─────────────────
+assert_file_exists "[#1837/SPEC-2] hydrate-result.json written on refusal" \
+    "$ARTIFACT_DIR/hydrate-result.json"
 assert_eq "[#1837] a closed issue is misconfigured — nothing was down" "misconfigured" \
-    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || true)"
+    "$(jq -r '.outcome // empty' "$ARTIFACT_DIR/hydrate-result.json" 2>/dev/null || true)"
 
 # ─── SPEC-16 [change] / SPEC-2 [change]: SIGTERM mid-run ────────────────────
 # Reading the detected platforms — mid-stage, before any result exists — is

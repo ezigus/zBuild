@@ -195,7 +195,7 @@ cat > "$TEST_TEMP_DIR/bin/claude" <<'MOCK'
 #!/usr/bin/env bash
 p="$(cat)"
 if [[ "$p" == *"Your job: check the list of requirements"* ]]; then r='LOOP_COMPLETE'
-else r=$'RQGATE: open — Fail on a missing file.\nsource: RQTEXT-1:2\n\nRQSHAP: open — Do not emit shape events.\nsource: RQTEXT-1:3\nlimit: true'; fi
+else r=$'RQGATE: open — Fail on a missing file.\nsource: HYTEXT-1:2\n\nRQSHAP: open — Do not emit shape events.\nsource: HYTEXT-1:3\nlimit: true'; fi
 jq -n --arg r "$r" '{type:"result",subtype:"success",result:$r,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 MOCK
 chmod +x "$TEST_TEMP_DIR/bin/claude"
@@ -205,7 +205,7 @@ chmod +x "$TEST_TEMP_DIR/bin/claude"
   mkdir -p "$ZBUILD_EVENTS_DIR"; : > "$ZBUILD_EVENTS_JSONL"
   # shellcheck source=../../plugins/agent/intake/plugin.sh
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
-  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-records.json" ) >/dev/null 2>&1
+  _intake_requirements_take '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}' "$TEST_TEMP_DIR/t4-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/t4" '{"title":"Gate","body":"Fail on a missing file.\n\nDo not emit shape events."}')" ) >/dev/null 2>&1
 assert_eq "[T4] (fixture) intake's writer listed the requirement and the limit" "RQGATE-1 RQSHAP-1|true" \
     "$(jq -r '[.records[] | select(.kind == "requirement") | .id] | join(" ")' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)|$(jq -r '.records[] | select(.id == "RQSHAP-1") | .fields.limit' "$TEST_TEMP_DIR/t4-records.json" 2>/dev/null)"
 printf '%s\n' '{"requirements":[{"id":"RQGATE-1","text":"Fail on a missing file."},{"id":"RQSHAP-1","text":"Do not emit shape events.","limit":true}]}' > "$T4_REQ"

@@ -41,8 +41,8 @@ A9="$TEST_TEMP_DIR/a9"; mkdir -p "$A9/intake-records.json"   # a folder where th
   export ZBUILD_EVENTS_DIR="$TEST_TEMP_DIR/ev"; mkdir -p "$ZBUILD_EVENTS_DIR"; export ZBUILD_EVENTS_JSONL="$ZBUILD_EVENTS_DIR/e.jsonl"; : > "$ZBUILD_EVENTS_JSONL"
   source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
   _route_call_claude() {   # the model, at our innermost wrapper (ADR-012)
-      if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: RQTEXT-1:2'; fi; return 0; }
-  _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}'
+      if [[ "$2" == *"Your job: check the list"* ]]; then _ROUTE_RESPONSE='LOOP_COMPLETE'; else _ROUTE_RESPONSE=$'RQFLAG: open — Add a flag.\nsource: HYTEXT-1:2'; fi; return 0; }
+  _intake_write_requirements "$A9" '{"title":"t","body":"Add a flag."}' "$(zb_test_issue_texts "$A9" '{"title":"t","body":"Add a flag."}')"
   printf '%s|%s' "$?" "${_INTAKE_REQ_OUTCOME:-}" > "$TEST_TEMP_DIR/ir9"; printf '%s' "${_INTAKE_REQ_WHY:-}" > "$TEST_TEMP_DIR/ir9-why" ) >/dev/null 2>&1
 assert_eq "[IR9] intake ends broken" "1|broken" "$(cat "$TEST_TEMP_DIR/ir9" 2>/dev/null)"
 assert_contains "[IR9] ...saying the records could not be kept, in the library's words" "$(cat "$TEST_TEMP_DIR/ir9-why" 2>/dev/null)" "intake-records.json"
@@ -50,7 +50,7 @@ assert_contains "[IR9] ...saying the records could not be kept, in the library's
 print_test_section "IR10: open items"
 SD="$TEST_TEMP_DIR/sd"; mkdir -p "$SD/artifacts" "$SD/saved"
 zb_test_requirements "$SD/artifacts" '{"requirements":[{"id":"RQFLAG-1","text":"Add a flag."},{"id":"RQCODE-1","text":"Keep the exit code."}]}' > /dev/null
-cp "$SD/artifacts/intake-records.json" "$SD/saved/"
+cp "$SD/artifacts/intake-records.json" "$SD/saved/" "$SD/artifacts/hydrate-records.json" "$SD/saved/"
 # shellcheck source=../../scripts/lib/run-status-records.sh
 source "$REPO_ROOT/scripts/lib/run-status-records.sh"
 # The stages of the run that see each kind, made by their writer from the stages' manifests.
@@ -94,8 +94,7 @@ assert_eq "[IR10] its raiser closes the finding: neither is an open item" "RQCOD
 
 # A rerun: the runner marks the run's start; intake keeps the list unchanged.
 mkdir -p "$SD/runtime"; touch "$SD/runtime/run-start"; touch -t 202001010000 "$SD/artifacts/intake-records.json"
-( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _t=""; source "$REPO_ROOT/plugins/agent/intake/lib/texts.sh"
-  _ireq_texts_v _t '{"title":"the issue","body":"Add a flag.\n\nKeep the exit code."}'; _ireq_texts_records_write "$SD/artifacts/intake-records.json" "$_t" )
+( source "$REPO_ROOT/plugins/agent/intake/lib/records.sh"; _ireq_rejudge_write "$SD/artifacts/intake-records.json" "$SD/artifacts/hydrate-records.json" )
 _oi=""; _ost=""; rsc_records_items_v _oi _ost "$SD"
 assert_eq "[IR10] a list kept on a rerun is still this run's open items" "RQCODE-1" "$(jq -r '[.[].ref] | sort | join(" ")' <<< "$_oi")"
 SH="$TEST_TEMP_DIR/sdh"; mkdir -p "$SH/artifacts" "$SH/saved"
@@ -108,7 +107,7 @@ assert_eq "[IR10] a done id the drawing escapes is no open item" "[]" "$_oi"
 unset ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS
 # The stages that see each kind cannot be worked out (no template): nothing is taken as done.
 _oi=""; _ost=""; ( unset _TPL_SOURCE_FILE; rsc_records_items_v _oi _ost "$SH"; printf '%s' "$_oi" > "$TEST_TEMP_DIR/ir10u" )
-assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item, the issue text too" "RQHIGH-1 RQTEXT-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | sort | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"
+assert_eq "[IR10] when the stages that see a kind cannot be worked out, every record stays an open item, the issue text too" "HYTEXT-1 RQHIGH-1" "$(jq -r '[.[].ref | gsub("\u200b"; "")] | sort | join(" ")' "$TEST_TEMP_DIR/ir10u" 2>/dev/null)"
 
 print_test_section "IR11: a failed try after its records were written"
 A11="$TEST_TEMP_DIR/a11"; mkdir -p "$A11"

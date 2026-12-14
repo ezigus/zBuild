@@ -21,3 +21,6 @@ provides:
     - hydrate.restore.failed
     - hydrate.adopt.failed
     - hydrate.result.write_failed
+    # Audit D2/D3: hydrate reads the issue, and refuses a closed one (was intake's).
+    - hydrate.override.closed_issue_allowed
+    - hydrate.refused.issue_closed

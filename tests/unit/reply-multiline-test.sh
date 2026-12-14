@@ -32,6 +32,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 print_test_header "what a model says is read whole (#2460)"
 setup_test_env "reply-multiline"
 _lacks() { if [[ "$2" == *"$3"* ]]; then assert_fail "$1" "it has: $3"; else assert_pass "$1"; fi; }
@@ -73,11 +75,11 @@ assert_eq "[J6] ...a check's Decision answer is a unit of its own" "2" "$(/usr/b
 (
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
-        if [[ "$2" == *"check the list of requirements"* ]]; then printf 'RQRTRY: open — retries 3 times; on the last failure it exits 2\nsource: RQTEXT-1:2\n'
-        else printf 'RQGATE: open — the gate must reject a test that\n| passes on the old code\nsource: RQTEXT-1:1\n\nRQSUMM: open — the summary names the file\nsource: RQTEXT-1:1\n'; fi
+        if [[ "$2" == *"check the list of requirements"* ]]; then printf 'RQRTRY: open — retries 3 times; on the last failure it exits 2\nsource: HYTEXT-1:2\n'
+        else printf 'RQGATE: open — the gate must reject a test that\n| passes on the old code\nsource: HYTEXT-1:1\n\nRQSUMM: open — the summary names the file\nsource: HYTEXT-1:1\n'; fi
     }
     # #2569: what the check says is missing is the issue's own sentence.
-    _intake_requirements_take '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' "$TEST_TEMP_DIR/q1-records.json" >/dev/null 2>&1
+    _intake_requirements_take '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}' "$TEST_TEMP_DIR/q1-records.json" "$(zb_test_issue_texts "$TEST_TEMP_DIR/q1" '{"title":"t","body":"- retries 3 times; on the last failure it exits 2"}')" >/dev/null 2>&1
 )
 _q1="$(jq -r '.records[] | select(.kind == "requirement") | .text' "$TEST_TEMP_DIR/q1-records.json" 2>/dev/null)"
 assert_contains "[Q1] a requirement carried on with \"| \" is kept whole (#2678: the reply form)" "$_q1" "the gate must reject a test that passes on the old code"

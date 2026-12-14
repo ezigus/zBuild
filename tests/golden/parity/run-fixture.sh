@@ -88,7 +88,7 @@ elif grep -q "check the list of requirements" <<< "$prompt"; then
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "list every requirement this issue states" <<< "$prompt"; then
     # intake writes the issue's requirement list (#2445).
-    jq -n --arg r $'RQPRTY: open — Add the parity fixture file.\nsource: RQTEXT-1:1' \
+    jq -n --arg r $'RQPRTY: open — Add the parity fixture file.\nsource: HYTEXT-1:1' \
        '{type:"result",subtype:"success",result:$r,total_cost_usd:0.001,usage:{input_tokens:0,output_tokens:0},tool_uses:[]}'
 elif grep -q "LOOP_COMPLETE" <<< "$prompt"; then
     # build stage (#467 Pattern 2) — edit the fixture file directly in $PWD
@@ -350,7 +350,7 @@ export ZBUILD_GOAL="parity fixture goal"
 # ZBUILD_GOAL in --issue mode, so intake reaches the fetch and fails closed.
 # That is the change working: a real run must not proceed on a fabricated goal.
 # A smoke fixture is the legitimate exception, and now it says so explicitly.
-export ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1
+export ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1
 export ZBUILD_REPO_ROOT="$MOCK_REPO"
 # The test stage runs this in a tmp dir. #1798: it must print a summary the
 # test plugin can read — a bare `true` prints nothing, so the stage honestly

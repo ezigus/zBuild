@@ -328,7 +328,7 @@
 3	tests/unit/test-stage-timing-history-test.sh
 3	tests/unit/test-wait-for-exit-test.sh
 3	tests/unit/trace-rule-test.sh
-2	plugins/agent/intake/tests/intake-closed-issue-test.sh
+2	plugins/tool/hydrate/tests/hydrate-closed-issue-test.sh
 2	plugins/agent/monitor/tests/monitor-test.sh
 2	plugins/agent/review-lens/tests/review-lens-v2-budget-test.sh
 2	plugins/agent/validate/tests/validate-test.sh

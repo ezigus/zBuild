@@ -43,6 +43,8 @@ REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 source "$REPO_ROOT/scripts/lib/helpers.sh"
 # shellcheck source=../../tests/lib/test-helpers.sh
 source "$REPO_ROOT/tests/lib/test-helpers.sh"
+# shellcheck source=../lib/intake-records-fixture.sh
+source "$REPO_ROOT/tests/lib/intake-records-fixture.sh"
 # shellcheck source=../lib/design-records-fixture.sh
 source "$REPO_ROOT/tests/lib/design-records-fixture.sh"
 print_test_header "a judge answers every item and quotes each complaint (#2464)"
@@ -100,9 +102,9 @@ _mk_inputs() {  # <dir> — the issue, its requirements, a design, a diff, a tes
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() { zb_test_lens_check_answer "$2" && return 0;
             if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-            else printf 'RQFLAG: open — add a --dry-run flag\nsource: RQTEXT-1:1\n\nRQCNFG: open — refuse a missing config file\nsource: RQTEXT-1:1\n'; fi
+            else printf 'RQFLAG: open — add a --dry-run flag\nsource: HYTEXT-1:1\n\nRQCNFG: open — refuse a missing config file\nsource: HYTEXT-1:1\n'; fi
         }
-        _intake_write_requirements "$in" '{"title":"Add a flag","body":"Add a flag. Refuse a missing config file."}'
+        _intake_write_requirements "$in" '{"title":"Add a flag","body":"Add a flag. Refuse a missing config file."}' "$(zb_test_issue_texts "$in" '{"title":"Add a flag","body":"Add a flag. Refuse a missing config file."}')"
     ) >/dev/null 2>&1
     zb_test_design "$in" $'DSFLAG: proposed — a --dry-run flag is accepted\ntype: spec\ntag: code\nrequirements: RQFLAG-1\nparts: When: run with --dry-run\nparts: Then: nothing changes\n\nDSCNFG: proposed — a missing config is refused\ntype: spec\ntag: done\nrequirements: RQFLAG-1\nevidence: scripts/cfg.sh | refuse_missing_config()\nparts: When: the config is missing\nparts: Then: it exits 2' > /dev/null
     printf '%s\n' 'diff --git a/p.sh b/p.sh' '+dry_run=1' > "$in/diff.patch"

@@ -111,9 +111,9 @@ assert_eq "[RQ2] a later stage → refused" "1" "$(( rc != 0 ))"
 assert_contains "[RQ2] ...and says which" "$out" "requires 'build'"
 
 print_test_section "RQ3: the shipped templates"
-# #2614: hydrate is not blocking, so it is not required; simple checks the
-# issue (issue-check) before the loop.
-for _t in "simple:intake issue-check delivery_loop" "deployed:intake delivery_loop"; do
+# #2614: hydrate is not blocking, so it is not required. Audit D2/D3: intake
+# and issue-check run in delivery_loop, so pr requires the loop.
+for _t in "simple:delivery_loop" "deployed:delivery_loop"; do
     rc=0; load_template "$REPO_ROOT/config/templates/${_t%%:*}.yaml" >/dev/null 2>&1 || rc=$?
     assert_eq "[RQ3] ${_t%%:*}.yaml loads" "0" "$rc"
     assert_eq "[RQ3] ${_t%%:*}.yaml: pr requires every blocking stage before it" "${_t#*:}" "$(template_stage_requires pr)"

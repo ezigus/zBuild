@@ -34,6 +34,35 @@ source "$_ZBUILD_HYDRATE_ROOT/core/event-bus/event-bus.sh"
 source "$_ZBUILD_HYDRATE_ROOT/core/state/artifact-persist.sh"
 # shellcheck source=../../../core/state/atomic.sh
 source "$_ZBUILD_HYDRATE_ROOT/core/state/atomic.sh"
+# shellcheck source=../../../core/output/stage-io.sh
+source "$_ZBUILD_HYDRATE_ROOT/core/output/stage-io.sh"
+# Audit D2/D3: hydrate reads the issue and keeps its texts (was intake's).
+# shellcheck source=lib/issue.sh
+source "$_ZBUILD_HYDRATE_ROOT/plugins/tool/hydrate/lib/issue.sh"
+# shellcheck source=../../../scripts/lib/item-ids.sh
+declare -F zb_stage_file_of_v >/dev/null 2>&1 || source "$_ZBUILD_HYDRATE_ROOT/scripts/lib/item-ids.sh"
+_HYDRATE_SF=""; _HYDRATE_PX=""; zb_stage_file_of_v _HYDRATE_SF hydrate; zb_id_prefix_v _HYDRATE_PX "$_HYDRATE_SF"
+
+# _hydrate_issue_or_stop <artifacts_dir> <issue> — the issue read and its texts
+# kept (lib/issue.sh); a run on no issue (a --goal run) has none. Rc 1 when the
+# run must stop, its result written saying why.
+_hydrate_issue_or_stop() {
+    _HYDRATE_ISSUE_JSON=""
+    if [[ -z "$2" || "$2" == 0 ]]; then
+        # A --goal run: its goal is the run's text, kept as the issue's would be.
+        [[ -n "${ZBUILD_GOAL:-}" ]] || return 0
+        mkdir -p "$1" 2>/dev/null || true
+        local _gm="" _grc=0 _gj
+        _gj="$(jq -Rsc '{body: .}' <<< "$ZBUILD_GOAL")" || _grc=3
+        (( _grc )) || _gm="$(_hydrate_texts_write "$1/hydrate-records.json" "$_gj" goal 2>&1)" || _grc=$?
+        (( _grc == 0 )) && return 0
+        _hydrate_write_result "$1" broken "the run's goal could not be kept in hydrate-records.json (rc $_grc)${_gm:+: ${_gm%%$'\n'*}}" "issue" 0
+        return 1
+    fi
+    _hydrate_issue "$1" "$2" && return 0
+    _hydrate_write_result "$1" "$_HYDRATE_ISSUE_OUTCOME" "$_HYDRATE_ISSUE_WHY" "issue" 0
+    return 1
+}
 
 # ─── _hydrate_fetch <issue> ──────────────────────────────────────────────────
 # Make origin's copy of the state branch available locally.
@@ -105,6 +134,7 @@ hydrate_run() {
             emit_event "hydrate.adopt.failed" "stage=$_stage_id" "issue=$_issue" \
                 "reason=${_ARTIFACT_PERSIST_LAST_REASON:-unknown}" 2>/dev/null || true
         fi
+        _hydrate_issue_or_stop "$_artifacts_dir" "$_issue" || return 1
         _hydrate_write_result "$_artifacts_dir" "pass" \
             "fresh start (--no-resume): prior work not restored; the saved history is kept" "skipped" 0
         emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
@@ -177,11 +207,13 @@ hydrate_run() {
             "reason=${_ARTIFACT_PERSIST_LAST_REASON:-unknown}" 2>/dev/null || true
     fi
 
+    # The issue after the restore: its texts are set against the ones put back.
+    _hydrate_issue_or_stop "$_artifacts_dir" "$_issue" || return 1
     _hydrate_write_result "$_artifacts_dir" "$_verdict" "$_reason" "$_status" "$_count" "$_source"
     emit_event "hydrate.complete" "stage=$_stage_id" "issue=$_issue" \
         "restored=$_count" "status=$_status" "source=${_source:-none}" 2>/dev/null || true
-    # Always 0. Prior work is an optimisation: a run that cannot find any still
-    # has everything it needs to do the work from scratch.
+    # 0 unless the issue stopped the run (above). Prior work is an
+    # optimisation: a run that cannot find any still has everything it needs.
     return 0
 }
 
@@ -190,8 +222,8 @@ _hydrate_write_result() {
     mkdir -p "$_dir" 2>/dev/null || true
     local _file="$_dir/hydrate-result.json"
     if ! stage_result_write "$_file" "$_verdict" "${_reason:-no detail}" \
-            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" \
-                '{status: $s, restored: $c, source: (if $src == "" then null else $src end)}')"; then
+            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" --argjson iss "${_HYDRATE_ISSUE_JSON:-null}" \
+                '{status: $s, restored: $c, source: (if $src == "" then null else $src end)} + (if $iss != null then {issue: $iss} else {} end)')"; then
         emit_event "hydrate.result.write_failed" "file=$_file" 2>/dev/null || true
     fi
     # ADR-055 §9: every hydrate terminal funnels through here, and the real

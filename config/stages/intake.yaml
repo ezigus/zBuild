@@ -26,17 +26,11 @@ takes:
 # questions about them as findings. Findings about its records stop the run:
 # what is wrong with them is the issue's words, which a person fixes.
 records:
-  creates: [requirement, issue-text, finding]
+  creates: [requirement, finding]
   reader: lib/reader.sh
   sees: [issue-text]
   stops_run: true
   kinds:
-    issue-text:
-      description: "the issue's own words as intake read them, split into numbered parts: each version of its title and body"
-      words:
-        current: "the issue says this now"
-        superseded: "the issue was edited: newer words replace it"
-        holds: "a stage checked it and found it right as it stands"
     finding:
       description: "intake's questions about the issue: a part it could read more than one way, with the reading it took"
       words:
@@ -55,11 +49,6 @@ records:
         rejudge: "the issue's words for it changed: it must be judged again"
         holds: "a stage checked it and found it right as it stands"
   types:
-    issue-text:
-      body:
-        description: "the issue's title and body, one version of them"
-        raise_when: "when its words contradict the code or an ADR, or ask for something already done"
-        fields: [form, parts]
     finding:
       question:
         description: "a part of the issue intake could read more than one way, with the readings and the one it took"

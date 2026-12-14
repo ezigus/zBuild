@@ -51,9 +51,10 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ"
+    rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-* "$_REQ" "$ARTIFACT_DIR/hydrate-records.json"
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
 }
@@ -63,7 +64,7 @@ _prompt() { tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-$1" 2>/dev/null; }
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage.\n\nOrder: do not run this in parallel with #1714.' 0
 
 # ── P1 / P2 / P3 ─────────────────────────────────────────────────────────────
-REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: RQTEXT-1:3'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: HYTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: HYTEXT-1:3'
        [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 assert_contains "[P1] the writing call is told a note about when to run the work is not a requirement" \
@@ -76,7 +77,7 @@ assert_eq "[P3] ...kept as removed, with the check's reason" \
 assert_eq "[P3] intake passes" "pass" "$OUTCOME"
 
 # ── P4 ───────────────────────────────────────────────────────────────────────
-REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: HYTEXT-1:2'
        [2]=$'RQNOPE-1: removed — never listed'
        [3]=$'LOOP_COMPLETE')
 _intake
@@ -88,12 +89,13 @@ assert_not_contains "[P6] ...never to name a listed id" "$(_prompt 3)" "name onl
 # ── P5 ───────────────────────────────────────────────────────────────────────
 # The last run removed the order note (P3's list); the issue has since changed,
 # so both calls are made again.
-REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: RQTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: RQTEXT-1:3'
+REPLY=([1]=$'RQRHYD: open — Rehydrate every stage.\nsource: HYTEXT-1:2\n\nRQORDE: open — Order: do not run this in parallel with #1714.\nsource: HYTEXT-1:3'
        [2]=$'RQORDE-1: removed — it says when to run the work; no change can show it')
 _intake
 _set_gh_mock "Rehydrate on resume" $'1. Rehydrate every stage, in order.\n\nOrder: do not run this in parallel with #1714.' 0
 REPLY=([1]=$'RQRHYD-1: open — Rehydrate every stage, in order.' [2]=$'LOOP_COMPLETE')
 rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+_test_hydrate_run
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 assert_contains "[P5] the check is shown a removed item's words" "$(_prompt 2)" "RQORDE-1 — Order: do not run this in parallel with #1714."
 assert_contains "[P5] ...and why it was removed" "$(_prompt 2)" "it says when to run the work; no change can show it"

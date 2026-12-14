@@ -89,6 +89,7 @@ _c5="$( unset ZBUILD_STAGE_INPUTS ZBUILD_STATE_DIR
     source "$REPO_ROOT/plugins/agent/intake/tests/intake-test-lib.sh" >/dev/null 2>&1
     _set_gh_mock "C5 title" "C5-ISSUE-BODY-MARKER the body as written" 0
     unset ZBUILD_GOAL; export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run >/dev/null 2>&1   # hydrate reads the issue (audit D2/D3)
     intake_run intake "$STATE_FILE" >/dev/null 2>&1
     earlier_issue_text "$ARTIFACT_DIR" 2>/dev/null )"
 assert_contains "[C5] intake's result carries the issue text, found by what it is" "$_c5" "C5-ISSUE-BODY-MARKER"

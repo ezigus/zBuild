@@ -158,12 +158,12 @@ assert_eq "[K9] a finding of the renamed kind not raised again is closed, to its
 # ── K10 ──────────────────────────────────────────────────────────────────────
 _mf agent design DS "flag" question "quote, issue?"
 DQ="$TEST_TEMP_DIR/k10/design-records.json"; mkdir -p "${DQ%/*}"
-zb_rec_new_v _f "$DQ" design flag DSASKQ "a or b; ASSUMED: a" '{"type":"question","quote":"x","issue":"RQTEXT-1"}'
+zb_rec_new_v _f "$DQ" design flag DSASKQ "a or b; ASSUMED: a" '{"type":"question","quote":"x","issue":"HYTEXT-1"}'
 zb_rec_move "$DQ" design "$_f" standing
 # shellcheck source=../../plugins/agent/design/lib/validate.sh
 source "$REPO_ROOT/plugins/agent/design/lib/validate.sh" 2>/dev/null
-_dval_questions_rejudge "$DQ" "RQTEXT-2" >/dev/null 2>&1
-assert_eq "[K10] a standing question judged against other words goes back to raised, its texts the new ones" "raised|RQTEXT-2" \
+_dval_questions_rejudge "$DQ" "HYTEXT-2" >/dev/null 2>&1
+assert_eq "[K10] a standing question judged against other words goes back to raised, its texts the new ones" "raised|HYTEXT-2" \
     "$(jq -r '.records[0] | "\(.state)|\(.fields.issue)"' "$DQ" 2>&1)"
 
 # ── K11 ──────────────────────────────────────────────────────────────────────

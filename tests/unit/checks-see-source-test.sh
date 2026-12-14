@@ -117,9 +117,9 @@ rm -f "$P"
         source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
         route_to_model() {
             if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-            else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
+            else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: HYTEXT-1:2\n"; fi
         }
-        _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
+        _intake_write_requirements "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')" "$(zb_test_issue_texts "$IN" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')")"
     ) >/dev/null 2>&1
     _design_md "$IN/design.md"
     printf '%s\n' 'diff --git a/h.sh b/h.sh' '+read_holder' > "$IN/diff.patch"
@@ -193,11 +193,11 @@ rm -f "$P"
     source "$REPO_ROOT/plugins/agent/intake/plugin.sh" >/dev/null 2>&1
     route_to_model() {
         if [[ "$2" == *"check the list of requirements"* ]]; then printf '%s' "$2" > "$P"; printf 'LOOP_COMPLETE\n'
-        else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: RQTEXT-1:2\n"; fi
+        else printf "RQCLA: open — the holder is read only from the actor's comments\nsource: HYTEXT-1:2\n"; fi
     }
-    _intake_write_requirements "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')"
+    _intake_write_requirements "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')" "$(zb_test_issue_texts "$TEST_TEMP_DIR/cs6" "$(jq -nc --arg b "$ISSUE" '{title: "Holder", body: $b}')")"
 ) >/dev/null 2>&1
-assert_contains "[CS6] the issue it checks the list against, in its parts, each labelled by its record (#2678)" "$(_against)" "[RQTEXT-1:2] $ISSUE"
+assert_contains "[CS6] the issue it checks the list against, in its parts, each labelled by its record (#2678)" "$(_against)" "[HYTEXT-1:2] $ISSUE"
 
 cleanup_test_env
 print_test_results

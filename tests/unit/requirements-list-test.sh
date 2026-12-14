@@ -56,13 +56,14 @@ _REQ="$ARTIFACT_DIR/intake-records.json"
 # covers how); here, its two requirements are numbered by the engine.
 route_to_model() {
     if [[ "$2" == *"check the list of requirements"* ]]; then printf 'LOOP_COMPLETE\n'
-    else printf 'RQLIST: open — Test: intake writes the list. Fails on main.\nsource: RQTEXT-1:2\n\nRQLBL: open — the SPEC-2 label in tests/x-test.sh still passes\nsource: RQTEXT-1:3\n'; fi
+    else printf 'RQLIST: open — Test: intake writes the list. Fails on main.\nsource: HYTEXT-1:2\n\nRQLBL: open — the SPEC-2 label in tests/x-test.sh still passes\nsource: HYTEXT-1:3\n'; fi
 }
 _set_gh_mock "One list of requirements" "1. Test: intake writes the list. Fails on main.
 2. the SPEC-2 label in tests/x-test.sh still passes" 0
 unset ZBUILD_GOAL 2>/dev/null || true
 export ZBUILD_ISSUE="$_ZB_ID"
 rm -f "$_REQ"
+_test_hydrate_run
 intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
 assert_eq "[Q1] intake passes on an issue" "pass" \
     "$(jq -r '.outcome' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"

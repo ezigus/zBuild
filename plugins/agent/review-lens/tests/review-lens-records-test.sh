@@ -257,7 +257,7 @@ assert_eq "[LR13] quoting a changed file: that file's first change record" "${_c
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 rm -rf "$A"; mkdir -p "$A"; zb_test_issue_output "$A" "Clean the folder when the run ends." >/dev/null
 _A1="${F_HIGH/quote: core\/x.sh | rm -rf \"\$dir\/\$name\"/quote: core/y.sh | rm -rf \"\$dir\/\$name\"}"; _lens correctness
-_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0] // ""' "$A/intake-records.json" 2>/dev/null)"
+_itx="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0] // ""' "$A/hydrate-records.json" 2>/dev/null)"
 assert_eq "[LR13] quoting a file no change touches: the issue's current text" "yes|$_itx" \
     "$([[ -n "$_itx" ]] && echo yes)|$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 
@@ -272,10 +272,10 @@ assert_eq "[LR14] the lens stops, naming the file, before it is asked (audit B: 
 # a change record in the folder the index does not name is never read.
 print_test_section "LR15: only through the input index"
 rm -rf "$A"; _A1="$F_HIGH"; _A2="$CHECK_OK"; _A3=""; _lens correctness   # writes the folder's files
-rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/diff.patch" "$S/in15/"
-zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/intake-records.json" "diff_patch=$S/in15/diff.patch"
+rm -rf "$S/in15"; mkdir -p "$S/in15"; cp "$A/intake-records.json" "$A/hydrate-records.json" "$A/diff.patch" "$S/in15/"
+zb_test_stage_index "$S/index15.json" "intake_records=$S/in15/intake-records.json" "hydrate_records=$S/in15/hydrate-records.json" "diff_patch=$S/in15/diff.patch"
 rm -f "$A/lens-correctness-records.json"; ZBUILD_STAGE_INPUTS="$S/index15.json" _lens correctness
-_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/intake-records.json")"
+_itx15="$(jq -r '[.records[] | select(.kind == "issue-text" and .state != "removed") | .id][0]' "$S/in15/hydrate-records.json")"
 assert_eq "[LR15] the folder's change record, not named by the index, is not read: the issue's text" "$_itx15" \
     "$(_recs correctness '[.records[] | select(.kind == "finding")][0].fields.about')"
 

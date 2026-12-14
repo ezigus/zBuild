@@ -76,9 +76,10 @@ route_to_model() {
     return 0
 }
 _intake() {
-    rm -f "$_REQ" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
+    rm -f "$_REQ" "$ARTIFACT_DIR/hydrate-records.json" "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/prompt-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$ARTIFACT_DIR/intake-result.json" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
@@ -95,11 +96,11 @@ _body="## Required behavior
 - **R6.** $_R6_1 $_R6_2
 - **R7.** Tests cover R5 and R6."
 _set_gh_mock "Claim an issue across machines" "$_body" 0
-WRITE_REPLY=$'RQLBL: open — A local run and a CI run use the same label, `zbuild:claimed`. There is no machine name in the label.\nsource: RQTEXT-1:3'
+WRITE_REPLY=$'RQLBL: open — A local run and a CI run use the same label, `zbuild:claimed`. There is no machine name in the label.\nsource: HYTEXT-1:3'
 
 # ── M1 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: RQTEXT-1:4'
-CHECK_REPLY_2="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: RQTEXT-1:4'
+CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: HYTEXT-1:4'
+CHECK_REPLY_2="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: HYTEXT-1:4'
 _intake
 assert_eq "[M1] the paraphrase is asked again once" "3" "$CALLS"
 _p3="$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)"
@@ -112,26 +113,26 @@ assert_contains "[M7] the check is told the issue's words are whole sentences" "
     "in the issue's own words — its whole sentence or item, never a paraphrase and never a part of a sentence"
 
 # ── M2 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY="RQCLM: open — ${_R6_1//\`/} ${_R6_2//\`/}"$'\nsource: RQTEXT-1:4'; CHECK_REPLY_2=""
+CHECK_REPLY="RQCLM: open — ${_R6_1//\`/} ${_R6_2//\`/}"$'\nsource: HYTEXT-1:4'; CHECK_REPLY_2=""
 _intake
 assert_eq "[M2] the whole R6 item passes" "pass" "$OUTCOME"
 assert_eq "[M2] ...on the first answer" "2" "$CALLS"
 
 # ── M3 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='RQCLM: open — The label calls (`gh issue edit`) are in `plugins/claim-coordinator/github-labels/`'$'\nsource: RQTEXT-1:4'
-CHECK_REPLY_2="RQCLM: open — $_R6_1"$'\nsource: RQTEXT-1:4'
+CHECK_REPLY='RQCLM: open — The label calls (`gh issue edit`) are in `plugins/claim-coordinator/github-labels/`'$'\nsource: HYTEXT-1:4'
+CHECK_REPLY_2="RQCLM: open — $_R6_1"$'\nsource: HYTEXT-1:4'
 _intake
 assert_eq "[M3] a part of a sentence is asked again" "3" "$CALLS"
 assert_contains "[M3] ...saying so" "$(tr -s '[:space:]' ' ' < "$TEST_TEMP_DIR/prompt-3" 2>/dev/null)" "RQCLM is not in the issue's words"
 assert_eq "[M3] one whole sentence of the item passes" "pass" "$OUTCOME"
-CHECK_REPLY='RQCLM: open — Nothing under `core/` calls `gh` for the label'$'\nsource: RQTEXT-1:4'
+CHECK_REPLY='RQCLM: open — Nothing under `core/` calls `gh` for the label'$'\nsource: HYTEXT-1:4'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M3] the run's \"Nothing under core/ …\" piece is asked again" "3" "$CALLS"
 assert_contains "[M3] ...and, still a part, is noted as not in the issue's words" "$(_notes)" "RQCLM is not in the issue's words"
 
 # ── M4 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: RQTEXT-1:4'
+CHECK_REPLY='RQCLM: open — The coordinator'"'"'s claim hook adds the `zbuild:claimed` label'$'\nsource: HYTEXT-1:4'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M4] a paraphrase on both answers does not stop the run" "pass" "$OUTCOME"
@@ -139,19 +140,19 @@ assert_contains "[M4] ...the line is kept in the list" "$(_texts)" "The coordina
 assert_contains "[M4] ...and intake's result names it as not in the issue's words" "$(_notes)" \
     "RQCLM is not in the issue's words: \"The coordinator's claim hook adds the \`zbuild:claimed\` label\""
 assert_contains "[M4] ...so does intake's summary" "$(cat "$ARTIFACT_DIR/intake-summary.md" 2>/dev/null)" "RQCLM is not in the issue's words"
-CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: RQTEXT-1:4'
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: HYTEXT-1:4'
 _intake
 assert_eq "[M4] a line in the issue's words leaves no note" "" "$(_notes)"
 
 # ── M5 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: RQTEXT-1:4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: RQTEXT-1:5'
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: HYTEXT-1:4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: HYTEXT-1:5'
 CHECK_REPLY_2=""
 _intake
 assert_eq "[M5] the list's ids in place of the issue's item names pass" "pass" "$OUTCOME"
 assert_eq "[M5] ...on the first answer" "2" "$CALLS"
 
 # ── M6 ───────────────────────────────────────────────────────────────────────
-CHECK_REPLY=$'RQNMC: open — Do not put a machine name in the label\nsource: RQTEXT-1:3\nlimit: true'
+CHECK_REPLY=$'RQNMC: open — Do not put a machine name in the label\nsource: HYTEXT-1:3\nlimit: true'
 _intake
 assert_eq "[M6] a limit's \"Do not\" line is not held to the issue's words" "pass" "$OUTCOME"
 assert_eq "[M6] ...on the first answer" "2" "$CALLS"
@@ -188,7 +189,7 @@ _body="## Required behavior
   stage and its \`release\` hook called on exit.
 - **R7.** Tests cover R5 and R6."
 _set_gh_mock "Claim an issue across machines" "$_body" 0
-CHECK_REPLY="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: RQTEXT-1:4'; CHECK_REPLY_2=""
+CHECK_REPLY="RQCLM: open — $_R6_1 $_R6_2"$'\nsource: HYTEXT-1:4'; CHECK_REPLY_2=""
 _intake
 assert_eq "[M10] #1764's R6, hard-wrapped in its item, passes" "pass" "$OUTCOME"
 assert_eq "[M10] ...on the first answer" "2" "$CALLS"
@@ -206,7 +207,7 @@ _in "[M11] ...as is one id for the two labels" in "Tests cover RQLBL-1." "$_body
 eval "_m12_orig_$(declare -f _ireq_issue_norm_v)"
 _M12_N=0
 _ireq_issue_norm_v() { _M12_N=$(( _M12_N + 1 )); _m12_orig__ireq_issue_norm_v "$@"; }
-CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: RQTEXT-1:4\n\n'"RQCLM: open — $_R6_2"$'\nsource: RQTEXT-1:4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: RQTEXT-1:5'
+CHECK_REPLY="RQCLM: open — $_R6_1"$'\nsource: HYTEXT-1:4\n\n'"RQCLM: open — $_R6_2"$'\nsource: HYTEXT-1:4\n\nRQTST: open — Tests cover RQLBL-1 and RQCLM-1.\nsource: HYTEXT-1:5'
 _intake
 assert_eq "[M12] three MISSING lines: intake passes" "pass" "$OUTCOME"
 assert_eq "[M12] ...and the issue is made ready once a call: the writing call and the check" "2" "$_M12_N"

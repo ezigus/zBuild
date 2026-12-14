@@ -71,12 +71,13 @@ route_to_model() {
 # from run to run (#2678); "fresh" starts with none. "keep" also leaves the
 # last list, so an unchanged issue is kept with no model call.
 _intake() {
-    [[ "${1:-}" == fresh ]] && rm -f "$ARTIFACT_DIR/intake-records.json"
+    [[ "${1:-}" == fresh ]] && rm -f "$ARTIFACT_DIR/intake-records.json" "$ARTIFACT_DIR/hydrate-records.json"
     [[ "${1:-}" == keep ]] || rm -f "$_REQ"
     rm -f "$TEST_TEMP_DIR"/calls "$TEST_TEMP_DIR"/checks "$TEST_TEMP_DIR"/writes \
         "$TEST_TEMP_DIR"/prompt-* "$TEST_TEMP_DIR"/check-* "$TEST_TEMP_DIR"/write-*
     unset ZBUILD_GOAL 2>/dev/null || true
     export ZBUILD_ISSUE="$_ZB_ID"
+    _test_hydrate_run
     intake_run "intake" "$STATE_FILE" >/dev/null 2>&1
     OUTCOME="$(jq -r '.outcome // "MISSING"' "$_RES" 2>/dev/null || echo MISSING)"
     CALLS="$(cat "$TEST_TEMP_DIR/calls" 2>/dev/null || echo 0)"
@@ -92,7 +93,7 @@ BODY='## Required behavior
 - **R1.** The report lists every open item.
 - **R2.** Old items are dropped after a week.'
 _set_gh_mock "Tidy the report" "$BODY" 0
-REQS=$'RQRPT: open — The report lists every open item.\nsource: RQTEXT-1:3\n\nRQAGE: open — Old items are dropped after a week.\nsource: RQTEXT-1:4'
+REQS=$'RQRPT: open — The report lists every open item.\nsource: HYTEXT-1:3\n\nRQAGE: open — Old items are dropped after a week.\nsource: HYTEXT-1:4'
 Q=$'RQASKQ: open — a week since opened, or a week since last updated; ASSUMED: a week since last updated\nkind: finding\nquote: Old items are dropped after a week'
 # The question as intake keeps it: a finding under its own id (#2678).
 QR='UNCLEAR RQASKQ-1 | "Old items are dropped after a week" | a week since opened, or a week since last updated | ASSUMED: a week since last updated'
@@ -164,7 +165,7 @@ _set_gh_mock "Tidy the report" "$BODY" 0
 rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'
 _intake fresh
 _set_gh_mock "Tidy the report" "$BODY"$'\n- **R3.** The report is sorted.' 0
-WRITE_REPLY=$'RQSRT: open — The report is sorted.\nsource: RQTEXT-2:5'
+WRITE_REPLY=$'RQSRT: open — The report is sorted.\nsource: HYTEXT-2:5'
 CHECK_REPLY='LOOP_COMPLETE'
 _intake
 assert_eq "[IU7] left as it is: the question stays in intake's result" "$QR" "$(_unclear)"
@@ -210,9 +211,9 @@ _set_gh_mock "Tidy the report" "$BODY" 0
 rm -f "$_RES"; WRITE_REPLY="$REQS"$'\n\n'"$Q"; CHECK_REPLY='LOOP_COMPLETE'; CHECK_REPLY_2=""
 _intake fresh
 _set_gh_mock "Tidy the report" "$BODY" 1
-export ZBUILD_INTAKE_ALLOW_PLACEHOLDER=1
+export ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1
 _intake
-unset ZBUILD_INTAKE_ALLOW_PLACEHOLDER
+unset ZBUILD_ISSUE_ALLOW_PLACEHOLDER
 assert_eq "[IU12] the issue could not be read: a placeholder pass" "pass" "$OUTCOME"
 assert_eq "[IU12] ...which keeps the question for the next try" "$QR" "$(_unclear)"
 _set_gh_mock "Tidy the report" "$BODY" 0
