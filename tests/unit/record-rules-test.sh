@@ -142,7 +142,7 @@ _keys="$(jq -r '[keys[], (.moves[] | keys[]), (.fields[] | keys[])] | unique | j
 # Each file's keys; design-part's fields mark one list lines (#2678); a finding's
 # every_type names the fields the shared library sets on any type (audit F16).
 assert_eq "[RL4] the rules hold only their own keys: no create, no by, no stage" \
-    "_doc,answers,closed,every_type,fields,from,holds,initial,moves,reported,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
+    "_doc,answers,closed,every_type,fields,from,holds,initial,moves,repoints,reported,states,to,type _doc,answers,closed,fields,from,initial,lines,moves,states,to,type _doc,answers,closed,fields,from,initial,moves,states,to,type " "$_keys"
 
 _lint="$REPO_ROOT/scripts/lib/lint-records-rules.sh"
 _fx="$TEST_TEMP_DIR/fixture"; mkdir -p "$_fx/config"
@@ -167,6 +167,12 @@ _lintwith finding '.every_type = ["judged", "answered"]'
 assert_eq "[RL4] every_type naming fields of the kind passes" "0" "$_rc"
 _lintwith finding '.every_type = ["judged", "colour"]'
 assert_eq "[RL4] every_type naming a field the kind lacks fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: every_type names colour, not a field"* ]] && echo yes || echo no)"
+# Decided with the user 2026-12-14: which answer words re-point a finding
+# rather than answer it is the kind file's (repoints), each an answer word.
+assert_eq "[RL4] a finding's not-mine re-points it; fixed and wrong answer it" "not-mine" \
+    "$(jq -r '.repoints | join(",")' "$_rules/finding.json")"
+_lintwith finding '.repoints = ["passed"]'
+assert_eq "[RL4] repoints naming a word that is no answer fails, named" "1|yes" "$_rc|$([[ "$_o" == *"finding: repoints names passed, not an answer"* ]] && echo yes || echo no)"
 _lintwith requirement '.create = ["intake"]'
 assert_eq "[RL4] a kind naming who creates it fails the lint, named" "1|yes" "$_rc|$([[ "$_o" == *"requirement: create is not a key of the rules"* ]] && echo yes || echo no)"
 _lintwith finding '.fields.check.by = ["any"]'

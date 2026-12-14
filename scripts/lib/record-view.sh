@@ -53,7 +53,10 @@ def onceeach: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);
 def makermaps($makers): ($makers | split(" ") | map(select(. != ""))) as $mt
   | {mk: ([$mt[] | select(startswith("@") | not) | split(":") | {key: .[0], value: ((.[1] // "") | split(",") | map(select(. != "")))}] | from_entries),
      px: ([$mt[] | select(startswith("@")) | ltrimstr("@") | split(":") | {key: .[0], value: (.[1] // "")}] | from_entries)};
-def notmine: [(.answers // []) | map(objects) | group_by(.by)[] | last | select(.state == "not-mine")];
+# The latest answer of each stage that re-points the finding (a word in the
+# repoints of the kind file): never an answer; it names under fix the kind to change.
+def notmine: .kind as $k | [(.answers // []) | map(objects) | group_by(.by)[] | last
+  | select(.state as $s | ($rules[$k].repoints // []) | index([$s]) != null)];
 # What a finding points at: the id it is about, and the kinds that must change,
 # its own and those its stages'"'"' latest not-mine answers re-point it to.
 def pointing($kindof): . as $r | ($r | notmine) as $nm
@@ -81,8 +84,11 @@ def donemap($sb; $m): . as $v | ($v | map({key: .id, value: .kind}) | from_entri
       # the stage its id prefix names, as a loop names its stages (a map stage
       # element writes under its own name).
       | if isfinding and ($r | reported) then {key: .id, value: {done: false, waits: [], nobody: null}}
-        elif isfinding then ($r | targets($m; $kindof)) as $t
-          | (if any($r.statuses[]; .by as $b | $t | index([$b])) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
+        elif isfinding then ($r | [notmine[].by]) as $rp
+          # A stage that re-pointed it is no longer one it is meant for; it waits
+          # on its raiser once one it is meant for answered (decided 2026-12-14).
+          | ([($r | targets($m; $kindof))[] | select(. as $s | $rp | index([$s]) | not)]) as $t
+          | (if any($r.statuses[]; .by as $b | ($rp | index([$b]) | not) and ($t | index([$b]))) then [$m.px[$r.id[0:2]] // $r.by] else $t end) as $w
           | {key: .id, value: {done: false, waits: $w, nobody: (if ($t | length) == 0 then ($r | f_kinds) else null end)}}
         else [($sb[.kind] // [])[] | select(. != $r.by) | . as $s | select(any($r.statuses[]; .by == $s) | not)] as $w
         | {key: .id, value: {done: (($w | length) == 0 and ($named[.id] | not)), waits: $w, nobody: null}} end] | from_entries;

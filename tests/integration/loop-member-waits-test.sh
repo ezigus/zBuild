@@ -59,11 +59,11 @@ work_loop:
   max_iterations: 3
   on_max: halt
 intake:
-  roles: [intake]
+  gate: auto
 design:
-  roles: [designer]
+  gate: auto
 build:
-  roles: [builder]
+  gate: auto
 EOF
 
 ART="$ZBUILD_STATE_DIR/artifacts"
