@@ -7,7 +7,7 @@
 #
 # Public surface:
 #   cycle_orchestrator_run <cycle_id> <state_dir> <state_file>
-#     rc: 0=converged, 1=max_iterations, 2=plateau, 3=divergence,
+#     rc: 0=converged, 1=max_iterations,
 #         130=aborted, 4=config_invalid (template error)
 #     Sets globals:
 #       _CYCLE_LAST_TERMINATED_REASON  string enum
@@ -829,7 +829,7 @@ _cycle_iter_dispatch() {
     # default is the count of stages with rc!=0 (always 0..|stages|). For a
     # build/test cycle that under-reports actual progress — a test run that
     # drops from 17 failing tests to 3 looks identical (fc=1 either way),
-    # masking convergence and starving the divergence detector. Scan members
+    # masking convergence. Scan members
     # whose plugin declares capabilities.detailed_failure_count (the code's,
     # ADR-078 §2); read the artifact + field it specifies (no literal names).
     local _dfc_plugins_root="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _dfc_ts _dfc_manifest _dfc_artifact _dfc_field
@@ -860,7 +860,7 @@ _cycle_iter_dispatch() {
 # (b) operator-fd-2 exit banner via registered `cycle_exit_hook`.
 # Silent-failure mitigation #8: this is the SINGLE choke point for cycle exit
 # banner emission. All inline `cycle.complete` emit sites (max_iterations,
-# plateau, divergence, aborted) route through here OR explicitly invoke the
+# aborted) route through here OR explicitly invoke the
 # hook themselves; the runner calls it once after cycle_orchestrator_run as a
 # backstop for paths the orchestrator didn't already cover (defensive — the
 # event is idempotent at this layer since it carries reason; duplicate fd-2

@@ -214,8 +214,9 @@ _rl_check_hold() {
               | ($rc[$o.id].state // rec_initial) as $now
               | (if $o.to == rec_standsto then rl_conf($o) else . end)
               | if $o.to == rec_standsto and $now == rec_standsto then .
-                elif $o.to == rec_knockedto and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \(rec_knockedto) with no quote: quote: <file> | <the line that shows it cannot happen>"]
-                elif $o.to == rec_knockedto then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
+                # Dropping one still unchecked needs the proof of an overturn (red-team on D-2).
+                elif ($o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "")) and ($o.note.quote // "") == "" then .hard += ["line \($o.line): \($o.id) is \($o.to) with no quote: quote: <file> | <the line that shows it cannot happen>"]
+                elif $o.to == rec_knockedto or ($o.to == rec_closeto and ($rc[$o.id].fields.unchecked // "") != "") then .over += [{m: ($o | .at = $now | if $now != rec_initial then .to = rec_closeto else . end
                     | .note = {text: "\(.note.text // "it cannot happen") — shown by: \(.note.quote)"}), q: $o.note.quote, own: ($rc[$o.id].fields.quote // "")}]
                 # Confirmed keeps the words of the finding: the reason of the check is not them (K19).
                 else .ops += [$o | .at = $now | if .to == rec_standsto then .note = {} else . end] end

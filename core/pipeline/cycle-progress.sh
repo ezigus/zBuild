@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# core/pipeline/cycle-progress.sh — a loop's rounds: outcomes, summaries, progress, plateau and divergence
+# core/pipeline/cycle-progress.sh — a loop's rounds: outcomes, summaries and progress
 # Part of: core/pipeline/cycle-orchestrator.sh — moved out of it whole (no behaviour change), sourced by it.
 # Sourced library: inherits the caller's shell options; do NOT add set -euo.
 

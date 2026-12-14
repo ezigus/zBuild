@@ -208,8 +208,6 @@ _render_cycle_iter_complete() {
 # to glyph + color (see #524 spec).
 #   converged       → ✓ GREEN+BOLD
 #   max_iterations  → ✗ RED+BOLD
-#   plateau         → ✗ RED+BOLD
-#   divergence      → ✗ RED+BOLD
 #   aborted         → ⚠ YELLOW+BOLD
 #   verdict_missing → ⚠ YELLOW+BOLD
 #   blocked         → ✗ RED+BOLD (sibling #528)
@@ -227,14 +225,6 @@ _render_cycle_exit() {
         max_iterations)
             glyph="✗"; color="${RED:-}"
             text="Cycle ${cycle_id} exhausted max_iterations (${iter}/${max})"
-            ;;
-        plateau)
-            glyph="✗"; color="${RED:-}"
-            text="Cycle ${cycle_id} halted: plateau"
-            ;;
-        divergence)
-            glyph="✗"; color="${RED:-}"
-            text="Cycle ${cycle_id} halted: divergence"
             ;;
         aborted)
             glyph="⚠"; color="${YELLOW:-}"

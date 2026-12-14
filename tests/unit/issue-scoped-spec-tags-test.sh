@@ -23,9 +23,9 @@
 #
 # T1 [code]   acceptance_spec_tag makes [#<issue>/<id>] under an issue, [<id>]
 #             with none
-# T2 [code]   coverage: the id-alone tag and this issue's old tag satisfy a
+# T2 [code]   coverage: under an issue only this issue's tag satisfies a
 #             SPEC; another issue's [#999/SPEC-3] does not
-# T3 [code]   the test-output scan reads both, and not another issue's line
+# T3 [code]   the test-output scan reads only this issue's line under an issue
 # T4 [code]   the stale-tag step removes a stale tag only on a line this branch
 #             added; every tag on a line the default branch has survives
 # T5 [change] test-author is shown the literal tag to write for each SPEC
@@ -68,6 +68,10 @@ DESIGN="$(ZBUILD_RUN_ID=scoped ZBUILD_STAGE_TRY=1 zb_test_design "$TEST_TEMP_DIR
 
 print_test_section "T1: the tag"
 assert_eq "[T1] under an issue, the issue and the id (audit F5)" "[#${_ID}/SPEC-3]" "$(ZBUILD_ISSUE=${_ID} acceptance_spec_tag SPEC-3 2>/dev/null || true)"
+_t1v=(); ZBUILD_ISSUE=${_ID} acceptance_spec_tags_v _t1v DSEVNT-1
+assert_eq "[T1] under an issue only the issue's tag marks a SPEC's test, never another issue's bare [<id>]" "[#${_ID}/DSEVNT-1]" "${_t1v[*]}"
+_t1v=(); ZBUILD_ISSUE=0 acceptance_spec_tags_v _t1v DSEVNT-1
+assert_eq "[T1] ...with no issue, the id alone" "[DSEVNT-1]" "${_t1v[*]}"
 assert_eq "[T1] with no issue (0)" "[SPEC-3]" "$(ZBUILD_ISSUE=0 acceptance_spec_tag SPEC-3 2>/dev/null || true)"
 assert_eq "[T1] with no issue (unset)" "[SPEC-3]" "$(env -u ZBUILD_ISSUE bash -c 'source "$1/scripts/lib/acceptance-block.sh"; acceptance_spec_tag SPEC-3' _ "$REPO_ROOT" 2>/dev/null || true)"
 
@@ -80,14 +84,14 @@ _rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" DSV
 assert_eq "[T2] this issue's old [#<issue>/SPEC-3] tag still covers it" "0" "$_rc"
 printf 'assert_eq "[#999/DSVALD-1] another issue" a a\nassert_eq "[DSVALD-1] v2 result" a a\n' > "$REPO/tests/shared-test.sh"
 _rc=0; ZBUILD_ISSUE=${_ID} acceptance_coverage_spec_tagged "$DESIGN" "$REPO" DSVALD-1 || _rc=$?
-assert_eq "[T2] the id-alone tag covers it" "0" "$_rc"
+assert_eq "[T2] under an issue the id-alone tag does not cover it: it may be another issue's (ids restart per issue)" "1" "$_rc"
 
 print_test_section "T3: the test-output scan"
 LOG="$TEST_TEMP_DIR/out.log"
 if declare -F _negctl_spec_log_check >/dev/null 2>&1; then
     printf '  ✗ [#999/DSVALD-1] another issue failing\n  ✓ [DSVALD-1] v2 result\n' > "$LOG"
     _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
-    assert_eq "[T3] DSVALD-1 reads as passing — another issue's ✗ is not its line" "1" "$_rc"
+    assert_eq "[T3] neither another issue's line nor a bare [<id>] line is read under an issue" "2" "$_rc"
     printf '  ✗ [#%s/DSVALD-1] v2 result failing\n' "$_ID" > "$LOG"
     _rc=0; ZBUILD_ISSUE=${_ID} _negctl_spec_log_check "$LOG" DSVALD-1 || _rc=$?
     assert_eq "[T3] ...and this issue's old tag is still read" "0" "$_rc"

@@ -1583,7 +1583,7 @@ main() {
     # cycle_dispatch_stage hook — F1 uses the same per-stage path that the
     # legacy stage loop uses. Returns the stage's rc; the orchestrator owns the
     # iteration semantics. Sets _CYCLE_DISPATCH_VERDICT / _CYCLE_DISPATCH_STATUS
-    # so the orchestrator can score until/plateau/divergence.
+    # so the orchestrator can read the loop's rounds.
     cycle_dispatch_stage() {
         local _cd_stage="$1" _cd_iter="$2" _cd_state="$3"
         _CYCLE_DISPATCH_VERDICT=""
@@ -1767,7 +1767,7 @@ main() {
         # #527: track non-zero cycle terminations across the dispatch loop so the
         # final pipeline_status write below reflects unconverged outcomes as
         # `failed` instead of silently overwriting them with `complete`.
-        # rc∈{1,2,3} (max_iter/plateau/divergence) → cycle continued to review;
+        # rc 1 (max_iterations) → cycle continued to review;
         # ADR-019 fail-closed coercion (#485) must remain authoritative, but the
         # pipeline-level status must also reflect the cycle's non-convergence.
         local _RUNNER_CYCLE_UNCONVERGED=0

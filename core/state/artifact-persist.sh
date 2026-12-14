@@ -454,7 +454,7 @@ _artifact_persist_keep_saved() {
     _rf=()
     # The run's records files, never any *-records.json (audit C2).
     declare -F zb_run_records_files_v >/dev/null 2>&1 || source "$_r/core/pipeline/loop-waits.sh" 2>/dev/null || return 0
-    zb_run_records_files_v _rf "${ZBUILD_PLUGINS_ROOT:-$_r/plugins}" "$_sd"
+    zb_run_records_files_v _rf "${ZBUILD_PLUGINS_ROOT:-${_ZBUILD_ROOT:-$_r}/plugins}" "$_sd"   # the runner's spelling, so its index memo holds
     for _f in ${_rf[@]+"${_rf[@]}"}; do
         [[ -f "$_f" ]] || continue
         [[ -d "$_sd/saved" ]] || mkdir -p "$_sd/saved" 2>/dev/null || return 0

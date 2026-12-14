@@ -99,6 +99,15 @@ ZBUILD_ISSUE_ALLOW_PLACEHOLDER=1 _hy
 assert_eq "[H7] with none kept, none is made; the result says it is a placeholder" "0||true|GitHub issue #$ZBUILD_ISSUE" \
     "$HY_RC|$(_texts)|$(jq -r '"\(.data.issue.placeholder)|\(.data.issue.title)"' "$A/hydrate-result.json" 2>/dev/null)"
 
+print_test_section "H8: an issue past one argument's limit (#2592)"
+mv "$REC" "$TEST_TEMP_DIR/h8-before-records.json"
+{ printf 'Line one\n\n'; dd if=/dev/zero bs=1045000 count=1 2>/dev/null | LC_ALL=C tr '\0' x; printf '\n'; } > "$TEST_TEMP_DIR/big-body.txt"
+_set_gh_mock "A long issue" "" 0; export MOCK_GH_ISSUE_BODY_FILE="$TEST_TEMP_DIR/big-body.txt"
+_hy
+assert_eq "[H8] the result still carries the issue, whatever its size" "0|A long issue|Line one" \
+    "$HY_RC|$(jq -r '"\(.data.issue.title)|\(.data.issue.body | split("\n")[0])"' "$A/hydrate-result.json" 2>/dev/null)"
+unset MOCK_GH_ISSUE_BODY_FILE
+
 print_test_section "H6: a run with no issue"
 mv "$REC" "$TEST_TEMP_DIR/h7b-records.json"
 # The fake gh stays installed, so a call to GitHub would be logged.

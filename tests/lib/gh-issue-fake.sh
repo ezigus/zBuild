@@ -45,11 +45,12 @@ case "${1:-} ${2:-}" in
             fi
             # #1729: comments ride the same call. MOCK_GH_COMMENTS is a JSON
             # array supplied by the test; absent, it is empty.
-            payload="$(jq -nc \
+            # A body past the limit of one argument comes from a file (MOCK_GH_ISSUE_BODY_FILE).
+            payload="$(printf "%s" "${MOCK_GH_ISSUE_BODY:-}" | jq -Rsc \
                 --arg t "${MOCK_GH_ISSUE_TITLE:-}" \
-                --arg b "${MOCK_GH_ISSUE_BODY:-}" \
                 --argjson c "${MOCK_GH_COMMENTS:-[]}" \
-                "{title:\$t, body:\$b, comments:\$c}")"
+                --rawfile bf "${MOCK_GH_ISSUE_BODY_FILE:-/dev/null}" \
+                "{title:\$t, body:(if \$bf != \"\" then \$bf else . end), comments:\$c}")"
             if [[ "${6:-}" == "--jq" ]]; then
                 printf "%s" "$payload" | jq -r "$7"
             else

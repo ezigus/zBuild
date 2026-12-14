@@ -516,7 +516,7 @@ has run — its own included, whichever try or run wrote it (ADR-068 §8, ADR-05
   output paths, summary, findings, error output, notes file and what moved since it last ran. §9's
   obligation stands: every stage-bound plugin declares exactly one summary output.
 
-Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` K11 (a stage's own check).
+Enforced by: `tests/unit/stage-prompt-contract-test.sh` P1–P8 (the block), `tests/unit/stage-input-resolve-test.sh` SPEC-1, SPEC-2, SPEC-9, SPEC-10, SPEC-12 (the index), `tests/unit/stage-blocks-dispatch-test.sh` D3 (no refusal), `tests/unit/review-aggregator-closeout-test.sh` *(removed with what it tested)* K11 (a stage's own check).
 
 ### Amendment (2026-10-12) — declared inputs are retired
 

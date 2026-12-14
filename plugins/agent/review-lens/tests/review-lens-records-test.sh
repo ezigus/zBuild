@@ -241,6 +241,10 @@ assert_eq "[LR18] confirmed with no quote: still unchecked" "yes" "$(_recs corre
 rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: overturned — the script ends first
 quote: core/x.sh | printf done'; _lens correctness
 assert_eq "[LR18] overturned: overturned" "overturned" "$(_recs correctness '.records[0].state')"
+# Dropping an unchecked finding needs the same proof as an overturn (red-team on D-2).
+rm -rf "$A"; _A1="$_HBAD"; _A2="$_A1"; _A3=$'LCWIPE-1: closed — nothing'; _lens correctness
+assert_eq "[LR18] an unchecked finding closed with no quote: not closed, and the lens fails" "open|fail" \
+    "$(_recs correctness '.records[0].state')|$(_res correctness .outcome)"
 _A3=""
 
 print_test_section "LR9: kept on the next round"

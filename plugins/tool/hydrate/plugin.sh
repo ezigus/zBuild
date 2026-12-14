@@ -222,8 +222,9 @@ _hydrate_write_result() {
     mkdir -p "$_dir" 2>/dev/null || true
     local _file="$_dir/hydrate-result.json"
     if ! stage_result_write "$_file" "$_verdict" "${_reason:-no detail}" \
-            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" --argjson iss "${_HYDRATE_ISSUE_JSON:-null}" \
-                '{status: $s, restored: $c, source: (if $src == "" then null else $src end)} + (if $iss != null then {issue: $iss} else {} end)')"; then
+            "$(jq -nc --arg s "$_status" --argjson c "${_count:-0}" --arg src "$_src" --slurpfile iss /dev/fd/3 \
+                '{status: $s, restored: $c, source: (if $src == "" then null else $src end)} + (if ($iss[0] // null) != null then {issue: $iss[0]} else {} end)' \
+                3<<< "${_HYDRATE_ISSUE_JSON:-null}")"; then   # the issue on fd 3, never one argument (#2592)
         emit_event "hydrate.result.write_failed" "file=$_file" 2>/dev/null || true
     fi
     # ADR-055 §9: every hydrate terminal funnels through here, and the real

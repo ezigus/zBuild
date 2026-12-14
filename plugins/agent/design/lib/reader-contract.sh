@@ -21,14 +21,12 @@ acceptance_spec_tag() {
     else printf '[%s]' "${1:-}"; fi
 }
 
-# acceptance_spec_tags_v <array> <spec_id> — every tag that marks a SPEC's test:
-# under an issue [#<issue>/<id>], and [<id>], the id-alone form tests written
-# between #2520 and audit F5 carry (another issue's is not).
+# acceptance_spec_tags_v <array> <spec_id> — the tag that marks a SPEC's test:
+# under an issue only [#<issue>/<id>] (ids restart in each issue's own file, so
+# a bare [<id>] may be another issue's test); with none, [<id>].
 acceptance_spec_tags_v() {
-    local -n _ast="$1"; local issue="${ZBUILD_ISSUE:-}"
-    _ast=("[${2:-}]")
-    [[ "$issue" =~ ^[1-9][0-9]*$ ]] && _ast+=("[#$issue/${2:-}]")
-    return 0
+    local -n _ast="$1"
+    if [[ "${ZBUILD_ISSUE:-}" =~ ^[1-9][0-9]*$ ]]; then _ast=("[#$ZBUILD_ISSUE/${2:-}]"); else _ast=("[${2:-}]"); fi
 }
 
 # acceptance_list_spec_ids <design_records>  (ADR-036 / #922; #2678)

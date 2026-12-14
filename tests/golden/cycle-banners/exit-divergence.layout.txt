@@ -1,3 +1,0 @@
-
-════════════════════════════════════════ cycle: build-test ════════════════════════════════════════
-✗ Cycle build-test halted: divergence
