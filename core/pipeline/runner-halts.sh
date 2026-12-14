@@ -219,13 +219,11 @@ _runner_run_end() {
     # A stage that broke (it failed, or its last try's output could not be
     # used) is no pass, whatever the records say (the one failed rule; S19);
     # an advisory one (blocking: false) never fails the run (ADR-013).
-    local _bst _bwhy _bv _bsf="" _brows=""
-    IFS= read -r -d '' _bsf < "$state_file" 2>/dev/null || true
-    # Read by jq only when a stage may have broke: no process on a clean run.
-    [[ "$_bsf" == *'"failed"'* || "$_bsf" == *'"error"'* ]] && _brows="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
+    local _bst _bwhy _bv _brows
+    _brows="$(jq -r '(.stage_statuses // {}) as $s | (.stage_verdicts // {}) as $v
         | [($s | keys[]), ($v | keys[])] | unique[]
         | if $s[.] == "failed" then "\(.)\tit did not finish (failed)"
-          elif $v[.] == "error" then "\(.)\tits output could not be used (error)" else empty end' "$state_file" 2>/dev/null)"
+          elif $v[.] == "error" then "\(.)\tits output could not be used (error)" else empty end' "$state_file" 2>/dev/null)" || _brows=""
     while IFS=$'\t' read -r _bst _bwhy; do
         [[ -n "$_bst" ]] || continue
         _bv="_TPL_STAGE_BLOCKING_${_bst//-/_}"

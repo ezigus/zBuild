@@ -190,7 +190,7 @@ assert_file_not_exists "[#1140-7] a lens is not read from a stage's name (ADR-07
 # Audit C9 (ADR-078): a lens with no stage file has no stage name either —
 # none is made up from the lens's name.
 assert_eq "[#1140-7] a lens with no stage file is by no stage (no lens-<lens> made up)" "" \
-    "$( unset ZBUILD_STAGE_FILE; _rl_by_v _by nosuchlens; printf '%s' "$_by" )"
+    "$( unset ZBUILD_STAGE_FILE; _by=""; _rl_by_v _by nosuchlens; printf '%s' "$_by" )"
 
 # ─── SPEC-9: no merge-decision vocabulary in plugin source (advisory, ADR-040) ─
 # [#1840/SPEC-10] 'verdict' is removed from this check: after the v2 migration

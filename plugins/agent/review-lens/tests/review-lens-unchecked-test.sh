@@ -44,11 +44,11 @@ source "$PLUGIN_DIR/plugin.sh"
 zb_test_lens_jobs u1 u2 u3 u4 u5 u6 u7 u8
 
 _RQ="$TEST_TEMP_DIR/calls"
+export ZB_TEST_LENS_CHECK_REPLY="$_RQ/check"   # U9 writes its check answer here
 _reset() { rm -rf "$_RQ"; mkdir -p "$_RQ"; printf '0' > "$_RQ/n"; local i=0 r; for r in "$@"; do i=$((i + 1)); printf '%s' "$r" > "$_RQ/r$i"; done; }
 _calls() { cat "$_RQ/n"; }
 # shellcheck disable=SC2329  # invoked by the sourced plugin
-route_to_model() { if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"
-        [[ -s "$_RQ/check" ]] && { cat "$_RQ/check"; return 0; }; fi
+route_to_model() { if [[ "$2" == *"Your job: for each finding below, try to show that it cannot happen"* ]]; then printf '%s' "$2" >> "$_RQ/check-prompts"; fi
     zb_test_lens_check_answer "$2" && return 0
     local n; n=$(( $(cat "$_RQ/n") + 1 )); printf '%s' "$n" > "$_RQ/n"; printf '%s' "$2" > "$_RQ/prompt-$n.txt"
     cat "$_RQ/r$n" 2>/dev/null

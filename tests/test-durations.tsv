@@ -677,11 +677,8 @@
 0	tests/unit/core-output-stage-io-render-test.sh
 0	tests/unit/core-pipeline-contract-validator-test.sh
 0	tests/unit/core-pipeline-cycle-convergence-test.sh
-0	tests/unit/core-pipeline-cycle-divergence-test.sh
 0	tests/unit/core-pipeline-cycle-events-test.sh
 0	tests/unit/core-pipeline-cycle-high-banner-integration-test.sh
-0	tests/unit/core-pipeline-cycle-plateau-test.sh
-0	tests/unit/core-pipeline-cycle-velocity-plateau-test.sh
 0	tests/unit/core-pipeline-dispatch-test.sh
 0	tests/unit/core-pipeline-disposition-test.sh
 0	tests/unit/core-pipeline-strategy-test.sh
