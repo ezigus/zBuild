@@ -1807,16 +1807,11 @@ main() {
                     local _cyc_id="${_unit#cycle:}"
                     # ADR-006 §3.6 / #1805 (SPEC-1/SPEC-3): resume / from-stage
                     # guards for the cycle dispatch unit, mirroring the stage:*
-                    # arm above. A complete cycle is skipped on resume; a cycle
-                    # that is not the from-stage target is skipped until the
-                    # target is reached.
+                    # arm above. A cycle that did not fail (stage_resume_done,
+                    # audit D4) is skipped on resume; a cycle that is not the
+                    # from-stage target is skipped until the target is reached.
                     if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-                        local _du_cyc_status
-                        # Read by the id as written (_update_stage_status), as
-                        # the linear loop reads a stage's.
-                        _du_cyc_status="$(get_state_field "$state_file" \
-                            ".stage_statuses[\"$_cyc_id\"]" '' 2>/dev/null || true)"
-                        if [[ "$_du_cyc_status" == "complete" ]]; then
+                        if stage_resume_done "$state_file" "$_cyc_id"; then
                             # DSRHYD-2 / fail-closed (#1805): verify each cycle member's
                             # primary artifact is present after rehydration. Absent →
                             # exit 1, mirroring the stage:* arm's stale-artifact check.
@@ -2078,16 +2073,11 @@ main() {
                     ;;
                 stage:*)
                     local _ust="${_unit#stage:}"
-                    # ADR-006 §3.6 / #1805 (SPEC-1): resume mode — skip stages
-                    # already marked complete. Mirrors the linear-loop guard at
-                    # the `for stage in active_stages` path below, so cyclic
-                    # templates honour resume semantics for their leaf stages.
+                    # ADR-006 §3.6 / #1805 (SPEC-1): resume mode — skip a stage
+                    # that did not fail (stage_resume_done, audit D4), as the
+                    # linear loop below does.
                     if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-                        local _du_stage_status
-                        # Read by the id as written, as the linear loop does.
-                        _du_stage_status="$(get_state_field "$state_file" \
-                            ".stage_statuses[\"$_ust\"]" '' 2>/dev/null || true)"
-                        if [[ "$_du_stage_status" == "complete" ]]; then
+                        if stage_resume_done "$state_file" "$_ust"; then
                             # SPEC-2 / fail-closed: verify the primary artifact
                             # is present after rehydration. Absent → exit 1.
                             local _du_plugin_dir="" _du_manifest="" \
@@ -2251,11 +2241,10 @@ main() {
             error "Stage $stage: what it requires failed — ${_STAGE_REQUIRES_WHY:-${_STAGE_REQUIRES_UNMET// /, }}; the run stops here"
             return 1
         fi
-        # When resuming, skip stages already marked complete unless --from-stage overrides
+        # When resuming, skip stages that did not fail (stage_resume_done,
+        # audit D4: not its saved status alone) unless --from-stage overrides
         if $resume_mode && [[ -z "$skip_until_stage" ]]; then
-            local stage_status
-            stage_status="$(get_state_field "$state_file" ".stage_statuses[\"$stage\"]" '')"
-            if [[ "$stage_status" == "complete" ]]; then
+            if stage_resume_done "$state_file" "$stage"; then
                 # #507: if the primary artifact has gone missing between runs
                 # (operator deleted state/artifacts/, partial restore, etc.)
                 # emit a stale-artifact warning so the operator sees a ⚠

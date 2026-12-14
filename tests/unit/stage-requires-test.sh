@@ -35,6 +35,11 @@
 #   RQ11 [change] (audit C2, ADR-077) `requires: all` is met only when nothing
 #                is open in the run — a finding no stage of the run can take
 #                holds it too, though it waits on no stage
+#   RQ14 [change] (audit D4, ADR-006) on resume a unit is passed over only when
+#                it did not fail by the same one rule, never by its saved status
+#                alone: complete with nothing waiting → passed over (its word
+#                "fail" is not read); something waits on it, its output could
+#                not be used, or it did not finish → it runs again
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -291,6 +296,33 @@ rc=0; out="$(load_template "$T8b" 2>&1)" || rc=$?
 # it; one that names a stage outside its loop is still refused.
 assert_eq "[RQ8] refused: a loop member requiring a stage outside its loop" "1" "$(( rc != 0 ))"
 assert_contains "[RQ8] ...and says so" "$out" "stage 'build' requires 'intake', which is not a member its loop runs before it"
+
+print_test_section "RQ14: resume passes over a unit only when it did not fail"
+SF12="$TEST_TEMP_DIR/state12/pipeline-state.json"; mkdir -p "${SF12%/*}"
+jq -n '{schema_version:1, stage_statuses:{}, stage_verdicts:{}}' > "$SF12"
+_update_stage_status "$SF12" build complete >/dev/null 2>&1
+_zbuild_state_set_stage_verdict "$SF12" build pass >/dev/null 2>&1
+rc=0; stage_resume_done "$SF12" build || rc=$?
+assert_eq "[RQ14] complete, nothing waits → passed over" "0" "$rc"
+_zbuild_state_set_stage_verdict "$SF12" build fail >/dev/null 2>&1
+rc=0; stage_resume_done "$SF12" build || rc=$?
+assert_eq "[RQ14] its word fail is not read → passed over" "0" "$rc"
+_zbuild_state_set_stage_verdict "$SF12" build error >/dev/null 2>&1
+rc=0; stage_resume_done "$SF12" build || rc=$?
+assert_eq "[RQ14] complete but its output could not be used → runs again" "1" "$rc"
+_zbuild_state_set_stage_verdict "$SF12" build pass >/dev/null 2>&1
+_update_stage_status "$SF12" build failed >/dev/null 2>&1
+rc=0; stage_resume_done "$SF12" build || rc=$?
+assert_eq "[RQ14] did not finish → runs again" "1" "$rc"
+_update_stage_status "$SF12" build complete >/dev/null 2>&1
+mkdir -p "${SF12%/*}/artifacts"
+_c12="$(zb_test_change_record "${SF12%/*}/artifacts" core/x.sh)"
+zb_rec_new_v _f12 "${SF12%/*}/artifacts/build-records.json" build finding BUSTEP "step 2 not done" \
+    "$(jq -cn --arg i "$_c12" '{about: $i, fix: "change"}')" > /dev/null
+rc=0; stage_resume_done "$SF12" build || rc=$?
+assert_eq "[RQ14] complete but something waits on it → runs again" "1" "$rc"
+rc=0; stage_resume_done "$SF12" intake || rc=$?
+assert_eq "[RQ14] a unit with no saved status → runs" "1" "$rc"
 
 print_test_section "RQ5: the runner asks the gate before each top-level unit"
 _loop="$(awk '/for \(\( _ui = 0; _ui < \$\{#_TPL_DISPATCH_UNITS\[@\]\}/{p=1} p{print} p&&/case "\$_unit" in/{exit}' "$REPO_ROOT/core/pipeline/runner.sh")"

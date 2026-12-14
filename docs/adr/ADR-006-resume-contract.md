@@ -1,6 +1,6 @@
 # ADR-006: Resume Contract — Pipeline-Resume Memory
 
-**Status:** Accepted; amended 2026-11-13 (#1805: a resume trusts and rehydrates every stage that already ran; `--from-stage` works the same way, may name a stage inside or after a cycle, and starts every cycle it enters at round 1)
+**Status:** Accepted; amended 2026-12-14 (audit D4: resume passes over a unit only when it did not fail by the one rule, never by its saved status alone); amended 2026-11-13 (#1805: a resume trusts and rehydrates every stage that already ran; `--from-stage` works the same way, may name a stage inside or after a cycle, and starts every cycle it enters at round 1)
 **Date:** 2026-05-24
 
 > **Memory type:** This ADR governs **pipeline-resume memory** — the operational
@@ -277,6 +277,10 @@ rehydration. The skip guard is conditioned on `resume_mode`; fresh runs never ac
 and always dispatch all stages from stage 1 with no stage skipped.
 
 Enforced by: tests/integration/resume-rehydrate-test.sh (DSSKIP-1); tests/integration/resume-fresh-run-test.sh (DSFRSH-1, DSFRSH-2)
+
+**Amended 2026-12-14 (audit D4, decided with the user).** "Already marked complete" is read by the one rule a stage fails by (ADR-077, audit C2; `zb_stage_failed`), the rule `requires:` reads: a unit is passed over only when it finished, its output could be used, and nothing open waits on it (for a loop, on any of its members). A unit saved `complete` whose output could not be used (verdict `error`), or that something waits on, runs again; its word `fail` alone is never read. One function answers for the stage, loop and linear arms (`stage_resume_done`, `scripts/lib/stage-requires.sh`).
+
+Enforced by: tests/unit/stage-requires-test.sh (RQ14); tests/integration/pipeline-resume-test.sh ([D4])
 
 ### `--from-stage <s>` pre-flight contract
 
