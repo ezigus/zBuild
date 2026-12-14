@@ -152,10 +152,25 @@ cat >> "$PLUGINS_ROOT/agent/test-author/manifest.yaml" <<'MF'
     required: false
 records:
   creates: [finding, test]
+  sees: [design-part]
 MF
 sed -i.bak 's/^id_prefix: .*/id_prefix: TA/' "$PLUGINS_ROOT/agent/test-author/manifest.yaml"
-# A loop ends by its records (audit C1): a round test-author does not pass
-# leaves its finding (tests not written) open; one it passes closes it.
+# design keeps its parts as records, as the real design does.
+cat >> "$PLUGINS_ROOT/agent/design/manifest.yaml" <<'MF'
+  - id: design_records
+    path: ${artifact_dir}/design-records.json
+    type: records.json@2
+    required: false
+records:
+  creates: [design-part, finding]
+MF
+grep -q '^id_prefix:' "$PLUGINS_ROOT/agent/design/manifest.yaml" \
+    && sed -i.bak 's/^id_prefix: .*/id_prefix: DS/' "$PLUGINS_ROOT/agent/design/manifest.yaml" \
+    || printf 'id_prefix: DS\n' >> "$PLUGINS_ROOT/agent/design/manifest.yaml"
+# A loop ends by its records (audit C1), and a member runs only when something
+# waits on it (D, #2738): a round test-author does not pass leaves its finding
+# (tests not written) open, which waits on it; one it passes writes the tests
+# and states its status on what waits on it.
 cat > "$PLUGINS_ROOT/agent/test-author/plugin.sh" <<'PLUG'
 test_author_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
@@ -173,26 +188,41 @@ test_author_run() {
         return 1
     fi
     if [[ " ${TA_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
-        zb_test_hold_loop "$art" test-author test open
+        zb_test_turn "$art" test-author open test
         stage_result_write "$art/test-author-result.json" fail "no tests written this round"
         return 1
     fi
-    zb_test_hold_loop "$art" test-author test close
+    zb_test_turn "$art" test-author make test
     stage_result_write "$art/test-author-result.json" pass "tests written"
 }
 PLUG
 mock_plugin_factory "build" agent 0 "" >/dev/null
+# build reads the design and the tests and makes changes, as the real build does.
+sed -i.bak 's/^id_prefix: .*/id_prefix: BU/' "$PLUGINS_ROOT/agent/build/manifest.yaml"
+cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
+  - id: build_records
+    path: ${artifact_dir}/build-records.json
+    type: records.json@2
+    required: false
+records:
+  creates: [finding, change]
+  sees: [design-part, test]
+MF
 cat > "$PLUGINS_ROOT/agent/build/plugin.sh" <<'PLUG'
 build_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
-    source "$STAGE_RESULT_LIB"
+    source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     if [[ " ${BUILD_FAILS:-} " == *" ${ZBUILD_CYCLE_ITER:-0} "* ]]; then
+        # What failed is the tests: build's finding waits on their maker.
+        zb_test_turn "$art" build open test
         stage_result_write "$art/build-result.json" fail "the build did not pass"
         return 1
     fi
+    zb_test_turn "$art" build make change
     stage_result_write "$art/build-result.json" pass "built"
 }
 PLUG
+zb_test_stages "$PLUGINS_ROOT"   # their stage files, from the manifests as they now are (ADR-078)
 mkdir -p "$_ZB_REPO/.zbuild/templates"
 cat > "$_ZB_REPO/.zbuild/templates/req-loop.yaml" <<'TPL'
 id: req-loop
@@ -221,15 +251,27 @@ build:
 TPL
 ( cd "$_ZB_REPO" && git add .zbuild && git commit -qm "req-loop template" ) >/dev/null 2>&1
 export _ZB_TEMPLATE=req-loop
-_go() { : > "$EVENTS_JSONL"; rm -rf "${RSTATE:?}"; mkdir -p "$RSTATE"; _run_env _run_pipeline; }
+# design's part, before the loop (the design stub keeps no records): test-author has work.
+_go() {
+    : > "$EVENTS_JSONL"; rm -rf "${RSTATE:?}"; mkdir -p "$RSTATE/artifacts"
+    # Each run reads its own template's records lists, not the last one loaded here.
+    unset ZBUILD_RECORDS_MAKERS ZBUILD_RECORDS_SEEN; _TPL_STAGES=(); _TPL_CYCLES=()
+    local _dp=""; ZBUILD_RUN_ID=req ZBUILD_STAGE_TRY=1 zb_rec_new_v _dp "$RSTATE/artifacts/design-records.json" design design-part DSFLAG "the flag prints its value" > /dev/null
+    _run_env _run_pipeline
+}
 # _ran <member> <round> — dispatches of <member> in <round>, from the engine's events.
 _ran() { jq -r --arg m "$1" --arg i "$2" 'select(.type == "cycle.member.dispatch.start" and .data.member == $m and .data.iter == $i) | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
 _count() { jq -r --arg m "$1" 'select(.type == "cycle.member.dispatch.start" and .data.member == $m) | 1' "$EVENTS_JSONL" 2>/dev/null | grep -c . || true; }
+# _first <round> — the member the engine weighed first in <round>: dispatched or skipped.
+_first() { jq -rs --arg i "$1" '[.[] | select((.type == "cycle.member.dispatch.start" or .type == "cycle.member.skipped") and .data.iter == $i) | (.data.member // .data.stage)] | first // ""' "$EVENTS_JSONL" 2>/dev/null; }
 
 print_test_section "a member whose requirement did not pass this round"
 TA_FAILS="1" _go
 assert_eq "[#2640/SPEC-1] build does not run in the round test-author failed" "0" "$(_ran build 1)"
-assert_eq "[#2640/SPEC-1] the next round starts at the top: design runs again" "1" "$(_ran design 2)"
+# D (#2738): design is weighed first, and skipped — nothing waits on it; the
+# finding test-author left waits on test-author.
+assert_eq "[#2640/SPEC-1] the next round starts at the top: design is weighed first" "design" "$(_first 2)"
+assert_eq "[#2640/SPEC-1] ...and test-author runs in it" "1" "$(_ran test-author 2)"
 assert_eq "[#2640/SPEC-1] ...and build runs in it, once test-author passed" "1" "$(_ran build 2)"
 assert_eq "[#2640/SPEC-1] the run goes on and passes" "0" "$_RUNNER_RC"
 _nr="$(grep '"cycle.member.not_run"' "$EVENTS_JSONL" || true)"
@@ -269,7 +311,7 @@ assert_eq "[#2640/SPEC-2] ...nor on its row" "no" "$([[ "$_tm_line" == *"not run
 
 print_test_section "a requirement that never passes"
 TA_FAILS="1 2 3" _go
-assert_eq "[#2640/SPEC-1] the loop runs its 3 rounds" "3" "$(_count design)"
+assert_eq "[#2640/SPEC-1] the loop runs its 3 rounds: test-author in each" "3" "$(_count test-author)"
 assert_eq "[#2640/SPEC-1] ...build never runs" "0" "$(_count build)"
 assert_eq "[#2640/SPEC-1] ...and the run ends failed" "1" "$([[ $_RUNNER_RC -ne 0 ]] && echo 1 || echo 0)"
 assert_contains "[#2640/SPEC-1] ...saying build never ran because test-author did not pass" \
@@ -338,6 +380,7 @@ capabilities:
   iteration_aware: true
 records:
   creates: [finding]
+  sees: [change]
 MF
 sed -i.bak 's/^id_prefix: .*/id_prefix: CK/' "$PLUGINS_ROOT/agent/check/manifest.yaml"
 cat > "$PLUGINS_ROOT/agent/check/plugin.sh" <<'PLUG'
@@ -345,35 +388,29 @@ check_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     if [[ "${ZBUILD_CYCLE_ITER:-0}" == 1 ]]; then
-        zb_test_hold_loop "$art" check change open
+        zb_test_turn "$art" check open change
         stage_result_write "$art/check-result.json" fail "not yet"; return 1
     fi
-    zb_test_hold_loop "$art" check change close
+    zb_test_turn "$art" check
     stage_result_write "$art/check-result.json" pass "checked"
 }
 PLUG
-# build makes changes: check's finding waits on it, and build answers it.
-sed -i.bak 's/^id_prefix: .*/id_prefix: BU/' "$PLUGINS_ROOT/agent/build/manifest.yaml"
-cat >> "$PLUGINS_ROOT/agent/build/manifest.yaml" <<'MF'
-  - id: build_records
-    path: ${artifact_dir}/build-records.json
-    type: records.json@2
-    required: false
-records:
-  creates: [finding, change]
-MF
+# build makes a change in round 1, which check judges; check's finding waits
+# on build, which answers it in round 2, changing nothing.
 cat > "$PLUGINS_ROOT/agent/build/plugin.sh" <<'PLUG'
 build_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
-    zb_test_answer_hold "$art" build check
     if [[ "${ZBUILD_CYCLE_ITER:-0}" -ge 2 ]]; then
+        zb_test_turn "$art" build
         stage_result_write "$art/build-result.json" pass "nothing to change" '{"build_kind":"empty_diff"}'
         return 0
     fi
+    zb_test_turn "$art" build make change
     stage_result_write "$art/build-result.json" pass "built"
 }
 PLUG
+zb_test_stages "$PLUGINS_ROOT"
 cat > "$_ZB_REPO/.zbuild/templates/req-reuse.yaml" <<'TPL'
 id: req-reuse
 extends: simple
