@@ -368,7 +368,7 @@ assert_eq "T16 [#1850]: cycle.complete says error" "error" \
 _seed
 load_template "$FIXT/cycle-converges-iter2.yaml"
 MOCK_VERDICTS="build:pass;test:pass"
-cycle_dispatch_stage() { zb_test_turn "$ZBUILD_STATE_DIR/artifacts" "$1"; _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0; }
+cycle_dispatch_stage() { _CYCLE_DISPATCH_VERDICT="pass"; _CYCLE_DISPATCH_STATUS="complete"; return 0; }
 : > "$ZBUILD_EVENTS_JSONL"
 set +e; cycle_orchestrator_run "build-test" "$ZBUILD_STATE_DIR" "$STATE_FILE"; set -e
 _cycle_handle_terminal "build-test" "$STATE_FILE"
