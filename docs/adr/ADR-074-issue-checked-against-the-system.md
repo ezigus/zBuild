@@ -1,6 +1,6 @@
 # ADR-074 — An issue is checked against the system as it is before work starts
 
-**Status:** Accepted (2026-11-26); amended 2026-12-06 (#2678 R2: its judgements are records; its call replies in the record reply form)
+**Status:** Accepted (2026-11-26); amended 2026-12-14 (audit D2/D3, §1: issue-check runs in `delivery_loop`, after intake, when something waits on it); amended 2026-12-06 (#2678 R2: its judgements are records; its call replies in the record reply form)
 **Issue:** #2614 (#1722 run 45739271221)
 **Amends:** ADR-070 §1 (intake reads only the issue; this stage reads the system)
 **Related:** ADR-054 §6 (`misconfigured` ends the run), ADR-068 §3 (`requires:`), ADR-051 §2 (personas), ADR-072 §3 (the block answer form, quotes checked), ADR-066 (every ADR statement has a test)
@@ -39,6 +39,10 @@ Each stage states what it finds as its own records (ADR-077). Issue-check's mani
 
 Issue-check's one call is shown intake's requirements drawn by the shared prompt renderer and replies in the one record reply form, through the one take every stage uses (`zb_rec_reply_take`), its rules the take's hook (`_ic_hold`): no `NEEDED:`/`DONE:`/`CONTRADICTS:`/`GONE:`/`SUGGEST:` lines, and no parser of its own. A line in the old form is a form problem, asked again. After the take a mechanical check closes its findings about a requirement it answered `holds` or that intake no longer lists, and its suggestions not made again (`_ic_records_close`). Its report is drawn from its records.
 
+## Amendment 2026-12-14 (audit D2/D3) — §1: issue-check runs in the delivery loop
+
+Decided with the user 2026-12-14. Issue-check stays after intake and before the build loop, but both now run inside `delivery_loop` (`simple.yaml`: `[intake, issue-check, build_test_cycle, review_lenses]`, `stop_run_on_fail: [intake, issue-check, build_test_cycle]`), each only when something waits on it (ADR-077, the audit D amendment): issue-check when a requirement has no status of its since its latest change. `pr` requires `delivery_loop`.
+
 ## Enforced by
 
 - §1 → `tests/unit/template-simple-yaml-test.sh` SPEC-2, SPEC-11 (issue-check after intake, before the loop), and `[#2614] deployed.yaml runs no issue-check`
@@ -49,3 +53,4 @@ Issue-check's one call is shown intake's requirements drawn by the shared prompt
 - §6 → `tests/e2e/fork-budget-test.sh` (the per-dispatch and full-run budgets, unchanged)
 - Amendment 2026-12-06 (#2678 R2: its judgements are records) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC19 (its manifest; holds once a move, again after a move; a finding by id, its type, quote and text; closed when needed again or no longer listed; reopened, not made twice), IC20 (limits shown and judged too)
 - Amendment 2026-12-06 (the record reply form) → `plugins/agent/issue-check/tests/issue-check-test.sh` IC1 (the record form asked for), IC21 (a line in the old form asked again), IC18 (open items from its records), IC19 (closed by the mechanical check)
+- Amendment 2026-12-14 (audit D2/D3, §1: issue-check in delivery_loop) → `tests/unit/template-simple-yaml-test.sh` SPEC-11, SPEC-18; `tests/unit/stage-requires-test.sh` RQ3
