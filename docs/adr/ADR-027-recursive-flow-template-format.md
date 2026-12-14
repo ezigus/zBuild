@@ -462,7 +462,7 @@ Superseded: §4's break-out contract and §5's loop conditions. A loop has no `e
 - Amendment 2026-12-13 (ADR-078) → `tests/unit/stage-files-test.sh` SF6 (a template giving `roles:` is refused), SF7 (a manifest a stage runs giving a role is named)
 §5's op set went with the loop conditions (amendment 2026-12-12, audit C1).
 
-- Amendment 2026-12-12 (audit C1: no loop conditions) → `tests/integration/loop-ends-by-records-test.sh` LR6 (exit_when, until and abort_when are each refused at load, naming the key); `tests/unit/template-loader-recursive-flow-test.sh` SPEC-9 (ADR enforcement metadata)
+- Amendment 2026-12-12 (audit C1: no loop conditions) → `tests/integration/loop-ends-by-records-test.sh` LR6 (exit_when, until, abort_when and — audit D-2, C8, ADR-021 — plateau, divergence and velocity_plateau are each refused at load, naming the key); `tests/unit/template-loader-recursive-flow-test.sh` SPEC-9 (ADR enforcement metadata)
 
 ## Amendment 2026-12-13 (ADR-078: stage files)
 

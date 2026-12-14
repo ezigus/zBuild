@@ -288,8 +288,12 @@ fi
 # Saved "complete" is not enough: intake's output could not be used (verdict
 # error), so by the one rule (zb_stage_failed) it failed, and resume runs it again.
 print_test_section "integration: --resume runs again a complete stage that failed (audit D4)"
-jq '.stage_statuses = {intake: "complete", build: "pending"} | .stage_verdicts = {intake: "error"} | .status = "in_progress"' \
-    "$INT_STATE_FILE" > "$INT_STATE_FILE.d4" && mv "$INT_STATE_FILE.d4" "$INT_STATE_FILE"
+# The state is written by the engine's own writers (state_helpers.sh).
+( source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+  _update_stage_status "$INT_STATE_FILE" intake complete
+  _update_stage_status "$INT_STATE_FILE" build pending
+  _zbuild_state_set_stage_verdict "$INT_STATE_FILE" intake error
+  _set_pipeline_status "$INT_STATE_FILE" in_progress )
 : > "$INT_EVENTS_DIR/events.jsonl"
 set +e
 ( cd "$INT_OVERLAY_REPO" && env \

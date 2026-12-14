@@ -282,5 +282,16 @@ w15="$(rsc_render_row "$S15" "$(_row 4.1.1.1.4 test fail)")"
 assert_contains "[W15] the row names test's own records file's finding" "$w15" "ROW-OWN"
 if [[ "$w15" == *"ROW-STRAY"* ]]; then assert_fail "[W15] a *-records.json no stage of the run declares is not drawn" "$w15"; else assert_pass "[W15] a *-records.json no stage of the run declares is not drawn"; fi
 
+# ── W16 ──────────────────────────────────────────────────────────────────────
+# W16 (audit D-2 review): read after the runner exits (the workflow's closing
+# comment), with no stage list in the environment, the run's stages are the
+# ones its state names: the records files are still found.
+source "$REPO_ROOT/core/state/resume.sh"; source "$REPO_ROOT/core/pipeline/state_helpers.sh"
+init_state "$S15/pipeline-state.json" r15 7 >/dev/null 2>&1
+_update_stage_status "$S15/pipeline-state.json" build complete
+_update_stage_status "$S15/pipeline-state.json" test complete
+w16="$( unset ZBUILD_INPUTS_FLOW; rsc_render_row "$S15" "$(_row 4.1.1.1.4 test fail)" )"
+assert_contains "[W16] with no stage list given, the row still names the run's records" "$w16" "ROW-OWN"
+
 print_test_results
 exit $((FAIL > 0))

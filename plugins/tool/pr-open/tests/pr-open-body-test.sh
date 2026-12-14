@@ -64,13 +64,19 @@ assert_not_contains "[B3] no raw HTML from the plan" "$_body" "<b>"
 print_test_section "B4: findings that did not send the change back (#2433/R9)"
 # #2679: each lens's findings are its records, made by the record writer.
 source "$REPO_ROOT/scripts/lib/record-file.sh"
-# Audit C1: the lens writes both as notes (low with no fail_on; not introduced),
+# Audit C1: the lens makes both notes (one below the bar; one not introduced),
 # each with its reason (audit D6).
 L1="$TEST_TEMP_DIR/lens-correctness-records.json"; L2="$TEST_TEMP_DIR/lens-sre-records.json"; NOT="$TEST_TEMP_DIR/other.json"
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L1" lens-correctness finding LCNAME 'a <i>misleading</i> name — ACCEPTED IF: the name says what it holds' \
-    '{"type": "note", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1", "reason": "below the bar"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "low", "category": "logic", "introduced": true, "trigger": "a reader", "about": "DSSTEP-1", "fix": "change", "quote": "core/x.sh | x=1"}' >/dev/null 2>&1
 ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_new_v _i "$L2" lens-sre finding LEEVNT 'no event on failure — ACCEPTED IF: a failure is logged' \
-    '{"type": "note", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2", "reason": "already there before this change"}' >/dev/null 2>&1
+    '{"type": "finding", "severity": "high", "category": "ops", "introduced": false, "trigger": "a failure", "about": "DSSTEP-1", "fix": "change", "quote": "core/y.sh | y=2"}' >/dev/null 2>&1
+# The lens's own code makes them notes, each with its reason (rl_notes, audit D6).
+source "$REPO_ROOT/plugins/agent/review-lens/lib/records.sh"
+for _lf in "$L1:lens-correctness" "$L2:lens-sre"; do
+    _nt="$(jq "${ZB_REC_RULES_ARGS[@]}" -nrc --slurpfile d "${_lf%%:*}" --arg on " high critical " "$ZB_REC_JQ$_RL_HELD_JQ$_RL_NOTES_JQ"'($d[0] // {}) | rl_notes($on)')"
+    [[ -z "$_nt" ]] || ZBUILD_RUN_ID=b4 ZBUILD_STAGE_TRY=1 zb_rec_apply "${_lf%%:*}" "${_lf#*:}" "$_nt" >/dev/null 2>&1
+done
 jq -n '{steps:[]}' > "$NOT"
 jq -n --arg a "$L1" --arg b "$L2" --arg c "$NOT" '{inputs:{x:$a,y:$b,z:$c}}' > "$TEST_TEMP_DIR/inputs.json"
 _found="$(ZBUILD_STAGE_INPUTS="$TEST_TEMP_DIR/inputs.json" earlier_review_findings 2>/dev/null | sort | tr '\n' ' ')"

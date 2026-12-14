@@ -24,6 +24,12 @@ zb_run_records_files_v() {
     # No records file at all: nothing to list, and no index built (no process).
     local -a _zrf_any=("$3"/artifacts/*-records.json)
     [[ -e "${_zrf_any[0]}" ]] || return 0
+    # Read after the runner exits (a workflow's closing comment), no stage list
+    # is given: the run's stages are the ones its state names (D-2 review).
+    local ZBUILD_INPUTS_FLOW="${ZBUILD_INPUTS_FLOW:-}"
+    if [[ -z "$ZBUILD_INPUTS_FLOW" ]] && ! { declare -p _TPL_STAGES >/dev/null 2>&1 && (( ${#_TPL_STAGES[@]} > 0 )); }; then
+        ZBUILD_INPUTS_FLOW="$(jq -r '.stage_statuses // {} | keys | join(" ")' "$3/pipeline-state.json" 2>/dev/null)" || ZBUILD_INPUTS_FLOW=""
+    fi
     _inputs_build_producer_index "$2" "$3"
     for _zrf_id in "${!_IR_TYPE[@]}"; do
         [[ "${_IR_TYPE[$_zrf_id]}" == records.json@2 ]] || continue

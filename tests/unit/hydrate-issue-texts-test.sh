@@ -53,7 +53,7 @@ _texts() { jq -r '[.records[]? | select(.kind == "issue-text") | "\(.id) \(.stat
 _cur_parts() { jq -c '[.records[]? | select(.kind == "issue-text" and .state == "current") | .fields.parts][0]' "$REC" 2>/dev/null; }
 
 print_test_section "H1: an issue run keeps the issue's text"
-export ZBUILD_ISSUE="$(zb_test_issue)"
+ZBUILD_ISSUE="$(zb_test_issue)"; export ZBUILD_ISSUE
 _set_gh_mock "Read the flag once" $'The tool reads --flag.\n\n- it keeps the value\n- it prints it with -h' 0
 _hy
 assert_eq "[H1] hydrate ran" "0" "$HY_RC"
@@ -101,7 +101,8 @@ assert_eq "[H7] with none kept, none is made; the result says it is a placeholde
 
 print_test_section "H6: a run with no issue"
 mv "$REC" "$TEST_TEMP_DIR/h7b-records.json"
-_clear_gh_mock; export ZBUILD_ISSUE=0 ZBUILD_GOAL="do the thing"
+# The fake gh stays installed, so a call to GitHub would be logged.
+unset MOCK_GH_ISSUE_TITLE MOCK_GH_ISSUE_BODY; : > "$MOCK_GH_LOG"; export ZBUILD_ISSUE=0
 export ZBUILD_GOAL=$'Do the thing\n\nKeep the exit code.'
 _hy
 assert_eq "[H6] the goal kept as one current text, no call to GitHub" "0|HYTEXT-1 current|" "$HY_RC|$(_texts)|$(cat "$MOCK_GH_LOG" 2>/dev/null)"

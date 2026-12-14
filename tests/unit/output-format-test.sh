@@ -68,6 +68,7 @@ assert_contains "[OF1] ...named" "$_o" "maker_untyped declares no type"
 git -C "$G" checkout -q -- config/stages
 printf '# a note at the margin\n  - type: result.json@2\n    id: maker_late\n    path: "${artifact_dir}/late.json"\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] ...a type past a comment, written on the dash line, is read" "1" "$_rc"
+assert_contains "[OF6] ...and named" "$_o" "maker_late is of type result.json@2 but is not the stage's primary output"
 git -C "$G" checkout -q -- config/stages
 printf '  - id: maker_result\n    path: "${artifact_dir}/maker-result.json"\n    type: result.json@2\n    primary: true\n' >> "$G/config/stages/maker.yaml"; _lint
 assert_eq "[OF6] a stage's v2 result is of the standard type result.json@2" "0" "$_rc"
