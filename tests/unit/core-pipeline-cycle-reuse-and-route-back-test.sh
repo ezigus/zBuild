@@ -25,7 +25,9 @@
 #     its raiser again to check it, every round (was: a not_reproduced report,
 #     #2183); no verdict is copied
 # SPEC-8 [change] (C2; D) a member that finished is not run again for its
-#     word; one that broke runs again every round, though nothing waits on it
+#     word; one that broke runs again every round, though nothing waits on it;
+#     one that broke and then finished is not run again: only its LAST
+#     dispatch counts (tests lens on D-1)
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -68,7 +70,9 @@ assert_contains "[SPEC-5] …naming the finding that waits on build" "${_CYCLE_L
 # earlier round (D, 2026-12-14: the shortcut and its not_reproduced report
 # are gone).
 print_test_section "SPEC-7: build answers the finding on an unchanged tree: its raiser runs again"
-_BUILD_ANSWERS=1 _run_cycle "answered"
+_BUILD_ANSWERS=wrong _run_cycle "answered"
+assert_eq "[SPEC-7] build answers it wrong — not reproduced" "wrong|yes" \
+    "$(jq -r '[.answers[]? | select(.state == "wrong")][0] | "\(.state)|\(if (.text | test("not reproduced")) then "yes" else "no" end)"' "$TEST_TEMP_DIR/run-answered/state/artifacts/build-records.json" 2>/dev/null)"
 assert_eq "[SPEC-7] the test that raised it runs in every round, checking the answer" "3" "$(_disp test)"
 assert_eq "[SPEC-7] …no verdict is copied from an earlier round" "0" "$(grep -c '"cycle.iteration.reused"' "$ZBUILD_EVENTS_JSONL" || true)"
 _TEST_VERDICT="pass"; _AG_VERDICT="pass"
@@ -81,6 +85,10 @@ assert_eq "[C2] SPEC-8 a test that judged warn, its finding open, is dispatched 
 _TEST_VERDICT="error"
 _run_cycle "broke"
 assert_eq "[C2] SPEC-8 (guard) one that broke is run again every round, though nothing waits on it" "3" "$(_disp test)"
+_TEST_VERDICT="warn"; _TEST_BREAKS_IN="1"
+_run_cycle "broke-once"
+assert_eq "[C2] SPEC-8 one that broke in round 1 and finished in round 2 is not run in round 3" "2" "$(_disp test)"
+unset _TEST_BREAKS_IN
 unset _TEST_HOLD; _TEST_VERDICT="pass"; _AG_VERDICT="pass"
 
 # SPEC-6 (#2178: a denied scope request ended the loop blocked_on_scope) is

@@ -41,7 +41,8 @@ printf 'p\n' > "$A/p.txt"
 _BUILD_REPLY_FILE="$A/r.txt" _build_take "$TEST_TEMP_DIR" "$A" "$A/p.txt" T2 >/dev/null 2>&1 || echo "fixture: build's take: ${_BUILD_TAKE_WHY:-}" >&2
 _nr="$(jq -r '.answers[]? | select(.state == "wrong") | .text' "$A/build-records.json" 2>/dev/null)"
 assert_contains "[E7] a not-reproduced answer, kept in build's records as wrong, names the path build ran" "$_nr" "not reproduced: tests/unit/order-test.sh"
-assert_contains "[E7] a bracketed path is kept beside its look-alike" "$_nr" $'tests/a1.sh\nnot reproduced: tests/a[1].sh'
+assert_contains "[E7] a bracketed path is kept beside its look-alike: the look-alike" "$_nr" "not reproduced: tests/a1.sh"
+assert_contains "[E7] ...and the bracketed path" "$_nr" "not reproduced: tests/a[1].sh"
 
 cleanup_test_env
 print_test_results

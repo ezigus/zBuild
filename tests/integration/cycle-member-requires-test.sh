@@ -309,8 +309,10 @@ check_run() {
     local art; art="$(dirname "$2")/artifacts"; mkdir -p "$art"
     source "$STAGE_RESULT_LIB"; source "${STAGE_RESULT_LIB%/scripts/lib/stage-result.sh}/tests/lib/record-fixtures.sh"
     if [[ "${ZBUILD_CYCLE_ITER:-0}" == 1 ]]; then
+        # It finishes (rc 0), its finding open: it runs in round 2 only
+        # because that finding waits on it once build answers (never because it broke).
         zb_test_turn "$art" check open change
-        stage_result_write "$art/check-result.json" fail "not yet"; return 1
+        stage_result_write "$art/check-result.json" fail "not yet"; return 0
     fi
     zb_test_turn "$art" check
     stage_result_write "$art/check-result.json" pass "checked"

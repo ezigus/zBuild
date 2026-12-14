@@ -241,17 +241,18 @@ def fieldval($kn; $key; $val):
         else .acc[$o.id] = $nf
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
+# names: the ids a change names in a field its kind marks holding one, for zb_owed_said
+# (the about of a new record is read after the hold, which may fill it in).
+| .ops |= map(. as $o | (if $o.op == "new" then {k: $o.kind, f: ($o.fields // {}), new: true}
+    elif ($o.id | type) == "string" and $mine[$o.id] != null then {k: $mine[$o.id].kind, f: ($o.after.fields // $mine[$o.id].fields // {}), new: false} else null end) as $w
+    | if $w == null or (($w.f.type // "finding") | IN("question", "note")) then .
+      else . + {names: [($rules[$w.k].fields // {}) | to_entries[] | select(.value.holds == "id" and ($w.new and .key == "about" | not)) | $w.f[.key] | strings]} end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
-# A record of a kind the stage sees, due its status (due, in the message): owed
-# by every stage (ADR-077, decided with the user 2026-12-14), unless the reply
-# raises a finding about it, or a record naming it (zb_owed_said) — a question
-# or a note excuses nothing. Those the
-# reply does not answer go to the hold of the stage (DUE), which checks them
-# again on what it keeps (holdout): a finding it leaves out or makes a note
-# excuses nothing (red-team review on D-1). A finding that does not yet say
-# what it is about (the hold reads it off its quote) leaves them to the hold,
-# or with none to the take (DUE *).
+# A record of a kind the stage sees, due its status (due, in the message; ADR-077):
+# owed unless the reply names it (zb_owed_said). Those it does not answer go to the
+# hold (DUE), checked again on what it keeps (holdout); a finding that does not yet
+# say what it is about leaves them to the hold, or with none to the take (DUE *).
 | [.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))] as $fs
 | (.ops | zb_owed_said) as $found
 | [($m.due // [])[] | select(. as $d | $answered[$d] | not)] as $owed
@@ -387,13 +388,13 @@ _ZB_REC_HOLD_X=()
 # never one a field (ADR-065). A separator in model text is made a space.
 # The line that asks a stage for a status it owes (the reader, and the take
 # after a hold).
-# What a reply's ops say something about: each record it answers, and each id
-# a new record of its names in a field — a finding's about, a change's step
-# (D-1: build answers a design step with its change) — a question or a note
-# excepted: it is no word on the record.
+# What a reply's ops say something about: what it answers, a new finding's about,
+# the ids the reader tagged a change with (names: a change's step, new or reworded),
+# never a question or a note, nor an id in a record's text (red-team review on D-1).
 _ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
 def zb_owed_said: ([.[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
-    | .fields | objects | .[] | (strings, (arrays | .[] | strings)) | splits(" +") | select(. != "")]
+    | .fields.about | strings | splits(" +") | select(. != "")]
+  + [.[] | (.names // [])[] | strings | splits(" +") | select(. != "")]
   + [.[] | select(.op == "answer") | .id]) | map({key: ., value: true}) | from_entries;'
 # holdout also asks again for each status the reply owes (ZB_REC_DUE, from
 # the take) that its ops neither give nor excuse by a finding: in the jq the

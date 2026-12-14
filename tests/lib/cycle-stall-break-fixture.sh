@@ -6,6 +6,7 @@
 # core-pipeline-cycle-reuse-and-route-back-test.sh AFTER print_test_header.
 
 
+# shellcheck disable=SC2046  # zb_test_turn's optional words, from $(...), are split on purpose
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
@@ -43,7 +44,8 @@ source "$REPO_ROOT/scripts/lib/stage-result.sh"
 # does (D, #2738: a member runs when something waits on it): design makes a
 # part, test-author a test, build a change in round 1 — and again each round
 # under _BUILD_CHANGES; build answers the findings meant for it only in round
-# 1 or under _BUILD_ANSWERS (it says fixed, having changed nothing).
+# 1 or under _BUILD_ANSWERS (fixed, having changed nothing; _BUILD_ANSWERS=wrong:
+# wrong — not reproduced, as #2183's build answered).
 _GATE_VERDICT="fail"
 # shellcheck disable=SC2317
 cycle_dispatch_stage() {
@@ -60,12 +62,12 @@ cycle_dispatch_stage() {
             ;;
         build)
             if [[ "$_st_iter" == 1 || -n "${_BUILD_CHANGES:-}" ]]; then zb_test_turn "$_art" build make change
+            elif [[ "${_BUILD_ANSWERS:-}" == wrong ]]; then zb_test_turn "$_art" build answer wrong
             elif [[ -n "${_BUILD_ANSWERS:-}" ]]; then zb_test_turn "$_art" build; fi
             # ADR-054/#2366: outcome=pass + data.build_kind=empty_diff
             printf '{"schema_version":1,"data":{"build_kind":"empty_diff"},"iterations":1,"terminated_reason":"done_sentinel","files_changed":[]}' \
                 > "$_art/build-summary.json"
             stage_result_add "$_art/build-summary.json" pass "done_sentinel"
-            # #2183: a build that re-checked a finding and could not reproduce it.
             _CYCLE_DISPATCH_VERDICT="pass"
             _CYCLE_DISPATCH_VERDICT_RAW="pass"
             _CYCLE_DISPATCH_DISPOSITION="complete"
@@ -74,10 +76,12 @@ cycle_dispatch_stage() {
             _CYCLE_DISPATCH_REPORT="$(_verdict_report_from_file "$_art/build-summary.json")"
             ;;
         test)
-            stage_result_write "$_art/test-results.json" "${_TEST_VERDICT:-pass}" mock \
+            # _TEST_BREAKS_IN: the rounds its dispatch breaks in (error), else _TEST_VERDICT.
+            local _tv="${_TEST_VERDICT:-pass}"; [[ " ${_TEST_BREAKS_IN:-} " == *" $_st_iter "* ]] && _tv=error
+            stage_result_write "$_art/test-results.json" "$_tv" mock \
                 '{"exit_code":0,"passed":1,"failed":0}'
-            _CYCLE_DISPATCH_VERDICT="${_TEST_VERDICT:-pass}"
-            _CYCLE_DISPATCH_VERDICT_RAW="${_TEST_VERDICT:-pass}"
+            _CYCLE_DISPATCH_VERDICT="$_tv"
+            _CYCLE_DISPATCH_VERDICT_RAW="$_tv"
             zb_test_turn "$_art" test
             zb_test_hold_loop "$_art" test change "${_TEST_HOLD:-$([[ "${_TEST_VERDICT:-pass}" == fail ]] && echo open || echo close)}"
             # a failing suite is outcome=fail with rc 0 (rc 1 = broken).

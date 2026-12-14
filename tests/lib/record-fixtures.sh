@@ -57,17 +57,18 @@ zb_test_answer_hold() {
     zb_rec_answer "$_af" "$2" "$(zb_rec_message engine "$2" "$_id" "$_id" "$_rf")" "$_id" "${4:-fixed}" "a test answers it" '{}' "$_rf" > /dev/null
 }
 
-# zb_test_turn <artifact_dir> <stage> [open <fix-kind>] [make <kind>] — a
+# zb_test_turn <artifact_dir> <stage> [open <fix-kind>] [make <kind>] [answer wrong] — a
 # stand-in stage's turn, as a real one's records would show it (D, #2738): what
 # waits on <stage> (zb_loop_waits_v, the reader the engine skips by) is
 # answered — another's finding fixed, any other record holds; its own answered
 # finding is closed, or raised again under [open] (it still fails); [open]
 # with none of its own raises one meant for <fix-kind>'s makers; [make] adds a
-# record of <kind> under its prefix. All by the records library's writers.
+# record of <kind> under its prefix; [answer wrong] answers another's finding
+# wrong — not reproduced, where it is fixed. All by the records library's writers.
 zb_test_turn() {
-    local _a="${1%/}" _s="$2" _w="" _l _id _f _rf _k _by _hold="" _make="" _new="" _px=""
+    local _a="${1%/}" _s="$2" _w="" _l _id _f _rf _k _by _hold="" _make="" _new="" _px="" _fw=fixed _ft=checked
     shift 2
-    while (( $# )); do case "$1" in open) _hold="$2"; shift 2 ;; make) _make="$2"; shift 2 ;; *) return 2 ;; esac; done
+    while (( $# )); do case "$1" in open) _hold="$2"; shift 2 ;; make) _make="$2"; shift 2 ;; answer) _fw="$2" _ft="not reproduced: tests/unit/x-test.sh"; shift 2 ;; *) return 2 ;; esac; done
     declare -F zb_loop_waits_v >/dev/null 2>&1 || source "${BASH_SOURCE[0]%/*}/../../core/pipeline/loop-waits.sh"
     mkdir -p "$_a"
     zb_loop_waits_v _w "${ZBUILD_PLUGINS_ROOT:-${BASH_SOURCE[0]%/*}/../../plugins}" "${_a%/*}" "$_s" || return 1
@@ -81,7 +82,7 @@ zb_test_turn() {
             [[ -n "$_hold" ]] && { zb_rec_move "$_rf" "$_s" "$_id" open > /dev/null; _new=1; }
         else
             zb_rec_answer "$_a/$_s-records.json" "$_s" "$(zb_rec_message engine "$_s" "$_id" "$_id" "$_rf")" "$_id" \
-                "$([[ "$_k" == finding ]] && echo fixed || echo holds)" "checked" '{}' "$_rf" > /dev/null
+                "$([[ "$_k" == finding ]] && echo "$_fw" || echo holds)" "$([[ "$_k" == finding ]] && echo "$_ft" || echo checked)" '{}' "$_rf" > /dev/null
         fi
     done <<< "$_w"
     [[ -n "$_hold" && -z "$_new" ]] && zb_test_hold_loop "$_a" "$_s" "$_hold" open

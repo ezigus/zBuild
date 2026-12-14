@@ -6,6 +6,7 @@
 # Sourced by nested-loop-rounds-test.sh and nested-loop-rounds-build-test.sh
 # AFTER setup_test_env.
 
+# shellcheck disable=SC2046  # zb_test_turn's optional words, from $(...), are split on purpose
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
@@ -74,7 +75,9 @@ _m="$ZBUILD_PLUGINS_ROOT/fixture/design_gate/manifest.yaml"
 awk '{ print } /^  creates:/ { print "  sees: [design-part]" }' "$_m" > "$_m.n" && mv -f "$_m.n" "$_m"
 zb_test_stages "$ZBUILD_PLUGINS_ROOT"
 OUTER_ROUND_FILE="$TEST_TEMP_DIR/outer-round"
-# The stub: DESIGN_GATE=pass|fail|fail-first-round, TEST=pass|fail|broken.
+# The stub: DESIGN_GATE=pass|fail|fail-first-round, TEST=pass|fail|broken|breaks
+# (breaks: takes its turn, then its dispatch breaks — error, as a try that
+# times out — every time).
 # shellcheck disable=SC2329  # called by the orchestrator
 cycle_dispatch_stage() {
     local stage="$1" iter="$2"
@@ -105,7 +108,10 @@ cycle_dispatch_stage() {
                 _CYCLE_DISPATCH_VERDICT="fail"
                 _CYCLE_DISPATCH_REPORT='{"tests":{"total":3,"failed":1}}'
             fi
-            zb_test_turn "$ART" test $([[ "$_CYCLE_DISPATCH_VERDICT" == fail ]] && echo open change) ;;
+            zb_test_turn "$ART" test $([[ "$_CYCLE_DISPATCH_VERDICT" == fail ]] && echo open change)
+            if [[ "${TEST:-pass}" == "breaks" ]]; then
+                _CYCLE_DISPATCH_VERDICT="error"; _CYCLE_DISPATCH_STATUS="failed"; return 1
+            fi ;;
     esac
     return 0
 }

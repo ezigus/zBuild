@@ -14,6 +14,10 @@
 # L3 [change] the build loop runs out of rounds with tests failing: the run is
 #             not halted at once — the outer loop goes round (D: design, which
 #             nothing waits on, is skipped)
+# L8 [change] (lenses on D-1) a member that broke in the build loop's last
+#             round is run again in the next outer round's first build round,
+#             though nothing waits on it: the build loop starting again does
+#             not forget it; the run does not succeed
 # L7 [change] a member that halts the run (broken) inside the build loop stops
 #             the run there, naming what it said (ADR-068 §3, amended 2026-10-26)
 set -uo pipefail
@@ -51,6 +55,17 @@ assert_eq "[L7] the outer loop does not go round" "1" "$(_count design 1)"
 assert_eq "[L7] ...the run stops (rc=1, failed)" "1 failed" "$rc ${_CYCLE_LAST_OUTCOME:-unset}"
 assert_contains "[L7] ...naming what the halting member said" "${_CYCLE_LAST_TERMINATED_REASON:-}" \
     "test changed the repository: /repo/stray"
+
+print_test_section "L8: a member that broke runs again when its loop starts again"
+TEST=breaks _run; rc=$?
+assert_eq "[L8] test, broken in outer round 1, runs in round 1 of the build loop in both outer rounds" "2" "$(_count test 1)"
+assert_eq "[L8] ...it is never skipped" "0" \
+    "$(jq -r 'select(.type == "cycle.member.skipped" and .data.stage == "test") | 1' "$ZBUILD_EVENTS_JSONL" 2>/dev/null | grep -c . || true)"
+if [[ "$rc" -ne 0 ]]; then
+    assert_pass "[L8] the run does not succeed (rc=$rc)"
+else
+    assert_fail "[L8] the run does not succeed" "rc=0"
+fi
 
 cleanup_test_env
 print_test_results

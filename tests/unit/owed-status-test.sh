@@ -29,6 +29,12 @@
 # OS10 [change] (D-1 suite) a record of its own that names the part by id —
 #     build's change for a design step (step: <id>), as its prompt asks — is
 #     its word on it: nothing owed, through the stage's hold as without one
+# OS11 [change] (red-team review on D-1) the id named only in a record's text
+#     fields — a finding's check, a change's quote — is no word on it: only a
+#     field its kind marks as holding a record's id (about, step) counts
+# OS12 [change] (correctness review on D-1) build's change for the step that it
+#     already has, reworded by its id as its prompt asks, is its word on the
+#     step too: nothing owed
 set -uo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -125,6 +131,29 @@ _ask10() { printf x >> "$T/calls"; printf 'BUSTEP: done — reads the flag once 
 for _h10 in _hout ""; do
     : > "$T/calls"; zb_rec_reply_take "$T/os10-${_h10:-none}.json" "$_msg" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask10 "the prompt" $_h10 > /dev/null 2>&1
     assert_eq "[OS10] a change naming the step is its status on it (hold: ${_h10:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
+done
+
+# OS11: the id only in free text: a finding about the other part whose check
+# names it; a change for no step whose quote holds it.
+_p11="$(_probs "$(printf 'BUFLAG: open — help is not asked for\ntype: own-check\nabout: %s\nfix: design-part\ncheck: unrelated to %s\nquote: core/x.sh | x' "$_rq" "$_dp")")"
+assert_eq "[OS11] a finding whose check names the part: the part is still owed" "yes" "$(_owed "$_dp" "$_p11")"
+_ask11() { printf x >> "$T/calls"; printf 'BUSTEP: done — tidied spacing\nquote: core/x.sh | # %s\n\n%s: holds — -h prints it' "$_dp" "$_rq"; }
+for _h11 in _hout ""; do
+    : > "$T/calls"; zb_rec_reply_take "$T/os11-${_h11:-none}.json" "$_msg" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask11 "the prompt" $_h11 > /dev/null 2>&1
+    assert_eq "[OS11] a change whose quote holds the part's id, for no step (hold: ${_h11:-none}): asked again, then unusable" "2|2" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
+    assert_eq "[OS11] ...naming the part" "yes" "$(_owed "$_dp" "$_ZB_REC_TAKE_WHY")"
+done
+
+# OS12: build already has its change for the step (OS7's finding moved away).
+mv "$A/build-records.json" "$T/os7-records.json"
+_c12=""; zb_rec_new_v _c12 "$A/build-records.json" build change BUSTEP "reads the flag once" \
+    "$(jq -cn --arg s "$_dp" '{step: $s, quote: "core/x.sh | x"}')" > /dev/null || echo "OS12 fixture: build's change not written" >&2
+_m12="" _fl12=(); zb_stage_msg_v _m12 _fl12 build "$REPO_ROOT/config/stages/build.yaml" "$A/build-records.json"
+_ask12() { printf x >> "$T/calls"; printf '%s: open — reads the flag once, now in main\n\n%s: holds — -h prints it' "$_c12" "$_rq"; }
+for _h12 in _hout ""; do
+    cp "$A/build-records.json" "$T/os12-${_h12:-none}.json"
+    : > "$T/calls"; zb_rec_reply_take "$T/os12-${_h12:-none}.json" "$_m12" '{"by":"build","prefix":"BU","creates":["change","finding"],"edits":true}' _ask12 "the prompt" $_h12 > /dev/null 2>&1
+    assert_eq "[OS12] its own change for the step, reworded (hold: ${_h12:-none}): written, asked once" "0|1" "$?|$(wc -c < "$T/calls" | tr -d ' ')"
 done
 
 cleanup_test_env
