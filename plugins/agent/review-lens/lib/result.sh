@@ -72,7 +72,7 @@ _review_lens_interrupt_handler() {
         _rih_body="Nothing it found is known: it saved no notes."
         [[ -n "$_rih_notes" ]] && _rih_body="What it noted before it was stopped (partial):"$'\n\n'"$_rih_notes"
         local _rih_by=""; _rl_by_v _rih_by "$_rih_lens"
-        stage_summary_write "${_rl_out_ref%.json}-summary.md" "$_rih_by" "skip" \
+        stage_summary_write "${_rl_out_ref%.json}-summary.md" "${_rih_by:-the $_rih_lens lens}" "skip" \
             "the ${_rih_lens} lens was stopped before it finished" "$_rih_body" 2>/dev/null || true
     fi
     # Ctrl-C reaches the whole process group: this trap fires AND the router

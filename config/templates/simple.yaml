@@ -78,7 +78,7 @@ always_run:
 # rounds (2026-11-29).
 delivery_loop:
   type: cycle
-  description: The design-build-test loop, then the review lenses, until both pass, up to four rounds
+  description: The design-build-test loop, then the review lenses, until nothing open waits on them, up to four rounds
   # #2433 (ADR-040): the lenses run after the build, so what they find goes back
   # to the stages that can fix it. #2611 (ADR-068 §3): one whose result halts
   # the run (the issue itself wrong) stops it at once. Audit C2: a lens that
@@ -159,7 +159,7 @@ issue-acceptance:
 # with the CI `coverage` job (ADR-012). max_iterations: 3.
 build_test_cycle:
   type: cycle
-  description: Design, write the tests, build, test and check against the issue until every one passes
+  description: Design, write the tests, build, test and check against the issue until nothing open waits on them
   flow:
     - design
     # #2022: test-author runs before build. It authors the acceptance assertions

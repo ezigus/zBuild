@@ -544,10 +544,9 @@ _cycle_iter_dispatch() {
             continue
         fi
         # #2433 (ADR-040): map-group-as-member — the review lenses inside the
-        # loop. Every element runs (map_group_run); the group passes when every
-        # element passed. An element that failed or did not finish sends the
-        # loop round again (#2611, ADR-068 §3: only a member the template names
-        # ends the run); one whose result halts the run stops it at once.
+        # loop. Every element runs (map_group_run); what they find is records,
+        # and the loop ends when nothing open waits on its stages (audit C1).
+        # One whose result halts the run stops it at once.
         if [[ "$_member_type" == "map" ]]; then
             if ! declare -F map_group_run >/dev/null 2>&1; then
                 error "cycle_orchestrator: map member '$s' but the map strategy is not loaded"
@@ -667,7 +666,7 @@ _cycle_iter_dispatch() {
             _cycle_emit_member_dispatch_complete "$_cyc_pos" "$s" "$rc" "aborted" "aborted"
             # #1800: the leaf branch's own abort propagation. Pairs the state
             # write with the event on the same terms as the nested-cycle and
-            # parallel-group propagate-outward paths.
+            # map-group propagate-outward paths.
             _cycle_state_write_member_atomic "$state_file" "$s" "aborted" "aborted" || true
             _CYCLE_ITER_OUTCOME="aborted"
             return 1

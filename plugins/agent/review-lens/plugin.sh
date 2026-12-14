@@ -133,7 +133,7 @@ _review_lens_run_inner() {
     [[ -n "$sf" ]] && local -x ZBUILD_STAGE_FILE="$sf"
     if [[ -z "$px" ]]; then
         _review_lens_write_result "$out" misconfigured "the ${lens} lens has no id prefix of its own in its stage file, so it reviewed nothing"
-        stage_summary_write "$summary" "$by" "skip" "the ${lens} lens has no id prefix of its own, so it reviewed nothing" \
+        stage_summary_write "$summary" "${by:-the $lens lens}" "skip" "the ${lens} lens has no id prefix of its own, so it reviewed nothing" \
             "No findings were produced. Absence here is not evidence of a clean change."
         return 0
     fi

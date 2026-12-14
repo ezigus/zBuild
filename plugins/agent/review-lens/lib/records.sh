@@ -41,7 +41,7 @@ _rl_prefix_v() {
 }
 
 # _rl_by_v <var> <lens> — the id of the lens stage being run, which its records
-# are by: its stage file's id, else lens-<lens>.
+# are by: its stage file's id; empty with no stage file (ADR-078, audit C9).
 _rl_by_v() {
     local -n _rlb="$1"; local _rlb_f _rlb_l
     _rlb=""
@@ -51,7 +51,6 @@ _rl_by_v() {
             [[ "$_rlb_l" =~ ^id:[[:space:]]*([A-Za-z0-9_.-]+) ]] && { _rlb="${BASH_REMATCH[1]}"; break; }
         done < "$_rlb_f"
     fi
-    [[ -n "$_rlb" ]] || _rlb="lens-$2"
 }
 
 # _rl_hold <ops> — a lens's rules on its reply (the take's hook). Reads _RL_REC
