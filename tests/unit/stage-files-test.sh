@@ -270,7 +270,7 @@ for _p in intake:issue-text issue-check:requirement design:requirement \
           lens-correctness:change,test lens-performance:change,test lens-red-team:change,test \
           lens-rules:change,test lens-security:change,test lens-sre:change,test lens-tests:change,test; do
     _se=""; zb_manifest_records_v _se "$REPO_ROOT/config/stages/${_p%%:*}.yaml" sees
-    assert_eq "[SF14] ${_p%%:*} sees ${_p#*:}" "${_p#*:}" "${_se// /,}"
+    assert_eq "[SF14] ${_p%%:*}'s sees list is as decided" "${_p#*:}" "${_se// /,}"
 done
 
 cleanup_test_env
