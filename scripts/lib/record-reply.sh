@@ -241,12 +241,6 @@ def fieldval($kn; $key; $val):
         else .acc[$o.id] = $nf
         | .ops[$i] |= ({op, id, field, value: $fv.v, line} + (if .fresh then {fresh} else {} end)
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
-# names: the ids a change names in a field its kind marks holding one, for zb_owed_said
-# (the about of a new record is read after the hold, which may fill it in).
-| .ops |= map(. as $o | (if $o.op == "new" then {k: $o.kind, f: ($o.fields // {}), new: true}
-    elif ($o.id | type) == "string" and $mine[$o.id] != null then {k: $mine[$o.id].kind, f: ($o.after.fields // $mine[$o.id].fields // {}), new: false} else null end) as $w
-    | if $w == null or (($w.f.type // "finding") | IN("question", "note")) then .
-      else . + {names: [($rules[$w.k].fields // {}) | to_entries[] | select(.value.holds == "id" and ($w.new and .key == "about" | not)) | $w.f[.key] | strings]} end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
 # A record of a kind the stage sees, due its status (due, in the message; ADR-077):
@@ -255,7 +249,9 @@ def fieldval($kn; $key; $val):
 # say what it is about leaves them to the hold, or with none to the take (DUE *).
 | [.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))] as $fs
 | (.ops | zb_owed_said) as $found
-| [($m.due // [])[] | select(. as $d | $answered[$d] | not)] as $owed
+# A record of its own the reply moves or rewords that names a due one is its word on it.
+| ([.ops[] | select((.id | type) == "string" and $mine[.id] != null) | $mine[.id].fields] | zb_owed_ids) as $ownsaid
+| [($m.due // [])[] | select(. as $d | ($answered[$d] or $ownsaid[$d]) | not)] as $owed
 | .due = $owed | .defer = any($fs[]; (.fields.about | type) != "string")
 | (if .defer then . else .probs += [$owed[] | select(. as $d | $found[$d] | not) | zb_owed_line] end)
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
@@ -388,14 +384,14 @@ _ZB_REC_HOLD_X=()
 # never one a field (ADR-065). A separator in model text is made a space.
 # The line that asks a stage for a status it owes (the reader, and the take
 # after a hold).
-# What a reply's ops say something about: what it answers, a new finding's about,
-# the ids the reader tagged a change with (names: a change's step, new or reworded),
-# never a question or a note, nor an id in a record's text (red-team review on D-1).
+# What a reply's ops say something about: what it answers, and each record a
+# new record of its points at — a field (or list item) that is a record id whole,
+# as a finding's about, a change's step, a SPEC's requirements; never an id
+# inside a text (red-team review on D-1), nor a question's or a note's.
 _ZB_REC_OWED_JQ='def zb_owed_line: "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it";
-def zb_owed_said: ([.[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
-    | .fields.about | strings | splits(" +") | select(. != "")]
-  + [.[] | (.names // [])[] | strings | splits(" +") | select(. != "")]
-  + [.[] | select(.op == "answer") | .id]) | map({key: ., value: true}) | from_entries;'
+def zb_owed_ids: [.[] | objects | select(((.type // "finding") | IN("question", "note")) | not) | ((.about | strings | splits(" +")), .[])
+    | (strings, (arrays | .[] | strings)) | select(test("^[A-Z]{2}[A-Z][A-Z0-9]{2,3}-[0-9]{1,15}$"))] | map({key: ., value: true}) | from_entries;
+def zb_owed_said: ([.[] | select(.op == "new") | .fields] | zb_owed_ids) + ([.[] | select(.op == "answer") | {key: .id, value: true}] | from_entries);'
 # holdout also asks again for each status the reply owes (ZB_REC_DUE, from
 # the take) that its ops neither give nor excuse by a finding: in the jq the
 # hook runs already, so no process of its own (ADR-065).

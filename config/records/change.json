@@ -43,8 +43,7 @@
   ],
   "fields": {
     "step": {
-      "type": "string",
-      "holds": "id"
+      "type": "string"
     },
     "files": {
       "type": "array"
