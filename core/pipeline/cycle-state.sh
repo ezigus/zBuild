@@ -133,7 +133,7 @@ _cycle_member_from_state() {
 _cycle_member_unwaited_v() {
     local -n _cmu="$1"; _cmu=""
     local _cmu_r="${ZBUILD_PLUGINS_ROOT:-$_CYCLE_ORCH_ROOT/plugins}" _cmu_sd="${state_dir:-${ZBUILD_STATE_DIR:-.}}"
-    local _cmu_id _cmu_s="" _cmu_m="" _cmu_t _cmu_w=""
+    local _cmu_id _cmu_s="" _cmu_m="" _cmu_t="" _cmu_w=""
     _zb_lw_ids_v _cmu_id "$_cmu_r" "$2"; _cmu_id="${_cmu_id// /}"
     [[ -n "$_cmu_id" ]] && zb_records_seen_run_v _cmu_s && zb_records_makers_run_v _cmu_m || return 0
     for _cmu_t in $_cmu_s $_cmu_m; do

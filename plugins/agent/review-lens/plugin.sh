@@ -191,7 +191,6 @@ _review_lens_run_inner() {
     # ADR-018 Pattern 1: the call is tagged as the lens's; an outer caller's tag is kept.
     local _prev_artifact_env="${ZBUILD_ROUTER_ARTIFACT_ID-__UNSET__}"
     export ZBUILD_ROUTER_ARTIFACT_ID="review-lens"
-    _RL_MSG="$msg"   # its hold reads what is due its status (#2737)
     zb_rec_call_take "$rec" "$msg" "$st" _rl_hold "$_composed" "$tier" > /dev/null 2>&1 || rc=$?
     if [[ "$_prev_artifact_env" == "__UNSET__" ]]; then
         unset ZBUILD_ROUTER_ARTIFACT_ID

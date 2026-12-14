@@ -243,6 +243,13 @@ def fieldval($kn; $key; $val):
             + {after: {kind: $mine[$o.id].kind, text: (.ptext // $mine[$o.id].words), fields: $nf}}) end end)
 | .ans as $answered
 | .probs += [($m.owes // [])[] | select(. as $o | $answered[$o] | not) | "\(.) is owed an answer and has none"]
+# A record of a kind the stage sees, due its status (due, in the message): owed
+# by every stage (ADR-077, decided with the user 2026-12-14), unless the reply
+# raises a finding about it — a question or a note excuses nothing.
+| ([.ops[] | select(.op == "new" and (((.fields.type // "finding") | IN("question", "note")) | not))
+    | .fields.about | strings | splits(" +") | select(. != "")] | map({key: ., value: true}) | from_entries) as $found
+| .probs += [($m.due // [])[] | select(. as $d | ($answered[$d] | not) and ($found[$d] | not))
+    | "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it"]
 | (if all($lines[]; .value | ws | . == "") then .probs += ["the reply is empty: write your records and answers, or LOOP_COMPLETE alone when there is nothing to raise"] else . end)
 | (.probs | map(if length > 200 then .[:199] + "…" else . end)) as $p
 | ($p | length) as $np
@@ -367,17 +374,8 @@ _ZB_REC_HOLD_X=()
 # problems and its soft ones (a line each), then its own fields, joined by a
 # record separator; _zb_rec_hold_split sets them in the shell — one jq a hook,
 # never one a field (ADR-065). A separator in model text is made a space.
-# zb_seen_due($M; $in) (#2737, decided with the user): each record the message
-# $M says is due the stage's status (shown in full, a kind it sees, no status
-# of the stage's yet) is a hard problem, named, unless the reply $in states it
-# or raises a finding (not a question or a note): a finding keeps the round
-# going, saying why, so the status is asked for again next round.
 _ZB_REC_HOLD_JQ='def holdout($x): [(.ops // [] | tojson), ((.hard // []) | join("\n")), ((.soft // []) | join("\n"))] + $x
-    | map(tostring | gsub("\u001e"; " ")) | join("\u001e");
-def zb_seen_due($M; $in): ([$in[]? | select(.op == "answer") | .id]) as $said
-  | if any($in[]?; .op == "new" and ((.fields.type // "finding") | IN("question", "note") | not)) then .
-    else .hard += [($M.due // [])[] | select(. as $d | $said | index([$d]) | not)
-      | "\(.) is owed your status: \(.): holds — <why it holds>, or a finding of yours about it"] end;'
+    | map(tostring | gsub("\u001e"; " ")) | join("\u001e");'
 _zb_rec_hold_split() {
     local _t="${1%$'\n'}"; local -a _f=()
     while [[ "$_t" == *$'\x1e'* ]]; do _f+=("${_t%%$'\x1e'*}"); _t="${_t#*$'\x1e'}"; done; _f+=("$_t")

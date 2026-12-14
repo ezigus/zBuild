@@ -19,6 +19,9 @@
 #     round is skipped
 # W4 [change] a member whose records cannot be read is run, never skipped as
 #     nothing waiting
+# W5 [change] a run in which no stage keeps records (the run's who-sees-what and
+#     makers empty, as the engine makes them from stages that keep none): every
+#     member runs, under set -u
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -148,6 +151,16 @@ printf 'not json' > "$ART/design-records.json"
 _run
 assert_eq "[W4] a records file that cannot be read: design is run, not skipped" "1" "$(_ran design 1)"
 assert_eq "[W4] ...and no skip is said for it" "" "$(_skipped design 1)"
+
+print_test_section "W5: a run whose stages keep no records"
+printf 'id: plain\nruns: none\n' > "$TEST_TEMP_DIR/plain.yaml"
+_fresh
+( set -u; ZBUILD_RECORDS_SEEN="" ZBUILD_RECORDS_MAKERS=""
+  zb_records_seen_v ZBUILD_RECORDS_SEEN "$ZBUILD_PLUGINS_ROOT" "$TEST_TEMP_DIR/plain.yaml"
+  zb_records_makers_v ZBUILD_RECORDS_MAKERS "$ZBUILD_PLUGINS_ROOT" "$TEST_TEMP_DIR/plain.yaml"
+  export ZBUILD_RECORDS_SEEN ZBUILD_RECORDS_MAKERS; _run; printf '%s' "$RUN_RC" > "$TEST_TEMP_DIR/w5.rc" )
+assert_eq "[W5] (fixture) no stage keeps records: the lists are empty" "" "$( source "$REPO_ROOT/scripts/lib/records-seen.sh"; _v=""; zb_records_seen_v _v "$ZBUILD_PLUGINS_ROOT" "$TEST_TEMP_DIR/plain.yaml"; printf '%s' "$_v")"
+assert_eq "[W5] design is dispatched, and build" "1|1" "$(_ran design 1)|$(_ran build 1)"
 
 cleanup_test_env
 print_test_results
